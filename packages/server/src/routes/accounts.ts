@@ -17,18 +17,30 @@ declare module 'fastify' { interface FastifyInstance { accountGuard: AccountGuar
 export class AuthBudgets {
   private readonly buckets = new Map<string, { until: number; count: number }>();
   constructor(private readonly capacity: number) {}
-  /** Each key is `[key, max, windowMs]`; the window defaults to one minute. */
-  take(keys: [string, number, number?][], now: number, chargeRefused = true): boolean {
-    for (const [key,b] of this.buckets) if (b.until <= now) this.buckets.delete(key);
+  /** Buckets in creation order, one FIFO per window length: within a FIFO the head always expires first. */
+  private readonly queues = new Map<number, { keys: string[]; head: number }>();
+  /** Each key is `[key, max, windowMs]`; the window defaults to one minute. A key must always use the same window. */
+  take(keys: [string, number, number?][], now: number): boolean {
+    for (const q of this.queues.values()) {
+      while (q.head < q.keys.length) {
+        const key = q.keys[q.head], b = this.buckets.get(key);
+        if (b && b.until > now) break;
+        this.buckets.delete(key); q.head++;
+      }
+      if (q.head > 1024 && q.head * 2 > q.keys.length) { q.keys.splice(0, q.head); q.head = 0; }
+    }
+    // Refuse before any insert or increment when a bucket of this call is already at its limit.
+    for (const [key,max] of keys) if ((this.buckets.get(key)?.count ?? 0) + 1 > max) return false;
     const missing = keys.filter(([k]) => !this.buckets.has(k)).length;
     if (this.buckets.size + missing > this.capacity) return false;
-    if (!chargeRefused && keys.some(([k,max]) => (this.buckets.get(k)?.count ?? 0) >= max)) return false;
-    let allowed = true;
-    for (const [key,max,windowMs] of keys) {
-      const b = this.buckets.get(key) ?? { until: now+(windowMs ?? 60000), count: 0 };
-      b.count++; this.buckets.set(key,b); if (b.count>max) allowed=false;
+    for (const [key,,windowMs = 60000] of keys) {
+      const b = this.buckets.get(key);
+      if (b) { b.count++; continue; }
+      this.buckets.set(key,{ until: now+windowMs, count: 1 });
+      let q = this.queues.get(windowMs); if (!q) this.queues.set(windowMs, q = { keys: [], head: 0 });
+      q.keys.push(key);
     }
-    return allowed;
+    return true;
   }
   get size(): number { return this.buckets.size; }
 }
@@ -50,8 +62,8 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const origin = (req: FastifyRequest): void => {
     if (req.headers.origin !== policy.origin) throw new AuthError(403, 'origin');
   };
-  const limit = (keys: [string, number, number?][], chargeRefused = true): void => {
-    if (!budgets.take(keys,now(),chargeRefused)) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
+  const limit = (keys: [string, number, number?][]): void => {
+    if (!budgets.take(keys,now())) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
   };
   const sessionKeys = (req: FastifyRequest, secret: string): [string,number][] => [
     ['session-ip:'+hash(req.ip),policy.sessionPerIp],['session:'+hash(secret),policy.sessionPerSession]];
@@ -59,11 +71,13 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const authenticated = new WeakMap<FastifyRequest, AuthSession>();
   const guard: AccountGuard = {
     allowMail(req,email){
-      const a=hash(email);
-      limit([['mail-ip:'+hash(req.ip),policy.requestsPerIp],['mail-address:'+a,policy.requestsPerAddress]]);
-      // Long-window caps are only charged for requests that every cap lets through, so refused traffic cannot drain the shared global cap.
-      limit([['mail-address-hour:'+a,policy.mailPerAddressPerHour,HOUR],['mail-address-day:'+a,policy.mailPerAddressPerDay,DAY],
-        ['mail-global-hour',policy.mailGlobalPerHour,HOUR],['mail-global-day',policy.mailGlobalPerDay,DAY]],false);
+      // One call: a refused request charges no bucket, so refused traffic cannot drain the shared global caps.
+      // Per-IP hour/day caps make draining the global caps need many IPs. Deletion links share every cap.
+      const a=hash(email), ip=hash(req.ip);
+      limit([['mail-ip:'+ip,policy.requestsPerIp],['mail-address:'+a,policy.requestsPerAddress],
+        ['mail-ip-hour:'+ip,policy.mailPerIpPerHour,HOUR],['mail-ip-day:'+ip,policy.mailPerIpPerDay,DAY],
+        ['mail-address-hour:'+a,policy.mailPerAddressPerHour,HOUR],['mail-address-day:'+a,policy.mailPerAddressPerDay,DAY],
+        ['mail-global-hour',policy.mailGlobalPerHour,HOUR],['mail-global-day',policy.mailGlobalPerDay,DAY]]);
     },
     allowToken(req,token){limit([['confirm-ip:'+hash(req.ip),policy.confirmPerIp],['confirm-token:'+hash(token),policy.confirmPerToken]]);},
     async requireSession(req) {
