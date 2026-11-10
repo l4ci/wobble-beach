@@ -35,7 +35,7 @@ function emittedReport(index = 0) {
 }
 
 describe('anonymous failure reporting', () => {
-  it.each(['timeout', 'ice-failed', 'not-found', 'full', 'signaling-closed', 'peer-left', 'queue-full'] as const)(
+  it.each(['timeout', 'ice-failed', 'not-found', 'full', 'signaling-closed', 'peer-left', 'queue-full', 'room-expired'] as const)(
     'emits an accepted transport %s report without optional diagnostics', async reason => {
       const t = setup(); t.svc.join('ABCD'); t.reject(new ConnectError(reason)); await flush();
       expect(fetch).toHaveBeenCalledTimes(1);

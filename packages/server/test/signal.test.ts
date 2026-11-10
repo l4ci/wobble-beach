@@ -175,6 +175,19 @@ describe('GET /signal', () => {
       expect(await first.closed).toBe(1000);
     });
 
+    it('tells a lone host its room expired before closing the socket', async () => {
+      let now = 0;
+      const a = await start({}, { now: () => now, idleMs: 1000 });
+      const host = await connect(a), other = await connect(a);
+      host.send({ t: 'create' });
+      await host.next();
+      now = 1000;
+      other.send({ t: 'create' });   // a later create sweeps the idle room
+      await other.next();
+      expect(await host.next()).toEqual({ t: 'error', code: 'expired' });
+      expect(await host.closed).toBe(1000);
+    });
+
     it('leaves the room flow by code unchanged', async () => {
       const a = await start();
       const host = await connect(a), guest = await connect(a);

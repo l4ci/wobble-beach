@@ -65,7 +65,7 @@ const ENV_NAMES: Record<keyof Limits, string> = {
 export const SIGNAL_MAX_BUFFERED_BYTES = 256 * 1024;
 
 /** How long a signaling room with one member lives without traffic. */
-export const SIGNAL_IDLE_MS = 5 * 60_000;
+export { SIGNAL_IDLE_MS } from '@wobble/shared';
 
 /** TURN REST credentials must remain valid for allocation refresh throughout a match. */
 export const TURN_TTL_SECONDS = 7200;

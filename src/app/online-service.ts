@@ -18,7 +18,7 @@ import type { Cosmetics } from '../net/protocol';
 import { iceServersReport, summarizeConnectSuccess } from '../net/connect-diagnostics';
 import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATES, CONNECT_GATHERING_STATES,
   CONNECT_CANDIDATE_TYPES, CONNECT_FAILURE_MAX_MS, isConnectReportValue, isConnectReportBuild,
-  isConnectFailureReport, ROUTES, type ConnectFailureReport } from '../../packages/shared/src/protocol';
+  isConnectFailureReport, ROUTES, SIGNAL_IDLE_MS, type ConnectFailureReport } from '../../packages/shared/src/protocol';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling, type Signaling } from '../net/signaling';
 import { ConnectError, connectPeer, pageCertificate, type PeerLink } from '../net/webrtc';
@@ -28,8 +28,8 @@ import { countryCode } from '../data/countries';
 import { levelFor } from '../profile/economy';
 import { requestDeadline } from './request-deadline';
 
-/** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. */
-export const HOST_WAIT_MS = 10 * 60_000;
+/** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
+export const HOST_WAIT_MS = SIGNAL_IDLE_MS;
 export const GUEST_CONNECT_MS = CONNECT_TIMEOUT_MS;
 
 /** What the player sees for a way the connection or handshake ended. */
@@ -39,6 +39,7 @@ export function failureOf(e: unknown): OnlineFailure {
       case 'not-found': return 'not-found';
       case 'full': return 'full';
       case 'queue-full': return 'queue-full';
+      case 'room-expired': return 'room-expired';
       default: return 'no-direct';   // timeout, ICE, or a signaling server that cannot be reached
     }
   }
