@@ -17,8 +17,8 @@ describe('game over draws the next Random pick (#577)', () => {
     const { handler, calls } = mk('bots'); handler(1);
     expect(calls).toEqual(['finish']);
   });
-  it('wiring.ts installs the handler as the sim onGameOver sink (deleting it fails here)', () => {
-    const src = readFileSync(new URL('../../../src/app/wiring.ts', import.meta.url), 'utf8');
+  it('wire/match.ts installs the handler as the sim onGameOver sink (deleting it fails here)', () => {
+    const src = readFileSync(new URL('../../../src/app/wire/match.ts', import.meta.url), 'utf8');
     expect(src).toMatch(/onGameOver: createGameOverHandler\(\{[^}]*rerollPicks: \(\) => \{ rerollRandomPicks\(\['ball', 'color'\], \{ matchOver: true \}\)/);
   });
 });

@@ -89,6 +89,11 @@ const click = async (page: Page, sel: string) => {
   await finishAnimations(page);
   await page.locator(sel).click();
 };
+/** Wardrobe opens on the first tab (#667); the head-parts references were taken with the head tab active and scrolled into view. */
+const headTab = async (page: Page) => {
+  await click(page, '[data-cat="head-top"]');
+  await page.evaluate(() => document.querySelector('#inv-cats .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+};
 
 const settleMenuScene = async (page: Page) => {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -769,6 +774,7 @@ export const SCENARIOS: Scenario[] = [
     name: viewport === 'mobile' ? 'inventory-mobile' : 'inventory', preset: 'playerInventory', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
+      await headTab(page);
       await settleMenuScene(page);   // Kamera-Tween (350 ms = 21 Ticks) abwarten
     },
   })),
@@ -776,6 +782,7 @@ export const SCENARIOS: Scenario[] = [
     name: viewport === 'mobile' ? 'inventory-hats-mobile' : 'inventory-hats', preset: 'playerHats', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
+      await headTab(page);
       await settleMenuScene(page);
     },
   })),
@@ -793,7 +800,7 @@ export const SCENARIOS: Scenario[] = [
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: `inventory-ball-preview-${viewport}`, preset: 'playerGold', viewport, compare: 'ref',
     run: async page => {
-      await click(page, '#m-inv1'); await settleMenuScene(page);
+      await click(page, '#m-inv1'); await headTab(page); await settleMenuScene(page);
       await click(page, '[data-cat="ball"]');
       await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
     },
@@ -809,7 +816,7 @@ export const SCENARIOS: Scenario[] = [
   { name: 'inventory-compact-landscape', preset: 'playerHats', viewport: 'desktop', compare: 'ref', run: async page => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
-    await click(page, '#m-inv1'); await settleMenuScene(page);
+    await click(page, '#m-inv1'); await headTab(page); await settleMenuScene(page);
     await click(page, '[data-cat="ball"]');
     await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
   } },
