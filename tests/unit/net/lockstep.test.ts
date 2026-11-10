@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLockstep, type Lockstep } from '../../../src/net/lockstep';
+import { createLockstep, REMOTE_TICK_WINDOW, type Lockstep } from '../../../src/net/lockstep';
 import { IDLE } from '../../../src/sim/input-frame';
 import type { NetMsg } from '../../../src/net/protocol';
 import type { InputFrame } from '../../../src/sim/types';
@@ -78,6 +78,28 @@ describe('remote messages (AC-3)', () => {
     l.pushRemote(input(0, 0.5));
     l.pushRemote(input(0, 0.9));
     expect(l.inputsFor(0)).toEqual([frame(1), frame(0.5)]);
+  });
+  it('drops frames and checkpoints at or beyond the window after remoteNext (#712)', () => {
+    const l = lockstep(0, 0, 30);
+    l.pushRemote(input(REMOTE_TICK_WINDOW, 0.5));
+    l.pushRemote({ t: 'checksum', tick: REMOTE_TICK_WINDOW * 2 - 1, sum: 1, inputs: 1 });
+    l.pushRemote(input(Number.MAX_SAFE_INTEGER, 0.5));
+    l.pushRemote(input(REMOTE_TICK_WINDOW - 1, 0.7));   // the last tick inside the window is kept
+    for (let t = 0; t < REMOTE_TICK_WINDOW - 1; t++) l.pushRemote(input(t, 0.1));
+    expect(l.remoteNext).toBe(REMOTE_TICK_WINDOW);   // the dropped frame at the window is missing, not held
+    l.pushLocal(REMOTE_TICK_WINDOW - 1, frame(1));
+    expect(l.inputsFor(REMOTE_TICK_WINDOW - 1)).toEqual([frame(1), frame(0.7)]);
+    l.pushRemote(input(REMOTE_TICK_WINDOW, 0.5));   // the window moved on: the same frame now counts
+    expect(l.remoteNext).toBe(REMOTE_TICK_WINDOW + 1);
+  });
+  it('far-future ticks in descending order cost no time and keep nothing (#712)', () => {
+    const l = lockstep(0, 0);
+    const start = performance.now();
+    for (let t = 40_000; t > 0; t--) l.pushRemote(input(REMOTE_TICK_WINDOW + t, 0.5));
+    expect(performance.now() - start).toBeLessThan(100);
+    l.pushLocal(0, frame(1)); l.pushRemote(input(0, 0.2));
+    expect(l.remoteNext).toBe(1);
+    expect(l.predictedInputsFor(1)).toBeNull();   // no local frame at 1; nothing of the flood is visible
   });
   it('a handshake message changes nothing', () => {
     const l = lockstep(0, 0);
@@ -242,6 +264,16 @@ describe('resendFrom', () => {
     l.outbox();
     l.resendFrom(6, 3);
     expect(l.outbox().map(m => m.t === 'checksum' ? m.tick : -1)).toEqual([3, 5]);
+  });
+  it('never resends frames the other side ran up to the verified checkpoint (#712)', () => {
+    const delay = 2, l = lockstep(0, delay, 30);
+    for (let t = 0; t < 70; t++) { l.pushLocal(t, frame(0)); l.pushRemote(input(t, 0)); if (t >= delay) l.executed(t - delay, () => 7); }
+    for (const m of l.outbox()) if (m.t === 'checksum') l.pushRemote(m);   // the peer agrees on ticks 29 and 59
+    expect(l.verifiedThrough).toBe(59);
+    l.resendFrom(0, 60);
+    const ticks = l.outbox().map(m => (m.t === 'input' ? m.tick : -1));
+    expect(ticks[0]).toBe(59 + 1 - delay);   // tick 59 ran on the frame sampled at 57: the peer has 0..57
+    expect(ticks.at(-1)).toBe(69);
   });
   it('a frame sent twice changes nothing on the other side', () => {
     const [a, b] = [lockstep(0, 1), lockstep(1, 1)];

@@ -31,6 +31,8 @@ import type { TickDeps } from './session';
 /** Ticks between two checksum checkpoints; with the 2–4 tick delay a forged frame is flagged well inside 60 ticks. */
 export const CHECKSUM_EVERY = 30;
 const CHECKPOINTS_KEPT = 40;
+/** A peer's `sync` makes this side resend at most once per this many milliseconds; a later one waits, it is not lost. */
+export const SYNC_RESEND_MS = 250;
 
 const isColor = (c: string): c is ColorName => Object.prototype.hasOwnProperty.call(COLORS, c);
 const firstFree = (taken: ColorName): ColorName => fallbackColor([taken]) as ColorName;
@@ -175,16 +177,25 @@ function receive(app: AppState, msg: NetMsg): void {
       if (msg.match !== o.seed) break;
       endOnline(o, msg.lapsed === true ? 'disconnected' : 'left');
       break;
-    case 'sync':
-      if (msg.match !== o.seed) break;
-      if (o.lockstep) {
-        const from = msg.remoteNext ?? Math.max(0, msg.next - o.delay);
-        o.lockstep.resendFrom(from, (msg.verified ?? -1) + 1);
-        o.runner?.flush();
-      }
+    case 'sync': {
+      if (msg.match !== o.seed || !o.lockstep) break;
+      // Frames the peer verified it has run, it does not need again, whatever its `remoteNext` says.
+      const checkpointsFrom = (msg.verified ?? -1) + 1;
+      o.syncPending = { from: Math.max(msg.remoteNext ?? msg.next - o.delay, checkpointsFrom - o.delay, 0), checkpointsFrom };
+      serveSync(app);
       break;
+    }
     default: break;
   }
+}
+
+/** Answers the waiting `sync`, at most once per `SYNC_RESEND_MS`: a peer repeating it cannot make this side resend its history at its rate. */
+function serveSync(app: AppState): void {
+  const o = app.session.online, want = o.syncPending, now = o.now();
+  if (!want || !o.lockstep || now - o.syncAt < SYNC_RESEND_MS) return;
+  o.syncPending = null; o.syncAt = now;
+  o.lockstep.resendFrom(want.from, want.checkpointsFrom);
+  o.runner?.flush();
 }
 
 function syncAfkView(o: Session['online']): void {
@@ -347,6 +358,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.daytime = result.daytime; o.seasons = [...result.seasons];
   s.daytime = result.daytime;   // the host's sky for the whole match (`onlineSky`)
   clearPause(o); o.reconnectLeft = 0;
+  o.syncAt = -Infinity; o.syncPending = null;
   o.channel = switchChannel(channel);
   o.lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
   setLink(o, true);
@@ -459,6 +471,7 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
   if (!isLive(o.phase) || !o.runner) return events;   // idle: nothing to run
   checkDeadlines(app);   // judged here, so a tab that was hidden (no rAF) finds its pause or reconnect deadline over at the next tick
   if (!isLive(o.phase)) { consume(); o.runner.dispose(); return events; }   // a deadline just ended the match
+  serveSync(app);
   o.tickDeps = deps;
   o.runner.tick();   // holds itself while paused or reconnecting
   // Over is not the end: until the checkpoint after the deciding tick agrees on both sides the runner keeps trading
