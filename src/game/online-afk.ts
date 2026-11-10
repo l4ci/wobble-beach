@@ -57,9 +57,11 @@ export interface AfkState {
   cross: Pair<number | null>;
   /** Earliest activity seen while expired but before the crossing tick is known; it may still turn out to be pre-deadline. */
   late: Pair<number | null>;
+  /** Last tick with intentional confirmed activity per side; a claim that a side ran out holds only while it stays before the crossing. */
+  lastActive: Pair<number | null>;
 }
 
-export const createAfk = (): AfkState => ({ elapsed: [0, 0], watermark: [-1, -1], drag: [null, null], axisOn: [false, false], confirmed: -1, progressAt: null, lastNow: null, serial: 0, sentAt: null, sentWarn: [false, false], eligible: 0, deadline: [null, null], cross: [null, null], late: [null, null] });
+export const createAfk = (): AfkState => ({ elapsed: [0, 0], watermark: [-1, -1], drag: [null, null], axisOn: [false, false], confirmed: -1, progressAt: null, lastNow: null, serial: 0, sentAt: null, sentWarn: [false, false], eligible: 0, deadline: [null, null], cross: [null, null], late: [null, null], lastActive: [null, null] });
 
 /** Held movement or jump counts, also against a wall; neutral frames, analog noise and a drag target that stays put do not. */
 function intentional(s: AfkState, side: 0 | 1, f: InputFrame): boolean {
@@ -77,6 +79,7 @@ export function observeActivity(s: AfkState, side: 0 | 1, tick: number, frame: I
   s.watermark[side] = tick;
   const active = intentional(s, side, frame);
   if (!active) return;
+  s.lastActive[side] = tick;
   if (s.elapsed[side] < AFK_EXPIRE_MS) { s.elapsed[side] = 0; return; }
   const c = s.cross[side];
   if (c === null) s.late[side] = Math.min(s.late[side] ?? tick, tick);   // too early to judge: the crossing tick decides

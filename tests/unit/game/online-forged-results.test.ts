@@ -91,6 +91,18 @@ describe('guest rejects a forged forfeit (pause-state, pause-prepare, pause-comm
     expect(g.ended).toEqual([]);
   });
 
+  it('accepts a forfeit after a reconnect once the pause keeps running past the budget', () => {
+    const g = guest();
+    g.local.point = true;
+    g.c.change('menu'); g.clock.ms += PAUSE_BUDGET_MS - 5_000;
+    g.c.disconnect(); g.clock.ms += 20_000;
+    g.c.reconnect();
+    g.feed({ t: 'pause-sync', match: MATCH, seq: 0, reason: null, point: true, serial: 0, reply: true });   // the host answers: link restored
+    g.clock.ms += 6_000;   // 31 s of own pause in all
+    forge(g, PAUSE_BUDGET_MS, true, forfeitAgainstGuest, 1);
+    expect(g.ended).toEqual([forfeitAgainstGuest]);
+  });
+
   it('still accepts the forfeit when the guest paused past the budget after a point', () => {
     const g = guest();
     g.local.point = true;
@@ -109,6 +121,7 @@ const FRAME_MS = 1000 / 60;
 
 /** Two real peers over the fake channel; both move all the time, so nobody is ever idle. */
 function activeDuel(opt: { guestIdle?: boolean } = {}) {
+  const idle = [false, !!opt.guestIdle];
   const clock = { ms: 0 };
   const link = fakeLink({ seed: 3, minLatency: 1, maxLatency: 3 });
   const peers = ([0, 1] as const).map(side => {
@@ -121,12 +134,12 @@ function activeDuel(opt: { guestIdle?: boolean } = {}) {
       buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
     } as unknown as EffectSinks;
     let n = 0;
-    const deps: TickDeps = { rng: seededRng(99), controls: () => [side === 1 && opt.guestIdle ? IDLE : n++ % 40 < 20 ? RIGHT : IDLE, IDLE], updateDecor() {}, sinks };
+    const deps: TickDeps = { rng: seededRng(99), controls: () => [idle[side] ? IDLE : n++ % 40 < 20 ? RIGHT : IDLE, IDLE], updateDecor() {}, sinks };
     onlineMatch(app).start({ result: HS, side, channel: link.ends[side], build: 'b', now: () => clock.ms });
     return { app, deps };
   }) as [{ app: AppState; deps: TickDeps }, { app: AppState; deps: TickDeps }];
   return {
-    peers, link,
+    peers, link, idle,
     runTo(ms: number) { while (clock.ms < ms) { clock.ms += FRAME_MS; link.advance(); for (const p of peers) tickGame(p.app, p.deps); } },
   };
 }
@@ -178,6 +191,36 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     late.elapsed[1] = AFK_EXPIRE_MS; noteCross(late, 1, 100);
     observeActivity(late, 1, 120, RIGHT);   // after it: too late
     expect(late.elapsed[1]).toBe(AFK_EXPIRE_MS);
+  });
+
+  describe.each([[0], [1]] as [0 | 1][])('side %i idles to expiry, then plays on', side => {
+    const setup = () => {
+      const d = activeDuel();
+      d.peers[0].app.session.online.settleAt = 1e9;   // the honest host proposes nothing: only the guest's own check is under test
+      for (const p of d.peers) p.app.session.match.score = [2, 0];   // not tied: the leader would win
+      d.idle[side] = true;
+      d.runTo(32_000);
+      return d;
+    };
+    const fake = (d: ReturnType<typeof activeDuel>, deadlines: [number | null, number | null]) => {
+      const g = d.peers[1].app.session.online;
+      d.link.ends[0].send({ t: 'afk-prepare', match: g.seed, epoch: 1, cutoff: g.runner!.ticks + g.delay + 12, deadlines } as NetMsg);
+      d.runTo(d.peers[1].app.session.online.now() + 200);
+      return g;
+    };
+    it('a settlement is still accepted while the side stays idle', () => {
+      const d = setup();
+      const g = fake(d, side === 0 ? [0, null] : [null, 0]);
+      expect(g.afkRun?.epoch).toBe(1);
+    });
+    it.each([[[0, null]], [[null, 0]]] as [[number | null, number | null]][])('rejects %j after the side moved again', deadlines => {
+      const d = setup();
+      d.idle[side] = false;
+      d.runTo(34_000);
+      const g = fake(d, deadlines);
+      expect(g.afkRun).toBeNull();
+      expect(g.terminal.pending).toBeNull();
+    });
   });
 
   it('settles an honest AFK end: guest idle 30 s, host active', () => {

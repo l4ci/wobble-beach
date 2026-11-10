@@ -280,10 +280,18 @@ function commitAfk(o: Session['online'], epoch: number): void {
   finishAfk(o, outcome);
 }
 
-/** Every side a settlement names as expired must have run out on the guest's own clock too, and it must name one. */
+/**
+ * Every side a settlement names as expired must have run out on the guest's own clock too, and it must name one. The expiry
+ * counts only while that side showed no intentional confirmed activity since its own crossing: later play revokes it.
+ */
 function ownIdleSupports(o: Session['online'], deadlines: readonly [number | null, number | null]): boolean {
   if (deadlines[0] === null && deadlines[1] === null) return false;
-  return ([0, 1] as const).every(i => deadlines[i] === null || o.afkOwn.elapsed[i] + PEER_CLOCK_SLACK_MS >= AFK_EXPIRE_MS);
+  const own = o.afkOwn;
+  return ([0, 1] as const).every(i => {
+    if (deadlines[i] === null) return true;
+    const cross = own.cross[i], last = own.lastActive[i];
+    return own.elapsed[i] + PEER_CLOCK_SLACK_MS >= AFK_EXPIRE_MS && cross !== null && (last === null || last < cross);
+  });
 }
 
 function onAfkSettle(app: AppState, wire: AfkSettleWire): void {
