@@ -93,8 +93,14 @@ export class KvRepository implements SaveRepository {
     try {
       // General settings saves may carry a stale tab's map. Only the dedicated commands change input ownership.
       const stored = this.kv.get(KEYS.settings);
-      const inputPreferences = stored === null ? s.inputPreferences : decodeSettings(stored, defaultSettings()).inputPreferences;
-      this.kv.set(KEYS.settings, encodeSettings({ ...s, inputPreferences }));
+      const prior = stored === null ? null : decodeSettings(stored, defaultSettings());
+      // The read list and the nudge cooldown only grow, so merge them instead of last-writer-wins.
+      const merged = prior === null ? s : {
+        ...s, inputPreferences: prior.inputPreferences,
+        newsRead: [...prior.newsRead, ...s.newsRead.filter(id => !prior.newsRead.includes(id))],
+        accountNudgeLastShown: Math.max(prior.accountNudgeLastShown, s.accountNudgeLastShown),
+      };
+      this.kv.set(KEYS.settings, encodeSettings(merged));
       this.kv.set(KEYS.tourPlayers, encodeTourPlayers(tourPlayers));
       return OK;
     } catch { return LOCAL; }
