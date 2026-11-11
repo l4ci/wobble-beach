@@ -36,6 +36,10 @@ pnpm asset:sheet <teil-id>  # Kompakter Kontaktbogen mit Qualitätsprüfung
 - [Admin-Kennzahlen](docs/admin.md)
 - [Entwicklung und Ordnerstruktur](docs/development.md)
 
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE). Schriften und anderes Material von Dritten behalten ihre eigenen Lizenzen: [docs/licences.md](docs/licences.md).
+
 ## Deploy
 
 Die [Deploy-Anleitung](docs/deploy.md) beschreibt Aufbau und Updates auf Eve. Fehlgeschlagene Online-Verbindungsversuche erscheinen als einzelne JSON-Zeilen mit `event: "connect-failure"` im API-Log:
