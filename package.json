@@ -29,7 +29,8 @@
     "test:ui-library": "playwright test -c tests/ui-library/playwright.config.ts",
     "test:assets": "node --test --test-concurrency=1 tests/assets/*.test.mjs",
     "test:suites": "pnpm check:ui-library && pnpm test:ui-library && pnpm test:accounts && pnpm test:assets",
-    "gate": "node scripts/gate.mjs"
+    "gate": "node scripts/gate.mjs",
+    "gate:changed": "node scripts/gate.mjs --changed"
   },
   "devDependencies": {
     "@playwright/test": "^1.50.0",

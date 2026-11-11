@@ -5,12 +5,14 @@
 //   - `dist` and `dist-cloud` are built once; the chains drop their own `pnpm build` / `pnpm build:cloud`.
 //   - independent steps run side by side (default two at a time, `--jobs N`), each on its own ports and
 //     build directory. Nothing serves a directory while another step rebuilds it.
-// Usage: node scripts/gate.mjs [--jobs N] [--serial] [--plan]
-import { spawn } from 'node:child_process';
+//   - `--changed` runs only the steps the changed paths can affect (scripts/gate-lib.mjs); any unknown
+//     path runs everything.
+// Usage: node scripts/gate.mjs [--changed [--base REF]] [--jobs N] [--serial] [--plan]
+import { spawn, execFileSync } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { STEPS, withoutSharedBuilds, portPlan, summaryLines } from './gate-lib.mjs';
+import { selectSteps, STEPS, withoutSharedBuilds, portPlan, summaryLines } from './gate-lib.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const args = process.argv.slice(2);
@@ -19,7 +21,22 @@ const option = (name, fallback) => { const i = args.indexOf(name); return i >= 0
 const scripts = JSON.parse(readFileSync(`${root}/package.json`, 'utf8')).scripts;
 const script = name => { if (!scripts[name]) throw new Error(`package.json has no script "${name}"`); return scripts[name]; };
 
-const steps = [...STEPS], reason = 'full gate';
+function git(...a) { return execFileSync('git', a, { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean); }
+
+/** Steps to run: all, or the ones the changed paths need. Any trouble reading git means all. */
+function chooseSteps() {
+  if (!flag('--changed')) return { steps: [...STEPS], reason: 'full gate' };
+  try {
+    const base = option('--base', 'origin/main');
+    const [mergeBase] = git('merge-base', 'HEAD', base);
+    const files = [...new Set([...git('diff', '--name-only', mergeBase), ...git('ls-files', '--others', '--exclude-standard')])];
+    return { ...selectSteps(files), files };
+  } catch (error) {
+    return { steps: [...STEPS], reason: `git failed (${String(error.message).split('\n')[0]}): full gate` };
+  }
+}
+
+const { steps, reason, files } = chooseSteps();
 const has = step => steps.includes(step);
 const jobs = flag('--serial') ? 1 : Math.max(1, Number(option('--jobs', '2')) || 2);
 const ports = jobs > 1 ? portPlan(process.env) : null;
