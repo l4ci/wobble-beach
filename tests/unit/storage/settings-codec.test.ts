@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from '../../../src/storage/settings-codec';
+import { afterEach, describe, expect, it } from 'vitest';
+import { decodeSettings, decodeTourPlayers, setFxDefaults, defaultSettings, encodeSettings, encodeTourPlayers } from '../../../src/storage/settings-codec';
 import { fixture } from './fixtures';
 
 const D = defaultSettings();
@@ -177,3 +177,15 @@ describe('newsRead', () => {
   });
 });
 
+
+describe('setFxDefaults (#842)', () => {
+  afterEach(() => setFxDefaults({}));
+  it('changes only the named defaults, and a stored value still wins', () => {
+    setFxDefaults({ clouds: false, particles: false });
+    const calm = defaultSettings();
+    expect(calm.fx).toMatchObject({ clouds: false, particles: false, sun: true, sea: true });
+    expect(decodeSettings(JSON.stringify({ fx: { clouds: true } }), calm).fx).toMatchObject({ clouds: true, particles: false });
+    setFxDefaults({});
+    expect(defaultSettings().fx).toMatchObject({ clouds: true, particles: true });
+  });
+});

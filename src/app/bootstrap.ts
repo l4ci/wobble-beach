@@ -11,6 +11,8 @@ import { audio } from '../audio/context';
 import { resolveActiveRef } from '../profile/player-slots';
 import { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, accountCloud, onAccountCollectionChange, applyColors, resetPositions } from './host';
 import { collectSettings, saveProfile } from './persistence';
+import { setFxDefaults } from '../storage/settings-codec';
+import type { FxFlags } from '../config/types';
 import { profileById, applyProfileToPlayer1, refreshProfileButton } from './profile-service';
 import { applyDocumentLanguage, applyLanguage, languageFromPath } from './language';
 import { reportBootFailure } from './boot-error';
@@ -33,6 +35,10 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   applyDocumentLanguage();
   const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible } = wireApp();
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
+  // The system's reduced-motion preference sets the ambient effects that run on their own. It is only a default:
+  // every default the repository writes carries it, and an effect the player saved replaces it on load (#842).
+  const calm: Partial<FxFlags> = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? { clouds: false, particles: false } : {};
+  setFxDefaults(calm); Object.assign(fx, calm);
   const inputsReady = await repo.initializeInputs(localInputCapabilities());
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
   for (const l of DIFF.keys()) streaks[l] = await repo.loadStreak(l);
