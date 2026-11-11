@@ -55,8 +55,8 @@ const homeCases: LibraryCase[] = [
   home('home-news', 'Home · news panel and unread icon', 'Latest posts panel (desktop) and the round news icon with its unread badge (phones and short screens, shown by the CSS media query; the viewport check lives in t3.spec). The clock is pinned to the day after the newest post.', {},
     ['news-panel', 'news-icon-badge'], [
       { state: 'news-panel', selector: '#m-news-panel #m-news-heading', text: () => t('menu.news.title') },
-      { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="v0-12-0"]', text: newestHeadline },
-      { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '3' },
+      { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="v0-13-0"]', text: newestHeadline },
+      { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '4' },
     ], true),
   home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin. The separate shop dock stays hidden by design (#243).',
     { admin: true }, ['admin-visible'], [{ state: 'admin-visible', selector: '#m-admin1:not([hidden])' }]),
@@ -266,7 +266,7 @@ const notFoundCase: LibraryCase = {
 const newsCase: LibraryCase = {
   id: 'news', title: 'News · article overlay', group: 'Screens', description: `The real News overlay on the oldest post, with its leave pill, Markdown body and older/newer row. ${FIXTURE_NOTE}`,
   sources: [src('news.ts', 'mountNews', '#m-news')], owners: ['m-news'], states: ['default', 'entry-hello-world', 'prev-disabled', 'next-disabled'],
-  obligations: ['The catalog opens the oldest of three posts: the older step is hidden and the newer step is shown (the state names prev-disabled and next-disabled are historic). Stepping is covered by unit tests of the data helpers, not shown here.'],
+  obligations: ['The catalog opens the oldest of four posts: the older step is hidden and the newer step is shown (the state names prev-disabled and next-disabled are historic). Stepping is covered by unit tests of the data helpers, not shown here.'],
   capabilities: 'Real news factory.',
   expectations: [
     { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },

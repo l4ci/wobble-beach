@@ -1,5 +1,71 @@
 # Changelog
 
+## v0.13.0 — 2026-11-11
+
+Emoji reactions, livelier bots, stats from the pause menu, a sign-in code in the login mail and an onboarding start screen, plus a large hardening pass over online play, accounts, the server and the deploy.
+
+### New
+
+- **Emoji reactions** in a match, picked from a radial menu, with a lockout that grows when they are spammed. (#869)
+- **Livelier bots.** Bots wiggle, hop and react to points. (#870)
+- **Stats and achievements from the pause menu.** The stats screen shows the running game as a preview, and recently unlocked achievements come first. (#863, #864, #867)
+- **Onboarding start screen** with the logo and a login choice. (#868)
+- **Sign-in code.** The login mail carries a 6-digit code next to the link. (#874)
+- **Effects volume** as its own setting. (#900)
+
+### Changed
+
+- Fonts are self-hosted, and only the active language is loaded. (#907)
+- A freed seat in an online room is held for its player for 60 s, but only while a match runs. In a lobby the seat is free at once. (#896, #920)
+- A guest device that the server no longer knows registers again in the same session, without a message. (#921)
+- Translated counts pick singular or plural word forms. (#887)
+- The host waits for a guest as long as the server keeps an idle room. (#888)
+- Rendering does less work per frame: skin, HUD fit, match status, canvas rect and blur were cut, and the static background layers are cached. (#904, #926)
+- The reduced-motion system preference no longer changes the start defaults of ambient effects. (#922)
+
+### Fixed
+
+- A double-elimination loss counts once. (#885)
+- Four client storage and sync bugs, tab scope, the sign-in link and the replay index. (#872, #902)
+- Online link: ICE `disconnected` handling, relink from the settled side, cheaper prediction. (#901)
+- Keyboard focus moves after non-pointer navigation, and arrow keys include links. (#889)
+
+### Accessibility
+
+- Markup for menus, canvas, toast and noscript, better contrast, a visible focus ring and accessible names. An axe scan runs in the tests. (#875, #905)
+
+### Security and server
+
+- Anonymous quotas: unused devices expire, shared replays have a ceiling, idle signalling sockets are closed. Quick match can be limited to the deployed build ids (`SIGNAL_BUILD_IDS`). (#862, #896)
+- Auth budgets and login limits are stricter, `/preview` and `/ice` limits key on the IPv6 /64 and are lower. (#861, #886, #895)
+- The edge enforces a Content-Security-Policy and bounds request size and upstream time. (#894, #927)
+- Containers run read-only, without extra capabilities and not as root. Base images are pinned by digest and pnpm by hash. The API image is slimmer and carries version labels. (#825, #866, #897)
+- New `/healthz` route, a request log without secrets, and a ping script for healthchecks.io. (#892, #924)
+- Account poll and guest push cost less on server and network. Pool, shutdown and start-up paths are bounded. (#873, #898)
+
+### Deploy notes
+
+- Deploy client and server together. Migrations 010 to 012 only add columns, an index and a table.
+- The web container listens on 8080 and no longer runs as root. Do not set `SITE_ADDRESS=:80` in `deploy/.env`.
+- `deploy/migrate.sh` needs a running, healthy `db` and no longer starts or recreates it. It runs `node dist/migrate.mjs` in the API image. (#899, #925)
+- `deploy/deploy.sh` does the scripted deploy with health check and rollback. Run it before building images by hand, or it cannot tag the rollback images. (#893)
+- Copy the edge snippet by hand, validate the full Caddy config and reload. The enforced CSP in this release allows the self-hosted fonts.
+
+### Internal
+
+- One gate command (`pnpm gate`) with a shared build and parallel steps, used by rota and by CI after each merge. PostgreSQL integration tests, a soak test for rooms and signalling, vitest 5, ESLint, coverage and supply-chain guards. (#899, #903, #906, #914, #923)
+- MIT `LICENSE` and a licence check for shipped dependencies. (#908, #911)
+- Refactors without behaviour change: wire contract as a package with a layer-order test, online service split, pause and account cloud state machines, storage upgrade decisions, navigation modules, fewer UI casts. (#912, #913, #915 to #918)
+
+### Known issues
+
+- One online test (`710 a dropped link reconnects`) fails in about one of three runs. It is tracked in #910.
+
+## Stats
+231 commits, 827 files changed, +14099 −2411 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.12.0...v0.13.0
+
 ## v0.12.0 — 2026-11-10
 
 Sixteen new cosmetics, four balls and eight colours, a compact variant bar in the wardrobe, a loading screen and a funny 404, and a security pass over login, rate limits and online play.

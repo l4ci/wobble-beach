@@ -418,7 +418,7 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   { name: 'not-found', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await page.evaluate(() => { location.hash = '#/foo'; }); await expect(page.locator('#m-notfound')).toBeVisible(); await tick(page, 2); } },
-  { name: 'news-overlay', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await click(page, '.news-item[data-news-id="hello-world"]'); await tick(page, 2); } },
+  { name: 'news-overlay', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await click(page, '.news-item[data-news-id="v0-11-0"]'); await click(page, '#m-news-prev'); await tick(page, 2); } },   // the panel lists only the three newest posts; the oldest is reached by stepping back
   {
     name: 'inventory-balls',
     preset: 'playerDonut',
