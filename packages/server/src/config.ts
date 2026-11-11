@@ -70,8 +70,12 @@ export const SIGNAL_IDLE_MS = 5 * 60_000;
 /** TURN REST credentials must remain valid for allocation refresh throughout a match. */
 export const TURN_TTL_SECONDS = 7200;
 
-/** Per-IP budget for `GET /ice`, independent of the signaling and sync limits. */
-export const ICE_REQUESTS_PER_MINUTE_PER_IP = 20;
+/**
+ * Per-IP budget for `GET /ice`, independent of the signaling and sync limits. A player fetches once per connection
+ * attempt (at most 3 quick-match tries per search). Each credential can hold 4 of the 41 relay ports, so a high
+ * budget lets one IP take every port within a minute (#708).
+ */
+export const ICE_REQUESTS_PER_MINUTE_PER_IP = 6;
 export const ICE_RATE_WINDOW = '1 minute';
 
 export interface TurnConfig { urls: readonly string[]; secret: string }
