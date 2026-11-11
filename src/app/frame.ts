@@ -203,6 +203,6 @@ export function createFrame(d: FrameDeps) {
       if (S.replayPlayer) d.renderReplayViewer?.();
       if (!S.replayPlayer) { d.renderGameOver(); d.renderOnlineOverlays(); }
     },
-    draw(alpha = 1): void { if (!S.replayPlayer) d.renderMatchStatus?.(); if (!S.replayPlayer && S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); drawFrame(d.ctx, buildScene(alpha)); },
+    draw(alpha = 1, paint = true): void { if (!S.replayPlayer) d.renderMatchStatus?.(); if (!S.replayPlayer && S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); if (paint) drawFrame(d.ctx, buildScene(alpha)); },
   };
 }
