@@ -15,8 +15,11 @@ const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>404 · Wobble Beach</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/luckiest-guy-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Same files as src/styles/fonts (latin subset); public/fonts holds copies because this page is not bundled. */
+@font-face{font-family:Fredoka;font-weight:500 700;font-display:swap;src:url(/fonts/fredoka-latin.woff2) format("woff2")}
+@font-face{font-family:"Luckiest Guy";font-weight:400;font-display:swap;src:url(/fonts/luckiest-guy-latin.woff2) format("woff2")}
 :root{--ink:#1d2340;--sun:#ffd21f}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);background:linear-gradient(#8fd3ff 0 55%,#f3e6c8 55%)}

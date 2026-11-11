@@ -1,4 +1,3 @@
-import { basename, join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
@@ -77,14 +76,6 @@ for (const [random, en, de] of [
 ] as const) {
   test(`selected menu copy stays stable and translates (${random}) @desktop @mobile`, async ({ page, isMobile }) => {
     if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
-    const fonts = join(import.meta.dirname, 'fonts');
-    await page.route(/^https:\/\/fonts\.googleapis\.com\/css2/, route => route.fulfill({
-      path: join(fonts, 'fonts.css'), contentType: 'text/css', headers: { 'access-control-allow-origin': '*' },
-    }));
-    await page.route('**/__fonts__/*', route => route.fulfill({
-      path: join(fonts, basename(new URL(route.request().url()).pathname)), contentType: 'font/woff2',
-      headers: { 'access-control-allow-origin': '*' },
-    }));
     await page.addInitScript(({ preset, random }) => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
       Math.random = () => random;

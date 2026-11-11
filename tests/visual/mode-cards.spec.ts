@@ -14,7 +14,6 @@ for (const locale of ['de-DE', 'en-US']) {
       await page.addInitScript(preset => {
         for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
       }, PRESETS.player);
-      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => route.abort());
       await page.goto('/dist/index.html');
       await page.click('#m-playbig');
       await finishAnimations(page);

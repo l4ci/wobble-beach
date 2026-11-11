@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { diffPng } from './compare';
 import { PRESETS } from './presets';
@@ -13,8 +13,6 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
   test(`set break readable ${locale} ${width}x${height} @desktop`, async ({ page }, info) => {
     await page.setViewportSize({ width, height }); await page.emulateMedia({ reducedMotion: 'reduce' });
     const errors = collectErrors(page);
-    await page.route(/^https:\/\/fonts\.googleapis\.com\/css2/, r => r.fulfill({ path: join(import.meta.dirname, 'fonts/fonts.css'), contentType: 'text/css', headers: { 'access-control-allow-origin': '*' } }));
-    await page.route('**/__fonts__/*', r => r.fulfill({ path: join(import.meta.dirname, 'fonts', basename(new URL(r.request().url()).pathname)), contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' } }));
     const name = locale === 'de-DE' ? 'WWWWWWWWWWWWWWWWWW' : 'Alexandra Strand V';
     const preset = { ...PRESETS.twoPlayers };
     preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']), lang: locale.startsWith('de') ? 'de' : 'en', setsMode: 3, turbo: true, playerNames: [name, name] });

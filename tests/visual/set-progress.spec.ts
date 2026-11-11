@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { PRESETS } from './presets';
 import { diffPng } from './compare';
@@ -19,8 +19,6 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const errors = collectErrors(page);
-    await page.route(/^https:\/\/fonts\.googleapis\.com\/css2/, r => r.fulfill({ path: join(import.meta.dirname, 'fonts/fonts.css'), contentType: 'text/css', headers: { 'access-control-allow-origin': '*' } }));
-    await page.route('**/__fonts__/*', r => r.fulfill({ path: join(import.meta.dirname, 'fonts', basename(new URL(r.request().url()).pathname)), contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' } }));
     const preset = { ...PRESETS.twoLongNames };
     preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']), lang: locale, setsMode: 3 });
     await page.addInitScript(({ preset }) => {

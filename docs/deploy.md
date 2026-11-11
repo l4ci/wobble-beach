@@ -46,7 +46,7 @@ What the page needs, and what must change before enforcing:
 
 - Scripts: only the bundled module `/assets/*.js`. No inline script, no `eval`. `script-src 'self'` is already enforceable.
 - Styles: `style="..."` attributes in screen templates (about 34 in `src/ui/screens/*.ts`, plus inline SVG fills in `main-menu.ts`). This needs `style-src 'unsafe-inline'`. To drop it, move the attributes into CSS classes or custom properties set through CSSOM.
-- Google Fonts: `index.html` loads `fonts.googleapis.com` (CSS) and `fonts.gstatic.com` (fonts). Self-host the fonts to drop both origins.
+- Fonts are self-hosted (`src/styles/fonts/`, licences next to the files); no Google origin is needed. The CSP can drop `https://fonts.googleapis.com` from `style-src` and `https://fonts.gstatic.com` from `font-src`.
 - Images: ball thumbnails are `canvas.toDataURL()` in `<img src>` (`render/ball-styles.ts`), so `img-src data:`.
 - Network: `connect-src 'self' wss://wobble-beach.gg` covers `/api/*` and the signaling WebSocket. WebRTC STUN/TURN is not governed by CSP.
 - Not governed: the JSON export is a `blob:` download link; credit links are plain navigation.
