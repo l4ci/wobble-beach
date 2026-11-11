@@ -14,7 +14,7 @@ export function fakeDom() {
         toggle: (c: string, on?: boolean) => { if (on ?? !classes.has(c)) classes.add(c); else classes.delete(c); },
         contains: (c: string) => classes.has(c), add: (c: string) => { classes.add(c); }, remove: (c: string) => { classes.delete(c); },
       },
-      setAttribute() {}, removeAttribute() {},
+      setAttribute() {}, removeAttribute() {}, focus() {}, select() {}, disabled: false,
       addEventListener: (event: string, handler: (ev?: unknown) => void) => { listeners.set(event, handler); },
       fire: ((event: string, ev?: unknown) => listeners.get(event)?.(ev)) as Fire,
       querySelector: (selector: string) => selector.startsWith('#') ? get(selector.slice(1)) : null,

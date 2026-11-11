@@ -14,6 +14,7 @@ const port = Number(process.env.PORT ?? 20400);
 const origin = `http://localhost:${port}`;
 const root = resolve(process.env.ACCOUNT_TEST_BUILD ?? 'dist-cloud');
 const mail: string[] = [];
+const codes: string[] = [];
 let server: Server;
 let guestStore: ReturnType<typeof memoryStore>;
 let api: Awaited<ReturnType<typeof buildApp>>;
@@ -23,6 +24,7 @@ const requests: { method: string; path: string }[] = [];
 
 test.beforeEach(async () => {
   mail.length = 0;
+  codes.length = 0;
   requests.length = 0;
   authOffset = 0;
   journalDirectory = await mkdtemp(join(tmpdir(), 'wobble-browser-journal-w2-'));
@@ -35,7 +37,7 @@ test.beforeEach(async () => {
     store: guestStore, hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => randomBytes(32).toString('base64url'),
     auth: { store: memoryAuthStore(), policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 }, now: () => Date.now() + authOffset,
-      mailer: { async sendLogin(_email, link) { mail.push(link); } } },
+      mailer: { async sendLogin(_email, link, _purpose, code) { mail.push(link); codes.push(code ?? ''); } } },
   });
   server = createServer(async (req, res) => {
     try {
@@ -638,3 +640,102 @@ for (const reason of ['expiry', 'logout'] as const) {
     } finally { await context.close(); }
   });
 }
+
+/** A player whose account already holds a profile, in their own browser context. */
+async function seededAccount(browser: import('@playwright/test').Browser, email: string, name: string): Promise<void> {
+  const context = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await context.newPage();
+    await profile(page, name);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(page);
+    await confirmLink(page, await requestLink(page, email));
+    await choose(page, '#account-use-local');
+    await expect(page.locator('#m-profile1')).toContainText(name);
+  } finally { await context.close(); }
+}
+async function loginMail(page: Page, email: string): Promise<{ link: string; code: string }> {
+  const count = mail.length;
+  await page.locator('#ob-login').click();
+  await page.locator('#ob-email').fill(email);
+  await page.locator('#ob-login-send').click();
+  await expect.poll(() => mail.length).toBe(count + 1);
+  return { link: mail[count]!, code: codes[count]! };
+}
+const otherCode = (code: string): string => code === '000000' ? '000001' : '000000';
+
+test('739 onboarding sign-in code loads the account profile without the profile form, only in the requesting browser', async ({ browser }) => {
+  await seededAccount(browser, 'code@example.test', 'Code Origin');
+  const b = await browser.newContext({ locale: 'en-US' }), other = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await b.newPage();
+    await page.goto('/');
+    await expect(page.locator('#m-onboard')).toBeVisible();
+    const { link, code } = await loginMail(page, 'code@example.test');
+    expect(code).toMatch(/^\d{6}$/);
+    expect(link).not.toContain(code);
+    await expect(page.locator('#ob-mail')).toBeVisible();
+    await expect(page.locator('#ob-code')).toHaveAttribute('inputmode', 'numeric');
+    await expect(page.locator('#ob-code')).toHaveAttribute('autocomplete', 'one-time-code');
+    // Another browser holds no binding: the right code is refused there and nothing signs in.
+    const foreign = await other.request.post(origin + '/api/account/login/code', { headers: { Origin: origin }, data: { code } });
+    expect(foreign.status()).toBe(401);
+    expect(await foreign.json()).toEqual({ error: 'expired' });
+    expect((await other.cookies()).some(c => c.name === 'wobble_session')).toBe(false);
+    // A wrong code shows an error and leaves the field usable.
+    await page.locator('#ob-code').fill(otherCode(code));
+    await page.locator('#ob-code-send').click();
+    await expect(page.locator('#ob-login-status')).toContainText('not right');
+    await expect(page.locator('#ob-code')).toBeEnabled();
+    await expect(page.locator('#ob-code')).toBeFocused();
+    // The right code, pasted with a space in the middle, ends onboarding with the account profile.
+    await page.locator('#ob-code').fill(`${code.slice(0, 3)} ${code.slice(3)}`);
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator('#ob-code-send').click()]);
+    await expect(page.locator('#m-profile1')).toContainText('Code Origin');
+    await expect(page.locator('#m-onboard')).toBeHidden();
+    expect((await b.cookies()).find(c => c.name === 'wobble_session')).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/api' });
+    // The link of the same mail no longer works.
+    const replay = await b.request.post(origin + '/api/account/confirm', { headers: { Origin: origin, 'X-Wobble-Confirm': '1' }, data: { token: decodeURIComponent(new URL(link).hash.split('=')[1]!.split('&')[0]!) } });
+    expect(replay.status()).toBe(401);
+  } finally { await b.close(); await other.close(); }
+});
+
+test('739 five wrong codes end the code and ask for a new mail', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    const { code } = await loginMail(page, 'attempts@example.test');
+    for (let i = 1; i <= 5; i++) {
+      await page.locator('#ob-code').fill(otherCode(code));
+      await page.locator('#ob-code-send').click();
+      if (i < 5) await expect(page.locator('#ob-login-status')).toContainText('not right');
+    }
+    await expect(page.locator('#ob-login-status')).toContainText('Request a new mail');
+    await expect(page.locator('#ob-login-form')).toBeVisible();
+    await expect(page.locator('#ob-mail')).toBeHidden();
+    // Even the right code is refused for this request now; the per-request limit and the rate budget both answer 429.
+    const dead = await context.request.post(origin + '/api/account/login/code', { headers: { Origin: origin }, data: { code } });
+    expect(dead.status()).toBe(429);
+  } finally { await context.close(); }
+});
+
+test('739 account tab: the code signs the guest in and shows the save choice', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await context.newPage();
+    await profile(page, 'Tab Guest');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(page);
+    await requestLink(page, 'tab@example.test');
+    await expect(page.locator('#account-code-form')).toBeVisible();
+    await page.locator('#account-code').fill(otherCode(codes[0]!));
+    await page.locator('#account-code-send').click();
+    await expect(page.locator('#account-status')).toContainText('That code is not right');
+    await expect(page.locator('#account-code')).toBeEnabled();
+    await page.locator('#account-code').fill(`${codes[0]!.slice(0, 3)}-${codes[0]!.slice(3)}`);
+    await page.locator('#account-code-send').click();
+    await expect(page.locator('#account-identity')).toContainText('Signed in as tab@example.test');
+    await expect(page.locator('#account-code-form')).toBeHidden();
+  } finally { await context.close(); }
+});

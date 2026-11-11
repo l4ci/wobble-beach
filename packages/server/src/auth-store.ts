@@ -6,7 +6,17 @@ import { AccountSaveError } from './account-save-store';
 import { CloudUnavailableError } from './store';
 import type { MemoryDeletionAuth } from './deletion-store';
 export interface Account { accountId:string; isAdmin:boolean; email:string }
-export interface LoginGrant { hash:string; email:string; accountId:string|null; expiresAt:number; authEpoch?:number; requestHash:string }
+export interface LoginGrant { hash:string; email:string; accountId:string|null; expiresAt:number; authEpoch?:number; requestHash:string;
+ /** Keyed hash of the 6-digit code that completes this grant; absent on a grant that only has a link. */
+ codeHash?:string }
+/** Outcome of charging one guess against the code of the login request with this binding hash. */
+export type CodeAttempt =
+ /** The guess was counted. The caller compares `codeHash` and then redeems `tokenHash`. */
+ | { status:'counted'; tokenHash:string; codeHash:string; attempts:number }
+ /** The request already used all its guesses; nothing was counted. */
+ | { status:'locked' }
+ /** No live grant with a code for this binding: expired, used, or never issued. */
+ | { status:'none' };
 export interface SessionInput { hash:string; csrfHash:string; now:number; requestHash:string; idleMs:number; absoluteMs:number; clock?:()=>number }
 export interface AuthSession extends Account { csrfHash:string }
 export interface AuthStore {
@@ -16,6 +26,8 @@ export interface AuthStore {
  issue(grant:LoginGrant,now:number):Promise<void>;
  accountByEmail(email:string):Promise<Account|null>;
  redeem(hash:string,session:SessionInput,replacedHash?:string):Promise<Account|null>;
+ /** Counts one guess against the login request bound to this browser, atomically, and returns what is needed to check it. */
+ attemptCode(requestHash:string,now:number,maxAttempts:number):Promise<CodeAttempt>;
  /** A live grant exists for this token hash, whatever browser it is bound to; tells a wrong browser from an expired link. */
  hasGrant(hash:string,now:number):Promise<boolean>;
  session(hash:string,now:number,idleMs:number,clock?:()=>number):Promise<AuthSession|null>;
@@ -24,7 +36,7 @@ export interface AuthStore {
  issueDeletion(hash:string,proof:AccountProof,expiresAt:number):Promise<string|null>;
 }
 export function memoryAuthStore():AuthStore {
- const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant & {accountId:string;authEpoch:number}>();const activated=new Set<string>();const createdAt=new Map<string,number>();
+ const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant & {accountId:string;authEpoch:number;codeAttempts:number}>();const activated=new Set<string>();const createdAt=new Map<string,number>();
  const sessions=new Map<string,{accountId:string;csrfHash:string;idleAt:number;absoluteAt:number}>();
  const deletionGrants=new Map<string,{accountId:string;sessionHash:string;epoch:number;expiresAt:number}>();
  const fenced=new Set<string>();let pending:Promise<void>|undefined;
@@ -67,9 +79,17 @@ export function memoryAuthStore():AuthStore {
    if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();
    if(g.accountId&&a?.accountId!==g.accountId)throw new CloudUnavailableError();
    if(!a){a={accountId:randomUUID(),isAdmin:false,email:g.email};accounts.set(g.email,a);epochs.set(a.accountId,0);}
-   grants.set(g.hash,{...g,accountId:a.accountId,authEpoch:epochs.get(a.accountId)??0});
+   grants.set(g.hash,{...g,accountId:a.accountId,authEpoch:epochs.get(a.accountId)??0,codeAttempts:0});
   },
   async hasGrant(hash,now){if(pending)await pending;cleanup(now);return grants.has(hash);},
+  async attemptCode(requestHash,now,maxAttempts){
+   if(pending)await pending;cleanup(now);
+   // Synchronous from lookup to increment: no other call can interleave, so the limit cannot be overrun.
+   const live=[...grants].filter(([,g])=>g.requestHash===requestHash&&g.codeHash!==undefined).sort((a,b)=>b[1].expiresAt-a[1].expiresAt);
+   const entry=live[0];if(!entry)return {status:'none'};
+   const [tokenHash,g]=entry;if(g.codeAttempts>=maxAttempts)return {status:'locked'};
+   g.codeAttempts++;return {status:'counted',tokenHash,codeHash:g.codeHash!,attempts:g.codeAttempts};
+  },
   async redeem(hash,s,replaced){
    if(pending)await pending;if(!s.requestHash)throw new Error('redeem needs a requestHash');const at=s.clock?.()??s.now;cleanup(at);const grant=grants.get(hash);if(!grant||grant.requestHash!==s.requestHash)return null;
    const a=accounts.get(grant.email);if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();

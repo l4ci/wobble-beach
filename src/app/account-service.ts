@@ -1,4 +1,4 @@
-import { ROUTES } from '../../packages/shared/src/protocol';
+import { ROUTES, normalizeLoginCode } from '../../packages/shared/src/protocol';
 import type { AccountSession, AccountView, AccountActions } from '../ui/contracts/account';
 import { requestDeadline } from './request-deadline';
 
@@ -134,6 +134,31 @@ export function createAccountService(d: AccountDeps): AccountService {
     } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; }
     finally { busy = false; d.changed(); }
   }
+  /** The code path of a sign-in: the browser that asked for the mail sends the 6 digits; the server checks them against its binding cookie. */
+  async function submitCode(raw: string): Promise<void> {
+    if (busy || d.origin === null) return;
+    const code = normalizeLoginCode(raw);
+    // Not six digits: no request, the same message as a wrong code.
+    if (code === null) { status = 'wrong-code'; d.changed(); return; }
+    busy = true; d.changed();
+    try {
+      const { res, data } = await requestDeadline(async signal => {
+        const res = await d.fetch(`${d.origin}${ROUTES.accountLoginCode.path}`, {
+          method: ROUTES.accountLoginCode.method, credentials: 'same-origin', cache: 'no-store', signal,
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
+        });
+        return { res, data: await res.json().catch(() => null) as unknown };
+      }, d.timeoutMs ?? 15_000);
+      const error = (data as { error?: unknown } | null)?.error;
+      if (res.ok) { session = sessionOf(data); token = null; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; }
+      else if (res.status === 429) status = error === 'too-many-attempts' ? 'code-locked' : 'rate-limited';
+      else if (res.status === 401) status = error === 'expired' ? 'code-expired' : 'wrong-code';
+      else if (res.status === 400) status = 'wrong-code';
+      else if (res.status === 503) status = 'unavailable';
+      else status = 'error';
+    } catch { status = 'error'; }
+    finally { busy = false; d.changed(); }
+  }
   function launch(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
     if (busy) return Promise.resolve();
     const task = run(kind, email); active = task;
@@ -148,5 +173,5 @@ export function createAccountService(d: AccountDeps): AccountService {
   return { view, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || d.origin === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next, account) {
     if (!next || d.origin === null) return;
     pendingAccount = account || undefined; token = next; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; d.changed();
-  }, refresh: () => active ?? launch('refresh'), requestLink: email => launch('login', email.trim()), confirm: () => launch('confirm'), logout: () => launch('logout') };
+  }, refresh: () => active ?? launch('refresh'), requestLink: email => launch('login', email.trim()), confirm: () => launch('confirm'), submitCode, logout: () => launch('logout') };
 }

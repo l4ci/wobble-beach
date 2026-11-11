@@ -7,7 +7,7 @@ export interface AccountView {
   /** Masked address a received sign-in link names; absent when the link carries none. */
   readonly pendingAccount?: string;
   readonly busy: boolean;
-  readonly status: 'idle' | 'signed-out' | 'sent' | 'error' | 'invalid-link' | 'wrong-browser' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
+  readonly status: 'idle' | 'signed-out' | 'sent' | 'error' | 'invalid-link' | 'wrong-browser' | 'wrong-code' | 'code-locked' | 'code-expired' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
   readonly pendingDeletion?: boolean;
   readonly deletionStatus?: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited' | 'deleted';
 }
@@ -19,6 +19,8 @@ export interface AccountActions {
   refresh(): Promise<void>;
   requestLink(email: string): Promise<void>;
   confirm(): Promise<void>;
+  /** Signs in with the 6-digit code from the mail, in the browser that asked for the link. Spaces and dashes between digits are fine. */
+  submitCode(code: string): Promise<void>;
   logout(): Promise<void>;
 }
 export interface AccountSaveCandidate { readonly source: 'local' | 'device' | 'account'; readonly localId?: string; readonly collection: readonly { key: string; body: unknown; updatedAt: number }[] }

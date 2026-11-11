@@ -52,7 +52,9 @@ export function createIdentity(d: IdentityDeps): Identity {
     },
   });
   const add = <T>(set: Set<T>, fn: T): (() => void) => { set.add(fn); return () => { set.delete(fn); }; };
-  return { ...service, subscribe: fn => add(reactions, fn), onChange: fn => add(views, fn), settled: () => settled };
+  // A code sign-in resolves once the cloud has reacted to the new identity, so a caller can read the save state right after.
+  const submitCode = async (code: string): Promise<void> => { await service.submitCode(code); await settled; };
+  return { ...service, submitCode, subscribe: fn => add(reactions, fn), onChange: fn => add(views, fn), settled: () => settled };
 }
 
 /** The consumers of identity changes. Views run on every account-view change; replays, then cloud, on a real identity change. */

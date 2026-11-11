@@ -7,14 +7,15 @@ import { loadAuthPolicy } from '../src/auth-config';
 import { AuthBudgets } from '../src/routes/accounts';
 const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
-async function fixture(overrides: Record<string,string> = {}) {
-  let time=1000; const mails: {email:string;token:string}[]=[]; const store=memoryStore(); const authStore=memoryAuthStore();
-  const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('base64url'),auth:{store:authStore,policy:loadAuthPolicy(overrides),now:()=>time,mailer:{async sendLogin(email,link){ mails.push({email,token:decodeURIComponent(link.split('=')[1].split('&')[0])}); }}}});
+async function fixture(overrides: Record<string,string> = {}, newCode?: () => string) {
+  let time=1000; const mails: {email:string;token:string;code?:string;link:string}[]=[]; const store=memoryStore(); const authStore=memoryAuthStore();
+  const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('base64url'),auth:{store:authStore,policy:loadAuthPolicy(overrides),now:()=>time,newCode,mailer:{async sendLogin(email,link,_purpose,code){ mails.push({email,link,code,token:decodeURIComponent(link.split('=')[1].split('&')[0])}); }}}});
   let requested=''; // this browser's login-request cookie, as a cookie jar would hold it
   const request=async(cookie=requested)=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(cookie?{cookie}:{})},payload:{email:'Player@Example.com'}});const set=r.headers['set-cookie'];if(set)requested=String(set).split(';')[0];return r;};
   const confirm=(token=mails.at(-1)!.token,cookie?:string,bound=requested)=>app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[bound,cookie].filter(Boolean).join('; ')},payload:{token,isAdmin:true}});
   const login=async(cookie?:string)=>{await request();const r=await confirm(undefined,cookie);return {response:r,cookie:String(r.headers['set-cookie']).split(';')[0],...r.json<{accountId:string;isAdmin:boolean;csrfToken:string}>()};};
-  return {app,store,authStore,mails,request,confirm,login,advance:(n:number)=>{time+=n;}};
+  const submitCode=(code:unknown,bound=requested,headers:Record<string,string>={})=>app.inject({method:'POST',url:'/account/login/code',headers:{origin,...(bound?{cookie:bound}:{}),...headers},payload:{code}});
+  return {app,store,authStore,mails,request,confirm,login,submitCode,cookie:()=>requested,advance:(n:number)=>{time+=n;}};
 }
 describe('223 email login and server role',()=>{
   it('exposes explicit email login while guests remain playable without SMTP',async()=>{
@@ -211,5 +212,95 @@ describe('728 login mail caps',()=>{
   it('has defaults and rejects bad values',()=>{
     const p=loadAuthPolicy({});expect([p.mailPerIpPerHour,p.mailPerIpPerDay]).toEqual([30,100]);expect([p.mailPerAddressPerHour,p.mailPerAddressPerDay,p.mailGlobalPerHour,p.mailGlobalPerDay]).toEqual([10,20,500,2000]);
     expect(()=>loadAuthPolicy({AUTH_MAIL_GLOBAL_PER_DAY:'0'})).toThrow(/AUTH_MAIL_GLOBAL_PER_DAY/);
+  });
+});
+
+describe('sign-in code next to the link',()=>{
+  const wrongOf=(code:string)=>code==='000000'?'000001':'000000';
+  it('mails the code beside the link and never puts the binding or a hash of the code in the mail',async()=>{
+    const f=await fixture();const r=await f.request();const secret=String(r.headers['set-cookie']).split(';')[0].split('=')[1];
+    const mail=f.mails[0];expect(mail.code).toMatch(/^\d{6}$/);expect(mail.link).not.toContain(secret);expect(mail.link).not.toContain(mail.code!);
+    expect(JSON.stringify(mail)).not.toContain(hash('login-code:'+secret+':'+mail.code));await f.app.close();
+  });
+  it('stores only a hash of the code, in the same grant as the link token',async()=>{
+    const f=await fixture({},()=>'123456');const issued:{hash:string;codeHash?:string;requestHash:string}[]=[];const issue=f.authStore.issue.bind(f.authStore);f.authStore.issue=async(g,now)=>{issued.push(g);return issue(g,now);};
+    await f.request();expect(issued).toHaveLength(1);expect(issued[0].codeHash).toMatch(/^[0-9a-f]{64}$/);expect(JSON.stringify(issued[0])).not.toContain('123456');
+    expect(issued[0].codeHash).not.toBe(hash('123456'));await f.app.close();
+  });
+  it('signs in with the correct code and gives the same result as the link',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'10'});await f.request();const viaCode=await f.submitCode(f.mails[0].code);
+    expect(viaCode.statusCode).toBe(200);const body=viaCode.json<{accountId:string;isAdmin:boolean;email:string;csrfToken:string}>();
+    expect(body).toMatchObject({isAdmin:false,email:'player@example.com'});expect(Object.keys(body).sort()).toEqual(['accountId','csrfToken','email','isAdmin']);
+    const cookies=[viaCode.headers['set-cookie']].flat().map(String);expect(cookies[0]).toMatch(/^wobble_session=[^;]+; Path=\/api; HttpOnly; Secure; SameSite=Strict/);expect(cookies[1]).toMatch(/^__Secure-wobble_login=;.*Max-Age=0/);
+    const me=await f.app.inject({url:'/account',headers:{cookie:cookies[0].split(';')[0]}});expect(me.statusCode).toBe(200);expect(me.json().accountId).toBe(body.accountId);expect(me.json().csrfToken).toBe(body.csrfToken);
+    await f.request();const viaLink=await f.confirm();expect(viaLink.statusCode).toBe(200);expect(viaLink.json().accountId).toBe(body.accountId);
+    expect(Object.keys(viaLink.json()).sort()).toEqual(Object.keys(body).sort());await f.app.close();
+  });
+  it('keeps leading zeros',async()=>{
+    const f=await fixture({},()=>'000042');await f.request();expect(f.mails[0].code).toBe('000042');
+    expect((await f.submitCode('000042')).statusCode).toBe(200);await f.app.close();
+  });
+  it('rejects a wrong code, leaves the request usable and still accepts the right code',async()=>{
+    const f=await fixture();await f.request();const code=f.mails[0].code!;
+    const bad=await f.submitCode(wrongOf(code));expect(bad.statusCode).toBe(401);expect(bad.json()).toEqual({error:'wrong-code'});expect(bad.headers['set-cookie']).toBeUndefined();
+    expect((await f.submitCode(code)).statusCode).toBe(200);await f.app.close();
+  });
+  it('limits wrong guesses per login request and then refuses even the right code',async()=>{
+    const f=await fixture({AUTH_CONFIRM_PER_TOKEN:'100',AUTH_CONFIRM_PER_IP:'100'});await f.request();const code=f.mails[0].code!;
+    for(let i=1;i<=4;i++){const r=await f.submitCode(wrongOf(code));expect(r.statusCode).toBe(401);expect(r.json()).toEqual({error:'wrong-code'});}
+    const fifth=await f.submitCode(wrongOf(code));expect(fifth.statusCode).toBe(429);expect(fifth.json()).toEqual({error:'too-many-attempts'});
+    const right=await f.submitCode(code);expect(right.statusCode).toBe(429);expect(right.json()).toEqual({error:'too-many-attempts'});expect(right.headers['set-cookie']).toBeUndefined();
+    // A new mail is a new request with its own count.
+    await f.request();expect((await f.submitCode(f.mails[1].code)).statusCode).toBe(200);await f.app.close();
+  });
+  it('counts the attempt limit from the policy',async()=>{
+    expect(loadAuthPolicy({}).loginCodeAttempts).toBe(5);expect(loadAuthPolicy({AUTH_LOGIN_CODE_ATTEMPTS:'2'}).loginCodeAttempts).toBe(2);expect(()=>loadAuthPolicy({AUTH_LOGIN_CODE_ATTEMPTS:'0'})).toThrow();
+    const f=await fixture({AUTH_LOGIN_CODE_ATTEMPTS:'2'});await f.request();const code=f.mails[0].code!;
+    expect((await f.submitCode(wrongOf(code))).statusCode).toBe(401);expect((await f.submitCode(wrongOf(code))).statusCode).toBe(429);expect((await f.submitCode(code)).statusCode).toBe(429);await f.app.close();
+  });
+  it('expires the code together with the link',async()=>{
+    const f=await fixture();await f.request();const code=f.mails[0].code!;f.advance(15*60*1000);
+    const late=await f.submitCode(code);expect(late.statusCode).toBe(401);expect(late.json()).toEqual({error:'expired'});
+    expect((await f.confirm()).statusCode).toBe(401);await f.app.close();
+  });
+  it('ends the link when the code was used and the code when the link was used',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'10'});await f.request();const [usedCode,token]=[f.mails[0].code!,f.mails[0].token];
+    expect((await f.submitCode(usedCode)).statusCode).toBe(200);
+    const link=await f.confirm(token);expect(link.statusCode).toBe(401);expect(link.json()).toEqual({error:'invalid-link'});
+    expect((await f.submitCode(usedCode)).json()).toEqual({error:'expired'});
+    // The other way round: the link first, then the code of the same request.
+    await f.request();expect((await f.confirm(f.mails[1].token)).statusCode).toBe(200);
+    const after=await f.submitCode(f.mails[1].code);expect(after.statusCode).toBe(401);expect(after.json()).toEqual({error:'expired'});await f.app.close();
+  });
+  it('rejects the code in any browser without the request binding, and does not count those tries',async()=>{
+    const f=await fixture();await f.request();const code=f.mails[0].code!;
+    const none=await f.submitCode(code,'');expect(none.statusCode).toBe(401);expect(none.json()).toEqual({error:'expired'});
+    const other=await f.submitCode(code,'__Secure-wobble_login=other-browser');expect(other.statusCode).toBe(401);expect(other.json()).toEqual({error:'expired'});
+    expect(other.headers['set-cookie']).toBeUndefined();
+    // The owner still has every guess left and the right code works.
+    expect((await f.submitCode(code)).statusCode).toBe(200);await f.app.close();
+  });
+  it('rejects a code that is not exactly six digits without counting a guess',async()=>{
+    const f=await fixture({AUTH_LOGIN_CODE_ATTEMPTS:'1'});await f.request();const code=f.mails[0].code!;
+    for(const bad of ['12345','1234567','12 456','abcdef',123456,null,undefined,['123456']]){const r=await f.submitCode(bad);expect(r.statusCode).toBe(400);expect(r.json()).toEqual({error:'code'});}
+    expect((await f.submitCode(code)).statusCode).toBe(200);await f.app.close();
+  });
+  it('checks the origin and applies the confirm budgets',async()=>{
+    const f=await fixture();await f.request();const code=f.mails[0].code!;
+    expect((await f.submitCode(code,undefined,{origin:'https://evil.example'})).statusCode).toBe(403);
+    const g=await fixture({AUTH_LOGIN_CODE_ATTEMPTS:'20'});await g.request();
+    const codes=[];for(let i=0;i<6;i++)codes.push((await g.submitCode(wrongOf(g.mails[0].code!))).statusCode);
+    expect(codes).toEqual([401,401,401,401,401,429]);
+    const limited=await g.submitCode(wrongOf(g.mails[0].code!));expect(limited.json()).toEqual({error:'rate-limit'});expect(limited.headers['retry-after']).toBe('60');
+    await f.app.close();await g.app.close();
+  });
+  it('answers 503 without an account backend',async()=>{
+    const app=await buildApp({store:memoryStore(),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex')});
+    expect((await app.inject({method:'POST',url:'/account/login/code',headers:{origin,cookie:'__Secure-wobble_login=x'},payload:{code:'123456'}})).statusCode).toBe(503);await app.close();
+  });
+  it('replaces an existing session when the code signs in again, like the link',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'10'});const first=await f.login();await f.request();
+    const r=await f.app.inject({method:'POST',url:'/account/login/code',headers:{origin,cookie:[f.cookie(),first.cookie].join('; ')},payload:{code:f.mails.at(-1)!.code}});
+    expect(r.statusCode).toBe(200);expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).statusCode).toBe(401);await f.app.close();
   });
 });

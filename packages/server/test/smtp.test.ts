@@ -49,6 +49,15 @@ describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
       expect(messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=')).toContain('https://wobble-beach.gg/#account-token=secret-w2');
     }finally{mailer.close();}
   });
+  it('puts the sign-in code next to the link in both languages, and never in a deletion mail',async()=>{
+    const mailer=smtpMailer(config);try{
+      await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-token=secret-w2','login','048213');
+      const login=messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=');
+      expect(login).toContain('/#account-token=secret-w2');expect(login).toContain('048213');expect(login).toContain('Oder gib diesen Code');expect(login).toContain('Or enter this code');
+      await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete','048213');
+      expect(messages[1]).not.toContain('048213');
+    }finally{mailer.close();}
+  });
   it('sends purpose-specific deletion confirmation mail without implying that opening the link deletes data',async()=>{
     const mailer=smtpMailer(config);try{await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete');
       const text=messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=');

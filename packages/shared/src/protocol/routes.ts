@@ -22,6 +22,8 @@ export const ROUTES = {
   accountSession: { method: 'GET', path: '/account', res: isSessionReply },
   accountLogin: { method: 'POST', path: '/account/login', res: isSentReply },
   accountConfirm: { method: 'POST', path: '/account/confirm', res: isSessionReply },
+  /** Completes a login with the 6-digit code from the mail, in the browser that requested it. */
+  accountLoginCode: { method: 'POST', path: '/account/login/code', res: isSessionReply },
   accountLogout: { method: 'POST', path: '/account/logout' },
   accountDeleteLink: { method: 'POST', path: '/account/delete-link', res: isSentReply },
   accountDelete: { method: 'POST', path: '/account/delete' },

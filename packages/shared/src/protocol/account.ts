@@ -27,5 +27,14 @@ export const isAccountSnapshotsReply = (v: unknown): v is AccountSnapshotsReply 
 export interface SessionReply { accountId: string; isAdmin: boolean; email?: unknown; csrfToken: string }
 export const isSessionReply = (v: unknown): v is SessionReply =>
   obj(v) && typeof v.accountId === 'string' && v.accountId !== '' && typeof v.isAdmin === 'boolean' && typeof v.csrfToken === 'string' && v.csrfToken !== '';
+/** Digits in the sign-in code that the login mail carries next to the link. */
+export const LOGIN_CODE_LENGTH = 6;
+/** Exactly the digits the server issues. */
+export const isLoginCode = (v: unknown): v is string => typeof v === 'string' && v.length === LOGIN_CODE_LENGTH && /^[0-9]+$/.test(v);
+/** A pasted or typed code as the digits it holds: spaces, dashes and line breaks between digits are dropped. `null` when it is not a whole code. */
+export function normalizeLoginCode(raw: string): string | null {
+  const digits = raw.replace(/[\s\-\u2010-\u2015\u2212]/g, '');
+  return isLoginCode(digits) ? digits : null;
+}
 /** `POST /account/login` and `/account/delete-link` (202). */
 export const isSentReply = (v: unknown): v is { status: 'sent' } => obj(v) && v.status === 'sent';

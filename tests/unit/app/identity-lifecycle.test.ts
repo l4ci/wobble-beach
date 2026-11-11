@@ -372,4 +372,14 @@ describe('account identity at boot with a linked account on disk', () => {
     expect(await c.cloud.repo.loadProfiles()).toEqual(guest);
     expect(await c.guest.loadProfiles()).toEqual(guest);
   });
+  it('a code sign-in resolves only after the cloud reacted to the new identity', async () => {
+    const r = await rig();
+    await r.service.requestLink('player@example.com');
+    r.take();
+    await r.service.submitCode('123 456');
+    const events = r.take();
+    expect(events).toContain('POST /account/login/code');
+    expect(events).toContain(`cloud:connect:${r.service.view.session!.accountId}`);
+    expect(r.c.cloud.view.status).not.toBe('signed-out');
+  });
 });

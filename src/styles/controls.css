@@ -72,6 +72,10 @@
   .prow{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
   .prow input{flex:1 1 120px;max-width:260px;min-width:100px}
   .prow .x{width:34px;height:34px;padding:0}
+  /* Sign-in code field (account tab and onboarding): digits with room between them */
+  .lc-form[hidden]{display:none}
+  .lc-form small{display:block;margin:0 0 6px}
+  .prow .lc-input{letter-spacing:.2em;font-variant-numeric:tabular-nums;max-width:11em}
   /* Konto tab: one status line (tone dot, text, one action) and the backup sub-view */
   .kstatus{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:10px 14px;margin:12px 0;font-weight:600}
   .kstatus .kdot{width:12px;height:12px;flex:none;border-radius:50%;border:2px solid var(--ink);background:#c7cbd6}

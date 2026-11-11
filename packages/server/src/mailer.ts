@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
-export interface Mailer { sendLogin(email: string, link: string, purpose?: 'login' | 'delete'): Promise<void> }
+/** `code` is the 6-digit sign-in code that goes next to the link; deletion mails never carry one. */
+export interface Mailer { sendLogin(email: string, link: string, purpose?: 'login' | 'delete', code?: string): Promise<void> }
 export interface SmtpConfig { host: string; port: number; secure: boolean; user: string; pass: string; from: string; /** Optional trusted CA for private SMTP infrastructure; never disables verification. */ ca?: string }
 export function loadSmtpConfig(env: Readonly<Record<string, string | undefined>>): SmtpConfig | undefined {
   if (!env.SMTP_HOST) return undefined;
@@ -17,9 +18,9 @@ export function smtpMailer(config: SmtpConfig): Mailer & { verify(): Promise<voi
     connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000, logger: false, debug: false });
   return {
     async verify() { await transport.verify(); },
-    async sendLogin(email, link, purpose = 'login') {
+    async sendLogin(email, link, purpose = 'login', code) {
       const info = await transport.sendMail({ from: config.from, to: email, subject: purpose==='delete'?'Wobble Beach – Konto löschen / Delete account':'Wobble Beach – Anmeldung / Sign in',
-        text: purpose==='delete' ? `Konto-Löschung bestätigen / Confirm account deletion:\n${link}\n\nDer Link öffnet nur die Bestätigung. Erst die ausdrückliche Bestätigung löscht dein Konto und verknüpfte Anwendungs-Cloud-Sicherungen. Lokale Kopien bleiben. / Opening the link does not delete anything. Explicit confirmation deletes your account and linked application cloud saves. Local copies remain.\n\nNicht angefordert? Ignoriere diese Nachricht. / Ignore if not requested.` : `Bestätige deine Anmeldung / Confirm your sign-in:\n${link}\n\nWenn du dies nicht angefordert hast, ignoriere diese Nachricht. / Ignore this message if you did not request it.` });
+        text: purpose==='delete' ? `Konto-Löschung bestätigen / Confirm account deletion:\n${link}\n\nDer Link öffnet nur die Bestätigung. Erst die ausdrückliche Bestätigung löscht dein Konto und verknüpfte Anwendungs-Cloud-Sicherungen. Lokale Kopien bleiben. / Opening the link does not delete anything. Explicit confirmation deletes your account and linked application cloud saves. Local copies remain.\n\nNicht angefordert? Ignoriere diese Nachricht. / Ignore if not requested.` : `Bestätige deine Anmeldung / Confirm your sign-in:\n${link}\n${code ? `\nOder gib diesen Code im Browser ein, in dem du die Anmeldung angefordert hast / Or enter this code in the browser where you requested the sign-in:\n${code}\n` : ''}\nWenn du dies nicht angefordert hast, ignoriere diese Nachricht. / Ignore this message if you did not request it.` });
       if (info.rejected?.length || !info.accepted?.length) throw new Error('SMTP recipient rejected');
     },
     close() { transport.close(); },

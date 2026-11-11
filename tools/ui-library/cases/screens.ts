@@ -176,6 +176,16 @@ const tournamentCases: LibraryCase[] = [{
 }];
 
 // ---------------------------------------------------------------- Onboarding
+/** Sends the sign-in mail from the login view, then submits a code in the check-your-mail state. */
+async function enterOnboardingCode(code: string): Promise<void> {
+  showOnboardingView('login');
+  (document.getElementById('ob-email') as HTMLInputElement).value = 'a@b.test';
+  (document.getElementById('ob-login-form') as HTMLFormElement).requestSubmit();
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+  (document.getElementById('ob-code') as HTMLInputElement).value = code;
+  (document.getElementById('ob-code-form') as HTMLFormElement).requestSubmit();
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+}
 /** Moves the onboarding card to one of its views by clicking through its own buttons, from whichever view is open. */
 function showOnboardingView(view: 'start' | 'profile' | 'login'): void {
   const click = (id: string): void => (document.getElementById(id) as HTMLButtonElement).click();
@@ -188,8 +198,8 @@ const onboardingCase: LibraryCase = {
   id: 'onboarding', title: 'Onboarding · start, login, draft, random name, tilt permission', group: 'Screens',
   description: `First-run card on a tilt-capable touch device: the start screen with the logo and two choices, the email login with its check-your-mail state, and the profile draft. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
   sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }],
-  owners: ['m-onboard'], states: ['start', 'login', 'mail-sent', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
-  obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised.'],
+  owners: ['m-onboard'], states: ['start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
+  obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised.', 'The code check is a fixture port: 111111 answers wrong, 222222 answers expired. The real server check, the binding cookie and the profile load after a good code are not exercised.'],
   capabilities: 'Fixture: coarse pointer + tilt. The permission result is a controlled promise, not a sensor.',
   expectations: [
     { state: 'start', selector: '#ob-start #ob-new.primary', act: () => showOnboardingView('start'), also: '#ob-start #ob-login' },
@@ -199,7 +209,9 @@ const onboardingCase: LibraryCase = {
       (document.getElementById('ob-email') as HTMLInputElement).value = 'a@b.test';
       (document.getElementById('ob-login-form') as HTMLFormElement).requestSubmit();
       await new Promise<void>(resolve => setTimeout(resolve, 0));
-    }, also: '#ob-login-back' },
+    }, also: '#ob-code' },
+    { state: 'code-wrong', selector: '#ob-mail:not([hidden]) #ob-code:not(:disabled)', act: async () => { await enterOnboardingCode('111111'); }, also: '#ob-login-status' },
+    { state: 'code-expired', selector: '#ob-login-form:not([hidden]) #ob-login-send', act: async () => { await enterOnboardingCode('222222'); }, also: '#ob-login-status' },
     { state: 'default', selector: '#m-onboard #ob-go.primary', act: () => showOnboardingView('profile') },
     { state: 'editing-draft', selector: '#ob-name', value: 'Ada', act: () => { showOnboardingView('profile'); const input = document.getElementById('ob-name') as HTMLInputElement; input.value = 'Ada'; input.dispatchEvent(new Event('input', { bubbles: true })); } },
     { state: 'tilt-pending', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { showOnboardingView('profile'); (document.querySelector('#ob-dev button:last-child') as HTMLButtonElement).click(); } },
@@ -212,6 +224,8 @@ const onboardingCase: LibraryCase = {
     // The fixture port reports the mail as sent, the status the service sets after a 202.
     const account = model.ctx.account!, requested = account.actions.requestLink;
     account.actions.requestLink = async email => { await requested(email); (account.view as { status: string }).status = 'sent'; };
+    const submitted = account.actions.submitCode;
+    account.actions.submitCode = async code => { await submitted(code); (account.view as { status: string }).status = code === '222222' ? 'code-expired' : 'wrong-code'; };
     const onboarding = mountOnboarding(cardRoot(), model.ctx);
     model.ctx.router.register(onboarding.def, onboarding.el);
     model.ctx.router.show('m-onboard');

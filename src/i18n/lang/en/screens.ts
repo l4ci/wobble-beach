@@ -88,7 +88,8 @@ export const enScreens = {
   'screens.onboard.loginTitle': 'Log in with your email',
   'screens.onboard.loginText': 'We send you a sign-in link. Your profile and progress load from your account.',
   'screens.onboard.mailTitle': 'Check your mail',
-  'screens.onboard.mailText': 'We sent a sign-in link to {email}. Open it to continue.',
+  'screens.onboard.mailText': 'We sent a sign-in link and a 6-digit code to {email}. Open the link, or enter the code here.',
+  'screens.onboard.signedIn': 'Signed in. Loading your profile.',
 
   // ----- settings -----
   'screens.settings.tiltSensitivity': 'Tilt sensitivity',

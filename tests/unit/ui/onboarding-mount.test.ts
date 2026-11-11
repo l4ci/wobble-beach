@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountOnboarding, type OnboardingPorts } from '../../../src/ui/screens/onboarding';
 import { fakeDom } from './fake-dom';
+import { t } from '../../../src/i18n';
+import type { AccountSaveCandidate, AccountSaveView, AccountView } from '../../../src/ui/contracts/account';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips: () => {} }));
@@ -81,7 +83,7 @@ describe('onboarding mount', () => {
       expect(flags()).toEqual({ start: false, profile: true, login: true });
     });
     it('shows the check-your-mail state after a sent link, with the typed address and Back', async () => {
-      const account = { view: { status: 'idle' as 'idle' | 'sent' | 'error' }, actions: { requestLink: vi.fn(async () => { account.view.status = 'sent'; }) } };
+      const account = { view: { status: 'idle' as 'idle' | 'sent' | 'error', session: null }, actions: { requestLink: vi.fn(async () => { account.view.status = 'sent'; }), submitCode: vi.fn(async () => {}) } };
       const { d } = mounted(account);
       d.get('ob-login').fire('click');
       email(d, '  me@example.com ');
@@ -95,7 +97,7 @@ describe('onboarding mount', () => {
       expect(d.get('ob-mail').hidden).toBe(true);
     });
     it('does not send an invalid address', () => {
-      const account = { view: { status: 'idle' as const }, actions: { requestLink: vi.fn(async () => {}) } };
+      const account = { view: { status: 'idle' as const, session: null }, actions: { requestLink: vi.fn(async () => {}), submitCode: vi.fn(async () => {}) } };
       const { d } = mounted(account);
       d.get('ob-login').fire('click');
       email(d, 'nope', false);
@@ -103,7 +105,7 @@ describe('onboarding mount', () => {
       expect(account.actions.requestLink).not.toHaveBeenCalled();
     });
     it('keeps the form and names the problem when the link was not sent', async () => {
-      const account = { view: { status: 'rate-limited' as const }, actions: { requestLink: vi.fn(async () => {}) } };
+      const account = { view: { status: 'rate-limited' as const, session: null }, actions: { requestLink: vi.fn(async () => {}), submitCode: vi.fn(async () => {}) } };
       const { d } = mounted(account);
       d.get('ob-new').fire('click'); // the double starts with every node visible; this runs the reset a real mount gets from its markup
       d.get('ob-login').fire('click');
@@ -112,6 +114,90 @@ describe('onboarding mount', () => {
       await vi.waitFor(() => expect(d.get('ob-login-status').textContent).not.toBe(''));
       expect(d.get('ob-login-form').hidden).toBe(false);
       expect(d.get('ob-mail').hidden).toBe(true);
+    });
+    describe('sign-in code', () => {
+      type Status = AccountView['status'];
+      const profileDoc = (name = 'Ann') => ({ key: 'profile:1', body: { name }, updatedAt: 1 });
+      function sentLogin(opts: { code?: Status; session?: boolean; saves?: { status: AccountSaveView['status']; candidates?: AccountSaveCandidate[]; after?: AccountSaveView['status'] } } = {}) {
+        const view = { status: 'idle' as Status, session: null as AccountView['session'] };
+        const saves = opts.saves && { view: { status: opts.saves.status, candidates: opts.saves.candidates ?? [] } as { status: AccountSaveView['status']; candidates: AccountSaveCandidate[] },
+          actions: { newDevice: vi.fn(async () => { saves!.view.status = 'choose'; }), select: vi.fn(async () => { saves!.view.status = opts.saves!.after ?? 'ready'; }) } };
+        const account = { view, saves, open: vi.fn(),
+          actions: { requestLink: vi.fn(async () => { view.status = 'sent'; }),
+            submitCode: vi.fn(async () => { view.status = opts.code ?? 'idle'; if (opts.session) view.session = { accountId: 'a', isAdmin: false, csrfToken: 'c' }; }) } };
+        const m = mounted(account as unknown as OnboardingPorts['account']);
+        m.d.get('ob-login').fire('click'); email(m.d, 'me@example.com'); submit(m.d);
+        return { ...m, account, view, saves };
+      }
+      const enter = (d: ReturnType<typeof fakeDom>, value: string) => { d.get('ob-code').value = value; d.get('ob-code-form').fire('submit', { preventDefault() {} }); };
+      it('shows the code field next to the mail text', async () => {
+        const { d } = sentLogin();
+        await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+        expect(d.get('ob-code-form').hidden).toBe(false);
+        expect(d.get('ob-mail-text').textContent).toContain('me@example.com');
+      });
+      it('sends the typed digits as they are and does not send an empty field', async () => {
+        const { d, account } = sentLogin({ code: 'wrong-code' });
+        await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+        enter(d, '  ');
+        expect(account.actions.submitCode).not.toHaveBeenCalled();
+        enter(d, '123-456');
+        expect(account.actions.submitCode).toHaveBeenCalledWith('123-456');
+      });
+      it('names a wrong code and leaves the field usable and selected', async () => {
+        const { d } = sentLogin({ code: 'wrong-code' });
+        await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+        const field = d.get('ob-code'); const select = vi.spyOn(field, 'select');
+        enter(d, '000000');
+        await vi.waitFor(() => expect(d.get('ob-login-status').textContent).toContain(t('account.status.wrong-code')));
+        expect(d.get('ob-mail').hidden).toBe(false);
+        expect(field.disabled).toBe(false);
+        expect(select).toHaveBeenCalled();
+      });
+      it.each(['code-locked', 'code-expired'] as const)('says to request a new mail after %s and returns to the e-mail form', async status => {
+        const { d } = sentLogin({ code: status });
+        await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+        enter(d, '000000');
+        await vi.waitFor(() => expect(d.get('ob-login-form').hidden).toBe(false));
+        expect(d.get('ob-mail').hidden).toBe(true);
+        expect(d.get('ob-login-status').textContent).toContain(t(`account.status.${status}.hint`));
+      });
+      it('names a rate limit and an unavailable service', async () => {
+        for (const status of ['rate-limited', 'unavailable'] as const) {
+          const { d } = sentLogin({ code: status });
+          await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+          enter(d, '000000');
+          await vi.waitFor(() => expect(d.get('ob-login-status').textContent).toContain(t(`account.status.${status}`)));
+          expect(d.get('ob-mail').hidden).toBe(false);
+        }
+      });
+      it('loads the account profile after a good code without showing the profile form', async () => {
+        const account = [{ source: 'account' as const, collection: [profileDoc()] }], local = [{ source: 'local' as const, collection: [] }, { source: 'device' as const, collection: [] }];
+        const { d, saves, account: a, flags } = sentLogin({ session: true, saves: { status: 'device-bound', candidates: [...local, ...account] } });
+        await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+        enter(d, '123456');
+        await vi.waitFor(() => expect(saves!.actions.select).toHaveBeenCalledWith('account'));
+        expect(saves!.actions.newDevice).toHaveBeenCalledOnce();
+        expect(a.open).not.toHaveBeenCalled();
+        expect(flags().profile).toBe(true);
+      });
+      it('opens the account tab when no saved profile is clear to pick', async () => {
+        for (const candidates of [[{ source: 'local' as const, collection: [] }, { source: 'account' as const, collection: [] }],
+          [{ source: 'local' as const, collection: [profileDoc('Local')] }, { source: 'account' as const, collection: [profileDoc()] }]]) {
+          const { d, saves, account: a } = sentLogin({ session: true, saves: { status: 'choose', candidates } });
+          await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+          enter(d, '123456');
+          await vi.waitFor(() => expect(a.open).toHaveBeenCalledOnce());
+          expect(saves!.actions.select).not.toHaveBeenCalled();
+        }
+      });
+      it('falls back to the account tab when selecting the account save fails', async () => {
+        const candidates = [{ source: 'local' as const, collection: [] }, { source: 'account' as const, collection: [profileDoc()] }];
+        const { d, account: a } = sentLogin({ session: true, saves: { status: 'choose', candidates, after: 'error' } });
+        await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+        enter(d, '123456');
+        await vi.waitFor(() => expect(a.open).toHaveBeenCalledOnce());
+      });
     });
     it('creating the profile returns the card to the start view for the next visit', () => {
       const { d, screen, flags } = mounted();

@@ -116,7 +116,7 @@ function account4(): Obligation[] {
     ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'room-expired', 'queue-full', 'nobody', 'other'], 'connection failure', 'online-status-failures'),
     ...same(OV, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
     ...same(OV, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
-    ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
+    ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
     ...same(XA, 'AccountView.deletionStatus', ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'], 'deletion status', 'account-deletion-status'),
     ...same(XA, 'AccountSaveCandidate.source', ['local', 'device', 'account'], 'save source', 'account-save-choose'),
     ...same(XA, 'AccountSaveView.status', ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
@@ -191,12 +191,14 @@ export const obligations: readonly Obligation[] = [
   at(`${U}tournament-setup.ts`, 'control:create:button@renderTourSetup', 'player row button', ['populated'], ['tournament-setup']),
 
   // --- Onboarding ---
-  at(`${U}onboarding.ts`, 'screen:m-onboard', 'onboarding screen', ['start', 'login', 'mail-sent', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'screen:m-onboard', 'onboarding screen', ['start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:button#ob-new', 'new-profile choice', ['start'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:button#ob-login', 'login choice', ['start'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:input#ob-email', 'login email field', ['login'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:button#ob-login-send', 'send-link button', ['login'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:button#ob-login-back', 'login back button', ['login', 'mail-sent'], ['onboarding']),
+  at(`${C}login-code.ts`, 'control:input.lc-input', 'sign-in code field', ['mail-sent', 'code-field', 'code-wrong', 'code-busy'], ['onboarding', 'account-code']),
+  at(`${C}login-code.ts`, 'control:button~account.code.send', 'sign-in code button', ['mail-sent', 'code-field', 'code-busy'], ['onboarding', 'account-code']),
   at(`${U}onboarding.ts`, 'control:input#ob-name', 'name field', ['default', 'editing-draft'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:button#ob-rnd', 'random-name button', ['editing-draft'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:select#ob-country', 'country select', ['default'], ['onboarding']),
@@ -343,7 +345,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
   kase('setup-paused', 'paused-resume'),
   kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow'),
-  kase('onboarding', 'start', 'login', 'mail-sent', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
+  kase('onboarding', 'start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
   // profile, credits, wardrobe, shop
     kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'stats-button'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
   kase('profile-purist', 'no-level-head', 'stats-button-without-achievements'),
@@ -360,7 +362,8 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-swatches', 'swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'),
   kase('shop-hidden', 'shop'),
   // account, admin, replays, online
-  kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'unavailable', 'rate-limited', 'cloud-deleted'),
+  kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'),
+  kase('account-code', 'code-field', 'code-wrong', 'code-locked', 'code-busy'),
   kase('account-session', 'anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'),
   kase('account-form', 'send', 'resend', 'hidden'), kase('account-guest-held', 'guest-held'),
   kase('account-confirmation', 'pending-confirmation'), kase('account-busy', 'busy'),
