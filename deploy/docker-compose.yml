@@ -162,12 +162,12 @@ services:
 
   # Optional TURN fallback. Enable explicitly with --profile turn after setting deploy/.env.
   # Caddy cannot proxy this UDP traffic. coturn binds 3478 and 49160-49999 directly on the host network.
-  # Relay ports: 840 (49160-49999). One allocation holds one port. --total-quota=800 stays below that,
-  # so the pool cannot run dry; --user-quota=2 limits one username. Open the firewall range before
+  # Relay ports: 840 (49160-49999). One allocation holds one port. --total-quota=200 stays far below
+  # that, so the pool cannot run dry; --user-quota=2 limits one username. Open the firewall range before
   # recreating coturn (docs/deploy.md). --bps-capacity=16000000 caps all sessions together at the
-  # ceiling from before the wider pool (80 x 200000 bytes/s), so more ports add no throughput. coturn
-  # reserves --max-bps from the capacity per allocation: capacity / max-bps (16000000 / 20000 = 800) must
-  # not be below --total-quota, or the capacity caps the pool at fewer allocations.
+  # ceiling from before the wider pool. coturn reserves --max-bps from the capacity for every allocation,
+  # so --total-quota must not exceed capacity / max-bps (16000000 / 80000 = 200). --max-bps=80000 bytes/s
+  # per direction is over 4 times the measured peak of one relayed match (about 15.7 kB/s, docs/deploy.md).
   coturn:
     image: coturn/coturn:4.18.0-r0@sha256:bbefd3e1fdfdc0d58770fe01b581fd8b00d9f3a5580d00acb77cf719a6bc78e3
     profiles: [turn]
@@ -218,7 +218,7 @@ services:
           --denied-peer-ip=::ffff:0:0-::ffff:ffff:ffff \
           --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
           --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
-          --user-quota=2 --total-quota=800 --max-bps=20000 --bps-capacity=16000000
+          --user-quota=2 --total-quota=200 --max-bps=80000 --bps-capacity=16000000
 
   db:
     image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
