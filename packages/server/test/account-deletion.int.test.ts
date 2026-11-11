@@ -35,8 +35,8 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  const second=await store.createDevice(hash('device-two'));await store.upsert(second,collection(3));await store.accounts.select(proof,second,{local:collection(3),accountRevision:1,deviceRevision:1,choice:'account'},limits);await store.accounts.write(proof,first,collection(4),2,limits);
  const unrelated=await store.createDevice(hash('unrelated'));await store.upsert(unrelated,collection(9));
  await auth.issue({hash:hash('bound-unused'),email:'p@example.com',accountId:account.accountId,expiresAt:1000000,requestHash:'r'},now);
- // Historical ownerless grants are invalidated by migration; this remaining grant has its original owner.
- await pool.query('INSERT INTO account_login_grants(token_hash,email,account_id,expires_at,auth_epoch) VALUES($1,$2,$3,$4,0)',[hash('legacy-null-unused'),'p@example.com',account.accountId,1000000]);
+ // Historical ownerless grants are invalidated by migration; this remaining grant has its original owner and a browser binding.
+ await pool.query('INSERT INTO account_login_grants(token_hash,email,account_id,expires_at,auth_epoch,request_hash) VALUES($1,$2,$3,$4,0,$5)',[hash('legacy-null-unused'),'p@example.com',account.accountId,1000000,'r']);
  await auth.issueDeletion(hash('delete-spare'),proof,1000000);await auth.issueDeletion(hash('delete-token'),proof,1000000);
  const mails:string[]=[];
  const headers={origin,cookie:'wobble_session='+secret,'x-csrf-token':csrf,authorization:'Bearer device-one'};
