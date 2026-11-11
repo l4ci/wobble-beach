@@ -12,6 +12,7 @@
     "test:int": "vitest run --config vitest.int.config.ts",
     "test:int:coverage": "vitest run --config vitest.int.config.ts --coverage",
     "start": "tsx src/main.ts",
+    "soak": "node --expose-gc --import tsx test/soak/run.ts",
     "dev": "tsx src/dev.ts",
     "account:role": "tsx src/account-role.ts",
     "mail:check": "tsx src/smtp-check.ts",

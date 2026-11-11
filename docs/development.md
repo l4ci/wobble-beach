@@ -27,6 +27,14 @@ tests/fixtures/            Golden-Fixtures und Skripte zu ihrer Erzeugung
 legacy/                    Originaldatei (eingefroren, Referenz)
 ```
 
+## Soak-Test für Räume und Signalling
+
+`pnpm -F @wobble/server soak` startet einen lokalen Server auf einem freien Loopback-Port (nie einen bereitgestellten) und treibt ihn mit echten WebSocket-Clients: saubere und abrupte Trennungen, Wiederverbinden mit Sitz-Token, Quick Match, verlassene Räume und ein Peer, der keine Pings beantwortet. Die Uhr des Servers ist eine Fake-Uhr (`signal: { now, idleMs, pingMs }`), damit Ablauf und Sitzreservierung (60 s) in Sekunden laufen. Er gehört nicht zu `pnpm check` und nicht zum Standard-Gate. Umgebung: `SOAK_SECONDS` (120), `SOAK_SLOTS` (100 parallele Slots; deutlich mehr erschöpft lokale Ports), `SOAK_HEAP_MB` (64).
+
+Bestanden, wenn nach dem Ende der Last gilt: kein in der Last vergebener Code ist noch beitretbar (keine Raum- und keine Sitzreservierungs-Lecks); der Server zählt 0 Verbindungen; alle von der App gestarteten Intervalle sind nach `app.close()` gelöscht; der Heap wächst seit Ende der ersten Runde um höchstens `SOAK_HEAP_MB` (nur mit `--expose-gc`, das Skript setzt es); es gab keine unbehandelten Fehler und kein Szenario scheiterte. Sonst Exit-Code 1.
+
+Die kurze, deterministische Variante `packages/server/test/signal-soak.test.ts` (wenige Sekunden, ohne Heap-Prüfung) läuft in der normalen Server-Testsuite.
+
 ## WebRTC-Engine-Test
 
 `pnpm test:engines` prüft unter anderem zwei Browser-Kontexte über WebRTC gegen ein Node-Replay. Beide Peers müssen alle Ticks ohne Desync beenden und exakt die Node-Checksumme erreichen. Als ICE-Pair-Typen sind `host` und `srflx` erlaubt; andere Typen, einschließlich TURN (`relay`), schlagen mit dem erkannten Typ in der Fehlermeldung fehl.
