@@ -15,6 +15,8 @@
   #m-pause .plist button{overflow-wrap:anywhere;max-width:100%;text-align:right}
   .viewport-constrained #m-pause .pausehead{top:9%;font-size:clamp(28px,calc(var(--app-height,100vh)*.13),116px)}
   @media(max-height:500px){#m-pause .pausehead{font-size:clamp(28px,calc(var(--app-height,100vh)*.13),70px)}}
+  /* Short landscape: the four-row list keeps the longest entry clear of the online pause note in the bottom-right corner. */
+  @media(max-height:500px){#m-pause .plist button:not(.dim){font-size:26px}}
   /* Short landscape: both players on one line and tighter rules, so a custom game's extra rows fit without scrolling. */
   @media(max-height:500px) and (min-width:761px){
     #m-pause .pause-participants{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
