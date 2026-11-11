@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
 
 /** One end of a connection, as the rooms see it. */
@@ -16,21 +16,26 @@ export interface RoomsOptions {
   quickPerOwner?: number;
   /** Called with the members of every room a sweep dropped, whichever call ran it (create, join, quick or the timer), so the caller can close their sockets. */
   onExpire?(members: Member[]): void;
+  /** How long a seat that was lost with its socket stays reserved for the player who held it. Default 60 s, the client's reconnect window. */
+  reserveMs?: number;
 }
 
 /** What a link preview shows of a room: its host's name and UI language. */
 export interface RoomCard { name: string; lang: SignalLang }
 
-export type CreateResult = { code: string } | { error: 'bad-request' };
-export type JoinResult = { role: SignalRole } | { error: 'not-found' | 'full' | 'bad-request' };
+export type CreateResult = { code: string; seat: string } | { error: 'bad-request' };
+export type JoinResult = { role: SignalRole; seat: string } | { error: 'not-found' | 'full' | 'bad-request' };
 
-export type QuickResult = { code: string; role: SignalRole; waiting: boolean } | { error: 'bad-request' | 'queue-full' };
+export type QuickResult = { code: string; role: SignalRole; waiting: boolean; seat: string } | { error: 'bad-request' | 'queue-full' };
 
 export interface Rooms {
   /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. */
   create(member: Member, card?: RoomCard): CreateResult;
-  /** Takes the free role: guest, or host when the host has left. */
-  join(code: string, member: Member): JoinResult;
+  /**
+   * Takes the free role: guest, or host when the host has left. Every seat has a secret token (`seat` in the result).
+   * A seat lost with its socket (`leave` with `keepSeat`) is held for `reserveMs`: only a `join` with its token gets it back, others get `full`.
+   */
+  join(code: string, member: Member, seat?: string): JoinResult;
   /**
    * Atomic quick match: joins the listed room that waits for `build` (role guest, the waiting host hears `peer-joined`),
    * else opens a listed room of its own and waits (`waiting`). At most one room per build is listed; a room leaves the
@@ -44,18 +49,18 @@ export interface Rooms {
   relay(from: Member, data: SignalPayload): boolean;
   /** Whether `member` is in a room (as host or guest). */
   has(member: Member): boolean;
-  /** Removes `member`; the one left behind hears `peer-left`. A room left empty is dropped. */
-  leave(member: Member): void;
+  /** Removes `member`; the one left behind hears `peer-left`. A room left empty is dropped. `keepSeat`: the member did not choose to go (its socket closed), so its seat waits for it. */
+  leave(member: Member, keepSeat?: boolean): void;
   /** Drops every room with one member idle past `idleMs` and returns those members, so the caller can close them. */
   sweep(): Member[];
   readonly size: number;
 }
 
-interface Room { card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Build id this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
+interface Room { card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build id this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
 
-export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire }: RoomsOptions): Rooms {
+export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire, reserveMs = 60_000 }: RoomsOptions): Rooms {
   const rooms = new Map<string, Room>();
   const roomOf = new Map<Member, string>();
   /** Build id -> code of the one listed room waiting for a partner. */
@@ -88,24 +93,28 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       self.sweep();
       const code = newCode();
       if (!code) return { error: 'bad-request' };
-      rooms.set(code, { host: member, guest: null, lastActivity: now(), card });
+      const seat = randomUUID();
+      rooms.set(code, { host: member, guest: null, lastActivity: now(), card, seats: { host: seat, guest: randomUUID() } });
       roomOf.set(member, code);
-      return { code };
+      return { code, seat };
     },
-    join(code, member) {
+    join(code, member, seat) {
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       const room = rooms.get(code);
       if (!room) return { error: 'not-found' };
       if (room.host && room.guest) return { error: 'full' };
       const role: SignalRole = room.host === null ? 'host' : 'guest';
+      if (room.reserved && now() < room.reserved.until && room.reserved.role === role && seat !== room.seats[role]) return { error: 'full' };
+      if (!room.reserved || room.reserved.role !== role || now() >= room.reserved.until) room.seats[role] = randomUUID();
+      room.reserved = undefined;
       const waiting = room.host ?? room.guest;
       room[role] = member;
       if (room.host && room.guest) delist(code, room);
       roomOf.set(member, code);
       room.lastActivity = now();
       waiting?.send({ t: 'peer-joined' });
-      return { role };
+      return { role, seat: room.seats[role] };
     },
     quick(member, build, owner) {
       if (roomOf.has(member)) return { error: 'bad-request' };
@@ -115,21 +124,23 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         const room = rooms.get(listed)!;
         const host = room.host!;
         room.guest = member;
+        room.seats.guest = randomUUID();
         roomOf.set(member, listed);
         room.lastActivity = now();
         delist(listed, room);
         host.send({ t: 'peer-joined' });
-        return { code: listed, role: 'guest', waiting: false };
+        return { code: listed, role: 'guest', waiting: false, seat: room.seats.guest };
       }
       if (queue.size >= quickKeys) return { error: 'queue-full' };
       if ((listings.get(owner) ?? 0) >= quickPerOwner) return { error: 'queue-full' };
       const code = newCode();
       if (!code) return { error: 'bad-request' };
-      rooms.set(code, { host: member, guest: null, lastActivity: now(), listed: build, owner });
+      const seat = randomUUID();
+      rooms.set(code, { host: member, guest: null, lastActivity: now(), listed: build, owner, seats: { host: seat, guest: randomUUID() } });
       listings.set(owner, (listings.get(owner) ?? 0) + 1);
       roomOf.set(member, code);
       queue.set(build, code);
-      return { code, role: 'host', waiting: true };
+      return { code, role: 'host', waiting: true, seat };
     },
     card(code) {
       self.sweep();
@@ -143,15 +154,17 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       to.send({ t: 'signal', data });
       return true;
     },
-    leave(member) {
+    leave(member, keepSeat = false) {
       const code = roomOf.get(member);
       if (code === undefined) return;
       roomOf.delete(member);
       const room = rooms.get(code)!;
-      if (room.host === member) room.host = null; else room.guest = null;
+      const role: SignalRole = room.host === member ? 'host' : 'guest';
+      room[role] = null;
       const left = room.host ?? room.guest;
       if (!left) { delist(code, room); rooms.delete(code); return; }
       room.lastActivity = now();
+      room.reserved = keepSeat ? { role, until: now() + reserveMs } : undefined;
       left.send({ t: 'peer-left' });
     },
     sweep() {

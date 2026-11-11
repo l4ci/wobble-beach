@@ -1,5 +1,5 @@
 /** Room codes: 4 characters, no 0/O/1/I so a code survives being read aloud. */
-import { isObj, lit, str, tagged, variant, type Check } from './check';
+import { isObj, lit, opt, str, tagged, variant, type Check } from './check';
 /** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
 export const SIGNAL_MAX_BYTES = 16 * 1024;
 
@@ -15,6 +15,8 @@ export type SignalLang = 'de' | 'en';
 export type SignalRole = 'host' | 'guest';
 export const SIGNAL_ERROR_CODES = ['not-found', 'full', 'too-large', 'bad-request', 'queue-full', 'expired'] as const;
 export type SignalErrorCode = typeof SIGNAL_ERROR_CODES[number];
+/** Longest seat token a `join` may carry. */
+export const SIGNAL_SEAT_MAX = 64;
 /** Longest build id a `quick` message may carry. */
 export const SIGNAL_BUILD_MAX = 64;
 
@@ -34,7 +36,8 @@ export type SignalPayload =
 export type ClientMsg =
   /** `name` and `lang` are optional (old clients send neither): the host's display name and UI language, shown in the link preview. */
   | { t: 'create'; name?: string; lang?: SignalLang }
-  | { t: 'join'; code: string }
+  /** `seat`: the token the server gave this client for the room (`room` or `joined`); it is how a returning player takes back the seat it lost. */
+  | { t: 'join'; code: string; seat?: string }
   /** Atomic quick match: join the room that waits for this build, or open a listed one. Answered with `joined` or `room`. */
   | { t: 'quick'; build: string }
   | { t: 'signal'; data: SignalPayload }
@@ -42,8 +45,9 @@ export type ClientMsg =
 
 /** Server to client. A relayed `signal` arrives as sent. */
 export type ServerMsg =
-  | { t: 'room'; code: string }
-  | { t: 'joined'; code: string; role: SignalRole }
+  /** `seat`: a secret token for the seat this client holds (the server always sends it); the server hands the freed seat back only to a `join` that carries it. */
+  | { t: 'room'; code: string; seat?: string }
+  | { t: 'joined'; code: string; role: SignalRole; seat?: string }
   | { t: 'peer-joined' }
   | { t: 'peer-left' }
   | { t: 'signal'; data: SignalPayload }
@@ -58,8 +62,8 @@ const SIGNAL_PAYLOAD = tagged<SignalPayload, 'kind'>('kind', {
   ready: (v): v is Extract<SignalPayload, { kind: 'ready' }> => isObj(v) && typeof v.listener === 'number',
 });
 const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
-  room: variant({ code: str() }),
-  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest') }),
+  room: variant({ code: str(), seat: opt(str()) }),
+  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest'), seat: opt(str()) }),
   'peer-joined': variant({}),
   'peer-left': variant({}),
   signal: variant({ data: SIGNAL_PAYLOAD }),
@@ -88,7 +92,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       const lang = v.lang === 'de' || v.lang === 'en' ? v.lang : undefined;
       return { t: 'create', ...(name !== undefined && { name }), ...(lang !== undefined && { lang }) };
     }
-    case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code } : null;
+    case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code, ...(typeof v.seat === 'string' && v.seat.length <= SIGNAL_SEAT_MAX && { seat: v.seat }) } : null;
     case 'quick': return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build } : null;
     case 'signal': return SIGNAL_PAYLOAD(v.data) ? { t: 'signal', data: v.data } : null;
     default: return null;

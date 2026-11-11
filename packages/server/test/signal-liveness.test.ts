@@ -10,7 +10,7 @@ import { memoryStore } from '../src/memory-store';
 let app: FastifyInstance | undefined;
 afterEach(async () => { await app?.close(); app = undefined; vi.useRealTimers(); });
 
-async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number; pingMs?: number }) {
+async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number; pingMs?: number; buildIds?: readonly string[] }) {
   app = await buildApp({
     store: memoryStore(),
     hashSecret: s => createHash('sha256').update(s).digest('hex'),
@@ -133,5 +133,57 @@ describe('idle sockets without a room', () => {
     now = 1500;
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await settled(c.closed, 20)).toBe('open');
+  });
+});
+
+describe('total open sockets', () => {
+  it('refuses the upgrade beyond the global cap even from different addresses, and admits one again after a close', async () => {
+    const a = await start({ signalSocketsTotal: 2 });
+    const first = await connect(a), second = await connect(a);
+    await expect(a.injectWS('/signal')).rejects.toThrow('Unexpected server response: 429');
+    first.ws.terminate();
+    await first.closed;
+    const third = await connectSoon(a);
+    third.send({ t: 'create' });
+    expect(await third.next()).toMatchObject({ t: 'room' });
+    expect(await settled(second.closed, 20)).toBe('open');
+  });
+});
+
+describe('rejoin after a dead socket', () => {
+  it('frees the seat of a socket that stops answering and gives it back to its player, not to a stranger', async () => {
+    const a = await start({}, { pingMs: 25 });
+    const host = await connect(a);
+    host.send({ t: 'create' });
+    const { code } = (await host.next()) as { code: string };
+    const guest = await connect(a, false);   // never answers pings: its network vanished
+    guest.send({ t: 'join', code });
+    const joined = (await guest.next()) as { seat: string };
+    expect(await host.next()).toEqual({ t: 'peer-joined' });
+    await guest.closed;
+    expect(await host.next()).toEqual({ t: 'peer-left' });
+
+    const stranger = await connect(a);
+    stranger.send({ t: 'join', code });
+    expect(await stranger.next()).toEqual({ t: 'error', code: 'full' });
+
+    const back = await connect(a);
+    back.send({ t: 'join', code, seat: joined.seat });
+    expect(await back.next()).toEqual({ t: 'joined', code, role: 'guest', seat: joined.seat });
+    expect(await host.next()).toEqual({ t: 'peer-joined' });
+  });
+});
+
+describe('quick match build ids', () => {
+  it('refuses a build id that is not deployed, without taking a queue slot, while a real one lists and pairs', async () => {
+    const a = await start({ signalQuickKeys: 1 }, { buildIds: ['aaaaaaaaaaaa', 'bbbbbbbbbbbb'] });
+    const bogus = await connect(a), first = await connect(a), second = await connect(a);
+    bogus.send({ t: 'quick', build: 'cccccccccccc' });
+    expect(await bogus.next()).toEqual({ t: 'error', code: 'bad-request' });
+    first.send({ t: 'quick', build: 'aaaaaaaaaaaa' });
+    const room = (await first.next()) as { t: string; code: string };
+    expect(room.t).toBe('room');
+    second.send({ t: 'quick', build: 'aaaaaaaaaaaa' });
+    expect(await second.next()).toMatchObject({ t: 'joined', code: room.code, role: 'guest' });
   });
 });

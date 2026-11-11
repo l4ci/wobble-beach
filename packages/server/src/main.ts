@@ -3,7 +3,7 @@ import { purgeOnStart, startReplayPurge } from './replay-store';
 import { startDeviceExpiry } from './device-expiry';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
-import { loadLimits, loadPoolConfig, loadPort, loadTurnConfig } from './config';
+import { loadLimits, loadPoolConfig, loadPort, loadSignalBuildIds, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate } from './db';
 import { pgStore } from './pg-store';
@@ -43,6 +43,7 @@ const app = await buildApp({
   turn,
   accountLimits: loadAccountSaveLimits(process.env),
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+  signal: { buildIds: loadSignalBuildIds(process.env) },
 });
 
 await purgeOnStart(store.replays);

@@ -61,7 +61,7 @@ export interface ConnectOptions {
    * host offers to the listener it heard last, over any offer before. `peerReady`: the listener of a `ready` heard before
    * the host started waiting, so it offers at once. It may be stale: that offer goes unanswered, the next `ready` replaces it.
    */
-  rejoin?: { reuse: boolean; peerReady?: number };
+  rejoin?: { reuse: boolean; peerReady?: number; /** The seat token the server gave this client: the server holds a lost seat for it and refuses others. */ seat?: string };
   /** This page's certificate (`pageCertificate`): every connection of the session shows the same fingerprint. */
   certificate?: RTCCertificate;
 }
@@ -324,8 +324,8 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
     } else if (rejoin) {
       if (code === undefined) fail('not-found');
       else if (role === 'guest') {
-        if (rejoin.reuse) sayReady(); else signaling.send({ t: 'join', code });
-      } else if (!rejoin.reuse) signaling.send({ t: 'join', code });
+        if (rejoin.reuse) sayReady(); else signaling.send({ t: 'join', code, seat: rejoin.seat });
+      } else if (!rejoin.reuse) signaling.send({ t: 'join', code, seat: rejoin.seat });
       else if (rejoin.peerReady !== undefined) guard(offer(rejoin.peerReady));
     } else if (role === 'host') signaling.send({ t: 'create', ...card });
     else if (code === undefined) fail('not-found');

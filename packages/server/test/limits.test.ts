@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
-import { DEFAULT_LIMITS, loadLimits, loadPort, type Limits } from '../src/config';
+import { DEFAULT_LIMITS, loadLimits, loadPort, loadSignalBuildIds, type Limits } from '../src/config';
 import { memoryStore } from '../src/memory-store';
 
 async function app(limits?: Partial<Limits>) {
@@ -137,5 +137,16 @@ describe('rate limits', () => {
     expect(codes).toEqual([201, 201, 429]);
     const other = await a.inject({ method: 'POST', url: '/devices', remoteAddress: '10.9.9.9' });
     expect(other.statusCode).toBe(201);
+  });
+});
+
+describe('loadSignalBuildIds', () => {
+  it('is unset by default and reads a comma-separated list', () => {
+    expect(loadSignalBuildIds({})).toBeUndefined();
+    expect(loadSignalBuildIds({ SIGNAL_BUILD_IDS: ' ' })).toBeUndefined();
+    expect(loadSignalBuildIds({ SIGNAL_BUILD_IDS: 'aaaaaaaaaaaa, 0123456789ab' })).toEqual(['aaaaaaaaaaaa', '0123456789ab']);
+  });
+  it('rejects a malformed id at startup', () => {
+    expect(() => loadSignalBuildIds({ SIGNAL_BUILD_IDS: 'aaaaaaaaaaaa,xyz' })).toThrow('SIGNAL_BUILD_IDS');
   });
 });

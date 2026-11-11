@@ -256,6 +256,14 @@ describe('connectPeer: a session that lives on (keepSignaling) and rejoin', () =
     sig.emit({ t: 'joined', code: 'ABCD', role: seat });
     expect(ready(sig)).toHaveLength(1);
   });
+  it('a rejoin on a new socket presents the seat token the server gave, as guest and as host', () => {
+    const guest = fakeSignaling();
+    track(start(guest, { role: 'guest', code: 'ABCD', keepSignaling: true, rejoin: { reuse: false, seat: 'tok-g' } }));
+    expect(guest.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'tok-g' }]);
+    const host = fakeSignaling();
+    track(start(host, { code: 'ABCD', keepSignaling: true, rejoin: { reuse: false, seat: 'tok-h' } }));
+    expect(host.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'tok-h' }]);
+  });
   it('a rejoining host (its socket died: new socket, joins the code) offers on ready, not on peer-joined, naming the listener', async () => {
     const { sig } = hostIn({ reuse: false });
     expect(sig.sent).toEqual([{ t: 'join', code: 'ABCD' }]);

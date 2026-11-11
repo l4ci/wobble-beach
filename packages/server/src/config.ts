@@ -42,13 +42,15 @@ export interface Limits {
   shareBytesPerDayPerIp: number;
   /** Open /signal sockets one client address may hold at once (the next upgrade gets 429 until one closes). */
   signalSocketsPerIp: number;
+  /** Open /signal sockets in total (the next upgrade gets 429 until one closes). */
+  signalSocketsTotal: number;
 }
 
 export const DEFAULT_LIMITS: Limits = { bodyBytes: 64 * 1024, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10, signalConnectsPerMinutePerIp: 20,
   signalMessagesPerMinute: 300, signalBytesPerMinute: 512 * 1024, signalMessagesPerMinutePerIp: 1200, signalBytesPerMinutePerIp: 2 * 1024 * 1024, signalJoinsPerMinute: 10, signalJoinsPerMinutePerIp: 30, previewPerMinutePerIp: 10, signalQuickKeys: 64, signalQuickPerIp: 2,
   maxDocsPerDevice: 500, maxBytesPerDevice: 1024 * 1024, maxDevices: 50_000, unusedDeviceDays: 30,
   maxSharedBytes: 256 * 1024 * 1024, shareBytesPerDayPerIp: 16 * 1024 * 1024,
-  signalSocketsPerIp: 50,
+  signalSocketsPerIp: 50, signalSocketsTotal: 2000,
 };
 
 const ENV_NAMES: Record<keyof Limits, string> = {
@@ -73,13 +75,14 @@ const ENV_NAMES: Record<keyof Limits, string> = {
   maxSharedBytes: 'MAX_SHARED_BYTES',
   shareBytesPerDayPerIp: 'SHARE_BYTES_PER_DAY_PER_IP',
   signalSocketsPerIp: 'SIGNAL_SOCKETS_PER_IP',
+  signalSocketsTotal: 'SIGNAL_SOCKETS_TOTAL',
 };
 
 /** Queued output a /signal socket may hold; a reader that falls further behind is disconnected. */
 export const SIGNAL_MAX_BUFFERED_BYTES = 256 * 1024;
 
 /** How often the server pings every /signal socket. A socket that did not answer (pong or any message) since the previous ping is terminated. */
-export const SIGNAL_PING_MS = 30_000;
+export const SIGNAL_PING_MS = 10_000;
 
 /** How long a signaling room with one member lives without traffic, and how long a /signal socket with no room may stay silent. */
 export { SIGNAL_IDLE_MS } from '@wobble/shared';
@@ -121,6 +124,18 @@ export function loadPort(env: Readonly<Record<string, string | undefined>>): num
   const n = Number(raw);
   if (!/^[0-9]+$/.test(raw) || !Number.isInteger(n) || n < 1 || n > 65535) throw new Error(`PORT must be an integer in 1..65535, got "${raw}"`);
   return n;
+}
+
+/**
+ * `SIGNAL_BUILD_IDS`: the build ids of the client builds that are deployed (comma-separated, 12 lowercase hex each).
+ * Only these may list in the quick-match queue. Unset means any well-formed id is accepted.
+ */
+export function loadSignalBuildIds(env: Readonly<Record<string, string | undefined>>): readonly string[] | undefined {
+  const raw = env.SIGNAL_BUILD_IDS?.trim();
+  if (!raw) return undefined;
+  const ids = raw.split(',').map(id => id.trim());
+  if (ids.some(id => !/^[0-9a-f]{12}$/.test(id))) throw new Error('SIGNAL_BUILD_IDS must be comma-separated build ids of 12 lowercase hex characters');
+  return ids;
 }
 
 export function loadLimits(env: Readonly<Record<string, string | undefined>>): Limits {
