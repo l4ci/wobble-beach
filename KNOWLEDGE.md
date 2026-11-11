@@ -59,6 +59,7 @@ Eine Zeile je Entscheidung. Begründung und Prüfhinweis im Log.
 - D26 CSS-Animationen im visuellen Harness eingefroren.
 - D27 Bewusste Abweichung, siehe Abschnitt unten.
 - D28 Screen-lokaler Navigationszustand bleibt im Screen-Modul, nicht in `game/state.ts`.
+- D29 Zeichenrate (#827): im Spiel keine Obergrenze (120 Hz bleibt); in der Menüphase höchstens ~60 Zeichnungen/s (`MENU_DRAW_MIN_MS` = 12 ms in `game/loop.ts`: zwischen 8,3 ms bei 120 Hz und 16,7 ms bei 60 Hz, damit Jitter 60 Hz nie halbiert). Ticks laufen unverändert; die eingefrorene Testuhr zeichnet nie weniger als einmal je Tick.
 
 ## Legacy-Eigenheiten, bewusst erhalten
 
