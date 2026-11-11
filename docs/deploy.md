@@ -38,20 +38,26 @@ Nach dem Speichern neuer Ball-Ausrüstung darf die API nicht auf einen alten Spi
 
 Für Updates ohne solchen Datenformatwechsel gilt der bisherige Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD.
 
-## Content-Security-Policy (report-only)
+## Content-Security-Policy and security headers
 
-`deploy/Caddyfile` (web) and the edge snippet send `Content-Security-Policy-Report-Only`. It blocks nothing; violations show only in the browser console. Enforcing is a follow-up.
+`deploy/Caddyfile` (web) and the edge snippet send the same enforced `Content-Security-Policy`. There is no report-only policy any more. `tests/unit/deploy/csp.test.ts` fails if the two values differ, if the script hashes do not match the inline scripts, or if a header goes missing. Both files also send `X-Frame-Options: DENY`, `Permissions-Policy` (camera, microphone, geolocation, payment, usb, serial, bluetooth, hid, midi, display-capture off; tilt, gamepad and fullscreen stay on) and `Cross-Origin-Opener-Policy: same-origin`.
 
-What the page needs, and what must change before enforcing:
+What the page needs:
 
-- Scripts: only the bundled module `/assets/*.js`. No inline script, no `eval`. `script-src 'self'` is already enforceable.
+- Scripts: the bundled module `/assets/*.js` (`'self'`) plus two inline scripts, allowed by hash: the boot loading screen in `index.html` (also copied into `de/` and `en/`) and the language switch in `public/404.html`. No `eval`. If you edit either inline script, the hash changes: the unit test then fails; compute the new `sha256-` value (base64 of the SHA-256 of the script text between the tags) and put it into both Caddy files.
 - Styles: `style="..."` attributes in screen templates (about 34 in `src/ui/screens/*.ts`, plus inline SVG fills in `main-menu.ts`). This needs `style-src 'unsafe-inline'`. To drop it, move the attributes into CSS classes or custom properties set through CSSOM.
-- Google Fonts: `index.html` loads `fonts.googleapis.com` (CSS) and `fonts.gstatic.com` (fonts). Self-host the fonts to drop both origins.
+- Google Fonts: `index.html` loads `fonts.googleapis.com` (CSS) and `fonts.gstatic.com` (fonts). After the fonts are self-hosted (#819), drop `https://fonts.googleapis.com` from `style-src` and the whole `font-src` value (use `font-src 'self'`) in both files and in the test.
 - Images: ball thumbnails are `canvas.toDataURL()` in `<img src>` (`render/ball-styles.ts`), so `img-src data:`.
 - Network: `connect-src 'self' wss://wobble-beach.gg` covers `/api/*` and the signaling WebSocket. WebRTC STUN/TURN is not governed by CSP.
 - Not governed: the JSON export is a `blob:` download link; credit links are plain navigation.
 
-Edit the value in both files together; `tests/unit/deploy/csp-report-only.test.ts` fails if they differ.
+Not set: `includeSubDomains` on HSTS. Add it only after the operator confirms that every subdomain of `wobble-beach.gg` serves HTTPS.
+
+## Request limits and timeouts
+
+- Body size: both Caddy layers cap request bodies on `/api/*` at 4 MB (`request_body { max_size 4MB }`). The largest API body is the account save at 3 MiB (`ACCOUNT_BODY_BYTES`), so the cap sits above it. The API keeps its own, tighter per-route limits.
+- Web container (`deploy/Caddyfile`): global `servers { timeouts { read_header 10s  read_body 60s  idle 2m } }`. There is no `write` timeout, so the signaling WebSocket stays open (the API pings every 30 s).
+- Edge snippet: `reverse_proxy` to the API uses `dial_timeout 5s` and `response_header_timeout 30s`. The WebSocket upgrade answers at once, so this does not touch signaling. Header, read and idle timeouts are global Caddy server options. They belong to the host's shared Caddyfile, which another project owns, so the snippet cannot set them. Read the live global options on Eve before deciding whether to add them there.
 
 ## Link previews for room links
 
