@@ -3,6 +3,7 @@ import { KEYS } from './keys';
 import { docKey, localKeyOf, parseDocKey } from './doc-keys';
 import { decodeStreak } from './streak-codec';
 import { decodeProfiles, unsupportedProfileSchema } from './profile-codec';
+import { profilesToUpgrade } from './profile-upgrades';
 import type { KeyValueStore, KvRepository } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
 import { validateDoc, wins } from './sync-docs';
@@ -12,12 +13,9 @@ import {
   initialFlow, reduce, type SyncEvent, type SyncFlow, type SyncStatus,
 } from './sync-core';
 import type { InputCapabilities, InputSelection } from '../profile/input-selection';
-import { isRecord, parseProfileList, parseRecord, type Proof, type Stamp } from './sync-state-codec';
+import { parseProfileList, parseRecord, type Proof, type Stamp } from './sync-state-codec';
 import type { DocKey, PushResult, SyncDoc } from '../../packages/shared/src/protocol';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
-
-/** A stored profile written before the current inventory format (unversioned or version 1): re-projected once on load. */
-const needsInventoryUpgrade = (old: Record<string, unknown>): boolean => old.ballEquipmentVersion === undefined || old.ballEquipmentVersion === 1;
 
 /** `status` is the HTTP status when the server answered; absent for network errors. */
 export class TransportError extends Error {
@@ -106,7 +104,7 @@ export class SyncingRepository implements SaveRepository {
       // Only recognized persisted legacy profiles are upgrade sources; never rewrite a future document.
       const raw = this.rawProfiles();
       if (raw instanceof Map) {
-        const upgrades = r.profiles.filter(p => { const old = raw.get(p.id); return isRecord(old) && needsInventoryUpgrade(old); });
+        const upgrades = profilesToUpgrade(r.profiles, raw);
         if (upgrades.length) {
           const changed = upgrades.map(p => ({ key: docKey.profile(p.id), h: docHash(docKey.profile(p.id), p) }));
           await this.guarded(changed, () => this.inner.saveProfiles(r.profiles, r.activeId));
