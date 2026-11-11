@@ -37,6 +37,17 @@ export function authStoreContract(name:string,make:()=>Promise<AuthStore>):void 
     expect(await store.attemptCode('other',100,5)).toEqual({status:'none'});expect(await store.attemptCode('rq2',100,5)).toEqual({status:'none'});
     expect(await store.attemptCode('rq1',200,5)).toEqual({status:'none'});
    });
+   it('lets the redeeming browser retry a redeemed link inside the retry window only, while its first session lives',async()=>{
+    const store=await make();const retry=(hash:string,now=100):SessionInput=>({...s(hash,now),retryMs:50});
+    await store.issue({hash:'g',email:'p@example.com',accountId:null,expiresAt:1000,requestHash:'r'},100);
+    const first=await store.redeem('g',retry('s1'));expect(first).not.toBeNull();
+    expect(await store.redeem('g',{...retry('sx'),requestHash:'other'})).toBeNull();
+    expect(await store.redeem('g',retry('s2',120))).toEqual(first);
+    expect((await store.session('s1',120,100))?.accountId).toBe(first!.accountId);expect((await store.session('s2',120,100))?.accountId).toBe(first!.accountId);
+    expect(await store.redeem('g',retry('s3',150))).toBeNull();
+    await store.issue({hash:'g2',email:'p@example.com',accountId:first!.accountId,expiresAt:1000,requestHash:'r'},100);
+    expect(await store.redeem('g2',retry('t1',100))).not.toBeNull();await store.revoke('t1');expect(await store.redeem('g2',retry('t2',110))).toBeNull();
+   });
    it('shares one-time use with the link: a used grant has no code and a used code leaves no link',async()=>{
     const store=await make();await grant(store,'g1','rq1');await grant(store,'g2','rq2');
     expect(await store.redeem('g1',sr('s1','rq1'))).not.toBeNull();expect(await store.attemptCode('rq1',100,5)).toEqual({status:'none'});

@@ -12,9 +12,10 @@ async function fixture(overrides: Record<string,string> = {}, newCode?: () => st
   const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('base64url'),auth:{store:authStore,policy:loadAuthPolicy(overrides),now:()=>time,newCode,mailer:{async sendLogin(email,link,_purpose,code){ mails.push({email,link,code,token:decodeURIComponent(link.split('=')[1].split('&')[0])}); }}}});
   let requested=''; // this browser's login-request cookie, as a cookie jar would hold it
   const request=async(cookie=requested)=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(cookie?{cookie}:{})},payload:{email:'Player@Example.com'}});const set=r.headers['set-cookie'];if(set)requested=String(set).split(';')[0];return r;};
-  const confirm=(token=mails.at(-1)!.token,cookie?:string,bound=requested)=>app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[bound,cookie].filter(Boolean).join('; ')},payload:{token,isAdmin:true}});
+  // Like a browser, a received success clears the login-request cookie; a lost response (`lose`) leaves it in place.
+  const confirm=async(token=mails.at(-1)!.token,cookie?:string,bound=requested,lose=false)=>{const r=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[bound,cookie].filter(Boolean).join('; ')},payload:{token,isAdmin:true}});if(r.statusCode===200&&!lose&&bound===requested)requested='';return r;};
   const login=async(cookie?:string)=>{await request();const r=await confirm(undefined,cookie);return {response:r,cookie:String(r.headers['set-cookie']).split(';')[0],...r.json<{accountId:string;isAdmin:boolean;csrfToken:string}>()};};
-  const submitCode=(code:unknown,bound=requested,headers:Record<string,string>={})=>app.inject({method:'POST',url:'/account/login/code',headers:{origin,...(bound?{cookie:bound}:{}),...headers},payload:{code}});
+  const submitCode=async(code:unknown,bound=requested,headers:Record<string,string>={})=>{const r=await app.inject({method:'POST',url:'/account/login/code',headers:{origin,...(bound?{cookie:bound}:{}),...headers},payload:{code}});if(r.statusCode===200&&bound===requested)requested='';return r;};
   return {app,store,authStore,mails,request,confirm,login,submitCode,cookie:()=>requested,advance:(n:number)=>{time+=n;}};
 }
 describe('223 email login and server role',()=>{
@@ -62,11 +63,11 @@ describe('223 email login and server role',()=>{
     expect((await f.confirm(f.mails[0].token,undefined,minted)).statusCode).toBe(200);
     await f.app.close();
   });
-  it('allows exactly one concurrent redemption and rotates/revokes the replaced session only on success',async()=>{
+  it('treats a concurrent second redemption from the same browser as a retry that keeps both cookies live',async()=>{
     const f=await fixture();const first=await f.login();await f.request();const results=await Promise.all([f.confirm(undefined,first.cookie),f.confirm(undefined,first.cookie)]);
-    expect(results.map(r=>r.statusCode).sort()).toEqual([200,401]);expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).statusCode).toBe(401);
-    const cookie=String(results.find(r=>r.statusCode===200)!.headers['set-cookie']).split(';')[0];
-    expect((await f.confirm('wrong',cookie)).statusCode).toBe(401);expect((await f.app.inject({url:'/account',headers:{cookie}})).statusCode).toBe(200);await f.app.close();
+    expect(results.map(r=>r.statusCode)).toEqual([200,200]);expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).statusCode).toBe(401);
+    for(const r of results){const cookie=String(r.headers['set-cookie']).split(';')[0];expect((await f.app.inject({url:'/account',headers:{cookie}})).statusCode).toBe(200);}
+    await f.app.close();
   });
   it('rejects missing/cross-origin confirmation and origin/CSRF on every authenticated mutation including guest sync',async()=>{
     const f=await fixture();
@@ -97,7 +98,8 @@ describe('223 email login and server role',()=>{
     expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(200);
     expect((await f.app.inject({method:'POST',url:'/account/logout',headers:{cookie:s.cookie,origin}})).statusCode).toBe(403);
     expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(429);
-    expect((await f.confirm('wrong')).statusCode).toBe(401);expect((await f.confirm('wrong')).statusCode).toBe(401);expect((await f.confirm('wrong')).statusCode).toBe(429);await f.app.close();
+    await f.request();const token=f.mails.at(-1)!.token;const other='__Secure-wobble_login=other-browser';
+    expect((await f.confirm(token,undefined,other)).statusCode).toBe(401);expect((await f.confirm(token,undefined,other)).statusCode).toBe(401);expect((await f.confirm(token,undefined,other)).statusCode).toBe(429);await f.app.close();
   });
   it('shares confirmation IP attempts across tokens and session IP attempts across sessions',async()=>{
     const f=await fixture({AUTH_CONFIRM_PER_IP:'2'});
@@ -179,12 +181,12 @@ describe('728 login mail caps',()=>{
     f.advance(86400000);expect(ok(await f.request())).toBe(202);await f.app.close();
   });
   it('caps all addresses together per hour and per day',async()=>{
-    const f=await fixture({AUTH_REQUESTS_PER_IP:'1000',AUTH_MAIL_GLOBAL_PER_HOUR:'2',AUTH_MAIL_GLOBAL_PER_DAY:'3'});
+    const f=await fixture({AUTH_REQUESTS_PER_IP:'1000',AUTH_MAIL_NEW_GLOBAL_PER_HOUR:'2',AUTH_MAIL_NEW_GLOBAL_PER_DAY:'3'});
     const to=(email:string)=>f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email}});
     expect(ok(await to('a@example.com'))).toBe(202);expect(ok(await to('b@example.com'))).toBe(202);
-    const hit=await to('c@example.com');expect(hit.statusCode).toBe(429);expect(hit.json()).toEqual({error:'rate-limit'});expect(f.mails).toHaveLength(2);
-    f.advance(3600000);expect(ok(await to('c@example.com'))).toBe(202);
-    f.advance(3600000);expect(ok(await to('d@example.com'))).toBe(429);expect(f.mails).toHaveLength(3);await f.app.close();
+    const hit=await to('c@example.com');expect(hit.statusCode).toBe(202);expect(hit.json()).toEqual({status:'sent'});expect(f.mails).toHaveLength(2);
+    f.advance(3600000);expect(ok(await to('c@example.com'))).toBe(202);expect(f.mails).toHaveLength(3);
+    f.advance(3600000);expect(ok(await to('d@example.com'))).toBe(202);expect(f.mails).toHaveLength(3);await f.app.close();
   });
   it('does not let refused requests drain the global cap',async()=>{
     const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'1',AUTH_MAIL_GLOBAL_PER_HOUR:'2'});
@@ -285,14 +287,25 @@ describe('sign-in code next to the link',()=>{
     for(const bad of ['12345','1234567','12 456','abcdef',123456,null,undefined,['123456']]){const r=await f.submitCode(bad);expect(r.statusCode).toBe(400);expect(r.json()).toEqual({error:'code'});}
     expect((await f.submitCode(code)).statusCode).toBe(200);await f.app.close();
   });
-  it('checks the origin and applies the confirm budgets',async()=>{
+  it('checks the origin and charges only the per-IP confirm budget',async()=>{
     const f=await fixture();await f.request();const code=f.mails[0].code!;
     expect((await f.submitCode(code,undefined,{origin:'https://evil.example'})).statusCode).toBe(403);
-    const g=await fixture({AUTH_LOGIN_CODE_ATTEMPTS:'20'});await g.request();
-    const codes=[];for(let i=0;i<6;i++)codes.push((await g.submitCode(wrongOf(g.mails[0].code!))).statusCode);
-    expect(codes).toEqual([401,401,401,401,401,429]);
+    const g=await fixture({AUTH_LOGIN_CODE_ATTEMPTS:'20',AUTH_CONFIRM_PER_IP:'3'});await g.request();
+    const codes=[];for(let i=0;i<4;i++)codes.push((await g.submitCode(wrongOf(g.mails[0].code!))).statusCode);
+    expect(codes).toEqual([401,401,401,429]);
     const limited=await g.submitCode(wrongOf(g.mails[0].code!));expect(limited.json()).toEqual({error:'rate-limit'});expect(limited.headers['retry-after']).toBe('60');
     await f.app.close();await g.app.close();
+  });
+  it('answers too-many-attempts, not rate-limit, on the fifth wrong code within a minute',async()=>{
+    const f=await fixture();await f.request();const code=f.mails[0].code!;
+    const answers=[];for(let i=0;i<6;i++)answers.push((await f.submitCode(wrongOf(code))).json().error);
+    expect(answers).toEqual(['wrong-code','wrong-code','wrong-code','wrong-code','too-many-attempts','too-many-attempts']);await f.app.close();
+  });
+  it('keeps the link of a mail usable after its code is locked',async()=>{
+    // Ruling for #882: the attempt limit protects the 6-digit code only. The link carries a 256-bit secret and needs no limit.
+    const f=await fixture();await f.request();const code=f.mails[0].code!;
+    for(let i=0;i<5;i++)await f.submitCode(wrongOf(code));
+    expect((await f.submitCode(code)).statusCode).toBe(429);expect((await f.confirm()).statusCode).toBe(200);await f.app.close();
   });
   it('answers 503 without an account backend',async()=>{
     const app=await buildApp({store:memoryStore(),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex')});
@@ -302,5 +315,65 @@ describe('sign-in code next to the link',()=>{
     const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'10'});const first=await f.login();await f.request();
     const r=await f.app.inject({method:'POST',url:'/account/login/code',headers:{origin,cookie:[f.cookie(),first.cookie].join('; ')},payload:{code:f.mails.at(-1)!.code}});
     expect(r.statusCode).toBe(200);expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).statusCode).toBe(401);await f.app.close();
+  });
+});
+
+describe('auth budgets under unauthenticated traffic (#812)',()=>{
+  it('does not create per-session or per-token buckets for made-up cookies and tokens',async()=>{
+    const f=await fixture({AUTH_BUCKET_CAPACITY:'30',AUTH_SESSION_PER_IP:'1000',AUTH_CONFIRM_PER_IP:'1000'});const s=await f.login();
+    for(let i=0;i<20;i++){
+      expect((await f.app.inject({url:'/account',headers:{cookie:`wobble_session=made-up-${i}`}})).statusCode).toBe(401);
+      expect((await f.confirm(`made-up-token-${i}`,undefined,'')).statusCode).toBe(401);
+      expect((await f.submitCode('123456',`__Secure-wobble_login=made-up-${i}`)).statusCode).toBe(401);
+    }
+    expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie},remoteAddress:'10.9.9.9'})).statusCode).toBe(200);await f.app.close();
+  });
+  it('still charges the per-session bucket of a live session',async()=>{
+    const f=await fixture({AUTH_SESSION_PER_SESSION:'2'});const s=await f.login();
+    expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(200);
+    expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(200);
+    expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(429);await f.app.close();
+  });
+});
+describe('mail to unknown addresses has its own global budget (#813)',()=>{
+  const ok=(r:{statusCode:number})=>r.statusCode;
+  it('does not block login links for an existing account once the new-address budget is used up',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_IP:'1000',AUTH_REQUESTS_PER_ADDRESS:'100',AUTH_MAIL_PER_ADDRESS_PER_HOUR:'1000',AUTH_MAIL_PER_ADDRESS_PER_DAY:'10000',AUTH_MAIL_PER_IP_PER_HOUR:'1000',AUTH_MAIL_PER_IP_PER_DAY:'1000',AUTH_MAIL_NEW_GLOBAL_PER_HOUR:'3',AUTH_MAIL_NEW_GLOBAL_PER_DAY:'3'});
+    await f.login();const to=(email:string)=>f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email}});
+    expect(ok(await to('a@example.com'))).toBe(202);expect(ok(await to('b@example.com'))).toBe(202);
+    const hit=await to('c@example.com');const fresh=await to('d@example.com');
+    // Refused and accepted unknown addresses look the same, so the reply does not show that an address has no account.
+    expect(hit.statusCode).toBe(202);expect(hit.json()).toEqual({status:'sent'});expect(f.mails.map(m=>m.email)).not.toContain('c@example.com');
+    expect(Object.keys(hit.headers).sort()).toEqual(Object.keys(fresh.headers).sort());expect(hit.headers['retry-after']).toBeUndefined();expect(String(hit.headers['set-cookie'])).toMatch(/^__Secure-wobble_login=[^;]+; Path=\/api; HttpOnly; Secure; SameSite=Strict; Max-Age=/);
+    const before=f.mails.length;const known=await f.request();expect(known.statusCode).toBe(202);expect(known.json()).toEqual({status:'sent'});expect(f.mails).toHaveLength(before+1);await f.app.close();
+  });
+  it('keeps the existing global caps for existing accounts and gives both paths the same reply',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_IP:'1000',AUTH_REQUESTS_PER_ADDRESS:'100',AUTH_MAIL_PER_ADDRESS_PER_HOUR:'1000',AUTH_MAIL_PER_ADDRESS_PER_DAY:'10000',AUTH_MAIL_PER_IP_PER_HOUR:'1000',AUTH_MAIL_PER_IP_PER_DAY:'1000',AUTH_MAIL_GLOBAL_PER_HOUR:'2',AUTH_MAIL_GLOBAL_PER_DAY:'2'});
+    await f.login();const fresh=await f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'new@example.com'}});
+    const known=await f.request();expect(known.statusCode).toBe(fresh.statusCode);expect(known.json()).toEqual(fresh.json());
+    expect(ok(await f.request())).toBe(202);expect(ok(await f.request())).toBe(429);
+    expect(ok(await f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'second-new@example.com'}}))).toBe(202);await f.app.close();
+  });
+});
+describe('a lost confirm response (#859)',()=>{
+  it('signs the same browser in again within the retry window, with a fresh session',async()=>{
+    const f=await fixture();await f.request();const token=f.mails[0].token;const bound=f.cookie();
+    const lost=await f.confirm(token,undefined,bound,true);expect(lost.statusCode).toBe(200);
+    const retry=await f.confirm(token,undefined,bound,true);expect(retry.statusCode).toBe(200);
+    const a=String(lost.headers['set-cookie']).split(';')[0],b=String(retry.headers['set-cookie']).split(';')[0];expect(b).not.toBe(a);
+    expect(retry.json().accountId).toBe(lost.json().accountId);expect((await f.app.inject({url:'/account',headers:{cookie:b}})).statusCode).toBe(200);await f.app.close();
+  });
+  it('still refuses another browser, a missing cookie and a retry after the window',async()=>{
+    const f=await fixture();await f.request();const token=f.mails[0].token;const bound=f.cookie();
+    expect((await f.confirm(token,undefined,bound,true)).statusCode).toBe(200);
+    const other=await f.confirm(token,undefined,'__Secure-wobble_login=other-browser');expect(other.statusCode).toBe(401);expect(other.json()).toEqual({error:'invalid-link'});
+    const none=await f.confirm(token,undefined,'');expect(none.statusCode).toBe(401);expect(none.json()).toEqual({error:'invalid-link'});
+    f.advance(120000);const late=await f.confirm(token,undefined,bound,true);expect(late.statusCode).toBe(401);expect(late.json()).toEqual({error:'invalid-link'});await f.app.close();
+  });
+  it('refuses the retry once the first session is logged out',async()=>{
+    const f=await fixture();await f.request();const token=f.mails[0].token;const bound=f.cookie();
+    const first=await f.confirm(token,undefined,bound,true);const cookie=String(first.headers['set-cookie']).split(';')[0];
+    expect((await f.app.inject({method:'POST',url:'/account/logout',headers:{cookie,origin,'x-csrf-token':first.json().csrfToken}})).statusCode).toBe(204);
+    expect((await f.confirm(token,undefined,bound,true)).statusCode).toBe(401);await f.app.close();
   });
 });
