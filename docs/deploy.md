@@ -10,6 +10,15 @@ Die öffentliche Origin ist `https://wobble-beach.gg`. `www.wobble-beach.gg` lei
 
 `PUBLIC_ORIGIN=https://wobble-beach.gg` und `SMTP_FROM="Wobble Beach <login@wobble-beach.gg>"` müssen in `deploy/.env` gesetzt sein. Resend benötigt eine eigene Verifikation der neuen Domain und einen Sending-Key, der sie freigibt. Nach einer Änderung der Umgebung den API-Container mit `docker compose -f deploy/docker-compose.yml up -d --no-deps api` neu erstellen; ein bloßer Neustart übernimmt keine neuen Variablen. Browser-Speicher und Cookies bleiben an ihre jeweilige Domain gebunden; beim Wechsel von `.fun` werden sie nicht migriert.
 
+Eine Sicherungskopie von `deploy/.env` gehört nie in den Checkout: Dort ist sie unversioniert und macht `git status` schmutzig (`.gitignore` ignoriert `deploy/.env.*` außer `deploy/.env.example`, aber die Datei läge trotzdem neben den Geheimnissen im Repository). Sicherungen unter `/srv/wobble-beach/backups` ablegen, mit Modus 600:
+
+```
+sudo install -d -m 700 /srv/wobble-beach/backups
+( umask 077; cp deploy/.env /srv/wobble-beach/backups/env-$(date -u +%Y%m%d-%H%M%S) )
+```
+
+`deploy/deploy.sh` legt dort vor jeder eigenen Änderung an `deploy/.env` selbst eine Sicherung an. Nach der Ersteinrichtung per `up -d --build` ist `SIGNAL_BUILD_IDS` leer (Quick-Match-Schutz aus), bis das erste `deploy/deploy.sh` läuft.
+
 Ersteinrichtung:
 
 ```
@@ -73,7 +82,7 @@ cd /srv/wobble-beach/repo
 deploy/deploy.sh             # Standardablauf
 deploy/deploy.sh --no-pull   # den ausgecheckten Stand deployen
 deploy/deploy.sh --no-rollback  # bei Fehlschlag nichts zurücksetzen
-deploy/deploy.sh rollback    # letztes Rollback-Image wieder starten
+deploy/deploy.sh rollback    # letztes Rollback-Image wieder starten (und Quick-Match-Liste dazu setzen)
 deploy/deploy.sh edge-diff   # Edge-Snippet gegen das Repository vergleichen
 ```
 
@@ -83,15 +92,27 @@ Ablauf von `deploy`:
 2. Setzt `git tag deploy-<UTC-Zeitstempel>` auf den laufenden Stand, dann `git fetch` und `git merge --ff-only origin/main`. Kein Checkout, kein losgelöster HEAD.
 3. Gibt den Images der laufenden `api`- und `web`-Container das zusätzliche Tag `rollback-<Zeitstempel>`. Die letzten 5 Tags je Image bleiben (`KEEP_ROLLBACK`).
 4. Baut `api` und `web`. Scheitert der Build, läuft noch alles unverändert.
+   Danach liest das Skript die Build-ID des neuen Clients aus dem Web-Image (Datei `/etc/wobble-build-id`, gelesen mit `docker run --rm --entrypoint cat`; sie wird beim Build aus derselben `buildId()` in `vite.config.ts` erzeugt, kein zweiter Hash in der Shell) und schreibt sie als `SIGNAL_BUILD_IDS` in `deploy/.env`. Siehe „Quick-Match-Schutz bei Deployment und Rollback“ unten.
 5. Erstellt erst `api`, dann `web` mit `up -d --no-deps --no-build` neu und wartet je bis zu 120 s (`HEALTH_TIMEOUT`) auf Docker-Status `healthy` plus HTTP-Prüfung: API `GET /nope` antwortet 404 (derselbe Pfad wie der Compose-Healthcheck), Web `GET /` antwortet 200.
-6. Bei Fehlschlag setzt es die neu erstellten Dienste in umgekehrter Reihenfolge auf ihr `rollback-<Zeitstempel>`-Image zurück (`docker tag … :latest`, dann `up -d --no-deps --no-build --force-recreate`) und beendet sich mit Fehler.
+6. Bei Fehlschlag setzt es die neu erstellten Dienste in umgekehrter Reihenfolge auf ihr `rollback-<Zeitstempel>`-Image zurück (`docker tag … :latest`, dann `up -d --no-deps --no-build --force-recreate`) und beendet sich mit Fehler. Vorher stellt es `SIGNAL_BUILD_IDS` auf die Build-ID des alten Web-Images zurück.
 
 Grenzen:
 
+- Einstellungen in `deploy/.env` erreichen die API nur, wenn `deploy/docker-compose.yml` sie im Block `environment:` des Dienstes `api` durchreicht (`NAME: ${NAME:-}`). Eine Variable, die dort fehlt, wirkt nicht und meldet auch keinen Fehler. `tests/unit/deploy/env-wiring.test.ts` schlägt fehl, wenn die API-Konfiguration eine Variable liest, die Compose nicht durchreicht (außer `PORT` und `HOST`, mit Begründung im Test), oder wenn diese Datei eine `deploy/.env`-Variable nennt, die Compose nicht kennt. Eine neue Server-Variable gehört deshalb in Compose und in `deploy/.env.example`.
 - Jedes Neuerstellen von `api` trennt alle Signaling-WebSockets. Kein Zero-Downtime, keine zweite Replik. Zu Zeiten mit wenigen offenen Räumen deployen.
 - Der Rollback tauscht nur Images. Er macht Datenbank-Migrationen und gespeicherte Spielstände nicht rückgängig. Nach einem Datenformatwechsel (siehe oben, Ball-Ausrüstung, `/v3`) nicht auf ein altes API-Image zurück; stattdessen `--no-rollback` nutzen und vorwärts reparieren. Das Löschjournal wird nie angefasst; siehe [Kontobetrieb](account-operations.md).
 - Die Gesundheitsprüfung nutzt die Route, die es heute gibt. Sobald die Health-Route aus #773 auf `main` liegt, die Funktion `service_healthy` in `deploy/deploy.sh` darauf umstellen.
 - Der Rollback hängt von den lokalen Docker-Images ab. `docker image prune -a` löscht auch getaggte Images, die kein Container nutzt; danach gibt es kein Rollback-Image mehr.
+
+### Quick-Match-Schutz bei Deployment und Rollback
+
+Die Build-ID-Liste (`SIGNAL_BUILD_IDS`, siehe „Signaling sockets“) enthält nach jedem Deployment genau die ID des neu gebauten Clients. Das Skript schreibt sie mit einem Schreiber in `deploy/.env`. Gründe für diese Datei statt einer Umgebungsvariable nur für den Aufruf: Auch ein späteres manuelles `docker compose up -d api` behält den Wert, und der Wert bleibt nach einem Host-Neustart. Der Schreiber gibt keinen Wert aus, ersetzt nur diese eine Zeile, hält Modus 600 und legt vor jeder Änderung eine Sicherung unter `/srv/wobble-beach/backups` ab (Modus 600, die letzten 10 bleiben; Pfad per `ENV_BACKUP_DIR`). Ändert sich der Wert nicht, schreibt das Skript nichts.
+
+- Folge: Ein Browser-Tab mit dem vorigen Build kann nach einem Deployment nicht mehr per Quick-Match suchen, bis er neu geladen ist (`bad-request`). Laufende Räume und Räume per Code sind nicht betroffen.
+- `deploy/deploy.sh rollback` setzt die Liste auf die Build-ID des Web-Images, auf das es zurückrollt, bevor es `api` neu erstellt. So findet ein zurückgerollter Client weiter Quick-Match-Gegner. Trägt das Rollback-Image keine Build-ID (Images aus der Zeit vor dieser Änderung), leert das Skript die Liste und schreibt das in die Logzeile (`altes Image … SIGNAL_BUILD_IDS wird geleert`). Leer heißt: jede wohlgeformte ID ist erlaubt.
+- Abschalten: `SIGNAL_BUILD_GUARD=off` in `deploy/.env`. Nur das Skript liest diese Variable (Compose reicht sie nicht durch). Bei jedem Deployment und Rollback leert es dann `SIGNAL_BUILD_IDS`. Standard ist an. Wieder einschalten: die Zeile entfernen oder auf `on` setzen; das nächste Deployment setzt die ID.
+- Einen Wert von Hand in `SIGNAL_BUILD_IDS` zu setzen ist nicht vorgesehen; das nächste Deployment überschreibt ihn.
+- Die Build-ID des laufenden Web-Images prüfen: `docker run --rm --entrypoint cat wobble-beach-web:latest /etc/wobble-build-id`. Sie steht auch im Client-Bundle (`grep -l <id> dist/assets/*.js` im Image unter `/srv/assets`).
 
 ### Edge-Snippet mit dem Repository vergleichen
 
@@ -182,7 +203,7 @@ Trade-off: players behind one shared address share the 16 MiB. That is 32 shares
 
 - `SIGNAL_SOCKETS_PER_IP` (default 50): open `/signal` sockets one client address may hold. The next upgrade gets 429 until one closes. A normal player holds one socket. IPv6 addresses count per /64.
 - `SIGNAL_SOCKETS_TOTAL` (default 2000): open `/signal` sockets in all. The next upgrade gets 429 until one closes.
-- `SIGNAL_BUILD_IDS` (unset by default): comma-separated build ids (12 lowercase hex each) of the deployed client builds, for example the current and the previous one. When set, `quick` with any other build id is refused with `bad-request` and takes no queue slot. When unset, any well-formed id is accepted.
+- `SIGNAL_BUILD_IDS` (unset by default; `deploy/deploy.sh` sets it, do not edit it by hand): the build id of the deployed client (12 lowercase hex), only the current one. When set, `quick` with any other build id is refused with `bad-request` and takes no queue slot. When empty, any well-formed id is accepted. Every deploy and every rollback sets it (see "Quick-Match-Schutz bei Deployment und Rollback" above). A browser tab on the previous build cannot quick-match until it reloads. Switch the guard off with `SIGNAL_BUILD_GUARD=off` in `deploy/.env`.
 - Seats: `room` and `joined` carry a secret `seat` token. A seat freed because its socket closed is held for 60 seconds for the player who held it; a `join` without the token gets `full`. A `leave` message frees the seat at once. The hold applies only while the host has said a match runs (`{"t":"match","running":true}`, sent when the match starts). In a lobby (`running:false`, sent when the room opens) a freed seat can be taken at once. A host that never sends the message (previous build) keeps the hold always.
 - Liveness: the API pings every `/signal` socket every 10 seconds. A socket that sends nothing and does not answer the next ping is terminated, and its room partner hears `peer-left`. Browsers answer pings on their own, so a quiet but connected socket stays open. A paired room is never closed by a timer while both ends answer, so a running match is not affected. The ping interval is a constant (`SIGNAL_PING_MS`).
 - A socket in no room that sends nothing for 5 minutes (`SIGNAL_IDLE_MS`, the same time a one-member room lives) is closed with code 1000 `idle`.
@@ -320,11 +341,11 @@ sudo systemctl enable --now wobble-healthcheck.timer
 ```
 
 4. Erfolg prüfen: `sudo systemctl start wobble-healthcheck.service` und `systemctl status wobble-healthcheck.service`. Im Dienst erscheint ein grüner Ping.
-5. Fehlerfall prüfen: `SITE_ORIGIN` auf eine Adresse setzen, die `404` liefert, zum Beispiel `sudo sh -c 'set -a; . /srv/wobble-beach/repo/deploy/.env; set +a; SITE_ORIGIN=https://wobble-beach.gg/x sh /srv/wobble-beach/repo/deploy/healthcheck-ping.sh'`. Beide Checks melden `/fail` und werden rot. Den Host selbst dafür nicht verändern.
+5. Fehlerfall prüfen: `SITE_ORIGIN` auf eine Adresse setzen, die `404` liefert, zum Beispiel `sudo sh -c 'set -a; . /srv/wobble-beach/repo/deploy/.env; set +a; SITE_ORIGIN=https://wobble-beach.gg/x sh /srv/wobble-beach/repo/deploy/healthcheck-ping.sh'`. Beide Checks melden `/fail` und werden rot. Den Host selbst dafür nicht verändern. Das Skript druckt je Prüfung eine Zeile (`api ok`, `web FAIL`; bei einem Fehler des Pings `api ping-error`) und nie eine Ping-URL. Bei diesem Aufruf stehen die Zeilen im Terminal, im Dienst im Journal (`sudo journalctl -u wobble-healthcheck.service -n 20`). Zusätzlich: Der Exit-Code ist `0`, auch wenn eine Prüfung `FAIL` meldet (er wird nur `1`, wenn ein Ping selbst scheitert; `echo $?` direkt danach). Das rote Ergebnis zeigt das healthchecks.io-Dashboard.
 
 Alarmarten:
 
-- Pings bleiben aus (der Check wird nach Period plus Grace Time rot): Host, Timer oder Netzwerk sind down. Prüfen: `systemctl status wobble-healthcheck.timer`, `journalctl -u wobble-healthcheck.service -n 20`.
+- Pings bleiben aus (der Check wird nach Period plus Grace Time rot): Host, Timer oder Netzwerk sind down. Prüfen: `systemctl status wobble-healthcheck.timer`, `sudo journalctl -u wobble-healthcheck.service -n 20` (ohne `sudo` zeigt `journalctl` einem Nicht-root-Benutzer keine Dienstmeldungen).
 - `/fail` beim Check "Spiel": Der Host läuft, aber `/` liefert nicht `200` mit der Spielseite (Web-Container, Edge-Proxy oder TLS defekt).
 - `/fail` beim Check "API": Der Host läuft, aber `/api/healthz` ist nicht gesund: Status ungleich `200` (Datenbank oder API down, Edge-Proxy defekt) oder `"cloud":false` (Cloud und Konten gesperrt nach einem Löschjournal-Fehler; das Löschjournal niemals neu anlegen, siehe `docs/account-operations.md`).
 
