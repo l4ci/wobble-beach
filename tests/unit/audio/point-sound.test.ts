@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 /** Records which synth each point-sound style schedules; the audio context is a stub. */
 const calls = vi.hoisted(() => ({ whistle: 0, tone: [] as number[], jingle: 0 }));
 vi.mock('../../../src/audio/context', () => ({
-  audio: { muted: false },
+  audio: { muted: false, volume: 10 },
   audioCtx: () => ({ currentTime: 1 }),
   beep: () => {},
   noiseBurst: () => {},

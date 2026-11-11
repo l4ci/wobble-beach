@@ -8,7 +8,8 @@ import type { SettingsReturnTarget } from '../settings-return';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { gameSounds } from '../../audio/game-sounds';
 import type { FxFlags, PointSoundStyle, TouchJump } from '../../config/types';
-import { audio } from '../../audio/context';
+import { audio, setVolume } from '../../audio/context';
+import { MAX_VOLUME } from '../../config/constants';
 import { $ } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
 import { chips } from '../components/chips';
@@ -44,6 +45,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect">
         <div class="label" data-i18n="screens.settings.sound"></div>
         <div class="row"><span class="rl" id="l-sound" data-i18n="screens.settings.sound"></span><span class="swhost" id="c-sound"></span></div>
+        <div class="row volume-row"><label class="rl" for="settings-volume" id="l-volume" data-i18n="screens.settings.volume"></label><input type="range" id="settings-volume" min="0" max="${MAX_VOLUME}" step="1" aria-labelledby="l-volume"></div>
         <div class="row"><span class="rl" data-i18n="screens.settings.pointSound"></span><span class="chips" id="c-point-sound"></span></div>
         <div class="row" id="r-vib"><span class="rl" id="l-vib" data-i18n="screens.settings.haptics"></span><span class="swhost" id="c-vib"></span></div>
         <div class="row" id="r-tf"><span class="rl" id="l-tf" data-i18n="screens.settings.touchFixed"></span><span class="swhost" id="c-tf"></span></div>
@@ -84,6 +86,9 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     a.recalibrateTilt();
     $('settings-tilt-status').textContent = t('screens.settings.tiltCalibrated');
   });
+  const volume = $('settings-volume') as HTMLInputElement;
+  volume.addEventListener('input', () => { setVolume(Number(volume.value)); a.saveSettings(); });
+  volume.addEventListener('change', () => gameSounds.pointSound(s.pointSound));   // letting go plays the preview at the new level
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
 
   /** #455 AC-3: stepping back to the pause list keeps "Back"; leaving the overlay says "Close". */
@@ -131,6 +136,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     }
     toggleSwitch($('c-purist'), s.purist, v => a.setPurist(v), { labelledBy: 'l-purist' });
     toggleSwitch($('c-sound'), !audio.muted, v => audio.muted = !v, { labelledBy: 'l-sound' });   // An = nicht stumm
+    volume.value = String(audio.volume);
     chips<PointSoundStyle>($('c-point-sound'), [
       { value: 'whistle', label: t('screens.settings.pointSound.whistle') },
       { value: 'bell', label: t('screens.settings.pointSound.bell') },

@@ -63,7 +63,7 @@ describe('Match-Setup: gespeicherte Farben nach Bot vs Bot', () => {
     const dom = setupDom(), rng = seededRng(7);
     const app = createAppState({ rng, ballStyleCount: 3 }), s = app.session;
     const repo = new MemoryRepository(() => 'id');
-    const audio = { muted: false };
+    const audio = { muted: false, volume: 10 };
     const saves: Promise<unknown>[] = [];
     const saveSettings = () => { saves.push(repo.saveSettings(collectSettings(app, audio), [])); };
     const profile: Profile = {
