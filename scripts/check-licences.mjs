@@ -10,6 +10,13 @@ const ALLOWED = new Set([
   'MIT-0',
 ]);
 
+// Named exceptions: test-only tools that never ship with the game or the server image.
+// MPL-2.0 is file-level copyleft; it binds changes to those files, which we do not make.
+const TEST_ONLY = new Map([
+  ['@axe-core/playwright', 'MPL-2.0'],
+  ['axe-core', 'MPL-2.0'],
+]);
+
 // SPDX expressions: one OR branch must be fully allowed; every AND part of it must be allowed.
 export function isAllowed(expr) {
   const clean = expr.replace(/[()]/g, ' ').trim();
@@ -20,7 +27,7 @@ export function findViolations(byLicence) {
   const bad = [];
   for (const [licence, pkgs] of Object.entries(byLicence)) {
     if (isAllowed(licence)) continue;
-    for (const p of pkgs) bad.push(`${p.name}@${p.versions.join(',')}: ${licence}`);
+    for (const p of pkgs) if (TEST_ONLY.get(p.name) !== licence) bad.push(`${p.name}@${p.versions.join(',')}: ${licence}`);
   }
   return bad;
 }

@@ -17,4 +17,4 @@ Der Code und die selbst erstellten Assets stehen unter der MIT-Lizenz, siehe `LI
 
 ## Abhängigkeiten
 
-`pnpm check:licences` liest `pnpm licenses list --json` und schlägt fehl, wenn eine Lizenz nicht auf der Erlaubnisliste in `scripts/check-licences.mjs` steht (MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0, BlueOak-1.0.0, Unlicense, Python-2.0, MIT-0). Stand: MIT, ISC, Apache-2.0, BSD-3-Clause und MIT-0 (nodemailer). Das Skript läuft noch nicht in `pnpm check` oder in der CI.
+`pnpm check:licences` liest `pnpm licenses list --json` und schlägt fehl, wenn eine Lizenz nicht auf der Erlaubnisliste in `scripts/check-licences.mjs` steht (MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0, BlueOak-1.0.0, Unlicense, Python-2.0, MIT-0). Stand: MIT, ISC, Apache-2.0, BSD-3-Clause und MIT-0 (nodemailer). Namentliche Ausnahme: `@axe-core/playwright` und `axe-core` (MPL-2.0) sind reine Testwerkzeuge und werden nicht ausgeliefert. Das Skript läuft in `pnpm check`.
