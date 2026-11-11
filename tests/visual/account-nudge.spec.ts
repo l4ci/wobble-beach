@@ -156,7 +156,7 @@ test('Escape dismisses the focused bubble and returns focus to the pill @desktop
   await page.locator('#m-profile1').focus();
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(page.locator('#m-account-nudge')).toBeFocused();
-  await page.waitForTimeout(100);   // menu keyboard navigation refocuses the primary 30 ms after Enter; the bubble keeps its focus
+  await page.waitForTimeout(100);   // real wait for a real 30 ms timer (nothing observable marks it as done): menu keyboard navigation refocuses the primary 30 ms after Enter; the bubble keeps its focus
   await expect(page.locator('#m-account-nudge')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('#m-account-nudge')).toBeHidden();

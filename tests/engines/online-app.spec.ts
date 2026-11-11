@@ -33,7 +33,7 @@ test.afterEach(async () => {
  */
 function keepActive(pages: Page[]): void {
   stirring.push(setInterval(() => {
-    for (const p of pages) void p.keyboard.down('d').then(() => p.waitForTimeout(250)).then(() => p.keyboard.up('d')).catch(() => {});
+    for (const p of pages) void p.keyboard.down('d').then(() => p.waitForTimeout(250) /* real wait: the key is held for a quarter of a second */).then(() => p.keyboard.up('d')).catch(() => {});
   }, 4_000));
 }
 
@@ -92,6 +92,10 @@ const profileOf = (page: Page) => page.evaluate(() => {
   return { name: p.name, color: p.color, skinId: p.skin.id };
 });
 const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.phase);
+/** The sim's own phase (`countdown`, `serve`, `play`, ...), not the online session phase above. */
+const simPhase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.world().phase);
+/** The 3-2-1 and the serve are over: blobs and the ball move for real. */
+const inPlay = (page: Page) => expect.poll(() => simPhase(page), { timeout: 15_000 }).toBe('play');
 /** Ticks the paused side may still run while its frames drain (input delay and the other side's lead). */
 const HOLD_SLACK = 30;
 const ticks = (page: Page) => page.evaluate(() => window.__wbDebug!.online.ticks());
@@ -181,7 +185,7 @@ test.describe('online duel in the app', () => {
         now: performance.now(), note: document.getElementById('op-note')!.textContent,
       }))));
       const frozen = await snapshot();
-      await a.page.waitForTimeout(500);
+      await a.page.waitForTimeout(500);   // real wait: the test states that real time passing leaves a paused budget alone
       expect(await snapshot()).toEqual(frozen);
       await advanceBoth([a.page, b.page], 15_100);
       for (const p of [a.page, b.page]) {
@@ -672,7 +676,7 @@ test.describe('online duel in the app', () => {
     await pair(a, b, turboBo3);
     await a.page.click('#os-start');
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
-    await b.page.waitForTimeout(3500);   // countdown and serve: the pause applies to a live phase
+    await inPlay(b.page);   // the pause applies to a live phase
     await b.page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await expect(a.page.locator('#online-pause')).toContainText('Gegner pausiert (Fenster verlassen)');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
@@ -685,7 +689,7 @@ test.describe('online duel in the app', () => {
     await pair(a, b, async () => {});
     await a.page.click('#os-start');
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
-    await b.page.waitForTimeout(3500);   // countdown and serve
+    await inPlay(b.page);   // after the countdown and the serve
 
     const x = (p: Page) => p.evaluate(() => window.__wbDebug!.online.blobX(1));
     const before = [await x(a.page), await x(b.page)];
@@ -693,14 +697,12 @@ test.describe('online duel in the app', () => {
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', px?: number, py?: number) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: px === undefined ? [] : [{ x: px, y: py!, id: 1 }] });
     await touch('touchStart', 60, 250);
-    for (let px = 60; px <= 180; px += 20) { await touch('touchMove', px, 250); await b.page.waitForTimeout(60); }
-    await b.page.waitForTimeout(700);
+    for (let px = 60; px <= 180; px += 20) await touch('touchMove', px, 250);
+    // The stick is held: the blob runs on both sides until it has left its spot.
+    for (const [i, p] of [a.page, b.page].entries()) await expect.poll(async () => Math.abs(await x(p) - before[i]), { timeout: 10_000 }).toBeGreaterThan(20);
     await touch('touchEnd');
-    await b.page.waitForTimeout(300);
-    const after = [await x(a.page), await x(b.page)];
-    expect(Math.abs(after[0] - before[0])).toBeGreaterThan(20);
-    expect(Math.abs(after[1] - before[1])).toBeGreaterThan(20);
-    expect(Math.abs(after[0] - after[1])).toBeLessThan(40);   // the same blob, one tick or two apart
+    // The same blob, one tick or two apart.
+    await expect.poll(async () => Math.abs(await x(a.page) - await x(b.page)), { timeout: 10_000 }).toBeLessThan(40);
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
 
@@ -955,7 +957,7 @@ test.describe('online duel in the app', () => {
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
     await expect(a.page.locator('#online-pause')).toContainText('Gegner pausiert (Menü)');
     const standing = await ticks(a.page);
-    await a.page.waitForTimeout(1000);
+    await a.page.waitForTimeout(1000);   // real wait: a paused side must not tick while real time passes
     expect(Math.abs((await ticks(a.page)) - standing)).toBeLessThan(HOLD_SLACK);
 
     await b.page.click('#m-settings-back');
@@ -985,7 +987,7 @@ test.describe('online duel in the app', () => {
     await expect(a.page.locator('#online-pause')).toContainText('Gegner pausiert (Menü)');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
     const standing = await ticks(a.page);
-    await a.page.waitForTimeout(1000);
+    await a.page.waitForTimeout(1000);   // real wait: a paused side must not tick while real time passes
     expect(Math.abs((await ticks(a.page)) - standing)).toBeLessThan(HOLD_SLACK);
     await b.page.keyboard.press('Escape');
     await expect(a.page.locator('#online-pause')).toBeHidden();
@@ -1171,7 +1173,7 @@ test.describe('online duel in the app', () => {
       const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
       await b.page.evaluate(() => window.__wbDebug!.online.setBuild('000000000000'));
       await quick(a.page); await quick(b.page);
-      await a.page.waitForTimeout(3000);
+      await a.page.waitForTimeout(3000);   // real wait: nothing happens, the test shows that the sides stay unpaired for a while
       for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Suche Gegner …');
       expect([...a.errors, ...b.errors]).toEqual([]);
     });
@@ -1208,7 +1210,7 @@ test.describe('online duel in the app', () => {
       await expect(a.page.locator('#oq-text')).toHaveText('Suche Gegner …');
 
       // The bar takes no focus: Space still makes the blob jump (y falls below its standing height).
-      await a.page.waitForTimeout(4500);   // the 3-2-1
+      await inPlay(a.page);   // the 3-2-1 and the serve of the bot match are over
       const ground = await a.page.evaluate(() => window.__wbDebug!.online.blobY(0));
       await a.page.keyboard.press('Space');
       await expect.poll(() => a.page.evaluate(g => window.__wbDebug!.online.blobY(0) < g - 5, ground), { timeout: 2000 }).toBe(true);
@@ -1441,7 +1443,7 @@ test('set break remains visible on both real peers through pause and delayed inp
   await expect.poll(() => phase(b.page)).toBe('paused-remote');
   const held = await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.setBreak())));
   // A real pause longer than the whole old Turbo break must not consume its remaining ticks.
-  await b.page.waitForTimeout(2500);
+  await b.page.waitForTimeout(2500);   // real wait: the held state is compared after the old break would have run out
   expect(await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.setBreak())))).toEqual(held);
   for (const p of [a.page, b.page]) await assertHistory(p);
   await a.page.click('#p-resume');

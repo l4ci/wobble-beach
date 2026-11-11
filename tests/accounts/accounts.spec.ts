@@ -352,7 +352,7 @@ test('223 shared collection preserves three candidates, observes remote saves an
     await account(second);
     await second.locator('[data-link="backups"]').click();
     await expect(second.locator('#account-snapshots')).toContainText('Latest A');
-    const original = second.locator('[data-snapshot-id]').filter({ hasText: /profiles: Device B ·/ });
+    const original = second.locator('[data-snapshot-id]').filter({ hasText: /profiles?: Device B ·/ });
     await expect(original).toHaveCount(1);
     await original.locator('[data-restore-id]').click();
     await expect(second.locator('#m-profile1')).toContainText('Device B');

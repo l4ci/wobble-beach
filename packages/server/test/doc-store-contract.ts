@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { contractSuite } from './contract-guard';
 import { QuotaError, type DocStore, type SyncDoc } from '../src/store';
 
 /** Contract every DocStore (memory, Postgres) must pass. */
 export function docStoreContract(name: string, make: () => Promise<DocStore>): void {
-  describe(`DocStore contract: ${name}`, () => {
+  contractSuite(`DocStore contract: ${name}`, () => {
     let store: DocStore;
     let dev: string;
     const streak = (cur: number, updatedAt: number): SyncDoc => ({ key: 'streak:2', body: { cur, best: cur }, updatedAt });

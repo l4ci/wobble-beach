@@ -1,11 +1,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
-import { diffPng } from './compare';
+import { MAX_CLUSTER, diffPng } from './compare';
 import { collectErrors } from './errors';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
-import { waitForBuildBoot } from './wait-for-state';
+import { waitForBuildBoot, waitForRealFrames } from './wait-for-state';
 
 const THRESHOLD = 0.001; // measured noise floor is <= 3e-4
 const BUILD = '/dist/index.html';
@@ -54,7 +54,7 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
       (document.activeElement as HTMLElement | null)?.blur();
     }, FONTS);
     await finishAnimations(page); // so text is rasterised at its final position
-    await page.waitForTimeout(150); // real time: let the compositor rasterise the final state
+    await waitForRealFrames(page, 3); // real frames, not time: let the compositor rasterise the final state
     // The browser logs the guest's expected 401 replies as resource errors; nothing else is tolerated.
     const guestReply = (e: string) => !!s.cloud && /^console\.error: Failed to load resource: .* (401 \(Unauthorized\)|503 \(Service Unavailable\))$/.test(e);
     expect(errors.filter(e => !guestReply(e)), `${s.name} ${url}`).toEqual([]);
@@ -86,9 +86,10 @@ for (const s of SCENARIOS) {
     }
     await writeFile(join(dir, 'ref.png'), expected);
     await writeFile(join(dir, 'build.png'), build);
-    const { ratio, diff } = await diffPng(expected, build);
+    const { ratio, cluster, diff } = await diffPng(expected, build);
     await writeFile(join(dir, 'diff.png'), diff);
-    console.log(`${s.name}: ratio ${ratio.toFixed(6)}`);
+    console.log(`${s.name}: ratio ${ratio.toFixed(6)} cluster ${cluster.size} at ${cluster.x},${cluster.y}`);
     expect(ratio).toBeLessThanOrEqual(THRESHOLD);
+    expect(cluster.size, `${s.name}: ${cluster.size} connected changed pixels at ${cluster.x},${cluster.y} (limit ${MAX_CLUSTER})`).toBeLessThanOrEqual(MAX_CLUSTER);
   });
 }

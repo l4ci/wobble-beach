@@ -9,17 +9,21 @@ pnpm dev          # Vite Dev-Server
 pnpm build        # Produktions-Build nach dist/
 pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest (Unit-Tests, inkl. Architektur-Test)
-pnpm test:visual  # build + Playwright: 86 Pixel-Szenarien gegen gespeicherte Referenzbilder + Verhaltens-Specs
+pnpm test:visual  # build + Playwright: 183 Pixel-Szenarien gegen gespeicherte Referenzbilder + Verhaltens-Specs
 pnpm test:visual:refs  # Referenzbilder neu erzeugen (nur nach gewollter Optik-Änderung, eigener Commit)
 pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergleichen
 pnpm check        # typecheck + test + build
+pnpm test:assets  # node --test: Asset-Skripte und Teilbilder (nacheinander, teilen Port 5199)
+pnpm test:suites  # check:ui-library, test:ui-library, test:accounts, test:assets; nach test:visual und test:engines, eigene Ports und Build-Ordner
+pnpm gate         # ganzes Gate in einem Lauf: baut dist und dist-cloud einmal, unabhängige Schritte parallel (--jobs N, --serial, --plan); Protokolle in tests/visual/__out__/gate
+pnpm gate:changed # wie gate, aber nur die Schritte, die die geänderten Pfade betreffen (Regeln in scripts/gate-lib.mjs; unbekannter Pfad: alles; --base REF)
 pnpm asset:sheet <teil-id> [--out f.png]  # Kontaktbogen + Passform-Prüfung eines Cosmetic-Teils (Skill new-cosmetic)
 pnpm gen:golden   # Golden-Fixtures aus instrumentierter Legacy-Kopie neu erzeugen
 ```
 
 ## Verifikation
 
-Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines`. Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert.
+Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines && pnpm test:suites`; `pnpm gate` führt dieselben Schritte aus, mit gemeinsamem Build und parallel (Zahl der Tests je Schritt steht in der Zusammenfassung). Nach dem Merge nach `main` läuft immer das ganze Gate (`pnpm gate`), nie `gate:changed`. Läuft ein Gate, ist Port 4173 belegt (`PORT=<freier Block aus 15 Ports> pnpm gate` weicht aus). Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert.
 
 ## Modulregeln
 

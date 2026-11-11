@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { contractSuite } from './contract-guard';
 import type { AuthStore, SessionInput } from '../src/auth-store';
 export function authStoreContract(name:string,make:()=>Promise<AuthStore>):void {
- describe(`223 ${name} auth store parity`,()=>{
+ contractSuite(`223 ${name} auth store parity`,()=>{
   const s=(hash:string,now=100):SessionInput=>({hash,now,csrfHash:'csrfhash',idleMs:100,absoluteMs:250,requestHash:'r'});
   it('atomically consumes one hashed grant, keeps same account and rejects expiry',async()=>{
    const store=await make();await store.issue({hash:'grant',email:'p@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);

@@ -195,7 +195,8 @@ test('wardrobe: PR484 layout, equip, locked preview with buy bar, focus return a
   await expect(frame.locator('#inv-buybar')).toBeVisible();
   await expect(page.locator('#events')).toContainText('profile.preview');
   await frame.locator('#inv-no').click();
-  await expect(frame.locator('#inv-buybar')).toBeHidden();
+  // Since #671 the bar stays open (without Cancel) while the part's variant bar is open, so the cancelled preview is read from the Cancel button.
+  await expect(frame.locator('#inv-no')).toBeHidden();
   await expect(page.locator('#events')).toContainText('profile.clearPreview');
   // PR484: focus returns to the tile that opened the preview.
   await expect(lockedTile).toBeFocused();
