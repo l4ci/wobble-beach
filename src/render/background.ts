@@ -6,8 +6,9 @@ import type { Daytime } from '../data/daytime';
 import type { Rng } from '../sim/rng';
 import type { FxFlags } from '../config/types';
 import { drawClouds } from './clouds';
-import { daytimeLook, glitterSource, STAR_FIELD, sunPosition, type Shadow } from './daytime';
+import { daytimeLook, glitterSource, type DaytimeLook, STAR_FIELD, sunPosition, type Shadow } from './daytime';
 import { drawKiteBoats, drawSeaGimmicks, drawSkyGimmicks } from './gimmicks';
+import { bandRect, LayerCache, type LayerKey } from './layer-cache';
 import type { View } from './view';
 
 export interface BackgroundEnv {
@@ -47,25 +48,26 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
   const { view, fx, frame, sunFlash, flagFlapT, clouds, glitter, gimmicks, sandTex, rng } = env;
   const look = daytimeLook(env.daytime), shadow = fx.shadows ? look.shadow : null;
   const dark = 'rgba(30,40,60,.75)';   // Silhouettenfarbe für Vögel
-  const skyG = ctx.createLinearGradient(0, Math.min(0, view.y0), 0, GROUND);
-  for (const [at, color] of look.sky) skyG.addColorStop(at, color);
-  ctx.fillStyle = skyG; ctx.fillRect(view.x0, view.y0, view.x1 - view.x0, GROUND - view.y0);
+  // Transformation wie in drawFrame gesetzt: Pixeldichte mal Zoom, Versatz in Gerätepixeln
+  const k = view.dpr * view.s, m = { a: k, d: k, e: view.ox * view.dpr, f: view.oy * view.dpr }, cv = ctx.canvas;
+  const base: LayerKey = [m.a, m.e, m.f, cv.width, cv.height, view.x0, view.x1, view.y0, view.y1];
+  const layers = layersFor(ctx);
+  // Sterne funkeln und liegen zwischen Himmel und Sonne: nur ohne Sterne gehören Sonne und Mond mit in die Ebene
+  const bodiesStatic = !look.stars;
+  layers.sky.draw(ctx, [...base, env.daytime, fx.sun], bandRect(m, cv, view.y0, GROUND), c => {
+    drawSky(c, view, look);
+    if (bodiesStatic) drawSunDisc(c, look, view, fx.sun);
+  }, m);
   // Sterne (nur nachts), Sonne bzw. Mond: feste Position je Tageszeit
   if (look.stars) drawStars(ctx, view, look.stars, frame);
+  if (!bodiesStatic) drawSunDisc(ctx, look, view, fx.sun);
   const sunPos = fx.sun ? sunPosition(look, view.y0) : null;
-  if (sunPos) {
-    const { x: sx, y: sy } = sunPos, c = look.sun!;
-    const sun = ctx.createRadialGradient(sx, sy, 10, sx, sy, 90);
-    sun.addColorStop(0, c.core); sun.addColorStop(0.3, c.mid); sun.addColorStop(1, c.edge);
-    ctx.fillStyle = sun; ctx.fillRect(sx - 100, sy - 100, 200, 200);
-    if (sunFlash > 0) {   // angetippt: Strahlenkranz blitzt auf
-      const p = sunFlash / 30;
-      ctx.save(); ctx.translate(sx, sy); ctx.rotate(frame * 0.02); ctx.strokeStyle = `rgba(255,240,170,${0.8 * p})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
-      for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, -60 - (1 - p) * 20); ctx.lineTo(0, -85 - (1 - p) * 50); ctx.stroke(); }
-      ctx.restore();
-    }
+  if (sunPos && sunFlash > 0) {   // angetippt: Strahlenkranz blitzt auf
+    const { x: sx, y: sy } = sunPos, p = sunFlash / 30;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(frame * 0.02); ctx.strokeStyle = `rgba(255,240,170,${0.8 * p})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, -60 - (1 - p) * 20); ctx.lineTo(0, -85 - (1 - p) * 50); ctx.stroke(); }
+    ctx.restore();
   }
-  if (fx.sun && look.moon) drawMoon(ctx, look.moon.x, look.moon.y);
   // Wolken, Himmel-Gimmicks
   const cloudLift = Math.min(0, view.y0) * 0.75;
   if (fx.clouds) drawClouds(ctx, clouds, cloudLift, look.cloudTint);
@@ -73,17 +75,8 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
   drawSkyGimmicks(ctx, gimmicks, dark, rng, fx.sea);
   // Meer: Tiefenverlauf, Horizontglanz, Sonnenglitzer, laufende Wellenkämme
   const x0 = view.x0, x1 = view.x1;
-  if (!fx.sea) {
-    // Ohne Meer: Strand reicht bis zum Horizont
-    const dune = ctx.createLinearGradient(0, 440, 0, 470); dune.addColorStop(0, '#e9c97a'); dune.addColorStop(1, '#f4d58a');
-    ctx.fillStyle = dune; ctx.fillRect(x0, 440, x1 - x0, 32);
-    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x0, 440, x1 - x0, 1);
-  } else {
-  const seaG = ctx.createLinearGradient(0, 440, 0, 472);
-  seaG.addColorStop(0, '#17528f'); seaG.addColorStop(0.45, '#2284c4'); seaG.addColorStop(1, '#45b7d6');
-  ctx.fillStyle = seaG; ctx.fillRect(x0, 440, x1 - x0, 32);
-  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x0, 440, x1 - x0, 1.2);       // Horizontlinie
-  if (look.seaTint) { ctx.fillStyle = look.seaTint; ctx.fillRect(x0, 440, x1 - x0, 32); }
+  layers.sea.draw(ctx, [...base, fx.sea, look.seaTint], bandRect(m, cv, 440, 472), c => drawSeaBase(c, x0, x1, fx.sea, look.seaTint), m);
+  if (fx.sea) {
   drawSeaGimmicks(ctx, gimmicks, true);
   drawKiteBoats(ctx, gimmicks, true);
   // Sonnenglitzer um die Sonnenposition, nachts Mondglitzer unter dem Mond
@@ -115,11 +108,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
   drawSeaGimmicks(ctx, gimmicks, false);
   }
   // Sand
-  const sand = ctx.createLinearGradient(0, 465, 0, Math.max(H, view.y1));
-  sand.addColorStop(0, '#f4d58a'); sand.addColorStop(1, '#d9a94f');
-  ctx.fillStyle = sand; ctx.fillRect(view.x0, 465, view.x1 - view.x0, view.y1 - 465);
-  for (let ty = 465; ty < view.y1; ty += sandTex.height)
-    for (let tx = Math.floor(view.x0 / W) * W; tx < view.x1; tx += W) ctx.drawImage(sandTex, tx, ty);
+  layers.sand.draw(ctx, [...base, sandTex], bandRect(m, cv, 465, view.y1), c => drawSand(c, view, sandTex), m);
   if (fx.sea) {
     // Gezeitenlinie: Wasser läuft langsam auf den Sand und zieht sich zurück
     const tide = Math.sin(frame * 0.012) * 3.5;
@@ -152,6 +141,61 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
       ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(px + 3, GROUND - 228); ctx.quadraticCurveTo(px + 16, GROUND - 224 + Math.sin(frame * spd + 1) * amp * 0.6, px + 3 + 26 + Math.sin(frame * spd) * amp, GROUND - 220); ctx.lineTo(px + 3, GROUND - 210); ctx.closePath(); ctx.fill();
     }
   }
+}
+
+/*
+ * Ebenen im Cache (je ein Offscreen-Canvas, siehe layer-cache.ts). Schlüssel: die Transformation und die
+ * Canvasgröße (damit Größe, Pixeldichte, Kamera), die Sichtgrenzen, dazu je Ebene
+ *   sky:  Tageszeit, fx.sun. Der Strahlenkranz (sunFlash) und die Sterne laufen live darüber.
+ *   sea:  fx.sea, Meerestönung der Tageszeit (Düne ohne Meer).
+ *   sand: Identität der Sandtextur.
+ * Nicht im Cache bleiben alles, was sich je Frame ändert: Sterne, Wolken, Gimmicks, Glitzer, Wellenkämme,
+ * Gezeitenlinie, Wimpel, sowie Sandtönung und Bodenlinie (liegen über der Gezeitenlinie).
+ */
+interface BackgroundLayers { sky: LayerCache; sea: LayerCache; sand: LayerCache }
+const layerStore = new WeakMap<CanvasRenderingContext2D, BackgroundLayers>();
+function layersFor(ctx: CanvasRenderingContext2D): BackgroundLayers {
+  let l = layerStore.get(ctx);
+  if (!l) layerStore.set(ctx, l = { sky: new LayerCache(), sea: new LayerCache(), sand: new LayerCache() });
+  return l;
+}
+
+function drawSky(ctx: CanvasRenderingContext2D, view: View, look: DaytimeLook): void {
+  const skyG = ctx.createLinearGradient(0, Math.min(0, view.y0), 0, GROUND);
+  for (const [at, color] of look.sky) skyG.addColorStop(at, color);
+  ctx.fillStyle = skyG; ctx.fillRect(view.x0, view.y0, view.x1 - view.x0, GROUND - view.y0);
+}
+/** Sonnenscheibe bzw. Mond (ohne Strahlenkranz). */
+function drawSunDisc(ctx: CanvasRenderingContext2D, look: DaytimeLook, view: View, on: boolean): void {
+  if (!on) return;
+  if (look.sun) {
+    const { x: sx, y: sy } = sunPosition(look, view.y0)!, c = look.sun;
+    const sun = ctx.createRadialGradient(sx, sy, 10, sx, sy, 90);
+    sun.addColorStop(0, c.core); sun.addColorStop(0.3, c.mid); sun.addColorStop(1, c.edge);
+    ctx.fillStyle = sun; ctx.fillRect(sx - 100, sy - 100, 200, 200);
+  }
+  if (look.moon) drawMoon(ctx, look.moon.x, look.moon.y);
+}
+function drawSeaBase(ctx: CanvasRenderingContext2D, x0: number, x1: number, sea: boolean, seaTint: string | null | undefined): void {
+  if (!sea) {
+    // Ohne Meer: Strand reicht bis zum Horizont
+    const dune = ctx.createLinearGradient(0, 440, 0, 470); dune.addColorStop(0, '#e9c97a'); dune.addColorStop(1, '#f4d58a');
+    ctx.fillStyle = dune; ctx.fillRect(x0, 440, x1 - x0, 32);
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x0, 440, x1 - x0, 1);
+    return;
+  }
+  const seaG = ctx.createLinearGradient(0, 440, 0, 472);
+  seaG.addColorStop(0, '#17528f'); seaG.addColorStop(0.45, '#2284c4'); seaG.addColorStop(1, '#45b7d6');
+  ctx.fillStyle = seaG; ctx.fillRect(x0, 440, x1 - x0, 32);
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x0, 440, x1 - x0, 1.2);       // Horizontlinie
+  if (seaTint) { ctx.fillStyle = seaTint; ctx.fillRect(x0, 440, x1 - x0, 32); }
+}
+function drawSand(ctx: CanvasRenderingContext2D, view: View, sandTex: HTMLCanvasElement): void {
+  const sand = ctx.createLinearGradient(0, 465, 0, Math.max(H, view.y1));
+  sand.addColorStop(0, '#f4d58a'); sand.addColorStop(1, '#d9a94f');
+  ctx.fillStyle = sand; ctx.fillRect(view.x0, 465, view.x1 - view.x0, view.y1 - 465);
+  for (let ty = 465; ty < view.y1; ty += sandTex.height)
+    for (let tx = Math.floor(view.x0 / W) * W; tx < view.x1; tx += W) ctx.drawImage(sandTex, tx, ty);
 }
 
 // Sterne: festes Feld, Funkeln über den Frame; zum Horizont hin ausgeblendet
