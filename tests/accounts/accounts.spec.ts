@@ -153,10 +153,13 @@ async function choose(page: Page, selector: string): Promise<void> {
   await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator(selector).click()]);
 }
 async function account(page: Page): Promise<void> {
-  if (await page.locator('#pf-account').isVisible()) return;
-  await page.locator('#m-profile1').click();
-  await page.locator('#pf-tab-account').click();
-  await expect(page.locator('#pf-account')).toBeVisible();
+  // After a load or reload the app restores the open card from history a few ms after the load event. Judge the state again on each attempt instead of once, so a card that appears between the check and the click is taken as it is.
+  await expect(async () => {
+    if (await page.locator('#pf-account').isVisible()) return;
+    if (!(await page.locator('#pf-tab-account').isVisible())) await page.locator('#m-profile1').click({ timeout: 2000 });
+    await page.locator('#pf-tab-account').click({ timeout: 2000 });
+    await expect(page.locator('#pf-account')).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 test('223 email link signs in only the requesting browser and preserves the guest collection', async ({ browser }) => {

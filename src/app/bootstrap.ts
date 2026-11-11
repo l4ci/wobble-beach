@@ -65,7 +65,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   resetPositions();
   // The score font is preloaded from the HTML (same origin); this starts the load for canvas text, which never triggers one by itself.
   if (document.fonts?.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
-  startLoop(step, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) : G.speedFactor(app), ({ fpsShown, frameMs }) => { if (fx.fps && fpsVisible()) drawFpsOverlay(ctx(), view, fpsShown, frameMs); },
+  startLoop(step, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) : G.speedFactor(app), ({ fpsShown, frameMs, painted }) => { if (painted && fx.fps && fpsVisible()) drawFpsOverlay(ctx(), view, fpsShown, frameMs); },
     // tests/visual/determinism.js freezes the clock at exactly one tick per frame and sets `__frozenClock`; the app then shows the newest tick (alpha 1) so references stay put. Nothing else sets it.
     () => !(window as { __frozenClock?: boolean }).__frozenClock,
     // Menu scene: 60 draws per second at most; matches keep the display rate (maintainer decision, #827).

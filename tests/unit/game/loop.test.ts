@@ -57,15 +57,15 @@ it('startLoop hands draw the alpha, or exactly 1 when interpolate() is false (fr
   expect(run(false)).toBe(1);
 });
 /** Runs the loop for `seconds` at a display rate (with optional jitter in ms) and reports draws and ticks. */
-function simulate(hz: number, seconds: number, opts: { cap: boolean; interpolate?: boolean; jitter?: (i: number) => number }): { draws: number; ticks: number } {
+function simulate(hz: number, seconds: number, opts: { cap: boolean; interpolate?: boolean; jitter?: (i: number) => number }): { draws: number; ticks: number; calls: number; after: number; afterPainted: number } {
   const frames: ((t: number) => void)[] = [];
   vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => { frames.push(cb); return 1; });
   vi.spyOn(performance, 'now').mockReturnValue(0);
-  let draws = 0, ticks = 0;
-  startLoop(() => { ticks++; }, () => { draws++; }, () => 1, () => {}, () => opts.interpolate ?? true, () => opts.cap);
+  let draws = 0, ticks = 0, calls = 0, after = 0, afterPainted = 0;
+  startLoop(() => { ticks++; }, (_a, paint) => { calls++; if (paint) draws++; }, () => 1, f => { after++; if (f.painted) afterPainted++; }, () => opts.interpolate ?? true, () => opts.cap);
   const n = Math.round(hz * seconds);
   for (let i = 1; i <= n; i++) frames.shift()!(i * 1000 / hz + (opts.jitter?.(i) ?? 0));
-  return { draws, ticks };
+  return { draws, ticks, calls, after, afterPainted };
 }
 
 describe('menu draw cap', () => {
@@ -73,6 +73,13 @@ describe('menu draw cap', () => {
     const r = simulate(120, 10, { cap: true });
     expect(r.draws).toBeGreaterThanOrEqual(595); expect(r.draws).toBeLessThanOrEqual(605);
     expect(r.ticks).toBeGreaterThanOrEqual(595); expect(r.ticks).toBeLessThanOrEqual(600);
+  });
+  it('skips only the painting: draw work and afterFrame still run on every frame (nothing waits on a starved hook)', () => {
+    const r = simulate(120, 10, { cap: true });
+    expect(r.calls).toBe(1200);
+    expect(r.after).toBe(1200);
+    expect(r.afterPainted).toBe(r.draws);
+    expect(r.draws).toBeLessThan(700);
   });
   it('draws on every frame at 120 Hz in a match', () => {
     const r = simulate(120, 10, { cap: false });
