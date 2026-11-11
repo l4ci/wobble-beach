@@ -26,7 +26,7 @@
       "pnpm check"
     ],
     "full": [
-      "pnpm check && pnpm test:visual && pnpm test:engines"
+      "pnpm gate"
     ],
     "e2e": []
   },
