@@ -31,7 +31,7 @@ export function loadAccountSaveLimits(env: Readonly<Record<string,string|undefin
   const names:Record<keyof AccountSaveLimits,string>={maxDocs:'ACCOUNT_MAX_DOCS',maxBytes:'ACCOUNT_MAX_BYTES',maxSnapshots:'ACCOUNT_MAX_SNAPSHOTS',maxSnapshotBytes:'ACCOUNT_MAX_SNAPSHOT_BYTES'};
   const maxima:AccountSaveLimits={maxDocs:10000,maxBytes:ACCOUNT_BODY_BYTES-65536,maxSnapshots:10000,maxSnapshotBytes:128*1024*1024};
   for(const key of Object.keys(names) as (keyof AccountSaveLimits)[]) {
-    if(env[names[key]]===undefined)continue;const n=Number(env[names[key]]);
+    if(env[names[key]]===undefined||env[names[key]]==='')continue;const n=Number(env[names[key]]);
     if(!Number.isSafeInteger(n)||n<1||n>maxima[key])throw new Error(`${names[key]} must be an integer in 1..${maxima[key]}`);out[key]=n;
   }
   return out;
