@@ -5,6 +5,11 @@ export function $<T extends HTMLElement = HTMLElement>(id: string): T {
   return el as T;
 }
 
+/** Like `$`, for ids that may be absent (a screen that is not mounted, the shared toolbar in a bare frame): null instead of a throw. */
+export function $opt<T extends HTMLElement = HTMLElement>(id: string): T | null {
+  return document.getElementById(id) as T | null;
+}
+
 /** The nearest element matching `selector` from an event's target upwards, or null; a target without `closest` (a document, a text node) gives null. */
 export function closestTarget<T extends HTMLElement = HTMLElement>(e: Event, selector: string): T | null {
   return (e.target as Element | null)?.closest?.<T>(selector) ?? null;

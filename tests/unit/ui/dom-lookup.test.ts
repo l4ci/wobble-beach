@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { $, closestTarget } from '../../../src/ui/dom';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { $, $opt, closestTarget } from '../../../src/ui/dom';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -13,6 +15,40 @@ describe('$', () => {
   it('throws and names the id when the element is missing', () => {
     vi.stubGlobal('document', { getElementById: () => null });
     expect(() => $('gone')).toThrow('Missing element #gone');
+  });
+});
+
+describe('$opt', () => {
+  it('gives null for a missing id and the element for a present one', () => {
+    const el = { id: 'x' };
+    vi.stubGlobal('document', { getElementById: (id: string) => id === 'x' ? el : null });
+    expect($opt('x')).toBe(el);
+    expect($opt('gone')).toBeNull();
+  });
+});
+
+/** Every call site that must keep the old null tolerance of `$`. A new entry needs a reason; `$` itself throws. */
+const NULLABLE_SITES = [
+  "src/ui/keyboard-nav.ts: $opt('app-controls')",
+  "src/ui/keyboard-nav.ts: $opt('app-controls')",
+  'src/ui/keyboard-nav.ts: $opt(id)',
+  'src/ui/keyboard-nav.ts: $opt(p)',
+];
+
+describe('null-tolerant lookups', () => {
+  it('are exactly the listed sites', () => {
+    const found: string[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else if (path.endsWith('.ts') && !path.endsWith('ui/dom.ts')) {
+          for (const m of readFileSync(path, 'utf8').matchAll(/\$opt(?:<\w+>)?\(([^)]*)\)/g)) found.push(`${path}: $opt(${m[1]})`);
+        }
+      }
+    };
+    walk('src');
+    expect(found.sort()).toEqual([...NULLABLE_SITES].sort());
   });
 });
 

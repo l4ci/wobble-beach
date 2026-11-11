@@ -1,5 +1,5 @@
 import type { ScreenRouter } from './router';
-import { $ } from './dom';
+import { $opt } from './dom';
 import { isScreenId } from '../config/screens';
 
 export interface MenuKeyboard {
@@ -15,10 +15,10 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
   let pointerInput = true;
   function visibleView(): HTMLElement | null {
     const id = router.visible();
-    return id ? $(id) : null;
+    return id ? $opt(id) : null;
   }
   function menuFocusables(v: HTMLElement): HTMLElement[] {
-    const toolbar = $('app-controls');
+    const toolbar = $opt('app-controls');
     return ([...v.querySelectorAll('button, input, select, a[href], [tabindex="0"]'), ...(toolbar?.querySelectorAll('button') ?? [])] as HTMLElement[]).filter(el => {
       if ((el as HTMLButtonElement).disabled || el.closest('[hidden]')) return false;
       const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -27,7 +27,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
   function primaryOf(v: HTMLElement): HTMLElement | null {
     const p = isScreenId(v.id) ? router.primaryOf(v.id) : null;
     if (!p) return null;
-    return typeof p === 'function' ? p(v) : $(p);
+    return typeof p === 'function' ? p(v) : $opt(p);
   }
   // Nach einem Ansichtswechsel ohne Zeiger (Tastatur, Screenreader, Schalter): Fokus auf das Hauptelement der neuen Ansicht
   function kbRefocus(preserveScreen?: string): void {
@@ -38,7 +38,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
       const v = visibleView(); if (!v) return;
       const items = menuFocusables(v);
       // Settings Back may already have restored the shared gear; keep that focus.
-      if ($('app-controls')?.contains(document.activeElement) && items.includes(document.activeElement as HTMLElement)) return;
+      if ($opt('app-controls')?.contains(document.activeElement) && items.includes(document.activeElement as HTMLElement)) return;
       // Native Enter may rerender a control and restore its focus without navigating.
       if (v.id === preserveScreen && items.includes(document.activeElement as HTMLElement)) return;
       const p = primaryOf(v), target = p && items.includes(p) ? p : items[0];
