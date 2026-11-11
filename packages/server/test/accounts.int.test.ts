@@ -23,7 +23,7 @@ describe('223 additive ownership and token lifecycle',()=>{
    await legacy.query("INSERT INTO account_login_grants(token_hash,email,account_id,auth_epoch,expires_at) VALUES('owned','admin@example.com',$1,0,10000)",[a.id]);
    expect(await migrate(legacy)).toContain('005_login_grant_owners.sql');
    expect((await legacy.query("SELECT * FROM account_login_grants WHERE token_hash='unowned'")).rowCount).toBe(0);
-   expect(await pgAuthStore(legacy).accountByEmail('admin@example.com')).toEqual({accountId:a.id,isAdmin:true});
+   expect(await pgAuthStore(legacy).accountByEmail('admin@example.com')).toEqual({accountId:a.id,isAdmin:true,email:'admin@example.com'});
    // Migration 009 drops grants that carry no browser binding.
    expect((await legacy.query("SELECT 1 FROM account_login_grants WHERE token_hash='owned'")).rowCount).toBe(0);
   }finally{await legacy.end();await pool.query(`DROP DATABASE ${database} WITH (FORCE)`);}
@@ -38,7 +38,7 @@ describe('223 additive ownership and token lifecycle',()=>{
   expect(await auth.accountByEmail('pending@example.com')).toBeNull();
   expect(await auth.setRole(grants[0].account_id,true)).toBe(false);
   const account=await auth.redeem('pending-one',{hash:'activated-session',csrfHash:'c',now:100,idleMs:100,absoluteMs:200,requestHash:'r'});
-  expect(account).toEqual({accountId:grants[0].account_id,isAdmin:false});
+  expect(account).toEqual({accountId:grants[0].account_id,isAdmin:false,email:'pending@example.com'});
   expect(await auth.accountByEmail('pending@example.com')).toEqual(account);
   expect((await pool.query("SELECT account_id,auth_epoch FROM account_login_grants WHERE token_hash='pending-two'")).rows[0]).toEqual(grants[0]);
  });

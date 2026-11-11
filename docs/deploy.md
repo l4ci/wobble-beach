@@ -2,7 +2,7 @@
 
 [Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
 
-Client, API und Postgres per Docker Compose, Edge-Modus: 80/443 und TLS gehören einem Edge-Caddy auf dem Host. `web` (Caddy) serviert `dist/` als Klartext-HTTP und publiziert nur `127.0.0.1:${WEB_PORT:-8092}`, `api` (Fastify samt Signaling, `packages/server`) nur `127.0.0.1:${API_PORT:-8093}`, `db` (Postgres 16) gar nichts. Der Edge-Caddy leitet `/api/*` ohne Präfix an den API-Port und alles andere an den Web-Port; `api` läuft mit `TRUST_PROXY=loopback,uniquelocal` (Liste von Proxy-Adressen, CIDRs oder den Namen `loopback`, `linklocal`, `uniquelocal`; `1` und `true` lehnt der Start ab): `req.ip` ist der nächste `X-Forwarded-For`-Eintrag, der nicht zu diesen Netzen gehört, ein vom Client gefälschter Header zählt nicht. Per-IP-Budgets schlüsseln IPv6 auf das /64. Der Client sichert Profile, Statistik und Streaks nur in die Cloud, wenn er mit `VITE_API_ORIGIN` gebaut wurde (Compose setzt `/api`, Build-Argument `API_ORIGIN`). Migrationen laufen beim Start von `api`. Prüfen: `curl -X POST https://<domain>/api/devices` antwortet mit 201.
+Client, API und Postgres per Docker Compose, Edge-Modus: 80/443 und TLS gehören einem Edge-Caddy auf dem Host. `web` (Caddy) serviert `dist/` als Klartext-HTTP und publiziert nur `127.0.0.1:${WEB_PORT:-8092}`, `api` (Fastify samt Signaling, `packages/server`) nur `127.0.0.1:${API_PORT:-8093}`, `db` (Postgres 16) gar nichts. Der Edge-Caddy leitet `/api/*` ohne Präfix an den API-Port und alles andere an den Web-Port; `api` läuft mit `TRUST_PROXY=loopback,uniquelocal` (Liste von Proxy-Adressen, CIDRs oder den Namen `loopback`, `linklocal`, `uniquelocal`; `1` und `true` lehnt der Start ab): `req.ip` ist der nächste `X-Forwarded-For`-Eintrag, der nicht zu diesen Netzen gehört, ein vom Client gefälschter Header zählt nicht. Per-IP-Budgets schlüsseln IPv6 auf das /64. Der Client sichert Profile, Statistik und Streaks nur in die Cloud, wenn er mit `VITE_API_ORIGIN` gebaut wurde (Compose setzt `/api`, Build-Argument `API_ORIGIN`). Migrationen laufen beim Start von `api`; bei einem Update mit neuer Migration vorher `deploy/migrate.sh` ausführen (Abschnitt „Datenbank-Migrationen“). Prüfen: `curl -X POST https://<domain>/api/devices` antwortet mit 201.
 
 Voraussetzungen auf dem VPS: Docker mit Compose-Plugin, `git`, ein Edge-Caddy auf 80/443, DNS für `wobble-beach.gg` und `www.wobble-beach.gg` zeigt auf den VPS (Eve: IPv4 `46.62.212.243`; AAAA nur mit erreichbarer IPv6-Adresse). Der Edge-Caddy importiert das Snippet aus `deploy/caddy/wobble-beach.fun.caddy` (Kopie nach `/etc/caddy/`, dort `import wobble-beach.fun.caddy` im `Caddyfile`, danach Caddy neu laden). Es leitet `/api/*` ohne Präfix direkt an `127.0.0.1:8093` (API und Signaling, damit stimmt auch die Client-IP) und alles andere an `127.0.0.1:8092`.
 
@@ -39,6 +39,34 @@ Nach dem Speichern neuer Ball-Ausrüstung darf die API nicht auf einen alten Spi
 Für Updates ohne solchen Datenformatwechsel gilt `deploy/deploy.sh` (Abschnitt unten). Der frühere Rollback per `git checkout deploy-<datum>` entfällt; er ließ den Checkout losgelöst und brach das nächste `git pull`.
 
 ## Skriptgesteuertes Deployment
+
+## Datenbank-Migrationen
+
+Migrationen sind SQL-Dateien in `packages/server/migrations/`, nur vorwärts, ohne Down-Pfad. `migrate()` wendet neue Dateien in Namensreihenfolge an, jede in einer eigenen Transaktion und unter einem Advisory-Lock. Zu jeder angewendeten Datei speichert `schema_migrations` eine SHA-256-Prüfsumme. Wurde eine angewendete Datei danach geändert, bricht `migrate()` vor jeder weiteren Änderung mit einem Fehler ab, der die Datei nennt. Zeilen aus der Zeit vor der Prüfsummenspalte (nach dem ersten Lauf dieser Version) erhalten ihre Prüfsumme aus der aktuellen Datei.
+
+Regeln:
+
+- Eine angewendete Migration nie ändern, auch nicht für Kommentare. Korrekturen kommen als neue Datei mit der nächsten Nummer.
+- Expand und Contract in getrennten Releases. Release N darf nur erweitern: neue Tabellen, neue Spalten mit Default oder NULL, neue Indizes. Altes und neues API-Image müssen mit dem Schema nach Release N laufen, denn beim Update läuft kurz noch das alte Image. Löschen, Umbenennen und `SET NOT NULL` ohne Default folgen frühestens in Release N+1, wenn kein Image mehr die alte Form liest.
+- Daten in der Migration nur ändern, wenn es sein muss, und dann so, dass ein Wiederholen nach Rollback derselben Transaktion dasselbe Ergebnis liefert.
+- Migrationen dürfen das Löschjournal nie anlegen, ersetzen oder neu initialisieren. Das Journal liegt in einem eigenen Volume, nicht in der Datenbank.
+
+Ablauf bei einem Update mit neuer Migration:
+
+```
+git pull
+docker compose -f deploy/docker-compose.yml build api web
+deploy/migrate.sh                                           # Dump, dann Migrationen in einem einmaligen Container
+docker compose -f deploy/docker-compose.yml up -d --no-deps api
+```
+
+`deploy/migrate.sh` schreibt zuerst einen gzip-Dump (`pg_dump`, nur die Datenbank) nach `${BACKUP_DIR:-/srv/wobble-beach/backups}` und prüft ihn. Danach führt es `pnpm migrate` im neuen `api`-Image aus. Schlägt eine Migration fehl, endet das Skript mit Fehlercode und einer Zeile, die die Datei nennt; die Datenbank bleibt unverändert, und der laufende `api`-Container bleibt auf dem alten Image. Wie lange Dumps liegen bleiben und wohin sie sonst kopiert werden, regelt dieses Skript nicht.
+
+Als eigener Schritt ist die Migration damit umgesetzt. Beim Start führt `api` `migrate()` weiter aus; nach dem Skript findet es nichts mehr zu tun. Wer das Skript überspringt und eine Migration schlägt fehl, sieht im Log `migration <datei>: failed, rolled back: …. The API does not start until this is fixed.`. Die Restart-Policy `unless-stopped` startet den Container dann weiter neu. Das ist bewusst nicht geändert: `on-failure` würde `api` nach einem Host-Neustart nicht zurückbringen.
+
+Rollback: Ein altes Image läuft mit dem neuen Schema, solange die Release-Regel eingehalten wurde. Ein Datenrollback per Dump verliert alle Schreibvorgänge seit dem Dump. Vor einem Restore gelten die Schritte aus `docs/account-operations.md` (Anwendung stoppen, aktuelles Journal erhalten, nur die Datenbank zurückspielen).
+
+## Content-Security-Policy (report-only)
 
 `deploy/deploy.sh` läuft auf Eve im Repository (`/srv/wobble-beach/repo`), nie in CI. Der Maintainer startet es von Hand; ein automatisches Deployment beim Merge gibt es bewusst nicht. Es gibt weder Umgebungswerte noch eine expandierte Compose-Konfiguration aus und fasst `db`, das Löschjournal-Volume und Caddy nicht an.
 

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -22,7 +23,18 @@ export function createPool(connectionString: string, onError: (e: Error) => void
   return pool;
 }
 
-/** Apply migrations/*.sql in name order, once each. Safe to call on every start. */
+/** A migration that cannot run: it failed, or an applied file changed. `file` names it; the database is unchanged by it. */
+export class MigrationError extends Error {
+  constructor(readonly file: string, message: string, options?: ErrorOptions) { super(`migration ${file}: ${message}`, options); this.name = 'MigrationError'; }
+}
+
+const checksum = (sql: string): string => createHash('sha256').update(sql).digest('hex');
+
+/**
+ * Apply migrations/*.sql in name order, once each. Safe to call on every start.
+ * Each applied file's SHA-256 is stored. A file edited after it was applied stops the run before anything else
+ * changes. Rows from before the checksum column existed get their checksum from the current file on the first run.
+ */
 export async function migrate(pool: pg.Pool, dir = MIGRATIONS_DIR): Promise<string[]> {
   const files = (await readdir(dir)).filter(f => f.endsWith('.sql')).sort();
   const client = await pool.connect();
@@ -31,18 +43,28 @@ export async function migrate(pool: pg.Pool, dir = MIGRATIONS_DIR): Promise<stri
     await client.query('SET statement_timeout = 0'); // a slow migration is not a stuck request
     await client.query('SELECT pg_advisory_lock($1)', [LOCK_ID]);
     await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
-    const done = new Set((await client.query<{ name: string }>('SELECT name FROM schema_migrations')).rows.map(r => r.name));
+    await client.query('ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum text'); // nullable: an older image still inserts name only
+    const done = new Map((await client.query<{ name: string; checksum: string | null }>('SELECT name, checksum FROM schema_migrations')).rows.map(r => [r.name, r.checksum]));
+    const sqls = new Map<string, string>();
+    for (const file of files) sqls.set(file, await readFile(dir + file, 'utf8'));
+    for (const [file, stored] of done) {
+      const sql = sqls.get(file);
+      if (sql === undefined) continue; // applied by a newer image, not shipped in this one
+      const current = checksum(sql);
+      if (stored === null) await client.query('UPDATE schema_migrations SET checksum = $2 WHERE name = $1', [file, current]);
+      else if (stored !== current) throw new MigrationError(file, `was edited after it was applied (stored ${stored.slice(0, 12)}, file ${current.slice(0, 12)}). Never edit an applied migration; add a new one.`);
+    }
     for (const file of files) {
       if (done.has(file)) continue;
-      const sql = await readFile(dir + file, 'utf8');
+      const sql = sqls.get(file)!;
       await client.query('BEGIN');
       try {
         await client.query(sql);
-        await client.query('INSERT INTO schema_migrations (name) VALUES ($1)', [file]);
+        await client.query('INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)', [file, checksum(sql)]);
         await client.query('COMMIT');
       } catch (e) {
         await client.query('ROLLBACK');
-        throw e;
+        throw new MigrationError(file, `failed, rolled back: ${describeError(e)}`, { cause: e });
       }
       applied.push(file);
     }

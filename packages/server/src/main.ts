@@ -5,7 +5,8 @@ import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
 import { loadLimits, loadPoolConfig, loadPort, loadSignalBuildIds, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
-import { createPool, migrate } from './db';
+import { createPool, migrate, MigrationError } from './db';
+import { describeError } from './error-log';
 import { pgStore } from './pg-store';
 import { pgAuthStore } from './pg-auth-store';
 import { loadAuthPolicy } from './auth-config';
@@ -21,8 +22,14 @@ const turn = loadTurnConfig(process.env);
 
 const poolConfig = loadPoolConfig(process.env);
 const pool = createPool(url, undefined, poolConfig);
-const applied = await migrate(pool);
-if (applied.length) console.log(`migrations applied: ${applied.join(', ')}`);
+try {
+  const applied = await migrate(pool);
+  if (applied.length) console.log(`migrations applied: ${applied.join(', ')}`);
+} catch (e) {
+  // One clear line instead of a stack trace. The restart policy retries; run deploy/migrate.sh before `up` to catch this earlier.
+  console.error(`${e instanceof MigrationError ? e.message : `migration run failed: ${describeError(e)}`}. The API does not start until this is fixed.`);
+  process.exit(1);
+}
 
 const smtpConfig = loadSmtpConfig(process.env);
 const mailer = smtpConfig ? smtpMailer(smtpConfig) : undefined;
