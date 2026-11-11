@@ -97,6 +97,13 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
         authorize(proof,device);
         return clone({account:saved(proof.accountId)??null,device:{collection:deviceCollection(device),revision:revisions.get(device)??0,linked:memberships.has(device)}});
       },
+      async poll(proof,device,known) {
+        const wait=deletionAuth?.wait();if(wait)await wait;
+        authorize(proof,device);
+        const account=collections.get(proof.accountId)?.revision??null,revision=revisions.get(device)??0,linked=memberships.has(device);
+        if(account===known.account&&revision===known.device&&linked===known.linked)return {unchanged:true as const};
+        return clone({account:saved(proof.accountId)??null,device:{collection:deviceCollection(device),revision,linked}});
+      },
       async select(proof,device,selection,limits) {
         const wait=deletionAuth?.wait();if(wait)await wait;
         authorize(proof,device);

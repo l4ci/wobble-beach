@@ -1,4 +1,4 @@
-import { ROUTES, normalizeCurrentCollection, type AccountCollection, type AccountSelection } from '@wobble/shared';
+import { ROUTES, normalizeCurrentCollection, parseKnown, type AccountCollection, type AccountSelection } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import { ACCOUNT_BODY_BYTES, DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountProof } from '../account-save-store';
@@ -18,6 +18,10 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
   return normalizeCurrentCollection(input);
  }
  app.get(ROUTES.accountSavesRead.path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,(proof,device)=>deps.store.accounts.read(proof,device));});
+ app.get(ROUTES.accountSavesPoll.path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,async(proof,device)=>{
+  const known=parseKnown(req.query);if(!known)return reply.code(400).send({error:'collection'});
+  return deps.store.accounts.poll(proof,device,known);
+ });});
  app.post(ROUTES.accountSavesSelect.path,options,async(req,reply)=>run(req,async(proof,device)=>{
   const body=req.body as Partial<AccountSelection>|null;const local=collection(body?.local);
   if(!local||!revision(body?.accountRevision)||!revision(body?.deviceRevision)||!['local','device','account'].includes(body?.choice??''))return reply.code(400).send({error:'collection'});

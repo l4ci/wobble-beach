@@ -166,3 +166,27 @@ describe('478 PostgreSQL rollback and adapter policy',()=>{
   expect(calls).toEqual(['read','select','snapshots','write','restore'].map(operation=>[operation,f.proof.accountId,f.device]));released();
  });
 });
+
+describe('817 read-only account saves share their row locks',()=>{
+ it('two reads of one account run together while a write waits for them; poll takes the same shared locks',async()=>{
+  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:4,connectionTimeoutMillis:2000});
+  let hold:(()=>void)|undefined;let held=0;const gate=new Promise<void>(resolve=>{hold=resolve;});
+  try{
+   const f=await accountHarness(pgStore(pool,{beforeAccountCommit:async operation=>{if(operation==='read'){held++;await gate;}}}),pgAuthStore(observer));
+   // Reader one stops right before COMMIT, still holding its locks.
+   const first=settled(f.store.accounts.read(f.proof,f.device));
+   await expect.poll(()=>held,{timeout:5000,interval:10}).toBe(1);
+   // A second reader and a poll (both FOR SHARE) finish while the first is open.
+   const second=await f.store.accounts.poll(f.proof,f.device,{account:null,device:99,linked:false});
+   expect(second).toMatchObject({account:null,device:{revision:0,linked:false}});
+   expect(await f.store.accounts.poll(f.proof,f.device,{account:null,device:0,linked:false})).toEqual({unchanged:true});
+   // A writer (FOR UPDATE) waits behind the open reader.
+   let written=false;
+   const write=settled(f.store.accounts.select(f.proof,f.device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits).then(r=>{written=true;return r;}));
+   await new Promise(resolve=>setTimeout(resolve,150));
+   expect(written).toBe(false);
+   hold?.();
+   expect((await first).status).toBe('fulfilled');expect((await write).status).toBe('fulfilled');expect(written).toBe(true);
+  }finally{hold?.();await pool.end();}
+ });
+});
