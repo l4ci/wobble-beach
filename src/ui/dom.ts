@@ -4,6 +4,11 @@ export function $<T extends HTMLElement = HTMLElement>(id: string): T {
   if (!el) throw new Error(`Missing element #${id}`);
   return el as T;
 }
+
+/** The nearest element matching `selector` from an event's target upwards, or null; a target without `closest` (a document, a text node) gives null. */
+export function closestTarget<T extends HTMLElement = HTMLElement>(e: Event, selector: string): T | null {
+  return (e.target as Element | null)?.closest?.<T>(selector) ?? null;
+}
 export { escapeHtml as esc } from '../../packages/shared/src/text';
 export function replay(el: HTMLElement, returning = false): void {
   el.classList.toggle('fly-quick', returning);

@@ -8,7 +8,7 @@ import { equippedIn, withItem } from '../../profile/inventory';
 import { buyStatus } from '../../profile/shop';
 import type { Profile, SkinRef } from '../../config/types';
 import { drawItemThumb } from '../../render/skins/thumbnail';
-import { $, esc, replay } from '../dom';
+import { $, closestTarget, esc, replay } from '../dom';
 import { itemLabel, shopButton, variantName } from './shop';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -250,20 +250,20 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     a.focusMenuFigure(true);
   }
   $('inv-cats').addEventListener('click', e => {
-    const c = (e.target as HTMLElement).closest<HTMLElement>('button[data-cat]'); if (!c) return;
+    const c = closestTarget(e, 'button[data-cat]'); if (!c) return;
     dropPreview(); picked = null; cat = c.dataset.cat as InventoryCategory; render();
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true, cat === 'body' ? 'body' : 'head');
   });
   /** Hover, Fokus und Tipp zeigen Name (und Preis) der Farbe in der Zeile über dem Raster. */
   const showCaption = (e: Event): void => {
-    const sw = (e.target as HTMLElement).closest<HTMLElement>('.inv-swatch'), cap = document.getElementById('inv-caption');
+    const sw = closestTarget(e, '.inv-swatch'), cap = document.getElementById('inv-caption');
     if (sw && cap) cap.textContent = sw.dataset.caption ?? '';
   };
   $('inv-grid').addEventListener('mouseover', showCaption);
   $('inv-grid').addEventListener('focusin', showCaption);
   const onPick = (e: Event): void => {
-    const p = s.profile, b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!p || !b) return;
+    const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
     if (b.dataset.none) { picked = null; dropPreview(); ctx.profileActions.unequip(b.dataset.none as ItemSlot); }
     else {
       const skin = previewSkin(p.skin);

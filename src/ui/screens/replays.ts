@@ -1,7 +1,7 @@
 import type { ReplayDoc, ReplayVerdict } from '../../storage/replay-codec';
 import type { UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
-import { $, esc, replay } from '../dom';
+import { $, closestTarget, esc, replay } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { setupConfirm, resetConfirmIdle } from '../components/confirm';
@@ -100,13 +100,13 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     } finally { sharing.delete(id); }
   }
   $('replays-list').addEventListener('click', e => {
-    const shareId = (e.target as HTMLElement).closest<HTMLElement>('[data-replay-share]')?.dataset.replayShare;
+    const shareId = closestTarget(e, '[data-replay-share]')?.dataset.replayShare;
     if (shareId !== undefined) {
       const doc = ctx.replays.list().find(doc => doc.id === shareId);
       if (doc && verdictOf(doc) === 'ok') void share(shareId);
       return;
     }
-    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-replay-open]')?.dataset.replayOpen;
+    const id = closestTarget(e, '[data-replay-open]')?.dataset.replayOpen;
     const doc = ctx.replays.list().find(doc => doc.id === id);
     if (doc && verdictOf(doc) === 'ok') ctx.replays.open?.(doc);
   });

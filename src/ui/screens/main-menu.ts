@@ -2,7 +2,7 @@ import type { AccountUi } from '../contracts/account';
 import type { AdminUi } from '../contracts/admin';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
-import { $ } from '../dom';
+import { $, closestTarget } from '../dom';
 import { toast } from '../components/toast';
 import { describeLock } from '../components/lock-reason';
 import { twoPlayerLock } from '../device-lock';
@@ -150,7 +150,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-credits1').addEventListener('click', () => ctx.actions.openCredits());
   $('m-news-icon').addEventListener('click', () => ctx.actions.openNews());
   $('m-news-list').addEventListener('click', e => {
-    const item = (e.target as Element).closest<HTMLElement>('[data-news-id]');
+    const item = closestTarget(e, '[data-news-id]');
     if (item) ctx.actions.openNews(item.dataset.newsId);
   });
   let newsKey = '';

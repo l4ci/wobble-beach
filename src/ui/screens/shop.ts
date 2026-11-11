@@ -2,7 +2,7 @@ import { ballById } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
-import { $, esc, replay } from '../dom';
+import { $, closestTarget, esc, replay } from '../dom';
 import { buyStatus, shopItems, type BuyStatus } from '../../profile/shop';
 import { colorOfItem, cosmeticById } from '../../data/items';
 import { colorLabel } from '../../data/colors';
@@ -133,7 +133,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     }).join('');
   }
   $('shop-grid').addEventListener('click', e => {
-    const id = (e.target as HTMLElement).closest<HTMLElement>('button[data-buy]')?.dataset.buy;
+    const id = closestTarget(e, 'button[data-buy]')?.dataset.buy;
     if (!id || !cosmeticById(id)) return;
     ctx.actions.buyItem(id); render();
   });

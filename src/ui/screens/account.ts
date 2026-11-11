@@ -1,6 +1,6 @@
 import type { AccountSaveCandidateSummary, AccountSaveView, AccountUi, AccountView } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
-import { $, esc } from '../dom';
+import { $, closestTarget, esc } from '../dom';
 import { t } from '../../i18n';
 import { parseDocKey } from '../../storage/doc-keys';
 import type { TextKey } from '../../i18n';
@@ -260,7 +260,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     onCancel: () => { ctx.account?.actions.dismissDeletion?.(); } });
   // The status line and the lists are rebuilt on render, so their buttons are handled by delegation.
   pane.addEventListener('click', event => {
-    const el = (event.target as Element | null)?.closest?.<HTMLElement>('[data-action],[data-link],[data-source],[data-restore-id],[data-back]');
+    const el = closestTarget(event, '[data-action],[data-link],[data-source],[data-restore-id],[data-back]');
     const account = ctx.account;
     if (!el || !account) return;
     const { action, link, source, restoreId, localId } = el.dataset;
