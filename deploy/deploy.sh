@@ -50,8 +50,9 @@ set_env_value() { # <key> <value>
     chmod 700 "$ENV_BACKUP_DIR" 2>/dev/null || true
     bak="$ENV_BACKUP_DIR/env-$(date -u +%Y%m%d-%H%M%S)-$$"
     cp "$ENV_FILE" "$bak"
-    ls -1 "$ENV_BACKUP_DIR" | grep -E '^env-' | sort -r | tail -n +"$((KEEP_ENV_BACKUPS + 1))" |
-      while read -r old; do rm -f "$ENV_BACKUP_DIR/$old"; done
+    # Das Glob trifft mindestens die eben angelegte Sicherung.
+    printf '%s\n' "$ENV_BACKUP_DIR"/env-* | sort -r | tail -n +"$((KEEP_ENV_BACKUPS + 1))" |
+      while read -r old; do rm -f "$old"; done
     tmp="$(mktemp "$ENV_FILE.tmp.XXXXXX")"
     { grep -vE "^${key}=" "$ENV_FILE" || true; printf '%s=%s\n' "$key" "$value"; } > "$tmp"
     chmod 600 "$tmp"
