@@ -175,7 +175,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     expect(profiles.map(q => q.id)).toContain(p.id);
     expect(activeId).toBe(p.id);
     S.setsMode = 3;
-    saveSettings();
+    await saveSettings();
     const reloaded = await repo.loadSettings(defaultSettings());
     expect(reloaded).toEqual(collectSettings());
     expect(reloaded!.setsMode).toBe(3);

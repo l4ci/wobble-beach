@@ -97,7 +97,7 @@ describe('network ownership (several tabs, one syncing instance)', () => {
     secondary.pause();
     repo.pause();
     await repo.start().catch(() => {});
-    repo.resume();
+    await repo.resume();
     await repo.start();
     env.now = 3000;
     await secondary.saveStreak(3, { cur: 7, best: 7 }); // saved by the passive tab

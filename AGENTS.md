@@ -13,7 +13,8 @@ pnpm test:coverage  # Coverage je Verzeichnis für storage, net, sim, profile; U
 pnpm test:visual  # build + Playwright: 86 Pixel-Szenarien gegen gespeicherte Referenzbilder + Verhaltens-Specs
 pnpm test:visual:refs  # Referenzbilder neu erzeugen (nur nach gewollter Optik-Änderung, eigener Commit)
 pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergleichen
-pnpm check        # typecheck + test + build
+pnpm lint         # ESLint (typescript-eslint): floating promises, `any` ohne `// legacy:`-Kommentar, `.only` in Tests; keine Formatregeln
+pnpm check        # typecheck + lint + test + build
 pnpm asset:sheet <teil-id> [--out f.png]  # Kontaktbogen + Passform-Prüfung eines Cosmetic-Teils (Skill new-cosmetic)
 pnpm gen:golden   # Golden-Fixtures aus instrumentierter Legacy-Kopie neu erzeugen
 ```

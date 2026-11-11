@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "../shared/index.ts"]
+  "include": ["src", "test", "../shared/index.ts", "vitest.config.ts", "vitest.int.config.ts"]
 }

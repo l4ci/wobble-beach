@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "news:draft": "node scripts/news-draft.mjs",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sim.json && tsc --noEmit -p tools/ui-library",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
@@ -21,7 +22,7 @@
     "gen:docs": "node scripts/gen-docs.mjs",
     "gen:not-found": "node scripts/gen-not-found.mjs",
     "gen:golden": "node tests/fixtures/make-legacy-harness.mjs && node tests/fixtures/gen-golden.mjs",
-    "check": "pnpm typecheck && pnpm gen:docs --check && pnpm gen:not-found --check && pnpm test && pnpm build && pnpm -F @wobble/server typecheck && pnpm -F @wobble/server test",
+    "check": "pnpm typecheck && pnpm lint && pnpm gen:docs --check && pnpm gen:not-found --check && pnpm test && pnpm build && pnpm -F @wobble/server typecheck && pnpm -F @wobble/server test",
     "asset:sheet": "node scripts/asset-sheet.mjs",
     "asset:item": "node scripts/asset-item.mjs",
     "ui:library": "vite --config tools/ui-library/vite.config.ts",
@@ -33,9 +34,11 @@
     "@playwright/test": "^1.50.0",
     "@types/pngjs": "^6.0.5",
     "@vitest/coverage-v8": "^5.1.0",
+    "eslint": "^10.14.0",
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
     "typescript": "^5.7.0",
+    "typescript-eslint": "^8.72.2",
     "vite": "^6.0.0",
     "vitest": "^5.1.0"
   }
