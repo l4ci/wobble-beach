@@ -1,4 +1,4 @@
-import { ROUTES, validateCurrentDoc, type PushResult } from '@wobble/shared';
+import { ROUTES, UNKNOWN_DEVICE, validateCurrentDoc, type PushResult } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import type { Limits } from '../config';
@@ -12,7 +12,7 @@ export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Lim
   // `surface: 'device'` names the status table of the linked-guest denial (409 account-linked). No route-level rateLimit config: both routes use the plugin's shared per-device budget (see app.ts).
   app.post(ROUTES.syncPush.path, { config: { surface: 'device' as const } }, async (req, reply) => {
     const device = await deviceOf(req);
-    if (!device) throw new AuthError(401, 'unauthorized');
+    if (!device) throw new AuthError(401, req.headers.authorization ? UNKNOWN_DEVICE : 'unauthorized');
     if (!ROUTES.syncPush.req(req.body)) return reply.code(400).send({ error: 'docs required' });
     const { docs } = req.body;
     if (docs.length > limits.maxDocsPerPush) return reply.code(413).send({ error: 'too many docs' });
@@ -33,7 +33,7 @@ export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Lim
 
   app.get(ROUTES.syncPull.path, { config: { surface: 'device' as const } }, async (req, reply) => {
     const device = await deviceOf(req);
-    if (!device) throw new AuthError(401, 'unauthorized');
+    if (!device) throw new AuthError(401, req.headers.authorization ? UNKNOWN_DEVICE : 'unauthorized');
     const raw = (req.query as { since?: string }).since;
     const since = raw === undefined ? 0 : CURSOR.test(raw) ? Number(raw) : NaN;
     // Safe integer only: anything past 2^53 cannot be represented exactly and would overflow the bigint comparison.

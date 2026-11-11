@@ -43,5 +43,14 @@ describe('sync round trip', () => {
   it('rejects requests without a valid device secret', async () => {
     const r = await (await app()).inject({ method: 'GET', url: '/v3/sync?since=0', headers: { authorization: 'Bearer nope' } });
     expect(r.statusCode).toBe(401);
+    expect(r.json()).toEqual({ error: 'unknown-device' });
+  });
+
+  it('answers a plain unauthorized when no bearer is sent, and unknown-device on both sync routes for an unknown one', async () => {
+    const a = await app();
+    const bare = await a.inject({ method: 'GET', url: '/v3/sync?since=0' });
+    expect([bare.statusCode, bare.json()]).toEqual([401, { error: 'unauthorized' }]);
+    const push = await a.inject({ method: 'POST', url: '/v3/sync', headers: { authorization: 'Bearer nope' }, payload: { docs: [] } });
+    expect([push.statusCode, push.json()]).toEqual([401, { error: 'unknown-device' }]);
   });
 });
