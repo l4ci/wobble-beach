@@ -5,7 +5,7 @@ import type { Signaling } from './signaling';
 import type { SignalLang, SignalPayload } from '../../packages/shared/src/protocol/signal';
 import { candidateTypeOf, logConnectFailure, newDiagnostics, type ConnectDiagnostics } from './connect-diagnostics';
 
-export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full';
+export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full' | 'room-expired';
 
 export class ConnectError extends Error {
   /** `diagnostics` is what the attempt saw (states and candidate types); it is already in the console, the UI does not use it. */
@@ -314,7 +314,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
         case 'error':
           if (exchanged) break;   // a relay to a peer that already left
           if (rejoin && msg.code === 'bad-request') break;   // a relay met an empty seat: its owner hears `ready` when it is back
-          fail(msg.code === 'not-found' || msg.code === 'full' || msg.code === 'queue-full' ? msg.code : 'signaling-closed');
+          fail(msg.code === 'not-found' || msg.code === 'full' || msg.code === 'queue-full' ? msg.code : msg.code === 'expired' ? 'room-expired' : 'signaling-closed');
           break;
       }
     }));

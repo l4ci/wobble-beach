@@ -1,5 +1,5 @@
 /** Anonymous HTTP report contract. No peer text, identifiers or request metadata belongs on this wire. */
-export const CONNECT_TRANSPORT_REASONS = ['timeout', 'ice-failed', 'not-found', 'full', 'signaling-closed', 'peer-left', 'queue-full'] as const;
+export const CONNECT_TRANSPORT_REASONS = ['timeout', 'ice-failed', 'not-found', 'full', 'signaling-closed', 'peer-left', 'queue-full', 'room-expired'] as const;
 export const CONNECT_HANDSHAKE_REASONS = ['version', 'invalid', 'closed'] as const;
 export const CONNECT_ICE_STATES = ['new', 'checking', 'connected', 'completed', 'disconnected', 'failed', 'closed'] as const;
 export const CONNECT_GATHERING_STATES = ['new', 'gathering', 'complete'] as const;

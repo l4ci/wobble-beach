@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '../../../src/i18n';
-import { failureOf, signalUrlFor } from '../../../src/app/online-service';
+import { HOST_WAIT_MS, failureOf, signalUrlFor } from '../../../src/app/online-service';
+import { SIGNAL_IDLE_MS } from '../../../packages/shared/src/protocol';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { HandshakeError } from '../../../src/net/handshake';
 import { ConnectError } from '../../../src/net/webrtc';
@@ -60,6 +61,7 @@ describe('statusModel', () => {
     ['not-found', 'Raum nicht gefunden'],
     ['full', 'Raum ist voll'],
     ['no-direct', 'Keine direkte Verbindung möglich'],
+    ['room-expired', 'Raum abgelaufen – erstelle einen neuen'],
     ['version', 'Andere Version – Seite neu laden'],
   ])('shows %s as "%s"', (error, text) => {
     const m = statusModel(view({ phase: 'failed', error }), true);
@@ -68,6 +70,12 @@ describe('statusModel', () => {
 });
 
 describe('failureOf', () => {
+  it('shows a room the server dropped as expired, not as a connection failure', () => {
+    expect(failureOf(new ConnectError('room-expired'))).toBe('room-expired');
+  });
+  it('never lets a host wait longer than the server keeps a lone host\'s room', () => {
+    expect(HOST_WAIT_MS).toBeLessThanOrEqual(SIGNAL_IDLE_MS);
+  });
   it('maps a connect timeout and an ICE failure to "no direct connection"', () => {
     expect(failureOf(new ConnectError('timeout'))).toBe('no-direct');
     expect(failureOf(new ConnectError('ice-failed'))).toBe('no-direct');

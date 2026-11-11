@@ -90,6 +90,14 @@ describe('connectPeer: failures', () => {
     expect(r).toMatchObject({ state: 'err', error: { reason: code } });
   });
 
+  it('fails with room-expired when the server says the room expired', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig));
+    sig.emit({ t: 'error', code: 'expired' });
+    await flush();
+    expect(r).toMatchObject({ state: 'err', error: { reason: 'room-expired' } });
+  });
+
   it('fails with signaling-closed when the signaling ends before the channel opens', async () => {
     const sig = fakeSignaling();
     const r = track(start(sig));

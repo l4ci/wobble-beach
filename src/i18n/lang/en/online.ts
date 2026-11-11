@@ -45,6 +45,7 @@ export const enOnline = {
   'online.err.version': 'Different version – reload the page',
   'online.err.closed': 'Your opponent ended the connection',
   'online.err.room-gone': 'Room is gone',
+  'online.err.room-expired': 'Room expired – create a new one',
   'online.err.queue-full': 'Too busy right now – try again later',
   'online.err.nobody': 'Nobody is around right now',
   'online.err.other': 'Connection failed',

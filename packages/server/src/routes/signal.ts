@@ -21,7 +21,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   /** Open sockets per client address (see `signalSocketsPerIp`). */
   const open = new Map<string, number>();
   // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
-  const rooms = createRooms({ now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: ms => { for (const m of ms) sockets.get(m)?.socket.close(1000, 'room expired'); } });
+  const rooms = createRooms({ now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: ms => { for (const m of ms) { m.send({ t: 'error', code: 'expired' }); sockets.get(m)?.socket.close(1000, 'room expired'); } } });
   // Budgets for sockets that are already accepted: the connect rate limit below says nothing about what one socket sends.
   const perConnection = createBudget(clock.now, { messages: limits.signalMessagesPerMinute, bytes: limits.signalBytesPerMinute });
   const perIp = createBudget(clock.now, { messages: limits.signalMessagesPerMinutePerIp, bytes: limits.signalBytesPerMinutePerIp });

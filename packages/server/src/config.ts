@@ -82,7 +82,7 @@ export const SIGNAL_MAX_BUFFERED_BYTES = 256 * 1024;
 export const SIGNAL_PING_MS = 30_000;
 
 /** How long a signaling room with one member lives without traffic, and how long a /signal socket with no room may stay silent. */
-export const SIGNAL_IDLE_MS = 5 * 60_000;
+export { SIGNAL_IDLE_MS } from '@wobble/shared';
 
 /** TURN REST credentials must remain valid for allocation refresh throughout a match. */
 export const TURN_TTL_SECONDS = 7200;

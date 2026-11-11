@@ -5,11 +5,17 @@ export { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH };
 /** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
 export const SIGNAL_MAX_BYTES = 16 * 1024;
 
+/**
+ * How long the server keeps a room with one member that sends nothing. A host waiting alone cannot refresh it, so the
+ * client's host wait reads this too and never outlasts the room.
+ */
+export const SIGNAL_IDLE_MS = 5 * 60_000;
+
 /** Longest host name a `create` may carry; the same limit as a profile name in the handshake. */
 export const SIGNAL_NAME_MAX = 18;
 export type SignalLang = 'de' | 'en';
 export type SignalRole = 'host' | 'guest';
-export const SIGNAL_ERROR_CODES = ['not-found', 'full', 'too-large', 'bad-request', 'queue-full'] as const;
+export const SIGNAL_ERROR_CODES = ['not-found', 'full', 'too-large', 'bad-request', 'queue-full', 'expired'] as const;
 export type SignalErrorCode = typeof SIGNAL_ERROR_CODES[number];
 /** Longest build id a `quick` message may carry. */
 export const SIGNAL_BUILD_MAX = 64;

@@ -34,7 +34,7 @@ describe('per-attempt ICE configuration', () => {
     await vi.advanceTimersByTimeAsync(1900);
     t.resolve(); await vi.advanceTimersByTimeAsync(0);
     expect(t.connectPeer).toHaveBeenCalledTimes(1);
-    expect(t.connectPeer.mock.calls[0][0]).toMatchObject({ role, iceServers: turn, iceServerSource: 'api', timeoutMs: role === 'host' ? 600000 : 15000 });
+    expect(t.connectPeer.mock.calls[0][0]).toMatchObject({ role, iceServers: turn, iceServerSource: 'api', timeoutMs: role === 'host' ? 300000 : 15000 });
     t.svc.leave();
   });
 
