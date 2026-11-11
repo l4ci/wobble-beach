@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import { ScreenRouter } from '../../../src/ui/router';
 
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 function setup() {
   const doc = { activeElement: null as unknown, getElementById: (id: string): unknown => nodes[id] ?? null };
@@ -12,15 +12,16 @@ function setup() {
     focus() { doc.activeElement = this; },
   });
   const primary = element('primary', 200, 200), tile = element('tile', 200, 280), gear = element('settings-button', 300, 20);
-  const view = { id: 'm-step1', contains: (el: unknown) => el === primary || el === tile, querySelectorAll: () => [primary, tile] };
+  const view = { id: 'm-step1', contains: (el: unknown) => el === primary || el === tile, querySelectorAll: vi.fn(() => [primary, tile]) };
   const toolbar = { contains: (el: unknown) => el === gear, querySelectorAll: () => [gear] };
   const nodes: Record<string, unknown> = { 'm-step1': view, primary, 'app-controls': toolbar };
   doc.activeElement = gear; vi.stubGlobal('document', doc);
   vi.stubGlobal('getComputedStyle', () => ({ visibility: 'visible' }));
   const router = new ScreenRouter(); router.register({ id: 'm-step1', group: 'menu', primary: 'primary' }, { hidden: false });
   let keyboardMode = false;
-  const menu = { classList: { contains: () => keyboardMode, add() { keyboardMode = true; } } } as unknown as HTMLElement;
-  return { primary, tile, gear, router, nodes, keyboard: createMenuKeyboard(menu, router) };
+  const menuState = { hidden: false };
+  const menu = { classList: { contains: (c: string) => c === 'hidden' ? menuState.hidden : keyboardMode, add() { keyboardMode = true; } } } as unknown as HTMLElement;
+  return { menuState, primary, tile, gear, view, router, nodes, keyboard: createMenuKeyboard(menu, router) };
 }
 
 it.each(['Enter', 'Space'])('keeps native %s activation on the shared gear', code => {
@@ -94,4 +95,78 @@ it('falls back to the primary when native Enter leaves a disabled control focuse
   t.tile.disabled = true;
   vi.advanceTimersByTime(31);
   expect(document.activeElement).toBe(t.primary);
+});
+
+it('does not move focus after pointer input, and does after other input', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  t.tile.focus();
+  t.keyboard.noteInput('pointer');
+  t.keyboard.kbRefocus();
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.tile);
+  t.keyboard.noteInput('other');
+  t.keyboard.kbRefocus();
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.primary);
+});
+
+it('does not move focus before any input', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  t.keyboard.kbRefocus();
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.gear);
+});
+
+it('keeps focus that is already on the new screen when asked to preserve it', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  t.keyboard.noteInput('other');
+  t.tile.focus();
+  t.keyboard.kbRefocus('m-step1');
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.tile);
+});
+
+it('lists links as arrow-navigable items', () => {
+  const t = setup();
+  t.keyboard.menuKey({ code: 'ArrowDown', preventDefault() {} } as KeyboardEvent);
+  expect(t.view.querySelectorAll).toHaveBeenCalledWith(expect.stringContaining('a[href]'));
+});
+
+it('lets Enter follow a focused link without refocus', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  const link = { ...t.tile, id: 'link', tagName: 'A' };
+  t.view.querySelectorAll.mockReturnValue([t.primary, link] as never);
+  t.keyboard.noteInput('other');
+  link.focus = function () { (document as unknown as { activeElement: unknown }).activeElement = link; };
+  link.focus();
+  const preventDefault = vi.fn();
+  t.keyboard.menuKey({ code: 'Enter', preventDefault } as unknown as KeyboardEvent);
+  vi.advanceTimersByTime(31);
+  expect(preventDefault).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(link);
+});
+
+it('does not steal focus from the game when the menu closes during the refocus delay', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  t.keyboard.noteInput('other');
+  t.keyboard.kbRefocus();
+  t.menuState.hidden = true;   // e.g. Resume
+  (document as unknown as { activeElement: unknown }).activeElement = null;
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBeNull();
+});
+
+it('does not steal focus when a pointer takes over during the refocus delay', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  t.keyboard.noteInput('other');
+  t.keyboard.kbRefocus();
+  t.keyboard.noteInput('pointer');
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.gear);
 });

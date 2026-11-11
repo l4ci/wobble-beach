@@ -4,18 +4,22 @@ import { isScreenId } from '../config/screens';
 
 export interface MenuKeyboard {
   menuKey(e: KeyboardEvent): void;
-  kbRefocus(): void;
+  kbRefocus(preserveScreen?: string): void;
+  /** Last input kind. Pointer input (mouse, touch) never gets automatic focus; everything else does. */
+  noteInput(kind: 'pointer' | 'other'): void;
 }
 
 // Esc = eine Ebene zurück, Pfeile = räumlich zum nächsten Element, Enter/Leertaste = aktivieren (nativ bei Buttons)
 export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): MenuKeyboard {
+  // Starts true: before any interaction a screen change (page load, URL) must not move focus or show a ring.
+  let pointerInput = true;
   function visibleView(): HTMLElement | null {
     const id = router.visible();
     return id ? $(id) : null;
   }
   function menuFocusables(v: HTMLElement): HTMLElement[] {
     const toolbar = $('app-controls');
-    return ([...v.querySelectorAll('button, input, select, [tabindex="0"]'), ...(toolbar?.querySelectorAll('button') ?? [])] as HTMLElement[]).filter(el => {
+    return ([...v.querySelectorAll('button, input, select, a[href], [tabindex="0"]'), ...(toolbar?.querySelectorAll('button') ?? [])] as HTMLElement[]).filter(el => {
       if ((el as HTMLButtonElement).disabled || el.closest('[hidden]')) return false;
       const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
     });
@@ -25,10 +29,12 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
     if (!p) return null;
     return typeof p === 'function' ? p(v) : $(p);
   }
-  // Nach einem Ansichtswechsel per Tastatur: Fokus gleich auf das Hauptelement der neuen Ansicht setzen
+  // Nach einem Ansichtswechsel ohne Zeiger (Tastatur, Screenreader, Schalter): Fokus auf das Hauptelement der neuen Ansicht
   function kbRefocus(preserveScreen?: string): void {
-    if (!menuEl.classList.contains('kb')) return;
+    if (pointerInput) return;
     setTimeout(() => {
+      // The menu may have closed, or a pointer may have taken over, during the delay: never steal focus from the game then.
+      if (pointerInput || menuEl.classList.contains('hidden')) return;
       const v = visibleView(); if (!v) return;
       const items = menuFocusables(v);
       // Settings Back may already have restored the shared gear; keep that focus.
@@ -41,11 +47,15 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
   }
   function menuKey(e: KeyboardEvent): void {
     const v = visibleView(); if (!v) return;
+    pointerInput = false;
     const dirs: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const items = menuFocusables(v);
     const cur = items.includes(document.activeElement as HTMLElement) ? document.activeElement as HTMLElement : null;
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-      if (cur && cur.tagName !== 'INPUT' && cur.tagName !== 'SELECT') { kbRefocus(v.id); return; }   // Buttons: nativ
+      if (cur && cur.tagName !== 'INPUT' && cur.tagName !== 'SELECT') {
+        if (cur.tagName !== 'A') kbRefocus(v.id);   // Buttons: nativ; Links folgen nativ, ohne Refocus
+        return;
+      }
       const p = primaryOf(v); if (p && !(p as HTMLButtonElement).disabled) { e.preventDefault(); p.click(); kbRefocus(); }
       return;
     }
@@ -69,5 +79,5 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
     }
     if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menuEl.classList.add('kb'); }
   }
-  return { menuKey, kbRefocus };
+  return { menuKey, kbRefocus, noteInput(kind) { pointerInput = kind === 'pointer'; } };
 }
