@@ -1,0 +1,67 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`old save formats > SyncingRepository loads a future stored profile and rewrites it only when it is an upgrade source 1`] = `"{"profiles":[],"activeId":null}"`;
+
+exports[`old save formats > SyncingRepository loads a future stored profile and rewrites it only when it is an upgrade source 2`] = `
+{
+  "bv.identities": "[{"id":"p","name":"Player","color":"Blau","device":"auto","ball":"ball:swirl","ballEquipmentVersion":3,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","cap","ball:white","ball:swirl"]}]",
+  "bv.sync": "{"seeded":true,"cursor":4,"keys":[],"stamps":{}}",
+}
+`;
+
+exports[`old save formats > SyncingRepository loads a unversioned stored profile and rewrites it only when it is an upgrade source 1`] = `"{"profiles":[{"id":"p","name":"Player","color":"Blau","device":"auto","ball":"ball:panels","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","cap","ball:panels"]}],"activeId":"p"}"`;
+
+exports[`old save formats > SyncingRepository loads a unversioned stored profile and rewrites it only when it is an upgrade source 2`] = `
+{
+  "bv.activeProfile": "p",
+  "bv.identities": "[{"id":"p","name":"Player","color":"Blau","device":"auto","ball":"ball:panels","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","cap","ball:panels"]}]",
+  "bv.sync": "{"seeded":true,"cursor":4,"keys":["profile:p"],"stamps":{"profile:p":{"t":20,"h":"14f1b89090213a"}}}",
+}
+`;
+
+exports[`old save formats > SyncingRepository loads a version 1 stored profile and rewrites it only when it is an upgrade source 1`] = `"{"profiles":[{"id":"p","name":"Player","color":"Blau","device":"auto","ball":"ball:swirl","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","cap","ball:white","ball:swirl"]}],"activeId":"p"}"`;
+
+exports[`old save formats > SyncingRepository loads a version 1 stored profile and rewrites it only when it is an upgrade source 2`] = `
+{
+  "bv.activeProfile": "p",
+  "bv.identities": "[{"id":"p","name":"Player","color":"Blau","device":"auto","ball":"ball:swirl","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","cap","ball:white","ball:swirl"]}]",
+  "bv.sync": "{"seeded":true,"cursor":4,"keys":["profile:p"],"stamps":{"profile:p":{"t":20,"h":"ec513653f7644"}}}",
+}
+`;
+
+exports[`old save formats > SyncingRepository loads a version 2 stored profile and rewrites it only when it is an upgrade source 1`] = `"{"profiles":[{"id":"p","name":"Player","color":"Blau","device":"auto","ball":"ball:swirl","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","cap","ball:white","ball:swirl"]}],"activeId":"p"}"`;
+
+exports[`old save formats > SyncingRepository loads a version 2 stored profile and rewrites it only when it is an upgrade source 2`] = `
+{
+  "bv.identities": "[{"id":"p","name":"Player","color":"Blau","device":"auto","ball":"ball:swirl","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","cap","ball:white","ball:swirl"]}]",
+  "bv.sync": "{"seeded":true,"cursor":4,"keys":[],"stamps":{}}",
+}
+`;
+
+exports[`old save formats > decodes identity lists of every supported version and refuses a future one 1`] = `"{"profiles":[{"id":"p","name":"Player","color":"Blau","device":"auto","ball":"ball:panels","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","cap","ball:panels"]}],"activeId":"p"}"`;
+
+exports[`old save formats > decodes identity lists of every supported version and refuses a future one 2`] = `"{"profiles":[{"id":"p","name":"Player","color":"Blau","device":"auto","ball":"ball:swirl","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","cap","ball:white","ball:swirl"]}],"activeId":"p"}"`;
+
+exports[`old save formats > decodes identity lists of every supported version and refuses a future one 3`] = `"{"profiles":[{"id":"p","name":"Player","color":"Blau","device":"auto","ball":"ball:swirl","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","cap","ball:white","ball:swirl"]}],"activeId":"p"}"`;
+
+exports[`old save formats > migrates the nested profile store once and leaves the sources untouched 1`] = `"{"profiles":[{"id":"prof0001","name":"Volker","color":"Blau","device":"auto","ball":"ball:beach","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","ball:beach"]},{"id":"prof0002","name":"Zweite","color":"Pink","device":"wasd","ball":"ball:logo","ballEquipmentVersion":2,"country":"AT","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","color:Pink"]}],"activeId":"prof0002"}"`;
+
+exports[`old save formats > migrates the nested profile store once and leaves the sources untouched 2`] = `
+{
+  "bv.activeProfile": "prof0002",
+  "bv.identities": "[{"id":"prof0001","name":"Volker","color":"Blau","device":"auto","ball":"ball:beach","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","ball:beach"]},{"id":"prof0002","name":"Zweite","color":"Pink","device":"wasd","ball":"ball:logo","ballEquipmentVersion":2,"country":"AT","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","color:Pink"]}]",
+  "bv.profiles": "[{"id":"prof0001","name":"Volker","color":"Blau","device":"auto","ball":2,"country":"DE","stats":{}},{"id":"prof0002","name":"Zweite","color":"Pink","device":"wasd","ball":"random","country":"AT","stats":{"games":5}}]",
+  "bv.stats.prof0001": "{"games":0,"wins":0,"losses":0,"points":0,"pointsAgainst":0,"touches":0,"smashes":0,"faults":0,"longestRally":0,"botWins":[0,0,0],"tournaments":0,"tournamentWins":0,"seconds":0,"botWatchSeconds":0,"bestStreak":0,"streak":0,"shutouts":0,"comebacks":0,"turboWins":0,"bo3Wins":0,"cleanWins":0,"maxSmashGame":0,"secret":{},"gold":0,"xp":0}",
+  "bv.stats.prof0002": "{"games":5,"wins":0,"losses":0,"points":0,"pointsAgainst":0,"touches":0,"smashes":0,"faults":0,"longestRally":0,"botWins":[0,0,0],"tournaments":0,"tournamentWins":0,"seconds":0,"botWatchSeconds":0,"bestStreak":0,"streak":0,"shutouts":0,"comebacks":0,"turboWins":0,"bo3Wins":0,"cleanWins":0,"maxSmashGame":0,"secret":{},"gold":0,"xp":0}",
+}
+`;
+
+exports[`old save formats > migrates the single legacy profile 1`] = `"{"profiles":[{"id":"new","name":"Alt","color":"Blau","device":"auto","ball":"ball:swirl","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","ball:swirl"]}],"activeId":"new"}"`;
+
+exports[`old save formats > migrates the single legacy profile 2`] = `
+{
+  "bv.identities": "[{"id":"new","name":"Alt","color":"Blau","device":"auto","ball":"ball:swirl","ballEquipmentVersion":2,"country":"DE","skin":{"id":"bumps","parts":[]},"inventory":["bumps","ball:logo","color:Rot","color:Blau","color:Grün","color:Gelb","color:Orange","ball:swirl"]}]",
+  "bv.profile": "{"name":"Alt","color":"Blau","device":"auto","ball":1,"country":"DE","stats":{"games":3,"wins":2}}",
+  "bv.stats.new": "{"games":3,"wins":2,"losses":0,"points":0,"pointsAgainst":0,"touches":0,"smashes":0,"faults":0,"longestRally":0,"botWins":[0,0,0],"tournaments":0,"tournamentWins":0,"seconds":0,"botWatchSeconds":0,"bestStreak":0,"streak":0,"shutouts":0,"comebacks":0,"turboWins":0,"bo3Wins":0,"cleanWins":0,"maxSmashGame":0,"secret":{},"gold":0,"xp":0}",
+}
+`;
