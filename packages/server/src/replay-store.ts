@@ -11,12 +11,16 @@ export interface ReplayStore {
   deleteAccount(proof:AccountProof, device:string, id:string):Promise<void>;
   /** Called inside the account-deletion transaction/fence. */
   deleteAllForAccount(accountId:string):Promise<void>;
-  share(body:unknown, now:number):Promise<string>;
+  /** `maxTotalBytes`: refuse (QuotaError 'quota') when the stored share bodies plus this one would exceed it. */
+  share(body:unknown, now:number, maxTotalBytes?:number):Promise<string>;
   readShare(id:string, now:number):Promise<{body:unknown}|null>;
   purgeExpired(now:number):Promise<void>;
 }
-export function checkReplaySize(body:unknown):void {
-  if(Buffer.byteLength(JSON.stringify(body))>REPLAY_BODY_BYTES)throw new QuotaError('replay too large','replay-too-large');
+/** Throws above the size limit; returns the body's size in bytes. */
+export function checkReplaySize(body:unknown):number {
+  const bytes=Buffer.byteLength(JSON.stringify(body));
+  if(bytes>REPLAY_BODY_BYTES)throw new QuotaError('replay too large','replay-too-large');
+  return bytes;
 }
 /** Project only list metadata, without validating or rewriting the stored document. */
 export function replaySummary(body:unknown):Record<string,unknown> {
@@ -30,7 +34,7 @@ export function replaySummary(body:unknown):Record<string,unknown> {
 export function memoryReplayStore(authorize:(proof:AccountProof,device:string)=>void, wait:()=>Promise<void>|undefined=()=>undefined):ReplayStore {
   const accounts=new Map<string,ReplaySummary[]>();
   const bodies=new Map<string,Map<string,unknown>>();
-  const shares=new Map<string,{body:unknown;expiresAt:number}>();
+  const shares=new Map<string,{body:unknown;expiresAt:number;bytes:number}>();
   const clone=<T>(v:T):T=>structuredClone(v);
   return {
     async listAccount(proof,device){const pending=wait();if(pending)await pending;authorize(proof,device);return clone(accounts.get(proof.accountId)??[]);},
@@ -46,7 +50,11 @@ export function memoryReplayStore(authorize:(proof:AccountProof,device:string)=>
     },
     async deleteAccount(proof,device,id){const pending=wait();if(pending)await pending;authorize(proof,device);accounts.set(proof.accountId,(accounts.get(proof.accountId)??[]).filter(r=>r.id!==id));bodies.get(proof.accountId)?.delete(id);},
     async deleteAllForAccount(id){accounts.delete(id);bodies.delete(id);},
-    async share(body,now){checkReplaySize(body);const id=randomUUID();shares.set(id,{body:clone(body),expiresAt:now+SHARE_TTL_MS});return id;},
+    async share(body,now,maxTotalBytes){
+      const bytes=checkReplaySize(body);
+      if(maxTotalBytes!==undefined&&[...shares.values()].reduce((n,row)=>n+row.bytes,0)+bytes>maxTotalBytes)throw new QuotaError('share storage full');
+      const id=randomUUID();shares.set(id,{body:clone(body),expiresAt:now+SHARE_TTL_MS,bytes});return id;
+    },
     async readShare(id,now){const row=shares.get(id);if(!row)return null;if(row.expiresAt<=now){shares.delete(id);return null;}return {body:clone(row.body)};},
     async purgeExpired(now){for(const [id,row]of shares)if(row.expiresAt<=now)shares.delete(id);},
   };

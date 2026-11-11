@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { ACCOUNT_REPLAY_MAX, SHARE_TTL_MS, type ReplaySummary } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
+import { QuotaError } from './store';
 import { checkReplaySize, replaySummary, type ReplayStore } from './replay-store';
 
 export async function deleteAccountReplays(client:Pick<pg.PoolClient,'query'>,accountId:string):Promise<void> {
@@ -24,7 +25,19 @@ export function pgReplayStore(pool:pg.Pool):ReplayStore {
     });},
     deleteAccount(proof,device,id){return withAccountTransaction(pool,proof,device,async client=>{await client.query('DELETE FROM account_replays WHERE account_id=$1 AND id=$2',[proof.accountId,id]);});},
     deleteAllForAccount(id){return deleteAccountReplays(pool,id);},
-    async share(body,now){checkReplaySize(body);const id=randomUUID();await pool.query('INSERT INTO shared_replays(id,created_at,expires_at,body) VALUES($1,$2,$3,$4)',[id,now,now+SHARE_TTL_MS,JSON.stringify(body)]);return id;},
+    async share(body,now,maxTotalBytes){
+      const bytes=checkReplaySize(body);const id=randomUUID();
+      const insert='INSERT INTO shared_replays(id,created_at,expires_at,body,bytes) VALUES($1,$2,$3,$4,$5)';const args=[id,now,now+SHARE_TTL_MS,JSON.stringify(body),bytes];
+      if(maxTotalBytes===undefined){await pool.query(insert,args);return id;}
+      // Sum and insert under one lock, so concurrent shares cannot overshoot the ceiling together.
+      const client=await pool.connect();
+      try{
+        await client.query('BEGIN');await client.query("SELECT pg_advisory_xact_lock(hashtext('shared_replays'))");
+        const total=await client.query<{n:string}>('SELECT coalesce(sum(bytes),0) AS n FROM shared_replays');
+        if(Number(total.rows[0]!.n)+bytes>maxTotalBytes)throw new QuotaError('share storage full');
+        await client.query(insert,args);await client.query('COMMIT');return id;
+      }catch(e){await client.query('ROLLBACK').catch(()=>undefined);throw e;}finally{client.release();}
+    },
     async readShare(id,now){
       // Delete on read, even if the periodic purge has not run yet.
       await pool.query('DELETE FROM shared_replays WHERE id=$1 AND expires_at<=$2',[id,now]);

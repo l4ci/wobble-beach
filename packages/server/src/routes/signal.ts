@@ -14,10 +14,14 @@ const CLIENT_BUILD_ID = /^[0-9a-f]{12}$/;
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
  * members. Takes no device token; connections are limited per IP.
  */
-export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number }, observe: (kind: 'code' | 'quick') => void = () => {}): Rooms {
-  const sockets = new Map<Member, { close(code: number, reason: string): void }>();
+export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number }, observe: (kind: 'code' | 'quick') => void = () => {}): Rooms {
+  /** `alive`: heard from since the last ping. `lastMessage`: when the client last sent anything. */
+  interface Live { socket: { close(code: number, reason: string): void; terminate(): void; ping(): void }; alive: boolean; lastMessage: number }
+  const sockets = new Map<Member, Live>();
+  /** Open sockets per client address (see `signalSocketsPerIp`). */
+  const open = new Map<string, number>();
   // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
-  const rooms = createRooms({ ...clock, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: ms => { for (const m of ms) sockets.get(m)?.close(1000, 'room expired'); } });
+  const rooms = createRooms({ now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: ms => { for (const m of ms) sockets.get(m)?.socket.close(1000, 'room expired'); } });
   // Budgets for sockets that are already accepted: the connect rate limit below says nothing about what one socket sends.
   const perConnection = createBudget(clock.now, { messages: limits.signalMessagesPerMinute, bytes: limits.signalBytesPerMinute });
   const perIp = createBudget(clock.now, { messages: limits.signalMessagesPerMinutePerIp, bytes: limits.signalBytesPerMinutePerIp });
@@ -30,21 +34,39 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     perIp.prune();
     joins.prune();
     joinsPerIp.prune();
+    // A socket in no room that stays silent holds a slot for nothing. Sockets in a room are judged by the ping below only: a paired match may be quiet for as long as it runs.
+    for (const [m, live] of sockets) if (!rooms.has(m) && clock.now() - live.lastMessage >= clock.idleMs) live.socket.close(1000, 'idle');
   }, SWEEP_EVERY_MS);
   timer.unref();
-  app.addHook('onClose', async () => { clearInterval(timer); });
+  // Liveness: every browser answers a ping on its own, so a live socket stays open however quiet it is, and one whose peer vanished without a close is dropped.
+  const pinger = setInterval(() => {
+    for (const live of sockets.values()) {
+      if (!live.alive) { live.socket.terminate(); continue; }
+      live.alive = false;
+      live.socket.ping();
+    }
+  }, clock.pingMs);
+  pinger.unref();
+  app.addHook('onClose', async () => { clearInterval(timer); clearInterval(pinger); });
 
   app.get('/signal', {
     websocket: true,
+    // Refused before the upgrade (HTTP 429, like the connect rate limit), so a capped address costs no socket at all.
+    onRequest: async (req, reply) => { if ((open.get(clientKey(req.ip)) ?? 0) >= limits.signalSocketsPerIp) return reply.code(429).send({ error: 'too-many-connections' }); },
     config: { rateLimit: { max: limits.signalConnectsPerMinutePerIp, timeWindow: '1 minute', keyGenerator: req => `signal:${clientKey(req.ip)}` } },
   }, (socket, req) => {
     const id = `c${nextConnection++}`;
     const ipKey = clientKey(req.ip);
+    open.set(ipKey, (open.get(ipKey) ?? 0) + 1);
     const member: Member = { send: msg => sendBounded(socket, JSON.stringify(msg), SIGNAL_MAX_BUFFERED_BYTES) };
-    sockets.set(member, socket);
+    const live: Live = { socket, alive: true, lastMessage: clock.now() };
+    sockets.set(member, live);
+    socket.on('pong', () => { live.alive = true; });
     const fail = (code: Extract<ServerMsg, { t: 'error' }>['code']) => member.send({ t: 'error', code });
 
     socket.on('message', (raw: Buffer, isBinary: boolean) => {
+      live.alive = true;
+      live.lastMessage = clock.now();
       // Both budgets are charged for every message, parsed or not, so garbage and failed joins cost as much as real traffic.
       const withinConnection = perConnection.take(id, raw.length);
       const withinIp = perIp.take(ipKey, raw.length);
@@ -81,7 +103,11 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           break;
       }
     });
-    socket.on('close', () => { rooms.leave(member); sockets.delete(member); perConnection.release(id); });
+    socket.on('close', () => {
+      rooms.leave(member); sockets.delete(member); perConnection.release(id);
+      const left = (open.get(ipKey) ?? 1) - 1;
+      if (left > 0) open.set(ipKey, left); else open.delete(ipKey);
+    });
   });
   return rooms;
 }

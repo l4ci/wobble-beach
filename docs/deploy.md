@@ -73,6 +73,34 @@ The API bounds the quick-match queue (`packages/server/src/config.ts`, env overr
 
 Trade-off: players behind one shared address (CGNAT, office, school) share the cap of 2 listings. The client does not retry on `queue-full`. Raise `SIGNAL_QUICK_PER_IP` if such networks report failed quick matches. Recreate the `api` container to apply it.
 
+## Anonymous quotas
+
+Anyone can register a device (`POST /devices`, 10 per hour per address), so the API bounds what unauthenticated clients can hold. Overrides go in `deploy/.env`; recreate the `api` container to apply them.
+
+### Unused devices
+
+- `MAX_DEVICES` (default 50000): devices in total. Beyond it registration answers 507.
+- `UNUSED_DEVICE_DAYS` (default 30): a device that has no account and never stored a document (a tombstone counts as a document) is deleted this many days after it was created, so it stops counting against `MAX_DEVICES`. The API checks at start and then every hour. Devices with data or an account are never expired.
+
+Trade-off: a player who registered but did not sync for 30 days gets 401 from the API on the next sync and a fresh device on the next page load. Nothing is lost, since the device held no data. Raise `UNUSED_DEVICE_DAYS` to be more lenient.
+
+### Shared replays
+
+A share (`POST /replays/share`) is at most 512 KiB, lives 30 days and costs a device 10 per hour. Devices are free, so two more ceilings apply:
+
+- `MAX_SHARED_BYTES` (default 268435456, 256 MiB): bytes of all stored shares together. Expired rows not yet purged count, since they still use disk. Beyond it a share answers 507 `quota`; the hourly purge frees space.
+- `SHARE_BYTES_PER_DAY_PER_IP` (default 16777216, 16 MiB): bytes one client address may share per 24 hours (a fixed window, kept in memory, cleared by an API restart). Beyond it a share answers 429 `share-quota`. IPv6 addresses count per /64, like the other per-address limits.
+
+Trade-off: players behind one shared address share the 16 MiB. That is 32 shares of the maximum size, or hundreds of typical ones. Migration `010_shared_replay_bytes.sql` adds a `bytes` column to `shared_replays` and fills it for existing rows.
+
+### Signaling sockets
+
+- `SIGNAL_SOCKETS_PER_IP` (default 50): open `/signal` sockets one client address may hold. The next upgrade gets 429 until one closes. A normal player holds one socket. IPv6 addresses count per /64.
+- Liveness: the API pings every `/signal` socket every 30 seconds. A socket that sends nothing and does not answer the next ping is terminated, and its room partner hears `peer-left`. Browsers answer pings on their own, so a quiet but connected socket stays open. A paired room is never closed by a timer while both ends answer, so a running match is not affected. The ping interval is a constant (`SIGNAL_PING_MS`).
+- A socket in no room that sends nothing for 5 minutes (`SIGNAL_IDLE_MS`, the same time a one-member room lives) is closed with code 1000 `idle`.
+
+Gap: two sockets that join one room and answer pings stay open without traffic. The per-address cap bounds this; it is not closed by a timer, because that would also cut a live match.
+
 ## Language entry documents
 
 `pnpm build` and `pnpm build:cloud` generate a root entry plus real `de/index.html` and `en/index.html` documents. Each localized response contains its translated head before JavaScript runs, its own canonical URL and reciprocal `de`/`en` alternatives (`x-default` points to `/`). Room queries and screen fragments never enter the canonical URL. Translation metadata comes from the existing language tables through `src/config/language-meta.ts`.

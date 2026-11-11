@@ -40,6 +40,14 @@ export function replayStoreContract(name:string,make:()=>Promise<Awaited<ReturnT
    expect(await r.readShare(id,100+30*86400000)).toBeNull();expect(await r.readShare(id,100)).toBeNull();
    const scalar=await r.share(null,100);expect(await r.readShare(scalar,100)).toEqual({body:null});
   });
+  it('caps the stored share bytes: a share over the ceiling is refused and frees up after the purge',async()=>{
+   const f=await make();const r=f.store.replays;const size=Buffer.byteLength(JSON.stringify(doc));
+   await r.share(doc,100,2*size);const second=await r.share(doc,100,2*size);
+   await expect(r.share(doc,100,2*size)).rejects.toMatchObject({code:'quota'});
+   expect(await r.readShare(second,100)).toEqual({body:doc});
+   await r.share(doc,100);// no ceiling given: no check
+   await r.purgeExpired(100+30*86400000);await expect(r.share(doc,100+30*86400000,2*size)).resolves.toBeTruthy();
+  });
   it('purges only expired shares, including the exact expiry boundary; account cleanup leaves shares alive',async()=>{
    const f=await make();const r=f.store.replays;const first=await r.share(doc,100);const later=await r.share(doc,101);
    await r.purgeExpired(100+30*86400000);expect(await r.readShare(first,100)).toBeNull();expect(await r.readShare(later,100)).toEqual({body:doc});

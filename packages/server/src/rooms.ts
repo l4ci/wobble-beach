@@ -42,6 +42,8 @@ export interface Rooms {
   card(code: string): RoomCard | null;
   /** Sends `data` to the other member of `from`'s room; false when there is none. */
   relay(from: Member, data: SignalPayload): boolean;
+  /** Whether `member` is in a room (as host or guest). */
+  has(member: Member): boolean;
   /** Removes `member`; the one left behind hears `peer-left`. A room left empty is dropped. */
   leave(member: Member): void;
   /** Drops every room with one member idle past `idleMs` and returns those members, so the caller can close them. */
@@ -165,6 +167,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       if (expired.length > 0) onExpire?.(expired);
       return expired;
     },
+    has(member) { return roomOf.has(member); },
     get size() { return rooms.size; },
   };
   return self;

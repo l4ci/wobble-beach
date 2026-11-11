@@ -143,6 +143,14 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
       deviceCreatedAt.set(id,now());
       return id;
     },
+    async expireUnusedDevices(createdBefore) {
+      let n = 0;
+      for (const [hash, id] of devices) {
+        if (memberships.has(id) || (rows.get(id)?.size ?? 0) > 0 || deviceCreatedAt.get(id)! > createdBefore) continue;
+        devices.delete(hash); rows.delete(id); deviceCreatedAt.delete(id); revisions.delete(id); n++;
+      }
+      return n;
+    },
     async deviceBySecretHash(hash) {
       if(revokedHashes.has(hash))throw new CloudDeletedError();const id=devices.get(hash);
       if(id&&pendingDeletions.has(memberships.get(id)??''))throw new CloudUnavailableError();return id??null;
