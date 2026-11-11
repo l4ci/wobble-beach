@@ -490,6 +490,51 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 100);
     },
   },
+  // Emoji reactions (#769): the open wheel aimed at a slot, and the bubble above the sender after the release
+  {
+    name: 'reaction-wheel', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+      await page.keyboard.down('KeyQ'); await page.keyboard.down('KeyW'); await page.keyboard.down('KeyD');
+      await tick(page, 2);
+    },
+  },
+  {
+    name: 'reaction-bubble', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+      await page.keyboard.down('KeyQ'); await page.keyboard.down('KeyW'); await page.keyboard.down('KeyD');
+      await tick(page, 2);
+      await page.keyboard.up('KeyQ'); await page.keyboard.up('KeyW'); await page.keyboard.up('KeyD');
+      await tick(page, 20);
+    },
+  },
+  {
+    name: 'reaction-wheel-mobile', preset: 'player', viewport: 'mobile', compare: 'ref',
+    run: async (page) => {
+      await startMatch(page, 'bot');
+      await tick(page, 100);
+      await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+      await click(page, '#react-btn');
+      await tick(page, 2);
+    },
+  },
+  {
+    name: 'reaction-bubble-mobile', preset: 'player', viewport: 'mobile', compare: 'ref',
+    run: async (page) => {
+      await startMatch(page, 'bot');
+      await tick(page, 100);
+      await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+      await click(page, '#react-btn');
+      await tick(page, 2);
+      await click(page, '.reaction-wheel:not([hidden]) .reaction-slot[data-slot="1"]');
+      await tick(page, 20);
+    },
+  },
   // Tageszeiten (Issue #166): Schatten, Sonnenstand, Nachtmodus mit Mond und Sternen
   ...(['dawn', 'dusk', 'night', 'deepnight'] as const).map((daytime): Scenario => ({
     name: `canvas-play-${daytime}`, preset: 'twoPlayersScenery', viewport: 'desktop', compare: 'ref', daytime,

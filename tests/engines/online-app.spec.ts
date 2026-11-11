@@ -604,6 +604,23 @@ test.describe('online duel in the app', () => {
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
 
+  test('769 a reaction sent by either peer shows above the sender on both screens', async ({ browser }) => {
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+    await pair(a, b, turboBo3);
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    const shownOn = (p: Page) => p.evaluate(() => window.__wbDebug!.reactions());
+    // Hold Q, aim up with W, release Q first (the aim follows the held keys): slot 0 is the thumbs up. The host plays side 0.
+    await a.page.keyboard.down('q'); await a.page.keyboard.down('w');
+    await a.page.keyboard.up('q'); await a.page.keyboard.up('w');
+    for (const p of [a.page, b.page]) await expect.poll(() => shownOn(p)).toEqual(['thumbs', null]);
+    // The guest answers with W+D (up right, slot 1 = laugh) above its own side 1.
+    await b.page.keyboard.down('q'); await b.page.keyboard.down('w'); await b.page.keyboard.down('d');
+    await b.page.keyboard.up('q'); await b.page.keyboard.up('d'); await b.page.keyboard.up('w');
+    for (const p of [a.page, b.page]) await expect.poll(() => shownOn(p)).toEqual(['thumbs', 'laugh']);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
   test('a code nobody has, a full room, another build', async ({ browser }) => {
     const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3), c = await openApp(browser, 'Cleo', 4);
 

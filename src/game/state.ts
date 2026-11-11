@@ -25,6 +25,7 @@ import { defaultSettings } from '../storage/settings-codec';
 import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
+import { createReactions, type Reactions } from './reactions';
 import type { PauseControl } from './online-control';
 import { createAfk, type AfkRun, type AfkSideView, type AfkState } from './online-afk';
 import { createOnlineTerminal, type AfkEndView, type OnlineTerminal } from './online-terminal';
@@ -164,6 +165,8 @@ export function createOnlineState(): OnlineState {
 export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
+  /** Emoji reaction gate and bubbles per match side. Presentation only: never part of the sim, checksums or replays. */
+  reactions: Reactions;
   /** Active rally seconds already credited to the bot-match viewer. */
   botWatchRecordedSeconds: number;
   localRng: SeededRng | null;
@@ -223,7 +226,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
   const { muted: _muted, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    matchIdentity: 0, botWatchRecordedSeconds: 0, localRng: null, replayRecorder: null, replayPlayer: null,
+    matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, localRng: null, replayRecorder: null, replayPlayer: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
     playerCountries: [null, null],

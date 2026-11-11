@@ -5,9 +5,9 @@ import { attachPointer, look } from './pointer';
 import { sampleSources } from './sample';
 import { createSticks } from './stick';
 import { browserTiltSource, createTilt, type TiltAdapter } from './tilt';
-import { clearInput, mkSide, newPlayerInput, newSourceInputs, type InputApi, type InputCore, type InputHost } from './types';
+import { clearInput, mkSide, newPlayerInput, newReactionIntent, newSourceInputs, type InputApi, type InputCore, type InputHost } from './types';
 
-import type { PlayerInput } from './types';
+import type { PlayerInput, ReactionIntents } from './types';
 
 export type { InputApi, InputHost, PlayerInput } from './types';
 
@@ -17,11 +17,12 @@ export function attachInput(rawHost: InputHost): InputApi {
   const knobs = sticks.map(el => el.querySelector('.knob') as HTMLElement) as [HTMLElement, HTMLElement];
   const inputs: [PlayerInput, PlayerInput] = [newPlayerInput(), newPlayerInput()];
   const sources = newSourceInputs();
-  const pad = createGamepad({ host: rawHost, inputs, sources }, () => navigator.getGamepads?.() ?? [], a => rawHost.gamepadActive?.(a));
+  const reactions: ReactionIntents = [newReactionIntent(), newReactionIntent()];
+  const pad = createGamepad({ host: rawHost, inputs, sources, reactions }, () => navigator.getGamepads?.() ?? [], a => rawHost.gamepadActive?.(a));
   let tilt: TiltAdapter;
   // Legacy hosts retain the pad overlay; selections keep their independent sources.
   const host: InputHost = { ...rawHost, env: { ...withPads(rawHost.env, pad.has), tiltDenied: () => tilt.denied() } };
-  const core: InputCore = { host, inputs, sources, resetSource: {}, sides: [mkSide(), mkSide()], sticks, knobs, jumpBtn: document.getElementById('jumpbtn') };
+  const core: InputCore = { host, inputs, sources, reactions, resetSource: {}, sides: [mkSide(), mkSide()], sticks, knobs, jumpBtn: document.getElementById('jumpbtn') };
   tilt = createTilt(core, browserTiltSource(), s => rawHost.tiltPermission?.(s));
   const st = createSticks(core);
   attachKeyboard(core);
@@ -49,7 +50,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   }
   return {
     sample() { refresh(); return sampleSources(sources); },
-    look,
+    look, reactions,
     // Pro Frame/Tick aus der Game-Loop: Gamepads und Neigung abfragen (kein Timer)
     poll() { refresh(); pad.poll(); tilt.poll(); },
     tilt: {

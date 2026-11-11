@@ -13,7 +13,7 @@ const HTML = `<div id="ctrlhint" class="off">
   </div>
   <div class="hintbox" id="hintR">
     <div class="ghostjump touchonly">⤒</div>
-    <div class="keys kbonly"><div class="key">↑</div><div class="key" data-i18n="menu.ctrl.space"></div><div class="key" data-i18n-title="menu.ctrl.rightClickTitle" data-i18n="menu.ctrl.rightClick"></div></div>
+    <div class="keys kbonly"><div class="key">↑</div><div class="key" data-i18n="menu.ctrl.space"></div><div class="key" data-i18n-title="menu.ctrl.leftClickTitle" data-i18n="menu.ctrl.leftClick"></div></div>
     <div class="keys padonly"><div class="key">🎮 A</div></div>
     <div class="keys tiltonly"><div class="key" data-i18n="menu.ctrl.tap"></div></div>
     <span data-i18n="menu.ctrl.jump"></span>
@@ -24,7 +24,7 @@ const HTML = `<div id="ctrlhint" class="off">
 const KEY_LEGEND: Partial<Record<Device, { left: string; right: string }>> = {
   wasd: { left: '<div class="key">A</div><div class="key">D</div>', right: '<div class="key">W</div><div class="key" data-i18n="menu.ctrl.space"></div>' },
   arrows: { left: '<div class="key">←</div><div class="key">→</div>', right: '<div class="key">↑</div>' },
-  mouse: { left: '<div class="key" data-i18n-title="menu.ctrl.holdLeftTitle" data-i18n="menu.ctrl.hold"></div>', right: '<div class="key" data-i18n-title="menu.ctrl.rightClickTitle" data-i18n="menu.ctrl.rightClick"></div>' },
+  mouse: { left: '<div class="key" data-i18n-title="menu.ctrl.holdLeftTitle" data-i18n="menu.ctrl.hold"></div>', right: '<div class="key" data-i18n-title="menu.ctrl.leftClickTitle" data-i18n="menu.ctrl.leftClick"></div>' },
 };
 
 export interface KeyLegend { left: string; right: string }

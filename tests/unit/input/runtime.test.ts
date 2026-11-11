@@ -171,8 +171,11 @@ describe('input runtime', () => {
     const calls = (t.sceneFxAt as ReturnType<typeof vi.fn>).mock.calls.length;
     t.pointer('pointerdown', 3, 300, 200, 'mouse', 2);
     expect(t.sceneFxAt).toHaveBeenCalledTimes(calls);
-    expect(t.sample().jump).toBe(true);
+    // The right button opens the reaction menu (maintainer ruling on #769): it is no longer a jump.
+    expect(t.sample().jump).toBe(false);
+    expect(t.api.reactions[0].held).toBe(true);
     t.pointer('pointercancel', 3, 300, 200, 'mouse', 2);
+    expect(t.api.reactions[0].held).toBe(false);
     expect(t.sample().jump).toBe(false);
   });
 
@@ -370,13 +373,14 @@ describe('input runtime', () => {
     expect(t.sample()).toMatchObject({ left: false, jump: false, jumpPressed: false });
   });
 
-  it('releasing a touch jump keeps a held mouse jump and the other side stays idle', () => {
+  it('releasing a touch jump leaves the mouse side without a jump and the other side idle', () => {
     const t = setup(['mouse', 'touch']);
+    t.cfg.jump = 'button';
     t.pointer('pointerdown', 1, 600, 400);
     t.pointer('pointerdown', 2, 321, 200, 'mouse', 2);
-    expect(t.sample().jump).toBe(true);
+    expect(t.sample().jump).toBe(true);   // the touch jump; the mouse right button only opens the reaction menu
     t.pointer('pointerup', 1, 600, 400);
-    expect(t.sample().jump).toBe(true);
+    expect(t.sample().jump).toBe(false);
     expect(t.api.sample()[1]).toEqual({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null });
     t.pointer('pointerup', 2, 321, 200, 'mouse', 2);
     expect(t.sample().jump).toBe(false);

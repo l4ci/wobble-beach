@@ -1,6 +1,7 @@
 import type { BallId } from '../config/balls';
 import type { RuleInputs } from '../config/rules';
 import type { Daytime, SeasonId } from '../config/sky';
+import { REACTION_IDS, type ReactionId } from '../config/reactions';
 import { isFrame } from '../sim/input-frame';
 import type { InputFrame } from '../sim/types';
 import { bool, int, list, lit, nullable, num, opt, obj, pair, str, tagged, unchecked, variant, type Check } from '../../packages/shared/src/protocol/check';
@@ -59,6 +60,8 @@ export type NetMsg =
   /** `linkJoin.id`: `inviteHash(guest profile id, hello.invite)`; only a guest that joined through `?room=CODE` sends it. */
   | { t: 'welcome'; cosmetics: Cosmetics; linkJoin?: { id: string } }
   | { t: 'reject'; reason: RejectReason }
+  /** Emoji reaction, out of band: never part of the input stream, checksums or replays. */
+  | { t: 'react'; match: number; id: ReactionId }
   | { t: 'ping'; n: number }
   | { t: 'pong'; n: number }
   | { t: 'netPing'; n: number; match?: number }
@@ -119,6 +122,7 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   hello: variant({ build: str(), rules: unchecked(), seed: unchecked(), daytime: unchecked(), seasons: unchecked(), cosmetics: unchecked(), invite: unchecked() }),
   welcome: variant({ cosmetics: unchecked(), linkJoin: unchecked() }),
   reject: variant({ reason: str() as Check<RejectReason> }),
+  react: variant({ match, id: lit<ReactionId>(...REACTION_IDS) }),
   ping: variant({ n: count() }),
   pong: variant({ n: count() }),
   netPing: variant({ n: count(), match: opt(count()) }),

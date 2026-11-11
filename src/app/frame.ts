@@ -32,6 +32,7 @@ import { resolveSkin } from '../render/skins/registry';
 import { cameraForScreen } from './camera-policy';
 import { CLOUDS, GLITTER, sandTex, nameOf } from './host';
 import { createBallServerTracker } from './ball-server';
+import { createBotReactions } from '../game/bot-reactions';
 import type { Side } from '../sim/types';
 
 const TICK_MS = 1000 / 60;
@@ -71,6 +72,10 @@ export interface FrameDeps {
   hudSize?(): HudSize;
   ctx: CanvasRenderingContext2D;
   now?: () => number;
+  /** Reaction menu controller (wheel and sends), once per tick. */
+  reactionUi?: { update(): void };
+  /** Cosmetic randomness for bot reactions, independent of the sim and the effects stream; absent = bots stay silent. */
+  botReactionRand?: () => number;
 }
 
 export function createFrame(d: FrameDeps) {
@@ -84,6 +89,14 @@ export function createFrame(d: FrameDeps) {
     if (replayTracked !== player) { replayTracked = player; replayBallServer = createBallServerTracker(true); }
     return replayBallServer(player.match);
   };
+
+  const nowMs = (): number => (d.now ?? (() => performance.now()))();
+  const botReactions = d.botReactionRand ? createBotReactions({
+    reactions: S.reactions, rand: d.botReactionRand, now: nowMs,
+    enabled: () => visibleFeatures(S).reactions && S.mode !== 'online' && !S.replayPlayer,
+    isBot: side => G.isBot(app, side),
+  }) : null;
+  let reactionMatch = -1;
 
   function stepGame(): void {
     if (S.replayPlayer) {
@@ -108,8 +121,9 @@ export function createFrame(d: FrameDeps) {
     if ((S.mode === 'online' && S.online.phase === 'playing') || (S.mode !== 'online' && match.phase === 'paused')) {
       d.input.poll(); d.syncTiltUi();
     }
+    if (S.matchIdentity !== reactionMatch) { reactionMatch = S.matchIdentity; S.reactions.clear(); botReactions?.reset(); }   // a new match starts with a clean gate and no bubble
     G.tickGame(app, {
-      rng, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: d.sinks,
+      rng, onEvents: botReactions ? events => botReactions.observe(events, match) : undefined, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: d.sinks,
       updateDecor(tickFrame) {
         const scenerySeed = S.mode === 'online' ? sceneryFrom(S.online.seed) : d.scenerySeed ?? fxState.scenery.seed;
         if (fxState.scenery.seed !== scenerySeed) resetScenery(fxState.scenery, scenerySeed);   // a new online match, a rematch or the way back to local play
@@ -165,6 +179,7 @@ export function createFrame(d: FrameDeps) {
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[liveBallServer(shownMatch)])], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey), level: S.level },
+      reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())],
       hud, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
       names: [nameOf(0), nameOf(1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[S.level],
       decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
@@ -184,6 +199,7 @@ export function createFrame(d: FrameDeps) {
       interp.endTick(corrections());
       const shown = shownSource();
       trailIntensity = smoothTrail(trailIntensity, trailTarget(Math.hypot(shown.ball.vx, shown.ball.vy), fx.particles && shown.phase === 'play' && shown.trail.length > 2));
+      d.reactionUi?.update();
       if (S.replayPlayer) d.renderReplayViewer?.();
       if (!S.replayPlayer) { d.renderGameOver(); d.renderOnlineOverlays(); }
     },

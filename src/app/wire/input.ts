@@ -8,7 +8,12 @@ import { effectiveInputs } from '../../profile/input-selection';
 import { inputSelection } from '../profile-service';
 import { createInputActions, createResizeHandler, createTiltPermissionHandler, releasePointerLock } from '../screen-actions';
 import { attachInput } from '../../input';
-import { resize } from '../../render/view';
+import { usesSource } from '../../input/devices';
+import { visibleFeatures } from '../../profile/features';
+import { createReactionController } from '../reaction-controller';
+import { createFxRng } from '../fx-rng';
+import { mountReactionWheel } from '../../ui/components/reaction-wheel';
+import { resize, view } from '../../render/view';
 import { menuBtn, menuEl, localInputCapabilities } from '../../ui/device';
 import { app, S, canvas, ctx, devs, match, blobs, isBot, twoHumans } from '../host';
 import type { Handles } from './handles';
@@ -18,8 +23,10 @@ export function buildInput(h: Handles): void {
   const { session } = h;
   const { menu } = h;
   const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu: session.toMainMenu, pauseGame: session.pauseGame });
+  const inputEnv = { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied) };
   h.inputApi = attachInput({
-    env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied) },
+    env: inputEnv,
+    reactionsOn: () => visibleFeatures(S).reactions,
     touchJump: () => S.touchJump,
     touchLayout: () => ({ fixed: S.touchFixed, autoHide: S.touchAutoHide }),
     tiltSensitivity: () => S.tiltSensitivity,
@@ -47,15 +54,29 @@ export function buildInput(h: Handles): void {
   });
   h.updateSettingsUiSlot.bind(h.settingsUi.update);
   h.settingsUi.update();
-  h.frame = createFrameLoop(h);
+  const pickRef: { pick: (i: number, slot: number) => void } = { pick: () => {} };
+  const wheels = [0, 1].map(i => mountReactionWheel(document.body, slot => pickRef.pick(i, slot))) as [ReturnType<typeof mountReactionWheel>, ReturnType<typeof mountReactionWheel>];
+  const reactionUi = createReactionController({
+    app, intents: h.inputApi.reactions, wheels, button: document.getElementById('react-btn')!,
+    touchSide: () => [0, 1].find(i => usesSource(inputEnv, i, 'touch') || usesSource(inputEnv, i, 'tilt')) ?? -1,
+    anchor: side => {
+      const rect = canvas().getBoundingClientRect(), b = blobs[side];
+      return { x: rect.left + view.ox + b.x * view.s, y: rect.top + view.oy + (b.y - 70) * view.s };
+    },
+    now: () => performance.now(),
+  });
+  pickRef.pick = reactionUi.pick;
+  h.frame = createFrameLoop(h, reactionUi);
   attachZoomLock(menuEl, document.querySelector<HTMLMetaElement>('meta[name=viewport]'));
   attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.menuSceneLayout.invalidate(); }, visibleScreen: () => h.router.visible(), reorientWardrobe: h.wardrobe.reorient }));
 }
 
-function createFrameLoop(h: Handles): ReturnType<typeof createFrame> {
+function createFrameLoop(h: Handles, reactionUi: { update(): void }): ReturnType<typeof createFrame> {
   const { menu, inputApi } = h;
   return createFrame({
-    seasons: h.seasons, reducedMotion: h.reducedMotion,
+    seasons: h.seasons, reducedMotion: h.reducedMotion, reactionUi,
+    // Bot reactions draw from their own cosmetic stream, never the sim's or the effects'. The debug harness keeps them off so reference scenes stay fixed.
+    botReactionRand: h.debug.on ? undefined : (rng => () => rng.next())(createFxRng()),
     hudObstruction: h.appControls.bounds, hudSize: readHudSize,
     fxRng: h.fxRng, scenerySeed: sceneryFrom(h.fxSeed),   // local and tournament matches keep their own scenery, from the random fx seed
     renderMatchStatus: () => h.matchStatus.render(),

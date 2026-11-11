@@ -31,6 +31,7 @@ const TABLE: Record<string, { ok: object; bad: object[] }> = {
   hello: { ok: { build: 'b', rules: {}, seed: 5, cosmetics: cos }, bad: [{ build: 1, rules: {}, seed: 5, cosmetics: cos }] },   // body shape is the handshake's call (reject), not the guard's
   welcome: { ok: { cosmetics: cos, linkJoin: { id: 'h' } }, bad: [] },   // the handshake validates the body
   reject: { ok: { reason: 'version' }, bad: [{ reason: 7 }] },   // any string passes: the handshake maps an unknown one to invalid
+  react: { ok: { match: 7, id: 'laugh' }, bad: [{ match: 7, id: 'poop' }, { match: 7, id: 3 }, { match: 7.5, id: 'laugh' }, { match: -1, id: 'laugh' }, { id: 'laugh' }, { match: 7, id: '__proto__' }] },
   ping: { ok: { n: 0 }, bad: [{ n: '0' }] },
   pong: { ok: { n: 3 }, bad: [{ n: 0.5 }] },
   netPing: { ok: { n: 1, match: 7 }, bad: [{ n: 1, match: 'x' }] },

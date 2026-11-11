@@ -178,6 +178,8 @@ export const obligations: readonly Obligation[] = [
     at(`${U}match-setup.ts`, `control:button#n-rnd${i}`, 'random-name button', ['guest-slot', 'slots'], ['setup-bot', 'setup-local-two']),
   ]),
   at(`${U}match-setup.ts`, 'control:button#m-play', 'primary play button', ['regular-rules', 'input-free', 'play-disabled', 'paused-resume'], ['setup-bot', 'setup-local-two', 'setup-local-two-conflict', 'setup-paused']),
+  exclusion(`${U}touch-sticks.ts#control:button#react-btn`, 'In-match touch overlay button (hidden outside a running match for a touch player, hidden in purist mode); it sits on the live canvas like the sticks, so the match visual scenarios cover it, not the catalog.'),
+  exclusion(`${C}reaction-wheel.ts#control:create:button@mountReactionWheel`, 'Slots of the in-match radial reaction menu; positioned at the blob on the live canvas and driven by the match, so the reaction-wheel visual scenarios cover it, not the catalog.'),
   exclusion(`${U}match-setup.ts#control:button#m-main`, 'Always `hidden` in the markup and no source ever unhides it; only its click handler exists, so it renders nothing.'),
   exclusion(`${U}match-setup.ts#control:button#m-resume`, 'Always `hidden` in the markup and no source ever unhides it; paused resume is the primary #m-play button.'),
   at(`${C}input-selection.ts`, 'control:create:button@deviceSelectionChips', 'device chips', ['default'], ['onboarding']),
