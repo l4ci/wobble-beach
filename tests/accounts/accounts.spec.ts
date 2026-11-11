@@ -141,6 +141,7 @@ test.afterEach(async () => {
 
 async function profile(page: Page, name: string): Promise<void> {
   await page.goto('/');
+  await page.locator('#ob-new').click();
   await page.locator('#ob-name').fill(name);
   await page.locator('#ob-go').click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain(name);
@@ -487,7 +488,7 @@ test('URL navigation consumes same-tab account fragments and retains a room thro
   expect(await page.evaluate(() => JSON.stringify(history.state))).not.toMatch(/unused-/);
   await page.click('#pf-back');
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
-  await page.fill('#ob-name', 'Invitation Player');
+  await page.click('#ob-new'); await page.fill('#ob-name', 'Invitation Player');
   await page.click('#ob-go');
   await expect(page.locator('#m-online-status')).toHaveJSProperty('hidden', false);
   // Wait for the asynchronous profile write before reloading this origin.

@@ -82,6 +82,13 @@ export const enScreens = {
   'screens.onboard.note': 'Your profile is always Player 1. Stats and achievements belong to it. You can play locally or optionally connect an email account; local copies are preserved.',
   'screens.onboard.go': "Let's go",
   'screens.onboard.toast': 'Welcome, {name}! Your profile is ready.',
+  'screens.onboard.startNew': 'New here',
+  'screens.onboard.startLogin': 'Already have an account - login',
+  'screens.onboard.back': 'Back',
+  'screens.onboard.loginTitle': 'Log in with your email',
+  'screens.onboard.loginText': 'We send you a sign-in link. Your profile and progress load from your account.',
+  'screens.onboard.mailTitle': 'Check your mail',
+  'screens.onboard.mailText': 'We sent a sign-in link to {email}. Open it to continue.',
 
   // ----- settings -----
   'screens.settings.tiltSensitivity': 'Tilt sensitivity',

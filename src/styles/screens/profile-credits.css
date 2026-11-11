@@ -171,4 +171,9 @@
   /* 404: the 0 is the logo ball (.logo-ball in main-menu.css), sized by the font size of .nf-code. */
   .notfound{text-align:center;color:var(--ink);padding:8px 0}
   .notfound .nf-code{margin:0;font-family:"Luckiest Guy",Impact,sans-serif;font-size:72px;line-height:1.1;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  /* Onboarding start: the menu logo (.logo in main-menu.css) in the card flow instead of at the menu corner. */
+  .ob-brand{display:flex;justify-content:center;padding:12px 0 20px;font-size:clamp(40px,11vw,64px)}
+  .ob-brand .logo{position:relative;left:auto;right:auto;top:auto;transform:none;animation:none;font-size:inherit;text-align:center}
+  .ob-choices{flex-direction:column;align-items:stretch;justify-content:center}
+  #ob-login-status:empty{display:none}
   .notfound h3{margin:8px 0 4px;font-size:22px}

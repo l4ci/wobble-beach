@@ -191,11 +191,17 @@ export const obligations: readonly Obligation[] = [
   at(`${U}tournament-setup.ts`, 'control:create:button@renderTourSetup', 'player row button', ['populated'], ['tournament-setup']),
 
   // --- Onboarding ---
-  at(`${U}onboarding.ts`, 'screen:m-onboard', 'onboarding screen', ['default', 'editing-draft', 'tilt-pending', 'tilt-denied'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'screen:m-onboard', 'onboarding screen', ['start', 'login', 'mail-sent', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-new', 'new-profile choice', ['start'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-login', 'login choice', ['start'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:input#ob-email', 'login email field', ['login'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-login-send', 'send-link button', ['login'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-login-back', 'login back button', ['login', 'mail-sent'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:input#ob-name', 'name field', ['default', 'editing-draft'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:button#ob-rnd', 'random-name button', ['editing-draft'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:select#ob-country', 'country select', ['default'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:select#ob-lang', 'language select', ['default'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-back', 'profile back button', ['default'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:button#ob-go', 'primary button', ['default'], ['onboarding']),
 
   // --- Profile ---
@@ -337,7 +343,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
   kase('setup-paused', 'paused-resume'),
   kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow'),
-  kase('onboarding', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
+  kase('onboarding', 'start', 'login', 'mail-sent', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
   // profile, credits, wardrobe, shop
     kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'stats-button'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
   kase('profile-purist', 'no-level-head', 'stats-button-without-achievements'),

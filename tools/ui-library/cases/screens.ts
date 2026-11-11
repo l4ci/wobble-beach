@@ -176,23 +176,42 @@ const tournamentCases: LibraryCase[] = [{
 }];
 
 // ---------------------------------------------------------------- Onboarding
+/** Moves the onboarding card to one of its views by clicking through its own buttons, from whichever view is open. */
+function showOnboardingView(view: 'start' | 'profile' | 'login'): void {
+  const click = (id: string): void => (document.getElementById(id) as HTMLButtonElement).click();
+  if (!document.getElementById('ob-profile')!.hidden) click('ob-back');
+  if (!document.getElementById('ob-loginview')!.hidden) click('ob-login-back');
+  if (view === 'profile') click('ob-new');
+  if (view === 'login') click('ob-login');
+}
 const onboardingCase: LibraryCase = {
-  id: 'onboarding', title: 'Onboarding · draft, random name, tilt permission', group: 'Screens',
-  description: `First-run profile draft on a tilt-capable touch device. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
+  id: 'onboarding', title: 'Onboarding · start, login, draft, random name, tilt permission', group: 'Screens',
+  description: `First-run card on a tilt-capable touch device: the start screen with the logo and two choices, the email login with its check-your-mail state, and the profile draft. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
   sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }],
-  owners: ['m-onboard'], states: ['default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
-  obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.'],
+  owners: ['m-onboard'], states: ['start', 'login', 'mail-sent', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
+  obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised.'],
   capabilities: 'Fixture: coarse pointer + tilt. The permission result is a controlled promise, not a sensor.',
   expectations: [
-    { state: 'default', selector: '#m-onboard #ob-go.primary' },
-    { state: 'editing-draft', selector: '#ob-name', value: 'Ada', act: () => { const input = document.getElementById('ob-name') as HTMLInputElement; input.value = 'Ada'; input.dispatchEvent(new Event('input', { bubbles: true })); } },
-    { state: 'tilt-pending', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { (document.querySelector('#ob-dev button:last-child') as HTMLButtonElement).click(); } },
-    { state: 'tilt-denied', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { const api = setupApi(); mutableQuery(api).tiltDenied = true; api.render(); } },
+    { state: 'start', selector: '#ob-start #ob-new.primary', act: () => showOnboardingView('start'), also: '#ob-start #ob-login' },
+    { state: 'login', selector: '#ob-loginview #ob-email', act: () => showOnboardingView('login'), also: '#ob-login-send' },
+    { state: 'mail-sent', selector: '#ob-mail #ob-mail-text', text: 'a@b.test', act: async () => {
+      showOnboardingView('login');
+      (document.getElementById('ob-email') as HTMLInputElement).value = 'a@b.test';
+      (document.getElementById('ob-login-form') as HTMLFormElement).requestSubmit();
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+    }, also: '#ob-login-back' },
+    { state: 'default', selector: '#m-onboard #ob-go.primary', act: () => showOnboardingView('profile') },
+    { state: 'editing-draft', selector: '#ob-name', value: 'Ada', act: () => { showOnboardingView('profile'); const input = document.getElementById('ob-name') as HTMLInputElement; input.value = 'Ada'; input.dispatchEvent(new Event('input', { bubbles: true })); } },
+    { state: 'tilt-pending', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { showOnboardingView('profile'); (document.querySelector('#ob-dev button:last-child') as HTMLButtonElement).click(); } },
+    { state: 'tilt-denied', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { showOnboardingView('profile'); const api = setupApi(); mutableQuery(api).tiltDenied = true; api.render(); } },
   ],
   async mount(fixture) {
-    const [{ mountOnboarding }, model] = await Promise.all([import('../../../src/ui/screens/onboarding'), screenModel(fixture, { tilt: true })]);
+    const [{ mountOnboarding }, model] = await Promise.all([import('../../../src/ui/screens/onboarding'), screenModel(fixture, { tilt: true, account: 'signed-out' })]);
     // Permission stays pending until the denied step; the draft selection must not change meanwhile.
     model.ctx.actions.requestTilt = () => { fixture.emit({ name: 'onboarding.requestTilt' }); return new Promise<boolean>(() => {}); };
+    // The fixture port reports the mail as sent, the status the service sets after a 202.
+    const account = model.ctx.account!, requested = account.actions.requestLink;
+    account.actions.requestLink = async email => { await requested(email); (account.view as { status: string }).status = 'sent'; };
     const onboarding = mountOnboarding(cardRoot(), model.ctx);
     model.ctx.router.register(onboarding.def, onboarding.el);
     model.ctx.router.show('m-onboard');

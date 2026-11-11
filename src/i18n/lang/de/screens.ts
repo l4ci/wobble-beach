@@ -80,6 +80,13 @@ export const deScreens = {
   'screens.onboard.note': 'Dein Profil ist immer Spieler 1. Statistik und Erfolge zählen dafür. Du kannst lokal spielen oder freiwillig ein E-Mail-Konto verbinden; lokale Kopien bleiben erhalten.',
   'screens.onboard.go': "Los geht's",
   'screens.onboard.toast': 'Willkommen, {name}! Dein Profil ist angelegt.',
+  'screens.onboard.startNew': 'Neu hier',
+  'screens.onboard.startLogin': 'Schon ein Konto - anmelden',
+  'screens.onboard.back': 'Zurück',
+  'screens.onboard.loginTitle': 'Mit deiner E-Mail anmelden',
+  'screens.onboard.loginText': 'Wir schicken dir einen Anmeldelink. Dein Profil und dein Fortschritt kommen aus deinem Konto.',
+  'screens.onboard.mailTitle': 'Prüfe dein Postfach',
+  'screens.onboard.mailText': 'Wir haben einen Anmeldelink an {email} geschickt. Öffne ihn, um weiterzumachen.',
 
   // ----- Einstellungen -----
   'screens.settings.tiltSensitivity': 'Neigungssensibilität',

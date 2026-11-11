@@ -79,7 +79,7 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
     await page.reload();
     await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
   }
-  await page.fill('#ob-name', 'Fresh start');
+  await page.click('#ob-new'); await page.fill('#ob-name', 'Fresh start');
   await page.selectOption('#ob-country', 'FR');
   await page.click('#ob-go');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);

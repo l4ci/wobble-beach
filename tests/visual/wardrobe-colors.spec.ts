@@ -175,6 +175,7 @@ for (const locale of ['de-DE', 'en-US']) {
   test(`onboarding offers exactly the five free colours ${locale}`, async ({ page }) => {
     await page.goto('/dist/index.html');
     await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+    await page.click('#ob-new');
     await expect(page.locator('#ob-color button')).toHaveCount(5);
     const titles = await page.locator('#ob-color button').evaluateAll(buttons => buttons.map(b => b.getAttribute('title')));
     expect(titles).toEqual(locale === 'de-DE' ? ['Orange', 'Blau', 'Grün', 'Gelb', 'Rot'] : ['Orange', 'Blue', 'Green', 'Yellow', 'Red']);

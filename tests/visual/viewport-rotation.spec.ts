@@ -16,6 +16,7 @@ async function boot(page: Page, controlled = true) {
   }, page.viewportSize()!);
   await page.goto('/dist/index.html?wbdebug=1');
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
+  await page.locator('#ob-new').click();
   await page.locator('#ob-name').fill('Rotation draft');
 }
 async function viewport(page: Page, width: number, height: number, left = 0, top = 0, event = 'resize') {

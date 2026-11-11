@@ -23,6 +23,7 @@ async function boot(page: Page, mode: 'deferred' | 'throw' | 'absent' = 'deferre
   await page.goto(BUILD);
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
+  await page.click('#ob-new');
 }
 /** One connected pad, so the otherwise disabled Gamepad option is selectable. */
 const connectPad = (page: Page) => page.addInitScript(() => {
