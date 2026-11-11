@@ -1,4 +1,4 @@
-import type { AccountSaveCandidates } from '../../packages/shared/src/protocol';
+import type { AccountSaveCandidates } from '@wobble/shared/protocol';
 import type { LocalCapture } from '../storage/account-repository';
 import type { AccountSaveCandidate, AccountSaveView } from '../ui/contracts/account';
 

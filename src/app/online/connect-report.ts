@@ -3,7 +3,7 @@ import { HandshakeError } from '../../net/handshake';
 import { ConnectError } from '../../net/webrtc';
 import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATES, CONNECT_GATHERING_STATES,
   CONNECT_CANDIDATE_TYPES, CONNECT_FAILURE_MAX_MS, isConnectReportValue, isConnectReportBuild,
-  isConnectFailureReport, ROUTES, type ConnectFailureReport } from '../../../packages/shared/src/protocol';
+  isConnectFailureReport, ROUTES, type ConnectFailureReport } from '@wobble/shared/protocol';
 import { requestDeadline } from '../request-deadline';
 
 /** The attempt a failure belongs to. */
