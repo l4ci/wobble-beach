@@ -19,8 +19,9 @@ function setup() {
   vi.stubGlobal('getComputedStyle', () => ({ visibility: 'visible' }));
   const router = new ScreenRouter(); router.register({ id: 'm-step1', group: 'menu', primary: 'primary' }, { hidden: false });
   let keyboardMode = false;
-  const menu = { classList: { contains: () => keyboardMode, add() { keyboardMode = true; } } } as unknown as HTMLElement;
-  return { primary, tile, gear, view, router, nodes, keyboard: createMenuKeyboard(menu, router) };
+  const menuState = { hidden: false };
+  const menu = { classList: { contains: (c: string) => c === 'hidden' ? menuState.hidden : keyboardMode, add() { keyboardMode = true; } } } as unknown as HTMLElement;
+  return { menuState, primary, tile, gear, view, router, nodes, keyboard: createMenuKeyboard(menu, router) };
 }
 
 it.each(['Enter', 'Space'])('keeps native %s activation on the shared gear', code => {
@@ -147,4 +148,25 @@ it('lets Enter follow a focused link without refocus', () => {
   vi.advanceTimersByTime(31);
   expect(preventDefault).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(link);
+});
+
+it('does not steal focus from the game when the menu closes during the refocus delay', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  t.keyboard.noteInput('other');
+  t.keyboard.kbRefocus();
+  t.menuState.hidden = true;   // e.g. Resume
+  (document as unknown as { activeElement: unknown }).activeElement = null;
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBeNull();
+});
+
+it('does not steal focus when a pointer takes over during the refocus delay', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  t.keyboard.noteInput('other');
+  t.keyboard.kbRefocus();
+  t.keyboard.noteInput('pointer');
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.gear);
 });

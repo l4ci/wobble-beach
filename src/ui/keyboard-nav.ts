@@ -33,6 +33,8 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
   function kbRefocus(preserveScreen?: string): void {
     if (pointerInput) return;
     setTimeout(() => {
+      // The menu may have closed, or a pointer may have taken over, during the delay: never steal focus from the game then.
+      if (pointerInput || menuEl.classList.contains('hidden')) return;
       const v = visibleView(); if (!v) return;
       const items = menuFocusables(v);
       // Settings Back may already have restored the shared gear; keep that focus.
