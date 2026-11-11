@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { contractSuite } from './contract-guard';
 import { normalizeCollection, type AccountCollection } from '@wobble/shared';
 import { buildApp } from '../src/app';
 import { loadAuthPolicy } from '../src/auth-config';
@@ -15,7 +16,7 @@ const readCurrent=(docs:AccountCollection)=>{
 };
 
 export function saveVersionContract(name:string,make:()=>Promise<Awaited<ReturnType<typeof accountHarness>>&{storedState?:()=>Promise<unknown>}>):void {
- describe(`${name} save upgrade preservation`,()=>{
+ contractSuite(`${name} save upgrade preservation`,()=>{
   it('migrates stored guest data without stamps/revision changes and blocks repeated old writers across account selection and restore',async()=>{
    const f=await make();const {store,device,proof}=f;
    const app=await buildApp({store,hashSecret:s=>s,newSecret:()=>'',auth:{store:f.auth,policy:loadAuthPolicy({}),now:proof.now}});

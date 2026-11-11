@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { contractSuite } from './contract-guard';
 import { normalizeCollection, type AccountCollection } from '@wobble/shared';
 import type { DocStore } from '../src/store';
 import type { AuthStore } from '../src/auth-store';
@@ -19,7 +20,7 @@ export async function accountHarness(store:DocStore,auth:AuthStore) {
  return {store,auth,proof,device,other,advance:(n:number)=>{now+=n;}};
 }
 export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnType<typeof accountHarness>>>):void {
- describe(`223 ${name} atomic account save contract`,()=>{
+ contractSuite(`223 ${name} atomic account save contract`,()=>{
   it('shows all candidates without linking, preserves every distinct source before explicit local adoption',async()=>{
    const {store,proof,device}=await make();await store.upsert(device,[{...collection(1)[0],updatedAt:50}]);
    expect(await store.accounts.read(proof,device)).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false}});
