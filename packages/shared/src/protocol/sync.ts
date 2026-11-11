@@ -13,6 +13,8 @@ export interface PullReply { docs: SyncDoc[]; cursor: number }
 const isArr = Array.isArray;
 export const isPushRequest = (v: unknown): v is PushRequest => isArr((v as PushRequest | null)?.docs);
 /** `invalid` is optional on the wire (older servers); the client reads a missing one as none. */
+/** Error code of a 401 on the guest sync routes when the bearer names no device (for example one expired unused). An older server sends a plain `unauthorized`. */
+export const UNKNOWN_DEVICE = 'unknown-device';
 export const isPushReply = (v: unknown): v is StoreResult & Partial<PushResult> =>
   isArr((v as PushResult | null)?.accepted) && isArr((v as PushResult).rejected) && ((v as PushResult).invalid === undefined || isArr((v as PushResult).invalid));
 export const isPullReply = (v: unknown): v is PullReply => isArr((v as PullReply | null)?.docs) && typeof (v as PullReply).cursor === 'number';

@@ -19,7 +19,8 @@ const profile = (id: string): Profile => ({
 });
 
 /** The API: devices by secret, per-device documents with LWW, a call log. */
-function fakeServer() {
+/** `unknownCode`: answers an unknown bearer like the current server (`unknown-device`); off, like an older server (plain `unauthorized`). */
+function fakeServer(unknownCode = false) {
   const devices = new Map<string, Map<string, SyncDoc>>();
   const log: string[] = [];
   let n = 0;
@@ -29,7 +30,7 @@ function fakeServer() {
     const secret = /^Bearer (.+)$/.exec((init?.headers as Record<string, string> | undefined)?.authorization ?? '')?.[1] ?? '';
     const docs = devices.get(secret);
     log.push(`${init?.method ?? 'GET'} /sync${docs ? '' : ' (unknown)'}`);
-    if (!docs) return json(401, { error: 'unauthorized' });
+    if (!docs) return json(401, { error: unknownCode ? 'unknown-device' : 'unauthorized' });
     if (init?.method === 'POST') {
       const accepted: string[] = [], rejected: SyncDoc[] = [];
       for (const d of (JSON.parse(init.body as string) as { docs: SyncDoc[] }).docs) {
@@ -112,7 +113,7 @@ describe('setupCloud', () => {
     await setupCloud(inner, d).start();
     expect(Object.keys(serverDocs(s)).sort()).toEqual(['profile:p1', 'stats:p1', 'streak:1']);
   });
-  it('reports failing once on 401', async () => {
+  it('reports failing once on a plain 401 (older server, or any 401 that is not an unknown guest device)', async () => {
     const onFailing = vi.fn();
     const f = (async (url: string) => url.endsWith('/devices') ? json(201, { deviceId: 'd', secret: 's' }) : json(401, {})) as unknown as typeof fetch;
     const d = deps({ fetch: f, onFailing });
@@ -124,7 +125,7 @@ describe('setupCloud', () => {
   });
 });
 
-describe('a device the server forgot (401)', () => {
+describe('a device an older server forgot (plain 401): next boot recovers', () => {
   /**
    * Boot 1 uploads p1 and streak 2; the server then loses the device. Dirty: a save is waiting when the push gets the 401.
    * Clean: nothing is waiting, so the next boot's pull gets the 401. Either way the session ends without a new device.
@@ -374,5 +375,58 @@ describe('880 a device the server expired because it never synced', () => {
     expect(localKeys(kv)).toEqual(before);
     expect((await c3.repo.loadProfiles()).profiles.map(p => p.id)).toEqual(['p1']);
     expect((await c3.repo.loadStats('p1'))?.games).toBe(4);
+  });
+});
+
+describe('880 the server forgot a guest device (unknown-device)', () => {
+  const localKeys = (kv: ReturnType<typeof memKv>) => Object.fromEntries([...kv.data].filter(([k]) => /^bv\.(identities|activeProfile|stats\.|streak\.)/.test(k)));
+  async function booted(onFailing = vi.fn()) {
+    const s = fakeServer(true); const kv = memKv(); const inner = page(kv);
+    const d = deps({ fetch: s.f, kv, onFailing });
+    const c = setupCloud(inner, d);
+    await c.repo.saveProfiles([profile('p1')], 'p1');
+    await c.repo.saveStats('p1', { ...newProfileStats(), games: 4 });
+    await c.start(); await runTimers(d.timers);
+    return { s, kv, inner, d, c, onFailing };
+  }
+
+  it('registers a new device in the same session, pushes the waiting documents and shows no message', async () => {
+    const { s, kv, d, c, onFailing } = await booted();
+    expect(s.count('POST /devices')).toBe(1);
+    const before = localKeys(kv);
+    s.forgetAll();
+    await c.repo.saveStreak(1, { cur: 3, best: 3 }); // waiting in the outbox when the push gets the 401
+    await runTimers(d.timers); await settle(); await runTimers(d.timers);
+    expect(s.count('POST /devices')).toBe(2);
+    expect(kv.get('bv.sync.token')).toBe('secret-2');
+    expect(Object.keys(serverDocs(s)).sort()).toEqual(['profile:p1', 'stats:p1', 'streak:1']);
+    expect(onFailing).not.toHaveBeenCalled();
+    for (const [k, v] of Object.entries(before)) expect(kv.get(k)).toBe(v); // local data untouched by the new device
+    expect((await c.repo.loadStats('p1'))?.games).toBe(4);
+    expect((await c.repo.loadProfiles()).profiles.map(p => p.id)).toEqual(['p1']);
+  });
+
+  it('recovers when the first request of the session is the pull (nothing waiting)', async () => {
+    const { s, kv, inner, onFailing } = await booted();
+    s.forgetAll();
+    const d2 = deps({ fetch: s.f, kv, onFailing });
+    await setupCloud(inner, d2).start(); await runTimers(d2.timers);
+    expect(s.count('POST /devices')).toBe(2);
+    expect(Object.keys(serverDocs(s)).sort()).toEqual(['profile:p1', 'stats:p1']);
+    expect(onFailing).not.toHaveBeenCalled();
+  });
+
+  it('a server that keeps answering 401 causes one registration, then the old behaviour (message, no loop)', async () => {
+    const { s, d, c, onFailing } = await booted();
+    s.forgetAll();
+    const registered = s.f; // every new device is forgotten at once: the server keeps answering 401
+    const f = (async (url: string, init?: RequestInit) => { const r = await registered(url, init); if (url.endsWith('/devices')) s.forgetAll(); return r; }) as unknown as typeof fetch;
+    d.fetch = f;
+    await c.repo.saveStreak(1, { cur: 3, best: 3 });
+    for (let i = 0; i < 6; i++) { await runTimers(d.timers); await settle(); }
+    await c.repo.saveStreak(1, { cur: 4, best: 4 }); await runTimers(d.timers); await settle();
+    expect(s.count('POST /devices')).toBe(2); // boot + one recovery
+    expect(onFailing).toHaveBeenCalledTimes(1);
+    expect(d.timers).toHaveLength(0);
   });
 });
