@@ -144,9 +144,9 @@ export function podium(tour: Tournament): Podium {
   return { first, second, third };
 }
 
-/** Single: one lost game · Double: two lost games. */
+/** Single: one lost game · Double: two lost games. `order` already holds the grand final and decider. */
 export function isEliminated(tour: Tournament, pid: number): boolean {
   let losses = 0;
-  for (const m of [...tour.order, ...tour.gf]) if (m.done && m.a !== null && m.b !== null && (m.a === pid || m.b === pid) && m.winner !== pid) losses++;
+  for (const m of tour.order) if (m.done && m.a !== null && m.b !== null && (m.a === pid || m.b === pid) && m.winner !== pid) losses++;
   return losses >= (tour.format === 'double' ? 2 : 1);
 }
