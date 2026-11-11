@@ -53,3 +53,22 @@ test('the match canvas is an image with a name and zoom is locked while it is th
   await page.evaluate(() => document.getElementById('menu')!.classList.remove('hidden'));
   await expect(page.locator('meta[name=viewport]')).not.toHaveAttribute('content', /user-scalable/);
 });
+
+test('onboarding: one visible h1 and a named dialog on all three views (#891) @desktop', async ({ page }) => {
+  await page.goto(BUILD);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  const card = page.locator('#m-onboard');
+  await expect(card).toHaveJSProperty('hidden', false);
+  await expect(page.locator('h1:visible')).toHaveCount(1);
+  await expect(page.locator('#ob-start h1')).toBeVisible();
+  await expect(card).toHaveAccessibleName('Wobble Beach');
+  await page.click('#ob-new');
+  await expect(page.locator('h1:visible')).toHaveCount(1);
+  await expect(page.locator('h1#m-title')).toHaveText('Wobble Beach');
+  await expect(card).toHaveAccessibleName('Wobble Beach');
+  await page.click('#ob-back');
+  await page.click('#ob-login');
+  await expect(card).toHaveAccessibleName('Wobble Beach');
+  await expect(page.locator('h1:visible')).toHaveCount(1);
+});
