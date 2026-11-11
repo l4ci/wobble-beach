@@ -18,7 +18,7 @@
 
 	# Der Edge setzt dieselben Header. Die CSP wird durchgesetzt; Begründung in docs/deploy.md.
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-CSI0AJkImNu+/fpHIDPQ42TIPloAEanoxod8fj4s2qM=' 'sha256-cUSgAtlfi90wT0zVCfIBcilox+B/5O79W6y/QvEqV3o='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' wss://wobble-beach.gg; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-CSI0AJkImNu+/fpHIDPQ42TIPloAEanoxod8fj4s2qM=' 'sha256-cUSgAtlfi90wT0zVCfIBcilox+B/5O79W6y/QvEqV3o='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss://wobble-beach.gg; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		X-Frame-Options DENY
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), display-capture=()"
 		Cross-Origin-Opener-Policy same-origin

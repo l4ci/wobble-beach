@@ -25,9 +25,9 @@ describe('enforced Content-Security-Policy', () => {
     for (const f of FILES) expect(readFileSync(f, 'utf8')).not.toMatch(/Report-Only/);
   });
 
-  it('allows only what the page loads: own scripts, Google Fonts, data: images, own origin and wss', () => {
-    expect(dirs['style-src']).toEqual(["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com']);
-    expect(dirs['font-src']).toEqual(['https://fonts.gstatic.com']);
+  it('allows only what the page loads: own scripts, self-hosted fonts, data: images, own origin and wss', () => {
+    expect(dirs['style-src']).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(dirs['font-src']).toEqual(["'self'"]);
     expect(dirs['img-src']).toEqual(["'self'", 'data:']);
     expect(dirs['connect-src']).toEqual(["'self'", 'wss://wobble-beach.gg']);
     expect(dirs['frame-ancestors']).toEqual(["'none'"]);

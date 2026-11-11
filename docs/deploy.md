@@ -125,9 +125,7 @@ What the page needs:
 
 - Scripts: the bundled module `/assets/*.js` (`'self'`) plus two inline scripts, allowed by hash: the boot loading screen in `index.html` (also copied into `de/` and `en/`) and the language switch in `public/404.html`. No `eval`. If you edit either inline script, the hash changes: the unit test then fails; compute the new `sha256-` value (base64 of the SHA-256 of the script text between the tags) and put it into both Caddy files.
 - Styles: `style="..."` attributes in screen templates (about 34 in `src/ui/screens/*.ts`, plus inline SVG fills in `main-menu.ts`). This needs `style-src 'unsafe-inline'`. To drop it, move the attributes into CSS classes or custom properties set through CSSOM.
-- Google Fonts: `index.html` loads `fonts.googleapis.com` (CSS) and `fonts.gstatic.com` (fonts). After the fonts are self-hosted (#819), drop `https://fonts.googleapis.com` from `style-src` and the whole `font-src` value (use `font-src 'self'`) in both files and in the test.
-
-- Fonts are self-hosted (`src/styles/fonts/`, licences next to the files); no Google origin is needed. The CSP can drop `https://fonts.googleapis.com` from `style-src` and `https://fonts.gstatic.com` from `font-src`.
+- Fonts are self-hosted (`src/styles/fonts/`, licences next to the files); no Google origin is needed. The CSP names no Google origin: `style-src 'self' 'unsafe-inline'` and `font-src 'self'`. `tests/visual/csp-fonts.spec.ts` loads the built game (`dist` and `dist-cloud`) under the snippet's policy and fails on any violation or missing font.
 - Images: ball thumbnails are `canvas.toDataURL()` in `<img src>` (`render/ball-styles.ts`), so `img-src data:`.
 - Network: `connect-src 'self' wss://wobble-beach.gg` covers `/api/*` and the signaling WebSocket. WebRTC STUN/TURN is not governed by CSP.
 - Not governed: the JSON export is a `blob:` download link; credit links are plain navigation.
