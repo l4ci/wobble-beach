@@ -297,16 +297,49 @@ Ein Username darf höchstens 4 Allokationen halten (`--user-quota=4`). `turnutil
 
 ## Health-Route, Anfrage-Log und Monitoring
 
-`GET /healthz` (öffentlich `https://wobble-beach.gg/api/healthz`) antwortet `200` nur, wenn `SELECT 1` an die Datenbank gelingt, sonst `503`. Der Body enthält nur Status, keine Kennungen: `{"status":"ok","database":true,"cloud":true}`. `cloud:false` heißt: Cloud und Konten sind nach einem Löschjournal-Fehler gesperrt (siehe `docs/account-operations.md`); der Status bleibt dann `200`, weil Signaling weiter läuft. Die Route hat kein Anfragelimit und `Cache-Control: no-store`. Der Compose-Healthcheck der API ruft sie auf und wertet nur den Statuscode (`200` = gesund).
+`GET /healthz` (öffentlich `https://wobble-beach.gg/api/healthz`) antwortet `200` nur, wenn `SELECT 1` an die Datenbank gelingt, sonst `503`. Der Body enthält nur Status, keine Kennungen: `{"status":"ok","database":true,"cloud":true}`. `cloud:false` heißt: Cloud und Konten sind nach einem Löschjournal-Fehler gesperrt (siehe `docs/account-operations.md`); der Status bleibt dann `200`, weil Signaling weiter läuft. Die Route hat kein Anfragelimit und `Cache-Control: no-store`. Der Compose-Healthcheck der API ruft sie auf und wertet nur den Statuscode (`200` = gesund). Der Web-Dienst startet erst, wenn die API gesund meldet (`depends_on` mit `condition: service_healthy`). `deploy/deploy.sh` prüft die API ebenfalls über `/healthz`.
 
 Anfrage-Log: der API-Prozess schreibt je beendeter Anfrage eine JSON-Zeile auf stdout: `{"event":"request","id":"req-1","method":"GET","route":"/v3/sync","status":200,"ms":4}`. `route` ist das Routenmuster, nie die URL. Es gibt weder Query, Header, Cookies, Tokens, Body, E-Mail-Adressen noch IP-Adressen. `/healthz` wird nicht geloggt. Fehlgeschlagene Datenbankprüfungen schreiben eine Zeile nach stderr (`health check failed: database …`).
 
-Externes Monitoring (offen): Es ist noch kein Monitor eingerichtet, das braucht ein Konto bei einem externen Dienst. Einzurichten sind zwei Checks mit Alarm per E-Mail oder Chat:
+Externes Monitoring: healthchecks.io fragt keine URL ab. Es ist ein Totmannschalter: der Host sendet jede Minute einen Ping, und der Dienst alarmiert per E-Mail, wenn Pings ausbleiben oder ein `/fail`-Ping eintrifft. Das Konto liegt beim Betreiber.
 
-1. `https://wobble-beach.gg/` erwartet `200`.
-2. `https://wobble-beach.gg/api/healthz` erwartet `200` und im Body `"cloud":true` (Schlüsselwort-Check). Ein Alarm bei `503` heißt Datenbank down; ein Alarm bei `"cloud":false` heißt Cloud gesperrt.
+`deploy/healthcheck-ping.sh` (nur `curl`) führt zwei unabhängige Prüfungen über den Edge-Proxy aus (deckt Caddy und TLS ab), je mit 10 s Timeout. Jede Prüfung sendet an ihre eigene Ping-URL einen Erfolgs-Ping oder denselben Ping mit angehängtem `/fail`:
 
-Intervall 1 bis 5 Minuten, Alarm erst nach zwei Fehlschlägen in Folge. Vorher prüfen, ob auf dem Host oder bei einem Uptime-Dienst schon ein Monitor läuft.
+- Check "API": `GET https://wobble-beach.gg/api/healthz`, gesund bei `200` und `"cloud":true` im Body. Variable `HEALTHCHECK_API_PING_URL`.
+- Check "Spiel": `GET https://wobble-beach.gg/`, gesund bei `200` und dem Marker `id="wrap"` im Body (der Spielcontainer aus `index.html`). Variable `HEALTHCHECK_WEB_PING_URL`.
+
+Eine leere Variable überspringt ihre Prüfung. Sind beide leer, tut das Skript nichts und endet mit `0`; ein Host ohne Monitoring bleibt unverändert. Der Ping nutzt `curl -m 10 --retry 5` wie in der healthchecks.io-Doku für Shell-Skripte. Die URL geht per stdin an `curl`, sie steht nicht in der Prozessliste. Ein Timer startet beide Prüfungen jede Minute.
+
+Einrichtung durch den Betreiber:
+
+1. Bei healthchecks.io zwei Checks anlegen, "API" und "Spiel". Je Period 1 Minute, Grace Time 5 Minuten, E-Mail als Benachrichtigung (die Adresse steht im Dienst, nicht im Repository).
+2. Beide Ping-URLs in `deploy/.env` eintragen: `HEALTHCHECK_API_PING_URL=…` und `HEALTHCHECK_WEB_PING_URL=…`. Die Datei hat Modus 600. Die URLs sind geheim und gehören nie in einen Commit, ein Ticket oder ein Log.
+3. Die Units installieren und starten:
+
+```sh
+sudo cp /srv/wobble-beach/repo/deploy/wobble-healthcheck.service /srv/wobble-beach/repo/deploy/wobble-healthcheck.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now wobble-healthcheck.timer
+```
+
+4. Erfolg prüfen: `sudo systemctl start wobble-healthcheck.service` und `systemctl status wobble-healthcheck.service`. Im Dienst erscheint ein grüner Ping.
+5. Fehlerfall prüfen: `SITE_ORIGIN` auf eine Adresse setzen, die `404` liefert, zum Beispiel `sudo sh -c 'set -a; . /srv/wobble-beach/repo/deploy/.env; set +a; SITE_ORIGIN=https://wobble-beach.gg/x sh /srv/wobble-beach/repo/deploy/healthcheck-ping.sh'`. Beide Checks melden `/fail` und werden rot. Den Host selbst dafür nicht verändern.
+
+Alarmarten:
+
+- Pings bleiben aus (der Check wird nach Period plus Grace Time rot): Host, Timer oder Netzwerk sind down. Prüfen: `systemctl status wobble-healthcheck.timer`, `journalctl -u wobble-healthcheck.service -n 20`.
+- `/fail` beim Check "Spiel": Der Host läuft, aber `/` liefert nicht `200` mit der Spielseite (Web-Container, Edge-Proxy oder TLS defekt).
+- `/fail` beim Check "API": Der Host läuft, aber `/api/healthz` ist nicht gesund: Status ungleich `200` (Datenbank oder API down, Edge-Proxy defekt) oder `"cloud":false` (Cloud und Konten gesperrt nach einem Löschjournal-Fehler; das Löschjournal niemals neu anlegen, siehe `docs/account-operations.md`).
+
+Erste Prüfungen auf dem Host nach einem `/fail` (bei einem Alarm nur des Checks "API" zuerst `ps` und `curl`, bei "Spiel" `ps` und den `edge-caddy`-Container):
+
+```sh
+docker compose -f /srv/wobble-beach/repo/deploy/docker-compose.yml ps
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8093/healthz
+docker compose -f /srv/wobble-beach/repo/deploy/docker-compose.yml logs --tail=100 api
+```
+
+`ps` zeigt `healthy` je Dienst, der `curl` prüft die API ohne Edge-Proxy. Im API-Log steht bei Datenbankfehlern `health check failed: database …`, bei einer Sperre `cloud and accounts locked at start: …`. Antwortet die API, aber die öffentliche Adresse nicht, den `edge-caddy`-Container und das Wobble-Snippet prüfen. Keine expandierte Compose-Konfiguration ausgeben, sie enthält Geheimnisse.
 
 ## Images und pnpm pinnen
 

@@ -34,8 +34,10 @@ services:
     tmpfs:
       - /data:uid=65532,gid=65532
       - /config:uid=65532,gid=65532
+    # Der Client startet erst, wenn die API (und damit die Datenbank) gesund meldet.
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     environment:
       # Catch-all Klartext-HTTP: der Edge-Proxy reicht den Host-Header unverändert durch.
       # Port 8080 statt 80: ein Nicht-root-Benutzer darf Port 80 nicht binden. Nach außen bleibt WEB_PORT.
