@@ -67,6 +67,33 @@ export function updateProfileButton(profile: Profile | null, xp: number | null):
 
 export type ProfileTab = 'settings' | 'account';
 
+/** The tab a request lands on: Konto needs the account service, and without a profile it is the only tab (an e-mail link can arrive before onboarding). */
+export function resolveProfileTab(next: ProfileTab, accountEnabled: boolean, hasProfile: boolean): ProfileTab {
+  if (!hasProfile) return 'account';
+  return next === 'account' && !accountEnabled ? 'settings' : next;
+}
+
+/** One tab per available pane. */
+export function profileTabs(hasProfile: boolean, accountEnabled: boolean): { id: ProfileTab; label: string; controls: string; elId: string }[] {
+  return [
+    ...(hasProfile ? [{ id: 'settings' as const, label: t('screens.title.profile'), controls: 'pf-pane-settings', elId: 'pf-tab-settings' }] : []),
+    ...(accountEnabled ? [{ id: 'account' as const, label: t('account.title'), controls: 'pf-account', elId: 'pf-tab-account' }] : []),
+  ];
+}
+
+/** Which action groups the bottom row shows: Stats on the settings tab, Delete there too but never mid-game (the active player would change). */
+export function profileActionGroups(tab: ProfileTab, canSwitch: boolean): { stats: boolean; delete: boolean } {
+  return { stats: tab === 'settings', delete: canSwitch && tab === 'settings' };
+}
+
+/** Value of the "new profile" entry in the switcher. */
+const NEW_PROFILE = '__new';
+
+/** The profile switcher chips: every profile, then the "new" entry. */
+export function profileSwitchOptions(profiles: readonly { id: string; name: string }[], newLabel: string): { value: string; label: string }[] {
+  return profiles.map(p => ({ value: p.id, label: '👤 ' + p.name })).concat([{ value: NEW_PROFILE, label: newLabel }]);
+}
+
 export interface ProfileHandle extends ScreenHandle {
   show(from: ProfileFrom, tab?: ProfileTab): void;
   /** Show the still open profile again (back from the stats screen) without resetting its opener or edits. */
@@ -117,11 +144,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   }
   /** One tab per available pane; the row is repainted in place, so focus survives a tab switch. */
   function renderTabs(): void {
-    const tabs = [
-      ...(s.profile ? [{ id: 'settings', label: t('screens.title.profile'), controls: 'pf-pane-settings', elId: 'pf-tab-settings' }] : []),
-      ...(accountOn() ? [{ id: 'account', label: t('account.title'), controls: 'pf-account', elId: 'pf-tab-account' }] : []),
-    ];
-    tabRow($('pf-tabs'), tabs, pfTab, id => setProfileTab(id as ProfileTab));
+    tabRow($('pf-tabs'), profileTabs(!!s.profile, accountOn()), pfTab, id => setProfileTab(id as ProfileTab));
   }
   function renderProfile(): void {
     // Without the account service the overlay is the plain profile: a single tab is no tab row.
@@ -135,17 +158,17 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     const canSwitch = ctx.query.phase !== 'paused';
     $('pf-switchrow').style.display = canSwitch ? '' : 'none';
     if (canSwitch) {
-      const opts = s.profiles.map(p => ({ value: p.id, label: '👤 ' + p.name })).concat([{ value: '__new', label: t('screens.profile.new') }]);
-      chips($('pf-switch'), opts, profile.id, v => {
-        if (v === '__new') {
+      chips($('pf-switch'), profileSwitchOptions(s.profiles, t('screens.profile.new')), profile.id, v => {
+        if (v === NEW_PROFILE) {
           const np = ctx.profileActions.create();
           toast(t('screens.profile.toastNew', { name: np.name }));
         } else ctx.profileActions.switchTo(v);
         resetConfirmIdle('pf-del');
       });
     }
-    $('pf-delgrp').style.display = (canSwitch && pfTab === 'settings') ? '' : 'none';
-    $('pf-statsgrp').style.display = pfTab === 'settings' ? '' : 'none';
+    const groups = profileActionGroups(pfTab, canSwitch);
+    $('pf-delgrp').style.display = groups.delete ? '' : 'none';
+    $('pf-statsgrp').style.display = groups.stats ? '' : 'none';
     renderTabTexts();
     if (document.activeElement !== $('pf-name')) $<HTMLInputElement>('pf-name').value = profile.name;
     renderCountrySelect($<HTMLSelectElement>('pf-country'), profile.country);
@@ -153,15 +176,15 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   }
   /** `entered`: the overlay was just shown, so an account tab reads its session even without a tab change. */
   function setProfileTab(next: ProfileTab, entered = false): void {
-    if (next === 'account' && !accountOn()) next = 'settings';
-    if (!s.profile) next = 'account';
+    next = resolveProfileTab(next, accountOn(), !!s.profile);
     const changed = pfTab !== next;
     pfTab = next;
     // The row keeps its buttons on a tab switch, so the delayed Enter refocus leaves the focused tab alone.
     renderTabs();
     el.querySelectorAll<HTMLElement>('[data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== next; });
-    $('pf-statsgrp').style.display = next === 'settings' ? '' : 'none';
-    $('pf-delgrp').style.display = (next === 'settings' && ctx.query.phase !== 'paused') ? '' : 'none';
+    const groups = profileActionGroups(next, ctx.query.phase !== 'paused');
+    $('pf-statsgrp').style.display = groups.stats ? '' : 'none';
+    $('pf-delgrp').style.display = groups.delete ? '' : 'none';
     renderTabTexts();
     resetConfirmIdle('pf-del');
     if (next === 'account' && (changed || entered)) accountTab.activate();
