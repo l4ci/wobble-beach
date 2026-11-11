@@ -15,6 +15,8 @@ interface Deps {
   guest: Cloud; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string;
   origin: string; fetch: typeof fetch; schedule(ms: number, fn: () => void): void;
   canApplyIncoming(): boolean;
+  /** False while a reload would interrupt a match, a tournament, an online game or the replay viewer. */
+  canReloadNow(): boolean;
   /** Calls `fn` when another tab wrote the account store. */
   onAccountStoreWrite(fn: () => void): void;
   onCollectionChanged(reason: 'explicit' | 'incoming' | 'scope'): Promise<boolean> | boolean | void;
@@ -28,6 +30,7 @@ export interface AccountCloud extends AccountSaveActions {
 class LocalCommitError extends Error {}
 class ApiError extends Error { constructor(readonly status: number, readonly retryAfterMs = 0) { super('account save request'); } }
 /** Idle poll: ~4 requests/min per tab, so several tabs stay far below the 60/min session limit. */
+const FOLLOW_POLL_MS = 1_000;
 const IDLE_MS = 15_000, MAX_BACKOFF_MS = 300_000, DEFAULT_RETRY_AFTER_MS = 60_000;
 const retryAfterMs = (res: Response): number => {
   const v = Number(res.headers?.get('Retry-After'));
@@ -55,10 +58,21 @@ export function createAccountCloud(d: Deps): AccountCloud {
     get status() { return status; }, get candidates() { return candidates; }, get snapshots() { return snapshots; },
   };
   function changed(): void { d.changed(); }
-  /** Another tab changed the account root. A tab without a session never reaches `refresh`, so it follows the new scope here. */
+  /**
+   * Another tab changed the account root. A tab without a session never reaches `refresh`, so it follows the new scope here.
+   * Writes stay fenced from the moment the scope is seen. The reload waits until nothing is in play, then runs the `scope` path.
+   */
+  let followPolling = false;
   async function followForeignScope(): Promise<void> {
     try { if (!repo.refreshScope()) return; } catch { return; }
     status = 'paused'; changed();
+    await reloadWhenIdle();
+  }
+  async function reloadWhenIdle(): Promise<void> {
+    if (!d.canReloadNow()) {
+      if (!followPolling) { followPolling = true; d.schedule(FOLLOW_POLL_MS, () => { followPolling = false; void reloadWhenIdle(); }); }
+      return;
+    }
     await notify('scope');
   }
   d.onAccountStoreWrite(() => { void followForeignScope(); });

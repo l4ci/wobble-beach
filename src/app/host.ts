@@ -37,6 +37,7 @@ export const accountCloud = apiOrigin && tabs ? createAccountCloud({
   schedule: (ms, fn) => { setTimeout(fn, ms); },
   canApplyIncoming: () => S.match.phase === 'menu' && S.tour.stage !== 'running',
   changed: () => { for (const listener of accountListeners) listener(); },
+  canReloadNow: () => S.match.phase === 'menu' && S.tour.stage !== 'running' && !S.replayPlayer && ['idle', 'ended'].includes(S.online.phase),
   onAccountStoreWrite,
   onCollectionChanged: reason => collectionHandler(reason),
 }) : null;
