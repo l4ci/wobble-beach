@@ -2,7 +2,7 @@
 	# Der Edge-Caddy sitzt davor: seinen X-Forwarded-For behalten (sonst ersetzt Caddy ihn durch die Edge-Adresse und alle /preview-Aufrufe teilen sich ein IP-Budget der API).
 	servers {
 		trusted_proxies static private_ranges
-		# Langsame oder hängende Clients begrenzen. Kein write-Timeout: der Signaling-WebSocket bleibt offen (Ping alle 30 s).
+		# Langsame oder hängende Clients begrenzen. Kein write-Timeout: der Signaling-WebSocket bleibt offen (Ping alle 10 s).
 		timeouts {
 			read_header 10s
 			read_body 60s

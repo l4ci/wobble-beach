@@ -8,7 +8,7 @@ import { fetchIceServers } from '../../../src/app/ice-config';
 import { ICE_SERVERS } from '../../../src/config/net';
 import { fakeSignaling } from '../net/fake-webrtc';
 
-const turn = [{ urls: ['turn:relay.example:3478?transport=udp'], username: '7200:random', credential: 'derived' }];
+const turn = [{ urls: ['turn:relay.example:3478?transport=udp'], username: '3600:random', credential: 'derived' }];
 function setup() {
   let resolve!: (servers: typeof turn) => void;
   const iceServers = vi.fn(() => new Promise<typeof turn>(r => { resolve = r; }));

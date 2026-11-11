@@ -28,7 +28,7 @@ wobble-beach.gg {
 	# TURN auf 3478 und den Relay-UDP-Ports läuft direkt neben Caddy.
 	# Größte Anfrage der API: Konto-Sicherung mit 3 MiB; 4 MiB lassen Luft darüber.
 	# Header-, Lese- und Leerlauf-Timeouts sind globale Server-Optionen im geteilten Host-Caddyfile; hier nur Upstream-Grenzen.
-	# Der WebSocket-Upgrade (101) kommt sofort, response_header_timeout stört das Signaling nicht (Ping alle 30 s).
+	# Der WebSocket-Upgrade (101) kommt sofort, response_header_timeout stört das Signaling nicht (Ping alle 10 s).
 	handle_path /api/* {
 		request_body {
 			max_size 4MB
