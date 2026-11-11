@@ -36,7 +36,7 @@ export interface AppDeps {
   /** Proxy addresses or CIDRs whose X-Forwarded-For is believed (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
   trustProxy?: string[] | false;
   /** Signaling rooms: the clock and the idle lifetime of a room with one member. Tests pass a fake clock. */
-  signal?: { now?: () => number; idleMs?: number; pingMs?: number };
+  signal?: { now?: () => number; idleMs?: number; pingMs?: number; /** Build ids that may use quick match; unset accepts any well-formed one. */ buildIds?: readonly string[] };
   /** Database liveness for `/healthz`. */
   ping?: () => Promise<void>;
   /** Receives one allowlisted line per finished request (request id, method, route pattern, status, latency). Absent: no request log. */
@@ -112,7 +112,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), deps.signal?.now ?? deps.auth?.now ?? Date.now, deps.metrics);
-  const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, metrics.observe);
+  const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe);
   replaysRoutes(app, deps, deviceOf, limits);
   previewRoutes(app, rooms, limits);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); });

@@ -95,6 +95,8 @@ export interface OnlineDeps {
 
 /** Pause between two tries to find the other side again inside the match deadline. */
 const RELINK_RETRY_MS = 500;
+/** After `full` (the old socket may still hold the seat) the pause doubles up to this, so one stuck seat does not use up the join and ICE budgets. */
+const RELINK_FULL_MAX_MS = 4000;
 /** A `leave` sent just before the link closes needs this long to get out; closing at once may drop it. */
 const LEAVE_GRACE_MS = 300;
 /** Quick match: the host starts the match this long after the pair is found, without a kickoff button. */
@@ -142,6 +144,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   let relinking = false;
   /** The DTLS fingerprint of the peer the match began with: a reconnect is accepted only from it, never from whoever took the freed seat. */
   let pinned: string | null = null;
+  /** The seat token the server gave this client in the room (`room` or `joined`): a rejoin presents it to get its freed seat back. */
+  let seat: string | undefined;
   /** The current guest attempt came from a room link; set by `join`, cleared by every reset. */
   let viaLink = false;
   /** A quick match is looking for its pair (until the match begins): a failed pairing starts over instead of ending. */
@@ -235,7 +239,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     attempt = null;
     gen++;
     disposeAttemptResources();
-    relinking = false; viaLink = false; pinned = null;
+    relinking = false; viaLink = false; pinned = null; seat = undefined;
     ready = null; selfAccepted = false; peerAccepted = false;
     match.conn.reset();
     clearAlternatives();
@@ -332,7 +336,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const mine = sig!;
       return d.net.connectPeer({
         role: c.role!, code: c.code, signaling: mine, iceServers, iceServerSource, certificate, timeoutMs: remaining, keepSignaling: true,
-        rejoin: { reuse: sigState === 'member', peerReady: c.role === 'host' ? heardReady : undefined },
+        rejoin: { reuse: sigState === 'member', peerReady: c.role === 'host' ? heardReady : undefined, seat },
       }).finally(() => { if (g !== gen) mine.close(); });
     });
   }
@@ -343,7 +347,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     s.onClose(() => { if (sig === s) sigState = 'dead'; });
     s.onMessage(m => {
       if (sig !== s) return;
-      if (m.t === 'room' || m.t === 'joined') sigState = 'member';
+      if (m.t === 'room' || m.t === 'joined') { sigState = 'member'; seat = m.seat; }
       if (m.t === 'peer-joined' || m.t === 'joined') paired = true;
       else if (m.t === 'signal' && m.data.kind === 'ready') heardReady = m.data.listener;
     });
@@ -360,6 +364,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   async function reconnect(g: number): Promise<void> {
     if (relinking) return;
     relinking = true;
+    let fulls = 0;
     try {
       while (g === gen && canRelink()) {
         match.checkDeadlines();
@@ -380,9 +385,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           match.linkRestored(l.channel);
           d.changed();
           return;
-        } catch {
+        } catch (e) {
           if (g !== gen) return;
-          await new Promise<void>(resolve => { setTimeout(resolve, RELINK_RETRY_MS); });
+          const pause = e instanceof ConnectError && e.reason === 'full' ? Math.min(RELINK_RETRY_MS * 2 ** fulls++, RELINK_FULL_MAX_MS) : RELINK_RETRY_MS;
+          await new Promise<void>(resolve => { setTimeout(resolve, pause); });
         }
       }
     } finally { if (g === gen) relinking = false; }

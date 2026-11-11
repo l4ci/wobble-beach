@@ -129,7 +129,7 @@ class Net {
       },
       onMessage(cb) { messageCbs.add(cb); return () => { messageCbs.delete(cb); }; },
       onClose(cb) { closeCbs.add(cb); return () => { closeCbs.delete(cb); }; },
-      close: () => { if (s.ended) return; end(); setTimeout(() => this.rooms.leave(member), LATENCY); },   // a dead socket tells the server nothing
+      close: () => { if (s.ended) return; end(); setTimeout(() => this.rooms.leave(member, true), LATENCY); },   // a dead socket tells the server nothing
     };
     (s as NetSocket & { end(): void }).end = end;
     this.sockets.push(s);
@@ -141,8 +141,8 @@ class Net {
     const fail = (code: 'not-found' | 'full' | 'bad-request') => s.member.send({ t: 'error', code });
     if (!msg) { fail('bad-request'); return; }
     switch (msg.t) {
-      case 'create': { const r = this.rooms.create(s.member); if ('error' in r) fail(r.error); else s.member.send({ t: 'room', code: r.code }); break; }
-      case 'join': { const r = this.rooms.join(msg.code, s.member); if ('error' in r) fail(r.error); else s.member.send({ t: 'joined', code: msg.code, role: r.role }); break; }
+      case 'create': { const r = this.rooms.create(s.member); if ('error' in r) fail(r.error); else s.member.send({ t: 'room', code: r.code, seat: r.seat }); break; }
+      case 'join': { const r = this.rooms.join(msg.code, s.member, msg.seat); if ('error' in r) fail(r.error); else s.member.send({ t: 'joined', code: msg.code, role: r.role, seat: r.seat }); break; }
       case 'signal': if (!this.rooms.relay(s.member, msg.data)) fail('bad-request'); break;
       case 'leave': this.rooms.leave(s.member); break;
     }
@@ -151,7 +151,7 @@ class Net {
   killSocket(side: Side, opts: { zombie?: boolean } = {}): () => void {
     const s = this.sockets.filter(x => x.side === side && !x.ended).at(-1)!;
     (s as NetSocket & { end(): void }).end();
-    const release = () => this.rooms.leave(s.member);
+    const release = () => this.rooms.leave(s.member, true);
     if (!opts.zombie) release();
     return release;
   }
@@ -268,7 +268,7 @@ describe('reconnect inside the window, the host socket dies', () => {
     await advance(12_000);
     expect(phases()).toEqual(['reconnecting', 'reconnecting']);
     release();
-    await advance(1500);
+    await advance(4500);
     expect(phases()).toEqual(['playing', 'playing']);
   });
 });
@@ -288,7 +288,7 @@ describe('reconnect inside the window, the guest socket dies', () => {
     await advance(12_000);
     expect(phases()).toEqual(['reconnecting', 'reconnecting']);
     release();
-    await advance(1500);
+    await advance(4500);
     expect(phases()).toEqual(['playing', 'playing']);
   });
 });
@@ -301,7 +301,7 @@ describe('reconnect inside the window, both sockets die', () => {
     net.cut('host'); net.cut('guest');
     await advance(12_000);
     release();
-    await advance(1500);
+    await advance(4500);
     expect(phases()).toEqual(['playing', 'playing']);
   });
   it('the host comes back beside its own old socket before the guest: it sits in the guest seat and still offers', async () => {
@@ -349,26 +349,20 @@ describe('reconnect inside the window, both sockets die', () => {
   });
 });
 
-describe('a stranger takes the freed guest seat (issue 710)', () => {
-  it('the host refuses its link and sends it nothing; the real guest gets back in once the seat is free', async () => {
+describe('a stranger tries the freed guest seat (issue 710, 815)', () => {
+  it('the server refuses the stranger with `full` and the real guest gets its seat back', async () => {
     const { net, advance, phases, host } = await match();
     net.killSocket('guest');
-    // Someone with the room code joins first, with a certificate of its own.
+    // Someone with the room code joins first, without the seat token.
     const strangerSocket = net.connectSignaling('guest');
-    let opened = false;
-    const heard: string[] = [];
+    let opened = false, refused: unknown;
     void connectPeer({ role: 'guest', code: host.c.code, signaling: strangerSocket, iceServers: [], timeoutMs: 60_000, keepSignaling: true,
       rejoin: { reuse: false }, certificate: { print: '03' } as unknown as RTCCertificate })
-      .then(l => { opened = true; l.channel.onMessage(m => heard.push(m.t)); }, () => {});
+      .then(() => { opened = true; }, e => { refused = e; });
     net.cut('guest'); net.cut('host');
-    await advance(1000);
-    expect(opened).toBe(true);
-    expect(heard).toEqual([]);
-    expect(phases()).toEqual(['reconnecting', 'reconnecting']);
-    expect(host.o.connectionAlive).toBe(false);
-    strangerSocket.close();
     await advance(2000);
-    expect(heard).toEqual([]);
+    expect(opened).toBe(false);
+    expect(refused).toMatchObject({ reason: 'full' });
     expect(phases()).toEqual(['playing', 'playing']);
   });
 });

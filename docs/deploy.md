@@ -154,7 +154,10 @@ Trade-off: players behind one shared address share the 16 MiB. That is 32 shares
 ### Signaling sockets
 
 - `SIGNAL_SOCKETS_PER_IP` (default 50): open `/signal` sockets one client address may hold. The next upgrade gets 429 until one closes. A normal player holds one socket. IPv6 addresses count per /64.
-- Liveness: the API pings every `/signal` socket every 30 seconds. A socket that sends nothing and does not answer the next ping is terminated, and its room partner hears `peer-left`. Browsers answer pings on their own, so a quiet but connected socket stays open. A paired room is never closed by a timer while both ends answer, so a running match is not affected. The ping interval is a constant (`SIGNAL_PING_MS`).
+- `SIGNAL_SOCKETS_TOTAL` (default 2000): open `/signal` sockets in all. The next upgrade gets 429 until one closes.
+- `SIGNAL_BUILD_IDS` (unset by default): comma-separated build ids (12 lowercase hex each) of the deployed client builds, for example the current and the previous one. When set, `quick` with any other build id is refused with `bad-request` and takes no queue slot. When unset, any well-formed id is accepted.
+- Seats: `room` and `joined` carry a secret `seat` token. A seat freed because its socket closed is held for 60 seconds for the player who held it; a `join` without the token gets `full`. A `leave` message frees the seat at once.
+- Liveness: the API pings every `/signal` socket every 10 seconds. A socket that sends nothing and does not answer the next ping is terminated, and its room partner hears `peer-left`. Browsers answer pings on their own, so a quiet but connected socket stays open. A paired room is never closed by a timer while both ends answer, so a running match is not affected. The ping interval is a constant (`SIGNAL_PING_MS`).
 - A socket in no room that sends nothing for 5 minutes (`SIGNAL_IDLE_MS`, the same time a one-member room lives) is closed with code 1000 `idle`.
 
 Gap: two sockets that join one room and answer pings stay open without traffic. The per-address cap bounds this; it is not closed by a timer, because that would also cut a live match.

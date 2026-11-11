@@ -49,7 +49,7 @@ describe('GET /signal', () => {
     const room = await host.next();
     expect(room).toMatchObject({ t: 'room', code: expect.stringMatching(/^[A-Z2-9]{4}$/) });
     guest.send({ t: 'join', code: (room as { code: string }).code });
-    expect(await guest.next()).toEqual({ t: 'joined', code: (room as { code: string }).code, role: 'guest' });
+    expect(await guest.next()).toEqual({ t: 'joined', code: (room as { code: string }).code, role: 'guest', seat: expect.any(String) });
     expect(await host.next()).toEqual({ t: 'peer-joined' });
   });
 
@@ -117,7 +117,7 @@ describe('GET /signal', () => {
       const room = (await first.next()) as { t: string; code: string };
       expect(room).toMatchObject({ t: 'room' });
       second.send({ t: 'quick', build: 'aaaaaaaaaaaa' });
-      expect(await second.next()).toEqual({ t: 'joined', code: room.code, role: 'guest' });
+      expect(await second.next()).toEqual({ t: 'joined', code: room.code, role: 'guest', seat: expect.any(String) });
       expect(await first.next()).toEqual({ t: 'peer-joined' });
     });
 
@@ -149,7 +149,7 @@ describe('GET /signal', () => {
       c3.send({ t: 'quick', build: '333333333333' });
       expect(await c3.next()).toEqual({ t: 'error', code: 'queue-full' });
       c4.send({ t: 'quick', build: '111111111111' });
-      expect(await c4.next()).toEqual({ t: 'joined', code: room.code, role: 'guest' });
+      expect(await c4.next()).toEqual({ t: 'joined', code: room.code, role: 'guest', seat: expect.any(String) });
     });
 
     it('counts quick against the join budget together with join', async () => {
@@ -194,7 +194,7 @@ describe('GET /signal', () => {
       host.send({ t: 'create' });
       const { code } = (await host.next()) as { code: string };
       guest.send({ t: 'join', code });
-      expect(await guest.next()).toEqual({ t: 'joined', code, role: 'guest' });
+      expect(await guest.next()).toEqual({ t: 'joined', code, role: 'guest', seat: expect.any(String) });
     });
   });
 
@@ -320,12 +320,12 @@ it('224 metric storage never blocks code/quick admission or peer signaling durin
     const host = await connect(a), guest = await connect(a), quick = await connect(a), partner = await connect(a);
     host.send({ t: 'create' }); const room = await host.next() as { code: string };
     guest.send({ t: 'join', code: room.code });
-    expect(await guest.next()).toEqual({ t: 'joined', code: room.code, role: 'guest' }); await host.next();
+    expect(await guest.next()).toEqual({ t: 'joined', code: room.code, role: 'guest', seat: expect.any(String) }); await host.next();
     host.send({ t: 'signal', data: { kind: 'offer', sdp: 'still playable' } });
     expect(await guest.next()).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'still playable' } });
     quick.send({ t: 'quick', build: 'cccccccccccc' }); const queued = await quick.next() as { code: string };
     partner.send({ t: 'quick', build: 'cccccccccccc' });
-    expect(await partner.next()).toEqual({ t: 'joined', code: queued.code, role: 'guest' }); await quick.next();
+    expect(await partner.next()).toEqual({ t: 'joined', code: queued.code, role: 'guest', seat: expect.any(String) }); await quick.next();
     quick.send({ t: 'signal', data: { kind: 'answer', sdp: 'quick still playable' } });
     expect(await partner.next()).toEqual({ t: 'signal', data: { kind: 'answer', sdp: 'quick still playable' } });
   } finally { release(); }
