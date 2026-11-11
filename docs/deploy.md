@@ -65,7 +65,7 @@ Grenzen:
 - Jedes Neuerstellen von `api` trennt alle Signaling-WebSockets. Kein Zero-Downtime, keine zweite Replik. Zu Zeiten mit wenigen offenen Räumen deployen.
 - Der Rollback tauscht nur Images. Er macht Datenbank-Migrationen und gespeicherte Spielstände nicht rückgängig. Nach einem Datenformatwechsel (siehe oben, Ball-Ausrüstung, `/v3`) nicht auf ein altes API-Image zurück; stattdessen `--no-rollback` nutzen und vorwärts reparieren. Das Löschjournal wird nie angefasst; siehe [Kontobetrieb](account-operations.md).
 - Die Gesundheitsprüfung nutzt die Route, die es heute gibt. Sobald die Health-Route aus #773 auf `main` liegt, die Funktion `service_healthy` in `deploy/deploy.sh` darauf umstellen.
-- Der Rollback hängt von Docker-Tags ab. `docker image prune -a` entfernt sie nicht, solange ein Tag am Image hängt; ein Rollback-Tag hält sein Image am Leben.
+- Der Rollback hängt von den lokalen Docker-Images ab. `docker image prune -a` löscht auch getaggte Images, die kein Container nutzt; danach gibt es kein Rollback-Image mehr.
 
 ### Edge-Snippet mit dem Repository vergleichen
 
