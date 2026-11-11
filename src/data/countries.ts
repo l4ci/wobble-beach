@@ -8,7 +8,7 @@ export const COUNTRY_FLAGS: readonly (readonly [code: string, flag: string])[] =
 const FLAG_OF = new Map(COUNTRY_FLAGS);
 const nameKey = (code: string) => `country.${code}` as TextKey;
 
-export const isCountryCode = (v: unknown): boolean => typeof v === 'string' && FLAG_OF.has(v);
+const isCountryCode = (v: unknown): boolean => typeof v === 'string' && FLAG_OF.has(v);
 export const countryFlag = (code: string): string => FLAG_OF.get(code) ?? '🏳️';
 /** Name in der aktiven Sprache. */
 export const countryName = (code: string): string => t(nameKey(code));

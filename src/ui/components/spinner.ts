@@ -18,7 +18,7 @@ let uid = 0;
  * The main ball as spinner, with the status line under it. The ball is decoration (`aria-hidden`);
  * the line is the polite live region. Ids are per instance so several balls may coexist.
  */
-export function spinnerHtml(): string {
+function spinnerHtml(): string {
   const n = ++uid, clip = `wb-spin-clip-${n}`, shine = `wb-spin-shine-${n}`;
   const panels = BALL_PANELS.replaceAll('wb-logo-clip', clip);
   const top = BALL_TOP.replaceAll('wb-logo-shine', shine);

@@ -10,7 +10,7 @@ export function createGlitter(rng: Rng): Glitter[] {
 }
 
 // Wolken als vorgerenderte Sprites: weiche Quellwolken mit flacher, leicht abgeschatteter Unterseite
-export function makeCloud(rng: Rng): HTMLCanvasElement {
+function makeCloud(rng: Rng): HTMLCanvasElement {
   const cw = 320, ch = 150, c = document.createElement('canvas'); c.width = cw; c.height = ch;
   const g = c.getContext('2d')!;
   const base = ch * 0.72, n = 7 + Math.floor(rng.next() * 5);

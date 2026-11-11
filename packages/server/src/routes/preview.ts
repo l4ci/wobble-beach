@@ -1,4 +1,4 @@
-import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@wobble/shared';
+import { escapeHtml, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import { clientKey } from '../client-ip';
 import { previewCopy } from '../preview-copy';
@@ -7,8 +7,6 @@ import type { Rooms } from '../rooms';
 
 const ORIGIN = 'https://wobble-beach.gg';
 const CODE = new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`);
-
-const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
 /**
  * `GET /preview?room=CODE`: a minimal HTML page with only the Open Graph and Twitter tags, for link-preview crawlers

@@ -62,8 +62,8 @@ export function effCustom(app: AppState): R.CustomRules | null { const r = rules
 export function speedFactor(app: AppState): number { return R.speedFactor(rules(app.session)); }
 export function effTarget(app: AppState): number { return R.effTarget(rules(app.session)); }
 export function effSets(app: AppState): number { return R.effSets(rules(app.session)); }
-export function effDeuce(app: AppState): boolean { return R.effDeuce(rules(app.session)); }
-export function gravK(app: AppState): number { return R.gravK(rules(app.session)); }
+function effDeuce(app: AppState): boolean { return R.effDeuce(rules(app.session)); }
+function gravK(app: AppState): number { return R.gravK(rules(app.session)); }
 export function applyCustomRules(app: AppState): void { const s = app.session; s.ballR = R.effBallR(rules(s)); s.maxTouches = R.effMaxTouches(rules(s)); }
 
 /** Two local players at one device. Online there is one: the other side is across the net (HUD names: `bothNamed`). */
@@ -191,7 +191,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   return true;
 }
 /** Countdown zoom text; equipment is snapshotted by the match start. */
-export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
+function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
   showZoom(app.session.hud, '3', '#ffffff');
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */

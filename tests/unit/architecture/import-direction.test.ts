@@ -178,3 +178,23 @@ describe('net layer', () => {
     for (const f of inDirs(PURE)) expect(importsNet(f, readFileSync(f, 'utf8')), rel(f)).toBe(false);
   });
 });
+
+describe('packages stay self-contained', () => {
+  const PACKAGES = join(process.cwd(), 'packages');
+  const sources = readdirSync(PACKAGES).flatMap(p => {
+    try { return files(join(PACKAGES, p, 'src')); } catch { return []; }
+  });
+  it('finds package sources to scan', () => {
+    expect(sources.length).toBeGreaterThan(0);
+  });
+  it('no file under packages/*/src imports from outside its package', () => {
+    for (const f of sources) {
+      const pkg = join(PACKAGES, relative(PACKAGES, f).split(/[\\/]/)[0]);
+      for (const { spec } of imports(readFileSync(f, 'utf8'))) {
+        if (!spec.startsWith('.')) continue;
+        const target = join(f, '..', spec);
+        expect(target.startsWith(pkg + '/'), `${relative(process.cwd(), f)} imports ${spec}`).toBe(true);
+      }
+    }
+  });
+});

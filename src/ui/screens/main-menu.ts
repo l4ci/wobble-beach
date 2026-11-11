@@ -14,7 +14,7 @@ import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';
 import { NEWS, newestFirst, unreadCount } from '../../data/news';
 import { newsDate } from '../news-format';
-import { escapeHtml as esc } from '../markdown';
+import { escapeHtml as esc } from '../../../packages/shared/src/text';
 
 /** Entries shown in the desktop panel; older ones are reached through prev/next in the overlay (#509). */
 const PANEL_ENTRIES = 3;
