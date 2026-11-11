@@ -1,5 +1,5 @@
 import type { OnlineFailure, OnlineView } from '../../config/online-view';
-import type { ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { getLang, t } from '../../i18n';
 import { accessibleParticipantLabel, participantLabel, type Participant } from '../../profile/participant-label';

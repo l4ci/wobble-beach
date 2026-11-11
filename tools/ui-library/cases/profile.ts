@@ -1,7 +1,7 @@
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
 import { click, fastConfirm } from '../acts';
 import { t } from '../../../src/i18n';
-import { COLOR_PRICES, FREE_COLORS, COLOR_NAMES } from '../../../src/data/colors';
+import { FREE_COLORS, COLOR_NAMES } from '../../../src/data/colors';
 import { screenModel, type ScreenOptions } from '../screen-fixture';
 
 const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });

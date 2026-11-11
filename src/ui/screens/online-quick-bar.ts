@@ -1,5 +1,5 @@
 import type { OnlineView } from '../../config/online-view';
-import type { SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { SessionQuery, SessionView, UiActions } from '../context';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import type { ScreenHandle } from './types';

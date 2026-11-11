@@ -1,5 +1,5 @@
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
-import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { DIFF } from '../../config/difficulty';
 import { DEUCE_MARGIN } from '../../config/constants';

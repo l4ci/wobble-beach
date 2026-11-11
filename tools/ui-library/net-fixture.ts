@@ -1,4 +1,4 @@
-import type { AccountSaveCandidate, AccountSaveSnapshot, AccountSaveView, AccountView } from '../../src/ui/contracts/account';
+import type { AccountSaveCandidate, AccountSaveView, AccountView } from '../../src/ui/contracts/account';
 import type { AdminView } from '../../src/ui/contracts/admin';
 import type { OnlineView } from '../../src/config/online-view';
 import type { UiContext } from '../../src/ui/context';

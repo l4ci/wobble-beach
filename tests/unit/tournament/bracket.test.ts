@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COLOR_NAMES, FREE_COLORS, type ColorName } from '../../../src/data/colors';
 import { seededRng } from '../../../src/sim/rng';
-import { buildBracket, dedupeTourColors, isEliminated, nextMatch, podium, resolveBracket, roundName, tourRandomColors } from '../../../src/tournament/bracket';
+import { buildBracket, dedupeTourColors, isEliminated, nextMatch, podium, roundName, tourRandomColors } from '../../../src/tournament/bracket';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import type { Match, TourFormat, Tournament } from '../../../src/tournament/model';
 import { matchParams, nextMatch as beginMatch, recordResult } from '../../../src/tournament/run';

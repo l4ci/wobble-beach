@@ -1,4 +1,4 @@
-import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
+import type { ScreenRegistry, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, replay } from '../dom';
 import { insertCard, type ScreenHandle } from './types';

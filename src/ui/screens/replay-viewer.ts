@@ -1,4 +1,4 @@
-import type { UiActions, UiContext } from '../context';
+import type { UiActions } from '../context';
 import type { ReplayViewerUi } from '../contracts/replay';
 import type { ScreenDef } from '../router';
 import { $ } from '../dom';

@@ -1,4 +1,4 @@
-import type { ScreenRegistry, UiActions, UiContext } from '../context';
+import type { ScreenRegistry, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
 import { DEUCE_MARGIN } from '../../config/constants';

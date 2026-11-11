@@ -3,7 +3,6 @@ import { KEYS } from './keys';
 import { docKey, localKeyOf, parseDocKey } from './doc-keys';
 import { decodeStreak } from './streak-codec';
 import { decodeProfiles, unsupportedProfileSchema } from './profile-codec';
-import { normStats } from './stats-codec';
 import type { KeyValueStore, KvRepository } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
 import { validateDoc, wins } from './sync-docs';

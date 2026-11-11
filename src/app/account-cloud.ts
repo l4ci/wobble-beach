@@ -1,4 +1,4 @@
-import { ROUTES, type AccountCollection, type AccountSave, type AccountSaveCandidates } from '../../packages/shared/src/protocol';
+import { ROUTES, type AccountSave, type AccountSaveCandidates } from '../../packages/shared/src/protocol';
 import { AccountRepository, collectionsEqual } from '../storage/account-repository';
 import type { LocalCapture } from '../storage/account-repository';
 import { normalizeCollection } from '../storage/account-protocol';

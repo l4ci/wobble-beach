@@ -1,4 +1,4 @@
-import type { DevicePorts, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { DevicePorts, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import { effectiveDevice, resolveActiveRef } from '../../profile/player-slots';

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
-import { gameOver, nameOf, newGame, prepareBotIdentities, onMatchRestarted, pauseGame, resumeGame, startMatch, toMainMenu, matchConfig } from '../../../src/game/session';
+import { gameOver, nameOf, newGame, prepareBotIdentities, onMatchRestarted, pauseGame, startMatch, toMainMenu, matchConfig } from '../../../src/game/session';
 import { pointReasonText } from '../../../src/game/hud-text';
 import { matchStatusView } from '../../../src/app/match-status';
 import { assignSkins } from '../../../src/game/skins';

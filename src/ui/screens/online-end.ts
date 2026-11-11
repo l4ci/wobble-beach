@@ -1,6 +1,6 @@
 import type { OnlineView } from '../../config/online-view';
 import type { ScreenRouter } from '../router';
-import type { ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import { $, replay } from '../dom';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';

@@ -1,4 +1,4 @@
-import type { DevicePorts, ProfileActions, ScreenRegistry, SessionQuery, UiActions, UiContext } from '../context';
+import type { DevicePorts, ProfileActions, ScreenRegistry, SessionQuery, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { FREE_COLORS, type ColorName } from '../../data/colors';
 import { defaultInputs, type InputSelection } from '../../profile/input-selection';
