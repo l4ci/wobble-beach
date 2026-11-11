@@ -84,7 +84,8 @@ export const controls: LibraryCase[] = [
       { state: 'locale-en', selector: '[data-state="locale-en"] .swt[aria-checked="true"]', text: 'On' },
     ],
     async mount({ card, emit }) {
-      const [{ toggleSwitch }, { setLang, getLang }] = await Promise.all([import('../../../src/ui/components/toggle-switch'), import('../../../src/i18n')]);
+      const [{ toggleSwitch }, { setLang, getLang, loadLang }] = await Promise.all([import('../../../src/ui/components/toggle-switch'), import('../../../src/i18n')]);
+      await Promise.all([loadLang('de'), loadLang('en')]);
       const root = specimen(card, 'toggleSwitch()');
       const grid = document.createElement('div'); Object.assign(grid.style, { display: 'flex', flexWrap: 'wrap', gap: '24px 32px', padding: '12px' });
       root.append(grid);

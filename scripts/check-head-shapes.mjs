@@ -69,7 +69,7 @@ try {
     if (!baseline) {
       const { mountShop } = await import('/src/ui/screens/shop.ts');
       const { mountInventory } = await import('/src/ui/screens/inventory.ts');
-      const { setLang } = await import('/src/i18n/index.ts');
+      const { loadLang, setLang } = await import('/src/i18n/index.ts');
       const { newProfileStats } = await import('/src/profile/model.ts');
       const { withItem } = await import('/src/profile/inventory.ts');
       const { resolveSkin } = await import('/src/render/skins/registry.ts');
@@ -85,7 +85,7 @@ try {
       const root = document.getElementById('screens');
       const shop = mountShop(root, ctx), inventory = mountInventory(root, ctx);
       for (const [lang, name] of [['de', 'Stachelig'], ['en', 'Spiky']]) {
-        setLang(lang); shop.open(); inventory.show();
+        await loadLang(lang); setLang(lang); shop.open(); inventory.show();
         document.querySelector('[data-cat="headShape"]').click();
         check(document.querySelector('[data-buy="spiky"]').parentElement.querySelector('b').textContent === name, `shop name ${lang}`);
         const button = document.querySelector('.inv-main[data-part="spiky"]');

@@ -1,16 +1,9 @@
-import { basename, join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
 
 async function boot(page: Page) {
-  await page.route(/^https:\/\/fonts\.googleapis\.com\/css2/, route => route.fulfill({
-    path: 'tests/visual/fonts/fonts.css', contentType: 'text/css', headers: { 'access-control-allow-origin': '*' },
-  }));
-  await page.route('**/__fonts__/*', route => route.fulfill({
-    path: join('tests/visual/fonts', basename(new URL(route.request().url()).pathname)), contentType: 'font/woff2',
-  }));
   await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset; }, PRESETS.player);
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist/index.html?wbdebug=1');

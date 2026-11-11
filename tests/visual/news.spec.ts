@@ -52,6 +52,7 @@ test.describe('desktop panel', () => {
     await boot(page);
     const badge = page.locator('#m-news-heading-badge'), heading = page.locator('#m-news-heading');
     await expect(badge).toBeVisible();
+    await finishAnimations(page);   // the badge is measured while its entrance animation may still run
     await expect(badge).toHaveText('3');
     await expect(heading).toHaveAttribute('aria-label', 'News, 3 unread');
     const b = (await badge.boundingBox())!, h = (await heading.boundingBox())!;
