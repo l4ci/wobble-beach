@@ -7,7 +7,11 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
   let home: { width: number; height: number; x: number; placement: MenuBallPlacement } | undefined;
   let wardrobe: WardrobeViewport | undefined;
   const observed = new WeakSet<Element>();
-  const invalidate = () => { home = undefined; wardrobe = undefined; };
+  // The canvas rect is read once per layout change; reading it every frame can force layout.
+  let canvasRect: { el: HTMLCanvasElement; m: { width: number; height: number; left: number; top: number } } | undefined;
+  const invalidate = () => { home = undefined; wardrobe = undefined; canvasRect = undefined; };
+  const canvasObserver = new ResizeObserver(() => { canvasRect = undefined; });
+  let canvasObserved: HTMLCanvasElement | undefined;
   const observer = new ResizeObserver(() => { invalidate(); changed(); });
   const element = (selector: string) => {
     const el = document.querySelector<HTMLElement>(selector);
@@ -15,8 +19,13 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     return el;
   };
   const metrics = () => {
-    const c = canvas().getBoundingClientRect();
-    return { width: c.width, height: c.height, left: c.left, top: c.top };
+    const el = canvas();
+    if (canvasRect?.el === el) return canvasRect.m;
+    if (canvasObserved !== el) { canvasObserver.disconnect(); canvasObserver.observe(el); canvasObserved = el; }
+    const c = el.getBoundingClientRect();
+    const m = { width: c.width, height: c.height, left: c.left, top: c.top };
+    canvasRect = { el, m };
+    return m;
   };
   const rect = (el: Element, origin: { left: number; top: number }): Rect => {
     const r = el.getBoundingClientRect();
