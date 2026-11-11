@@ -38,8 +38,6 @@ Nach dem Speichern neuer Ball-Ausrüstung darf die API nicht auf einen alten Spi
 
 Für Updates ohne solchen Datenformatwechsel gilt `deploy/deploy.sh` (Abschnitt unten). Der frühere Rollback per `git checkout deploy-<datum>` entfällt; er ließ den Checkout losgelöst und brach das nächste `git pull`.
 
-## Skriptgesteuertes Deployment
-
 ## Datenbank-Migrationen
 
 Migrationen sind SQL-Dateien in `packages/server/migrations/`, nur vorwärts, ohne Down-Pfad. `migrate()` wendet neue Dateien in Namensreihenfolge an, jede in einer eigenen Transaktion und unter einem Advisory-Lock. Zu jeder angewendeten Datei speichert `schema_migrations` eine SHA-256-Prüfsumme. Wurde eine angewendete Datei danach geändert, bricht `migrate()` vor jeder weiteren Änderung mit einem Fehler ab, der die Datei nennt. Zeilen aus der Zeit vor der Prüfsummenspalte (nach dem ersten Lauf dieser Version) erhalten ihre Prüfsumme aus der aktuellen Datei.
@@ -60,7 +58,7 @@ deploy/migrate.sh                                           # Dump, dann Migrati
 docker compose -f deploy/docker-compose.yml up -d --no-deps api
 ```
 
-`deploy/migrate.sh` schreibt zuerst einen gzip-Dump (`pg_dump`, nur die Datenbank) nach `${BACKUP_DIR:-/srv/wobble-beach/backups}` und prüft ihn. Danach führt es `pnpm migrate` im neuen `api`-Image aus. Schlägt eine Migration fehl, endet das Skript mit Fehlercode und einer Zeile, die die Datei nennt; die Datenbank bleibt unverändert, und der laufende `api`-Container bleibt auf dem alten Image. Wie lange Dumps liegen bleiben und wohin sie sonst kopiert werden, regelt dieses Skript nicht.
+`deploy/migrate.sh` schreibt zuerst einen gzip-Dump (`pg_dump`, nur die Datenbank) nach `${BACKUP_DIR:-/srv/wobble-beach/backups}` und prüft ihn. Danach führt es `node dist/migrate.mjs` im neuen `api`-Image aus (das Laufzeit-Image hat weder `tsx` noch Quelldateien; `pnpm migrate` gilt nur im Entwicklungs-Checkout). Das Skript verlangt eine laufende, gesunde `db` und bricht sonst mit einer klaren Meldung ab. Es legt `db` nie an und erstellt sie nie neu. Schlägt eine Migration fehl, endet das Skript mit Fehlercode und einer Zeile, die die Datei nennt; die Datenbank bleibt unverändert, und der laufende `api`-Container bleibt auf dem alten Image. Wie lange Dumps liegen bleiben und wohin sie sonst kopiert werden, regelt dieses Skript nicht.
 
 Als eigener Schritt ist die Migration damit umgesetzt. Beim Start führt `api` `migrate()` weiter aus; nach dem Skript findet es nichts mehr zu tun. Wer das Skript überspringt und eine Migration schlägt fehl, sieht im Log `migration <datei>: failed, rolled back: …. The API does not start until this is fixed.`. Die Restart-Policy `unless-stopped` startet den Container dann weiter neu. Das ist bewusst nicht geändert: `on-failure` würde `api` nach einem Host-Neustart nicht zurückbringen.
 
@@ -365,7 +363,7 @@ docker inspect --format '{{json .Config.Labels}}' <container-or-image>
 
 ## API-Image
 
-The `api` image is built in two stages. The build stage installs all dependencies and bundles `packages/server/src` (with `@wobble/shared` and the client codecs it needs) into `packages/server/dist/*.mjs` with esbuild (`pnpm --filter @wobble/server build`). The runtime stage installs production dependencies only and copies `dist/` and `migrations/`; it holds no client source, no `tsx` and no test tooling. The server starts with `node dist/main.mjs`. A new runtime dependency of `packages/server` must be added to the `--external:` list of the `build` script, or esbuild bundles it. The operations scripts run from `dist/`: `node dist/journal-init.mjs`, `node dist/smtp-check.mjs`, `node dist/account-role.mjs` (see `docs/account-operations.md`). `pnpm journal:init` and the others still work in a development checkout.
+The `api` image is built in two stages. The build stage installs all dependencies and bundles `packages/server/src` (with `@wobble/shared` and the client codecs it needs) into `packages/server/dist/*.mjs` with esbuild (`pnpm --filter @wobble/server build`). The runtime stage installs production dependencies only and copies `dist/` and `migrations/`; it holds no client source, no `tsx` and no test tooling. The server starts with `node dist/main.mjs`. A new runtime dependency of `packages/server` must be added to the `--external:` list of the `build` script, or esbuild bundles it. The operations scripts run from `dist/`: `node dist/journal-init.mjs`, `node dist/smtp-check.mjs`, `node dist/account-role.mjs`, `node dist/migrate.mjs` (see `docs/account-operations.md`). `pnpm journal:init` and the others still work in a development checkout.
 
 ## Postgres-Pool
 
