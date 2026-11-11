@@ -6,6 +6,7 @@ import { t } from '../../i18n';
 import { parseDocKey } from '../../storage/doc-keys';
 import type { TextKey } from '../../i18n';
 import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
+import { pickSoleProfileSave } from '../components/sole-profile-save';
 import { loginCodeHtml, mountLoginCode } from '../components/login-code';
 
 /** Content of the profile's Konto tab; the profile owns the pane and its Close button. */
@@ -264,7 +265,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     const account = ctx.account;
     if (!el || !account) return;
     const { action, link, source, restoreId, localId } = el.dataset;
-    if (action === 'confirm') void account.actions.confirm();
+    if (action === 'confirm') void confirmLink(account);
     else if (action === 'connect') void account.saves?.actions.newDevice();
     else if (action === 'reactivate') void account.saves?.actions.reactivate?.();
     else if (action === 'refresh') { void account.actions.refresh(); void account.saves?.actions.refresh(); }
@@ -274,6 +275,11 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     else if (restoreId) void account.saves?.actions.restore(restoreId);
     else if (el.hasAttribute('data-back')) { kontoSub = 'main'; render(); }
   });
+  /** The link's confirm is the one click: when the account save is the only one with a profile it is chosen right away. */
+  async function confirmLink(account: AccountUi): Promise<void> {
+    await account.actions.confirm();
+    await pickSoleProfileSave(account.saves);
+  }
   function activate(): void {
     kontoSub = 'main';
     render();
