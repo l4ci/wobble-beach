@@ -13,10 +13,13 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 COMPOSE_FILE="$HERE/docker-compose.yml"
-ENV_FILE="$HERE/.env"
+ENV_FILE="${ENV_FILE:-$HERE/.env}"
 EDGE_SNIPPET="${EDGE_SNIPPET:-/etc/caddy/wobble-beach.fun.caddy}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-120}"
 KEEP_ROLLBACK="${KEEP_ROLLBACK:-5}"
+# Sicherungskopien von deploy/.env liegen ausserhalb des Checkouts (sonst ist `git status` schmutzig).
+ENV_BACKUP_DIR="${ENV_BACKUP_DIR:-$(dirname "$REPO")/backups}"
+KEEP_ENV_BACKUPS="${KEEP_ENV_BACKUPS:-10}"
 SERVICES=(api web)   # Reihenfolge: API zuerst (siehe docs/deploy.md)
 
 dc() { docker compose -f "$COMPOSE_FILE" "$@"; }
@@ -32,6 +35,55 @@ env_value() {
   line="${line#*=}"
   line="${line%\"}"; line="${line#\"}"
   printf '%s' "${line:-$default}"
+}
+
+# Setzt genau einen Schluessel in deploy/.env. Gibt keine Werte aus, haelt Modus 600, legt vorher eine Sicherung
+# (Modus 600) unter $ENV_BACKUP_DIR ab und ersetzt die Datei atomar (Schreiben in eine Nachbardatei, dann mv).
+set_env_value() { # <key> <value>
+  local key="$1" value="$2" tmp bak
+  [ -r "$ENV_FILE" ] || die "$ENV_FILE fehlt"
+  if [ -n "$(grep -E "^${key}=" "$ENV_FILE" || true)" ] && [ "$(env_value "$key" "")" = "$value" ]; then
+    return 0   # unveraendert: keine Schreibzugriffe, keine neue Sicherung
+  fi
+  ( umask 077
+    mkdir -p "$ENV_BACKUP_DIR"
+    chmod 700 "$ENV_BACKUP_DIR" 2>/dev/null || true
+    bak="$ENV_BACKUP_DIR/env-$(date -u +%Y%m%d-%H%M%S)-$$"
+    cp "$ENV_FILE" "$bak"
+    ls -1 "$ENV_BACKUP_DIR" | grep -E '^env-' | sort -r | tail -n +"$((KEEP_ENV_BACKUPS + 1))" |
+      while read -r old; do rm -f "$ENV_BACKUP_DIR/$old"; done
+    tmp="$(mktemp "$ENV_FILE.tmp.XXXXXX")"
+    { grep -vE "^${key}=" "$ENV_FILE" || true; printf '%s=%s\n' "$key" "$value"; } > "$tmp"
+    chmod 600 "$tmp"
+    mv "$tmp" "$ENV_FILE" )
+}
+
+# Build-ID des Clients in einem Web-Image (Datei /etc/wobble-build-id, siehe deploy/Dockerfile.web).
+# Leere Ausgabe: Image ohne Datei (aelter als diese Funktion) oder ungueltiger Inhalt.
+image_build_id() { # <image-ref>
+  local id
+  id="$(docker run --rm --pull=never --network none --entrypoint cat "$1" /etc/wobble-build-id 2>/dev/null | tr -d '[:space:]' || true)"
+  if printf '%s' "$id" | grep -qE '^[0-9a-f]{12}$'; then printf '%s' "$id"; fi
+}
+
+# Stellt SIGNAL_BUILD_IDS auf die Build-ID des gegebenen Web-Images (nur diese eine ID). Wirkt beim naechsten
+# Neuerstellen von `api`, auch bei spaeteren manuellen `docker compose up`, weil der Wert in deploy/.env steht.
+# Ohne ID (altes Image) oder bei SIGNAL_BUILD_GUARD=off wird die Liste geleert (= jede wohlgeformte ID gilt).
+apply_build_ids() { # <web-image-ref or empty>
+  local id=""
+  if [ "$(env_value SIGNAL_BUILD_GUARD on)" = "off" ]; then
+    log "Quick-Match-Schutz aus (SIGNAL_BUILD_GUARD=off): SIGNAL_BUILD_IDS wird geleert"
+  elif [ -z "${1:-}" ]; then
+    log "kein Web-Image: SIGNAL_BUILD_IDS wird geleert"
+  else
+    id="$(image_build_id "$1")"
+    if [ -z "$id" ]; then
+      log "Web-Image $1 traegt keine Build-ID (altes Image): SIGNAL_BUILD_IDS wird geleert"
+    else
+      log "SIGNAL_BUILD_IDS wird auf Build-ID $id gesetzt"
+    fi
+  fi
+  set_env_value SIGNAL_BUILD_IDS "$id"
 }
 
 container_of() { dc ps -q "$1" 2>/dev/null | head -n 1; }
@@ -97,6 +149,14 @@ cmd_edge_diff() {
 
 cmd_rollback() {
   local svc cid name tag
+  [ -r "$ENV_FILE" ] || die "$ENV_FILE fehlt"
+  # Zuerst die Build-ID des Web-Images, auf das zurueckgerollt wird (vor dem Neuerstellen von `api`).
+  cid="$(container_of web)"
+  [ -n "$cid" ] || die "kein Container fuer web"
+  name="$(image_name_of "$cid")"
+  tag="$(latest_rollback_tag "$name")"
+  [ -n "$tag" ] || die "kein Rollback-Image fuer $name"
+  apply_build_ids "$name:$tag"
   for svc in "${SERVICES[@]}"; do
     cid="$(container_of "$svc")"
     [ -n "$cid" ] || die "kein Container fuer $svc"
@@ -160,6 +220,12 @@ cmd_deploy() {
   # 3. Bauen. Scheitert der Build, laeuft noch alles unveraendert.
   dc build "${SERVICES[@]}"
 
+  # 3b. Quick-Match-Liste auf die Build-ID des neuen Clients stellen, bevor `api` neu erstellt wird.
+  local web_image
+  web_image="$(dc config --images 2>/dev/null | grep -E -- '-web(:|$)' | head -n 1 || true)"
+  [ -n "$web_image" ] || die "Name des Web-Images nicht ermittelbar"
+  apply_build_ids "$web_image"
+
   # 4. Neu erstellen und pruefen, API vor Web.
   local recreated=() failed=""
   for svc in "${SERVICES[@]}"; do
@@ -180,6 +246,8 @@ cmd_deploy() {
   if [ "$rollback" -eq 0 ]; then
     die "Rollback uebersprungen (--no-rollback)"
   fi
+  # Die Quick-Match-Liste folgt dem Client, auf den zurueckgerollt wird.
+  if [ -n "${prev_name[web]:-}" ]; then apply_build_ids "${prev_name[web]}:rollback-$stamp"; else apply_build_ids ""; fi
   # Rueckwaerts: zuerst das zuletzt neu erstellte Teil.
   local i
   for ((i = ${#recreated[@]} - 1; i >= 0; i--)); do
@@ -191,6 +259,9 @@ cmd_deploy() {
   done
   die "Deployment zurueckgerollt auf Stand deploy-$stamp; Ursache in 'docker compose logs $failed' suchen"
 }
+
+# Sourcebar fuer Tests (tests/unit/deploy); nur beim direkten Aufruf laufen die Befehle.
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then return 0; fi
 
 case "${1:-deploy}" in
   deploy) shift || true; cmd_deploy "$@" ;;

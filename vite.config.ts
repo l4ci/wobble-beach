@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin, Rollup } from 'vite';
 import { languageEntry } from './build/language-entries';
@@ -21,6 +21,21 @@ function buildId(): string {
   for (const f of sourceFiles('src')) hash.update(f.split('\\').join('/')).update(readFileSync(f));
   hash.update((JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version);
   return hash.digest('hex').slice(0, 12);
+}
+
+/**
+ * Writes the build id to the file named by `BUILD_ID_FILE` after a build (Docker only: `deploy/Dockerfile.web` copies it
+ * into the web image, where `deploy/deploy.sh` reads it). The id has one source, `buildId()`; no shell copy of the hash.
+ */
+function buildIdFilePlugin(id: string): Plugin {
+  return {
+    name: 'wobble-build-id-file',
+    apply: 'build',
+    closeBundle() {
+      const file = process.env.BUILD_ID_FILE;
+      if (file) writeFileSync(file, `${id}\n`);
+    },
+  };
 }
 
 /** Setzt `%VERSION%` in index.html aus der Datei `VERSION` (Dev und Build). */
@@ -80,10 +95,12 @@ function languageEntriesPlugin(): Plugin {
   };
 }
 
+const BUILD_ID = buildId();
+
 export default defineConfig({
   base: './',
-  define: { __WB_BUILD__: JSON.stringify(buildId()) },
-  plugins: [versionPlugin(), languageEntriesPlugin()],
+  define: { __WB_BUILD__: JSON.stringify(BUILD_ID) },
+  plugins: [versionPlugin(), languageEntriesPlugin(), buildIdFilePlugin(BUILD_ID)],
   build: {
     target: 'es2022',
     outDir: 'dist',
