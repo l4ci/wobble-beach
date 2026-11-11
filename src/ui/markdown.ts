@@ -3,7 +3,7 @@
  * Safe by construction: the source is HTML-escaped first and only this module's own tags are emitted, so no raw HTML
  * from the source survives; links are limited to http(s) and open in a new tab without an opener.
  */
-import { escapeHtml } from '../../packages/shared/src/text';
+import { escapeHtml } from '@wobble/shared/text';
 
 function emphasis(s: string): string {
   return s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*(?!\s)([^*]+?)\*(?!\*)/g, '$1<em>$2</em>');

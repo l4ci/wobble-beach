@@ -4,7 +4,7 @@ import { parseStreak } from './streak-codec';
 import { BALL_EQUIPMENT_VERSION } from '../config/balls';
 import { decodeProfiles } from './profile-codec';
 import { decodeStats, encodeStats } from './stats-codec';
-import type { SyncDoc } from '../../packages/shared/src/protocol';
+import type { SyncDoc } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats } from '../config/types';
 
 /** Die einzige Liste synchronisierter Profilfelder. `device` gehört den Geräteeinstellungen; ein künftiges Laufzeitfeld bleibt lokal, bis es hier steht. Die Random-Flags erscheinen nur, wenn sie gesetzt sind (byte-identisch zu vor der Allow-List). */

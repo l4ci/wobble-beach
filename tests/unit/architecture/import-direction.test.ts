@@ -143,9 +143,9 @@ describe('net layer', () => {
 
   /** Top directory under src/ an import in `file` lands in; a package name stands for itself. */
   const layerIn = (file: string, spec: string) => {
+    if (spec === '@wobble/shared' || spec.startsWith('@wobble/shared/')) return 'shared'; // the wire contract, through its package
     if (!spec.startsWith('.')) return spec;
-    const target = rel(join(file, '..', spec));
-    return target.startsWith('../packages/shared/') ? 'shared' : target.split('/')[0]; // the wire contract in packages/shared
+    return rel(join(file, '..', spec)).split('/')[0];
   };
   const netViolations = (file: string, text: string) => imports(text).map(i => layerIn(file, i.spec)).filter(l => !NET_ALLOWED.has(l!));
   const importsNet = (file: string, text: string) => imports(text).some(i => layerIn(file, i.spec) === 'net');
@@ -154,7 +154,8 @@ describe('net layer', () => {
     const inNet = join(SRC, 'net/x.ts');
     expect(netViolations(inNet, "import { a } from '../ui/a';\nimport type { b } from '../game/b';")).toEqual(['ui', 'game']);
     expect(netViolations(inNet, "import { a } from './a';\nimport { b } from '../sim/b';\nimport { c } from '../config/c';")).toEqual([]);
-    expect(netViolations(inNet, "import type { a } from '../../packages/shared/src/protocol';")).toEqual([]);
+    expect(netViolations(inNet, "import type { a } from '@wobble/shared/protocol';\nimport { b } from '@wobble/shared';")).toEqual([]);
+    expect(netViolations(inNet, "import type { a } from '../../packages/shared/src/protocol';")).toEqual(['..']);
     expect(netViolations(inNet, "import { a } from '../../packages/server/src/a';")).toEqual(['..']);
     expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../net/a';")).toBe(true);
     expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../sim/net';")).toBe(false);
@@ -176,6 +177,19 @@ describe('net layer', () => {
   });
   it('the layers net builds on, and the other pure ones, never import net', () => {
     for (const f of inDirs(PURE)) expect(importsNet(f, readFileSync(f, 'utf8')), rel(f)).toBe(false);
+  });
+});
+
+describe('the client reaches packages by name', () => {
+  /** Everything under src/ that imports a file in packages/ by relative path, whatever the depth. */
+  const deepImports = (file: string, text: string) => imports(text).filter(i => i.spec.startsWith('.') && rel(join(file, '..', i.spec)).startsWith('../packages/')).map(i => i.spec);
+  it('the rule sees what it must refuse', () => {
+    const f = join(SRC, 'net/x.ts');
+    expect(deepImports(f, "import { a } from '../../packages/shared/src/protocol/check';\nexport { b } from '../../packages/shared';")).toHaveLength(2);
+    expect(deepImports(f, "import { a } from '@wobble/shared/protocol';\nimport { b } from './packages';")).toEqual([]);
+  });
+  it('no file under src imports from packages/ by a relative path', () => {
+    for (const f of files(SRC)) expect(deepImports(f, readFileSync(f, 'utf8')), rel(f)).toEqual([]);
   });
 });
 

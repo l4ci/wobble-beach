@@ -13,7 +13,7 @@ import {
 } from './sync-core';
 import type { InputCapabilities, InputSelection } from '../profile/input-selection';
 import { isRecord, parseProfileList, parseRecord, type Proof, type Stamp } from './sync-state-codec';
-import type { DocKey, PushResult, SyncDoc } from '../../packages/shared/src/protocol';
+import type { DocKey, PushResult, SyncDoc } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 /** A stored profile written before the current inventory format (unversioned or version 1): re-projected once on load. */

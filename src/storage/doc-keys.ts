@@ -1,5 +1,5 @@
 import { KEYS } from './keys';
-import type { DocKey } from '../../packages/shared/src/protocol';
+import type { DocKey } from '@wobble/shared/protocol';
 
 /** Ein Sync-Dokumentschlüssel, zerlegt. Profile haben keinen eigenen lokalen Schlüssel (sie liegen in `bv.identities`). */
 type StoredDocKey = { kind: 'stats'; id: string } | { kind: 'streak'; level: number };

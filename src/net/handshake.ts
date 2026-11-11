@@ -1,7 +1,7 @@
 import { isBallId } from '../config/balls';
 import { DAYTIMES, SEASON_IDS, type Daytime, type SeasonId } from '../config/sky';
 import { CUSTOM_CHOICES as CC, speedFactor, type RuleInputs } from '../config/rules';
-import { isObj } from '../../packages/shared/src/protocol/check';
+import { isObj } from '@wobble/shared/protocol';
 import type { Channel } from './channel';
 import { inviteHash } from './invite';
 import type { Cosmetics, NetMsg, RejectReason } from './protocol';

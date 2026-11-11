@@ -1,5 +1,5 @@
-import type { ClientMsg, ServerMsg } from '../../packages/shared/src/protocol/signal';
-import { parseServerMsg } from '../../packages/shared/src/protocol/signal';
+import type { ClientMsg, ServerMsg } from '@wobble/shared/protocol';
+import { parseServerMsg } from '@wobble/shared/protocol';
 
 /** The signaling connection as `connectPeer` needs it. */
 export interface Signaling {

@@ -1,4 +1,4 @@
-import { ROUTES } from '../../packages/shared/src/protocol';
+import { ROUTES } from '@wobble/shared/protocol';
 import type { IceServer } from '../config/net';
 import { requestDeadline } from './request-deadline';
 

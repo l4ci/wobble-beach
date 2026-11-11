@@ -1,4 +1,4 @@
-import type { DocKey } from '../../packages/shared/src/protocol';
+import type { DocKey } from '@wobble/shared/protocol';
 
 /**
  * Format of the device-local `bv.sync` value and of the raw documents the sync layer reads: decode, validation and

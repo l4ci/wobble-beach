@@ -6,7 +6,7 @@ import {
 } from './sync-core';
 import { validateDoc } from './sync-docs';
 import { decodeOutbox, decodeSyncState, encodeOutbox, parseSyncRest, readCursor, type Outbox, type Stamp } from './sync-state-codec';
-import type { DocKey, SyncDoc } from '../../packages/shared/src/protocol';
+import type { DocKey, SyncDoc } from '@wobble/shared/protocol';
 
 /** A raw read that gives no usable body: read error, corrupt value, or no answer. */
 export const unusable = (r: Raw | undefined): r is 'error' | 'corrupt' | undefined => r === undefined || r === 'error' || r === 'corrupt';

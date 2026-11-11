@@ -1,4 +1,4 @@
-import type { AccountCollection, SyncDoc } from '../../packages/shared/src/protocol';
+import type { AccountCollection, SyncDoc } from '@wobble/shared/protocol';
 import { validateCurrentDoc, validateDoc } from './sync-docs';
 
 /** Reject an invalid/duplicate key rather than silently dropping part of a collection. */

@@ -1,5 +1,5 @@
 import type { IceServer } from '../config/net';
-import { formatConnectIceSummary, type CONNECT_CANDIDATE_TYPES, type ConnectIceSummary } from '../../packages/shared/src/protocol';
+import { formatConnectIceSummary, type CONNECT_CANDIDATE_TYPES, type ConnectIceSummary } from '@wobble/shared/protocol';
 /** What a connect attempt saw, for the console only. Never holds addresses or candidate strings, just their types. */
 
 export type SeenCandidateType = typeof CONNECT_CANDIDATE_TYPES[number];

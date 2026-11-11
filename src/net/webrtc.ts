@@ -2,7 +2,7 @@ import type { IceServer } from '../config/net';
 import type { Channel } from './channel';
 import { parseNetMsg, type NetMsg } from './protocol';
 import type { Signaling } from './signaling';
-import type { SignalLang, SignalPayload } from '../../packages/shared/src/protocol/signal';
+import type { SignalLang, SignalPayload } from '@wobble/shared/protocol';
 import { candidateTypeOf, logConnectFailure, newDiagnostics, type ConnectDiagnostics } from './connect-diagnostics';
 
 export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full' | 'room-expired';

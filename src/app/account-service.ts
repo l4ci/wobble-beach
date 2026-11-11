@@ -1,4 +1,4 @@
-import { ROUTES, normalizeLoginCode } from '../../packages/shared/src/protocol';
+import { ROUTES, normalizeLoginCode } from '@wobble/shared/protocol';
 import type { AccountSession, AccountView, AccountActions } from '../ui/contracts/account';
 import { requestDeadline } from './request-deadline';
 

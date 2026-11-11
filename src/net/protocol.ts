@@ -4,7 +4,7 @@ import type { Daytime, SeasonId } from '../config/sky';
 import { REACTION_IDS, type ReactionId } from '../config/reactions';
 import { isFrame } from '../sim/input-frame';
 import type { InputFrame } from '../sim/types';
-import { bool, int, list, lit, nullable, num, opt, obj, pair, str, tagged, unchecked, variant, type Check } from '../../packages/shared/src/protocol/check';
+import { bool, int, list, lit, nullable, num, opt, obj, pair, str, tagged, unchecked, variant, type Check } from '@wobble/shared/protocol';
 
 /** What one side shows the other: shape-checked only, an unknown skin id is dropped later by `resolveSkin`. */
 /** `country` (`XX` = unknown) and `level` (null = unknown) are display-only peer claims: never part of the checksum, rules, rewards or accounts. */
