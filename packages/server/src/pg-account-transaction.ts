@@ -19,10 +19,11 @@ export async function withAccountTransaction<T>(pool:pg.Pool,proof:AccountProof,
   const d=await client.query<{account_id:string|null;cloud_revision:string}>('SELECT account_id,cloud_revision FROM devices WHERE id=$1 FOR UPDATE',[device]);
   // Check after any account/device lock wait, against current authoritative server time.
   const session=await client.query('SELECT token_hash FROM account_sessions WHERE token_hash=$1 AND account_id=$2 AND idle_at>$3 AND absolute_at>$3 FOR SHARE',[proof.sessionHash,proof.accountId,proof.now()]);
-  if(!session.rowCount||!d.rowCount)throw new AccountSaveError('unauthorized');
-  const owner=d.rows[0].account_id;
+  const device_=d.rows[0];
+  if(!session.rowCount||!device_)throw new AccountSaveError('unauthorized');
+  const owner=device_.account_id;
   if(owner&&owner!==proof.accountId)throw new AccountSaveError('account-linked');
-  const result=await run(client,{revision:Number(d.rows[0].cloud_revision),linked:!!owner});
+  const result=await run(client,{revision:Number(device_.cloud_revision),linked:!!owner});
   await client.query('COMMIT');
   return result;
  }catch(error){await client.query('ROLLBACK').catch(()=>undefined);throw error;}finally{client.release();}

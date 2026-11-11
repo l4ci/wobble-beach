@@ -90,7 +90,7 @@ describe('223 PostgreSQL deletion and replicas',()=>{
  it('serializes deletion with held account pushes and restore transactions',async()=>{
   for(const operation of ['write','restore']){
    const entered=deferred(),release=deferred();let hold=false;const f=await fresh({store:{beforeAccountCommit:async op=>{if(hold&&op===operation){entered.resolve();await release.promise;}}}});hold=true;
-   const work=operation==='write'?f.store.accounts.write(f.proof,f.first,collection(5),3,limits):f.store.accounts.restore(f.proof,f.first,(await f.store.accounts.snapshots(f.proof,f.first))[0].id,3,collection(5),limits);
+   const work=operation==='write'?f.store.accounts.write(f.proof,f.first,collection(5),3,limits):f.store.accounts.restore(f.proof,f.first,(await f.store.accounts.snapshots(f.proof,f.first))[0]!.id,3,collection(5),limits);
    await entered.promise;const deletion=f.remove();release.resolve();await work;expect((await deletion).statusCode).toBe(204);await assertPurged(pool,f.proof.accountId);
   }
  });
@@ -134,7 +134,7 @@ describe('223 real PostgreSQL snapshot restore with external journal',()=>{
   expect(await auth.accountByEmail(email)).toBeNull();
   const container=process.env.RESTORE_PG_CONTAINER!;const source=new URL(process.env.DATABASE_URL!);const user=decodeURIComponent(source.username);
   const snapshot=execFileSync('docker',['exec',container,'pg_dump','-U',user,'-d',decodeURIComponent(source.pathname.slice(1)),'--no-owner','--no-privileges'],{encoding:'utf8',maxBuffer:16*1024*1024});
-  const account=(await auth.redeem(hash(tokens[0]),{hash:hash('preconfirmation-session'),csrfHash:'c',now:1000,idleMs:100000,absoluteMs:200000,requestHash:'r'}))!;
+  const account=(await auth.redeem(hash(tokens[0]!),{hash:hash('preconfirmation-session'),csrfHash:'c',now:1000,idleMs:100000,absoluteMs:200000,requestHash:'r'}))!;
   const proof:AccountProof={accountId:account.accountId,sessionHash:hash('preconfirmation-session'),now:()=>1000};
   await auth.issueDeletion(hash('preconfirmation-delete'),proof,1000000);
   await pgStore(pool).deletions.delete(proof,hash('preconfirmation-delete'),fileDeletionJournal(path));

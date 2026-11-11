@@ -29,7 +29,7 @@ describe('223 external deletion journal', () => {
     expect(rows).toHaveLength(12);
     expect(rows.every(row => JSON.stringify(Object.keys(row).sort()) === '["accountId","deviceHashes"]')).toBe(true);
     expect(rows.every(row => row.deviceHashes.join(',') === ['a'.repeat(64), 'b'.repeat(64)].join(','))).toBe(true);
-    await appendDeletionIntent(path, rows[0]);
+    await appendDeletionIntent(path, rows[0]!);
     expect(await readDeletionJournal(path)).toHaveLength(12);
   });
   it('refuses partial/corrupt intent without discarding any prior deletion', async () => {

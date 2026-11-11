@@ -9,7 +9,7 @@ export function replayStoreContract(name:string,make:()=>Promise<Awaited<ReturnT
    await Promise.all(Array.from({length:20},(_,i)=>r.putAccount(f.proof,f.device,`r${i.toString().padStart(2,'0')}`,doc)));
    const rows=await r.listAccount(f.proof,f.device);expect(rows).toHaveLength(20);expect(rows.some(row=>row.id==='old')).toBe(false);
    expect(rows[0]).toEqual({id:'r19',createdAt:101,summary:{mode:'bot',names:doc.names,score:doc.score,sets:doc.sets,length:600}});
-   rows[0].summary.names='changed outside';expect((await r.listAccount(f.proof,f.device))[0].summary.names).toEqual(doc.names);
+   rows[0]!.summary.names='changed outside';expect((await r.listAccount(f.proof,f.device))[0]!.summary.names).toEqual(doc.names);
    f.advance(1);await r.putAccount(f.proof,f.device,'r00',{names:['new','names']});expect((await r.listAccount(f.proof,f.device)).at(-1)).toEqual({id:'r00',createdAt:101,summary:{names:['new','names']}});
   });
   it('isolates identical ids per account and deletes just the requested account',async()=>{

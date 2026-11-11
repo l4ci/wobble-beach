@@ -34,7 +34,7 @@ async function state() {
 async function waitForBlock(operationPid:number,blockerPid:number):Promise<void> {
  await expect.poll(async()=>{
   const row=await observer.query<{blocked:boolean}>('SELECT $2::int=ANY(pg_blocking_pids($1::int)) AS blocked',[operationPid,blockerPid]);
-  return row.rows[0].blocked;
+  return row.rows[0]!.blocked;
  },{timeout:5000,interval:10}).toBe(true);
 }
 const callers=[
@@ -50,11 +50,11 @@ describe.each(callers)('478 authenticated PostgreSQL $name',caller=>{
     // Isolate absolute expiry from idle expiry instead of letting the earlier idle boundary prove both.
     if(invalidation==='absolute expiry')await observer.query('UPDATE account_sessions SET idle_at=300100 WHERE token_hash=$1',[f.proof.sessionHash]);
     const before=await state();
-    const operationPid=(await operations.query<{pid:number}>('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    const operationPid=(await operations.query<{pid:number}>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
     const blocker=await observer.connect();let pending:Promise<PromiseSettledResult<unknown>>|undefined;
     try{
      await blocker.query('BEGIN');
-     const blockerPid=(await blocker.query<{pid:number}>('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+     const blockerPid=(await blocker.query<{pid:number}>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
      if(lock==='account')await blocker.query('SELECT id FROM accounts WHERE id=$1 FOR UPDATE',[f.proof.accountId]);
      else await blocker.query('SELECT id FROM devices WHERE id=$1 FOR UPDATE',[f.device]);
      pending=settled<unknown>(caller.run(f));
@@ -71,11 +71,11 @@ describe.each(callers)('478 authenticated PostgreSQL $name',caller=>{
 
  it('rejects a deletion fence committed while waiting for the account lock',async()=>{
   const f=await fresh();const before=await state();
-  const operationPid=(await operations.query<{pid:number}>('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  const operationPid=(await operations.query<{pid:number}>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
   const blocker=await observer.connect();let pending:Promise<PromiseSettledResult<unknown>>|undefined;
   try{
    await blocker.query('BEGIN');
-   const blockerPid=(await blocker.query<{pid:number}>('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+   const blockerPid=(await blocker.query<{pid:number}>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
    await blocker.query('SELECT id FROM accounts WHERE id=$1 FOR UPDATE',[f.proof.accountId]);
    await blocker.query('INSERT INTO pending_account_deletions(account_id,device_hashes) VALUES($1,$2)',[f.proof.accountId,[]]);
    pending=settled<unknown>(caller.run(f));await waitForBlock(operationPid,blockerPid);await blocker.query('COMMIT');
@@ -162,7 +162,7 @@ describe('478 PostgreSQL rollback and adapter policy',()=>{
   await f.store.accounts.select(f.proof,f.device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
   const snapshots=await f.store.accounts.snapshots(f.proof,f.device);
   await f.store.accounts.write(f.proof,f.device,collection(2),1,limits);
-  await f.store.accounts.restore(f.proof,f.device,snapshots[0].id,2,collection(3),limits);
+  await f.store.accounts.restore(f.proof,f.device,snapshots[0]!.id,2,collection(3),limits);
   expect(calls).toEqual(['read','select','snapshots','write','restore'].map(operation=>[operation,f.proof.accountId,f.device]));released();
  });
 });

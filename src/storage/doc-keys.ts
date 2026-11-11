@@ -21,8 +21,10 @@ function parseLevel(text: string): number | null {
 export function parseDocKey(k: string): ParsedDocKey | null {
   const match = /^(profile|stats|streak):(.+)$/.exec(k);
   if (!match) return null;
-  if (match[1] !== 'streak') return { kind: match[1] as 'profile' | 'stats', id: match[2] };
-  const level = parseLevel(match[2]);
+  const [, kind, id] = match;
+  if (kind === undefined || id === undefined) return null;
+  if (kind !== 'streak') return { kind: kind as 'profile' | 'stats', id };
+  const level = parseLevel(id);
   return level === null ? null : { kind: 'streak', level };
 }
 
@@ -40,7 +42,9 @@ export function localKeyOf(k: StoredDocKey): string {
 export function parseLocalKey(key: string): StoredDocKey | null {
   const match = /^bv\.(stats|streak)\.(.+)$/.exec(key);
   if (!match) return null;
-  if (match[1] === 'stats') return { kind: 'stats', id: match[2] };
-  const level = parseLevel(match[2]);
+  const [, kind, id] = match;
+  if (id === undefined) return null;
+  if (kind === 'stats') return { kind: 'stats', id };
+  const level = parseLevel(id);
   return level === null ? null : { kind: 'streak', level };
 }

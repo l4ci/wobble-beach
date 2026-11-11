@@ -13,7 +13,7 @@ export function pgRoomMetricsStore(pool:pg.Pool):RoomMetricsStore {
     const exists=(await c.query('SELECT id FROM room_metric_runs WHERE id=$1',[batch.runId])).rowCount;
     let gap=batch.gap;
     if(!exists){
-     const previous=(await c.query<{watermark:string|null}>('SELECT max(watermark) AS watermark FROM room_metric_runs')).rows[0].watermark;
+     const previous=(await c.query<{watermark:string|null}>('SELECT max(watermark) AS watermark FROM room_metric_runs')).rows[0]?.watermark ?? null;
      if(previous!==null&&Number(previous)<batch.startedAt){const from=Number(previous);gap=gap?{from:Math.min(from,gap.from),to:Math.max(batch.startedAt,gap.to)}:{from,to:batch.startedAt};}
     }
     await c.query(`INSERT INTO room_metric_runs(id,started_at,watermark,closed) VALUES($1,$2,$3,$4)

@@ -17,7 +17,7 @@ export const LOGIN_COOKIE = '__Secure-wobble_login';
 /** A cookie's value; a duplicated cookie reads as none, so a planted copy cannot win. */
 const cookieValue = (req: FastifyRequest, name: string): string | undefined => {
   const found = req.headers.cookie?.split(';').map(s => s.trim()).filter(s => s.startsWith(name + '='));
-  return found?.length === 1 ? found[0].slice(name.length + 1) : undefined;
+  return found?.length === 1 ? found[0]?.slice(name.length + 1) : undefined;
 };
 /** The session cookie's value; a duplicated `wobble_session` cookie reads as none. */
 export const cookieSecret = (req: FastifyRequest): string | undefined => cookieValue(req, COOKIE);

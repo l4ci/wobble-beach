@@ -49,7 +49,7 @@ export class KvRepository implements SaveRepository {
       try {
         const normalized = normalizeInputs(selection);
         if (!normalized) return LOCAL;
-        const choices = [normalized[0]]; // one device per identity
+        const choices = normalized.slice(0, 1); // one device per identity
         const s = decodeSettings(this.kv.get(KEYS.settings), defaultSettings());
         s.inputPreferences.choices[inputKey(id)] = choices;
         delete s.inputPreferences.recovery[inputKey(id)];
@@ -136,7 +136,11 @@ export class KvRepository implements SaveRepository {
     const p = this.pending;
     if (!p) return true;
     try {
-      for (const pr of p.profiles) this.kv.set(KEYS.stats(pr.id), encodeStats(p.stats[pr.id]));
+      for (const pr of p.profiles) {
+        const st = p.stats[pr.id];
+        if (!st) throw new Error(`pending stats missing for ${pr.id}`);
+        this.kv.set(KEYS.stats(pr.id), encodeStats(st));
+      }
       this.kv.set(KEYS.identities, encodeProfiles(p.profiles));
       this.pending = null;
       return true;

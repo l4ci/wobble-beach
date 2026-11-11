@@ -19,12 +19,12 @@ async function fixture(options:Partial<AccountDeletionDeps>={}){
  const deps:AppDeps={store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...options},auth:{store:auth,now:()=>now,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_REQUESTS_PER_IP:'100',AUTH_CONFIRM_PER_IP:'100',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(email,link,purpose){links.push({email,link,purpose});}}}};
  const app=await buildApp(deps);
  let requested=''; // this browser's login-request cookie
- const request=async(email='p@example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(requested?{cookie:requested}:{})},payload:{email}});if(r.headers['set-cookie'])requested=String(r.headers['set-cookie']).split(';')[0];return r;};
+ const request=async(email='p@example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(requested?{cookie:requested}:{})},payload:{email}});if(r.headers['set-cookie'])requested=String(r.headers['set-cookie']).split(';')[0]!;return r;};
  const confirm=async(token:string,cookie?:string,bind=requested)=>app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[bind,cookie].filter(Boolean).join('; ')},payload:{token}});
- const login=async(email='p@example.com')=>{await request(email);const r=await confirm(links.at(-1)!.link.split('=')[1].split('&')[0]);return {cookie:String(r.headers['set-cookie']).split(';')[0],csrf:r.json().csrfToken,accountId:r.json().accountId};};
+ const login=async(email='p@example.com')=>{await request(email);const r=await confirm(links.at(-1)!.link.split('=')[1]!.split('&')[0]!);return {cookie:String(r.headers['set-cookie']).split(';')[0],csrf:r.json().csrfToken,accountId:r.json().accountId};};
  const a=await login();const headers={origin,cookie:a.cookie,'x-csrf-token':a.csrf,authorization:'Bearer device-one'};
  const device=await store.createDevice(hash('device-one'));
- const link=async(h=headers)=>{const r=await app.inject({method:'POST',url:'/account/delete-link',headers:h,payload:{}});return {response:r,token:links.at(-1)!.link.split('=')[1].split('&')[0]};};
+ const link=async(h=headers)=>{const r=await app.inject({method:'POST',url:'/account/delete-link',headers:h,payload:{}});return {response:r,token:links.at(-1)!.link.split('=')[1]!.split('&')[0]};};
  const remove=async(token:string,h=headers)=>app.inject({method:'POST',url:'/account/delete',headers:h,payload:{token,confirm:true}});
  const close=async()=>{await app.close();await rm(dir,{recursive:true,force:true});};
  return {app,deps,store,auth,links,device,headers,path,dir,a,request,confirm,login,link,remove,close,advance:(n:number)=>{now+=n;}};
@@ -36,7 +36,7 @@ describe('223 deletion revokes all cloud copies',()=>{
    expect((await f.app.inject({url:'/account/delete?token='+d.token,headers:f.headers})).statusCode).toBe(404);
    expect((await f.app.inject({method:'POST',url:'/account/delete',headers:f.headers,payload:{token:d.token,confirm:false}})).statusCode).toBe(400);
    expect((await f.auth.accountByEmail('p@example.com'))?.accountId).toBe(f.a.accountId);
-   const deleted=await f.remove(d.token);expect(deleted.statusCode).toBe(204);expect(deleted.headers['set-cookie']).toContain('Max-Age=0');expect(await f.auth.accountByEmail('p@example.com')).toBeNull();
+   const deleted=await f.remove(d.token!);expect(deleted.statusCode).toBe(204);expect(deleted.headers['set-cookie']).toContain('Max-Age=0');expect(await f.auth.accountByEmail('p@example.com')).toBeNull();
   }finally{await f.close();}
  });
  it('purges all linked devices, sessions, recovery snapshots and every unused precreation/login/reauth link',async()=>{
@@ -47,13 +47,13 @@ describe('223 deletion revokes all cloud copies',()=>{
    const second=await f.store.createDevice(hash('device-two'));const h2={...f.headers,authorization:'Bearer device-two'};
    await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:h2,payload:{local:collection(3),accountRevision:1,deviceRevision:0,choice:'account'}});
    const other=await f.store.createDevice(hash('unrelated'));await f.store.upsert(other,collection(9));
-   await f.request();const unused=f.links.at(-1)!.link.split('=')[1].split('&')[0];const extra=await f.link();const d=await f.link();
-   expect((await f.remove(d.token)).statusCode).toBe(204);expect(replayCleanup).toHaveBeenCalledWith(f.a.accountId);
+   await f.request();const unused=f.links.at(-1)!.link.split('=')[1]!.split('&')[0];const extra=await f.link();const d=await f.link();
+   expect((await f.remove(d.token!)).statusCode).toBe(204);expect(replayCleanup).toHaveBeenCalledWith(f.a.accountId);
    for(const authorization of ['Bearer device-one','Bearer device-two'])for(const [method,url,payload]of [['GET','/v3/sync',undefined],['POST','/v3/sync',{docs:collection(4)}],['GET','/v3/account/saves',undefined],['POST','/devices',undefined],['POST','/account/delete',{token:d.token,confirm:true}]] as const){
     const r=await f.app.inject({method,url,headers:{...f.headers,authorization},...(payload?{payload}:{})});expect(r.statusCode).toBe(410);expect(r.json()).toEqual({error:'cloud-deleted'});
    }
-   expect((await f.confirm(unused)).statusCode).toBe(401);expect((await f.confirm(extra.token)).statusCode).toBe(401);
-   expect(await f.auth.accountByEmail('p@example.com')).toBeNull();expect(await f.auth.session(hash(f.a.cookie.split('=')[1]),1000,10000)).toBeNull();
+   expect((await f.confirm(unused!)).statusCode).toBe(401);expect((await f.confirm(extra.token!)).statusCode).toBe(401);
+   expect(await f.auth.accountByEmail('p@example.com')).toBeNull();expect(await f.auth.session(hash(f.a.cookie!.split('=')[1]!),1000,10000)).toBeNull();
    expect((await f.store.since(other,0,500)).docs).toEqual(collection(9));
    const journal=await readDeletionJournal(f.path);expect(journal).toEqual([{accountId:f.a.accountId,deviceHashes:[hash('device-one'),hash('device-two')].sort()}]);expect(JSON.stringify(journal)).not.toContain('example.com');
    // New explicit registration/login gets a new identity and token; old hashes never revive.
@@ -62,30 +62,30 @@ describe('223 deletion revokes all cloud copies',()=>{
  });
  it('rejects wrong/expired/purpose/session grants and CSRF without deleting anything',async()=>{
   const f=await fixture();try{
-   const d=await f.link();expect((await f.confirm(d.token)).statusCode).toBe(401);
+   const d=await f.link();expect((await f.confirm(d.token!)).statusCode).toBe(401);
    for(const url of ['/account/delete-link','/account/delete']){
     expect((await f.app.inject({method:'POST',url,headers:{...f.headers,'x-csrf-token':''},payload:{token:d.token,confirm:true}})).statusCode).toBe(403);
     expect((await f.app.inject({method:'POST',url,headers:{...f.headers,origin:'https://evil.example'},payload:{token:d.token,confirm:true}})).statusCode).toBe(403);
    }
    expect((await f.remove('wrong')).statusCode).toBe(400);
-   const second=await f.login();const h={...f.headers,cookie:second.cookie,'x-csrf-token':second.csrf};expect((await f.remove(d.token,h)).statusCode).toBe(400);
-   const foreign=await f.login('other@example.com');expect((await f.remove(d.token,{...f.headers,cookie:foreign.cookie,'x-csrf-token':foreign.csrf})).statusCode).toBe(400);
-   f.advance(900000);expect((await f.remove(d.token)).statusCode).toBe(400);expect(await f.auth.accountByEmail('p@example.com')).not.toBeNull();
+   const second=await f.login();const h={...f.headers,cookie:second.cookie,'x-csrf-token':second.csrf};expect((await f.remove(d.token!,h)).statusCode).toBe(400);
+   const foreign=await f.login('other@example.com');expect((await f.remove(d.token!,{...f.headers,cookie:foreign.cookie,'x-csrf-token':foreign.csrf})).statusCode).toBe(400);
+   f.advance(900000);expect((await f.remove(d.token!)).statusCode).toBe(400);expect(await f.auth.accountByEmail('p@example.com')).not.toBeNull();
   }finally{await f.close();}
  });
  it('invalidates multiple links issued before account creation, including after journal replay',async()=>{
   const f=await fixture();try{
-   const r1=await f.request('new@example.com');const bind1=String(r1.headers['set-cookie']).split(';')[0];const first=f.links.at(-1)!.link.split('=')[1].split('&')[0];await f.request('new@example.com');const unused=f.links.at(-1)!.link.split('=')[1].split('&')[0];
+   const r1=await f.request('new@example.com');const bind1=String(r1.headers['set-cookie']).split(';')[0];const first=f.links.at(-1)!.link.split('=')[1]!.split('&')[0];await f.request('new@example.com');const unused=f.links.at(-1)!.link.split('=')[1]!.split('&')[0];
    // Each request re-binds the browser; the first link needs its own binding cookie.
-   const login=await f.confirm(first,undefined,bind1);const h={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken};const d=await f.link(h);expect((await f.remove(d.token,h)).statusCode).toBe(204);
-   expect((await f.confirm(unused)).statusCode).toBe(401);expect(await prepareCloud(f.store,f.path)).toBe(true);expect((await f.confirm(unused)).statusCode).toBe(401);
+   const login=await f.confirm(first!,undefined,bind1);const h={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken};const d=await f.link(h);expect((await f.remove(d.token!,h)).statusCode).toBe(204);
+   expect((await f.confirm(unused!)).statusCode).toBe(401);expect(await prepareCloud(f.store,f.path)).toBe(true);expect((await f.confirm(unused!)).statusCode).toBe(401);
   }finally{await f.close();}
  });
  it('fences another live app after fsync/purge failure until startup replay; unrelated guests still work there',async()=>{
   const f=await fixture({beforePurge:async()=>{throw new Error('crash after durable append');}});let replica:Awaited<ReturnType<typeof buildApp>>|undefined;
   try{
    await f.store.upsert(f.device,collection(1));await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});
-   const other=await f.store.createDevice(hash('unrelated'));await f.store.upsert(other,collection(9));const d=await f.link();expect((await f.remove(d.token)).statusCode).toBe(503);
+   const other=await f.store.createDevice(hash('unrelated'));await f.store.upsert(other,collection(9));const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);
    expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(503);
    replica=await buildApp(f.deps);expect((await replica.inject({url:'/v3/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(503);
    expect((await replica.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}})).statusCode).toBe(503);
@@ -95,14 +95,14 @@ describe('223 deletion revokes all cloud copies',()=>{
  });
  it('does not create a missing journal or report success; resumes the authorized fence only after explicit recovery',async()=>{
   const f=await fixture();try{
-   const d=await f.link();await rm(f.path);expect((await f.remove(d.token)).statusCode).toBe(503);await expect(stat(f.path)).rejects.toMatchObject({code:'ENOENT'});expect(await prepareCloud(f.store,f.path)).toBe(false);
+   const d=await f.link();await rm(f.path);expect((await f.remove(d.token!)).statusCode).toBe(503);await expect(stat(f.path)).rejects.toMatchObject({code:'ENOENT'});expect(await prepareCloud(f.store,f.path)).toBe(false);
    await initializeDeletionJournal(f.path);expect(await prepareCloud(f.store,f.path)).toBe(true);expect(await f.auth.accountByEmail('p@example.com')).toBeNull();
   }finally{await f.close();}
  });
  it('replays idempotently after DB commit but before a successful response',async()=>{
   const f=await fixture({afterCommit:async()=>{throw new Error('lost response');}});try{
    await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'}});
-   const d=await f.link();expect((await f.remove(d.token)).statusCode).toBe(503);expect(await f.auth.accountByEmail('p@example.com')).toBeNull();
+   const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);expect(await f.auth.accountByEmail('p@example.com')).toBeNull();
    expect(await prepareCloud(f.store,f.path)).toBe(true);expect(await prepareCloud(f.store,f.path)).toBe(true);expect(await readDeletionJournal(f.path)).toHaveLength(1);await expect(f.store.deviceBySecretHash(hash('device-one'))).rejects.toThrow('cloud-deleted');
   }finally{await f.close();}
  });
@@ -112,7 +112,7 @@ describe('851 lock reasons are logged without personal data',()=>{
   const f=await fixture({beforePurge:async()=>{throw Object.assign(new Error('no space left on device'),{code:'ENOSPC'});}});
   const log=vi.spyOn(console,'error').mockImplementation(()=>undefined);
   try{
-   const d=await f.link();expect((await f.remove(d.token)).statusCode).toBe(503);
+   const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);
    const lines=log.mock.calls.map(c=>c.join(' '));
    expect(lines).toContain('account deletion failed after its fence commit; cloud and accounts stay locked until restart: Error [ENOSPC]: no space left on device');
    const all=lines.join('\n');

@@ -23,8 +23,8 @@ describe('821 idle room-metrics flushes', () => {
     expect(batches).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(2_000);
     expect(batches).toHaveLength(2);
-    expect(batches[1].events).toEqual([]);
-    expect(batches[1].watermark).toBe(START + 30_000);
+    expect(batches[1]!.events).toEqual([]);
+    expect(batches[1]!.watermark).toBe(START + 30_000);
     await vi.advanceTimersByTimeAsync(28_000); // 59 s: next idle write is due at 60 s
     expect(batches).toHaveLength(2);
     await metrics.close();
@@ -39,7 +39,7 @@ describe('821 idle room-metrics flushes', () => {
     metrics.observe('code');
     await vi.advanceTimersByTimeAsync(1_000);
     expect(batches).toHaveLength(2);
-    expect(batches[1].events.map(e => e.kind)).toEqual(['code']);
+    expect(batches[1]!.events.map(e => e.kind)).toEqual(['code']);
     await metrics.close();
   });
 

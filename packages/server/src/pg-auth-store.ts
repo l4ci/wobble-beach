@@ -17,7 +17,7 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
     count(*) FILTER(WHERE created_at >= $2 AND created_at <= $3) AS month,
     count(*) FILTER(WHERE created_at IS NULL) AS unknown FROM accounts a
     WHERE activated AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=a.id)`,[new Date(now-7*DAY_MS),new Date(now-30*DAY_MS),new Date(now)]);
-   const a=r.rows[0];return {total:Number(a.total),new7Days:Number(a.week),new30Days:Number(a.month),unknownCreatedAt:Number(a.unknown)};
+   const a=r.rows[0];if(!a)throw new Error('account stats query returned no row');return {total:Number(a.total),new7Days:Number(a.week),new30Days:Number(a.month),unknownCreatedAt:Number(a.unknown)};
   },
   async accountByEmail(email){const r=await pool.query<{id:string;is_admin:boolean}>('SELECT id,is_admin FROM accounts WHERE email=$1 AND activated',[email]);const a=r.rows[0];return a?{accountId:a.id,isAdmin:a.is_admin,email}:null;},
   async issue(g,now){
@@ -27,7 +27,7 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
     await c.query('DELETE FROM accounts a WHERE NOT activated AND NOT EXISTS(SELECT 1 FROM account_login_grants g WHERE g.account_id=a.id)');
     let a=(await c.query<{id:string;auth_epoch:string}>('SELECT id,auth_epoch FROM accounts WHERE email=$1 FOR UPDATE',[g.email])).rows[0];
     if(a)await assertAccountNotFenced(c,a.id);if(g.accountId&&a?.id!==g.accountId)throw new CloudUnavailableError();
-    if(!a)a=(await c.query<{id:string;auth_epoch:string}>('INSERT INTO accounts(email,activated,created_at) VALUES($1,false,NULL) RETURNING id,auth_epoch',[g.email])).rows[0];
+    if(!a)a=(await c.query<{id:string;auth_epoch:string}>('INSERT INTO accounts(email,activated,created_at) VALUES($1,false,NULL) RETURNING id,auth_epoch',[g.email])).rows[0]!;
     await c.query('INSERT INTO account_login_grants(token_hash,email,account_id,expires_at,auth_epoch,request_hash,code_hash) VALUES($1,$2,$3,$4,$5,$6,$7)',[g.hash,g.email,a.id,g.expiresAt,a.auth_epoch,g.requestHash,g.codeHash??null]);await options.beforeCommit?.('issue');await c.query('COMMIT');
    }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
   },

@@ -25,7 +25,7 @@ describe('save protocol capability boundary', () => {
   expect((await store.since(device,0,500)).docs).toEqual([]);
   const current=await app.inject({method:'POST',url:'/v3/sync',headers:{authorization:'Bearer device'},payload:{docs:[{key:'profile:p',updatedAt:11,body:{id:'p',name:'P',ball:'ball:swirl',ballEquipmentVersion:2,inventory:[]}}]}});
   expect(current.json().accepted).toEqual(['profile:p']);
-  const stored=(await store.since(device,0,500)).docs[0].body as Record<string,unknown>;
+  const stored=(await store.since(device,0,500)).docs[0]!.body as Record<string,unknown>;
   expect(stored.ball).toBe('ball:logo');expect(stored.inventory).not.toContain('ball:swirl');
   await app.close();
  });

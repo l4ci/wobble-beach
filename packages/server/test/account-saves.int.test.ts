@@ -15,7 +15,7 @@ accountSaveContract('postgres',async()=>{await pool.query('TRUNCATE accounts,dev
 describe('223 postgres account revision CAS',()=>{
  it('rejects stale account selection instead of accepting client timestamp replacement',async()=>{
   await pool.query('TRUNCATE accounts,devices CASCADE');const hash=(s:string)=>createHash('sha256').update(s).digest('hex');const store=pgStore(pool);let token='';
-  const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:pgAuthStore(pool),policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1].split('&')[0];}}}});
+  const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:pgAuthStore(pool),policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1]!.split('&')[0]!;}}}});
   await app.inject({method:'POST',url:'/account/login',headers:{origin:'https://wobble-beach.gg'},payload:{email:'p@example.com'}});
   const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin:'https://wobble-beach.gg','x-wobble-confirm':'1'},payload:{token}});
   await store.createDevice(hash('device'));
@@ -31,19 +31,19 @@ describe('223 postgres transaction races',()=>{
   const entered=deferred();const release=deferred();let hold=false;
   const f=await fresh({beforeCommit:async()=>{if(hold){entered.resolve();await release.promise;}}});
   await f.store.upsert(f.device,collection(1));const shown=await f.store.accounts.read(f.proof,f.device);hold=true;
-  const push=f.store.upsert(f.device,[{...collection(2)[0],updatedAt:2}]);await entered.promise;
+  const push=f.store.upsert(f.device,[{...collection(2)[0]!,updatedAt:2}]);await entered.promise;
   let settled=false;const link=f.store.accounts.select(f.proof,f.device,{local:collection(3),accountRevision:0,deviceRevision:shown.device.revision,choice:'local'},limits).finally(()=>{settled=true;});
   const checked=expect(link).rejects.toMatchObject({code:'conflict'});
   await new Promise(r=>setTimeout(r,30));expect(settled).toBe(false);release.resolve();await push;await checked;
   expect((await f.store.accounts.read(f.proof,f.device)).account).toBeNull();expect((await pool.query('SELECT * FROM account_snapshots')).rowCount).toBe(0);
-  expect((await f.store.since(f.device,0,500)).docs[0].body).toEqual({cur:2,best:2});
+  expect((await f.store.since(f.device,0,500)).docs[0]!.body).toEqual({cur:2,best:2});
  });
  it('commits source snapshots and linking atomically before refusing a waiting guest upload',async()=>{
   const entered=deferred();const release=deferred();const f=await fresh({beforeAccountCommit:async operation=>{if(operation==='select'){entered.resolve();await release.promise;}}});
   await f.store.upsert(f.device,collection(1));
   const link=f.store.accounts.select(f.proof,f.device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits);await entered.promise;
   expect((await pool.query('SELECT * FROM account_collections')).rowCount).toBe(0);expect((await pool.query('SELECT * FROM account_snapshots')).rowCount).toBe(0);
-  let settled=false;const push=f.store.upsert(f.device,[{...collection(3)[0],updatedAt:3}]).finally(()=>{settled=true;});const checked=expect(push).rejects.toMatchObject({code:'account-linked'});
+  let settled=false;const push=f.store.upsert(f.device,[{...collection(3)[0]!,updatedAt:3}]).finally(()=>{settled=true;});const checked=expect(push).rejects.toMatchObject({code:'account-linked'});
   await new Promise(r=>setTimeout(r,30));expect(settled).toBe(false);release.resolve();await link;await checked;
   expect((await f.store.accounts.read(f.proof,f.device)).account).toEqual({collection:collection(2),revision:1});expect(await f.store.accounts.snapshots(f.proof,f.device)).toHaveLength(2);
  });

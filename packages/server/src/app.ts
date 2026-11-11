@@ -42,7 +42,7 @@ export interface AppDeps {
 /** The request path as the router reads it: an absolute-form target loses its origin, the path ends at `?` or `#`, and
  * percent escapes are decoded. A malformed escape keeps the raw path (the router answers 400). */
 function decodedPath(url: string): string {
-  const raw = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '').split(/[?#]/)[0];
+  const raw = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '').split(/[?#]/)[0] ?? '';
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
 

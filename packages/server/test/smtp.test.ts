@@ -46,13 +46,13 @@ describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
     const mailer=smtpMailer(config);try{await mailer.verify();await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-token=secret-w2');
       expect(messages).toHaveLength(1);expect(messages[0]).toContain('To: player@example.com');expect(messages[0]).toContain('noreply@example.com');
       // Nodemailer may wrap long quoted-printable lines; decode their soft breaks.
-      expect(messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=')).toContain('https://wobble-beach.gg/#account-token=secret-w2');
+      expect(messages[0]!.replace(/=\r\n/g,'').replace(/=3D/g,'=')).toContain('https://wobble-beach.gg/#account-token=secret-w2');
     }finally{mailer.close();}
   });
   it('puts the sign-in code next to the link in both languages, and never in a deletion mail',async()=>{
     const mailer=smtpMailer(config);try{
       await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-token=secret-w2','login','048213');
-      const login=messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=');
+      const login=messages[0]!.replace(/=\r\n/g,'').replace(/=3D/g,'=');
       expect(login).toContain('/#account-token=secret-w2');expect(login).toContain('048213');expect(login).toContain('Oder gib diesen Code');expect(login).toContain('Or enter this code');
       await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete','048213');
       expect(messages[1]).not.toContain('048213');
@@ -60,9 +60,9 @@ describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
   });
   it('sends purpose-specific deletion confirmation mail without implying that opening the link deletes data',async()=>{
     const mailer=smtpMailer(config);try{await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete');
-      const text=messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=');
+      const text=messages[0]!.replace(/=\r\n/g,'').replace(/=3D/g,'=');
       expect(text).toContain('/#account-delete-token=secret-w2');expect(text).toContain('Opening the link does not delete anything');expect(text).toContain('Local copies remain');
-      const encoded=messages[0].split('Subject: ')[1].split('\r\nMIME-Version:')[0].replace(/\r\n[ \t]+/g,'');
+      const encoded=messages[0]!.split('Subject: ')[1]!.split('\r\nMIME-Version:')[0]!.replace(/\r\n[ \t]+/g,'');
       const subject=encoded.replace(/=\?UTF-8\?([BQ])\?(.+?)\?=/gi,(_all,mode:string,word:string)=>mode.toUpperCase()==='B'?Buffer.from(word,'base64').toString('utf8'):Buffer.from(word.replace(/_/g,' ').replace(/=([0-9A-F]{2})/gi,(_m,hex:string)=>String.fromCharCode(Number.parseInt(hex,16))),'binary').toString('utf8'));
       expect(subject).toContain('Delete account');
     }finally{mailer.close();}
