@@ -70,6 +70,14 @@ describe('onboarding mount', () => {
       d.get('ob-new').fire('click');
       expect(flags()).toEqual({ start: true, profile: false, login: true });
     });
+    it('names the card itself on the start view, where the title is empty', () => {
+      const { d, screen } = mounted();
+      const card = Object.assign(d.get('m-onboard'), { setAttribute: vi.fn(), removeAttribute: vi.fn() });
+      screen.render();
+      expect(card.setAttribute).toHaveBeenLastCalledWith('aria-label', 'Wobble Beach');
+      d.get('ob-new').fire('click');
+      expect(card.removeAttribute).toHaveBeenLastCalledWith('aria-label');
+    });
     it('opens the login view from the login choice', () => {
       const { d, flags } = mounted();
       d.get('ob-login').fire('click');

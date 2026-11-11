@@ -100,7 +100,12 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     title();
   }
   /** The start view carries the logo, so the card title would say the name twice. */
-  function title(): void { if (!el.hidden) $('m-title').textContent = view === 'start' ? '' : 'Wobble Beach'; }
+  function title(): void {
+    if (el.hidden) return;
+    $('m-title').textContent = view === 'start' ? '' : 'Wobble Beach';
+    // The card is a dialog named by the title (#839). With the title empty it needs its own name.
+    if (view === 'start') el.setAttribute('aria-label', 'Wobble Beach'); else el.removeAttribute('aria-label');
+  }
   function resetLogin(): void {
     $('ob-login-form').hidden = false; $('ob-mail').hidden = true;
     $('ob-login-status').textContent = '';
