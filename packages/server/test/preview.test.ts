@@ -132,4 +132,19 @@ describe('GET /preview', () => {
     expect((await get('ABCF')).statusCode).toBe(429);
     expect((await a.inject({ method: 'GET', url: '/preview', remoteAddress: '10.0.0.2' })).statusCode).toBe(200);
   });
+  it('shares the /preview budget inside one IPv6 /64, and keeps IPv4 and other /64s apart', async () => {
+    const a = await start({ t: 0 }, { previewPerMinutePerIp: 2 });
+    const status = async (remoteAddress: string) => (await a.inject({ method: 'GET', url: '/preview', remoteAddress })).statusCode;
+    expect(await status('2001:db8:1:2::1')).toBe(200);
+    expect(await status('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBe(200);
+    expect(await status('2001:db8:1:2::3')).toBe(429);
+    expect(await status('2001:db8:1:3::1')).toBe(200);
+    expect(await status('10.0.0.1')).toBe(200);
+    expect(await status('10.0.0.2')).toBe(200);
+    expect(await status('10.0.0.1')).toBe(200);
+    expect(await status('10.0.0.1')).toBe(429);
+    expect(await status('10.0.0.2')).toBe(200);
+    // IPv4-mapped IPv6 shares the budget of its IPv4 address.
+    expect(await status('::ffff:10.0.0.2')).toBe(429);
+  });
 });

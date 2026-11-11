@@ -1,5 +1,6 @@
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
+import { clientKey } from '../client-ip';
 import { previewCopy } from '../preview-copy';
 import type { Limits } from '../config';
 import type { Rooms } from '../rooms';
@@ -17,8 +18,8 @@ export function previewRoutes(app: FastifyInstance, rooms: Rooms, limits: Limits
   // The schema declares the query but must never reject it: a crawler always gets tags. `room` therefore also admits an
   // array (`?room=a&room=b`), which the handler's `typeof` check sends to the generic page.
   const schema = { querystring: { type: 'object', properties: { room: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] } }, additionalProperties: true } };
-  // Keyed by IP alone, so a crawler cannot be told apart from a guesser; the cap is far above real link-unfurl traffic.
-  const config = { rateLimit: { max: limits.previewPerMinutePerIp, timeWindow: '1 minute', keyGenerator: (req: { ip: string }) => `preview:${req.ip}` } };
+  // Keyed by client address alone (an IPv6 /64 counts as one), so a crawler cannot be told apart from a guesser; the cap is far above real link-unfurl traffic.
+  const config = { rateLimit: { max: limits.previewPerMinutePerIp, timeWindow: '1 minute', keyGenerator: (req: { ip: string }) => `preview:${clientKey(req.ip)}` } };
   app.get('/preview', { schema, config }, async (req, reply) => {
     const query = req.query as { room?: unknown; path?: unknown };
     const raw = query.room;
