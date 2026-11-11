@@ -12,7 +12,7 @@ import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
 import { parseNetMsg, type Cosmetics, type NetMsg, type PauseTerminal, type PauseWire } from '../../../src/net/protocol';
 import { seededRng } from '../../../src/sim/rng';
-import type { InputFrame, Side } from '../../../src/sim/types';
+import type { InputFrame } from '../../../src/sim/types';
 import { fakeLink } from '../net/fake-channel';
 
 const MATCH = 7;

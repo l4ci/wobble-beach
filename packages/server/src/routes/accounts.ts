@@ -34,7 +34,9 @@ export class AuthBudgets {
   take(keys: [string, number, number?][], now: number): boolean {
     for (const q of this.queues.values()) {
       while (q.head < q.keys.length) {
-        const key = q.keys[q.head], b = this.buckets.get(key);
+        const key = q.keys[q.head];
+        if (key === undefined) break;
+        const b = this.buckets.get(key);
         if (b && b.until > now) break;
         this.buckets.delete(key); q.head++;
       }
@@ -62,7 +64,7 @@ function maskedEmail(email: string): string { const at = email.lastIndexOf('@');
 function normalizedEmail(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 254 || /[\s\u0000-\u001f\u007f]/.test(value) || !/^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+@[A-Za-z0-9.-]+$/.test(value)) return null;
   const [local, domain] = value.split('@');
-  if (local.length > 64 || local.startsWith('.') || local.endsWith('.') || local.includes('..')) return null;
+  if (local === undefined || domain === undefined || local.length > 64 || local.startsWith('.') || local.endsWith('.') || local.includes('..')) return null;
   const labels = domain.split('.');
   if (labels.length < 2 || labels.some(label => label.length > 63 || !/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(label))) return null;
   return value.toLowerCase();
@@ -121,7 +123,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   }};
   app.decorate('accountGuard',guard);
   // T2/T3 routes use app.accountGuard.requireSession; successful preHandler checks are cached per request.
-  app.addHook('preHandler',async(req,reply)=>{
+  app.addHook('preHandler',async(req)=>{
     if (!auth || ['GET','HEAD','OPTIONS'].includes(req.method) || [ROUTES.accountConfirm.path,ROUTES.accountLogin.path].some(p=>(req.routeOptions.url??'').startsWith(p))) return;
     if (cookieSecret(req)) await guard.requireSession(req);
   });

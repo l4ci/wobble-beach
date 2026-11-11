@@ -24,7 +24,7 @@ export function pgAdminStore(pool:pg.Pool):AdminStore {
     (SELECT coalesce(sum(octet_length(body)),0) FROM active_collections) AS account_document_bytes,
     (SELECT count(*) FROM active_snapshots) AS snapshots,
     (SELECT coalesce(sum(octet_length(body)),0) FROM active_snapshots) AS snapshot_bytes`,[new Date(now-7*DAY_MS),new Date(now-30*DAY_MS),new Date(now)]);
-   const r=result.rows[0];return {devices:{guests:Number(r.guests),new7Days:Number(r.week),new30Days:Number(r.month)},
+   const r=result.rows[0];if(!r)throw new Error('admin stats query returned no row');return {devices:{guests:Number(r.guests),new7Days:Number(r.week),new30Days:Number(r.month)},
     storage:{databaseBytes:Number(r.database_bytes),documents:Number(r.documents),tombstones:Number(r.tombstones),documentBytes:Number(r.document_bytes),accountDocuments:Number(r.account_documents),accountDocumentBytes:Number(r.account_document_bytes),snapshots:Number(r.snapshots),snapshotBytes:Number(r.snapshot_bytes)}};
   },
  };

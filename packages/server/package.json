@@ -8,7 +8,9 @@
     "typecheck": "tsc --noEmit",
     "build": "esbuild src/main.ts src/journal-init.ts src/account-role.ts src/smtp-check.ts --bundle --platform=node --format=esm --target=node22 --outdir=dist --out-extension:.js=.mjs --external:fastify --external:@fastify/* --external:pg --external:nodemailer",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:int": "vitest run --config vitest.int.config.ts",
+    "test:int:coverage": "vitest run --config vitest.int.config.ts --coverage",
     "start": "tsx src/main.ts",
     "dev": "tsx src/dev.ts",
     "account:role": "tsx src/account-role.ts",
@@ -28,9 +30,10 @@
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
     "@types/ws": "^8.18.1",
+    "@vitest/coverage-v8": "^5.1.0",
     "esbuild": "^0.25.0",
     "tsx": "^4.23.15",
     "typescript": "^5.7.0",
-    "vitest": "^3.0.0"
+    "vitest": "^5.1.0"
   }
 }

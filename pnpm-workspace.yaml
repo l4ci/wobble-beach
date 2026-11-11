@@ -2,3 +2,16 @@ packages:
   - 'packages/*'
 allowBuilds:
   esbuild: true
+# Supply-chain guards. A version must be one day old before pnpm installs it,
+# so a freshly published malicious release is not picked up when the lockfile
+# is updated. Strict makes pnpm fail instead of falling back to a newer one.
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+# Git and tarball URLs are allowed for direct dependencies only.
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+# Fail when a package loses trust evidence (trusted publisher, provenance).
+# undici-types is the type-only package behind @types/node; this pinned
+# version predates its provenance. Drop the exclusion when it moves on.
+trustPolicyExclude:
+  - 'undici-types@6.21.0'

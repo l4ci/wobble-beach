@@ -6,9 +6,14 @@
     "lib": ["ES2022", "DOM"],
     "types": ["node"],
     "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "../shared/index.ts"]
+  "include": ["src", "test", "../shared/index.ts", "vitest.config.ts", "vitest.int.config.ts"]
 }

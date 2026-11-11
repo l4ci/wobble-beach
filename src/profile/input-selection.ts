@@ -36,7 +36,7 @@ export function normalizeInputs(value: unknown): InputDevice[] | null {
 /** First entry of a list in INPUT_ORDER; ignores capabilities. */
 const firstInput = (list: readonly InputDevice[]): InputDevice[] => {
   const normalized = normalizeInputs(list);
-  return normalized ? [normalized[0]] : [];
+  return normalized ? normalized.slice(0, 1) : [];
 };
 /** Pre-v2 'auto' meant every available device (touch alone on phones); migration reduces it to one. */
 export function legacyInputs(value: unknown, c: InputCapabilities): InputDevice[] | null {
@@ -55,7 +55,8 @@ export function preferredInputs(p: InputPreferences, id: string | null, c: Input
 export function effectiveInputs(selection: InputSelection, c: InputCapabilities, denied = false): InputDevice[] {
   const available = availableInputs(c);
   const chosen = firstInput(selection.map(d => d === 'tilt' && denied ? 'touch' : d));
-  return chosen.length && available.includes(chosen[0]) ? chosen : defaultInputs(c);
+  const [pick] = chosen;
+  return pick !== undefined && available.includes(pick) ? chosen : defaultInputs(c);
 }
 /** First saved device the capabilities support, in INPUT_ORDER; the default when none is supported. */
 export function reduceInputs(list: readonly InputDevice[], c: InputCapabilities): InputDevice[] {
@@ -91,7 +92,7 @@ export function decodeInputPreferences(value: unknown): InputPreferences {
     if (!map || typeof map !== 'object' || Array.isArray(map)) continue;
     for (const [key, value] of Object.entries(map)) {
       const selection = normalizeInputs(value);
-      if (selection && (key === 'guest' || key.startsWith('profile:')) && (field === 'choices' || !out.deleted.includes(key))) out[field][key] = out.version === 2 && field === 'choices' ? [selection[0]] : selection;
+      if (selection && (key === 'guest' || key.startsWith('profile:')) && (field === 'choices' || !out.deleted.includes(key))) out[field][key] = out.version === 2 && field === 'choices' ? selection.slice(0, 1) : selection;
     }
   }
   return out;

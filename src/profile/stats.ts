@@ -70,7 +70,7 @@ export function recordAfkSide(st: ProfileStats, side: 0 | 1, r: AfkRecord): void
 
 /** The counters a match shows while it runs: points, touches, smashes, faults, rally, time. No game, outcome or reward. */
 export function addObservedCounters(st: ProfileStats, side: 0 | 1, r: Pick<AfkRecord, 'points' | 'stats' | 'playSeconds'>): void {
-  const other = 1 - side;
+  const other = side === 0 ? 1 : 0;
   st.points += r.points[side]; st.pointsAgainst += r.points[other];
   st.touches += r.stats.touches[side]; st.smashes += r.stats.smashes[side]; st.faults += r.stats.faults[side];
   st.longestRally = Math.max(st.longestRally, r.stats.longest);
@@ -91,14 +91,14 @@ export function recordForfeitSide(st: ProfileStats, side: 0 | 1, winner: 0 | 1):
 
 /** Records one finished game for the profile playing `side`. No save, no achievements check. */
 export function recordProfileSide(st: ProfileStats, side: 0 | 1, r: MatchResult): void {
-  const won = r.winner === side, other = 1 - side;
+  const won = r.winner === side, other = side === 0 ? 1 : 0;
   st.games++;
   if (won) { st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else { st.losses++; st.streak = 0; }
   st.points += r.score[side]; st.pointsAgainst += r.score[other];
   st.touches += r.stats.touches[side]; st.smashes += r.stats.smashes[side]; st.faults += r.stats.faults[side];
   st.longestRally = Math.max(st.longestRally, r.stats.longest);
   st.seconds += Math.round(r.playSeconds);
-  if (r.mode === 'bot' && won) st.botWins[r.level]++;
+  if (r.mode === 'bot' && won) st.botWins[r.level] = (st.botWins[r.level] ?? 0) + 1;
   st.maxSmashGame = Math.max(st.maxSmashGame, r.stats.smashes[side]);
   st.secret = st.secret || {};
   if (r.hour < 5) st.secret.owl = 1;

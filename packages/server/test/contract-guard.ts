@@ -1,5 +1,4 @@
-import { describe, expect, it } from 'vitest';
-import { getCurrentSuite } from 'vitest/suite';
+import { describe, expect, it, TestRunner } from 'vitest';
 
 /**
  * Registers a shared contract as a describe block and adds a case that fails when the contract
@@ -9,7 +8,7 @@ import { getCurrentSuite } from 'vitest/suite';
 export function contractSuite(title: string, body: () => void): void {
   describe(title, () => {
     body();
-    const registered = getCurrentSuite().tasks.length;
+    const registered = TestRunner.getCurrentSuite().tasks.length;
     it('registers contract cases', () => { expect(registered).toBeGreaterThan(0); });
   });
 }

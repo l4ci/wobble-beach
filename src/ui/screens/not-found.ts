@@ -2,7 +2,6 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { $, replay } from '../dom';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
-import { t } from '../../i18n';
 import { ballHtml, bindLogoSpin } from '../components/logo';
 import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';

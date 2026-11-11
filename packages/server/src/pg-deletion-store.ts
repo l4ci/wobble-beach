@@ -28,12 +28,12 @@ export function pgDeletions(pool:pg.Pool):AccountDeletionStore {
    try{
     await client.query('BEGIN');
     const a=await client.query<{email:string;auth_epoch:string}>('SELECT email,auth_epoch FROM accounts WHERE id=$1 FOR UPDATE',[proof.accountId]);
-    if(!a.rowCount)throw new AccountSaveError('unauthorized');await assertAccountNotFenced(client,proof.accountId);
+    const account_=a.rows[0];if(!account_)throw new AccountSaveError('unauthorized');await assertAccountNotFenced(client,proof.accountId);
     const devices=await client.query<{secret_hash:string}>('SELECT secret_hash FROM devices WHERE account_id=$1 ORDER BY id FOR UPDATE',[proof.accountId]);
     const at=proof.now();
     const s=await client.query('SELECT token_hash FROM account_sessions WHERE token_hash=$1 AND account_id=$2 AND idle_at>$3 AND absolute_at>$3 FOR UPDATE',[proof.sessionHash,proof.accountId,at]);
     if(!s.rowCount)throw new AccountSaveError('unauthorized');
-    const grant=await client.query('SELECT token_hash FROM account_deletion_grants WHERE token_hash=$1 AND account_id=$2 AND session_hash=$3 AND auth_epoch=$4 AND expires_at>$5 FOR UPDATE',[grantHash,proof.accountId,proof.sessionHash,a.rows[0].auth_epoch,at]);
+    const grant=await client.query('SELECT token_hash FROM account_deletion_grants WHERE token_hash=$1 AND account_id=$2 AND session_hash=$3 AND auth_epoch=$4 AND expires_at>$5 FOR UPDATE',[grantHash,proof.accountId,proof.sessionHash,account_.auth_epoch,at]);
     if(!grant.rowCount)throw new AccountSaveError('invalid-choice');
     const intent:DeletionIntent={accountId:proof.accountId,deviceHashes:devices.rows.map(d=>d.secret_hash).sort()};
     await client.query('INSERT INTO pending_account_deletions(account_id,device_hashes) VALUES($1,$2)',[intent.accountId,intent.deviceHashes]);

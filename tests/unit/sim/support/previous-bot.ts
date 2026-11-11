@@ -9,8 +9,6 @@ import type { BotPlan, Control, MatchConfig, MatchState, Side } from '../../../.
 const PLAN_OFF: Record<BotPlan, number> = { flat: 22, lob: 9, wall: 36 };
 
 
-// Rubber-Banding: Bot wird bei Rückstand etwas besser, bei Vorsprung etwas schlechter
-function rubber(m: MatchState, idx: Side): number { const d = m.score[idx] - m.score[opp(idx)]; return Math.max(0.5, Math.min(1.8, 1 + 0.12 * d)); }
 
 export function previousBotControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): Control {
   const d = difficultyOf(cfg), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR;

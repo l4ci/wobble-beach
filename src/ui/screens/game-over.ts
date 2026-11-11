@@ -1,5 +1,5 @@
 import type { GameMode } from '../../config/rules';
-import type { SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 import { getLang, t } from '../../i18n';

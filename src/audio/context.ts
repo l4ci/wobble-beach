@@ -24,7 +24,7 @@ export function beep(freq: number, dur = 0.06, type: OscillatorType = 'square', 
   if (audio.muted) return;
   try {
     actx = actx || newAudioContext();
-    if (actx.state === 'suspended') actx.resume();
+    if (actx.state === 'suspended') void actx.resume().catch(() => {});
     const o = actx.createOscillator(), g = actx.createGain();
     o.type = type; o.frequency.value = freq;
     g.gain.setValueAtTime(vol, actx.currentTime);
@@ -36,7 +36,7 @@ export function beep(freq: number, dur = 0.06, type: OscillatorType = 'square', 
 
 export function audioCtx(): AudioContext | null {
   if (audio.muted) return null;
-  try { actx = actx || newAudioContext(); if (actx.state === 'suspended') actx.resume(); return actx; } catch (e) { return null; }
+  try { actx = actx || newAudioContext(); if (actx.state === 'suspended') void actx.resume().catch(() => {}); return actx; } catch (e) { return null; }
 }
 let noiseBuf: AudioBuffer | null = null;
 export function noiseBurst(ac: AudioContext, t0: number, dur: number, freq: number, q: number, vol: number): void {

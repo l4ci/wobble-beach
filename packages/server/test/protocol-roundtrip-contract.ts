@@ -34,7 +34,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       const headers = { origin: 'https://wobble-beach.gg', ...(cookie ? { cookie } : {}), ...init.headers as Record<string, string> };
       const res = await app.inject({ method: init.method as HTTPMethods ?? 'GET', url, headers, payload: init.body as string });
       const set = res.headers['set-cookie'];
-      if (set) cookie = String(set).split(';')[0];
+      if (set) cookie = String(set).split(';')[0]!;
       return new Response(res.statusCode === 204 ? null : res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } });
     }) as unknown as typeof fetch;
   };
@@ -46,7 +46,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
     const links: string[] = [], { store, authStore } = await backend();
     const policy = loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '50', AUTH_REQUESTS_PER_IP: '100', AUTH_CONFIRM_PER_IP: '100', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' });
     const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('base64url'), deletion: { journalPath },
-      auth: { store: authStore, policy, now: Date.now, mailer: { async sendLogin(_email, link) { links.push(decodeURIComponent(link.split('=')[1].split('&')[0])); } } } });
+      auth: { store: authStore, policy, now: Date.now, mailer: { async sendLogin(_email, link) { links.push(decodeURIComponent(link.split('=')[1]!.split('&')[0]!)); } } } });
     apps.push(app);
     const f = via(app);
     const account = (extra: Partial<Parameters<typeof createAccountService>[0]> = {}) => createAccountService({ origin: '', fetch: f, deviceToken: () => 'device-secret', changed() {}, ...extra });
@@ -145,7 +145,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       const written = await call(ROUTES.accountSavesWrite, { collection: second, revision: selected.revision });
       const { snapshots } = await call(ROUTES.accountSavesSnapshots);
       expect(snapshots.length).toBeGreaterThan(0);
-      await call(ROUTES.accountSavesRestore, { snapshotId: snapshots[0].id, revision: written.revision, local: second });
+      await call(ROUTES.accountSavesRestore, { snapshotId: snapshots[0]!.id, revision: written.revision, local: second });
     });
     it('ice servers', async () => {
       const app = await buildApp({ store: (await backend()).store, hashSecret: hash, newSecret: () => 'x', turn: { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(40) } });
@@ -154,7 +154,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       const servers = await fetchIceServers({ fetch: via(app), origin: '' }, fallback);
       expect(servers).toHaveLength(2); // the server's list, not the fallback
       expect(servers[1]).toMatchObject({ urls: ['turn:relay.example:3478?transport=udp'] });
-      expect(servers[1].credential).toBeTruthy();
+      expect(servers[1]!.credential).toBeTruthy();
     });
     it('account replays and shares', async () => {
       const s = await accountServer();

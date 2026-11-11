@@ -16,7 +16,7 @@ describe('846 pool hardening against a real Postgres', () => {
   it('a backend killed under a checked-out client fails only that request and the process keeps running', async () => {
     const client = await pool.connect();
     const { rows } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
-    await pool.query('SELECT pg_terminate_backend($1)', [rows[0].pid]);
+    await pool.query('SELECT pg_terminate_backend($1)', [rows[0]!.pid]);
     await new Promise(r => setTimeout(r, 200)); // the error arrives while the client is checked out and idle
     await expect(client.query('SELECT 1')).rejects.toThrow();
     client.release(true);

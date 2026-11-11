@@ -65,7 +65,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
         (SELECT id FROM devices WHERE secret_hash=$1) AS id,
         EXISTS(SELECT 1 FROM revoked_device_tokens WHERE token_hash=$1) AS revoked,
         EXISTS(SELECT 1 FROM pending_account_deletions p JOIN devices d ON d.account_id=p.account_id WHERE d.secret_hash=$1) AS pending`,[hash]);
-      const row=r.rows[0];if(row.revoked)throw new CloudDeletedError();if(row.pending)throw new CloudUnavailableError();return row.id;
+      const row=r.rows[0];if(!row)throw new Error('device lookup returned no row');if(row.revoked)throw new CloudDeletedError();if(row.pending)throw new CloudUnavailableError();return row.id;
     },
 
     /**

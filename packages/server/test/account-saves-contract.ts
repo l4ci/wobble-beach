@@ -22,9 +22,9 @@ export async function accountHarness(store:DocStore,auth:AuthStore) {
 export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnType<typeof accountHarness>>>):void {
  contractSuite(`223 ${name} atomic account save contract`,()=>{
   it('shows all candidates without linking, preserves every distinct source before explicit local adoption',async()=>{
-   const {store,proof,device}=await make();await store.upsert(device,[{...collection(1)[0],updatedAt:50}]);
+   const {store,proof,device}=await make();await store.upsert(device,[{...collection(1)[0]!,updatedAt:50}]);
    expect(await store.accounts.read(proof,device)).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false}});
-   expect((await store.since(device,0,500)).docs[0].updatedAt).toBe(50);
+   expect((await store.since(device,0,500)).docs[0]!.updatedAt).toBe(50);
    expect(await store.accounts.select(proof,device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits)).toEqual({collection:collection(2),revision:1});
    const saved=await store.accounts.snapshots(proof,device);expect(saved.map(s=>s.collection)).toEqual(expect.arrayContaining([collection(1),collection(2)]));expect(saved).toHaveLength(2);
    expect((await store.accounts.read(proof,device)).device).toEqual({collection:collection(1),revision:1,linked:true});
@@ -128,7 +128,7 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
   });
   it('uses projected normalized whole collections including tombstones and rejects duplicate keys',()=>{
    const value=normalizeCollection([{key:'stats:p',body:{games:3},updatedAt:999},{key:'profile:p',body:{id:'p',name:'Player',device:'tilt',settings:{secret:true}},updatedAt:1},{key:'streak:1',body:null,updatedAt:10}]);
-   expect(value?.map(d=>d.key)).toEqual(['profile:p','stats:p','streak:1']);expect(value?.every(d=>d.updatedAt===0)).toBe(true);expect(value?.[0].body).not.toHaveProperty('device');expect(value?.[0].body).not.toHaveProperty('settings');
+   expect(value?.map(d=>d.key)).toEqual(['profile:p','stats:p','streak:1']);expect(value?.every(d=>d.updatedAt===0)).toBe(true);expect(value?.[0]!.body).not.toHaveProperty('device');expect(value?.[0]!.body).not.toHaveProperty('settings');
    expect(normalizeCollection([...collection(1),...collection(2)])).toBeNull();expect(normalizeCollection([{key:'settings',body:{},updatedAt:0}])).toBeNull();
   });
  });

@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '../../../src/config/types';
-import { COLORS } from '../../../src/data/colors';
 import { createAppState } from '../../../src/game/state';
-import { applyColors, newGame, twoHumans } from '../../../src/game/session';
-import { applySettings, collectSettings } from '../../../src/game/settings-store';
+import { twoHumans } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
-import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { configureChips } from '../../../src/ui/components/chips';
 import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';

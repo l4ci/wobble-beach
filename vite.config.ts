@@ -99,6 +99,16 @@ export default defineConfig({
   test: {
     include: ['tests/unit/**/*.test.ts'],
     environment: 'node',
+    // pnpm test:coverage: per-directory report, no global gate. Storage has a floor a few
+    // points under the measured baseline (lines 97.4, branches 92.3, statements 93.8, functions 95.3).
+    coverage: {
+      provider: 'v8',
+      include: ['src/storage/**/*.ts', 'src/net/**/*.ts', 'src/sim/**/*.ts', 'src/profile/**/*.ts'],
+      reporter: ['text', 'json-summary'],
+      thresholds: {
+        'src/storage/**': { lines: 95, branches: 90, statements: 91, functions: 93 },
+      },
+    },
     setupFiles: ['tests/unit/setup-i18n.ts'],
   },
 });

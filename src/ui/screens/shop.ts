@@ -1,6 +1,6 @@
 import { ballById } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
-import type { SessionView, UiActions, UiContext } from '../context';
+import type { SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, esc, replay } from '../dom';
 import { buyStatus, shopItems, type BuyStatus } from '../../profile/shop';

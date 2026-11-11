@@ -1,5 +1,5 @@
 import { ballById, DEFAULT_BALL, type BallItem } from './balls';
-import { COLOR_NAMES, COLOR_PRICES, FREE_COLORS, HAIR_TINTS, PALETTES, type ColorName } from './colors';
+import { COLOR_NAMES, COLOR_PRICES, DEFAULT_COLOR, FREE_COLORS, HAIR_TINTS, PALETTES, type ColorName } from './colors';
 import type { SkinRef } from '../config/types';
 import { defaultSkinRef } from '../config/skin';
 
@@ -41,8 +41,9 @@ const LIP_TINTS: Readonly<Record<string, Tint>> = {
 const HAIR_VARIANTS = Object.keys(HAIR_TINTS);
 
 const tintOf = (variant: string, own?: Readonly<Record<string, Tint>>): Tint => {
-  if (own?.[variant]) return own[variant];
-  const p = PALETTES[VARIANT_COLORS[variant]];
+  const ownTint = own?.[variant];
+  if (ownTint) return ownTint;
+  const p = PALETTES[VARIANT_COLORS[variant] ?? DEFAULT_COLOR];
   return { fill: p.base, edge: p.line };
 };
 

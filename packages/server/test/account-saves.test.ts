@@ -10,7 +10,7 @@ import { collection } from './account-saves-contract';
 const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(accountLimits:Partial<AccountSaveLimits>={}) {
- const store=memoryStore();let token='';const auth=memoryAuthStore();const app=await buildApp({store,accountLimits:{...DEFAULT_ACCOUNT_SAVE_LIMITS,...accountLimits},hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:auth,policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1].split('&')[0];}}}});
+ const store=memoryStore();let token='';const auth=memoryAuthStore();const app=await buildApp({store,accountLimits:{...DEFAULT_ACCOUNT_SAVE_LIMITS,...accountLimits},hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:auth,policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1]!.split('&')[0]!;}}}});
  const requested=await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}});
  const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:String(requested.headers['set-cookie']).split(';')[0]},payload:{token}});
  const device=await store.createDevice(hash('device'));
@@ -45,7 +45,7 @@ describe('223 account save routes',()=>{
   const f=await fixture();
   expect((await f.app.inject({url:'/v3/account/saves',headers:{authorization:'Bearer device'}})).statusCode).toBe(401);
   expect((await f.app.inject({url:'/v3/account/saves',headers:{cookie:f.headers.cookie}})).statusCode).toBe(401);
-  await f.store.upsert(f.device,[{...collection(1)[0],updatedAt:123}]);
+  await f.store.upsert(f.device,[{...collection(1)[0]!,updatedAt:123}]);
   const before=await f.app.inject({url:'/v3/account/saves',headers:f.headers});expect(before.json()).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false}});
   const selected=await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});expect(selected.statusCode).toBe(200);expect(selected.json()).toEqual({collection:collection(2),revision:1});
   for(const method of ['GET','POST'] as const){const result=await f.app.inject({method,url:'/v3/sync',headers:{authorization:'Bearer device'},...(method==='POST'?{payload:{docs:collection(3)}}:{})});expect(result.statusCode).toBe(409);expect(result.json()).toEqual({error:'account-linked'});}
@@ -65,7 +65,7 @@ describe('223 account save routes',()=>{
  });
  it('normalizes projected identities, whole statistics and tombstones; rejects duplicates without partial writes',async()=>{
   const f=await fixture();const local=[{key:'stats:p',body:{games:4},updatedAt:999},{key:'profile:p',body:{id:'p',name:'Player',ball:'ball:logo',ballEquipmentVersion:2,device:'tilt',settings:{private:true}},updatedAt:2},{key:'streak:1',body:null,updatedAt:10}];
-  const invalid=await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:[...local,local[0]],accountRevision:0,deviceRevision:0,choice:'local'}});expect(invalid.statusCode).toBe(400);expect((await f.store.accounts.read({accountId:f.accountId,sessionHash:hash(f.headers.cookie.split('=')[1]),now:Date.now},f.device)).account).toBeNull();
+  const invalid=await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:[...local,local[0]],accountRevision:0,deviceRevision:0,choice:'local'}});expect(invalid.statusCode).toBe(400);expect((await f.store.accounts.read({accountId:f.accountId,sessionHash:hash(f.headers.cookie!.split('=')[1]!),now:Date.now},f.device)).account).toBeNull();
   const chosen=await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local,accountRevision:0,deviceRevision:0,choice:'local'}});expect(chosen.statusCode).toBe(200);expect(chosen.json().collection).toEqual(normalizeCollection(local));
   const archives=(await f.app.inject({url:'/v3/account/saves/snapshots',headers:f.headers})).json().snapshots;expect(JSON.stringify(archives)).not.toContain('tilt');expect(JSON.stringify(archives)).not.toContain('private');await f.app.close();
  });

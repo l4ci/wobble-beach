@@ -21,6 +21,7 @@ export function recordingCanvas(name = 'canvas') {
           const recordingName = `gradient-${gradientCount++}`;
           return { recordingName, addColorStop: (...stops: unknown[]) => calls.push([`${recordingName}.addColorStop`, ...stops]) };
         }
+        return undefined;
       };
     },
     set(_target, op: string, value: unknown) {

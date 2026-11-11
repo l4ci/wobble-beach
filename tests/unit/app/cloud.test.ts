@@ -299,7 +299,7 @@ describe('223 account handover guest boundary', () => {
     await cloud.start();
     const pause = (cloud as typeof cloud & { pause?: () => void }).pause;
     expect(typeof pause).toBe('function');
-    pause!();
+    await pause!();
     const count = server.log.length;
     await cloud.repo.saveStreak(1, { cur: 4, best: 5 });
     await runTimers(d.timers);

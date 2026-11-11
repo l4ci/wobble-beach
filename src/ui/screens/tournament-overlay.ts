@@ -1,4 +1,4 @@
-import type { DevicePorts, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { DevicePorts, SessionQuery, SessionView, UiActions } from '../context';
 import type { HiddenHost, ScreenDef, ScreenRouter } from '../router';
 import type { Match } from '../../tournament/model';
 import { isEliminated, nextMatch as upcomingMatch, podium, relabel, roundName } from '../../tournament/bracket';

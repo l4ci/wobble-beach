@@ -175,7 +175,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     expect(profiles.map(q => q.id)).toContain(p.id);
     expect(activeId).toBe(p.id);
     S.setsMode = 3;
-    saveSettings();
+    await saveSettings();
     const reloaded = await repo.loadSettings(defaultSettings());
     expect(reloaded).toEqual(collectSettings());
     expect(reloaded!.setsMode).toBe(3);
@@ -527,7 +527,7 @@ describe('profile write protocol (save count and order via the service interface
       { name: 'Ida', color: 'Blau', device: 'wasd', profileId: a.id, stats: newPlayerStats() },
       { name: 'Jan', color: 'Pink', device: 'wasd', profileId: b.id, stats: newPlayerStats() });
     startRun(tour, seededRng(3));
-    const m = nextMatch(tour)!.m;
+    expect(nextMatch(tour)).not.toBeNull(); // makes the first match current (tour.cur)
     S.match.score = [15, 4]; S.match.sets = [1, 0];
     const saveS = vi.spyOn(repo, 'saveStats');
     tourRecord(0, ST);

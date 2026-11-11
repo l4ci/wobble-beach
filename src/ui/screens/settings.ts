@@ -3,7 +3,7 @@ import { deviceSelectionChips, inputSelectionChips } from '../components/input-s
 import { deviceOptions } from '../components/device-options';
 import { canAssignInput } from '../../profile/player-slots';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
-import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { SettingsReturnTarget } from '../settings-return';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { gameSounds } from '../../audio/game-sounds';

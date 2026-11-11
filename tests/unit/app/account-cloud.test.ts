@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAccountCloud } from '../../../src/app/account-cloud';
-import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { client, collection, json, server } from './support/account-server';
-import type { AccountCollection } from '../../../packages/shared/src/protocol';
 import { KEYS } from '../../../src/storage/keys';
 import { newProfileStats } from '../../../src/profile/model';
-import type { KeyValueStore } from '../../../src/storage/kv-repository';
 
 const identity = { accountId: 'a', csrfToken: 'csrf' };
 async function linked(s: ReturnType<typeof server>) { const c = await client(s); await c.cloud.connect(identity); await c.cloud.select('local'); c.reboot(); await c.cloud.connect(identity); return c; }

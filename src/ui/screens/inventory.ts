@@ -1,6 +1,6 @@
 import { BALL_ITEMS, ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
-import type { ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { ITEMS, itemById, cosmeticById, colorItemId, colorOfItem, type ItemSlot, type Tint } from '../../data/items';
 import { COLORS, COLOR_NAMES, FREE_COLORS, HAIR_BASE, colorLabel, paletteFor, type ColorName } from '../../data/colors';

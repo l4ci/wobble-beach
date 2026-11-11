@@ -1,4 +1,4 @@
-import type { MatchOverview, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { MatchOverview, SessionQuery, SessionView, UiActions } from '../context';
 import type { GameMode } from '../../config/rules';
 import type { ScreenDef } from '../router';
 import { $, esc } from '../dom';

@@ -29,7 +29,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
     });
 
     test('wardrobe is a play-style text link below PLAY, clear of the dock @desktop @mobile', async ({ page }) => {
-      const link = page.locator('#m-wardrobe'), play = page.locator('#m-playbig');
+      const link = page.locator('#m-wardrobe');
       await expect(link).toBeVisible();
       await expect(page.locator('#m-step1 .sub #m-wardrobe')).toHaveCount(0);   // no longer a chip in a quick-mode row
       const [l, p, d, c] = await Promise.all(['#m-wardrobe', '#m-playbig', '#m-step1 .dock', '#m-credits1'].map(s => page.locator(s).boundingBox()));

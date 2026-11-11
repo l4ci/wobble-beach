@@ -3,7 +3,7 @@ import { OVER_GRACE_MS, PEER_CLOCK_SLACK_MS, RECONNECT_MS, SCORELESS_ABANDON_MS 
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
-import { AFK_WIRE_VERSION, isAfkSettle, isPauseWire, type AfkEvidence, type AfkSettleWire, type Cosmetics, type NetMsg, type PauseReason, type PauseWire } from '../net/protocol';
+import { AFK_WIRE_VERSION, isAfkSettle, isPauseWire, type AfkEvidence, type AfkSettleWire, type Cosmetics, type NetMsg, type PauseReason } from '../net/protocol';
 import { createRunner } from '../net/runner';
 import { switchChannel } from '../net/switch-channel';
 import { checksumMatch } from '../sim/checksum';

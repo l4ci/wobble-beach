@@ -1,4 +1,3 @@
-import type { UiContext } from '../context';
 import type { AccountSaveCandidateSummary, AccountSaveView, AccountUi, AccountView } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
 import { $, esc } from '../dom';

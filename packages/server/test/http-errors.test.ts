@@ -40,7 +40,7 @@ describe('errorReply', () => {
     expect(res.statusCode).toBe(500);
     expect(res.json()).toEqual({ error: 'internal' });
     expect(res.body).not.toMatch(/22021|invalid byte/);
-    expect(String(log.mock.calls[0][0])).toMatch(/22021.*invalid byte sequence|invalid byte sequence.*22021/);
+    expect(String(log.mock.calls[0]![0])).toMatch(/22021.*invalid byte sequence|invalid byte sequence.*22021/);
     log.mockRestore();
   });
   const expected: Record<Surface, Record<Code, [number, string]>> = {

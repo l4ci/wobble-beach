@@ -1,4 +1,4 @@
-import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import { COLORS } from '../../data/colors';
