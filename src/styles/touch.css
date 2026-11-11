@@ -7,10 +7,10 @@
   /* Maße der Touch-Grafiken: echte Steuerung und Starthinweis lesen dieselben Werte. */
   :root{--stick-w:170px;--stick-h:84px;--stick-pill:42px;--stick-round:212px;--knob-size:64px;--jump-size:90px}
   /* Schwebende Steuerung: erscheint dort, wo man tippt */
-  .stickbox{position:fixed;left:0;top:0;width:var(--stick-w);height:var(--stick-h);margin:calc(var(--stick-pill) * -1) 0 0 calc(var(--stick-w) / -2);border-radius:var(--stick-pill);background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
+  .stickbox{position:fixed;left:0;top:0;width:var(--stick-w);height:var(--stick-h);margin:calc(var(--stick-pill) * -1) 0 0 calc(var(--stick-w) / -2);border-radius:var(--stick-pill);background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.35);pointer-events:none;z-index:6;display:none}
   .stickbox.active,.stickbox.idle{display:block}
   /* Sprungknopf (#344): rein visuell, nur im festen Modus ohne Auto-Ausblenden; Tippen gilt weiter der rechten Feldhälfte */
-  .jumpbtn{position:fixed;right:var(--touch-right);bottom:var(--touch-bottom);width:var(--jump-size);height:var(--jump-size);border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
+  .jumpbtn{position:fixed;right:var(--touch-right);bottom:var(--touch-bottom);width:var(--jump-size);height:var(--jump-size);border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.35);pointer-events:none;z-index:6;display:none}
   .jumpbtn.idle{display:block}
   .jumpbtn.pressed{background:rgba(255,255,255,.45);transform:scale(.96)}
   /* Fester Modus (#344): Anker unten links statt Touchpunkt; inline left/top werden nicht gesetzt */

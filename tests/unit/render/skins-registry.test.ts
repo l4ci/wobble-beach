@@ -65,3 +65,30 @@ describe('resolveSkin mit Item-IDs', () => {
     expect(resolveSkin({ id: 'bumps', parts: ['cap'] }).parts[0].tint).toBeUndefined();
   });
 });
+
+describe('resolveSkin Zwischenspeicher', () => {
+  it('liefert für denselben Verweis dasselbe Skin-Objekt', () => {
+    const ref = { id: 'bumps', parts: ['cap:rot'] };
+    expect(resolveSkin(ref)).toBe(resolveSkin(ref));
+  });
+  it('ein neu zugewiesener Verweis zeigt den neuen Skin', () => {
+    const a = resolveSkin({ id: 'bumps', parts: ['cap:rot'] });
+    const b = resolveSkin({ id: 'plain', parts: [] });
+    expect(a.headShape.id).toBe('bumps');
+    expect(b.headShape.id).toBe('plain');
+  });
+  it('rechnet neu, wenn ein Verweis an Ort und Stelle geändert wird', () => {
+    const ref = { id: 'bumps', parts: ['cap'] };
+    const before = resolveSkin(ref);
+    ref.parts.push('cap:rot');
+    const after = resolveSkin(ref);
+    expect(after).not.toBe(before);
+    ref.id = 'plain';
+    expect(resolveSkin(ref).headShape.id).toBe('plain');
+  });
+  it('verändert den Verweis nicht', () => {
+    const ref = Object.freeze({ id: 'bumps', parts: Object.freeze(['cap:rot']) as unknown as string[] });
+    expect(() => resolveSkin(ref)).not.toThrow();
+    expect(ref.parts).toEqual(['cap:rot']);
+  });
+});

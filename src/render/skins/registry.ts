@@ -84,11 +84,18 @@ const ITEM_EYES: Record<string, EyeStyle> = Object.fromEntries(
 /** Augen-Item → Augenbeschreibung; kein Overlay-Teil. */
 export function eyesForItem(id: string): EyeStyle | undefined { return ITEM_EYES[id]; }
 
-/** Gespeicherte Auswahl (Item-IDs) → zeichenbarer Skin. Gültigkeit entscheidet `normSkinRef` (Katalog); jedes Katalog-Item hat eine Zeichnung (items.test.ts). */
+const RESOLVED = new WeakMap<SkinRef, { id: string; parts: readonly string[]; skin: Skin }>();
+
+/** Gespeicherte Auswahl (Item-IDs) → zeichenbarer Skin. Gültigkeit entscheidet `normSkinRef` (Katalog); jedes Katalog-Item hat eine Zeichnung (items.test.ts).
+ *  Je `SkinRef`-Objekt gemerkt: derselbe Verweis liefert dasselbe Skin-Objekt (nicht verändern). Wird ein Verweis an Ort und Stelle geändert, rechnet der Aufruf neu. */
 export function resolveSkin(ref: SkinRef): Skin {
+  const hit = RESOLVED.get(ref);
+  if (hit && hit.id === ref.id && hit.parts.length === ref.parts.length && hit.parts.every((p, i) => p === ref.parts[i])) return hit.skin;
   const { id, parts } = normSkinRef(ref);
   const headShape = HEAD_SHAPES[id];
   const eyes = parts.find(p => ITEM_EYES[p]);
-  return { id: headShape.id, headShape, parts: parts.filter(p => !ITEM_EYES[p]).map(p => ITEM_PARTS[p]),
+  const skin: Skin = { id: headShape.id, headShape, parts: parts.filter(p => !ITEM_EYES[p]).map(p => ITEM_PARTS[p]),
     ...(eyes ? { eyes: ITEM_EYES[eyes] } : {}) };
+  RESOLVED.set(ref, { id: ref.id, parts: [...ref.parts], skin });
+  return skin;
 }

@@ -113,6 +113,27 @@ describe('semantic match status', () => {
     expect(canvas.getAttribute('aria-label')).toBe('Beachvolleyball-Match');
   });
 
+  it('skips the work while nothing changed and refreshes on each input change', () => {
+    const status = mount();
+    const { description } = regions();
+    description.textContent = 'sentinel';
+    status.render();
+    expect(description.textContent).toBe('sentinel');
+    setLang('de'); status.render();
+    expect(description.textContent).not.toBe('sentinel');
+    const german = description.textContent;
+    description.textContent = 'sentinel';
+    view = { ...view, names: ['Alex', 'Beatrice'] }; status.render();
+    expect(description.textContent).toContain('Alex');
+    expect(description.textContent).not.toBe(german);
+    description.textContent = 'sentinel';
+    view = { ...view, setScores: [[11, 5]] }; status.render();
+    expect(description.textContent).not.toBe('sentinel');
+    description.textContent = 'sentinel';
+    view = { ...view, active: false }; status.render();
+    expect(description.textContent).toBe('');
+  });
+
   it('announces each point once with the new score and the server, and never on mount (#837)', () => {
     const status = mount();
     const { live } = regions();

@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 
 export interface MatchStatusView {
   identity: number;
@@ -42,8 +42,17 @@ export function mountMatchStatus(canvas: HTMLCanvasElement, read: () => MatchSta
     if (element.textContent !== value) element.textContent = value;
   };
 
+  // Everything the text depends on; an unchanged key means the previous render already wrote the same text.
+  let lastKey = '';
+  const keyOf = (view: MatchStatusView): string => JSON.stringify([
+    getLang(), view.identity, view.active, view.maxSets, view.server, view.over, view.score, view.sets, view.names, view.setScores,
+  ]);
+
   function render(): void {
     const view = read();
+    const key = keyOf(view);
+    if (key === lastKey) return;
+    lastKey = key;
     const label = t('matchStatus.canvas');
     if (canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label);
     const previousScore = lastScore, previousSets = lastSets;

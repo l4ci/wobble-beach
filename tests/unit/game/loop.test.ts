@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { advanceClock, startLoop } from '../../../src/game/loop';
 
 /** Runs `advanceClock` over display timestamps; returns ticks per frame and alpha per frame. */
@@ -55,5 +55,37 @@ it('startLoop hands draw the alpha, or exactly 1 when interpolate() is false (fr
   };
   expect(run(true)).toBeCloseTo(0.5, 5);
   expect(run(false)).toBe(1);
+});
+/** Runs the loop for `seconds` at a display rate (with optional jitter in ms) and reports draws and ticks. */
+function simulate(hz: number, seconds: number, opts: { cap: boolean; interpolate?: boolean; jitter?: (i: number) => number }): { draws: number; ticks: number } {
+  const frames: ((t: number) => void)[] = [];
+  vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => { frames.push(cb); return 1; });
+  vi.spyOn(performance, 'now').mockReturnValue(0);
+  let draws = 0, ticks = 0;
+  startLoop(() => { ticks++; }, () => { draws++; }, () => 1, () => {}, () => opts.interpolate ?? true, () => opts.cap);
+  const n = Math.round(hz * seconds);
+  for (let i = 1; i <= n; i++) frames.shift()!(i * 1000 / hz + (opts.jitter?.(i) ?? 0));
+  return { draws, ticks };
+}
+
+describe('menu draw cap', () => {
+  it('draws about 60 times a second on a 120 Hz display in the menu, ticks unchanged', () => {
+    const r = simulate(120, 10, { cap: true });
+    expect(r.draws).toBeGreaterThanOrEqual(595); expect(r.draws).toBeLessThanOrEqual(605);
+    expect(r.ticks).toBeGreaterThanOrEqual(595); expect(r.ticks).toBeLessThanOrEqual(600);
+  });
+  it('draws on every frame at 120 Hz in a match', () => {
+    const r = simulate(120, 10, { cap: false });
+    expect(r.draws).toBe(1200);
+    expect(r.ticks).toBeGreaterThanOrEqual(595);
+  });
+  it('skips nothing at 60 Hz in the menu, even with jitter', () => {
+    expect(simulate(60, 10, { cap: true }).draws).toBe(600);
+    expect(simulate(60, 10, { cap: true, jitter: i => (i % 2 ? -2 : 2) }).draws).toBe(600);
+  });
+  it('draws once per frame on the frozen test clock even in the menu', () => {
+    const r = simulate(120, 5, { cap: true, interpolate: false });
+    expect(r.draws).toBe(600);
+  });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });

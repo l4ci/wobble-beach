@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reasonY } from '../../../src/render/hud';
-import { drawFittedLabel, LABEL_LINE_H } from '../../../src/render/text';
+import { getLang, setLang } from '../../../src/i18n';
+import { clearLabelFits, drawFittedLabel, LABEL_LINE_H } from '../../../src/render/text';
 
 /** Canvas-Attrappe: jedes Zeichen ist 0,6 × Schriftgröße breit. */
 function fakeCtx(): CanvasRenderingContext2D {
@@ -49,5 +50,62 @@ describe('drawFittedLabel: Metriken', () => {
   });
   it('kompakt: langer Name bricht um und belegt mehr als eine Zeile', () => {
     expect(drawFittedLabel(fakeCtx(), 'MAXIMILIAN MUSTERMANN · LV 7', 0, 48, 104, compact)).toBeGreaterThan(15);
+  });
+});
+
+describe('drawFittedLabel: Zwischenspeicher', () => {
+  function countingCtx(): { ctx: CanvasRenderingContext2D; calls: () => number } {
+    const ctx = fakeCtx(); let n = 0;
+    const measure = ctx.measureText.bind(ctx);
+    ctx.measureText = (t: string) => { n++; return measure(t); };
+    return { ctx, calls: () => n };
+  }
+  it('misst einen schon eingepassten Namen nicht erneut', () => {
+    clearLabelFits();
+    const { ctx, calls } = countingCtx();
+    const h1 = drawFittedLabel(ctx, 'Maximilian Mustermann (Lv 7)', 0, 54, 104);
+    const first = calls();
+    expect(first).toBeGreaterThan(0);
+    expect(drawFittedLabel(ctx, 'Maximilian Mustermann (Lv 7)', 0, 54, 104)).toBe(h1);
+    expect(calls()).toBe(first);
+  });
+  it('passt bei anderem Text, anderer Breite oder anderen Maßen neu ein', () => {
+    clearLabelFits();
+    const { ctx, calls } = countingCtx();
+    drawFittedLabel(ctx, 'VOLKER', 0, 54, 104);
+    let n = calls();
+    drawFittedLabel(ctx, 'VOLKERS', 0, 54, 104); expect(calls()).toBeGreaterThan(n); n = calls();
+    drawFittedLabel(ctx, 'VOLKER', 0, 54, 90); expect(calls()).toBeGreaterThan(n); n = calls();
+    drawFittedLabel(ctx, 'VOLKER', 0, 54, 104, { start: 15, min: 10, wrapStart: 12, wrapMin: 8, lineH: 15 }); expect(calls()).toBeGreaterThan(n);
+  });
+  it('misst nach einem Schriftwechsel (clearLabelFits) neu', () => {
+    clearLabelFits();
+    const { ctx, calls } = countingCtx();
+    drawFittedLabel(ctx, 'VOLKER', 0, 54, 104);
+    const n = calls();
+    clearLabelFits();
+    drawFittedLabel(ctx, 'VOLKER', 0, 54, 104);
+    expect(calls()).toBeGreaterThan(n);
+  });
+  it('misst nach einem Sprachwechsel neu', () => {
+    clearLabelFits();
+    const { ctx, calls } = countingCtx();
+    const before = getLang();
+    drawFittedLabel(ctx, 'VOLKER', 0, 54, 104);
+    const n = calls();
+    setLang(before === 'de' ? 'en' : 'de');
+    try {
+      drawFittedLabel(ctx, 'VOLKER', 0, 54, 104);
+      expect(calls()).toBeGreaterThan(n);
+    } finally { setLang(before); }
+  });
+  it('zeichnet mit der eingepassten Größe auch aus dem Speicher', () => {
+    clearLabelFits();
+    const ctx = fakeCtx();
+    drawFittedLabel(ctx, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 0, 54, 104);
+    const font = ctx.font;
+    ctx.font = '';
+    drawFittedLabel(ctx, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 0, 54, 104);
+    expect(ctx.font).toBe(font);
   });
 });
