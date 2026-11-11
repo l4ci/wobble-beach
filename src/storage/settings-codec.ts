@@ -8,9 +8,6 @@ import type { ColorName } from '../data/colors';
 import { POINT_SOUND_STYLES } from '../config/types';
 import type { Device, FxFlags, Settings, TourPlayerSeed } from '../config/types';
 
-/** Ambient-effect defaults that the app sets at boot from the system's reduced-motion preference (#842). The codec reads no browser state itself. */
-let fxDefaults: Partial<FxFlags> = {};
-export function setFxDefaults(flags: Partial<FxFlags>): void { fxDefaults = { ...flags }; }
 
 const MODES: readonly GameMode[] = ['bot', '2p', 'bots', 'tournament'];
 
@@ -22,7 +19,7 @@ export function defaultSettings(): Settings {
     devs: ['auto', 'arrows'],
     playerColor: 'Orange', botColorChoice: 'random',
     muted: false, volume: MAX_VOLUME, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, lang: null,
-    fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false, ...fxDefaults },
+    fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     mode: 'bot',
     playerNames: ['', ''],
     tourFormat: 'single',
