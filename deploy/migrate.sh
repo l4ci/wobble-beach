@@ -15,7 +15,11 @@ umask 077
 mkdir -p "$backup_dir"
 dump="$backup_dir/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
 
-"${compose[@]}" up -d --wait db
+# `db` must already run and be healthy. This script never creates or recreates it (docs/deploy.md).
+db_id="$("${compose[@]}" ps -q --status running db)"
+[ -n "$db_id" ] || { echo "migrate.sh: container db is not running; start it by hand, this script does not" >&2; exit 1; }
+db_health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$db_id")"
+[ "$db_health" = healthy ] || { echo "migrate.sh: container db is not healthy (status: $db_health)" >&2; exit 1; }
 trap 'rm -f "$dump"' ERR
 "${compose[@]}" exec -T db pg_dump -U wobble --no-owner --no-privileges wobble | gzip > "$dump"
 gzip -t "$dump"
@@ -23,4 +27,4 @@ gzip -t "$dump"
 trap - ERR
 echo "migrate.sh: dump written to $dump"
 
-"${compose[@]}" run --rm --no-deps api node_modules/.bin/tsx src/migrate.ts
+"${compose[@]}" run --rm --no-deps api node dist/migrate.mjs
