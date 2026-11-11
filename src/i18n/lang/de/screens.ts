@@ -103,6 +103,7 @@ export const deScreens = {
   'screens.settings.puristQuestion': 'Was macht der Puristen-Modus?',
   'screens.settings.puristHelp': 'Blobby-Volley-Gefühl ohne Meta-Spiel: festes Mittagslicht, alle Figuren im Standard-Skin, keine Shop-, Inventar-, Replay- und Erfolge-Buttons, kein Level, keine Toasts und keine Belohnungskarte. Gilt nur auf diesem Gerät. XP, Gold und Erfolge laufen im Hintergrund weiter und sind nach dem Ausschalten wieder da.',
   'screens.settings.sound': 'Ton',
+  'screens.settings.volume': 'Effekt-Lautstärke',
   'screens.settings.pointSound': 'Punkt-Ton',
   'screens.settings.pointSound.whistle': 'Pfiff',
   'screens.settings.pointSound.bell': 'Glocke',

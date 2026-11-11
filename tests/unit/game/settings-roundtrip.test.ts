@@ -17,7 +17,7 @@ const CHANGED: Settings = {
   newsRead: ["hello-world"],
   devs: ['wasd', 'mouse'],
   playerColor: 'Blau', botColorChoice: 'Rot',
-  muted: true, pointSound: 'bubup', vibration: false, touchJump: 'stick', touchFixed: false, touchAutoHide: true, tiltSensitivity: 8, purist: true, lang: 'en',
+  muted: true, volume: 4, pointSound: 'bubup', vibration: false, touchJump: 'stick', touchFixed: false, touchAutoHide: true, tiltSensitivity: 8, purist: true, lang: 'en',
   fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: true },
   mode: 'tournament',
   playerNames: ['Anna', 'Bob'],
@@ -34,27 +34,27 @@ describe('Settings: eine Quelle, Round-Trip collect → encode → decode → ap
 
   it('collectSettings liefert genau die Felder von defaultSettings (targetScore ist abgeleitet, kein Feld)', () => {
     const app = newApp();
-    expect(Object.keys(collectSettings(app, { muted: false })).sort()).toEqual(Object.keys(defaultSettings()).sort());
+    expect(Object.keys(collectSettings(app, { muted: false, volume: 10 })).sort()).toEqual(Object.keys(defaultSettings()).sort());
     expect('targetScore' in defaultSettings()).toBe(false);
   });
 
   it('frische Session entspricht den Defaults (außer den Zufallsnamen)', () => {
     const app = newApp();
-    const audio: MuteFlag = { muted: false };
+    const audio: MuteFlag = { muted: false, volume: 10 };
     expect({ ...collectSettings(app, audio), playerNames: ['', ''] }).toEqual(defaultSettings());
   });
 
   it('jedes Feld überlebt den Weg über das MemoryRepository', async () => {
-    const src = newApp(); const srcAudio: MuteFlag = { muted: false };
+    const src = newApp(); const srcAudio: MuteFlag = { muted: false, volume: 10 };
     applySettings(src, CHANGED, srcAudio);
     expect(srcAudio.muted).toBe(true);
     expect(src.session.tour.format).toBe('double');
 
     const repo = new MemoryRepository(() => 'id');
     await repo.saveSettings(collectSettings(src, srcAudio), []);
-    const loaded = await repo.loadSettings(collectSettings(newApp(), { muted: false }));
+    const loaded = await repo.loadSettings(collectSettings(newApp(), { muted: false, volume: 10 }));
 
-    const dst = newApp(); const dstAudio: MuteFlag = { muted: false };
+    const dst = newApp(); const dstAudio: MuteFlag = { muted: false, volume: 10 };
     applySettings(dst, loaded!, dstAudio);
     expect(collectSettings(dst, dstAudio)).toEqual(CHANGED);
     expect(dst.session.ballBySide).toEqual(['ball:logo', 'ball:logo']); // device settings cannot override equipment
@@ -62,7 +62,7 @@ describe('Settings: eine Quelle, Round-Trip collect → encode → decode → ap
 
   it('apply mutiert devs/fx/playerNames in place (Screens halten die Objekte)', () => {
     const app = newApp(); const { devs, fx, playerNames } = app.session;
-    applySettings(app, CHANGED, { muted: false });
+    applySettings(app, CHANGED, { muted: false, volume: 10 });
     expect(app.session.devs).toBe(devs); expect(app.session.fx).toBe(fx); expect(app.session.playerNames).toBe(playerNames);
     expect(devs).toEqual(['wasd', 'mouse']);
   });
@@ -70,7 +70,7 @@ describe('Settings: eine Quelle, Round-Trip collect → encode → decode → ap
   it('replaces the input map so removed identities cannot survive settings apply', () => {
     const app = newApp();
     app.session.inputPreferences.choices['profile:deleted'] = ['wasd'];
-    applySettings(app, CHANGED, { muted: false });
+    applySettings(app, CHANGED, { muted: false, volume: 10 });
     expect(app.session.inputPreferences.choices).toEqual({ guest: ['arrows'] });
     app.session.inputPreferences.choices.guest = ['mouse'];
     expect(CHANGED.inputPreferences.choices.guest).toEqual(['arrows']);

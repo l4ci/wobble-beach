@@ -164,7 +164,7 @@ export function createOnlineState(): OnlineState {
  * `devs`, `playerNames`, `fx`, `streaks`, `resolvedColor`) are created once and only mutated in place.
  * Reassignable fields (`custom`, `coopProf`, `profiles`, `profile`, ...) must be read live from `app.session`.
  */
-export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
+export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat'> {
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
   /** Emoji reaction gate and bubbles per match side. Presentation only: never part of the sim, checksums or replays. */
@@ -174,7 +174,7 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   localRng: SeededRng | null;
   replayRecorder: ReplayRecorder | null;
   replayPlayer: ReplayPlayer | null;
-  // Die gespeicherten Felder kommen aus `Settings`; `muted` lebt im Audio-Modul, `tourFormat` auf `tour` (D28).
+  // Die gespeicherten Felder kommen aus `Settings`; `muted` und `volume` leben im Audio-Modul, `tourFormat` auf `tour` (D28).
   /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
   playerLevels: [number | null, number | null];
   /** Ländercode je Seite, gleiche Erfassung wie `playerLevels`; null = Gast oder Bot. Nicht gespeichert. */
@@ -225,7 +225,7 @@ export interface AppInit {
 
 export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
   const rand = () => rng.next();
-  const { muted: _muted, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
+  const { muted: _muted, volume: _volume, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
     matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, localRng: null, replayRecorder: null, replayPlayer: null,

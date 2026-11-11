@@ -220,6 +220,7 @@ export const obligations: readonly Obligation[] = [
   // --- Settings ---
   at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default'], ['settings-default']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
+  at(`${U}settings.ts`, 'control:input#settings-volume', 'range field', ['default'], ['settings-default']),
   at(`${U}settings.ts`, 'control:button#m-settings-back', 'back button', ['default', 'paused-participants'], ['settings-default', 'settings-paused-participants']),
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
 

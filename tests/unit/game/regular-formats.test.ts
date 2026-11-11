@@ -11,8 +11,8 @@ import { seededRng } from '../../../src/sim/rng';
 
 it.each(['bot', 'tournament', '2p'] as const)('regular Bo5 survives saved settings into the actual %s config', mode => {
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 6 });
-  applySettings(app, decodeSettings(JSON.stringify({ mode, setsMode: 5 }), defaultSettings()), { muted: false });
-  const saved = decodeSettings(encodeSettings(collectSettings(app, { muted: false })), defaultSettings());
+  applySettings(app, decodeSettings(JSON.stringify({ mode, setsMode: 5 }), defaultSettings()), { muted: false, volume: 10 });
+  const saved = decodeSettings(encodeSettings(collectSettings(app, { muted: false, volume: 10 })), defaultSettings());
   console.log(`MEASURE ${mode} saved regular Bo5=${saved.setsMode}, effective sets=${matchConfig(app).sets}`);
   expect(saved.setsMode).toBe(5);
   expect(app.session.custom.on).toBe(false);

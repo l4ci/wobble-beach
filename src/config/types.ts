@@ -28,6 +28,8 @@ export interface Settings {
   playerColor: ColorName | 'random';
   botColorChoice: ColorName | 'random';
   muted: boolean;
+  /** Effects volume, integer 0..MAX_VOLUME. */
+  volume: number;
   /** Gerätweiter Stil des Punkt-/Satzende-Tons. */
   pointSound: PointSoundStyle;
   vibration: boolean;

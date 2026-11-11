@@ -1,4 +1,4 @@
-import { audioCtx, noiseBurst, tone } from './context';
+import { audioCtx, audioOut, noiseBurst, tone } from './context';
 
 // Klick in den Sand: kurzes, dumpfes Knirschen
 export function sandCrunch(): void {
@@ -12,7 +12,7 @@ export function splash(): void {
     const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
     o.frequency.setValueAtTime(f, t0 + dt); o.frequency.exponentialRampToValueAtTime(f * 1.6, t0 + dt + 0.07);
     g.gain.setValueAtTime(0.0001, t0 + dt); g.gain.exponentialRampToValueAtTime(0.09, t0 + dt + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.09);
-    o.connect(g).connect(ac.destination); o.start(t0 + dt); o.stop(t0 + dt + 0.1);
+    o.connect(g).connect(audioOut(ac)); o.start(t0 + dt); o.stop(t0 + dt + 0.1);
   }
 }
 // Ballkontakt: dumpfer "Plopp" (Sinus mit Tonhöhenabfall) + kurzer Lederschlag (gefiltertes Rauschen)
@@ -23,7 +23,7 @@ export function thump(pitch: number): void {
   o.type = 'sine';
   o.frequency.setValueAtTime(pitch, t0); o.frequency.exponentialRampToValueAtTime(pitch * 0.4, t0 + 0.12);
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
-  o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.17);
+  o.connect(g).connect(audioOut(ac)); o.start(t0); o.stop(t0 + 0.17);
   noiseBurst(ac, t0, 0.05, 1800, 0.8, 0.12);
 }
 // Sonne: kurzes, helles Glöckchen · Pfosten: hohles Metall-Klopfen
@@ -32,7 +32,7 @@ export function sunDing(): void {
   for (const [f, d] of [[1760, 0], [2217, 0.02]]) {
     const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.12, t0 + d + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.5);
-    o.connect(g).connect(ac.destination); o.start(t0 + d); o.stop(t0 + d + 0.55);
+    o.connect(g).connect(audioOut(ac)); o.start(t0 + d); o.stop(t0 + d + 0.55);
   }
 }
 export function flagFlap(): void { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; for (let i = 0; i < 4; i++) noiseBurst(ac, t0 + i * 0.07, 0.05, 1400, 1.2, 0.07); }
@@ -51,12 +51,12 @@ export function postKnock(): void {
   const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle';
   o.frequency.setValueAtTime(520, t0); o.frequency.exponentialRampToValueAtTime(180, t0 + 0.08);
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
-  o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.15);
+  o.connect(g).connect(audioOut(ac)); o.start(t0); o.stop(t0 + 0.15);
   noiseBurst(ac, t0, 0.04, 2500, 1.2, 0.1);
   // kurzes metallisches Nachklingen
   const o2 = ac.createOscillator(), g2 = ac.createGain(); o2.type = 'sine'; o2.frequency.value = 1320;
   g2.gain.setValueAtTime(0.0001, t0); g2.gain.exponentialRampToValueAtTime(0.05, t0 + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
-  o2.connect(g2).connect(ac.destination); o2.start(t0); o2.stop(t0 + 0.36);
+  o2.connect(g2).connect(audioOut(ac)); o2.start(t0); o2.stop(t0 + 0.36);
 }
 // Punkt: kleine Melodie (aufwärts für dich, abwärts für den Bot)
 // Schiedsrichter-Pfiff (Erbsentrillerpfeife): zwei nahe Töne + schnelle Trillermodulation + Luftrauschen
@@ -66,7 +66,7 @@ export function refWhistle(ac: AudioContext, t0: number, dur: number, vol: numbe
   const lfo = ac.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 38;
   const lg = ac.createGain(); lg.gain.value = 0.45; lfo.connect(lg).connect(trill.gain); lfo.start(t0); lfo.stop(t0 + dur);
   for (const f of [2520, 2680]) { const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(trill); o.start(t0); o.stop(t0 + dur); }
-  trill.connect(g).connect(ac.destination);
+  trill.connect(g).connect(audioOut(ac));
   noiseBurst(ac, t0, dur, 2600, 2.5, vol * 0.35);
 }
 // Spielende: Abpfiff – zweimal kurz, einmal lang (gleich für alle Modi)
@@ -81,5 +81,5 @@ export function cloudFwump(): void {
   const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
   o.frequency.setValueAtTime(180, t0); o.frequency.exponentialRampToValueAtTime(110, t0 + 0.25);
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.06, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
-  o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.3);
+  o.connect(g).connect(audioOut(ac)); o.start(t0); o.stop(t0 + 0.3);
 }
