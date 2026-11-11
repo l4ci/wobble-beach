@@ -25,6 +25,7 @@ function setup() {
 }
 
 it.each(['Enter', 'Space'])('keeps native %s activation on the shared gear', code => {
+  vi.useFakeTimers();   // Enter on a button schedules the refocus timer; afterEach clears it
   const t = setup(), preventDefault = vi.fn();
   t.keyboard.menuKey({ code, preventDefault } as unknown as KeyboardEvent);
   expect(t.primary.click).not.toHaveBeenCalled();
