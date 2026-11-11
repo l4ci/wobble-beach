@@ -5,7 +5,7 @@ import { MAX_CLUSTER, diffPng } from './compare';
 import { collectErrors } from './errors';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
-import { waitForBuildBoot } from './wait-for-state';
+import { waitForBuildBoot, waitForRealFrames } from './wait-for-state';
 
 const THRESHOLD = 0.001; // measured noise floor is <= 3e-4
 const BUILD = '/dist/index.html';
@@ -62,7 +62,7 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
       (document.activeElement as HTMLElement | null)?.blur();
     }, FONTS);
     await finishAnimations(page); // so text is rasterised at its final position
-    await page.waitForTimeout(150); // real time: let the compositor rasterise the final state
+    await waitForRealFrames(page, 3); // real frames, not time: let the compositor rasterise the final state
     // The browser logs the guest's expected 401 replies as resource errors; nothing else is tolerated.
     const guestReply = (e: string) => !!s.cloud && /^console\.error: Failed to load resource: .* (401 \(Unauthorized\)|503 \(Service Unavailable\))$/.test(e);
     expect(errors.filter(e => !guestReply(e)), `${s.name} ${url}`).toEqual([]);

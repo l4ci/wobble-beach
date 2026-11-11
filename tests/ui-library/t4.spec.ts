@@ -205,11 +205,12 @@ test('frame sandbox allows form handlers but the CSP still blocks real form navi
   await openCase(page, 'account-session', pristine);
   const child = page.frames().find(frame => frame.url().includes('frame.html'))!;
   const before = child.url();
-  await child.evaluate(() => {
+  // The CSP reports the blocked submission as an event: wait for it instead of a fixed pause.
+  await child.evaluate(() => new Promise<void>(resolve => {
+    document.addEventListener('securitypolicyviolation', () => resolve(), { once: true });
     const form = document.createElement('form'); form.method = 'post'; form.action = 'https://example.com/steal';
     const button = document.createElement('button'); form.append(button); document.body.append(form); button.click();
-  });
-  await page.waitForTimeout(300);
+  }));
   expect(child.url()).toBe(before);
   expect(requests).toEqual([]);
 });
