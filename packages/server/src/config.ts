@@ -92,7 +92,7 @@ export { SIGNAL_IDLE_MS } from '@wobble/shared';
  * outlast the wait for the peer. coturn checks the expiry when it looks up the key (a new allocation); a Refresh on the
  * same session reuses the stored key, so a running relayed match is not cut after expiry. Short lives free relay ports sooner (#708).
  */
-export const TURN_TTL_SECONDS = 1800;
+export const TURN_TTL_SECONDS = 3600;
 
 /**
  * Per-IP budget for `GET /ice`, independent of the signaling and sync limits. A player fetches once per connection

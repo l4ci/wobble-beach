@@ -259,7 +259,7 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
    TURN_URLS=turn:wobble-beach.gg:3478?transport=udp,turn:wobble-beach.gg:3478?transport=tcp
    ```
 
-   Danach `api` mit `docker compose -f deploy/docker-compose.yml up -d --build --no-deps api` neu erstellen und den Client wie oben aktualisieren. `GET /api/ice` liefert STUN und eine TURN-Konfiguration mit zufälligem Username und abgeleitetem HMAC-SHA1-Passwort, gültig für **1800 Sekunden**. Die Route setzt `Cache-Control: no-store` und erlaubt **6 Abrufe je Minute und IP**. Der Client fragt vor jedem Verbindungsversuch neu an; bei HTTP-Fehlern, ungültiger Antwort oder nach **2000 ms** verwendet er die STUN-Liste. Erst danach startet die bestehende **15000-ms**-Verbindungsfrist (bei Quick Match ab dem Pairing).
+   Danach `api` mit `docker compose -f deploy/docker-compose.yml up -d --build --no-deps api` neu erstellen und den Client wie oben aktualisieren. `GET /api/ice` liefert STUN und eine TURN-Konfiguration mit zufälligem Username und abgeleitetem HMAC-SHA1-Passwort, gültig für **3600 Sekunden**. Die Route setzt `Cache-Control: no-store` und erlaubt **6 Abrufe je Minute und IP**. Der Client fragt vor jedem Verbindungsversuch neu an; bei HTTP-Fehlern, ungültiger Antwort oder nach **2000 ms** verwendet er die STUN-Liste. Erst danach startet die bestehende **15000-ms**-Verbindungsfrist (bei Quick Match ab dem Pairing).
 
 5. **Von einem Rechner außerhalb Eves** eine frische Antwort von `https://wobble-beach.gg/api/ice` lokal lesen und deren kurzlebige `username`/`credential` für einen Reichweitentest mit installiertem coturn verwenden:
 
@@ -287,7 +287,7 @@ IP=203.0.113.76; SECRET=$(openssl rand -hex 32)
 printf 'TURN_SECRET=%s\nTURN_EXTERNAL_IP=%s\nPOSTGRES_PASSWORD=x\n' "$SECRET" "$IP" > "$T/env"
 docker run --rm --net=host --cap-add NET_ADMIN alpine ip addr add "$IP/32" dev lo   # Linux: ip addr add "$IP/32" dev lo
 c() { docker compose -p coturncheck --env-file "$T/env" -f deploy/docker-compose.yml --profile turn "$@"; }
-mint() { U="$(( $(date +%s) + 1800 )):$(openssl rand -hex 16)"; P=$(printf %s "$U" | openssl dgst -sha1 -hmac "$1" -binary | base64); }
+mint() { U="$(( $(date +%s) + 3600 )):$(openssl rand -hex 16)"; P=$(printf %s "$U" | openssl dgst -sha1 -hmac "$1" -binary | base64); }
 uc() { docker exec coturncheck-coturn-1 turnutils_uclient -v -c -m 1 -n 1 -p 3478 -u "$U" -w "$P" "$@" "$IP" 2>&1; }
 
 c config -q && c up -d coturn && sleep 4

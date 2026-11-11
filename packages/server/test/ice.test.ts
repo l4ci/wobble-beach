@@ -11,7 +11,7 @@ const makeApp = (config = turn) => buildApp({
 });
 
 describe('GET /ice', () => {
-  it('mints non-cacheable TURN REST credentials, expiring in exactly 1800 seconds', async () => {
+  it('mints non-cacheable TURN REST credentials, expiring in exactly 3600 seconds', async () => {
     const app = await makeApp();
     try {
       const response = await app.inject({ method: 'GET', url: '/ice' });
@@ -19,12 +19,12 @@ describe('GET /ice', () => {
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers['access-control-allow-origin']).toBeUndefined();
       const body = response.json();
-      expect(body.ttlSeconds).toBe(1800);
+      expect(body.ttlSeconds).toBe(3600);
       expect(body.iceServers[0]).toEqual({ urls: 'stun:stun.l.google.com:19302' });
       expect(body.iceServers).toHaveLength(2);
       const relay = body.iceServers[1];
       expect(relay.urls).toEqual(turn.urls);
-      expect(relay.username).toMatch(/^1800001800:[a-f0-9]{32}$/);
+      expect(relay.username).toMatch(/^1800003600:[a-f0-9]{32}$/);
       expect(relay.credential).toBe(createHmac('sha1', turn.secret).update(relay.username).digest('base64'));
       expect(response.body).not.toContain(turn.secret);
       expect(Buffer.byteLength(response.body)).toBeLessThan(1024);
@@ -42,7 +42,7 @@ describe('GET /ice', () => {
     try {
       const response = await app.inject({ method: 'GET', url: '/ice' });
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 1800 });
+      expect(response.json()).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 3600 });
       expect(response.headers['cache-control']).toBe('no-store');
     } finally { await app.close(); }
   });
