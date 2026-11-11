@@ -11,7 +11,7 @@ import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
 import { renderCountrySelect } from './profile';
 import { applyI18n } from '../i18n-dom';
-import { LANGS, getLang, isLang, langName, t, type TextKey } from '../../i18n';
+import { LANGS, getLang, isLang, langName, t, textKey } from '../../i18n';
 import { logoHtml } from '../components/logo';
 import type { AccountActions, AccountView } from '../contracts/account';
 import { pickSoleProfileSave, type SoleProfileSaves } from '../components/sole-profile-save';
@@ -150,12 +150,12 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       $('ob-login-status').textContent = '';
     } else {
       // Not sent: keep the form so the player can try again, and say why.
-      $('ob-login-status').textContent = t((status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error') as TextKey);
+      $('ob-login-status').textContent = t(textKey(status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error'));
     }
   }
   /** One line in the login status: the title of a status and its hint, so the player learns what to do next. */
   function say(key: 'account.status.wrong-code' | 'account.status.code-locked' | 'account.status.code-expired' | 'account.status.rate-limited' | 'account.status.unavailable' | 'account.status.error'): void {
-    $('ob-login-status').textContent = `${t(key as TextKey)} ${key === 'account.status.error' ? '' : t(`${key}.hint` as TextKey)}`.trim();
+    $('ob-login-status').textContent = `${t(textKey(key))} ${key === 'account.status.error' ? '' : t(textKey(`${key}.hint`))}`.trim();
   }
   async function signInWithCode(raw: string): Promise<void> {
     const account = ctx.account;

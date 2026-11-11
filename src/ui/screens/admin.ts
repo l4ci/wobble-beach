@@ -4,7 +4,7 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { insertCard, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
-import { getLang, t, type TextKey } from '../../i18n';
+import { getLang, t, textKey, type TextKey } from '../../i18n';
 
 const HTML = `<div id="m-admin" class="cv" hidden>
   <p id="admin-status" role="status" aria-live="polite"></p>
@@ -25,7 +25,7 @@ export function adminFigures(stats: AdminStats): string {
       const value = values[field];
       const formatted = value === null ? t('admin.unavailable') : value.toLocaleString(getLang());
       const display = field === 'databaseBytes' && value !== null ? t('admin.bytes', { value: formatted }) : formatted;
-      return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin:8px 0"><dt style="overflow-wrap:anywhere">${esc(t(`admin.${name}.${field}` as TextKey))}</dt><dd style="margin:0;font-variant-numeric:tabular-nums">${esc(display)}</dd></div>`;
+      return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin:8px 0"><dt style="overflow-wrap:anywhere">${esc(t(textKey(`admin.${name}.${field}`)))}</dt><dd style="margin:0;font-variant-numeric:tabular-nums">${esc(display)}</dd></div>`;
     }).join('');
     return `<section class="sect"><h3>${esc(t(`admin.${name}`))}</h3><dl>${rows}</dl>${hint ? `<p>${esc(t(hint))}</p>` : ''}</section>`;
   }

@@ -83,6 +83,9 @@ export function t(key: TextKey, params?: Params): string {
   return typeof m === 'string' ? fill(m, params) : key;
 }
 
+/** Für zur Laufzeit gebaute Schlüssel (`menu.diff.${i}`): die eine Stelle, die behauptet, der String sei ein Textschlüssel. Ein unbekannter Schlüssel erscheint in `t` als er selbst. */
+export const textKey = (key: string): TextKey => key as TextKey;
+
 /** Liste zum Schlüssel (Quips, Namenslisten) in der aktiven Sprache. */
 export function tList(key: ListKey): readonly string[] {
   const m = lookup(key);

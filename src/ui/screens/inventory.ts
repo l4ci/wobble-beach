@@ -12,8 +12,7 @@ import { $, closestTarget, esc, replay } from '../dom';
 import { itemLabel, shopButton, variantName } from './shop';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
-import { t } from '../../i18n';
-import type { TextKey } from '../../i18n';
+import { t, textKey } from '../../i18n';
 
 const HTML = `<div id="m-inventory" class="cv" hidden>
       <button id="inv-back" class="back btn" data-i18n="screens.inv.back"></button>
@@ -50,7 +49,7 @@ const visibleCategories = (): InventoryCategory[] =>
 /** Kachelname eines Teils; „Noppen/Glatt“ nur für Kopfformen, sonst der Item-Name (unbekannt: die Teil-ID). */
 function partLabel(part: string): string {
   const key = part === 'bumps' || part === 'plain' ? `screens.part.${part}` : `screens.item.${part}`;
-  const v = t(key as TextKey);
+  const v = t(textKey(key));
   return v === key ? part : v;
 }
 
@@ -106,7 +105,7 @@ export interface ColorSwatch { name: ColorName | typeof RANDOM_PART; shown: Colo
 export function colorSwatches(tiles: readonly Tile[], current: ColorName = 'Orange'): ColorSwatch[] {
   return tiles.map(tile => {
     const name = tile.part as ColorName | typeof RANDOM_PART, state: SwatchState = tile.worn ? 'worn' : tile.owned ? 'owned' : 'locked';
-    const price = t('screens.common.gold', { n: tile.price }), stateText = t(`screens.inv.state.${state}` as TextKey);
+    const price = t('screens.common.gold', { n: tile.price }), stateText = t(textKey(`screens.inv.state.${state}`));
     return {
       name, shown: name === RANDOM_PART ? current : name, state, price: tile.price,
       label: state === 'locked' ? `${tile.name}, ${stateText}, ${price}` : `${tile.name}, ${stateText}`,
@@ -219,7 +218,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cat : undefined;
     const visible = new Set(visibleCategories());
-    cats.innerHTML = SLOTS.filter(c => visible.has(c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
+    cats.innerHTML = SLOTS.filter(c => visible.has(c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(textKey(`screens.inv.cat.${c.slot}`))}</button>`).join('');
     if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-cat="${focusedCat}"]`)?.focus({ preventScroll: true });
     cats.scrollLeft = scrollLeft;
     const none = cat === 'hair' || cat === 'ball' || cat === 'color' ? '' :

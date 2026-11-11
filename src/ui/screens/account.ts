@@ -1,7 +1,7 @@
 import type { AccountSaveCandidateSummary, AccountSaveView, AccountUi, AccountView } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
 import { $, closestTarget, esc } from '../dom';
-import { t } from '../../i18n';
+import { t, textKey } from '../../i18n';
 import { parseDocKey } from '../../storage/doc-keys';
 import type { TextKey } from '../../i18n';
 import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
@@ -58,7 +58,7 @@ export interface KontoModel {
 }
 
 const st = (tone: Tone, key: string, extra: Pick<KontoStatus, 'action' | 'link'> = {}): KontoStatus =>
-  ({ tone, text: key as TextKey, hint: `${key}.hint` as TextKey, ...extra });
+  ({ tone, text: textKey(key), hint: textKey(`${key}.hint`), ...extra });
 const ACCOUNT_STATUS: Record<Exclude<AccountView['status'], 'idle'>, KontoStatus> = {
   'signed-out': { tone: 'neutral', text: 'account.status.signed-out' },
   sent: st('info', 'account.status.sent'),
