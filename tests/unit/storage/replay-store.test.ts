@@ -165,3 +165,29 @@ it('returns to the byte budget after pending uploads clear', () => {
   for (let i = 1; i <= 6; i++) store.clearPending(String(i));
   store.trim(); expect(size(values)).toBeLessThanOrEqual(STORE_BYTES);
 });
+
+describe('ReplayStore start-up sweep', () => {
+  const kvOf = (values: Map<string, string>): KeyValueStore => ({
+    keys: () => [...values.keys()], get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); },
+  });
+  it('removes replay bodies no index entry references and keeps the indexed ones', () => {
+    const values = new Map<string, string>();
+    expect(new ReplayStore(kvOf(values)).save(fixture('1'))).toBe(true);
+    values.set(KEYS.replay('lost'), JSON.stringify(fixture('2'))); // an id another tab's index write dropped
+    values.set('bv.other', 'x');
+    const store = new ReplayStore(kvOf(values));
+    expect(values.has(KEYS.replay('lost'))).toBe(false);
+    expect(values.has('bv.other')).toBe(true);
+    expect(store.list().map(d => d.id)).toEqual(['1']);
+  });
+  it('keeps every body when the index itself is unreadable', () => {
+    const values = new Map<string, string>([[KEYS.replays, '{not json'], [KEYS.replay('kept'), '{}']]);
+    new ReplayStore(kvOf(values));
+    expect(values.has(KEYS.replay('kept'))).toBe(true);
+  });
+  it('does nothing when the store cannot list keys', () => {
+    const values = new Map<string, string>([[KEYS.replay('lost'), '{}']]);
+    new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } });
+    expect(values.has(KEYS.replay('lost'))).toBe(true);
+  });
+});

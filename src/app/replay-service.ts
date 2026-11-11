@@ -3,7 +3,7 @@ import { CUSTOM_DEFAULT } from '../config/rules';
 import { checksumMatch } from '../sim/checksum';
 import { replayMatch } from '../sim/replay';
 import { decodeReplay, validateReplayDoc, type ReplayDoc, type ReplayVerdict } from '../storage/replay-codec';
-import { ReplayRequestError, type ReplayCloudPort, type ReplayIdentity } from './replay-cloud';
+import { ReplayRequestError, isPermanentReplayRejection, type ReplayCloudPort, type ReplayIdentity } from './replay-cloud';
 import type { ReplayStore } from '../storage/replay-store';
 
 /** Match completion is the only recording entry point; listing never mutates match or profile state. */
@@ -41,7 +41,10 @@ export class ReplayService {
         await this.cloud.upload(doc);
         if (generation !== this.generation) return;
         this.store.clearPending(id);
-      } catch { /* retain this account's body and marker for the next attempt */ }
+      } catch (error) {
+        // Only a permanent rejection unpins; the body stays as a normal local replay. Offline, 5xx and 429 keep the marker.
+        if (generation === this.generation && isPermanentReplayRejection(error)) this.store.clearPending(id);
+      }
     }
     try { this.store.trim(); } catch { /* storage can become unavailable between requests */ }
   }
@@ -66,7 +69,9 @@ export class ReplayService {
   }
 
   onMatchEnd(doc: ReplayDoc): boolean {
-    this.refused = !this.store.save({ ...doc, createdAt: this.now() }, this.identity?.accountId);
+    // Pin the body only when an upload can actually be attempted for this account and device.
+    const pin = this.identity && this.cloud && (this.cloud.canUpload?.() ?? true) ? this.identity.accountId : undefined;
+    this.refused = !this.store.save({ ...doc, createdAt: this.now() }, pin);
     if (!this.refused && this.identity && this.cloud) {
       const generation = this.generation, accountId = this.identity.accountId;
       void this.enqueue(() => this.retry(generation, accountId));

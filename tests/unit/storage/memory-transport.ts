@@ -18,6 +18,8 @@ export class MemoryTransport implements SyncTransport {
   pageSize = Infinity;
   /** Thrown by the next pushes while set. */
   failWith: Error | null = null;
+  /** Keys the server answers as `invalid` instead of storing (version skew). */
+  readonly invalidKeys = new Set<DocKey>();
   /** Pushes with more documents get a 413. */
   maxDocs = Infinity;
   /** Runs inside push, before the reply (simulates a write during the request). */
@@ -28,12 +30,13 @@ export class MemoryTransport implements SyncTransport {
     if (this.failWith) throw this.failWith;
     if (docs.length > this.maxDocs) throw new TransportError('too large', 413);
     await this.duringPush?.();
-    const accepted: DocKey[] = [], rejected: SyncDoc[] = [];
+    const accepted: DocKey[] = [], rejected: SyncDoc[] = [], invalid: DocKey[] = [];
     for (const d of docs) {
+      if (this.invalidKeys.has(d.key)) { invalid.push(d.key); continue; }
       const cur = this.server.get(d.key);
       if (!cur || wins(d, cur)) { this.put(d); accepted.push(d.key); } else rejected.push(cur);
     }
-    return { accepted, rejected, invalid: [] };
+    return { accepted, rejected, invalid };
   }
 
   /** A document stored by someone else (another device): gets the next server sequence number. */
