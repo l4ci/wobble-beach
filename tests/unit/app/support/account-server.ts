@@ -56,6 +56,10 @@ export function server() {
       if (!device.linked || body.revision !== account?.revision) return json({}, 409);
       account = { collection: body.collection as AccountCollection, revision: account!.revision+1 }; return json(account);
     }
+    if (path.includes('/saves/poll')) {
+      const q = new URLSearchParams(path.split('?')[1] ?? '');
+      if (q.get('account') === String(account?.revision ?? 'none') && q.get('device') === String(device.revision) && q.get('linked') === (device.linked ? '1' : '0')) return json({ unchanged: true });
+    }
     return json({ account, device });
   });
   return { fetch, log, web, devices, snapshots, get account() { return account; }, setAccount(name: string) { account = { collection: collection(name), revision: (account?.revision ?? 0)+1 }; }, offline(value: boolean) { offline = value; } };
@@ -69,10 +73,10 @@ export async function client(s: ReturnType<typeof server>, name = 'Local', secre
   const remote = collection(name); await guest.saveProfiles(remote.filter(d => d.key.startsWith('profile:')).map(d => ({ ...(d.body as object), device: 'auto' })) as never, 'p');
   await guest.saveStats('p', { ...newProfileStats(), games: 1 }); await guest.initializeInputs({ hasFine: true, hasCoarse: false, hasTilt: false });
   s.devices.set(secret, { collection: collection('Device cloud'), revision: 2, linked: false });
-  let apply = true;
+  let apply = true, hidden = false;
   const onCollectionChanged = vi.fn(async (reason: string) => reason === 'incoming');
   const pause = vi.fn(async () => {}), start = vi.fn(async () => {});
-  const d = { guest: { repo: guest, pause, start }, kv, exclusive, genId: () => 'id', origin: '/api', fetch: s.fetch, schedule: (ms: number, fn: () => void) => { delays.push(ms); timers.push(fn); }, canApplyIncoming: () => apply, changed() {}, onCollectionChanged };
+  const d = { guest: { repo: guest, pause, start }, kv, exclusive, genId: () => 'id', origin: '/api', fetch: s.fetch, schedule: (ms: number, fn: () => void) => { delays.push(ms); timers.push(fn); }, canApplyIncoming: () => apply, hidden: () => hidden, changed() {}, onCollectionChanged };
   let cloud = createAccountCloud(d);
-  return { get cloud() { return cloud; }, guest, kv, data, timers, delays, pause, start, onCollectionChanged, setApply(v: boolean) { apply = v; }, reboot() { cloud = createAccountCloud(d); return cloud; } };
+  return { get cloud() { return cloud; }, guest, kv, data, timers, delays, pause, start, onCollectionChanged, setApply(v: boolean) { apply = v; }, setHidden(v: boolean) { hidden = v; }, reboot() { cloud = createAccountCloud(d); return cloud; } };
 }

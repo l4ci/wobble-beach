@@ -1,4 +1,4 @@
-import { ROUTES, type AccountCollection, type AccountSave, type AccountSaveCandidates } from '../../packages/shared/src/protocol';
+import { ROUTES, knownQuery, type AccountCollection, type AccountSave, type AccountSaveCandidates } from '../../packages/shared/src/protocol';
 import { AccountRepository, collectionsEqual } from '../storage/account-repository';
 import type { LocalCapture } from '../storage/account-repository';
 import { normalizeCollection } from '../storage/account-protocol';
@@ -15,6 +15,8 @@ interface Deps {
   guest: Cloud; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string;
   origin: string; fetch: typeof fetch; schedule(ms: number, fn: () => void): void;
   canApplyIncoming(): boolean;
+  /** True while the tab is in the background. Absent: never hidden (tests, non-browser hosts). */
+  hidden?(): boolean;
   onCollectionChanged(reason: 'explicit' | 'incoming' | 'scope'): Promise<boolean> | boolean | void;
   changed(): void;
 }
@@ -22,10 +24,15 @@ export interface AccountCloud extends AccountSaveActions {
   readonly repo: AccountRepository; readonly view: AccountSaveView;
   connect(session: Identity | null): Promise<void>; signOut(): Promise<void>; hold(): Promise<void>; start(): Promise<void>;
   prepareDeletion(): Promise<boolean>; deviceSecret(): string | null; reactivate(): Promise<void>;
+  /** The tab became visible again: continues an idle poll that a hidden tab had stopped. */
+  resume(): void;
 }
 class LocalCommitError extends Error {}
 class ApiError extends Error { constructor(readonly status: number, readonly retryAfterMs = 0) { super('account save request'); } }
-/** Idle poll: ~4 requests/min per tab, so several tabs stay far below the 60/min session limit. */
+/**
+ * Idle poll of a visible tab: another device's change shows up within 15 s. ~4 requests/min per tab, so several tabs stay far below the 60/min session limit.
+ * Most polls are revision-only (`accountSavesPoll`) and carry no collections. A hidden tab with nothing to push does not poll; `resume()` polls once when it is visible again.
+ */
 const IDLE_MS = 15_000, MAX_BACKOFF_MS = 300_000, DEFAULT_RETRY_AFTER_MS = 60_000;
 const retryAfterMs = (res: Response): number => {
   const v = Number(res.headers?.get('Retry-After'));
@@ -41,6 +48,7 @@ const versionOf = (raw: unknown, empty = false): Version => {
 /** Account CAS sync is independent of the old guest LWW outbox. Every asynchronous result is session and scope bound. */
 export function createAccountCloud(d: Deps): AccountCloud {
   let session: Identity | null = null, connection = 0, token: string | null = null;
+  let idlePaused = false, known: { remote: Candidates; connection: number; token: string } | null = null;
   let busy = false, timerId = 0, dueAt = 0, failures = 0, backoffUntil = 0, rerun = false, holdFailed = false, reactivating = false;
   let status: AccountSaveView['status'] = 'signed-out';
   let candidates: AccountSaveCandidate[] = [], snapshots: AccountSaveSnapshot[] = [];
@@ -57,11 +65,15 @@ export function createAccountCloud(d: Deps): AccountCloud {
   function arm(ms = IDLE_MS): void {
     if (!session || holdFailed) return;
     try { if (repo.root().disabled && !reactivating) return; } catch { status = 'local-error'; changed(); return; }
+    // A hidden tab with nothing to push stops the idle poll; local writes and retries of a pending push still run.
+    if (ms === IDLE_MS && d.hidden?.() && !pendingPush()) { idlePaused = true; return; }
     const now = Date.now(), due = Math.max(now + ms, backoffUntil);
     if (timerId && dueAt <= due) return;
     const id = ++timerId; dueAt = due;
     d.schedule(due - now, () => { if (id !== timerId) return; timerId = 0; void refresh(); });
   }
+  function pendingPush(): boolean { try { return repo.state()?.dirty === true; } catch { return true; } }
+  function resume(): void { if (idlePaused) { idlePaused = false; arm(0); } }
   function valid(c: number, scope: string | null, epoch: number): boolean { try { return c === connection && scope === repo.scope && epoch === repo.epoch && (!repo.root().disabled || reactivating); } catch { return false; } }
   async function hold(): Promise<void> {
     await d.guest.pause();
@@ -78,11 +90,11 @@ export function createAccountCloud(d: Deps): AccountCloud {
     holdFailed = !durable; status = durable ? 'disabled' : 'local-error'; changed();
     return durable;
   }
-  async function call<T>(route: { method: string; path: string; res: (v: unknown) => v is T }, body?: unknown): Promise<T> {
+  async function call<T>(route: { method: string; path: string; res: (v: unknown) => v is T }, body?: unknown, query = ''): Promise<T> {
     if (!session || !token) throw new Error('no account device');
     const identity = session, secret = token, requestScope = repo.scope, requestEpoch = repo.epoch, requestConnection = connection;
     const { res, data } = await requestDeadline(async signal => {
-      const res = await d.fetch(`${d.origin}${route.path}`, {
+      const res = await d.fetch(`${d.origin}${route.path}${query}`, {
         method: route.method, credentials: 'same-origin', cache: 'no-store', signal,
         headers: { Authorization: `Bearer ${secret}`, ...(route.method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': identity.csrfToken } : {}) },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -99,9 +111,17 @@ export function createAccountCloud(d: Deps): AccountCloud {
     for (const candidate of repo.state()?.conflicts ?? []) candidates.push({ source: 'local', localId: candidate.id, collection: candidate.collection });
     prepared = { remote, local, connection };
   }
+  const parse = (raw: AccountSaveCandidates): Candidates => ({ account: raw.account === null ? null : versionOf(raw.account), device: { ...versionOf(raw.device, true), linked: raw.device.linked } });
+  /** Revision-only poll against the last full read of this session and device; the server sends collections only when a revision or the link state differs. */
   async function readCandidates(): Promise<Candidates> {
-    const raw = await call(ROUTES.accountSavesRead);
-    return { account: raw.account === null ? null : versionOf(raw.account), device: { ...versionOf(raw.device, true), linked: raw.device.linked } };
+    const held = known && known.connection === connection && known.token === token ? known.remote : null;
+    const raw = held
+      ? await call(ROUTES.accountSavesPoll, undefined, knownQuery({ account: held.account?.revision ?? null, device: held.device.revision, linked: held.device.linked }))
+      : await call(ROUTES.accountSavesRead);
+    if ('unchanged' in raw) { if (held) return held; throw new Error('invalid account save response'); }
+    const remote = parse(raw);
+    known = token === null ? null : { remote, connection, token };
+    return remote;
   }
   async function notify(reason: 'explicit' | 'incoming' | 'scope'): Promise<void> {
     const scope = repo.scope, epoch = repo.epoch, generation = repo.state()?.generation;
@@ -260,7 +280,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (!(await repo.playAsGuest())) { status = 'local-error'; changed(); return; }
     candidates = []; snapshots = []; prepared = null; status = repo.root().disabled ? 'disabled' : 'signed-out'; changed(); await notify('scope');
   }
-  return { repo, view, connect, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, refresh, select, restore, loadSnapshots, newDevice, playAsGuest,
+  return { repo, view, connect, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, refresh, select, restore, loadSnapshots, newDevice, playAsGuest,
     start: async () => { if (holdFailed) return; const root = repo.root(); if (root.disabled || root.scope !== null || root.holdGuest || root.guestLinked) { await d.guest.pause(); return; } await d.guest.start(); },
   };
 }

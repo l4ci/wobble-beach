@@ -7,6 +7,11 @@ export interface AccountSaveCandidates {
   account: AccountSave | null;
   device: AccountSave & { linked: boolean };
 }
+/** What a polling client already holds: the revisions (and link state) of its last full read. */
+export interface AccountSaveKnown { account: number | null; device: number; linked: boolean }
+/** Poll reply when the revisions match: no collections. */
+export interface AccountSaveUnchanged { unchanged: true }
+export type AccountSavePoll = AccountSaveCandidates | AccountSaveUnchanged;
 export type AccountSaveChoice = 'local' | 'device' | 'account';
 export interface AccountSelection { local: AccountCollection; localBackups?: AccountCollection[]; accountRevision: number; deviceRevision: number; choice: AccountSaveChoice }
 export interface AccountWrite { collection: AccountCollection; revision: number }
@@ -20,6 +25,16 @@ const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' 
 export const isAccountSave = (v: unknown): v is AccountSave => obj(v) && Array.isArray(v.collection) && Number.isSafeInteger(v.revision) && (v.revision as number) >= 0;
 export const isAccountSaveCandidates = (v: unknown): v is AccountSaveCandidates =>
   obj(v) && (v.account === null || isAccountSave(v.account)) && isAccountSave(v.device) && typeof (v.device as { linked?: unknown }).linked === 'boolean';
+export const isAccountSavePoll = (v: unknown): v is AccountSavePoll => (obj(v) && v.unchanged === true) || isAccountSaveCandidates(v);
+/** Query string of a poll: `account` is a revision or `none`, `linked` is 0 or 1. */
+export const knownQuery = (k: AccountSaveKnown): string => `?account=${k.account ?? 'none'}&device=${k.device}&linked=${k.linked ? 1 : 0}`;
+export function parseKnown(q: unknown): AccountSaveKnown | null {
+  if (!obj(q)) return null;
+  const rev = (v: unknown): number | null => typeof v === 'string' && /^[0-9]{1,15}$/.test(v) ? Number(v) : null;
+  const account = q.account === 'none' ? null : rev(q.account), device = rev(q.device);
+  if ((account === null && q.account !== 'none') || device === null || (q.linked !== '0' && q.linked !== '1')) return null;
+  return { account, device, linked: q.linked === '1' };
+}
 export const isAccountSnapshotsReply = (v: unknown): v is AccountSnapshotsReply =>
   obj(v) && Array.isArray(v.snapshots) && v.snapshots.every(s => isAccountSave(s) && typeof (s as { id?: unknown }).id === 'string' && typeof (s as { name?: unknown }).name === 'string');
 

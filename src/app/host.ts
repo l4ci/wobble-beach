@@ -35,10 +35,12 @@ export const accountCloud = apiOrigin && tabs ? createAccountCloud({
   guest: guestCloud, kv: localStorageKv(), exclusive: tabs.exclusive, genId: () => newId(mathRng),
   origin: apiOrigin, fetch: (...args) => globalThis.fetch(...args),
   schedule: (ms, fn) => { setTimeout(fn, ms); },
+  hidden: () => document.hidden,
   canApplyIncoming: () => S.match.phase === 'menu' && S.tour.stage !== 'running',
   changed: () => { for (const listener of accountListeners) listener(); },
   onCollectionChanged: reason => collectionHandler(reason),
 }) : null;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) accountCloud?.resume(); });
 export const repo = accountCloud?.repo ?? guestCloud.repo;
 export const replayService = new ReplayService(new ReplayStore(localStorageKv()));
 /** Started after local play is ready and the initial identity query has settled. */

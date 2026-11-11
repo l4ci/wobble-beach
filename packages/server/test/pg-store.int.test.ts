@@ -122,4 +122,48 @@ describe('postgres specifics', () => {
     await Promise.all(docs.map(d => s.upsert(dev, [d])));
     expect((await s.since(dev, 0, 10)).docs).toEqual([docs[5]]);
   });
+
+  /** A pool whose checked-out clients count their queries. */
+  const counting = (): { pool: pg.Pool; queries: () => number } => {
+    let n = 0;
+    const seen = new WeakSet<object>();
+    const wrapped = {
+      connect: async () => {
+        const client = await pool.connect();
+        if (seen.has(client)) return client; // pooled clients come back: wrap each once
+        seen.add(client);
+        const query = client.query.bind(client) as (...a: unknown[]) => unknown;
+        client.query = ((...a: unknown[]) => { n++; return query(...a); }) as typeof client.query;
+        return client;
+      },
+      query: (...a: unknown[]) => { n++; return (pool.query as (...a: unknown[]) => unknown)(...a); },
+    } as unknown as pg.Pool;
+    return { pool: wrapped, queries: () => n };
+  };
+  const streaks = (count: number, at: number): SyncDoc[] => Array.from({ length: count }, (_, i) => ({ key: `streak:${i}`, body: { cur: at, best: at }, updatedAt: at }));
+
+  it('817-828 a push uses the same number of queries for 1 and for 200 docs, inserts and updates alike', async () => {
+    const c = counting(), s = pgStore(c.pool), dev = await s.createDevice('h');
+    const cost = async (docs: SyncDoc[]): Promise<number> => { const before = c.queries(); await s.upsert(dev, docs, { maxDocs: 500, maxBytes: 1 << 20 }); return c.queries() - before; };
+    const one = await cost(streaks(1, 1));
+    expect(await cost(streaks(200, 2))).toBe(one); // 1 update + 199 inserts
+    expect(await cost(streaks(200, 3))).toBe(one); // all updates
+    expect((await s.since(dev, 0, 500)).docs).toEqual(streaks(200, 3));
+  });
+
+  it('828 a key twice in one push behaves as two sequential writes: the later winner is stored, a later loser is rejected with the first', async () => {
+    const s = pgStore(pool), dev = await s.createDevice('h');
+    const doc = (n: number, at: number): SyncDoc => ({ key: 'streak:1', body: { cur: n, best: n }, updatedAt: at });
+    expect(await s.upsert(dev, [doc(1, 1), doc(2, 5)])).toEqual({ accepted: ['streak:1', 'streak:1'], rejected: [] });
+    expect((await s.since(dev, 0, 10)).docs).toEqual([doc(2, 5)]);
+    expect(await s.upsert(dev, [doc(3, 9), doc(4, 7)])).toEqual({ accepted: ['streak:1'], rejected: [doc(3, 9)] });
+    expect((await s.since(dev, 0, 10)).docs).toEqual([doc(3, 9)]);
+  });
+
+  it('828 a push over the quota stores nothing, also when the writes are batched', async () => {
+    const s = pgStore(pool), dev = await s.createDevice('h');
+    await s.upsert(dev, streaks(2, 1));
+    await expect(s.upsert(dev, [...streaks(2, 2), ...streaks(5, 2).slice(2)], { maxDocs: 4, maxBytes: 1 << 20 })).rejects.toThrow('quota');
+    expect((await s.since(dev, 0, 10)).docs).toEqual(streaks(2, 1));
+  });
 });
