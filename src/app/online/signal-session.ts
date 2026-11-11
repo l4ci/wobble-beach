@@ -1,0 +1,56 @@
+import type { Signaling } from '../../net/signaling';
+
+/** `outside`: open, but the server has not seated it (not yet, or its join failed); `dead`: a new socket is needed. */
+export type SignalState = 'dead' | 'outside' | 'member';
+
+/**
+ * The signaling socket stays open for the whole session: the room (and its code) lives as long as one member is in it.
+ * This holds the socket and what it heard: whether the server seated it, the seat token, the guest's last `ready`.
+ */
+export interface SignalSession {
+  /** Follows a new socket; the caller keeps ownership of the previous one (`close` first when needed). */
+  open(connect: () => Signaling): Signaling;
+  /** The open socket; null when there is none. */
+  current(): Signaling | null;
+  close(): void;
+  readonly state: SignalState;
+  /** The listener of the guest's last `ready` on this socket since the link was last up: a rejoining host offers to it at once. */
+  readonly heardReady: number | undefined;
+  forgetReady(): void;
+  /** The seat token the server gave this client in the room (`room` or `joined`): a rejoin presents it to get its freed seat back. */
+  readonly seat: string | undefined;
+  forgetSeat(): void;
+  /** The server paired the current quick socket (`peer-joined` or `joined`): closing before is "nobody there", after is a failed pairing. */
+  readonly paired: boolean;
+}
+
+export function createSignalSession(): SignalSession {
+  let sig: Signaling | null = null;
+  let state: SignalState = 'dead';
+  let heardReady: number | undefined;
+  let seat: string | undefined;
+  let paired = false;
+  return {
+    open(connect) {
+      const s = connect();
+      sig = s;
+      state = 'outside'; heardReady = undefined; paired = false;
+      s.onClose(() => { if (sig === s) state = 'dead'; });
+      s.onMessage(m => {
+        if (sig !== s) return;
+        if (m.t === 'room' || m.t === 'joined') { state = 'member'; seat = m.seat; }
+        if (m.t === 'peer-joined' || m.t === 'joined') paired = true;
+        else if (m.t === 'signal' && m.data.kind === 'ready') heardReady = m.data.listener;
+      });
+      return s;
+    },
+    current: () => sig,
+    close() { sig?.close(); sig = null; state = 'dead'; },
+    get state() { return state; },
+    get heardReady() { return heardReady; },
+    forgetReady() { heardReady = undefined; },
+    get seat() { return seat; },
+    forgetSeat() { seat = undefined; },
+    get paired() { return paired; },
+  };
+}

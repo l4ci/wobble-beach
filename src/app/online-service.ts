@@ -3,7 +3,7 @@ import { pickDaytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
-import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH, ICE_SERVERS, type IceServer } from '../config/net';
+import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, ICE_SERVERS, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
@@ -15,18 +15,18 @@ import { isLive, onlineMatch } from '../game/online-match';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import type { Cosmetics } from '../net/protocol';
-import { iceServersReport, summarizeConnectSuccess } from '../net/connect-diagnostics';
-import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATES, CONNECT_GATHERING_STATES,
-  CONNECT_CANDIDATE_TYPES, CONNECT_FAILURE_MAX_MS, isConnectReportValue, isConnectReportBuild,
-  isConnectFailureReport, ROUTES, SIGNAL_IDLE_MS, type ConnectFailureReport } from '../../packages/shared/src/protocol';
+import { summarizeConnectSuccess } from '../net/connect-diagnostics';
+import { SIGNAL_IDLE_MS } from '../../packages/shared/src/protocol';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
-import { connectSignaling, type Signaling } from '../net/signaling';
+import { connectSignaling } from '../net/signaling';
 import { ConnectError, connectPeer, pageCertificate, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
 import { defaultSkinRef } from '../config/skin';
 import { countryCode } from '../data/countries';
 import { levelFor } from '../profile/economy';
-import { requestDeadline } from './request-deadline';
+import { sendConnectFailureReport, type ConnectAttempt } from './online/connect-report';
+import { createQuickMatch, QuickNobody, QuickUnanswered, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
+import { createSignalSession } from './online/signal-session';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
 export const HOST_WAIT_MS = SIGNAL_IDLE_MS;
@@ -47,11 +47,6 @@ export function failureOf(e: unknown): OnlineFailure {
   if (e instanceof HandshakeError) return e.reason === 'version' ? 'version' : e.reason === 'closed' ? 'closed' : 'other';
   return 'other';
 }
-
-/** The quick-match socket closed while it waited and nobody came. */
-class QuickNobody extends Error {}
-/** A match found in the background got no "SPIELEN" within `QUICK_ACCEPT_MS`. */
-class QuickUnanswered extends Error {}
 
 /** `ws://host/api/signal` next to the page; Caddy (production) and the Vite proxy (dev) forward `/api`. */
 export function signalUrlFor(loc: Pick<Location, 'protocol' | 'host'>): string {
@@ -99,14 +94,6 @@ const RELINK_RETRY_MS = 500;
 const RELINK_FULL_MAX_MS = 4000;
 /** A `leave` sent just before the link closes needs this long to get out; closing at once may drop it. */
 const LEAVE_GRACE_MS = 300;
-/** Quick match: the host starts the match this long after the pair is found, without a kickoff button. */
-const QUICK_START_MS = 1500;
-/** Quick match: pairings tried before the last error is shown. */
-const QUICK_TRIES = 3;
-/** Quick match: from the open link, the handshake and the auto start have this long; a silent stranger counts as a failed pairing. */
-const QUICK_HANDSHAKE_MS = 15_000;
-/** Quick match: after our own yes, the other side may still take its whole `QUICK_ACCEPT_MS` window (it started a little later than ours). */
-const QUICK_WAIT_PEER_MS = QUICK_ACCEPT_MS + QUICK_HANDSHAKE_MS;
 
 export interface OnlineService extends OnlineActions {
   /** Called at the confirmed game-over boundary, once per runner. */
@@ -135,61 +122,33 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The link is open; false from its close until a reconnect found a new one. */
   let linkAlive = false;
   let hs: HandshakeHost | HandshakeGuest | null = null;
-  /** The signaling socket stays open for the whole session: the room (and its code) lives as long as one member is in it. */
-  let sig: Signaling | null = null;
-  /** `outside`: open, but the server has not seated it (not yet, or its join failed); `dead`: a new socket is needed. */
-  let sigState: 'dead' | 'outside' | 'member' = 'dead';
-  /** The listener of the guest's last `ready` on this socket since the link was last up: a rejoining host offers to it at once. */
-  let heardReady: number | undefined;
+  const signal = createSignalSession();
   let relinking = false;
   /** The DTLS fingerprint of the peer the match began with: a reconnect is accepted only from it, never from whoever took the freed seat. */
   let pinned: string | null = null;
-  /** The seat token the server gave this client in the room (`room` or `joined`): a rejoin presents it to get its freed seat back. */
-  let seat: string | undefined;
   /** The current guest attempt came from a room link; set by `join`, cleared by every reset. */
   let viaLink = false;
-  /** A quick match is looking for its pair (until the match begins): a failed pairing starts over instead of ending. */
-  let searching = false;
-  let quickTries = 0;
-  /** The server paired the current quick socket (`peer-joined` or `joined`): closing before is "nobody there", after is a failed pairing. */
-  let paired = false;
-  const closeSignaling = (): void => { sig?.close(); sig = null; sigState = 'dead'; };
   /** Bumped by every reset: a late promise of an earlier attempt sees it is not current and does nothing. */
   let gen = 0;
-  let attempt: { gen: number; started: number; role: ConnectFailureReport['role']; stage: 'transport' | 'handshake'; finished: boolean } | null = null;
+  let attempt: ConnectAttempt | null = null;
+  const quick = createQuickMatch({
+    isCurrent: g => g === gen,
+    fail: (g, e) => fail(g, e),
+    changed: () => d.changed(),
+    view: {
+      acceptLeft: () => c.acceptLeft,
+      setAcceptLeft: n => match.conn.acceptLeft(n),
+      setAlternatives: on => match.conn.alternatives(on),
+      setBackground: on => match.conn.background(on),
+    },
+  });
 
-  /** Best effort only: never serialize an exception, candidate string, room, profile or full user agent. */
   function reportFailure(e: unknown): void {
     const a = attempt;
     if (!a || a.gen !== gen || a.finished) return;
     a.finished = true; // teardown can reject the handshake again
-    if (e instanceof QuickUnanswered || (searching && e instanceof ConnectError && e.reason === 'signaling-closed' && !paired)) return;
-    try {
-      const diag = e instanceof ConnectError ? e.diagnostics : undefined;
-      const names = <T extends string>(seen: readonly string[], allowed: readonly T[]) => [...new Set(seen.filter(s => isConnectReportValue(s, allowed)))];
-      const reason: ConnectFailureReport['reason'] = e instanceof HandshakeError ? `handshake-${isConnectReportValue(e.reason, CONNECT_HANDSHAKE_REASONS) ? e.reason : 'error'}`
-        : e instanceof ConnectError && isConnectReportValue(e.reason, CONNECT_TRANSPORT_REASONS) ? (a.stage === 'handshake' && e.reason === 'timeout' ? 'handshake-timeout' : e.reason)
-        : `${a.stage}-error`;
-      const ua = globalThis.navigator?.userAgent ?? '';
-      const browser = /Firefox|FxiOS/i.test(ua) ? 'firefox' : /Chrome|Chromium|CriOS|Edg|OPR/i.test(ua) ? 'chromium' : /Safari/i.test(ua) ? 'safari' : 'other';
-      const build = d.build(), elapsed = d.now() - a.started;
-      const report: ConnectFailureReport = { reason, role: a.role,
-        elapsedMs: Number.isFinite(elapsed) ? Math.max(0, Math.min(CONNECT_FAILURE_MAX_MS, Math.round(elapsed))) : 0,
-        ice: names(diag?.ice.map(s => s.state) ?? [], CONNECT_ICE_STATES),
-        gathering: names(diag?.gathering.map(s => s.state) ?? [], CONNECT_GATHERING_STATES),
-        local: names(diag?.local ?? [], CONNECT_CANDIDATE_TYPES), remote: names(diag?.remote ?? [], CONNECT_CANDIDATE_TYPES),
-        build: isConnectReportBuild(build) ? build : 'unknown', browser,
-        ...(diag ? { iceServers: iceServersReport(diag) } : {}) };
-      if (!isConnectFailureReport(report)) return;
-      const body = JSON.stringify(report);
-      const url = new URL(ROUTES.connectFailure.path.slice(1), d.signalUrl);
-      if (url.protocol !== 'ws:' && url.protocol !== 'wss:') return;
-      url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
-      url.username = ''; url.password = ''; url.search = ''; url.hash = '';
-      // Best effort: the status and body are never read. An older API that rejects the newer report shape (400) is the same no-op as 404, 429 or a network error.
-      void requestDeadline(signal => globalThis.fetch(url.href, { method: ROUTES.connectFailure.method, credentials: 'omit',
-        referrerPolicy: 'no-referrer', redirect: 'error', headers: { 'Content-Type': 'application/json' }, body, signal }), 5000).catch(() => {});
-    } catch { /* Reporting must never change the connection failure or the player's flow. */ }
+    if (e instanceof QuickUnanswered || (quick.searching && e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired)) return;
+    sendConnectFailureReport(e, a, { build: d.build, now: d.now, signalUrl: d.signalUrl });
   }
   let ready: HandshakeResult | null = null;
   /** The guest's tap on the link: a rematch hello that comes before the guest asked for one is kept for its handshake. */
@@ -198,68 +157,37 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** Releases this attempt's resources; its caller owns generation fencing, timers and presentation state. */
   function disposeAttemptResources(): void {
     hs?.close(); hs = null;
-    closeSignaling();
+    signal.close();
     link?.close(); link = null; linkAlive = false; match.setLink(false);
     inbox?.dispose(); inbox = null;
   }
 
-  /** Quick match: ends an attempt whose link opened but never became a match. */
-  let watchdog: ReturnType<typeof setTimeout> | undefined;
-  /** Background search, match found: counts `acceptLeft` down to the end of the window. */
-  let acceptTimer: ReturnType<typeof setInterval> | undefined;
-  /** Quick match: switches the alternatives on 20 s after the first click. */
-  let altTimer: ReturnType<typeof setTimeout> | undefined;
-  const clearWatchdog = (): void => {
-    if (watchdog !== undefined) { clearTimeout(watchdog); watchdog = undefined; }
-    if (acceptTimer !== undefined) { clearInterval(acceptTimer); acceptTimer = undefined; }
-    match.conn.acceptLeft(null);
-  };
-  const clearAlternatives = (): void => {
-    if (altTimer !== undefined) { clearTimeout(altTimer); altTimer = undefined; }
-    match.conn.alternatives(false); match.conn.background(false);
-  };
-  /** Background search: the player decides on the bar; 15 s without an answer count as a failed pairing. */
-  function armAccept(g: number): void {
-    clearWatchdog();
-    match.conn.acceptLeft(Math.ceil(QUICK_ACCEPT_MS / 1000));
-    acceptTimer = setInterval(() => {
-      if (g !== gen) return;
-      match.conn.acceptLeft(Math.max(0, (c.acceptLeft ?? 0) - 1));
-      if (c.acceptLeft === 0) fail(g, new QuickUnanswered()); else d.changed();
-    }, 1000);
-  }
-  function armWatchdog(g: number, ms = QUICK_HANDSHAKE_MS): void {
-    clearWatchdog();
-    watchdog = setTimeout(() => { watchdog = undefined; fail(g, new ConnectError('timeout')); }, ms);
-  }
-  /** Quick match: this side's player wants the match (foreground: at once; background: pressed SPIELEN), the other side's `accept` is in. */
-  let selfAccepted = false, peerAccepted = false;
   function reset(): void {
-    clearWatchdog();
+    quick.clearWatchdog();
     attempt = null;
     gen++;
     disposeAttemptResources();
-    relinking = false; viaLink = false; pinned = null; seat = undefined;
-    ready = null; selfAccepted = false; peerAccepted = false;
+    relinking = false; viaLink = false; pinned = null; signal.forgetSeat();
+    ready = null; quick.clearAccepts();
     match.conn.reset();
-    clearAlternatives();
-    searching = false;
+    quick.clearAlternatives();
+    quick.stopSearch();
   }
   /** Ends the attempt in progress without touching what the screens show. */
   function dropAttempt(): void {
-    clearWatchdog();
+    quick.clearWatchdog();
     disposeAttemptResources();
-    ready = null; selfAccepted = false; peerAccepted = false;
+    ready = null; quick.clearAccepts();
   }
   function fail(g: number, e: unknown): void {
     if (g !== gen) return;
     reportFailure(e);
-    if (searching) {
-      const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !paired;
-      const retry = !lonely && !(e instanceof ConnectError && e.reason === 'queue-full') && quickTries < QUICK_TRIES;
+    if (quick.searching) {
+      const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired;
+      const retry = !lonely && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
       if (retry) { const next = ++gen; dropAttempt(); startQuickAttempt(next); return; }
       if (lonely) e = new QuickNobody();
-      searching = false; clearWatchdog();
+      quick.stopSearch(); quick.clearWatchdog();
       gen++;   // the handshake closed below rejects: that late "closed" must not replace this error
       if (c.background) { endBackground(e); return; }
     }
@@ -274,7 +202,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     ready = null;
     const text = e instanceof QuickUnanswered ? t('online.bg.unanswered') : t(`online.err.${failureOf(e)}`);
     match.conn.reset();
-    clearAlternatives();
+    quick.clearAlternatives();
     d.notify(text);
     d.changed();
   }
@@ -296,7 +224,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const newSeed = (): number => Math.floor(d.rng.next() * 0x100000000);
 
   function watch(g: number, l: PeerLink): void {
-    linkAlive = true; match.setLink(true); heardReady = undefined;
+    linkAlive = true; match.setLink(true); signal.forgetReady();
     l.onClose(() => {
       if (g !== gen || l !== link) return;
       linkAlive = false; match.setLink(false);
@@ -327,29 +255,16 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     return withIce(g, (iceServers, iceServerSource, certificate) => {
       const remaining = timeoutMs - (d.now() - started);
       if (g !== gen || remaining <= 0) throw new ConnectError('timeout');
-      if (sigState === 'dead') {
-        closeSignaling();
-        sig = d.net.connectSignaling(d.signalUrl);
-        track(sig);
+      if (signal.state === 'dead') {
+        signal.close();
+        signal.open(() => d.net.connectSignaling(d.signalUrl));
       }
       // This attempt owns this socket: a late settle must never touch a later session.
-      const mine = sig!;
+      const mine = signal.current()!;
       return d.net.connectPeer({
         role: c.role!, code: c.code, signaling: mine, iceServers, iceServerSource, certificate, timeoutMs: remaining, keepSignaling: true,
-        rejoin: { reuse: sigState === 'member', peerReady: c.role === 'host' ? heardReady : undefined, seat },
+        rejoin: { reuse: signal.state === 'member', peerReady: c.role === 'host' ? signal.heardReady : undefined, seat: signal.seat },
       }).finally(() => { if (g !== gen) mine.close(); });
-    });
-  }
-  /** Follows a socket: whether the server seated it, and what it heard of the other side (it may hear before we start to wait). */
-  function track(s: Signaling): void {
-    sigState = 'outside'; heardReady = undefined;
-    paired = false;
-    s.onClose(() => { if (sig === s) sigState = 'dead'; });
-    s.onMessage(m => {
-      if (sig !== s) return;
-      if (m.t === 'room' || m.t === 'joined') { sigState = 'member'; seat = m.seat; }
-      if (m.t === 'peer-joined' || m.t === 'joined') paired = true;
-      else if (m.t === 'signal' && m.data.kind === 'ready') heardReady = m.data.listener;
     });
   }
   /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. */
@@ -403,7 +318,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     hs?.close(); hs = null;
     inbox?.clear();
     match.conn.rematchAsked(false);
-    searching = false; selfAccepted = false; peerAccepted = false; clearWatchdog(); clearAlternatives();
+    quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     pinned = l.remoteFingerprint;
     match.start({ result, side, channel: l.channel, build: d.build(), now: d.now });
     d.openMatch();
@@ -411,8 +326,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: number): Promise<PeerLink> {
     attempt = { gen: g, started: d.now(), role, stage: 'transport', finished: false };
     return withIce(g, (iceServers, iceServerSource, certificate) => {
-      const signaling = d.net.connectSignaling(d.signalUrl);
-      sig = signaling; track(signaling);
+      const signaling = signal.open(() => d.net.connectSignaling(d.signalUrl));
       return d.net.connectPeer({
         role, code, signaling, iceServers, iceServerSource, certificate, timeoutMs, keepSignaling: true,
         onRoom: room => { if (g === gen) { match.conn.roomCode(room); d.changed(); } },
@@ -428,9 +342,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   async function hostLink(g: number, l: PeerLink, rules: RuleInputs): Promise<void> {
     if (g !== gen) { l.close(); return; }
     if (attempt) attempt.stage = 'handshake';
-    if (searching) armWatchdog(g);
+    if (quick.searching) quick.armWatchdog(g);
     link = l; watch(g, l);
-    if (searching) l.channel.onMessage(m => { if (g === gen && l === link && m.t === 'accept') { peerAccepted = true; tryStart(g); } });
+    if (quick.searching) l.channel.onMessage(m => { if (g === gen && l === link && m.t === 'accept') { quick.acceptPeer(); tryStart(g); } });
     match.conn.connecting(); d.changed();
     const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer() });
     hs = host;
@@ -440,10 +354,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     ready = result; match.preview(result);
     match.conn.found(); d.changed();
     showPair(g, l);
-    if (!searching) return;
-    if (c.background) armAccept(g);   // the player is in a bot match: they decide on the bar
+    if (!quick.searching) return;
+    if (c.background) quick.armAccept(g);   // the player is in a bot match: they decide on the bar
     else {
-      armWatchdog(g, QUICK_WAIT_PEER_MS);   // the other side may be in a bot match and take its whole window
+      quick.armWatchdog(g, QUICK_WAIT_PEER_MS);   // the other side may be in a bot match and take its whole window
       setTimeout(() => acceptSelf(g), QUICK_START_MS);
     }
   }
@@ -454,39 +368,39 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   async function guestLink(g: number, l: PeerLink): Promise<void> {
     if (g !== gen) { l.close(); return; }
     if (attempt) attempt.stage = 'handshake';
-    if (searching) armWatchdog(g);
+    if (quick.searching) quick.armWatchdog(g);
     link = l; watch(g, l);
     inbox = bufferHello(l.channel);
-    const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(), ...(searching ? { expectRules: QUICK_RULES } : {}) });
+    const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(), ...(quick.searching ? { expectRules: QUICK_RULES } : {}) });
     hs = guest;
     const preview = await guest.preview;
     if (g !== gen) return;
     match.preview({ rules: preview.rules, cosmetics: [preview.host, own()] });
     match.conn.found(); d.changed();
     showPair(g, l);
-    if (searching && c.background) armAccept(g);   // the player decides on the bar; the host starts after our `accept`
+    if (quick.searching && c.background) quick.armAccept(g);   // the player decides on the bar; the host starts after our `accept`
     else {
-      if (searching) armWatchdog(g, QUICK_WAIT_PEER_MS);
+      if (quick.searching) quick.armWatchdog(g, QUICK_WAIT_PEER_MS);
       l.channel.send({ t: 'accept' });
     }
     const result = await guest.started;
     if (g !== gen) return;
     // A host that starts before our player said yes cannot replace their bot match: the pairing counts as failed.
-    if (searching && c.background && !selfAccepted) { fail(g, new HandshakeError('invalid')); return; }
+    if (quick.searching && c.background && !quick.selfAccepted) { fail(g, new HandshakeError('invalid')); return; }
     begin(result, 1, l);
   }
 
   /** The host starts a quick match once both players want it. */
   function tryStart(g: number): void {
-    if (g !== gen || !searching || c.role !== 'host' || c.phase !== 'found' || !selfAccepted || !peerAccepted || !ready || !link || !hs) return;
+    if (g !== gen || !quick.searching || c.role !== 'host' || c.phase !== 'found' || !quick.selfAccepted || !quick.peerAccepted || !ready || !link || !hs) return;
     (hs as HandshakeHost).start();
     begin(ready, 0, link);
   }
   /** This side's player wants the match: the guest says so, the host starts as soon as the guest did too. */
   function acceptSelf(g: number): void {
-    if (g !== gen || !searching || c.phase !== 'found' || selfAccepted) return;
-    selfAccepted = true;
-    armWatchdog(g, QUICK_WAIT_PEER_MS);   // also ends the countdown
+    if (g !== gen || !quick.searching || c.phase !== 'found' || quick.selfAccepted) return;
+    quick.acceptSelf();
+    quick.armWatchdog(g, QUICK_WAIT_PEER_MS);   // also ends the countdown
     if (c.role === 'guest') link?.channel.send({ t: 'accept' }); else tryStart(g);
     d.changed();
   }
@@ -494,12 +408,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** One pairing try on a new socket: the server seats us, then it is an ordinary host or guest link. */
   function startQuickAttempt(g: number): void {
     attempt = { gen: g, started: d.now(), role: 'quick', stage: 'transport', finished: false };
-    quickTries++;
+    quick.countTry();
     match.conn.searching();
     d.changed();
     withIce(g, (iceServers, iceServerSource, certificate) => {
-      const signaling = d.net.connectSignaling(d.signalUrl);
-      sig = signaling; track(signaling);
+      const signaling = signal.open(() => d.net.connectSignaling(d.signalUrl));
       return d.net.connectPeer({
         role: 'quick', signaling, iceServers, iceServerSource, certificate, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
         quick: {
@@ -529,13 +442,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     quick() {
       reset();
       const g = gen;
-      match.conn.quick(); searching = true; quickTries = 0;
-      altTimer = setTimeout(() => { altTimer = undefined; match.conn.alternatives(true); d.changed(); }, QUICK_ALTERNATIVES_MS);   // survives a failed try (`gen` moves on); reset() clears it
+      match.conn.quick(); quick.startSearch();   // the alternatives timer survives a failed try (`gen` moves on); reset() clears it
       match.preview({ rules: QUICK_RULES, cosmetics: [own(), own()] });
       startQuickAttempt(g);
     },
     playBotWhileWaiting() {
-      if (!c.quick || !searching || c.phase !== 'waiting' || c.background) return;
+      if (!c.quick || !quick.searching || c.phase !== 'waiting' || c.background) return;
       match.conn.background(true);
       d.startBot();
       d.changed();
@@ -549,7 +461,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       runGuest(g, code).catch(e => fail(g, e));
     },
     start() {
-      if (searching) { acceptSelf(gen); return; }   // quick match: both sides say yes
+      if (quick.searching) { acceptSelf(gen); return; }   // quick match: both sides say yes
       if (c.role !== 'host' || c.phase !== 'found' || !ready || !link || !hs) return;
       (hs as HandshakeHost).start();
       begin(ready, 0, link);
