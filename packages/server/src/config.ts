@@ -87,12 +87,16 @@ export const SIGNAL_PING_MS = 10_000;
 /** How long a signaling room with one member lives without traffic, and how long a /signal socket with no room may stay silent. */
 export { SIGNAL_IDLE_MS } from '@wobble/shared';
 
-/** TURN REST credentials must remain valid for allocation refresh throughout a match. */
-export const TURN_TTL_SECONDS = 7200;
+/**
+ * Lifetime of a TURN REST credential. The client fetches a fresh one before every connection attempt, so it only has to
+ * outlast the wait for the peer. coturn checks the expiry when it looks up the key (a new allocation); a Refresh on the
+ * same session reuses the stored key, so a running relayed match is not cut after expiry. Short lives free relay ports sooner (#708).
+ */
+export const TURN_TTL_SECONDS = 1800;
 
 /**
  * Per-IP budget for `GET /ice`, independent of the signaling and sync limits. A player fetches once per connection
- * attempt (at most 3 quick-match tries per search). Each credential can hold 4 of the 41 relay ports, so a high
+ * attempt (at most 3 quick-match tries per search). Each credential can hold 2 of the 41 relay ports, so a high
  * budget lets one IP take every port within a minute (#708).
  */
 export const ICE_REQUESTS_PER_MINUTE_PER_IP = 6;

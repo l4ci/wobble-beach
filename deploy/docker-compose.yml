@@ -64,6 +64,10 @@ services:
     init: true
     mem_limit: 512m
     pids_limit: 128
+    # Node 22 raises its soft open-files limit to the hard one at start. Pin the hard limit so it does not depend on the
+    # daemon default. It must stay well above SIGNAL_SOCKETS_TOTAL (default 2000) plus pool, files and headroom (#711).
+    ulimits:
+      nofile: { soft: 8192, hard: 8192 }
     logging: *logging
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -208,7 +212,7 @@ services:
           --denied-peer-ip=::ffff:0:0-::ffff:ffff:ffff \
           --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
           --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
-          --user-quota=4 --total-quota=80 --max-bps=200000
+          --user-quota=2 --total-quota=80 --max-bps=200000
 
   db:
     image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139

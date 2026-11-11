@@ -574,7 +574,7 @@ describe('connectPeer: quick match', () => {
 
 it('preserves TURN credentials and leaves direct candidates eligible', async () => {
   const sig = fakeSignaling();
-  const servers = [...ICE, { urls: ['turn:relay.example:3478?transport=udp'], username: '7200:random', credential: 'derived' }];
+  const servers = [...ICE, { urls: ['turn:relay.example:3478?transport=udp'], username: '1800:random', credential: 'derived' }];
   const r = track(start(sig, { iceServers: servers }));
   sig.emit({ t: 'room', code: 'ABCD' }); sig.emit({ t: 'peer-joined' }); await flush();
   const pc = FakePeerConnection.all[0]!;

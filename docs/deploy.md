@@ -156,7 +156,7 @@ Not set: `includeSubDomains` on HSTS. Add it only after the operator confirms th
 ## Request limits and timeouts
 
 - Body size: both Caddy layers cap request bodies on `/api/*` at 4 MB (`request_body { max_size 4MB }`). The largest API body is the account save at 3 MiB (`ACCOUNT_BODY_BYTES`), so the cap sits above it. The API keeps its own, tighter per-route limits.
-- Web container (`deploy/Caddyfile`): global `servers { timeouts { read_header 10s  read_body 60s  idle 2m } }`. There is no `write` timeout, so the signaling WebSocket stays open (the API pings every 30 s).
+- Web container (`deploy/Caddyfile`): global `servers { timeouts { read_header 10s  read_body 60s  idle 2m } }`. There is no `write` timeout, so the signaling WebSocket stays open (the API pings every 10 s).
 - Edge snippet: `reverse_proxy` to the API uses `dial_timeout 5s` and `response_header_timeout 30s`. The WebSocket upgrade answers at once, so this does not touch signaling. Header, read and idle timeouts are global Caddy server options. They belong to the host's shared Caddyfile, which another project owns, so the snippet cannot set them. Read the live global options on Eve before deciding whether to add them there.
 
 ## Link previews for room links
@@ -203,6 +203,7 @@ Trade-off: players behind one shared address share the 16 MiB. That is 32 shares
 
 - `SIGNAL_SOCKETS_PER_IP` (default 50): open `/signal` sockets one client address may hold. The next upgrade gets 429 until one closes. A normal player holds one socket. IPv6 addresses count per /64.
 - `SIGNAL_SOCKETS_TOTAL` (default 2000): open `/signal` sockets in all. The next upgrade gets 429 until one closes.
+- Open files: every socket uses one file descriptor. The compose file sets `ulimits: nofile` of 8192 (soft and hard) on `api`. Node 22 raises its soft limit to the hard limit at start, so the hard limit is the one that counts. Keep it well above `SIGNAL_SOCKETS_TOTAL` plus the database pool (`PG_POOL_MAX`) and headroom; a unit test checks the default cap against the file.
 - `SIGNAL_BUILD_IDS` (unset by default; `deploy/deploy.sh` sets it, do not edit it by hand): the build id of the deployed client (12 lowercase hex), only the current one. When set, `quick` with any other build id is refused with `bad-request` and takes no queue slot. When empty, any well-formed id is accepted. Every deploy and every rollback sets it (see "Quick-Match-Schutz bei Deployment und Rollback" above). A browser tab on the previous build cannot quick-match until it reloads. Switch the guard off with `SIGNAL_BUILD_GUARD=off` in `deploy/.env`.
 - Seats: `room` and `joined` carry a secret `seat` token. A seat freed because its socket closed is held for 60 seconds for the player who held it; a `join` without the token gets `full`. A `leave` message frees the seat at once. The hold applies only while the host has said a match runs (`{"t":"match","running":true}`, sent when the match starts). In a lobby (`running:false`, sent when the room opens) a freed seat can be taken at once. A host that never sends the message (previous build) keeps the hold always.
 - Liveness: the API pings every `/signal` socket every 10 seconds. A socket that sends nothing and does not answer the next ping is terminated, and its room partner hears `peer-left`. Browsers answer pings on their own, so a quiet but connected socket stays open. A paired room is never closed by a timer while both ends answer, so a running match is not affected. The ping interval is a constant (`SIGNAL_PING_MS`).
@@ -250,7 +251,7 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
 
    Das Secret steht nicht in der coturn-Kommandozeile (`ps`, `docker inspect` Config.Cmd). Der Entrypoint liest `TURN_SECRET` aus `deploy/.env`, schreibt `static-auth-secret=…` nach `/run/coturn/secret.conf` (tmpfs, umask 077) und startet `turnserver -c /run/coturn/secret.conf` (ohne `-n`, das jede Konfigurationsdatei ignoriert; `--config-file` kennt coturn 4.18 nicht). Nach einem Secret-Wechsel `api` und `coturn` neu erstellen (`up -d --force-recreate`). Prüfen: `docker inspect` zeigt in `Config.Cmd` kein Secret. Nach einer Änderung am coturn-Befehl den Container bewusst neu erstellen (`up -d --force-recreate coturn`), den Befehl vorher mit „coturn-Start lokal prüfen“ unten testen und danach Schritt 5 wiederholen.
 
-   Der Service startet ohne `TURN_SECRET` oder `TURN_EXTERNAL_IP` nicht. Er erlaubt UDP-Relay-Endpunkte, auch wenn der Client über TCP/3478 ankommt. Private, lokale und Multicast-Peer-Adressen sind gesperrt, damit der öffentliche Relay keinen Zugang zum internen Netz eröffnet. Ein Eintrag `--denied-peer-ip=::` darf nicht dazukommen: coturn 4.18 sperrt damit jeden IPv4-Peer (#437). Pro Username sind 4 Allokationen, insgesamt 80 erlaubt; der UDP-Portbereich begrenzt die tatsächlich verfügbare Kapazität zusätzlich. `--max-bps=200000` bedeutet **200000 Bytes/s je Richtung** (1,6 Mbit/s), nicht 200 kbit/s. Siehe [coturn-Optionen](https://github.com/coturn/coturn/blob/master/README.turnserver).
+   Der Service startet ohne `TURN_SECRET` oder `TURN_EXTERNAL_IP` nicht. Er erlaubt UDP-Relay-Endpunkte, auch wenn der Client über TCP/3478 ankommt. Private, lokale und Multicast-Peer-Adressen sind gesperrt, damit der öffentliche Relay keinen Zugang zum internen Netz eröffnet. Ein Eintrag `--denied-peer-ip=::` darf nicht dazukommen: coturn 4.18 sperrt damit jeden IPv4-Peer (#437). Pro Username sind 2 Allokationen (UDP- und TCP-TURN-URL eines Browsers), insgesamt 80 erlaubt; bei einem 41-Port-Bereich (49160 bis 49200) füllen schon rund 20 Usernames den Pool; der UDP-Portbereich begrenzt die tatsächlich verfügbare Kapazität zusätzlich. `--max-bps=200000` bedeutet **200000 Bytes/s je Richtung** (1,6 Mbit/s), nicht 200 kbit/s. Siehe [coturn-Optionen](https://github.com/coturn/coturn/blob/master/README.turnserver).
 
 4. In `deploy/.env` den Relay bewerben:
 
@@ -258,19 +259,19 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
    TURN_URLS=turn:wobble-beach.gg:3478?transport=udp,turn:wobble-beach.gg:3478?transport=tcp
    ```
 
-   Danach `api` mit `docker compose -f deploy/docker-compose.yml up -d --build --no-deps api` neu erstellen und den Client wie oben aktualisieren. `GET /api/ice` liefert STUN und eine TURN-Konfiguration mit zufälligem Username und abgeleitetem HMAC-SHA1-Passwort, gültig für **7200 Sekunden**. Die Route setzt `Cache-Control: no-store` und erlaubt **6 Abrufe je Minute und IP**. Der Client fragt vor jedem Verbindungsversuch neu an; bei HTTP-Fehlern, ungültiger Antwort oder nach **2000 ms** verwendet er die STUN-Liste. Erst danach startet die bestehende **15000-ms**-Verbindungsfrist (bei Quick Match ab dem Pairing).
+   Danach `api` mit `docker compose -f deploy/docker-compose.yml up -d --build --no-deps api` neu erstellen und den Client wie oben aktualisieren. `GET /api/ice` liefert STUN und eine TURN-Konfiguration mit zufälligem Username und abgeleitetem HMAC-SHA1-Passwort, gültig für **1800 Sekunden**. Die Route setzt `Cache-Control: no-store` und erlaubt **6 Abrufe je Minute und IP**. Der Client fragt vor jedem Verbindungsversuch neu an; bei HTTP-Fehlern, ungültiger Antwort oder nach **2000 ms** verwendet er die STUN-Liste. Erst danach startet die bestehende **15000-ms**-Verbindungsfrist (bei Quick Match ab dem Pairing).
 
 5. **Von einem Rechner außerhalb Eves** eine frische Antwort von `https://wobble-beach.gg/api/ice` lokal lesen und deren kurzlebige `username`/`credential` für einen Reichweitentest mit installiertem coturn verwenden:
 
    ```sh
-   turnutils_uclient -v -y -c -m 1 -n 10 -p 3478 -u '<username>' -w '<credential>' '<Eve-public-IPv4>'
+   turnutils_uclient -v -c -m 1 -n 10 -e '<eigene-public-IPv4>' -r 3480 -p 3478 -u '<username>' -w '<credential>' '<Eve-public-IPv4>'
    # Zusätzlich den Client-zu-TURN-TCP-Pfad prüfen, mit frischen Zugangsdaten:
-   turnutils_uclient -v -y -c -m 1 -n 10 -t -p 3478 -u '<username>' -w '<credential>' '<Eve-public-IPv4>'
+   turnutils_uclient -v -c -m 1 -n 10 -t -e '<eigene-public-IPv4>' -r 3480 -p 3478 -u '<username>' -w '<credential>' '<Eve-public-IPv4>'
    # Berechtigung für einen öffentlichen Peer (eigene öffentliche IPv4), wieder mit frischen Zugangsdaten:
    turnutils_uclient -v -c -m 1 -n 3 -e '<eigene-public-IPv4>' -r 3480 -p 3478 -u '<username>' -w '<credential>' '<Eve-public-IPv4>'
    ```
 
-   Für jeden Lauf neue Zugangsdaten von `/api/ice` holen und `-c -m 1` beibehalten: ein Username darf höchstens 4 Allokationen halten, mehr Testclients oder ein zweiter Lauf mit denselben Daten enden mit `error 486`. Allokationen, `channel bind` und der Datenaustausch zwischen den Testclients müssen erfolgreich sein; `error 403` bei `channel bind` zeigt eine gesperrte Peer-Adresse. Ein `docker compose exec coturn ...` auf Eve allein prüft die externe Firewall nicht. Anschließend das zuvor fehlgeschlagene Quick Match auf dem betroffenen LAN wiederholen: Spielstart vor der Frist und `[net] connected (quick), candidate pair: relay` bestätigen den Fallback. Auf einem funktionierenden direkten Netz weiterhin `host` oder `srflx` erwarten. Vor einer Verkürzung der TTL zusätzlich eine lange Relay-Session und Allokations-Refresh prüfen. Diese Live-Prüfungen erfolgen nach dem Deploy durch den Maintainer; sie werden vom lokalen Merge-Gate nicht abgedeckt.
+   Für jeden Lauf neue Zugangsdaten von `/api/ice` holen und `-c -m 1` beibehalten: ein Username darf höchstens 2 Allokationen halten, und ein Lauf von `turnutils_uclient` belegt beide (RTP und RTCP). Ohne `-e` oder `-y` tut das Programm nichts; `-y` (Client-zu-Client) belegt vier Allokationen und endet mit `error 486`. Darum `-e` verwenden. Ein zweiter Lauf mit denselben Daten endet ebenfalls mit `error 486`. Allokationen, `channel bind` und der Datenaustausch zwischen den Testclients müssen erfolgreich sein; `error 403` bei `channel bind` zeigt eine gesperrte Peer-Adresse. Ein `docker compose exec coturn ...` auf Eve allein prüft die externe Firewall nicht. Anschließend das zuvor fehlgeschlagene Quick Match auf dem betroffenen LAN wiederholen: Spielstart vor der Frist und `[net] connected (quick), candidate pair: relay` bestätigen den Fallback. Auf einem funktionierenden direkten Netz weiterhin `host` oder `srflx` erwarten. Bei einer Änderung der TTL zusätzlich eine Relay-Session länger als die TTL laufen lassen und prüfen, dass der Allokations-Refresh weiter klappt. Diese Live-Prüfungen erfolgen nach dem Deploy durch den Maintainer; sie werden vom lokalen Merge-Gate nicht abgedeckt.
 
 Bei einem Fehler nennt die fünfte Konsolenzeile angebotene STUN-/TURN-Einträge, Quelle (`api` oder `fallback`) und gesammelte Relay-Kandidaten je Seite. `turn x1` mit `local 0` bedeutet: angeboten, aber lokal kein Relay-Kandidat gesammelt. `turn unavailable` zeigt STUN-only. Der anonyme `/connect-failures`-Bericht enthält eine kompakte, höchstens 64 Zeichen lange Entsprechung; URLs und Zugangsdaten werden nicht berichtet.
 
@@ -286,21 +287,23 @@ IP=203.0.113.76; SECRET=$(openssl rand -hex 32)
 printf 'TURN_SECRET=%s\nTURN_EXTERNAL_IP=%s\nPOSTGRES_PASSWORD=x\n' "$SECRET" "$IP" > "$T/env"
 docker run --rm --net=host --cap-add NET_ADMIN alpine ip addr add "$IP/32" dev lo   # Linux: ip addr add "$IP/32" dev lo
 c() { docker compose -p coturncheck --env-file "$T/env" -f deploy/docker-compose.yml --profile turn "$@"; }
-mint() { U="$(( $(date +%s) + 7200 )):$(openssl rand -hex 16)"; P=$(printf %s "$U" | openssl dgst -sha1 -hmac "$1" -binary | base64); }
+mint() { U="$(( $(date +%s) + 1800 )):$(openssl rand -hex 16)"; P=$(printf %s "$U" | openssl dgst -sha1 -hmac "$1" -binary | base64); }
 uc() { docker exec coturncheck-coturn-1 turnutils_uclient -v -c -m 1 -n 1 -p 3478 -u "$U" -w "$P" "$@" "$IP" 2>&1; }
 
 c config -q && c up -d coturn && sleep 4
 # 1. Der Container läuft und startet nicht neu: running restarts=0
 docker inspect coturncheck-coturn-1 --format '{{.State.Status}} restarts={{.RestartCount}}'
-# 2. Gültiges Credential (wie packages/server/src/routes/ice.ts): "Received relay addr", kein "error"
-mint "$SECRET"; uc -y | grep -E 'Received relay|error'
+# 2. Gültiges Credential (wie packages/server/src/routes/ice.ts): zwei "Received relay addr" (ein Lauf belegt RTP und RTCP), kein "error"
+mint "$SECRET"; uc -e 198.51.100.5 | grep -E 'Received relay|error'
 # 3. Credential mit falschem Secret: "Cannot complete Allocation", im Log "are wrong" (Zahl größer 0)
-mint "$(openssl rand -hex 32)"; uc -y | grep -E 'Received relay|Cannot complete'
+mint "$(openssl rand -hex 32)"; uc -e 198.51.100.5 | grep -E 'Received relay|Cannot complete'
 docker logs coturncheck-coturn-1 2>&1 | grep -c 'are wrong'
 # 4. Das Secret steht nicht in Cmd, Entrypoint, Args oder Path (je 0); in Config.Env steht TURN_SECRET absichtlich
 for k in Config.Cmd Config.Entrypoint Args Path; do docker inspect coturncheck-coturn-1 --format "{{json .$k}}" | grep -c "$SECRET"; done
 # 6. Gesperrter Peer: "channel bind: error 403"
 mint "$SECRET"; uc -e 10.0.0.1 | grep 'channel bind'
+# 7. Quote: derselbe Username, zweiter Lauf: "error 486" (ein Lauf hält schon 2 Allokationen)
+mint "$SECRET"; uc -e 198.51.100.5 | grep -c 'Received relay'; uc -e 198.51.100.5 | grep -c 'error 486'
 # 5. Fail closed: leeres Secret bzw. leere IP: ExitCode 1, "turnserver-gestartet=0"
 for v in TURN_SECRET TURN_EXTERNAL_IP; do
   ( export "$v="; c up -d --force-recreate coturn >/dev/null ); sleep 4
@@ -311,7 +314,7 @@ done
 c down -v; docker run --rm --net=host --cap-add NET_ADMIN alpine ip addr del "$IP/32" dev lo; rm -rf "$T"
 ```
 
-Ein Username darf höchstens 4 Allokationen halten (`--user-quota=4`). `turnutils_uclient` öffnet ohne `-m 1` mehrere Allokationen je Lauf und endet beim fünften mit `error 486`; auch frühere Läufe mit demselben Credential zählen mit. Das ist die Quote, kein Fehler: für jeden Lauf ein neues Credential mit `mint` erzeugen. `Config.Env` enthält `TURN_SECRET`, weil Compose es per `environment:` an den Container gibt; nur die Kommandozeile (`ps`, `Config.Cmd`) ist frei davon.
+Ein Username darf höchstens 2 Allokationen halten (`--user-quota=2`, kleiner als der Gesamtwert 80, damit ein einzelner Username den Port-Pool nicht leert, #708). Ein Lauf von `turnutils_uclient` mit `-m 1` belegt 2 (RTP und RTCP); jede weitere Allokation mit demselben Credential endet mit `error 486`, auch aus früheren Läufen. Das ist die Quote, kein Fehler: für jeden Lauf ein neues Credential mit `mint` erzeugen. `turnutils_uclient` braucht `-e <Peer-IPv4>` oder `-y`, sonst läuft es ohne Ausgabe durch; `-y` belegt vier Allokationen und passt nicht zur Quote. Wer im read-only-Container von Hand einen `turnserver` startet, muss Logs nach `stdout` oder unter `/run/coturn` schreiben lassen (`--log-file=stdout`); der Standardpfad ist nicht beschreibbar. `Config.Env` enthält `TURN_SECRET`, weil Compose es per `environment:` an den Container gibt; nur die Kommandozeile (`ps`, `Config.Cmd`) ist frei davon.
 
 ## Health-Route, Anfrage-Log und Monitoring
 

@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_LIMITS, DEFAULT_POOL_CONFIG, SIGNAL_PING_MS, TURN_TTL_SECONDS } from '../../../packages/server/src/config';
+
+/** Guards for #711 (open files vs. socket cap, ping interval in text) and #708 (relay quota, credential lifetime). */
+
+const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
+const compose = read('deploy/docker-compose.yml');
+const apiBlock = compose.slice(compose.indexOf('\n  api:'), compose.indexOf('\n  db:'));
+
+describe('api open-files limit (#711)', () => {
+  const nofile = /nofile:\s*\{\s*soft:\s*(\d+),\s*hard:\s*(\d+)\s*\}/.exec(apiBlock);
+
+  it('sets nofile on the api service', () => {
+    expect(nofile).not.toBeNull();
+  });
+
+  it('keeps the default total socket cap well below the limit', () => {
+    const soft = Number(nofile![1]);
+    const hard = Number(nofile![2]);
+    expect(soft).toBeLessThanOrEqual(hard);
+    // One descriptor per /signal socket, plus the pool, listeners, files and headroom: the cap may use at most a quarter.
+    expect(DEFAULT_LIMITS.signalSocketsTotal + DEFAULT_POOL_CONFIG.max).toBeLessThanOrEqual(soft / 4);
+  });
+});
+
+describe('ping interval in text (#711)', () => {
+  it('quotes the real interval in the Caddy files and docs', () => {
+    const seconds = SIGNAL_PING_MS / 1000;
+    for (const file of ['deploy/Caddyfile', 'deploy/caddy/wobble-beach.fun.caddy', 'docs/deploy.md']) {
+      const text = read(file);
+      expect(text, file).toContain(`${seconds} s`);
+      expect(text, file).not.toMatch(/pings every 30 s|Ping alle 30 s/);
+    }
+  });
+});
+
+describe('relay limits (#708)', () => {
+  it('caps allocations per username at 2', () => {
+    expect(compose).toMatch(/--user-quota=2\b/);
+  });
+
+  it('states the credential lifetime the server uses', () => {
+    expect(TURN_TTL_SECONDS).toBe(1800);
+    expect(read('deploy/.env.example')).toContain(`(${TURN_TTL_SECONDS} seconds)`);
+    expect(read('docs/deploy.md')).toContain(`**${TURN_TTL_SECONDS} Sekunden**`);
+  });
+});
