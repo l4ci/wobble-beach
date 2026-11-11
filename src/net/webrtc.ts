@@ -22,7 +22,7 @@ export interface PeerLink {
   /** Over one reliable, ordered DataChannel. Messages that arrive before the first `onMessage` are kept for it. */
   channel: Channel;
   close(): void;
-  /** Once, when the channel closes or ICE fails, also after `close()`. Returns the unsubscribe. */
+  /** Once, when the channel closes, ICE fails or stays `disconnected` past the grace, also after `close()`. Returns the unsubscribe. */
   onClose(cb: () => void): () => void;
   pairType(): Promise<PairType>;
   /**
@@ -67,6 +67,9 @@ export interface ConnectOptions {
 }
 
 const CHANNEL_LABEL = 'wobble';
+
+/** How long a link may sit in ICE `disconnected` before it counts as lost and the reconnect flow starts. */
+export const ICE_DISCONNECTED_GRACE_MS = 4000;
 
 /** Names the listeners of this page: a `ready` of a later attempt never reads as one from an earlier one. */
 let nextListener = 1;
@@ -138,8 +141,13 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     else for (const cb of [...listeners]) cb(msg);
   });
   dc.addEventListener('close', ended);
+  /** ICE `disconnected` is often a real drop; the browser may take ~30 s to say `failed`. A short blip recovers inside the grace. */
+  let lostTimer: ReturnType<typeof setTimeout> | undefined;
   pc.addEventListener('iceconnectionstatechange', () => {
-    if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') ended();
+    const state = pc.iceConnectionState;
+    if (state === 'failed' || state === 'closed') { clearTimeout(lostTimer); ended(); }
+    else if (state === 'disconnected') lostTimer ??= setTimeout(ended, ICE_DISCONNECTED_GRACE_MS);
+    else { clearTimeout(lostTimer); lostTimer = undefined; }
   });
 
   return {

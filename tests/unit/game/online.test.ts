@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
+import { OVER_GRACE_MS } from '../../../src/config/net';
 import { onlineMatch, onlineColors, onlineProfileAt } from '../../../src/game/online-match';
 import { bothNamed, gameOver, matchConfig, nameOf, pauseGame, resumeGame, tickGame, twoHumans, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -427,5 +428,58 @@ describe('confirmed online set break', () => {
     play(link, peers, ps => ps.every(p => p.app.session.online.checkpoints.has(checkpoint)), 3000);
     expect(peers[0].app.session.online.checkpoints.get(checkpoint)).toBeDefined();
     expect(peers[0].app.session.online.checkpoints.get(checkpoint)).toBe(peers[1].app.session.online.checkpoints.get(checkpoint));
+  });
+});
+
+describe('link loss around the final checkpoint (#855)', () => {
+  /**
+   * The host's final checkpoint never reaches the guest (the link dies with it in flight). The host still gets the guest's,
+   * so it settles `over` while the guest waits.
+   */
+  function hostSettledGuestWaits() {
+    const link = fakeLink({ seed: 5 });
+    let host: Peer | null = null;
+    const lossy: FakeLink = {
+      advance: () => link.advance(),
+      ends: [{
+        send(msg) {
+          const at = host?.app.session.online.settleAt ?? null;
+          if (msg.t === 'checksum' && at !== null && msg.tick >= at) return;
+          link.ends[0].send(msg);
+        },
+        onMessage: cb => link.ends[0].onMessage(cb),
+      }, link.ends[1]],
+    };
+    host = peer(0, lossy, result(), script(0));
+    const guest = peer(1, lossy, result(), script(1));
+    for (const p of [host, guest]) p.app.session.match.score = [9, 0];
+    const peers: [Peer, Peer] = [host, guest];
+    play(lossy, peers, ps => ps[0].app.session.online.phase === 'ended');
+    for (let i = 0; i < 200; i++) { lossy.advance(); for (const p of peers) tickGame(p.app, p.deps); }    return peers;
+  }
+
+  it('the side that settled over relinks and serves the missing checkpoint, so the peer settles the same result', () => {
+    const [host, guest] = hostSettledGuestWaits();
+    expect(host.app.session.online.endReason).toBe('over');
+    expect(guest.app.session.online.phase).toBe('playing');
+    onlineMatch(host.app).linkLost(); onlineMatch(guest.app).linkLost();
+    expect(onlineMatch(host.app).holdsResult()).toBe(true);
+    expect(guest.app.session.online.phase).toBe('reconnecting');
+    const restored = fakeLink({ seed: 6 });
+    onlineMatch(host.app).linkRestored(restored.ends[0]);
+    onlineMatch(guest.app).linkRestored(restored.ends[1]);
+    play(restored, [host, guest], ps => ps.every(p => p.app.session.online.phase === 'ended'), 2000);
+    expect(guest.app.session.online.endReason).toBe('over');
+    expect(guest.recorded).toEqual(host.recorded);
+    expect(guest.recorded).toHaveLength(1);
+  });
+
+  it('a settled match holds its result only for the grace period', () => {
+    const [host] = hostSettledGuestWaits();
+    let clock = host.app.session.online.settledAt ?? 0;
+    host.app.session.online.now = () => clock;
+    expect(onlineMatch(host.app).holdsResult()).toBe(true);
+    clock += OVER_GRACE_MS;
+    expect(onlineMatch(host.app).holdsResult()).toBe(false);
   });
 });

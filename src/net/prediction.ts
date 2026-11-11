@@ -1,7 +1,7 @@
 import { equal } from '../sim/input-frame';
 import { newMatchState, stepMatch } from '../sim/match';
 import { seededRng, type SeededRng } from '../sim/rng';
-import { restoreMatch, snapshotMatch } from '../sim/snapshot';
+import { copyMatch } from '../sim/snapshot';
 import type { InputFrame, MatchConfig, MatchState } from '../sim/types';
 import type { Lockstep } from './lockstep';
 
@@ -24,7 +24,7 @@ export function createPrediction(match: MatchState, cfg: MatchConfig, rng: Seede
     get bufferedTicks() { return previous.size; },
     rebuild(from: number, through: number, frozen: boolean) {
       const { corrections } = reconcile();
-      restoreMatch(preview, snapshotMatch(match));
+      copyMatch(preview, match);
       previewRng.seek(rng.state());
       let steps = 0;
       for (let tick = from; tick < through && !frozen && preview.phase !== 'over'; tick++) {

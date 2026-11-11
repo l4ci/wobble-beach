@@ -1,5 +1,5 @@
 import { FNV_OFFSET } from '../sim/checksum';
-import { canonical, IDLE, mixHash } from '../sim/input-frame';
+import { canonical, equal, IDLE, mixHash } from '../sim/input-frame';
 import type { InputFrame, Side } from '../sim/types';
 import type { NetMsg } from './protocol';
 
@@ -70,6 +70,8 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
     while (lo < hi) { const mid = (lo + hi) >>> 1; if (remoteTicks[mid]! <= tick) lo = mid + 1; else hi = mid; }
     return lo;
   }
+  /** Most frames repeat the one before: the log keeps one frozen object per run of equal frames, not one per tick. */
+  let lastLocal: InputFrame | null = null, lastRemote: InputFrame | null = null;
   const localSums = new Map<number, Checkpoint>();
   const remoteSums = new Map<number, Checkpoint>();
   let inputHash = FNV_OFFSET;
@@ -100,7 +102,8 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
   return {
     pushLocal(tick, frame) {
       if (local.has(tick)) return;
-      const actual = Object.freeze(canonical(frame));
+      const fresh = canonical(frame);
+      const actual = lastLocal && equal(lastLocal, fresh) ? lastLocal : (lastLocal = Object.freeze(fresh));
       local.set(tick, actual);
       queue.push({ t: 'input', tick, frame: actual });
     },
@@ -108,7 +111,8 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       if ((msg.t === 'input' || msg.t === 'checksum') && msg.tick >= remoteNext + REMOTE_TICK_WINDOW) return;
       if (msg.t === 'input') {
         if (!remote.has(msg.tick)) {
-          remote.set(msg.tick, Object.freeze(canonical(msg.frame)));
+          const fresh = canonical(msg.frame);
+          remote.set(msg.tick, lastRemote && equal(lastRemote, fresh) ? lastRemote : (lastRemote = Object.freeze(fresh)));
           remoteTicks.splice(upperBound(msg.tick), 0, msg.tick);
           while (remote.has(remoteNext)) remoteNext++;
         }

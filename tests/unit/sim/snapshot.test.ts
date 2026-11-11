@@ -4,7 +4,7 @@ import { checksumMatch } from '../../../src/sim/checksum';
 import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
 import { configFromRules, replayMatch, type InputLog } from '../../../src/sim/replay';
 import { seededRng } from '../../../src/sim/rng';
-import { restoreMatch, snapshotMatch, type MatchSnapshot } from '../../../src/sim/snapshot';
+import { copyMatch, restoreMatch, snapshotMatch, type MatchSnapshot } from '../../../src/sim/snapshot';
 import type { InputFrame, MatchState } from '../../../src/sim/types';
 
 const SPLIT = 300, END = 600;
@@ -139,5 +139,44 @@ describe('numbers JSON cannot carry', () => {
     m.ball.vx = -0;
     const s = snapshotMatch(m);
     expect(viaJson(s)).toStrictEqual(s);
+  });
+});
+
+describe('copyMatch (the prediction path)', () => {
+  const fresh = () => newMatchState([['#111111', '#222222'], ['#333333', '#444444']], ['A', 'B']);
+
+  it('gives the same state as restoreMatch(snapshotMatch(m)) at every 25th tick, into a target left in another state, and shares no object with the source', () => {
+    const { m, play } = start(botsLog());
+    const viaCopy = fresh(), viaSnapshot = fresh();
+    for (let t = 0; t < END; t += 25) {
+      play(t, t + 25);
+      if (t % 100 === 0) { m.ball.vx = -0; m.blobs[0].cos.sway = NaN; m.blobs[1].cos.sway = -Infinity; }
+      copyMatch(viaCopy, m);
+      restoreMatch(viaSnapshot, snapshotMatch(m));
+      expect(snapshotMatch(viaCopy)).toStrictEqual(snapshotMatch(viaSnapshot));
+      expect(checksumMatch(viaCopy)).toBe(checksumMatch(m));
+      expect(viaCopy.trail).not.toBe(m.trail);
+      expect(viaCopy.blobs[0]).not.toBe(m.blobs[0]);
+      expect(viaCopy.trail.length).toBe(m.trail.length);
+      for (const [i, p] of m.trail.entries()) expect(viaCopy.trail[i]).not.toBe(p);
+    }
+  });
+  it('keeps -0, NaN and infinities and follows a trail that shrinks and grows', () => {
+    const { m, play } = start(rallyLog());
+    play(0, SPLIT);
+    const target = fresh();
+    m.ball.vx = -0; m.ball.vy = NaN; m.blobs[1].cos.sway = Infinity;
+    m.trail.length = 3;
+    copyMatch(target, m);
+    expect(Object.is(target.ball.vx, -0)).toBe(true);
+    expect(target.ball.vy).toBeNaN();
+    expect(target.blobs[1].cos.sway).toBe(Infinity);
+    expect(target.trail).toHaveLength(3);
+    m.trail.push({ x: 1, y: 2 }, { x: 3, y: 4 });
+    copyMatch(target, m);
+    expect(target.trail).toStrictEqual(m.trail);
+    m.trail.length = 1;
+    copyMatch(target, m);
+    expect(target.trail).toHaveLength(1);
   });
 });

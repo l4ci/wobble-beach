@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NetMsg } from '../../../src/net/protocol';
-import { connectPeer, fingerprintOf, type ConnectOptions } from '../../../src/net/webrtc';
+import { connectPeer, fingerprintOf, ICE_DISCONNECTED_GRACE_MS, type ConnectOptions } from '../../../src/net/webrtc';
 import { FakeDataChannel, fakeSignaling, FakePeerConnection, type FakeSignaling } from './fake-webrtc';
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -347,6 +347,22 @@ describe('PeerLink', () => {
     expect(closed).toBe(1);
     link.close();
     expect(pc.closed).toBe(true);
+    expect(closed).toBe(1);
+  });
+
+  it('ICE disconnected that lasts past the grace ends the link; one that recovers does not', async () => {
+    const { pc, link } = await connected();
+    let closed = 0;
+    link.onClose(() => closed++);
+    pc.setIce('disconnected');
+    vi.advanceTimersByTime(ICE_DISCONNECTED_GRACE_MS - 1);
+    pc.setIce('connected');
+    vi.advanceTimersByTime(ICE_DISCONNECTED_GRACE_MS * 2);
+    expect(closed).toBe(0);
+    pc.setIce('disconnected');
+    vi.advanceTimersByTime(ICE_DISCONNECTED_GRACE_MS - 1);
+    expect(closed).toBe(0);
+    vi.advanceTimersByTime(1);
     expect(closed).toBe(1);
   });
 
