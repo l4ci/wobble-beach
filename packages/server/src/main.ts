@@ -10,7 +10,7 @@ import { pgStore } from './pg-store';
 import { pgAuthStore } from './pg-auth-store';
 import { loadAuthPolicy } from './auth-config';
 import { loadSmtpConfig, smtpMailer } from './mailer';
-import { shutdown } from './shutdown';
+import { shutdownAndExit } from './shutdown';
 import { prepareCloud } from './cloud-startup';
 import { pgRoomMetricsStore } from './pg-room-metrics-store';
 
@@ -53,8 +53,6 @@ const stopDeviceExpiry=startDeviceExpiry(store,limits.unusedDeviceDays);
 app.addHook('onClose', async () => { stopReplayPurge(); stopDeviceExpiry(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(sig, () => {
-    shutdown(app, pool).then(() => process.exit(0), (e: unknown) => { console.error('shutdown failed', e); process.exit(1); });
-  });
+  process.once(sig, () => { shutdownAndExit(app, pool, code => process.exit(code)); });
 }
 await app.listen({ host: process.env.HOST ?? '0.0.0.0', port });

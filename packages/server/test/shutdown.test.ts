@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryRoomMetricsStore, type RoomMetricBatch, type RoomMetricsStore } from '../src/room-metrics-store';
-import { shutdown } from '../src/shutdown';
+import { shutdown, shutdownAndExit } from '../src/shutdown';
 
 describe('854 shutdown order', () => {
   it('flushes the metrics and marks the run closed before the pool ends', async () => {
@@ -31,5 +31,36 @@ describe('854 shutdown order', () => {
     let ended = false;
     await expect(shutdown({ close: async () => { throw new Error('close failed'); } }, { end: async () => { ended = true; } })).rejects.toThrow('close failed');
     expect(ended).toBe(true);
+  });
+
+  it('exits 0 once the graceful close finishes', async () => {
+    const exits: number[] = [];
+    shutdownAndExit({ close: async () => undefined }, { end: async () => undefined }, c => exits.push(c), 5000, () => undefined);
+    await vi.waitFor(() => expect(exits).toEqual([0]));
+  });
+
+  it('forces exit 1 with a log line when the close never finishes', async () => {
+    const exits: number[] = [];
+    const logs: string[] = [];
+    shutdownAndExit({ close: () => new Promise<void>(() => undefined) }, { end: async () => undefined }, c => exits.push(c), 30, m => logs.push(m));
+    await vi.waitFor(() => expect(exits).toEqual([1]));
+    expect(logs).toEqual(['shutdown exceeded 30 ms, forcing exit']);
+  });
+
+  it('exits 1 and logs when the close fails', async () => {
+    const exits: number[] = [];
+    const logs: string[] = [];
+    shutdownAndExit({ close: async () => { throw new Error('boom'); } }, { end: async () => undefined }, c => exits.push(c), 5000, m => logs.push(m));
+    await vi.waitFor(() => expect(exits).toEqual([1]));
+    expect(logs).toEqual(['shutdown failed']);
+  });
+
+  it('sends a close frame to signaling clients on shutdown', async () => {
+    const app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'x' });
+    await app.ready();
+    const ws = await app.injectWS('/signal');
+    const closed = new Promise<number>(resolve => ws.on('close', code => resolve(code)));
+    await shutdown(app, { end: async () => undefined });
+    await expect(closed).resolves.toBeTypeOf('number');
   });
 });
