@@ -1,41 +1,45 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './errors';
+import { PRESETS } from './presets';
 
 // Accessibility markup of the production build (#831, #833, #836, #837, #839, #841). No pixels are compared.
 const BUILD = '/dist/index.html';
 
-async function onboard(page: Page): Promise<void> {
-  await page.goto(BUILD);
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+/** Starts on the home screen with an existing profile, independent of the onboarding views. */
+async function home(page: Page): Promise<void> {
+  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto(BUILD + '?wbdebug=1');
+  await page.waitForFunction(() => !!window.__wbDebug);
+  await page.evaluate(() => window.__tick(5));
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 }
 
-test('menu screens: zoom allowed, main landmark, h1 title, dialog card, hidden page behind (#831 #839 #841) @desktop', async ({ page }) => {
+test('menu screens: zoom allowed, main landmark, h1 title, dialog card, hidden page behind (#831 #833 #839 #841) @desktop', async ({ page }) => {
   const errors = collectErrors(page);
-  await onboard(page);
+  await home(page);
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', 'width=device-width, initial-scale=1');
   await expect(page.locator('main#menu')).toHaveCount(1);
+  for (const id of ['wrap', 'version']) await expect(page.locator('#' + id)).not.toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('#m-inv1')).not.toHaveAttribute('aria-describedby', /.+/);
+  await page.click('#m-credits1');
+  await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
   await expect(page.locator('h1#m-title')).toBeVisible();
-  const card = page.locator('#m-onboard');
-  await expect(card).toHaveAttribute('role', 'dialog');
-  await expect(card).toHaveAccessibleName('Wobble Beach');
+  await expect(page.locator('#m-credits')).toHaveAttribute('role', 'dialog');
+  await expect(page.locator('#m-credits')).toHaveAccessibleName(/\S/);
   for (const id of ['wrap', 'help', 'version']) await expect(page.locator('#' + id)).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('#toast')).toHaveAttribute('role', 'status');
   await expect(page.locator('#toast')).toHaveAttribute('aria-live', 'polite');
-  // Name inputs and dice buttons are named (#836).
-  await expect(page.locator('#ob-name')).toHaveAccessibleName('Name');
-  await expect(page.locator('#ob-rnd')).toHaveAccessibleName('Random name');
   expect(errors).toEqual([]);
 });
 
-test('home screen leaves the page readable and an unlocked tile has no lock reason (#833) @desktop', async ({ page }) => {
-  await onboard(page);
-  await page.fill('#ob-name', 'Aria');
-  await page.click('#ob-go');
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  for (const id of ['wrap', 'version']) await expect(page.locator('#' + id)).not.toHaveAttribute('aria-hidden', 'true');
-  await expect(page.locator('#m-inv1')).not.toHaveAttribute('aria-describedby', /.+/);
+test('profile card: dialog name, name input and dice button are named (#836 #839) @desktop', async ({ page }) => {
+  await home(page);
+  await page.click('#m-profile1');
+  await expect(page.locator('#m-profile')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-profile')).toHaveAccessibleName(/\S/);
+  await expect(page.locator('#pf-name')).toHaveAccessibleName('Name');
+  await expect(page.locator('#pf-rnd')).toHaveAccessibleName('Random name');
 });
 
 test('the match canvas is an image with a name and zoom is locked while it is the surface (#831 #837) @desktop', async ({ page }) => {
