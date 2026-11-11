@@ -69,10 +69,10 @@ export async function client(s: ReturnType<typeof server>, name = 'Local', secre
   const remote = collection(name); await guest.saveProfiles(remote.filter(d => d.key.startsWith('profile:')).map(d => ({ ...(d.body as object), device: 'auto' })) as never, 'p');
   await guest.saveStats('p', { ...newProfileStats(), games: 1 }); await guest.initializeInputs({ hasFine: true, hasCoarse: false, hasTilt: false });
   s.devices.set(secret, { collection: collection('Device cloud'), revision: 2, linked: false });
-  let apply = true;
+  let apply = true; const foreign: (() => void)[] = [];
   const onCollectionChanged = vi.fn(async (reason: string) => reason === 'incoming');
   const pause = vi.fn(async () => {}), start = vi.fn(async () => {});
-  const d = { guest: { repo: guest, pause, start }, kv, exclusive, genId: () => 'id', origin: '/api', fetch: s.fetch, schedule: (ms: number, fn: () => void) => { delays.push(ms); timers.push(fn); }, canApplyIncoming: () => apply, changed() {}, onCollectionChanged };
+  const d = { guest: { repo: guest, pause, start }, kv, exclusive, genId: () => 'id', origin: '/api', fetch: s.fetch, schedule: (ms: number, fn: () => void) => { delays.push(ms); timers.push(fn); }, canApplyIncoming: () => apply, changed() {}, onAccountStoreWrite: (fn: () => void) => { foreign.push(fn); }, onCollectionChanged };
   let cloud = createAccountCloud(d);
-  return { get cloud() { return cloud; }, guest, kv, data, timers, delays, pause, start, onCollectionChanged, setApply(v: boolean) { apply = v; }, reboot() { cloud = createAccountCloud(d); return cloud; } };
+  return { get cloud() { return cloud; }, guest, kv, data, timers, delays, pause, start, onCollectionChanged, foreign, setApply(v: boolean) { apply = v; }, reboot() { cloud = createAccountCloud(d); return cloud; } };
 }

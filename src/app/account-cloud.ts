@@ -15,6 +15,8 @@ interface Deps {
   guest: Cloud; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string;
   origin: string; fetch: typeof fetch; schedule(ms: number, fn: () => void): void;
   canApplyIncoming(): boolean;
+  /** Calls `fn` when another tab wrote the account store. */
+  onAccountStoreWrite(fn: () => void): void;
   onCollectionChanged(reason: 'explicit' | 'incoming' | 'scope'): Promise<boolean> | boolean | void;
   changed(): void;
 }
@@ -53,6 +55,13 @@ export function createAccountCloud(d: Deps): AccountCloud {
     get status() { return status; }, get candidates() { return candidates; }, get snapshots() { return snapshots; },
   };
   function changed(): void { d.changed(); }
+  /** Another tab changed the account root. A tab without a session never reaches `refresh`, so it follows the new scope here. */
+  async function followForeignScope(): Promise<void> {
+    try { if (!repo.refreshScope()) return; } catch { return; }
+    status = 'paused'; changed();
+    await notify('scope');
+  }
+  d.onAccountStoreWrite(() => { void followForeignScope(); });
   /** An earlier request replaces a pending later timer (local writes must not wait for the idle interval); a backoff window is never undercut. */
   function arm(ms = IDLE_MS): void {
     if (!session || holdFailed) return;

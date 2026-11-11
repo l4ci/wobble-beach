@@ -367,3 +367,25 @@ it('fences writes when the atomic sign-out commit fails and allows a later retry
   c.kv.set = set; await c.cloud.signOut();
   expect(c.cloud.view.scope).toBeNull(); expect(c.cloud.repo.root().accounts).toEqual({});
 });
+
+describe('848 a tab without a session follows a scope change made by another tab', () => {
+  it('rehydrates into the new scope on an account store write', async () => {
+    const s = server(); const c = await client(s);
+    const guestTab = c.cloud; expect(guestTab.repo.scope).toBeNull();
+    const signedInTab = c.reboot(); await signedInTab.connect(identity); await signedInTab.select('local');
+    expect(signedInTab.repo.scope).toBe('a');
+    // The guest tab still pins the old scope: its writes are refused.
+    expect((await guestTab.repo.saveProfiles((await guestTab.repo.loadProfiles()).profiles, 'p')).ok).toBe(false);
+    c.onCollectionChanged.mockClear();
+    for (const fn of c.foreign) fn();
+    await vi.waitFor(() => expect(c.onCollectionChanged).toHaveBeenCalledWith('scope'));
+    expect(guestTab.repo.scope).toBe('a');
+    expect(guestTab.view.status).toBe('paused');
+  });
+  it('ignores an account store write that did not change the scope', async () => {
+    const c = await client(server()); c.onCollectionChanged.mockClear();
+    for (const fn of c.foreign) fn();
+    await Promise.resolve();
+    expect(c.onCollectionChanged).not.toHaveBeenCalled();
+  });
+});
