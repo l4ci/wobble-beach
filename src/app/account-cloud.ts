@@ -7,6 +7,8 @@ import { KEYS } from '../storage/keys';
 import type { Cloud } from './cloud';
 import type { AccountSaveView, AccountSaveCandidate, AccountSaveSnapshot, AccountSaveActions } from '../ui/contracts/account';
 import { requestDeadline } from './request-deadline';
+import * as schedule from './account-schedule';
+import { candidatesFor, DEFAULT_RETRY_AFTER_MS, IDLE_MS, MAX_BACKOFF_MS, refreshFailureStatus, type ScheduleState } from './account-schedule';
 
 interface Identity { accountId: string; csrfToken: string }
 type Version = AccountSave;
@@ -33,13 +35,6 @@ export interface AccountCloud extends AccountSaveActions {
 }
 class LocalCommitError extends Error {}
 class ApiError extends Error { constructor(readonly status: number, readonly retryAfterMs = 0) { super('account save request'); } }
-/** Poll while a deferred reload waits for the tab to be idle. */
-const FOLLOW_POLL_MS = 1_000;
-/**
- * Idle poll of a visible tab: another device's change shows up within 15 s. ~4 requests/min per tab, so several tabs stay far below the 60/min session limit.
- * Most polls are revision-only (`accountSavesPoll`) and carry no collections. A hidden tab with nothing to push does not poll; `resume()` polls once when it is visible again.
- */
-const IDLE_MS = 15_000, MAX_BACKOFF_MS = 300_000, DEFAULT_RETRY_AFTER_MS = 60_000;
 const retryAfterMs = (res: Response): number => {
   const v = Number(res.headers?.get('Retry-After'));
   return Number.isFinite(v) && v > 0 ? Math.min(v * 1000, MAX_BACKOFF_MS) : DEFAULT_RETRY_AFTER_MS;
@@ -54,8 +49,9 @@ const versionOf = (raw: unknown, empty = false): Version => {
 /** Account CAS sync is independent of the old guest LWW outbox. Every asynchronous result is session and scope bound. */
 export function createAccountCloud(d: Deps): AccountCloud {
   let session: Identity | null = null, connection = 0, token: string | null = null;
-  let idlePaused = false, known: { remote: Candidates; connection: number; token: string } | null = null;
-  let busy = false, timerId = 0, dueAt = 0, failures = 0, backoffUntil = 0, rerun = false, holdFailed = false, reactivating = false;
+  let known: { remote: Candidates; connection: number; token: string } | null = null;
+  let sched: ScheduleState = schedule.initSchedule();
+  let busy = false, rerun = false, holdFailed = false, reactivating = false;
   let status: AccountSaveView['status'] = 'signed-out';
   let candidates: AccountSaveCandidate[] = [], snapshots: AccountSaveSnapshot[] = [];
   let prepared: { remote: Candidates; local: LocalCapture; connection: number } | null = null;
@@ -71,33 +67,28 @@ export function createAccountCloud(d: Deps): AccountCloud {
    * Another tab changed the account root. A tab without a session never reaches `refresh`, so it follows the new scope here.
    * Writes stay fenced from the moment the scope is seen. The reload waits until nothing is in play, then runs the `scope` path.
    */
-  let followPolling = false;
   async function followForeignScope(): Promise<void> {
     try { if (!repo.refreshScope()) return; } catch { return; }
     status = 'paused'; changed();
     await reloadWhenIdle();
   }
   async function reloadWhenIdle(): Promise<void> {
-    if (!d.canReloadNow()) {
-      if (!followPolling) { followPolling = true; d.schedule(FOLLOW_POLL_MS, () => { followPolling = false; void reloadWhenIdle(); }); }
-      return;
-    }
-    await notify('scope');
+    const wait = schedule.followWait(sched, d.canReloadNow());
+    sched = wait.state;
+    if (wait.pollInMs !== null) d.schedule(wait.pollInMs, () => { sched = schedule.followPolled(sched); void reloadWhenIdle(); });
+    if (wait.reload) await notify('scope');
   }
   d.onAccountStoreWrite(() => { void followForeignScope(); });
-  /** An earlier request replaces a pending later timer (local writes must not wait for the idle interval); a backoff window is never undercut. */
+  /** Which timer and backoff rules apply is decided in `account-schedule.ts`; this runs the effects through the injected scheduler. */
   function arm(ms = IDLE_MS): void {
     if (!session || holdFailed) return;
     try { if (repo.root().disabled && !reactivating) return; } catch { status = 'local-error'; changed(); return; }
-    // A hidden tab with nothing to push stops the idle poll; local writes and retries of a pending push still run.
-    if (ms === IDLE_MS && d.hidden?.() && !pendingPush()) { idlePaused = true; return; }
-    const now = Date.now(), due = Math.max(now + ms, backoffUntil);
-    if (timerId && dueAt <= due) return;
-    const id = ++timerId; dueAt = due;
-    d.schedule(due - now, () => { if (id !== timerId) return; timerId = 0; void refresh(); });
+    const next = schedule.arm(sched, { ms, now: Date.now(), hidden: d.hidden?.() === true, pendingPush: pendingPush() });
+    sched = next.state;
+    for (const fx of next.effects) d.schedule(fx.delayMs, () => { const due = schedule.fire(sched, fx.id); sched = due.state; if (due.refresh) void refresh(); });
   }
   function pendingPush(): boolean { try { return repo.state()?.dirty === true; } catch { return true; } }
-  function resume(): void { if (idlePaused) { idlePaused = false; arm(0); } }
+  function resume(): void { const next = schedule.resume(sched); sched = next.state; if (next.armNow) arm(0); }
   function valid(c: number, scope: string | null, epoch: number): boolean { try { return c === connection && scope === repo.scope && epoch === repo.epoch && (!repo.root().disabled || reactivating); } catch { return false; } }
   async function hold(): Promise<void> {
     await d.guest.pause();
@@ -131,8 +122,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     return data;
   }
   function showCandidates(remote: Candidates, local: LocalCapture): void {
-    candidates = [{ source: 'local', collection: local.collection }, { source: 'device', collection: remote.device.collection }, ...(remote.account ? [{ source: 'account' as const, collection: remote.account.collection }] : [])];
-    for (const candidate of repo.state()?.conflicts ?? []) candidates.push({ source: 'local', localId: candidate.id, collection: candidate.collection });
+    candidates = candidatesFor(remote, local, repo.state()?.conflicts ?? []);
     prepared = { remote, local, connection };
   }
   const parse = (raw: AccountSaveCandidates): Candidates => ({ account: raw.account === null ? null : versionOf(raw.account), device: { ...versionOf(raw.device, true), linked: raw.device.linked } });
@@ -226,16 +216,10 @@ export function createAccountCloud(d: Deps): AccountCloud {
       if (c !== connection) return;
       failed = error as Error;
       if (error instanceof ApiError && error.status === 401) { session = null; token = null; connection++; }
-      status = error instanceof LocalCommitError ? 'local-error' : error instanceof ApiError ? error.status === 410 ? 'disabled' : error.status === 409 ? 'conflict' : error.status === 401 ? 'signed-out' : error.status === 403 ? 'device-bound' : error.status === 429 ? 'rate-limited' : 'error' : 'error';
+      status = refreshFailureStatus(error instanceof LocalCommitError ? { kind: 'local' } : error instanceof ApiError ? { kind: 'api', status: error.status } : { kind: 'other' });
     } finally {
       busy = false;
-      if (c === connection) {
-        if (failed) {
-          failures++;
-          const wait = failed instanceof ApiError && failed.status === 429 ? failed.retryAfterMs : Math.min(IDLE_MS * 2 ** failures, MAX_BACKOFF_MS);
-          backoffUntil = Date.now() + wait; timerId = 0; // drop any earlier pending timer
-        } else { failures = 0; backoffUntil = 0; }
-      }
+      if (c === connection) sched = schedule.settle(sched, { failed: failed !== null, retryAfterMs: failed instanceof ApiError && failed.status === 429 ? failed.retryAfterMs : null, now: Date.now() });
       changed();
       if (rerun) { rerun = false; arm(0); } else arm();
     }
