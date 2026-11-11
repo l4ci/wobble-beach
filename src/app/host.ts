@@ -51,7 +51,7 @@ export const ctx = (): CanvasRenderingContext2D => ctx2d ??= canvas().getContext
 
 // ---------- Zustand (lebt in src/game/state.ts; hier nur Aliase auf dieselben Objekte) ----------
 // Browser-Sprache vor dem ersten Zufallsnamen: createAppState würfelt die Namen schon beim Laden des Moduls (sie werden mitgespeichert)
-applyLanguage(null);
+await applyLanguage(null);   // Top-level await: the table of the browser language arrives before the names are rolled.
 export const app = createAppState({ rng: mathRng, ballStyleCount: BALL_STYLES.length });
 export const S = app.session;
 export const { devs, playerNames, fx, streaks, tour, match, fxState, hud } = S;

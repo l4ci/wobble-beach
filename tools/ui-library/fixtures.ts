@@ -4,7 +4,7 @@ import { newTournament } from '../../src/tournament/model';
 import { emptyInputPreferences, type InputSelection } from '../../src/profile/input-selection';
 import { visibleFeatures } from '../../src/profile/features';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
-import { setLang } from '../../src/i18n';
+import { loadLang, setLang } from '../../src/i18n';
 import { applyI18n } from '../../src/ui/i18n-dom';
 import type { FixtureContext } from './types';
 
@@ -42,7 +42,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     requestTilt: async () => { emit('settings.requestTilt', false); return false; },
     recalibrateTilt: () => emit('settings.recalibrateTilt'), saveSettings: () => emit('settings.save'),
     setPurist: value => { session.purist = value; emit('settings.purist', value); render(); },
-    setLanguage: value => { session.lang = value; setLang(value); applyI18n(document); emit('settings.language', value); render(); },
+    setLanguage: async value => { await loadLang(value); session.lang = value; setLang(value); applyI18n(document); emit('settings.language', value); render(); },
     returnFromSettings: target => { emit('settings.return', target.kind); if (target.kind === 'pause') router.show('m-pause'); },
     showSettings: () => emit('settings.open'), openNews: unsupported('openNews'),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
