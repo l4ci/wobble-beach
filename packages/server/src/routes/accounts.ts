@@ -14,8 +14,13 @@ export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Maile
 export interface AccountGuard {
   /** The live session of a request; throws `AuthError` (rate limit, origin, CSRF, no or unknown session). */
   requireSession(req: FastifyRequest): Promise<AuthSession>;
-  allowMail(req:FastifyRequest,email:string):void;
+  /** `known`: the address has an account. Mail to other addresses is charged to its own global caps. */
+  allowMail(req:FastifyRequest,email:string,known?:boolean):void;
+  /** Charges the per-IP and per-token confirm budgets (deletion tokens; the caller already holds a live session). */
   allowToken(req:FastifyRequest,token:string):void;
+  /** Charges only the per-IP confirm budget. Per-token buckets are created by `allowKnownToken`, after the secret is known to be valid. */
+  allowConfirmIp(req:FastifyRequest):void;
+  allowKnownToken(token:string):void;
 }
 declare module 'fastify' { interface FastifyInstance { accountGuard: AccountGuard } }
 /** One bounded expiring registry shared across all account routes. Keys never contain raw addresses or IPs. */
@@ -76,31 +81,36 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const limit = (keys: [string, number, number?][]): void => {
     if (!budgets.take(keys,now())) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
   };
-  const sessionKeys = (req: FastifyRequest, secret: string): [string,number][] => [
-    ['session-ip:'+hash(clientKey(req.ip)),policy.sessionPerIp],['session:'+hash(secret),policy.sessionPerSession]];
+  const sessionIpKey = (req: FastifyRequest): [string,number] => ['session-ip:'+hash(clientKey(req.ip)),policy.sessionPerIp];
+  /** Per-session buckets are keyed on a secret: create one only for a session that exists, never for a cookie value a client made up. */
+  const sessionKey = (secret: string): [string,number] => ['session:'+hash(secret),policy.sessionPerSession];
   const unauthorized=async(req:FastifyRequest):Promise<never>=>{await revokedBearerCheck(req,deps);throw new AuthError(401,'unauthorized');};
   const authenticated = new WeakMap<FastifyRequest, AuthSession>();
   const guard: AccountGuard = {
-    allowMail(req,email){
+    allowMail(req,email,known=true){
       // One call: a refused request charges no bucket, so refused traffic cannot drain the shared global caps.
       // Per-IP hour/day caps make draining the global caps need many IPs. Deletion links share every cap.
-      const a=hash(email), ip=hash(clientKey(req.ip));
+      // Addresses without an account have their own global pair, so sign-up traffic cannot lock out existing accounts.
+      const a=hash(email), ip=hash(clientKey(req.ip)), g=known?'mail-global':'mail-new-global';
+      const [perHour,perDay]=known?[policy.mailGlobalPerHour,policy.mailGlobalPerDay]:[policy.mailNewGlobalPerHour,policy.mailNewGlobalPerDay];
       limit([['mail-ip:'+ip,policy.requestsPerIp],['mail-address:'+a,policy.requestsPerAddress],
         ['mail-ip-hour:'+ip,policy.mailPerIpPerHour,HOUR],['mail-ip-day:'+ip,policy.mailPerIpPerDay,DAY],
         ['mail-address-hour:'+a,policy.mailPerAddressPerHour,HOUR],['mail-address-day:'+a,policy.mailPerAddressPerDay,DAY],
-        ['mail-global-hour',policy.mailGlobalPerHour,HOUR],['mail-global-day',policy.mailGlobalPerDay,DAY]]);
+        [g+'-hour',perHour,HOUR],[g+'-day',perDay,DAY]]);
     },
     allowToken(req,token){limit([['confirm-ip:'+hash(clientKey(req.ip)),policy.confirmPerIp],['confirm-token:'+hash(token),policy.confirmPerToken]]);},
+    allowConfirmIp(req){limit([['confirm-ip:'+hash(clientKey(req.ip)),policy.confirmPerIp]]);},
+    allowKnownToken(token){limit([['confirm-token:'+hash(token),policy.confirmPerToken]]);},
     async requireSession(req) {
     const cached=authenticated.get(req); if (cached) return cached;
     const secret=cookieSecret(req);
-    const keys: [string, number][] = secret ? sessionKeys(req,secret) : [['session-ip:'+hash(clientKey(req.ip)),policy.sessionPerIp]];
-    limit(keys);
+    limit([sessionIpKey(req)]);
     if (!auth || !secret) return unauthorized(req);
     const mutation=!['GET','HEAD','OPTIONS'].includes(req.method);
     if (mutation) origin(req);
     const session=await auth.store.session(hash(secret),now(),policy.idleMs,now);
     if (!session) return unauthorized(req);
+    limit([sessionKey(secret)]);
     const csrf=req.headers['x-csrf-token'];
     if (mutation && (typeof csrf!=='string' || hash(csrf)!==session.csrfHash)) throw new AuthError(403,'csrf');
     authenticated.set(req,session); return session;
@@ -116,11 +126,14 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     const body = req.body as {email?: unknown} | null;
     const email=normalizedEmail(body?.email);
     if (!email) return reply.code(400).send({error:'email'});
-    guard.allowMail(req,email);
+    // The lookup comes first: mail to an address without an account is charged to its own global caps.
+    // The reply is the same either way.
+    const account=auth?.mailer?await auth.store.accountByEmail(email):null;
+    guard.allowMail(req,email,!!account);
     if (!auth?.mailer) return reply.code(503).send({error:'account-unavailable'});
     // The grant is bound to this browser: the link only completes where this cookie is present.
     // The secret is always minted here, never taken from the request, so a client cannot plant a value (fixation).
-    const token=deps.newSecret(); const requestSecret=deps.newSecret(); const code=(auth.newCode??newLoginCode)(); const account=await auth.store.accountByEmail(email);
+    const token=deps.newSecret(); const requestSecret=deps.newSecret(); const code=(auth.newCode??newLoginCode)();
     // The code lives in the same grant as the link token, so both expire together and the first use of either ends both.
     await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs,requestHash:hash(requestSecret),codeHash:codeHash(requestSecret,code)},now());
     try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`,'login',code); }
@@ -130,9 +143,10 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   /** Completes a login for a grant whose token hash is known: the one place that mints a session, for the link and for the code. */
   const completeLogin = async (req: FastifyRequest, tokenHash: string, requestSecret: string): Promise<{ secret: string; body: object } | null> => {
     const prior=cookieSecret(req);
-    if (prior) limit(sessionKeys(req,prior));
+    // The prior cookie is client-supplied: charge the per-session bucket only when it names a live session.
+    if (prior) { limit([sessionIpKey(req)]); if (await auth!.store.session(hash(prior),now(),policy.idleMs,now)) limit([sessionKey(prior)]); }
     const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);
-    const account=await auth!.store.redeem(tokenHash,{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now,requestHash:hash(requestSecret)},prior?hash(prior):undefined);
+    const account=await auth!.store.redeem(tokenHash,{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now,retryMs:policy.confirmRetryMs,requestHash:hash(requestSecret)},prior?hash(prior):undefined);
     return account?{secret,body:{...account,csrfToken}}:null;
   };
   app.post(ROUTES.accountConfirm.path, { config:{rateLimit:false} }, async (req,reply) => {
@@ -140,12 +154,14 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (req.headers['x-wobble-confirm']!=='1') return reply.code(403).send({error:'confirmation-required'});
     const token=(req.body as {token?: unknown}|null)?.token;
     if (typeof token!=='string' || token.length<1 || token.length>256) return reply.code(400).send({error:'token'});
-    guard.allowToken(req,token);
+    guard.allowConfirmIp(req);
     if (!auth) return reply.code(503).send({error:'account-unavailable'});
-    const requestSecret=loginRequestSecret(req); if (!requestSecret) return reply.code(401).send({error:(await auth.store.hasGrant(hash(token),now()))?'wrong-browser':'invalid-link'});
+    // The per-token bucket exists only for a link that has a live grant, so made-up tokens cannot fill the registry.
+    const requestSecret=loginRequestSecret(req); const known=await auth.store.hasGrant(hash(token),now()); if (known) guard.allowKnownToken(token);
+    if (!requestSecret) return reply.code(401).send({error:known?'wrong-browser':'invalid-link'});
     const account=await completeLogin(req,hash(token),requestSecret);
     // A bound grant that exists but did not match came from another browser; otherwise the link is expired or used.
-    if (!account) return reply.code(401).send({error:(await auth.store.hasGrant(hash(token),now()))?'wrong-browser':'invalid-link'});
+    if (!account) return reply.code(401).send({error:known?'wrong-browser':'invalid-link'});
     return reply.header('Set-Cookie',[cookie(account.secret),loginCookie('',0)]).send(account.body);
   });
   app.post(ROUTES.accountLoginCode.path, { config:{rateLimit:false} }, async (req,reply) => {
@@ -153,8 +169,8 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     const code=(req.body as {code?: unknown}|null)?.code;
     if (!isLoginCode(code)) return reply.code(400).send({error:'code'});
     const requestSecret=loginRequestSecret(req);
-    // Same budgets as the link: per address, and per login request instead of per token (the code request has no token).
-    guard.allowToken(req,requestSecret??'');
+    // Only the per-IP confirm budget. The per-request limit is the attempt limit, so a rate-limit answer cannot come before it.
+    guard.allowConfirmIp(req);
     if (!auth) return reply.code(503).send({error:'account-unavailable'});
     // Without the binding there is nothing to try. The answer matches a request whose grant is gone.
     if (!requestSecret) return reply.code(401).send({error:'expired'});

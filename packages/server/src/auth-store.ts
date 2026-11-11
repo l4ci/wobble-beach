@@ -17,7 +17,9 @@ export type CodeAttempt =
  | { status:'locked' }
  /** No live grant with a code for this binding: expired, used, or never issued. */
  | { status:'none' };
-export interface SessionInput { hash:string; csrfHash:string; now:number; requestHash:string; idleMs:number; absoluteMs:number; clock?:()=>number }
+export interface SessionInput { hash:string; csrfHash:string; now:number; requestHash:string; idleMs:number; absoluteMs:number; clock?:()=>number;
+ /** How long a redeemed link may be retried by the same browser, when the response with the session was lost. 0 or absent: single use. */
+ retryMs?:number }
 export interface AuthSession extends Account { csrfHash:string }
 export interface AuthStore {
  stats(now:number):Promise<AdminStats['accounts']>;
@@ -39,6 +41,7 @@ export function memoryAuthStore():AuthStore {
  const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant & {accountId:string;authEpoch:number;codeAttempts:number}>();const activated=new Set<string>();const createdAt=new Map<string,number>();
  const sessions=new Map<string,{accountId:string;csrfHash:string;idleAt:number;absoluteAt:number}>();
  const deletionGrants=new Map<string,{accountId:string;sessionHash:string;epoch:number;expiresAt:number}>();
+ const redeemed=new Map<string,{requestHash:string;accountId:string;sessionHash:string;until:number}>();
  const fenced=new Set<string>();let pending:Promise<void>|undefined;
  const accountOf=(id:string)=>[...accounts.values()].find(a=>a.accountId===id&&activated.has(id));
  const live=(hash:string,id:string,now:number)=>{const s=sessions.get(hash);return !!s&&s.accountId===id&&s.idleAt>now&&s.absoluteAt>now&&!!accountOf(id)&&!fenced.has(id);};
@@ -46,12 +49,14 @@ export function memoryAuthStore():AuthStore {
   for(const [k,g] of grants)if(g.expiresAt<=now)grants.delete(k);
   for(const [email,a]of accounts)if(!activated.has(a.accountId)&&![...grants.values()].some(g=>g.accountId===a.accountId)){accounts.delete(email);epochs.delete(a.accountId);}
   for(const [k,s] of sessions)if(s.idleAt<=now||s.absoluteAt<=now)sessions.delete(k);
+  for(const [k,r] of redeemed)if(r.until<=now)redeemed.delete(k);
   for(const [k,g] of deletionGrants)if(g.expiresAt<=now||!sessions.has(g.sessionHash))deletionGrants.delete(k);
  }
  function purge(id:string):void {
   const entry=[...accounts].find(([,a])=>a.accountId===id);const email=entry?.[0];
   for(const [k,g] of grants)if(g.accountId===id||(email!==undefined&&g.email===email))grants.delete(k);
   for(const [k,s] of sessions)if(s.accountId===id)sessions.delete(k);
+  for(const [k,r] of redeemed)if(r.accountId===id)redeemed.delete(k);
   for(const [k,g] of deletionGrants)if(g.accountId===id)deletionGrants.delete(k);
   if(email!==undefined)accounts.delete(email);epochs.delete(id);activated.delete(id);createdAt.delete(id);fenced.delete(id);
  }
@@ -91,12 +96,22 @@ export function memoryAuthStore():AuthStore {
    g.codeAttempts++;return {status:'counted',tokenHash,codeHash:g.codeHash!,attempts:g.codeAttempts};
   },
   async redeem(hash,s,replaced){
-   if(pending)await pending;if(!s.requestHash)throw new Error('redeem needs a requestHash');const at=s.clock?.()??s.now;cleanup(at);const grant=grants.get(hash);if(!grant||grant.requestHash!==s.requestHash)return null;
+   if(pending)await pending;if(!s.requestHash)throw new Error('redeem needs a requestHash');const at=s.clock?.()??s.now;cleanup(at);const grant=grants.get(hash);
+   if(!grant){
+    // A retry of a link this browser already redeemed: its first session is still live, so the response was most likely lost.
+    const r=redeemed.get(hash);if(!r||r.requestHash!==s.requestHash||!live(r.sessionHash,r.accountId,at))return null;
+    const a=accountOf(r.accountId);if(!a)return null;
+    // The first session stays: two retries in flight must not invalidate each other's cookie. It is also the anchor, so a logout ends retries.
+    if(replaced)sessions.delete(replaced);
+    sessions.set(s.hash,{accountId:a.accountId,csrfHash:s.csrfHash,idleAt:at+s.idleMs,absoluteAt:at+s.absoluteMs});return {...a};
+   }
+   if(grant.requestHash!==s.requestHash)return null;
    const a=accounts.get(grant.email);if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();
    grants.delete(hash);if(!a||a.accountId!==grant.accountId||grant.authEpoch!==(epochs.get(grant.accountId)??0))return null;
    if(!activated.has(a.accountId))createdAt.set(a.accountId,at);activated.add(a.accountId);
    if(replaced)sessions.delete(replaced);
-   sessions.set(s.hash,{accountId:a.accountId,csrfHash:s.csrfHash,idleAt:at+s.idleMs,absoluteAt:at+s.absoluteMs});return {...a};
+   sessions.set(s.hash,{accountId:a.accountId,csrfHash:s.csrfHash,idleAt:at+s.idleMs,absoluteAt:at+s.absoluteMs});
+   if(s.retryMs)redeemed.set(hash,{requestHash:s.requestHash,accountId:a.accountId,sessionHash:s.hash,until:at+s.retryMs});return {...a};
   },
   async session(hash,now,idleMs,clock){
    now=clock?.()??now;cleanup(now);const s=sessions.get(hash);if(!s)return null;if(fenced.has(s.accountId))throw new CloudUnavailableError();

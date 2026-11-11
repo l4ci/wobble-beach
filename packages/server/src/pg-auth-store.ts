@@ -45,14 +45,27 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
   async redeem(hash,s,replaced){
    if(!s.requestHash)throw new Error('redeem needs a requestHash');
    const c=await pool.connect();try{await c.query('BEGIN');await journalLock(c);
-    const candidate=(await c.query<{email:string}>('SELECT email FROM account_login_grants WHERE token_hash=$1 AND request_hash=$2',[hash,s.requestHash])).rows[0];if(!candidate){await c.query('ROLLBACK');return null;}
+    const candidate=(await c.query<{email:string}>('SELECT email FROM account_login_grants WHERE token_hash=$1 AND request_hash=$2',[hash,s.requestHash])).rows[0];
+    if(!candidate){
+     // No live grant for this browser: a retry of a link it already redeemed, whose first session is still live (the response was most likely lost).
+     const at=s.clock?.()??s.now;
+     const r=(await c.query<{account_id:string}>('SELECT account_id FROM account_redeemed_grants WHERE token_hash=$1 AND request_hash=$2 AND expires_at>$3',[hash,s.requestHash,at])).rows[0];if(!r){await c.query('ROLLBACK');return null;}
+     const a=(await c.query<{id:string;is_admin:boolean;email:string}>('SELECT id,is_admin,email FROM accounts WHERE id=$1 AND activated FOR UPDATE',[r.account_id])).rows[0];if(!a){await c.query('ROLLBACK');return null;}await assertAccountNotFenced(c,a.id);
+     const old=await c.query<{token_hash:string}>('SELECT token_hash FROM account_sessions WHERE token_hash=(SELECT session_hash FROM account_redeemed_grants WHERE token_hash=$1) AND account_id=$2 AND idle_at>$3 AND absolute_at>$3 FOR SHARE',[hash,a.id,at]);if(!old.rowCount){await c.query('ROLLBACK');return null;}
+     // The first session stays: two retries in flight must not invalidate each other's cookie. It is also the anchor, so a logout ends retries.
+     if(replaced)await c.query('DELETE FROM account_sessions WHERE token_hash=$1',[replaced]);
+     await c.query('INSERT INTO account_sessions(token_hash,account_id,csrf_hash,idle_at,absolute_at) VALUES($1,$2,$3,$4,$5)',[s.hash,a.id,s.csrfHash,at+s.idleMs,at+s.absoluteMs]);
+     await c.query('COMMIT');return {accountId:a.id,isAdmin:a.is_admin,email:a.email};
+    }
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[candidate.email]);const at=s.clock?.()??s.now;
     const g=(await c.query<{email:string;account_id:string;auth_epoch:string}>('DELETE FROM account_login_grants WHERE token_hash=$1 AND expires_at>$2 RETURNING email,account_id,auth_epoch',[hash,at])).rows[0];if(!g){await c.query('ROLLBACK');return null;}
     const a=(await c.query<{id:string;is_admin:boolean;auth_epoch:string}>('SELECT id,is_admin,auth_epoch FROM accounts WHERE email=$1 FOR UPDATE',[g.email])).rows[0];
     if(!a||a.id!==g.account_id||a.auth_epoch!==g.auth_epoch){await c.query('COMMIT');return null;}await assertAccountNotFenced(c,a.id);
     await c.query('UPDATE accounts SET created_at=CASE WHEN activated THEN created_at ELSE $2 END,activated=true WHERE id=$1',[a.id,new Date(at)]);
     if(replaced)await c.query('DELETE FROM account_sessions WHERE token_hash=$1',[replaced]);
-    await c.query('INSERT INTO account_sessions(token_hash,account_id,csrf_hash,idle_at,absolute_at) VALUES($1,$2,$3,$4,$5)',[s.hash,a.id,s.csrfHash,at+s.idleMs,at+s.absoluteMs]);await options.beforeCommit?.('redeem');await c.query('COMMIT');return {accountId:a.id,isAdmin:a.is_admin,email:g.email};
+    await c.query('INSERT INTO account_sessions(token_hash,account_id,csrf_hash,idle_at,absolute_at) VALUES($1,$2,$3,$4,$5)',[s.hash,a.id,s.csrfHash,at+s.idleMs,at+s.absoluteMs]);
+    if(s.retryMs){await c.query('DELETE FROM account_redeemed_grants WHERE expires_at<=$1',[at]);await c.query('INSERT INTO account_redeemed_grants(token_hash,request_hash,account_id,session_hash,expires_at) VALUES($1,$2,$3,$4,$5)',[hash,s.requestHash,a.id,s.hash,at+s.retryMs]);}
+    await options.beforeCommit?.('redeem');await c.query('COMMIT');return {accountId:a.id,isAdmin:a.is_admin,email:g.email};
    }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
   },
   async session(hash,now,idleMs,clock){
