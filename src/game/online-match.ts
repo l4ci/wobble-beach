@@ -1,5 +1,5 @@
 import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../data/colors';
-import { PEER_CLOCK_SLACK_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
+import { OVER_GRACE_MS, PEER_CLOCK_SLACK_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
@@ -127,9 +127,15 @@ function resumeOnline(app: AppState): void {
   refreshPhase(o);
 }
 
-/** An ended match whose result a peer may still lack (pause result or committed AFK outcome) keeps its transport for replay. */
+/**
+ * An ended match whose result a peer may still lack keeps its transport for replay: a pause result or committed AFK outcome,
+ * or a settled `over` for `OVER_GRACE_MS` (the peer may not have this side's final checkpoint yet; the lockstep, though its
+ * runner is disposed, still holds it for a `sync`).
+ */
 function holdsResult(o: Session['online']): boolean {
-  return o.phase === 'ended' && !!(o.control?.result || o.terminal.outcome);
+  if (o.phase !== 'ended') return false;
+  if (o.control?.result || o.terminal.outcome) return true;
+  return o.endReason === 'over' && o.settledAt !== null && (o.reconnectSince !== null || o.now() - o.settledAt < OVER_GRACE_MS);
 }
 
 /** An ambiguous link loss freezes attributed pause time and opens the confirmed-scoreless or conservative window. */
@@ -137,7 +143,7 @@ function linkLost(app: AppState): void {
   const o = app.session.online;
   if (!isLive(o.phase) && !holdsResult(o)) return;
   if (o.reconnectSince !== null) { setLink(o, false); o.control?.disconnect(); return; }
-  o.reconnectWindow = o.control?.confirmedScoreless ? SCORELESS_ABANDON_MS : RECONNECT_MS;
+  o.reconnectWindow = o.endReason === 'over' ? OVER_GRACE_MS : o.control?.confirmedScoreless ? SCORELESS_ABANDON_MS : RECONNECT_MS;
   o.reconnectSince = o.now(); o.reconnectLeft = Math.ceil(o.reconnectWindow / 1000);
   setLink(o, false); o.control?.disconnect();
   refreshPhase(o);
@@ -166,7 +172,7 @@ function receive(app: AppState, msg: NetMsg): void {
   const o = app.session.online;
   const deadline = reconnectDeadline(app);
   if (deadline !== null && o.now() >= deadline) checkDeadlines(app);
-  if (!isLive(o.phase) && !(o.phase === 'ended' && ((o.control?.result && msg.t === 'pause-sync') || (o.terminal.outcome && msg.t.startsWith('afk-'))))) return;
+  if (!isLive(o.phase) && !(o.phase === 'ended' && ((o.control?.result && msg.t === 'pause-sync') || (o.terminal.outcome && msg.t.startsWith('afk-')) || (msg.t === 'sync' && holdsResult(o))))) return;
   if (msg.t === 'afk-state') {
     // The host measures, the guest adopts; a message of another match is no news.
     if (msg.match === o.seed && o.side === 1 && adoptAfk(o.afkState, msg, o.now())) syncAfkView(o);
@@ -382,7 +388,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.side = side;
   o.rules = { ...result.rules, mode: 'online', custom: { ...result.rules.custom } };
   o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
-  o.phase = 'playing'; o.endReason = null; o.message = ''; o.settleAt = null; o.held = [];
+  o.phase = 'playing'; o.endReason = null; o.message = ''; o.settleAt = null; o.settledAt = null; o.held = [];
   o.rng = seededRng(result.seed);
   o.checkpoints.clear();
   o.now = now;
@@ -474,7 +480,7 @@ function leaveOnline(app: AppState): void {
   const s = app.session, o = s.online;
   if (isLive(o.phase)) o.channel?.send({ t: 'leave', match: o.seed });   // giving up: the other side ends, without statistics
   o.runner?.dispose(); o.stopControl?.();
-  o.runner = null; o.rng = null; o.tickDeps = null; o.settleAt = null; o.held = [];
+  o.runner = null; o.rng = null; o.tickDeps = null; o.settleAt = null; o.settledAt = null; o.held = [];
   o.channel = null; o.lockstep = null; o.stopControl = null;
   clearPause(o);
   o.phase = 'idle'; o.control = null; setLink(o, false);
@@ -515,7 +521,7 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
   // A desync reported by this very tick (a mismatching later checkpoint) has already ended the session: not 'over'.
   if (o.phase === 'playing' && o.settleAt !== null && o.runner.verifiedThrough >= o.settleAt) {
     o.terminal.settle('over'); o.afkRun = null;
-    o.phase = 'ended'; o.endReason = 'over';
+    o.phase = 'ended'; o.endReason = 'over'; o.settledAt = o.now();
     const held = o.held; o.held = [];
     handleSimEvents(held, deps.sinks);
   }
