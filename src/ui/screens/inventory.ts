@@ -132,6 +132,24 @@ export function tapTarget(t: Tile, s?: Swatch): TapTarget {
   return { kind: 'equip', id: t.swatches.find(x => x.owned)?.id ?? t.id };   // Basis steht in der Liste vorn, sonst die erste besessene Variante
 }
 
+/** The bottom action row: shown for a trial item or an open variant bar; `bare` drops the name and price the tile and bar already carry. */
+export interface BuyBar { hidden: boolean; bare: boolean; actionId: string | null }
+
+/**
+ * With a variant bar open the row stays for every colour (owned or not), so the bar keeps its place and height (#671).
+ * Its action targets the trial item, else the picked part's worn or first owned variant.
+ */
+export function buyBarFor(preview: string | null, picked: string | null, barTile: Tile | undefined): BuyBar {
+  const barred = !!barTile && variantBarFor(barTile) !== null;
+  const actionId = preview ?? (barTile ? (barTile.swatches.find(w => w.on) ?? barTile.swatches.find(w => w.owned))?.id ?? barTile.id : null);
+  return { hidden: !preview && !barred, bare: barred && (!preview || itemById(preview)?.part === picked), actionId };
+}
+
+/** A tap on the tile (or dot) of the item that is on trial discards the trial, also when another variant of the part is owned. */
+export function tapFor(tile: Tile, swatch: Swatch | undefined, preview: string | null): TapTarget {
+  return preview && !swatch && (preview === tile.id || itemById(preview)?.part === tile.part) ? { kind: 'clear' } : tapTarget(tile, swatch);
+}
+
 /** Tile input from the profile: the concrete current pick plus the Random flags. */
 const tileInput = (p: Profile, skin: SkinRef) => ({ skin, inventory: p.inventory, ball: p.ball, color: p.color, ballRandom: p.ballRandom, colorRandom: p.colorRandom });
 
@@ -207,12 +225,12 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const st = s.stats[p.id], skin = previewSkin(p.skin);
     $('inv-gold').textContent = String(st?.gold ?? 0);
     // With a variant bar open, the action row stays put for every colour (owned or not), so the bar keeps its position and height (#671).
-    const barTile = picked ? tilesFor(cat, tileInput(p, skin)).find(x => x.part === picked) : undefined, barred = !!barTile && variantBarFor(barTile) !== null;
-    const bar = $('inv-buybar'); bar.hidden = !preview && !barred;
+    const barTile = picked ? tilesFor(cat, tileInput(p, skin)).find(x => x.part === picked) : undefined;
+    const { hidden, bare, actionId } = buyBarFor(preview, picked, barTile);
+    const bar = $('inv-buybar'); bar.hidden = hidden;
     // The part name sits in the tile and the price under the bar swatch: the buy bar then only holds the actions (#671).
-    bar.classList.toggle('bare', barred && (!preview || itemById(preview)?.part === picked));
+    bar.classList.toggle('bare', bare);
     const owned = (id: string): boolean => p.inventory.includes(id);
-    const actionId = preview ?? (barTile ? (barTile.swatches.find(w => w.on) ?? barTile.swatches.find(w => w.owned))?.id ?? barTile.id : null);
     if (actionId && st) {
       const b = shopButton(buyStatus(p, st, actionId));
       $('inv-buy-name').textContent = itemLabel(actionId); $('inv-buy-price').textContent = t('screens.common.gold', { n: cosmeticById(actionId)!.price });
@@ -277,8 +295,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       if (!b.dataset.id) picked = variantBarFor(tile) ? tile.part : null;
       if (opens) { dropPreview(); render(); focusTile(tileFocus(b)); return; }
       const swatch = b.dataset.id ? tile.swatches.find(w => w.id === b.dataset.id) : undefined;
-      // Nochmaliges Tippen auf die Kachel der Vorschau verwirft sie, auch wenn eine andere Variante des Teils schon besessen ist
-      const t: TapTarget = preview && !swatch && (preview === tile.id || itemById(preview)?.part === tile.part) ? { kind: 'clear' } : tapTarget(tile, swatch);
+      const t = tapFor(tile, swatch, preview);
       if (t.kind === 'random') { dropPreview(); ctx.profileActions.equipRandom(t.slot); }
       else if (t.kind === 'locked') { previewOrigin = tileFocus(b); preview = t.id; if (!colorOfItem(t.id)) ctx.profileActions.preview(t.id); }
       else {
