@@ -42,6 +42,10 @@ export const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
   { slot: 'body', ic: '🥋' },
 ];
 
+/** Narrow a `data-` string back to its category or slot, without a cast; undefined when it names neither. */
+const categoryOf = (v: string | undefined): InventoryCategory | undefined => SLOTS.find(c => c.slot === v)?.slot;
+const itemSlotOf = (v: string | undefined): ItemSlot | undefined => ITEMS.find(i => i.slot === v)?.slot;
+
 /** Tabs der Kategorie-Zeile; leere Slots fehlen. */
 const visibleCategories = (): InventoryCategory[] =>
   SLOTS.filter(c => c.slot === 'ball' || c.slot === 'color' || ITEMS.some(i => i.slot === c.slot)).map(c => c.slot);
@@ -249,8 +253,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     a.focusMenuFigure(true);
   }
   $('inv-cats').addEventListener('click', e => {
-    const c = closestTarget(e, 'button[data-cat]'); if (!c) return;
-    dropPreview(); picked = null; cat = c.dataset.cat as InventoryCategory; render();
+    const next = categoryOf(closestTarget(e, 'button[data-cat]')?.dataset.cat); if (!next) return;
+    dropPreview(); picked = null; cat = next; render();
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true, cat === 'body' ? 'body' : 'head');
   });
@@ -263,7 +267,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   $('inv-grid').addEventListener('focusin', showCaption);
   const onPick = (e: Event): void => {
     const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
-    if (b.dataset.none) { picked = null; dropPreview(); ctx.profileActions.unequip(b.dataset.none as ItemSlot); }
+    const none = itemSlotOf(b.dataset.none);
+    if (none) { picked = null; dropPreview(); ctx.profileActions.unequip(none); }
     else {
       const skin = previewSkin(p.skin);
       const tile = tilesFor(cat, tileInput(p, skin)).find(t => t.part === b.dataset.part); if (!tile) return;
