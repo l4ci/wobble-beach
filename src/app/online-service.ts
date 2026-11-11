@@ -406,6 +406,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     searching = false; selfAccepted = false; peerAccepted = false; clearWatchdog(); clearAlternatives();
     pinned = l.remoteFingerprint;
     match.start({ result, side, channel: l.channel, build: d.build(), now: d.now });
+    if (c.role === 'host') sig?.send({ t: 'match', running: true });   // the server holds a lost seat only from now on
     d.openMatch();
   }
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: number): Promise<PeerLink> {
@@ -415,7 +416,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       sig = signaling; track(signaling);
       return d.net.connectPeer({
         role, code, signaling, iceServers, iceServerSource, certificate, timeoutMs, keepSignaling: true,
-        onRoom: room => { if (g === gen) { match.conn.roomCode(room); d.changed(); } },
+        onRoom: room => { if (g === gen) { match.conn.roomCode(room); d.changed(); signaling.send({ t: 'match', running: false }); } },
         card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
       });
     });
@@ -507,6 +508,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           onSeat: (role, code) => {
             if (g !== gen) return;
             match.conn.seated(role, code);
+            if (role === 'host') signaling.send({ t: 'match', running: false });
             d.changed();
           },
         },

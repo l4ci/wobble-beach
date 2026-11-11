@@ -187,3 +187,31 @@ describe('quick match build ids', () => {
     expect(await second.next()).toMatchObject({ t: 'joined', code: room.code, role: 'guest' });
   });
 });
+
+describe('seat hold follows the match', () => {
+  it('lets a stranger take a seat freed in the lobby, and holds it once the host says a match runs', async () => {
+    const a = await start();
+    const host = await connect(a);
+    host.send({ t: 'create' });
+    const { code } = (await host.next()) as { code: string };
+    host.send({ t: 'match', running: false });
+    const guest = await connect(a);
+    guest.send({ t: 'join', code });
+    await guest.next();
+    await host.next();
+    guest.ws.terminate();
+    await guest.closed;
+    expect(await host.next()).toEqual({ t: 'peer-left' });
+    const other = await connect(a);
+    other.send({ t: 'join', code });
+    expect(await other.next()).toMatchObject({ t: 'joined', role: 'guest' });
+    await host.next();
+    host.send({ t: 'match', running: true });
+    other.ws.terminate();
+    await other.closed;
+    expect(await host.next()).toEqual({ t: 'peer-left' });
+    const stranger = await connect(a);
+    stranger.send({ t: 'join', code });
+    expect(await stranger.next()).toEqual({ t: 'error', code: 'full' });
+  });
+});

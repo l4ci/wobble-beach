@@ -47,6 +47,8 @@ export interface Rooms {
   card(code: string): RoomCard | null;
   /** Sends `data` to the other member of `from`'s room; false when there is none. */
   relay(from: Member, data: SignalPayload): boolean;
+  /** The host says a match runs (`true`) or not. `false` frees a held seat at once. Ignored from anyone but the host. A room never told keeps its seats held always. */
+  setMatch(member: Member, running: boolean): void;
   /** Whether `member` is in a room (as host or guest). */
   has(member: Member): boolean;
   /** Removes `member`; the one left behind hears `peer-left`. A room left empty is dropped. `keepSeat`: the member did not choose to go (its socket closed), so its seat waits for it. */
@@ -56,7 +58,7 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build id this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
+interface Room { card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build id this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
 
@@ -164,7 +166,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const left = room.host ?? room.guest;
       if (!left) { delist(code, room); rooms.delete(code); return; }
       room.lastActivity = now();
-      room.reserved = keepSeat ? { role, until: now() + reserveMs } : undefined;
+      room.reserved = keepSeat && room.match !== false ? { role, until: now() + reserveMs } : undefined;
       left.send({ t: 'peer-left' });
     },
     sweep() {
@@ -179,6 +181,12 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       }
       if (expired.length > 0) onExpire?.(expired);
       return expired;
+    },
+    setMatch(member, running) {
+      const room = rooms.get(roomOf.get(member) ?? '');
+      if (!room || room.host !== member) return;
+      room.match = running;
+      if (!running) room.reserved = undefined;
     },
     has(member) { return roomOf.has(member); },
     get size() { return rooms.size; },

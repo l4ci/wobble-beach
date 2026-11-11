@@ -41,6 +41,8 @@ export type ClientMsg =
   /** Atomic quick match: join the room that waits for this build, or open a listed one. Answered with `joined` or `room`. */
   | { t: 'quick'; build: string }
   | { t: 'signal'; data: SignalPayload }
+  /** The host says whether a match runs in the room. The server holds a seat lost with its socket only while it does; a room whose host never says so (an older client) holds it always. */
+  | { t: 'match'; running: boolean }
   | { t: 'leave' };
 
 /** Server to client. A relayed `signal` arrives as sent. */
@@ -87,6 +89,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
   if (!isObj(v)) return null;
   switch (v.t) {
     case 'leave': return { t: 'leave' };
+    case 'match': return typeof v.running === 'boolean' ? { t: 'match', running: v.running } : null;
     case 'create': {
       const name = cleanName(v.name);
       const lang = v.lang === 'de' || v.lang === 'en' ? v.lang : undefined;
