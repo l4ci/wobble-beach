@@ -1,0 +1,61 @@
+# CI for pull requests and main. Needs no secrets, so it also runs for pull
+# requests from forks. Deploys are manual (deploy/deploy.sh on the host).
+# Not run here: Playwright (pnpm test:visual, pnpm test:engines). See docs/deploy.md.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # typecheck, generated docs, unit tests, build, server typecheck and tests
+      - run: pnpm check
+
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm audit --audit-level=high
+
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # POSTGRES_PASSWORD is a required compose variable. This value is a
+      # placeholder for the build only; the images do not contain it.
+      - run: docker compose -f deploy/docker-compose.yml build api web
+        env:
+          POSTGRES_PASSWORD: ci-build-only
+
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n deploy/deploy.sh
+      - run: shellcheck deploy/deploy.sh
