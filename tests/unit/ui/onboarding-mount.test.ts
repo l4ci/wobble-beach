@@ -70,13 +70,13 @@ describe('onboarding mount', () => {
       d.get('ob-new').fire('click');
       expect(flags()).toEqual({ start: true, profile: false, login: true });
     });
-    it('names the card itself on the start view, where the title is empty', () => {
+    it('names the dialog by the logo heading on the start view and by the title elsewhere', () => {
       const { d, screen } = mounted();
-      const card = Object.assign(d.get('m-onboard'), { setAttribute: vi.fn(), removeAttribute: vi.fn() });
+      const card = Object.assign(d.get('m-onboard'), { setAttribute: vi.fn() });
       screen.render();
-      expect(card.setAttribute).toHaveBeenLastCalledWith('aria-label', 'Wobble Beach');
+      expect(card.setAttribute).toHaveBeenLastCalledWith('aria-labelledby', 'ob-heading');
       d.get('ob-new').fire('click');
-      expect(card.removeAttribute).toHaveBeenLastCalledWith('aria-label');
+      expect(card.setAttribute).toHaveBeenLastCalledWith('aria-labelledby', 'm-title');
     });
     it('opens the login view from the login choice', () => {
       const { d, flags } = mounted();

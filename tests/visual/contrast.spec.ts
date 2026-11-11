@@ -1,0 +1,63 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+import { contrast, parseColor, type Rgb } from '../support/contrast';
+
+// Text and control colours against their real backgrounds (#834). Computed styles of the production build, no pixels compared.
+const BUILD = '/dist/index.html';
+const WHITE: Rgb = [255, 255, 255];
+/** Darkest the dimmed scene gets behind a translucent surface: the menu overlay rgba(29,35,64,.45) over black. */
+const DIM_FLOOR: Rgb = [13, 16, 29];
+
+async function home(page: Page): Promise<void> {
+  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto(BUILD + '?wbdebug=1');
+  await page.waitForFunction(() => !!window.__wbDebug);
+  await page.evaluate(() => window.__tick(5));
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+}
+
+/** Computed text colour and background colour(s) of the element matching `selector`; gradients give every stop. */
+async function colours(page: Page, selector: string): Promise<{ text: string; backgrounds: string[]; stroke: string }> {
+  return page.locator(selector).first().evaluate(el => {
+    const s = getComputedStyle(el), image = s.backgroundImage;
+    const backgrounds = image.includes('gradient') ? image.match(/rgba?\([^)]+\)/g)! : [s.backgroundColor];
+    return { text: s.color, backgrounds, stroke: s.webkitTextStrokeColor };
+  });
+}
+
+test('selected chips, switches and danger buttons reach 4.5:1 for their white text (#834) @desktop', async ({ page }) => {
+  await home(page);
+  await page.click('#settings-button');
+  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  await page.evaluate(() => document.getElementById('cardwrap')!.insertAdjacentHTML('beforeend', '<div class="actions" id="probe"><button class="danger">Delete</button></div>'));
+  // [text element, background element]: the switch label is a child of the coloured track.
+  for (const [text, surface] of [['#m-settings .chip.on', '#m-settings .chip.on'], ['#m-settings .swt[aria-checked=true] .txt', '#m-settings .swt[aria-checked=true]'], ['#probe .danger', '#probe .danger']]) {
+    const t = await colours(page, text), s = await colours(page, surface);
+    for (const bg of s.backgrounds) expect(contrast(parseColor(t.text), parseColor(bg)), `${text} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('small labels and muted text reach 4.5:1 on their panels (#834) @desktop', async ({ page }) => {
+  await home(page);
+  await page.click('#settings-button');
+  await page.evaluate(() => document.getElementById('cardwrap')!.insertAdjacentHTML('beforeend',
+    '<div id="probe"><div class="stat"><span>Label</span></div><div class="ach"><small>Hint</small></div><div class="shopitem"><small>Price</small></div><div class="slot"><div class="sl">Input</div></div></div>'));
+  for (const selector of ['#probe .stat span', '#probe .ach small', '#probe .shopitem small']) {
+    const c = await colours(page, selector);
+    const panel = await colours(page, selector.split(' ')[1].replace(/^/, '#probe '));
+    expect(contrast(parseColor(c.text), parseColor(panel.backgrounds[0])), selector).toBeGreaterThanOrEqual(4.5);
+  }
+  const label = await colours(page, '#probe .slot .sl');
+  const slot = await colours(page, '#probe .slot');
+  expect(contrast(parseColor(label.text), parseColor(slot.backgrounds[0], DIM_FLOOR)), 'slot label on the dimmest scene').toBeGreaterThanOrEqual(4.5);
+  expect(contrast(parseColor(label.text), parseColor(slot.backgrounds[0], WHITE)), 'slot label on white').toBeGreaterThanOrEqual(4.5);
+});
+
+test('the version label keeps an ink outline, so it reads on every scene (#834) @desktop', async ({ page }) => {
+  await home(page);
+  const c = await colours(page, '#version');
+  // White glyphs against the ink stroke that surrounds each of them, whatever the scene is.
+  expect(contrast(parseColor(c.text), parseColor(c.stroke))).toBeGreaterThanOrEqual(4.5);
+  await expect(page.locator('#version')).toHaveCSS('opacity', '1');
+});

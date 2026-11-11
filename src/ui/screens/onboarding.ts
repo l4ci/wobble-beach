@@ -19,7 +19,7 @@ import { loginCodeHtml, mountLoginCode } from '../components/login-code';
 
 const HTML = `<div id="m-onboard" class="cv" hidden>
       <div id="ob-start">
-        <div class="ob-brand">${logoHtml('ob-logo-ball', 'wb-ob')}</div>
+        <div class="ob-brand"><h1 id="ob-heading">${logoHtml('ob-logo-ball', 'wb-ob')}</h1></div>
         <div class="actions ob-choices">
           <button id="ob-new" class="primary" data-i18n="screens.onboard.startNew"></button>
           <button id="ob-login" data-i18n="screens.onboard.startLogin"></button>
@@ -99,12 +99,11 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     if (next !== 'login') resetLogin();
     title();
   }
-  /** The start view carries the logo, so the card title would say the name twice. */
+  /** The start view shows the logo as its h1, so the shared card title stays empty there and the dialog is named by that heading (#839, #891). */
   function title(): void {
     if (el.hidden) return;
     $('m-title').textContent = view === 'start' ? '' : 'Wobble Beach';
-    // The card is a dialog named by the title (#839). With the title empty it needs its own name.
-    if (view === 'start') el.setAttribute('aria-label', 'Wobble Beach'); else el.removeAttribute('aria-label');
+    el.setAttribute('aria-labelledby', view === 'start' ? 'ob-heading' : 'm-title');
   }
   function resetLogin(): void {
     $('ob-login-form').hidden = false; $('ob-mail').hidden = true;
