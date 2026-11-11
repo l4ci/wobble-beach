@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createSettingsNavigation, type SettingsNavigationState } from '../../../src/app/settings-navigation';
+import { createSettingsNavigation, type SettingsNavigationState } from '../../../src/app/navigation/settings-navigation';
 import type { SettingsReturnTarget, SettingsOriginScreen } from '../../../src/ui/settings-return';
 
 function fixture() {

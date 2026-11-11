@@ -1,6 +1,6 @@
-import { getLang } from '../i18n';
-import { languageFromPath, languagePath } from './language';
-import type { Lang } from '../i18n';
+import { getLang } from '../../i18n';
+import { languageFromPath, languagePath } from '../language';
+import type { Lang } from '../../i18n';
 
 export type NavigationSource = 'initial' | 'history';
 interface NavigationDeps {

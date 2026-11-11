@@ -5,7 +5,7 @@ import { createSessionFacade } from '../session-facade';
 import { createDebugSession } from '../debug-session';
 import { createDebugApi } from '../debug-hook';
 import { createGameOverHandler } from '../match-end';
-import { createUrlNavigation } from '../url-navigation';
+import { createUrlNavigation } from '../navigation/url-navigation';
 import { createFxRng, randomFxSeed } from '../fx-rng';
 import { late } from '../late';
 import { reportSave } from '../persistence';

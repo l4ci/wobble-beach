@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
-import { createScreenRoutes } from '../../../src/app/screen-routes';
+import { createScreenRoutes } from '../../../src/app/navigation/screen-routes';
 
 describe('match route prerequisites', () => {
   function setup() {

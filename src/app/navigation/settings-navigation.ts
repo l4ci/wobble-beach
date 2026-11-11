@@ -1,5 +1,5 @@
-import { screenMeta, type ScreenId } from '../config/screens';
-import type { SettingsOriginScreen, SettingsReturnTarget } from '../ui/settings-return';
+import { screenMeta, type ScreenId } from '../../config/screens';
+import type { SettingsOriginScreen, SettingsReturnTarget } from '../../ui/settings-return';
 
 export interface SettingsNavigationState {
   menuVisible: boolean;

@@ -7,7 +7,7 @@ import type { SettingsHandle } from '../ui/screens/settings';
 import type { ScreenHandle } from '../ui/screens/types';
 import type { TournamentOverlayHandle } from '../ui/screens/tournament-overlay';
 import type { Menu } from './menu';
-import { createSettingsNavigation } from './settings-navigation';
+import { createSettingsNavigation } from './navigation/settings-navigation';
 import { inMatch } from './in-match';
 import { isPaused } from '../game/online-match';
 
