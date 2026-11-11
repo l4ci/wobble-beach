@@ -175,3 +175,14 @@ c down -v; docker run --rm --net=host --cap-add NET_ADMIN alpine ip addr del "$I
 ```
 
 Ein Username darf höchstens 4 Allokationen halten (`--user-quota=4`). `turnutils_uclient` öffnet ohne `-m 1` mehrere Allokationen je Lauf und endet beim fünften mit `error 486`; auch frühere Läufe mit demselben Credential zählen mit. Das ist die Quote, kein Fehler: für jeden Lauf ein neues Credential mit `mint` erzeugen. `Config.Env` enthält `TURN_SECRET`, weil Compose es per `environment:` an den Container gibt; nur die Kommandozeile (`ps`, `Config.Cmd`) ist frei davon.
+
+## Images und pnpm pinnen
+
+Alle Basis-Images sind mit dem Digest des Multi-Arch-Index gepinnt (`image:tag@sha256:...`); der Tag bleibt der Lesbarkeit wegen stehen, der Digest entscheidet. Betroffen: `node:22-alpine` (`deploy/Dockerfile.web`, `packages/server/Dockerfile`), `caddy:2-alpine` (`deploy/Dockerfile.web`), `postgres:16-alpine` und `coturn/coturn:4.18.0-r0` (`deploy/docker-compose.yml`). pnpm ist über `packageManager` in `package.json` mit `+sha512.<hex>` gepinnt; Corepack prüft das Tarball in den Dockerfiles (`corepack enable`) und lokal gegen diesen Hash.
+
+Entscheidung: manuelle Aktualisierung, kein Renovate. Ein einzelner Maintainer, vier Images und ein pnpm-Pin ändern sich selten; ein Bot würde zusätzlichen Betrieb und PR-Rauschen bringen. Einmal im Quartal und bei Sicherheitsmeldungen zu einem Image gilt:
+
+1. Digest des Index (nicht einer Plattform) für den Tag holen: `docker buildx imagetools inspect <image:tag>`, Zeile `Digest:`. Bei einer neuen Version zuerst den Tag in der Datei ändern.
+2. Den Digest hinter den Tag setzen (`image:tag@sha256:...`) und alle Fundstellen aktualisieren (`grep -rn "FROM\|image:" deploy packages/server/Dockerfile`).
+3. pnpm: `npm view pnpm@<version> dist.integrity` liefert `sha512-<base64>`. In Hex umrechnen (`node -e 'console.log(Buffer.from(process.argv[1].replace("sha512-",""),"base64").toString("hex"))' <integrity>`) und `"packageManager": "pnpm@<version>+sha512.<hex>"` setzen.
+4. `pnpm install --frozen-lockfile`, `docker compose -f deploy/docker-compose.yml build` und einen Teststart mit eigenem Projektnamen (`-p`) prüfen. Produktion ist linux/amd64; der Index-Digest deckt alle Plattformen ab.
