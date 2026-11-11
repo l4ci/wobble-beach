@@ -1,0 +1,77 @@
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const SCRIPT = join(process.cwd(), 'deploy/healthcheck-ping.sh');
+
+// Fake curl. The probe (has -o <file>) answers per FAKE_API_* / FAKE_WEB_* depending on its URL;
+// the ping (-K -) logs the config it reads from stdin.
+const FAKE = `#!/bin/sh
+out=""; cfg=0; url=""
+while [ $# -gt 0 ]; do
+  case "$1" in -o) out="$2"; shift ;; -K) cfg=1 ;; http*) url="$1" ;; esac
+  shift
+done
+if [ "$cfg" = 1 ]; then cat >> "$FAKE_LOG"; exit "\${FAKE_PING_EXIT:-0}"; fi
+case "$url" in
+  */api/healthz) printf '%s' "$FAKE_API_BODY" > "$out"; exit "\${FAKE_API_EXIT:-0}" ;;
+  *) printf '%s' "$FAKE_WEB_BODY" > "$out"; exit "\${FAKE_WEB_EXIT:-0}" ;;
+esac
+`;
+
+function run(env: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), 'hc-'));
+  const curl = join(dir, 'curl');
+  writeFileSync(curl, FAKE);
+  chmodSync(curl, 0o755);
+  const log = join(dir, 'log');
+  writeFileSync(log, '');
+  const r = spawnSync('/bin/sh', [SCRIPT], {
+    env: { PATH: `${dir}:/usr/bin:/bin`, FAKE_LOG: log, ...env },
+    encoding: 'utf8',
+  });
+  return { status: r.status, pings: readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) };
+}
+
+const API = 'https://hc.example.invalid/api-check';
+const WEB = 'https://hc.example.invalid/web-check';
+const OK_API = '{"status":"ok","database":true,"cloud":true}';
+const OK_WEB = '<!doctype html><div id="wrap"><canvas id="c"></canvas></div>';
+
+describe('deploy/healthcheck-ping.sh', () => {
+  it('does nothing and exits 0 when both ping URLs are empty', () => {
+    expect(run({})).toEqual({ status: 0, pings: [] });
+  });
+
+  it('pings success for both checks when both probes are healthy', () => {
+    const r = run({ HEALTHCHECK_API_PING_URL: API, HEALTHCHECK_WEB_PING_URL: WEB, FAKE_API_BODY: OK_API, FAKE_WEB_BODY: OK_WEB });
+    expect(r).toEqual({ status: 0, pings: [`url = "${API}"`, `url = "${WEB}"`] });
+  });
+
+  it('skips a probe whose variable is empty', () => {
+    const r = run({ HEALTHCHECK_WEB_PING_URL: `${WEB}/`, FAKE_WEB_BODY: OK_WEB });
+    expect(r.pings).toEqual([`url = "${WEB}"`]);
+  });
+
+  it('sends /fail for the API only when the health route is not 200', () => {
+    const r = run({ HEALTHCHECK_API_PING_URL: API, HEALTHCHECK_WEB_PING_URL: WEB, FAKE_API_EXIT: '22', FAKE_WEB_BODY: OK_WEB });
+    expect(r).toEqual({ status: 0, pings: [`url = "${API}/fail"`, `url = "${WEB}"`] });
+  });
+
+  it('sends /fail for the API when cloud is locked', () => {
+    const r = run({ HEALTHCHECK_API_PING_URL: API, FAKE_API_BODY: '{"status":"ok","database":true,"cloud":false}' });
+    expect(r.pings).toEqual([`url = "${API}/fail"`]);
+  });
+
+  it('sends /fail for the web check when the body is not the game page', () => {
+    const r = run({ HEALTHCHECK_WEB_PING_URL: WEB, FAKE_WEB_BODY: '<html>Bad Gateway</html>' });
+    expect(r.pings).toEqual([`url = "${WEB}/fail"`]);
+  });
+
+  it('exits non-zero when a ping itself fails', () => {
+    const r = run({ HEALTHCHECK_API_PING_URL: API, FAKE_API_BODY: OK_API, FAKE_PING_EXIT: '7' });
+    expect(r.status).toBe(1);
+  });
+});

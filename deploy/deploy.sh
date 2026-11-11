@@ -39,10 +39,8 @@ image_name_of() { docker inspect -f '{{.Config.Image}}' "$1"; }
 image_id_of() { docker inspect -f '{{.Image}}' "$1"; }
 
 # --- Gesundheitspruefung ----------------------------------------------------
-# Heute gibt es keine eigene Health-Route. API: jede HTTP-Antwort auf einen
-# unbekannten Pfad (404) beweist, dass Fastify antwortet; derselbe Pfad wie der
-# Compose-Healthcheck. Web: 200 auf `/`. Zusaetzlich muss Docker "healthy" melden.
-# Folgearbeit: auf die Health-Route aus #773 umstellen (nur diese Funktion aendern).
+# API: `/healthz` antwortet 200 nur, wenn die Datenbank antwortet (siehe docs/deploy.md).
+# Web: 200 auf `/`. Zusaetzlich muss Docker "healthy" melden.
 http_code() { curl -s -o /dev/null -m 5 -w '%{http_code}' "$1" || true; }
 
 service_healthy() {
@@ -52,7 +50,7 @@ service_healthy() {
   status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid")"
   [ "$status" = "healthy" ] || return 1
   case "$svc" in
-    api) code="$(http_code "http://127.0.0.1:$(env_value API_PORT 8093)/nope")"; [ "$code" = "404" ] ;;
+    api) code="$(http_code "http://127.0.0.1:$(env_value API_PORT 8093)/healthz")"; [ "$code" = "200" ] ;;
     web) code="$(http_code "http://127.0.0.1:$(env_value WEB_PORT 8092)/")"; [ "$code" = "200" ] ;;
   esac
 }

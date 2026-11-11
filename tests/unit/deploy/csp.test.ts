@@ -44,3 +44,18 @@ describe('enforced Content-Security-Policy', () => {
     }
   });
 });
+
+describe('edge snippet request limits', () => {
+  const snippet = readFileSync(FILES[1], 'utf8');
+  const apiBlock = /handle_path \/api\/\* \{([\s\S]*?)\n\t\}/.exec(snippet)?.[1] ?? '';
+
+  it('caps API request bodies at the proxy above the largest API body (3 MiB)', () => {
+    expect(apiBlock).toMatch(/request_body\s*\{\s*max_size 4MB\s*\}/);
+  });
+
+  it('bounds dial and response header time but sets no read or write timeout that would cut a WebSocket', () => {
+    expect(apiBlock).toMatch(/dial_timeout 5s/);
+    expect(apiBlock).toMatch(/response_header_timeout 30s/);
+    expect(apiBlock).not.toMatch(/\b(read_timeout|write_timeout|stream_timeout)\b/);
+  });
+});

@@ -1,0 +1,12 @@
+# Vorlage: nach /etc/systemd/system/ kopieren (docs/deploy.md, "Externes Monitoring").
+# Pfad zum Repository anpassen, falls er nicht /srv/wobble-beach/repo ist.
+[Unit]
+Description=Wobble Beach health ping to healthchecks.io
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# deploy/.env enthält HEALTHCHECK_API_PING_URL und HEALTHCHECK_WEB_PING_URL (Modus 600). Ohne Datei oder Wert entfällt die Prüfung.
+EnvironmentFile=-/srv/wobble-beach/repo/deploy/.env
+ExecStart=/bin/sh /srv/wobble-beach/repo/deploy/healthcheck-ping.sh
