@@ -84,7 +84,7 @@ describe('createTokenSource', () => {
 });
 
 describe('fetchTransport', () => {
-  const token = (drop = vi.fn()) => ({ get: async () => 'tok', drop });
+  const token = (drop = vi.fn()) => ({ get: async () => 'tok', drop, forget: () => false, confirm: () => {} });
   it('push passes the server\'s invalid keys on and reads a missing list as none', async () => {
     const reply = (body: unknown) => fetchTransport('/api', token(), vi.fn(async () => json(200, body)) as unknown as typeof fetch).push([doc]);
     expect(await reply({ accepted: [], rejected: [], invalid: ['stats:p'] })).toEqual({ accepted: [], rejected: [], invalid: ['stats:p'] });
@@ -155,3 +155,37 @@ describe('fetchTransport', () => {
     await expect(t.push([doc])).rejects.toBeInstanceOf(TransportError);
   });
 });
+
+describe('an unknown device (401 with the unknown-device code)', () => {
+  const unknown = () => json(401, { error: 'unknown-device' });
+  it('forgets the secret once, so the next request registers a new device, and a second 401 before any success is final', async () => {
+    const kv = memKv({ 'bv.sync.token': 'old' });
+    const f = vi.fn<typeof fetch>(async url => String(url).endsWith('/devices') ? json(201, { deviceId: 'd', secret: 'new' }) : unknown());
+    const src = createTokenSource('/api', kv, f); const t = fetchTransport('/api', src, f);
+    await expect(t.pull(0)).rejects.toMatchObject({ status: 401, code: 'unknown-device' });
+    expect(kv.get('bv.sync.token')).toBeNull();
+    await expect(t.pull(0)).rejects.toMatchObject({ status: 401, code: undefined }); // registers 'new', server still answers 401
+    expect(f.mock.calls.filter(([u]) => String(u).endsWith('/devices'))).toHaveLength(1);
+    expect(kv.get('bv.sync.token')).toBeNull();
+    await expect(t.pull(0)).rejects.toMatchObject({ status: 401 }); // revoked for the session: no second registration
+    expect(f.mock.calls.filter(([u]) => String(u).endsWith('/devices'))).toHaveLength(1);
+  });
+  it('allows another new device after a request succeeded on the first one', async () => {
+    const kv = memKv({ 'bv.sync.token': 'old' }); let known = false;
+    const f = vi.fn<typeof fetch>(async url => String(url).endsWith('/devices') ? (known = true, json(201, { deviceId: 'd', secret: 'new' })) : known ? json(200, { docs: [], cursor: 0 }) : unknown());
+    const src = createTokenSource('/api', kv, f); const t = fetchTransport('/api', src, f);
+    await expect(t.pull(0)).rejects.toMatchObject({ code: 'unknown-device' });
+    await t.pull(0);
+    known = false;
+    await expect(t.pull(0)).rejects.toMatchObject({ code: 'unknown-device' });
+  });
+  it('treats a plain 401 from an older server as before: secret dropped for the session, no code', async () => {
+    const kv = memKv({ 'bv.sync.token': 'old' });
+    const f = vi.fn<typeof fetch>(async url => String(url).endsWith('/devices') ? json(201, { secret: 'new' }) : json(401, { error: 'unauthorized' }));
+    const t = fetchTransport('/api', createTokenSource('/api', kv, f), f);
+    await expect(t.pull(0)).rejects.toMatchObject({ status: 401, code: undefined });
+    await expect(t.pull(0)).rejects.toMatchObject({ status: 401 });
+    expect(f.mock.calls.filter(([u]) => String(u).endsWith('/devices'))).toHaveLength(0);
+  });
+});
+

@@ -13,7 +13,7 @@ import {
 } from './sync-core';
 import type { InputCapabilities, InputSelection } from '../profile/input-selection';
 import { isRecord, parseProfileList, parseRecord, type Proof, type Stamp } from './sync-state-codec';
-import type { DocKey, PushResult, SyncDoc } from '../../packages/shared/src/protocol';
+import { UNKNOWN_DEVICE, type DocKey, type PushResult, type SyncDoc } from '../../packages/shared/src/protocol';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 /** A stored profile written before the current inventory format (unversioned or version 1): re-projected once on load. */
@@ -21,7 +21,8 @@ const needsInventoryUpgrade = (old: Record<string, unknown>): boolean => old.bal
 
 /** `status` is the HTTP status when the server answered; absent for network errors. */
 export class TransportError extends Error {
-  constructor(message: string, readonly status?: number) { super(message); }
+  /** `code` is `UNKNOWN_DEVICE` only when the host already dropped the secret and a new device may be registered. */
+  constructor(message: string, readonly status?: number, readonly code?: string) { super(message); }
 }
 export interface SyncTransport {
   push(docs: SyncDoc[]): Promise<PushResult>;
@@ -71,6 +72,8 @@ export class SyncingRepository implements SaveRepository {
   private lastT = -Infinity;
   private lock: Promise<unknown> = Promise.resolve();
   private starting: Promise<void> | null = null;
+  /** The server forgot this device and the host allowed a new one: reset and seed again once the running step ends. */
+  private deviceLost = false;
 
   constructor(
     private readonly inner: KvRepository,
@@ -162,7 +165,7 @@ export class SyncingRepository implements SaveRepository {
         // No pull and no push over unseeded local documents: they would compete at 0. The next boot retries the seed.
         if (!(await this.seed())) return;
         await this.pull();
-      } catch { /* offline or a local store problem: the local data stays authoritative, the push below backs off */ }
+      } catch (e) { this.noteLost(e); /* else offline or a local store problem: the local data stays authoritative, the push below backs off */ }
       await this.flush();
     })();
     return this.starting;
@@ -172,7 +175,7 @@ export class SyncingRepository implements SaveRepository {
   flush(): Promise<void> {
     if (!this.flow.active) return Promise.resolve();
     if (this.running) { this.rerun = true; return this.running; }
-    const run = this.drain().finally(() => { this.running = null; });
+    const run = this.drain().finally(() => { this.running = null; }).then(() => this.recoverDevice());
     this.running = run;
     return run;
   }
@@ -641,8 +644,22 @@ export class SyncingRepository implements SaveRepository {
 
   private succeed(): void { this.dispatch({ type: 'pushed' }); }
 
+  private noteLost(e: unknown): boolean {
+    if (!(e instanceof TransportError) || e.code !== UNKNOWN_DEVICE) return false;
+    this.deviceLost = true; return true;
+  }
+
+  /** The sync state belongs to the forgotten device: start over with a new one (reset, seed, pull, push). Local documents stay. */
+  private async recoverDevice(): Promise<void> {
+    if (!this.deviceLost) return;
+    this.deviceLost = false;
+    await this.reset();
+    await this.start();
+  }
+
   /** Every failure counts; it backs off unless only invalid keys failed (`backoff` false). 401 and a single document over the size limit also report `failing` at once. */
   private fail(e: unknown, backoff = true): void {
+    if (this.noteLost(e)) return; // handled by `recoverDevice`: no message
     this.dispatch({ type: 'failed', status: e instanceof TransportError ? e.status : undefined, backoff });
   }
 }
