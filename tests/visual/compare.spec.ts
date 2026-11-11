@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
-import { diffPng } from './compare';
+import { MAX_CLUSTER, diffPng } from './compare';
 import { collectErrors } from './errors';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
@@ -94,9 +94,10 @@ for (const s of SCENARIOS) {
     }
     await writeFile(join(dir, 'ref.png'), expected);
     await writeFile(join(dir, 'build.png'), build);
-    const { ratio, diff } = await diffPng(expected, build);
+    const { ratio, cluster, diff } = await diffPng(expected, build);
     await writeFile(join(dir, 'diff.png'), diff);
-    console.log(`${s.name}: ratio ${ratio.toFixed(6)}`);
+    console.log(`${s.name}: ratio ${ratio.toFixed(6)} cluster ${cluster.size} at ${cluster.x},${cluster.y}`);
     expect(ratio).toBeLessThanOrEqual(THRESHOLD);
+    expect(cluster.size, `${s.name}: ${cluster.size} connected changed pixels at ${cluster.x},${cluster.y} (limit ${MAX_CLUSTER})`).toBeLessThanOrEqual(MAX_CLUSTER);
   });
 }
