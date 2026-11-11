@@ -4,7 +4,7 @@ import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type RuleInputs } from '../../con
 import { DEUCE_MARGIN } from '../../config/constants';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../config/net';
 import { $, replay } from '../dom';
-import { chips } from '../components/chips';
+import { chips, type ChipOption } from '../components/chips';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
@@ -44,6 +44,9 @@ export const isCompleteCode = (code: string): boolean => code.length === ROOM_CO
 
 const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly string[]) => values.map((value, i) => ({ value, label: labels[i] }));
 
+/** One Custom-rule row: its chips for the `current` value, writing the pick through `set` (typed per field, so no cast on the rules object). */
+const pick = <T extends number | boolean>(options: readonly ChipOption<T>[], current: T, set: (v: T) => void) => (cs: HTMLElement): void => chips(cs, options, current, set);
+
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnlineLobbyPorts {
   router: Pick<ScreenRouter, 'show'>;
@@ -79,22 +82,22 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
     const box = $('ol-custom');
     box.hidden = !custom.on;
     if (!custom.on) { box.replaceChildren(); return; }
-    const rows: [string, readonly { value: number | boolean; label: string }[], keyof typeof custom][] = [
-      [t('menu.setup.speed'), labeled(CC.speed, [t('menu.setup.speed.0'), t('menu.setup.speed.1'), t('menu.setup.speed.2'), t('menu.setup.speed.3')]), 'speed'],
-      [t('menu.setup.sets'), labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), 'sets'],
-      [t('menu.setup.points'), CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), 'points'],
-      [t('menu.setup.lead'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), 'deuce'],
-      [t('menu.setup.gravity'), labeled(CC.gravity, [t('menu.setup.gravity.normal'), t('menu.setup.gravity.moon'), t('menu.setup.gravity.jupiter')]), 'gravity'],
-      [t('menu.setup.ballSize'), labeled(CC.ball, [t('menu.setup.ball.normal'), t('menu.setup.ball.huge'), t('menu.setup.ball.mini')]), 'ball'],
-      [t('menu.setup.touches'), labeled(CC.touches, ['1', '2', '3', '∞']), 'touches'],
+    const rows: [string, (cs: HTMLElement) => void][] = [
+      [t('menu.setup.speed'), pick(labeled(CC.speed, [t('menu.setup.speed.0'), t('menu.setup.speed.1'), t('menu.setup.speed.2'), t('menu.setup.speed.3')]), custom.speed, v => { custom.speed = v; })],
+      [t('menu.setup.sets'), pick(labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), custom.sets, v => { custom.sets = v; })],
+      [t('menu.setup.points'), pick(CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), custom.points, v => { custom.points = v; })],
+      [t('menu.setup.lead'), pick(labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), custom.deuce, v => { custom.deuce = v; })],
+      [t('menu.setup.gravity'), pick(labeled(CC.gravity, [t('menu.setup.gravity.normal'), t('menu.setup.gravity.moon'), t('menu.setup.gravity.jupiter')]), custom.gravity, v => { custom.gravity = v; })],
+      [t('menu.setup.ballSize'), pick(labeled(CC.ball, [t('menu.setup.ball.normal'), t('menu.setup.ball.huge'), t('menu.setup.ball.mini')]), custom.ball, v => { custom.ball = v; })],
+      [t('menu.setup.touches'), pick(labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => { custom.touches = v; })],
     ];
     box.replaceChildren();
-    for (const [label, options, key] of rows) {
+    for (const [label, mountChips] of rows) {
       const row = document.createElement('div'); row.className = 'row';
       const rl = document.createElement('span'); rl.className = 'rl'; rl.textContent = label;
       const cs = document.createElement('span'); cs.className = 'chips';
       row.append(rl, cs); box.append(row);
-      chips(cs, options, custom[key], v => { (custom as unknown as Record<string, unknown>)[key] = v; });
+      mountChips(cs);
     }
   }
 

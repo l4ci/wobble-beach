@@ -20,7 +20,7 @@ export const ADMIN_DEF: ScreenDef = { id: 'm-admin', group: 'menu', primary: 'ad
 /** Only known aggregate keys enter the screen; render zero as zero and unknown storage as unavailable. */
 export function adminFigures(stats: AdminStats): string {
   function group(name: 'accounts' | 'devices' | 'storage', fields: readonly string[], hint?: TextKey): string {
-    const values = stats[name] as unknown as Record<string, number | null>;
+    const values: Record<string, number | null> = stats[name];
     const rows = fields.map(field => {
       const value = values[field];
       const formatted = value === null ? t('admin.unavailable') : value.toLocaleString(getLang());
