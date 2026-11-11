@@ -77,7 +77,10 @@ services:
     # Fail closed instead of opening a relay with a known/empty shared secret.
     entrypoint: ["/bin/sh", "-ec"]
     # The secret goes into a config file on a private tmpfs, not into argv (visible in
-    # `ps` and `docker inspect`).
+    # `ps` and `docker inspect` Config.Cmd). turnserver 4.18 reads it with `-c` (there is
+    # no `--config-file`); never add `-n`, it makes turnserver ignore the file. The
+    # environment variable stays in `docker inspect` Env, only argv is free of it. Check
+    # changes to this block with the sequence in docs/deploy.md ("coturn-Start lokal prüfen").
     tmpfs:
       - /run/coturn:mode=1777
     command:

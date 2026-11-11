@@ -111,7 +111,7 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
    docker compose -f deploy/docker-compose.yml --profile turn up -d coturn
    ```
 
-   Das Secret steht nicht in der coturn-Kommandozeile (`ps`, `docker inspect` Config.Cmd). Der Entrypoint liest `TURN_SECRET` aus `deploy/.env`, schreibt `static-auth-secret=…` nach `/run/coturn/secret.conf` (tmpfs, umask 077) und startet `turnserver -c /run/coturn/secret.conf` (ohne `-n`, das jede Konfigurationsdatei ignoriert; `--config-file` kennt coturn 4.18 nicht). Nach einem Secret-Wechsel `api` und `coturn` neu erstellen (`up -d --force-recreate`). Prüfen: `docker inspect` zeigt in `Config.Cmd` kein Secret.
+   Das Secret steht nicht in der coturn-Kommandozeile (`ps`, `docker inspect` Config.Cmd). Der Entrypoint liest `TURN_SECRET` aus `deploy/.env`, schreibt `static-auth-secret=…` nach `/run/coturn/secret.conf` (tmpfs, umask 077) und startet `turnserver -c /run/coturn/secret.conf` (ohne `-n`, das jede Konfigurationsdatei ignoriert; `--config-file` kennt coturn 4.18 nicht). Nach einem Secret-Wechsel `api` und `coturn` neu erstellen (`up -d --force-recreate`). Prüfen: `docker inspect` zeigt in `Config.Cmd` kein Secret. Nach einer Änderung am coturn-Befehl den Container bewusst neu erstellen (`up -d --force-recreate coturn`), den Befehl vorher mit „coturn-Start lokal prüfen“ unten testen und danach Schritt 5 wiederholen.
 
    Der Service startet ohne `TURN_SECRET` oder `TURN_EXTERNAL_IP` nicht. Er erlaubt UDP-Relay-Endpunkte, auch wenn der Client über TCP/3478 ankommt. Private, lokale und Multicast-Peer-Adressen sind gesperrt, damit der öffentliche Relay keinen Zugang zum internen Netz eröffnet. Ein Eintrag `--denied-peer-ip=::` darf nicht dazukommen: coturn 4.18 sperrt damit jeden IPv4-Peer (#437). Pro Username sind 4 Allokationen, insgesamt 80 erlaubt; der UDP-Portbereich begrenzt die tatsächlich verfügbare Kapazität zusätzlich. `--max-bps=200000` bedeutet **200000 Bytes/s je Richtung** (1,6 Mbit/s), nicht 200 kbit/s. Siehe [coturn-Optionen](https://github.com/coturn/coturn/blob/master/README.turnserver).
 
@@ -138,3 +138,40 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
 Bei einem Fehler nennt die fünfte Konsolenzeile angebotene STUN-/TURN-Einträge, Quelle (`api` oder `fallback`) und gesammelte Relay-Kandidaten je Seite. `turn x1` mit `local 0` bedeutet: angeboten, aber lokal kein Relay-Kandidat gesammelt. `turn unavailable` zeigt STUN-only. Der anonyme `/connect-failures`-Bericht enthält eine kompakte, höchstens 64 Zeichen lange Entsprechung; URLs und Zugangsdaten werden nicht berichtet.
 
 Rollback: `TURN_SECRET` und `TURN_URLS` in `deploy/.env` leeren, `api` neu erstellen und `docker compose -f deploy/docker-compose.yml --profile turn stop coturn` ausführen. Die API liefert dann nur STUN; der Client behält seine bisherigen direkten Verbindungen. Beim Rotieren des Shared Secrets laufende Relay-Matches auslaufen lassen: ihre alten Credentials können danach keine Allokation mehr erneuern.
+
+### coturn-Start lokal prüfen
+
+Diese Folge prüft den coturn-Dienst aus der eingecheckten Compose-Datei auf einem lokalen Docker mit einem Wegwerf-Secret. Sie berührt weder Eve noch `deploy/.env`. Bash, Repository-Wurzel. coturn nutzt das Host-Netz: Auf macOS (OrbStack, Docker Desktop) liegt es in der VM, auf Linux auf dem Rechner selbst. Die Test-IPv4 muss dort existieren und außerhalb der gesperrten Bereiche liegen (`203.0.113.76` ist ein Dokumentationsbereich).
+
+```sh
+T=$(mktemp -d); umask 077
+IP=203.0.113.76; SECRET=$(openssl rand -hex 32)
+printf 'TURN_SECRET=%s\nTURN_EXTERNAL_IP=%s\nPOSTGRES_PASSWORD=x\n' "$SECRET" "$IP" > "$T/env"
+docker run --rm --net=host --cap-add NET_ADMIN alpine ip addr add "$IP/32" dev lo   # Linux: ip addr add "$IP/32" dev lo
+c() { docker compose -p coturncheck --env-file "$T/env" -f deploy/docker-compose.yml --profile turn "$@"; }
+mint() { U="$(( $(date +%s) + 7200 )):$(openssl rand -hex 16)"; P=$(printf %s "$U" | openssl dgst -sha1 -hmac "$1" -binary | base64); }
+uc() { docker exec coturncheck-coturn-1 turnutils_uclient -v -c -m 1 -n 1 -p 3478 -u "$U" -w "$P" "$@" "$IP" 2>&1; }
+
+c config -q && c up -d coturn && sleep 4
+# 1. Der Container läuft und startet nicht neu: running restarts=0
+docker inspect coturncheck-coturn-1 --format '{{.State.Status}} restarts={{.RestartCount}}'
+# 2. Gültiges Credential (wie packages/server/src/routes/ice.ts): "Received relay addr", kein "error"
+mint "$SECRET"; uc -y | grep -E 'Received relay|error'
+# 3. Credential mit falschem Secret: "Cannot complete Allocation", im Log "are wrong" (Zahl größer 0)
+mint "$(openssl rand -hex 32)"; uc -y | grep -E 'Received relay|Cannot complete'
+docker logs coturncheck-coturn-1 2>&1 | grep -c 'are wrong'
+# 4. Das Secret steht nicht in Cmd, Entrypoint, Args oder Path (je 0); in Config.Env steht TURN_SECRET absichtlich
+for k in Config.Cmd Config.Entrypoint Args Path; do docker inspect coturncheck-coturn-1 --format "{{json .$k}}" | grep -c "$SECRET"; done
+# 6. Gesperrter Peer: "channel bind: error 403"
+mint "$SECRET"; uc -e 10.0.0.1 | grep 'channel bind'
+# 5. Fail closed: leeres Secret bzw. leere IP: ExitCode 1, "turnserver-gestartet=0"
+for v in TURN_SECRET TURN_EXTERNAL_IP; do
+  ( export "$v="; c up -d --force-recreate coturn >/dev/null ); sleep 4
+  docker inspect coturncheck-coturn-1 --format "$v leer: {{.State.Status}} exit={{.State.ExitCode}}"
+  echo "turnserver-gestartet=$(docker logs coturncheck-coturn-1 2>&1 | grep -c 'Coturn Version')"
+done
+
+c down -v; docker run --rm --net=host --cap-add NET_ADMIN alpine ip addr del "$IP/32" dev lo; rm -rf "$T"
+```
+
+Ein Username darf höchstens 4 Allokationen halten (`--user-quota=4`). `turnutils_uclient` öffnet ohne `-m 1` mehrere Allokationen je Lauf und endet beim fünften mit `error 486`; auch frühere Läufe mit demselben Credential zählen mit. Das ist die Quote, kein Fehler: für jeden Lauf ein neues Credential mit `mint` erzeugen. `Config.Env` enthält `TURN_SECRET`, weil Compose es per `environment:` an den Container gibt; nur die Kommandozeile (`ps`, `Config.Cmd`) ist frei davon.
