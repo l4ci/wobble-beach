@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { finishAnimations } from './scenarios';
 
 const NOW = new Date('2026-11-05T12:00:00');
 const CLOCK_HEADROOM_MS = 60 * 60 * 1000;
@@ -27,7 +28,10 @@ async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  // The page's own fonts load on first use: wait for them so the layout is measured after the late reflow.
+  await page.evaluate(() => Promise.all(['500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'].map(f => document.fonts.load(f))));
   if (signedIn) await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
+  await finishAnimations(page);   // the menu's entrance animations move the pill: measure the settled layout
 }
 
 for (const locale of ['de-DE', 'en-US']) {
