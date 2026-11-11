@@ -409,3 +409,44 @@ it('fences writes when the atomic sign-out commit fails and allows a later retry
   c.kv.set = set; await c.cloud.signOut();
   expect(c.cloud.view.scope).toBeNull(); expect(c.cloud.repo.root().accounts).toEqual({});
 });
+
+describe('848 a tab without a session follows a scope change made by another tab', () => {
+  async function staleGuestTab() {
+    const s = server(); const c = await client(s);
+    const guestTab = c.cloud; expect(guestTab.repo.scope).toBeNull();
+    const signedInTab = c.reboot(); await signedInTab.connect(identity); await signedInTab.select('local');
+    expect(signedInTab.repo.scope).toBe('a');
+    c.onCollectionChanged.mockClear(); c.timers.length = 0;
+    return { c, guestTab };
+  }
+  it('in the menu it reloads at once and refuses saves until then', async () => {
+    const { c, guestTab } = await staleGuestTab();
+    for (const fn of c.foreign) fn();
+    await vi.waitFor(() => expect(c.onCollectionChanged).toHaveBeenCalledWith('scope'));
+    expect(guestTab.repo.scope).toBe('a');
+    expect(guestTab.view.status).toBe('paused');
+  });
+  it('in a match it does not reload, keeps refusing saves, and reloads once back in the menu', async () => {
+    const { c, guestTab } = await staleGuestTab();
+    c.setIdle(false);
+    for (const fn of c.foreign) fn();
+    await Promise.resolve(); await Promise.resolve();
+    expect(c.onCollectionChanged).not.toHaveBeenCalled();
+    const accountBefore = JSON.stringify(c.cloud.repo.root().accounts);
+    expect((await guestTab.repo.saveProfiles((await guestTab.repo.loadProfiles()).profiles, 'p')).ok).toBe(false);
+    expect(JSON.stringify(c.cloud.repo.root().accounts)).toBe(accountBefore);
+    // Still in the match at the next poll: still no reload, and exactly one poll is pending.
+    expect(c.timers).toHaveLength(1);
+    c.timers.shift()!(); await Promise.resolve();
+    expect(c.onCollectionChanged).not.toHaveBeenCalled();
+    expect(c.timers).toHaveLength(1);
+    c.setIdle(true); c.timers.shift()!();
+    await vi.waitFor(() => expect(c.onCollectionChanged).toHaveBeenCalledWith('scope'));
+  });
+  it('ignores an account store write that did not change the scope', async () => {
+    const c = await client(server()); c.onCollectionChanged.mockClear();
+    for (const fn of c.foreign) fn();
+    await Promise.resolve();
+    expect(c.onCollectionChanged).not.toHaveBeenCalled();
+  });
+});

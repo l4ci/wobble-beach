@@ -17,6 +17,10 @@ interface Deps {
   canApplyIncoming(): boolean;
   /** True while the tab is in the background. Absent: never hidden (tests, non-browser hosts). */
   hidden?(): boolean;
+  /** False while a reload would interrupt a match, a tournament, an online game or the replay viewer. */
+  canReloadNow(): boolean;
+  /** Calls `fn` when another tab wrote the account store. */
+  onAccountStoreWrite(fn: () => void): void;
   onCollectionChanged(reason: 'explicit' | 'incoming' | 'scope'): Promise<boolean> | boolean | void;
   changed(): void;
 }
@@ -29,6 +33,8 @@ export interface AccountCloud extends AccountSaveActions {
 }
 class LocalCommitError extends Error {}
 class ApiError extends Error { constructor(readonly status: number, readonly retryAfterMs = 0) { super('account save request'); } }
+/** Poll while a deferred reload waits for the tab to be idle. */
+const FOLLOW_POLL_MS = 1_000;
 /**
  * Idle poll of a visible tab: another device's change shows up within 15 s. ~4 requests/min per tab, so several tabs stay far below the 60/min session limit.
  * Most polls are revision-only (`accountSavesPoll`) and carry no collections. A hidden tab with nothing to push does not poll; `resume()` polls once when it is visible again.
@@ -61,6 +67,24 @@ export function createAccountCloud(d: Deps): AccountCloud {
     get status() { return status; }, get candidates() { return candidates; }, get snapshots() { return snapshots; },
   };
   function changed(): void { d.changed(); }
+  /**
+   * Another tab changed the account root. A tab without a session never reaches `refresh`, so it follows the new scope here.
+   * Writes stay fenced from the moment the scope is seen. The reload waits until nothing is in play, then runs the `scope` path.
+   */
+  let followPolling = false;
+  async function followForeignScope(): Promise<void> {
+    try { if (!repo.refreshScope()) return; } catch { return; }
+    status = 'paused'; changed();
+    await reloadWhenIdle();
+  }
+  async function reloadWhenIdle(): Promise<void> {
+    if (!d.canReloadNow()) {
+      if (!followPolling) { followPolling = true; d.schedule(FOLLOW_POLL_MS, () => { followPolling = false; void reloadWhenIdle(); }); }
+      return;
+    }
+    await notify('scope');
+  }
+  d.onAccountStoreWrite(() => { void followForeignScope(); });
   /** An earlier request replaces a pending later timer (local writes must not wait for the idle interval); a backoff window is never undercut. */
   function arm(ms = IDLE_MS): void {
     if (!session || holdFailed) return;

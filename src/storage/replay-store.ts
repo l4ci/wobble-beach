@@ -94,8 +94,19 @@ export class ReplayStore {
     else this.kv.remove(KEYS.replays);
   }
 
+  /**
+   * The index is shared by every tab and read-modify-written without a lock (the store is synchronous). Merge on write:
+   * `ids` is this save's view, `dropped` the ids this save removed itself (and its own id, unless it is `head`). Ids another tab added meanwhile stay listed,
+   * ids another tab removed stay removed.
+   */
+  private mergedIds(ids: string[], dropped: Set<string>, head?: string): string[] {
+    const current = this.ids().filter(id => id !== head && !dropped.has(id));
+    return [...(head === undefined ? [] : [head]), ...ids.filter(id => current.includes(id)), ...current.filter(id => !ids.includes(id))];
+  }
+
   save(doc: ReplayDoc, accountId?: string): boolean {
     let ids: string[] = [];
+    const dropped = new Set<string>([doc.id]);
     try {
       if (!validateReplayDoc(doc)) return false;
       const body = JSON.stringify(doc), key = KEYS.replay(doc.id);
@@ -111,12 +122,17 @@ export class ReplayStore {
         const raw = this.kv.get(KEYS.replay(id));
         if (id !== doc.id && raw !== null && bytes(KEYS.replay(id), raw) <= MAX_DOC_BYTES && this.load(id)) {
           ids.push(id); sizes.set(id, bytes(KEYS.replay(id), raw));
-        } else this.kv.remove(KEYS.replay(id));
+        } else {
+          // A listed id without a body is another tab between its index write and its body write: keep it listed.
+          if (raw !== null) dropped.add(id);
+          this.kv.remove(KEYS.replay(id));
+        }
       }
       const evictOldest = (): boolean => {
         const index = lastEvictable(ids, owners);
         if (index < 0) return false;
-        this.kv.remove(KEYS.replay(ids.splice(index, 1)[0])); return true;
+        const [evicted] = ids.splice(index, 1); dropped.add(evicted);
+        this.kv.remove(KEYS.replay(evicted)); return true;
       };
       const total = (): number => bytes(key, body) + bytes(KEYS.replays, JSON.stringify([doc.id, ...ids]))
         + ids.reduce((n, id) => n + sizes.get(id)!, 0);
@@ -124,22 +140,23 @@ export class ReplayStore {
       while (ids.length >= MAX_ENTRIES || total() > MAX_STORE_BYTES) {
         if (!evictOldest()) {
           // Pending bodies can exceed the normal replay budget, subject to browser quota.
-          if (!accountId) { this.writeIds(ids); return false; }
+          if (!accountId) { this.writeIds(this.mergedIds(ids, dropped)); return false; }
           break;
         }
       }
-      this.writeIds(ids);
+      this.writeIds(this.mergedIds(ids, dropped));
       for (;;) {
         try {
           this.kv.set(RESERVE_KEY, PROFILE_RESERVE);
+          // Listed before the body exists, so another tab's start-up sweep never sees an unlisted body of ours.
+          this.writeIds(this.mergedIds(ids, dropped, doc.id));
           this.kv.set(key, body);
-          this.writeIds([doc.id, ...ids]);
           return true;
         } catch {
           this.kv.remove(key); // also removes a replacement whose body write failed
-          this.writeIds(ids);
+          this.writeIds(this.mergedIds(ids, dropped));
           if (!evictOldest()) { this.clearPending(doc.id); return false; }
-          this.writeIds(ids);
+          this.writeIds(this.mergedIds(ids, dropped));
         } finally {
           this.kv.remove(RESERVE_KEY);
         }
@@ -150,7 +167,7 @@ export class ReplayStore {
       try {
         this.kv.remove(KEYS.replay(doc.id));
         this.clearPending(doc.id);
-        this.writeIds(ids);
+        this.writeIds(this.mergedIds(ids, dropped));
       } catch {
         try {
           this.kv.remove(KEYS.replays);

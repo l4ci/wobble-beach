@@ -340,3 +340,39 @@ describe('223 deleted device cloud stays disabled', () => {
     expect(fetch.mock.calls.every(([url]) => !String(url).endsWith('/devices'))).toBe(true);
   });
 });
+
+describe('880 a device the server expired because it never synced', () => {
+  const localKeys = (kv: ReturnType<typeof memKv>) => Object.fromEntries([...kv.data].filter(([k]) => /^bv\.(identities|activeProfile|stats\.|streak\.)/.test(k)));
+
+  it('keeps the local profile and stats, and the next boot registers a new device and pushes what was waiting', async () => {
+    const s = fakeServer(); const kv = memKv(); const inner = page(kv);
+    // Boot 1: the device is registered, but there is nothing to sync yet.
+    const d1 = deps({ fetch: s.f, kv });
+    await setupCloud(inner, d1).start();
+    expect(s.count('POST /devices')).toBe(1);
+    expect(serverDocs(s)).toEqual({});
+    // The server expires the unused device (30 days later). Meanwhile the player plays on, offline for the server.
+    s.forgetAll();
+    const d2 = deps({ fetch: s.f, kv });
+    const c2 = setupCloud(inner, d2);
+    await c2.repo.saveProfiles([profile('p1')], 'p1');
+    await c2.repo.saveStats('p1', { ...newProfileStats(), games: 4 });
+    await c2.start();
+    await runTimers(d2.timers);
+    const before = localKeys(kv);
+    expect(Object.keys(before).length).toBeGreaterThan(0);
+    expect(kv.get('bv.sync.token')).toBeNull(); // the 401 dropped the secret; no device is registered mid-session
+    expect(s.count('POST /devices')).toBe(1);
+    expect(localKeys(kv)).toEqual(before);
+    // Next page load: a new device, and the documents that waited reach it.
+    const d3 = deps({ fetch: s.f, kv });
+    const c3 = setupCloud(inner, d3);
+    await c3.start();
+    await runTimers(d3.timers);
+    expect(s.count('POST /devices')).toBe(2);
+    expect(Object.keys(serverDocs(s)).sort()).toEqual(['profile:p1', 'stats:p1']);
+    expect(localKeys(kv)).toEqual(before);
+    expect((await c3.repo.loadProfiles()).profiles.map(p => p.id)).toEqual(['p1']);
+    expect((await c3.repo.loadStats('p1'))?.games).toBe(4);
+  });
+});

@@ -11,7 +11,7 @@ import { t } from '../i18n';
 import { setupCloud } from './cloud';
 import { createAccountCloud } from './account-cloud';
 import { applyLanguage } from './language';
-import { browserTabs } from './tabs';
+import { browserTabs, onAccountStoreWrite } from './tabs';
 import { ReplayStore } from '../storage/replay-store';
 import { ReplayService } from './replay-service';
 
@@ -38,6 +38,8 @@ export const accountCloud = apiOrigin && tabs ? createAccountCloud({
   hidden: () => document.hidden,
   canApplyIncoming: () => S.match.phase === 'menu' && S.tour.stage !== 'running',
   changed: () => { for (const listener of accountListeners) listener(); },
+  canReloadNow: () => S.match.phase === 'menu' && S.tour.stage !== 'running' && !S.replayPlayer && ['idle', 'ended'].includes(S.online.phase),
+  onAccountStoreWrite,
   onCollectionChanged: reason => collectionHandler(reason),
 }) : null;
 document.addEventListener('visibilitychange', () => { if (!document.hidden) accountCloud?.resume(); });
