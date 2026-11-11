@@ -72,7 +72,7 @@ export function refWhistle(ac: AudioContext, t0: number, dur: number, vol: numbe
 // Spielende: Abpfiff – zweimal kurz, einmal lang (gleich für alle Modi)
 export function jingle(): void {
   const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
-  refWhistle(ac, t0, 0.16, 0.16); refWhistle(ac, t0 + 0.22, 0.16, 0.16); refWhistle(ac, t0 + 0.46, 0.75, 0.18);
+  refWhistle(ac, t0, 0.12, 0.11); refWhistle(ac, t0 + 0.18, 0.12, 0.11); refWhistle(ac, t0 + 0.38, 0.47, 0.12);
 }
 // Wolke angetippt: weiches "Fwump"
 export function cloudFwump(): void {
