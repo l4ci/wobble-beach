@@ -15,7 +15,7 @@ export function newMatchState(colors: [[string, string], [string, string]], name
     score: [0, 0], sets: [0, 0], setScores: [], touches: [0, 0], server: 0, hitStop: 0,
     blobs: [mkBlob(200, colors[0][0], colors[0][1], names[0]), mkBlob(600, colors[1][0], colors[1][1], names[1])],
     ball: { x: 200, y: 200, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
-    bots: [{ target: 180, noise: 0, hitCd: 0, plan: 'flat' }, { target: 620, noise: 0, hitCd: 0, plan: 'flat' }],
+    bots: [{ target: 180, noise: 0, hitCd: 0, plan: 'flat', idleT: 0, wig: 0, waiting: false }, { target: 620, noise: 0, hitCd: 0, plan: 'flat', idleT: 0, wig: 0, waiting: false }],
     stats: { longest: 0, rally: 0, smashes: [0, 0], faults: [0, 0], touches: [0, 0] },
     maxDeficit: [0, 0], playSeconds: 0, autoRestart: 0, trail: [],
   };
@@ -50,8 +50,8 @@ export function controlFrom(inp: InputFrame, b: BlobState): Control {
   return { axis, jump: inp.jumpPressed || inp.jump, jumpHold: inp.jump, speed: 1 };
 }
 
-/** One 60 Hz tick of the match (legacy `step()` minus decor). Returns the side effects to perform, in order. */
-export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [InputFrame, InputFrame], rng: Rng): SimEvent[] {
+/** One 60 Hz tick of the match (legacy `step()` minus decor). Returns the side effects to perform, in order. `drive` replaces the bot controller (strength measurement only). */
+export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [InputFrame, InputFrame], rng: Rng, drive: typeof botControl = botControl): SimEvent[] {
   m.frame++;
   const playerCtl = controlFrom(inputs[0], m.blobs[0]), player2Ctl = controlFrom(inputs[1], m.blobs[1]);
   if (m.phase === 'menu' || m.phase === 'paused' || m.phase === 'tourney') return [];
@@ -60,8 +60,8 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
 
   if (m.hitStop > 0) { m.hitStop--; return out; }   // Hit-Stop: kurzes Einfrieren bei Schmetterbällen
   if (m.phase === 'countdown' || m.phase === 'serve' || m.phase === 'play' || m.phase === 'point' || m.phase === 'setend') {
-    updateBlob(blobs[0], 0, cfg.isBot[0] ? botControl(m, 0, cfg, rng) : playerCtl, cfg, m.frame, out);
-    updateBlob(blobs[1], 1, cfg.isBot[1] ? botControl(m, 1, cfg, rng) : player2Ctl, cfg, m.frame, out);
+    updateBlob(blobs[0], 0, cfg.isBot[0] ? drive(m, 0, cfg, rng) : playerCtl, cfg, m.frame, out);
+    updateBlob(blobs[1], 1, cfg.isBot[1] ? drive(m, 1, cfg, rng) : player2Ctl, cfg, m.frame, out);
   }
   if (m.phase === 'over' && --m.autoRestart <= 0) {
     if (cfg.mode === 'bots') { restartMatch(m, cfg, rng); out.push({ kind: 'matchRestarted' }); }

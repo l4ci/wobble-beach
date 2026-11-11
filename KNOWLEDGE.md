@@ -54,7 +54,7 @@ Eine Zeile je Entscheidung. Begründung und Prüfhinweis im Log.
 - D21 `BlobState.cos: BlobCosmetic` ist reine Render-Kosmetik und wird nicht Teil des Netz-Zustands; Sim-`face` ist entfernt (#2).
 - D22 Dekor liest `frame + 1`; das `gameOver`-Event trägt eine Kopie (Snapshot) der Spielstatistik, damit eine Kollision im selben Tick nicht ändert, was Profil und Turnier verbuchen.
 - D23 Deutsche Grund-Strings in der Sim.
-- D24 Der Bots-Modus hat ein Golden-Fixture (`tests/fixtures/golden/bots-vs-bots.json`), geprüft durch `tests/unit/sim/bots-golden.test.ts`.
+- D24 Der Bots-Modus hat ein Golden-Fixture (`tests/fixtures/golden/bots-vs-bots.json`), geprüft durch `tests/unit/sim/bots-golden.test.ts`. Seit #770 stammen die Bot-Fixtures (`bot-control.json`, `bots-vs-bots.json`) aus der neuen Sim, nicht mehr aus `legacy/`: Bots wackeln, hüpfen und reagieren auf Punkte (zusätzliche Rng-Ziehungen). Neu aufnehmen mit `RECORD_BOT_GOLDEN=1 pnpm vitest run tests/unit/sim/record-bot-golden.test.ts`. `rally-2p` und `rules` bleiben Legacy-Fixtures. Die Stärke gegen den Bot vor #770 misst `tests/unit/sim/bot-strength.test.ts` (45 bis 55 %).
 - D25 Landungsreaktion der Sandburg aktiviert (#15); siehe Bewusste Abweichung.
 - D26 CSS-Animationen im visuellen Harness eingefroren.
 - D27 Bewusste Abweichung, siehe Abschnitt unten.

@@ -1,4 +1,5 @@
-// Generates golden sim fixtures by driving the instrumented legacy game.
+// Generates the legacy-derived golden sim fixtures (rally-2p, rules) by driving the instrumented legacy game.
+// The bot fixtures (bot-control, bots-vs-bots) are recorded from the new sim since #770: see tests/unit/sim/support/bot-golden.ts.
 // Run via `pnpm gen:golden` (builds the harness first).
 import { chromium } from '@playwright/test';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -80,67 +81,6 @@ async function genRally() {
   await page.context().close();
 }
 
-// ---------- bot-control ----------
-async function genBot() {
-  const page = await freshPage();
-  const REACT = [14, 7, 3];
-  const PLANS = ['flat', 'lob', 'wall'];
-  const RANDOMS = [0.1, 0.5, 0.9, 0.3];
-  const cases = [];
-  for (let level = 0; level < 3; level++) {
-    for (let i = 0; i < 20; i++) {
-      const idx = i % 2, sg = idx === 0 ? -1 : 1;
-      const react = REACT[level];
-      const gate = (i >> 1) % 2 === 0;                       // gate open for half the cases
-      const frame = react * (3 + level) - idx * 3 + (gate ? 0 : 1);
-      const jumpish = i % 4 === 1 || i % 4 === 2;            // set up the jump branch
-      const ownSide = jumpish || i % 5 !== 4;                          // 4 of 5 cases: ball on the bot's own half
-      const bx = ownSide ? (idx === 0 ? 120 + (i * 37) % 230 : 430 + (i * 41) % 300) : (idx === 0 ? 450 + (i * 29) % 300 : 60 + (i * 31) % 300);
-      const blobX = jumpish ? Math.max(40, Math.min(760, bx + ((i * 13) % 100) - 50)) : (idx === 0 ? 200 : 600) + ((i * 17) % 60) - 30;
-      const air = !jumpish && i % 6 === 3;
-      const ball = { x: bx, y: jumpish ? 220 + (i * 11) % 150 : 150 + (i * 53) % 300,
-        vx: (i % 2 ? -1 : 1) * (3 + (i * 7) % 7), vy: -8 + (i * 5) % 17, ang: 0, lastHitBy: -1, grounded: false };
-      if (jumpish) ball.vy = -1 + (i % 3);
-      const me = { x: blobX, y: air ? 400 : 500, vx: air ? -sg * 2 : 0, vy: air ? (i % 2 ? -5 : 4) : 0, onGround: !air, cd: 0,
-        wob: 0, wobV: 0, sway: 0, swayV: 0, wobT: 0, face: null, shrinkT: 0, landT: 0, atWall: false };
-      const other = { ...me, x: idx === 0 ? 600 : 200, y: 500, vx: 0, vy: 0, onGround: true };
-      const blobs = idx === 0 ? [me, other] : [other, me];
-      const mine = { target: sg < 0 ? 180 : 620, noise: ((i % 5) - 2) * 3, hitCd: jumpish ? (i % 8 === 2 ? 15 : 0) : (i % 3 === 0 ? 0 : (i % 3) * 10), plan: PLANS[i % 3] };
-      const bots = [{ target: 180, noise: 0, hitCd: 0, plan: 'flat' }, { target: 620, noise: 0, hitCd: 0, plan: 'flat' }];
-      bots[idx] = mine;
-      const lead = [[3, 3], [9, 2], [2, 9], [14, 14], [0, 0]][i % 5];
-      const rot = i % 4;
-      const randoms = [...RANDOMS.slice(rot), ...RANDOMS.slice(0, rot)];
-      cases.push({ level, idx, randoms, state: { ball, blobs, bots, score: lead, frame, gameState: i % 7 === 6 ? 'serve' : 'play' } });
-    }
-  }
-  const results = await page.evaluate((cases) => {
-    const w = window.__wb, realRandom = Math.random;
-    const clone = o => JSON.parse(JSON.stringify(o));
-    return cases.map(c => {
-      w.mode = 'bots'; w.level = c.level; w.state = c.state.gameState; w.frame = c.state.frame; w.score = [...c.state.score];
-      Object.assign(w.ball, c.state.ball);
-      c.state.blobs.forEach((b, i) => { for (const k of Object.keys(b)) w.blobs[i][k] = b[k]; });
-      c.state.bots.forEach((b, i) => Object.assign(w.bots[i], b));
-      const q = [...c.randoms]; let consumed = 0;
-      Math.random = () => { consumed++; if (!q.length) throw new Error('randoms exhausted'); return q.shift(); };
-      let out; try { out = w.botControl(c.idx); } finally { Math.random = realRandom; }
-      return { out: clone(out), consumed, botsAfter: clone(w.bots) };
-    });
-  }, cases);
-  const stats = { jump: 0, consumed: 0, plans: new Set(), idx: new Set(), gated: 0 };
-  const data = cases.map((c, n) => {
-    const r = results[n];
-    if (r.out.jump) stats.jump++;
-    stats.consumed += r.consumed; stats.plans.add(c.state.bots[c.idx].plan); stats.idx.add(c.idx);
-    return { level: c.level, idx: c.idx, randoms: c.randoms, state: c.state, out: r.out, consumed: r.consumed, botsAfter: r.botsAfter };
-  });
-  console.log(`bot: ${data.length} cases, jumps ${stats.jump}, random-consuming ${data.filter(d => d.consumed).length}, plans ${[...stats.plans]}, idx ${[...stats.idx]}`);
-  if (stats.jump < 5 || stats.plans.size !== 3 || stats.idx.size !== 2) throw new Error('bot cases lack coverage');
-  write('bot-control.json', data);
-  await page.context().close();
-}
-
 // ---------- rules ----------
 /** Legacy writes German strings; the port emits codes (D23). Fixtures store the code. */
 function whyCode(text) {
@@ -198,54 +138,8 @@ async function genRules() {
   await page.context().close();
 }
 
-// ---------- bots-vs-bots ----------
-const BOTS_SEED = Number(process.env.BOTS_SEED ?? 3);
-const BOTS_TICKS = 3000;
-async function genBots() {
-  const page = await freshPage({ noAudio: true });
-  const setup = await page.evaluate(() => {
-    const w = window.__wb;
-    w.mode = 'bots'; w.level = 1; w.ballChoice = 0;
-    w.newGame();
-    return { mode: w.mode, level: w.level, setsMode: w.setsMode, turbo: w.turbo, targetScore: w.targetScore,
-      custom: { ...w.custom }, MAX_TOUCHES: w.MAX_TOUCHES, BALL_R: w.BALL_R };
-  });
-  const BLOB_KEYS = ['x', 'y', 'vx', 'vy', 'onGround', 'cd', 'wob', 'wobV', 'sway', 'swayV', 'wobT', 'face', 'shrinkT', 'landT', 'atWall'];
-  // From here on Math.random is the run's seeded stream; the page counts draws so the test can check RNG consumption per tick.
-  await page.evaluate((seed) => {
-    let s = seed | 0;
-    window.__draws = 0;
-    Math.random = () => { window.__draws++; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  }, BOTS_SEED);
-  const snap = (full) => page.evaluate(({ BLOB_KEYS, full }) => {
-    const w = window.__wb, b = w.ball;
-    const tick = { frame: w.frame, state: w.state, score: [...w.score], draws: window.__draws,
-      ball: [b.x, b.y, b.vx, b.vy], blobs: w.blobs.map(o => [o.x, o.y, o.vx, o.vy]) };
-    if (!full) return tick;
-    return { ...tick, sets: [...w.sets], touches: [...w.touches], server: w.server, hitStop: w.hitStop, timer: w.timer, countdownN: w.countdownN,
-      trailLen: w.trail.length, ball: { x: b.x, y: b.y, vx: b.vx, vy: b.vy, ang: b.ang, lastHitBy: b.lastHitBy, grounded: b.grounded },
-      blobs: w.blobs.map(o => Object.fromEntries(BLOB_KEYS.map(k => [k, o[k] === undefined ? null : (k === 'face' && o.face ? { type: o.face.type, t: o.face.t } : o[k])]))),
-      bots: w.bots.map(o => ({ ...o })), stats: JSON.parse(JSON.stringify(w.stats)), maxDeficit: [...w.maxDeficit], playSeconds: w.playSeconds };
-  }, { BLOB_KEYS, full });
-
-  const init = await snap(true);
-  const ticks = [];
-  const full = {};   // full snapshots every 100 ticks, keyed by frame
-  for (let f = 0; f < BOTS_TICKS; f++) {
-    await page.evaluate(() => window.__wb.step());
-    ticks.push(await snap(false));
-    if ((f + 1) % 100 === 0) full[f + 1] = await snap(true);
-  }
-  const pts = [0, 0];
-  ticks.forEach((t, i) => { const p = i ? ticks[i - 1].score : init.score; if (t.score[0] > p[0]) pts[0]++; if (t.score[1] > p[1]) pts[1]++; });
-  console.log(`bots: seed ${BOTS_SEED}, ${ticks.length} ticks, points ${pts}, final ${JSON.stringify(ticks.at(-1).score)} ${ticks.at(-1).state}`);
-  if (!pts[0] || !pts[1]) throw new Error('bots run lacks a point for each side; pick another BOTS_SEED');
-  write('bots-vs-bots.json', { seed: BOTS_SEED, config: setup, init, ticks, full });
-  await page.context().close();
-}
-
 try {
-  await genRally(); await genBot(); await genRules(); await genBots();
+  await genRally(); await genRules();
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

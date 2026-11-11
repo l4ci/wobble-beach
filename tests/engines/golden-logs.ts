@@ -9,8 +9,8 @@ export function rallyLog(): InputLog {
 }
 
 /**
- * Seed and rules of the golden bots run, with idle human inputs. Not the fixture's tick list: its initial
- * bot draws and the host's quip draws lie outside an InputLog. Needed because the rally hides the
+ * Seed and rules of the golden bots run, with idle human inputs. Since #770 the fixture is recorded from the
+ * sim itself, so this log replays exactly its ticks. Needed because the rally hides the
  * divergence: no tick of rally-2p differs in webkit on native Math, this run does.
  */
 export function botsLog(): InputLog {

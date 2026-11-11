@@ -6,6 +6,6 @@ Reaktion: der Bot plant alle so viele Simulationsschritte neu (kleiner ist schne
 
 | Stufe | Reaktion | Fehler | Sprungwahrscheinlichkeit | Tempo | Lauftempo (px/Schritt) | Faktor Gold/XP |
 | --- | --- | --- | --- | --- | --- | --- |
-| Leicht | 14 | 46 | 0.45 | 0.78 | 4.2588 | 0.5 |
-| Mittel | 7 | 20 | 0.7 | 0.92 | 5.0232 | 1 |
-| Schwer | 3 | 6 | 0.92 | 1 | 5.46 | 1.5 |
+| Leicht | 14 | 49 | 0.45 | 0.78 | 4.2588 | 0.5 |
+| Mittel | 7 | 22 | 0.7 | 0.92 | 5.0232 | 1 |
+| Schwer | 3 | 7 | 0.92 | 1 | 5.46 | 1.5 |
