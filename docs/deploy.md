@@ -36,7 +36,59 @@ Für die Farb-Kosmetik gilt dieselbe Reihenfolge: Der API-Container muss vor dem
 
 Nach dem Speichern neuer Ball-Ausrüstung darf die API nicht auf einen alten Spielstanddecoder zurückgerollt werden. Bei einem Präsentationsfehler nur die Darstellung zurücknehmen; der aktuelle Spielstanddecoder und die v2-Unterstützung in Client und API müssen erhalten bleiben. Alternativ ist eine koordinierte Datenwiederherstellung nötig. Ein altes API-Image könnte Besitz entfernen und verbrauchtes Gold wiederherstellen.
 
-Für Updates ohne solchen Datenformatwechsel gilt der bisherige Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD.
+Für Updates ohne solchen Datenformatwechsel gilt `deploy/deploy.sh` (Abschnitt unten). Der frühere Rollback per `git checkout deploy-<datum>` entfällt; er ließ den Checkout losgelöst und brach das nächste `git pull`.
+
+## Skriptgesteuertes Deployment
+
+`deploy/deploy.sh` läuft auf Eve im Repository (`/srv/wobble-beach/repo`), nie in CI. Der Maintainer startet es von Hand; ein automatisches Deployment beim Merge gibt es bewusst nicht. Es gibt weder Umgebungswerte noch eine expandierte Compose-Konfiguration aus und fasst `db`, das Löschjournal-Volume und Caddy nicht an.
+
+```sh
+cd /srv/wobble-beach/repo
+deploy/deploy.sh             # Standardablauf
+deploy/deploy.sh --no-pull   # den ausgecheckten Stand deployen
+deploy/deploy.sh --no-rollback  # bei Fehlschlag nichts zurücksetzen
+deploy/deploy.sh rollback    # letztes Rollback-Image wieder starten
+deploy/deploy.sh edge-diff   # Edge-Snippet gegen das Repository vergleichen
+```
+
+Ablauf von `deploy`:
+
+1. Bricht ab, wenn `db` nicht läuft, ein anderes Deployment läuft (Sperre `/tmp/wobble-beach-deploy.lock`) oder das Repository nicht auf `main` steht.
+2. Setzt `git tag deploy-<UTC-Zeitstempel>` auf den laufenden Stand, dann `git fetch` und `git merge --ff-only origin/main`. Kein Checkout, kein losgelöster HEAD.
+3. Gibt den Images der laufenden `api`- und `web`-Container das zusätzliche Tag `rollback-<Zeitstempel>`. Die letzten 5 Tags je Image bleiben (`KEEP_ROLLBACK`).
+4. Baut `api` und `web`. Scheitert der Build, läuft noch alles unverändert.
+5. Erstellt erst `api`, dann `web` mit `up -d --no-deps --no-build` neu und wartet je bis zu 120 s (`HEALTH_TIMEOUT`) auf Docker-Status `healthy` plus HTTP-Prüfung: API `GET /nope` antwortet 404 (derselbe Pfad wie der Compose-Healthcheck), Web `GET /` antwortet 200.
+6. Bei Fehlschlag setzt es die neu erstellten Dienste in umgekehrter Reihenfolge auf ihr `rollback-<Zeitstempel>`-Image zurück (`docker tag … :latest`, dann `up -d --no-deps --no-build --force-recreate`) und beendet sich mit Fehler.
+
+Grenzen:
+
+- Jedes Neuerstellen von `api` trennt alle Signaling-WebSockets. Kein Zero-Downtime, keine zweite Replik. Zu Zeiten mit wenigen offenen Räumen deployen.
+- Der Rollback tauscht nur Images. Er macht Datenbank-Migrationen und gespeicherte Spielstände nicht rückgängig. Nach einem Datenformatwechsel (siehe oben, Ball-Ausrüstung, `/v3`) nicht auf ein altes API-Image zurück; stattdessen `--no-rollback` nutzen und vorwärts reparieren. Das Löschjournal wird nie angefasst; siehe [Kontobetrieb](account-operations.md).
+- Die Gesundheitsprüfung nutzt die Route, die es heute gibt. Sobald die Health-Route aus #773 auf `main` liegt, die Funktion `service_healthy` in `deploy/deploy.sh` darauf umstellen.
+- Der Rollback hängt von Docker-Tags ab. `docker image prune -a` entfernt sie nicht, solange ein Tag am Image hängt; ein Rollback-Tag hält sein Image am Leben.
+
+### Edge-Snippet mit dem Repository vergleichen
+
+Das Repository-Snippet `deploy/caddy/wobble-beach.fun.caddy` ist nur eine Vorlage; das laufende ist `/etc/caddy/wobble-beach.fun.caddy` auf Eve. Auf Eve vergleichen, ohne etwas zu ändern:
+
+```sh
+deploy/deploy.sh edge-diff
+# oder von außen:
+ssh eve 'cat /etc/caddy/wobble-beach.fun.caddy' | diff -u - deploy/caddy/wobble-beach.fun.caddy
+```
+
+Eine Abweichung ist kein Fehler des Repositorys, solange der Maintainer sie nicht klärt. Das Skript ändert Caddy nie. Änderungen am Snippet bleiben eine Handarbeit: Datei kopieren, die vollständige Caddy-Konfiguration validieren, `edge-caddy` neu laden (nur das Wobble-Snippet anfassen, das Caddyfile gehört auch einem anderen Projekt).
+
+## CI
+
+`.github/workflows/ci.yml` läuft bei jedem Pull Request und bei Pushes auf `main`, ohne Secrets (läuft deshalb auch für Forks, Berechtigung nur `contents: read`):
+
+- `check`: `pnpm check` (Typecheck, `gen:docs --check`, `gen:not-found --check`, Unit-Tests, Build, Server-Typecheck und -Tests).
+- `audit`: `pnpm audit --audit-level=high`.
+- `images`: `docker compose build api web` mit Platzhalter-`POSTGRES_PASSWORD` (nur für den Build nötig).
+- `scripts`: `bash -n` und `shellcheck` für `deploy/deploy.sh`.
+
+Nicht in CI: `pnpm test:visual` und `pnpm test:engines` (Playwright mit chromium und webkit, 86 Pixel-Szenarien, rund 20 Minuten) sowie die Integrationstests des Servers, die eine Postgres-Datenbank brauchen. Sie bleiben im lokalen Gate. Ein späterer Job kann sie ergänzen, sobald der Maintainer die CI-Minuten dafür freigibt.
 
 ## Content-Security-Policy (report-only)
 

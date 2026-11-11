@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+# Skriptgesteuertes Deployment fuer Eve (siehe docs/deploy.md, Abschnitt "Skriptgesteuertes Deployment").
+#
+#   deploy/deploy.sh [deploy] [--no-pull] [--no-rollback]
+#   deploy/deploy.sh rollback
+#   deploy/deploy.sh edge-diff
+#
+# Laeuft auf dem Host, nie in CI. Beruehrt nur die Container `api` und `web`
+# (`--no-deps`): weder `db` noch das Loeschjournal-Volume noch Caddy. Gibt weder
+# Umgebungswerte noch eine expandierte Compose-Konfiguration aus.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/.." && pwd)"
+COMPOSE_FILE="$HERE/docker-compose.yml"
+ENV_FILE="$HERE/.env"
+EDGE_SNIPPET="${EDGE_SNIPPET:-/etc/caddy/wobble-beach.fun.caddy}"
+HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-120}"
+KEEP_ROLLBACK="${KEEP_ROLLBACK:-5}"
+SERVICES=(api web)   # Reihenfolge: API zuerst (siehe docs/deploy.md)
+
+dc() { docker compose -f "$COMPOSE_FILE" "$@"; }
+log() { printf '[deploy] %s\n' "$*"; }
+die() { printf '[deploy] FEHLER: %s\n' "$*" >&2; exit 1; }
+
+# Liest genau einen Schluessel aus deploy/.env, ohne die Datei zu sourcen oder auszugeben.
+env_value() {
+  local key="$1" default="$2" line=""
+  if [ -r "$ENV_FILE" ]; then
+    line="$(grep -E "^${key}=" "$ENV_FILE" | tail -n 1 || true)"
+  fi
+  line="${line#*=}"
+  line="${line%\"}"; line="${line#\"}"
+  printf '%s' "${line:-$default}"
+}
+
+container_of() { dc ps -q "$1" 2>/dev/null | head -n 1; }
+image_name_of() { docker inspect -f '{{.Config.Image}}' "$1"; }
+image_id_of() { docker inspect -f '{{.Image}}' "$1"; }
+
+# --- Gesundheitspruefung ----------------------------------------------------
+# Heute gibt es keine eigene Health-Route. API: jede HTTP-Antwort auf einen
+# unbekannten Pfad (404) beweist, dass Fastify antwortet; derselbe Pfad wie der
+# Compose-Healthcheck. Web: 200 auf `/`. Zusaetzlich muss Docker "healthy" melden.
+# Folgearbeit: auf die Health-Route aus #773 umstellen (nur diese Funktion aendern).
+http_code() { curl -s -o /dev/null -m 5 -w '%{http_code}' "$1" || true; }
+
+service_healthy() {
+  local svc="$1" cid status code
+  cid="$(container_of "$svc")"
+  [ -n "$cid" ] || return 1
+  status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid")"
+  [ "$status" = "healthy" ] || return 1
+  case "$svc" in
+    api) code="$(http_code "http://127.0.0.1:$(env_value API_PORT 8093)/nope")"; [ "$code" = "404" ] ;;
+    web) code="$(http_code "http://127.0.0.1:$(env_value WEB_PORT 8092)/")"; [ "$code" = "200" ] ;;
+  esac
+}
+
+wait_healthy() {
+  local svc="$1" waited=0
+  while ! service_healthy "$svc"; do
+    if [ "$waited" -ge "$HEALTH_TIMEOUT" ]; then
+      log "$svc nicht gesund nach ${HEALTH_TIMEOUT}s"
+      return 1
+    fi
+    sleep 3; waited=$((waited + 3))
+  done
+  log "$svc gesund"
+}
+
+# --- Rollback-Images --------------------------------------------------------
+latest_rollback_tag() { # <image-name>
+  docker images --format '{{.Tag}}' "$1" | grep -E '^rollback-' | sort | tail -n 1 || true
+}
+
+prune_rollback_tags() { # <image-name>; entfernt nur Tags, nie das laufende Image
+  local name="$1" tag
+  docker images --format '{{.Tag}}' "$name" | grep -E '^rollback-' | sort -r | tail -n +"$((KEEP_ROLLBACK + 1))" |
+    while read -r tag; do docker rmi "$name:$tag" >/dev/null 2>&1 || true; done
+}
+
+restore_service() { # <service> <image-name> <tag>
+  local svc="$1" name="$2" tag="$3"
+  log "setze $svc auf $name:$tag zurueck"
+  docker tag "$name:$tag" "$name:latest"
+  dc up -d --no-deps --no-build --force-recreate "$svc"
+}
+
+# --- Befehle ------------------------------------------------------------------
+cmd_edge_diff() {
+  [ -r "$EDGE_SNIPPET" ] || die "$EDGE_SNIPPET nicht lesbar (nur auf Eve ausfuehren)"
+  if diff -u "$EDGE_SNIPPET" "$REPO/deploy/caddy/wobble-beach.fun.caddy"; then
+    log "Edge-Snippet stimmt mit dem Repository ueberein"
+  else
+    die "Edge-Snippet weicht ab (Diff oben). Es wurde nichts geaendert."
+  fi
+}
+
+cmd_rollback() {
+  local svc cid name tag
+  for svc in "${SERVICES[@]}"; do
+    cid="$(container_of "$svc")"
+    [ -n "$cid" ] || die "kein Container fuer $svc"
+    name="$(image_name_of "$cid")"
+    tag="$(latest_rollback_tag "$name")"
+    [ -n "$tag" ] || die "kein Rollback-Image fuer $name"
+    restore_service "$svc" "$name" "$tag"
+    wait_healthy "$svc" || die "$svc nach Rollback nicht gesund"
+  done
+  log "Rollback fertig. Bei Datenformat-Aenderungen docs/deploy.md beachten."
+}
+
+cmd_deploy() {
+  local pull=1 rollback=1 arg
+  for arg in "$@"; do
+    case "$arg" in
+      --no-pull) pull=0 ;;
+      --no-rollback) rollback=0 ;;
+      *) die "unbekannte Option: $arg" ;;
+    esac
+  done
+
+  command -v docker >/dev/null || die "docker fehlt"
+  [ -r "$ENV_FILE" ] || die "$ENV_FILE fehlt"
+  exec 9>"${TMPDIR:-/tmp}/wobble-beach-deploy.lock"
+  flock -n 9 || die "ein anderes Deployment laeuft"
+
+  # `db` muss laufen; das Skript startet und aendert es nie.
+  [ -n "$(dc ps -q --status running db)" ] || die "Container db laeuft nicht"
+
+  local stamp branch
+  stamp="$(date -u +%Y%m%d-%H%M%S)"
+
+  # 1. Git: aktuellen Stand taggen, dann fast-forward. Kein Checkout, kein detached HEAD.
+  cd "$REPO"
+  branch="$(git symbolic-ref --short -q HEAD || true)"
+  [ "$branch" = "main" ] || die "Repository steht auf '${branch:-detached HEAD}', erwartet main (git checkout main)"
+  git tag "deploy-$stamp"
+  log "Tag deploy-$stamp auf $(git rev-parse --short HEAD)"
+  if [ "$pull" -eq 1 ]; then
+    git fetch --quiet origin main
+    git merge --ff-only --quiet origin/main
+    log "Stand $(git rev-parse --short HEAD)"
+  fi
+
+  # 2. Laufende Images als Rollback-Ziel festhalten (Tag am Image, kein Rebuild noetig).
+  local svc cid name
+  declare -A prev_name=()
+  for svc in "${SERVICES[@]}"; do
+    cid="$(container_of "$svc")"
+    if [ -n "$cid" ]; then
+      name="$(image_name_of "$cid")"
+      docker tag "$(image_id_of "$cid")" "$name:rollback-$stamp"
+      prev_name[$svc]="$name"
+      log "$svc: Rollback-Image $name:rollback-$stamp"
+    else
+      log "$svc: kein laufender Container, kein Rollback-Image"
+    fi
+  done
+
+  # 3. Bauen. Scheitert der Build, laeuft noch alles unveraendert.
+  dc build "${SERVICES[@]}"
+
+  # 4. Neu erstellen und pruefen, API vor Web.
+  local recreated=() failed=""
+  for svc in "${SERVICES[@]}"; do
+    recreated+=("$svc")
+    dc up -d --no-deps --no-build "$svc" || { failed="$svc"; break; }
+    wait_healthy "$svc" || { failed="$svc"; break; }
+  done
+
+  if [ -z "$failed" ]; then
+    for svc in "${SERVICES[@]}"; do
+      [ -n "${prev_name[$svc]:-}" ] && prune_rollback_tags "${prev_name[$svc]}"
+    done
+    log "Deployment fertig (Tag deploy-$stamp)"
+    return 0
+  fi
+
+  log "$failed fehlgeschlagen"
+  if [ "$rollback" -eq 0 ]; then
+    die "Rollback uebersprungen (--no-rollback)"
+  fi
+  # Rueckwaerts: zuerst das zuletzt neu erstellte Teil.
+  local i
+  for ((i = ${#recreated[@]} - 1; i >= 0; i--)); do
+    svc="${recreated[$i]}"
+    if [ -n "${prev_name[$svc]:-}" ]; then
+      restore_service "$svc" "${prev_name[$svc]}" "rollback-$stamp" || log "Rollback von $svc fehlgeschlagen"
+      wait_healthy "$svc" || log "$svc nach Rollback nicht gesund, manuell pruefen"
+    fi
+  done
+  die "Deployment zurueckgerollt auf Stand deploy-$stamp; Ursache in 'docker compose logs $failed' suchen"
+}
+
+case "${1:-deploy}" in
+  deploy) shift || true; cmd_deploy "$@" ;;
+  rollback) cmd_rollback ;;
+  edge-diff) cmd_edge_diff ;;
+  --no-pull|--no-rollback) cmd_deploy "$@" ;;
+  *) die "Verwendung: deploy.sh [deploy] [--no-pull] [--no-rollback] | rollback | edge-diff" ;;
+esac
