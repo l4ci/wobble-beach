@@ -41,6 +41,21 @@ describe('relay limits (#708)', () => {
     expect(compose).toMatch(/--user-quota=2\b/);
   });
 
+  it('keeps the total quota below the number of relay ports', () => {
+    const min = Number(/--min-port=(\d+)/.exec(compose)![1]);
+    const max = Number(/--max-port=(\d+)/.exec(compose)![1]);
+    const total = Number(/--total-quota=(\d+)/.exec(compose)![1]);
+    expect(total).toBeLessThan(max - min + 1);
+    expect(total).toBeGreaterThan(Number(/--user-quota=(\d+)/.exec(compose)![1]));
+  });
+
+  it('names the compose port range in the docs firewall step and the compose comment', () => {
+    const min = /--min-port=(\d+)/.exec(compose)![1];
+    const max = /--max-port=(\d+)/.exec(compose)![1];
+    expect(read('docs/deploy.md')).toContain(`**${min}–${max}/UDP**`);
+    expect(compose).toContain(`${min}-${max}`);
+  });
+
   it('states the credential lifetime the server uses', () => {
     expect(TURN_TTL_SECONDS).toBe(3600);
     expect(read('deploy/.env.example')).toContain(`(${TURN_TTL_SECONDS} seconds)`);
