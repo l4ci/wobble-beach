@@ -15,13 +15,14 @@ pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergle
 pnpm check        # typecheck + test + build
 pnpm test:assets  # node --test: Asset-Skripte und Teilbilder (nacheinander, teilen Port 5199)
 pnpm test:suites  # check:ui-library, test:ui-library, test:accounts, test:assets; nach test:visual und test:engines, eigene Ports und Build-Ordner
+pnpm gate         # ganzes Gate in einem Lauf: baut dist und dist-cloud einmal, unabhängige Schritte parallel (--jobs N, --serial, --plan); Protokolle in tests/visual/__out__/gate
 pnpm asset:sheet <teil-id> [--out f.png]  # Kontaktbogen + Passform-Prüfung eines Cosmetic-Teils (Skill new-cosmetic)
 pnpm gen:golden   # Golden-Fixtures aus instrumentierter Legacy-Kopie neu erzeugen
 ```
 
 ## Verifikation
 
-Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines && pnpm test:suites`. Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert.
+Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines && pnpm test:suites`; `pnpm gate` führt dieselben Schritte aus, mit gemeinsamem Build und parallel (Zahl der Tests je Schritt steht in der Zusammenfassung). Läuft ein Gate, ist Port 4173 belegt (`PORT=<freier Block aus 15 Ports> pnpm gate` weicht aus). Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert.
 
 ## Modulregeln
 

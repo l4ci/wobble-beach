@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+// The merge gate in one command. It runs the same package scripts as before (`check`, `test:visual`,
+// `test:engines`) plus the suites that had no gate step (`check:ui-library`, `test:ui-library`,
+// `test:accounts`, `test:assets`), with three changes:
+//   - `dist` and `dist-cloud` are built once; the chains drop their own `pnpm build` / `pnpm build:cloud`.
+//   - independent steps run side by side (default two at a time, `--jobs N`), each on its own ports and
+//     build directory. Nothing serves a directory while another step rebuilds it.
+// Usage: node scripts/gate.mjs [--jobs N] [--serial] [--plan]
+import { spawn } from 'node:child_process';
+import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
+import { connect } from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { STEPS, withoutSharedBuilds, portPlan, summaryLines } from './gate-lib.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
+const args = process.argv.slice(2);
+const flag = name => args.includes(name);
+const option = (name, fallback) => { const i = args.indexOf(name); return i >= 0 && args[i + 1] ? args[i + 1] : fallback; };
+const scripts = JSON.parse(readFileSync(`${root}/package.json`, 'utf8')).scripts;
+const script = name => { if (!scripts[name]) throw new Error(`package.json has no script "${name}"`); return scripts[name]; };
+
+const steps = [...STEPS], reason = 'full gate';
+const has = step => steps.includes(step);
+const jobs = flag('--serial') ? 1 : Math.max(1, Number(option('--jobs', '2')) || 2);
+const ports = jobs > 1 ? portPlan(process.env) : null;
+// Parallel runs need their own ports. Without room for them, run one step at a time on the suites' defaults.
+const concurrency = ports ? jobs : 1;
+
+/** Groups run their commands in order; a group starts when its dependencies have passed. */
+const groups = [];
+const add = (name, commands, needs = [], step = name) => { if (has(step) || step === 'build') groups.push({ name, step, commands, needs, env: ports && ports.steps[step] || {} }); };
+add('build-dist', ['pnpm build'], [], 'build');
+if (has('visual') || has('engines')) add('build-cloud', ['pnpm build:cloud'], [], 'build');
+const builds = groups.map(g => g.name);
+add('visual', withoutSharedBuilds(script('test:visual')), builds, 'visual');
+add('engines', withoutSharedBuilds(script('test:engines')), builds, 'engines');
+add('check', withoutSharedBuilds(script('check')), [], 'check');
+for (const name of ['check:ui-library', 'test:ui-library', 'test:accounts', 'test:assets']) script(name);   // fail early when a script is gone
+add('ui-library', ['pnpm check:ui-library', 'pnpm test:ui-library'], [], 'ui-library');
+add('accounts', ['pnpm test:accounts'], [], 'accounts');
+add('assets', ['pnpm test:assets'], [], 'assets');
+
+console.log(`gate: ${reason}`);
+console.log(`gate: steps ${steps.join(', ')}; ${concurrency} at a time${ports ? `; ports from ${ports.base}` : ''}`);
+for (const g of groups) console.log(`  ${g.name}${g.needs.length ? ` (after ${g.needs.join(', ')})` : ''}: ${g.commands.join('  &&  ')}${Object.keys(g.env).length ? `   [${Object.entries(g.env).map(([k, v]) => `${k}=${v}`).join(' ')}]` : ''}`);
+if (flag('--plan')) process.exit(0);
+
+const busy = port => new Promise(resolve => {
+  const socket = connect({ port, host: '127.0.0.1' });
+  socket.once('connect', () => { socket.destroy(); resolve(true); });
+  socket.once('error', () => resolve(false));
+});
+if (ports) {
+  const taken = [];
+  for (const port of ports.ports) if (await busy(port)) taken.push(port);
+  if (taken.length) { console.error(`gate: port(s) ${taken.join(', ')} already in use; wait for the other run or set PORT to a free block of ${ports.ports.length}`); process.exit(2); }
+}
+
+const logDir = `${root}/tests/visual/__out__/gate`;
+mkdirSync(logDir, { recursive: true });
+const env = { ...process.env, PATH: `${root}/node_modules/.bin:${process.env.PATH}` };
+const fmt = ms => `${Math.floor(ms / 60000)}m${String(Math.round(ms / 1000) % 60).padStart(2, '0')}s`;
+
+function runGroup(group) {
+  const started = Date.now();
+  const logPath = `${logDir}/${group.name}.log`;
+  const log = createWriteStream(logPath);
+  console.log(`> ${group.name} started`);
+  return new Promise(resolve => {
+    const next = i => {
+      if (i === group.commands.length) { log.end(); resolve({ group, ok: true, ms: Date.now() - started, logPath }); return; }
+      log.write(`\n$ ${group.commands[i]}\n`);
+      const child = spawn(group.commands[i], { cwd: root, shell: true, env: { ...env, ...group.env } });
+      child.stdout.pipe(log, { end: false });
+      child.stderr.pipe(log, { end: false });
+      child.on('close', code => {
+        if (code === 0) next(i + 1);
+        else { log.write(`\nexit ${code}\n`); log.end(); resolve({ group, ok: false, ms: Date.now() - started, logPath, failed: group.commands[i] }); }
+      });
+    };
+    next(0);
+  });
+}
+
+const done = new Map();
+const running = new Map();
+let failed = false;
+const ready = g => !done.has(g.name) && !running.has(g.name) && g.needs.every(n => done.get(n)?.ok);
+while (done.size < groups.length) {
+  while (!failed && running.size < concurrency) {
+    const g = groups.find(ready);
+    if (!g) break;
+    running.set(g.name, runGroup(g).then(result => {
+      running.delete(g.name);
+      done.set(g.name, result);
+      console.log(`${result.ok ? '+' : 'x'} ${g.name} ${result.ok ? 'passed' : `FAILED (${result.failed})`} in ${fmt(result.ms)}`);
+      if (!result.ok) failed = true;
+    }));
+  }
+  if (!running.size) break;
+  await Promise.race(running.values());
+}
+
+console.log('\ngate summary');
+for (const g of groups) {
+  const r = done.get(g.name);
+  if (!r) { console.log(`  ${g.name}: not run`); continue; }
+  console.log(`  ${g.name}: ${r.ok ? 'passed' : 'FAILED'} in ${fmt(r.ms)}`);
+  for (const line of summaryLines(readFileSync(r.logPath, 'utf8'))) console.log(`      ${line}`);
+}
+for (const r of done.values()) {
+  if (r.ok) continue;
+  const tail = readFileSync(r.logPath, 'utf8').split('\n').slice(-60).join('\n');
+  console.log(`\n--- ${r.group.name} (${r.failed}), last lines of ${r.logPath}\n${tail}`);
+}
+process.exit(failed || done.size < groups.length ? 1 : 0);
