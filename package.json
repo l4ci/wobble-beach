@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sim.json && tsc --noEmit -p tools/ui-library",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "build:cloud": "VITE_API_ORIGIN=/api vite build --outDir dist-cloud",
     "test:visual": "pnpm build && pnpm build:cloud && playwright test",
     "test:visual:refs": "pnpm build && pnpm build:cloud && UPDATE_REFS=1 playwright test",
@@ -31,6 +32,7 @@
   "devDependencies": {
     "@playwright/test": "^1.50.0",
     "@types/pngjs": "^6.0.5",
+    "@vitest/coverage-v8": "^5.1.0",
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
     "typescript": "^5.7.0",

@@ -9,6 +9,7 @@ pnpm dev          # Vite Dev-Server
 pnpm build        # Produktions-Build nach dist/
 pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest (Unit-Tests, inkl. Architektur-Test)
+pnpm test:coverage  # Coverage je Verzeichnis für storage, net, sim, profile; Untergrenze für storage (nicht in check; Server: pnpm -F @wobble/server test:coverage)
 pnpm test:visual  # build + Playwright: 86 Pixel-Szenarien gegen gespeicherte Referenzbilder + Verhaltens-Specs
 pnpm test:visual:refs  # Referenzbilder neu erzeugen (nur nach gewollter Optik-Änderung, eigener Commit)
 pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergleichen

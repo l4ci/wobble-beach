@@ -40,3 +40,4 @@ deploy/.env
 
 # Kontaktbögen (pnpm asset:sheet), Scratch
 tmp/
+coverage/
