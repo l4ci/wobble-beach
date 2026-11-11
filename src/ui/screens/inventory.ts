@@ -213,7 +213,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (actionId && st) {
       const b = shopButton(buyStatus(p, st, actionId));
       $('inv-buy-name').textContent = itemLabel(actionId); $('inv-buy-price').textContent = t('screens.common.gold', { n: cosmeticById(actionId)!.price });
-      const buy = $('inv-buy') as HTMLButtonElement; buy.textContent = b.label; buy.disabled = b.disabled || !preview && !owned(actionId);   // without a preview there is nothing to buy: never a live button that does nothing
+      const buy = $<HTMLButtonElement>('inv-buy'); buy.textContent = b.label; buy.disabled = b.disabled || !preview && !owned(actionId);   // without a preview there is nothing to buy: never a live button that does nothing
       $('inv-no').style.visibility = preview ? '' : 'hidden';   // Cancel keeps its cell: no layout shift between owned and unowned colours
     }
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;

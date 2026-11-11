@@ -147,8 +147,8 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     $('pf-delgrp').style.display = (canSwitch && pfTab === 'settings') ? '' : 'none';
     $('pf-statsgrp').style.display = pfTab === 'settings' ? '' : 'none';
     renderTabTexts();
-    if (document.activeElement !== $('pf-name')) ($('pf-name') as HTMLInputElement).value = profile.name;
-    renderCountrySelect($('pf-country') as HTMLSelectElement, profile.country);
+    if (document.activeElement !== $('pf-name')) $<HTMLInputElement>('pf-name').value = profile.name;
+    renderCountrySelect($<HTMLSelectElement>('pf-country'), profile.country);
     renderHead();
   }
   /** `entered`: the overlay was just shown, so an account tab reads its session even without a tab change. */
@@ -169,7 +169,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   }
   function showProfile(from: ProfileFrom, tab: ProfileTab = 'settings'): void {
     profileFrom = from; pfDirty = false; active = true;
-    if (s.profile) ($('pf-name') as HTMLInputElement).value = s.profile.name;
+    if (s.profile) $<HTMLInputElement>('pf-name').value = s.profile.name;
     ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab, true);
   }
   function reopenProfile(tab: ProfileTab = 'settings'): void {

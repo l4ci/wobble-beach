@@ -17,7 +17,7 @@ export function mountAppControls(root: HTMLElement, ctx: { actions: Pick<UiActio
     </button>
     <span id="settings-unavailable" role="status"></span>
   </div>`);
-  const toolbar = $('app-controls'), button = $('settings-button') as HTMLButtonElement, explanation = $('settings-unavailable');
+  const toolbar = $('app-controls'), button = $<HTMLButtonElement>('settings-button'), explanation = $('settings-unavailable');
   // Keep the original node and listener owned by the app's pause/menu adapter.
   toolbar.prepend($('menubtn'));
   // Geometry changes on localization, visibility or viewport resize, not every frame.

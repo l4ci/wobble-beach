@@ -109,7 +109,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
       }));
     });
     const add = document.createElement('button'); add.className = 'slot add'; add.textContent = t('menu.tsetup.addPlayer'); add.addEventListener('click', () => addTourPlayer()); box.appendChild(add);
-    ($('t-start') as HTMLButtonElement).disabled = n < 3;
+    $<HTMLButtonElement>('t-start').disabled = n < 3;
     $('t-start').textContent = t(n < 3 ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
   }
 

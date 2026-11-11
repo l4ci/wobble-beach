@@ -80,13 +80,13 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   let settingsFrom: SettingsReturnTarget | null = null;
   let focusOrigin: HTMLElement | null = null;
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
-  const calibrate = $('settings-tilt-calibrate') as HTMLButtonElement;
+  const calibrate = $<HTMLButtonElement>('settings-tilt-calibrate');
   calibrate.addEventListener('click', () => {
     if (!ctx.hasTilt || !ctx.query.tiltReady) return;
     a.recalibrateTilt();
     $('settings-tilt-status').textContent = t('screens.settings.tiltCalibrated');
   });
-  const volume = $('settings-volume') as HTMLInputElement;
+  const volume = $<HTMLInputElement>('settings-volume');
   volume.addEventListener('input', () => { setVolume(Number(volume.value)); a.saveSettings(); });
   volume.addEventListener('change', () => gameSounds.pointSound(s.pointSound));   // letting go plays the preview at the new level
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });

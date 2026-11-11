@@ -56,7 +56,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const el = insertScreen(root, ONLINE_LOBBY_DEF.id, HTML);
   applyI18n(el);
   const rules: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
-  const code = $('ol-code') as HTMLInputElement, join = $('ol-join') as HTMLButtonElement;
+  const code = $<HTMLInputElement>('ol-code'), join = $<HTMLButtonElement>('ol-join');
   const custom = rules.custom;
 
   // Keep these controls mounted: rebuilding chips would remove keyboard focus.

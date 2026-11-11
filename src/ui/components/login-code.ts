@@ -27,7 +27,7 @@ export interface LoginCodeField {
 }
 
 export function mountLoginCode(id: string, submit: (raw: string) => void): LoginCodeField {
-  const form = $(`${id}-form`) as HTMLFormElement, input = $(id) as HTMLInputElement, send = $(`${id}-send`) as HTMLButtonElement;
+  const form = $<HTMLFormElement>(`${id}-form`), input = $<HTMLInputElement>(id), send = $<HTMLButtonElement>(`${id}-send`);
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (input.value.trim() !== '') submit(input.value);

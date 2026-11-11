@@ -89,7 +89,7 @@ export interface MatchSetupPorts extends DevicePorts {
 export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): ScreenHandle {
   const el = insertScreen(root, MATCH_SETUP_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  const input = (id: string) => $(id) as HTMLInputElement;
+  const input = (id: string) => $<HTMLInputElement>(id);
 
   const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: s.mode === '2p' });
 
@@ -208,8 +208,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     (coop ? $('m-slots') : $('m-input')).setAttribute('aria-describedby', 'm-input-conflict');
     $('m-input-conflict').hidden = !conflict;
     $('m-input-conflict').textContent = conflict ? t(`screens.input.conflict.${conflict}`) : '';
-    ($('m-play') as HTMLButtonElement).disabled = !!conflict;
-    ($('m-back') as HTMLElement).hidden = false; $('m-play').hidden = false;
+    $<HTMLButtonElement>('m-play').disabled = !!conflict;
+    $('m-back').hidden = false; $('m-play').hidden = false;
   }
 
   $('m-back').addEventListener('click', () => { if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause'), true); } else { ctx.router.show('m-sub'); replay($('m-sub'), true); } });

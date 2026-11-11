@@ -70,7 +70,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     $('admin-asof').textContent = stats ? t('admin.asOf', { time: new Date(stats.asOf).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : '';
     $('admin-status').textContent = !allowed ? t('admin.denied') : view.status === 'ready' ? '' : t(`admin.${view.status}`);
     $('admin-figures').setAttribute('aria-busy', String(view?.status === 'loading'));
-    ($('admin-refresh') as HTMLButtonElement).disabled = !allowed || view?.status === 'loading';
+    $<HTMLButtonElement>('admin-refresh').disabled = !allowed || view?.status === 'loading';
   }
   $('admin-back').addEventListener('click', back);
   $('admin-refresh').addEventListener('click', () => { if (ctx.admin?.view.allowed) void ctx.admin.refresh(); });

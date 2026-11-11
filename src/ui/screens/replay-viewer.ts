@@ -55,7 +55,7 @@ export function mountReplayViewer(root: HTMLElement, ctx: ReplayViewerPorts): Sc
     const percent = p.length ? p.tick / p.length * 100 : 0;
     $('replay-progress').style.width = `${percent}%`; $('replay-thumb').style.left = `${percent}%`;
     $('replay-loading').hidden = !p.loading;
-    for (const id of ['replay-toggle', 'replay-backward', 'replay-forward']) ($(id) as HTMLButtonElement).disabled = p.loading;
+    for (const id of ['replay-toggle', 'replay-backward', 'replay-forward']) $<HTMLButtonElement>(id).disabled = p.loading;
     if (marksDoc !== p.doc) {
       marksDoc = p.doc;
       const marks = $('replay-marks'); marks.replaceChildren();

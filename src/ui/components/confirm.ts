@@ -28,7 +28,7 @@ export function dangerLink(id: string, labelKey: TextKey, textKey: TextKey, goKe
 export function resetConfirmIdle(id: string): void {
   clearInterval(confirmTimers[id]); delete confirmTimers[id];
   const { box, onToggle } = confirmOpts[id] ?? {};
-  $(id).hidden = false; ($(id + '-go') as HTMLButtonElement).disabled = true;
+  $(id).hidden = false; $<HTMLButtonElement>(id + '-go').disabled = true;
   if (box) $(box).hidden = true; else { $(id + '-cancel').hidden = true; $(id + '-go').hidden = true; }
   onToggle?.(false);
 }
@@ -36,7 +36,7 @@ export function resetConfirmIdle(id: string): void {
 /** Opens the confirm row and starts its countdown; also the entry for state-driven opens. */
 export function openConfirm(id: string): void {
   const { box, countdown = 5, onToggle } = confirmOpts[id] ?? {}, labelKey = confirmLabels[id];
-  const go = $(id + '-go') as HTMLButtonElement;
+  const go = $<HTMLButtonElement>(id + '-go');
   clearInterval(confirmTimers[id]); delete confirmTimers[id];
   $(id).hidden = true;
   if (box) $(box).hidden = false; else { $(id + '-cancel').hidden = false; go.hidden = false; }
@@ -56,7 +56,7 @@ export function openConfirm(id: string): void {
 
 /** `labelKey`: Text des „Wirklich …“-Knopfs; er wird bei jedem Schritt neu aufgelöst, damit ein Sprachwechsel mitten im Countdown greift. */
 export function setupConfirm(id: string, labelKey: TextKey, onConfirm: () => void, opts: ConfirmOptions = {}): void {
-  const go = $(id + '-go') as HTMLButtonElement;
+  const go = $<HTMLButtonElement>(id + '-go');
   confirmLabels[id] = labelKey; confirmOpts[id] = opts;
   $(id).addEventListener('click', () => openConfirm(id));
   $(id + '-cancel').addEventListener('click', () => { resetConfirmIdle(id); if (opts.box) $(id).focus(); opts.onCancel?.(); });

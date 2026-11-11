@@ -232,8 +232,8 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     if (del.open) { if ($('account-del-box').hidden) openConfirm('account-del'); }
     else if (!$('account-del-box').hidden) resetConfirmIdle('account-del');
     else $('account-del').hidden = false;
-    ($('account-del-go') as HTMLButtonElement).disabled = account.view.busy || (del.stage === 'final' && !account.view.session);
-    ($('account-del') as HTMLButtonElement).disabled = account.view.busy;
+    $<HTMLButtonElement>('account-del-go').disabled = account.view.busy || (del.stage === 'final' && !account.view.session);
+    $<HTMLButtonElement>('account-del').disabled = account.view.busy;
 
     const state = saves?.view;
     setHtml($('account-candidates'), model.showCandidates && state
@@ -241,12 +241,12 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     setHtml($('account-snapshots'), kontoSub === 'backups' && state
       ? state.snapshots.map(snapshot => `<div class="sect" data-snapshot-id="${esc(snapshot.id)}"><p><b>${esc(snapshotTitle(snapshot))}</b></p><p>${esc(collectionSummary(snapshot))}</p><button class="btn" data-restore-id="${esc(snapshot.id)}" ${state.busy ? 'disabled' : ''}>${esc(t('account.save.restore'))}</button></div>`).join('') : '');
     for (const id of ['account-email', 'account-send', 'account-logout']) {
-      ($(id) as HTMLButtonElement | HTMLInputElement).disabled = account.view.busy || !account.view.enabled;
+      $<HTMLButtonElement | HTMLInputElement>(id).disabled = account.view.busy || !account.view.enabled;
     }
   }
   $('account-form').addEventListener('submit', event => {
     event.preventDefault();
-    const input = $('account-email') as HTMLInputElement;
+    const input = $<HTMLInputElement>('account-email');
     if (input.checkValidity()) { void ctx.account?.actions.requestLink(input.value); input.value = ''; }
   });
   $('account-logout').addEventListener('click', () => { void ctx.account?.actions.logout(); });
