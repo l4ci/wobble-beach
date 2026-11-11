@@ -26,7 +26,9 @@
     "ui:library": "vite --config tools/ui-library/vite.config.ts",
     "build:ui-library": "vite build --config tools/ui-library/vite.config.ts",
     "check:ui-library": "node scripts/check-ui-library.mjs",
-    "test:ui-library": "playwright test -c tests/ui-library/playwright.config.ts"
+    "test:ui-library": "playwright test -c tests/ui-library/playwright.config.ts",
+    "test:assets": "node --test --test-concurrency=1 tests/assets/*.test.mjs",
+    "test:suites": "pnpm check:ui-library && pnpm test:ui-library && pnpm test:accounts && pnpm test:assets"
   },
   "devDependencies": {
     "@playwright/test": "^1.50.0",

@@ -13,13 +13,15 @@ pnpm test:visual  # build + Playwright: 183 Pixel-Szenarien gegen gespeicherte R
 pnpm test:visual:refs  # Referenzbilder neu erzeugen (nur nach gewollter Optik-Änderung, eigener Commit)
 pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergleichen
 pnpm check        # typecheck + test + build
+pnpm test:assets  # node --test: Asset-Skripte und Teilbilder (nacheinander, teilen Port 5199)
+pnpm test:suites  # check:ui-library, test:ui-library, test:accounts, test:assets; nach test:visual und test:engines, eigene Ports und Build-Ordner
 pnpm asset:sheet <teil-id> [--out f.png]  # Kontaktbogen + Passform-Prüfung eines Cosmetic-Teils (Skill new-cosmetic)
 pnpm gen:golden   # Golden-Fixtures aus instrumentierter Legacy-Kopie neu erzeugen
 ```
 
 ## Verifikation
 
-Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines`. Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert.
+Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines && pnpm test:suites`. Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert.
 
 ## Modulregeln
 
