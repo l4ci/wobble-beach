@@ -155,7 +155,7 @@ export const enMenu = {
   'menu.tour.winnersBracket': 'Winners bracket',
   'menu.tour.losersBracket': 'Losers bracket · second chance',
   'menu.tour.done': 'Tournament over',
-  'menu.tour.doneSub': '{n} players · {games} games',
+  'menu.tour.doneSub': '{n} players · {games} {games|game|games}',
   'menu.tour.nowSub': '{label} · Game {n}',
   'menu.tour.stats': 'Stats',
   'menu.tour.col.player': 'Player',

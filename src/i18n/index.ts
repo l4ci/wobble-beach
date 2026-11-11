@@ -46,11 +46,17 @@ export function onLangChange(cb: (l: Lang) => void): () => void {
 const lookup = (key: string): Msg | undefined =>
   (TABLES[current] as Record<string, Msg>)[key] ?? (TABLES[DEFAULT_LANG] as Record<string, Msg>)[key];
 
+/** `{name}` → Wert; `{name|eins|mehr}` → Wortform nach der Zahl `name` (Plural-Kategorie `one` der aktiven Sprache, sonst die zweite). */
 function fill(text: string, p?: Params): string {
-  return p ? text.replace(/\{(\w+)\}/g, (m, k: string) => (k in p ? String(p[k]) : m)) : text;
+  if (!p) return text;
+  return text.replace(/\{(\w+)(?:\|([^|{}]*)\|([^|{}]*))?\}/g, (m, k: string, one?: string, other?: string) => {
+    if (!(k in p)) return m;
+    if (one === undefined) return String(p[k]);
+    return new Intl.PluralRules(current).select(Number(p[k])) === 'one' ? one : other!;
+  });
 }
 
-/** Text zum Schlüssel in der aktiven Sprache; `{name}` wird aus `params` gefüllt. Unbekannter Schlüssel → der Schlüssel selbst (sichtbar statt Absturz). */
+/** Text zum Schlüssel in der aktiven Sprache; `{name}` wird aus `params` gefüllt, `{name|eins|mehr}` wählt die Wortform zur Zahl. Unbekannter Schlüssel → der Schlüssel selbst (sichtbar statt Absturz). */
 export function t(key: TextKey, params?: Params): string {
   const m = lookup(key);
   return typeof m === 'string' ? fill(m, params) : key;

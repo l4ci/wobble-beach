@@ -20,7 +20,7 @@ export const enGame = {
   'matchStatus.unplayed.many': '{n} sets unplayed.',
   'matchStatus.complete': 'Player {player}, {name}, won set {n}, {winner}–{loser}.',
   'hud.setLine': 'SET {n} · SETS {a} : {b}',
-  'hud.stats.longest': 'Longest rally: {n} touches',
+  'hud.stats.longest': 'Longest rally: {n} {n|touch|touches}',
   'hud.stats.smashFault': 'Smashes {a} : {b}   ·   Four-touch faults {c} : {d}',
   'hud.stats.streak': 'Win streak: {cur}   ·   Best: {best}   ({level})',
   'hud.menu': '☰ Menu',

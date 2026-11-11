@@ -153,7 +153,7 @@ export const deMenu = {
   'menu.tour.winnersBracket': 'Gewinner-Bracket',
   'menu.tour.losersBracket': 'Verlierer-Bracket · zweite Chance',
   'menu.tour.done': 'Turnier beendet',
-  'menu.tour.doneSub': '{n} Spieler · {games} Spiele',
+  'menu.tour.doneSub': '{n} Spieler · {games} {games|Spiel|Spiele}',
   'menu.tour.nowSub': '{label} · Spiel {n}',
   'menu.tour.stats': 'Statistik',
   'menu.tour.col.player': 'Spieler',
