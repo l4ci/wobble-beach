@@ -164,7 +164,10 @@ services:
   # Caddy cannot proxy this UDP traffic. coturn binds 3478 and 49160-49999 directly on the host network.
   # Relay ports: 840 (49160-49999). One allocation holds one port. --total-quota=800 stays below that,
   # so the pool cannot run dry; --user-quota=2 limits one username. Open the firewall range before
-  # recreating coturn (docs/deploy.md). At 800 allocations --max-bps could add up to 1.28 Gbit/s per direction.
+  # recreating coturn (docs/deploy.md). --bps-capacity=16000000 caps all sessions together at the
+  # ceiling from before the wider pool (80 x 200000 bytes/s), so more ports add no throughput. coturn
+  # reserves --max-bps from the capacity per allocation: capacity / max-bps (16000000 / 20000 = 800) must
+  # not be below --total-quota, or the capacity caps the pool at fewer allocations.
   coturn:
     image: coturn/coturn:4.18.0-r0@sha256:bbefd3e1fdfdc0d58770fe01b581fd8b00d9f3a5580d00acb77cf719a6bc78e3
     profiles: [turn]
@@ -215,7 +218,7 @@ services:
           --denied-peer-ip=::ffff:0:0-::ffff:ffff:ffff \
           --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
           --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
-          --user-quota=2 --total-quota=800 --max-bps=200000
+          --user-quota=2 --total-quota=800 --max-bps=20000 --bps-capacity=16000000
 
   db:
     image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139

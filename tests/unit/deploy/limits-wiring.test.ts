@@ -49,6 +49,18 @@ describe('relay limits (#708)', () => {
     expect(total).toBeGreaterThan(Number(/--user-quota=(\d+)/.exec(compose)![1]));
   });
 
+  it('caps the combined relay bandwidth at the old ceiling without capping the pool (#708)', () => {
+    const OLD_CEILING = 80 * 200000; // total quota times max-bps before the wider pool
+    const capacity = Number(/--bps-capacity=(\d+)/.exec(compose)?.[1]);
+    const perSession = Number(/--max-bps=(\d+)/.exec(compose)![1]);
+    const total = Number(/--total-quota=(\d+)/.exec(compose)![1]);
+    expect(capacity).toBeGreaterThan(0);
+    expect(capacity).toBeLessThanOrEqual(OLD_CEILING);
+    // coturn reserves max-bps per allocation from the capacity: fewer fitting sessions than the total quota cap the pool.
+    expect(Math.floor(capacity / perSession)).toBeGreaterThanOrEqual(total);
+    expect(read('docs/deploy.md')).toContain(`--bps-capacity=${capacity}`);
+  });
+
   it('names the compose port range in the docs firewall step and the compose comment', () => {
     const min = /--min-port=(\d+)/.exec(compose)![1];
     const max = /--max-port=(\d+)/.exec(compose)![1];
