@@ -16,3 +16,8 @@ RUN pnpm build
 FROM caddy:2-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
+# Nicht als root: /data und /config sind in Compose tmpfs mit dieser uid. Der Container lauscht auf 8080 (Port 80 braucht root).
+USER 65532:65532
+ARG VERSION=unknown
+ARG GIT_SHA=unknown
+LABEL org.opencontainers.image.version=$VERSION org.opencontainers.image.revision=$GIT_SHA

@@ -15,3 +15,25 @@ export async function shutdown(app: { close(): Promise<unknown> }, pool: { end()
     } finally { if (timer) clearTimeout(timer); }
   }
 }
+
+/** Docker kills the container after `stop_grace_period` (30 s in deploy/docker-compose.yml). Force the exit earlier with a clear log line. */
+export const SHUTDOWN_DEADLINE_MS = 20_000;
+
+/**
+ * Runs `shutdown` and exits: 0 on success, 1 on failure. If the graceful close takes longer than `deadlineMs` (a socket or
+ * request that never ends), the process exits 1 anyway. The timer is unref'd, so it never keeps a finished process alive.
+ */
+export function shutdownAndExit(
+  app: { close(): Promise<unknown> },
+  pool: { end(): Promise<void> },
+  exit: (code: number) => void,
+  deadlineMs = SHUTDOWN_DEADLINE_MS,
+  log: (msg: string, err?: unknown) => void = (msg, err) => { if (err === undefined) console.error(msg); else console.error(msg, err); },
+): void {
+  const timer = setTimeout(() => { log(`shutdown exceeded ${deadlineMs} ms, forcing exit`); exit(1); }, deadlineMs);
+  timer.unref();
+  shutdown(app, pool).then(
+    () => { clearTimeout(timer); exit(0); },
+    (e: unknown) => { clearTimeout(timer); log('shutdown failed', e); exit(1); },
+  );
+}

@@ -20,7 +20,7 @@ Einmalig bei der ersten kontrollierten Einrichtung, bevor Cloud/Auth aktiviert w
 
 ```sh
 docker compose -f deploy/docker-compose.yml build api
-docker compose -f deploy/docker-compose.yml run --rm --no-deps api pnpm journal:init
+docker compose -f deploy/docker-compose.yml run --rm --no-deps api node dist/journal-init.mjs
 # Falls die API bereits mit gesperrter Cloud läuft: nach erfolgreicher Einrichtung neu starten.
 docker compose -f deploy/docker-compose.yml restart api
 ```
@@ -40,9 +40,9 @@ Nach Kontoschreibvorgängen ist ein altes Programm-Image allein kein sicherer Da
 Betriebsprüfungen im konfigurierten API-Container (keine Zugangsdaten auf der Kommandozeile):
 
 ```sh
-docker compose -f deploy/docker-compose.yml exec api pnpm mail:check
-docker compose -f deploy/docker-compose.yml exec api pnpm mail:check eigenes-postfach@example.org
-docker compose -f deploy/docker-compose.yml exec api pnpm account:role <Konto-UUID> admin
+docker compose -f deploy/docker-compose.yml exec api node dist/smtp-check.mjs
+docker compose -f deploy/docker-compose.yml exec api node dist/smtp-check.mjs eigenes-postfach@example.org
+docker compose -f deploy/docker-compose.yml exec api node dist/account-role.mjs <Konto-UUID> admin
 # Rücknahme: derselbe Befehl mit player; Rollenänderungen widerrufen alle Sitzungen.
 ```
 

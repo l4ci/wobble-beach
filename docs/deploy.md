@@ -228,12 +228,40 @@ Every service in `deploy/docker-compose.yml` sets `cap_drop: [ALL]`, `security_o
 
 Why each one is there:
 
-- `web`: the Caddy binary in `caddy:2-alpine` carries a file capability for `cap_net_bind_service`. With `cap_drop: [ALL]` the kernel refuses to exec it (`exec /usr/bin/caddy: operation not permitted`) unless the capability stays in the bounding set. `/data` and `/config` are Caddy's state directories. In plain-HTTP edge mode they hold only the autosaved config, so a tmpfs is enough.
-- `api`: runs as `node` and binds port 3000, so it needs no capability. `/tmp` is for Node and tsx scratch files. The journal volume is writable by `node` as before.
+- `web`: runs as user 65532 (`USER` in `deploy/Dockerfile.web`) and listens on 8080 inside the container; a non-root user cannot bind port 80. The host port stays `WEB_PORT` (default 8092). The `tmpfs` mounts `/data` and `/config` are owned by 65532. A `SITE_ADDRESS=:80` left in `deploy/.env` from an older setup now fails with `permission denied`; remove it or set `:8080`. The Caddy binary in `caddy:2-alpine` carries a file capability for `cap_net_bind_service`. With `cap_drop: [ALL]` the kernel refuses to exec it (`exec /usr/bin/caddy: operation not permitted`) unless the capability stays in the bounding set. `/data` and `/config` are Caddy's state directories. In plain-HTTP edge mode they hold only the autosaved config, so a tmpfs is enough.
+- `api`: runs as `node` and binds port 3000, so it needs no capability. `/tmp` is for Node scratch files. The journal volume is writable by `node` as before.
 - `db`: the entrypoint starts as root, fixes ownership and mode of the data directory, then drops to `postgres`. That needs `CHOWN`, `FOWNER` (the `chmod`), `DAC_OVERRIDE` (reading a data directory it does not own while fixing it) and `SETUID`/`SETGID` (the drop). Without `FOWNER` the entrypoint prints `chmod: ... Operation not permitted`; without `DAC_OVERRIDE` a restart on an existing data directory fails. `/run/postgresql` holds the socket and lock file, `/tmp` holds temporary files.
 - `coturn`: `turnserver` also has a file capability, so the same rule as for Caddy applies. It listens on 3478 and uses the existing `/run/coturn` tmpfs for the secret file. It logs `Cannot create pid file: /var/run/turnserver.pid`; that warning is harmless.
 
 After a change to these keys, recreate the service (`docker compose -f deploy/docker-compose.yml up -d --force-recreate <service>`) and read its logs for `Permission denied`, `Operation not permitted` and `Read-only file system`. A new writable path that the process needs is added as a `tmpfs` entry; do not turn `read_only` off.
+
+## Resource and log limits
+
+| Service | `mem_limit` | `pids_limit` |
+| --- | --- | --- |
+| `web` | 128m | 64 |
+| `api` | 512m | 128 |
+| `db` | 512m | 128 |
+| `coturn` | 256m | 128 |
+
+The limits are generous for the current load (the database holds about 9 MB). A container that hits its memory limit is killed by the kernel and restarted by `restart: unless-stopped`. Raise a value in `deploy/docker-compose.yml` if `docker stats` shows a service close to it. Every service uses the `json-file` log driver with `max-size: 10m` and `max-file: "3"`, so each keeps at most 30 MB of logs. This is set in Compose and does not depend on `/etc/docker/daemon.json`.
+
+## API shutdown
+
+On `SIGTERM` or `SIGINT` the API closes the HTTP server (signaling sockets get a close frame), flushes the room metrics and ends the database pool. If this takes longer than 20 seconds (`SHUTDOWN_DEADLINE_MS`), the process logs `shutdown exceeded 20000 ms, forcing exit` and exits with code 1. Compose gives the container 30 seconds (`stop_grace_period`) before `SIGKILL` and runs `init: true` so that no zombie processes stay behind. Clients reconnect by themselves after the close frame.
+
+## Image-Labels
+
+Both images carry `org.opencontainers.image.version` and `org.opencontainers.image.revision`. Compose passes them as build arguments from `APP_VERSION` and `GIT_SHA`; without them both labels read `unknown`. Build with:
+
+```
+APP_VERSION=$(cat VERSION) GIT_SHA=$(git rev-parse HEAD) docker compose -f deploy/docker-compose.yml build
+docker inspect --format '{{json .Config.Labels}}' <container-or-image>
+```
+
+## API-Image
+
+The `api` image is built in two stages. The build stage installs all dependencies and bundles `packages/server/src` (with `@wobble/shared` and the client codecs it needs) into `packages/server/dist/*.mjs` with esbuild (`pnpm --filter @wobble/server build`). The runtime stage installs production dependencies only and copies `dist/` and `migrations/`; it holds no client source, no `tsx` and no test tooling. The server starts with `node dist/main.mjs`. A new runtime dependency of `packages/server` must be added to the `--external:` list of the `build` script, or esbuild bundles it. The operations scripts run from `dist/`: `node dist/journal-init.mjs`, `node dist/smtp-check.mjs`, `node dist/account-role.mjs` (see `docs/account-operations.md`). `pnpm journal:init` and the others still work in a development checkout.
 
 ## Postgres-Pool
 
