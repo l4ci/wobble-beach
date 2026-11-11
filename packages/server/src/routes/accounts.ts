@@ -14,8 +14,9 @@ export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Maile
 export interface AccountGuard {
   /** The live session of a request; throws `AuthError` (rate limit, origin, CSRF, no or unknown session). */
   requireSession(req: FastifyRequest): Promise<AuthSession>;
-  /** `known`: the address has an account. Mail to other addresses is charged to its own global caps. */
-  allowMail(req:FastifyRequest,email:string,known?:boolean):void;
+  /** `known`: the address has an account. Throws 429 only for limits that hit known and unknown addresses alike.
+   *  Returns false when mail to an address without an account hit its own global cap: the caller must answer as if it sent. */
+  allowMail(req:FastifyRequest,email:string,known?:boolean):boolean;
   /** Charges the per-IP and per-token confirm budgets (deletion tokens; the caller already holds a live session). */
   allowToken(req:FastifyRequest,token:string):void;
   /** Charges only the per-IP confirm budget. Per-token buckets are created by `allowKnownToken`, after the secret is known to be valid. */
@@ -91,12 +92,15 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
       // One call: a refused request charges no bucket, so refused traffic cannot drain the shared global caps.
       // Per-IP hour/day caps make draining the global caps need many IPs. Deletion links share every cap.
       // Addresses without an account have their own global pair, so sign-up traffic cannot lock out existing accounts.
+      // A drained new-address cap must not look different from success (no account-existence hint): it is accepted silently, without mail.
       const a=hash(email), ip=hash(clientKey(req.ip)), g=known?'mail-global':'mail-new-global';
       const [perHour,perDay]=known?[policy.mailGlobalPerHour,policy.mailGlobalPerDay]:[policy.mailNewGlobalPerHour,policy.mailNewGlobalPerDay];
-      limit([['mail-ip:'+ip,policy.requestsPerIp],['mail-address:'+a,policy.requestsPerAddress],
+      const shared: [string,number,number?][]=[['mail-ip:'+ip,policy.requestsPerIp],['mail-address:'+a,policy.requestsPerAddress],
         ['mail-ip-hour:'+ip,policy.mailPerIpPerHour,HOUR],['mail-ip-day:'+ip,policy.mailPerIpPerDay,DAY],
-        ['mail-address-hour:'+a,policy.mailPerAddressPerHour,HOUR],['mail-address-day:'+a,policy.mailPerAddressPerDay,DAY],
-        [g+'-hour',perHour,HOUR],[g+'-day',perDay,DAY]]);
+        ['mail-address-hour:'+a,policy.mailPerAddressPerHour,HOUR],['mail-address-day:'+a,policy.mailPerAddressPerDay,DAY]];
+      if (known) { limit([...shared,[g+'-hour',perHour,HOUR],[g+'-day',perDay,DAY]]); return true; }
+      if (budgets.take([...shared,[g+'-hour',perHour,HOUR],[g+'-day',perDay,DAY]],now())) return true;
+      limit(shared); return false;
     },
     allowToken(req,token){limit([['confirm-ip:'+hash(clientKey(req.ip)),policy.confirmPerIp],['confirm-token:'+hash(token),policy.confirmPerToken]]);},
     allowConfirmIp(req){limit([['confirm-ip:'+hash(clientKey(req.ip)),policy.confirmPerIp]]);},
@@ -129,8 +133,10 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     // The lookup comes first: mail to an address without an account is charged to its own global caps.
     // The reply is the same either way.
     const account=auth?.mailer?await auth.store.accountByEmail(email):null;
-    guard.allowMail(req,email,!!account);
+    const send=guard.allowMail(req,email,!!account);
     if (!auth?.mailer) return reply.code(503).send({error:'account-unavailable'});
+    // Over the new-address cap: the same reply as a sent mail, with a cookie that binds nothing.
+    if (!send) return reply.header('Set-Cookie',loginCookie(deps.newSecret())).code(202).send({status:'sent'});
     // The grant is bound to this browser: the link only completes where this cookie is present.
     // The secret is always minted here, never taken from the request, so a client cannot plant a value (fixation).
     const token=deps.newSecret(); const requestSecret=deps.newSecret(); const code=(auth.newCode??newLoginCode)();

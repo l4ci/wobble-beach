@@ -184,9 +184,9 @@ describe('728 login mail caps',()=>{
     const f=await fixture({AUTH_REQUESTS_PER_IP:'1000',AUTH_MAIL_NEW_GLOBAL_PER_HOUR:'2',AUTH_MAIL_NEW_GLOBAL_PER_DAY:'3'});
     const to=(email:string)=>f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email}});
     expect(ok(await to('a@example.com'))).toBe(202);expect(ok(await to('b@example.com'))).toBe(202);
-    const hit=await to('c@example.com');expect(hit.statusCode).toBe(429);expect(hit.json()).toEqual({error:'rate-limit'});expect(f.mails).toHaveLength(2);
-    f.advance(3600000);expect(ok(await to('c@example.com'))).toBe(202);
-    f.advance(3600000);expect(ok(await to('d@example.com'))).toBe(429);expect(f.mails).toHaveLength(3);await f.app.close();
+    const hit=await to('c@example.com');expect(hit.statusCode).toBe(202);expect(hit.json()).toEqual({status:'sent'});expect(f.mails).toHaveLength(2);
+    f.advance(3600000);expect(ok(await to('c@example.com'))).toBe(202);expect(f.mails).toHaveLength(3);
+    f.advance(3600000);expect(ok(await to('d@example.com'))).toBe(202);expect(f.mails).toHaveLength(3);await f.app.close();
   });
   it('does not let refused requests drain the global cap',async()=>{
     const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'1',AUTH_MAIL_GLOBAL_PER_HOUR:'2'});
@@ -341,7 +341,10 @@ describe('mail to unknown addresses has its own global budget (#813)',()=>{
     const f=await fixture({AUTH_REQUESTS_PER_IP:'1000',AUTH_REQUESTS_PER_ADDRESS:'100',AUTH_MAIL_PER_ADDRESS_PER_HOUR:'1000',AUTH_MAIL_PER_ADDRESS_PER_DAY:'10000',AUTH_MAIL_PER_IP_PER_HOUR:'1000',AUTH_MAIL_PER_IP_PER_DAY:'1000',AUTH_MAIL_NEW_GLOBAL_PER_HOUR:'3',AUTH_MAIL_NEW_GLOBAL_PER_DAY:'3'});
     await f.login();const to=(email:string)=>f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email}});
     expect(ok(await to('a@example.com'))).toBe(202);expect(ok(await to('b@example.com'))).toBe(202);
-    const hit=await to('c@example.com');expect(hit.statusCode).toBe(429);expect(hit.json()).toEqual({error:'rate-limit'});
+    const hit=await to('c@example.com');const fresh=await to('d@example.com');
+    // Refused and accepted unknown addresses look the same, so the reply does not show that an address has no account.
+    expect(hit.statusCode).toBe(202);expect(hit.json()).toEqual({status:'sent'});expect(f.mails.map(m=>m.email)).not.toContain('c@example.com');
+    expect(Object.keys(hit.headers).sort()).toEqual(Object.keys(fresh.headers).sort());expect(hit.headers['retry-after']).toBeUndefined();expect(String(hit.headers['set-cookie'])).toMatch(/^__Secure-wobble_login=[^;]+; Path=\/api; HttpOnly; Secure; SameSite=Strict; Max-Age=/);
     const before=f.mails.length;const known=await f.request();expect(known.statusCode).toBe(202);expect(known.json()).toEqual({status:'sent'});expect(f.mails).toHaveLength(before+1);await f.app.close();
   });
   it('keeps the existing global caps for existing accounts and gives both paths the same reply',async()=>{
