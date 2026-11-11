@@ -47,7 +47,7 @@ test('replay row confirmation hides browsing actions and restores them on cancel
   for (const property of ['padding', 'border-radius', 'border-width', 'font-size']) {
     await expect(idle).toHaveCSS(property, await play.evaluate((button, prop) => getComputedStyle(button).getPropertyValue(prop), property));
   }
-  await expect(idle).toHaveCSS('background-image', 'linear-gradient(rgb(255, 154, 138), rgb(234, 75, 54))');
+  await expect(idle).toHaveCSS('background-image', 'linear-gradient(rgb(211, 67, 48), rgb(201, 51, 31))');
   await expect(idle).toHaveCSS('color', 'rgb(255, 255, 255)');
   await assertLayout();
   await activate('#rp-del-0');
@@ -55,7 +55,7 @@ test('replay row confirmation hides browsing actions and restores them on cancel
   await expect(cancel).toBeVisible(); await expect(go).toBeVisible();
   await expect(cancel).toHaveClass(/\bbtn\b/); await expect(go).toHaveClass(/\bbtn\b/);
   await expect(cancel).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(go).toHaveCSS('background-image', 'linear-gradient(rgb(255, 154, 138), rgb(234, 75, 54))');
+  await expect(go).toHaveCSS('background-image', 'linear-gradient(rgb(211, 67, 48), rgb(201, 51, 31))');
   await expect(go).toHaveCSS('color', 'rgb(255, 255, 255)');
   await expect(go).toHaveText('Wirklich löschen (5)'); await expect(go).toBeDisabled();
   await assertLayout();

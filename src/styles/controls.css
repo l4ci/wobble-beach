@@ -18,14 +18,14 @@
   .helppanel.chiptip.below::after{margin-bottom:-4px;border-bottom-color:#fff;border-width:0 7px 7px}
   .chip{padding:9px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:16px;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s;line-height:1.2}
   .chip:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-  .chip.on{background:var(--o);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+  .chip.on{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
   .swhost{display:flex;margin-left:auto}
   .swt{position:relative;display:inline-flex;align-items:center;flex:none;box-sizing:content-box;width:74px;height:38px;padding:0;border-radius:999px;border:3px solid var(--ink);background:var(--card);cursor:pointer;font:inherit;font-weight:700;font-size:15px;color:var(--ink);box-shadow:0 4px 0 var(--ink);transition:background .15s,transform .08s,box-shadow .08s}
   .swt::before{content:"";position:absolute;inset:-6px}
   .swt .swknob{position:absolute;top:3px;left:3px;width:32px;height:32px;box-sizing:border-box;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
   .swt .swknob svg{width:16px;height:16px;opacity:0;transition:opacity .12s}
   .swt .txt{position:absolute;right:11px;top:50%;transform:translateY(-50%);letter-spacing:.3px}
-  .swt[aria-checked=true]{background:var(--o)}
+  .swt[aria-checked=true]{background:var(--o-fill)}
   .swt[aria-checked=true] .swknob{transform:translateX(36px)}
   .swt[aria-checked=true] .swknob svg{opacity:1}
   .swt[aria-checked=true] .txt{left:11px;right:auto;color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
@@ -50,7 +50,7 @@
   .actions button,.btn{font:inherit;font-weight:700;font-size:17px;padding:12px 22px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
   .actions button:active,.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   .actions .primary{background:linear-gradient(#fff09a,var(--sun))}
-  .actions .danger,#replays-list .btn.danger{background:linear-gradient(#ff9a8a,#ea4b36);color:#fff}
+  .actions .danger,#replays-list .btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
   /* The shared confirmation toggles the idle Delete's hidden attribute on every reset path. */
   .replay-actions:has(.replay-delete[hidden]) > :is([data-replay-open],[data-replay-share]){display:none}
   #replays-list .btn:disabled{opacity:.45;cursor:default}
