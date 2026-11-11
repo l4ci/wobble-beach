@@ -1,4 +1,9 @@
-export const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
+/** Looks up a mounted element by id as the requested type (`$<HTMLInputElement>('x')`); throws when the id is missing. */
+export function $<T extends HTMLElement = HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing element #${id}`);
+  return el as T;
+}
 export { escapeHtml as esc } from '../../packages/shared/src/text';
 export function replay(el: HTMLElement, returning = false): void {
   el.classList.toggle('fly-quick', returning);
