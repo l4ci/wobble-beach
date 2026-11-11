@@ -16,5 +16,5 @@ it('uses only confirmed canonical history, names and agreed capacity on both onl
   const host = matchStatusView(app);
   s.online.side = 1;
   expect(matchStatusView(app)).toEqual(host);
-  expect(host).toMatchObject({ maxSets: 5, setScores: [[3, 10], [10, 5]], sets: [1, 1], names: ['Host', 'Guest'] });
+  expect(host).toMatchObject({ maxSets: 5, setScores: [[3, 10], [10, 5]], sets: [1, 1], names: ['Host', 'Guest'], over: false });
 });

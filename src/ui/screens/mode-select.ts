@@ -7,6 +7,7 @@ import { drawBlob } from '../../render/blob';
 import { resolveSkin } from '../../render/skins/registry';
 import { $, replay } from '../dom';
 import { toast } from '../components/toast';
+import { describeLock } from '../components/lock-reason';
 import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
@@ -33,6 +34,7 @@ const HTML = `<div id="m-sub" hidden>
         <button class="modebtn" data-mode="online">${picture('🌐')}<div class="txt"><b data-i18n="menu.mode.onlineMatch"></b><small data-i18n="menu.mode.onlineSub"></small></div></button>
       </div></div>
     </div>
+    <span class="sr-only" id="m-sub-2p-reason"></span>
   </div>`;
 
 /** Same body, shading and face as the game, in a fixed scene scaled by CSS with the card. */
@@ -123,6 +125,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     const b = el.querySelector<HTMLElement>('.modebtn[data-mode="2p"]')!, { locked, reason } = twoPlayerLock(ctx.deviceEnv());
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     if (reason) b.title = reason; else b.removeAttribute('title');
+    describeLock(b, $('m-sub-2p-reason'), reason);
   }
   applyI18n(el); render();
   return { el, def: MODE_SELECT_DEF, render, select };

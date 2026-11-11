@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wobble Beach – Beach-Volleyball im Browser</title>
 <meta name="description" content="Wobble Beach ist Beach-Volleyball im Browser: lokal zu zweit, im Turnier oder gegen Bots. Kostenlos und ohne Installation.">
 <link rel="canonical" href="https://wobble-beach.gg/">
@@ -30,6 +30,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
+<noscript><div id="noscript" role="alert" style="position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#1d2340;color:#fff;font:600 18px system-ui,sans-serif"><p lang="de" style="margin:0">Wobble Beach braucht JavaScript. Bitte aktiviere JavaScript in deinem Browser und lade die Seite neu.</p><p lang="en" style="margin:0">Wobble Beach needs JavaScript. Please enable JavaScript in your browser and reload the page.</p></div></noscript>
 <div id="boot-loading"><div class="ws"><div class="ws-brand" aria-hidden="true">Wobble Beach</div><span class="ws-ball" aria-hidden="true"><span class="spin"><svg viewBox="0 0 100 100" focusable="false"><defs><clipPath id="wb-boot-clip"><circle cx="50" cy="50" r="44"/></clipPath></defs><circle cx="50" cy="50" r="44" fill="#fff"/>
   <g clip-path="url(#wb-boot-clip)">
    <path d="M50 6 Q36 46 2 62 L0 0Z" fill="#ffd21f"/>
@@ -49,14 +50,14 @@ next();t=setInterval(next,2800)})();
 </script>
 <div id="wrap"><canvas id="c" width="800" height="600"></canvas></div>
 <button id="menubtn" type="button" title="Menü (Esc)" data-i18n-title="hud.menuTitle"><span class="mb-text" data-i18n="hud.menu">☰ Menü</span><svg class="mb-burger" role="img" data-i18n-aria-label="hud.menuTitle" width="24" height="24" viewBox="0 0 24 24" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="mb-x" role="img" data-i18n-aria-label="menu.pause.resume" width="24" height="24" viewBox="0 0 24 24" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-<div id="menu">
+<main id="menu">
   <!-- Ruhige Bereiche als Karte -->
   <div class="cardwrap" id="cardwrap">
-    <div class="ptitle"><span id="m-title">Wobble Beach</span></div>
+    <div class="ptitle"><h1 id="m-title">Wobble Beach</h1></div>
   </div>
-</div>
+</main>
 <div id="version">v%VERSION%</div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="help"><span class="kb" id="helpkb">Tastatur: ← → bewegen, ↑ / Leertaste springen (auch A/D/W) · Maus: Klick ins Bild fängt die Maus ein – bewegen = laufen, Klick = springen, Esc = freigeben</span><span class="touch">Linke Hälfte: Finger auflegen &amp; ziehen = Stick · Rechte Hälfte: Tippen = Springen</span></div>
 
 <script type="module" src="/src/main.ts"></script>

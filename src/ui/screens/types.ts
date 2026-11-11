@@ -14,9 +14,14 @@ export function insertScreen(root: HTMLElement, id: string, html: string): HTMLE
   return $(id);
 }
 
-/** Appends a card screen (onboarding, profile, credits, settings) to #cardwrap, which stays in index.html with `.ptitle`. */
+/**
+ * Appends a card screen (onboarding, profile, credits, settings) to #cardwrap, which stays in index.html with `.ptitle`.
+ * Every card is a dialog named by the shared title (#m-title); a card whose title stays empty names itself with
+ * `data-i18n-aria-label` in its markup.
+ */
 export function insertCard(root: HTMLElement, id: string, html: string): HTMLElement {
-  root.insertAdjacentHTML('beforeend', html);
+  const named = /^\s*<[^>]*data-i18n-aria-label/.test(html);   // own label on the root tag only
+  root.insertAdjacentHTML('beforeend', html.replace(/^(\s*<\w+)/, `$1 role="dialog"${named ? '' : ' aria-labelledby="m-title"'}`));
   return $(id);
 }
 

@@ -4,6 +4,7 @@ import type { ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } 
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $ } from '../dom';
 import { toast } from '../components/toast';
+import { describeLock } from '../components/lock-reason';
 import { twoPlayerLock } from '../device-lock';
 import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
@@ -59,6 +60,7 @@ const HTML = `<div id="m-brand" hidden>
       <ul class="news-list" id="m-news-list"></ul>
     </section>
     <button class="news-icon fly d2" id="m-news-icon" data-i18n-title="menu.news.icon"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
+    <span class="sr-only" id="m-wardrobe-reason"></span><span class="sr-only" id="m-inv1-reason"></span>
   </div>`;
 
 export const MAIN_TAGLINES = [
@@ -177,6 +179,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     for (const b of [$('m-inv1'), $('m-wardrobe')]) {
       b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
       b.title = title;
+      describeLock(b, $(`${b.id}-reason`), locked ? title : null);
     }
     const q = el.querySelector<HTMLElement>('.sub [data-quick="2p"]')!, lock = twoPlayerLock(ctx.deviceEnv());
     q.hidden = lock.locked;   // gesperrt: Schnellknopf entfällt; die Play-Karte zeigt die Sperre (#547)
