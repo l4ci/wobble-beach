@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountProfile } from '../../../src/ui/screens/profile';
 import { mountStats } from '../../../src/ui/screens/stats';
+import { ACH } from '../../../src/data/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import type { UiContext } from '../../../src/ui/context';
 import { toast } from '../../../src/ui/components/toast';
@@ -42,6 +43,7 @@ function setup(opts: { purist?: boolean; account?: boolean } = {}) {
   const setName = vi.fn((name: string) => { profile.name = name; });
   const ctx = { session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
     query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show },
+    recentUnlocks: { ids: () => ['wins'] },
     account: opts.account ? { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } } : undefined,
     actions: { applyProfileToPlayer1, applyColors, showStats: (from: 'menu' | 'profile' | 'pause', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render }, tournamentSetup: { render, syncProfiles } },
@@ -169,6 +171,24 @@ describe('stats screen close', () => {
     s.get('st-back').fire('click');
     expect(s.home).toHaveBeenCalledOnce();
     expect(s.show).not.toHaveBeenCalledWith('m-profile');
+  });
+});
+
+describe('achievement order by origin', () => {
+  const icons = (html: string) => [...html.matchAll(/<span class="ic">(.*?)<\/span>/gu)].map(m => m[1]);
+  it('moves recent unlocks first only from the pause list', () => {
+    const s = setup();
+    s.stats.show('menu', 'ach');
+    const fixed = icons(s.get('pf-ach').innerHTML);
+    s.stats.show('profile', 'ach');
+    expect(icons(s.get('pf-ach').innerHTML)).toEqual(fixed);
+    s.stats.show('pause', 'ach');
+    const moved = icons(s.get('pf-ach').innerHTML);
+    const winsIcon = ACH.find(a => a.id === 'wins')!.ic;
+    expect(moved[0]).toBe(winsIcon);
+    expect([...moved].sort()).toEqual([...fixed].sort());
+    s.stats.show('menu', 'ach');
+    expect(icons(s.get('pf-ach').innerHTML)).toEqual(fixed);
   });
 });
 

@@ -1,7 +1,8 @@
 import type { SessionQuery, SessionView, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { ACH, fmtTime } from '../../data/achievements';
-import { achTier } from '../../profile/achievements';
+import { achTier, recentFirst } from '../../profile/achievements';
+import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { $, esc } from '../dom';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -44,6 +45,8 @@ export interface StatsPorts {
   router: Pick<ScreenRouter, 'show'>;
   query: Pick<SessionQuery, 'features'>;
   session: Pick<SessionView, 'profile' | 'stats'>;
+  /** Achievements reached this page session; absent means the fixed order. */
+  recentUnlocks?: Pick<RecentUnlocks, 'ids'>;
 }
 
 /** Statistik und Erfolge des aktiven Profils als eigene Ansicht: gelber Titel statt Kopfzeile, Rückkehr zum Öffner. */
@@ -77,7 +80,9 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     renderTabs();
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st), 0);
     $('pf-achcount').textContent = t('screens.profile.stages', { got, total });
-    $('pf-ach').innerHTML = ACH.map(ac => {
+    // Only the pause origin moves recent unlocks up; menu and profile keep the catalogue order.
+    const ordered = statsFrom === 'pause' && ctx.recentUnlocks ? recentFirst(ACH, ctx.recentUnlocks.ids(profile.id), st) : ACH;
+    $('pf-ach').innerHTML = ordered.map(ac => {
       const tier = achTier(ac, st), v = ac.val(st), maxed = tier >= ac.tiers.length;
       const nextN = maxed ? ac.tiers[ac.tiers.length - 1][0] : ac.tiers[tier][0], prevN = tier > 0 ? ac.tiers[tier - 1][0] : 0;
       const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));

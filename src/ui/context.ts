@@ -12,6 +12,7 @@ import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
 import type { ShopHandle } from './screens/shop';
 import type { TwoPlayerEnv } from './device-lock';
+import type { RecentUnlocks } from '../profile/recent-unlocks';
 import type { VisibleFeatures } from '../profile/features';
 import type { ReplayDoc, ReplayVerdict } from '../storage/replay-codec';
 import type { OnlineView } from '../config/online-view';
@@ -178,6 +179,8 @@ export interface UiContext {
   replayViewer?: ReplayViewerUi;
   replays: { share?(id: string): Promise<string>; list(): readonly ReplayDoc[]; /** Full re-simulation; only the final checksum decides, not the build stamp. */ verify(doc: ReplayDoc): ReplayVerdict; remove(id: string): boolean | Promise<boolean>; refresh?(): Promise<void>; source?(): 'account' | 'local'; signedIn?(): boolean; open?(doc: ReplayDoc): void; /** The latest finished match was refused by the store (size or storage limit). */ readonly refused?: boolean };
   admin?: AdminUi;
+  /** Achievements reached this page session (memory only); the stats list shows them first from the pause menu. */
+  recentUnlocks?: Pick<RecentUnlocks, 'ids'>;
   account?: AccountUi;
   /** App-owned cadence; screens only consume it when the reminder becomes visible. */
   accountNudge?: { readonly due: boolean; shown(): void };
