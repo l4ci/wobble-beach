@@ -1,4 +1,4 @@
-import { ROUTES, knownQuery, type AccountSave, type AccountSaveCandidates } from '../../packages/shared/src/protocol';
+import { ROUTES, knownQuery, type AccountSave, type AccountSaveCandidates } from '@wobble/shared/protocol';
 import { AccountRepository, collectionsEqual } from '../storage/account-repository';
 import type { LocalCapture } from '../storage/account-repository';
 import { normalizeCollection } from '../storage/account-protocol';

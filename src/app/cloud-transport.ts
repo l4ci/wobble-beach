@@ -1,6 +1,6 @@
 import { KEYS } from '../storage/keys';
 import type { KeyValueStore } from '../storage/kv-repository';
-import { ROUTES, type PushResult, type SyncDoc } from '../../packages/shared/src/protocol';
+import { ROUTES, type PushResult, type SyncDoc } from '@wobble/shared/protocol';
 import { TransportError, type SyncTransport } from '../storage/syncing-repository';
 import { requestDeadline } from './request-deadline';
 

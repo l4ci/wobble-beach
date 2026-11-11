@@ -1,5 +1,5 @@
-import type { AdminStats } from '../../packages/shared';
-import { ROUTES } from '../../packages/shared/src/protocol';
+import type { AdminStats } from '@wobble/shared';
+import { ROUTES } from '@wobble/shared/protocol';
 import type { AccountView } from '../ui/contracts/account';
 import type { AdminView } from '../ui/contracts/admin';
 import { requestDeadline } from './request-deadline';

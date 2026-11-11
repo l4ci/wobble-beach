@@ -1,4 +1,4 @@
-import type { ReplaySummary } from '../../packages/shared';
+import type { ReplaySummary } from '@wobble/shared';
 import { CUSTOM_DEFAULT } from '../config/rules';
 import { checksumMatch } from '../sim/checksum';
 import { replayMatch } from '../sim/replay';

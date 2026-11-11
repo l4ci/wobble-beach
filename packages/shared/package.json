@@ -5,5 +5,10 @@
   "version": "0.12.0",
   "type": "module",
   "main": "index.ts",
-  "types": "index.ts"
+  "types": "index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./protocol": "./src/protocol/index.ts",
+    "./text": "./src/text.ts"
+  }
 }

@@ -2,7 +2,7 @@ import { newProfileStats as newStatsFallback } from '../profile/model';
 import { KvRepository, type KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
 import { normalizeCollection } from './account-protocol';
-import type { AccountCollection } from '../../packages/shared/src/protocol';
+import type { AccountCollection } from '@wobble/shared/protocol';
 import { decodeInputPreferences, reduceInputPreferences, type InputPreferences, type InputCapabilities, type InputSelection } from '../profile/input-selection';
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import { fromDocs, toDocs, projectProfile } from './sync-docs';

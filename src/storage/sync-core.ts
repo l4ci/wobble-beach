@@ -3,7 +3,7 @@ import { projectProfile, validateDoc, wins } from './sync-docs';
 import { parseDocKey } from './doc-keys';
 import { normStats } from './stats-codec';
 import { mergeLinkJoins } from '../profile/stats';
-import type { DocKey, SyncDoc } from '../../packages/shared/src/protocol';
+import type { DocKey, SyncDoc } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats } from '../config/types';
 
 /**

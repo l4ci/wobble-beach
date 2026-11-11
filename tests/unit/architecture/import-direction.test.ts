@@ -134,6 +134,60 @@ describe('import direction', () => {
   });
 });
 
+describe('layer order', () => {
+  /**
+   * The order that already holds: a layer imports only layers of a lower or equal rank. Equal ranks may import each other.
+   * Read it bottom-up: i18n has no imports; the domain layers follow (config, sim, data, tournament, profile, storage);
+   * net builds on sim and config; game builds on all of them; the UI side (audio, fx, render, input, ui) sits above game;
+   * app wires everything and main.ts starts it. The rules above refine it: no pure layer or game imports the UI side,
+   * and ui never imports game.
+   */
+  const RANK: Record<string, number> = {
+    i18n: 0, styles: 0, config: 1, sim: 2, data: 3, tournament: 4, profile: 5, storage: 6, net: 7, game: 8,
+    audio: 9, fx: 10, render: 11, input: 12, ui: 13, app: 14, 'main.ts': 15,
+  };
+  /** Exact upward imports, each with its reason. `type` means the import is erased at build time. */
+  const UPWARD: Record<string, { to: string; kind: 'type' | 'runtime'; why: string }[]> = {
+    'config/types.ts': [
+      { to: 'data', kind: 'type', why: 'ColorName names a data/colors key; moving the type down is a separate change' },
+      { to: 'profile', kind: 'type', why: 'InputPreferences lives in profile/input-selection; moving the type down is a separate change' },
+    ],
+    'game/state.ts': [{ to: 'fx', kind: 'runtime', why: 'builds the decor state (pure data), see RUNTIME_ALLOWED' }],
+  };
+  const layerOfFile = (r: string) => r.split('/')[0];
+  /** Upward imports of one file as `layer` entries, before the exception list is applied. */
+  const upward = (file: string, text: string) => imports(text).flatMap(({ spec, typeOnly }) => {
+    if (!spec.startsWith('.')) return [];
+    const from = layerOfFile(rel(file));
+    const to = layerOfFile(rel(join(file, '..', spec)));
+    return to in RANK && RANK[to] > RANK[from] ? [{ to, kind: typeOnly ? 'type' : 'runtime' } as const] : [];
+  });
+  const allowed = (r: string, u: { to: string; kind: string }) => (UPWARD[r] ?? []).some(e => e.to === u.to && e.kind === u.kind);
+
+  it('the rule sees what it must refuse', () => {
+    expect(upward(join(SRC, 'sim/x.ts'), "import { a } from '../data/a';\nimport type { b } from '../game/b';\nimport { c } from '../config/c';")).toEqual([{ to: 'data', kind: 'runtime' }, { to: 'game', kind: 'type' }]);
+    expect(upward(join(SRC, 'ui/x.ts'), "import { a } from '../sim/a';\nimport { b } from './b';\nimport { c } from 'vitest';")).toEqual([]);
+    expect(upward(join(SRC, 'storage/x.ts'), "import { a } from '../net/a';")).toEqual([{ to: 'net', kind: 'runtime' }]);
+  });
+  it('ranks every directory under src', () => {
+    const dirs = readdirSync(SRC).filter(n => statSync(join(SRC, n)).isDirectory());
+    expect(dirs.filter(d => !(d in RANK)), 'unranked directories').toEqual([]);
+  });
+  it('no layer imports a layer of a higher rank, except the listed imports', () => {
+    for (const f of files(SRC)) {
+      const r = rel(f);
+      if (!(layerOfFile(r) in RANK)) continue;
+      expect(upward(f, readFileSync(f, 'utf8')).filter(u => !allowed(r, u)).map(u => `${r} imports up into ${u.to} (${u.kind})`), r).toEqual([]);
+    }
+  });
+  it('every listed exception is still used', () => {
+    for (const [r, list] of Object.entries(UPWARD)) {
+      const used = upward(join(SRC, r), readFileSync(join(SRC, r), 'utf8'));
+      for (const e of list) expect(used.some(u => u.to === e.to && u.kind === e.kind), `${r} -> ${e.to} (${e.kind}) is no longer needed`).toBe(true);
+    }
+  });
+});
+
 describe('net layer', () => {
   const NET_ALLOWED = new Set(['net', 'sim', 'config', 'shared']);
   const NEVER_NET = ['ui', 'render', 'fx', 'audio', 'input'];
@@ -143,9 +197,9 @@ describe('net layer', () => {
 
   /** Top directory under src/ an import in `file` lands in; a package name stands for itself. */
   const layerIn = (file: string, spec: string) => {
+    if (spec === '@wobble/shared' || spec.startsWith('@wobble/shared/')) return 'shared'; // the wire contract, through its package
     if (!spec.startsWith('.')) return spec;
-    const target = rel(join(file, '..', spec));
-    return target.startsWith('../packages/shared/') ? 'shared' : target.split('/')[0]; // the wire contract in packages/shared
+    return rel(join(file, '..', spec)).split('/')[0];
   };
   const netViolations = (file: string, text: string) => imports(text).map(i => layerIn(file, i.spec)).filter(l => !NET_ALLOWED.has(l!));
   const importsNet = (file: string, text: string) => imports(text).some(i => layerIn(file, i.spec) === 'net');
@@ -154,7 +208,8 @@ describe('net layer', () => {
     const inNet = join(SRC, 'net/x.ts');
     expect(netViolations(inNet, "import { a } from '../ui/a';\nimport type { b } from '../game/b';")).toEqual(['ui', 'game']);
     expect(netViolations(inNet, "import { a } from './a';\nimport { b } from '../sim/b';\nimport { c } from '../config/c';")).toEqual([]);
-    expect(netViolations(inNet, "import type { a } from '../../packages/shared/src/protocol';")).toEqual([]);
+    expect(netViolations(inNet, "import type { a } from '@wobble/shared/protocol';\nimport { b } from '@wobble/shared';")).toEqual([]);
+    expect(netViolations(inNet, "import type { a } from '../../packages/shared/src/protocol';")).toEqual(['..']);
     expect(netViolations(inNet, "import { a } from '../../packages/server/src/a';")).toEqual(['..']);
     expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../net/a';")).toBe(true);
     expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../sim/net';")).toBe(false);
@@ -176,6 +231,19 @@ describe('net layer', () => {
   });
   it('the layers net builds on, and the other pure ones, never import net', () => {
     for (const f of inDirs(PURE)) expect(importsNet(f, readFileSync(f, 'utf8')), rel(f)).toBe(false);
+  });
+});
+
+describe('the client reaches packages by name', () => {
+  /** Everything under src/ that imports a file in packages/ by relative path, whatever the depth. */
+  const deepImports = (file: string, text: string) => imports(text).filter(i => i.spec.startsWith('.') && rel(join(file, '..', i.spec)).startsWith('../packages/')).map(i => i.spec);
+  it('the rule sees what it must refuse', () => {
+    const f = join(SRC, 'net/x.ts');
+    expect(deepImports(f, "import { a } from '../../packages/shared/src/protocol/check';\nexport { b } from '../../packages/shared';")).toHaveLength(2);
+    expect(deepImports(f, "import { a } from '@wobble/shared/protocol';\nimport { b } from './packages';")).toEqual([]);
+  });
+  it('no file under src imports from packages/ by a relative path', () => {
+    for (const f of files(SRC)) expect(deepImports(f, readFileSync(f, 'utf8')), rel(f)).toEqual([]);
   });
 });
 

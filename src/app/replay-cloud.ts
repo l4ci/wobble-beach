@@ -1,4 +1,4 @@
-import { ROUTES, routePath, type ReplaySummary } from '../../packages/shared/src/protocol';
+import { ROUTES, routePath, type ReplaySummary } from '@wobble/shared/protocol';
 import type { ReplayDoc } from '../storage/replay-codec';
 import { requestDeadline } from './request-deadline';
 

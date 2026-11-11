@@ -6,7 +6,7 @@ export const ICE_SERVERS: readonly IceServer[] = [{ urls: 'stun:stun.l.google.co
 export const CONNECT_TIMEOUT_MS = 15_000;
 /** The signaling WebSocket on the app's own origin; Caddy and the Vite dev server strip the `/api` prefix. */
 export const SIGNAL_PATH = '/api/signal';
-export { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../packages/shared/src/protocol/room-code';
+export { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@wobble/shared/protocol';
 /** A quick-match search that found nobody this long after the first click offers a shared link and a bot match. */
 export const QUICK_ALTERNATIVES_MS = 20_000;
 /** A match found while the player plays the bot waits this long for "SPIELEN"; without an answer the search queues again. */

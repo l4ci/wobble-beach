@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@wobble/shared':
+        specifier: workspace:*
+        version: link:packages/shared
     devDependencies:
       '@axe-core/playwright':
         specifier: ^4.14.0

@@ -14,7 +14,7 @@ import {
 } from './sync-core';
 import type { InputCapabilities, InputSelection } from '../profile/input-selection';
 import { parseProfileList, parseRecord, type Proof, type Stamp } from './sync-state-codec';
-import type { DocKey, PushResult, SyncDoc } from '../../packages/shared/src/protocol';
+import type { DocKey, PushResult, SyncDoc } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 /** `status` is the HTTP status when the server answered; absent for network errors. */

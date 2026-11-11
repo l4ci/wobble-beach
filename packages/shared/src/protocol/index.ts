@@ -7,3 +7,4 @@ export * from './ice';
 export * from './admin';
 export * from './signal';
 export * from './room-code';
+export * from './check';
