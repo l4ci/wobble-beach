@@ -204,6 +204,19 @@ c down -v; docker run --rm --net=host --cap-add NET_ADMIN alpine ip addr del "$I
 
 Ein Username darf höchstens 4 Allokationen halten (`--user-quota=4`). `turnutils_uclient` öffnet ohne `-m 1` mehrere Allokationen je Lauf und endet beim fünften mit `error 486`; auch frühere Läufe mit demselben Credential zählen mit. Das ist die Quote, kein Fehler: für jeden Lauf ein neues Credential mit `mint` erzeugen. `Config.Env` enthält `TURN_SECRET`, weil Compose es per `environment:` an den Container gibt; nur die Kommandozeile (`ps`, `Config.Cmd`) ist frei davon.
 
+## Health-Route, Anfrage-Log und Monitoring
+
+`GET /healthz` (öffentlich `https://wobble-beach.gg/api/healthz`) antwortet `200` nur, wenn `SELECT 1` an die Datenbank gelingt, sonst `503`. Der Body enthält nur Status, keine Kennungen: `{"status":"ok","database":true,"cloud":true}`. `cloud:false` heißt: Cloud und Konten sind nach einem Löschjournal-Fehler gesperrt (siehe `docs/account-operations.md`); der Status bleibt dann `200`, weil Signaling weiter läuft. Die Route hat kein Anfragelimit und `Cache-Control: no-store`. Der Compose-Healthcheck der API ruft sie auf und wertet nur den Statuscode (`200` = gesund).
+
+Anfrage-Log: der API-Prozess schreibt je beendeter Anfrage eine JSON-Zeile auf stdout: `{"event":"request","id":"req-1","method":"GET","route":"/v3/sync","status":200,"ms":4}`. `route` ist das Routenmuster, nie die URL. Es gibt weder Query, Header, Cookies, Tokens, Body, E-Mail-Adressen noch IP-Adressen. `/healthz` wird nicht geloggt. Fehlgeschlagene Datenbankprüfungen schreiben eine Zeile nach stderr (`health check failed: database …`).
+
+Externes Monitoring (offen): Es ist noch kein Monitor eingerichtet, das braucht ein Konto bei einem externen Dienst. Einzurichten sind zwei Checks mit Alarm per E-Mail oder Chat:
+
+1. `https://wobble-beach.gg/` erwartet `200`.
+2. `https://wobble-beach.gg/api/healthz` erwartet `200` und im Body `"cloud":true` (Schlüsselwort-Check). Ein Alarm bei `503` heißt Datenbank down; ein Alarm bei `"cloud":false` heißt Cloud gesperrt.
+
+Intervall 1 bis 5 Minuten, Alarm erst nach zwei Fehlschlägen in Folge. Vorher prüfen, ob auf dem Host oder bei einem Uptime-Dienst schon ein Monitor läuft.
+
 ## Images und pnpm pinnen
 
 Alle Basis-Images sind mit dem Digest des Multi-Arch-Index gepinnt (`image:tag@sha256:...`); der Tag bleibt der Lesbarkeit wegen stehen, der Digest entscheidet. Betroffen: `node:22-alpine` (`deploy/Dockerfile.web`, `packages/server/Dockerfile`), `caddy:2-alpine` (`deploy/Dockerfile.web`), `postgres:16-alpine` und `coturn/coturn:4.18.0-r0` (`deploy/docker-compose.yml`). pnpm ist über `packageManager` in `package.json` mit `+sha512.<hex>` gepinnt; Corepack prüft das Tarball in den Dockerfiles (`corepack enable`) und lokal gegen diesen Hash.

@@ -71,8 +71,8 @@ services:
       # Never restore this volume from a database backup. Preserve the latest journal.
       - deletions:/var/lib/wobble-deletions
     healthcheck:
-      # Jede HTTP-Antwort (auch 404) heißt: der Server lebt.
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/nope').then(() => process.exit(0), () => process.exit(1))"]
+      # /healthz antwortet nur mit 200, wenn die Datenbank antwortet (503 sonst).
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s
       timeout: 3s
       retries: 3

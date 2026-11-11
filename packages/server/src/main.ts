@@ -33,6 +33,8 @@ if(!cloudReady)console.error('Cloud and accounts remain unavailable until deleti
 const limits = loadLimits(process.env);
 const app = await buildApp({
   cloudReady:()=>cloudReady,
+  ping:async()=>{await pool.query('SELECT 1');},
+  requestLog:line=>console.info(line),
   ...(journalPath?{deletion:{journalPath,onUncertain:()=>{cloudReady=false;}}}:{}),
   auth: { store: pgAuthStore(pool, { lockTimeoutMs: poolConfig.lockTimeoutMs }), policy: loadAuthPolicy(process.env), mailer },
   store,

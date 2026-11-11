@@ -18,6 +18,7 @@ import { accountDeletionRoutes, type AccountDeletionDeps } from './routes/accoun
 import type { AccountSaveLimits } from './account-save-store';
 import { replaysRoutes } from './routes/replays';
 import { adminRoutes } from './routes/admin';
+import { healthRoutes, HEALTH_PATH } from './routes/health';
 import { createRoomMetrics } from './room-metrics';
 import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-store';
 
@@ -36,6 +37,10 @@ export interface AppDeps {
   trustProxy?: string[] | false;
   /** Signaling rooms: the clock and the idle lifetime of a room with one member. Tests pass a fake clock. */
   signal?: { now?: () => number; idleMs?: number; pingMs?: number };
+  /** Database liveness for `/healthz`. */
+  ping?: () => Promise<void>;
+  /** Receives one allowlisted line per finished request (request id, method, route pattern, status, latency). Absent: no request log. */
+  requestLog?: (line: string) => void;
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
 }
 
@@ -74,6 +79,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // One shared budget per device for every route without its own config (GET and POST /v3/sync): routes with a
   // route-level rateLimit get a separate child store, which would double the budget. Callers without a valid
   // secret share their IP's bucket. POST /devices sets its own per-IP window.
+  app.addHook('onResponse', async (req, reply) => {
+    // Never the URL, headers, body or address: the route pattern carries no ids, tokens or addresses.
+    const route = req.routeOptions.url;
+    if (!deps.requestLog || route === HEALTH_PATH) return;
+    deps.requestLog(JSON.stringify({ event: 'request', id: req.id, method: req.method, route: route ?? 'unmatched', status: reply.statusCode, ms: Math.round(reply.elapsedTime) }));
+  });
   await app.register(rateLimit, {
     global: true,
     max: limits.requestsPerMinute,
@@ -81,6 +92,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
+  healthRoutes(app, { ping: deps.ping, cloudReady: deps.cloudReady });
   iceRoutes(app, deps.turn ?? { urls: [], secret: '' }, deps.signal?.now ?? Date.now);
   app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,
