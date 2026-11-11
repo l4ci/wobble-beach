@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
@@ -105,5 +105,40 @@ describe('223 deletion revokes all cloud copies',()=>{
    const d=await f.link();expect((await f.remove(d.token)).statusCode).toBe(503);expect(await f.auth.accountByEmail('p@example.com')).toBeNull();
    expect(await prepareCloud(f.store,f.path)).toBe(true);expect(await prepareCloud(f.store,f.path)).toBe(true);expect(await readDeletionJournal(f.path)).toHaveLength(1);await expect(f.store.deviceBySecretHash(hash('device-one'))).rejects.toThrow('cloud-deleted');
   }finally{await f.close();}
+ });
+});
+describe('851 lock reasons are logged without personal data',()=>{
+ it('logs the original error when a deletion fails after the fence commit, then stays locked',async()=>{
+  const f=await fixture({beforePurge:async()=>{throw Object.assign(new Error('no space left on device'),{code:'ENOSPC'});}});
+  const log=vi.spyOn(console,'error').mockImplementation(()=>undefined);
+  try{
+   const d=await f.link();expect((await f.remove(d.token)).statusCode).toBe(503);
+   const lines=log.mock.calls.map(c=>c.join(' '));
+   expect(lines).toContain('account deletion failed after its fence commit; cloud and accounts stay locked until restart: Error [ENOSPC]: no space left on device');
+   const all=lines.join('\n');
+   for(const secret of ['p@example.com',f.a.accountId,hash('device-one'),d.token])expect(all).not.toContain(secret);
+   expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(503); // still fail-closed
+  }finally{log.mockRestore();await f.close();}
+ });
+ it('prepareCloud names a missing journal, keeps it missing and stays locked',async()=>{
+  const f=await fixture();const lines:string[]=[];
+  try{
+   await rm(f.path);expect(await prepareCloud(f.store,f.path,l=>lines.push(l))).toBe(false);
+   expect(lines).toHaveLength(1);expect(lines[0]).toMatch(/^cloud and accounts locked at start: deletion journal reconcile failed: Error \[ENOENT\]/);
+   await expect(stat(f.path)).rejects.toMatchObject({code:'ENOENT'});
+  }finally{await f.close();}
+ });
+ it('prepareCloud names a corrupt journal, leaves the file untouched and stays locked',async()=>{
+  const f=await fixture();const lines:string[]=[];
+  try{
+   await writeFile(f.path,'{"accountId":\n');const before=await readFile(f.path,'utf8');
+   expect(await prepareCloud(f.store,f.path,l=>lines.push(l))).toBe(false);
+   expect(lines).toHaveLength(1);expect(lines[0]).toContain('deletion journal reconcile failed');
+   expect(await readFile(f.path,'utf8')).toBe(before);
+  }finally{await f.close();}
+ });
+ it('prepareCloud says so when no journal path is configured',async()=>{
+  const lines:string[]=[];expect(await prepareCloud(memoryStore(),undefined,l=>lines.push(l))).toBe(false);
+  expect(lines).toEqual(['cloud and accounts locked at start: DELETION_JOURNAL_PATH is not set']);
  });
 });

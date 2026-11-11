@@ -1,11 +1,15 @@
 import type pg from 'pg';
 import { DAY_MS } from './admin-store';
 import type { AuthStore } from './auth-store';
+import { DEFAULT_POOL_CONFIG } from './config';
 import { DELETION_JOURNAL_LOCK } from './deletion-store';
 import { assertAccountNotFenced } from './pg-account-transaction';
 import { CloudUnavailableError } from './store';
-export interface PgAuthStoreOptions { /** Runs inside the transaction; tests hold a real login/issuance commit. */ beforeCommit?:(operation:'issue'|'redeem')=>Promise<void> }
+export interface PgAuthStoreOptions { /** Runs inside the transaction; tests hold a real login/issuance commit. */ beforeCommit?:(operation:'issue'|'redeem')=>Promise<void>; /** Longest wait for the deletion-journal lock before the request fails (503). */ lockTimeoutMs?:number }
 export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStore {
+ const lockTimeoutMs=options.lockTimeoutMs??DEFAULT_POOL_CONFIG.lockTimeoutMs;
+ /** Takes the deletion-journal lock, waiting at most `lockTimeoutMs` (this transaction only). */
+ const journalLock=async(c:pg.PoolClient)=>{await c.query("SELECT set_config('lock_timeout',$1,true)",[String(lockTimeoutMs)]);await c.query('SELECT pg_advisory_xact_lock($1)',[DELETION_JOURNAL_LOCK]);};
  return {
   async stats(now){
    const r=await pool.query<{total:string;week:string;month:string;unknown:string}>(`SELECT count(*) AS total,
@@ -18,7 +22,7 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
   async accountByEmail(email){const r=await pool.query<{id:string;is_admin:boolean}>('SELECT id,is_admin FROM accounts WHERE email=$1 AND activated',[email]);const a=r.rows[0];return a?{accountId:a.id,isAdmin:a.is_admin,email}:null;},
   async issue(g,now){
    if(!g.requestHash)throw new Error('login grant needs a requestHash');
-   const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock($1)',[DELETION_JOURNAL_LOCK]);await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[g.email]);
+   const c=await pool.connect();try{await c.query('BEGIN');await journalLock(c);await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[g.email]);
     await c.query('DELETE FROM account_login_grants WHERE expires_at<=$1',[now]);await c.query('DELETE FROM account_sessions WHERE idle_at<=$1 OR absolute_at<=$1',[now]);await c.query('DELETE FROM account_deletion_grants WHERE expires_at<=$1',[now]);
     await c.query('DELETE FROM accounts a WHERE NOT activated AND NOT EXISTS(SELECT 1 FROM account_login_grants g WHERE g.account_id=a.id)');
     let a=(await c.query<{id:string;auth_epoch:string}>('SELECT id,auth_epoch FROM accounts WHERE email=$1 FOR UPDATE',[g.email])).rows[0];
@@ -30,7 +34,7 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
   async hasGrant(hash,now){return (await pool.query('SELECT 1 FROM account_login_grants WHERE token_hash=$1 AND expires_at>$2',[hash,now])).rowCount===1;},
   async redeem(hash,s,replaced){
    if(!s.requestHash)throw new Error('redeem needs a requestHash');
-   const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock($1)',[DELETION_JOURNAL_LOCK]);
+   const c=await pool.connect();try{await c.query('BEGIN');await journalLock(c);
     const candidate=(await c.query<{email:string}>('SELECT email FROM account_login_grants WHERE token_hash=$1 AND request_hash=$2',[hash,s.requestHash])).rows[0];if(!candidate){await c.query('ROLLBACK');return null;}
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[candidate.email]);const at=s.clock?.()??s.now;
     const g=(await c.query<{email:string;account_id:string;auth_epoch:string}>('DELETE FROM account_login_grants WHERE token_hash=$1 AND expires_at>$2 RETURNING email,account_id,auth_epoch',[hash,at])).rows[0];if(!g){await c.query('ROLLBACK');return null;}
@@ -54,7 +58,7 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
   async setRole(id,isAdmin){const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT id FROM accounts WHERE id=$1 FOR UPDATE',[id]);await assertAccountNotFenced(c,id);
     const r=await c.query('UPDATE accounts SET is_admin=$2,auth_epoch=auth_epoch+1 WHERE id=$1 AND activated AND is_admin<>$2 RETURNING id',[id,isAdmin]);if(r.rowCount)await c.query('DELETE FROM account_sessions WHERE account_id=$1',[id]);const exists=await c.query('SELECT id FROM accounts WHERE id=$1 AND activated',[id]);await c.query('COMMIT');return !!exists.rowCount;
    }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}},
-  async issueDeletion(hash,proof,expiresAt){const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock($1)',[DELETION_JOURNAL_LOCK]);
+  async issueDeletion(hash,proof,expiresAt){const c=await pool.connect();try{await c.query('BEGIN');await journalLock(c);
     const a=(await c.query<{email:string;auth_epoch:string}>('SELECT email,auth_epoch FROM accounts WHERE id=$1 FOR UPDATE',[proof.accountId])).rows[0];if(!a){await c.query('ROLLBACK');return null;}await assertAccountNotFenced(c,proof.accountId);
     const s=await c.query('SELECT token_hash FROM account_sessions WHERE token_hash=$1 AND account_id=$2 AND idle_at>$3 AND absolute_at>$3 FOR SHARE',[proof.sessionHash,proof.accountId,proof.now()]);if(!s.rowCount){await c.query('ROLLBACK');return null;}
     await c.query('DELETE FROM account_deletion_grants WHERE expires_at<=$1',[proof.now()]);await c.query('INSERT INTO account_deletion_grants(token_hash,account_id,session_hash,auth_epoch,expires_at) VALUES($1,$2,$3,$4,$5)',[hash,proof.accountId,proof.sessionHash,a.auth_epoch,expiresAt]);await c.query('COMMIT');return a.email;

@@ -62,6 +62,11 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
       DELETION_JOURNAL_PATH: /var/lib/wobble-deletions/journal.jsonl
+      # Optional Postgres-Pool-Grenzen (leer = Standard, siehe docs/deploy.md).
+      PG_POOL_MAX: ${PG_POOL_MAX:-}
+      PG_CONNECT_TIMEOUT_MS: ${PG_CONNECT_TIMEOUT_MS:-}
+      PG_STATEMENT_TIMEOUT_MS: ${PG_STATEMENT_TIMEOUT_MS:-}
+      PG_LOCK_TIMEOUT_MS: ${PG_LOCK_TIMEOUT_MS:-}
     volumes:
       # Never restore this volume from a database backup. Preserve the latest journal.
       - deletions:/var/lib/wobble-deletions

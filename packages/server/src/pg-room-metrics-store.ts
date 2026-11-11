@@ -1,7 +1,10 @@
 import type pg from 'pg';
 import { roomMetricsHistory, utcDayStart, metricsRetentionCutoff, type RoomMetricsStore, type RoomMetricRun, type RoomMetricGap } from './room-metrics-store';
 const LOCK=710_224;
+/** The retention DELETEs run at most this often; the 30-day window does not need a sweep on every write. */
+export const METRICS_PRUNE_EVERY_MS=60*60*1000;
 export function pgRoomMetricsStore(pool:pg.Pool):RoomMetricsStore {
+ let prunedAt=-Infinity;
  return {
   async persist(batch){
    const c=await pool.connect();
@@ -19,10 +22,14 @@ export function pgRoomMetricsStore(pool:pg.Pool):RoomMetricsStore {
      SELECT * FROM unnest($1::text[],$2::bigint[],$3::text[]) ON CONFLICT(id) DO NOTHING`,[batch.events.map(e=>e.id),batch.events.map(e=>e.at),batch.events.map(e=>e.kind)]);
     if(gap&&gap.to>gap.from)await c.query(`INSERT INTO room_metric_gaps(run_id,from_at,to_at) VALUES($1,$2,$3)
      ON CONFLICT(run_id) DO UPDATE SET from_at=least(room_metric_gaps.from_at,EXCLUDED.from_at),to_at=greatest(room_metric_gaps.to_at,EXCLUDED.to_at)`,[batch.runId,gap.from,gap.to]);
-    const cutoff=metricsRetentionCutoff(batch.watermark);
-    await c.query('DELETE FROM room_metric_events WHERE at<$1',[cutoff]);
-    await c.query('DELETE FROM room_metric_gaps WHERE to_at<=$1',[cutoff]);
+    const prune=batch.watermark-prunedAt>=METRICS_PRUNE_EVERY_MS;
+    if(prune){
+     const cutoff=metricsRetentionCutoff(batch.watermark);
+     await c.query('DELETE FROM room_metric_events WHERE at<$1',[cutoff]);
+     await c.query('DELETE FROM room_metric_gaps WHERE to_at<=$1',[cutoff]);
+    }
     await c.query('COMMIT');
+    if(prune)prunedAt=batch.watermark;
    }catch(error){await c.query('ROLLBACK').catch(()=>undefined);throw error;}finally{c.release();}
   },
   async read(now){

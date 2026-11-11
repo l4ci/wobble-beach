@@ -206,3 +206,14 @@ Why each one is there:
 - `coturn`: `turnserver` also has a file capability, so the same rule as for Caddy applies. It listens on 3478 and uses the existing `/run/coturn` tmpfs for the secret file. It logs `Cannot create pid file: /var/run/turnserver.pid`; that warning is harmless.
 
 After a change to these keys, recreate the service (`docker compose -f deploy/docker-compose.yml up -d --force-recreate <service>`) and read its logs for `Permission denied`, `Operation not permitted` and `Read-only file system`. A new writable path that the process needs is added as a `tmpfs` entry; do not turn `read_only` off.
+
+## Postgres-Pool
+
+Der Pool der API ist begrenzt; ein Verbindungsabbruch während einer Anfrage lässt nur diese Anfrage scheitern (Log `pg pool error …`), der Prozess läuft weiter. Anfragen, die in der Zeit keinen Client, keine Sperre oder keine Antwort bekommen, beantwortet die API mit `503 cloud-unavailable`. Die Werte stehen in `packages/server/src/config.ts` (`DEFAULT_POOL_CONFIG`) und lassen sich in `deploy/.env` überschreiben (positive ganze Zahlen; leer = Standard; ungültig = Startfehler):
+
+| Variable | Standard | Bedeutung |
+| --- | --- | --- |
+| `PG_POOL_MAX` | `10` | Höchstzahl der Pool-Clients |
+| `PG_CONNECT_TIMEOUT_MS` | `5000` | Wartezeit auf einen freien Client |
+| `PG_STATEMENT_TIMEOUT_MS` | `30000` | serverseitiges Limit je Statement (Migrationen ausgenommen) |
+| `PG_LOCK_TIMEOUT_MS` | `5000` | Wartezeit von Login-, Einlöse- und Löschlink-Anfragen auf die Löschjournal-Sperre |

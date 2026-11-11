@@ -82,7 +82,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
           pendingDeletions.set(proof.accountId,intent);authorized=true;
           await journal.append(intent);await hooks.beforePurge?.();await hooks.beforePurgeCommit?.();await purgeOwned(intent);
         });await hooks.afterCommit?.();}
-        catch(error){if(authorized)throw new DeletionPendingError();throw error;}
+        catch(error){if(authorized)throw new DeletionPendingError(error);throw error;}
       },
       async reconcile(journal){
         const wait=deletionAuth?.wait();if(wait)await wait;

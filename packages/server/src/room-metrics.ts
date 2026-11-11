@@ -6,7 +6,7 @@ type RoomStats = NonNullable<AdminStats['rooms']>;
 
 /** Telemetry owns no gameplay promise. A stuck write occupies one bounded queue, never a room. */
 export function createRoomMetrics(store: RoomMetricsStore, now: () => number, options: {
-  queueLimit?: number; flushEveryMs?: number; waitMs?: number;
+  queueLimit?: number; flushEveryMs?: number; waitMs?: number; /** Longest the watermark may stand still while nothing is queued (default 30 s); it also bounds the gap a crash leaves. */ idleEveryMs?: number;
 } = {}) {
   const runId = randomUUID(), startedAt = now();
   const queue: RoomMetricEvent[] = [];
@@ -42,7 +42,13 @@ export function createRoomMetrics(store: RoomMetricsStore, now: () => number, op
     try { return await Promise.race([work, new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), waitMs); })]); }
     finally { if (timer) clearTimeout(timer); }
   }
-  const timer = setInterval(() => { void flush(); }, options.flushEveryMs ?? 1000);
+  const idleMs = options.idleEveryMs ?? 30_000;
+  // The timer only checks; with nothing queued and a young watermark it writes nothing. close() and snapshot() always flush.
+  function tick(): void {
+    if (queue.length === 0 && !failed && now() - watermark < idleMs) return;
+    void flush();
+  }
+  const timer = setInterval(tick, options.flushEveryMs ?? 1000);
   timer.unref();
   void flush();
   return {
