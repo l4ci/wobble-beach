@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { clientKey, parseTrustProxy } from '../src/client-ip';
 import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
+import { ICE_REQUESTS_PER_MINUTE_PER_IP as LIMIT } from '../src/config';
 
 describe('clientKey', () => {
   it('keys a request without a socket address (injected) as unknown instead of throwing', () => {
@@ -39,7 +40,7 @@ describe('per-IP budgets behind a proxy', () => {
   it('keys on the nearest untrusted entry for a peer inside the CIDR', async () => {
     const app = await make(['10.0.0.0/8']);
     try {
-      for (let i = 0; i < 20; i++) expect((await ice(app, '10.0.0.2', 'forged-a-' + i + ', 203.0.113.9')).statusCode).toBe(200);
+      for (let i = 0; i < LIMIT; i++) expect((await ice(app, '10.0.0.2', 'forged-a-' + i + ', 203.0.113.9')).statusCode).toBe(200);
       expect((await ice(app, '10.0.0.2', 'forged-z, 203.0.113.9')).statusCode).toBe(429);
       expect((await ice(app, '10.0.0.2', '203.0.113.10')).statusCode).toBe(200);
     } finally { await app.close(); }
@@ -48,7 +49,7 @@ describe('per-IP budgets behind a proxy', () => {
   it('ignores X-Forwarded-For from a peer outside the CIDR', async () => {
     const app = await make(['10.0.0.0/8']);
     try {
-      for (let i = 0; i < 20; i++) expect((await ice(app, '192.0.2.5', `203.0.113.${i}`)).statusCode).toBe(200);
+      for (let i = 0; i < LIMIT; i++) expect((await ice(app, '192.0.2.5', `203.0.113.${i}`)).statusCode).toBe(200);
       expect((await ice(app, '192.0.2.5', '203.0.113.200')).statusCode).toBe(429);
     } finally { await app.close(); }
   });
@@ -56,7 +57,7 @@ describe('per-IP budgets behind a proxy', () => {
   it('charges a second address of the same /64 to the same budget', async () => {
     const app = await make([]);
     try {
-      for (let i = 0; i < 20; i++) expect((await ice(app, '2001:db8:1:1::1')).statusCode).toBe(200);
+      for (let i = 0; i < LIMIT; i++) expect((await ice(app, '2001:db8:1:1::1')).statusCode).toBe(200);
       expect((await ice(app, '2001:db8:1:1::2')).statusCode).toBe(429);
       expect((await ice(app, '2001:db8:1:2::1')).statusCode).toBe(200);
     } finally { await app.close(); }
