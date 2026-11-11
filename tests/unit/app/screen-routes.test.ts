@@ -55,15 +55,15 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   };
   const statsHandle = {
     show: vi.fn((_from: string, tab: string) => { visible = 'm-stats'; statsTab = tab; }),
-    setTab: vi.fn((tab: string) => { statsTab = tab; }), tab: () => statsTab, leave: vi.fn(),
+    setTab: vi.fn((tab: string) => { statsTab = tab; }), tab: () => statsTab, leave: vi.fn(), from: () => 'menu',
   };
   const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
-  const notice = vi.fn();
+  const notice = vi.fn(), focusPauseStats = vi.fn();
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
-    render: vi.fn(), replayScreen: vi.fn(), notice, accountEnabled: () => true, adminAllowed: () => false,
+    render: vi.fn(), replayScreen: vi.fn(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => true, adminAllowed: () => false,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { app, routes, notice, profile: profileHandle, stats: statsHandle, menu, visibleScreen: () => visible };
+  return { app, routes, notice, focusPauseStats, profile: profileHandle, stats: statsHandle, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 
@@ -118,6 +118,36 @@ describe('stats screen routes', () => {
     f.routes.apply(at('/profile'), 'history');
     expect(f.profile.reopen).toHaveBeenCalledWith('settings');
     expect(f.visibleScreen()).toBe('m-profile');
+  });
+});
+
+describe('stats opened from the pause list', () => {
+  it('allows the stats routes over a paused match without a leave prompt', () => {
+    const f = routeFixture();
+    f.app.session.mode = 'bot'; f.app.session.match.phase = 'paused';
+    f.setVisible('m-pause');
+    expect(f.routes.requiresLeave(at('/profile/achievements'))).toBe(false);
+  });
+  it('passes the pause origin to the stats screen', () => {
+    const f = routeFixture();
+    f.app.session.mode = 'bot'; f.app.session.match.phase = 'paused';
+    f.setVisible('m-pause');
+    f.routes.apply(at('/profile/stats'), 'history');
+    expect(f.stats.show).toHaveBeenCalledWith('pause', 'stats');
+  });
+  it('focuses the pause entry when history returns from stats to the pause route', () => {
+    const f = routeFixture();
+    f.app.session.mode = 'bot'; f.app.session.match.phase = 'paused';
+    f.setVisible('m-stats');
+    f.routes.apply(at('/match/bot/pause'), 'history');
+    expect(f.focusPauseStats).toHaveBeenCalledOnce();
+    expect(f.stats.leave).toHaveBeenCalledOnce();
+  });
+  it('still asks before leaving a live match for the stats routes from elsewhere', () => {
+    const f = routeFixture();
+    f.app.session.mode = 'bot'; f.app.session.match.phase = 'play';
+    f.setVisible('m-step1');
+    expect(f.routes.requiresLeave(at('/profile/stats'))).toBe(true);
   });
 });
 

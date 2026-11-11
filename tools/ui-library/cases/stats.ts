@@ -44,10 +44,11 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats', { purist: true }),
   },
   {
-    ...meta, id: 'stats-origin', title: 'Stats · opened from menu or profile', description: `Close returns to the opener: from the main menu the title is restored; from the profile it stays for the profile to repaint. ${NOTE}`,
-    states: ['from-menu', 'from-profile'], obligations: ['The profile screen stays open underneath; its own state is shown by profile-settings.'], expectations: [
+    ...meta, id: 'stats-origin', title: 'Stats · opened from menu, profile or pause', description: `Close returns to the opener: from the main menu or the pause list the title is restored; from the profile it stays for the profile to repaint. ${NOTE}`,
+    states: ['from-menu', 'from-profile', 'from-pause'], obligations: ['The profile screen stays open underneath; its own state is shown by profile-settings.'], expectations: [
       { state: 'from-menu', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('menu', 'stats')(); click('#st-back'); } },
       { state: 'from-profile', selector: '#m-title', text: () => t('screens.title.stats'), act: () => { reopen('profile', 'stats')(); click('#st-back'); } },
+      { state: 'from-pause', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('pause', 'ach')(); click('#st-back'); } },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats'),
   },
 ];

@@ -16,7 +16,8 @@ const HTML = `<div id="m-pause" hidden>
     <div class="plist">
       <button class="fly d1" id="p-resume" data-i18n="menu.pause.resume"></button>
       <button class="fly d2" id="p-settings" data-i18n="menu.pause.settings"></button>
-      <button class="fly d3 dim" id="p-main"></button>
+      <button class="fly d3" id="p-stats" data-i18n="menu.pause.stats"></button>
+      <button class="fly d4 dim" id="p-main"></button>
     </div>
     </div>
   </div>`;
@@ -39,8 +40,8 @@ export function overviewHtml(view: MatchOverview): string {
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface PausePorts {
-  actions: Pick<UiActions, 'online' | 'resumeGame' | 'showSettings' | 'toMainMenu'>;
-  query: Pick<SessionQuery, 'matchOverview' | 'phase'>;
+  actions: Pick<UiActions, 'online' | 'resumeGame' | 'showSettings' | 'showStats' | 'toMainMenu'>;
+  query: Pick<SessionQuery, 'features' | 'matchOverview' | 'phase'>;
   session: Pick<SessionView, 'mode' | 'pausedFrom'>;
 }
 
@@ -49,6 +50,7 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): ScreenHandle {
   applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode);
   $('p-resume').addEventListener('click', ctx.actions.resumeGame);
   $('p-settings').addEventListener('click', ctx.actions.showSettings);
+  $('p-stats').addEventListener('click', () => ctx.actions.showStats('pause', 'stats'));
   $('p-main').addEventListener('click', () => {
     // Online, giving up tells the other side (`leave`) before the link goes.
     if (ctx.session.mode === 'online') ctx.actions.online.leave();
@@ -57,6 +59,8 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): ScreenHandle {
   return {
     el, def: PAUSE_DEF,
     render() {
+      // Purist mode hides achievements and stats wherever the main menu does.
+      $('p-stats').hidden = !ctx.query.features.achievements;
       $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode);
       $('p-overview').innerHTML = overviewHtml(ctx.query.matchOverview);
     },

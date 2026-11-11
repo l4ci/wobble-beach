@@ -85,15 +85,16 @@ const pauseOverview: LibraryCase = {
 };
 const pauseActions: LibraryCase = {
   ...pauseMeta, id: 'pause-actions', title: 'Pause · resume, settings and leave labels',
-  description: `The three pause buttons. The leave button is labelled by what the player is doing: give up a running match, leave a finished one, end a bot-vs-bot watch. ${NOTE}`,
-  states: ['give-up', 'leave', 'end-game', 'resume', 'settings'], obligations: [],
-  capabilities: 'Real pause factory; clicks emit match.resume, settings.open and match.toMainMenu.',
+  description: `The four pause buttons. The leave button is labelled by what the player is doing: give up a running match, leave a finished one, end a bot-vs-bot watch. ${NOTE}`,
+  states: ['give-up', 'leave', 'end-game', 'resume', 'settings', 'stats'], obligations: [],
+  capabilities: 'Real pause factory; clicks emit match.resume, settings.open, stats.show and match.toMainMenu.',
   expectations: [
     { state: 'give-up', selector: '#p-main', text: key('menu.pause.giveUp') },
     { state: 'leave', selector: '#p-main', text: key('menu.pause.leave'), act: phaseAndMode('over', 'bot') },
     { state: 'end-game', selector: '#p-main', text: key('menu.pause.endGame'), act: phaseAndMode(null, 'bots') },
     { state: 'resume', selector: '#p-resume', role: 'button', text: key('menu.pause.resume') },
     { state: 'settings', selector: '#p-settings', role: 'button', text: key('menu.pause.settings') },
+    { state: 'stats', selector: '#p-stats', role: 'button', text: key('menu.pause.stats') },
   ],
   mount: fixture => mountPauseCase(fixture, {}),
 };

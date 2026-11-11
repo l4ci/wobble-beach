@@ -182,6 +182,7 @@ export const enMenu = {
   'menu.pause.title': 'PAUSED',
   'menu.pause.resume': 'RESUME',
   'menu.pause.settings': 'Settings',
+  'menu.pause.stats': 'Stats & achievements',
   'menu.pause.giveUp': 'Give up',
   'menu.pause.endGame': 'End game',
   'menu.pause.leave': 'Leave',

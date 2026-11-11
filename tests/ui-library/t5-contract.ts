@@ -12,7 +12,7 @@ export const FACE_KINDS = ['neutral', 'jump', 'smash', 'lost', 'cheer'] as const
 export const REQUIRED_CHROME_CASES: Readonly<Record<string, readonly string[]>> = {
   'pause-overview': ['bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'],
   'pause-online': ['online-leave'],
-  'pause-actions': ['give-up', 'leave', 'end-game', 'resume', 'settings'],
+  'pause-actions': ['give-up', 'leave', 'end-game', 'resume', 'settings', 'stats'],
   'tournament-running': ['title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start'],
   'tournament-conflict': ['input-conflict', 'start-disabled'],
   'tournament-finished': ['finished', 'podium', 'stats-box', 'again', 'to-menu'],

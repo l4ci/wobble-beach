@@ -31,7 +31,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'stats-stats': ['stats', 'tabs-visible'],
   'stats-achievements': ['achievements', 'tab-switch'],
   'stats-purist': ['no-achievements-tab', 'ach-request-falls-back'],
-  'stats-origin': ['from-menu', 'from-profile'],
+  'stats-origin': ['from-menu', 'from-profile', 'from-pause'],
   'feedback-danger-link': ['link', 'box-open', 'final-ready', 'cancelled'],
   'credits': ['default'],
   'not-found': ['default'],

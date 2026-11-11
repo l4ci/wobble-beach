@@ -1,5 +1,5 @@
   .fly{animation:fly .5s cubic-bezier(.3,1.5,.5,1) both}
-  .fly.d1{animation-delay:.08s}.fly.d2{animation-delay:.16s}.fly.d3{animation-delay:.24s}
+  .fly.d1{animation-delay:.08s}.fly.d2{animation-delay:.16s}.fly.d3{animation-delay:.24s}.fly.d4{animation-delay:.32s}
   /* Rückkehr in ein Menü: kürzer und ohne Versatz (replay(el, true)) */
   .fly-quick .fly{animation-duration:.25s;animation-delay:0s}
   /* Frequent overlays settle immediately after a short, monotonic fade. */

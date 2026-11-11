@@ -43,14 +43,14 @@ function setup(opts: { purist?: boolean; account?: boolean } = {}) {
   const ctx = { session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
     query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show },
     account: opts.account ? { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } } : undefined,
-    actions: { applyProfileToPlayer1, applyColors, showStats: (from: 'menu' | 'profile', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
+    actions: { applyProfileToPlayer1, applyColors, showStats: (from: 'menu' | 'profile' | 'pause', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render }, tournamentSetup: { render, syncProfiles } },
   } as unknown as UiContext;
   let stats: ReturnType<typeof mountStats> | undefined;
   const screen = mountProfile(node() as unknown as HTMLElement, ctx);
-  const home = vi.fn();
-  stats = mountStats(node() as unknown as HTMLElement, ctx, from => { if (from === 'profile') screen.reopen('settings'); else home(); });
-  return { screen, stats, home, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
+  const home = vi.fn(), pauseList = vi.fn();
+  stats = mountStats(node() as unknown as HTMLElement, ctx, from => { if (from === 'profile') screen.reopen('settings'); else if (from === 'pause') pauseList(); else home(); });
+  return { screen, stats, home, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
 }
 
 describe('profile navigation lifecycle', () => {
@@ -169,5 +169,20 @@ describe('stats screen close', () => {
     s.get('st-back').fire('click');
     expect(s.home).toHaveBeenCalledOnce();
     expect(s.show).not.toHaveBeenCalledWith('m-profile');
+  });
+});
+
+describe('stats screen opened from the pause list', () => {
+  it('returns to the pause list from either chip and forgets its origin', () => {
+    const s = setup();
+    s.stats.show('pause', 'stats');
+    s.stats.setTab('ach');
+    s.stats.setTab('stats');
+    expect(s.stats.from()).toBe('pause');
+    s.get('st-back').fire('click');
+    expect(s.pauseList).toHaveBeenCalledOnce();
+    expect(s.home).not.toHaveBeenCalled();
+    expect(s.stats.from()).toBe('menu');
+    expect(s.get('m-title').textContent).toBe('Wobble Beach');
   });
 });
