@@ -32,7 +32,7 @@ function run(env: Record<string, string>) {
     env: { PATH: `${dir}:/usr/bin:/bin`, FAKE_LOG: log, ...env },
     encoding: 'utf8',
   });
-  return { status: r.status, pings: readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) };
+  return { status: r.status, lines: r.stdout.trim().split('\n').filter(Boolean), stderr: r.stderr, pings: readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) };
 }
 
 const API = 'https://hc.example.invalid/api-check';
@@ -42,12 +42,12 @@ const OK_WEB = '<!doctype html><div id="wrap"><canvas id="c"></canvas></div>';
 
 describe('deploy/healthcheck-ping.sh', () => {
   it('does nothing and exits 0 when both ping URLs are empty', () => {
-    expect(run({})).toEqual({ status: 0, pings: [] });
+    expect(run({})).toMatchObject({ status: 0, pings: [], lines: [] });
   });
 
   it('pings success for both checks when both probes are healthy', () => {
     const r = run({ HEALTHCHECK_API_PING_URL: API, HEALTHCHECK_WEB_PING_URL: WEB, FAKE_API_BODY: OK_API, FAKE_WEB_BODY: OK_WEB });
-    expect(r).toEqual({ status: 0, pings: [`url = "${API}"`, `url = "${WEB}"`] });
+    expect(r).toMatchObject({ status: 0, pings: [`url = "${API}"`, `url = "${WEB}"`], lines: ['api ok', 'web ok'] });
   });
 
   it('skips a probe whose variable is empty', () => {
@@ -57,7 +57,7 @@ describe('deploy/healthcheck-ping.sh', () => {
 
   it('sends /fail for the API only when the health route is not 200', () => {
     const r = run({ HEALTHCHECK_API_PING_URL: API, HEALTHCHECK_WEB_PING_URL: WEB, FAKE_API_EXIT: '22', FAKE_WEB_BODY: OK_WEB });
-    expect(r).toEqual({ status: 0, pings: [`url = "${API}/fail"`, `url = "${WEB}"`] });
+    expect(r).toMatchObject({ status: 0, pings: [`url = "${API}/fail"`, `url = "${WEB}"`], lines: ['api FAIL', 'web ok'] });
   });
 
   it('sends /fail for the API when cloud is locked', () => {
@@ -73,5 +73,12 @@ describe('deploy/healthcheck-ping.sh', () => {
   it('exits non-zero when a ping itself fails', () => {
     const r = run({ HEALTHCHECK_API_PING_URL: API, FAKE_API_BODY: OK_API, FAKE_PING_EXIT: '7' });
     expect(r.status).toBe(1);
+    expect(r.lines).toEqual(['api ok', 'api ping-error']);
+  });
+
+  it('prints one line per probe and never a ping URL', () => {
+    const r = run({ HEALTHCHECK_API_PING_URL: API, HEALTHCHECK_WEB_PING_URL: WEB, FAKE_API_BODY: OK_API, FAKE_WEB_BODY: '<html>Bad Gateway</html>', FAKE_PING_EXIT: '7' });
+    expect(r.lines).toEqual(['api ok', 'api ping-error', 'web FAIL', 'web ping-error']);
+    expect(r.lines.join('\n') + r.stderr).not.toContain('hc.example.invalid');
   });
 });

@@ -11,11 +11,15 @@ COPY . .
 # Leer = rein lokales Spiel; /api = Cloud-Sicherung über denselben Host.
 ARG VITE_API_ORIGIN=
 ENV VITE_API_ORIGIN=$VITE_API_ORIGIN
+# BUILD_ID_FILE: vite.config.ts schreibt die Build-ID des Clients hierher (deploy/deploy.sh liest sie aus dem Image).
+ENV BUILD_ID_FILE=/app/build-id
 RUN pnpm build
 
 FROM caddy:2-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
+# Außerhalb von /srv, damit Caddy die Datei nicht ausliefert.
+COPY --from=build /app/build-id /etc/wobble-build-id
 # Nicht als root: /data und /config sind in Compose tmpfs mit dieser uid. Der Container lauscht auf 8080 (Port 80 braucht root).
 USER 65532:65532
 ARG VERSION=unknown

@@ -11,11 +11,11 @@ export interface AuthPolicy {
   loginCodeAttempts: number;
 }
 export function loadAuthPolicy(env: Readonly<Record<string, string | undefined>>): AuthPolicy {
-  const origin = env.PUBLIC_ORIGIN ?? 'https://wobble-beach.gg';
+  const origin = env.PUBLIC_ORIGIN || 'https://wobble-beach.gg';
   const parsed = new URL(origin);
   if (parsed.origin !== origin || parsed.protocol !== 'https:') throw new Error('PUBLIC_ORIGIN must be a bare HTTPS origin');
   const bounded = (name: string, fallback: number, max: number): number => {
-    const raw = env[name]; const n = raw === undefined ? fallback : Number(raw);
+    const raw = env[name]; const n = raw === undefined || raw === '' ? fallback : Number(raw);
     if (!Number.isSafeInteger(n) || n < 1 || n > max) throw new Error(`${name} must be an integer in 1..${max}`);
     return n;
   };
