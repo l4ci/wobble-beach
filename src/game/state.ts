@@ -139,6 +139,8 @@ export interface OnlineState {
   syncPending: { from: number; checkpointsFrom: number } | null;
   /** `now()` when this side settled `over`; null before. Bounds how long the ended match still answers a `sync`. */
   settledAt: number | null;
+  /** The peer said it settled `over` too: it has every checkpoint of ours, so a dropped link needs no relink. */
+  peerSettled: boolean;
 }
 
 export function createOnlineState(): OnlineState {
@@ -151,7 +153,7 @@ export function createOnlineState(): OnlineState {
     channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0,
     control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
-    syncAt: -Infinity, syncPending: null, settledAt: null,
+    syncAt: -Infinity, syncPending: null, settledAt: null, peerSettled: false,
     get canEndPause() { return this.control?.canEnd ?? false; },
     get pauseLeft() { return this.control?.left ?? PAUSE_ABANDON_MS / 1000; },
     get pauseHeld() { return this.control?.held ?? false; },

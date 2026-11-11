@@ -135,7 +135,7 @@ function resumeOnline(app: AppState): void {
 function holdsResult(o: Session['online']): boolean {
   if (o.phase !== 'ended') return false;
   if (o.control?.result || o.terminal.outcome) return true;
-  return o.endReason === 'over' && o.settledAt !== null && (o.reconnectSince !== null || o.now() - o.settledAt < OVER_GRACE_MS);
+  return o.endReason === 'over' && o.settledAt !== null && !o.peerSettled && (o.reconnectSince !== null || o.now() - o.settledAt < OVER_GRACE_MS);
 }
 
 /** An ambiguous link loss freezes attributed pause time and opens the confirmed-scoreless or conservative window. */
@@ -165,6 +165,7 @@ function linkRestored(app: AppState, channel: Channel): void {
   if (o.reconnectSince === null) return;
   o.channel.swap(channel); setLink(o, true);
   o.control?.reconnect();
+  if (o.endReason === 'over') o.channel.send({ t: 'settled', match: o.seed });
   o.channel.send({ t: 'sync', match: o.seed, next: o.runner.ticks, remoteNext: o.lockstep!.remoteNext, verified: o.runner.verifiedThrough });
 }
 
@@ -172,6 +173,10 @@ function receive(app: AppState, msg: NetMsg): void {
   const o = app.session.online;
   const deadline = reconnectDeadline(app);
   if (deadline !== null && o.now() >= deadline) checkDeadlines(app);
+  if (msg.t === 'settled') {   // also after this side settled, and before: it only says the peer needs nothing more from us
+    if (msg.match === o.seed && (isLive(o.phase) || o.phase === 'ended')) o.peerSettled = true;
+    return;
+  }
   if (!isLive(o.phase) && !(o.phase === 'ended' && ((o.control?.result && msg.t === 'pause-sync') || (o.terminal.outcome && msg.t.startsWith('afk-')) || (msg.t === 'sync' && holdsResult(o))))) return;
   if (msg.t === 'afk-state') {
     // The host measures, the guest adopts; a message of another match is no news.
@@ -388,7 +393,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.side = side;
   o.rules = { ...result.rules, mode: 'online', custom: { ...result.rules.custom } };
   o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
-  o.phase = 'playing'; o.endReason = null; o.message = ''; o.settleAt = null; o.settledAt = null; o.held = [];
+  o.phase = 'playing'; o.endReason = null; o.message = ''; o.settleAt = null; o.settledAt = null; o.peerSettled = false; o.held = [];
   o.rng = seededRng(result.seed);
   o.checkpoints.clear();
   o.now = now;
@@ -480,7 +485,7 @@ function leaveOnline(app: AppState): void {
   const s = app.session, o = s.online;
   if (isLive(o.phase)) o.channel?.send({ t: 'leave', match: o.seed });   // giving up: the other side ends, without statistics
   o.runner?.dispose(); o.stopControl?.();
-  o.runner = null; o.rng = null; o.tickDeps = null; o.settleAt = null; o.settledAt = null; o.held = [];
+  o.runner = null; o.rng = null; o.tickDeps = null; o.settleAt = null; o.settledAt = null; o.peerSettled = false; o.held = [];
   o.channel = null; o.lockstep = null; o.stopControl = null;
   clearPause(o);
   o.phase = 'idle'; o.control = null; setLink(o, false);
@@ -522,6 +527,7 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
   if (o.phase === 'playing' && o.settleAt !== null && o.runner.verifiedThrough >= o.settleAt) {
     o.terminal.settle('over'); o.afkRun = null;
     o.phase = 'ended'; o.endReason = 'over'; o.settledAt = o.now();
+    o.channel?.send({ t: 'settled', match: o.seed });
     const held = o.held; o.held = [];
     handleSimEvents(held, deps.sinks);
   }
