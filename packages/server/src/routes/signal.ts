@@ -100,6 +100,9 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
         case 'signal':
           if (!rooms.relay(member, msg.data)) fail('bad-request');
           break;
+        case 'match':
+          rooms.setMatch(member, msg.running);
+          break;
         case 'leave':
           rooms.leave(member);
           break;

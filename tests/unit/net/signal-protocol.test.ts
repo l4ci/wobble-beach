@@ -28,3 +28,11 @@ describe('parseClientMsg join seat', () => {
     expect(parseClientMsg(`{"t":"join","code":"ABCD","seat":"${'x'.repeat(65)}"}`)).toEqual({ t: 'join', code: 'ABCD' });
   });
 });
+
+describe('parseClientMsg match', () => {
+  it('takes a boolean running and nothing else', () => {
+    expect(parseClientMsg('{"t":"match","running":true}')).toEqual({ t: 'match', running: true });
+    expect(parseClientMsg('{"t":"match","running":"yes"}')).toBeNull();
+    expect(parseClientMsg('{"t":"match"}')).toBeNull();
+  });
+});

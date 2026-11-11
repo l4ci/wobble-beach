@@ -299,6 +299,33 @@ describe('rooms: seats', () => {
     expect(rooms.join(code, member())).toEqual({ role: 'guest', seat: expect.any(String) });
   });
 
+  it('holds a lost seat only while the host says a match runs: lobby frees it, match holds it, the end frees it', () => {
+    const { rooms } = seats();
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host));
+    rooms.setMatch(host, false);
+    const first = seatOf(rooms.join(code, guest));
+    rooms.leave(guest, true);
+    const second = member();
+    expect(rooms.join(code, second)).toEqual({ role: 'guest', seat: expect.any(String) });   // lobby: anyone takes it at once
+    rooms.setMatch(host, true);
+    rooms.leave(second, true);
+    expect(rooms.join(code, member())).toEqual({ error: 'full' });   // match: held
+    expect(rooms.join(code, member(), first)).toEqual({ error: 'full' });   // a token of an earlier seat does not fit
+    rooms.setMatch(host, false);   // the match ended
+    expect(rooms.join(code, member())).toEqual({ role: 'guest', seat: expect.any(String) });
+  });
+
+  it('only the host sets the match state; a room never told holds always', () => {
+    const { rooms } = seats();
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host));
+    rooms.join(code, guest);
+    rooms.setMatch(guest, false);
+    rooms.leave(guest, true);
+    expect(rooms.join(code, member())).toEqual({ error: 'full' });
+  });
+
   it('ignores a seat token for a seat that is not reserved: a first join works as before', () => {
     const { rooms } = seats();
     const code = codeOf(rooms.create(member()));

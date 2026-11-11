@@ -107,6 +107,8 @@ class Net {
   pair: Record<Side, NetChannel> | null = null;
   rooms = createRooms({ now: () => Date.now(), idleMs: 5 * 60_000 });
   sockets: NetSocket[] = [];
+  /** The `running` of every `match` message the host sent, in order. */
+  matchSent: boolean[] = [];
   connectSignaling(side: Side): Signaling {
     const messageCbs = new Set<(m: ServerMsg) => void>();
     const closeCbs = new Set<() => void>();
@@ -143,6 +145,7 @@ class Net {
     switch (msg.t) {
       case 'create': { const r = this.rooms.create(s.member); if ('error' in r) fail(r.error); else s.member.send({ t: 'room', code: r.code, seat: r.seat }); break; }
       case 'join': { const r = this.rooms.join(msg.code, s.member, msg.seat); if ('error' in r) fail(r.error); else s.member.send({ t: 'joined', code: msg.code, role: r.role, seat: r.seat }); break; }
+      case 'match': this.rooms.setMatch(s.member, msg.running); if (s.side === 'host') this.matchSent.push(msg.running); break;
       case 'signal': if (!this.rooms.relay(s.member, msg.data)) fail('bad-request'); break;
       case 'leave': this.rooms.leave(s.member); break;
     }
@@ -208,6 +211,26 @@ async function match() {
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe('the host tells the server when the match runs (issue 919)', () => {
+  it('says lobby when the room opens and running when the match begins', async () => {
+    const { net } = await match();
+    expect(net.matchSent).toEqual([false, true]);
+  });
+  it('re-states running when it rejoins on a new socket during the match', async () => {
+    const { net, advance, phases } = await match();
+    net.killSocket('host');
+    net.cut('host'); net.cut('guest');
+    await advance(3000);
+    expect(phases()).toEqual(['playing', 'playing']);
+    expect(net.matchSent).toEqual([false, true, true]);
+  });
+  it('says the match stopped when it ends', async () => {
+    const { net, windowLapses } = await match();
+    await windowLapses();
+    expect(net.matchSent).toEqual([false, true, false]);
+  });
+});
 
 describe('reconnect inside the window, both sockets alive', () => {
   it('the guest notices first, the host 2 s later', async () => {

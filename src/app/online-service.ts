@@ -91,6 +91,8 @@ export interface OnlineDeps {
 /** Pause between two tries to find the other side again inside the match deadline. */
 const RELINK_RETRY_MS = 500;
 /** After `full` (the old socket may still hold the seat) the pause doubles up to this, so one stuck seat does not use up the join and ICE budgets. */
+/** How often the host checks whether the match flag it told the server is still true. */
+const MATCH_FLAG_POLL_MS = 1000;
 const RELINK_FULL_MAX_MS = 4000;
 /** A `leave` sent just before the link closes needs this long to get out; closing at once may drop it. */
 const LEAVE_GRACE_MS = 300;
@@ -119,10 +121,34 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const { app } = d, S = app.session, match = onlineMatch(app), o = S.online, c = o.conn;
   let recordedRunner: typeof o.runner = null;
   let link: PeerLink | null = null;
+  /** What the host last told the server on this socket (`match` message); undefined until it did. A new socket starts over. */
+  let announced: boolean | undefined;
+  /** The host says whether a match runs; the server holds a lost seat only while it does. Sent once per change and per socket. */
+  function announceMatch(): void {
+    const sig = signal.current();
+    if (c.role !== 'host' || signal.state !== 'member' || !sig) return;
+    const running = isLive(o.phase);
+    if (announced === running) return;
+    announced = running;
+    sig.send({ t: 'match', running });
+  }
   /** The link is open; false from its close until a reconnect found a new one. */
   let linkAlive = false;
   let hs: HandshakeHost | HandshakeGuest | null = null;
   const signal = createSignalSession();
+  /** A match ends in several places (result, forfeit, AFK, lost link): while a signaling socket is open, look at the phase once a second instead of hooking each one. */
+  let flagTimer: ReturnType<typeof setInterval> | undefined;
+  /** A new socket: nothing was announced on it yet, and the match flag is watched while it is open. */
+  const openSignal = () => {
+    const s = signal.open(() => d.net.connectSignaling(d.signalUrl));
+    announced = undefined;
+    flagTimer ??= setInterval(announceMatch, MATCH_FLAG_POLL_MS);
+    return s;
+  };
+  const closeSignal = (): void => {
+    signal.close();
+    if (flagTimer !== undefined) { clearInterval(flagTimer); flagTimer = undefined; }
+  };
   let relinking = false;
   /** The DTLS fingerprint of the peer the match began with: a reconnect is accepted only from it, never from whoever took the freed seat. */
   let pinned: string | null = null;
@@ -157,7 +183,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** Releases this attempt's resources; its caller owns generation fencing, timers and presentation state. */
   function disposeAttemptResources(): void {
     hs?.close(); hs = null;
-    signal.close();
+    closeSignal();
     link?.close(); link = null; linkAlive = false; match.setLink(false);
     inbox?.dispose(); inbox = null;
   }
@@ -256,8 +282,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const remaining = timeoutMs - (d.now() - started);
       if (g !== gen || remaining <= 0) throw new ConnectError('timeout');
       if (signal.state === 'dead') {
-        signal.close();
-        signal.open(() => d.net.connectSignaling(d.signalUrl));
+        closeSignal();
+        openSignal();
       }
       // This attempt owns this socket: a late settle must never touch a later session.
       const mine = signal.current()!;
@@ -299,6 +325,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           adopt(g, l);
           match.linkRestored(l.channel);
           d.changed();
+          announceMatch();   // a new socket: re-state whether the match runs
           return;
         } catch (e) {
           if (g !== gen) return;
@@ -321,15 +348,16 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     pinned = l.remoteFingerprint;
     match.start({ result, side, channel: l.channel, build: d.build(), now: d.now });
+    announceMatch();   // running: the server holds a lost seat from now on
     d.openMatch();
   }
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: number): Promise<PeerLink> {
     attempt = { gen: g, started: d.now(), role, stage: 'transport', finished: false };
     return withIce(g, (iceServers, iceServerSource, certificate) => {
-      const signaling = signal.open(() => d.net.connectSignaling(d.signalUrl));
+      const signaling = openSignal();
       return d.net.connectPeer({
         role, code, signaling, iceServers, iceServerSource, certificate, timeoutMs, keepSignaling: true,
-        onRoom: room => { if (g === gen) { match.conn.roomCode(room); d.changed(); } },
+        onRoom: room => { if (g === gen) { match.conn.roomCode(room); d.changed(); announceMatch(); } },
         card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
       });
     });
@@ -412,7 +440,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     match.conn.searching();
     d.changed();
     withIce(g, (iceServers, iceServerSource, certificate) => {
-      const signaling = signal.open(() => d.net.connectSignaling(d.signalUrl));
+      const signaling = openSignal();
       return d.net.connectPeer({
         role: 'quick', signaling, iceServers, iceServerSource, certificate, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
         quick: {
@@ -420,6 +448,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           onSeat: (role, code) => {
             if (g !== gen) return;
             match.conn.seated(role, code);
+            announceMatch();
             d.changed();
           },
         },
