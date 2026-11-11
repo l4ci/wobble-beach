@@ -5,6 +5,7 @@ import { colorItemId, exclusiveHead, normInventory, ownedFromSkin, validSkinRef 
 import { newProfileStats } from '../profile/model';
 import { defaultSkinRef } from '../config/skin';
 import { normStats } from './stats-codec';
+import { isFutureProfileVersion } from './profile-upgrades';
 import type { Device, Profile, ProfileStats, SkinRef } from '../config/types';
 
 export { newProfileStats };
@@ -31,7 +32,7 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
   if (!o || !o.name) return null;
   // Unversioned and version-1 profiles are upgrade sources. Future formats must remain unreadable.
   const version = o.ballEquipmentVersion;
-  if (version !== undefined && version !== 1 && version !== BALL_EQUIPMENT_VERSION) return null;
+  if (isFutureProfileVersion(version)) return null;
   const stored = normSkin(o.skin);
   // Fehlt `inventory` (altes Profil), gilt das ausgerüstete Set als besessen, auch die Kopfform unter Haar; freie Items sind immer dabei
   const owned: string[] = Array.isArray(o.inventory) ? o.inventory.filter((x: unknown): x is string => typeof x === 'string') : ownedFromSkin(stored);
@@ -103,6 +104,6 @@ export function unsupportedProfileSchema(raw: string | null): boolean {
     const parsed: unknown = JSON.parse(raw ?? 'null');
     const list = Array.isArray(parsed) ? parsed : [parsed];
     return list.some(p => p !== null && typeof p === 'object' && 'ballEquipmentVersion' in p
-      && p.ballEquipmentVersion !== 1 && p.ballEquipmentVersion !== BALL_EQUIPMENT_VERSION);
+      && isFutureProfileVersion(p.ballEquipmentVersion));
   } catch { return false; }
 }
