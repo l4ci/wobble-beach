@@ -1,6 +1,7 @@
 # CI for pull requests and main. Needs no secrets, so it also runs for pull
 # requests from forks. Deploys are manual (deploy/deploy.sh on the host).
-# Not run here: Playwright (pnpm test:visual, pnpm test:engines). See docs/deploy.md.
+# Pull requests run `check` only. After each push to main the `gate` job runs the whole
+# merge gate (pnpm gate: Playwright visual, engines, UI library, accounts, assets). See docs/deploy.md.
 name: CI
 
 on:
@@ -29,6 +30,50 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # typecheck, generated docs, unit tests, build, server typecheck and tests
       - run: pnpm check
+
+  # Full merge gate after each merge to main (maintainer decision 2026-11-11, #787, #789).
+  # The workflow concurrency group above cancels an older run when a newer push arrives.
+  gate:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
+      # Cache hit: browsers are on disk, only the system libraries are missing.
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium webkit
+      # The gate's check step runs pnpm check:int, which starts Postgres in docker
+      # (preinstalled on the runner). No service container is needed.
+      - run: pnpm gate
+      - name: Upload gate logs and Playwright output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-failure
+          path: |
+            tests/visual/__out__/gate
+            test-results
+            playwright-report
+            tests/visual/__out__/ui-library/results
+          if-no-files-found: ignore
+          retention-days: 14
 
   audit:
     runs-on: ubuntu-24.04

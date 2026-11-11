@@ -112,11 +112,12 @@ Eine Abweichung ist kein Fehler des Repositorys, solange der Maintainer sie nich
 `.github/workflows/ci.yml` läuft bei jedem Pull Request und bei Pushes auf `main`, ohne Secrets (läuft deshalb auch für Forks, Berechtigung nur `contents: read`):
 
 - `check`: `pnpm check` (Typecheck, `gen:docs --check`, `gen:not-found --check`, Unit-Tests, Build, Server-Typecheck und -Tests).
+- `gate` (nur bei Pushes auf `main`): `pnpm gate`, das ganze Gate mit Playwright (chromium und webkit, Browser-Download gecacht) und Postgres in Docker über `check:int`. Bei Fehlern lädt der Job `tests/visual/__out__/gate`, `test-results` und `playwright-report` als Artefakt hoch. Ein neuerer Push bricht einen laufenden Lauf ab; Zeitlimit 60 Minuten.
 - `audit`: `pnpm audit --audit-level=high`.
 - `images`: `docker compose build api web` mit Platzhalter-`POSTGRES_PASSWORD` (nur für den Build nötig).
 - `scripts`: `bash -n` und `shellcheck` für `deploy/deploy.sh`.
 
-Nicht in CI: `pnpm test:visual` und `pnpm test:engines` (Playwright mit chromium und webkit, 86 Pixel-Szenarien, rund 20 Minuten) sowie die Integrationstests des Servers, die eine Postgres-Datenbank brauchen. Sie bleiben im lokalen Gate. Ein späterer Job kann sie ergänzen, sobald der Maintainer die CI-Minuten dafür freigibt.
+Pull Requests laufen nur mit `check`. Das ganze Gate läuft nach dem Merge nach `main` in CI und weiterhin lokal vor dem Merge (`pnpm gate`).
 
 ## Content-Security-Policy and security headers
 
