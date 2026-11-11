@@ -65,6 +65,11 @@ export function recordAfkSide(st: ProfileStats, side: 0 | 1, r: AfkRecord): void
   recordForfeitSide(st, side, r.winner);
   // The declared outcome moves the win streak like a finished online game (ruling on #282).
   if (r.winner === side) { st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else st.streak = 0;
+  addObservedCounters(st, side, r);
+}
+
+/** The counters a match shows while it runs: points, touches, smashes, faults, rally, time. No game, outcome or reward. */
+export function addObservedCounters(st: ProfileStats, side: 0 | 1, r: Pick<AfkRecord, 'points' | 'stats' | 'playSeconds'>): void {
   const other = 1 - side;
   st.points += r.points[side]; st.pointsAgainst += r.points[other];
   st.touches += r.stats.touches[side]; st.smashes += r.stats.smashes[side]; st.faults += r.stats.faults[side];

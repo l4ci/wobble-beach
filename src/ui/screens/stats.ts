@@ -47,6 +47,8 @@ export interface StatsPorts {
   session: Pick<SessionView, 'profile' | 'stats'>;
   /** Achievements reached this page session; absent means the fixed order. */
   recentUnlocks?: Pick<RecentUnlocks, 'ids'>;
+  /** Stored stats plus the running game; read only when opened from the pause list. */
+  statsPreview?: UiContext['statsPreview'];
 }
 
 /** Statistik und Erfolge des aktiven Profils als eigene Ansicht: gelber Titel statt Kopfzeile, Rückkehr zum Öffner. */
@@ -69,7 +71,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   function render(): void {
     const profile = s.profile;
     if (!profile) return;
-    const st = s.stats[profile.id];
+    const st = (statsFrom === 'pause' ? ctx.statsPreview?.running(profile.id) : null) ?? s.stats[profile.id];
     const q = st.games ? Math.round(100 * st.wins / st.games) : 0;
     const cell = (v: string | number, k: TextKey) => `<div class="stat"><b>${esc(v)}</b><span>${t(k)}</span></div>`;
     $('pf-stats').innerHTML = cell(st.games, 'screens.stat.games') + cell(st.wins, 'screens.stat.wins') + cell(st.losses, 'screens.stat.losses') + cell(q + ' %', 'screens.stat.winRate') +

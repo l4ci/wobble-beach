@@ -13,6 +13,7 @@ import { achTiers, unlocksBetween, type AchievementUnlock } from '../profile/ach
 import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, hasAfkReceipt, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { settleGame } from '../profile/settle';
+import { previewRunningGame } from '../profile/preview';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
 import { afkAward, applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
@@ -344,6 +345,20 @@ export function recordBotWatchTime(): void {
   if (seconds <= 0) return;
   mutateStats(S.profile, false, st => { st.botWatchSeconds += seconds; });
   S.botWatchRecordedSeconds = match.playSeconds;
+}
+
+/**
+ * The profile's stored stats plus the running game, for the stats screen over a paused match; never stored, never synced,
+ * no toast. Null (stored stats apply) unless an unfinished, not yet settled match of this profile is paused.
+ */
+export function runningStats(profileId: string): ProfileStats | null {
+  const unfinished = S.mode === 'online' ? S.online.phase === 'playing' : match.phase === 'paused' && S.pausedFrom !== 'over';
+  if (!unfinished || settledMatchIdentity === S.matchIdentity) return null;
+  const side = ([0, 1] as const).find(i => profileAt(i)?.id === profileId);
+  const st = S.stats[profileId];
+  if (side === undefined || !st) return null;
+  const points: [number, number] = [0, 1].map(i => match.setScores.reduce((n, sc) => n + sc[i], 0) + match.score[i]) as [number, number];
+  return previewRunningGame(st, side, { points, stats: match.stats, playSeconds: match.playSeconds });
 }
 
 export function recordProfileGame(winIdx: number, ms: MatchStats): void {
