@@ -33,6 +33,12 @@ export const isLoaded = (l: Lang): boolean => loaded[l] !== undefined;
 
 export const isLang = (v: unknown): v is Lang => typeof v === 'string' && Object.prototype.hasOwnProperty.call(LOADERS, v);
 
+/** Recognize actual language entry directories (`/de/`, `/en/`), including subpath deployments. */
+export function languageFromPath(path: string): Lang | null {
+  const match = /\/(de|en)\/(?:index\.html)?$/.exec(path);
+  return match ? match[1] as Lang : null;
+}
+
 /** BCP-47-Tag (`navigator.language`) → unterstützte Sprache; alles andere → Englisch. */
 export function detectLang(tag: string | null | undefined): Lang {
   const base = (tag ?? '').toLowerCase().split('-')[0];

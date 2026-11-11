@@ -1,4 +1,4 @@
-import { detectLang, getLang, isLoaded, loadLang, onLangChange, setLang } from '../i18n';
+import { detectLang, getLang, isLoaded, languageFromPath, loadLang, onLangChange, setLang } from '../i18n';
 import type { Lang } from '../i18n';
 import { LANGUAGE_ALTERNATES, languageMetadata, languageUrl } from '../config/language-meta';
 import { applyI18n } from '../ui/i18n-dom';
@@ -6,11 +6,7 @@ import { applyI18n } from '../ui/i18n-dom';
 /** URL language applies for this visit; only selector changes persist a preference. */
 export const resolveLang = (saved: Lang | null, browser: string | null | undefined, urlLang: Lang | null = null): Lang => urlLang ?? saved ?? detectLang(browser);
 
-/** Recognize actual language entry directories, including subpath deployments. */
-export function languageFromPath(path: string): Lang | null {
-  const match = /\/(de|en)\/(?:index\.html)?$/.exec(path);
-  return match ? match[1] as Lang : null;
-}
+export { languageFromPath };
 
 /** Only the public root and existing language directories can change entry paths. */
 export function languagePath(path: string, lang: Lang): string {

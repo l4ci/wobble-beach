@@ -9,6 +9,8 @@ const shown: FakeEl[] = [];
 
 beforeEach(() => {
   shown.length = 0;
+  vi.stubGlobal('location', { pathname: '/' });
+  vi.stubGlobal('navigator', { language: 'de-DE' });
   vi.stubGlobal('document', {
     createElement: () => { const el: FakeEl = { id: '', textContent: '', style: {}, setAttribute(k, v) { if (k === 'role') this.role = v; } }; return el; },
     getElementById: () => null,
