@@ -46,7 +46,9 @@ docker compose -f deploy/docker-compose.yml exec api pnpm account:role <Konto-UU
 # Rücknahme: derselbe Befehl mit player; Rollenänderungen widerrufen alle Sitzungen.
 ```
 
-Reproduzierbare isolierte Prüfung (Port aus dem Workerblock verwenden):
+Ein Befehl für die PostgreSQL-Integrationstests: `pnpm check:int` startet einen Wegwerf-`postgres:16-alpine`-Container auf einem freien Loopback-Port, setzt `DATABASE_URL` und `RESTORE_PG_CONTAINER`, führt `pnpm -F @wobble/server test:int` aus und entfernt den Container danach. Er ist Teil von `pnpm check` und damit des Gates. Ohne Docker bricht er mit einer klaren Meldung ab, er überspringt nichts. `WB_INT_REQUIRE_RESTORE=1` (vom Skript gesetzt) lässt die `pg_dump`-Restore-Tests fehlschlagen, wenn `RESTORE_PG_CONTAINER` fehlt.
+
+Manuell, mit eigenem Container (Port aus dem Workerblock verwenden):
 
 ```sh
 docker run --rm -d --name wobble-accounts-pg-w2 \

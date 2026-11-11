@@ -125,6 +125,8 @@ describe('223 PostgreSQL deletion and replicas',()=>{
  });
 });
 
+// pnpm check:int sets WB_INT_REQUIRE_RESTORE: the restore tests then fail loudly instead of skipping.
+if(process.env.WB_INT_REQUIRE_RESTORE&&!process.env.RESTORE_PG_CONTAINER)throw new Error('WB_INT_REQUIRE_RESTORE is set but RESTORE_PG_CONTAINER is missing');
 describe('223 real PostgreSQL snapshot restore with external journal',()=>{
  it.runIf(!!process.env.RESTORE_PG_CONTAINER)('revokes both preconfirmation links after actual SQL restore without retaining the deleted email',async()=>{
   await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');
