@@ -16,6 +16,15 @@ export interface SlotOpts<C extends string> {
   renderDevices?: (el: HTMLElement) => void;
 }
 
+/** The random-name button: the emoji is decoration, the name comes from the translated label (#883). */
+function diceChip(onRnd: () => void): HTMLButtonElement {
+  const label = t('screens.common.randomName');
+  const b = mkChip('', onRnd, label);
+  const dice = document.createElement('span'); dice.setAttribute('aria-hidden', 'true'); dice.textContent = '🎲';
+  b.append(dice); b.setAttribute('aria-label', label);
+  return b;
+}
+
 // Spieler-Slot (Lokal Coop & Turnier): Profil ODER Name + Farbe, darunter das Eingabegerät
 export function renderSlot<C extends string>(o: SlotOpts<C>): HTMLElement {
   const el = document.createElement('div'); el.className = 'slot';
@@ -33,7 +42,7 @@ export function renderSlot<C extends string>(o: SlotOpts<C>): HTMLElement {
     const inp = document.createElement('input'); inp.value = o.name; inp.maxLength = 18; inp.placeholder = t('screens.common.name'); inp.spellcheck = false;
     inp.addEventListener('input', () => o.onName(inp.value.trim()));
     inp.addEventListener('blur', () => { if (!inp.value.trim()) inp.value = o.name; });
-    nr.append(inp, mkChip('🎲', o.onRnd, t('screens.common.randomName')));
+    nr.append(inp, diceChip(o.onRnd));
     el.appendChild(nr);
     const sw = document.createElement('div'); sw.className = 'chips sw'; chips(sw, o.colors, o.color, o.onColor); el.appendChild(sw);
     if (o.profiles && o.profiles.length) {

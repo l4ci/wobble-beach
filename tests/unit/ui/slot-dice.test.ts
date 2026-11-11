@@ -1,0 +1,32 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderSlot, type SlotOpts } from '../../../src/ui/components/slot';
+import { t } from '../../../src/i18n';
+
+/** Element double that records attributes and children, enough for the guest slot. */
+class Fake {
+  attrs: Record<string, string> = {};
+  children: Fake[] = [];
+  className = ''; textContent = ''; title = ''; value = ''; innerHTML = ''; maxLength = 0; placeholder = ''; spellcheck = true;
+  classList = { add() {}, toggle() {} };
+  style: Record<string, string> = {};
+  setAttribute(name: string, value: string) { this.attrs[name] = value; }
+  addEventListener() {}
+  append(...c: Fake[]) { this.children.push(...c); }
+  appendChild(c: Fake) { this.children.push(c); return c; }
+  insertAdjacentHTML() {}
+  get lastChild() { return this.children[this.children.length - 1]; }
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('guest slot dice button (#883)', () => {
+  it('has the translated name and hides the emoji from assistive technology', () => {
+    vi.stubGlobal('document', { createElement: () => new Fake() });
+    const slot = renderSlot({ label: 'P1', color: 'Orange', name: 'Zed', colors: [], onRnd() {}, onDetach() {}, onName() {}, onColor() {}, onAttach() {}, onDevice() {} } as SlotOpts<string>) as unknown as Fake;
+    const row = slot.children[0], dice = row.children[1];
+    expect(dice.attrs['aria-label']).toBe(t('screens.common.randomName'));
+    expect(dice.title).toBe(t('screens.common.randomName'));
+    expect(dice.children[0].textContent).toBe('🎲');
+    expect(dice.children[0].attrs['aria-hidden']).toBe('true');
+  });
+});
