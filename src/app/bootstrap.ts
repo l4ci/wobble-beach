@@ -89,7 +89,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   });
   // Identity resolves in the background: play never waits, but guest uploads must wait so a
   // returning account or an email fragment cannot lose an existing device-cloud candidate.
-  void startAccount().then(() => { if (inputsReady?.ok !== false) return startCloud(); }).catch(() => {
+  void startAccount().then(() => (inputsReady?.ok !== false ? startCloud() : undefined)).catch(() => {
     // Unknown identity leaves cloud paused. The account screen exposes retry; local play continues.
   });
 }

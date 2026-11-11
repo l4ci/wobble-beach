@@ -135,7 +135,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   }
 }
 function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): void {
-  const { view, match } = s;
+  const { view } = s;
   // 0-6: klatscht von groß auf Zielgröße · 6-30: wabbelt aus (gedämpfte Schwingung) · 30-84: steht · 84-102: verschwindet spiegelbildlich zum Erscheinen
   const t = z.t; let sx = 1, sy = 1, alpha = 1, rot = 0;
   if (t < 6) { const p = t / 6; const k = 1.9 - 0.9 * p; sx = k; sy = k; alpha = 0.5 + 0.5 * p; }

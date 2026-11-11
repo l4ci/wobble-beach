@@ -7,7 +7,6 @@ import { CUSTOM_CHOICES as CC } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { canAssignInput, effectivePairing, inputConflict } from '../../profile/player-slots';
-import { botDifficultyName } from '../../profile/bot-label';
 import { accessibleParticipantLabel, participantLabel, showLocalIdentity, type Participant } from '../../profile/participant-label';
 import { levelFor } from '../../profile/economy';
 import { visibleFeatures } from '../../profile/features';
@@ -89,7 +88,7 @@ export interface MatchSetupPorts extends DevicePorts {
 /** Match-Setup (also the in-game "Match-Setup" from the pause menu, where rule rows are locked). */
 export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): ScreenHandle {
   const el = insertScreen(root, MATCH_SETUP_DEF.id, HTML);
-  const s = ctx.session, a = ctx.actions, hasFine = ctx.hasFine;
+  const s = ctx.session, a = ctx.actions;
   const input = (id: string) => $(id) as HTMLInputElement;
 
   const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: s.mode === '2p' });
@@ -98,7 +97,6 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     const two = ctx.query.twoHumans(), botsM = s.mode === 'bots', locked = ctx.query.menuMode === 'pause';
     const tn0 = s.mode === 'tournament' && s.tour.cur;
     if (two && !tn0) a.applyCoopProfiles();
-    const difficultyName = botDifficultyName(s.level);
     const bot0 = botsM, bot1 = s.mode === 'bot' || botsM;
     $('m-vs').classList.toggle('bot-vs', bot0 || bot1);
     const raw0 = bot0 ? ctx.query.botName(0) : '';
@@ -158,7 +156,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     if (coop) {
       const box = $('m-slots'); box.innerHTML = '';
       for (let i = 0; i < 2; i++) {
-        const p = ctx.query.profileAt(i), side = i as 0 | 1;
+        const p = ctx.query.profileAt(i);
         box.appendChild(renderSlot({
           label: t('menu.playerN', { n: i + 1 }), profile: p,
           onEdit: p === s.profile ? () => a.showProfile('step2') : null,

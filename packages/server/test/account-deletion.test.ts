@@ -44,7 +44,7 @@ describe('223 deletion revokes all cloud copies',()=>{
    expect((await f.app.inject({method:'PUT',url:'/account/replays/replay',headers:f.headers,payload:{names:['A','B']}})).statusCode).toBe(204);
    const replayCleanup=vi.spyOn(f.store.replays,'deleteAllForAccount');
    await f.store.upsert(f.device,collection(1));await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});
-   const second=await f.store.createDevice(hash('device-two'));const h2={...f.headers,authorization:'Bearer device-two'};
+   await f.store.createDevice(hash('device-two'));const h2={...f.headers,authorization:'Bearer device-two'};
    await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:h2,payload:{local:collection(3),accountRevision:1,deviceRevision:0,choice:'account'}});
    const other=await f.store.createDevice(hash('unrelated'));await f.store.upsert(other,collection(9));
    await f.request();const unused=f.links.at(-1)!.link.split('=')[1]!.split('&')[0];const extra=await f.link();const d=await f.link();

@@ -221,7 +221,7 @@ export interface AppInit {
   ballStyleCount: number;
 }
 
-export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
+export function createAppState({ rng }: AppInit): AppState {
   const rand = () => rng.next();
   const { muted: _muted, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {

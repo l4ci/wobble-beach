@@ -179,7 +179,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   for (const i of [0, 1] as const) s.ballBySide[i] = isBot(app, i) ? DEFAULT_BALL : equippedBall(deps.profileOf(i));
   for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; s.playerCountries[i] = p ? p.country : null; }
   s.lastAwards = [null, null];
-  newGameFx(app, deps);
+  newGameFx(app);
   pickSetDaytime(app, deps.rng);
   s.replayRecorder = null;
   if (recorder && deps.replay) try {
@@ -192,7 +192,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   return true;
 }
 /** Countdown zoom text; equipment is snapshotted by the match start. */
-function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
+function newGameFx(app: AppState): void {
   showZoom(app.session.hud, '3', '#ffffff');
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */

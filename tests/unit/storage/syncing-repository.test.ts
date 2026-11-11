@@ -2283,7 +2283,7 @@ describe('SyncingRepository link-join union', () => {
   });
 
   it('a local newer doc keeps its fields and gains the remote-only joins', async () => {
-    const { repo, inner, transport, env } = setup();
+    const { repo, inner, transport } = setup();
     await inner.saveProfiles([profile('p1')], 'p1');
     transport.put({ key: 'stats:p1', body: withJoins(2, ['x', 'y']), updatedAt: 500 });
     await repo.saveStats('p1', withJoins(9, ['y', 'z']));
