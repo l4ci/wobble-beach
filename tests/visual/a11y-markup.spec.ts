@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './errors';
 import { PRESETS } from './presets';
+import { contrast, parseColor } from '../support/contrast';
 
 // Accessibility markup of the production build (#831, #833, #836, #837, #839, #841). No pixels are compared.
 const BUILD = '/dist/index.html';
@@ -52,6 +53,22 @@ test('the match canvas is an image with a name and zoom is locked while it is th
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /user-scalable=no/);
   await page.evaluate(() => document.getElementById('menu')!.classList.remove('hidden'));
   await expect(page.locator('meta[name=viewport]')).not.toHaveAttribute('content', /user-scalable/);
+});
+
+test('keyboard focus ring on a card control reaches 3:1 against the card (#835) @desktop', async ({ page }) => {
+  await home(page);
+  await page.click('#settings-button');
+  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  // A key press first, so a script focus counts as keyboard focus (:focus-visible); Safari's Tab skips buttons by default.
+  await page.keyboard.press('Tab');
+  await page.evaluate(() => document.querySelector<HTMLElement>('#m-settings .chip')!.focus());
+  const ring = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement, s = getComputedStyle(el);
+    return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor, card: getComputedStyle(el.closest('.cv')!).backgroundColor };
+  });
+  expect(ring.style).toBe('solid');
+  expect(ring.width).toBeGreaterThanOrEqual(3);
+  expect(contrast(parseColor(ring.color), parseColor(ring.card))).toBeGreaterThanOrEqual(3);
 });
 
 test('onboarding: one visible h1 and a named dialog on all three views (#891) @desktop', async ({ page }) => {
