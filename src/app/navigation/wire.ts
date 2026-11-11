@@ -1,6 +1,6 @@
-import { createUrlNavigation } from '../url-navigation';
-import type { NavigationSource } from '../url-navigation';
-import { createScreenRoutes } from '../screen-routes';
+import { createUrlNavigation } from './url-navigation';
+import type { NavigationSource } from './url-navigation';
+import { createScreenRoutes } from './screen-routes';
 import { roomCodeForAddress, updateRoomAddress } from '../room-url';
 import { closeParent } from '../close-parent';
 import { bindReplayLinks } from '../replay-links';
@@ -14,7 +14,7 @@ import { $, replay } from '../../ui/dom';
 import { toast } from '../../ui/components/toast';
 import { historyBackSelector } from '../../config/screens';
 import { t } from '../../i18n';
-import type { AccountLinks, DestinationState, Handles } from './handles';
+import type { AccountLinks, DestinationState, Handles } from '../wire/handles';
 
 export function createDestinationState(initialLinks: AccountLinks): DestinationState {
   return { pendingDestination: null, offeredRoom: null, pendingAdmin: null, discardRoomOnBack: false, pendingSharedReplay: null, resumedSource: null, initialLinks };

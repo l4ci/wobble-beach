@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createUrlNavigation } from '../../../src/app/url-navigation';
+import { createUrlNavigation } from '../../../src/app/navigation/url-navigation';
 import { closeParent } from '../../../src/app/close-parent';
 import { createSetLanguage } from '../../../src/app/language';
 import { getLang, setLang } from '../../../src/i18n';

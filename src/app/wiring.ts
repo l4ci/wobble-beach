@@ -9,7 +9,7 @@ import { buildUiContext } from './wire/ui-context';
 import { mountMenuScreens, mountProfileScreens, mountMatchScreens } from './wire/screens';
 import { buildMenu } from './wire/menu';
 import { buildInput } from './wire/input';
-import { buildNavigation, bindNavigationEvents, createDestinationState } from './wire/navigation';
+import { buildNavigation, bindNavigationEvents, createDestinationState } from './navigation/wire';
 import type { Handles } from './wire/handles';
 
 /** Was der Bootstrap vom aufgebauten Spiel braucht. */

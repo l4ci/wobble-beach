@@ -1,16 +1,16 @@
-import type { Session } from '../game/state';
-import type { GameMode } from '../config/rules';
-import { isPaused } from '../game/online-match';
-import { t } from '../i18n';
-import { visibleFeatures } from '../profile/features';
-import type { ScreenRouter } from '../ui/router';
-import type { ProfileHandle } from '../ui/screens/profile';
-import type { StatsHandle } from '../ui/screens/stats';
-import type { SettingsHandle } from '../ui/screens/settings';
+import type { Session } from '../../game/state';
+import type { GameMode } from '../../config/rules';
+import { isPaused } from '../../game/online-match';
+import { t } from '../../i18n';
+import { visibleFeatures } from '../../profile/features';
+import type { ScreenRouter } from '../../ui/router';
+import type { ProfileHandle } from '../../ui/screens/profile';
+import type { StatsHandle } from '../../ui/screens/stats';
+import type { SettingsHandle } from '../../ui/screens/settings';
 import type { NavigationSource } from './url-navigation';
-import type { Menu } from './menu';
-import { screenMeta, type ScreenId } from '../config/screens';
-import { NEWS, newsIdFromPath } from '../data/news';
+import type { Menu } from '../menu';
+import { screenMeta, type ScreenId } from '../../config/screens';
+import { NEWS, newsIdFromPath } from '../../data/news';
 
 const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
 const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
