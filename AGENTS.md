@@ -30,6 +30,8 @@ Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines
 ## Modulregeln
 
 - Import-Richtung (Details im Architektur-Test `tests/unit/architecture/import-direction.test.ts`, er schlägt bei Verstoß fehl): `config data sim storage tournament profile game` importieren zur Laufzeit nichts aus `render ui audio fx input app` (Ausnahmen stehen im Test). `ui` importiert nie `game`. `render fx audio input` importieren nie `ui` oder `game`. Nur `src/main.ts` importiert `app/`.
+- Schichtenordnung (Rangtabelle im selben Test): `i18n` < `config` < `sim` < `data` < `tournament` < `profile` < `storage` < `net` < `game` < `audio` < `fx` < `render` < `input` < `ui` < `app` < `main.ts`. Eine Schicht importiert nur Schichten gleichen oder niedrigeren Rangs; Ausnahmen stehen mit Grund im Test. `net` importiert nur `net`, `sim`, `config` und `@wobble/shared`.
+- Der Client importiert den Wire-Vertrag über `@wobble/shared`, `@wobble/shared/protocol` oder `@wobble/shared/text`, nie per relativem Pfad nach `packages/`.
 - `sim/`, `storage/`, `tournament/`, `profile/`, `config/`, `data/`, `game/` sind browserfrei: kein `document`, `window`, `localStorage`. `game/loop.ts` darf `requestAnimationFrame`.
 - `Math.random`, `new Date`, `setTimeout` u. ä. sind verboten in `src/{config,data,sim,storage,tournament,profile,game}`. Ausnahmen: `sim/rng.ts` (Zufallsquelle), `storage/local-storage-repository.ts` (localStorage), `game/loop.ts` (rAF, performance). Erlaubt in `app/`, `ui/`, `audio/`, `render/`, `fx/`, `input/` (z. B. `new Date().getHours()` in `app/profile-service.ts`). Die Sim zieht Zufall nur über den injizierten `Rng`.
 - Engine-abhängige `Math`-Funktionen (`sin`, `hypot`, `pow` u. ä.) nutzt `src/sim` nur über `sim/math.ts`.
