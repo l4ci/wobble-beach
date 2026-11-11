@@ -81,6 +81,11 @@ export type NetMsg =
    * First message on a new link after a loss: `next` = the next tick this side runs, `verified` = its `verifiedThrough`,
    * The other side sends missing frames; PauseWire reconciles control state separately.
    */
+  /**
+   * This side settled `over`: it has the checkpoint of the deciding tick from the other side, and the channel is ordered, so
+   * the other side already holds this side's. A link loss after that needs no relink. An old peer drops the unknown message.
+   */
+  | { t: 'settled'; match: number }
   | { t: 'sync'; match?: number; next: number; remoteNext?: number; verified?: number; pause?: PauseReason | null };
 
 const ELAPSED_MAX = 3_600_000;
@@ -132,6 +137,7 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   pause: variant({ reason }),
   resume: variant({}),
   leave: variant({ match: opt(match), lapsed: opt(bool) }),
+  settled: variant({ match }),
   sync: variant({ match: opt(match), next: count(), remoteNext: opt(count()), verified: opt(int(-1)), pause: opt(nullable(reason)) }),
 });
 

@@ -483,3 +483,21 @@ describe('link loss around the final checkpoint (#855)', () => {
     expect(onlineMatch(host.app).holdsResult()).toBe(false);
   });
 });
+
+describe('link loss after both sides settled over (#855)', () => {
+  it('shows the disconnected exit at once: no relink, no reconnect window', () => {
+    const link = fakeLink({ seed: 5 });
+    const peers: [Peer, Peer] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    for (const p of peers) p.app.session.match.score = [9, 0];
+    play(link, peers, ps => ps.every(p => p.app.session.online.phase === 'ended'));
+    for (let i = 0; i < 20; i++) link.advance();   // the `settled` notes arrive
+    for (const p of peers) {
+      const m = onlineMatch(p.app);
+      expect(p.app.session.online.endReason).toBe('over');
+      expect(m.holdsResult()).toBe(false);
+      m.setLink(false); m.linkLost();   // what the online service does on a closed link
+      expect(p.app.session.online.reconnectSince).toBeNull();
+      expect(m.view()).toMatchObject({ phase: 'ended', endReason: 'over', connectionAlive: false });
+    }
+  });
+});
