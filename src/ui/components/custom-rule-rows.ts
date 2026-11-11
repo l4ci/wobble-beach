@@ -1,6 +1,6 @@
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type CustomRules } from '../../config/rules';
 import { DEUCE_MARGIN, TOUCHES_UNLIMITED } from '../../config/constants';
-import { t } from '../../i18n';
+import { t, textKey } from '../../i18n';
 import type { TextKey } from '../../i18n';
 
 export interface RuleRow { readonly label: string; readonly value: string }
@@ -11,7 +11,7 @@ const idx = (choices: readonly (number | boolean)[], v: number | boolean) => cho
 /** Label of the speed chip for a custom speed (the factor must be one of `CUSTOM_CHOICES.speed`). */
 export function customSpeedLabel(speed: number): string | null {
   const i = idx(CC.speed, speed);
-  return i < 0 ? null : t(`menu.setup.speed.${i}` as TextKey);
+  return i < 0 ? null : t(textKey(`menu.setup.speed.${i}`));
 }
 
 /** Custom rules that differ from `CUSTOM_DEFAULT`, worded like the match setup chips. Speed and sets are shown elsewhere. */

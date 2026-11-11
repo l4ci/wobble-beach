@@ -1,4 +1,19 @@
-export const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
+/** Looks up a mounted element by id as the requested type (`$<HTMLInputElement>('x')`); throws when the id is missing. */
+export function $<T extends HTMLElement = HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing element #${id}`);
+  return el as T;
+}
+
+/** Like `$`, for ids that may be absent (a screen that is not mounted, the shared toolbar in a bare frame): null instead of a throw. */
+export function $opt<T extends HTMLElement = HTMLElement>(id: string): T | null {
+  return document.getElementById(id) as T | null;
+}
+
+/** The nearest element matching `selector` from an event's target upwards, or null; a target without `closest` (a document, a text node) gives null. */
+export function closestTarget<T extends HTMLElement = HTMLElement>(e: Event, selector: string): T | null {
+  return (e.target as Element | null)?.closest?.<T>(selector) ?? null;
+}
 export { escapeHtml as esc } from '@wobble/shared/text';
 export function replay(el: HTMLElement, returning = false): void {
   el.classList.toggle('fly-quick', returning);

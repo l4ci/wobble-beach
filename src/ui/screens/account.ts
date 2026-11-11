@@ -1,7 +1,7 @@
 import type { AccountSaveCandidateSummary, AccountSaveView, AccountUi, AccountView } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
-import { $, esc } from '../dom';
-import { t } from '../../i18n';
+import { $, closestTarget, esc } from '../dom';
+import { t, textKey } from '../../i18n';
 import { parseDocKey } from '../../storage/doc-keys';
 import type { TextKey } from '../../i18n';
 import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
@@ -58,7 +58,7 @@ export interface KontoModel {
 }
 
 const st = (tone: Tone, key: string, extra: Pick<KontoStatus, 'action' | 'link'> = {}): KontoStatus =>
-  ({ tone, text: key as TextKey, hint: `${key}.hint` as TextKey, ...extra });
+  ({ tone, text: textKey(key), hint: textKey(`${key}.hint`), ...extra });
 const ACCOUNT_STATUS: Record<Exclude<AccountView['status'], 'idle'>, KontoStatus> = {
   'signed-out': { tone: 'neutral', text: 'account.status.signed-out' },
   sent: st('info', 'account.status.sent'),
@@ -232,8 +232,8 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     if (del.open) { if ($('account-del-box').hidden) openConfirm('account-del'); }
     else if (!$('account-del-box').hidden) resetConfirmIdle('account-del');
     else $('account-del').hidden = false;
-    ($('account-del-go') as HTMLButtonElement).disabled = account.view.busy || (del.stage === 'final' && !account.view.session);
-    ($('account-del') as HTMLButtonElement).disabled = account.view.busy;
+    $<HTMLButtonElement>('account-del-go').disabled = account.view.busy || (del.stage === 'final' && !account.view.session);
+    $<HTMLButtonElement>('account-del').disabled = account.view.busy;
 
     const state = saves?.view;
     setHtml($('account-candidates'), model.showCandidates && state
@@ -241,12 +241,12 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     setHtml($('account-snapshots'), kontoSub === 'backups' && state
       ? state.snapshots.map(snapshot => `<div class="sect" data-snapshot-id="${esc(snapshot.id)}"><p><b>${esc(snapshotTitle(snapshot))}</b></p><p>${esc(collectionSummary(snapshot))}</p><button class="btn" data-restore-id="${esc(snapshot.id)}" ${state.busy ? 'disabled' : ''}>${esc(t('account.save.restore'))}</button></div>`).join('') : '');
     for (const id of ['account-email', 'account-send', 'account-logout']) {
-      ($(id) as HTMLButtonElement | HTMLInputElement).disabled = account.view.busy || !account.view.enabled;
+      $<HTMLButtonElement | HTMLInputElement>(id).disabled = account.view.busy || !account.view.enabled;
     }
   }
   $('account-form').addEventListener('submit', event => {
     event.preventDefault();
-    const input = $('account-email') as HTMLInputElement;
+    const input = $<HTMLInputElement>('account-email');
     if (input.checkValidity()) { void ctx.account?.actions.requestLink(input.value); input.value = ''; }
   });
   $('account-logout').addEventListener('click', () => { void ctx.account?.actions.logout(); });
@@ -260,7 +260,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     onCancel: () => { ctx.account?.actions.dismissDeletion?.(); } });
   // The status line and the lists are rebuilt on render, so their buttons are handled by delegation.
   pane.addEventListener('click', event => {
-    const el = (event.target as Element | null)?.closest?.<HTMLElement>('[data-action],[data-link],[data-source],[data-restore-id],[data-back]');
+    const el = closestTarget(event, '[data-action],[data-link],[data-source],[data-restore-id],[data-back]');
     const account = ctx.account;
     if (!el || !account) return;
     const { action, link, source, restoreId, localId } = el.dataset;

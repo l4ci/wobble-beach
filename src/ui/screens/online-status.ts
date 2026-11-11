@@ -168,7 +168,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): Sc
   /** The room link in the read-only box (hidden when null). */
   function showUrl(url: string | null): void {
     $('os-url').hidden = !url;
-    ($('os-url-box') as HTMLInputElement).value = url ?? '';
+    $<HTMLInputElement>('os-url-box').value = url ?? '';
   }
   async function copy(url: string): Promise<boolean> {
     if (!navigator.clipboard?.writeText) return false;
@@ -184,7 +184,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): Sc
     if (!await copy(url)) showUrl(url);
   }
   $('os-share').addEventListener('click', () => { void share(); });
-  const box = $('os-url-box') as HTMLInputElement;
+  const box = $<HTMLInputElement>('os-url-box');
   box.addEventListener('focus', () => box.select());
   box.addEventListener('click', () => box.select());
   $('os-copy').addEventListener('click', () => {

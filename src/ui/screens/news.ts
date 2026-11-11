@@ -54,11 +54,11 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
     const text = entry[getLang()];
     const { prev, next } = neighbours(NEWS, entry.id);
     $('m-news-headline').textContent = text.headline;
-    const time = $('m-news-date') as HTMLTimeElement;
+    const time = $<HTMLTimeElement>('m-news-date');
     time.dateTime = entry.date; time.textContent = newsDate(entry.date, getLang());
     $('m-news-body').innerHTML = renderMarkdown(text.body);   // renderMarkdown escapes the source; see ui/markdown
-    ($('m-news-prev') as HTMLButtonElement).hidden = !prev;
-    ($('m-news-next') as HTMLButtonElement).hidden = !next;
+    $<HTMLButtonElement>('m-news-prev').hidden = !prev;
+    $<HTMLButtonElement>('m-news-next').hidden = !next;
     $('m-news-pos').textContent = t('menu.news.position', { n: NEWS.length - newestFirst(NEWS).findIndex(e => e.id === entry.id), total: NEWS.length });
     $('m-news-article').setAttribute('aria-label', t('menu.news.article'));
     if (!el.hidden) $('m-title').textContent = '';

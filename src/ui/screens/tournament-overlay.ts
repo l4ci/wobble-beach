@@ -78,7 +78,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
     const out = tour.players.map((_p, i) => i).filter(i => isEliminated(tour, i));
     const played = tour.players.reduce((x, p) => x + p.stats.games, 0) / 2;
     $('t-podium').innerHTML = ''; $('t-statsbox').innerHTML = '';
-    const go = $('t-go') as HTMLButtonElement, abort = $('t-abort') as HTMLButtonElement;
+    const go = $<HTMLButtonElement>('t-go'), abort = $<HTMLButtonElement>('t-abort');
     go.onclick = null; abort.onclick = null; go.disabled = true;
     $('t-input-conflict').textContent = '';
     if (tour.stage === 'done') {

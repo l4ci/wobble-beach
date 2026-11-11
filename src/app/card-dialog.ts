@@ -1,3 +1,5 @@
+import { closestTarget } from '../ui/dom';
+
 /**
  * Cards in #cardwrap act as dialogs (#839). While one is open, the page behind it (canvas, help line, version)
  * leaves the accessibility tree; the toolbar stays reachable on purpose. When the last card closes, focus returns
@@ -11,7 +13,7 @@ export function attachCardDialog(menu: HTMLElement, cardwrap: HTMLElement, behin
   // Capture phase: runs before the handler that opens the card, so it still sees the pressed control.
   const onClick = (e: Event): void => {
     if (open) return;
-    const control = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('button, a[href], [tabindex]');
+    const control = closestTarget(e, 'button, a[href], [tabindex]');
     candidate = control && !cardwrap.contains(control) ? control : null;
   };
   menu.addEventListener('click', onClick, true);

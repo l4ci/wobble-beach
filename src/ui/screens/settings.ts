@@ -16,8 +16,7 @@ import { chips } from '../components/chips';
 import { toggleSwitch } from '../components/toggle-switch';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
-import { LANGS, getLang, langName, t } from '../../i18n';
-import type { TextKey } from '../../i18n';
+import { LANGS, getLang, langName, t, textKey } from '../../i18n';
 
 const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect" id="s-input">
@@ -80,13 +79,13 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   let settingsFrom: SettingsReturnTarget | null = null;
   let focusOrigin: HTMLElement | null = null;
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
-  const calibrate = $('settings-tilt-calibrate') as HTMLButtonElement;
+  const calibrate = $<HTMLButtonElement>('settings-tilt-calibrate');
   calibrate.addEventListener('click', () => {
     if (!ctx.hasTilt || !ctx.query.tiltReady) return;
     a.recalibrateTilt();
     $('settings-tilt-status').textContent = t('screens.settings.tiltCalibrated');
   });
-  const volume = $('settings-volume') as HTMLInputElement;
+  const volume = $<HTMLInputElement>('settings-volume');
   volume.addEventListener('input', () => { setVolume(Number(volume.value)); a.saveSettings(); });
   volume.addEventListener('change', () => gameSounds.pointSound(s.pointSound));   // letting go plays the preview at the new level
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
@@ -153,7 +152,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     const fxEl = $('c-fx'); fxEl.innerHTML = '';
     const fx = s.fx;
     for (const k of ['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'] as (keyof FxFlags)[]) {
-      const label = t(`screens.settings.fx.${k}` as TextKey);
+      const label = t(textKey(`screens.settings.fx.${k}`));
       const b = document.createElement('button'); b.className = 'chip' + (fx[k] ? ' on' : ''); b.textContent = (fx[k] ? '✓ ' : '') + label;
       b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettings(); }); fxEl.appendChild(b);
     }

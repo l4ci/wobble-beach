@@ -11,7 +11,7 @@ import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
 import { renderCountrySelect } from './profile';
 import { applyI18n } from '../i18n-dom';
-import { LANGS, getLang, isLang, langName, t, type TextKey } from '../../i18n';
+import { LANGS, getLang, isLang, langName, t, textKey } from '../../i18n';
 import { logoHtml } from '../components/logo';
 import type { AccountActions, AccountView } from '../contracts/account';
 import { pickSoleProfileSave, type SoleProfileSaves } from '../components/sole-profile-save';
@@ -110,23 +110,23 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     $('ob-login-status').textContent = '';
     code.clear();
   }
-  const language = $('ob-lang') as HTMLSelectElement;
+  const language = $<HTMLSelectElement>('ob-lang');
   for (const lang of LANGS) language.add(new Option(langName(lang), lang));
   language.addEventListener('change', () => { if (isLang(language.value)) ctx.actions.setLanguage(language.value); });
 
   function renderOnboard(): void {
     title();
     const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', inputs: defaultInputs(ctx), explicitInputs: false, country: 'DE' });
-    ($('ob-name') as HTMLInputElement).value = d.name;
+    $<HTMLInputElement>('ob-name').value = d.name;
     chips($('ob-color'), colorOptions(FREE_COLORS, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random' && FREE_COLORS.includes(o.value)), d.color, v => d.color = v);
     $('ob-devrow').style.display = '';
     inputSelectionChips($('ob-dev'), ctx, d.inputs, value => {
       d.inputs = value; d.explicitInputs = true; renderOnboard();
     }, () => draft === d && !el.hidden, () => d.inputs);
-    renderCountrySelect($('ob-country') as HTMLSelectElement, d.country);
+    renderCountrySelect($<HTMLSelectElement>('ob-country'), d.country);
     language.value = getLang();
   }
-  $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); ($('ob-name') as HTMLInputElement).value = draft!.name; });
+  $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); $<HTMLInputElement>('ob-name').value = draft!.name; });
   $('ob-name').addEventListener('input', e => { draft!.name = (e.target as HTMLInputElement).value; });
   $('ob-country').addEventListener('change', e => { draft!.country = (e.target as HTMLSelectElement).value; });
   $('ob-new').addEventListener('click', () => showView('profile'));
@@ -135,11 +135,11 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   $('ob-login-back').addEventListener('click', () => showView('start'));
   $('ob-login-form').addEventListener('submit', event => {
     event.preventDefault();
-    const input = $('ob-email') as HTMLInputElement;
+    const input = $<HTMLInputElement>('ob-email');
     if (input.checkValidity()) void sendLink(input.value.trim());
   });
   async function sendLink(email: string): Promise<void> {
-    const account = ctx.account, send = $('ob-login-send') as HTMLButtonElement;
+    const account = ctx.account, send = $<HTMLButtonElement>('ob-login-send');
     send.disabled = true;
     try { await account?.actions.requestLink(email); } finally { send.disabled = false; }
     if (view !== 'login') return;
@@ -150,12 +150,12 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       $('ob-login-status').textContent = '';
     } else {
       // Not sent: keep the form so the player can try again, and say why.
-      $('ob-login-status').textContent = t((status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error') as TextKey);
+      $('ob-login-status').textContent = t(textKey(status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error'));
     }
   }
   /** One line in the login status: the title of a status and its hint, so the player learns what to do next. */
   function say(key: 'account.status.wrong-code' | 'account.status.code-locked' | 'account.status.code-expired' | 'account.status.rate-limited' | 'account.status.unavailable' | 'account.status.error'): void {
-    $('ob-login-status').textContent = `${t(key as TextKey)} ${key === 'account.status.error' ? '' : t(`${key}.hint` as TextKey)}`.trim();
+    $('ob-login-status').textContent = `${t(textKey(key))} ${key === 'account.status.error' ? '' : t(textKey(`${key}.hint`))}`.trim();
   }
   async function signInWithCode(raw: string): Promise<void> {
     const account = ctx.account;
