@@ -1,13 +1,12 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
-import { networkInterfaces, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const SERVER = resolve('tests/visual/serve.mjs');
 const PORT = Number(process.env.ROTA_PORT_BASE ?? 4173) + 50;
-const external = Object.values(networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address;
 
 function get(host: string, path: string): Promise<number> {
   return new Promise((ok, fail) => {
@@ -19,6 +18,7 @@ function get(host: string, path: string): Promise<number> {
 describe('visual harness static server', () => {
   let root = '';
   let child: ChildProcess;
+  let banner = '';
 
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), 'visual-serve-'));
@@ -29,7 +29,7 @@ describe('visual harness static server', () => {
     mkdirSync(join(root, 'deploy'));
     writeFileSync(join(root, 'deploy', '.env'), 'SECRET=1');
     child = spawn(process.execPath, [SERVER], { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'inherit'] });
-    await new Promise<void>((ok) => { child.stdout!.once('data', () => ok()); });
+    await new Promise<void>((ok) => { child.stdout!.once('data', (d) => { banner = String(d); ok(); }); });
   });
 
   afterAll(() => { child.kill(); rmSync(root, { recursive: true, force: true }); });
@@ -42,7 +42,8 @@ describe('visual harness static server', () => {
     expect(await get('127.0.0.1', path)).toBe(404);
   });
 
-  it.skipIf(!external)('refuses connections on a non-loopback address', async () => {
-    await expect(get(external!, '/index.html')).rejects.toMatchObject({ code: 'ECONNREFUSED' });
+  it('binds the socket to loopback only', () => {
+    // The address comes from server.address(), so this holds on hosts without an external interface too.
+    expect(banner).toContain(`http://127.0.0.1:${PORT}`);
   });
 });

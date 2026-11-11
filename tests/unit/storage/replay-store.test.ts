@@ -191,3 +191,36 @@ describe('ReplayStore start-up sweep', () => {
     expect(values.has(KEYS.replay('lost'))).toBe(true);
   });
 });
+
+describe('ReplayStore with two tabs on one backing store (#879)', () => {
+  /** Tab A's storage runs the hooked function once, right after A wrote a replay body, as if another tab ran in between. */
+  function twoTabs() {
+    const { kv, values } = storage(), shared: KeyValueStore = { ...kv, keys: () => [...values.keys()] };
+    let during: (() => void) | null = null;
+    const tabA: KeyValueStore = { ...shared, set: (k, v) => { shared.set(k, v); if (k.startsWith(KEYS.replay('')) && during) { const run = during; during = null; run(); } } };
+    return { values, shared, a: new ReplayStore(tabA), b: new ReplayStore(shared), hook(fn: () => void) { during = fn; } };
+  }
+
+  it('keeps the id another tab saved while this tab was saving', () => {
+    const t = twoTabs();
+    t.hook(() => { expect(t.b.save(fixture('2'))).toBe(true); });
+    expect(t.a.save(fixture('1'))).toBe(true);
+    expect(JSON.parse(t.values.get(KEYS.replays)!).sort()).toEqual(['1', '2']);
+    expect(t.b.list().map(d => d.id).sort()).toEqual(['1', '2']);
+  });
+
+  it('does not bring back an id another tab removed', () => {
+    const t = twoTabs();
+    expect(t.b.save(fixture('1'))).toBe(true);
+    t.hook(() => { t.b.remove('1'); });
+    expect(t.a.save(fixture('2'))).toBe(true);
+    expect(JSON.parse(t.values.get(KEYS.replays)!)).toEqual(['2']);
+  });
+
+  it('lists the id before its body exists, so a tab that starts meanwhile keeps the body', () => {
+    const t = twoTabs();
+    t.hook(() => { new ReplayStore(t.shared); }); // the start-up sweep of a third tab
+    expect(t.a.save(fixture('1'))).toBe(true);
+    expect(t.a.list().map(d => d.id)).toEqual(['1']);
+  });
+});

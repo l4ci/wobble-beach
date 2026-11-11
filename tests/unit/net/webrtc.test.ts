@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NetMsg } from '../../../src/net/protocol';
-import { connectPeer, fingerprintOf, type ConnectOptions } from '../../../src/net/webrtc';
+import { connectPeer, fingerprintOf, ICE_DISCONNECTED_GRACE_MS, type ConnectOptions } from '../../../src/net/webrtc';
 import { FakeDataChannel, fakeSignaling, FakePeerConnection, type FakeSignaling } from './fake-webrtc';
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -256,6 +256,14 @@ describe('connectPeer: a session that lives on (keepSignaling) and rejoin', () =
     sig.emit({ t: 'joined', code: 'ABCD', role: seat });
     expect(ready(sig)).toHaveLength(1);
   });
+  it('a rejoin on a new socket presents the seat token the server gave, as guest and as host', () => {
+    const guest = fakeSignaling();
+    track(start(guest, { role: 'guest', code: 'ABCD', keepSignaling: true, rejoin: { reuse: false, seat: 'tok-g' } }));
+    expect(guest.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'tok-g' }]);
+    const host = fakeSignaling();
+    track(start(host, { code: 'ABCD', keepSignaling: true, rejoin: { reuse: false, seat: 'tok-h' } }));
+    expect(host.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'tok-h' }]);
+  });
   it('a rejoining host (its socket died: new socket, joins the code) offers on ready, not on peer-joined, naming the listener', async () => {
     const { sig } = hostIn({ reuse: false });
     expect(sig.sent).toEqual([{ t: 'join', code: 'ABCD' }]);
@@ -339,6 +347,22 @@ describe('PeerLink', () => {
     expect(closed).toBe(1);
     link.close();
     expect(pc.closed).toBe(true);
+    expect(closed).toBe(1);
+  });
+
+  it('ICE disconnected that lasts past the grace ends the link; one that recovers does not', async () => {
+    const { pc, link } = await connected();
+    let closed = 0;
+    link.onClose(() => closed++);
+    pc.setIce('disconnected');
+    vi.advanceTimersByTime(ICE_DISCONNECTED_GRACE_MS - 1);
+    pc.setIce('connected');
+    vi.advanceTimersByTime(ICE_DISCONNECTED_GRACE_MS * 2);
+    expect(closed).toBe(0);
+    pc.setIce('disconnected');
+    vi.advanceTimersByTime(ICE_DISCONNECTED_GRACE_MS - 1);
+    expect(closed).toBe(0);
+    vi.advanceTimersByTime(1);
     expect(closed).toBe(1);
   });
 

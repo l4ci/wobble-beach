@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { contractSuite } from './contract-guard';
 import type { AuthStore, SessionInput } from '../src/auth-store';
 export function authStoreContract(name:string,make:()=>Promise<AuthStore>):void {
- describe(`223 ${name} auth store parity`,()=>{
+ contractSuite(`223 ${name} auth store parity`,()=>{
   const s=(hash:string,now=100):SessionInput=>({hash,now,csrfHash:'csrfhash',idleMs:100,absoluteMs:250,requestHash:'r'});
   it('atomically consumes one hashed grant, keeps same account and rejects expiry',async()=>{
    const store=await make();await store.issue({hash:'grant',email:'p@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);
@@ -36,6 +37,17 @@ export function authStoreContract(name:string,make:()=>Promise<AuthStore>):void 
     const store=await make();await grant(store,'g1','rq1');await grant(store,'g2','rq2',null);
     expect(await store.attemptCode('other',100,5)).toEqual({status:'none'});expect(await store.attemptCode('rq2',100,5)).toEqual({status:'none'});
     expect(await store.attemptCode('rq1',200,5)).toEqual({status:'none'});
+   });
+   it('lets the redeeming browser retry a redeemed link inside the retry window only, while its first session lives',async()=>{
+    const store=await make();const retry=(hash:string,now=100):SessionInput=>({...s(hash,now),retryMs:50});
+    await store.issue({hash:'g',email:'p@example.com',accountId:null,expiresAt:1000,requestHash:'r'},100);
+    const first=await store.redeem('g',retry('s1'));expect(first).not.toBeNull();
+    expect(await store.redeem('g',{...retry('sx'),requestHash:'other'})).toBeNull();
+    expect(await store.redeem('g',retry('s2',120))).toEqual(first);
+    expect((await store.session('s1',120,100))?.accountId).toBe(first!.accountId);expect((await store.session('s2',120,100))?.accountId).toBe(first!.accountId);
+    expect(await store.redeem('g',retry('s3',150))).toBeNull();
+    await store.issue({hash:'g2',email:'p@example.com',accountId:first!.accountId,expiresAt:1000,requestHash:'r'},100);
+    expect(await store.redeem('g2',retry('t1',100))).not.toBeNull();await store.revoke('t1');expect(await store.redeem('g2',retry('t2',110))).toBeNull();
    });
    it('shares one-time use with the link: a used grant has no code and a used code leaves no link',async()=>{
     const store=await make();await grant(store,'g1','rq1');await grant(store,'g2','rq2');

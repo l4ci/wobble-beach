@@ -8,15 +8,17 @@ export async function assertAccountNotFenced(client:Pick<pg.PoolClient,'query'>,
  if((await client.query('SELECT account_id FROM pending_account_deletions WHERE account_id=$1',[accountId])).rowCount)throw new CloudUnavailableError();
 }
 
-/** Owns account → device → session locking and cleanup. Callbacks must not end the transaction or release/retain the client. */
-export async function withAccountTransaction<T>(pool:pg.Pool,proof:AccountProof,device:string,run:(client:pg.PoolClient,deviceState:DeviceState)=>Promise<T>):Promise<T> {
+/** Owns account → device → session locking and cleanup. Callbacks must not end the transaction or release/retain the client.
+ *  `lock` is the row lock on the account and device: 'update' for anything that writes, 'share' for a pure read, so readers of one account do not wait for each other (they still wait for a writer). */
+export async function withAccountTransaction<T>(pool:pg.Pool,proof:AccountProof,device:string,run:(client:pg.PoolClient,deviceState:DeviceState)=>Promise<T>,lock:'update'|'share'='update'):Promise<T> {
+ const mode=lock==='share'?'FOR SHARE':'FOR UPDATE';
  const client=await pool.connect();
  try {
   await client.query('BEGIN');
-  const account=await client.query('SELECT id FROM accounts WHERE id=$1 FOR UPDATE',[proof.accountId]);
+  const account=await client.query('SELECT id FROM accounts WHERE id=$1 '+mode,[proof.accountId]);
   if(!account.rowCount)throw new AccountSaveError('unauthorized');
   await assertAccountNotFenced(client,proof.accountId);
-  const d=await client.query<{account_id:string|null;cloud_revision:string}>('SELECT account_id,cloud_revision FROM devices WHERE id=$1 FOR UPDATE',[device]);
+  const d=await client.query<{account_id:string|null;cloud_revision:string}>('SELECT account_id,cloud_revision FROM devices WHERE id=$1 '+mode,[device]);
   // Check after any account/device lock wait, against current authoritative server time.
   const session=await client.query('SELECT token_hash FROM account_sessions WHERE token_hash=$1 AND account_id=$2 AND idle_at>$3 AND absolute_at>$3 FOR SHARE',[proof.sessionHash,proof.accountId,proof.now()]);
   const device_=d.rows[0];

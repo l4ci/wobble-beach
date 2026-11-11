@@ -17,3 +17,14 @@ describe('parseClientMsg create', () => {
     expect(parseClientMsg('{"t":"create","name":"  \\u0001 "}')).toEqual({ t: 'create' });
   });
 });
+
+describe('parseClientMsg join seat', () => {
+  it('keeps a join without a seat working for old clients', () => {
+    expect(parseClientMsg('{"t":"join","code":"ABCD"}')).toEqual({ t: 'join', code: 'ABCD' });
+  });
+  it('carries the seat token and drops one that is not a short string', () => {
+    expect(parseClientMsg('{"t":"join","code":"ABCD","seat":"tok"}')).toEqual({ t: 'join', code: 'ABCD', seat: 'tok' });
+    expect(parseClientMsg('{"t":"join","code":"ABCD","seat":7}')).toEqual({ t: 'join', code: 'ABCD' });
+    expect(parseClientMsg(`{"t":"join","code":"ABCD","seat":"${'x'.repeat(65)}"}`)).toEqual({ t: 'join', code: 'ABCD' });
+  });
+});

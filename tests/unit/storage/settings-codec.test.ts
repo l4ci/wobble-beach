@@ -177,3 +177,17 @@ describe('newsRead', () => {
   });
 });
 
+
+describe("effects volume", () => {
+  it("defaults to full (10) for old saves without the field and for invalid values", () => {
+    expect(D.volume).toBe(10);
+    for (const value of [undefined, null, "", "5", true, -1, 11, 4.5, NaN, Infinity]) {
+      expect(dec({ volume: value }).volume).toBe(10);
+    }
+  });
+  it("persists every integer from 0 (silent) through 10", () => {
+    for (let value = 0; value <= 10; value++) {
+      expect(decodeSettings(encodeSettings({ ...D, volume: value }), D).volume).toBe(value);
+    }
+  });
+});

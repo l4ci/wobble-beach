@@ -109,4 +109,5 @@
   @media (max-width:359px){.tilt-sensitivity{flex-wrap:wrap}}   /* label + slider + number no longer fit one line: let the row wrap instead of overflowing the card */
   #settings-tilt-calibration .btn:disabled{opacity:.45;cursor:default;box-shadow:none}
   .tilt-sensitivity input[type=range]{flex:1 1 120px;min-width:0;max-width:220px;min-height:44px;padding:0;accent-color:var(--ink)}
+  .volume-row input[type=range]{flex:1 1 120px;min-width:0;max-width:220px;min-height:44px;padding:0;accent-color:var(--ink)}
   .tilt-sensitivity input[type=number]{flex:none;box-sizing:border-box;width:72px;min-height:44px;padding:8px;border:3px solid var(--ink);border-radius:999px;background:#fff;font:inherit;color:var(--ink)}

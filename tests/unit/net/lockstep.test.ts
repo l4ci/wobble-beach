@@ -323,3 +323,30 @@ describe('immutable actual ledger and chronological prediction (#260)', () => {
     expect(l.inputsFor(4)).toBeNull();
   });
 });
+
+describe('the input log (#830)', () => {
+  it('keeps one frame object per run of equal frames, and framesThrough returns the same frames as before', () => {
+    const l = lockstep(0, 0);
+    const TICKS = 2000;
+    const axisAt = (t: number) => Math.floor(t / 100) % 2;   // a change every 100 ticks
+    for (let t = 0; t < TICKS; t++) {
+      l.pushLocal(t, frame(axisAt(t))); l.pushRemote(input(t, 0.5));
+      expect(l.inputsFor(t)).not.toBeNull();
+      l.executed(t, () => 1);
+    }
+    const frames = l.framesThrough(TICKS);
+    expect(frames).toHaveLength(TICKS);
+    frames.forEach(([own, other], t) => { expect(own).toEqual(frame(axisAt(t))); expect(other).toEqual(frame(0.5)); });
+    // `predictedInputsFor` hands out the stored objects themselves.
+    const stored = Array.from({ length: TICKS }, (_, t) => l.predictedInputsFor(t)!).flat();
+    expect(new Set(stored).size).toBe(TICKS / 100 + 1);   // 20 local runs, one remote run
+    expect(stored.every(Object.isFrozen)).toBe(true);
+  });
+  it('a frame that differs in any field is a new object', () => {
+    const l = lockstep(0, 0);
+    const a: InputFrame = { ...IDLE, axis: 0.5 };
+    for (const [t, f] of [a, { ...a, jump: true }, { ...a, jump: true, jumpPressed: true }, { ...a, dragX: 10 }, a].entries()) l.pushLocal(t, f);
+    const stored = [0, 1, 2, 3, 4].map(t => l.predictedInputsFor(t)![0]);
+    expect(new Set(stored).size).toBe(5);
+  });
+});

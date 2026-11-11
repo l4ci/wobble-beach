@@ -1,0 +1,132 @@
+import { randomBytes } from 'node:crypto';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import type pg from 'pg';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createPool, migrate, MigrationError } from '../src/db';
+
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error('DATABASE_URL is required for the integration suite (pnpm test:int)');
+
+const REAL = fileURLToPath(new URL('../migrations/', import.meta.url));
+let admin: pg.Pool;
+const pools: pg.Pool[] = [];
+const databases: string[] = [];
+const dirs: string[] = [];
+beforeAll(() => { admin = createPool(url); });
+afterEach(async () => {
+  await Promise.all(pools.splice(0).map(p => p.end()));
+  for (const d of databases.splice(0)) await admin.query(`DROP DATABASE ${d} WITH (FORCE)`);
+  await Promise.all(dirs.splice(0).map(d => rm(d, { recursive: true, force: true })));
+});
+afterAll(async () => { await admin.end(); });
+
+/** A new empty database on the test server, with a pool on it. */
+async function freshDatabase(): Promise<pg.Pool> {
+  const name = 'wobble_migrate_' + randomBytes(6).toString('hex');
+  await admin.query(`CREATE DATABASE ${name}`);
+  databases.push(name);
+  const u = new URL(url!); u.pathname = '/' + name;
+  const pool = createPool(u.toString()); pools.push(pool);
+  return pool;
+}
+/** A migrations directory holding copies of the real files with the given names. */
+async function dirWith(names: string[]): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'wobble-migrations-')); dirs.push(dir);
+  await mkdir(dir, { recursive: true });
+  for (const n of names) await copyFile(REAL + n, join(dir, n));
+  return dir + '/';
+}
+const realFiles = async () => (await readdir(REAL)).filter(f => f.endsWith('.sql')).sort();
+const one = async (pool: pg.Pool, sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows[0];
+
+describe('migrate() on a database with data', () => {
+  it('keeps rows through every migration after 001 and applies the data changes of 005, 009 and 010', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+
+    await upTo('001_init.sql');
+    const dev = (await one(pool, "INSERT INTO devices(secret_hash) VALUES('seed-device') RETURNING id")).id;
+    await pool.query("INSERT INTO docs(device_id,key,body,updated_at) VALUES($1,'streak:1','{\"cur\":2}',10),($1,'gone',NULL,11)", [dev]);
+    const docsBefore = (await pool.query('SELECT key,body,updated_at,seq FROM docs ORDER BY key')).rows;
+
+    await upTo('004_account_deletion.sql');
+    const acc = (await one(pool, "INSERT INTO accounts(email,is_admin) VALUES('admin@example.com',true) RETURNING id")).id;
+    await pool.query("INSERT INTO account_login_grants(token_hash,email,expires_at) VALUES('unowned','gone@example.com',10000)");
+    await pool.query("INSERT INTO account_login_grants(token_hash,email,account_id,auth_epoch,expires_at) VALUES('owned','admin@example.com',$1,0,10000)", [acc]);
+    await pool.query("UPDATE devices SET account_id=$1 WHERE id=$2", [acc, dev]);
+
+    await upTo('008_replays.sql');
+    await pool.query("INSERT INTO shared_replays(id,created_at,expires_at,body) VALUES('r1',1,2,'{\"a\":[1,2,3]}')");
+    await pool.query("INSERT INTO account_replays(id,account_id,created_at,summary,body) VALUES('ar1',$1,5,'{}','{\"x\":1}')", [acc]);
+
+    const applied = await migrate(pool);
+    expect(applied).toEqual(files.slice(files.indexOf('008_replays.sql') + 1));
+
+    expect((await pool.query('SELECT key,body,updated_at,seq FROM docs ORDER BY key')).rows).toEqual(docsBefore);
+    expect(await one(pool, 'SELECT account_id FROM devices WHERE id=$1', [dev])).toEqual({ account_id: acc });
+    expect(await one(pool, "SELECT is_admin,activated FROM accounts WHERE email='admin@example.com'")).toEqual({ is_admin: true, activated: true });
+    expect((await pool.query('SELECT token_hash FROM account_login_grants')).rows).toEqual([]); // 005 drops ownerless grants, 009 drops unbound ones
+    expect(await one(pool, "SELECT bytes, octet_length(body::text) AS n FROM shared_replays WHERE id='r1'")).toEqual({ bytes: 16, n: 16 }); // jsonb reformats the text; the size is of the stored form
+    expect(await one(pool, "SELECT count(*)::int AS n FROM account_replays")).toEqual({ n: 1 });
+    expect((await pool.query('SELECT name FROM schema_migrations ORDER BY name')).rows.map(r => r.name)).toEqual(files);
+    expect(await one(pool, 'SELECT count(*)::int AS n FROM schema_migrations WHERE checksum IS NULL')).toEqual({ n: 0 });
+  });
+
+  it('fills the checksum of rows from before the column existed, then detects an edit', async () => {
+    const files = await realFiles();
+    const dir = await dirWith(files);
+    const pool = await freshDatabase();
+    await migrate(pool, dir);
+    // The table as the previous release left it: name and time only.
+    await pool.query('ALTER TABLE schema_migrations DROP COLUMN checksum');
+    expect(await migrate(pool, dir)).toEqual([]);
+    expect(await one(pool, 'SELECT count(*)::int AS n FROM schema_migrations WHERE checksum IS NULL')).toEqual({ n: 0 });
+
+    await writeFile(dir + files[2], (await readFile(dir + files[2], 'utf8')) + '\n-- edited\n');
+    await expect(migrate(pool, dir)).rejects.toThrow(MigrationError);
+  });
+});
+
+describe('migrate() guards', () => {
+  it('stops on an edited applied file, names it and applies nothing new', async () => {
+    const files = await realFiles();
+    const dir = await dirWith(files.slice(0, 3));
+    const pool = await freshDatabase();
+    await migrate(pool, dir);
+    await writeFile(dir + files[1], (await readFile(dir + files[1], 'utf8')) + '\n-- edited later\n');
+    await writeFile(dir + '999_next.sql', 'CREATE TABLE should_not_exist (id int);');
+    const err = await migrate(pool, dir).catch(e => e);
+    expect(err).toBeInstanceOf(MigrationError);
+    expect(err.file).toBe(files[1]);
+    expect(err.message).toMatch(/edited after it was applied/);
+    expect(await one(pool, "SELECT to_regclass('should_not_exist') AS t")).toEqual({ t: null });
+    expect((await pool.query('SELECT name FROM schema_migrations')).rowCount).toBe(3);
+  });
+
+  it('rolls a failing file back, names it and keeps the earlier ones', async () => {
+    const files = await realFiles();
+    const dir = await dirWith(files.slice(0, 2));
+    const pool = await freshDatabase();
+    await writeFile(dir + '999_bad.sql', 'CREATE TABLE half_done (id int); SELECT * FROM missing_table;');
+    const err = await migrate(pool, dir).catch(e => e);
+    expect(err).toBeInstanceOf(MigrationError);
+    expect(err.file).toBe('999_bad.sql');
+    expect(await one(pool, "SELECT to_regclass('half_done') AS t")).toEqual({ t: null });
+    expect((await pool.query('SELECT name FROM schema_migrations ORDER BY name')).rows.map(r => r.name)).toEqual(files.slice(0, 2));
+  });
+
+  it('applies each file exactly once when two pools migrate at the same time', async () => {
+    const files = await realFiles();
+    const a = await freshDatabase();
+    const u = new URL(url!); u.pathname = '/' + databases.at(-1);
+    const b = createPool(u.toString()); pools.push(b);
+    const [first, second] = await Promise.all([migrate(a), migrate(b)]);
+    expect([...first, ...second].sort()).toEqual(files);
+    expect(first.length === 0 || second.length === 0).toBe(true); // the one that waited on the lock finds nothing to do
+    expect((await a.query('SELECT name FROM schema_migrations ORDER BY name')).rows.map(r => r.name)).toEqual(files);
+  });
+});

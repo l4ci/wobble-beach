@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Plugin } from 'vite';
+import type { Plugin, Rollup } from 'vite';
 import { languageEntry } from './build/language-entries';
 import { defineConfig } from 'vitest/config';
+
+type OutputBundle = Rollup.OutputBundle;
+type OutputChunk = Rollup.OutputChunk;
 
 /** Every file under `dir`, sorted by path, so the hash does not depend on directory order. */
 function sourceFiles(dir: string): string[] {
@@ -29,6 +32,30 @@ function versionPlugin(): Plugin {
   };
 }
 
+/** `lang-de` for the German table chunk and so on, else undefined. */
+const langChunkName = (facade: string | null): string | undefined => {
+  const code = /\/i18n\/lang\/(\w+)\/index\.ts$/.exec((facade ?? '').split('\\').join('/'))?.[1];
+  return code && `lang-${code}`;
+};
+
+const chunkOf = (bundle: OutputBundle, test: (facade: string) => boolean): OutputChunk[] =>
+  Object.values(bundle).filter((o): o is OutputChunk => o.type === 'chunk' && !!o.facadeModuleId && test(o.facadeModuleId.split('\\').join('/')));
+
+/** The chunk and everything it imports statically, except the entry chunk the page already loads. */
+function withImports(bundle: OutputBundle, roots: OutputChunk[], skip: Set<string>): string[] {
+  const seen = new Set<string>();
+  const visit = (name: string) => {
+    const chunk = bundle[name];
+    if (seen.has(name) || skip.has(name) || chunk?.type !== 'chunk') return;
+    seen.add(name);
+    chunk.imports.forEach(visit);
+  };
+  roots.forEach(c => visit(c.fileName));
+  return [...seen];
+}
+
+const preloadLinks = (files: string[]): string => files.map(f => `<link rel="modulepreload" crossorigin href="./${f}">`).join('\n');
+
 /** Emit real nested documents after Vite has resolved the root's relative asset URLs. */
 function languageEntriesPlugin(): Plugin {
   return {
@@ -38,8 +65,16 @@ function languageEntriesPlugin(): Plugin {
     generateBundle(_options, bundle) {
       const entry = bundle['index.html'];
       if (entry?.type !== 'asset' || typeof entry.source !== 'string') return;
+      // The entry script only discovers these chunks after it runs; naming them in the HTML starts the fetch with it.
+      const entryChunks = new Set(Object.values(bundle).filter(o => o.type === 'chunk' && o.isEntry).map(o => o.fileName));
+      const boot = withImports(bundle, chunkOf(bundle, f => /\/src\/app\/(bootstrap|wiring)\.ts$/.test(f)), entryChunks);
+      const root = entry.source.replace('</head>', `${preloadLinks(boot)}\n</head>`);
+      entry.source = root;
       for (const lang of ['de', 'en'] as const) {
-        this.emitFile({ type: 'asset', fileName: `${lang}/index.html`, source: languageEntry(entry.source, lang, true) });
+        // A language entry knows its table at build time; the root page picks by browser and stays without one.
+        const table = withImports(bundle, chunkOf(bundle, f => f.endsWith(`/src/i18n/lang/${lang}/index.ts`)), new Set([...entryChunks, ...boot]));
+        const page = root.replace('</head>', `${preloadLinks(table)}\n</head>`);
+        this.emitFile({ type: 'asset', fileName: `${lang}/index.html`, source: languageEntry(page, lang, true) });
       }
     },
   };
@@ -49,7 +84,14 @@ export default defineConfig({
   base: './',
   define: { __WB_BUILD__: JSON.stringify(buildId()) },
   plugins: [versionPlugin(), languageEntriesPlugin()],
-  build: { target: 'es2022', outDir: 'dist' },
+  build: {
+    target: 'es2022',
+    outDir: 'dist',
+    rollupOptions: {
+      // A table chunk would otherwise be called "index-<hash>": name it after its language.
+      output: { chunkFileNames: chunk => `assets/${langChunkName(chunk.facadeModuleId) ?? '[name]'}-[hash].js` },
+    },
+  },
   server: {
     // The signaling server (pnpm -F @wobble/server dev); Caddy does the same in production.
     proxy: { '/api': { target: 'http://127.0.0.1:3000', ws: true, rewrite: path => path.replace(/^\/api/, '') } },
@@ -67,5 +109,6 @@ export default defineConfig({
         'src/storage/**': { lines: 95, branches: 90, statements: 91, functions: 93 },
       },
     },
+    setupFiles: ['tests/unit/setup-i18n.ts'],
   },
 });

@@ -105,6 +105,7 @@ export const enScreens = {
   'screens.settings.puristQuestion': 'What does purist mode do?',
   'screens.settings.puristHelp': 'The classic Blobby Volley feel without the meta game: fixed noon lighting, all figures in the default skin, no shop, wardrobe, replay or achievements buttons, no levels, no toasts and no reward card. Applies to this device only. XP, gold and achievements keep running in the background and are back when you switch it off.',
   'screens.settings.sound': 'Sound',
+  'screens.settings.volume': 'Effects volume',
   'screens.settings.pointSound': 'Point sound',
   'screens.settings.pointSound.whistle': 'Whistle',
   'screens.settings.pointSound.bell': 'Bell',

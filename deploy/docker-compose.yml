@@ -2,30 +2,48 @@
 # Web-Container (Klartext-HTTP) und API sind nur über Loopback erreichbar, die Datenbank gar nicht.
 name: wobble-beach
 
+# Log-Rotation für alle Dienste: der json-file-Treiber wächst sonst ohne Grenze.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+# Release-Version und Commit als Image-Labels (docs/deploy.md, Abschnitt Image-Labels).
+x-build-labels: &build-labels
+  VERSION: ${APP_VERSION:-unknown}
+  GIT_SHA: ${GIT_SHA:-unknown}
+
 services:
   web:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.web
       args:
+        <<: *build-labels
         VITE_API_ORIGIN: ${API_ORIGIN-/api}
     restart: unless-stopped
+    mem_limit: 128m
+    pids_limit: 64
+    logging: *logging
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true
     cap_add: [NET_BIND_SERVICE]
+    # Der Container läuft als 65532 (USER in Dockerfile.web): die tmpfs gehören diesem Benutzer.
     tmpfs:
-      - /data
-      - /config
+      - /data:uid=65532,gid=65532
+      - /config:uid=65532,gid=65532
     depends_on:
       - api
     environment:
       # Catch-all Klartext-HTTP: der Edge-Proxy reicht den Host-Header unverändert durch.
-      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      # Port 8080 statt 80: ein Nicht-root-Benutzer darf Port 80 nicht binden. Nach außen bleibt WEB_PORT.
+      SITE_ADDRESS: ${SITE_ADDRESS:-:8080}
     ports:
-      - "127.0.0.1:${WEB_PORT:-8092}:80"
+      - "127.0.0.1:${WEB_PORT:-8092}:8080"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 30s
       timeout: 3s
       retries: 3
@@ -37,7 +55,14 @@ services:
     build:
       context: ..
       dockerfile: packages/server/Dockerfile
+      args: *build-labels
     restart: unless-stopped
+    # SIGTERM: app.close() und Pool-Ende, erzwungener Exit nach 20 s (SHUTDOWN_DEADLINE_MS). Docker wartet länger, dann SIGKILL.
+    stop_grace_period: 30s
+    init: true
+    mem_limit: 512m
+    pids_limit: 128
+    logging: *logging
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true
@@ -71,8 +96,8 @@ services:
       # Never restore this volume from a database backup. Preserve the latest journal.
       - deletions:/var/lib/wobble-deletions
     healthcheck:
-      # Jede HTTP-Antwort (auch 404) heißt: der Server lebt.
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/nope').then(() => process.exit(0), () => process.exit(1))"]
+      # /healthz antwortet nur mit 200, wenn die Datenbank antwortet (503 sonst).
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s
       timeout: 3s
       retries: 3
@@ -84,6 +109,9 @@ services:
     image: coturn/coturn:4.18.0-r0@sha256:bbefd3e1fdfdc0d58770fe01b581fd8b00d9f3a5580d00acb77cf719a6bc78e3
     profiles: [turn]
     restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 128
+    logging: *logging
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true
@@ -132,6 +160,9 @@ services:
   db:
     image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
     restart: unless-stopped
+    mem_limit: 512m
+    pids_limit: 128
+    logging: *logging
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true

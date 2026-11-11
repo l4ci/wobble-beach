@@ -1,3 +1,4 @@
+import { ACCOUNT_STORE_KEY } from '../storage/account-repository';
 import { KEYS } from '../storage/keys';
 import type { TabCoordinator } from './cloud';
 
@@ -14,4 +15,9 @@ export function browserTabs(): TabCoordinator | null {
     exclusive: <T>(fn: () => Promise<T>) => locks.request(STORE_LOCK, fn) as Promise<T>,
     onForeignWrite: fn => window.addEventListener('storage', e => { if (e.key === KEYS.sync || e.key === null) fn(); }),
   };
+}
+
+/** Calls `fn` when another page wrote the account store (sign-in, activation, sign-out): this page's pinned scope may be stale. */
+export function onAccountStoreWrite(fn: () => void): void {
+  window.addEventListener('storage', e => { if (e.key === ACCOUNT_STORE_KEY || e.key === null) fn(); });
 }

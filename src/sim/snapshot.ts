@@ -38,6 +38,22 @@ function writeInto(to: Tree, from: Tree): void {
   }
 }
 
+function clone(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(clone);
+  if (isTree(v)) { const out: Tree = {}; for (const k of Object.keys(v)) out[k] = clone(v[k]); return out; }
+  return v;
+}
+
+/** Same result as `writeInto` on a decoded snapshot, but straight from the live tree: no encode, no decode, `-0` and `NaN` pass as they are. */
+function copyInto(to: Tree, from: Tree): void {
+  if (Array.isArray(to) && Array.isArray(from)) to.length = from.length;
+  for (const k of Object.keys(from)) {
+    const v = from[k], held = to[k];
+    if (isTree(v) && isTree(held)) copyInto(held, v);
+    else to[k] = clone(v);
+  }
+}
+
 /** Deep, JSON-able copy of `m`, cosmetics and trail included. */
 export function snapshotMatch(m: MatchState): MatchSnapshot {
   return encode(m) as MatchSnapshot;
@@ -46,4 +62,9 @@ export function snapshotMatch(m: MatchState): MatchSnapshot {
 /** Puts `s` back into `m` in place: `blobs`, `ball` and `trail` stay the objects the live getters hold. */
 export function restoreMatch(m: MatchState, s: MatchSnapshot): void {
   writeInto(m as unknown as Tree, decode(s) as Tree);
+}
+
+/** What `restoreMatch(to, snapshotMatch(from))` does, without the JSON-shaped intermediate: for the hot prediction path. */
+export function copyMatch(to: MatchState, from: MatchState): void {
+  copyInto(to as unknown as Tree, from as unknown as Tree);
 }

@@ -1,10 +1,12 @@
 {
   "name": "@wobble/server",
   "private": true,
+  "license": "MIT",
   "version": "0.12.0",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "build": "esbuild src/main.ts src/journal-init.ts src/account-role.ts src/smtp-check.ts --bundle --platform=node --format=esm --target=node22 --outdir=dist --out-extension:.js=.mjs --external:fastify --external:@fastify/* --external:pg --external:nodemailer",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:int": "vitest run --config vitest.int.config.ts",
@@ -13,7 +15,8 @@
     "dev": "tsx src/dev.ts",
     "account:role": "tsx src/account-role.ts",
     "mail:check": "tsx src/smtp-check.ts",
-    "journal:init": "tsx src/journal-init.ts"
+    "journal:init": "tsx src/journal-init.ts",
+    "migrate": "tsx src/migrate.ts"
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.2.1",
@@ -21,7 +24,6 @@
     "@wobble/shared": "workspace:*",
     "fastify": "^5.0.0",
     "pg": "^8.23.1",
-    "tsx": "^4.23.15",
     "nodemailer": "^10.3.1"
   },
   "devDependencies": {
@@ -29,6 +31,8 @@
     "@types/pg": "^8.23.1",
     "@types/ws": "^8.18.1",
     "@vitest/coverage-v8": "^5.1.0",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.0",
     "vitest": "^5.1.0"
   }

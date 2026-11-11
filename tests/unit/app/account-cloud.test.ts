@@ -324,6 +324,48 @@ describe('request deadline state boundary', () => {
     expect(c.delays.at(-1)!).toBeLessThanOrEqual(300);
     const before = s.log.length; c.timers.at(-1)!(); await vi.waitFor(() => expect(s.log.slice(before).some(l => l.init.method === 'PUT')).toBe(true));
   });
+  it('817 idle polls send only the known revisions and keep the last collections while the server answers unchanged', async () => {
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity); await c.cloud.select('account');
+    c.reboot(); await c.cloud.connect(identity);
+    const paths = () => s.log.map(l => l.path).filter(p => p.startsWith('/v3/account/saves') && !p.includes('/select'));
+    expect(paths()[0]).toBe('/v3/account/saves'); // the first read is the full one
+    const before = s.log.length;
+    await c.cloud.refresh(); await c.cloud.refresh();
+    expect(s.log.slice(before).map(l => l.path)).toEqual(Array(2).fill('/v3/account/saves/poll?account=2&device=2&linked=1'));
+    expect(c.cloud.view.status).toBe('ready');
+    expect(c.cloud.view.candidates.map(x => x.source)).toEqual(['local', 'device', 'account']);
+  });
+  it('817 a change on another device arrives through the poll as a full read', async () => {
+    const s = server(); const a = await linked(s); const b = await client(s, 'Second device', 'other');
+    await b.cloud.connect(identity); await b.cloud.select('account'); b.reboot(); await b.cloud.connect(identity);
+    await a.cloud.refresh(); // a holds the current revisions
+    const profiles = await b.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'From B'; await b.cloud.repo.saveProfiles(profiles.profiles, 'p');
+    await b.cloud.refresh();
+    const before = s.log.length; await a.cloud.refresh();
+    expect(s.log.slice(before).map(l => l.path)).toEqual([expect.stringContaining('/saves/poll?account=')]);
+    expect((await a.cloud.repo.loadProfiles()).profiles[0].name).toBe('From B');
+    await a.cloud.refresh();
+    expect(s.log.at(-1)!.path).toContain('/saves/poll?account=3');
+  });
+  it('817 a hidden tab with nothing to push stops the idle poll, a visible tab continues, and resume polls at once', async () => {
+    const s = server(); const c = await linked(s);
+    c.setHidden(true);
+    const n = c.delays.length;
+    await c.cloud.refresh();
+    expect(c.delays.slice(n)).toEqual([]); // no idle timer was armed
+    c.cloud.resume(); expect(c.delays.at(-1)).toBe(0); // visible again: one poll right away
+    c.setHidden(false);
+    const before = s.log.length; c.timers.at(-1)!(); await vi.waitFor(() => expect(s.log.length).toBeGreaterThan(before));
+    await vi.waitFor(() => expect(c.delays.at(-1)!).toBeGreaterThanOrEqual(10_000)); // and the idle poll is back
+    const m = c.delays.length; c.cloud.resume(); expect(c.delays.length).toBe(m); // not paused: resume adds nothing
+  });
+  it('817 a hidden tab still pushes a pending local change', async () => {
+    const s = server(); const c = await linked(s);
+    await c.cloud.refresh(); c.setHidden(true);
+    const p = await c.cloud.repo.loadProfiles(); p.profiles[0].name = 'Hidden edit'; await c.cloud.repo.saveProfiles(p.profiles, 'p');
+    expect(c.delays.at(-1)!).toBeLessThanOrEqual(300);
+    const before = s.log.length; c.timers.at(-1)!(); await vi.waitFor(() => expect(s.log.slice(before).some(l => l.init.method === 'PUT')).toBe(true));
+  });
   it('a 410 arriving after the production deadline cannot disable the retained account', async () => {
     vi.useFakeTimers();
     try {
@@ -362,4 +404,45 @@ it('fences writes when the atomic sign-out commit fails and allows a later retry
   expect((await c.cloud.repo.saveStats('p', newProfileStats())).ok).toBe(false);
   c.kv.set = set; await c.cloud.signOut();
   expect(c.cloud.view.scope).toBeNull(); expect(c.cloud.repo.root().accounts).toEqual({});
+});
+
+describe('848 a tab without a session follows a scope change made by another tab', () => {
+  async function staleGuestTab() {
+    const s = server(); const c = await client(s);
+    const guestTab = c.cloud; expect(guestTab.repo.scope).toBeNull();
+    const signedInTab = c.reboot(); await signedInTab.connect(identity); await signedInTab.select('local');
+    expect(signedInTab.repo.scope).toBe('a');
+    c.onCollectionChanged.mockClear(); c.timers.length = 0;
+    return { c, guestTab };
+  }
+  it('in the menu it reloads at once and refuses saves until then', async () => {
+    const { c, guestTab } = await staleGuestTab();
+    for (const fn of c.foreign) fn();
+    await vi.waitFor(() => expect(c.onCollectionChanged).toHaveBeenCalledWith('scope'));
+    expect(guestTab.repo.scope).toBe('a');
+    expect(guestTab.view.status).toBe('paused');
+  });
+  it('in a match it does not reload, keeps refusing saves, and reloads once back in the menu', async () => {
+    const { c, guestTab } = await staleGuestTab();
+    c.setIdle(false);
+    for (const fn of c.foreign) fn();
+    await Promise.resolve(); await Promise.resolve();
+    expect(c.onCollectionChanged).not.toHaveBeenCalled();
+    const accountBefore = JSON.stringify(c.cloud.repo.root().accounts);
+    expect((await guestTab.repo.saveProfiles((await guestTab.repo.loadProfiles()).profiles, 'p')).ok).toBe(false);
+    expect(JSON.stringify(c.cloud.repo.root().accounts)).toBe(accountBefore);
+    // Still in the match at the next poll: still no reload, and exactly one poll is pending.
+    expect(c.timers).toHaveLength(1);
+    c.timers.shift()!(); await Promise.resolve();
+    expect(c.onCollectionChanged).not.toHaveBeenCalled();
+    expect(c.timers).toHaveLength(1);
+    c.setIdle(true); c.timers.shift()!();
+    await vi.waitFor(() => expect(c.onCollectionChanged).toHaveBeenCalledWith('scope'));
+  });
+  it('ignores an account store write that did not change the scope', async () => {
+    const c = await client(server()); c.onCollectionChanged.mockClear();
+    for (const fn of c.foreign) fn();
+    await Promise.resolve();
+    expect(c.onCollectionChanged).not.toHaveBeenCalled();
+  });
 });

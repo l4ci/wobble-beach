@@ -352,7 +352,7 @@ test('223 shared collection preserves three candidates, observes remote saves an
     await account(second);
     await second.locator('[data-link="backups"]').click();
     await expect(second.locator('#account-snapshots')).toContainText('Latest A');
-    const original = second.locator('[data-snapshot-id]').filter({ hasText: /profiles: Device B ·/ });
+    const original = second.locator('[data-snapshot-id]').filter({ hasText: /profiles?: Device B ·/ });
     await expect(original).toHaveCount(1);
     await original.locator('[data-restore-id]').click();
     await expect(second.locator('#m-profile1')).toContainText('Device B');
@@ -738,4 +738,21 @@ test('739 account tab: the code signs the guest in and shows the save choice', a
     await expect(page.locator('#account-identity')).toContainText('Signed in as tab@example.test');
     await expect(page.locator('#account-code-form')).toBeHidden();
   } finally { await context.close(); }
+});
+
+test('877 sign-in link in a fresh browser: one confirm click loads the account profile', async ({ browser }) => {
+  await seededAccount(browser, 'link@example.test', 'Link Origin');
+  const b = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await b.newPage();
+    await page.goto('/');
+    await expect(page.locator('#m-onboard')).toBeVisible();
+    const { link } = await loginMail(page, 'link@example.test');
+    await page.goto(link);
+    await expect(page.locator('[data-action="confirm"]')).toBeVisible();
+    // The confirm is the only click: the account save is chosen by itself and the page reloads with it.
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator('[data-action="confirm"]').click()]);
+    await expect(page.locator('#m-profile1')).toContainText('Link Origin');
+    await expect(page.locator('#m-onboard')).toBeHidden();
+  } finally { await b.close(); }
 });

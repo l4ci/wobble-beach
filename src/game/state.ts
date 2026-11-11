@@ -137,6 +137,8 @@ export interface OnlineState {
   /** `now()` of the last resend a `sync` caused; a `sync` within `SYNC_RESEND_MS` of it waits in `syncPending` (latest wins). */
   syncAt: number;
   syncPending: { from: number; checkpointsFrom: number } | null;
+  /** `now()` when this side settled `over`; null before. Bounds how long the ended match still answers a `sync`. */
+  settledAt: number | null;
 }
 
 export function createOnlineState(): OnlineState {
@@ -149,7 +151,7 @@ export function createOnlineState(): OnlineState {
     channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0,
     control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
-    syncAt: -Infinity, syncPending: null,
+    syncAt: -Infinity, syncPending: null, settledAt: null,
     get canEndPause() { return this.control?.canEnd ?? false; },
     get pauseLeft() { return this.control?.left ?? PAUSE_ABANDON_MS / 1000; },
     get pauseHeld() { return this.control?.held ?? false; },
@@ -162,7 +164,7 @@ export function createOnlineState(): OnlineState {
  * `devs`, `playerNames`, `fx`, `streaks`, `resolvedColor`) are created once and only mutated in place.
  * Reassignable fields (`custom`, `coopProf`, `profiles`, `profile`, ...) must be read live from `app.session`.
  */
-export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
+export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat'> {
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
   /** Emoji reaction gate and bubbles per match side. Presentation only: never part of the sim, checksums or replays. */
@@ -172,7 +174,7 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   localRng: SeededRng | null;
   replayRecorder: ReplayRecorder | null;
   replayPlayer: ReplayPlayer | null;
-  // Die gespeicherten Felder kommen aus `Settings`; `muted` lebt im Audio-Modul, `tourFormat` auf `tour` (D28).
+  // Die gespeicherten Felder kommen aus `Settings`; `muted` und `volume` leben im Audio-Modul, `tourFormat` auf `tour` (D28).
   /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
   playerLevels: [number | null, number | null];
   /** Ländercode je Seite, gleiche Erfassung wie `playerLevels`; null = Gast oder Bot. Nicht gespeichert. */
@@ -223,7 +225,7 @@ export interface AppInit {
 
 export function createAppState({ rng }: AppInit): AppState {
   const rand = () => rng.next();
-  const { muted: _muted, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
+  const { muted: _muted, volume: _volume, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
     matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, localRng: null, replayRecorder: null, replayPlayer: null,

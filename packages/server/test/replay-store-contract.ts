@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 const doc={rules:{mode:'bot'},names:['A','B'],score:[2,0],sets:[2,0],length:600,extra:{opaque:true}};
 export function replayStoreContract(name:string,make:()=>Promise<Awaited<ReturnType<typeof accountHarness>>>):void {
- describe(`378 ${name} replay store contract`,()=>{
+ contractSuite(`378 ${name} replay store contract`,()=>{
   it('caps concurrent inserts at 20, keeps the newest and preserves timestamps on retry',async()=>{
    const f=await make();const r=f.store.replays;
    await r.putAccount(f.proof,f.device,'old',doc);f.advance(1);

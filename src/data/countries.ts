@@ -1,6 +1,6 @@
 import { t, type TextKey } from '../i18n';
-import { de } from '../i18n/lang/de';
-import { en } from '../i18n/lang/en';
+import { deCountries } from '../i18n/lang/de/countries';
+import { enCountries } from '../i18n/lang/en/countries';
 
 /** Länderliste in Anzeigereihenfolge: Code (gespeichert, sprachunabhängig) und Flagge. Der Name steht im Wörterbuch (`country.<Code>`). */
 export const COUNTRY_FLAGS: readonly (readonly [code: string, flag: string])[] = [['DE', '🇩🇪'], ['AT', '🇦🇹'], ['CH', '🇨🇭'], ['NL', '🇳🇱'], ['BE', '🇧🇪'], ['FR', '🇫🇷'], ['IT', '🇮🇹'], ['ES', '🇪🇸'], ['PT', '🇵🇹'], ['GB', '🇬🇧'], ['IE', '🇮🇪'], ['DK', '🇩🇰'], ['SE', '🇸🇪'], ['NO', '🇳🇴'], ['FI', '🇫🇮'], ['PL', '🇵🇱'], ['CZ', '🇨🇿'], ['HU', '🇭🇺'], ['GR', '🇬🇷'], ['TR', '🇹🇷'], ['UA', '🇺🇦'], ['US', '🇺🇸'], ['CA', '🇨🇦'], ['MX', '🇲🇽'], ['BR', '🇧🇷'], ['AR', '🇦🇷'], ['JP', '🇯🇵'], ['KR', '🇰🇷'], ['CN', '🇨🇳'], ['IN', '🇮🇳'], ['AU', '🇦🇺'], ['NZ', '🇳🇿'], ['ZA', '🇿🇦'], ['XX', '🏳️']];
@@ -17,7 +17,7 @@ export const countries = (): (readonly [code: string, label: string])[] => COUNT
 
 const norm = (s: string) => s.normalize('NFC').toLowerCase().trim();
 const BY_NAME = new Map<string, string>();
-for (const [c] of COUNTRY_FLAGS) for (const tbl of [de, en] as Record<string, unknown>[]) { const n = tbl[`country.${c}`]; if (typeof n === 'string') BY_NAME.set(norm(n), c); }
+for (const [c] of COUNTRY_FLAGS) for (const tbl of [deCountries, enCountries] as Record<string, unknown>[]) { const n = tbl[`country.${c}`]; if (typeof n === 'string') BY_NAME.set(norm(n), c); }
 
 /**
  * Normalisiert einen gespeicherten Länderwert zum Code: Code bleibt, alte Anzeigenamen (deutsch oder englisch, mit oder

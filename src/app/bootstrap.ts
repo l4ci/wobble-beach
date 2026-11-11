@@ -29,7 +29,7 @@ export async function boot(wireApp: () => Wired): Promise<void> {
 
 async function bootSteps(wireApp: () => Wired): Promise<void> {
   // 0. Sprache des Browsers, bevor die Screens ihre Texte bauen; die gespeicherte Wahl folgt nach dem Laden der Einstellungen
-  applyLanguage(null, navigator.language, languageFromPath(location.pathname));
+  await applyLanguage(null, navigator.language, languageFromPath(location.pathname));
   applyDocumentLanguage();
   const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible } = wireApp();
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
@@ -37,7 +37,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
   for (const l of DIFF.keys()) streaks[l] = await repo.loadStreak(l);
   if (st) applySettings(app, st, audio);
-  applyLanguage(S.lang, navigator.language, languageFromPath(location.pathname));
+  await applyLanguage(S.lang, navigator.language, languageFromPath(location.pathname));
   if (tp) tour.players = tp.map(p => Object.assign({}, p, { stats: newPlayerStats() }));
   try {
     S.profiles = prof.profiles;
@@ -57,7 +57,8 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   // 5. Skalierung, Startpositionen, Schrift, Schleife
   resize(canvas());
   resetPositions();
-  if (document.fonts && document.fonts.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
+  // The score font is preloaded from the HTML (same origin); this starts the load for canvas text, which never triggers one by itself.
+  if (document.fonts?.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
   startLoop(step, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) : G.speedFactor(app), ({ fpsShown, frameMs }) => { if (fx.fps && fpsVisible()) drawFpsOverlay(ctx(), view, fpsShown, frameMs); },
     // tests/visual/determinism.js freezes the clock at exactly one tick per frame and sets `__frozenClock`; the app then shows the newest tick (alpha 1) so references stay put. Nothing else sets it.
     () => !(window as { __frozenClock?: boolean }).__frozenClock);

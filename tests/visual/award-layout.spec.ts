@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
@@ -12,10 +12,6 @@ for (const profiles of [1, 2]) for (const lang of ['de', 'en'] as const) {
     preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']), lang });
     await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, preset);
     await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
-    // Match the pixel suite's pinned fonts so wrapping is repeatable across both engines.
-    await page.route(/^https:\/\/fonts\.googleapis\.com\/css2/, route => route.fulfill({ path: join(import.meta.dirname, 'fonts/fonts.css'), contentType: 'text/css', headers: { 'access-control-allow-origin': '*' } }));
-    await page.route('**/__fonts__/*', route => route.fulfill({ path: join(import.meta.dirname, 'fonts', basename(new URL(route.request().url()).pathname)), contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' } }));
-    await page.route(/^https:\/\/fonts\.gstatic\.com\//, route => route.abort());
     await page.goto('/dist/index.html?wbdebug=1');
     await waitForBuildBoot(page, info.timeout);
     await page.evaluate(() => { window.__wbDebug!.pinDaytime('noon'); window.__wbDebug!.pinSeason(null); window.__tick(5); });

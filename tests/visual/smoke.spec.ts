@@ -10,6 +10,10 @@ const BUILD = '/dist/index.html';
 
 // Screens are zero-size containers, so Playwright visibility is unreliable: check the router's `hidden` flag.
 const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSProperty('hidden', false);
+/** The match started by playThroughMenus (needs `?wbdebug=1`) has left the menu phase: the countdown runs. */
+const matchStarted = (page: Page) => expect.poll(() => page.evaluate(() => window.__wbDebug!.online.world().phase), { timeout: 15_000 }).toMatch(/^(countdown|serve|play)$/);
+/** The 3-2-1 and the serve are over (needs `?wbdebug=1`). */
+const inPlay = (page: Page) => expect.poll(() => page.evaluate(() => window.__wbDebug!.online.world().phase), { timeout: 15_000 }).toBe('play');
 
 async function playThroughMenus(page: Page, query = '', build = BUILD): Promise<void> {
   await page.goto(build + query);
@@ -289,8 +293,8 @@ test.describe('language switch reaches hidden screens', () => {
     expect(errors).toEqual([]);
   });
   test('pause and main menu show the new language when returned to @desktop', async ({ page }) => {
-    await playThroughMenus(page);
-    await page.waitForTimeout(500);
+    await playThroughMenus(page, '?wbdebug=1');
+    await matchStarted(page);
     await page.keyboard.press('Escape');
     await shown(page, '#m-pause');
     await expect(page.locator('#p-main')).toHaveText('Aufgeben');
@@ -327,9 +331,8 @@ test.describe('smoke', () => {
 
   test('menus, pause, settings, profile @desktop @mobile', async ({ page }) => {
     const errors = collectErrors(page);
-    await playThroughMenus(page);
-
-    await page.waitForTimeout(3000); // let the bot match run
+    await playThroughMenus(page, '?wbdebug=1');
+    await inPlay(page); // let the bot match run
 
     // Escape -> pause -> resume
     await page.keyboard.press('Escape');
@@ -375,16 +378,15 @@ test.describe('smoke', () => {
     const hits: string[] = [];
     await page.route('**/api/**', r => { hits.push(r.request().url()); return r.abort('internetdisconnected'); });
     await playThroughMenus(page, '', CLOUD_BUILD);
-    await page.waitForTimeout(1500);
-    expect(hits.length).toBeGreaterThan(0); // the sync really tried
+    await expect.poll(() => hits.length, { timeout: 10_000 }).toBeGreaterThan(0); // the sync really tried
     // The failed requests are logged by the browser as network errors; the game itself raised none.
     expect(errors.filter(e => !/Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(e)), errors.join('\n')).toEqual([]);
   });
 
   test('touch stick drag moves the blob @mobile', async ({ page, browserName }) => {
     const errors = collectErrors(page);
-    await playThroughMenus(page);
-    await page.waitForTimeout(1500); // countdown / serve
+    await playThroughMenus(page, '?wbdebug=1');
+    await inPlay(page); // after the countdown and the serve
 
     // Chromium: real touch input through CDP. WebKit has no CDP and no touch-drag API, so it gets the same
     // gesture as synthetic touch pointer events (the stick listens to pointer events, see src/input/pointer.ts).
@@ -407,8 +409,10 @@ test.describe('smoke', () => {
     const y = 500;
     await touch('touchStart', 60, y);
     await expect(page.locator('#stick')).toHaveClass(/active/);
-    for (let x = 60; x <= 180; x += 20) { await touch('touchMove', x, y); await page.waitForTimeout(60); }
-    await page.waitForTimeout(700); // blob runs right while the stick is held
+    const startX = await page.evaluate(() => window.__wbDebug!.online.blobX(0));
+    for (let x = 60; x <= 180; x += 20) await touch('touchMove', x, y);
+    // The blob runs right while the stick is held.
+    await expect.poll(() => page.evaluate(() => window.__wbDebug!.online.blobX(0)), { timeout: 10_000 }).toBeGreaterThan(startX + 20);
     await touch('touchEnd');
     // Default layout (#344): fixed, no auto-hide, so the stick stays visible at its anchor after release
     await expect(page.locator('#stick')).toHaveClass(/idle/);
@@ -424,10 +428,10 @@ test.describe('smoke', () => {
     const errors = collectErrors(page);
     await playThroughMenus(page, '?wbdebug=1');
     // Punktestand knapp vor dem Ziel halten, bis das Overlay erscheint (der Bot punktet gegen den untätigen Spieler)
-    for (let i = 0; i < 100 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); i++) {
+    await expect.poll(async () => {
       await page.evaluate(() => window.__wbDebug!.setScore([0, 14]));
-      await page.waitForTimeout(300);
-    }
+      return page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden);
+    }, { timeout: 30_000, intervals: [300] }).toBe(false);
     await expect(page.locator('#gameover')).toHaveJSProperty('hidden', false);
 
     // Echter Touch (touchstart/touchend), kein synthetischer Klick: preventDefault auf touchend würde den Klick schlucken

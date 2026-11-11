@@ -16,7 +16,7 @@ const TYPES = {
   '.woff2': 'font/woff2',
 };
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const rel = normalize(decodeURIComponent(url.pathname));
@@ -32,4 +32,6 @@ createServer(async (req, res) => {
     res.writeHead(code, { 'Content-Type': 'text/plain' });
     res.end(String(code));
   }
-}).listen(PORT, HOST, () => console.log(`visual server on http://${HOST}:${PORT}`));
+});
+// Log the address the socket really got, so a test can check the bind without a second network interface.
+server.listen(PORT, HOST, () => console.log(`visual server on http://${server.address().address}:${PORT}`));

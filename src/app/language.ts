@@ -1,4 +1,4 @@
-import { detectLang, getLang, onLangChange, setLang } from '../i18n';
+import { detectLang, getLang, isLoaded, languageFromPath, loadLang, onLangChange, setLang } from '../i18n';
 import type { Lang } from '../i18n';
 import { LANGUAGE_ALTERNATES, languageMetadata, languageUrl } from '../config/language-meta';
 import { applyI18n } from '../ui/i18n-dom';
@@ -6,11 +6,7 @@ import { applyI18n } from '../ui/i18n-dom';
 /** URL language applies for this visit; only selector changes persist a preference. */
 export const resolveLang = (saved: Lang | null, browser: string | null | undefined, urlLang: Lang | null = null): Lang => urlLang ?? saved ?? detectLang(browser);
 
-/** Recognize actual language entry directories, including subpath deployments. */
-export function languageFromPath(path: string): Lang | null {
-  const match = /\/(de|en)\/(?:index\.html)?$/.exec(path);
-  return match ? match[1] as Lang : null;
-}
+export { languageFromPath };
 
 /** Only the public root and existing language directories can change entry paths. */
 export function languagePath(path: string, lang: Lang): string {
@@ -57,6 +53,11 @@ export function createSetLanguage(d: { session: { lang: Lang | null }; saveSetti
   let generation = 0;
   const select = async (lang: Lang) => {
     const current = ++generation;
+    // The old language stays on screen until the new table has arrived; an offline switch changes and saves nothing.
+    if (!isLoaded(lang)) {
+      try { await loadLang(lang); } catch { return; }
+      if (current !== generation) return;
+    }
     d.session.lang = lang;
     await d.saveSettings();
     if (current === generation) {
@@ -65,10 +66,18 @@ export function createSetLanguage(d: { session: { lang: Lang | null }; saveSetti
       if (current === generation) d.onAccepted?.(lang);
     }
   };
-  return Object.assign(select, { applyFromUrl(lang: Lang) { ++generation; setLang(lang); } });
+  return Object.assign(select, {
+    applyFromUrl(lang: Lang) {
+      const current = ++generation;
+      if (isLoaded(lang)) { setLang(lang); return; }
+      void loadLang(lang).then(() => { if (current === generation) setLang(lang); }, () => undefined);
+    },
+  });
 }
 
 /** Sprache setzen (Browser-Erkennung beim Start, gespeicherte Wahl nach dem Laden, Umschalter). */
-export function applyLanguage(saved: Lang | null, browser: string | null | undefined = navigator.language, urlLang: Lang | null = null): void {
-  setLang(resolveLang(saved, browser, urlLang));
+export async function applyLanguage(saved: Lang | null, browser: string | null | undefined = navigator.language, urlLang: Lang | null = null): Promise<void> {
+  const lang = resolveLang(saved, browser, urlLang);
+  await loadLang(lang);
+  setLang(lang);
 }

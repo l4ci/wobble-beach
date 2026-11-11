@@ -1,6 +1,6 @@
 import { decodeInputPreferences, emptyInputPreferences } from '../profile/input-selection';
 import { DIFF } from '../config/difficulty';
-import { DEFAULT_TILT_SENSITIVITY } from '../config/constants';
+import { DEFAULT_TILT_SENSITIVITY, MAX_VOLUME } from '../config/constants';
 import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
 import { isLang } from '../i18n';
 import { COLORS } from '../data/colors';
@@ -17,7 +17,7 @@ export function defaultSettings(): Settings {
     level: 1, setsMode: 1, turbo: false,
     devs: ['auto', 'arrows'],
     playerColor: 'Orange', botColorChoice: 'random',
-    muted: false, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, lang: null,
+    muted: false, volume: MAX_VOLUME, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, lang: null,
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     mode: 'bot',
     playerNames: ['', ''],
@@ -59,6 +59,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   if (st.playerColor === 'random' || isColor(st.playerColor)) out.playerColor = st.playerColor;
   if (st.botColorChoice === 'random' || isColor(st.botColorChoice)) out.botColorChoice = st.botColorChoice;
   out.pointSound = POINT_SOUND_STYLES.includes(st.pointSound) ? st.pointSound : 'whistle';
+  out.volume = Number.isInteger(st.volume) && st.volume >= 0 && st.volume <= MAX_VOLUME ? st.volume : MAX_VOLUME;   // old saves have none: full, as before
   out.muted = !!st.muted; out.vibration = st.vibration !== false;
   out.touchJump = st.touchJump === 'stick' ? 'stick' : 'button';
   out.touchFixed = st.touchFixed !== false;

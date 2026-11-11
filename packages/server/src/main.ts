@@ -3,14 +3,15 @@ import { purgeOnStart, startReplayPurge } from './replay-store';
 import { startDeviceExpiry } from './device-expiry';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
-import { loadLimits, loadPoolConfig, loadPort, loadTurnConfig } from './config';
+import { loadLimits, loadPoolConfig, loadPort, loadSignalBuildIds, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
-import { createPool, migrate } from './db';
+import { createPool, migrate, MigrationError } from './db';
+import { describeError } from './error-log';
 import { pgStore } from './pg-store';
 import { pgAuthStore } from './pg-auth-store';
 import { loadAuthPolicy } from './auth-config';
 import { loadSmtpConfig, smtpMailer } from './mailer';
-import { shutdown } from './shutdown';
+import { shutdownAndExit } from './shutdown';
 import { prepareCloud } from './cloud-startup';
 import { pgRoomMetricsStore } from './pg-room-metrics-store';
 
@@ -21,8 +22,14 @@ const turn = loadTurnConfig(process.env);
 
 const poolConfig = loadPoolConfig(process.env);
 const pool = createPool(url, undefined, poolConfig);
-const applied = await migrate(pool);
-if (applied.length) console.log(`migrations applied: ${applied.join(', ')}`);
+try {
+  const applied = await migrate(pool);
+  if (applied.length) console.log(`migrations applied: ${applied.join(', ')}`);
+} catch (e) {
+  // One clear line instead of a stack trace. The restart policy retries; run deploy/migrate.sh before `up` to catch this earlier.
+  console.error(`${e instanceof MigrationError ? e.message : `migration run failed: ${describeError(e)}`}. The API does not start until this is fixed.`);
+  process.exit(1);
+}
 
 const smtpConfig = loadSmtpConfig(process.env);
 const mailer = smtpConfig ? smtpMailer(smtpConfig) : undefined;
@@ -33,6 +40,8 @@ if(!cloudReady)console.error('Cloud and accounts remain unavailable until deleti
 const limits = loadLimits(process.env);
 const app = await buildApp({
   cloudReady:()=>cloudReady,
+  ping:async()=>{await pool.query('SELECT 1');},
+  requestLog:line=>console.info(line),
   ...(journalPath?{deletion:{journalPath,onUncertain:()=>{cloudReady=false;}}}:{}),
   auth: { store: pgAuthStore(pool, { lockTimeoutMs: poolConfig.lockTimeoutMs }), policy: loadAuthPolicy(process.env), mailer },
   store,
@@ -43,6 +52,7 @@ const app = await buildApp({
   turn,
   accountLimits: loadAccountSaveLimits(process.env),
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+  signal: { buildIds: loadSignalBuildIds(process.env) },
 });
 
 await purgeOnStart(store.replays);
@@ -51,8 +61,6 @@ const stopDeviceExpiry=startDeviceExpiry(store,limits.unusedDeviceDays);
 app.addHook('onClose', async () => { stopReplayPurge(); stopDeviceExpiry(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(sig, () => {
-    shutdown(app, pool).then(() => process.exit(0), (e: unknown) => { console.error('shutdown failed', e); process.exit(1); });
-  });
+  process.once(sig, () => { shutdownAndExit(app, pool, code => process.exit(code)); });
 }
 await app.listen({ host: process.env.HOST ?? '0.0.0.0', port });

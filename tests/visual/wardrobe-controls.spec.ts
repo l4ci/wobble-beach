@@ -114,11 +114,11 @@ test('arrow navigation keeps tile focus after Enter and No @desktop', async ({ p
   await tile.press('Enter');
   await expect(page.locator('#inv-buybar')).toBeVisible();
   // The menu refocus callback runs 30ms after Enter; check the settled focus.
-  await page.waitForTimeout(80);
+  await page.waitForTimeout(80);   // real wait: nothing observable marks the 30 ms timer as done
   await expect(tile).toBeFocused();
   await page.locator('#inv-no').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#inv-buybar')).toBeHidden();
-  await page.waitForTimeout(80);
+  await page.waitForTimeout(80);   // real wait for the same 30 ms refocus timer
   await expect(tile).toBeFocused();
 });

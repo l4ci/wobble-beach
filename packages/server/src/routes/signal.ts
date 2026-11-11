@@ -14,12 +14,13 @@ const CLIENT_BUILD_ID = /^[0-9a-f]{12}$/;
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
  * members. Takes no device token; connections are limited per IP.
  */
-export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number }, observe: (kind: 'code' | 'quick') => void = () => {}): Rooms {
+export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[] }, observe: (kind: 'code' | 'quick') => void = () => {}): Rooms {
   /** `alive`: heard from since the last ping. `lastMessage`: when the client last sent anything. */
   interface Live { socket: { close(code: number, reason: string): void; terminate(): void; ping(): void }; alive: boolean; lastMessage: number }
   const sockets = new Map<Member, Live>();
   /** Open sockets per client address (see `signalSocketsPerIp`). */
   const open = new Map<string, number>();
+  let openTotal = 0;
   // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
   const rooms = createRooms({ now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: ms => { for (const m of ms) { m.send({ t: 'error', code: 'expired' }); sockets.get(m)?.socket.close(1000, 'room expired'); } } });
   // Budgets for sockets that are already accepted: the connect rate limit below says nothing about what one socket sends.
@@ -52,12 +53,13 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   app.get('/signal', {
     websocket: true,
     // Refused before the upgrade (HTTP 429, like the connect rate limit), so a capped address costs no socket at all.
-    onRequest: async (req, reply) => { if ((open.get(clientKey(req.ip)) ?? 0) >= limits.signalSocketsPerIp) return reply.code(429).send({ error: 'too-many-connections' }); },
+    onRequest: async (req, reply) => { if (openTotal >= limits.signalSocketsTotal || (open.get(clientKey(req.ip)) ?? 0) >= limits.signalSocketsPerIp) return reply.code(429).send({ error: 'too-many-connections' }); },
     config: { rateLimit: { max: limits.signalConnectsPerMinutePerIp, timeWindow: '1 minute', keyGenerator: req => `signal:${clientKey(req.ip)}` } },
   }, (socket, req) => {
     const id = `c${nextConnection++}`;
     const ipKey = clientKey(req.ip);
     open.set(ipKey, (open.get(ipKey) ?? 0) + 1);
+    openTotal++;
     const member: Member = { send: msg => sendBounded(socket, JSON.stringify(msg), SIGNAL_MAX_BUFFERED_BYTES) };
     const live: Live = { socket, alive: true, lastMessage: clock.now() };
     sockets.set(member, live);
@@ -77,22 +79,22 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
       switch (msg.t) {
         case 'create': {
           const r = rooms.create(member, msg.name === undefined ? undefined : { name: msg.name, lang: msg.lang ?? 'en' });
-          if ('error' in r) fail(r.error); else { observe('code'); member.send({ t: 'room', code: r.code }); }
+          if ('error' in r) fail(r.error); else { observe('code'); member.send({ t: 'room', code: r.code, seat: r.seat }); }
           break;
         }
         case 'join': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
-          const r = rooms.join(msg.code.toUpperCase(), member);
-          if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role });
+          const r = rooms.join(msg.code.toUpperCase(), member, msg.seat);
+          if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role, seat: r.seat });
           break;
         }
         case 'quick': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
-          if (!CLIENT_BUILD_ID.test(msg.build)) { fail('bad-request'); break; }
+          if (!CLIENT_BUILD_ID.test(msg.build) || (clock.buildIds && !clock.buildIds.includes(msg.build))) { fail('bad-request'); break; }
           const r = rooms.quick(member, msg.build, ipKey);
           if ('error' in r) fail(r.error);
-          else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code }); }
-          else member.send({ t: 'joined', code: r.code, role: r.role });
+          else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code, seat: r.seat }); }
+          else member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat });
           break;
         }
         case 'signal':
@@ -104,7 +106,9 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
       }
     });
     socket.on('close', () => {
-      rooms.leave(member); sockets.delete(member); perConnection.release(id);
+      // The socket went without a `leave`: the seat waits for its player, who may be on a new connection.
+      rooms.leave(member, true); sockets.delete(member); perConnection.release(id);
+      openTotal--;
       const left = (open.get(ipKey) ?? 1) - 1;
       if (left > 0) open.set(ipKey, left); else open.delete(ipKey);
     });

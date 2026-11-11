@@ -25,6 +25,21 @@ describe('223 atomic account collections',()=>{
  });
 });
 
+describe('817 account save poll route',()=>{
+ it('answers unchanged without collections, the full read on a difference and 400 on a bad query',async()=>{
+  const f=await fixture();await f.store.upsert(f.device,collection(1));
+  const url='/v3/account/saves/poll';
+  expect((await f.app.inject({url:`${url}?account=none&device=1&linked=0`,headers:{authorization:'Bearer device'}})).statusCode).toBe(401);
+  const same=await f.app.inject({url:`${url}?account=none&device=1&linked=0`,headers:f.headers});
+  expect(same.statusCode).toBe(200);expect(same.json()).toEqual({unchanged:true});expect(same.headers['cache-control']).toBe('no-store');
+  const full=await f.app.inject({url:`${url}?account=none&device=0&linked=0`,headers:f.headers});
+  expect(full.json()).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false}});
+  for(const query of ['','?account=1&device=1','?account=x&device=1&linked=0','?account=none&device=-1&linked=0','?account=none&device=1&linked=2'])
+   expect((await f.app.inject({url:`${url}${query}`,headers:f.headers})).statusCode,query).toBe(400);
+  await f.app.close();
+ });
+});
+
 describe('223 account save routes',()=>{
  it('requires both credentials, exposes candidates without mutation and uses typed linked guest denial',async()=>{
   const f=await fixture();

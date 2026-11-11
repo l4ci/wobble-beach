@@ -34,7 +34,7 @@ describe('rooms', () => {
     const { rooms } = setup();
     const code = codeOf(rooms.create(member()));
     expect(rooms.join('ZZZZ', member())).toEqual({ error: 'not-found' });
-    expect(rooms.join(code, member())).toEqual({ role: 'guest' });
+    expect(rooms.join(code, member())).toEqual({ role: 'guest', seat: expect.any(String) });
     expect(rooms.join(code, member())).toEqual({ error: 'full' });
   });
 
@@ -66,7 +66,7 @@ describe('rooms', () => {
     expect(host.got).toEqual([{ t: 'peer-joined' }]);
     rooms.leave(guest);
     expect(host.got).toEqual([{ t: 'peer-joined' }, { t: 'peer-left' }]);
-    expect(rooms.join(code, next)).toEqual({ role: 'guest' });
+    expect(rooms.join(code, next)).toEqual({ role: 'guest', seat: expect.any(String) });
     expect(host.got.at(-1)).toEqual({ t: 'peer-joined' });
   });
 
@@ -77,7 +77,7 @@ describe('rooms', () => {
     rooms.join(code, guest);
     rooms.leave(host);
     expect(guest.got.at(-1)).toEqual({ t: 'peer-left' });
-    expect(rooms.join(code, next)).toEqual({ role: 'host' });
+    expect(rooms.join(code, next)).toEqual({ role: 'host', seat: expect.any(String) });
   });
 
   it('expires a room with one member after idleMs and drops an empty room at once', () => {
@@ -122,7 +122,7 @@ describe('rooms', () => {
     advance(RECONNECT_MS);
     expect(rooms.sweep()).toEqual([]);
     const again = member();
-    expect(rooms.join(code, again)).toEqual({ role: 'guest' });
+    expect(rooms.join(code, again)).toEqual({ role: 'guest', seat: expect.any(String) });
     expect(host.got.at(-1)).toEqual({ t: 'peer-joined' });
     expect(SIGNAL_IDLE_MS).toBeGreaterThan(RECONNECT_MS);
   });
@@ -137,7 +137,7 @@ describe('rooms', () => {
     expect(rooms.sweep()).toEqual([]);
     expect(rooms.relay(guest, { kind: 'ready', listener: 1 })).toBe(false);   // nobody to hear it yet: the client waits for peer-joined
     const back = member();
-    expect(rooms.join(code, back)).toEqual({ role: 'host' });
+    expect(rooms.join(code, back)).toEqual({ role: 'host', seat: expect.any(String) });
     expect(guest.got.at(-1)).toEqual({ t: 'peer-joined' });
     expect(rooms.relay(guest, { kind: 'ready', listener: 1 })).toBe(true);
     expect(back.got.at(-1)).toEqual({ t: 'signal', data: { kind: 'ready', listener: 1 } });
@@ -153,7 +153,7 @@ describe('rooms: quick match', () => {
     const first = seated(rooms.quick(a, 'x', 'o'));
     expect(first).toMatchObject({ role: 'host', waiting: true });
     const second = seated(rooms.quick(b, 'x', 'o'));
-    expect(second).toEqual({ code: first.code, role: 'guest', waiting: false });
+    expect(second).toEqual({ code: first.code, role: 'guest', waiting: false, seat: expect.any(String) });
     expect(a.got).toEqual([{ t: 'peer-joined' }]);
     const third = seated(rooms.quick(c, 'x', 'o'));
     expect(third).toMatchObject({ role: 'host', waiting: true });
@@ -191,7 +191,7 @@ describe('rooms: quick match', () => {
     const { rooms } = setup();
     const a = member(), friend = member(), b = member();
     const first = seated(rooms.quick(a, 'x', 'o'));
-    expect(rooms.join(first.code, friend)).toEqual({ role: 'guest' });
+    expect(rooms.join(first.code, friend)).toEqual({ role: 'guest', seat: expect.any(String) });
     const next = seated(rooms.quick(b, 'x', 'o'));
     expect(next).toMatchObject({ role: 'host', waiting: true });
     expect(next.code).not.toBe(first.code);
@@ -203,7 +203,7 @@ describe('rooms: quick match', () => {
     const a = member(), b = member(), c = member(), d = member();
     rooms.quick(a, 'one', 'o'); rooms.quick(b, 'two', 'o');
     expect(rooms.quick(c, 'three', 'o')).toEqual({ error: 'queue-full' });
-    expect(rooms.quick(d, 'one', 'o')).toMatchObject({ role: 'guest', waiting: false });
+    expect(rooms.quick(d, 'one', 'o')).toMatchObject({ role: 'guest', waiting: false, seat: expect.any(String) });
   });
 
   it('caps the listings of one owner at quickPerOwner; another owner still lists and pairs', () => {
@@ -214,7 +214,7 @@ describe('rooms: quick match', () => {
     expect(rooms.quick(b, 'junk-2', '1.1.1.1')).toMatchObject({ waiting: true });
     expect(rooms.quick(c, 'junk-3', '1.1.1.1')).toEqual({ error: 'queue-full' });
     expect(rooms.quick(d, 'real', '2.2.2.2')).toMatchObject({ waiting: true });
-    expect(rooms.quick(e, 'real', '3.3.3.3')).toMatchObject({ role: 'guest', waiting: false });
+    expect(rooms.quick(e, 'real', '3.3.3.3')).toMatchObject({ role: 'guest', waiting: false, seat: expect.any(String) });
   });
 
   it('frees an owner slot when a listing fills, empties or expires', () => {
@@ -255,3 +255,53 @@ describe('rooms: quick match', () => {
   });
 });
 
+describe('rooms: seats', () => {
+  function seats(reserveMs = 1000) {
+    let now = 0;
+    const rooms = createRooms({ now: () => now, idleMs: 60_000, reserveMs });
+    return { rooms, advance: (ms: number) => { now += ms; } };
+  }
+  const seatOf = (r: { seat: string } | { error: string }) => { if (!('seat' in r)) throw new Error(r.error); return r.seat; };
+
+  it('holds a seat lost with its socket for its player and refuses a stranger, until the reservation ends', () => {
+    const { rooms, advance } = seats(1000);
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host));
+    const seat = seatOf(rooms.join(code, guest));
+    rooms.leave(guest, true);
+    expect(rooms.join(code, member())).toEqual({ error: 'full' });
+    expect(rooms.join(code, member(), 'wrong')).toEqual({ error: 'full' });
+    const back = member();
+    expect(rooms.join(code, back, seat)).toEqual({ role: 'guest', seat });
+    rooms.leave(back, true);
+    advance(1000);
+    expect(rooms.join(code, member())).toEqual({ role: 'guest', seat: expect.any(String) });
+  });
+
+  it('holds the host seat the same way when the host drops', () => {
+    const { rooms } = seats();
+    const host = member(), guest = member();
+    const created = rooms.create(host);
+    const code = codeOf(created);
+    const hostSeat = seatOf(created as { seat: string });
+    rooms.join(code, guest);
+    rooms.leave(host, true);
+    expect(rooms.join(code, member())).toEqual({ error: 'full' });
+    expect(rooms.join(code, member(), hostSeat)).toEqual({ role: 'host', seat: hostSeat });
+  });
+
+  it('frees a seat at once when its player leaves on purpose', () => {
+    const { rooms } = seats();
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host));
+    rooms.join(code, guest);
+    rooms.leave(guest);
+    expect(rooms.join(code, member())).toEqual({ role: 'guest', seat: expect.any(String) });
+  });
+
+  it('ignores a seat token for a seat that is not reserved: a first join works as before', () => {
+    const { rooms } = seats();
+    const code = codeOf(rooms.create(member()));
+    expect(rooms.join(code, member(), 'anything')).toEqual({ role: 'guest', seat: expect.any(String) });
+  });
+});

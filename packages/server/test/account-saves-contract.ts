@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { contractSuite } from './contract-guard';
 import { normalizeCollection, type AccountCollection } from '@wobble/shared';
 import type { DocStore } from '../src/store';
 import type { AuthStore } from '../src/auth-store';
@@ -19,7 +20,7 @@ export async function accountHarness(store:DocStore,auth:AuthStore) {
  return {store,auth,proof,device,other,advance:(n:number)=>{now+=n;}};
 }
 export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnType<typeof accountHarness>>>):void {
- describe(`223 ${name} atomic account save contract`,()=>{
+ contractSuite(`223 ${name} atomic account save contract`,()=>{
   it('shows all candidates without linking, preserves every distinct source before explicit local adoption',async()=>{
    const {store,proof,device}=await make();await store.upsert(device,[{...collection(1)[0]!,updatedAt:50}]);
    expect(await store.accounts.read(proof,device)).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false}});
@@ -28,6 +29,32 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
    const saved=await store.accounts.snapshots(proof,device);expect(saved.map(s=>s.collection)).toEqual(expect.arrayContaining([collection(1),collection(2)]));expect(saved).toHaveLength(2);
    expect((await store.accounts.read(proof,device)).device).toEqual({collection:collection(1),revision:1,linked:true});
    await expect(store.upsert(device,collection(3))).rejects.toMatchObject({code:'account-linked'});await expect(store.since(device,0,500)).rejects.toMatchObject({code:'account-linked'});
+  });
+  it('817 polls with known revisions: unchanged answers no collections, any revision or link change answers the full read',async()=>{
+   const {store,proof,device}=await make();
+   await store.upsert(device,collection(1));
+   const known=(r:{account:{revision:number}|null;device:{revision:number;linked:boolean}})=>({account:r.account?.revision??null,device:r.device.revision,linked:r.device.linked});
+   let shown=await store.accounts.read(proof,device);
+   expect(await store.accounts.poll(proof,device,known(shown))).toEqual({unchanged:true});
+   expect(await store.accounts.poll(proof,device,{...known(shown),device:0})).toEqual(shown);
+   expect(await store.accounts.poll(proof,device,{...known(shown),linked:true})).toEqual(shown);
+   expect(await store.accounts.poll(proof,device,{...known(shown),account:0})).toEqual(shown);
+   await store.upsert(device,[{key:'streak:2',body:{cur:1,best:1},updatedAt:0}]);
+   expect(await store.accounts.poll(proof,device,known(shown))).toEqual(await store.accounts.read(proof,device));
+   shown=await store.accounts.read(proof,device);
+   await store.accounts.select(proof,device,{local:collection(2),accountRevision:0,deviceRevision:shown.device.revision,choice:'local'},limits);
+   const linked=await store.accounts.read(proof,device);expect(linked.account?.revision).toBe(1);
+   expect(await store.accounts.poll(proof,device,known(shown))).toEqual(linked);
+   expect(await store.accounts.poll(proof,device,known(linked))).toEqual({unchanged:true});
+   await store.accounts.write(proof,device,collection(3),1,limits);
+   expect(await store.accounts.poll(proof,device,known(linked))).toEqual(await store.accounts.read(proof,device));
+  });
+  it('817 poll applies the same authentication as read',async()=>{
+   const {store,proof,device,other}=await make();const known={account:null,device:0,linked:false};
+   await expect(store.accounts.poll({...proof,sessionHash:'wrong'},device,known)).rejects.toMatchObject({code:'unauthorized'});
+   await expect(store.accounts.poll(proof,'missing-device',known)).rejects.toBeDefined();
+   await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
+   await expect(store.accounts.poll(await other(),device,{account:1,device:0,linked:true})).rejects.toMatchObject({code:'account-linked'});
   });
   it('preserves all competing local tab collections before selection and rolls back if their backups exceed quota',async()=>{
    const {store,proof,device}=await make();

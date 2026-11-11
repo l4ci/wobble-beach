@@ -22,10 +22,11 @@ async function mount(): Promise<void> {
   const card = mountScaffold();
   if (whiteSheet) installSheet();
   document.getElementById('menubtn')?.addEventListener('click', () => emit({ name: 'fixture.menu-request' }));
-  const [{ setLang }, { applyI18n }, { findCase }] = await Promise.all([
+  const [{ loadLang, setLang }, { applyI18n }, { findCase }] = await Promise.all([
     import('../../src/i18n'), import('../../src/ui/i18n-dom'), import('./manifest'),
   ]);
   const locale = params.get('locale') === 'en' ? 'en' : 'de';
+  await loadLang(locale);
   setLang(locale); document.documentElement.lang = locale; applyI18n(document);
   const selected = findCase(params.get('case'));
   if (!selected) throw new Error(`Unknown catalog case: ${params.get('case')}`);

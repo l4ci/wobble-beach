@@ -92,28 +92,34 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
           );
           count = Number(t.rows[0]!.n); bytes = Number(t.rows[0]!.b);
         }
-        for (const d of docs) {
+        // One locked read of every pushed key, then LWW and quota in memory, then one write: the query count does not depend on the push size.
+        const stored = new Map<string, SyncDoc>();
+        if (docs.length) {
           const cur = await client.query<DocRow>(
-            'SELECT key, body, updated_at, seq FROM docs WHERE device_id = $1 AND key = $2 FOR UPDATE', [deviceId, d.key],
+            'SELECT key, body, updated_at, seq FROM docs WHERE device_id = $1 AND key = ANY($2::text[]) FOR UPDATE', [deviceId, docs.map(d => d.key)],
           );
-          const body = d.body === null ? null : JSON.stringify(d.body);
-          const row = cur.rows[0];
-          if (quota && (!row || wins(d, toDoc(row)))) {
+          for (const r of cur.rows) stored.set(r.key, toDoc(r));
+        }
+        const writes = new Map<string, SyncDoc>(); // last accepted doc per key, in first-accepted order
+        for (const d of docs) {
+          const row = stored.get(d.key);
+          if (quota && (!row || wins(d, row))) {
             count += row ? 0 : 1;
-            bytes += docBytes(d) - (row ? docBytes(toDoc(row)) : 0);
+            bytes += docBytes(d) - (row ? docBytes(row) : 0);
             if (count > quota.maxDocs || bytes > quota.maxBytes) throw new QuotaError('device quota exceeded');
           }
-          if (!row) {
-            await client.query('INSERT INTO docs (device_id, key, body, updated_at) VALUES ($1, $2, $3, $4)', [deviceId, d.key, body, d.updatedAt]);
-          } else {
-            const stored = toDoc(row);
-            if (!wins(d, stored)) { res.rejected.push(storedDoc(stored)); continue; }
-            await client.query(
-              `UPDATE docs SET body = $3, updated_at = $4, seq = ${NEXT_SEQ} WHERE device_id = $1 AND key = $2`,
-              [deviceId, d.key, body, d.updatedAt],
-            );
-          }
+          if (row && !wins(d, row)) { res.rejected.push(storedDoc(row)); continue; }
+          stored.set(d.key, d); writes.set(d.key, d); // a later duplicate key in the same push sees this one, as before
           res.accepted.push(d.key);
+        }
+        if (writes.size) {
+          const w = [...writes.values()];
+          await client.query(
+            `INSERT INTO docs (device_id, key, body, updated_at)
+             SELECT $1, t.k, t.b, t.u FROM unnest($2::text[], $3::text[], $4::bigint[]) WITH ORDINALITY AS t(k, b, u, o) ORDER BY t.o
+             ON CONFLICT (device_id, key) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at, seq = ${NEXT_SEQ}`,
+            [deviceId, w.map(d => d.key), w.map(d => d.body === null ? null : JSON.stringify(d.body)), w.map(d => d.updatedAt)],
+          );
         }
         if(res.accepted.length)await client.query('UPDATE devices SET cloud_revision=cloud_revision+1 WHERE id=$1',[deviceId]);
         await opts.beforeCommit?.(deviceId);
@@ -128,15 +134,18 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     },
 
     async since(deviceId, cursor, limit) {
-      const owner=await pool.query<{account_id:string|null}>('SELECT account_id FROM devices WHERE id=$1',[deviceId]);
-      if(!owner.rowCount)throw new CloudDeletedError();
-      if(owner.rows[0]?.account_id)throw new AccountSaveError('account-linked');
-      const r = await pool.query<DocRow>(
-        'SELECT key, body, updated_at, seq FROM docs WHERE device_id = $1 AND seq > $2 ORDER BY seq LIMIT $3',
+      // One statement: the owner check and the page come from the same snapshot. A device without docs in range yields one row with a null key.
+      const r = await pool.query<DocRow & { account_id: string | null }>(
+        `SELECT d.account_id, x.key, x.body, x.updated_at, x.seq FROM devices d
+         LEFT JOIN LATERAL (SELECT key, body, updated_at, seq FROM docs WHERE device_id = d.id AND seq > $2 ORDER BY seq LIMIT $3) x ON true
+         WHERE d.id = $1 ORDER BY x.seq`,
         [deviceId, cursor, limit],
       );
-      const last = r.rows[r.rows.length - 1];
-      return { docs: r.rows.map(row=>storedDoc(toDoc(row))), cursor: last ? Number(last.seq) : cursor };
+      if (!r.rowCount) throw new CloudDeletedError();
+      if (r.rows[0]!.account_id) throw new AccountSaveError('account-linked');
+      const rows = r.rows.filter(row => row.key !== null);
+      const last = rows[rows.length - 1];
+      return { docs: rows.map(row => storedDoc(toDoc(row))), cursor: last ? Number(last.seq) : cursor };
     },
   };
 }

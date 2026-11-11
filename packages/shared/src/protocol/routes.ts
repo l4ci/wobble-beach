@@ -1,5 +1,5 @@
 import { isAdminStats } from './admin';
-import { isAccountSave, isAccountSaveCandidates, isAccountSnapshotsReply, isSentReply, isSessionReply } from './account';
+import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isAccountSnapshotsReply, isSentReply, isSessionReply } from './account';
 import { isIceReply } from './ice';
 import { isReplayListReply, isShareReply } from './replay';
 import { isConnectFailureReport } from './connect-failure';
@@ -28,6 +28,8 @@ export const ROUTES = {
   accountDeleteLink: { method: 'POST', path: '/account/delete-link', res: isSentReply },
   accountDelete: { method: 'POST', path: '/account/delete' },
   accountSavesRead: { method: 'GET', path: SAVES, res: isAccountSaveCandidates },
+  /** Cheap idle poll of `accountSavesRead`: the query carries the revisions the client holds; equal revisions answer `{ unchanged: true }`. */
+  accountSavesPoll: { method: 'GET', path: `${SAVES}/poll`, res: isAccountSavePoll },
   accountSavesWrite: { method: 'PUT', path: SAVES, res: isAccountSave },
   accountSavesSelect: { method: 'POST', path: `${SAVES}/select`, res: isAccountSave },
   accountSavesSnapshots: { method: 'GET', path: `${SAVES}/snapshots`, res: isAccountSnapshotsReply },

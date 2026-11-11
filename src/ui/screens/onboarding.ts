@@ -13,9 +13,9 @@ import { renderCountrySelect } from './profile';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, isLang, langName, t, type TextKey } from '../../i18n';
 import { logoHtml } from '../components/logo';
-import type { AccountActions, AccountSaveCandidate, AccountSaveActions, AccountSaveView, AccountView } from '../contracts/account';
+import type { AccountActions, AccountView } from '../contracts/account';
+import { pickSoleProfileSave, type SoleProfileSaves } from '../components/sole-profile-save';
 import { loginCodeHtml, mountLoginCode } from '../components/login-code';
-import { parseDocKey } from '../../storage/doc-keys';
 
 const HTML = `<div id="m-onboard" class="cv" hidden>
       <div id="ob-start">
@@ -79,7 +79,7 @@ export interface OnboardingPorts extends DevicePorts {
   account?: {
     readonly view: Pick<AccountView, 'status' | 'session'>;
     readonly actions: Pick<AccountActions, 'requestLink' | 'submitCode'>;
-    readonly saves?: { readonly view: Pick<AccountSaveView, 'status' | 'candidates'>; readonly actions: Pick<AccountSaveActions, 'newDevice' | 'select'> };
+    readonly saves?: SoleProfileSaves;
     open?(): void;
   };
 }
@@ -173,22 +173,15 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     }
     say(status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error');
   }
-  const hasProfile = (c: AccountSaveCandidate): boolean => c.collection.some(doc => parseDocKey(doc.key)?.kind === 'profile');
   /**
    * A signed-in player without a local profile gets the account profile, not the profile form: the one save that
    * holds a profile is chosen, and the page reloads with it. If the choice is not clear (no saved profile, or a
    * second save with one), the account tab opens with the choice, as a sign-in link does.
    */
   async function finishSignIn(): Promise<void> {
-    const account = ctx.account, saves = account?.saves;
+    const account = ctx.account;
     $('ob-login-status').textContent = t('screens.onboard.signedIn');
-    if (saves?.view.status === 'device-bound') await saves.actions.newDevice();
-    const candidates = saves?.view.status === 'choose' ? saves.view.candidates : [];
-    const mine = candidates.find(c => c.source === 'account' && !c.localId);
-    if (saves && mine && hasProfile(mine) && !candidates.some(c => c !== mine && hasProfile(c))) {
-      await saves.actions.select('account');
-      if (saves.view.status === 'ready') return;
-    }
+    if (await pickSoleProfileSave(account?.saves)) return;
     $('ob-login-status').textContent = '';
     account?.open?.();
   }

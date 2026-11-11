@@ -22,7 +22,7 @@ export interface PeerLink {
   /** Over one reliable, ordered DataChannel. Messages that arrive before the first `onMessage` are kept for it. */
   channel: Channel;
   close(): void;
-  /** Once, when the channel closes or ICE fails, also after `close()`. Returns the unsubscribe. */
+  /** Once, when the channel closes, ICE fails or stays `disconnected` past the grace, also after `close()`. Returns the unsubscribe. */
   onClose(cb: () => void): () => void;
   pairType(): Promise<PairType>;
   /**
@@ -61,12 +61,15 @@ export interface ConnectOptions {
    * host offers to the listener it heard last, over any offer before. `peerReady`: the listener of a `ready` heard before
    * the host started waiting, so it offers at once. It may be stale: that offer goes unanswered, the next `ready` replaces it.
    */
-  rejoin?: { reuse: boolean; peerReady?: number };
+  rejoin?: { reuse: boolean; peerReady?: number; /** The seat token the server gave this client: the server holds a lost seat for it and refuses others. */ seat?: string };
   /** This page's certificate (`pageCertificate`): every connection of the session shows the same fingerprint. */
   certificate?: RTCCertificate;
 }
 
 const CHANNEL_LABEL = 'wobble';
+
+/** How long a link may sit in ICE `disconnected` before it counts as lost and the reconnect flow starts. */
+export const ICE_DISCONNECTED_GRACE_MS = 4000;
 
 /** Names the listeners of this page: a `ready` of a later attempt never reads as one from an earlier one. */
 let nextListener = 1;
@@ -138,8 +141,13 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     else for (const cb of [...listeners]) cb(msg);
   });
   dc.addEventListener('close', ended);
+  /** ICE `disconnected` is often a real drop; the browser may take ~30 s to say `failed`. A short blip recovers inside the grace. */
+  let lostTimer: ReturnType<typeof setTimeout> | undefined;
   pc.addEventListener('iceconnectionstatechange', () => {
-    if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') ended();
+    const state = pc.iceConnectionState;
+    if (state === 'failed' || state === 'closed') { clearTimeout(lostTimer); ended(); }
+    else if (state === 'disconnected') lostTimer ??= setTimeout(ended, ICE_DISCONNECTED_GRACE_MS);
+    else { clearTimeout(lostTimer); lostTimer = undefined; }
   });
 
   return {
@@ -324,8 +332,8 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
     } else if (rejoin) {
       if (code === undefined) fail('not-found');
       else if (role === 'guest') {
-        if (rejoin.reuse) sayReady(); else signaling.send({ t: 'join', code });
-      } else if (!rejoin.reuse) signaling.send({ t: 'join', code });
+        if (rejoin.reuse) sayReady(); else signaling.send({ t: 'join', code, seat: rejoin.seat });
+      } else if (!rejoin.reuse) signaling.send({ t: 'join', code, seat: rejoin.seat });
       else if (rejoin.peerReady !== undefined) guard(offer(rejoin.peerReady));
     } else if (role === 'host') signaling.send({ t: 'create', ...card });
     else if (code === undefined) fail('not-found');

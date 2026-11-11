@@ -1,4 +1,4 @@
-import type { AccountCollection, AccountSave, AccountSaveCandidates, AccountSelection, AccountSnapshot, AccountSaveErrorCode } from '@wobble/shared';
+import type { AccountCollection, AccountSave, AccountSaveCandidates, AccountSaveKnown, AccountSavePoll, AccountSelection, AccountSnapshot, AccountSaveErrorCode } from '@wobble/shared';
 import { QuotaError } from './store';
 export interface AccountProof { accountId: string; sessionHash: string; now(): number }
 export interface AccountSaveLimits { maxDocs: number; maxBytes: number; maxSnapshots: number; maxSnapshotBytes: number }
@@ -9,6 +9,8 @@ export interface AccountSaveStore {
   /** Memory adapter binds a synchronous predicate so its critical section never yields between authentication and commit. */
   bindSessionCheck?(check: (hash: string, accountId: string, now: number) => boolean): void;
   read(proof: AccountProof, deviceId: string): Promise<AccountSaveCandidates>;
+  /** `read`, but answers `{ unchanged: true }` without loading collections when the revisions and link state equal `known`. */
+  poll(proof: AccountProof, deviceId: string, known: AccountSaveKnown): Promise<AccountSavePoll>;
   select(proof: AccountProof, deviceId: string, selection: AccountSelection, limits: AccountSaveLimits): Promise<AccountSave>;
   write(proof: AccountProof, deviceId: string, collection: AccountCollection, revision: number, limits: AccountSaveLimits): Promise<AccountSave>;
   snapshots(proof: AccountProof, deviceId: string): Promise<AccountSnapshot[]>;

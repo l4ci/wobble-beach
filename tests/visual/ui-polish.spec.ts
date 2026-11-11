@@ -4,7 +4,6 @@ import { PNG } from 'pngjs';
 import { finishAnimations } from './scenarios';
 
 async function boot(page: Page) {
-  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => route.abort());
   await page.addInitScript(preset => {
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
   }, PRESETS.playerInventory);

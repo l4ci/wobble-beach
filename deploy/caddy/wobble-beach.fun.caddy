@@ -14,10 +14,11 @@ wobble-beach.gg {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		Content-Security-Policy "frame-ancestors 'none'"
 		X-Frame-Options DENY
-		# Nur Bericht (Konsole), blockiert nichts; Begründung in docs/deploy.md.
-		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' wss://wobble-beach.gg; object-src 'none'; base-uri 'self'; form-action 'self'"
+		# Durchgesetzt. Die zwei sha256-Werte sind die Inline-Skripte in index.html und public/404.html; Begründung in docs/deploy.md.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-CSI0AJkImNu+/fpHIDPQ42TIPloAEanoxod8fj4s2qM=' 'sha256-cUSgAtlfi90wT0zVCfIBcilox+B/5O79W6y/QvEqV3o='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' wss://wobble-beach.gg; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), display-capture=()"
+		Cross-Origin-Opener-Policy same-origin
 		-Server
 	}
 
@@ -25,8 +26,19 @@ wobble-beach.gg {
 	# Das Präfix fällt weg: /api/signal kommt als /signal an.
 	# /api/ice nutzt denselben Pfad; die API setzt no-store für TURN-Credentials.
 	# TURN auf 3478 und den Relay-UDP-Ports läuft direkt neben Caddy.
+	# Größte Anfrage der API: Konto-Sicherung mit 3 MiB; 4 MiB lassen Luft darüber.
+	# Header-, Lese- und Leerlauf-Timeouts sind globale Server-Optionen im geteilten Host-Caddyfile; hier nur Upstream-Grenzen.
+	# Der WebSocket-Upgrade (101) kommt sofort, response_header_timeout stört das Signaling nicht (Ping alle 30 s).
 	handle_path /api/* {
-		reverse_proxy 127.0.0.1:8093
+		request_body {
+			max_size 4MB
+		}
+		reverse_proxy 127.0.0.1:8093 {
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 30s
+			}
+		}
 	}
 
 	handle {

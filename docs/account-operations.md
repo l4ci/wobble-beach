@@ -20,12 +20,12 @@ Einmalig bei der ersten kontrollierten Einrichtung, bevor Cloud/Auth aktiviert w
 
 ```sh
 docker compose -f deploy/docker-compose.yml build api
-docker compose -f deploy/docker-compose.yml run --rm --no-deps api pnpm journal:init
+docker compose -f deploy/docker-compose.yml run --rm --no-deps api node dist/journal-init.mjs
 # Falls die API bereits mit gesperrter Cloud läuft: nach erfolgreicher Einrichtung neu starten.
 docker compose -f deploy/docker-compose.yml restart api
 ```
 
-Der Initialisierungsbefehl überschreibt keine vorhandene Datei. Spätere Starts legen ein fehlendes Journal niemals automatisch neu an. Bei fehlendem, unlesbarem oder beschädigtem Journal bleiben Cloud/Auth gesperrt; lokales Spielen ist weiterhin möglich. Liveness allein bestätigt keine Cloud-Bereitschaft. Den Grund der Sperre nennt das API-Log einmal pro Ereignis: `cloud and accounts locked at start: …` (Start) oder `account deletion failed after its fence commit; …` (Löschung), jeweils mit Fehlerklasse, Code und Meldung, ohne Konto-IDs, E-Mail-Adressen oder Token-Hashes; die Sperre selbst bleibt unverändert bis zum Neustart. Die tatsächliche produktive Compose-Datei muss denselben dauerhaften Mount und Pfad bereitstellen; die Repository-Vorlage ist kein Nachweis der laufenden Serverkonfiguration.
+Der Initialisierungsbefehl überschreibt keine vorhandene Datei. Spätere Starts legen ein fehlendes Journal niemals automatisch neu an. Bei fehlendem, unlesbarem oder beschädigtem Journal bleiben Cloud/Auth gesperrt; lokales Spielen ist weiterhin möglich. Liveness allein bestätigt keine Cloud-Bereitschaft; `GET /api/healthz` meldet sie als `"cloud":false` (siehe `docs/deploy.md`). Den Grund der Sperre nennt das API-Log einmal pro Ereignis: `cloud and accounts locked at start: …` (Start) oder `account deletion failed after its fence commit; …` (Löschung), jeweils mit Fehlerklasse, Code und Meldung, ohne Konto-IDs, E-Mail-Adressen oder Token-Hashes; die Sperre selbst bleibt unverändert bis zum Neustart. Die tatsächliche produktive Compose-Datei muss denselben dauerhaften Mount und Pfad bereitstellen; die Repository-Vorlage ist kein Nachweis der laufenden Serverkonfiguration.
 
 Eine einzelne Anfrage ohne Cookie an `/api/account` prüft die Sperre ohne Mailversand: `401` bedeutet, dass die Authentifizierungsroute erreichbar ist, `503` bedeutet weiterhin nicht verfügbar. Das prüft weder SMTP-Zustellung noch Dateninhalte. Nicht als eng getakteten Monitor verwenden; die Route besitzt ein Anfragelimit.
 
@@ -40,13 +40,15 @@ Nach Kontoschreibvorgängen ist ein altes Programm-Image allein kein sicherer Da
 Betriebsprüfungen im konfigurierten API-Container (keine Zugangsdaten auf der Kommandozeile):
 
 ```sh
-docker compose -f deploy/docker-compose.yml exec api pnpm mail:check
-docker compose -f deploy/docker-compose.yml exec api pnpm mail:check eigenes-postfach@example.org
-docker compose -f deploy/docker-compose.yml exec api pnpm account:role <Konto-UUID> admin
+docker compose -f deploy/docker-compose.yml exec api node dist/smtp-check.mjs
+docker compose -f deploy/docker-compose.yml exec api node dist/smtp-check.mjs eigenes-postfach@example.org
+docker compose -f deploy/docker-compose.yml exec api node dist/account-role.mjs <Konto-UUID> admin
 # Rücknahme: derselbe Befehl mit player; Rollenänderungen widerrufen alle Sitzungen.
 ```
 
-Reproduzierbare isolierte Prüfung (Port aus dem Workerblock verwenden):
+Ein Befehl für die PostgreSQL-Integrationstests: `pnpm check:int` startet einen Wegwerf-`postgres:16-alpine`-Container auf einem freien Loopback-Port, setzt `DATABASE_URL` und `RESTORE_PG_CONTAINER`, führt `pnpm -F @wobble/server test:int` aus und entfernt den Container danach. Er ist Teil von `pnpm check` und damit des Gates. Ohne Docker bricht er mit einer klaren Meldung ab, er überspringt nichts. `WB_INT_REQUIRE_RESTORE=1` (vom Skript gesetzt) lässt die `pg_dump`-Restore-Tests fehlschlagen, wenn `RESTORE_PG_CONTAINER` fehlt.
+
+Manuell, mit eigenem Container (Port aus dem Workerblock verwenden):
 
 ```sh
 docker run --rm -d --name wobble-accounts-pg-w2 \
