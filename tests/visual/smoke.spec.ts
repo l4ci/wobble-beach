@@ -15,6 +15,18 @@ const matchStarted = (page: Page) => expect.poll(() => page.evaluate(() => windo
 /** The 3-2-1 and the serve are over (needs `?wbdebug=1`). */
 const inPlay = (page: Page) => expect.poll(() => page.evaluate(() => window.__wbDebug!.online.world().phase), { timeout: 15_000 }).toBe('play');
 
+/** Icon labels use the styled tooltip; the accessible name remains on the control. */
+async function expectIconTooltip(page: Page, id: string, label: string): Promise<void> {
+  const button = page.locator(`#${id}`);
+  await expect(button).toHaveAccessibleName(label);
+  await expect(button).not.toHaveAttribute('title');
+  await button.focus();
+  await expect(page.getByRole('tooltip')).toHaveText(label);
+  await expect(button).toHaveAccessibleDescription(label);
+  await button.evaluate((node: HTMLElement) => node.blur());
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+}
+
 async function playThroughMenus(page: Page, query = '', build = BUILD): Promise<void> {
   await page.goto(build + query);
   await page.evaluate(() => localStorage.clear());
@@ -125,7 +137,10 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await expect(dock.locator('button:not(#m-admin1) > svg')).toHaveCount(4);
   const inventory = page.locator('#m-inv1');
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
-  await expect(inventory).toHaveAttribute('title', 'Inventar: erst ein Profil anlegen');
+  await expect(inventory).not.toHaveAttribute('title');
+  await expect(inventory).toHaveAttribute('aria-label', 'Inventar');
+  await expect(inventory).toHaveAttribute('aria-describedby', 'm-inv1-reason');
+  await expect(page.locator('#m-inv1-reason')).toHaveText('Inventar: erst ein Profil anlegen');
   await expect(inventory).toHaveCSS('opacity', '0.45');
   await page.click('#ob-new'); await page.fill('#ob-name', 'Icons');
   await page.click('#ob-go');
@@ -133,7 +148,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await expect(page.locator('#m-admin1')).toBeHidden();
   await expect(dock.locator('button:visible > svg')).toHaveCount(3);
   await expect(inventory).toHaveAttribute('aria-disabled', 'false');
-  await expect(inventory).toHaveAttribute('title', 'Inventar');
+  await expect(page.locator('#m-inv1-reason')).toHaveText('');
+  await expectIconTooltip(page, 'm-inv1', 'Inventar');
   await expect(inventory).toHaveCSS('opacity', '1');
 
   const names = async (labels: readonly string[]) => {
@@ -153,7 +169,7 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.click('#m-settings-back');
   await shown(page, '#m-step1');
   await names(['Settings', 'Inventory', 'Shop', 'Replays', 'Achievements']);
-  await expect(inventory).toHaveAttribute('title', 'Inventory');
+  await expectIconTooltip(page, 'm-inv1', 'Inventory');
 
   // Exercise CSS inheritance on every painted shape, including the hidden shop.
   await dock.locator('button').evaluateAll(buttons => {
@@ -313,15 +329,13 @@ test.describe('language switch reaches hidden screens', () => {
     await page.click('#ob-new'); await page.fill('#ob-name', 'Tip');
     await page.click('#ob-go');
     await shown(page, '#m-step1');
-    const before = await page.locator('#m-inv1').getAttribute('title');
+    await expectIconTooltip(page, 'm-inv1', 'Inventar');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
     await page.locator('.chip', { hasText: 'English' }).click();
     await page.click('#m-settings-back');
     await shown(page, '#m-step1');
-    const after = await page.locator('#m-inv1').getAttribute('title');
-    expect(after).not.toBe(before);
-    expect(after).toBeTruthy();
+    await expectIconTooltip(page, 'm-inv1', 'Inventory');
   });
 });
 

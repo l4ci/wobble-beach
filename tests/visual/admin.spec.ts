@@ -66,15 +66,15 @@ test('224 denied entry, error retry, and revoked role clear the open screen @des
   await expect(page.locator('#m-admin1')).toHaveJSProperty('hidden', true); await expect(page.locator('#admin-refresh')).toBeDisabled();
   expect(state.errors).toEqual([]);
 });
-test('224 guest and regular account cannot reveal aggregates through DOM manipulation @desktop @mobile', async ({ page }) => {
-  for (const role of [null, false]) {
+// Separate pages keep one role's pending device requests and page errors out of the next role's navigation.
+for (const role of [null, false] as const) {
+  test(`224 ${role === null ? 'guest' : 'regular account'} cannot reveal aggregates through DOM manipulation @desktop @mobile`, async ({ page }) => {
     const state = await setup(page, 'en', role);
     await expect(page.locator('#m-admin1')).toHaveJSProperty('hidden', true);
     await page.evaluate(() => { document.getElementById('m-admin1')!.hidden = false; document.getElementById('m-admin1')!.click(); document.getElementById('m-admin')!.hidden = false; document.getElementById('admin-refresh')!.click(); });
     await expect(page.locator('#admin-figures')).toBeEmpty(); expect(state.hits).not.toContain('/api/admin/stats'); expect(state.errors).toEqual([]);
-    await page.unroute('**/api/**');
-  }
-});
+  });
+}
 test('224 loading response cannot restore aggregates after logout @desktop @mobile', async ({ page }) => {
   const state = await setup(page, 'en');
   let release!: () => void, entered!: () => void;
