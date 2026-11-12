@@ -2,6 +2,7 @@ import { createAccountNudge } from '../account-nudge';
 import { createAdminService } from '../admin-service';
 import { accountApiOrigin, takeAccountLinks } from '../account-service';
 import { bindIdentityConsumers, createIdentity } from '../identity';
+import { startHeartbeat } from '../account-heartbeat';
 import { attachReplayCloud } from '../replay-cloud';
 import { saveSettings } from '../persistence';
 import { createSaveConflictGate } from '../save-conflict-gate';
@@ -23,6 +24,11 @@ export function buildAccount(h: Handles): void {
     replays: who => { replayService.connect(who); if (!h.replays.el.hidden) h.replays.render(); },
     cloud: who => accountCloud?.connect(who),
   });
+  const heartbeat = startHeartbeat({
+    send: () => h.identity.heartbeat(), signedIn: () => !!h.identity.view.session, visible: () => !document.hidden,
+    now: () => Date.now(), setInterval: (fn, ms) => setInterval(fn, ms),
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) heartbeat.shown(); });
   attachReplayCloud(replayService, { ...http, deviceToken: () => accountCloud?.deviceSecret() ?? null });
   h.accountNudge = createAccountNudge({
     settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,

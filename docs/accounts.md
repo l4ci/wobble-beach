@@ -30,7 +30,7 @@ Die Mailanforderung hat neben dem Minutenfenster (je IP `AUTH_REQUESTS_PER_IP`, 
 
 Alle Konto-Routen teilen eine begrenzte Registry von Rate-Limit-Buckets (`AUTH_BUCKET_CAPACITY`, Standard 10000). Buckets, deren Schlüssel ein Geheimnis enthält (`session:<hash>` je Sitzungs-Cookie, `confirm-token:<hash>` je Anmeldelink), entstehen erst, wenn das Geheimnis als gültig bekannt ist: eine bestehende Sitzung beziehungsweise ein Link mit lebendem Grant. Erfundene Cookies und Token belasten nur die Buckets je IP (`session-ip`, `confirm-ip`); so kann man die Registry nicht mit Zufallswerten füllen und alle anderen Nutzer mit `429` aussperren.
 
-Konten speichern E-Mail-Adresse, interne Konto-ID, serverseitige Rolle sowie Token-/Sitzungsmetadaten. Spielprofile bleiben von der Kontoidentität getrennt. Der Betreiber muss den tatsächlich eingesetzten Maildienst und dessen Aufbewahrung sowie die eigene Infrastruktur-Backupregelung dokumentieren; das Repository legt keinen Dienst und keine externe Aufbewahrungsfrist fest. Abgelaufene Authentifizierungsdaten werden entsprechend ihrem technischen Lebenszyklus bereinigt. Keine erfundenen Fristen oder Zusagen zur sofortigen Löschung externer Logs.
+Konten speichern E-Mail-Adresse, interne Konto-ID, serverseitige Rolle, Token-/Sitzungsmetadaten sowie zwei Zeitstempel: den Zeitpunkt der letzten Nutzung (`last_online_at`) und den Wert dieses Zeitpunkts aus dem vorigen Besuch (`previous_visit_at`). Spielprofile bleiben von der Kontoidentität getrennt. Der Betreiber muss den tatsächlich eingesetzten Maildienst und dessen Aufbewahrung sowie die eigene Infrastruktur-Backupregelung dokumentieren; das Repository legt keinen Dienst und keine externe Aufbewahrungsfrist fest. Abgelaufene Authentifizierungsdaten werden entsprechend ihrem technischen Lebenszyklus bereinigt. Keine erfundenen Fristen oder Zusagen zur sofortigen Löschung externer Logs.
 
 **Profil löschen** in den Profileinstellungen entfernt das gewählte Profil samt Statistik, Erfolgen und lokalen Eingabepräferenzen. Auch das letzte Profil lässt sich außerhalb eines pausierten Spiels nach Bestätigung löschen: Danach erscheint die Begrüßung zum Anlegen eines neuen Profils. Bleiben weitere Profile übrig, wird das erste davon aktiv. Statistik und Erfolge haben keinen eigenen Zurücksetzen-Knopf. Die Kontositzung bleibt bei einer Profillöschung bestehen; für das Konto gibt es die gesonderte Kontolöschung.
 
@@ -46,13 +46,24 @@ Die Cloud-Sicherung eines Gastgeräts ist nur ein Spiegel des lokalen Stands und
 
 Wählt ein weiteres Gerät den unveränderten Kontostand, werden ausstehende lokale Änderungen auf dem bisherigen Gerät automatisch synchronisiert. Eine erneute Spielstandauswahl ist dafür nicht nötig, auch wenn die lokale Änderung vor dem nächsten Cloud-Abruf erfolgt.
 
-Die Kontolöschung benötigt einen frischen E-Mail-Nachweis und eine ausdrückliche Bestätigung. Sie entfernt Konto, Sitzungen, offene Anmeldelinks und alle verknüpften Anwendungs-Cloud-Daten, darunter den Online-Spielstand. Lokale Kopien bleiben spielbar, die automatische Cloud-Sicherung bleibt abgeschaltet. Auch ein später wieder online gehendes Gerät darf seinen widerrufenen Geräteschlüssel nicht durch automatische Neuregistrierung ersetzen. Eine erneute Cloud-Aktivierung erfordert eine bewusste Nutzeraktion. Infrastrukturbackups und Versanddienstlogs liegen außerhalb dieser Anwendungstransaktion; deren reale Aufbewahrung ist vor Aktivierung zu dokumentieren.
+Die Kontolöschung benötigt einen frischen E-Mail-Nachweis und eine ausdrückliche Bestätigung. Sie entfernt Konto (mit beiden Zeitstempeln), Sitzungen, offene Anmeldelinks und alle verknüpften Anwendungs-Cloud-Daten, darunter den Online-Spielstand. Lokale Kopien bleiben spielbar, die automatische Cloud-Sicherung bleibt abgeschaltet. Auch ein später wieder online gehendes Gerät darf seinen widerrufenen Geräteschlüssel nicht durch automatische Neuregistrierung ersetzen. Eine erneute Cloud-Aktivierung erfordert eine bewusste Nutzeraktion. Infrastrukturbackups und Versanddienstlogs liegen außerhalb dieser Anwendungstransaktion; deren reale Aufbewahrung ist vor Aktivierung zu dokumentieren.
 
 Nach erfolgreicher Kontolöschung führt die erneute Cloud-Aktivierung über eine neue E-Mail-Anmeldung, **Cloud ausdrücklich erneut verbinden**; trägt das Gerät dann Fortschritt und das Konto einen Stand, öffnet sich das Konfliktfenster. Auch bei gleicher E-Mail-Adresse entsteht eine neue Konto-ID. Ein anonymer Cloud-Neustart nach Kontolöschung wird derzeit nicht angeboten; lokales Gastspiel und die Sicherung zuvor nie verknüpfter Gastgeräte bleiben verfügbar.
 
 ## Sitzungsantwort
 
-`GET /account` und `POST /account/confirm` liefern bei bestehender Sitzung `{ accountId, isAdmin, email, csrfToken }`. `email` ist die Adresse des Kontos. Der Client hält sie nur mit der Sitzung im Speicher und verwirft sie beim Abmelden, bei Ablauf (401) und nach der Löschung. Ältere Clients ignorieren das Feld; die Protokollversion bleibt gleich.
+`GET /account` und `POST /account/confirm` liefern bei bestehender Sitzung `{ accountId, isAdmin, email, csrfToken, previousVisit? }`. `email` ist die Adresse des Kontos. Der Client hält sie nur mit der Sitzung im Speicher und verwirft sie beim Abmelden, bei Ablauf (401) und nach der Löschung. Ältere Clients ignorieren das Feld; die Protokollversion bleibt gleich.
+
+## Letzte Nutzung und voriger Besuch
+
+Der Server merkt sich je Konto, wann es zuletzt benutzt wurde. Gäste haben keinen Wert und senden keinen Herzschlag. Der Wert dient dem Betreiber und dem späteren „Ungelesen“-Zähler der News; andere Spieler sehen ihn nie.
+
+- `last_online_at`: wird bei der Anmeldung (Link oder Code), beim Laden einer bestehenden Sitzung (`GET /account`) und durch den Herzschlag gesetzt. Der Server schreibt höchstens einmal in 5 Minuten je Konto; eine frühere Meldung ändert nichts.
+- `previous_visit_at`: kommt eine Meldung nach einer Pause von 30 Minuten oder mehr, wird der alte `last_online_at` zu `previous_visit_at`. Ein Neuladen der Seite innerhalb eines Besuchs ändert ihn nicht. Bis zum zweiten Besuch ist er leer.
+- Herzschlag: `POST /account/heartbeat` (Sitzung, Origin und CSRF-Token wie jede andere schreibende Kontoroute), Antwort `204`. Der Client sendet ihn alle 5 Minuten, solange er angemeldet ist und die Seite sichtbar ist. Ein fehlgeschlagener Herzschlag, auch mit `401`, ändert nichts und meldet den Spieler nicht ab; das nächste Laden der Sitzung (`GET /account`) findet eine beendete Sitzung.
+- Die Sitzungsantwort trägt `previousVisit` (ISO-Zeitstempel, fehlt ohne Wert) nur für das eigene Konto. Keine Route gibt die Werte eines Kontos an ein anderes.
+- Der Herzschlag prüft die Sitzung, verlängert aber nicht ihre Inaktivitätsfrist (`idle_at`). Andere Sitzungsaufrufe verlängern sie weiterhin.
+- Migration `016_account_last_online.sql` fügt beide Spalten hinzu. Die Löschung des Kontos entfernt sie mit der Zeile; das Löschjournal enthält sie nicht.
 
 ## Abgelaufene Sitzung
 
