@@ -279,6 +279,7 @@ export const deScreens = {
   'screens.go.lv': 'LV',
   'screens.go.levelUp': 'Level-Up!',
   'screens.profile.milestone': 'Nächste Belohnung: Level {level} · {reward}',
+  'screens.go.levelUpGold': 'Level-Up! +{n} Gold',
   'screens.go.levelGold': '+{n} Gold für dein Level',
   'screens.go.levelItem': 'Neu: {name}',
   'screens.inv.levelLocked': 'Level {n}',

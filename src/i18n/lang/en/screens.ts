@@ -281,6 +281,7 @@ export const enScreens = {
   'screens.go.lv': 'LV',
   'screens.go.levelUp': 'Level up!',
   'screens.profile.milestone': 'Next reward: Level {level} · {reward}',
+  'screens.go.levelUpGold': 'Level up! +{n} gold',
   'screens.go.levelGold': '+{n} gold for your level',
   'screens.go.levelItem': 'New: {name}',
   'screens.inv.levelLocked': 'Level {n}',
