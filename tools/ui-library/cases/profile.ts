@@ -45,7 +45,7 @@ export const profile: LibraryCase[] = [
   {
     ...profileMeta, id: 'profile-purist', title: 'Profile · Purist', description: `Purist drops the level header and shortens the stats button (no achievements). ${NOTE}`, sources: profileSources, obligations: profileObligations,
     states: ['no-level-head', 'stats-button-without-achievements'], expectations: [
-      { state: 'no-level-head', selector: '#pf-head[style*="display: none"]' },
+      { state: 'no-level-head', selector: '#pf-head[style*="display: none"]', absent: '#pf-head .xpline.milestone' },
       { state: 'stats-button-without-achievements', selector: '#pf-stats-open', text: () => t('screens.profile.tabStats') },
     ], mount: fixture => mountProfileScreen(fixture, 'settings', { purist: true }),
   },

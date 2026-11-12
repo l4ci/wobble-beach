@@ -184,6 +184,21 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     expect(reloaded!.setsMode).toBe(3);
   });
 
+  it('943 a milestone settlement persists the granted item in the stored profile inventory', async () => {
+    S.mode = 'bot'; S.level = 1; S.setsMode = 1;
+    const p = createProfile({ name: 'Ada', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.stats[p.id].xp = 1590; S.stats[p.id].rewardLevel = 4;   // level 4; the match pushes it to 5
+    S.match.score = [15, 9]; S.match.sets = [1, 0];
+
+    recordProfileGame(0, ST);
+
+    expect(S.profile!.inventory).toContain('headband:gold');
+    expect(S.lastAwards[0]?.levelItems).toEqual(['headband:gold']);
+    const { profiles } = await repo.loadProfiles();
+    expect(profiles.find(q => q.id === p.id)!.inventory).toContain('headband:gold');
+    expect((await repo.loadStats(p.id)).rewardLevel).toBe(5);
+  });
+
   it('tournament: last match advances bracket to done, profile gets tournament win and gold', async () => {
     const winner = createProfile({ name: 'Bea', color: 'Pink', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.mode = 'tournament'; S.setsMode = 1;

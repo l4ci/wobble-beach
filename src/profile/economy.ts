@@ -121,6 +121,11 @@ export function levelRewards(fromLevel: number, toLevel: number): { gold: number
   return { gold, items };
 }
 
+/** Ids of the milestone cosmetics of every milestone level up to and including `level`. */
+export function milestoneItemsUpTo(level: number): string[] {
+  return Object.entries(MILESTONE_ITEMS).filter(([l]) => Number(l) <= level).map(([, id]) => id);
+}
+
 /** The next level above `level` that pays a cosmetic (5, 10, 15, 20), else the next tenth level, which pays gold only. */
 export function nextMilestone(level: number): { level: number; item: string | null; gold: number } {
   let l = level + 1;

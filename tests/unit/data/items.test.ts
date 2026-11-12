@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MILESTONE_ITEMS } from '../../../src/data/level-rewards';
 import { shopItems } from '../../../src/profile/shop';
-import { FREE_ITEMS, ITEMS, isLevelItem, exclusiveHead, itemById, normSkinRef, ownedFromSkin } from '../../../src/data/items';
+import { FREE_ITEMS, ITEMS, exclusiveHead, itemById, normSkinRef, ownedFromSkin } from '../../../src/data/items';
 import { PALETTES } from '../../../src/data/colors';
 import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
 import { eyesForItem, PARTS } from '../../../src/render/skins/registry';
@@ -84,7 +84,7 @@ describe('level items', () => {
   it('each milestone item exists, has a drawing and a level', () => {
     for (const [lvl, id] of Object.entries(MILESTONE_ITEMS)) {
       const item = itemById(id);
-      expect(item, id).toBeDefined(); expect(item!.level, id).toBe(Number(lvl)); expect(isLevelItem(id)).toBe(true);
+      expect(item, id).toBeDefined(); expect(item!.level, id).toBe(Number(lvl));
       expect(PARTS[item!.part], id).toBeDefined();
     }
     expect(Object.keys(MILESTONE_ITEMS).map(Number)).toEqual([5, 10, 15, 20]);

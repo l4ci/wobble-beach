@@ -4,7 +4,7 @@ import type { Profile } from '../../config/types';
 import { COLORS } from '../../data/colors';
 import { countries } from '../../data/countries';
 import { levelProgress, nextMilestone } from '../../profile/economy';
-import { itemLabel } from './shop';
+import { itemLabel } from '../item-label';
 import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';

@@ -15,7 +15,7 @@ import { bumpSecret, hasAfkReceipt, recordLinkJoin as addLinkJoin, recordTournam
 import { settleGame } from '../profile/settle';
 import { previewRunningGame } from '../profile/preview';
 import { buy, buyStatus } from '../profile/shop';
-import { itemLabel } from '../ui/screens/shop';
+import { itemLabel } from '../ui/item-label';
 import { afkAward, applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';

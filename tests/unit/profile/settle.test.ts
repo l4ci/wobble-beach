@@ -3,7 +3,8 @@ import { settleGame, type Outcome } from '../../../src/profile/settle';
 import { newProfileStats } from '../../../src/profile/model';
 import { hasAfkReceipt } from '../../../src/profile/stats';
 import type { MatchResult } from '../../../src/profile/stats';
-import type { Award } from '../../../src/profile/economy';
+import { levelSegments, type Award } from '../../../src/profile/economy';
+import { cardHtml } from '../../../src/ui/components/award-presenter';
 import type { MatchStats } from '../../../src/sim/types';
 
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
@@ -122,5 +123,28 @@ describe('settleGame milestone items', () => {
     const inventory = ['bumps'];
     settleGame(at(12100), game({ mode: '2p' }), { hour: 12, inventory });
     expect(inventory).toEqual(expect.arrayContaining(['headband:gold', 'cap:gold'])); expect(inventory).not.toContain('wizard:gold');
+  });
+  it('repairs a lost item: rewardLevel is already raised but the inventory lacks the milestone items', () => {
+    const st = at(12100, 12), inventory = ['bumps', 'headband:gold'];   // the profile write was lost after the stats write
+    const { view } = settleGame(st, game({ mode: '2p' }), { hour: 12, inventory });
+    expect(inventory).toContain('cap:gold'); expect(view).toMatchObject({ levelItems: ['cap:gold'] });
+    expect(view).not.toHaveProperty('levelGold'); expect(st.rewardLevel).toBe(12);   // gold is paid once, the counter stays
+  });
+  it('grants only the items up to the current level', () => {
+    const inventory = ['bumps'];
+    settleGame(at(1600, 5), game({ mode: '2p' }), { hour: 12, inventory });   // level 5
+    expect(inventory).toContain('headband:gold'); expect(inventory).not.toContain('cap:gold');
+  });
+});
+
+describe('award card line', () => {
+  it('merges the level-up and its gold into one line', () => {
+    const view = { name: 'Ada', xp: 100, gold: 10, xpBefore: 50, xpAfter: 150, levelGold: 40 };
+    const html = cardHtml(view, levelSegments(50, 150));
+    expect(html.match(/awline/g)).toHaveLength(1); expect(html).toContain('levelup'); expect(html).toContain('+40 Gold');
+  });
+  it('shows the level gold alone when no level boundary was crossed (retroactive pay)', () => {
+    const html = cardHtml({ name: 'Ada', xp: 10, gold: 10, xpBefore: 500, xpAfter: 510, levelGold: 60 }, levelSegments(500, 510));
+    expect(html).toContain('levelgold'); expect(html).not.toContain('levelup');
   });
 });

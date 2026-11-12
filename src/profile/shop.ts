@@ -1,5 +1,5 @@
 import { BALL_ITEMS } from '../data/balls';
-import { FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, cosmeticById, type CosmeticItem } from '../data/items';
+import { FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, cosmeticById, itemById, type CosmeticItem } from '../data/items';
 import type { Profile, ProfileStats } from '../config/types';
 
 export type BuyStatus = { kind: 'owned' } | { kind: 'level'; level: number } | { kind: 'buyable' } | { kind: 'short'; missing: number };
@@ -17,9 +17,10 @@ function itemOrThrow(id: string): CosmeticItem {
 
 /** Kaufstatus eines Items für dieses Profil; Besitz geht vor Gold. */
 export function buyStatus(p: Profile, st: ProfileStats, id: string): BuyStatus {
-  const item = itemOrThrow(id), { price } = item;
+  const { price } = itemOrThrow(id);
   if (p.inventory.includes(id)) return { kind: 'owned' };
-  if ('level' in item && item.level !== undefined) return { kind: 'level', level: item.level };
+  const level = itemById(id)?.level;
+  if (level !== undefined) return { kind: 'level', level };
   return st.gold >= price ? { kind: 'buyable' } : { kind: 'short', missing: price - st.gold };
 }
 

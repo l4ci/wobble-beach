@@ -1,7 +1,7 @@
 import { levelProgress, levelSegments, type GameAwardView, type LevelSegment } from '../../profile/economy';
 import { getLang, t } from '../../i18n';
 import { esc } from '../dom';
-import { itemLabel } from '../screens/shop';
+import { itemLabel } from '../item-label';
 
 /** Karten am Spielende: nur Seiten mit Award. */
 export function awardCards(awards: readonly [GameAwardView | null, GameAwardView | null]): GameAwardView[] {

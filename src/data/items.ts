@@ -110,8 +110,6 @@ export const ITEMS: readonly Item[] = [
 const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 
 export const itemById = (id: string): Item | undefined => BY_ID.get(id);
-/** Items granted by a level instead of sold. */
-export const isLevelItem = (id: string): boolean => BY_ID.get(id)?.level !== undefined;
 
 /** Spielerfarbe als Kosmetik-Item; Farben betreten nie Skin-Slots oder Teile-Register. */
 export type ColorItemId = `color:${ColorName}`;
@@ -128,7 +126,7 @@ export const cosmeticById = (id: string): CosmeticItem | undefined => itemById(i
 /** Immer besessen, nie im Shop. */
 export const FREE_ITEMS: readonly string[] = ['bumps', DEFAULT_BALL, ...FREE_COLORS.map(colorItemId)];
 
-/** Paid cosmetics (items, balls, colours without the starters): what the wardrobe achievement counts. */
+/** Paid or level-granted cosmetics (items, balls, colours without the starters): what the wardrobe achievement counts. */
 const WARDROBE_PAID = new Set<string>([...ITEMS.map(i => i.id), ...BALL_ITEMS.map(b => b.id), ...COLOR_ITEMS.map(c => c.id)].filter(id => !FREE_ITEMS.includes(id)));
 export const WARDROBE_PAID_TOTAL = WARDROBE_PAID.size;
 /** Distinct paid cosmetics in an inventory; starters and unknown ids do not count. */
