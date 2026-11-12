@@ -121,6 +121,13 @@ export function levelRewards(fromLevel: number, toLevel: number): { gold: number
   return { gold, items };
 }
 
+/** The next level above `level` that pays a cosmetic (5, 10, 15, 20), else the next tenth level, which pays gold only. */
+export function nextMilestone(level: number): { level: number; item: string | null; gold: number } {
+  let l = level + 1;
+  while (!MILESTONE_ITEMS[l] && !(l > 20 && l % MILESTONE_STEP === 0)) l++;
+  return { level: l, item: MILESTONE_ITEMS[l] ?? null, gold: levelRewards(l - 1, l).gold };
+}
+
 export interface LevelProgress { level: number; into: number; span: number; left: number }
 export interface LevelSegment { level: number; from: number; to: number }
 

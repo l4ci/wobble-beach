@@ -278,6 +278,7 @@ export const deScreens = {
   'screens.go.streak': 'Siegesserie ×{n}',
   'screens.go.lv': 'LV',
   'screens.go.levelUp': 'Level-Up!',
+  'screens.profile.milestone': 'Nächste Belohnung: Level {level} · {reward}',
   'screens.go.levelGold': '+{n} Gold für dein Level',
   'screens.go.levelItem': 'Neu: {name}',
   'screens.inv.levelLocked': 'Level {n}',

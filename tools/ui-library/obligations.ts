@@ -352,7 +352,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow'),
   kase('onboarding', 'start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
   // profile, credits, wardrobe, shop
-    kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'stats-button'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
+    kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'stats-button', 'next-milestone'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
   kase('profile-purist', 'no-level-head', 'stats-button-without-achievements'),
   kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
   kase('stats-origin', 'from-menu', 'from-profile', 'from-pause'),

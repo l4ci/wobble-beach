@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
+import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, nextMilestone, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
 import { seededRng } from '../../../src/sim/rng';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
@@ -232,5 +232,17 @@ describe('levelRewards milestones', () => {
     expect(levelRewards(4, 5).items).toEqual(['headband:gold']);
     expect(levelRewards(1, 20).items).toEqual(['headband:gold', 'cap:gold', 'wizard:gold', 'crown:gold']);
     expect(levelRewards(20, 30).items).toEqual([]);
+  });
+});
+
+describe('nextMilestone', () => {
+  it('names the next milestone level with its item', () => {
+    expect(nextMilestone(1)).toEqual({ level: 5, item: 'headband:gold', gold: 100 });
+    expect(nextMilestone(5)).toEqual({ level: 10, item: 'cap:gold', gold: 200 });
+    expect(nextMilestone(19)).toEqual({ level: 20, item: 'crown:gold', gold: 400 });
+  });
+  it('past level 20 it is the next tenth level with gold only', () => {
+    expect(nextMilestone(20)).toEqual({ level: 30, item: null, gold: 1200 });
+    expect(nextMilestone(35)).toEqual({ level: 40, item: null, gold: 1600 });
   });
 });

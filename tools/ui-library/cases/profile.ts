@@ -25,7 +25,8 @@ const fastCountdown = (): Promise<void> => fastConfirm('#pf-del');
 export const profile: LibraryCase[] = [
   {
     ...profileMeta, id: 'profile-settings', title: 'Profile · settings', description: `Name, colour and country editing with the stats button and the delete link. Without the account service there is no tab row. ${NOTE}`, sources: profileSources, obligations: profileObligations,
-    states: ['settings', 'tabs-hidden', 'delete-group', 'stats-button'], expectations: [
+    states: ['settings', 'tabs-hidden', 'delete-group', 'stats-button', 'next-milestone'], expectations: [
+      { state: 'next-milestone', selector: '#pf-head .xpline.milestone' },
       { state: 'settings', selector: '.sect[data-sec="settings"]:not([hidden]) #pf-name' }, { state: 'tabs-hidden', selector: '#pf-tabs[hidden]' },
       { state: 'delete-group', selector: '#pf-delgrp:not([style*="display: none"]) #pf-del' },
       { state: 'stats-button', selector: '#pf-statsgrp:not([style*="display: none"]) #pf-stats-open', text: () => t('screens.profile.statsAch') },
