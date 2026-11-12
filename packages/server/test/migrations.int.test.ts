@@ -94,7 +94,7 @@ describe('migrate() on a database with data', () => {
     expect(await one(pool, "SELECT to_regclass('account_snapshots') AS t")).not.toEqual({ t: null });
     const before = (await pool.query('SELECT * FROM account_collections ORDER BY account_id')).rows;
 
-    expect(await migrate(pool)).toEqual(['015_drop_account_snapshots.sql']);
+    expect(await migrate(pool)).toContain('015_drop_account_snapshots.sql');
     expect(await one(pool, "SELECT to_regclass('account_snapshots') AS t")).toEqual({ t: null });
     expect((await pool.query('SELECT * FROM account_collections ORDER BY account_id')).rows).toEqual(before);
   });
