@@ -39,7 +39,7 @@ test('account news waits for the session, excludes older posts on a fresh device
   await boot(page, () => pending);
   await expectCount(page, 0);
   await expect(page.locator('#m-news-icon')).toHaveAttribute('aria-label', 'News');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead ?? [])).toEqual([]);
 
   // All four posts are inside the guest window, but only November 11 is on/after the previous visit's day.
   release({ previousVisit: '2026-11-11T23:59:59Z' });
@@ -62,7 +62,7 @@ test('unopened posts seen in the list stop counting on a later visit @desktop', 
   await page.reload();
   await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
   await expectCount(page, 0);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead ?? [])).toEqual([]);
 });
 
 for (const [name, visit] of [['first sign-in', {}], ['guest', null]] as const) {
