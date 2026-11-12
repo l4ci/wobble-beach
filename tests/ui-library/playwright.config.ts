@@ -14,5 +14,5 @@ export default defineConfig({
     env: { UI_LIBRARY_TEST: '1', UI_LIBRARY_PORT: String(PORT) },
     url: `http://127.0.0.1:${PORT}/tools/ui-library/index.html`, reuseExistingServer: false,
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [{ name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: ['--mute-audio'] } } }],
 });

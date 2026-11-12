@@ -4,7 +4,6 @@ import { pointFor } from '../../../src/sim/rules';
 import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { snapshotMatch } from '../../../src/sim/snapshot';
 import { afterEach, expect, it, vi } from 'vitest';
-vi.mock('../../../src/app/host', () => ({ CLOUDS: [], GLITTER: [], sandTex: {}, nameOf: (i: number) => ['A', 'B'][i] }));
 import { createFrame } from '../../../src/app/frame';
 import { createAppState } from '../../../src/game/state';
 import { onlineMatch } from '../../../src/game/online-match';
@@ -21,10 +20,70 @@ import type { SeasonId } from '../../../src/data/seasons';
 import { normProfile } from '../../../src/storage/profile-codec';
 import { applyColors } from '../../../src/game/session';
 import type { ScreenId } from '../../../src/config/screens';
+import type { Scene } from '../../../src/render/draw';
+import { newPlayerStats } from '../../../src/tournament/model';
 
 import { queueDraw } from '../fx/scenery-helpers';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+function sceneryFixture(): Pick<Scene['decor'], 'clouds' | 'glitter' | 'sandTex'> {
+  return { clouds: [], glitter: [], sandTex: { width: 1000, height: 135 } as HTMLCanvasElement };
+}
+
+it('presents supplied scenery objects and steps only its own clouds', () => {
+  const scenery = sceneryFixture(), otherScenery = sceneryFixture();
+  scenery.clouds.push({ x: 100, y: 50, s: .4, v: 2, a: 1, img: {} as HTMLCanvasElement });
+  otherScenery.clouds.push({ ...scenery.clouds[0] });
+  scenery.glitter.push({ dx: 1, dy: 2, w: 3, p: 4 });
+  const app = createAppState({ rng: seededRng(1) });
+  app.session.match.phase = 'paused';
+  const deps = { app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE, IDLE] as const, look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  };
+  const frame = createFrame({ ...deps, scenery });
+  const otherFrame = createFrame({ ...deps, app: createAppState({ rng: seededRng(2) }), scenery: otherScenery });
+  const decor = frame.buildScene().decor;
+  expect(decor.clouds).toBe(scenery.clouds);
+  expect(decor.glitter).toBe(scenery.glitter);
+  expect(decor.sandTex).toBe(scenery.sandTex);
+  frame.step();
+  expect(scenery.clouds[0].x).toBe(102);
+  expect(otherFrame.buildScene().decor.clouds[0].x).toBe(100);
+});
+
+it.each([
+  ['2p', ['Mara', 'Niko'], ['Lina', 'Omar']],
+  ['bot', ['Mara', 'Bot Right'], ['Lina', 'Bot Renamed']],
+  ['bots', ['Bot Left', 'Bot Right'], ['Bot Changed', 'Bot Renamed']],
+  ['tournament', ['Tour Left', 'Tour Right'], ['Tour Changed', 'Tour Renamed']],
+  ['online', ['Peer Left', 'Peer Right'], ['Peer Changed', 'Peer Renamed']],
+] as const)('derives live %s scene names from the supplied app', (mode, initial, renamed) => {
+  const app = createAppState({ rng: seededRng(1) });
+  const s = app.session;
+  s.mode = mode; s.playerNames = ['Mara', 'Niko'];
+  s.botIdentities = [
+    { name: 'Bot Left', skin: { id: 'bumps', parts: [] } },
+    { name: 'Bot Right', skin: { id: 'bumps', parts: [] } },
+  ];
+  s.tour.cur = {
+    a: { name: 'Tour Left', color: 'Blau', device: 'wasd', profileId: null, stats: newPlayerStats() },
+    b: { name: 'Tour Right', color: 'Orange', device: 'arrows', profileId: null, stats: newPlayerStats() },
+    m: { a: 0, b: 1, srcA: null, srcB: null, winner: null, done: false, score: '', label: '' },
+  };
+  s.online.cosmetics[0].name = 'Peer Left'; s.online.cosmetics[1].name = 'Peer Right';
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  expect(frame.buildScene().names).toEqual(initial);
+  s.playerNames = ['Lina', 'Omar'];
+  s.botIdentities[0]!.name = 'Bot Changed'; s.botIdentities[1]!.name = 'Bot Renamed';
+  s.tour.cur.a.name = 'Tour Changed'; s.tour.cur.b.name = 'Tour Renamed';
+  s.online.cosmetics[0].name = 'Peer Changed'; s.online.cosmetics[1].name = 'Peer Renamed';
+  expect(frame.buildScene().names).toEqual(renamed);
+});
 
 it('reads live injected seasons for cosmetic spawns without changing the match RNG', () => {
   const run = (seasonal: boolean) => {
@@ -33,7 +92,7 @@ it('reads live injected seasons for cosmetic spawns without changing the match R
     const s = app.session;
     s.match.phase = 'paused'; s.fx.gimmicks = true; s.fx.sea = true;
     let seasons: readonly ('halloween')[] = [];
-    const frame = createFrame({ app, rng, fxRng: { next: () => 19.5 / 21 },
+    const frame = createFrame({ app, scenery: sceneryFixture(), rng, fxRng: { next: () => 19.5 / 21 },
       seasons: () => seasons, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
       input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
       sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
@@ -58,7 +117,7 @@ it.each([
   s.match.phase = 'paused'; s.daytime = night ? 'night' : 'noon';
   s.fx.gimmicks = true; s.fx.sea = true;
   let reduce = false;
-  const frame = createFrame({ app, seasons: () => [season], reducedMotion: () => reduce,
+  const frame = createFrame({ app, scenery: sceneryFixture(), seasons: () => [season], reducedMotion: () => reduce,
     ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
@@ -75,7 +134,7 @@ it('uses the effective daytime for subsequent automatic decorations without rese
   const s = app.session;
   s.match.phase = 'paused'; s.daytime = 'night'; s.daytimePin = 'night'; s.purist = true;
   s.fx.gimmicks = true; s.fx.sea = true;
-  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
@@ -107,7 +166,7 @@ it.each(['bot', '2p', 'bots', 'tournament', 'online'] as const)('uses live local
       return () => {};
     },
   }) as unknown as CanvasRenderingContext2D;
-  const frame = createFrame({ app, ctx, visibleScreen: () => null,
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
@@ -151,7 +210,7 @@ it('previews onboarding color through the renderer without changing an existing 
   let screen: ScreenId = 'm-onboard';
   let preview: ColorName | null = 'Orange';
   const deps = {
-    app, ctx, visibleScreen: () => screen, onboardingColor: () => preview,
+    app, scenery: sceneryFixture(), ctx, visibleScreen: () => screen, onboardingColor: () => preview,
     input: { poll() {}, sample: () => [IDLE, IDLE] as const, look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   };
@@ -192,7 +251,7 @@ it('draws the online preview world and the confirmed score through the real rend
   }) as unknown as CanvasRenderingContext2D;
   const sinks = new Proxy({ hud: app.session.hud, faces: app.session.faces }, { get: (t, k) => Reflect.get(t, k) ?? (() => {}) }) as unknown as EffectSinks;
   const poll = vi.fn(); let now = 0;
-  const frame = createFrame({ app, ctx, now: () => now, visibleScreen: () => null, input: { poll, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } }, sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {} });
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx, now: () => now, visibleScreen: () => null, input: { poll, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } }, sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {} });
   frame.step(); frame.step();
   const before = match.ball.x;
   frame.step(); frame.draw();
@@ -253,7 +312,7 @@ it('keeps simulation and rewards identical after decor cleanup, later spawns and
     const sinks = new Proxy({ hud: s.hud, faces: s.faces, rand: () => cosmetic.next(), mode: () => s.mode, blobColor: () => '#fff', nameOf: () => 'A' }, {
       get: (target, key) => Reflect.get(target, key) ?? (() => {}),
     }) as unknown as EffectSinks;
-    const deps = { app, ctx, rng: sim, fxRng: cosmetic, visibleScreen: () => null,
+    const deps = { app, scenery: sceneryFixture(), ctx, rng: sim, fxRng: cosmetic, visibleScreen: () => null,
       input: { poll() {}, sample: () => [IDLE, IDLE] as const, look: { x: 0, y: 0 } },
       sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
     };
@@ -280,6 +339,7 @@ it('keeps simulation and rewards identical after decor cleanup, later spawns and
 function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void): string[] {
   vi.stubGlobal('Path2D', class { ellipse() {} });
   const app = createAppState({ rng: seededRng(1) });
+  app.session.playerNames = ['A', 'B'];
   configure(app);
   app.session.match.phase = 'play';
   const texts: string[] = [];
@@ -292,7 +352,7 @@ function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void)
       return () => {};
     },
   }) as unknown as CanvasRenderingContext2D;
-  const frame = createFrame({ app, ctx, visibleScreen: () => null, input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx, visibleScreen: () => null, input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {} });
   frame.draw();
   return texts;
@@ -312,7 +372,7 @@ it('HUD draws flag, name and level for both humans; Purist drops only the level'
 it('HUD draws the robot and difficulty for a bot, with Purist on or off', () => {
   for (const purist of [false, true]) {
     const texts = labelTexts(app => { app.session.mode = 'bot'; app.session.level = 2; app.session.purist = purist; app.session.playerLevels = [5, null]; app.session.playerCountries = ['AT', null]; });
-    expect(texts).toContain('🤖 B (Schwer)');
+    expect(texts).toContain('🤖 BOT (Schwer)');
     expect(texts).toContain(purist ? '🇦🇹 A' : '🇦🇹 A (Lv 5)');
   }
 });
@@ -334,10 +394,11 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
     return (...args: unknown[]) => calls.push({ method: String(key), args });
   } }) as unknown as CanvasRenderingContext2D;
   const forbidden = vi.fn(), sound = vi.fn(), sample = vi.fn(() => [IDLE, IDLE] as const);
+  const scenery = sceneryFixture();
   const sinks = new Proxy({ hitSound: sound, wallSound: sound, netSound: sound, pointSound: sound, matchEndSound: sound, countdownSound: sound, serveSound: sound, spawnParticles() {}, sandSpray() {} }, {
     get: (t, k) => Reflect.get(t, k) ?? forbidden,
   }) as unknown as EffectSinks;
-  const frame = createFrame({ app, ctx, visibleScreen: () => 'm-replay-viewer', input: { poll: forbidden, sample, look: { x: 0, y: 0 } }, sinks, syncTiltUi: forbidden, renderGameOver: forbidden, renderOnlineOverlays: forbidden, renderMatchStatus: forbidden });
+  const frame = createFrame({ app, scenery, ctx, visibleScreen: () => 'm-replay-viewer', input: { poll: forbidden, sample, look: { x: 0, y: 0 } }, sinks, syncTiltUi: forbidden, renderGameOver: forbidden, renderOnlineOverlays: forbidden, renderMatchStatus: forbidden });
   for (let i = 0; i < doc.length; i++) frame.step();
   frame.draw();
   const scene = frame.buildScene();
@@ -345,6 +406,9 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
   const { resolveSkin } = await import('../../../src/render/skins/registry');
   expect(scene.menuBall).toBeUndefined();
   expect(scene.match).toBe(player.match); expect(scene.names).toEqual(doc.names);
+  expect(scene.decor.clouds).toBe(scenery.clouds);
+  expect(scene.decor.glitter).toBe(scenery.glitter);
+  expect(scene.decor.sandTex).toBe(scenery.sandTex);
   expect(scene.faces).toEqual(player.faces.map(f => f.kind)); expect(scene.ballStyle).toBe(BALL_STYLES[doc.ballStyle]);
   expect(scene.skins).toEqual(doc.skins.map(resolveSkin)); expect(scene.hud).toBe(player.hud);
   player.doc!.ballBySide = ['ball:earth', 'ball:swirl'];
@@ -362,7 +426,7 @@ it('273 ball uses the displayed rollback server, while contacts and confirmed st
   s.mode = 'online'; s.online.phase = 'playing'; s.ballBySide = ['ball:earth', 'ball:swirl'];
   const preview = snapshotMatch(s.match);
   s.online.runner = { preview } as typeof s.online.runner;
-  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
@@ -383,7 +447,7 @@ it('273/529 an actual opponent collision preserves serving equipment through the
   const app = createAppState({ rng: seededRng(1) });
   const s = app.session, m = s.match;
   s.mode = '2p'; s.ballBySide = ['ball:earth', 'ball:swirl']; m.server = 0; m.phase = 'play';
-  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
@@ -403,7 +467,7 @@ it('450 home shows live equipped menu ball independently of server, purist and g
   s.match.phase = 'menu'; s.match.server = 1; s.ballBySide = ['ball:swirl', 'ball:earth'];
   s.profile = normProfile({ id: 'menu', name: 'Menu', ball: 'ball:donut', inventory: ['ball:donut', 'ball:earth'], ballEquipmentVersion: 1 }, () => 'menu')!;
   let screen: ScreenId = 'm-step1';
-  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen,
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
@@ -426,7 +490,7 @@ it('451 locked ball previews are live and local to the wardrobe', () => {
   s.match.phase = 'menu';
   s.profile = normProfile({ name: 'Menu', ball: 11 }, () => 'menu')!;
   let screen: ScreenId = 'm-inventory', preview: import('../../../src/data/balls').BallId | null = 'ball:donut';
-  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen, menuBallPreview: () => preview,
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen, menuBallPreview: () => preview,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
@@ -444,7 +508,7 @@ it('529 ball keeps the finished rally server skin through point, set break and o
   const app = createAppState({ rng: seededRng(1) });
   const s = app.session, m = s.match;
   s.mode = '2p'; s.ballBySide = ['ball:earth', 'ball:swirl']; m.server = 0; m.phase = 'play'; m.frame = 100;
-  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
@@ -469,7 +533,7 @@ it('529 online preview and confirmed match keep the same ball skin through the h
   confirmed.server = 0; confirmed.phase = 'play'; confirmed.frame = 100;
   const preview = structuredClone(confirmed);
   s.online.runner = { preview } as typeof s.online.runner;
-  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });

@@ -29,7 +29,6 @@ import { smoothTrail, trailTarget } from '../render/trail';
 import type { MatchState } from '../sim/types';
 import { resolveSkin } from '../render/skins/registry';
 import { cameraForScreen } from './camera-policy';
-import { CLOUDS, GLITTER, sandTex, nameOf } from './host';
 import { createBallServerTracker } from './ball-server';
 import { createBotReactions } from '../game/bot-reactions';
 import type { Side } from '../sim/types';
@@ -38,6 +37,8 @@ const TICK_MS = 1000 / 60;
 
 export interface FrameDeps {
   app: AppState;
+  /** Existing render assets; clouds are advanced in place by this frame. */
+  scenery: Pick<Scene['decor'], 'clouds' | 'glitter' | 'sandTex'>;
   /** Local simulation source; production retains the existing match RNG. */
   rng?: Rng;
   /** Shared runtime cosmetic source, independent of simulation and initialization fixtures. */
@@ -80,6 +81,7 @@ export interface FrameDeps {
 export function createFrame(d: FrameDeps) {
   const rng = d.rng ?? mathRng, fxRng = d.fxRng ?? createFxRng();
   const { app } = d, S = app.session, { fx, match, hud, fxState } = S;
+  const { clouds, glitter, sandTex } = d.scenery;
   const { particles, confetti, puffs, ripples, flagFlapT, gimmicks } = fxState;
   const liveBallServer = createBallServerTracker();
   let replayBallServer = createBallServerTracker(true), replayTracked: unknown = null;
@@ -126,7 +128,7 @@ export function createFrame(d: FrameDeps) {
       updateDecor(tickFrame) {
         const scenerySeed = S.mode === 'online' ? sceneryFrom(S.online.seed) : d.scenerySeed ?? fxState.scenery.seed;
         if (fxState.scenery.seed !== scenerySeed) resetScenery(fxState.scenery, scenerySeed);   // a new online match, a rematch or the way back to local play
-        updateClouds(CLOUDS, fxRng, view);
+        updateClouds(clouds, fxRng, view);
         updateGimmicks(fxState, fxRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false }, S.mode === 'online' ? tickFrame : undefined);
         updateParticles(fxState);
         updateConfetti(fxState, fxRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs: match.blobs, faces: S.faces });
@@ -164,7 +166,7 @@ export function createFrame(d: FrameDeps) {
         hud: player.hud, hudSize: d.hudSize?.() ?? 'full',
         // Aufzeichnungen tragen weder Level noch Land: neutrale Flagge, kein Level-Suffix (#283).
         names: doc.names, levels: [null, null], countries: [null, null], showLevel: false, replay: true, streak: { cur: 0, best: 0 },
-        decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
+        decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds, glitter, sandTex },
       };
     }
     const screen = d.visibleScreen();
@@ -180,8 +182,8 @@ export function createFrame(d: FrameDeps) {
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(textKey(`menu.diff.${S.level}`)), level: S.level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())],
       hud, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
-      names: [nameOf(0), nameOf(1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[S.level],
-      decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
+      names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[S.level],
+      decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds, glitter, sandTex },
     };
   }
   return {

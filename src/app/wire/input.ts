@@ -15,7 +15,7 @@ import { createFxRng } from '../fx-rng';
 import { mountReactionWheel } from '../../ui/components/reaction-wheel';
 import { resize, view } from '../../render/view';
 import { menuBtn, menuEl, localInputCapabilities } from '../../ui/device';
-import { app, S, canvas, ctx, devs, match, blobs, isBot, twoHumans } from '../host';
+import { app, S, canvas, ctx, devs, match, blobs, isBot, twoHumans, CLOUDS, GLITTER, sandTex } from '../host';
 import type { Handles } from './handles';
 
 /** Input, settings UI, the frame loop callbacks and the viewport handler. */
@@ -75,6 +75,7 @@ export function buildInput(h: Handles): void {
 function createFrameLoop(h: Handles, reactionUi: { update(): void }): ReturnType<typeof createFrame> {
   const { menu, inputApi } = h;
   return createFrame({
+    scenery: { clouds: CLOUDS, glitter: GLITTER, sandTex },
     seasons: h.seasons, reducedMotion: h.reducedMotion, reactionUi,
     // Bot reactions draw from their own cosmetic stream, never the sim's or the effects'. The debug harness keeps them off so reference scenes stay fixed.
     botReactionRand: h.debug.on ? undefined : (rng => () => rng.next())(createFxRng()),

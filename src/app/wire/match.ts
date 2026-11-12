@@ -44,7 +44,7 @@ export function buildMatch(h: Handles): void {
   h.navigation = h.navigationSlot.ref;
   h.session = createSessionFacade({
     app, deps: () => h.deps, navigation: () => h.navigation, game: G,
-    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor,
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, matchStarted: mode => h.visits.matchStart(mode),
   });
   h.debug = createDebugSession(location.search);
   h.deps = createDeps(h);
@@ -85,7 +85,7 @@ function createSinks(h: Handles): EffectSinks {
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onOnlineAfk: outcome => { void recordProfileAfk(outcome); releasePointerLock(); },
-    onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock }),
+    onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock, matchEnded: mode => h.visits.matchEnd(mode) }),
     onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, h.deps),
     onTournamentDue: () => h.session.showTournament(),
