@@ -26,7 +26,8 @@ async function boot(page: Page, build: 'dist' | 'dist-cloud', visitReachable = t
 }
 const storageState = (page: Page) => page.evaluate(async () => ({
   cookies: document.cookie.split(';').map(c => c.split('=')[0]!.trim()).filter(Boolean).sort(),
-  keys: Object.keys(localStorage).sort(),
+  // The cloud build's sync outbox (`bv.sync`, `bv.sync.token`) writes when it settles, independent of the tracker; both snapshots ignore it.
+  keys: Object.keys(localStorage).filter(k => !k.startsWith('bv.sync')).sort(),
   session: Object.keys(sessionStorage).sort(),
   databases: ((await indexedDB.databases?.()) ?? []).map(d => d.name).sort(),
 }));
@@ -61,7 +62,8 @@ test('tracking on leaves cookies, localStorage, sessionStorage and IndexedDB as 
   }
   const ids = new Set(messages.map(m => (m as { visit: string }).visit));
   expect(ids.size).toBe(1);
-  const raw = [...f.bodies, ...await f.beacons()].join('');
+  // The random visit id may hold a run of 10+ digits by chance; it is the one identifier allowed, so strip it before the timestamp check.
+  const raw = [...f.bodies, ...await f.beacons()].join('').replaceAll([...ids][0] as string, '');
   expect(raw).not.toMatch(/\d{10,}/);   // no timestamp
   expect(raw).not.toMatch(/"(at|time|ts|timestamp|device|user|account|profile|session)"/i);
   expect(f.other.filter(p => p.includes('visit'))).toEqual([]);
