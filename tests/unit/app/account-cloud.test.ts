@@ -307,7 +307,7 @@ describe('223 account response boundaries', () => {
     expect(c.cloud.repo.state()?.revision).not.toBe(99);
   });
   it('401 pauses account requests until explicit reconnect and never starts guest backup', async () => {
-    const s = server(); const c = await linked(s);
+    const s = server(), c = await client(s); await c.cloud.connect(identity);
     s.fetch.mockResolvedValueOnce(json({}, 401)); await c.cloud.refresh();
     expect(c.cloud.view.status).toBe('signed-out'); const count = s.log.length;
     await c.cloud.refresh();
@@ -504,6 +504,39 @@ describe('223 account response boundaries', () => {
     await c.cloud.resolve('other');
     expect(c.cloud.view.status).toBe('ready');
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Remote');
+  });
+  it.each([false, true])('936 a 410 preserves pending local progress (account scope: %s)', async account => {
+    const s = server(), c = account ? await linked(s) : await client(s);
+    if (!account) { s.setAccount('Remote'); await c.cloud.connect(identity); }
+    await c.cloud.repo.loadProfiles(); const local = await c.cloud.repo.capture();
+    await c.cloud.repo.stageSelection('a', local, collection('Remote'));
+    expect((await c.cloud.repo.saveStats('p', { ...newProfileStats(), games: 9 })).ok).toBe(true);
+    s.fetch.mockResolvedValueOnce(json({}, 410)); await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('disabled'); expect(c.cloud.repo.root()).not.toHaveProperty('selection');
+    c.reboot(); expect((await c.cloud.repo.loadStats('p')).games).toBe(9);
+  });
+  it('936 pending account hydration re-enables later writes using the pending generation', async () => {
+    const s = server(), c = await linked(s), cloud = c.cloud; await cloud.repo.loadProfiles();
+    const local = await cloud.repo.capture(); await cloud.repo.stageSelection('a', local, collection('Remote'));
+    expect((await cloud.repo.saveStats('p', { ...newProfileStats(), games: 9 })).ok).toBe(true);
+    // A full menu hydration reads the pending collection rather than the older envelope.
+    await cloud.repo.loadProfiles(); await cloud.refresh();
+    expect((await cloud.repo.saveStats('p', { ...newProfileStats(), games: 10 })).ok).toBe(true);
+    // Another tab's pending write must trigger hydration of that same pending generation.
+    const other = c.reboot(); await other.repo.loadProfiles();
+    expect((await other.repo.saveStats('p', { ...newProfileStats(), games: 11 })).ok).toBe(true);
+    await cloud.refresh();
+    expect((await cloud.repo.saveStats('p', { ...newProfileStats(), games: 12 })).ok).toBe(true);
+    expect((await cloud.repo.loadStats('p')).games).toBe(12);
+  });
+  it('936 refused pending sign-out keeps the live session able to resolve the conflict', async () => {
+    const s = server(); s.setAccount('Remote'); const c = await client(s); await c.cloud.connect(identity);
+    const remove = c.kv.remove; c.kv.remove = () => { throw new Error('remove refused'); };
+    await c.cloud.resolve('other'); c.kv.remove = remove;
+    await c.cloud.refresh(); expect(c.cloud.view.status).toBe('conflict');
+    await c.cloud.signOut(); expect(c.cloud.view.status).toBe('local-error');
+    await c.cloud.resolve('local');
+    expect(c.cloud.view.status).toBe('ready'); expect(names(s.account!.collection)).toEqual(['Local']);
   });
   it('unacknowledged or raced hydration keeps saves fenced instead of letting stale application state overwrite the collection', async () => {
     const s = server(); const c = await linked(s); c.onCollectionChanged.mockResolvedValue(false);

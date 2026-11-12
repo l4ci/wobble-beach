@@ -28,7 +28,7 @@ export interface PendingSelection {
   /** Once another request joined, a 409 cannot prove that no request committed. */
   shared?: boolean;
 }
-export interface AccountRoot { version: 1; scope: string | null; epoch: number; holdGuest: boolean; guestLinked: boolean; disabled: boolean; accounts: Record<string, AccountEnvelope>; signedOut?: boolean; accountDevices?: Record<string, string>; guestBaselines?: Record<string, string>; selection?: PendingSelection }
+export interface AccountRoot { version: 1; scope: string | null; epoch: number; holdGuest: boolean; guestLinked: boolean; disabled: boolean; accounts: Record<string, AccountEnvelope>; signedOut?: boolean; accountDevices?: Record<string, string>; guestBaselines?: Record<string, string>; guestGeneration?: number; selection?: PendingSelection }
 export interface LocalCapture { collection: AccountCollection; preferences: InputPreferences; activeId: string | null; scope: string | null; epoch: number; generation: number }
 const emptyRoot = (): AccountRoot => ({ version: 1, scope: null, epoch: 0, holdGuest: false, guestLinked: false, disabled: false, accounts: {} });
 const freshPreferences = (): InputPreferences => ({ version: 2, choices: {}, recovery: {}, deleted: [] });
@@ -68,6 +68,7 @@ export function readAccountRoot(kv: KeyValueStore): AccountRoot {
   if (r.disabled === undefined) r.disabled = false;
   if (typeof r.disabled !== 'boolean') throw new Error('cloud disable state invalid');
   if (r.signedOut !== undefined && typeof r.signedOut !== 'boolean') throw new Error('account sign-out state invalid');
+  if (r.guestGeneration !== undefined && (!Number.isSafeInteger(r.guestGeneration) || r.guestGeneration < 0)) throw new Error('guest generation invalid');
   if (r.accountDevices !== undefined && (!r.accountDevices || Array.isArray(r.accountDevices) || typeof r.accountDevices !== 'object' || Object.values(r.accountDevices).some(token => typeof token !== 'string' || !token))) throw new Error('account device state invalid');
   if (r.guestBaselines !== undefined && (!r.guestBaselines || Array.isArray(r.guestBaselines) || typeof r.guestBaselines !== 'object' || Object.values(r.guestBaselines).some(hash => typeof hash !== 'string' || !hash))) throw new Error('account guest baseline invalid');
   if (r.selection !== undefined) {
@@ -101,7 +102,28 @@ export function guestCloudHeld(kv: KeyValueStore): boolean {
 }
 /** Caller holds the shared storage lock. A failed write must prevent a deletion request. */
 export function markCloudDisabled(kv: KeyValueStore): boolean {
-  try { const r = readAccountRoot(kv); if (!r.disabled || !r.holdGuest || r.selection) { r.disabled = true; r.holdGuest = true; delete r.selection; kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); } return true; } catch { return false; }
+  try {
+    const r = readAccountRoot(kv), selection = r.selection;
+    if (selection) {
+      if (selection.local.scope === null) {
+        // Guest removal may have stopped halfway. Restore the complete playable copy before dropping recovery;
+        // any failed key operation leaves the selection durable for a retry.
+        if (!selection.guest) return false;
+        for (const key of kv.keys?.() ?? []) if (isGuestKey(key) && !(key in selection.guest)) kv.remove(key);
+        for (const [key, value] of Object.entries(selection.guest)) kv.set(key, value);
+        const settings = decodeSettings(kv.get(KEYS.settings), defaultSettings()); settings.inputPreferences = selection.local.preferences;
+        kv.set(KEYS.settings, encodeSettings(settings)); r.guestGeneration = selection.local.generation;
+      } else {
+        const env = r.accounts[selection.local.scope]; if (!env) return false;
+        const { collection, preferences, activeId, generation } = clone(selection.local);
+        Object.assign(env, { collection, preferences, activeId, generation, dirty: !collectionsEqual(collection, env.base) });
+      }
+    }
+    if (!r.disabled || !r.holdGuest || selection) {
+      r.disabled = true; r.holdGuest = true; delete r.selection; kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r));
+    }
+    return true;
+  } catch { return false; }
 }
 /** Ids der lebenden (nicht gelöschten) Profildokumente, in Sammlungsreihenfolge. */
 function liveProfileIds(collection: AccountCollection): string[] {
@@ -130,7 +152,11 @@ export class AccountRepository implements SaveRepository {
   private baselineGeneration = 0;
   private pendingId: string | null = null;
   constructor(private readonly d: Deps) {
-    try { const r = readAccountRoot(d.kv); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.baseline = this.scope === null ? [] : clone(r.accounts[this.scope].collection); this.baselineGeneration = r.selection?.local.generation ?? (r.scope === null ? 0 : r.accounts[r.scope].generation); } catch { this.writable = false; }
+    try {
+      const r = readAccountRoot(d.kv); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch;
+      const local = r.selection?.local ?? (r.scope === null ? this.guestCapture() : r.accounts[r.scope]);
+      this.baseline = clone(local.collection); this.baselineGeneration = local.generation;
+    } catch { this.writable = false; }
   }
   get scope(): string | null { return this.pinnedScope; }
   get epoch(): number { return this.pinnedEpoch; }
@@ -149,6 +175,8 @@ export class AccountRepository implements SaveRepository {
     this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.writable = false; return true;
   }
   unreadChanges(): boolean {
+    const selection = this.root().selection;
+    if (selection) return selection.local.generation !== this.baselineGeneration || !collectionsEqual(selection.local.collection, normalizeCollection(this.baseline)!);
     if (this.scope === null) return false;
     const state = this.state(); return !!state && !collectionsEqual(state.collection, normalizeCollection(this.baseline)!);
   }
@@ -171,7 +199,7 @@ export class AccountRepository implements SaveRepository {
   private guestCapture(): LocalCapture {
     const raw = this.guestKeys();
     return { collection: normalizeCollection(toDocs(raw, 0))!, preferences: decodeSettings(this.d.kv.get(KEYS.settings), defaultSettings()).inputPreferences,
-      activeId: this.d.kv.get(KEYS.activeProfile) || null, scope: null, epoch: this.epoch, generation: 0 };
+      activeId: this.d.kv.get(KEYS.activeProfile) || null, scope: null, epoch: this.epoch, generation: this.root().guestGeneration ?? 0 };
   }
   capture(): Promise<LocalCapture> {
     return this.d.exclusive(async () => {
@@ -192,7 +220,7 @@ export class AccountRepository implements SaveRepository {
         return 'joined';
       }
       const current = this.scope === null ? this.guestCapture() : r.accounts[this.scope];
-      if (!collectionsEqual(current.collection, local.collection) || (this.scope !== null && r.accounts[this.scope].generation !== local.generation)) return false;
+      if (!collectionsEqual(current.collection, local.collection) || current.generation !== local.generation) return false;
       r.selection = { accountId, local: clone(local), other: clone(other), guest: this.scope === null ? this.guestKeys() : null };
       this.persist(r); return 'created';
     }); } catch { return false; }
@@ -245,6 +273,7 @@ export class AccountRepository implements SaveRepository {
       // Even an interruption halfway through deletion leaves the full guest save in the pending selection.
       if (dropsGuest) this.dropGuestSave(r.selection?.guest ?? undefined);
       else if (r.selection?.guest) for (const [key, value] of Object.entries(r.selection.guest)) this.d.kv.set(key, value);
+      if (a.capture.scope === null) r.guestGeneration = Math.max(r.guestGeneration ?? 0, r.selection?.local.generation ?? a.capture.generation) + 1;
       this.setGuestBaseline(r, a.accountId);
       r.signedOut = false;
       r.scope = a.accountId; r.epoch++; r.holdGuest = true; r.guestLinked = r.guestLinked || a.deviceToken === this.d.kv.get(KEYS.syncToken);
@@ -333,11 +362,20 @@ export class AccountRepository implements SaveRepository {
   private async read<T>(run: (repo: SaveRepository) => Promise<T>, fallback: T): Promise<T> {
     try { const r = this.root(); if (!this.matches(r)) return fallback; return await run(r.selection ? this.virtual(r.selection.local).repo : this.scope === null ? this.d.guest : this.virtual(r.accounts[this.scope]).repo); } catch { return fallback; }
   }
+  /** A write acknowledges only the documents it changed, never unseen progress in the rest of the save. */
+  private trackWrite(before: AccountCollection, after: AccountCollection, generation: number, current = after): void {
+    const oldDocs = new Map(before.map(doc => [doc.key, JSON.stringify(doc.body)]));
+    const nextDocs = new Map(after.map(doc => [doc.key, JSON.stringify(doc.body)]));
+    const touched = new Set([...new Set([...oldDocs.keys(), ...nextDocs.keys()])].filter(key => oldDocs.get(key) !== nextDocs.get(key)));
+    this.baseline = [...this.baseline.filter(doc => !touched.has(doc.key)), ...after.filter(doc => touched.has(doc.key))];
+    if (collectionsEqual(normalizeCollection(this.baseline)!, current)) this.baselineGeneration = generation;
+  }
   private async write(run: (repo: SaveRepository) => Promise<SaveResult>): Promise<SaveResult> {
     try {
       if (!this.writable || !this.matches(this.root())) return bad;
       if (this.root().selection) return await this.d.exclusive(async () => {
-        const r = this.root(), selection = r.selection; if (!this.writable || !this.matches(r) || !selection || selection.local.generation !== this.baselineGeneration) return bad;
+        const r = this.root(), selection = r.selection;
+        if (!this.writable || !this.matches(r) || !selection || selection.local.generation !== this.baselineGeneration || !collectionsEqual(selection.local.collection, normalizeCollection(this.baseline)!)) return bad;
         const { repo, map } = this.virtual(selection.local), result = await run(repo); if (!result.ok) return result;
         const collection = normalizeCollection(toDocs(map, 0)); if (!collection) return bad;
         for (const doc of selection.local.collection) if (doc.body === null && !collection.some(next => next.key === doc.key)) collection.push(doc);
@@ -345,14 +383,27 @@ export class AccountRepository implements SaveRepository {
         selection.local.preferences = decodeSettings(map[KEYS.settings], defaultSettings()).inputPreferences;
         selection.local.activeId = map[KEYS.activeProfile] || null; selection.local.generation++;
         if (selection.guest) selection.guest = Object.fromEntries(Object.entries(map).filter(([key]) => isGuestKey(key)));
-        this.persist(r); this.baselineGeneration = selection.local.generation; this.d.onWrite(); return result;
+        this.persist(r); this.baseline = clone(selection.local.collection); this.baselineGeneration = selection.local.generation; this.d.onWrite(); return result;
       });
-      if (this.scope === null) return await run(this.d.guest);
+      if (this.scope === null) {
+        const before = this.guestCapture(), projected = this.virtual(before);
+        // Guest repositories take the same browser lock internally. Project this operation in memory first:
+        // changes arriving while its real write awaits that lock must not be mistaken for this tab's edits.
+        const projectedResult = await run(projected.repo); if (!projectedResult.ok) return projectedResult;
+        const intended = normalizeCollection(toDocs(projected.map, 0)); if (!intended) return bad;
+        const result = await run(this.d.guest); if (!result.ok) return result;
+        return await this.d.exclusive(async () => {
+          const r = this.root(); if (!this.matches(r) || r.selection) return bad;
+          const after = this.guestCapture(); r.guestGeneration = (r.guestGeneration ?? 0) + 1;
+          this.persist(r); this.trackWrite(before.collection, intended, r.guestGeneration, after.collection); return result;
+        });
+      }
       const result = await this.d.exclusive(async () => {
         const r = this.root(); if (!this.writable || !this.matches(r) || this.scope === null) return bad;
         const e = r.accounts[this.scope];
         const pending = e.conflicts.find(c => c.id === this.pendingId);
         const own = pending ? { ...e, collection: pending.collection } : e;
+        const before = own.collection;
         const { repo, map } = this.virtual(own);
         const result = await run(repo); if (!result.ok) return result;
         const projected = toDocs(map, 0);
@@ -372,14 +423,12 @@ export class AccountRepository implements SaveRepository {
           const id = pending?.id ?? `${this.d.genId()}-${e.generation}`;
           if (pending) pending.collection = attempted;
           else e.conflicts.push({ id, collection: attempted });
-          e.generation++; this.persist(r); this.baselineGeneration = e.generation; this.pendingId = id; this.baseline = clone(attempted);
+          e.generation++; this.persist(r); this.pendingId = id; this.baseline = clone(attempted);
           return result;
         }
         if (!collectionsEqual(collection, e.collection)) { e.collection = collection; e.generation++; e.dirty = !collectionsEqual(collection, e.base); }
         this.persist(r);
-        this.baselineGeneration = e.generation;
-        const touchedKeys = new Set(touched);
-        this.baseline = [...this.baseline.filter(doc => !touchedKeys.has(doc.key)), ...collection.filter(doc => touchedKeys.has(doc.key))];
+        this.trackWrite(before, collection, e.generation);
         return result;
       });
       if (result.ok) this.d.onWrite(); return result;
@@ -407,7 +456,7 @@ export class AccountRepository implements SaveRepository {
   async loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }> {
     // Capture the read's generation before yielding; a competing write during the read must not
     // advance our baseline to data this tab has not loaded.
-    try { const r = this.root(); if (r.selection) { this.baseline = clone(r.selection.local.collection); this.baselineGeneration = r.selection.local.generation; } else if (this.scope !== null) { this.baseline = clone(r.accounts[this.scope].collection); this.baselineGeneration = r.accounts[this.scope].generation; } } catch { /* reads stay empty on corrupt state */ }
+    try { const r = this.root(), local = r.selection?.local ?? (this.scope === null ? this.guestCapture() : r.accounts[this.scope]); this.baseline = clone(local.collection); this.baselineGeneration = local.generation; } catch { /* reads stay empty on corrupt state */ }
     const loaded = await this.read(r => r.loadProfiles(), { profiles: [], activeId: null });
     this.profilesBefore = new Map(loaded.profiles.map(p => [p.id, JSON.stringify(projectProfile(p))])); return loaded;
   }

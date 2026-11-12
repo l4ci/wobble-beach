@@ -172,7 +172,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     return remote;
   }
   async function notify(reason: 'explicit' | 'incoming' | 'scope'): Promise<void> {
-    const scope = repo.scope, epoch = repo.epoch, generation = repo.state()?.generation;
+    const scope = repo.scope, epoch = repo.epoch, generation = repo.root().selection?.local.generation ?? repo.state()?.generation;
     const acknowledged = await d.onCollectionChanged(reason);
     if (reason === 'incoming' && acknowledged === true) repo.acknowledgeHydration(scope, epoch, generation);
   }
@@ -196,6 +196,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
   }
   /** Only confirmed identity loss or explicit logout may discard account-scoped data. */
   async function signOut(): Promise<void> {
+    if (repo.root().selection) { status = 'local-error'; changed(); return; }
     connection++; session = null; token = null; reactivating = false; closeConflict();
     if (repo.scope !== null || repo.root().holdGuest) await d.guest.pause();
     const previousScope = repo.scope;
