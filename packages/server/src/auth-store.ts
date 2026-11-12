@@ -21,6 +21,12 @@ export interface SessionInput { hash:string; csrfHash:string; now:number; reques
  /** How long a redeemed link may be retried by the same browser, when the response with the session was lost. 0 or absent: single use. */
  retryMs?:number }
 export interface AuthSession extends Account { csrfHash:string }
+/** A gap of this length since the last-online value starts a new visit: the old value becomes the previous visit. */
+export const VISIT_GAP_MS=30*60_000;
+/** The last-online value is written at most this often per account. */
+export const LAST_ONLINE_WRITE_MS=5*60_000;
+/** What the server keeps of an account's use. `previousVisit` is `null` until a second visit begins. */
+export interface Activity { lastOnline:number; previousVisit:number|null }
 export interface AuthStore {
  stats(now:number):Promise<AdminStats['accounts']>;
  isSessionLive?(hash:string,accountId:string,now:number):boolean;
@@ -32,8 +38,11 @@ export interface AuthStore {
  attemptCode(requestHash:string,now:number,maxAttempts:number):Promise<CodeAttempt>;
  /** A live grant exists for this token hash, whatever browser it is bound to; tells a wrong browser from an expired link. */
  hasGrant(hash:string,now:number):Promise<boolean>;
- session(hash:string,now:number,idleMs:number,clock?:()=>number):Promise<AuthSession|null>;
+ /** Checks expiry and optionally extends the idle deadline. Passive heartbeats pass `refreshIdle=false`. */
+ session(hash:string,now:number,idleMs:number,clock?:()=>number,refreshIdle?:boolean):Promise<AuthSession|null>;
  revoke(hash:string):Promise<void>;
+ /** Records that the account is in use at `at` (sign-in, session load, heartbeat). Writes at most once per `LAST_ONLINE_WRITE_MS`; a gap of `VISIT_GAP_MS` or more moves the old value to `previousVisit`. `null` for an account that does not exist. */
+ touch(accountId:string,at:number):Promise<Activity|null>;
  setRole(accountId:string,isAdmin:boolean):Promise<boolean>;
  issueDeletion(hash:string,proof:AccountProof,expiresAt:number):Promise<string|null>;
 }
@@ -42,7 +51,7 @@ export function memoryAuthStore():AuthStore {
  const sessions=new Map<string,{accountId:string;csrfHash:string;idleAt:number;absoluteAt:number}>();
  const deletionGrants=new Map<string,{accountId:string;sessionHash:string;epoch:number;expiresAt:number}>();
  const redeemed=new Map<string,{requestHash:string;accountId:string;sessionHash:string;until:number}>();
- const fenced=new Set<string>();let pending:Promise<void>|undefined;
+ const lastOnline=new Map<string,number>();const previousVisit=new Map<string,number>();const fenced=new Set<string>();let pending:Promise<void>|undefined;
  const accountOf=(id:string)=>[...accounts.values()].find(a=>a.accountId===id&&activated.has(id));
  const live=(hash:string,id:string,now:number)=>{const s=sessions.get(hash);return !!s&&s.accountId===id&&s.idleAt>now&&s.absoluteAt>now&&!!accountOf(id)&&!fenced.has(id);};
  function cleanup(now:number):void {
@@ -58,7 +67,7 @@ export function memoryAuthStore():AuthStore {
   for(const [k,s] of sessions)if(s.accountId===id)sessions.delete(k);
   for(const [k,r] of redeemed)if(r.accountId===id)redeemed.delete(k);
   for(const [k,g] of deletionGrants)if(g.accountId===id)deletionGrants.delete(k);
-  if(email!==undefined)accounts.delete(email);epochs.delete(id);activated.delete(id);createdAt.delete(id);fenced.delete(id);
+  if(email!==undefined)accounts.delete(email);epochs.delete(id);activated.delete(id);createdAt.delete(id);lastOnline.delete(id);previousVisit.delete(id);fenced.delete(id);
  }
  const memoryDeletion:MemoryDeletionAuth={
   wait:()=>pending,purge,
@@ -113,9 +122,17 @@ export function memoryAuthStore():AuthStore {
    sessions.set(s.hash,{accountId:a.accountId,csrfHash:s.csrfHash,idleAt:at+s.idleMs,absoluteAt:at+s.absoluteMs});
    if(s.retryMs)redeemed.set(hash,{requestHash:s.requestHash,accountId:a.accountId,sessionHash:s.hash,until:at+s.retryMs});return {...a};
   },
-  async session(hash,now,idleMs,clock){
+  async session(hash,now,idleMs,clock,refreshIdle=true){
    now=clock?.()??now;cleanup(now);const s=sessions.get(hash);if(!s)return null;if(fenced.has(s.accountId))throw new CloudUnavailableError();
-   const a=accountOf(s.accountId);if(!a)return null;s.idleAt=Math.min(now+idleMs,s.absoluteAt);return {...a,csrfHash:s.csrfHash};
+   const a=accountOf(s.accountId);if(!a)return null;if(refreshIdle)s.idleAt=Math.min(now+idleMs,s.absoluteAt);return {...a,csrfHash:s.csrfHash};
+  },
+  async touch(id,at){
+   if(pending)await pending;if(fenced.has(id)||!accountOf(id))return null;
+   const last=lastOnline.get(id);
+   if(last===undefined)lastOnline.set(id,at);
+   else if(at-last>=VISIT_GAP_MS){previousVisit.set(id,last);lastOnline.set(id,at);}
+   else if(at-last>=LAST_ONLINE_WRITE_MS)lastOnline.set(id,at);
+   return {lastOnline:lastOnline.get(id)!,previousVisit:previousVisit.get(id)??null};
   },
   async revoke(hash){if(pending)await pending;sessions.delete(hash);for(const [k,g]of deletionGrants)if(g.sessionHash===hash)deletionGrants.delete(k);},
   async setRole(id,isAdmin){if(pending)await pending;if(fenced.has(id))throw new CloudUnavailableError();const a=accountOf(id);if(!a)return false;

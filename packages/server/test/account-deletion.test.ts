@@ -41,6 +41,8 @@ describe('223 deletion revokes all cloud copies',()=>{
  });
  it('purges all linked devices, sessions, recovery snapshots and every unused precreation/login/reauth link',async()=>{
   const f=await fixture();try{
+   const at=1000+30*60_000;f.advance(30*60_000);
+   expect(await f.auth.touch(f.a.accountId,at)).toEqual({lastOnline:at,previousVisit:1000});
    expect((await f.app.inject({method:'PUT',url:'/account/replays/replay',headers:f.headers,payload:{names:['A','B']}})).statusCode).toBe(204);
    const replayCleanup=vi.spyOn(f.store.replays,'deleteAllForAccount');
    await f.store.upsert(f.device,collection(1));await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});
@@ -53,7 +55,8 @@ describe('223 deletion revokes all cloud copies',()=>{
     const r=await f.app.inject({method,url,headers:{...f.headers,authorization},...(payload?{payload}:{})});expect(r.statusCode).toBe(410);expect(r.json()).toEqual({error:'cloud-deleted'});
    }
    expect((await f.confirm(unused!)).statusCode).toBe(401);expect((await f.confirm(extra.token!)).statusCode).toBe(401);
-   expect(await f.auth.accountByEmail('p@example.com')).toBeNull();expect(await f.auth.session(hash(f.a.cookie!.split('=')[1]!),1000,10000)).toBeNull();
+   expect(await f.auth.accountByEmail('p@example.com')).toBeNull();expect(await f.auth.session(hash(f.a.cookie!.split('=')[1]!),at,10000)).toBeNull();
+   expect(await f.auth.touch(f.a.accountId,at)).toBeNull();
    expect((await f.store.since(other,0,500)).docs).toEqual(collection(9));
    const journal=await readDeletionJournal(f.path);expect(journal).toEqual([{accountId:f.a.accountId,deviceHashes:[hash('device-one'),hash('device-two')].sort()}]);expect(JSON.stringify(journal)).not.toContain('example.com');
    // New explicit registration/login gets a new identity and token; old hashes never revive.

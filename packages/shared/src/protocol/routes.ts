@@ -26,6 +26,8 @@ export const ROUTES = {
   /** Completes a login with the 6-digit code from the mail, in the browser that requested it. */
   accountLoginCode: { method: 'POST', path: '/account/login/code', res: isSessionReply },
   accountLogout: { method: 'POST', path: '/account/logout' },
+  /** Slow keep-alive of a signed-in, visible page: records last-online. Session cookie and CSRF token like logout; 204. */
+  accountHeartbeat: { method: 'POST', path: '/account/heartbeat' },
   accountDeleteLink: { method: 'POST', path: '/account/delete-link', res: isSentReply },
   accountDelete: { method: 'POST', path: '/account/delete' },
   accountSavesRead: { method: 'GET', path: SAVES, res: isAccountSaveCandidates },
