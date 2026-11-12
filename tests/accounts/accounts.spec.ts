@@ -102,7 +102,7 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
     const deleted = first.waitForResponse(response => response.url().endsWith('/account/delete'));
     await first.locator('#account-del-go').click();
     expect((await deleted).status()).toBe(204);
-    await expect(first.locator('#account-del-text')).toContainText('cloud backups deleted');
+    await expect(first.locator('#account-del-text')).toContainText('online save deleted');
     expect((await a.request.get(origin + '/api/v3/sync', { headers: { Authorization: `Bearer ${oldBearer}` } })).status()).toBe(410);
 
     await first.reload();
