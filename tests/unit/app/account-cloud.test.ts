@@ -197,10 +197,23 @@ describe('223 account collection controller', () => {
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
     expect((await staleWriter.repo.saveStats('p', { ...newProfileStats(), games: 99 })).ok).toBe(false);
     c.reboot(); await c.cloud.connect(identity);
-    expect(c.cloud.view.status).toBe('ready');
-    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Latest cloud');
+    // The guest save differs from the account save: the re-signed-in device is asked, not overwritten.
+    expect(c.cloud.view.status).toBe('conflict');
     expect(s.log.filter(x => x.path.endsWith('/select'))).toHaveLength(1);
-    expect(c.start).not.toHaveBeenCalled();
+    await c.cloud.resolve('other');
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Latest cloud');
+  });
+  it('936 a re-signed-in device with guest progress made while signed out gets the two-save popup', async () => {
+    const s = server(); const c = await linked(s);
+    await c.cloud.signOut();
+    const guest = await c.guest.loadProfiles(); guest.profiles[0].name = 'Guest progress'; expect((await c.guest.saveProfiles(guest.profiles, 'p')).ok).toBe(true);
+    s.setAccount('Account save');
+    c.reboot(); await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Guest progress']); expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account save']);
+    expect(names(s.account!.collection)).toEqual(['Account save']);
+    await c.cloud.resolve('other');
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Account save');
   });
   it('requires an explicit fresh-device action before another account can link; never overwrites the original guest token', async () => {
     const s = server(); const c = await linked(s); await c.cloud.connect({ accountId: 'b', csrfToken: 'other' });
