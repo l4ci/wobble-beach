@@ -34,6 +34,7 @@ export function createIdentity(d: IdentityDeps): Identity {
     origin: d.origin, fetch: d.fetch, token: d.token, deletionToken: d.deletionToken, timeoutMs: d.timeoutMs,
     deviceToken: () => cloud?.deviceSecret() ?? null,
     wasSignedOut: () => { try { return !!cloud?.repo.root().signedOut; } catch { return false; } },
+    canSignOut: () => cloud?.canSignOut() ?? true,
     onSignedOut: async () => { await cloud?.signOut(); },
     beforeDelete: () => cloud?.prepareDeletion() ?? Promise.resolve(false),
     onCloudDeleted: async device => {

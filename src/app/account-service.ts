@@ -45,6 +45,8 @@ interface AccountDeps {
   beforeDelete?(): Promise<boolean>;
   onCloudDeleted?(deviceToken: string | null): Promise<boolean | void>;
   wasSignedOut?(): boolean;
+  /** Refuse explicit logout before revoking the server session; server-ended sessions still notify onSignedOut. */
+  canSignOut?(): boolean;
   onSignedOut?(): Promise<void>;
   changed(): void;
   timeoutMs?: number;
@@ -90,6 +92,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     const deleting = kind === 'delete-link' || kind === 'delete';
     busy = true; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out')) status = 'idle'; d.changed();
     try {
+      if (kind === 'logout' && d.canSignOut?.() === false) { status = 'error'; return; }
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
       const headers: Record<string, string> = {};
       if (kind === 'login' || kind === 'confirm' || deleting) headers['Content-Type'] = 'application/json';

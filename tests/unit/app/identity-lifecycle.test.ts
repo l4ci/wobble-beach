@@ -136,6 +136,44 @@ describe('account identity lifecycle', () => {
     expect(r.c.cloud.view.scope).toBeNull();
   });
 
+  async function pendingChoice() {
+    const r = await rig(); r.s.setAccount('Remote'); await signIn(r);
+    const remove = r.c.kv.remove; r.c.kv.remove = () => { throw new Error('remove refused'); };
+    await r.c.cloud.resolve('other'); r.c.kv.remove = remove;
+    await r.c.cloud.refresh();
+    expect(r.c.cloud.view.status).toBe('conflict');
+    expect(r.c.cloud.repo.root().selection).toBeDefined();
+    r.take(); return r;
+  }
+
+  it('936 real logout refuses a pending save choice before revoking the server session; resolving then allows logout', async () => {
+    const r = await pendingChoice(), session = r.service.view.session, staged = r.c.cloud.repo.root().selection;
+    await r.service.logout(); await r.settle();
+    expect(r.take()).not.toContain('POST /account/logout');
+    expect(r.s.web.session?.accountId).toBe('a');
+    expect(r.service.view.session).toEqual(session);
+    expect(r.c.cloud.view.status).toBe('local-error');
+    expect(r.c.cloud.repo.root().selection).toEqual(staged);
+    await r.c.cloud.resolve('local'); expect(r.c.cloud.view.status).toBe('ready');
+    await r.service.logout(); await r.settle();
+    expect(r.take()).toContain('POST /account/logout');
+    expect(r.s.web.session).toBeNull();
+    expect(r.service.view).toMatchObject({ session: null, status: 'signed-out' });
+  });
+
+  it('936 server-ended session preserves the pending choice through connect(null) and reopens it at sign-in', async () => {
+    const r = await pendingChoice(), staged = r.c.cloud.repo.root().selection;
+    r.s.web.session = null; await r.service.refresh(); await r.settle();
+    expect(r.service.view).toMatchObject({ session: null, status: 'signed-out' });
+    expect(r.take()).toContain('cloud:connect:guest');
+    expect(r.c.cloud.view.status).toBe('signed-out');
+    expect(r.c.cloud.repo.root().selection).toEqual(staged);
+    await signIn(r);
+    expect(r.c.cloud.view.status).toBe('conflict');
+    expect(r.c.cloud.repo.root().selection).toEqual(staged);
+    await r.c.cloud.resolve('local'); expect(r.c.cloud.view.status).toBe('ready');
+  });
+
   it('signing in again after a sign out connects the same consumers again', async () => {
     const r = await rig();
     await r.service.refresh(); await signIn(r);

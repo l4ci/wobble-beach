@@ -30,6 +30,8 @@ export interface AccountCloud extends AccountSaveActions {
   readonly repo: AccountRepository; readonly view: AccountSaveView;
   connect(session: Identity | null): Promise<void>; signOut(): Promise<void>; hold(): Promise<void>; start(): Promise<void>;
   prepareDeletion(): Promise<boolean>; deviceSecret(): string | null; reactivate(): Promise<void>;
+  /** Checks explicit logout before its server request, preserving a pending choice and its live session. */
+  canSignOut(): boolean;
   /** The tab became visible again: continues an idle poll that a hidden tab had stopped. */
   resume(): void;
 }
@@ -194,9 +196,13 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (busy) { rerun = true; return; }
     await refresh();
   }
+  function canSignOut(): boolean {
+    try { if (!repo.root().selection) return true; } catch { /* Invalid local state must not revoke the session. */ }
+    status = 'local-error'; changed(); return false;
+  }
   /** Only confirmed identity loss or explicit logout may discard account-scoped data. */
   async function signOut(): Promise<void> {
-    if (repo.root().selection) { status = 'local-error'; changed(); return; }
+    if (!canSignOut()) return;
     connection++; session = null; token = null; reactivating = false; closeConflict();
     if (repo.scope !== null || repo.root().holdGuest) await d.guest.pause();
     const previousScope = repo.scope;
@@ -350,7 +356,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     finally { busy = false; changed(); }
     if (c === connection && token) await refresh();
   }
-  return { repo, view, connect, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, refresh, resolve, newDevice,
+  return { repo, view, connect, canSignOut, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, refresh, resolve, newDevice,
     start: async () => { if (holdFailed) return; const root = repo.root(); if (root.disabled || root.scope !== null || root.holdGuest || root.guestLinked) { await d.guest.pause(); return; } await d.guest.start(); },
   };
 }
