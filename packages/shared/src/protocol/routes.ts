@@ -1,5 +1,5 @@
 import { isAdminStats } from './admin';
-import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isAccountSnapshotsReply, isSentReply, isSessionReply } from './account';
+import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply, isSessionReply } from './account';
 import { isIceReply } from './ice';
 import { isReplayListReply, isShareReply } from './replay';
 import { isConnectFailureReport } from './connect-failure';
@@ -32,8 +32,6 @@ export const ROUTES = {
   accountSavesPoll: { method: 'GET', path: `${SAVES}/poll`, res: isAccountSavePoll },
   accountSavesWrite: { method: 'PUT', path: SAVES, res: isAccountSave },
   accountSavesSelect: { method: 'POST', path: `${SAVES}/select`, res: isAccountSave },
-  accountSavesSnapshots: { method: 'GET', path: `${SAVES}/snapshots`, res: isAccountSnapshotsReply },
-  accountSavesRestore: { method: 'POST', path: `${SAVES}/restore`, res: isAccountSave },
   adminStats: { method: 'GET', path: '/admin/stats', res: isAdminStats },
   accountReplays: { method: 'GET', path: '/account/replays', res: isReplayListReply },
   accountReplayRead: { method: 'GET', path: '/account/replays/:id' },

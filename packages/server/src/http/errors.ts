@@ -13,7 +13,7 @@ export interface ErrorReply { status: number; body: { error: string }; headers?:
  * device and deletion keep their own.
  */
 const accountStatus = (code: AccountSaveError['code']): ErrorReply =>
-  ({ status: code === 'unauthorized' ? 401 : code === 'not-found' ? 404 : code === 'invalid-choice' ? 400 : 409, body: { error: code } });
+  ({ status: code === 'unauthorized' ? 401 : code === 'invalid-choice' ? 400 : 409, body: { error: code } });
 const ACCOUNT_STATUS: Record<Surface, (code: AccountSaveError['code']) => ErrorReply> = {
   device: code => ({ status: 409, body: { error: code } }),
   saves: accountStatus,

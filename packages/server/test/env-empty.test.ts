@@ -24,7 +24,7 @@ describe('empty environment values behave like unset', () => {
   });
 
   it('account save limits', () => {
-    expect(loadAccountSaveLimits(emptyFor(['ACCOUNT_MAX_DOCS', 'ACCOUNT_MAX_BYTES', 'ACCOUNT_MAX_SNAPSHOTS', 'ACCOUNT_MAX_SNAPSHOT_BYTES']))).toEqual(DEFAULT_ACCOUNT_SAVE_LIMITS);
+    expect(loadAccountSaveLimits(emptyFor(['ACCOUNT_MAX_DOCS', 'ACCOUNT_MAX_BYTES']))).toEqual(DEFAULT_ACCOUNT_SAVE_LIMITS);
   });
 
   it('auth policy', () => {

@@ -76,6 +76,29 @@ describe('migrate() on a database with data', () => {
     expect(await one(pool, 'SELECT count(*)::int AS n FROM schema_migrations WHERE checksum IS NULL')).toEqual({ n: 0 });
   });
 
+  it('drops account_snapshots in 013 and leaves account_collections rows unchanged', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+
+    await upTo('012_login_grant_redeemed.sql');
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('snap@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO account_collections(account_id,body) VALUES($1,'[{\"key\":\"streak:1\",\"body\":{\"cur\":1}}]')", [acc]);
+    await pool.query("INSERT INTO account_snapshots(account_id,name,body,revision) VALUES($1,'initial','[]',0)", [acc]);
+    expect(await one(pool, "SELECT to_regclass('account_snapshots') AS t")).not.toEqual({ t: null });
+    const before = (await pool.query('SELECT * FROM account_collections ORDER BY account_id')).rows;
+
+    expect(await migrate(pool)).toEqual(['013_drop_account_snapshots.sql']);
+    expect(await one(pool, "SELECT to_regclass('account_snapshots') AS t")).toEqual({ t: null });
+    expect((await pool.query('SELECT * FROM account_collections ORDER BY account_id')).rows).toEqual(before);
+  });
+
+  it('has no account_snapshots table after migrating an empty database', async () => {
+    const pool = await freshDatabase();
+    await migrate(pool);
+    expect(await one(pool, "SELECT to_regclass('account_snapshots') AS t")).toEqual({ t: null });
+  });
+
   it('fills the checksum of rows from before the column existed, then detects an edit', async () => {
     const files = await realFiles();
     const dir = await dirWith(files);

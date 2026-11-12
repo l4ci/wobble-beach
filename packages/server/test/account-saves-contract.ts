@@ -21,14 +21,28 @@ export async function accountHarness(store:DocStore,auth:AuthStore) {
 }
 export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnType<typeof accountHarness>>>):void {
  contractSuite(`223 ${name} atomic account save contract`,()=>{
-  it('shows all candidates without linking, preserves every distinct source before explicit local adoption',async()=>{
+  it('936 select keeps the chosen save, links the device and deletes its guest docs; nothing else is kept',async()=>{
    const {store,proof,device}=await make();await store.upsert(device,[{...collection(1)[0]!,updatedAt:50}]);
    expect(await store.accounts.read(proof,device)).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false}});
    expect((await store.since(device,0,500)).docs[0]!.updatedAt).toBe(50);
    expect(await store.accounts.select(proof,device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits)).toEqual({collection:collection(2),revision:1});
-   const saved=await store.accounts.snapshots(proof,device);expect(saved.map(s=>s.collection)).toEqual(expect.arrayContaining([collection(1),collection(2)]));expect(saved).toHaveLength(2);
-   expect((await store.accounts.read(proof,device)).device).toEqual({collection:collection(1),revision:1,linked:true});
+   expect(await store.accounts.read(proof,device)).toEqual({account:{collection:collection(2),revision:1},device:{collection:[],revision:1,linked:true}});
+   expect(store.accounts).not.toHaveProperty('snapshots');expect(store.accounts).not.toHaveProperty('restore');
    await expect(store.upsert(device,collection(3))).rejects.toMatchObject({code:'account-linked'});await expect(store.since(device,0,500)).rejects.toMatchObject({code:'account-linked'});
+  });
+  it('936 choosing the account keeps it and deletes the guest docs of the joining device',async()=>{
+   const {store,proof,device}=await make();await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
+   const second=await store.createDevice('device-two');await store.upsert(second,collection(5));
+   expect(await store.accounts.select(proof,second,{local:collection(6),accountRevision:1,deviceRevision:1,choice:'account'},limits)).toEqual({collection:collection(1),revision:2});
+   expect(await store.accounts.read(proof,second)).toEqual({account:{collection:collection(1),revision:2},device:{collection:[],revision:1,linked:true}});
+  });
+  it('936 a refused select deletes nothing: no account plus choice account, a stale revision, an oversized save',async()=>{
+   const {store,proof,device}=await make();await store.upsert(device,collection(1));
+   await expect(store.accounts.select(proof,device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'account'},limits)).rejects.toMatchObject({code:'invalid-choice'});
+   await expect(store.accounts.select(proof,device,{local:collection(2),accountRevision:0,deviceRevision:0,choice:'local'},limits)).rejects.toMatchObject({code:'conflict'});
+   await expect(store.accounts.select(proof,device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},{...limits,maxBytes:1})).rejects.toThrow('quota');
+   expect(await store.accounts.read(proof,device)).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false}});
+   expect((await store.since(device,0,500)).docs).toEqual(collection(1));
   });
   it('817 polls with known revisions: unchanged answers no collections, any revision or link change answers the full read',async()=>{
    const {store,proof,device}=await make();
@@ -56,23 +70,6 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
    await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
    await expect(store.accounts.poll(await other(),device,{account:1,device:0,linked:true})).rejects.toMatchObject({code:'account-linked'});
   });
-  it('preserves all competing local tab collections before selection and rolls back if their backups exceed quota',async()=>{
-   const {store,proof,device}=await make();
-   await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
-   const selection={local:collection(3),localBackups:[collection(2),collection(3)],accountRevision:1,deviceRevision:0,choice:'local' as const};
-   await expect(store.accounts.select(proof,device,selection,{...limits,maxSnapshots:2})).rejects.toThrow('quota');
-   expect((await store.accounts.read(proof,device)).account?.collection).toEqual(collection(1));
-   await store.accounts.select(proof,device,selection,limits);
-   expect((await store.accounts.snapshots(proof,device)).map(s=>s.collection)).toEqual(expect.arrayContaining([collection(1),collection(2),collection(3)]));
-  });
-  it('supports device/account choices, empty collections and same-content dedup across devices',async()=>{
-   const {store,proof,device}=await make();await store.upsert(device,collection(1));
-   const first=await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:1,choice:'device'},limits);expect(first.collection).toEqual(collection(1));expect(await store.accounts.snapshots(proof,device)).toHaveLength(1);
-   const second=await store.createDevice('device-two');
-   await store.accounts.select(proof,second,{local:collection(2),accountRevision:1,deviceRevision:0,choice:'account'},limits);
-   expect((await store.accounts.read(proof,second)).account).toEqual({collection:collection(1),revision:2});
-   const archives=await store.accounts.snapshots(proof,second);expect(archives).toHaveLength(2);expect(archives.map(s=>s.collection)).toEqual(expect.arrayContaining([[],collection(1)]));expect(archives.map(s=>s.collection)).not.toContainEqual(collection(2));
-  });
   it('does not silently overwrite an arriving guest push or a newer account revision',async()=>{
    const {store,proof,device}=await make();const displayed=await store.accounts.read(proof,device);await store.upsert(device,collection(1));
    await expect(store.accounts.select(proof,device,{local:collection(2),accountRevision:0,deviceRevision:displayed.device.revision,choice:'local'},limits)).rejects.toMatchObject({code:'conflict'});
@@ -89,25 +86,7 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
    await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
    await expect(store.accounts.read({...proof,sessionHash:'wrong'},device)).rejects.toMatchObject({code:'unauthorized'});
    const foreign=await other();await expect(store.accounts.read(foreign,device)).rejects.toMatchObject({code:'account-linked'});
-   await expect(store.accounts.restore(foreign,device,'unknown',1,[],limits)).rejects.toMatchObject({code:'account-linked'});
-  });
-  it('rolls back active, snapshot count and aggregate byte quota failures without linking or discarding guest data',async()=>{
-   for(const restricted of [{...limits,maxBytes:1},{...limits,maxSnapshots:1},{...limits,maxSnapshotBytes:1}]){
-    const {store,proof,device}=await make();await store.upsert(device,collection(1));
-    await expect(store.accounts.select(proof,device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},restricted)).rejects.toThrow('quota');
-    expect((await store.accounts.read(proof,device)).account).toBeNull();expect((await store.since(device,0,500)).docs).toEqual(collection(1));
-    await store.accounts.select(proof,device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits);expect(await store.accounts.snapshots(proof,device)).toHaveLength(2);
-   }
-  });
-  it('restores using the same CAS and preserves current server/local work before replacement',async()=>{
-   const {store,proof,device}=await make();await store.upsert(device,collection(1));await store.accounts.select(proof,device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits);
-   const old=(await store.accounts.snapshots(proof,device)).find(s=>JSON.stringify(s.collection)===JSON.stringify(collection(1)))!;
-   await store.accounts.write(proof,device,collection(3),1,limits);
-   await expect(store.accounts.restore(proof,device,old.id,1,collection(4),limits)).rejects.toMatchObject({code:'conflict'});
-   await expect(store.accounts.restore(proof,device,old.id,2,collection(4),{...limits,maxSnapshots:2})).rejects.toThrow('quota');
-   expect((await store.accounts.read(proof,device)).account).toEqual({collection:collection(3),revision:2});expect(await store.accounts.snapshots(proof,device)).toHaveLength(2);
-   expect(await store.accounts.restore(proof,device,old.id,2,collection(4),limits)).toEqual({collection:collection(1),revision:3});
-   expect((await store.accounts.snapshots(proof,device)).map(s=>s.collection)).toEqual(expect.arrayContaining([collection(1),collection(2),collection(3),collection(4)]));
+   await expect(store.accounts.write(foreign,device,collection(2),1,limits)).rejects.toMatchObject({code:'account-linked'});
   });
   it('serializes simultaneous account writes so exactly one CAS wins',async()=>{
    const {store,proof,device}=await make();await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
@@ -115,11 +94,10 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
    const results=await Promise.allSettled([store.accounts.write(proof,device,collection(2),2,limits),store.accounts.write(proof,second,collection(3),2,limits)]);
    expect(results.filter(r=>r.status==='fulfilled')).toHaveLength(1);expect(results.filter(r=>r.status==='rejected')).toHaveLength(1);expect((await store.accounts.read(proof,device)).account?.revision).toBe(3);
   });
-  it('rolls back an oversized conditional push without changing revision or recovery snapshots',async()=>{
+  it('rolls back an oversized conditional push without changing the revision',async()=>{
    const {store,proof,device}=await make();await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
-   const snapshots=await store.accounts.snapshots(proof,device);
    await expect(store.accounts.write(proof,device,collection(2),1,{...limits,maxBytes:1})).rejects.toThrow('quota');
-   expect((await store.accounts.read(proof,device)).account).toEqual({collection:collection(1),revision:1});expect(await store.accounts.snapshots(proof,device)).toEqual(snapshots);
+   expect((await store.accounts.read(proof,device)).account).toEqual({collection:collection(1),revision:1});
   });
   it('honors revocation/expiry at transaction entry after a successful earlier guard check',async()=>{
    const {store,auth,proof,device,advance}=await make();expect(await auth.session(proof.sessionHash,proof.now(),100000)).not.toBeNull();

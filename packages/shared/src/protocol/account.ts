@@ -12,13 +12,11 @@ export interface AccountSaveKnown { account: number | null; device: number; link
 /** Poll reply when the revisions match: no collections. */
 export interface AccountSaveUnchanged { unchanged: true }
 export type AccountSavePoll = AccountSaveCandidates | AccountSaveUnchanged;
-export type AccountSaveChoice = 'local' | 'device' | 'account';
-export interface AccountSelection { local: AccountCollection; localBackups?: AccountCollection[]; accountRevision: number; deviceRevision: number; choice: AccountSaveChoice }
+/** The save that stays: the one on this device or the one in the account. The other one is deleted, never archived. */
+export type AccountSaveChoice = 'local' | 'account';
+export interface AccountSelection { local: AccountCollection; accountRevision: number; deviceRevision: number; choice: AccountSaveChoice }
 export interface AccountWrite { collection: AccountCollection; revision: number }
-export interface AccountRestore { snapshotId: string; revision: number; local: AccountCollection }
-export interface AccountSnapshot extends AccountSave { id: string; name: string }
-export interface AccountSnapshotsReply { snapshots: AccountSnapshot[] }
-export type AccountSaveErrorCode = 'conflict' | 'account-linked' | 'device-unlinked' | 'unauthorized' | 'not-found' | 'invalid-choice';
+export type AccountSaveErrorCode = 'conflict' | 'account-linked' | 'device-unlinked' | 'unauthorized' | 'invalid-choice';
 
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 /** Structure only: the client normalizes the documents themselves (`normalizeCollection`) when it takes them over. */
@@ -35,8 +33,6 @@ export function parseKnown(q: unknown): AccountSaveKnown | null {
   if ((account === null && q.account !== 'none') || device === null || (q.linked !== '0' && q.linked !== '1')) return null;
   return { account, device, linked: q.linked === '1' };
 }
-export const isAccountSnapshotsReply = (v: unknown): v is AccountSnapshotsReply =>
-  obj(v) && Array.isArray(v.snapshots) && v.snapshots.every(s => isAccountSave(s) && typeof (s as { id?: unknown }).id === 'string' && typeof (s as { name?: unknown }).name === 'string');
 
 /** The signed-in session: `GET /account` and `POST /account/confirm`. `email` is absent for accounts without one. */
 export interface SessionReply { accountId: string; isAdmin: boolean; email?: unknown; csrfToken: string }

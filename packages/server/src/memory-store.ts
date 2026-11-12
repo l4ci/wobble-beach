@@ -1,9 +1,8 @@
 import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { inWindow } from './admin-store';
-import { randomUUID } from 'node:crypto';
-import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSnapshot } from '@wobble/shared';
-import { AccountSaveError, assertRevision, checkCollectionQuota, checkSnapshotQuota, type AccountProof, type AccountSaveLimits } from './account-save-store';
+import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
+import { AccountSaveError, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
 import { wins } from '@wobble/shared';
 import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
@@ -21,11 +20,9 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
   const memberships = new Map<string,string>();
   const revisions = new Map<string,number>();
   const collections = new Map<string,AccountSave>();
-  const archives = new Map<string,AccountSnapshot[]>();
   let sessionIsLive = (_hash:string,_accountId:string,_now:number):boolean => false;
   const clone = <T>(value:T):T => JSON.parse(JSON.stringify(value)) as T;
   const saved = (accountId:string):AccountSave|undefined => {const save=collections.get(accountId);return save?{...save,collection:storedCollection(save.collection)}:undefined;};
-  const snapshots = (accountId:string):AccountSnapshot[] => (archives.get(accountId)??[]).map(s=>({...s,collection:storedCollection(s.collection)}));
   function authorize(proof:AccountProof, device:string, linked=false):void {
     if(pendingDeletions.has(proof.accountId))throw new CloudUnavailableError();
     if(revokedDevices.has(device))throw new CloudDeletedError();
@@ -39,15 +36,6 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
     const collection=normalizeCollection([...rows.get(device)!.values()].map(r=>r.doc));
     if(!collection)throw new Error('invalid stored device collection');return collection;
   }
-  function preserved(accountId:string, revision:number, candidates:[string,AccountCollection][], limits:AccountSaveLimits):AccountSnapshot[] {
-    const next=[...snapshots(accountId)];
-    const seen=new Set(next.map(s=>JSON.stringify(s.collection)));
-    for(const [name,collection] of candidates) {
-      const body=JSON.stringify(collection);if(seen.has(body))continue;seen.add(body);
-      next.push({id:randomUUID(),name:`${name} before revision ${revision}`,collection:clone(collection),revision});
-    }
-    checkSnapshotQuota(next,limits);return next;
-  }
   const replays=memoryReplayStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
@@ -55,7 +43,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
       revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);memberships.delete(id);revisions.delete(id);
     }
     for(const hash of intent.deviceHashes)revokedHashes.add(hash);
-    collections.delete(intent.accountId);archives.delete(intent.accountId);pendingDeletions.delete(intent.accountId);
+    collections.delete(intent.accountId);pendingDeletions.delete(intent.accountId);
   }
   return {
     replays,
@@ -64,13 +52,11 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
         const active=[...rows].filter(([id])=>!pendingDeletions.has(memberships.get(id)??''));
         const docs=active.flatMap(([,mine])=>[...mine.values()].map(r=>r.doc));
         const accountDocs=[...collections].filter(([id])=>!pendingDeletions.has(id)).flatMap(([,a])=>a.collection);
-        const snapshots=[...archives].filter(([id])=>!pendingDeletions.has(id)).flatMap(([,a])=>a);
         return {devices:{guests:active.filter(([id])=>!memberships.has(id)).length,
           new7Days:active.filter(([id])=>inWindow(deviceCreatedAt.get(id)!,at,7)).length,
           new30Days:active.filter(([id])=>inWindow(deviceCreatedAt.get(id)!,at,30)).length},
           storage:{databaseBytes:null,documents:docs.filter(d=>d.body!==null).length,tombstones:docs.filter(d=>d.body===null).length,
-          documentBytes:docs.reduce((n,d)=>n+docBytes(d),0),accountDocuments:accountDocs.filter(d=>d.body!==null).length,accountDocumentBytes:[...collections].filter(([id])=>!pendingDeletions.has(id)).reduce((n,[,a])=>n+Buffer.byteLength(JSON.stringify(a.collection)),0),
-          snapshots:snapshots.length,snapshotBytes:snapshots.reduce((n,s)=>n+Buffer.byteLength(JSON.stringify(s.collection)),0)}};
+          documentBytes:docs.reduce((n,d)=>n+docBytes(d),0),accountDocuments:accountDocs.filter(d=>d.body!==null).length,accountDocumentBytes:[...collections].filter(([id])=>!pendingDeletions.has(id)).reduce((n,[,a])=>n+Buffer.byteLength(JSON.stringify(a.collection)),0)}};
       },
     },
     deletions: {
@@ -110,16 +96,11 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
         const account=saved(proof.accountId);
         const revision=account?.revision??0;
         assertRevision(revision,selection.accountRevision);assertRevision(revisions.get(device)??0,selection.deviceRevision);
-        const deviceDocs=deviceCollection(device);
-        const chosen=selection.choice==='local'?selection.local:selection.choice==='device'?deviceDocs:account?.collection;
+        const chosen=selection.choice==='local'?selection.local:account?.collection;
         if(!chosen)throw new AccountSaveError('invalid-choice');checkCollectionQuota(chosen,limits);
-        const candidates:[string,AccountCollection][]=[['device',deviceDocs]];
-        // Choosing the account keeps local data out of the account: only the local choice archives local saves.
-        if(selection.choice==='local'){candidates.unshift(['local',selection.local]);for(const backup of selection.localBackups??[]) {checkCollectionQuota(backup,limits);candidates.push(['local',backup]);}}
-        if(account)candidates.push(['account',account.collection]);
-        const next=preserved(proof.accountId,revision,candidates,limits);
         const result={collection:clone(chosen),revision:revision+1};
-        archives.set(proof.accountId,next);collections.set(proof.accountId,result);memberships.set(device,proof.accountId);
+        // One online save: the guest docs of the joining device are not kept beside the account, whichever save won.
+        collections.set(proof.accountId,result);rows.get(device)!.clear();memberships.set(device,proof.accountId);
         return clone(result);
       },
       async write(proof,device,collection,revision,limits) {
@@ -127,18 +108,6 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
         authorize(proof,device,true);const account=saved(proof.accountId);
         if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);checkCollectionQuota(collection,limits);
         const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);return clone(result);
-      },
-      async snapshots(proof,device) {
-        const wait=deletionAuth?.wait();if(wait)await wait; authorize(proof,device,true);return clone(snapshots(proof.accountId)); },
-      async restore(proof,device,snapshotId,revision,local,limits) {
-        const wait=deletionAuth?.wait();if(wait)await wait;
-        authorize(proof,device,true);const account=saved(proof.accountId);
-        if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);
-        const snapshot=(snapshots(proof.accountId)).find(s=>s.id===snapshotId);if(!snapshot)throw new AccountSaveError('not-found');
-        checkCollectionQuota(snapshot.collection,limits);
-        const next=preserved(proof.accountId,revision,[['local',local],['account',account.collection]],limits);
-        const result={collection:clone(snapshot.collection),revision:revision+1};
-        archives.set(proof.accountId,next);collections.set(proof.accountId,result);return clone(result);
       },
     },
     async createDevice(secretHash, maxDevices) {

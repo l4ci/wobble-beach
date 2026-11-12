@@ -17,7 +17,7 @@ const readCurrent=(docs:AccountCollection)=>{
 
 export function saveVersionContract(name:string,make:()=>Promise<Awaited<ReturnType<typeof accountHarness>>&{storedState?:()=>Promise<unknown>}>):void {
  contractSuite(`${name} save upgrade preservation`,()=>{
-  it('migrates stored guest data without stamps/revision changes and blocks repeated old writers across account selection and restore',async()=>{
+  it('migrates stored guest data without stamps/revision changes and blocks repeated old writers across account selection',async()=>{
    const f=await make();const {store,device,proof}=f;
    const app=await buildApp({store,hashSecret:s=>s,newSecret:()=>'',auth:{store:f.auth,policy:loadAuthPolicy({}),now:proof.now}});
    const headers={authorization:'Bearer device-one',origin:'https://wobble-beach.gg',cookie:'wobble_session=session-one','x-csrf-token':'csrf'};
@@ -40,7 +40,7 @@ export function saveVersionContract(name:string,make:()=>Promise<Awaited<ReturnT
     }
     if(f.storedState)expect(await f.storedState()).toEqual(v2Before);
     readCurrent((await app.inject({url:'/v3/sync',headers})).json().docs);
-    const select=await app.inject({method:'POST',url:'/v3/account/saves/select',headers,payload:{local:bought,choice:'device',accountRevision:0,deviceRevision:2}});
+    const select=await app.inject({method:'POST',url:'/v3/account/saves/select',headers,payload:{local:bought,choice:'local',accountRevision:0,deviceRevision:2}});
     expect(select.statusCode,select.body).toBe(200);readCurrent(select.json().collection);
     const put=await app.inject({method:'PUT',url:'/v3/account/saves',headers,payload:{collection:bought,revision:1}});expect(put.statusCode).toBe(200);
     const persistedBefore=await f.storedState?.();
@@ -52,7 +52,7 @@ export function saveVersionContract(name:string,make:()=>Promise<Awaited<ReturnT
     }
     for(const version of [undefined,1,3]){
      const invalid=[{key:'profile:p',body:{id:'p',ball:0,ballEquipmentVersion:version},updatedAt:0}];
-     for(const [url,payload] of [['/v3/account/saves',{collection:invalid,revision:2}],['/v3/account/saves/select',{local:invalid,choice:'local',accountRevision:2,deviceRevision:2}],['/v3/account/saves/select',{local:bought,localBackups:[invalid],choice:'account',accountRevision:2,deviceRevision:2}],['/v3/account/saves/restore',{local:invalid,snapshotId:'old',revision:2}]] as const){
+     for(const [url,payload] of [['/v3/account/saves',{collection:invalid,revision:2}],['/v3/account/saves/select',{local:invalid,choice:'local',accountRevision:2,deviceRevision:2}]] as const){
       const response=await app.inject({method:url==='/v3/account/saves'?'PUT':'POST',url,headers,payload});expect(response.statusCode,response.body).toBe(400);
      }
     }
@@ -65,24 +65,6 @@ export function saveVersionContract(name:string,make:()=>Promise<Awaited<ReturnT
     const second=await app.inject({method:'POST',url:'/v3/account/saves/select',headers:secondHeaders,payload:{local:normalizeCollection(oldEdited()),choice:'account',accountRevision:2,deviceRevision:0}});
     expect(second.statusCode,second.body).toBe(200);readCurrent(second.json().collection);
    }finally{await app.close();}
-  });
-  it('normalizes historical snapshots as replacements and backs up displaced purchases',async()=>{
-   const f=await make();const {store,proof,device}=f;
-   // Store API is a trusted persistence seam, not an HTTP mutation boundary.
-   await store.accounts.select(proof,device,{local:oldCopy,choice:'local',accountRevision:0,deviceRevision:0},{maxDocs:500,maxBytes:1048576,maxSnapshots:100,maxSnapshotBytes:16777216});
-   const historical=(await store.accounts.snapshots(proof,device)).find(s=>s.collection.some(d=>d.key==='profile:p'))!;
-   expect(body(historical.collection,'profile:p')).toMatchObject({ball:'ball:white',ballEquipmentVersion:2});
-   const current=normalizeCollection(oldCopy)!;Object.assign(body(current,'profile:p'),{ball:'ball:swirl',inventory:['ball:logo','ball:white','ball:swirl']});body(current,'stats:p').gold=250;
-   const limits={maxDocs:500,maxBytes:1048576,maxSnapshots:100,maxSnapshotBytes:16777216};
-   await store.accounts.write(proof,device,current,1,limits);
-   const app=await buildApp({store,hashSecret:s=>s,newSecret:()=>'',auth:{store:f.auth,policy:loadAuthPolicy({}),now:proof.now}});
-   let restored;
-   try {
-    const response=await app.inject({method:'POST',url:'/v3/account/saves/restore',headers:{authorization:'Bearer device-one',origin:'https://wobble-beach.gg',cookie:'wobble_session=session-one','x-csrf-token':'csrf'},payload:{snapshotId:historical.id,revision:2,local:current}});
-    expect(response.statusCode,response.body).toBe(200);restored=response.json();
-   }finally{await app.close();}
-   expect(restored.revision).toBe(3);expect(body(restored.collection,'profile:p').ball).toBe('ball:white');expect(body(restored.collection,'profile:p').inventory).not.toContain('ball:swirl');expect(body(restored.collection,'stats:p').gold).toBe(350);
-   expect((await store.accounts.snapshots(proof,device)).some(s=>s.collection.some(d=>d.key==='profile:p'&&(d.body as Record<string,unknown>)?.ball==='ball:swirl'))).toBe(true);
   });
  });
 }

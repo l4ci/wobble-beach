@@ -27,7 +27,7 @@ describe('223 postgres account revision CAS',()=>{
 describe('223 postgres transaction races',()=>{
  const fresh=async(options:Parameters<typeof pgStore>[1]={})=>{await pool.query('TRUNCATE accounts,devices,account_login_grants CASCADE');return accountHarness(pgStore(pool,options),pgAuthStore(pool));};
  const deferred=()=>{let resolve!:()=>void;const promise=new Promise<void>(r=>{resolve=r;});return {promise,resolve};};
- it('waits for an arriving guest push, then refuses its stale displayed device revision without snapshots/linking',async()=>{
+ it('waits for an arriving guest push, then refuses its stale displayed device revision without linking',async()=>{
   const entered=deferred();const release=deferred();let hold=false;
   const f=await fresh({beforeCommit:async()=>{if(hold){entered.resolve();await release.promise;}}});
   await f.store.upsert(f.device,collection(1));const shown=await f.store.accounts.read(f.proof,f.device);hold=true;
@@ -35,25 +35,24 @@ describe('223 postgres transaction races',()=>{
   let settled=false;const link=f.store.accounts.select(f.proof,f.device,{local:collection(3),accountRevision:0,deviceRevision:shown.device.revision,choice:'local'},limits).finally(()=>{settled=true;});
   const checked=expect(link).rejects.toMatchObject({code:'conflict'});
   await new Promise(r=>setTimeout(r,30));expect(settled).toBe(false);release.resolve();await push;await checked;
-  expect((await f.store.accounts.read(f.proof,f.device)).account).toBeNull();expect((await pool.query('SELECT * FROM account_snapshots')).rowCount).toBe(0);
+  expect((await f.store.accounts.read(f.proof,f.device)).account).toBeNull();expect((await pool.query('SELECT * FROM account_collections')).rowCount).toBe(0);
   expect((await f.store.since(f.device,0,500)).docs[0]!.body).toEqual({cur:2,best:2});
  });
- it('commits source snapshots and linking atomically before refusing a waiting guest upload',async()=>{
+ it('commits the account save, guest deletion and linking atomically before refusing a waiting guest upload',async()=>{
   const entered=deferred();const release=deferred();const f=await fresh({beforeAccountCommit:async operation=>{if(operation==='select'){entered.resolve();await release.promise;}}});
   await f.store.upsert(f.device,collection(1));
   const link=f.store.accounts.select(f.proof,f.device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits);await entered.promise;
-  expect((await pool.query('SELECT * FROM account_collections')).rowCount).toBe(0);expect((await pool.query('SELECT * FROM account_snapshots')).rowCount).toBe(0);
+  expect((await pool.query('SELECT * FROM account_collections')).rowCount).toBe(0);expect(Number((await pool.query('SELECT count(*) FROM docs WHERE device_id=$1',[f.device])).rows[0].count)).toBe(1);
   let settled=false;const push=f.store.upsert(f.device,[{...collection(3)[0]!,updatedAt:3}]).finally(()=>{settled=true;});const checked=expect(push).rejects.toMatchObject({code:'account-linked'});
   await new Promise(r=>setTimeout(r,30));expect(settled).toBe(false);release.resolve();await link;await checked;
-  expect((await f.store.accounts.read(f.proof,f.device)).account).toEqual({collection:collection(2),revision:1});expect(await f.store.accounts.snapshots(f.proof,f.device)).toHaveLength(2);
+  expect((await f.store.accounts.read(f.proof,f.device)).account).toEqual({collection:collection(2),revision:1});expect(Number((await pool.query('SELECT count(*) FROM docs WHERE device_id=$1',[f.device])).rows[0].count)).toBe(0);
  });
- it('serializes a held restore against a simultaneous account push using the same revision',async()=>{
-  const entered=deferred();const release=deferred();let hold=false;
-  const f=await fresh({beforeAccountCommit:async operation=>{if(hold&&operation==='restore'){entered.resolve();await release.promise;}}});
-  await f.store.upsert(f.device,collection(1));await f.store.accounts.select(f.proof,f.device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits);
-  const old=(await f.store.accounts.snapshots(f.proof,f.device)).find(s=>JSON.stringify(s.collection)===JSON.stringify(collection(1)))!;hold=true;
-  const restore=f.store.accounts.restore(f.proof,f.device,old.id,1,collection(3),limits);await entered.promise;
-  const pushed=f.store.accounts.write(f.proof,f.device,collection(4),1,limits);const checked=expect(pushed).rejects.toMatchObject({code:'conflict'});release.resolve();await restore;await checked;
-  expect((await f.store.accounts.read(f.proof,f.device)).account).toEqual({collection:collection(1),revision:2});expect((await f.store.accounts.snapshots(f.proof,f.device)).map(s=>s.collection)).toEqual(expect.arrayContaining([collection(1),collection(2),collection(3)]));
+ it('rolls a failed select back completely: no account save, guest docs intact, device unlinked',async()=>{
+  const f=await fresh({beforeAccountCommit:async operation=>{if(operation==='select')throw new Error('injected');}});
+  await f.store.upsert(f.device,collection(1));
+  await expect(f.store.accounts.select(f.proof,f.device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits)).rejects.toThrow('injected');
+  expect((await pool.query('SELECT * FROM account_collections')).rowCount).toBe(0);
+  expect((await f.store.since(f.device,0,500)).docs).toEqual(collection(1));
+  expect((await f.store.accounts.read(f.proof,f.device)).device.linked).toBe(false);
  });
 });

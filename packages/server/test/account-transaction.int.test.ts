@@ -25,11 +25,10 @@ const settled=<T>(promise:Promise<T>):Promise<PromiseSettledResult<T>>=>promise.
 function released():void {expect(operations.waitingCount).toBe(0);expect(operations.idleCount).toBe(operations.totalCount);expect(operations.totalCount).toBe(1);}
 async function state() {
  const collections=await observer.query('SELECT * FROM account_collections ORDER BY account_id');
- const snapshots=await observer.query('SELECT * FROM account_snapshots ORDER BY id');
  const replays=await observer.query('SELECT * FROM account_replays ORDER BY account_id,id');
  const docs=await observer.query('SELECT * FROM docs ORDER BY device_id,key');
  const devices=await observer.query('SELECT id,account_id,cloud_revision FROM devices ORDER BY id');
- return {collections:collections.rows,snapshots:snapshots.rows,replays:replays.rows,docs:docs.rows,devices:devices.rows};
+ return {collections:collections.rows,replays:replays.rows,docs:docs.rows,devices:devices.rows};
 }
 async function waitForBlock(operationPid:number,blockerPid:number):Promise<void> {
  await expect.poll(async()=>{
@@ -118,7 +117,7 @@ describe('478 PostgreSQL rollback and adapter policy',()=>{
   await expect(select()).rejects.toThrow('injected commit crash');expect(await state()).toEqual(before);released();
   expect(await select()).toEqual({collection:collection(2),revision:1});released();
   expect((await f.store.accounts.read(f.proof,f.device)).device.linked).toBe(true);
-  expect(await f.store.accounts.snapshots(f.proof,f.device)).toHaveLength(2);released();
+  expect((await f.store.accounts.read(f.proof,f.device)).account).toEqual({collection:collection(2),revision:1});released();
  });
 
  it('rolls back a replay insert when eviction fails, preserves all old rows and permits retry on its only connection',async()=>{
@@ -143,8 +142,6 @@ describe('478 PostgreSQL rollback and adapter policy',()=>{
  it('keeps linked-save policy local while unlinked devices can use every replay operation',async()=>{
   const f=await fresh();
   await expect(f.store.accounts.write(f.proof,f.device,collection(1),0,limits)).rejects.toMatchObject({code:'device-unlinked'});
-  await expect(f.store.accounts.snapshots(f.proof,f.device)).rejects.toMatchObject({code:'device-unlinked'});
-  await expect(f.store.accounts.restore(f.proof,f.device,'missing',0,[],limits)).rejects.toMatchObject({code:'device-unlinked'});
   await f.store.replays.putAccount(f.proof,f.device,'unlinked',{value:1});
   expect(await f.store.replays.readAccount(f.proof,f.device,'unlinked')).toEqual({body:{value:1}});
   expect((await f.store.replays.listAccount(f.proof,f.device)).map(row=>row.id)).toEqual(['unlinked']);
@@ -156,14 +153,12 @@ describe('478 PostgreSQL rollback and adapter policy',()=>{
   const calls:[string,string,string][]=[];
   const f=await fresh({beforeAccountCommit:async(operation,accountId,device)=>{
    calls.push([operation,accountId,device]);
-   if(operation==='select'){expect((await observer.query('SELECT * FROM account_collections')).rowCount).toBe(0);expect((await observer.query('SELECT * FROM account_snapshots')).rowCount).toBe(0);}
+   if(operation==='select'){expect((await observer.query('SELECT * FROM account_collections')).rowCount).toBe(0);}
   }});
   await f.store.accounts.read(f.proof,f.device);
   await f.store.accounts.select(f.proof,f.device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
-  const snapshots=await f.store.accounts.snapshots(f.proof,f.device);
   await f.store.accounts.write(f.proof,f.device,collection(2),1,limits);
-  await f.store.accounts.restore(f.proof,f.device,snapshots[0]!.id,2,collection(3),limits);
-  expect(calls).toEqual(['read','select','snapshots','write','restore'].map(operation=>[operation,f.proof.accountId,f.device]));released();
+  expect(calls).toEqual(['read','select','write'].map(operation=>[operation,f.proof.accountId,f.device]));released();
  });
 });
 

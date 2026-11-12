@@ -126,8 +126,6 @@ services:
       # Optionale Konto-Limits (leer = Standard, docs/accounts.md).
       ACCOUNT_MAX_DOCS: ${ACCOUNT_MAX_DOCS:-}
       ACCOUNT_MAX_BYTES: ${ACCOUNT_MAX_BYTES:-}
-      ACCOUNT_MAX_SNAPSHOTS: ${ACCOUNT_MAX_SNAPSHOTS:-}
-      ACCOUNT_MAX_SNAPSHOT_BYTES: ${ACCOUNT_MAX_SNAPSHOT_BYTES:-}
       # Optionale Anmelde-Limits (leer = Standard, docs/accounts.md).
       AUTH_LOGIN_TTL_MS: ${AUTH_LOGIN_TTL_MS:-}
       AUTH_IDLE_MS: ${AUTH_IDLE_MS:-}
