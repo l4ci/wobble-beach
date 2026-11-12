@@ -19,7 +19,7 @@ function dom() {
       querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: (_p: string, h: string) => { html += h; for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  vi.stubGlobal('document', { getElementById: get, querySelector: () => null });
+  vi.stubGlobal('document', { addEventListener() {}, getElementById: get, querySelector: () => null });
   return { get, html: () => html, root: node() as unknown as HTMLElement };
 }
 function context(profile: object | null, inventory = true) {

@@ -1,0 +1,110 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+
+test.use({ locale: 'de-DE' });
+
+const icons = ['m-admin1', 'm-inv1', 'm-shop1', 'm-replays1', 'm-ach1', 'm-news-icon', 'settings-button'];
+async function boot(page: Page) {
+  await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.playerGold);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/dist/index.html');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await page.evaluate(() => document.fonts.ready);
+}
+async function bounds(page: Page, button: Locator) {
+  const b = (await button.boundingBox())!, tip = (await page.getByRole('tooltip').boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(tip.x).toBeGreaterThanOrEqual(8);
+  expect(tip.y).toBeGreaterThanOrEqual(8);
+  expect(tip.x + tip.width).toBeLessThanOrEqual(viewport.width - 8);
+  expect(tip.y + tip.height).toBeLessThanOrEqual(viewport.height - 8);
+  expect(tip.y + tip.height <= b.y || tip.y >= b.y + b.height || tip.x + tip.width <= b.x || tip.x >= b.x + b.width).toBe(true);
+}
+
+test('main icons: immediate hover, keyboard focus, names and viewport bounds @desktop @mobile', async ({ page, browserName }, info) => {
+  await boot(page);
+  // Admin/Shop remain hidden in normal use; expose the existing buttons to verify their tooltip wiring only.
+  await page.evaluate(() => {
+    for (const id of ['m-admin1', 'm-shop1']) document.getElementById(id)!.hidden = false;
+    document.getElementById('m-news-icon')!.style.display = 'grid';
+  });
+  for (const id of icons) {
+    const button = page.locator(`#${id}`);
+    await expect(button).not.toHaveAttribute('title');
+    await expect(button).toHaveAccessibleName(/\S/);
+    const name = id === 'm-news-icon' ? 'News' : (await button.getAttribute('aria-label'))!;
+    if (!info.project.use.hasTouch) {
+      // The handler must reveal the tooltip in the event turn, without a timer.
+      const immediate = await button.evaluate(node => {
+        node.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+        const tip = document.querySelector<HTMLElement>('.icon-tooltip:not([hidden])');
+        return tip && getComputedStyle(tip).display !== 'none' ? tip.textContent : null;
+      });
+      expect(immediate).toBe(name);
+      await bounds(page, button);
+      await button.dispatchEvent('pointerleave', { pointerType: 'mouse' });
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+    }
+    await button.focus();
+    await expect(page.getByRole('tooltip')).toHaveText(name);
+    await expect(page.getByRole('tooltip')).toBeVisible();
+    await bounds(page, button);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await button.evaluate((node: HTMLElement) => node.blur());
+  }
+  // Native sequential focus, including Safari's macOS button navigation.
+  await page.locator('#m-inv1').focus();
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(page.locator('#m-shop1')).toBeFocused();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+});
+
+test('main tooltips: translated locked text and cleanup on navigation @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await page.locator('#settings-button').click();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+  await page.locator('#m-settings-back').click();
+  await page.locator('#m-inv1').focus();
+  await expect(page.getByRole('tooltip')).toHaveText('Inventory');
+  await page.locator('#m-inv1').press('Enter');
+  await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.locator('#settings-button').focus();
+  await expect(page.getByRole('tooltip')).toHaveCount(0); // Settings on another screen is out of scope.
+});
+
+test('main tooltip touch never sticks after a tap @mobile', async ({ page }, info) => {
+  test.skip(!info.project.use.hasTouch);
+  await boot(page);
+  const inv = page.locator('#m-inv1');
+  await inv.focus();
+  await expect(page.getByRole('tooltip')).toHaveText('Inventar');
+  await inv.tap();
+  await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.locator('#inv-back').tap();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+});
+
+test('main tooltip geometry survives narrow and short viewports @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  for (const [width, height] of [[320, 568], [568, 320], [844, 240]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h && document.body.clientWidth === w && document.body.clientHeight === h, [width, height]);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    for (const id of ['m-inv1', 'm-replays1', 'm-ach1', 'm-news-icon', 'settings-button']) {
+      const button = page.locator(`#${id}`);
+      if (!(await button.isVisible())) continue;
+      await button.focus();
+      await expect(page.getByRole('tooltip'), `${id} at ${width}×${height}`).toBeVisible();
+      await bounds(page, button);
+      await page.keyboard.press('Escape');
+      await button.evaluate((node: HTMLElement) => node.blur());
+    }
+  }
+});

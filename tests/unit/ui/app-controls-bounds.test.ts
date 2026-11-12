@@ -10,7 +10,7 @@ function mount() {
   const observers: Array<() => void> = [];
   const el = () => ({ hidden: false, disabled: false, title: '', textContent: '', id: '', addEventListener() {}, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, prepend() {} });
   const nodes: Record<string, object> = { 'app-controls': Object.assign(el(), box), 'settings-button': el(), 'settings-unavailable': el(), menubtn: el() };
-  vi.stubGlobal('document', { getElementById: (id: string) => nodes[id] });
+  vi.stubGlobal('document', { addEventListener() {}, getElementById: (id: string) => nodes[id] });
   vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { observers.push(cb); } observe() {} });
   vi.stubGlobal('MutationObserver', class { constructor(cb: () => void) { observers.push(cb); } observe() {} });
   const controls = mountAppControls({ insertAdjacentHTML() {} } as unknown as HTMLElement, { actions: { showSettings() {} } } as unknown as UiContext);
