@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LOGO_HTML, SPIN, bindLogoSpin, kickSpin, letterTilt, logoHtml, spinStep } from '../../../src/ui/components/logo';
+import { LOGO_HTML, LOGO_CLICK_GOAL, createClickCounter, SPIN, bindLogoSpin, kickSpin, letterTilt, logoHtml, spinStep } from '../../../src/ui/components/logo';
 
 describe('logoHtml', () => {
   it('gives a second logo its own ball and clip ids', () => {
@@ -93,5 +93,23 @@ describe('Ball-Tap-Sound (#462)', () => {
     tap(); release();
     expect(onRelease).toHaveBeenCalledTimes(1);
     expect(upAdds()).toBe(1);
+  });
+});
+
+describe('Logo-Ball-Klickzähler (#938)', () => {
+  it('meldet genau einmal beim 12. Klick und zählt danach nicht weiter', () => {
+    const reached = vi.fn(), c = createClickCounter(LOGO_CLICK_GOAL, reached);
+    expect(LOGO_CLICK_GOAL).toBe(12);
+    for (let i = 0; i < 11; i++) c.hit();
+    expect(reached).not.toHaveBeenCalled();
+    c.hit(); c.hit(); c.hit();
+    expect(reached).toHaveBeenCalledTimes(1);
+  });
+  it('reset beginnt einen neuen Menübesuch', () => {
+    const reached = vi.fn(), c = createClickCounter(12, reached);
+    for (let i = 0; i < 11; i++) c.hit();
+    c.reset();
+    for (let i = 0; i < 11; i++) c.hit();
+    expect(reached).not.toHaveBeenCalled();
   });
 });

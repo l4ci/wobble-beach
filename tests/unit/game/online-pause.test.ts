@@ -38,7 +38,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0, trans
   const raw = transport ?? fakeLink({ seed, minLatency: 1, maxLatency: 3, duplicate });
   const s = severable(raw);
   const peers = ([0, 1] as const).map(side => {
-    const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
+    const app = createAppState({ rng: seededRng(side + 1) });
     const recorded: number[] = [], forfeits: number[] = [];
     const sinks = {
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,

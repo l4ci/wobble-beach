@@ -152,7 +152,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
   guestEnd.send = msg => { if (cut.on) cut.held.push(msg); else rawSend(msg); };
   const release = () => { cut.on = false; for (const m of cut.held.splice(0)) rawSend(m); };
   const peers = ([0, 1] as const).map(side => {
-    const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
+    const app = createAppState({ rng: seededRng(side + 1) });
     const scored: AfkOutcome[] = [], over: Side[] = [];
     const sinks = {
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,

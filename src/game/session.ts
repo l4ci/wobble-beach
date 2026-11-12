@@ -35,8 +35,6 @@ export interface SessionDeps {
   replay?: { meta(): { id: string; createdAt: number; build: string }; save(doc: ReplayDoc): void };
   /** Independent app-owned cosmetic entropy. Optional for headless hosts without cosmetic presentation. */
   generateBot?(): BotIdentity;
-  /** Number of selectable ball styles (render/ball-styles). */
-  ballStyleCount: number;
   burstConfetti(x: number, y: number, colors: string[], n: number): void;
   buzz(ms: number | number[]): void;
   tourRecord(winIdx: number, ms: MatchStats): void;
@@ -54,18 +52,28 @@ export interface SessionDeps {
   profileOf(side: Side): Profile | null;
 }
 
+// Dependency groups: each session function takes only its group, so callers and tests build only what they use.
+/** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'generateBot' | 'inputEnvironment' | 'showInputAssignments' | 'replay'>;
+export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
+export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
+/** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
+export type GameOverDeps = Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay'>;
+/** Leaving a match for the main menu. */
+export type MenuExitDeps = Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime'>;
+
 // ---------- Regeln: dünne Wrapper um config/rules.ts; Eingaben kommen aus der Session ----------
 /** Online: the handshake rules, never the local settings (they survive the match untouched). */
-function rules(s: Session): R.RuleInputs { return s.mode === 'online' ? s.online.rules : { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }; }
-export function customOn(app: AppState): boolean { return R.customOn(rules(app.session)); }
+export function ruleInputs(s: Session): R.RuleInputs { return s.mode === 'online' ? s.online.rules : { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }; }
+export function customRulesOn(app: AppState): boolean { return R.customOn(ruleInputs(app.session)); }
 /** Effective custom rules, null while the standard rules apply. */
-export function effCustom(app: AppState): R.CustomRules | null { const r = rules(app.session); return R.customOn(r) ? r.custom : null; }
-export function speedFactor(app: AppState): number { return R.speedFactor(rules(app.session)); }
-export function effTarget(app: AppState): number { return R.effTarget(rules(app.session)); }
-export function effSets(app: AppState): number { return R.effSets(rules(app.session)); }
-function effDeuce(app: AppState): boolean { return R.effDeuce(rules(app.session)); }
-function gravK(app: AppState): number { return R.gravK(rules(app.session)); }
-export function applyCustomRules(app: AppState): void { const s = app.session; s.ballR = R.effBallR(rules(s)); s.maxTouches = R.effMaxTouches(rules(s)); }
+export function effCustom(app: AppState): R.CustomRules | null { const r = ruleInputs(app.session); return R.customOn(r) ? r.custom : null; }
+export function speedFactor(app: AppState): number { return R.speedFactor(ruleInputs(app.session)); }
+export function effTarget(app: AppState): number { return R.effTarget(ruleInputs(app.session)); }
+export function effSets(app: AppState): number { return R.effSets(ruleInputs(app.session)); }
+function effDeuce(app: AppState): boolean { return R.effDeuce(ruleInputs(app.session)); }
+function gravK(app: AppState): number { return R.gravK(ruleInputs(app.session)); }
+export function applyCustomRules(app: AppState): void { const s = app.session; s.ballR = R.effBallR(ruleInputs(s)); s.maxTouches = R.effMaxTouches(ruleInputs(s)); }
 
 /** Two local players at one device. Online there is one: the other side is across the net (HUD names: `bothNamed`). */
 export function twoHumans(app: AppState): boolean { const m = app.session.mode; return m === '2p' || m === 'tournament'; }
@@ -93,7 +101,7 @@ export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity
 // Eingaben der Simulation für diesen Tick (effektive Regeln live, BALL_R/MAX_TOUCHES aus applyCustomRules)
 export function matchConfig(app: AppState): MatchConfig {
   const s = app.session;
-  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : s.level, setBreakTicks: R.setBreakTicks(rules(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
+  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : s.level, setBreakTicks: R.setBreakTicks(ruleInputs(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
     ballR: s.ballR, maxTouches: s.maxTouches, isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)] };
 }
 export function resetPositions(app: AppState, rng: Rng): void { simResetPositions(app.session.match, matchConfig(app), rng); }
@@ -144,7 +152,7 @@ export function onlineSky(s: Session): { daytime: Daytime; seasons: readonly Sea
   return s.mode === 'online' && isLive(s.online.phase) ? { daytime: s.online.daytime, seasons: s.online.seasons } : null;
 }
 
-export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'generateBot' | 'inputEnvironment' | 'showInputAssignments' | 'replay'>): boolean {
+export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
   if (twoHumans(app)) {
     const devices = s.mode === 'tournament' && tour.cur ? [tour.cur.a.device, tour.cur.b.device] : devs;
@@ -172,7 +180,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   const seed = s.localRng.state() >>> 0;
   const recorder = deps.replay ? new ReplayRecorder() : null;
   // Metadata is completed below once skins and ball style have been assigned.
-  const replayRules = { ...rules(s), custom: { ...s.custom }, level: s.level, ballR: s.ballR, maxTouches: s.maxTouches };
+  const replayRules = { ...ruleInputs(s), custom: { ...s.custom }, level: s.level, ballR: s.ballR, maxTouches: s.maxTouches };
   s.matchIdentity++;
   s.botWatchRecordedSeconds = 0;
   assignSkins(app, deps.profileOf);
@@ -196,13 +204,13 @@ function newGameFx(app: AppState): void {
   showZoom(app.session.hud, '3', '#ffffff');
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */
-export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'generateBot' | 'profileOf' | 'replay'>): void {
+export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'replay'>): void {
   prepareBotIdentities(app, deps.generateBot);
   newGame(app, deps);
 }
 
 // Spielende: Host-Teil von gameOver (Zustand setzt sim/rules.ts gameOverSim). `ms` = Match-Statistik (nach dem Spielende-Tick unverändert, #14).
-export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay'>): void {
+export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOverDeps): void {
   const s = app.session, blobs = s.match.blobs, hud = s.hud;
   if (s.mode === 'online') s.replayRecorder = null;
   if (s.replayRecorder) {
@@ -256,7 +264,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
     deps.onEvents?.(events);
     handleSimEvents(events, deps.sinks);
   }
-  syncSetAnnouncement(hud, R.setBreakTicks(rules(app.session)), match.timer);
+  syncSetAnnouncement(hud, R.setBreakTicks(ruleInputs(app.session)), match.timer);
 }
 
 export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>, reason: PauseReason = 'menu'): void {
@@ -276,11 +284,11 @@ export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>):
   s.match.phase = s.pausedFrom!; deps.closeMenu();
 }
 
-export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'generateBot' | 'showTournamentUi' | 'inputEnvironment' | 'showInputAssignments' | 'replay'>): void {
+export function startOrRestart(app: AppState, deps: StartOrRestartDeps): void {
   if (app.session.mode === 'online') return;   // a rematch is a new handshake
   if (app.session.match.phase === 'over') { if (app.session.mode === 'tournament') showTournament(app, deps); else newGame(app, deps); }
 }
-export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'generateBot' | 'closeMenu' | 'flashControlHint' | 'inputEnvironment' | 'showInputAssignments' | 'replay'>): void {
+export function startMatch(app: AppState, deps: StartMatchDeps): void {
   const s = app.session;
   if (s.match.phase === 'paused') { resumeGame(app, deps); return; }
   if (!newGame(app, deps)) return;
@@ -301,14 +309,13 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   // stepMatch kehrt in menu/tourney früh zurück: Kosmetik klingt dort nie ab, also hier auf Null.
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }
 }
-export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime'>): void {
+export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   if (app.session.mode === 'bots') deps.recordBotWatchTime?.();
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
   app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);
   enterMenu(app);
   deps.openMenu('start');
 }
-export function leaveTournament(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void { toMainMenu(app, deps); }
 /** Spielplan zeigen (nach Turnier-Match oder Spielende im Turnier). */
 export function showTournament(app: AppState, deps: Pick<SessionDeps, 'rng' | 'showTournamentUi'>): void {
   resetToIdle(app, 'tourney', deps.rng);

@@ -23,6 +23,13 @@ it('773 healthz stays 200 but says cloud:false while the cloud is locked', async
   expect(res.json()).toEqual({ status: 'ok', database: true, cloud: false });
 });
 
+it('782 healthz reports the release version when the app is given one, on 200 and 503', async () => {
+  const ok = await make({ ping: async () => {}, version: '0.11.0' });
+  expect((await ok.inject({ method: 'GET', url: '/healthz' })).json()).toEqual({ status: 'ok', database: true, cloud: true, version: '0.11.0' });
+  const down = await make({ ping: async () => { throw new Error('x'); }, version: '0.11.0' });
+  expect((await down.inject({ method: 'GET', url: '/healthz' })).json()).toMatchObject({ status: 'unavailable', version: '0.11.0' });
+});
+
 it('773 healthz answers 503 when the database fails, without the error text', async () => {
   const app = await make({ ping: async () => { throw new Error('secret-host:5432 refused'); } });
   const res = await app.inject({ method: 'GET', url: '/healthz' });

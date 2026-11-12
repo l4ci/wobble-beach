@@ -107,6 +107,16 @@ describe('223 deletion revokes all cloud copies',()=>{
   }finally{await f.close();}
  });
 });
+describe('951 one readiness source for the cloud gate and healthz',()=>{
+ it('reports cloud:false on healthz once a deletion lock closes the cloud routes',async()=>{
+  const f=await fixture({afterCommit:async()=>{throw new Error('lost response');}});try{
+   expect((await f.app.inject({method:'GET',url:'/healthz'})).json()).toMatchObject({cloud:true});
+   const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);
+   const health=await f.app.inject({method:'GET',url:'/healthz'});expect(health.statusCode).toBe(200);expect(health.json()).toEqual({status:'ok',database:true,cloud:false});
+   expect((await f.app.inject({method:'GET',url:'/account'})).statusCode).toBe(503);
+  }finally{await f.close();}
+ });
+});
 describe('851 lock reasons are logged without personal data',()=>{
  it('logs the original error when a deletion fails after the fence commit, then stays locked',async()=>{
   const f=await fixture({beforePurge:async()=>{throw Object.assign(new Error('no space left on device'),{code:'ENOSPC'});}});

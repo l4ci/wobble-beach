@@ -81,6 +81,10 @@ export interface ProfileStats {
   rewardStreak?: number;
   /** Ids of AFK ends already credited (profile/stats `AFK_RECEIPT_CAP`), oldest first: one write with the credit makes it exactly-once. */
   afkReceipts?: string[];
+  /** Wins in online matches (game, AFK and forfeit wins, as `wins` counts them); absent until the first one, read as 0. */
+  onlineWins?: number;
+  /** Lifetime gold paid out as awards, never lowered by spending; absent until the first award after it was introduced, read as 0. */
+  goldEarned?: number;
 }
 
 export interface Profile {

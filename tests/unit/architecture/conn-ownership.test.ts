@@ -24,7 +24,7 @@ describe('S.online.conn ownership', () => {
       if (r === WRITER) continue;
       const text = stripComments(readFileSync(f, 'utf8'));
       if (assign.test(text)) bad.push(r);
-      if (r === 'app/online-service.ts' && alias.test(text)) bad.push(`${r} (alias c)`);
+      if ((r === 'app/online-service.ts' || r.startsWith('app/online/')) && alias.test(text)) bad.push(`${r} (alias c)`);
     }
     expect(bad).toEqual([]);
   });

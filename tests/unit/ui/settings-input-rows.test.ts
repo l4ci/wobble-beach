@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountSettings } from '../../../src/ui/screens/settings';
+import { configureChips } from '../../../src/ui/components/chips';
 import type { UiContext } from '../../../src/ui/context';
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); configureChips({ afterPick: () => {} }); });
 
 function dom() {
   const nodes = new Map<string, Record<string, unknown>>();
@@ -27,10 +28,10 @@ function dom() {
   return { get, root: node() as unknown as HTMLElement };
 }
 
-function render(inputs: string[], caps: { hasTilt: boolean; hasCoarse: boolean }) {
+function render(inputs: string[], caps: { hasTilt: boolean; hasCoarse: boolean }, purist = false) {
   const d = dom();
   const ctx = {
-    ...caps, hasFine: true, session: { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null },
+    ...caps, hasFine: true, session: { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist },
     query: { tiltReady: true, tiltDenied: false, inputSelection: () => inputs },
     actions: {}, profileActions: {}, router: { show() {} },
   } as unknown as UiContext;
@@ -58,6 +59,61 @@ describe('Settings input-dependent rows', () => {
       const d = render(inputs, { hasTilt: true, hasCoarse });
       expect((d.get('r-tj').style as { display: string }).display).toBe(display);
     });
+});
+
+const lines = (d: ReturnType<typeof dom>, id = 'c-react-hint') => (d.get(id).children as { textContent: string }[]).map(c => c.textContent);
+
+describe('Settings reaction hint (#929)', () => {
+  const caps = { hasTilt: true, hasCoarse: true };
+  it.each([
+    [['mouse'], /rechte|Maus/i], [['wasd'], /Q/], [['arrows'], /\./], [['gamepad'], /Y/], [['touch'], /💬/], [['tilt'], /💬/],
+  ])('%j names its real trigger', (inputs, trigger) => {
+    const d = render(inputs, caps);
+    expect(d.get('r-react-hint').hidden).toBe(false);
+    expect(lines(d)).toHaveLength(1);
+    expect(lines(d)[0]).toMatch(trigger);
+  });
+  it('is hidden in purist mode', () => {
+    // The double starts hidden, so first prove the row shows without purist, then flip purist on the same DOM.
+    const d = dom();
+    const session = { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist: false };
+    const ctx = {
+      ...caps, hasFine: true, session,
+      query: { tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
+      actions: {}, profileActions: {}, router: { show() {} },
+    } as unknown as UiContext;
+    const screen = mountSettings(d.root, ctx);
+    screen.render();
+    expect(d.get('r-react-hint').hidden).toBe(false);
+    session.purist = true;
+    screen.render();
+    expect(d.get('r-react-hint').hidden).toBe(true);
+  });
+  it('hides and returns when Purist is toggled on the open screen', () => {
+    const d = dom();
+    const session = { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist: false };
+    const ctx = {
+      ...caps, hasFine: true, session,
+      query: { tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
+      actions: { setPurist: (v: boolean) => { session.purist = v; } }, profileActions: {}, router: { show() {} },
+    } as unknown as UiContext;
+    const screen = mountSettings(d.root, ctx);
+    // The app wires afterPick to redraw the screen that owns the switch (app/menu.ts, redrawAfterChipPick).
+    configureChips({ afterPick: () => screen.render() });
+    screen.render();
+    const toggle = () => (d.get('c-purist').children as unknown as { click(): void }[])[0].click();
+    expect(d.get('r-react-hint').hidden).toBe(false);
+    toggle();
+    expect(d.get('r-react-hint').hidden).toBe(true);
+    toggle();
+    expect(d.get('r-react-hint').hidden).toBe(false);
+  });
+  it('has the matching bindings in the input layer', async () => {
+    const { TRIGGER } = await import('../../../src/input/keyboard');
+    const { BTN_REACT } = await import('../../../src/input/gamepad');
+    expect(TRIGGER).toEqual({ wasd: 'KeyQ', arrows: 'Period' });
+    expect(BTN_REACT).toBe(3);
+  });
 });
 
 describe('paused participant input rows', () => {

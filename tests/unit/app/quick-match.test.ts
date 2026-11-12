@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQuickMatch, QUICK_HANDSHAKE_MS, QUICK_TRIES, QuickUnanswered } from '../../../src/app/online/quick-match';
 import { QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS } from '../../../src/config/net';
+import { createAttempts, type Attempt } from '../../../src/app/online/attempt';
 import { ConnectError } from '../../../src/net/webrtc';
 
 function setup() {
-  const st = { gen: 1, acceptLeft: null as number | null, alternatives: false, background: true, changed: 0 };
-  const fails: Array<[number, unknown]> = [];
+  const attempts = createAttempts();
+  const st = { acceptLeft: null as number | null, alternatives: false, background: true, changed: 0 };
+  const fails: Array<[Attempt, unknown]> = [];
   const q = createQuickMatch({
-    isCurrent: g => g === st.gen,
     fail: (g, e) => { fails.push([g, e]); },
     changed: () => { st.changed++; },
     view: {
@@ -15,7 +16,8 @@ function setup() {
       setAlternatives: on => { st.alternatives = on; }, setBackground: on => { st.background = on; },
     },
   });
-  return { st, fails, q };
+  const a = attempts.current();
+  return { st, fails, q, a, attempts };
 }
 
 describe('quick match state', () => {
@@ -40,8 +42,8 @@ describe('quick match state', () => {
   });
 
   it('counts the accept window down and fails it as unanswered', () => {
-    const { st, fails, q } = setup();
-    q.armAccept(1);
+    const { st, fails, q, a } = setup();
+    q.armAccept(a);
     expect(st.acceptLeft).toBe(Math.ceil(QUICK_ACCEPT_MS / 1000));
     vi.advanceTimersByTime(QUICK_ACCEPT_MS);
     expect(st.acceptLeft).toBe(0);
@@ -50,19 +52,19 @@ describe('quick match state', () => {
   });
 
   it('ignores a superseded attempt in the countdown', () => {
-    const { st, fails, q } = setup();
-    q.armAccept(1);
-    st.gen = 2;
+    const { fails, q, a, attempts } = setup();
+    q.armAccept(a);
+    attempts.supersede();
     vi.advanceTimersByTime(QUICK_ACCEPT_MS);
     expect(fails).toEqual([]);
   });
 
   it('the watchdog fails with a timeout, and clearing stops it and the countdown', () => {
-    const { st, fails, q } = setup();
-    q.armWatchdog(1);
+    const { st, fails, q, a } = setup();
+    q.armWatchdog(a);
     vi.advanceTimersByTime(QUICK_HANDSHAKE_MS);
     expect(fails[0]![1]).toBeInstanceOf(ConnectError);
-    q.armAccept(1); q.armWatchdog(1); q.clearWatchdog();
+    q.armAccept(a); q.armWatchdog(a); q.clearWatchdog();
     expect(st.acceptLeft).toBeNull();
     vi.advanceTimersByTime(QUICK_HANDSHAKE_MS * 2);
     expect(fails).toHaveLength(1);

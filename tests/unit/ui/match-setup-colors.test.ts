@@ -61,7 +61,7 @@ describe('Match-Setup: gespeicherte Farben nach Bot vs Bot', () => {
     { withProfile: true, play: false }, { withProfile: true, play: true },
   ])('überlebt 2p → bots → 2p und Reload (Profil: $withProfile, Spielstart: $play)', async ({ withProfile, play }) => {
     const dom = setupDom(), rng = seededRng(7);
-    const app = createAppState({ rng, ballStyleCount: 3 }), s = app.session;
+    const app = createAppState({ rng }), s = app.session;
     const repo = new MemoryRepository(() => 'id');
     const audio = { muted: false, volume: 10 };
     const saves: Promise<unknown>[] = [];
@@ -76,7 +76,7 @@ describe('Match-Setup: gespeicherte Farben nach Bot vs Bot', () => {
     s.coopProf = [null, null];
     s.mode = '2p'; s.devs = ['wasd', 'arrows'];
     const startMatch = vi.fn(() => {
-      expect(newGame(app, { rng, ballStyleCount: 3, profileOf: () => null })).toBe(true);
+      expect(newGame(app, { rng, profileOf: () => null })).toBe(true);
       saveSettings();
     });
     const ctx = {
@@ -109,7 +109,7 @@ describe('Match-Setup: gespeicherte Farben nach Bot vs Bot', () => {
     await Promise.all(saves);
 
     // loadSettings decodes the saved JSON with the production settings codec.
-    const reloaded = createAppState({ rng: seededRng(7), ballStyleCount: 3 });
+    const reloaded = createAppState({ rng: seededRng(7) });
     const loaded = await repo.loadSettings();
     expect(loaded).not.toBeNull();
     applySettings(reloaded, loaded!, audio);
@@ -121,7 +121,7 @@ describe('Match-Setup: gespeicherte Farben nach Bot vs Bot', () => {
 describe('Match-Setup: Farbpool der lokalen Reihen', () => {
   const chipTitles = (node: ElementFake) => node.children.map(c => (c.title || 'Zufall').replace(/ \(.*\)$/, ''));
   function mount(profile: Profile | null, mode: '2p' | 'bot') {
-    const dom = setupDom(), app = createAppState({ rng: seededRng(1), ballStyleCount: 3 }), s = app.session;
+    const dom = setupDom(), app = createAppState({ rng: seededRng(1) }), s = app.session;
     s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = ['wasd', 'arrows'];
     s.playerColor = 'Rot'; s.botColorChoice = 'random';
     const ctx = {

@@ -13,6 +13,8 @@ export interface MatchResult {
   mode: GameMode;
   turbo: boolean;
   setsMode: number;
+  /** Played with custom rules that differ from the defaults (house-rules achievement). */
+  houseRules?: boolean;
   /** Local hour 0-23 at match end (owl secret). */
   hour: number;
 }
@@ -77,6 +79,9 @@ export function addObservedCounters(st: ProfileStats, side: 0 | 1, r: Pick<AfkRe
   st.seconds += Math.round(r.playSeconds);
   st.maxSmashGame = Math.max(st.maxSmashGame, r.stats.smashes[side]);
 }
+
+/** One more online win; call only for a win that `wins` counts too (game, AFK and forfeit ends alike). */
+export function recordOnlineWin(st: ProfileStats): void { st.onlineWins = (st.onlineWins ?? 0) + 1; }
 
 export function bumpSecret(st: ProfileStats, key: string, n = 1): void {
   st.secret = st.secret || {};

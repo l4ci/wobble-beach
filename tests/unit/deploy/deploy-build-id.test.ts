@@ -119,3 +119,17 @@ describe('web image carries the client build id', () => {
     expect(vite).toContain('process.env.BUILD_ID_FILE');
   });
 });
+
+describe('782 release labels', () => {
+  it('deploy.sh builds with APP_VERSION from VERSION and GIT_SHA from HEAD', () => {
+    const deploy = readFileSync(SCRIPT, 'utf8');
+    expect(deploy).toMatch(/APP_VERSION="\$\(tr -d '\[:space:\]' < "\$REPO\/VERSION"\)" GIT_SHA="\$\(git rev-parse HEAD\)" dc build /);
+  });
+
+  it('both Dockerfiles label version and revision; the api image exports the version for /healthz', () => {
+    for (const f of ['deploy/Dockerfile.web', 'packages/server/Dockerfile']) {
+      expect(readFileSync(join(ROOT, f), 'utf8')).toContain('LABEL org.opencontainers.image.version=$VERSION org.opencontainers.image.revision=$GIT_SHA');
+    }
+    expect(readFileSync(join(ROOT, 'packages/server/Dockerfile'), 'utf8')).toMatch(/^ENV APP_VERSION=\$VERSION$/m);
+  });
+});

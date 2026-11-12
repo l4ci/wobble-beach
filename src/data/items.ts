@@ -1,4 +1,4 @@
-import { ballById, DEFAULT_BALL, type BallItem } from './balls';
+import { BALL_ITEMS, ballById, DEFAULT_BALL, type BallItem } from './balls';
 import { COLOR_NAMES, COLOR_PRICES, DEFAULT_COLOR, FREE_COLORS, HAIR_TINTS, PALETTES, type ColorName } from './colors';
 import type { SkinRef } from '../config/types';
 import { defaultSkinRef } from '../config/skin';
@@ -120,6 +120,12 @@ export const cosmeticById = (id: string): CosmeticItem | undefined => itemById(i
 /** Immer besessen, nie im Shop. */
 export const FREE_ITEMS: readonly string[] = ['bumps', DEFAULT_BALL, ...FREE_COLORS.map(colorItemId)];
 
+/** Paid cosmetics (items, balls, colours without the starters): what the wardrobe achievement counts. */
+const WARDROBE_PAID = new Set<string>([...ITEMS.map(i => i.id), ...BALL_ITEMS.map(b => b.id), ...COLOR_ITEMS.map(c => c.id)].filter(id => !FREE_ITEMS.includes(id)));
+export const WARDROBE_PAID_TOTAL = WARDROBE_PAID.size;
+/** Distinct paid cosmetics in an inventory; starters and unknown ids do not count. */
+export const wardrobeOwned = (inventory: readonly string[]): number => new Set(inventory.filter(id => WARDROBE_PAID.has(id))).size;
+
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 
 /** Katalog-Gültigkeit allein: Kopfform muss ein Kopfform-Item sein, sonst Standard; Teile müssen bekannte Nicht-Kopfform-Items sein. Ohne Exklusivität; Besitz alter Profile leitet sich hieraus ab. */
@@ -135,12 +141,19 @@ export function exclusiveHead(skin: SkinRef): SkinRef {
   return { id: base, parts: skin.parts };
 }
 
+/** Ein Augen-Item je Skin: Das erste zählt, weitere entfallen. Idempotent; Reihenfolge der übrigen Teile bleibt. */
+export function singleEyes(skin: SkinRef): SkinRef {
+  let seen = false;
+  const parts = skin.parts.filter((id) => BY_ID.get(id)?.slot !== 'eyes' || (!seen && (seen = true)));
+  return parts.length === skin.parts.length ? skin : { id: skin.id, parts };
+}
+
 /**
- * Einzige Gültigkeitsregel für Skins (Codec und Renderer): Katalog-Gültigkeit (`validSkinRef`) plus Haar-oder-Kopfform (`exclusiveHead`).
- * Reihenfolge und Duplikate der Teile bleiben.
+ * Einzige Gültigkeitsregel für Skins (Codec und Renderer): Katalog-Gültigkeit (`validSkinRef`), Haar-oder-Kopfform (`exclusiveHead`) und ein Augen-Item (`singleEyes`).
+ * Reihenfolge und Duplikate der übrigen Teile bleiben.
  * Dass jedes Katalog-Item eine Zeichnung hat, sichert `tests/unit/data/items.test.ts`.
  */
-export const normSkinRef = (skin: SkinRef): SkinRef => exclusiveHead(validSkinRef(skin));
+export const normSkinRef = (skin: SkinRef): SkinRef => singleEyes(exclusiveHead(validSkinRef(skin)));
 
 /** Alle bekannten Item-IDs eines ausgerüsteten Skins (Kopfform zuerst). */
 export function ownedFromSkin(skin: SkinRef): string[] {

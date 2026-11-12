@@ -40,7 +40,7 @@ function fakeLink(fingerprint: string | null = 'sha-256 PEER') {
 function setup(download: (name: string, text: string) => void = () => {}, profileChannel?: OnlineDeps['profileChannel']) {
   const attempts: Attempt[] = [];
   const sockets: FakeSignaling[] = [];
-  const app: AppState = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+  const app: AppState = createAppState({ rng: seededRng(1) });
   const svc: OnlineService = createOnlineService({
     app, profileChannel, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download, startBot() {}, notify() {},
     net: {
@@ -304,7 +304,7 @@ describe('710 a stranger in the freed seat', () => {
   it('passes the page certificate to every connection of the session', async () => {
     const cert = {} as RTCCertificate;
     const attempts: Attempt[] = [];
-    const app: AppState = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+    const app: AppState = createAppState({ rng: seededRng(1) });
     const svc = createOnlineService({
       app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
       net: {
@@ -634,7 +634,7 @@ describe('quick match in the background (issue 205)', () => {
   function bgSetup() {
     const attempts: Attempt[] = [];
     const sockets: FakeSignaling[] = [];
-    const app: AppState = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+    const app: AppState = createAppState({ rng: seededRng(1) });
     const calls = { bot: 0, notes: [] as string[] };
     const svc: OnlineService = createOnlineService({
       app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download() {},
@@ -816,16 +816,17 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
     const link = fakeChannelLink({ seed: 7, minLatency: 2, maxLatency: 3, jitter: 0 });
     const make = (seed: number) => {
       const attempts: Attempt[] = [];
-      const app: AppState = createAppState({ rng: seededRng(seed), ballStyleCount: 14 });
+      const app: AppState = createAppState({ rng: seededRng(seed) });
+      const rematches = { n: 0 };
       const svc: OnlineService = createOnlineService({
         app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), ballStyleCount: 14, openMatch() {}, changed() {},
-        download() {}, startBot: () => { app.session.mode = 'bot'; }, notify() {},
+        download() {}, startBot: () => { app.session.mode = 'bot'; }, notify() {}, rematchStarted: () => { rematches.n++; },
         net: {
           connectSignaling: () => fakeSignaling(),
           connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
         },
       });
-      return { app, svc, attempts, c: app.session.online.conn };
+      return { app, svc, attempts, rematches, c: app.session.online.conn };
     };
     const host = make(1), guest = make(11);
     if (bg.logoBall) {
@@ -860,7 +861,9 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
       peer.app.session.online.runner!.dispose();
       peer.app.session.online.phase = 'ended'; peer.app.session.online.endReason = 'over';
     }
+    expect([host.rematches.n, guest.rematches.n]).toEqual([0, 0]);   // the first match is no rematch (#940)
     host.svc.rematch(); guest.svc.rematch(); await run(6_000);
+    expect([host.rematches.n, guest.rematches.n]).toEqual([1, 1]);
     for (const peer of [host, guest]) {
       expect(peer.app.session.online.phase).toBe('playing');
       expect(peer.app.session.online.cosmetics.map(c => c.ball)).toEqual(['ball:earth', 'ball:swirl']);
@@ -965,7 +968,7 @@ describe('invite achievement wiring', () => {
     const recorded: string[] = [];
     const attempts: Attempt[] = [];
     const sockets: FakeSignaling[] = [];
-    const app: AppState = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+    const app: AppState = createAppState({ rng: seededRng(1) });
     const svc = createOnlineService({
       app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
       invite: { token: () => 'tok', guestId: () => 'me', record: h => recorded.push(h) },

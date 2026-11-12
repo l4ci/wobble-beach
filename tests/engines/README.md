@@ -6,6 +6,8 @@
 - `lockstep.spec.ts`: zwei Runner im selben Dokument über zwei `BroadcastChannel`-Objekte gleichen Namens (Delay 3, 1000 Ticks, ein Tick alle 1/60 s). Die Prüfsummen müssen dem Node-Replay gleichen, die Wartezeit pro Tick darf den Delay nicht überschreiten.
 - `webrtc.spec.ts` (nur chromium): Seite A (`__wbNetHost`) und Seite B (`__wbNetJoin`) in zwei Browser-Kontexten über einen echten Signaling-Server und einen DataChannel, 1000 Ticks, Delay 3. Scheitert die lokale Verbindung an mDNS, hilft für diese Spec `--disable-features=WebRtcHideLocalIpsWithMdns`.
 
+- `online-stalls.spec.ts` (nur chromium, Messung für #909, standardmäßig übersprungen): zwei Kontexte über einen echten DataChannel, 6000 Ticks, Stalls (Frames ohne Tick) und der längste Stall. Der Paketverlust ist echt: `lossy-udp.ts` leitet die UDP-Pakete zwischen den Seiten über einen lokalen Forwarder, der sie verwirft und um 50 ms verzögert. CDP `packetLoss` wirkt nicht auf DataChannels. WebKit scheidet aus: zwei WebKit-Kontexte verbinden sich nur über mDNS-Namen und finden sich nicht (auch `webrtc.spec` läuft deshalb nur in chromium). Aufruf: `WB_STALLS=1 WB_STALLS_LOSS=5 pnpm exec playwright test -c tests/engines/playwright.config.ts online-stalls --project chromium`; Verlust in Prozent (`WB_STALLS_LOSS`), Ticks (`WB_STALLS_TICKS`) und Latenz in ms (`WB_STALLS_LATENCY`, Standard 50) sind einstellbar.
+
 Den statischen Port setzt `PORT`, ersatzweise `ROTA_PORT_BASE`; ohne beide ist der Standard 4175.
 
 ## Parallele Tests

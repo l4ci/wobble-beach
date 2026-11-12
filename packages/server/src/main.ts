@@ -14,6 +14,7 @@ import { loadSmtpConfig, smtpMailer } from './mailer';
 import { shutdownAndExit } from './shutdown';
 import { prepareCloud } from './cloud-startup';
 import { pgRoomMetricsStore } from './pg-room-metrics-store';
+import { pgVisitStore } from './pg-visit-store';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
@@ -40,12 +41,14 @@ if(!cloudReady)console.error('Cloud and accounts remain unavailable until deleti
 const limits = loadLimits(process.env);
 const app = await buildApp({
   cloudReady:()=>cloudReady,
+  ...(process.env.APP_VERSION?{version:process.env.APP_VERSION}:{}),
   ping:async()=>{await pool.query('SELECT 1');},
   requestLog:line=>console.info(line),
   ...(journalPath?{deletion:{journalPath,onUncertain:()=>{cloudReady=false;}}}:{}),
   auth: { store: pgAuthStore(pool, { lockTimeoutMs: poolConfig.lockTimeoutMs }), policy: loadAuthPolicy(process.env), mailer },
   store,
   metrics: { store: pgRoomMetricsStore(pool) },
+  visits: { store: pgVisitStore(pool) },
   hashSecret: s => createHash('sha256').update(s).digest('hex'),
   newSecret: () => randomBytes(32).toString('base64url'),
   limits,

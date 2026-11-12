@@ -35,6 +35,8 @@ declare global {
     __wbNetReady: () => Promise<void>;
     /** Plays `ticks` lockstep ticks as the host (side 0) or guest (side 1) over the link, ends in the checksum. */
     __wbNetPlay: (delay: number, ticks: number) => Promise<NetResult>;
+    /** `__wbNetPlay` that records stalls (frames without a tick, and their runs) for the loss measurement of #909. */
+    __wbNetStalls: (delay: number, ticks: number, prediction: 0 | 8) => Promise<{ ticks: number; state: string; frames: number; stalledFrames: number; episodes: number[]; ms: number; sum: number }>;
   }
 }
 
@@ -114,6 +116,47 @@ window.__wbNetPlay = async (delay, ticks) => {
   await pause(300);   // the last checksums are still on their way
   const result = { sum: checksumMatch(p.match), state: p.lockstep.state, ticks: p.runner.ticks, pair: await l.pairType() };
   p.runner.dispose();
+  l.close();
+  return result;
+};
+
+/**
+ * Like `__wbNetPlay`, but counts stalls for #909: a stall is a frame in which `runner.tick()` returned false, an episode is a
+ * run of consecutive stalled frames. The input is scripted (the same as `tests/unit/net/packet-loss.test.ts`), so 6000 ticks
+ * are a moving rally and not idle frames. `prediction` is the prediction window (0 = plain lockstep, 8 = the game's setting).
+ */
+window.__wbNetStalls = async (delay, ticks, prediction) => {
+  if (!link) throw new ConnectError('not-found');
+  const l = await link;
+  const cfg = configFromRules(LOG.rules);
+  const rng = seededRng(LOG.seed);
+  const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
+  restartMatch(match, cfg, rng);
+  const lockstep = createLockstep({ side: netSide, delay, checksumEvery: 30 });
+  const sampleLocal = (t: number) => {
+    const right = (t + netSide * 37) % 90 < 45;
+    return { ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: t % 70 === 0, jumpPressed: t % 70 === 0 };
+  };
+  const runner = createRunner({ maxPredictionTicks: prediction, match, cfg, rng, lockstep, channel: l.channel, sampleLocal, onDesync: () => {} });
+  const episodes: number[] = [];
+  let current = 0, stalledFrames = 0, frames = 0;
+  // One game tick per animation-frame-free timer period, as the game's loop does at 60 Hz, measured in wall-clock time.
+  const start = performance.now();
+  let due = start;
+  while (runner.ticks < ticks && lockstep.state !== 'desync') {
+    const now = performance.now();
+    if (now >= due) {
+      due += TICK_MS;
+      if (now - due > 100) due = now;   // a long browser pause is not replayed as catch-up
+      frames++;
+      if (runner.tick()) { if (current) episodes.push(current); current = 0; } else { stalledFrames++; current++; }
+    }
+    await pause(1);
+  }
+  if (current) episodes.push(current);
+  await pause(500);
+  const result = { ticks: runner.ticks, state: lockstep.state, frames, stalledFrames, episodes, ms: Math.round(performance.now() - start), sum: checksumMatch(match) };
+  runner.dispose();
   l.close();
   return result;
 };

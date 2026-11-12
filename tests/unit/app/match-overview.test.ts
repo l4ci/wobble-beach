@@ -4,7 +4,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { matchOverview } from '../../../src/app/match-overview';
 import { startRun, nextMatch } from '../../../src/tournament/run';
 
-const fixture = () => createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+const fixture = () => createAppState({ rng: seededRng(1) });
 it.each([0, 1, 2])('shows actual identities and difficulty %i only for bots', level => {
   const app = fixture(), s = app.session;
   s.mode = 'bot'; s.level = level; s.playerNames = ['Human', 'Draft'];

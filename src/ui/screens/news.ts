@@ -37,9 +37,9 @@ export interface NewsHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface NewsPorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'saveSettings'>;
+  actions: Pick<UiActions, 'saveSettings' | 'secret'>;
   screens: Pick<ScreenRegistry, 'mainMenu'>;
-  session: Pick<SessionView, 'newsRead'>;
+  session: Pick<SessionView, 'newsRead' | 'profile' | 'stats'>;
 }
 
 /** News overlay: one article; the bottom row has older/newer at the left (only the available ones) and Close at the right. Opening an entry marks it read on this device. */
@@ -78,6 +78,8 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
     const target = entryId ?? newestFirst(NEWS)[0]?.id;
     if (!target || !NEWS.some(e => e.id === target)) return false;
     ctx.router.show('m-news'); show(target);
+    const s = ctx.session;
+    if (s.profile && !((s.stats[s.profile.id] || {}).secret || {}).newsread) ctx.actions.secret('newsread');
     return true;
   }
   function step(to: 'prev' | 'next'): void {
