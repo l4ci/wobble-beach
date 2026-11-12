@@ -50,6 +50,9 @@ export const ACH: readonly AchievementDef[] = [
   def('goldearned', '💰', [500, 5000, 25000, 100000], (st) => st.goldEarned ?? 0),
   def('wardrobe', '👒', [5, 15, 30, WARDROBE_PAID_TOTAL], (_st, wardrobe) => wardrobe),
   def('invites', '🤝', [5], (st) => (st.linkJoins || []).length),
+  def('rematch', '🔁', [1], (st) => (st.secret || {}).rematch || 0),
+  def('houserules', '📜', [1], (st) => (st.secret || {}).houserules || 0),
+  def('newsreader', '📰', [1], (st) => (st.secret || {}).newsread || 0),
   // Versteckte Erfolge: erscheinen erst nach dem Freischalten
   def('sun', '🕶', [10], (st) => (st.secret || {}).sun || 0, { hidden: true }),
   def('logoball', '🏐', [1], (st) => (st.secret || {}).logoball || 0, { hidden: true }),
@@ -60,6 +63,7 @@ export const ACH: readonly AchievementDef[] = [
   def('owl', '🦉', [1], (st) => (st.secret || {}).owl || 0, { hidden: true }),
   def('zero', '🫠', [1], (st) => (st.secret || {}).zero || 0, { hidden: true }),
   def('credits', '🎬', [1], (st) => (st.secret || {}).credits || 0, { hidden: true }),
+  def('polyglot', '🗣', [1], (st) => (st.secret || {}).polyglot || 0, { hidden: true }),
   def('time', '⏱', [3600, 5 * 3600, 24 * 3600], (st) => st.seconds, {}, fmtTime),
   def('screensaver', '📺', [10 * 60, 30 * 60, 60 * 60], (st) => st.botWatchSeconds, {}, fmtTime),
 ];
