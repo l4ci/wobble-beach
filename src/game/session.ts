@@ -56,16 +56,16 @@ export interface SessionDeps {
 
 // ---------- Regeln: dünne Wrapper um config/rules.ts; Eingaben kommen aus der Session ----------
 /** Online: the handshake rules, never the local settings (they survive the match untouched). */
-function rules(s: Session): R.RuleInputs { return s.mode === 'online' ? s.online.rules : { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }; }
-export function customOn(app: AppState): boolean { return R.customOn(rules(app.session)); }
+export function ruleInputs(s: Session): R.RuleInputs { return s.mode === 'online' ? s.online.rules : { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }; }
+export function customRulesOn(app: AppState): boolean { return R.customOn(ruleInputs(app.session)); }
 /** Effective custom rules, null while the standard rules apply. */
-export function effCustom(app: AppState): R.CustomRules | null { const r = rules(app.session); return R.customOn(r) ? r.custom : null; }
-export function speedFactor(app: AppState): number { return R.speedFactor(rules(app.session)); }
-export function effTarget(app: AppState): number { return R.effTarget(rules(app.session)); }
-export function effSets(app: AppState): number { return R.effSets(rules(app.session)); }
-function effDeuce(app: AppState): boolean { return R.effDeuce(rules(app.session)); }
-function gravK(app: AppState): number { return R.gravK(rules(app.session)); }
-export function applyCustomRules(app: AppState): void { const s = app.session; s.ballR = R.effBallR(rules(s)); s.maxTouches = R.effMaxTouches(rules(s)); }
+export function effCustom(app: AppState): R.CustomRules | null { const r = ruleInputs(app.session); return R.customOn(r) ? r.custom : null; }
+export function speedFactor(app: AppState): number { return R.speedFactor(ruleInputs(app.session)); }
+export function effTarget(app: AppState): number { return R.effTarget(ruleInputs(app.session)); }
+export function effSets(app: AppState): number { return R.effSets(ruleInputs(app.session)); }
+function effDeuce(app: AppState): boolean { return R.effDeuce(ruleInputs(app.session)); }
+function gravK(app: AppState): number { return R.gravK(ruleInputs(app.session)); }
+export function applyCustomRules(app: AppState): void { const s = app.session; s.ballR = R.effBallR(ruleInputs(s)); s.maxTouches = R.effMaxTouches(ruleInputs(s)); }
 
 /** Two local players at one device. Online there is one: the other side is across the net (HUD names: `bothNamed`). */
 export function twoHumans(app: AppState): boolean { const m = app.session.mode; return m === '2p' || m === 'tournament'; }
@@ -93,7 +93,7 @@ export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity
 // Eingaben der Simulation für diesen Tick (effektive Regeln live, BALL_R/MAX_TOUCHES aus applyCustomRules)
 export function matchConfig(app: AppState): MatchConfig {
   const s = app.session;
-  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : s.level, setBreakTicks: R.setBreakTicks(rules(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
+  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : s.level, setBreakTicks: R.setBreakTicks(ruleInputs(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
     ballR: s.ballR, maxTouches: s.maxTouches, isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)] };
 }
 export function resetPositions(app: AppState, rng: Rng): void { simResetPositions(app.session.match, matchConfig(app), rng); }
@@ -172,7 +172,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   const seed = s.localRng.state() >>> 0;
   const recorder = deps.replay ? new ReplayRecorder() : null;
   // Metadata is completed below once skins and ball style have been assigned.
-  const replayRules = { ...rules(s), custom: { ...s.custom }, level: s.level, ballR: s.ballR, maxTouches: s.maxTouches };
+  const replayRules = { ...ruleInputs(s), custom: { ...s.custom }, level: s.level, ballR: s.ballR, maxTouches: s.maxTouches };
   s.matchIdentity++;
   s.botWatchRecordedSeconds = 0;
   assignSkins(app, deps.profileOf);
@@ -256,7 +256,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
     deps.onEvents?.(events);
     handleSimEvents(events, deps.sinks);
   }
-  syncSetAnnouncement(hud, R.setBreakTicks(rules(app.session)), match.timer);
+  syncSetAnnouncement(hud, R.setBreakTicks(ruleInputs(app.session)), match.timer);
 }
 
 export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>, reason: PauseReason = 'menu'): void {
