@@ -80,19 +80,19 @@ describe('migrate() on a database with data', () => {
     expect(await migrate(pool)).toEqual([]);
   });
 
-  it('drops account_snapshots in 013 and leaves account_collections rows unchanged', async () => {
+  it('drops account_snapshots in 015 and leaves account_collections rows unchanged', async () => {
     const files = await realFiles();
     const pool = await freshDatabase();
     const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
 
-    await upTo('012_login_grant_redeemed.sql');
+    await upTo('014_visit_daily.sql');
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('snap@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO account_collections(account_id,body) VALUES($1,'[{\"key\":\"streak:1\",\"body\":{\"cur\":1}}]')", [acc]);
     await pool.query("INSERT INTO account_snapshots(account_id,name,body,revision) VALUES($1,'initial','[]',0)", [acc]);
     expect(await one(pool, "SELECT to_regclass('account_snapshots') AS t")).not.toEqual({ t: null });
     const before = (await pool.query('SELECT * FROM account_collections ORDER BY account_id')).rows;
 
-    expect(await migrate(pool)).toEqual(['013_drop_account_snapshots.sql']);
+    expect(await migrate(pool)).toEqual(['015_drop_account_snapshots.sql']);
     expect(await one(pool, "SELECT to_regclass('account_snapshots') AS t")).toEqual({ t: null });
     expect((await pool.query('SELECT * FROM account_collections ORDER BY account_id')).rows).toEqual(before);
   });
