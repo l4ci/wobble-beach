@@ -31,7 +31,7 @@ export function adminFigures(stats: AdminStats): string {
   }
   return group('accounts', ['total', 'new7Days', 'new30Days', 'unknownCreatedAt'], 'admin.accountHint')
     + group('devices', ['guests', 'new7Days', 'new30Days'], 'admin.deviceHint')
-    + group('storage', ['databaseBytes', 'documents', 'documentBytes', 'tombstones', 'accountDocuments', 'accountDocumentBytes', 'snapshots', 'snapshotBytes'])
+    + group('storage', ['databaseBytes', 'documents', 'documentBytes', 'tombstones', 'accountDocuments', 'accountDocumentBytes'])
     + roomFigures(stats.rooms);
 }
 

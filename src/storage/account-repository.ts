@@ -23,6 +23,21 @@ export interface LocalCapture { collection: AccountCollection; preferences: Inpu
 const emptyRoot = (): AccountRoot => ({ version: 1, scope: null, epoch: 0, holdGuest: false, guestLinked: false, disabled: false, accounts: {} });
 const freshPreferences = (): InputPreferences => ({ version: 2, choices: {}, recovery: {}, deleted: [] });
 export const collectionsEqual = (a: AccountCollection, b: AccountCollection): boolean => JSON.stringify(a) === JSON.stringify(b);
+export type SaveResolution = 'equal' | 'adopt-local' | 'adopt-account' | 'conflict';
+const hasData = (c: AccountCollection): boolean => c.some(doc => doc.body !== null);
+/**
+ * How a device save and the account save meet. `dirty`: the device save holds changes the account never saw
+ * (always true for a save that is not yet linked to this account). Equal saves acknowledge, an empty side takes
+ * the other, a device without changes takes the account; only two saves with data and changes need the player.
+ */
+export function resolveSaves(local: AccountCollection, account: AccountCollection | null, dirty: boolean): SaveResolution {
+  if (account === null) return 'adopt-local';
+  if (collectionsEqual(local, account)) return 'equal';
+  if (!dirty) return 'adopt-account';
+  if (!hasData(account)) return 'adopt-local';
+  if (!hasData(local)) return 'adopt-account';
+  return 'conflict';
+}
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const bad: SaveResult = { ok: false, reason: 'local' };
 
@@ -127,7 +142,7 @@ export class AccountRepository implements SaveRepository {
       return clone({ collection: e.collection, preferences: e.preferences, activeId: e.activeId, scope: this.scope, epoch: this.epoch, generation: e.generation });
     });
   }
-  async activate(a: { accountId: string; collection: AccountCollection; revision: number; deviceToken: string; capture: LocalCapture; transferPreferences: boolean; reactivate?: boolean }): Promise<boolean> {
+  async activate(a: { accountId: string; collection: AccountCollection; revision: number; deviceToken: string; capture: LocalCapture; transferPreferences: boolean; reactivate?: boolean; dropGuest?: boolean }): Promise<boolean> {
     try { return await this.d.exclusive(async () => {
       const r = this.root(); if (!this.matches(r) || a.capture.scope !== this.scope || a.capture.epoch !== this.epoch || this.inputMigrationFailed) return false;
       if (r.disabled && (!a.reactivate || a.deviceToken === this.d.kv.get(KEYS.syncToken) || Object.values(r.accounts).some(e => e.deviceToken === a.deviceToken))) return false;
@@ -149,7 +164,10 @@ export class AccountRepository implements SaveRepository {
       if (r.accountDevices) delete r.accountDevices[a.accountId];
       r.signedOut = false;
       r.scope = a.accountId; r.epoch++; r.holdGuest = true; r.guestLinked = r.guestLinked || a.deviceToken === this.d.kv.get(KEYS.syncToken);
-      this.persist(r); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.writable = false; this.pendingId = null; return true;
+      this.persist(r); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.writable = false; this.pendingId = null;
+      // The guest save lost the choice: removed only after the account save is committed, so a failed commit keeps both.
+      if (a.dropGuest && a.capture.scope === null) this.dropGuestSave();
+      return true;
     }); } catch { return false; }
   }
   /** Forget gameplay data atomically, retaining only the device binding needed to fetch the account again. */
@@ -167,8 +185,34 @@ export class AccountRepository implements SaveRepository {
       return true;
     }); } catch { return false; }
   }
-  async playAsGuest(): Promise<boolean> {
-    try { return await this.d.exclusive(async () => { const r = this.root(); if (!this.matches(r)) return false; r.scope = null; r.epoch++; r.holdGuest = r.guestLinked || r.disabled; this.persist(r); this.pinnedScope = null; this.pinnedEpoch = r.epoch; this.writable = false; return true; }); } catch { return false; }
+  /** Removes the guest save of this device. Identities stay as an empty list, so the legacy migration never runs again. */
+  private dropGuestSave(): void {
+    const kv = this.d.kv;
+    const ids = decodeProfiles(kv.get(KEYS.identities), null, this.d.genId).profiles.map(p => p.id);
+    kv.set(KEYS.identities, '[]'); kv.remove(KEYS.activeProfile);
+    const keys = new Set([...(kv.keys?.() ?? []).filter(key => /^bv\.(stats|streak)\./.test(key)), ...ids.map(KEYS.stats), ...[...DIFF.keys()].map(KEYS.streak)]);
+    for (const key of keys) kv.remove(key);
+  }
+  /**
+   * Settles a stale result of another tab (`conflicts`) on this device: `other` replaces the save with the alternative,
+   * `local` keeps the save. Either way the losing collection is gone. Refused when the save changed since `generation`.
+   */
+  async resolveTabConflict(id: string, keep: 'local' | 'other', generation: number): Promise<boolean> {
+    try { return await this.d.exclusive(async () => {
+      const r = this.root(); if (!this.matches(r) || this.scope === null) return false;
+      const e = r.accounts[this.scope]; const i = e.conflicts.findIndex(c => c.id === id);
+      if (i < 0 || e.generation !== generation) return false;
+      const [other] = e.conflicts.splice(i, 1);
+      if (keep === 'other') {
+        invalidate(e.preferences, e.collection, other.collection);
+        e.collection = other.collection; e.dirty = !collectionsEqual(e.collection, e.base);
+        const ids = liveProfileIds(e.collection); if (!ids.includes(e.activeId ?? '')) e.activeId = ids[0] ?? null;
+        r.epoch++;
+      }
+      e.generation++; this.persist(r);
+      if (keep === 'other') { this.pinnedEpoch = r.epoch; this.writable = false; }
+      return true;
+    }); } catch { return false; }
   }
   async adoptIncoming(collection: AccountCollection, revision: number, generation: number): Promise<boolean> {
     try { return await this.d.exclusive(async () => {

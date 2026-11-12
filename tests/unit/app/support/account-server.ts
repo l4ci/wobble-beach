@@ -15,7 +15,8 @@ export const json = (body: unknown, status = 200) => new Response(JSON.stringify
 export function server() {
   let account: { collection: AccountCollection; revision: number } | null = null;
   const devices = new Map<string, { collection: AccountCollection; revision: number; linked: boolean }>();
-  const snapshots: { id: string; name: string; collection: AccountCollection; revision: number }[] = [];
+  /** Runs before a PUT is checked, e.g. to move the account under the request. */
+  let beforePut: (() => void) | null = null;
   const log: { path: string; init: RequestInit; body: Record<string, unknown> }[] = [];
   let offline = false;
   /** The account side of the fake: a cookie session plus the deletion fence. */
@@ -38,21 +39,15 @@ export function server() {
     if (path === '/devices') { const secret = 'new-'+devices.size; devices.set(secret, { collection: [], revision: 0, linked: false }); return json({ secret }, 201); }
     const secret = (init.headers as Record<string, string>).Authorization?.slice(7);
     const device = devices.get(secret); if (!device) return json({}, 403);
-    if (path.endsWith('/snapshots')) return json({ snapshots });
     if (path.endsWith('/select')) {
       if (body.accountRevision !== (account?.revision ?? 0) || body.deviceRevision !== device.revision) return json({ error: 'conflict' }, 409);
-      const options = { local: body.local, device: device.collection, account: account?.collection };
-      const chosen = options[body.choice as keyof typeof options]; if (!chosen) return json({}, 400);
-      for (const [name, value] of [['local', body.local], ['device', device.collection], ['account', account?.collection]] as const) if (value) snapshots.push({ id: 's'+snapshots.length, name, collection: value as AccountCollection, revision: account?.revision ?? 0 });
-      account = { collection: chosen as AccountCollection, revision: (account?.revision ?? 0)+1 }; device.linked = true; return json(account);
-    }
-    if (path.endsWith('/restore')) {
-      if (body.revision !== account?.revision) return json({}, 409);
-      const snapshot = snapshots.find(s => s.id === body.snapshotId); if (!snapshot) return json({}, 404);
-      snapshots.push({ id: 's'+snapshots.length, name: 'before restore', collection: body.local as AccountCollection, revision: account!.revision });
-      account = { collection: snapshot.collection, revision: account!.revision+1 }; return json(account);
+      if (body.choice !== 'local' && body.choice !== 'account') return json({ error: 'collection' }, 400);
+      const chosen = body.choice === 'local' ? body.local : account?.collection; if (!chosen) return json({ error: 'invalid-choice' }, 400);
+      // One online save: the kept one goes to the account, the guest docs of this device are deleted, nothing is archived.
+      account = { collection: chosen as AccountCollection, revision: (account?.revision ?? 0)+1 }; device.collection = []; device.linked = true; return json(account);
     }
     if (init.method === 'PUT') {
+      beforePut?.();
       if (!device.linked || body.revision !== account?.revision) return json({}, 409);
       account = { collection: body.collection as AccountCollection, revision: account!.revision+1 }; return json(account);
     }
@@ -62,7 +57,8 @@ export function server() {
     }
     return json({ account, device });
   });
-  return { fetch, log, web, devices, snapshots, get account() { return account; }, setAccount(name: string) { account = { collection: collection(name), revision: (account?.revision ?? 0)+1 }; }, offline(value: boolean) { offline = value; } };
+  return { fetch, log, web, devices, get account() { return account; }, setAccount(name: string) { account = { collection: collection(name), revision: (account?.revision ?? 0)+1 }; },
+    setCollection(docs: AccountCollection) { account = { collection: docs, revision: (account?.revision ?? 0)+1 }; }, onPut(fn: (() => void) | null) { beforePut = fn; }, offline(value: boolean) { offline = value; } };
 }
 
 export async function client(s: ReturnType<typeof server>, name = 'Local', secret = 'device') {

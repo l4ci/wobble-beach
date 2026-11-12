@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { AccountCollection } from '../../../packages/shared/src/protocol';
 import { client, collection, json, server } from './support/account-server';
 import { KEYS } from '../../../src/storage/keys';
 import { newProfileStats } from '../../../src/profile/model';
 
 const identity = { accountId: 'a', csrfToken: 'csrf' };
-async function linked(s: ReturnType<typeof server>) { const c = await client(s); await c.cloud.connect(identity); await c.cloud.select('local'); c.reboot(); await c.cloud.connect(identity); return c; }
+/** A new account takes the save of this device without a question (one empty side). */
+async function linked(s: ReturnType<typeof server>) { const c = await client(s); await c.cloud.connect(identity); expect(c.cloud.view.status).toBe('ready'); c.reboot(); await c.cloud.connect(identity); return c; }
+const names = (docs: AccountCollection | readonly { key: string; body: unknown }[]) => docs.filter(d => d.key.startsWith('profile:') && d.body).map(d => (d.body as { name: string }).name);
+/** Runs the timers the cloud scheduled (an immediate re-read after a 409 or a resolved conflict) and waits for the refresh. */
+async function settleTimers(c: Awaited<ReturnType<typeof client>>) { for (const timer of c.timers.splice(0)) timer(); await vi.waitFor(() => expect(c.cloud.view.busy).toBe(false)); }
 
 it('disconnecting a live identity pauses sync and preserves the dirty account copy', async () => {
   const c = await linked(server());
@@ -20,20 +25,66 @@ it('disconnecting a live identity pauses sync and preserves the dirty account co
 });
 
 describe('223 account collection controller', () => {
-  it('pauses guest first, exposes local/device/account separately and sends complete CAS selection with credentials+CSRF', async () => {
+  it('936 sign-in with progress on both sides opens a two-save conflict; keeping the account deletes the guest save and the device docs', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s);
-    const guestBefore = [...c.data]; await c.cloud.connect(identity);
-    expect(c.pause).toHaveBeenCalled(); expect(c.cloud.view.status).toBe('choose');
-    expect(c.cloud.view.candidates.map(x => x.source)).toEqual(['local', 'device', 'account']);
-    await c.cloud.select('account');
+    await c.cloud.connect(identity);
+    expect(c.pause).toHaveBeenCalled(); expect(c.cloud.view.status).toBe('conflict');
+    expect(c.cloud.view.conflict?.local.source).toBe('local'); expect(c.cloud.view.conflict?.other.source).toBe('account');
+    expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Local']); expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account']);
+    expect(s.log.some(x => x.path.endsWith('/select'))).toBe(false);
+    await c.cloud.resolve('other');
     expect(s.log.at(-1)).toMatchObject({ path: '/v3/account/saves/select', init: { credentials: 'same-origin', headers: { Authorization: 'Bearer device', 'X-CSRF-Token': 'csrf' } }, body: { choice: 'account', accountRevision: 1, deviceRevision: 2 } });
-    for (const [key, value] of guestBefore) expect(c.data.get(key)).toBe(value);
-    expect(c.cloud.view.scope).toBe('a'); expect(s.snapshots.map(x => x.name)).toEqual(['local', 'device', 'account']);
+    expect(s.log.at(-1)?.body).not.toHaveProperty('localBackups');
+    expect(c.cloud.view.status).toBe('ready'); expect(c.cloud.view.conflict).toBeNull(); expect(c.cloud.view.scope).toBe('a');
+    expect((await c.cloud.repo.loadProfiles()).profiles.map(p => p.name)).toEqual(['Account']);
+    expect((await c.guest.loadProfiles()).profiles).toEqual([]); expect((await c.guest.loadStats('p')).games).toBe(0);
+    expect(s.devices.get('device')?.collection).toEqual([]);
     expect(c.onCollectionChanged).toHaveBeenCalledWith('explicit');
+  });
+  it('936 keeping this device sends it to the account and keeps the guest save; the account save is replaced', async () => {
+    const s = server(); s.setAccount('Account'); const c = await client(s);
+    await c.cloud.connect(identity); await c.cloud.resolve('local');
+    expect(s.log.at(-1)?.body).toMatchObject({ choice: 'local', accountRevision: 1, deviceRevision: 2 });
+    expect(names(s.account!.collection)).toEqual(['Local']); expect(s.account?.revision).toBe(2);
+    expect((await c.guest.loadProfiles()).profiles.map(p => p.name)).toEqual(['Local']);
+    expect(c.cloud.view.status).toBe('ready');
+  });
+  it('936 equal saves or one empty side never open the popup: the side with data is taken', async () => {
+    const fresh = server(); const a = await client(fresh); await a.cloud.connect(identity);
+    expect(a.cloud.view.status).toBe('ready'); expect(fresh.log.find(x => x.path.endsWith('/select'))?.body).toMatchObject({ choice: 'local', accountRevision: 0 });
+    const same = server(); const b = await client(same); same.setCollection((await b.cloud.repo.capture()).collection); await b.cloud.connect(identity);
+    expect(b.cloud.view.status).toBe('ready'); expect(b.cloud.view.conflict).toBeNull();
+    const empty = server(); empty.setAccount('Account'); const e = await client(empty);
+    e.data.set(KEYS.identities, '[]'); e.data.delete(KEYS.stats('p'));
+    await e.cloud.connect(identity);
+    expect(e.cloud.view.status).toBe('ready'); expect(empty.log.find(x => x.path.endsWith('/select'))?.body).toMatchObject({ choice: 'account' });
+    expect((await e.cloud.repo.loadProfiles()).profiles.map(p => p.name)).toEqual(['Account']);
+    const blank = server(); blank.setCollection([]); const f = await client(blank); await f.cloud.connect(identity);
+    expect(f.cloud.view.status).toBe('ready'); expect(blank.log.find(x => x.path.endsWith('/select'))?.body).toMatchObject({ choice: 'local' });
+  });
+  it('936 a failed select keeps both saves and the conflict open', async () => {
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
+    const pair = c.cloud.view.conflict; const before = [...c.data];
+    s.fetch.mockResolvedValueOnce(json({}, 500)); await c.cloud.resolve('other');
+    expect(c.cloud.view.status).toBe('conflict'); expect(c.cloud.view.conflict).toBe(pair);
+    expect([...c.data]).toEqual(before); expect(c.cloud.view.scope).toBeNull();
+    expect(names(s.account!.collection)).toEqual(['Account']); expect(s.account?.revision).toBe(1);
+    expect(names(s.devices.get('device')!.collection)).toEqual(['Device cloud']);
+    await c.cloud.resolve('other'); expect(c.cloud.view.status).toBe('ready');
+  });
+  it('936 a failed local replace after a select keeps the conflict and both local saves', async () => {
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
+    const original = c.kv.set; c.kv.set = () => { throw new Error('quota'); };
+    await c.cloud.resolve('other');
+    expect(c.cloud.view.status).toBe('conflict'); expect(c.cloud.view.scope).toBeNull();
+    expect((await c.guest.loadProfiles()).profiles.map(p => p.name)).toEqual(['Local']);
+    c.kv.set = original; await settleTimers(c);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Local']); expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account']);
   });
   it('pushes revision-bound full collections, and a second device pulls clean updates while in the menu', async () => {
     const s = server(); const a = await linked(s); const b = await client(s, 'Second device', 'other');
-    await b.cloud.connect(identity); await b.cloud.select('account'); b.reboot(); await b.cloud.connect(identity);
+    await b.cloud.connect(identity); await b.cloud.resolve('other'); b.reboot(); await b.cloud.connect(identity);
     // A discovers B's selection revision before its next write.
     await a.cloud.refresh();
     const profiles = await a.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Changed by A';
@@ -46,7 +97,7 @@ describe('223 account collection controller', () => {
   });
   it('pushes a dirty collection when another device selected the unchanged account before the next poll', async () => {
     const s = server(); const a = await linked(s); const b = await client(s, 'Second device', 'other');
-    await b.cloud.connect(identity); await b.cloud.select('account');
+    await b.cloud.connect(identity); await b.cloud.resolve('other');
     expect(a.cloud.repo.state()?.revision).toBe(1);
     expect(s.account?.revision).toBe(2);
 
@@ -71,23 +122,63 @@ describe('223 account collection controller', () => {
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Offline change');
     expect(s.account?.collection[0].body).toMatchObject({ name: 'Remote change' });
   });
-  it('offline edits survive retries; a dirty divergence needs explicit selection and preserves both versions', async () => {
+  it('936 two devices both changed the save: a two-save conflict, no write on either side until the player decides', async () => {
     const s = server(); const c = await linked(s); s.offline(true);
     const local = await c.cloud.repo.loadProfiles(); local.profiles[0].name = 'Offline'; await c.cloud.repo.saveProfiles(local.profiles, 'p');
     await c.cloud.refresh(); expect(c.cloud.repo.state()?.dirty).toBe(true);
-    s.offline(false); s.setAccount('Other device'); await c.cloud.refresh();
-    expect(c.cloud.view.status).toBe('conflict'); await c.cloud.select('local');
-    expect(s.snapshots.some(v => (v.collection[0]?.body as { name?: string })?.name === 'Other device')).toBe(true);
-    expect(s.account?.collection[0].body).toMatchObject({ name: 'Offline' });
+    s.offline(false); s.setAccount('Other device'); await c.cloud.refresh(); await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Offline']); expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Other device']);
+    expect(s.log.some(x => x.init.method === 'PUT')).toBe(false);
+    expect(names(s.account!.collection)).toEqual(['Other device']); expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Offline');
+    await c.cloud.resolve('local');
+    expect(s.log.at(-1)?.body).toMatchObject({ choice: 'local', accountRevision: 2 });
+    expect(names(s.account!.collection)).toEqual(['Offline']); expect(c.cloud.view.status).toBe('ready'); expect(c.cloud.repo.state()?.dirty).toBe(false);
   });
-  it('lists recoverable snapshots and restores with current revision plus local backup, invalidating removed input recovery', async () => {
+  it('936 keeping the account on a linked device replaces the changed device save', async () => {
     const s = server(); const c = await linked(s);
-    await c.cloud.loadSnapshots(); expect(c.cloud.view.snapshots.length).toBeGreaterThan(0);
-    const snapshot = c.cloud.view.snapshots.find(v => v.name === 'device')!;
-    await c.cloud.restore(snapshot.id);
-    expect(s.log.at(-1)?.body).toMatchObject({ snapshotId: snapshot.id, revision: 1 });
-    expect(s.log.at(-1)?.body.local).toBeDefined();
-    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Device cloud');
+    const local = await c.cloud.repo.loadProfiles(); local.profiles[0].name = 'Mine'; await c.cloud.repo.saveProfiles(local.profiles, 'p');
+    s.setAccount('Theirs'); await c.cloud.refresh(); expect(c.cloud.view.status).toBe('conflict');
+    await c.cloud.resolve('other');
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Theirs'); expect(c.cloud.repo.state()).toMatchObject({ dirty: false, conflicts: [] });
+    expect(names(s.account!.collection)).toEqual(['Theirs']);
+  });
+  it('936 a 409 on write re-reads at once and shows the two-save conflict without a second PUT', async () => {
+    const s = server(); const c = await linked(s);
+    const local = await c.cloud.repo.loadProfiles(); local.profiles[0].name = 'Mine'; await c.cloud.repo.saveProfiles(local.profiles, 'p');
+    s.onPut(() => { s.setAccount('Raced'); s.onPut(null); });
+    await c.cloud.refresh(); expect(c.cloud.view.status).toBe('pending');
+    await settleTimers(c);
+    expect(c.cloud.view.status).toBe('conflict'); expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Raced']);
+    expect(s.log.filter(x => x.init.method === 'PUT')).toHaveLength(1);
+    await c.cloud.refresh(); expect(s.log.filter(x => x.init.method === 'PUT')).toHaveLength(1);
+  });
+  it('936 a stale tab result is settled before the account pair; keeping it replaces this save, then the sync pushes', async () => {
+    const s = server(); const c = await linked(s); const older = c.cloud; const newer = c.reboot(); await newer.connect(identity);
+    await older.repo.loadProfiles(); await newer.repo.loadProfiles();
+    await newer.repo.saveStats('p', { ...newProfileStats(), games: 5 });
+    await older.repo.saveStats('p', { ...newProfileStats(), games: 8 });
+    s.setAccount('Account moved');
+    await newer.refresh();
+    expect(newer.view.status).toBe('conflict'); expect(newer.view.conflict?.other.source).toBe('tab');
+    const stats = (docs: readonly { key: string; body: unknown }[]) => (docs.find(d => d.key === 'stats:p')?.body as { games: number }).games;
+    expect(stats(newer.view.conflict!.local.collection)).toBe(5); expect(stats(newer.view.conflict!.other.collection)).toBe(8);
+    const selects = s.log.filter(x => x.path.endsWith('/select')).length;
+    await newer.resolve('other');
+    expect(s.log.filter(x => x.path.endsWith('/select'))).toHaveLength(selects);
+    expect(newer.repo.state()?.conflicts).toEqual([]); expect(stats(newer.repo.state()!.collection)).toBe(8);
+    expect(c.onCollectionChanged).toHaveBeenCalledWith('incoming');
+    await vi.waitFor(() => expect(newer.view.busy).toBe(false)); for (const timer of c.timers.splice(0)) timer();
+    await vi.waitFor(() => expect(newer.view.status).toBe('conflict'));
+    expect(newer.view.conflict?.other.source).toBe('account');
+  });
+  it('936 keeping this save against a tab result deletes the tab result locally', async () => {
+    const s = server(); const c = await linked(s); const older = c.cloud; const newer = c.reboot(); await newer.connect(identity);
+    await older.repo.loadProfiles(); await newer.repo.loadProfiles();
+    await newer.repo.saveStats('p', { ...newProfileStats(), games: 5 }); await older.repo.saveStats('p', { ...newProfileStats(), games: 8 });
+    await newer.refresh(); await newer.resolve('local');
+    expect(newer.repo.state()?.conflicts).toEqual([]);
+    expect((newer.repo.state()!.collection.find(d => d.key === 'stats:p')?.body as { games: number }).games).toBe(5);
   });
   it('sign out removes the local account collection, preserves guest data and restores cloud directly after login', async () => {
     const s = server(); const c = await linked(s);
@@ -117,13 +208,8 @@ describe('223 account collection controller', () => {
     await c.cloud.refresh(); expect(s.log.length).toBe(before);
     await c.cloud.newDevice(); expect(s.log.some(x => x.path === '/devices')).toBe(true);
     expect(s.log.find(x => x.path === '/devices')?.init).toMatchObject({ method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': 'other' } });
-    expect(c.kv.get(KEYS.syncToken)).toBe('device'); expect(c.cloud.view.status).toBe('choose');
-  });
-  it('reports a held guest save in the view', async () => {
-    const s = server(); const c = await client(s);
-    expect(c.cloud.view.guestHeld).toBe(false);
-    await c.cloud.hold();
-    expect(c.cloud.view.guestHeld).toBe(true);
+    // The fresh device holds no guest docs; the account save equals the save of this device, so it is taken at once.
+    expect(c.kv.get(KEYS.syncToken)).toBe('device'); expect(c.cloud.view.status).toBe('ready');
   });
   it('holds guest uploads on a pending email or uncertain authentication even without a collection scope', async () => {
     const s = server(); const c = await client(s); await c.cloud.hold(); await c.cloud.start();
@@ -155,12 +241,12 @@ describe('223 account response boundaries', () => {
     await c.cloud.connect(identity); expect(c.cloud.view.status).toBe('ready');
   });
   it('a quota failure after server selection keeps the old local namespace and all original data', async () => {
-    const s = server(); const c = await client(s); await c.cloud.connect(identity);
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
     const before = [...c.data]; const set = c.kv.set;
     c.kv.set = () => { throw new Error('quota'); };
-    await c.cloud.select('local');
-    expect(c.cloud.view.status).toBe('local-error'); expect(c.cloud.view.scope).toBeNull();
-    expect([...c.data]).toEqual(before); expect(s.snapshots.some(x => x.name === 'local')).toBe(true);
+    await c.cloud.resolve('local');
+    expect(c.cloud.view.status).toBe('conflict'); expect(c.cloud.view.scope).toBeNull();
+    expect([...c.data]).toEqual(before); expect(names(s.account!.collection)).toEqual(['Local']);
     c.kv.set = set;
   });
   it('unacknowledged or raced hydration keeps saves fenced instead of letting stale application state overwrite the collection', async () => {
@@ -169,12 +255,13 @@ describe('223 account response boundaries', () => {
     expect((await c.cloud.repo.saveStats('p', newProfileStats())).ok).toBe(false);
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Remote');
   });
-  it('a stale account revision never overwrites the server; fresh candidates can be explicitly selected after conflict', async () => {
+  it('a stale account revision never overwrites the server; the fresh pair can be chosen after the conflict', async () => {
     const s = server(); s.setAccount('Before'); const c = await client(s); await c.cloud.connect(identity);
-    s.setAccount('Concurrent'); await c.cloud.select('local');
+    s.setAccount('Concurrent'); await c.cloud.resolve('local');
     expect(c.cloud.view.status).toBe('conflict'); expect(c.cloud.view.scope).toBeNull();
     expect(s.account?.collection[0].body).toMatchObject({ name: 'Concurrent' });
-    await c.cloud.refresh(); await c.cloud.select('account');
+    await settleTimers(c); expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Concurrent']);
+    await c.cloud.resolve('other');
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Concurrent');
   });
 });
@@ -182,7 +269,7 @@ describe('223 account response boundaries', () => {
 describe('223 adoption preservation', () => {
   it('does not send a destructive selection until local input migration has completed', async () => {
     const s = server(); const c = await client(s); c.data.delete(KEYS.settings);
-    await c.cloud.connect(identity); await c.cloud.select('local');
+    await c.cloud.connect(identity);
     expect(s.log.some(x => x.path.endsWith('/select'))).toBe(false);
     expect(c.cloud.view.status).toBe('local-error');
   });
@@ -212,12 +299,13 @@ describe('223 persistent cloud disable and explicit reactivation', () => {
     expect(c.cloud.view.status).toBe('disabled'); expect((await c.cloud.repo.loadStats('p')).games).toBe(10);
     expect(s.log.length).toBe(before); expect(c.kv.get(KEYS.syncToken)).toBe('device');
   });
-  it('only a fresh explicit device plus a visible collection choice can clear the persistent disable marker', async () => {
+  it('only an explicit reconnect with a fresh device clears the persistent disable marker; a differing save asks first', async () => {
     const s = server(); const c = await linked(s); await c.cloud.prepareDeletion();
+    s.setAccount('Elsewhere');
     await c.cloud.reactivate();
     expect([...s.log].reverse().find(x => x.path === '/devices')?.init.headers).not.toHaveProperty('Authorization');
-    expect(c.cloud.repo.root().disabled).toBe(true); expect(c.cloud.view.status).toBe('choose');
-    await c.cloud.select('local');
+    expect(c.cloud.repo.root().disabled).toBe(true); expect(c.cloud.view.status).toBe('conflict');
+    await c.cloud.resolve('local');
     expect(c.cloud.repo.root().disabled).toBe(false);
     expect(c.cloud.repo.state()?.deviceToken).not.toBe('device'); expect(c.kv.get(KEYS.syncToken)).toBe('device');
   });
@@ -294,7 +382,7 @@ describe('request deadline state boundary', () => {
       expect(c.kv.get(KEYS.syncToken)).toBe('device');
     } finally { vi.useRealTimers(); }
   });
-  it.each([[403, 'device-bound'], [409, 'conflict'], [429, 'rate-limited'], [426, 'error'], [404, 'error'], [500, 'error']] as const)('preserves save HTTP %s as %s', async (code, status) => {
+  it.each([[403, 'device-bound'], [409, 'pending'], [429, 'rate-limited'], [426, 'error'], [404, 'error'], [500, 'error']] as const)('preserves save HTTP %s as %s', async (code, status) => {
     const s = server(); const c = await linked(s);
     s.fetch.mockResolvedValueOnce(json({}, code));
     await c.cloud.refresh();
@@ -325,7 +413,7 @@ describe('request deadline state boundary', () => {
     const before = s.log.length; c.timers.at(-1)!(); await vi.waitFor(() => expect(s.log.slice(before).some(l => l.init.method === 'PUT')).toBe(true));
   });
   it('817 idle polls send only the known revisions and keep the last collections while the server answers unchanged', async () => {
-    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity); await c.cloud.select('account');
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity); await c.cloud.resolve('other');
     c.reboot(); await c.cloud.connect(identity);
     const paths = () => s.log.map(l => l.path).filter(p => p.startsWith('/v3/account/saves') && !p.includes('/select'));
     expect(paths()[0]).toBe('/v3/account/saves'); // the first read is the full one
@@ -333,11 +421,11 @@ describe('request deadline state boundary', () => {
     await c.cloud.refresh(); await c.cloud.refresh();
     expect(s.log.slice(before).map(l => l.path)).toEqual(Array(2).fill('/v3/account/saves/poll?account=2&device=2&linked=1'));
     expect(c.cloud.view.status).toBe('ready');
-    expect(c.cloud.view.candidates.map(x => x.source)).toEqual(['local', 'device', 'account']);
+    expect(c.cloud.view.conflict).toBeNull();
   });
   it('817 a change on another device arrives through the poll as a full read', async () => {
     const s = server(); const a = await linked(s); const b = await client(s, 'Second device', 'other');
-    await b.cloud.connect(identity); await b.cloud.select('account'); b.reboot(); await b.cloud.connect(identity);
+    await b.cloud.connect(identity); await b.cloud.resolve('other'); b.reboot(); await b.cloud.connect(identity);
     await a.cloud.refresh(); // a holds the current revisions
     const profiles = await b.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'From B'; await b.cloud.repo.saveProfiles(profiles.profiles, 'p');
     await b.cloud.refresh();
@@ -410,7 +498,7 @@ describe('848 a tab without a session follows a scope change made by another tab
   async function staleGuestTab() {
     const s = server(); const c = await client(s);
     const guestTab = c.cloud; expect(guestTab.repo.scope).toBeNull();
-    const signedInTab = c.reboot(); await signedInTab.connect(identity); await signedInTab.select('local');
+    const signedInTab = c.reboot(); await signedInTab.connect(identity);
     expect(signedInTab.repo.scope).toBe('a');
     c.onCollectionChanged.mockClear(); c.timers.length = 0;
     return { c, guestTab };

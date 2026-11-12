@@ -1,14 +1,14 @@
 import { ROUTES, knownQuery, type AccountSave, type AccountSaveCandidates } from '@wobble/shared/protocol';
-import { AccountRepository, collectionsEqual } from '../storage/account-repository';
+import { AccountRepository, collectionsEqual, resolveSaves } from '../storage/account-repository';
 import type { LocalCapture } from '../storage/account-repository';
 import { normalizeCollection } from '../storage/account-protocol';
 import type { KeyValueStore } from '../storage/kv-repository';
 import { KEYS } from '../storage/keys';
 import type { Cloud } from './cloud';
-import type { AccountSaveView, AccountSaveCandidate, AccountSaveSnapshot, AccountSaveActions } from '../ui/contracts/account';
+import type { AccountSaveView, AccountSaveConflict, AccountSaveActions } from '../ui/contracts/account';
 import { requestDeadline } from './request-deadline';
 import * as schedule from './account-schedule';
-import { candidatesFor, DEFAULT_RETRY_AFTER_MS, IDLE_MS, MAX_BACKOFF_MS, refreshFailureStatus, type ScheduleState } from './account-schedule';
+import { DEFAULT_RETRY_AFTER_MS, IDLE_MS, MAX_BACKOFF_MS, refreshFailureStatus, type ScheduleState } from './account-schedule';
 
 interface Identity { accountId: string; csrfToken: string }
 type Version = AccountSave;
@@ -52,15 +52,20 @@ export function createAccountCloud(d: Deps): AccountCloud {
   let known: { remote: Candidates; connection: number; token: string } | null = null;
   let sched: ScheduleState = schedule.initSchedule();
   let busy = false, rerun = false, holdFailed = false, reactivating = false;
+  /** A 409 already caused one immediate re-read; a second one in a row is a failure with backoff. */
+  let reread = false;
   let status: AccountSaveView['status'] = 'signed-out';
-  let candidates: AccountSaveCandidate[] = [], snapshots: AccountSaveSnapshot[] = [];
-  let prepared: { remote: Candidates; local: LocalCapture; connection: number } | null = null;
+  /**
+   * The open conflict: exactly two saves, shown to the player, and what a choice needs. `tab`: a stale result of another
+   * tab of this browser, settled on this device. `account`: this device against the account, settled by `select`.
+   */
+  let conflict: AccountSaveConflict | null = null;
+  let pending: { kind: 'account'; remote: Candidates; local: LocalCapture; connection: number } | { kind: 'tab'; id: string; generation: number; connection: number } | null = null;
   const repo = new AccountRepository({ guest: d.guest.repo, kv: d.kv, exclusive: d.exclusive, genId: d.genId, onWrite: () => { arm(300); } });
   try { if (repo.root().disabled) status = 'disabled'; } catch { status = 'local-error'; }
   const view: AccountSaveView = {
     get scope() { return repo.scope; }, get epoch() { return repo.epoch; }, get busy() { return busy; },
-    get guestHeld() { try { return repo.root().holdGuest; } catch { return false; } },
-    get status() { return status; }, get candidates() { return candidates; }, get snapshots() { return snapshots; },
+    get status() { return status; }, get conflict() { return conflict; },
   };
   function changed(): void { d.changed(); }
   /**
@@ -121,9 +126,24 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (!route.res(data)) throw new Error('invalid account save response');
     return data;
   }
-  function showCandidates(remote: Candidates, local: LocalCapture): void {
-    candidates = candidatesFor(remote, local, repo.state()?.conflicts ?? []);
-    prepared = { remote, local, connection };
+  /** Keeps the shown object while its two saves stay the same, so a popup in its confirm step is not reset by a poll. */
+  function openConflict(next: NonNullable<typeof pending>, pair: AccountSaveConflict): void {
+    pending = next; status = 'conflict';
+    if (!conflict || JSON.stringify(conflict) !== JSON.stringify(pair)) conflict = pair;
+  }
+  function closeConflict(): void { pending = null; conflict = null; }
+  /**
+   * Keeps one save: the server writes it to the account, links this device and deletes its guest docs; then the device
+   * takes the kept save. `dropGuest` deletes the losing guest save of this device after that commit.
+   */
+  async function commitSelect(choice: 'local' | 'account', remote: Candidates, local: LocalCapture, dropGuest: boolean, c: number, scope: string | null, epoch: number): Promise<void> {
+    const identity = session!, secret = token!;
+    // The select deletes data on the server: never before this device can store what it keeps.
+    if (!repo.inputsReady()) throw new LocalCommitError();
+    const result = versionOf(await call(ROUTES.accountSavesSelect, { local: local.collection, accountRevision: remote.account?.revision ?? 0, deviceRevision: remote.device.revision, choice }));
+    if (!valid(c, scope, epoch)) return;
+    if (!(await repo.activate({ accountId: identity.accountId, collection: result.collection, revision: result.revision, deviceToken: secret, capture: local, transferPreferences: choice === 'local', reactivate: reactivating, dropGuest }))) throw new LocalCommitError();
+    closeConflict(); reactivating = false; status = 'ready'; await notify('explicit');
   }
   const parse = (raw: AccountSaveCandidates): Candidates => ({ account: raw.account === null ? null : versionOf(raw.account), device: { ...versionOf(raw.device, true), linked: raw.device.linked } });
   /** Revision-only poll against the last full read of this session and device; the server sends collections only when a revision or the link state differs. */
@@ -144,7 +164,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
   }
   async function connect(next: Identity | null): Promise<void> {
     if (session?.accountId === next?.accountId && session?.csrfToken === next?.csrfToken) return;
-    connection++; session = next; token = null; reactivating = false; prepared = null; candidates = []; snapshots = [];
+    connection++; session = next; token = null; reactivating = false; closeConflict();
     if (!next) {
       status = repo.root().disabled ? 'disabled' : 'signed-out';
       if (repo.scope !== null || repo.root().holdGuest) await hold();
@@ -162,7 +182,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
   }
   /** Only confirmed identity loss or explicit logout may discard account-scoped data. */
   async function signOut(): Promise<void> {
-    connection++; session = null; token = null; reactivating = false; prepared = null; candidates = []; snapshots = [];
+    connection++; session = null; token = null; reactivating = false; closeConflict();
     if (repo.scope !== null || repo.root().holdGuest) await d.guest.pause();
     const previousScope = repo.scope;
     if (!(await repo.signOut())) { status = 'local-error'; changed(); return; }
@@ -174,10 +194,10 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (!session || !token || holdFailed) return;
     if (repo.root().disabled && !reactivating) { status = 'disabled'; changed(); return; }
     busy = true; const c = connection; const scope = repo.scope, epoch = repo.epoch;
-    let failed: Error | null = null;
+    let failed: Error | null = null, retried = false;
     changed();
     try {
-      if (repo.refreshScope()) { status = 'paused'; await notify('scope'); return; }
+      if (repo.refreshScope()) { closeConflict(); status = 'paused'; await notify('scope'); return; }
       if (repo.unreadChanges() && !repo.state()?.conflicts.length && d.canApplyIncoming()) {
         repo.fenceWrites(); await notify('incoming');
         if (!valid(c, scope, epoch)) return;
@@ -186,23 +206,37 @@ export function createAccountCloud(d: Deps): AccountCloud {
       if (!valid(c, scope, epoch)) return;
       const local = await repo.capture();
       if (!valid(c, scope, epoch)) return;
-      showCandidates(remote, local);
       const state = repo.state();
-      if (state?.conflicts.length) { status = 'conflict'; return; }
+      // Every branch below that ends without a conflict closes the one that was open. No branch writes while one is open.
+      // Stale results of other tabs come first; each one is settled on this device before the account pair.
+      const tab = state?.conflicts[0];
+      if (state && tab) { openConflict({ kind: 'tab', id: tab.id, generation: state.generation, connection: c }, { local: { source: 'local', collection: state.collection }, other: { source: 'tab', collection: tab.collection } }); return; }
       if (scope === null && Object.prototype.hasOwnProperty.call(repo.root().accountDevices ?? {}, session.accountId) && remote.device.linked && remote.account) {
         if (!(await repo.activate({ accountId: session.accountId, collection: remote.account.collection, revision: remote.account.revision, deviceToken: token, capture: local, transferPreferences: false }))) throw new LocalCommitError();
-        prepared = null; candidates = []; status = 'ready'; await notify('scope'); return;
+        closeConflict(); status = 'ready'; await notify('scope'); return;
       }
-      if (scope !== session.accountId || !state || !remote.device.linked || !remote.account) { status = 'choose'; return; }
-      // Selecting an unchanged account on another device advances only its revision.
-      // The stored base still permits our pending collection to use that newer CAS revision.
-      if (state.dirty && remote.account.revision !== state.revision && !collectionsEqual(state.base, remote.account.collection)) {
-        if (collectionsEqual(state.collection, remote.account.collection)) {
-          if (!(await repo.acknowledgePush(remote.account.collection, remote.account.revision, state.generation))) throw new LocalCommitError(); status = 'ready';
-        } else status = 'conflict';
+      if (scope !== session.accountId || !state || !remote.device.linked || !remote.account) {
+        // This device joins the account: its save never reached the account, so it counts as changed.
+        const decision = resolveSaves(local.collection, remote.account?.collection ?? null, true);
+        if (decision === 'conflict') { openConflict({ kind: 'account', remote, local, connection: c }, { local: { source: 'local', collection: local.collection }, other: { source: 'account', collection: remote.account!.collection } }); return; }
+        closeConflict();
+        await commitSelect(decision === 'adopt-account' ? 'account' : 'local', remote, local, false, c, scope, epoch);
         return;
       }
-      if (state.dirty) {
+      // Selecting an unchanged account on another device advances only its revision.
+      // The stored base still permits our pending collection to use that newer CAS revision.
+      const diverged = state.dirty && remote.account.revision !== state.revision && !collectionsEqual(state.base, remote.account.collection);
+      const decision = diverged ? resolveSaves(state.collection, remote.account.collection, true) : null;
+      if (decision === 'conflict') { openConflict({ kind: 'account', remote, local, connection: c }, { local: { source: 'local', collection: state.collection }, other: { source: 'account', collection: remote.account.collection } }); return; }
+      closeConflict();
+      if (decision === 'equal') {
+        if (!(await repo.acknowledgePush(remote.account.collection, remote.account.revision, state.generation))) throw new LocalCommitError(); status = 'ready';
+      } else if (decision === 'adopt-account') {
+        // The device save is empty: the account save replaces it without a question.
+        if (!(await repo.activate({ accountId: session.accountId, collection: remote.account.collection, revision: remote.account.revision, deviceToken: token, capture: local, transferPreferences: false }))) throw new LocalCommitError();
+        status = 'ready'; await notify('explicit');
+      } else if (state.dirty) {
+        // `adopt-local` lands here too: the account save is empty, so this push replaces it under the same revision check.
         const result = versionOf(await call(ROUTES.accountSavesWrite, { collection: state.collection, revision: remote.account.revision }));
         if (!valid(c, scope, epoch)) return;
         if (!(await repo.acknowledgePush(result.collection, result.revision, state.generation))) throw new LocalCommitError();
@@ -214,56 +248,50 @@ export function createAccountCloud(d: Deps): AccountCloud {
       } else { if (!(await repo.acknowledgePush(remote.account.collection, remote.account.revision, state.generation))) throw new LocalCommitError(); status = 'ready'; }
     } catch (error) {
       if (c !== connection) return;
-      failed = error as Error;
-      if (error instanceof ApiError && error.status === 401) { session = null; token = null; connection++; }
-      status = refreshFailureStatus(error instanceof LocalCommitError ? { kind: 'local' } : error instanceof ApiError ? { kind: 'api', status: error.status } : { kind: 'other' });
+      // `conflict` and its pair exist only together: a failed pass shows its own status, the next good one reopens the pair.
+      closeConflict();
+      if (error instanceof ApiError && error.status === 409 && !reread) {
+        // The account moved under this request: read it again at once; the next pass shows the conflict, it never writes over it.
+        reread = retried = true; known = null; rerun = true; status = 'pending';
+      } else {
+        failed = error as Error;
+        if (error instanceof ApiError && error.status === 401) { session = null; token = null; connection++; }
+        status = refreshFailureStatus(error instanceof LocalCommitError ? { kind: 'local' } : error instanceof ApiError ? { kind: 'api', status: error.status } : { kind: 'other' });
+      }
     } finally {
       busy = false;
+      if (!retried) reread = false;
       if (c === connection) sched = schedule.settle(sched, { failed: failed !== null, retryAfterMs: failed instanceof ApiError && failed.status === 429 ? failed.retryAfterMs : null, now: Date.now() });
       changed();
       if (rerun) { rerun = false; arm(0); } else arm();
     }
   }
-  async function select(choice: 'local' | 'device' | 'account', localId?: string): Promise<void> {
-    if (busy || !session || !token || !prepared || prepared.connection !== connection) return;
+  /** The player kept one save of the open conflict. The other one is deleted for good; any failure leaves both and the conflict. */
+  async function resolve(keep: 'local' | 'other'): Promise<void> {
+    if (busy || !session || !token || !pending || pending.connection !== connection) return;
     if (repo.root().disabled && !reactivating) return;
-    if (!repo.inputsReady()) { status = 'local-error'; changed(); return; }
-    const selected = prepared, identity = session, secret = token, c = connection;
-    const alternatives = repo.state()?.conflicts ?? [];
-    const chosen = localId === undefined ? selected.local.collection : alternatives.find(candidate => candidate.id === localId)?.collection;
-    if (!chosen || (localId !== undefined && choice !== 'local')) return;
-    const scope = repo.scope, epoch = repo.epoch;
+    const p = pending, c = connection, scope = repo.scope, epoch = repo.epoch;
     busy = true; changed();
     try {
-      const result = versionOf(await call(ROUTES.accountSavesSelect, { local: chosen, ...(alternatives.length ? { localBackups: [selected.local.collection, ...alternatives.map(candidate => candidate.collection)] } : {}), accountRevision: selected.remote.account?.revision ?? 0, deviceRevision: selected.remote.device.revision, choice }));
+      if (p.kind === 'tab') {
+        if (!(await repo.resolveTabConflict(p.id, keep, p.generation))) { rerun = true; return; }
+        closeConflict(); status = 'pending';
+        if (keep === 'other') await notify('incoming');
+        rerun = true; return;
+      }
+      if (!repo.inputsReady()) { status = 'local-error'; return; }
+      // A save that changed while the popup was open is a new pair: show it instead of deleting on the old one.
+      const now = await repo.capture();
       if (!valid(c, scope, epoch)) return;
-      if (!(await repo.activate({ accountId: identity.accountId, collection: result.collection, revision: result.revision, deviceToken: secret, capture: selected.local, transferPreferences: choice === 'local', reactivate: reactivating }))) { status = 'local-error'; return; }
-      prepared = null; candidates = []; reactivating = false; status = 'ready'; await notify('explicit');
-    } catch (error) { if (c === connection) { status = error instanceof ApiError ? error.status === 410 ? 'disabled' : error.status === 409 ? 'conflict' : 'error' : 'error'; prepared = null; } }
-    finally { busy = false; changed(); arm(); }
-  }
-  async function loadSnapshots(): Promise<void> {
-    if (busy || !session || !token || repo.root().disabled) return;
-    const c = connection; busy = true; changed();
-    try {
-      const parsed = (await call(ROUTES.accountSavesSnapshots)).snapshots.map((s): AccountSaveSnapshot => ({ ...versionOf(s, true), id: s.id, name: s.name }));
-      if (c === connection) snapshots = parsed;
-    } catch { if (c === connection) status = 'error'; }
-    finally { busy = false; changed(); arm(); }
-  }
-  async function restore(id: string): Promise<void> {
-    if (busy || !session || !token || repo.root().disabled || repo.scope !== session.accountId) return;
-    if (repo.state()?.conflicts.length) { status = 'conflict'; changed(); return; }
-    const c = connection, scope = repo.scope, epoch = repo.epoch;
-    const local = await repo.capture(), state = repo.state(); if (!state || !valid(c, scope, epoch)) return;
-    busy = true; changed();
-    try {
-      const result = versionOf(await call(ROUTES.accountSavesRestore, { snapshotId: id, revision: state.revision, local: local.collection }));
-      if (!valid(c, scope, epoch)) return;
-      if (!(await repo.activate({ accountId: session.accountId, collection: result.collection, revision: result.revision, deviceToken: token, capture: local, transferPreferences: false }))) { status = 'local-error'; return; }
-      snapshots = []; status = 'ready'; await notify('explicit');
-    } catch (error) { if (c === connection) status = error instanceof ApiError ? error.status === 410 ? 'disabled' : error.status === 409 ? 'conflict' : 'error' : 'error'; }
-    finally { busy = false; changed(); arm(); }
+      if (!collectionsEqual(now.collection, p.local.collection)) { rerun = true; return; }
+      await commitSelect(keep === 'local' ? 'local' : 'account', p.remote, p.local, keep === 'other', c, scope, epoch);
+    } catch (error) {
+      if (c !== connection) return;
+      if (error instanceof ApiError && error.status === 410) { closeConflict(); status = 'disabled'; return; }
+      // Nothing was deleted on this device. A moved revision or a failed local commit needs a fresh read for the next pair.
+      status = 'conflict';
+      if (error instanceof LocalCommitError || (error instanceof ApiError && error.status === 409)) { pending = null; rerun = true; }
+    } finally { busy = false; changed(); if (rerun) { rerun = false; arm(0); } else arm(); }
   }
   async function newDevice(): Promise<void> {
     if (busy || !session) return;
@@ -281,14 +309,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     finally { busy = false; changed(); }
     if (c === connection && token) await refresh();
   }
-  async function playAsGuest(): Promise<void> {
-    if (busy) return;
-    connection++; session = null; token = null;
-    await d.guest.pause();
-    if (!(await repo.playAsGuest())) { status = 'local-error'; changed(); return; }
-    candidates = []; snapshots = []; prepared = null; status = repo.root().disabled ? 'disabled' : 'signed-out'; changed(); await notify('scope');
-  }
-  return { repo, view, connect, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, refresh, select, restore, loadSnapshots, newDevice, playAsGuest,
+  return { repo, view, connect, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, refresh, resolve, newDevice,
     start: async () => { if (holdFailed) return; const root = repo.root(); if (root.disabled || root.scope !== null || root.holdGuest || root.guestLinked) { await d.guest.pause(); return; } await d.guest.start(); },
   };
 }

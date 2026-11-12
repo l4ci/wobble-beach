@@ -109,12 +109,12 @@ describe('account identity lifecycle', () => {
     `);
     expect(r.service.view.session?.accountId).toBe('a');
     expect(r.replayService.signedIn()).toBe(true);
-    expect(r.c.cloud.view.status).toBe('choose');
+    expect(r.c.cloud.view.status).toBe('ready');
   });
 
   it('signing out clears the cloud before the identity change reaches any consumer', async () => {
     const r = await rig();
-    await r.service.refresh(); await signIn(r); await r.c.cloud.select('local'); r.take();
+    await r.service.refresh(); await signIn(r); r.take();
     await r.service.logout(); await r.settle();
     expect(r.take()).toMatchInlineSnapshot(`
       [
@@ -138,7 +138,7 @@ describe('account identity lifecycle', () => {
 
   it('signing in again after a sign out connects the same consumers again', async () => {
     const r = await rig();
-    await r.service.refresh(); await signIn(r); await r.c.cloud.select('local');
+    await r.service.refresh(); await signIn(r);
     await r.service.logout(); await r.settle(); r.take();
     await signIn(r);
     expect(r.take()).toMatchInlineSnapshot(`
@@ -172,7 +172,7 @@ describe('account identity lifecycle', () => {
 
   it('deleting the account fences the cloud durably before the request, then returns every consumer to guest', async () => {
     const r = await rig();
-    await r.service.refresh(); await signIn(r); await r.c.cloud.select('local');
+    await r.service.refresh(); await signIn(r);
     r.service.receiveDeletionToken('delete-secret'); r.take();
     await r.service.confirmDeletion(); await r.settle();
     expect(r.take()).toMatchInlineSnapshot(`
@@ -197,7 +197,7 @@ describe('account identity lifecycle', () => {
 
   it('a 410 on refresh after deletion elsewhere disables the cloud before the consumers see guest', async () => {
     const r = await rig();
-    await r.service.refresh(); await signIn(r); await r.c.cloud.select('local');
+    await r.service.refresh(); await signIn(r);
     r.s.web.deleted = true; r.take();
     const before = r.s.log.length;
     await r.service.refresh(); await r.settle();
@@ -248,7 +248,7 @@ describe('account identity lifecycle', () => {
 
   it('the deletion request carries the bound grant, and reading the link never consumes it', async () => {
     const r = await rig();
-    await r.service.refresh(); await signIn(r); await r.c.cloud.select('local');
+    await r.service.refresh(); await signIn(r);
     r.service.receiveDeletionToken('delete-secret'); r.take();
     await r.service.refresh();
     expect(r.service.view.pendingDeletion).toBe(true);
@@ -259,7 +259,7 @@ describe('account identity lifecycle', () => {
 
   it('refuses deletion when the fence cannot be made durable, keeping grant, session and cloud', async () => {
     const r = await rig();
-    await r.service.refresh(); await signIn(r); await r.c.cloud.select('local');
+    await r.service.refresh(); await signIn(r);
     r.service.receiveDeletionToken('delete-secret'); r.take();
     r.c.kv.set = () => { throw new Error('quota'); };
     await r.service.confirmDeletion();
@@ -270,7 +270,7 @@ describe('account identity lifecycle', () => {
 
   it('a response-lost deletion never claims success and keeps the fence', async () => {
     const r = await rig();
-    await r.service.refresh(); await signIn(r); await r.c.cloud.select('local');
+    await r.service.refresh(); await signIn(r);
     r.service.receiveDeletionToken('delete-secret'); r.hooks.lose = '/account/delete'; r.take();
     await r.service.confirmDeletion(); await r.settle();
     expect(r.service.view).toMatchObject({ deletionStatus: 'error', pendingDeletion: true });
@@ -291,7 +291,7 @@ describe('account identity lifecycle', () => {
 
   it('a session that already ended on the server still completes sign out and clears the cloud', async () => {
     const r = await rig();
-    await r.service.refresh(); await signIn(r); await r.c.cloud.select('local');
+    await r.service.refresh(); await signIn(r);
     r.s.web.session = null; r.take();
     await r.service.logout(); await r.settle();
     expect(r.service.view).toMatchObject({ session: null, status: 'signed-out' });
@@ -301,7 +301,7 @@ describe('account identity lifecycle', () => {
 
   it('a reload after sign out keeps the signed-out notice and repeats the cloud cleanup once the server confirms it', async () => {
     const r = await rig();
-    await r.service.refresh(); await signIn(r); await r.c.cloud.select('local');
+    await r.service.refresh(); await signIn(r);
     await r.service.logout(); await r.settle(); r.take();
     const reloaded = createIdentity({ origin: '/api', fetch: r.s.fetch, cloud: r.c.cloud });
     expect(reloaded.view.status).toBe('signed-out');
@@ -322,7 +322,7 @@ describe('account identity lifecycle', () => {
 async function linked() {
   const s = server(); const c = await client(s);
   const who = { accountId: 'a', csrfToken: 'csrf' };
-  await c.cloud.connect(who); await c.cloud.select('local'); c.reboot(); await c.cloud.connect(who);
+  await c.cloud.connect(who); c.reboot(); await c.cloud.connect(who);
   return { s, c };
 }
 describe('account identity at boot with a linked account on disk', () => {

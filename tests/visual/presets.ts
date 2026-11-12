@@ -56,6 +56,12 @@ const accountRoot = JSON.stringify({
   accounts: { acc1: { collection: kontoDocs('Volker', 80, 41, 900), base: kontoDocs('Volker', 80, 41, 900), revision: 3, dirty: false, generation: 1, preferences: { version: 1, choices: {}, recovery: {}, deleted: [] }, activeId: 'p1', deviceToken: 'device-token', conflicts: [] } },
 });
 
+/** A signed-in device whose local progress moved on while the account save moved on elsewhere: the two saves differ. */
+const conflictRoot = JSON.stringify({
+  version: 1, scope: 'acc1', epoch: 1, holdGuest: true, guestLinked: true, disabled: false,
+  accounts: { acc1: { collection: kontoDocs('Volker', 90, 45, 950), base: kontoDocs('Volker', 80, 41, 900), revision: 3, dirty: true, generation: 1, preferences: { version: 1, choices: {}, recovery: {}, deleted: [] }, activeId: 'p1', deviceToken: 'device-token', conflicts: [] } },
+});
+
 const signedOutRoot = JSON.stringify({ version: 1, scope: null, epoch: 2, holdGuest: false, guestLinked: true, disabled: false, accounts: {}, signedOut: true });
 
 export const PRESETS: Record<string, Record<string, string>> = {
@@ -80,6 +86,7 @@ export const PRESETS: Record<string, Record<string, string>> = {
   /** A device that already has a cloud device token: signed-in Konto states reach the save endpoints. */
   playerSynced: { ...withProfile('bot'), 'bv.sync.token': 'device-token' },
   /** Already linked to the account acc1: the Konto tab opens in the synced state. */
+  playerConflict: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': conflictRoot },
   playerAccount: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': accountRoot },
   /** The session ended in an earlier visit: the device keeps only the sign-out mark of the account root. */
   playerSignedOut: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': signedOutRoot },

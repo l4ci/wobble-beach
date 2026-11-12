@@ -2,6 +2,8 @@ import type { createSeasons } from '../seasons';
 import type { createFxRng } from '../fx-rng';
 import type { createIdentity } from '../identity';
 import type { createAccountNudge } from '../account-nudge';
+import type { createSaveConflictGate } from '../save-conflict-gate';
+import type { SaveConflictHandle } from '../../ui/components/save-conflict';
 import type { createAdminService } from '../admin-service';
 import type { takeAccountLinks } from '../account-service';
 import type { createUrlNavigation, NavigationSource } from '../navigation/url-navigation';
@@ -92,6 +94,8 @@ export interface Handles {
   accountLinks: AccountLinks;
   identity: ReturnType<typeof createIdentity>;
   accountNudge: ReturnType<typeof createAccountNudge>;
+  saveConflictGate: ReturnType<typeof createSaveConflictGate>;
+  saveConflict: SaveConflictHandle;
   adminService: ReturnType<typeof createAdminService>;
   account: { ready: boolean };
   // online

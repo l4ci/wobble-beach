@@ -31,6 +31,8 @@ let collectionHandler: (reason: CollectionReason) => Promise<boolean> | boolean 
 export function onAccountCloudChange(listener: () => void): void { accountListeners.add(listener); }
 /** Bootstrap installs the handler once local state and screens are ready. */
 export function onAccountCollectionChange(handler: (reason: CollectionReason) => Promise<boolean> | boolean): void { collectionHandler = handler; }
+/** The app rests in the menu: no match, no running tournament, no replay viewer, no online game. Reloads and the conflict popup wait for it. */
+export const inIdleMenu = (): boolean => S.match.phase === 'menu' && S.tour.stage !== 'running' && !S.replayPlayer && ['idle', 'ended'].includes(S.online.phase);
 export const accountCloud = apiOrigin && tabs ? createAccountCloud({
   guest: guestCloud, kv: localStorageKv(), exclusive: tabs.exclusive, genId: () => newId(mathRng),
   origin: apiOrigin, fetch: (...args) => globalThis.fetch(...args),
@@ -38,7 +40,7 @@ export const accountCloud = apiOrigin && tabs ? createAccountCloud({
   hidden: () => document.hidden,
   canApplyIncoming: () => S.match.phase === 'menu' && S.tour.stage !== 'running',
   changed: () => { for (const listener of accountListeners) listener(); },
-  canReloadNow: () => S.match.phase === 'menu' && S.tour.stage !== 'running' && !S.replayPlayer && ['idle', 'ended'].includes(S.online.phase),
+  canReloadNow: () => inIdleMenu(),
   onAccountStoreWrite,
   onCollectionChanged: reason => collectionHandler(reason),
 }) : null;

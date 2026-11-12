@@ -20,6 +20,7 @@ export function buildMenu(h: Handles): void {
     screens: () => ({ onboarding: h.onboarding, mainMenu: h.mainMenu, pauseMenu: h.pauseMenu, profile: h.profileScreen, tournamentSetup: h.tournamentSetup, settings: h.settingsScreen, matchSetup: h.matchSetup, onlineLobby: h.onlineLobby }),
     resumeGame: h.session.resumeGame, pauseGame: h.session.pauseGame, releasePointerLock, resetInput: () => h.inputApi.resetAll(),
     tiltDenied: () => h.inputApi.tilt.permission() === 'denied',
+    menuEntered: () => h.saveConflictGate.menuEntered(),
   });
 }
 

@@ -61,18 +61,12 @@ function t5(): Obligation[] {
 function account4(): Obligation[] {
   const A = `${U}account.ts`, M = `${U}admin.ts`, R = `${U}replays.ts`, V = `${U}replay-viewer.ts`;
   const L = `${U}online-lobby.ts`, S = `${U}online-status.ts`, P = `${U}online-pause.ts`, Q = `${U}online-quick-bar.ts`, E = `${U}online-end.ts`, XA = 'src/ui/contracts/account.ts', XM = 'src/ui/contracts/admin.ts', OV = 'src/config/online-view.ts';
-  const saveChoose = ['account-save-choose'];
   return [
     at(A, 'control:input#account-email', 'email field', ['anonymous', 'disabled', 'busy'], ['account-session', 'account-busy']),
     at(A, 'control:button#account-send', 'submit button', ['anonymous', 'invalid-link-form', 'busy'], ['account-session', 'account-busy']),
     at(A, 'control:button#account-logout', 'button', ['player', 'admin', 'busy'], ['account-session', 'account-busy']),
-    at(A, 'control:button[data-link=guest]', 'text link button', ['guest-held'], ['account-guest-held']),
-    at(A, 'control:button#account-backups-back', 'back button', ['back-to-main'], ['account-save-snapshots']),
     at(A, 'control:button.btn', 'status action button', ['pending-confirmation', 'device-bound', 'disabled', 'paused'], ['account-confirmation', 'account-save-status']),
-    at(A, 'control:button.link', 'text link button', ['ready'], ['account-save-status']),
-    at(A, 'control:button#account-use-', 'cloud choice button', ['local', 'device', 'account', 'other-tab'], saveChoose),
-    at(A, 'control:button.btn@2', 'snapshot restore button', ['snapshots-listed'], ['account-save-snapshots']),
-    ...[['confirm', 'pending-confirmation', 'account-confirmation'], ['connect', 'device-bound', 'account-save-status'], ['reactivate', 'disabled', 'account-save-status'], ['refresh', 'paused', 'account-save-status']]
+    ...[['confirm', 'pending-confirmation', 'account-confirmation'], ['connect', 'device-bound', 'account-save-status'], ['reactivate', 'disabled', 'account-save-status'], ['refresh', 'paused', 'account-save-status'], ['resolve', 'conflict', 'account-save-status']]
       .map(([action, state, kase]) => at(A, `state:KontoAction.${action}`, 'status action', [state], [kase])),
     ...same(A, 'KontoModel.form', ['hidden', 'send', 'resend'], 'e-mail form mode', 'account-form'),
     ...same(A, 'AccountDeleteModel.stage', ['request', 'sent', 'final', 'deleted', 'error'], 'deletion stage', 'account-deletion'),
@@ -118,8 +112,14 @@ function account4(): Obligation[] {
     ...same(OV, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
     ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
     ...same(XA, 'AccountView.deletionStatus', ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'], 'deletion status', 'account-deletion-status'),
-    ...same(XA, 'AccountSaveCandidate.source', ['local', 'device', 'account'], 'save source', 'account-save-choose'),
-    ...same(XA, 'AccountSaveView.status', ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
+    at(XA, 'state:AccountSaveCandidate.source.local', 'save source', ['selection'], ['save-conflict']),
+    at(XA, 'state:AccountSaveCandidate.source.account', 'save source', ['selection'], ['save-conflict']),
+    at(XA, 'state:AccountSaveCandidate.source.tab', 'save source', ['tab'], ['save-conflict']),
+    at(`${C}save-conflict.ts`, 'control:button.btn', 'keep button', ['selection', 'tab'], ['save-conflict']),
+    at(`${C}save-conflict.ts`, 'control:button[data-act=later]', 'later button', ['selection'], ['save-conflict']),
+    at(`${C}save-conflict.ts`, 'control:button[data-act=back]', 'back button', ['confirm'], ['save-conflict']),
+    at(`${C}save-conflict.ts`, 'control:button[data-act=confirm]', 'confirm button', ['confirm'], ['save-conflict']),
+    ...same(XA, 'AccountSaveView.status', ['disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
     ...same(XM, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied'], 'admin status', 'admin-status'),
     ...same('src/storage/replay-codec.ts', 'ReplayVerdict', ['ok', 'checksum', 'invalid'], 'replay verdict', 'replays-verdict'),
   ];
@@ -369,12 +369,12 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'),
   kase('account-code', 'code-field', 'code-wrong', 'code-locked', 'code-busy'),
   kase('account-session', 'anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'),
-  kase('account-form', 'send', 'resend', 'hidden'), kase('account-guest-held', 'guest-held'),
+  kase('account-form', 'send', 'resend', 'hidden'),
   kase('account-confirmation', 'pending-confirmation'), kase('account-busy', 'busy'),
   kase('account-deletion', 'request', 'sent', 'final', 'error', 'deleted', 'busy', 'hidden-signed-out'),
   kase('account-deletion-status', 'idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'),
-  kase('account-save-status', 'disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'),
-  kase('account-save-choose', 'local', 'device', 'account', 'other-tab'), kase('account-save-snapshots', 'snapshots-listed', 'generated-title', 'back-to-main'),
+  kase('account-save-status', 'disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'),
+  kase('save-conflict', 'selection', 'confirm', 'tab'),
   kase('admin-status', 'idle', 'loading', 'ready', 'error', 'denied'), kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value'),
   kase('replays-empty', 'empty'), kase('replays-list', 'playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'),
   kase('replays-verdict', 'ok', 'checksum', 'invalid'), kase('replays-share-denied', 'clipboard-denied'),

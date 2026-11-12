@@ -4,7 +4,8 @@ import { accountApiOrigin, takeAccountLinks } from '../account-service';
 import { bindIdentityConsumers, createIdentity } from '../identity';
 import { attachReplayCloud } from '../replay-cloud';
 import { saveSettings } from '../persistence';
-import { S, accountCloud, replayService } from '../host';
+import { createSaveConflictGate } from '../save-conflict-gate';
+import { S, accountCloud, replayService, inIdleMenu } from '../host';
 import type { Handles } from './handles';
 
 /** Account area: the identity, its consumers (profile, admin, menu, replays, cloud), the sign-in nudge and the admin service. */
@@ -27,6 +28,8 @@ export function buildAccount(h: Handles): void {
     settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,
     account: () => h.identity.view, ready: () => h.account.ready, now: () => new Date(), save: () => { void saveSettings(); },
   });
+  // The popup mounts with the profile screens; the gate reads it lazily.
+  h.saveConflictGate = createSaveConflictGate({ conflict: () => accountCloud?.view.conflict ?? null, inMenu: inIdleMenu, popup: () => h.saveConflict });
   h.adminService = createAdminService({
     ...http,
     account: () => h.identity.view, refreshAccount: () => h.identity.refresh(),

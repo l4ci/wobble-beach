@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountDeleteModel, kontoModel, mountAccountTab, snapshotTitle } from '../../../src/ui/screens/account';
+import { accountDeleteModel, kontoModel, mountAccountTab } from '../../../src/ui/screens/account';
 import { loginCodeHtml } from '../../../src/ui/components/login-code';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { backStep } from '../../../src/ui/menu-nav';
@@ -41,9 +41,9 @@ function dom() {
   return { get, nodes, root: root as unknown as HTMLElement, press, rootNode: root };
 }
 
-const noActions = { refresh: async () => {}, select: async () => {}, restore: async () => {}, loadSnapshots: async () => {}, newDevice: async () => {}, playAsGuest: async () => {} };
+const noActions = { refresh: async () => {}, resolve: async () => {}, newDevice: async () => {} };
 function saveView(status: AccountSaveView['status'], extra: Partial<AccountSaveView> = {}): AccountSaveView {
-  return { scope: 'a1', epoch: 1, busy: false, guestHeld: false, status, candidates: [], snapshots: [], ...extra };
+  return { scope: 'a1', epoch: 1, busy: false, status, conflict: null, ...extra };
 }
 function context(view: AccountView = guest, saves?: { view: AccountSaveView; actions?: Record<string, unknown> }) {
   const actions = { refresh: vi.fn(async () => {}), requestLink: vi.fn(async (_email: string) => {}), confirm: vi.fn(async () => {}), submitCode: vi.fn(async (_code: string) => {}), logout: vi.fn(async () => {}) };
@@ -53,8 +53,8 @@ function context(view: AccountView = guest, saves?: { view: AccountSaveView; act
   return { actions, open, router, ctx: { account, router, session: {}, actions: {} } as unknown as UiContext };
 }
 
-// One row per state: identity, form mode, status text, action and link.
-const rows: [string, AccountView, AccountSaveView | undefined, { form: string; text: string; action?: string; link?: string; identity?: string }][] = [
+// One row per state: identity, form mode, status text, action.
+const rows: [string, AccountView, AccountSaveView | undefined, { form: string; text: string; action?: string; identity?: string }][] = [
     ['guest', guest, undefined, { form: 'send', text: 'account.status.guest', identity: 'Du spielst als Gast.' }],
     ['signed-out', { ...guest, status: 'signed-out' }, undefined, { form: 'send', text: 'account.status.signed-out' }],
     ['sent', { ...guest, status: 'sent' }, undefined, { form: 'resend', text: 'account.status.sent' }],
@@ -72,18 +72,17 @@ const rows: [string, AccountView, AccountSaveView | undefined, { form: string; t
     ['pending confirmation names the target address', { ...guest, pendingConfirmation: true, pendingAccount: 'p***@example.com' }, undefined, { form: 'resend', text: 'account.status.pending', action: 'confirm' }],
     ['pending confirmation wins over a session', { ...signedIn, pendingConfirmation: true }, saveView('ready'), { form: 'resend', text: 'account.status.pending', action: 'confirm', identity: 'Angemeldet als p@example.com' }],
     ['invalid-link with a session', { ...signedIn, status: 'invalid-link' }, saveView('ready'), { form: 'resend', text: 'account.status.invalid-link' }],
-    ['choose', signedIn, saveView('choose'), { form: 'hidden', text: 'account.status.choose' }],
-    ['conflict', signedIn, saveView('conflict'), { form: 'hidden', text: 'account.status.choose' }],
+    ['conflict', signedIn, saveView('conflict'), { form: 'hidden', text: 'account.status.conflict', action: 'resolve' }],
     ['device-bound', signedIn, saveView('device-bound'), { form: 'hidden', text: 'account.status.device-bound', action: 'connect' }],
     ['disabled', signedIn, saveView('disabled'), { form: 'hidden', text: 'account.status.disabled', action: 'reactivate' }],
     ['paused', signedIn, saveView('paused'), { form: 'hidden', text: 'account.status.paused', action: 'refresh' }],
     ['error', signedIn, saveView('error'), { form: 'hidden', text: 'account.status.saveError', action: 'refresh' }],
     ['rate-limited', signedIn, saveView('rate-limited'), { form: 'hidden', text: 'account.status.saveRateLimited', action: 'refresh' }],
     ['local-error', signedIn, saveView('local-error'), { form: 'hidden', text: 'account.status.local-error', action: 'refresh' }],
-    ['ready', signedIn, saveView('ready'), { form: 'hidden', text: 'account.status.synced', link: 'backups' }],
-    ['pending', signedIn, saveView('pending'), { form: 'hidden', text: 'account.status.synced', link: 'backups' }],
+    ['ready', signedIn, saveView('ready'), { form: 'hidden', text: 'account.status.synced' }],
+    ['pending', signedIn, saveView('pending'), { form: 'hidden', text: 'account.status.synced' }],
     ['ready, other scope has no backups', signedIn, saveView('ready', { scope: 'other' }), { form: 'hidden', text: 'account.status.synced' }],
-    ['admin without email never shows the id', { ...guest, session: { ...session, email: undefined, isAdmin: true } }, saveView('ready'), { form: 'hidden', text: 'account.status.synced', link: 'backups', identity: 'Angemeldet · Admin' }],
+    ['admin without email never shows the id', { ...guest, session: { ...session, email: undefined, isAdmin: true } }, saveView('ready'), { form: 'hidden', text: 'account.status.synced', identity: 'Angemeldet · Admin' }],
 ];
 describe('kontoModel', () => {
   it.each(rows)('%s', (_name, view, saves, want) => {
@@ -91,21 +90,14 @@ describe('kontoModel', () => {
     expect(model.form).toBe(want.form);
     expect(model.status.text).toBe(want.text);
     expect(model.status.action).toBe(want.action);
-    expect(model.status.link).toBe(want.link);
     if (want.identity) expect(model.identity).toBe(want.identity);
     expect(model.identity).not.toContain('a1');
-    expect(model.showCandidates).toBe(saves?.status === 'choose' || saves?.status === 'conflict' ? !!view.session && !view.pendingConfirmation && view.status !== 'invalid-link' : false);
     expect(model.showLogout).toBe(!!view.session);
   });
   it('shows the masked target address in the pending-confirmation prompt', () => {
     setLang('en');
     const { status } = kontoModel({ ...guest, pendingConfirmation: true, pendingAccount: 'p***@example.com' }, undefined);
     expect(t(status.hint!, status.hintArgs)).toBe('Sign this browser in as p***@example.com.');
-  });
-  it('gates the guest link on a session and a held guest save', () => {
-    expect(kontoModel(signedIn, saveView('ready', { guestHeld: true })).showGuestLink).toBe(true);
-    expect(kontoModel(signedIn, saveView('ready', { guestHeld: false })).showGuestLink).toBe(false);
-    expect(kontoModel({ ...guest, status: 'signed-out' }, saveView('signed-out', { guestHeld: true, scope: null })).showGuestLink).toBe(false);
   });
   it('has a translated text for every status in both languages', () => {
     for (const lang of ['de', 'en'] as const) {
@@ -133,7 +125,6 @@ describe('Konto tab render', () => {
       mountAccountTab(d.root, c.ctx).render();
       const html = d.get('account-status').innerHTML;
       expect(html.match(/data-action=/g)?.length ?? 0, name).toBe(want.action ? 1 : 0);
-      expect(html.match(/data-link=/g)?.length ?? 0, name).toBe(want.link ? 1 : 0);
     }
   });
   it('reads the session when the tab opens, and confirms only after the user presses the confirm button', () => {
@@ -194,7 +185,7 @@ describe('Konto tab render', () => {
     expect(d.get('account-logout').hidden).toBe(true);
   });
   it('announces the status line only when its text changes', () => {
-    const d = dom(); const c = context(signedIn, { view: saveView('ready') });
+    const d = dom(); const c = context(signedIn, { view: saveView('paused') });
     const tab = mountAccountTab(d.root, c.ctx);
     const live = d.get('account-status');
     tab.render(); expect(live.writes).toBe(1); expect(live.attrs['aria-live']).toBe('polite');
@@ -203,69 +194,19 @@ describe('Konto tab render', () => {
     (c.ctx.account as { view: AccountView }).view = { ...signedIn, busy: true };
     tab.render(); expect(live.writes).toBe(2); expect(live.attrs['aria-live']).toBe('off');
     // New text: announced.
-    (c.ctx.account as { saves: { view: AccountSaveView } }).saves.view = saveView('paused');
+    (c.ctx.account as { saves: { view: AccountSaveView } }).saves.view = saveView('error');
     tab.render(); expect(live.writes).toBe(3); expect(live.attrs['aria-live']).toBe('polite');
   });
 });
 
-describe('Konto candidates, backups and guest link', () => {
-  const collection = [{ key: 'profile:p', updatedAt: 0, body: { name: '<script>remote</script>' } }, { key: 'stats:p', updatedAt: 0, body: { games: 12, wins: 5, xp: 100 } }];
-  it('shows candidates only while a save must be chosen, with escaped names and the account candidate primary', () => {
-    const candidates = ['local', 'device', 'account'].map(source => ({ source: source as 'local' | 'device' | 'account', collection }));
-    for (const status of ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'] as const) {
-      const select = vi.fn(async () => {});
-      const d = dom(), c = context(signedIn, { view: saveView(status, { candidates }), actions: { select } });
-      mountAccountTab(d.root, c.ctx).render();
-      const html = d.get('account-candidates').innerHTML;
-      if (status !== 'choose' && status !== 'conflict') { expect(html, status).toBe(''); continue; }
-      expect(html).toContain('&lt;script&gt;remote&lt;/script&gt;'); expect(html).not.toContain('<script>');
-      for (const source of ['local', 'device', 'account']) expect(html).toContain(`id="account-use-${source}"`);
-      expect(html).toMatch(/class="btn primary" data-source="account"/);
-      expect(html).not.toMatch(/class="btn primary" data-source="local"/);
-      expect(html).toContain('12 Spiele'); expect(html).toContain('5 Siege'); expect(html).toContain('100 XP');
-      d.press({ source: 'account' }); expect(select).toHaveBeenCalledWith('account');
-      d.press({ source: 'local', localId: 'tab2' }); expect(select).toHaveBeenCalledWith('local', 'tab2');
-    }
-  });
-  it('swaps the tab body for the backup list, loads snapshots on entry and returns with Zurück', () => {
-    const loadSnapshots = vi.fn(async () => {}), restore = vi.fn(async () => {});
-    const snapshots = [{ id: 's1', name: 'Before choice', revision: 2, collection }, { id: 's2', name: 'device before revision 1', revision: 1, collection }];
-    const d = dom(), c = context(signedIn, { view: saveView('ready', { snapshots }), actions: { loadSnapshots, restore } });
-    const tab = mountAccountTab(d.root, c.ctx); tab.render();
-    expect(d.get('account-backups').hidden).toBe(true);
-    d.press({ link: 'backups' });
-    expect(loadSnapshots).toHaveBeenCalledOnce();
-    expect(d.get('account-backups').hidden).toBe(false);
-    const html = d.get('account-snapshots').innerHTML;
-    expect(html.match(/data-restore-id=/g)).toHaveLength(2);
-    d.press({ restoreId: 's1' }); expect(restore).toHaveBeenCalledWith('s1');
-    d.press({ back: '' });
-    expect(d.get('account-backups').hidden).toBe(true);
-  });
-  it('closes the backup list when the save status changes to choose', () => {
-    const d = dom(), c = context(signedIn, { view: saveView('ready') });
-    const tab = mountAccountTab(d.root, c.ctx); tab.render();
-    d.press({ link: 'backups' });
-    (c.ctx.account as { saves: { view: AccountSaveView } }).saves.view = saveView('choose', { candidates: [{ source: 'local', collection }] });
-    tab.render();
-    expect(d.get('account-backups').hidden).toBe(true);
-    expect(d.get('account-candidates').innerHTML).toContain('account-use-local');
-  });
-  it('offers the guest-save link only with a session and a held guest save', () => {
-    const playAsGuest = vi.fn(async () => {});
-    const cases: [AccountView, AccountSaveView, boolean][] = [
-      [signedIn, saveView('ready', { guestHeld: true }), true],
-      [signedIn, saveView('ready', { guestHeld: false }), false],
-      [{ ...guest, status: 'signed-out' }, saveView('signed-out', { guestHeld: true, scope: null }), false],
-    ];
-    for (const [view, saves, shown] of cases) {
-      const d = dom(), c = context(view, { view: saves, actions: { playAsGuest } });
-      mountAccountTab(d.root, c.ctx).render();
-      expect(d.get('account-guest-link').hidden).toBe(!shown);
-    }
-    const d = dom(), c = context(signedIn, { view: saveView('ready', { guestHeld: true }), actions: { playAsGuest } });
+describe('Konto conflict action', () => {
+  it('reopens the conflict popup from the status line', () => {
+    const d = dom(), c = context(signedIn, { view: saveView('conflict') });
+    const openConflict = vi.fn();
+    (c.ctx.account as { openConflict?: () => void }).openConflict = openConflict;
     mountAccountTab(d.root, c.ctx).render();
-    d.press({ link: 'guest' }); expect(playAsGuest).toHaveBeenCalledOnce();
+    expect(d.get('account-status').innerHTML).toContain('data-action="resolve"');
+    d.press({ action: 'resolve' }); expect(openConflict).toHaveBeenCalledOnce();
   });
   it('wires the single action of each state to its handler', () => {
     const newDevice = vi.fn(async () => {}), reactivate = vi.fn(async () => {}), refresh = vi.fn(async () => {});
@@ -340,7 +281,7 @@ describe('223 account deletion UI', () => {
   function withDeletion(view: AccountView) {
     const d = dom(), c = context(view);
     const requestDeletion = vi.fn(async () => {}), dismissDeletion = vi.fn(), confirmDeletion = vi.fn(async () => {}), reactivate = vi.fn(async () => {});
-    c.ctx.account = { ...c.ctx.account!, view, actions: { ...c.actions, requestDeletion, confirmDeletion, dismissDeletion }, saves: { view: saveView('disabled', { scope: 'a' }), actions: { refresh: async () => {}, select: async () => {}, restore: async () => {}, loadSnapshots: async () => {}, newDevice: async () => {}, playAsGuest: async () => {}, reactivate } } };
+    c.ctx.account = { ...c.ctx.account!, view, actions: { ...c.actions, requestDeletion, confirmDeletion, dismissDeletion }, saves: { view: saveView('disabled', { scope: 'a' }), actions: { refresh: async () => {}, resolve: async () => {}, newDevice: async () => {}, reactivate } } };
     const tab = mountAccountTab(d.root, c.ctx);
     return { d, c, tab, requestDeletion, dismissDeletion, confirmDeletion, reactivate };
   }
@@ -428,14 +369,3 @@ describe('223 accountDeleteModel', () => {
     expect(m.text.length).toBeGreaterThan(0);
   });
 });
-
-
-describe('223 localized snapshot labels', () => {
-  it('translates generated sources and emits the revision once while preserving unknown-name fallback', () => {
-    expect(snapshotTitle({ name: 'device before revision 3', revision: 3 })).toBe('Bisherige Geräte-Cloud-Sicherung · vor Stand 3');
-    setLang('en');
-    expect(snapshotTitle({ name: 'account before revision 4', revision: 4 })).toBe('In the account · before revision 4');
-    expect(snapshotTitle({ name: '<custom>', revision: 7 })).toBe('<custom> · revision 7');
-  });
-});
-
