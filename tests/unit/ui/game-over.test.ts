@@ -60,18 +60,32 @@ describe('cardHtml: slim reward block (#581)', () => {
     expect(html).toContain('role="group"');
     for (const gone of ['goldparts', 'streakbonus', 'streakm', 'xpline', 'Punkte', 'points', '×1.2', '× 1.5', 'Siegesbonus', 'Streak bonus', 'to go', 'noch']) expect(html, gone).not.toContain(gone);
   });
-  it('shows one streak line when a streak is active and none otherwise', () => {
+  it('shows the streak line above the counts and none below the bar; none without a streak', () => {
     setLang('en');
-    expect(lines(cardHtml({ ...base, streakCount: 4 }, levelSegments(0, 30)))).toEqual(['class="awline streak"']);
-    expect(cardHtml({ ...base, streakCount: 4 }, levelSegments(0, 30))).toContain('Streak ×4');
+    const html = cardHtml({ ...base, streakCount: 4 }, levelSegments(0, 30));
+    expect(lines(html)).toEqual(['class="awline streak"']);
+    expect(html).toContain('Streak ×4');
+    expect(html.indexOf('awline streak')).toBeLessThan(html.indexOf('awtotals'));
+    expect(html.indexOf('awtotals')).toBeLessThan(html.indexOf('xpbar'));
     expect(lines(cardHtml(base, levelSegments(0, 30)))).toEqual([]);
   });
-  it('a level-up shows only "Level up!", also when a streak is active', () => {
+  it('a level-up with a streak shows the streak above the counts and "Level up!" below the bar', () => {
     setLang('en');
     const up = cardHtml({ ...base, xpBefore: 0, xpAfter: 5000, streakCount: 4 }, levelSegments(0, 5000));
-    expect(lines(up)).toEqual(['class="awline levelup"']);
+    expect(lines(up)).toEqual(['class="awline streak"', 'class="awline levelup"']);
+    expect(up.indexOf('awline streak')).toBeLessThan(up.indexOf('awtotals'));
+    expect(up.indexOf('xpbar')).toBeLessThan(up.indexOf('awline levelup'));
     expect(up).toContain('Level up!');
-    expect(up).not.toContain('Streak');
+    expect(up).toContain('Streak ×4');
+  });
+  it('reserves an invisible streak slot for a card without a streak only on request (two-card alignment)', () => {
+    const slot = (html: string) => html.match(/class="awslot"/g) ?? [];
+    expect(slot(cardHtml(base, levelSegments(0, 30), true))).toHaveLength(1);
+    expect(cardHtml(base, levelSegments(0, 30), true)).toMatch(/class="awslot"[^>]*aria-hidden="true"[^]*awtotals/);
+    expect(slot(cardHtml(base, levelSegments(0, 30)))).toHaveLength(0);
+    expect(slot(cardHtml({ ...base, streakCount: 2 }, levelSegments(0, 30), true))).toHaveLength(0);
+  });
+  it('a level-up still shows "Level up!" in German', () => {
     setLang('de');
     expect(cardHtml({ ...base, xpAfter: 5000 }, levelSegments(0, 5000))).toContain('Level-Up!');
   });
