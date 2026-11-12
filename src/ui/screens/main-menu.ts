@@ -1,3 +1,4 @@
+import { mountIconTooltip } from '../components/icon-tooltip';
 import type { AccountUi } from '../contracts/account';
 import type { AdminUi } from '../contracts/admin';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
@@ -49,17 +50,17 @@ const HTML = `<div id="m-brand" hidden>
     </div>
     <button class="credlink" id="m-credits1" data-i18n="menu.main.credits"></button>
     <div class="dock fly d2">
-      <button id="m-admin1" hidden data-i18n-title="admin.title" data-i18n-aria-label="admin.title"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--o)" d="M4 12h4v8H4zM10 4h4v16h-4zM16 8h4v12h-4z"/><path d="M4 20V12h4v8M10 20V4h4v16M16 20V8h4v12"/></svg></button>
+      <button id="m-admin1" hidden data-i18n-aria-label="admin.title"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--o)" d="M4 12h4v8H4zM10 4h4v16h-4zM16 8h4v12h-4z"/><path d="M4 20V12h4v8M10 20V4h4v16M16 20V8h4v12"/></svg></button>
       <button id="m-inv1" data-i18n-aria-label="menu.main.inventory"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:#ff7a1a" d="M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 7V5a4 4 0 0 1 8 0v2M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 13h8v5H8zM9 9h6"/></svg></button>
-      <button id="m-shop1" hidden data-i18n-title="menu.main.shop" data-i18n-aria-label="menu.main.shop"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:#2ecc71" d="M5 7h14l1 14H4z"/><path d="M5 7h14l1 14H4zM8 9V6a4 4 0 0 1 8 0v3"/><path d="m9 14 2 2 4-4"/></svg></button>
-      <button id="m-replays1" data-i18n-title="menu.main.replays" data-i18n-aria-label="menu.main.replays"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4zM3 7h4M3 12h4M3 17h4M17 7h4M17 12h4M17 17h4"/></svg></button>
-      <button id="m-ach1" data-i18n-title="menu.main.achievements" data-i18n-aria-label="menu.main.achievements"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/></svg></button>
+      <button id="m-shop1" hidden data-i18n-aria-label="menu.main.shop"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:#2ecc71" d="M5 7h14l1 14H4z"/><path d="M5 7h14l1 14H4zM8 9V6a4 4 0 0 1 8 0v3"/><path d="m9 14 2 2 4-4"/></svg></button>
+      <button id="m-replays1" data-i18n-aria-label="menu.main.replays"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4zM3 7h4M3 12h4M3 17h4M17 7h4M17 12h4M17 17h4"/></svg></button>
+      <button id="m-ach1" data-i18n-aria-label="menu.main.achievements"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/></svg></button>
     </div>
     <section class="news-panel fly d2" id="m-news-panel" aria-labelledby="m-news-heading">
       <h2 class="news-heading" id="m-news-heading"><span data-i18n="menu.news.title"></span><span class="news-badge news-badge-inline" id="m-news-heading-badge" aria-hidden="true" hidden></span></h2>
       <ul class="news-list" id="m-news-list"></ul>
     </section>
-    <button class="news-icon fly d2" id="m-news-icon" data-i18n-title="menu.news.icon"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
+    <button class="news-icon fly d2" id="m-news-icon"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
     <span class="sr-only" id="m-wardrobe-reason"></span><span class="sr-only" id="m-inv1-reason"></span>
   </div>`;
 
@@ -100,6 +101,14 @@ export interface MainMenuPorts {
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
+  const tooltips = (['m-admin1', 'm-inv1', 'm-shop1', 'm-replays1', 'm-ach1', 'm-news-icon'] as const).map(id =>
+    mountIconTooltip($(id), {
+      enabled: () => !el.hidden && !root.hidden && !root.classList.contains('hidden'),
+      text: () => id === 'm-inv1' ? inventoryTile(ctx.session.profile).title : t(({
+        'm-admin1': 'admin.title', 'm-inv1': 'menu.main.inventory', 'm-shop1': 'menu.main.shop',
+        'm-replays1': 'menu.main.replays', 'm-ach1': 'menu.main.achievements', 'm-news-icon': 'menu.news.icon',
+      } as const)[id]),
+    }));
   // Ton wie die Ballberührung im Match (Stumm gilt). Touch aktiviert die Seite erst beim Loslassen:
   // der Thump liegt dann auf einem noch ruhenden Kontext, audioCtx() beim Loslassen setzt ihn fort.
   // Versteckter Erfolg: 12 Klicks auf den Ball in einem Besuch des Menüs (Verlassen setzt den Zähler zurück).
@@ -183,7 +192,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const { locked, title } = inventoryTile(ctx.session.profile);
     for (const b of [$('m-inv1'), $('m-wardrobe')]) {
       b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
-      b.title = title;
+      if (b.id === 'm-wardrobe') b.title = title;
       describeLock(b, $(`${b.id}-reason`), locked ? title : null);
     }
     const q = el.querySelector<HTMLElement>('.sub [data-quick="2p"]')!, lock = twoPlayerLock(ctx.deviceEnv());
@@ -209,6 +218,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     } else if (!nudge.hidden && nudge.textContent !== t('menu.main.accountNudge.saveProgress')) nudge.textContent = t('menu.main.accountNudge.saveProgress');
     // Der separate Shop bleibt bis zur Überarbeitung verborgen (#243), unabhängig von den Features.
     for (const [id, on] of [['m-inv1', f.inventory], ['m-wardrobe', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
+    tooltips.forEach(tip => tip.refresh());
   }
   function openWardrobe(): void {
     if (!ctx.session.profile) { toast(t('menu.main.inventoryLockedToast')); return; }

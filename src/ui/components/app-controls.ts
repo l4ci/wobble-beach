@@ -1,3 +1,4 @@
+import { mountIconTooltip } from './icon-tooltip';
 import type { UiActions } from '../context';
 import { $ } from '../dom';
 import { t } from '../../i18n';
@@ -18,6 +19,11 @@ export function mountAppControls(root: HTMLElement, ctx: { actions: Pick<UiActio
     <span id="settings-unavailable" role="status"></span>
   </div>`);
   const toolbar = $('app-controls'), button = $<HTMLButtonElement>('settings-button'), explanation = $('settings-unavailable');
+  const onMain = () => {
+    const main = document.getElementById('m-step1'), menu = document.getElementById('menu');
+    return !!main && !main.hidden && !!menu && !menu.hidden && !menu.classList.contains('hidden');
+  };
+  const tooltip = mountIconTooltip(button, { text: () => t('menu.main.settings'), enabled: onMain });
   // Keep the original node and listener owned by the app's pause/menu adapter.
   toolbar.prepend($('menubtn'));
   // Geometry changes on localization, visibility or viewport resize, not every frame.
@@ -43,13 +49,17 @@ export function mountAppControls(root: HTMLElement, ctx: { actions: Pick<UiActio
     if (button.disabled !== !!state.disabled) button.disabled = !!state.disabled;
     if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
     const title = reason ? `${label}: ${reason}` : label;
-    if (button.title !== title) button.title = title;
-    const description = reason ? explanation.id : null;
+    if (onMain()) button.removeAttribute('title');
+    else if (button.title !== title) button.title = title;
+    const descriptions = (button.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(id => id && id !== explanation.id);
+    if (reason) descriptions.push(explanation.id);
+    const description = descriptions.join(' ') || null;
     if (button.getAttribute('aria-describedby') !== description) {
       if (description) button.setAttribute('aria-describedby', description);
       else button.removeAttribute('aria-describedby');
     }
     if (explanation.textContent !== reason) explanation.textContent = reason;
+    tooltip.refresh();
   }
   return { update, bounds };
 }

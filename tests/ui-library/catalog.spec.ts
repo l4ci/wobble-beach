@@ -174,3 +174,50 @@ test('tracer locked and registry colors remain current; mandatory case omission 
   expect(facts).toBe('Error: Missing tracer cases: chips-basic');
   await page.screenshot({ path: 'tests/visual/__out__/ui-library/tracer-colors.png', fullPage: true });
 });
+
+
+test('icon tooltip atom: native hover, focus, Escape, locked text and locales', async ({ page }) => {
+  const frame = await openCase(page, 'icon-tooltip', '&view=whole&verify=off');
+  const button = frame.locator('#tooltip-trigger');
+  await button.hover();
+  await expect(frame.getByRole('tooltip')).toHaveText('Inventar');
+  await frame.getByRole('tooltip').hover();
+  await expect(frame.getByRole('tooltip')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(frame.getByRole('tooltip')).toHaveCount(0);
+  await button.focus();
+  await expect(frame.getByRole('tooltip')).toHaveText('Inventar');
+  await page.keyboard.press('Escape');
+  await expect(frame.getByRole('tooltip')).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await frame.locator('#tooltip-locked').focus();
+  await expect(frame.getByRole('tooltip')).toHaveText('Inventar: erst ein Profil anlegen');
+  await page.getByLabel('Locale', { exact: true }).selectOption('en');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await preview(page).locator('#tooltip-locked').focus();
+  await expect(preview(page).getByRole('tooltip')).toHaveText('Inventory: create a profile first');
+});
+
+test('icon tooltip atom: every catalog state verifies', async ({ page }) => {
+  await openCase(page, 'icon-tooltip');
+  for (const state of ['closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+  }
+});
+
+
+test.describe('touch tooltip', () => {
+  test.use({ hasTouch: true });
+  test('locked main-screen inventory tap keeps no tooltip or focus label open', async ({ page }) => {
+    const frame = await openCase(page, 'home-guest', '&verify=off');
+    const button = frame.locator('#m-inv1');
+    await button.focus();
+    await expect(frame.getByRole('tooltip')).toHaveText('Inventar: erst ein Profil anlegen');
+    // Playwright's locator.tap waits for aria-disabled to clear; the real locked control explains the lock on tap.
+    const box = (await button.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(frame.getByRole('tooltip')).toHaveCount(0);
+    await expect(frame.locator('#m-step1')).not.toHaveAttribute('hidden');
+    await expect(frame.locator('#toast')).toContainText('Inventar: erst ein Profil anlegen.');
+  });
+});
