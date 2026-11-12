@@ -74,7 +74,20 @@ describe('Settings reaction hint (#929)', () => {
     expect(lines(d)[0]).toMatch(trigger);
   });
   it('is hidden in purist mode', () => {
-    expect(render(['mouse'], caps, true).get('r-react-hint').hidden).toBe(true);
+    // The double starts hidden, so first prove the row shows without purist, then flip purist on the same DOM.
+    const d = dom();
+    const session = { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist: false };
+    const ctx = {
+      ...caps, hasFine: true, session,
+      query: { tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
+      actions: {}, profileActions: {}, router: { show() {} },
+    } as unknown as UiContext;
+    const screen = mountSettings(d.root, ctx);
+    screen.render();
+    expect(d.get('r-react-hint').hidden).toBe(false);
+    session.purist = true;
+    screen.render();
+    expect(d.get('r-react-hint').hidden).toBe(true);
   });
   it('hides and returns when Purist is toggled on the open screen', () => {
     const d = dom();
