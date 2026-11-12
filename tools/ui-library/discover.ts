@@ -16,5 +16,12 @@ function* walk(root: string, path: string): Generator<string> {
 
 /** The scanner is injected: this module stays importable under the root tsconfig, while Node scripts need `.ts` specifiers. */
 export function discover(root: string, scanCandidates: (file: string, text: string) => Candidate[]): Candidate[] {
-  return SOURCE_ROOTS.flatMap(source => [...walk(root, source)].flatMap(file => scanCandidates(file, readFileSync(join(root, file), 'utf8'))));
+  return SOURCE_ROOTS.flatMap(source => [...walk(root, source)].flatMap(file => {
+    const candidates = scanCandidates(file, readFileSync(join(root, file), 'utf8'));
+    // A text-only factory (or a new helper) must not disappear just because it has no scanned controls.
+    if (/^src\/ui\/(screens|components)\//.test(file)) {
+      candidates.unshift({ key: `${file}#ui-module`, kind: 'ui-module', file, label: 'screen/component module' });
+    }
+    return candidates;
+  }));
 }

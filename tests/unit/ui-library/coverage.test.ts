@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { discover, SOURCE_ROOTS } from '../../../tools/ui-library/discover';
 import { evaluateCoverage, scanCandidates } from '../../../tools/ui-library/coverage';
 import type { CaseDecl, Candidate, CoverageInput, Obligation } from '../../../tools/ui-library/types';
 
@@ -42,6 +45,34 @@ function mapping(extra: Partial<Record<string, Partial<Obligation>>> = {}): { ob
 }
 const evaluate = (patch: Partial<CoverageInput> = {}) => evaluateCoverage({ candidates: base, ...mapping(), ...patch });
 const kinds = (r: ReturnType<typeof evaluate>) => r.gaps.map(g => `${g.kind}:${g.key}`);
+
+describe('library-first module coverage', () => {
+  it.each(['components', 'screens'])('requires a catalog entry for a new text-only %s module', directory => {
+    const root = mkdtempSync(join(tmpdir(), 'wobble-ui-coverage-'));
+    const file = `src/ui/${directory}/notice.ts`;
+    try {
+      for (const source of SOURCE_ROOTS) {
+        const path = join(root, source);
+        if (source.endsWith('.ts') || source.endsWith('.html')) {
+          mkdirSync(dirname(path), { recursive: true });
+          writeFileSync(path, '');
+        } else mkdirSync(path, { recursive: true });
+      }
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      writeFileSync(join(root, file), `export function mountNotice(host: HTMLElement) { host.textContent = 'Hello'; }`);
+      const candidates = discover(root, scanCandidates);
+      const input = { candidates, obligations: [], cases: [{ id: 'notice', states: ['default'] }] };
+      expect(evaluateCoverage(input).gaps).toEqual([
+        expect.objectContaining({ kind: 'unmapped-candidate', key: `${file}#ui-module` }),
+      ]);
+      const obligation = { key: `${file}#ui-module`, states: ['default'], cases: ['notice'] };
+      expect(evaluateCoverage({ ...input, obligations: [obligation] }).gaps).toEqual([]);
+      expect(evaluateCoverage({ ...input, obligations: [obligation], cases: [] }).gaps).toEqual([
+        expect.objectContaining({ kind: 'unknown-case', key: `${file}#ui-module` }),
+      ]);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
 
 describe('AST candidate scan reads producers, not file names', () => {
   it('finds screen ids, template controls, state union members and registry items', () => {
