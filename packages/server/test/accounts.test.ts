@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
@@ -11,12 +11,12 @@ async function fixture(overrides: Record<string,string> = {}, newCode?: () => st
   let time=1000; const mails: {email:string;token:string;code?:string;link:string}[]=[]; const store=memoryStore(); const authStore=memoryAuthStore();
   const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('base64url'),auth:{store:authStore,policy:loadAuthPolicy(overrides),now:()=>time,newCode,mailer:{async sendLogin(email,link,_purpose,code){ mails.push({email,link,code,token:decodeURIComponent(link.split('=')[1]!.split('&')[0]!)}); }}}});
   let requested=''; // this browser's login-request cookie, as a cookie jar would hold it
-  const request=async(cookie=requested)=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(cookie?{cookie}:{})},payload:{email:'Player@Example.com'}});const set=r.headers['set-cookie'];if(set)requested=String(set).split(';')[0]!;return r;};
+  const request=async(cookie=requested,email='Player@Example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(cookie?{cookie}:{})},payload:{email}});const set=r.headers['set-cookie'];if(set)requested=String(set).split(';')[0]!;return r;};
   // Like a browser, a received success clears the login-request cookie; a lost response (`lose`) leaves it in place.
   const confirm=async(token=mails.at(-1)!.token,cookie?:string,bound=requested,lose=false)=>{const r=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[bound,cookie].filter(Boolean).join('; ')},payload:{token,isAdmin:true}});if(r.statusCode===200&&!lose&&bound===requested)requested='';return r;};
   const login=async(cookie?:string)=>{await request();const r=await confirm(undefined,cookie);return {response:r,cookie:String(r.headers['set-cookie']).split(';')[0],...r.json<{accountId:string;isAdmin:boolean;csrfToken:string}>()};};
   const submitCode=async(code:unknown,bound=requested,headers:Record<string,string>={})=>{const r=await app.inject({method:'POST',url:'/account/login/code',headers:{origin,...(bound?{cookie:bound}:{}),...headers},payload:{code}});if(r.statusCode===200&&bound===requested)requested='';return r;};
-  return {app,store,authStore,mails,request,confirm,login,submitCode,cookie:()=>requested,advance:(n:number)=>{time+=n;}};
+  return {app,store,authStore,mails,request,confirm,login,submitCode,cookie:()=>requested,now:()=>time,advance:(n:number)=>{time+=n;}};
 }
 describe('223 email login and server role',()=>{
   it('exposes explicit email login while guests remain playable without SMTP',async()=>{
@@ -379,19 +379,49 @@ describe('a lost confirm response (#859)',()=>{
 });
 describe('941 last online and previous visit',()=>{
   const MIN=60_000;
+  it.each(['link','code'])('sets last-online on sign-in by %s before any session load',async method=>{
+    const f=await fixture({},()=> '123456');
+    try {
+      const touch=vi.spyOn(f.authStore,'touch');
+      await f.request();
+      const r=method==='link'?await f.confirm():await f.submitCode('123456');
+      expect(r.statusCode).toBe(200);
+      expect(touch).toHaveBeenCalledExactlyOnceWith(r.json().accountId,f.now());
+      await expect(touch.mock.results[0]!.value).resolves.toEqual({lastOnline:f.now(),previousVisit:null});
+    } finally {await f.app.close();}
+  });
+  it('heartbeat leaves the idle deadline unchanged while session loads still refresh it',async()=>{
+    const f=await fixture({AUTH_IDLE_MS:'100',AUTH_ABSOLUTE_MS:'1000'});
+    try {
+      const s=await f.login();
+      const beat=()=>f.app.inject({method:'POST',url:'/account/heartbeat',headers:{cookie:s.cookie,origin,'x-csrf-token':s.csrfToken}});
+      f.advance(90);expect((await beat()).statusCode).toBe(204);
+      f.advance(10);expect((await beat()).statusCode).toBe(401);
+      const active=await f.login();
+      const read=()=>f.app.inject({url:'/account',headers:{cookie:active.cookie}});
+      f.advance(90);expect((await read()).statusCode).toBe(200);
+      f.advance(90);expect((await read()).statusCode).toBe(200);
+    } finally {await f.app.close();}
+  });
   it('sets last-online at sign-in, keeps previous-visit across reloads, and hands it only to its own account',async()=>{
     const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'20'});
     const first=await f.login();expect(first.response.json().previousVisit).toBeUndefined();
-    const t0=await f.authStore.touch(first.accountId,1000);expect(t0).toMatchObject({lastOnline:1000,previousVisit:null});
+    const started=f.now();
     // A reload inside the visit: no previous-visit.
     f.advance(10*MIN);
     expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).json().previousVisit).toBeUndefined();
     // A load after a gap of 30 minutes or more: the old last-online becomes previous-visit.
     f.advance(40*MIN);
     const me=await f.app.inject({url:'/account',headers:{cookie:first.cookie}});
-    expect(me.json().previousVisit).toBe(new Date(1000+10*MIN).toISOString());
+    expect(me.json().previousVisit).toBe(new Date(started+10*MIN).toISOString());
     // The same visit again: unchanged.
-    f.advance(MIN);expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).json().previousVisit).toBe(new Date(1000+10*MIN).toISOString());
+    f.advance(MIN);expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).json().previousVisit).toBe(new Date(started+10*MIN).toISOString());
+    await f.request(undefined,'other@example.com');const other=await f.confirm();
+    expect(other.json().accountId).not.toBe(first.accountId);
+    const otherCookie=String(other.headers['set-cookie']).split(';')[0]!;
+    const foreign=await f.app.inject({url:'/account?accountId='+first.accountId,headers:{cookie:otherCookie}});
+    expect(foreign.json()).toMatchObject({accountId:other.json().accountId});
+    expect(foreign.json().previousVisit).toBeUndefined();expect(foreign.json().lastOnline).toBeUndefined();
     await f.app.close();
   });
   it('heartbeat needs a session and the csrf token, answers 204 and writes at most once per 5 minutes',async()=>{

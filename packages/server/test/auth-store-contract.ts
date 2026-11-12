@@ -16,6 +16,12 @@ export function authStoreContract(name:string,make:()=>Promise<AuthStore>):void 
    expect(await store.session('s2',190,100)).toMatchObject(account);expect(await store.session('s2',280,100)).toMatchObject(account);expect(await store.session('s2',350,100)).toBeNull();
    await store.issue({hash:'grant3',email:'p@example.com',accountId:account.accountId,expiresAt:500,requestHash:'r'},350);await store.redeem('grant3',s('s3',350));expect(await store.setRole(account.accountId,true)).toBe(true);expect(await store.session('s3',350,100)).toBeNull();expect((await store.accountByEmail('p@example.com'))?.isAdmin).toBe(true);
   });
+  it('checks a session without refreshing its idle deadline when requested',async()=>{
+   const store=await make();await store.issue({hash:'grant',email:'p@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);
+   const account=await store.redeem('grant',s('s1'));
+   expect(await store.session('s1',190,100,undefined,false)).toMatchObject(account!);
+   expect(await store.session('s1',200,100,undefined,false)).toBeNull();
+  });
   describe('last online and previous visit',()=>{
    const MIN=60_000,T=1_000_000_000_000;
    const account=async(store:AuthStore)=>{await store.issue({hash:'g',email:'p@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);return (await store.redeem('g',s('s1')))!;};

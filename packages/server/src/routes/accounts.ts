@@ -114,7 +114,9 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (!auth || !secret) return unauthorized(req);
     const mutation=!['GET','HEAD','OPTIONS'].includes(req.method);
     if (mutation) origin(req);
-    const session=await auth.store.session(hash(secret),now(),policy.idleMs,now);
+    // The preHandler uses this same guard: passive heartbeats must never extend the idle deadline.
+    const refreshIdle=req.routeOptions.url!==ROUTES.accountHeartbeat.path;
+    const session=await auth.store.session(hash(secret),now(),policy.idleMs,now,refreshIdle);
     if (!session) return unauthorized(req);
     limit([sessionKey(secret)]);
     const csrf=req.headers['x-csrf-token'];

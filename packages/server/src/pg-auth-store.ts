@@ -68,11 +68,13 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
     await options.beforeCommit?.('redeem');await c.query('COMMIT');return {accountId:a.id,isAdmin:a.is_admin,email:g.email};
    }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
   },
-  async session(hash,now,idleMs,clock){
+  async session(hash,now,idleMs,clock,refreshIdle=true){
    const c=await pool.connect();try{await c.query('BEGIN');
     const a=(await c.query<{id:string;is_admin:boolean;email:string}>('SELECT id,is_admin,email FROM accounts WHERE activated AND id=(SELECT account_id FROM account_sessions WHERE token_hash=$1) FOR SHARE',[hash])).rows[0];
     if(!a){await c.query('ROLLBACK');return null;}await assertAccountNotFenced(c,a.id);const at=clock?.()??now;
-    const s=(await c.query<{csrf_hash:string}>('UPDATE account_sessions SET idle_at=least($2::bigint+$3::bigint,absolute_at) WHERE token_hash=$1 AND account_id=$4 AND idle_at>$2 AND absolute_at>$2 RETURNING csrf_hash',[hash,at,idleMs,a.id])).rows[0];
+    const s=refreshIdle
+     ?(await c.query<{csrf_hash:string}>('UPDATE account_sessions SET idle_at=least($2::bigint+$3::bigint,absolute_at) WHERE token_hash=$1 AND account_id=$4 AND idle_at>$2 AND absolute_at>$2 RETURNING csrf_hash',[hash,at,idleMs,a.id])).rows[0]
+     :(await c.query<{csrf_hash:string}>('SELECT csrf_hash FROM account_sessions WHERE token_hash=$1 AND account_id=$3 AND idle_at>$2 AND absolute_at>$2 FOR SHARE',[hash,at,a.id])).rows[0];
     if(!s)await c.query('DELETE FROM account_sessions WHERE token_hash=$1 AND (idle_at<=$2 OR absolute_at<=$2)',[hash,at]);
     await c.query('COMMIT');return s?{accountId:a.id,isAdmin:a.is_admin,email:a.email,csrfHash:s.csrf_hash}:null;
    }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}

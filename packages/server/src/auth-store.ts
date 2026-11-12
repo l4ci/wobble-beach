@@ -38,7 +38,8 @@ export interface AuthStore {
  attemptCode(requestHash:string,now:number,maxAttempts:number):Promise<CodeAttempt>;
  /** A live grant exists for this token hash, whatever browser it is bound to; tells a wrong browser from an expired link. */
  hasGrant(hash:string,now:number):Promise<boolean>;
- session(hash:string,now:number,idleMs:number,clock?:()=>number):Promise<AuthSession|null>;
+ /** Checks expiry and optionally extends the idle deadline. Passive heartbeats pass `refreshIdle=false`. */
+ session(hash:string,now:number,idleMs:number,clock?:()=>number,refreshIdle?:boolean):Promise<AuthSession|null>;
  revoke(hash:string):Promise<void>;
  /** Records that the account is in use at `at` (sign-in, session load, heartbeat). Writes at most once per `LAST_ONLINE_WRITE_MS`; a gap of `VISIT_GAP_MS` or more moves the old value to `previousVisit`. `null` for an account that does not exist. */
  touch(accountId:string,at:number):Promise<Activity|null>;
@@ -121,9 +122,9 @@ export function memoryAuthStore():AuthStore {
    sessions.set(s.hash,{accountId:a.accountId,csrfHash:s.csrfHash,idleAt:at+s.idleMs,absoluteAt:at+s.absoluteMs});
    if(s.retryMs)redeemed.set(hash,{requestHash:s.requestHash,accountId:a.accountId,sessionHash:s.hash,until:at+s.retryMs});return {...a};
   },
-  async session(hash,now,idleMs,clock){
+  async session(hash,now,idleMs,clock,refreshIdle=true){
    now=clock?.()??now;cleanup(now);const s=sessions.get(hash);if(!s)return null;if(fenced.has(s.accountId))throw new CloudUnavailableError();
-   const a=accountOf(s.accountId);if(!a)return null;s.idleAt=Math.min(now+idleMs,s.absoluteAt);return {...a,csrfHash:s.csrfHash};
+   const a=accountOf(s.accountId);if(!a)return null;if(refreshIdle)s.idleAt=Math.min(now+idleMs,s.absoluteAt);return {...a,csrfHash:s.csrfHash};
   },
   async touch(id,at){
    if(pending)await pending;if(fenced.has(id)||!accountOf(id))return null;
