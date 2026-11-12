@@ -13,7 +13,7 @@ import type { ConnectDiagnostics } from '../../../src/net/connect-diagnostics';
 const diagnostics = { servers: { stun: 1, turn: 1, source: 'api' as const }, ice: [{ state: 'checking', atMs: 2 }, { state: 'failed', atMs: 10 }],
   gathering: [{ state: 'complete', atMs: 3 }], local: ['mdns', 'srflx', 'mdns'] as const, remote: ['host'] as const };
 function setup(build = '012345abcdef') {
-  const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+  const app = createAppState({ rng: seededRng(1) });
   const attempts: { opts: ConnectOptions; resolve: (l: PeerLink) => void; reject: (e: unknown) => void }[] = [];
   const svc = createOnlineService({ app, signalUrl: 'wss://beach.test/api/signal', iceServers: [],
     build: () => build, now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14,

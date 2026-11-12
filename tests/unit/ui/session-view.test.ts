@@ -8,7 +8,7 @@ import type { SessionQuery, SessionView, UiContext } from '../../../src/ui/conte
 
 /** Echte Session statt Attrappe; nur die Ableitungen, die wiring.ts aus dem Host holt, sind von Hand. */
 function fixture(touch = false, tilt = false) {
-  const { session } = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
+  const { session } = createAppState({ rng: seededRng(1) });
   // Invariante: Session ist dem UI-Typ zuweisbar (bricht der Typcheck, wenn Session und SessionView auseinanderlaufen)
   const view: SessionView = session;
   const query = { twoHumans: () => session.mode === '2p' || session.mode === 'tournament' } as SessionQuery;
