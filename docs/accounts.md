@@ -52,7 +52,7 @@ Der Server merkt sich je Konto, wann es zuletzt benutzt wurde. Gäste haben kein
 
 - `last_online_at`: wird bei der Anmeldung (Link oder Code), beim Laden einer bestehenden Sitzung (`GET /account`) und durch den Herzschlag gesetzt. Der Server schreibt höchstens einmal in 5 Minuten je Konto; eine frühere Meldung ändert nichts.
 - `previous_visit_at`: kommt eine Meldung nach einer Pause von 30 Minuten oder mehr, wird der alte `last_online_at` zu `previous_visit_at`. Ein Neuladen der Seite innerhalb eines Besuchs ändert ihn nicht. Bis zum zweiten Besuch ist er leer.
-- Herzschlag: `POST /account/heartbeat` (Sitzung, Origin und CSRF-Token wie jede andere schreibende Kontoroute), Antwort `204`. Der Client sendet ihn alle 5 Minuten, solange er angemeldet ist und die Seite sichtbar ist. Ein Fehlschlag hat keine sichtbare Wirkung und meldet den Spieler nicht ab; ein `401` beendet die Sitzung wie bei jeder anderen Anfrage.
+- Herzschlag: `POST /account/heartbeat` (Sitzung, Origin und CSRF-Token wie jede andere schreibende Kontoroute), Antwort `204`. Der Client sendet ihn alle 5 Minuten, solange er angemeldet ist und die Seite sichtbar ist. Ein fehlgeschlagener Herzschlag, auch mit `401`, ändert nichts und meldet den Spieler nicht ab; das nächste Laden der Sitzung (`GET /account`) findet eine beendete Sitzung.
 - Die Sitzungsantwort trägt `previousVisit` (ISO-Zeitstempel, fehlt ohne Wert) nur für das eigene Konto. Keine Route gibt die Werte eines Kontos an ein anderes.
 - Migration `013_account_last_online.sql` fügt beide Spalten hinzu. Die Löschung des Kontos entfernt sie mit der Zeile; das Löschjournal enthält sie nicht.
 
