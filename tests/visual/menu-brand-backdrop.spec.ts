@@ -67,6 +67,7 @@ test('Settings → Account keeps the logo; cards from setup have none @desktop',
   await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
 });
 
+// Runs on both layouts: desktop keeps the label at the logo's left edge, the mobile layout centres it above the centred logo.
 test('the version sits above the logo at its left edge, once, and clear of logo and subtitle (#931) @desktop @mobile', async ({ page }, info) => {
   await boot(page);
   const g = await page.evaluate(() => {
