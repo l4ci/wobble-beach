@@ -57,6 +57,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const limits = deps.limits ?? DEFAULT_LIMITS;
   const app = Fastify({ bodyLimit: limits.bodyBytes, trustProxy: deps.trustProxy ?? false });
   let runtimeReady=true;
+  // The one readiness source: the cloud-route gate and `/healthz` both read it, so health matches route behavior.
+  const cloudReady=():boolean=>runtimeReady&&deps.cloudReady?.()!==false;
   const deviceOf = deviceLookup(deps);
   app.setErrorHandler(errorHandler(deps));
   app.addHook('onRequest', async (req,reply) => {
@@ -73,7 +75,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       if(req.method==='OPTIONS')return reply.code(204).headers({'access-control-allow-methods':'POST','access-control-allow-headers':'content-type','access-control-max-age':'600'}).send();
     }
     const cloud=isCloudPath(path);
-    if((!runtimeReady||deps.cloudReady?.()===false) && cloud) {
+    if(!cloudReady() && cloud) {
       return reply.code(503).send({error:'cloud-unavailable'});
     }
     if(cloud&&req.headers.authorization)await deviceOf(req);
@@ -94,7 +96,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
-  healthRoutes(app, { ping: deps.ping, cloudReady: deps.cloudReady, version: deps.version });
+  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version });
   iceRoutes(app, deps.turn ?? { urls: [], secret: '' }, deps.signal?.now ?? Date.now);
   app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,

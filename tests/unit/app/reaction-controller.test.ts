@@ -8,6 +8,7 @@ import type { WheelView } from '../../../src/ui/components/reaction-wheel';
 afterEach(() => vi.unstubAllGlobals());
 
 function rig(touchSide = -1) {
+  const sent = vi.fn();
   const win = new Map<string, (e: unknown) => void>();
   vi.stubGlobal('addEventListener', (n: string, cb: (e: unknown) => void) => win.set(n, cb));
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
@@ -18,8 +19,8 @@ function rig(touchSide = -1) {
   let click = () => {};
   const button = { hidden: true, addEventListener: (_: string, cb: () => void) => { click = cb; } } as unknown as HTMLElement;
   let now = 0;
-  const c = createReactionController({ app, intents, wheels, button, touchSide: () => touchSide, anchor: () => ({ x: 10, y: 20 }), now: () => now });
-  return { app, intents, views, button, c, click: () => click(), pointerdown: (target: unknown) => win.get('pointerdown')!({ target }), at: (ms: number) => { now = ms; } };
+  const c = createReactionController({ app, intents, wheels, button, touchSide: () => touchSide, anchor: () => ({ x: 10, y: 20 }), now: () => now, onSent: sent });
+  return { sent, app, intents, views, button, c, click: () => click(), pointerdown: (target: unknown) => win.get('pointerdown')!({ target }), at: (ms: number) => { now = ms; } };
 }
 
 describe('reaction controller', () => {
@@ -92,5 +93,16 @@ describe('reaction controller', () => {
     expect(t.app.session.reactions.bubble(0, 0)?.id).toBe('handshake');
     t.app.session.purist = true; t.c.update();
     expect(t.button.hidden).toBe(true);
+  });
+
+  it('reports each accepted send once and nothing for a cooldown-blocked one (#938)', () => {
+    const t = rig();
+    const send = (): void => { openReaction(t.intents[0]); t.intents[0].aim = { x: 0, y: -1 }; releaseReaction(t.intents[0]); t.c.update(); };
+    send();
+    expect(t.sent).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 2; i++) t.app.session.reactions.send(0, 'wave', 0);   // fill the window
+    t.at(500);
+    send();
+    expect(t.sent).toHaveBeenCalledTimes(1);
   });
 });

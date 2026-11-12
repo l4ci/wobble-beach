@@ -5,7 +5,7 @@ import { attachViewport } from '../viewport';
 import { attachZoomLock } from '../zoom-lock';
 import { sceneryFrom } from '../../fx/scenery-plan';
 import { effectiveInputs } from '../../profile/input-selection';
-import { inputSelection } from '../profile-service';
+import { inputSelection, secret } from '../profile-service';
 import { createInputActions, createResizeHandler, createTiltPermissionHandler, releasePointerLock } from '../screen-actions';
 import { attachInput } from '../../input';
 import { usesSource } from '../../input/devices';
@@ -64,6 +64,7 @@ export function buildInput(h: Handles): void {
       return { x: rect.left + view.ox + b.x * view.s, y: rect.top + view.oy + (b.y - 70) * view.s };
     },
     now: () => performance.now(),
+    onSent: () => secret('reactions'),
   });
   pickRef.pick = reactionUi.pick;
   h.frame = createFrameLoop(h, reactionUi);

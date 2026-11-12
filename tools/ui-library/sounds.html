@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wobble Beach sound library</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; max-width: 56rem; padding: 1rem; background: #fff; color: #111; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 1.6rem; }
+  .bar { position: sticky; top: 0; background: #fff; padding: .5rem 0; border-bottom: 1px solid #ccc; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: grid; grid-template-columns: auto 11rem 1fr; gap: .75rem; align-items: baseline; padding: .4rem 0; border-bottom: 1px solid #eee; }
+  code { font-size: .9rem; } button { font: inherit; min-height: 2.5rem; min-width: 4rem; }
+  .when { color: #444; } #last-played { margin-left: auto; color: #444; }
+</style></head>
+<body>
+<h1>Wobble Beach sound library</h1>
+<p>Plays the game's own audio code, through the game's own volume curve. It lists every sound the game can play; a unit test fails when this list and the audio modules differ.</p>
+<div class="bar">
+  <label for="volume">Effects volume</label>
+  <input id="volume" type="range" min="0" max="10" step="1">
+  <output id="volume-readout" for="volume"></output>
+  <label for="point-style">Point and set-end style</label><select id="point-style"></select>
+  <span id="last-played" role="status"></span>
+</div>
+<h2>Rally sequences</h2><ul id="sequences"></ul>
+<div id="groups"></div>
+<script type="module" src="./sounds.ts"></script>
+</body></html>
