@@ -36,7 +36,7 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
   vi.stubGlobal('document', document);
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('Option', class {});
-  const profile = { id: 'p1', name: 'Valid', color: 'Orange', ball: 0, country: 'DE' };
+  const profile = { id: 'p1', name: 'Valid', color: 'Orange', ball: 0, country: 'DE', inventory: [] as string[] };
   // Like the router: the shown card is visible, the other cards are hidden.
   const show = vi.fn((id: string) => { for (const card of ['m-profile', 'm-stats']) get(card).hidden = card !== id; });
   const refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
