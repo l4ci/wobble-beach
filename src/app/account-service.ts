@@ -51,6 +51,8 @@ interface AccountDeps {
 }
 export interface AccountService extends AccountActions {
   readonly view: AccountView;
+  /** Tells the server this signed-in page is in use. No effect without a session; a failure changes nothing (no status, no sign-out). */
+  heartbeat(): Promise<void>;
   /** Called by URL intake only; receiving a link never confirms it. */
   receiveToken(token: string, account?: string | null): void;
   discardToken(): void;
@@ -64,7 +66,7 @@ const ACCOUNT_ROUTE = { refresh: ROUTES.accountSession, login: ROUTES.accountLog
 
 function sessionOf(value: unknown): AccountSession {
   if (!ROUTES.accountSession.res(value)) throw new Error('bad reply');
-  return { accountId: value.accountId, isAdmin: value.isAdmin, email: typeof value.email === 'string' && value.email ? value.email : undefined, csrfToken: value.csrfToken };
+  return { accountId: value.accountId, isAdmin: value.isAdmin, email: typeof value.email === 'string' && value.email ? value.email : undefined, csrfToken: value.csrfToken, previousVisit: value.previousVisit };
 }
 
 /** Identity only: this service has no repository or device-token dependency. */
@@ -134,6 +136,15 @@ export function createAccountService(d: AccountDeps): AccountService {
     } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; }
     finally { busy = false; d.changed(); }
   }
+  async function heartbeat(): Promise<void> {
+    if (d.origin === null || !session) return;
+    const csrf = session.csrfToken;
+    try {
+      await requestDeadline(signal => d.fetch(`${d.origin}${ROUTES.accountHeartbeat.path}`, {
+        method: ROUTES.accountHeartbeat.method, credentials: 'same-origin', cache: 'no-store', signal, headers: { 'X-CSRF-Token': csrf },
+      }), d.timeoutMs ?? 15_000);
+    } catch { /* the next beat tries again; an expired session shows up at the next refresh */ }
+  }
   /** The code path of a sign-in: the browser that asked for the mail sends the 6 digits; the server checks them against its binding cookie. */
   async function submitCode(raw: string): Promise<void> {
     if (busy || d.origin === null) return;
@@ -170,7 +181,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     if (busy || deletionToken || (deletionStatus !== 'error' && deletionStatus !== 'unavailable' && deletionStatus !== 'rate-limited')) return;
     deletionStatus = 'idle'; d.changed();
   }
-  return { view, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || d.origin === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next, account) {
+  return { view, heartbeat, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || d.origin === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next, account) {
     if (!next || d.origin === null) return;
     pendingAccount = account || undefined; token = next; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; d.changed();
   }, refresh: () => active ?? launch('refresh'), requestLink: email => launch('login', email.trim()), confirm: () => launch('confirm'), submitCode, logout: () => launch('logout') };

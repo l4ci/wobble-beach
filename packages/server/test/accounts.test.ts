@@ -377,3 +377,33 @@ describe('a lost confirm response (#859)',()=>{
     expect((await f.confirm(token,undefined,bound,true)).statusCode).toBe(401);await f.app.close();
   });
 });
+describe('941 last online and previous visit',()=>{
+  const MIN=60_000;
+  it('sets last-online at sign-in, keeps previous-visit across reloads, and hands it only to its own account',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'20'});
+    const first=await f.login();expect(first.response.json().previousVisit).toBeUndefined();
+    const t0=await f.authStore.touch(first.accountId,1000);expect(t0).toMatchObject({lastOnline:1000,previousVisit:null});
+    // A reload inside the visit: no previous-visit.
+    f.advance(10*MIN);
+    expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).json().previousVisit).toBeUndefined();
+    // A load after a gap of 30 minutes or more: the old last-online becomes previous-visit.
+    f.advance(40*MIN);
+    const me=await f.app.inject({url:'/account',headers:{cookie:first.cookie}});
+    expect(me.json().previousVisit).toBe(new Date(1000+10*MIN).toISOString());
+    // The same visit again: unchanged.
+    f.advance(MIN);expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).json().previousVisit).toBe(new Date(1000+10*MIN).toISOString());
+    await f.app.close();
+  });
+  it('heartbeat needs a session and the csrf token, answers 204 and writes at most once per 5 minutes',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'20'});
+    expect((await f.app.inject({method:'POST',url:'/account/heartbeat',headers:{origin}})).statusCode).toBe(401);
+    const s=await f.login();
+    expect((await f.app.inject({method:'POST',url:'/account/heartbeat',headers:{cookie:s.cookie,origin}})).statusCode).toBe(403);
+    const beat=()=>f.app.inject({method:'POST',url:'/account/heartbeat',headers:{cookie:s.cookie,origin,'x-csrf-token':s.csrfToken}});
+    const last=async()=>(await f.authStore.touch(s.accountId,0))?.lastOnline;
+    const t1=await last();
+    f.advance(2*MIN);expect((await beat()).statusCode).toBe(204);expect(await last()).toBe(t1);
+    f.advance(4*MIN);expect((await beat()).statusCode).toBe(204);expect(await last()).toBe(t1!+6*MIN);
+    await f.app.close();
+  });
+});

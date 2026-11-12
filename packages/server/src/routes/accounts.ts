@@ -148,6 +148,11 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     catch { return reply.code(503).send({error:'account-unavailable'}); }
     return reply.header('Set-Cookie',loginCookie(requestSecret)).code(202).send({status:'sent'});
   });
+  /** Marks the account as in use and returns its `previousVisit` for the session reply; empty when there is none. A failing write never fails the request. */
+  const visit = async (accountId: string): Promise<{ previousVisit?: string }> => {
+    try { const a=await auth!.store.touch(accountId,now()); return a?.previousVisit!=null?{previousVisit:new Date(a.previousVisit).toISOString()}:{}; }
+    catch { return {}; }
+  };
   /** Completes a login for a grant whose token hash is known: the one place that mints a session, for the link and for the code. */
   const completeLogin = async (req: FastifyRequest, tokenHash: string, requestSecret: string): Promise<{ secret: string; body: object } | null> => {
     const prior=cookieSecret(req);
@@ -155,7 +160,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (prior) { limit([sessionIpKey(req)]); if (await auth!.store.session(hash(prior),now(),policy.idleMs,now)) limit([sessionKey(prior)]); }
     const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);
     const account=await auth!.store.redeem(tokenHash,{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now,retryMs:policy.confirmRetryMs,requestHash:hash(requestSecret)},prior?hash(prior):undefined);
-    return account?{secret,body:{...account,csrfToken}}:null;
+    return account?{secret,body:{...account,csrfToken,...await visit(account.accountId)}}:null;
   };
   app.post(ROUTES.accountConfirm.path, { config:{rateLimit:false} }, async (req,reply) => {
     reply.header('Cache-Control','no-store'); origin(req);
@@ -194,7 +199,12 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.get(ROUTES.accountSession.path, { config:{rateLimit:false} }, async(req,reply) => {
     reply.header('Cache-Control','no-store');
     const s=await guard.requireSession(req);
-    return {accountId:s.accountId,isAdmin:s.isAdmin,email:s.email,csrfToken:hash('csrf:'+cookieSecret(req)!)};
+    return {accountId:s.accountId,isAdmin:s.isAdmin,email:s.email,csrfToken:hash('csrf:'+cookieSecret(req)!),...await visit(s.accountId)};
+  });
+  app.post(ROUTES.accountHeartbeat.path, { config:{rateLimit:false} }, async(req,reply) => {
+    const s=await guard.requireSession(req);
+    await auth!.store.touch(s.accountId,now());
+    return reply.code(204).send();
   });
   app.post(ROUTES.accountLogout.path, { config:{rateLimit:false} }, async(req,reply) => {
     await guard.requireSession(req);

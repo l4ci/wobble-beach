@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { DAY_MS } from './admin-store';
-import type { AuthStore, CodeAttempt } from './auth-store';
+import { LAST_ONLINE_WRITE_MS, VISIT_GAP_MS, type AuthStore, type CodeAttempt } from './auth-store';
 import { DEFAULT_POOL_CONFIG } from './config';
 import { DELETION_JOURNAL_LOCK } from './deletion-store';
 import { assertAccountNotFenced } from './pg-account-transaction';
@@ -76,6 +76,18 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
     if(!s)await c.query('DELETE FROM account_sessions WHERE token_hash=$1 AND (idle_at<=$2 OR absolute_at<=$2)',[hash,at]);
     await c.query('COMMIT');return s?{accountId:a.id,isAdmin:a.is_admin,email:a.email,csrfHash:s.csrf_hash}:null;
    }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
+  },
+  async touch(id,at){
+   // One statement: the old values drive the new ones, and the row lock serialises parallel heartbeats, so the 5-minute limit holds.
+   const upd=await pool.query<{last_online_at:Date;previous_visit_at:Date|null}>(`UPDATE accounts SET
+    previous_visit_at=CASE WHEN last_online_at IS NOT NULL AND last_online_at<=$2::timestamptz-make_interval(secs=>$4) THEN last_online_at ELSE previous_visit_at END,
+    last_online_at=$2
+    WHERE id=$1 AND activated AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=accounts.id)
+    AND (last_online_at IS NULL OR last_online_at<=$2::timestamptz-make_interval(secs=>$3))
+    RETURNING last_online_at,previous_visit_at`,[id,new Date(at),LAST_ONLINE_WRITE_MS/1000,VISIT_GAP_MS/1000]);
+   const row=upd.rows[0]??(await pool.query<{last_online_at:Date;previous_visit_at:Date|null}>(`SELECT last_online_at,previous_visit_at FROM accounts a WHERE id=$1 AND activated AND last_online_at IS NOT NULL
+    AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=a.id)`,[id])).rows[0];
+   return row?{lastOnline:row.last_online_at.getTime(),previousVisit:row.previous_visit_at?.getTime()??null}:null;
   },
   async revoke(hash){await pool.query('DELETE FROM account_sessions WHERE token_hash=$1',[hash]);},
   async setRole(id,isAdmin){const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT id FROM accounts WHERE id=$1 FOR UPDATE',[id]);await assertAccountNotFenced(c,id);

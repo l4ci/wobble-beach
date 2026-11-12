@@ -16,6 +16,34 @@ export function authStoreContract(name:string,make:()=>Promise<AuthStore>):void 
    expect(await store.session('s2',190,100)).toMatchObject(account);expect(await store.session('s2',280,100)).toMatchObject(account);expect(await store.session('s2',350,100)).toBeNull();
    await store.issue({hash:'grant3',email:'p@example.com',accountId:account.accountId,expiresAt:500,requestHash:'r'},350);await store.redeem('grant3',s('s3',350));expect(await store.setRole(account.accountId,true)).toBe(true);expect(await store.session('s3',350,100)).toBeNull();expect((await store.accountByEmail('p@example.com'))?.isAdmin).toBe(true);
   });
+  describe('last online and previous visit',()=>{
+   const MIN=60_000,T=1_000_000_000_000;
+   const account=async(store:AuthStore)=>{await store.issue({hash:'g',email:'p@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);return (await store.redeem('g',s('s1')))!;};
+   it('starts empty for an unknown account and sets last-online on the first touch',async()=>{
+    const store=await make();const a=await account(store);
+    expect(await store.touch('00000000-0000-4000-8000-000000000000',T)).toBeNull();
+    expect(await store.touch(a.accountId,T)).toEqual({lastOnline:T,previousVisit:null});
+   });
+   it('writes at most once per 5 minutes',async()=>{
+    const store=await make();const a=await account(store);await store.touch(a.accountId,T);
+    expect(await store.touch(a.accountId,T+4*MIN)).toEqual({lastOnline:T,previousVisit:null});
+    expect(await store.touch(a.accountId,T+5*MIN)).toEqual({lastOnline:T+5*MIN,previousVisit:null});
+   });
+   it('moves the old last-online to previous-visit only after a gap of 30 minutes or more',async()=>{
+    const store=await make();const a=await account(store);await store.touch(a.accountId,T);
+    // A reload inside the visit (and a slow heartbeat chain) never changes previous-visit.
+    expect(await store.touch(a.accountId,T+29*MIN)).toEqual({lastOnline:T+29*MIN,previousVisit:null});
+    expect(await store.touch(a.accountId,T+58*MIN)).toEqual({lastOnline:T+58*MIN,previousVisit:null});
+    expect(await store.touch(a.accountId,T+88*MIN)).toEqual({lastOnline:T+88*MIN,previousVisit:T+58*MIN});
+    expect(await store.touch(a.accountId,T+90*MIN)).toEqual({lastOnline:T+88*MIN,previousVisit:T+58*MIN});
+    expect(await store.touch(a.accountId,T+95*MIN)).toEqual({lastOnline:T+95*MIN,previousVisit:T+58*MIN});
+   });
+   it('keeps the values per account',async()=>{
+    const store=await make();const a=await account(store);
+    await store.issue({hash:'g9',email:'q@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);const b=(await store.redeem('g9',s('s9')))!;
+    await store.touch(a.accountId,T);expect(await store.touch(b.accountId,T+MIN)).toEqual({lastOnline:T+MIN,previousVisit:null});
+   });
+  });
   describe('sign-in code attempts',()=>{
    const sr=(hash:string,requestHash:string,now=100):SessionInput=>({hash,now,csrfHash:'csrfhash',idleMs:100,absoluteMs:250,requestHash});
    const grant=(store:AuthStore,hash:string,requestHash:string,codeHash:string|null='ch')=>store.issue({hash,email:'p@example.com',accountId:null,expiresAt:200,requestHash,codeHash:codeHash??undefined},100);
