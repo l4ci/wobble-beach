@@ -75,7 +75,7 @@ export interface SettingsHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface SettingsPorts extends DevicePorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'returnFromSettings' | 'saveSettings' | 'setLanguage' | 'setPurist'>;
+  actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'returnFromSettings' | 'saveSettings' | 'secret' | 'setLanguage' | 'setPurist'>;
   profileActions: Pick<ProfileActions, 'setInputs'>;
   query: Pick<SessionQuery, 'inputSelection' | 'matchOverview' | 'profileAt' | 'tiltDenied' | 'tiltReady' | 'twoHumans'>;
   session: SessionView;
@@ -109,7 +109,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     renderBackLabel();
     if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
-    chips($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => a.setLanguage(l));
+    chips($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => { void a.setLanguage(l).then(changed => { if (changed) a.secret('polyglot'); }); });   // the onboarding choice calls setLanguage too, but never counts
     // During a paused two-human match, edit the active slots rather than the global profile.
     const participants = settingsFrom?.kind === 'pause' && ctx.query.twoHumans();
     $('s-input').style.display = '';

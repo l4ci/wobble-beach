@@ -5,7 +5,7 @@ import type { MatchStats } from '../sim/types';
 import { achTiers, unlocksBetween, type AchievementUnlock } from './achievements';
 import { applyAward, type Award, type GameAwardView } from './economy';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible, type StreakAward } from './reward-streak';
-import { addAfkReceipt, recordAfkSide, recordForfeitSide, recordOnlineWin, recordProfileSide, type MatchResult } from './stats';
+import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordOnlineWin, recordProfileSide, type MatchResult } from './stats';
 
 /**
  * One finished game for one profile, by how it ended. The kinds differ as follows (each difference is named in `settleGame`):
@@ -61,6 +61,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number }):
   if (o.kind === 'game') recordProfileSide(st, o.side, { ...o.result, hour: ctx.hour });
   else recordAfkSide(st, o.side, { winner, points: o.points, stats: o.stats, playSeconds: o.playSeconds });
   if (mode === 'online' && won) recordOnlineWin(st);
+  if (o.kind === 'game' && o.result.houseRules && won) bumpSecret(st, 'houserules');
 
   const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
   const boosted = streaming && won ? streakAward(o.base, next) : null, award = boosted?.award ?? o.base;

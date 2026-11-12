@@ -9,9 +9,10 @@ function mount() {
   vi.stubGlobal('document', { ...(document as object), activeElement: null, getElementById: d.get });
   const scrollTo = vi.fn();
   (d.get('m-news') as unknown as { closest: (sel: string) => unknown }).closest = sel => (sel === '.cardwrap' ? { scrollTo } : null);
-  const show = vi.fn(), saveSettings = vi.fn(), render = vi.fn(), newsRead: string[] = [];
-  const ctx: NewsPorts = { router: { show }, actions: { saveSettings }, screens: { mainMenu: { render } as never }, session: { newsRead } };
-  return { d, scrollTo, show, saveSettings, render, newsRead, screen: mountNews(d.root, ctx) };
+  const show = vi.fn(), saveSettings = vi.fn(), render = vi.fn(), secret = vi.fn(), newsRead: string[] = [];
+  const session = { newsRead, profile: { id: 'p1' }, stats: {} } as unknown as NewsPorts['session'];
+  const ctx: NewsPorts = { router: { show }, actions: { saveSettings, secret }, screens: { mainMenu: { render } as never }, session };
+  return { d, scrollTo, show, saveSettings, render, secret, newsRead, session, screen: mountNews(d.root, ctx) };
 }
 
 it('opens the newest entry, marks it read and refreshes the badge', () => {
@@ -42,4 +43,19 @@ it('opening and paging reset the card scroll to the top', () => {
   m.screen.open();
   expect(m.scrollTo).toHaveBeenCalledTimes(1); expect(m.scrollTo).toHaveBeenLastCalledWith(0, 0);
   if (older) { m.d.get('m-news-prev').fire('click'); expect(m.scrollTo).toHaveBeenCalledTimes(2); }
+});
+
+it('opening a post bumps the hidden newsreader counter once per profile (#940)', () => {
+  const m = mount();
+  m.screen.open();
+  expect(m.secret).toHaveBeenCalledWith('newsread');
+  const seen = mount(); (seen.session.stats as Record<string, unknown>).p1 = { secret: { newsread: 1 } };
+  seen.screen.open();
+  expect(seen.secret).not.toHaveBeenCalled();
+});
+it('an unknown id or a missing profile bumps nothing (#940)', () => {
+  const m = mount(); m.screen.open('no-such-entry');
+  expect(m.secret).not.toHaveBeenCalled();
+  const none = mount(); (none.session as { profile: unknown }).profile = null; none.screen.open();
+  expect(none.secret).not.toHaveBeenCalled();
 });

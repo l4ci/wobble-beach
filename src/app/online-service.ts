@@ -71,6 +71,8 @@ export interface OnlineDeps {
   replay?: SessionDeps['replay'];
   /** The match begins: close the menu, hide the screens. */
   openMatch(): void;
+  /** A rematch handshake succeeded and its match begins (not the first match of a link); the rematch achievement counts it. */
+  rematchStarted?(): void;
   /** Something the screens show changed behind their back. */
   changed(): void;
   /** A local bot match begins (mode, settings and a new game); the quick-match search goes on behind it. */
@@ -537,12 +539,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         countLinkJoin(host);
         host.start();
         begin(result, 0, l);
+        d.rematchStarted?.();
       }, e => { if (g === gen) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
     } else {
       const guest = guestHandshake({ channel: inbox?.channel ?? l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(), expectRules: o.rules });
       hs = guest;
       void guest.preview.catch(e => { if (g === gen) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
-      void guest.started.then(result => { if (g === gen) begin(result, 1, l); }, () => {});
+      void guest.started.then(result => { if (g === gen) { begin(result, 1, l); d.rematchStarted?.(); } }, () => {});
     }
     d.changed();
   }
