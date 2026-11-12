@@ -151,3 +151,22 @@ describe('language URL paths', () => {
     expect(languagePath('/dist/', 'en')).toBe('/dist/');
   });
 });
+
+describe('createSetLanguage result (#940)', () => {
+  it('resolves true for a real change, false for the language already shown', async () => {
+    setLang('en');
+    const change = createSetLanguage({ session: { lang: null }, saveSettings: async () => undefined });
+    expect(await change('en')).toBe(false);
+    expect(await change('de')).toBe(true);
+    expect(getLang()).toBe('de');
+  });
+  it('resolves false for a superseded choice', async () => {
+    setLang('en');
+    let first!: () => void;
+    const save = vi.fn().mockImplementationOnce(() => new Promise<void>(r => { first = r; })).mockResolvedValue(undefined);
+    const change = createSetLanguage({ session: { lang: null }, saveSettings: save });
+    const older = change('de'); const latest = change('en');
+    await latest; first();
+    expect(await older).toBe(false);
+  });
+});

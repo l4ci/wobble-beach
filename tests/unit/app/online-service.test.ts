@@ -817,15 +817,16 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
     const make = (seed: number) => {
       const attempts: Attempt[] = [];
       const app: AppState = createAppState({ rng: seededRng(seed) });
+      const rematches = { n: 0 };
       const svc: OnlineService = createOnlineService({
         app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), ballStyleCount: 14, openMatch() {}, changed() {},
-        download() {}, startBot: () => { app.session.mode = 'bot'; }, notify() {},
+        download() {}, startBot: () => { app.session.mode = 'bot'; }, notify() {}, rematchStarted: () => { rematches.n++; },
         net: {
           connectSignaling: () => fakeSignaling(),
           connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
         },
       });
-      return { app, svc, attempts, c: app.session.online.conn };
+      return { app, svc, attempts, rematches, c: app.session.online.conn };
     };
     const host = make(1), guest = make(11);
     if (bg.logoBall) {
@@ -860,7 +861,9 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
       peer.app.session.online.runner!.dispose();
       peer.app.session.online.phase = 'ended'; peer.app.session.online.endReason = 'over';
     }
+    expect([host.rematches.n, guest.rematches.n]).toEqual([0, 0]);   // the first match is no rematch (#940)
     host.svc.rematch(); guest.svc.rematch(); await run(6_000);
+    expect([host.rematches.n, guest.rematches.n]).toEqual([1, 1]);
     for (const peer of [host, guest]) {
       expect(peer.app.session.online.phase).toBe('playing');
       expect(peer.app.session.online.cosmetics.map(c => c.ball)).toEqual(['ball:earth', 'ball:swirl']);

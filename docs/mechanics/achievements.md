@@ -2,7 +2,7 @@
 
 # Erfolge
 
-32 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
+36 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
 
 | Erfolg | Versteckt | Stufe | Schwelle | Titel |
 | --- | --- | --- | --- | --- |
@@ -78,6 +78,9 @@
 |  |  | 3 | 30 | Begehbarer Kleiderschrank |
 |  |  | 4 | 295 | Garderoben-Sammler |
 | 🤝 Freunde, die über deinen Link beigetreten sind | nein | 1 | 5 | Gastgeber |
+| 🔁 Online-Revanche gespielt | nein | 1 | 1 | Noch eine Runde! |
+| 📜 Mit eigenen Regeln gewonnen | nein | 1 | 1 | Regelbieger |
+| 📰 Einen Neuigkeiten-Beitrag geöffnet | nein | 1 | 1 | Strandbote-Leser |
 | 🕶 Zehnmal in die Sonne geklickt | ja | 1 | 10 | Sonnenbrand |
 | 🏐 Zwölfmal auf den Logo-Ball geklickt | ja | 1 | 1 | Ballkind |
 | 🐢 Die Schildkröte angetippt | ja | 1 | 1 | Langsam, aber stetig |
@@ -87,6 +90,7 @@
 | 🦉 Zwischen 0 und 5 Uhr gespielt | ja | 1 | 1 | Nachteule |
 | 🫠 Ein Spiel zu null verloren | ja | 1 | 1 | Charakterbildung |
 | 🎬 Die Credits gelesen | ja | 1 | 1 | Abspann-Gucker |
+| 🗣 Die Sprache gewechselt | ja | 1 | 1 | Sandsprachwunder |
 | ⏱ Spielzeit | nein | 1 | 1 h 0 min | Eine Stunde Sand |
 |  |  | 2 | 5 h 0 min | Strandurlaub |
 |  |  | 3 | 24 h 0 min | Ein ganzer Tag |

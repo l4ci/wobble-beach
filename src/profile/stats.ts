@@ -13,6 +13,8 @@ export interface MatchResult {
   mode: GameMode;
   turbo: boolean;
   setsMode: number;
+  /** Played with custom rules that differ from the defaults (house-rules achievement). */
+  houseRules?: boolean;
   /** Local hour 0-23 at match end (owl secret). */
   hour: number;
 }
