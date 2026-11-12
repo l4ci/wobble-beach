@@ -24,7 +24,9 @@ const server = createServer(async (req, res) => {
     let file = join(ROOT, rel);
     if (file !== ROOT && !file.startsWith(ROOT + sep)) throw Object.assign(new Error('forbidden'), { code: 'EACCES' });
     if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
-    const body = await readFile(file);
+    let body = await readFile(file);
+    // Test runs must make no sound (#987): the first script of every page silences the audio output.
+    if (extname(file) === '.html') body = Buffer.from(String(body).replace(/<head[^>]*>/i, (m) => `${m}<script src="/tests/support/mute-audio.js"></script>`));
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(body);
   } catch (err) {

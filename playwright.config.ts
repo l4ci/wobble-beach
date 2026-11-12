@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 import { playwrightPorts } from './tests/support/playwright-ports';
 
 const { port: PORT, workers } = playwrightPorts('visual');
+// Chromium plays no sound in test runs (#987). WebKit is silenced by tests/support/mute-audio.js, served with every page.
+const launchOptions = { args: ['--mute-audio'] };
 
 export default defineConfig({
   testDir: 'tests/visual',
@@ -21,12 +23,12 @@ export default defineConfig({
     {
       name: 'desktop',
       grep: /@desktop/,
-      use: { viewport: { width: 1280, height: 800 }, hasTouch: false },
+      use: { viewport: { width: 1280, height: 800 }, hasTouch: false, launchOptions },
     },
     {
       name: 'mobile',
       grep: /@mobile/,
-      use: { ...devices['Pixel 5'], deviceScaleFactor: 1 },
+      use: { ...devices['Pixel 5'], deviceScaleFactor: 1, launchOptions },
     },
     {
       name: 'webkit',
