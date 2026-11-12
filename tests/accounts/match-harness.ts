@@ -16,5 +16,7 @@ export const accountMatchTest = {
   },
   async menu() { S.match.phase = 'menu'; await accountCloud?.refresh(); },
   refresh() { return accountCloud?.refresh(); },
+  /** A conflict is open in the account sync, whether or not the popup may show it yet. */
+  conflictOpen() { return !!accountCloud?.view.conflict; },
 };
 Object.assign(window, { accountMatchTest });

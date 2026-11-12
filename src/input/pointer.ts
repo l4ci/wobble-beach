@@ -7,7 +7,7 @@ import type { Sticks } from './stick';
 import { cancelReaction, mkSide, openReaction, releaseReaction, sourceInputs, type InputCore } from './types';
 
 /** Overlays and menus the page handles itself: no gameplay pointer input, no touch-default suppression. */
-const UI_AREAS = '#navigation-leave, #app-controls, #menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud, #react-btn, .reaction-wheel';
+const UI_AREAS = '#navigation-leave, #save-conflict, #app-controls, #menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud, #react-btn, .reaction-wheel';
 
 export const look = { x: 400, y: 200 };
 /** Fallback tap-to-jump: a left press shorter than this and moving less than this counts as a tap. */

@@ -147,7 +147,7 @@ const openAccountTab = async (page: Page) => {
   await tick(page, 1);
 };
 /** Konto tab states behind a signed-in session; each answers the account API the way the state needs. */
-type KontoApi = 'choose' | 'ready' | 'error' | 'device' | 'delete-unavailable' | 'delete-sent';
+type KontoApi = 'conflict' | 'ready' | 'error' | 'device' | 'delete-unavailable' | 'delete-sent';
 const KONTO_SESSION = { accountId: 'acc1', isAdmin: false, email: 'hello@volkerotto.net', csrfToken: 'csrf' };
 const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
   await context.route('**/api/**', (route) => {
@@ -155,6 +155,8 @@ const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
     if (path === '/api/account') return route.fulfill({ json: KONTO_SESSION });
     if (path === '/api/v3/account/saves' && request.method() === 'GET') {
       if (state === 'error') return route.fulfill({ status: 503, json: {} });
+      // The account moved on to revision 4 while this device kept playing from revision 3.
+      if (state === 'conflict') return route.fulfill({ json: { device: { collection: kontoDocs('Volker', 14, 5, 120), revision: 1, linked: true }, account: { collection: kontoDocs('Volker', 85, 41, 900), revision: 4 } } });
       return route.fulfill({ json: { device: { collection: kontoDocs('Volker', 14, 5, 120), revision: 1, linked: true }, account: { collection: kontoDocs('Volker', 80, 41, 900), revision: 3 } } });
     }
     if (path === '/api/account/delete-link' && state === 'delete-unavailable') return route.fulfill({ status: 503, json: {} });
@@ -181,7 +183,24 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
     await tick(page, 1);
   } },
   { name: 'ready', preset: 'playerAccount', api: 'ready', run: openKonto(/Spielstand synchronisiert/) },
-  { name: 'choose', preset: 'playerSynced', api: 'choose', run: openKonto(/Welcher Spielstand soll gelten/) },
+  // The two saves differ: the popup opens on its own in the menu; Decide later puts it away and the status line keeps the choice.
+  { name: 'conflict', preset: 'playerConflict', api: 'conflict', run: async (page) => {
+    await click(page, '#save-conflict [data-act="later"]');
+    await expect(page.locator('#save-conflict')).toBeHidden();
+    await openKonto(/Synchronisierungskonflikt/)(page);
+  } },
+  // The popup itself, on its selection step and on the confirm step.
+  { name: 'save-conflict', preset: 'playerConflict', api: 'conflict', run: async (page) => {
+    await expect(page.locator('#save-conflict[open]')).toBeVisible();
+    await page.addStyleTag({ content: '#toast{visibility:hidden}' });
+    await tick(page, 1);
+  } },
+  { name: 'save-conflict-confirm', preset: 'playerConflict', api: 'conflict', run: async (page) => {
+    await click(page, '#save-conflict [data-keep="other"]');
+    await expect(page.locator('#save-conflict [data-act="confirm"]')).toBeVisible();
+    await page.addStyleTag({ content: '#toast{visibility:hidden}' });
+    await tick(page, 1);
+  } },
   { name: 'device', preset: 'player', api: 'device', run: openKonto(/noch nicht mit dem Konto verbunden/) },
   // The session ended earlier: every account call answers 401 and the line asks for a new login.
   { name: 'signed-out', preset: 'playerSignedOut', run: openKonto(/Abgemeldet · Gaststand aktiv/) },

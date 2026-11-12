@@ -7,7 +7,6 @@ export interface AdminStats {
     databaseBytes: number | null;
     documents: number; tombstones: number; documentBytes: number;
     accountDocuments: number; accountDocumentBytes: number;
-    snapshots: number; snapshotBytes: number;
   };
   rooms?: {
     current: number;

@@ -11,30 +11,27 @@ const NOTE = 'View fixture: the real profile screen shows its Konto tab for a co
 const kontoSources = [src('account.ts', 'mountAccountTab / kontoModel / accountDeleteModel', '#pf-account'), src('profile.ts', 'mountProfile / setProfileTab', '#pf-tab-account'), { file: 'src/ui/contracts/account.ts', symbol: 'AccountView / AccountSaveView' }];
 const kontoObligations = ['Signed-in transitions after a real magic link, cloud migration and conflict resolution happen in the service; only their views are catalogued.'];
 
-interface KontoOptions extends ServiceOptions { /** Open the backup list after mounting, as a click on its status link does. */ backups?: boolean }
-
 /** The Konto tab lives inside the production profile card, so markup and CSS are the shipped ones. */
-async function mountKonto(fixture: FixtureContext, options: KontoOptions): Promise<void> {
+async function mountKonto(fixture: FixtureContext, options: ServiceOptions): Promise<void> {
   const [{ mountProfile }, svc] = await Promise.all([import('../../../src/ui/screens/profile'), serviceModel(fixture, { profile: true, ...options })]);
   const profile = mountProfile(cardRoot(), svc.ctx);
   svc.ctx.router.register(profile.def, profile.el);
   profile.show('step1', 'account');
   setCurrent({ ...svc, render: () => profile.render() });
-  if (options.backups) click('#pf-account [data-link="backups"]');
 }
 const setView = (patch: Partial<Writable<AccountView>>) => (): void => { Object.assign(cur().accountView, patch); cur().render(); };
 const setSaves = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().saves ?? {}, patch); cur().render(); };
-const account = (id: string, title: string, description: string, options: KontoOptions, states: string[], expectations: StateExpectation[]): LibraryCase => ({
+const account = (id: string, title: string, description: string, options: ServiceOptions, states: string[], expectations: StateExpectation[]): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: kontoSources, owners: ['m-profile'], states, expectations, obligations: kontoObligations,
   capabilities: 'Real profile + Konto tab factories; email validity is the native input behavior; no network.', mount: fixture => mountKonto(fixture, options),
 });
 
 const VIEW_STATUSES = ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'] as const;
 const DELETE_STATUSES = ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'] as const;
-const SAVE_STATUSES = ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'] as const;
+const SAVE_STATUSES = ['disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'] as const;
 /** The status line the Konto model derives from AccountSaveView.status for a signed-in player (account.ts saveStatus). */
 const SAVE_TEXT: Record<(typeof SAVE_STATUSES)[number], TextKey> = {
-  disabled: 'account.status.disabled', 'signed-out': 'account.status.synced', choose: 'account.status.choose', conflict: 'account.status.choose', ready: 'account.status.synced',
+  disabled: 'account.status.disabled', 'signed-out': 'account.status.synced', conflict: 'account.status.conflict', ready: 'account.status.synced',
   pending: 'account.status.synced', paused: 'account.status.paused', 'device-bound': 'account.status.device-bound', 'rate-limited': 'account.status.saveRateLimited',
   error: 'account.status.saveError', 'local-error': 'account.status.local-error',
 };
@@ -42,6 +39,36 @@ const EMAIL = 'ada@example.test';
 const PLAYER = { accountId: 'acct-7', isAdmin: false, email: EMAIL, csrfToken: 'fixture' };
 const DELETE_TEXT: Record<(typeof DELETE_STATUSES)[number], TextKey> = {
   idle: 'account.delete.text', sent: 'account.delete.sentText', error: 'account.delete.error', unavailable: 'account.delete.unavailable', 'rate-limited': 'account.delete.rate-limited', deleted: 'account.delete.deleted',
+};
+
+const conflictPair = {
+  local: { source: 'local' as const, collection: collection('Ada', 12) },
+  other: { source: 'account' as const, collection: collection('Cy', 7) },
+};
+/** The conflict popup: one modal in two steps, each in its own frame on white. */
+let popupRender: () => void = () => {};
+const saveConflictCase: LibraryCase = {
+  id: 'save-conflict', presentation: 'atom', title: 'Save conflict · choose the save to keep', group: 'Feedback',
+  description: 'The modal shown when the save on this device and the account save differ: two save cards with their summaries and a Keep action each, then a confirm step that names the save that is deleted for good. Nothing is merged. Decide later closes it without a choice.',
+  sources: [{ file: 'src/ui/components/save-conflict.ts', symbol: 'mountSaveConflict', selector: '#save-conflict' }, { file: 'src/ui/components/collection-summary.ts', symbol: 'collectionSummary', selector: '#save-conflict .sc-sum' }, { file: 'src/ui/contracts/account.ts', symbol: 'AccountSaveConflict' }],
+  owners: ['save-conflict'], states: ['selection', 'confirm', 'tab'],
+  obligations: ['When the popup opens (menu only, once per conflict) is decided by the app host, and the deletion itself by the cloud service; the fixture only emits saves.resolve.'],
+  capabilities: 'Real dialog and production styles; resolve and the Decide later hand-off are emitted as events, the view never changes.',
+  expectations: [
+    { state: 'selection', selector: '#save-conflict[open] [data-save="local"] [data-keep="local"]', role: 'button', text: key('account.save.keep') },
+    { state: 'selection', selector: '#save-conflict[open] [data-save="other"] [data-keep="other"]', text: key('account.save.keep') },
+    { state: 'selection', selector: '#save-conflict [data-act="later"]', text: key('account.save.later') },
+    { state: 'confirm', selector: '#save-conflict[open] [data-act="confirm"]', role: 'button', text: key('account.save.confirmGo'), act: () => click('[data-keep="other"]') },
+    { state: 'confirm', selector: '#save-conflict [data-act="back"]', text: key('account.save.back') },
+    { state: 'tab', selector: '#save-conflict [data-save="other"] .sc-place', text: key('account.save.source.tab'), act: () => { const svc = cur(); (svc.saves as { conflict: unknown }).conflict = { local: conflictPair.local, other: { source: 'tab', collection: collection('Di', 2) } }; popupRender(); } },
+  ],
+  async mount(fixture) {
+    const [{ mountSaveConflict }, svc] = await Promise.all([import('../../../src/ui/components/save-conflict'), serviceModel(fixture, { account: 'signed-in', saves: { status: 'conflict', conflict: conflictPair } })]);
+    const popup = mountSaveConflict(document.body, svc.ctx, { onLater: () => svc.emit('saves.later') });
+    popupRender = () => popup.render();
+    setCurrent({ ...svc, render: () => popup.render() });
+    popup.open();
+  },
 };
 
 const accountCases: LibraryCase[] = [
@@ -98,35 +125,15 @@ const accountCases: LibraryCase[] = [
     [...DELETE_STATUSES], DELETE_STATUSES.map((status): StateExpectation => ({
       state: status, selector: '#account-del-text', text: key(DELETE_TEXT[status]), act: setView({ deletionStatus: status }),
     }))),
-  account('account-save-status', 'Konto · cloud save status', 'Every AccountSaveView status line; device-bound, disabled and the failure states expose their one action, ready offers the backups link.', { account: 'signed-in' },
+  account('account-save-status', 'Konto · cloud save status', 'Every AccountSaveView status line; device-bound, disabled and the failure states expose their one action, a conflict offers the choose action.', { account: 'signed-in' },
     [...SAVE_STATUSES], SAVE_STATUSES.flatMap((status): StateExpectation[] => [
       { state: status, selector: '#account-status', text: key(SAVE_TEXT[status]), act: setSaves({ status }) },
       ...(status === 'device-bound' ? [{ state: status, selector: '#account-status [data-action="connect"]', text: key('account.action.connect') }] : []),
       ...(status === 'disabled' ? [{ state: status, selector: '#account-status [data-action="reactivate"]', text: key('account.action.reactivate') }] : []),
       ...(status === 'paused' ? [{ state: status, selector: '#account-status [data-action="refresh"]', text: key('account.action.refresh') }] : []),
-      ...(status === 'ready' ? [{ state: status, selector: '#account-status button.link[data-link="backups"]', text: key('account.link.backups') }] : []),
+      ...(status === 'conflict' ? [{ state: status, selector: '#account-status [data-action="resolve"]', text: key('account.action.resolve') }] : []),
     ])),
-  account('account-guest-held', 'Konto · original guest save held back', 'A signed-in player whose guest save is held can play it again explicitly.',
-    { account: 'signed-in', saves: { status: 'ready', guestHeld: true } }, ['guest-held'], [
-      { state: 'guest-held', selector: '#account-guest-link:not([hidden]) button[data-link="guest"]', text: key('account.link.guest') },
-    ]),
-  account('account-save-choose', 'Konto · cloud save conflict', 'Local, device and account candidates plus another tab\'s local save, each with its summary and choose action.',
-    { account: 'signed-in', saves: { status: 'conflict', candidates: [
-      { source: 'local', collection: collection('Ada', 12) }, { source: 'device', collection: collection('Bo', 30) },
-      { source: 'account', collection: collection('Cy', 7) }, { source: 'local', localId: 'tab-2', collection: collection('Di', 2) },
-    ] } }, ['local', 'device', 'account', 'other-tab'], [
-      { state: 'local', selector: '#account-use-local[data-source="local"]' }, { state: 'device', selector: '#account-use-device' },
-      { state: 'account', selector: '#account-use-account' }, { state: 'other-tab', selector: '[data-local-id="tab-2"]' },
-    ]),
-  account('account-save-snapshots', 'Konto · backups sub-view', 'The status link opens the backup list (server snapshots with localized generated titles and a restore action); Back returns to the main view.',
-    { account: 'signed-in', backups: true, saves: { status: 'ready', snapshots: [
-      { id: 's1', name: 'local before revision 3', revision: 3, collection: collection('Ada', 12) },
-      { id: 's2', name: 'Weekend', revision: 2, collection: collection('Ada', 5) },
-    ] } }, ['snapshots-listed', 'generated-title', 'back-to-main'], [
-      { state: 'snapshots-listed', selector: '[data-snapshot-id="s2"] [data-restore-id]' },
-      { state: 'generated-title', selector: '[data-snapshot-id="s1"] b', text: () => t('account.save.beforeRevision', { source: t('account.save.source.local'), revision: 3 }) },
-      { state: 'back-to-main', selector: '#account-backups[hidden]', act: () => click('#account-backups-back') },
-    ]),
+  saveConflictCase,
 ];
 
 // ---------------------------------------------------------------- Admin

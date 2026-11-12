@@ -1,6 +1,4 @@
-import type { AccountSaveCandidates } from '@wobble/shared/protocol';
-import type { LocalCapture } from '../storage/account-repository';
-import type { AccountSaveCandidate, AccountSaveView } from '../ui/contracts/account';
+import type { AccountSaveView } from '../ui/contracts/account';
 
 /**
  * The timing rules of the account cloud as pure transitions. Nothing here reads a clock or starts a timer:
@@ -72,7 +70,8 @@ export function refreshFailureStatus(f: { kind: 'local' } | { kind: 'api'; statu
   if (f.kind === 'other') return 'error';
   switch (f.status) {
     case 410: return 'disabled';
-    case 409: return 'conflict';
+    // A conflict status always carries its two saves; a bare 409 that a re-read did not settle is a failed sync.
+    case 409: return 'error';
     case 401: return 'signed-out';
     case 403: return 'device-bound';
     case 429: return 'rate-limited';
@@ -80,12 +79,3 @@ export function refreshFailureStatus(f: { kind: 'local' } | { kind: 'api'; statu
   }
 }
 
-/** The choices shown to the user: this device's data, the device's cloud copy, the account copy, then older local conflicts. */
-export function candidatesFor(remote: AccountSaveCandidates, local: LocalCapture, conflicts: readonly { id: string; collection: AccountSaveCandidate['collection'] }[]): AccountSaveCandidate[] {
-  return [
-    { source: 'local', collection: local.collection },
-    { source: 'device', collection: remote.device.collection },
-    ...(remote.account ? [{ source: 'account' as const, collection: remote.account.collection }] : []),
-    ...conflicts.map(c => ({ source: 'local' as const, localId: c.id, collection: c.collection })),
-  ];
-}

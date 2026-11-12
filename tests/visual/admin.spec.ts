@@ -6,7 +6,7 @@ const stats: AdminStats = {
   asOf: '2026-11-03T00:00:00.000Z',
   accounts: { total: 12345, new7Days: 2, new30Days: 20, unknownCreatedAt: 1 },
   devices: { guests: 54321, new7Days: 3, new30Days: 30 },
-  storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0, snapshots: 0, snapshotBytes: 0 },
+  storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0 },
   rooms: { current: 3, scope: 'instance', since: '2026-11-02T12:00:00.000Z', coverage: 'incomplete', days: Array.from({ length: 30 }, (_, index) => ({ day: new Date(Date.UTC(2026, 9, 5 + index)).toISOString().slice(0, 10), code: index < 28 ? null : index, quick: index < 28 ? null : 0, coverage: index < 28 ? 'uninstrumented' : 'incomplete' })) },
 };
 async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null = true) {

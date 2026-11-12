@@ -36,6 +36,7 @@ import type { ReplayDoc } from '../../storage/replay-codec';
 import { t } from '../../i18n';
 import { $, replay } from '../../ui/dom';
 import { toast } from '../../ui/components/toast';
+import { mountSaveConflict } from '../../ui/components/save-conflict';
 import { menuEl } from '../../ui/device';
 import { attachCardDialog } from '../card-dialog';
 import { app, S, canvas, devs, twoHumans, onAccountCloudChange, accountCloud, replayService } from '../host';
@@ -64,6 +65,7 @@ export function mountProfileScreens(h: Handles): void {
   const { uiCtx } = h;
   h.onboarding = mountOnboarding(cardwrap, uiCtx);
   h.profileScreen = mountProfile(cardwrap, uiCtx, () => h.closePlayer());
+  h.saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.saveConflictGate.later(conflict) });
   h.statsScreen = mountStats(cardwrap, uiCtx, from => {
     if (from === 'profile') h.profileScreen.reopen('settings');
     else if (from === 'pause') { h.router.show('m-pause'); h.pauseMenu.render(); h.menu.syncButton(); replay($('m-pause'), true); $('p-stats').focus(); }
@@ -82,6 +84,7 @@ export function mountProfileScreens(h: Handles): void {
   h.adminScreen = mountAdmin(cardwrap, uiCtx, () => { h.mainMenu.render(); h.router.show('m-step1'); });
   onAccountCloudChange(() => {
     h.profileScreen.renderAccount();
+    h.saveConflictGate.check();
     if (accountCloud?.view.status === 'signed-out' && h.identity.view.session) void h.identity.refresh();
   });
   h.shop = mountShop(cardwrap, uiCtx);

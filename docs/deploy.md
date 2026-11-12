@@ -71,7 +71,9 @@ docker compose -f deploy/docker-compose.yml up -d --no-deps api
 
 Als eigener Schritt ist die Migration damit umgesetzt. Beim Start führt `api` `migrate()` weiter aus; nach dem Skript findet es nichts mehr zu tun. Wer das Skript überspringt und eine Migration schlägt fehl, sieht im Log `migration <datei>: failed, rolled back: …. The API does not start until this is fixed.`. Die Restart-Policy `unless-stopped` startet den Container dann weiter neu. Das ist bewusst nicht geändert: `on-failure` würde `api` nach einem Host-Neustart nicht zurückbringen.
 
-Rollback: Ein altes Image läuft mit dem neuen Schema, solange die Release-Regel eingehalten wurde. Ein Datenrollback per Dump verliert alle Schreibvorgänge seit dem Dump. Vor einem Restore gelten die Schritte aus `docs/account-operations.md` (Anwendung stoppen, aktuelles Journal erhalten, nur die Datenbank zurückspielen).
+Migration 015 (`015_drop_account_snapshots.sql`, #936) ist destruktiv und nur vorwärts: Sie löscht die Tabelle `account_snapshots` mit allen Zeilen. Ein älteres API-Image erwartet diese Tabelle und läuft danach nicht mehr; ein Rollback auf ein altes Image ist nach dem Lauf nicht möglich. Per Entscheidung des Maintainers ist vor diesem Deployment kein zusätzlicher Dump nötig; `deploy/migrate.sh` schreibt seinen Dump trotzdem wie gewohnt. Die Variablen `ACCOUNT_MAX_SNAPSHOTS` und `ACCOUNT_MAX_SNAPSHOT_BYTES` entfallen aus `deploy/docker-compose.yml`.
+
+Rollback: Ein altes Image läuft mit dem neuen Schema, solange die Release-Regel eingehalten wurde (Ausnahme: Migration 015, siehe oben). Ein Datenrollback per Dump verliert alle Schreibvorgänge seit dem Dump. Vor einem Restore gelten die Schritte aus `docs/account-operations.md` (Anwendung stoppen, aktuelles Journal erhalten, nur die Datenbank zurückspielen).
 
 ## Content-Security-Policy (report-only)
 

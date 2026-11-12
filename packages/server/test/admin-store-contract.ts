@@ -25,7 +25,7 @@ export async function verifyStorage(store:DocStore,auth:AuthStore,setTime:(n:num
  await store.accounts.select(proof,linked,{local:collection,accountRevision:0,deviceRevision:1,choice:'local'},limits);
  const stats=await store.admin.stats(NOW);
  expect(stats.devices).toEqual({guests:4,new7Days:2,new30Days:3});
- expect(stats.storage).toMatchObject({documents:2,tombstones:1,documentBytes:60,accountDocuments:1,accountDocumentBytes:60,snapshots:1,snapshotBytes:60});
+ expect(stats.storage).toMatchObject({documents:1,tombstones:1,documentBytes:34,accountDocuments:1,accountDocumentBytes:60});
  // Account collections also retain deletion markers; they must not inflate active documents.
  await store.accounts.write(proof,linked,[live,dead],1,limits);
  expect((await store.admin.stats(NOW)).storage.accountDocuments).toBe(1);

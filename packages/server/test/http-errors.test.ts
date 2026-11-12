@@ -7,7 +7,7 @@ import { memoryStore } from '../src/memory-store';
 import { CloudDeletedError, CloudUnavailableError, QuotaError } from '../src/store';
 
 type Code = AccountSaveError['code'];
-const codes: Code[] = ['conflict', 'account-linked', 'device-unlinked', 'unauthorized', 'not-found', 'invalid-choice'];
+const codes: Code[] = ['conflict', 'account-linked', 'device-unlinked', 'unauthorized', 'invalid-choice'];
 
 describe('errorReply', () => {
   it('maps the family-independent domain errors', () => {
@@ -44,10 +44,10 @@ describe('errorReply', () => {
     log.mockRestore();
   });
   const expected: Record<Surface, Record<Code, [number, string]>> = {
-    device: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [409, 'unauthorized'], 'not-found': [409, 'not-found'], 'invalid-choice': [409, 'invalid-choice'] },
-    saves: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [401, 'unauthorized'], 'not-found': [404, 'not-found'], 'invalid-choice': [400, 'invalid-choice'] },
-    replays: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [401, 'unauthorized'], 'not-found': [404, 'not-found'], 'invalid-choice': [400, 'invalid-choice'] },
-    deletion: { conflict: [400, 'invalid-delete-link'], 'account-linked': [400, 'invalid-delete-link'], 'device-unlinked': [400, 'invalid-delete-link'], unauthorized: [401, 'unauthorized'], 'not-found': [400, 'invalid-delete-link'], 'invalid-choice': [400, 'invalid-delete-link'] },
+    device: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [409, 'unauthorized'], 'invalid-choice': [409, 'invalid-choice'] },
+    saves: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [401, 'unauthorized'], 'invalid-choice': [400, 'invalid-choice'] },
+    replays: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [401, 'unauthorized'], 'invalid-choice': [400, 'invalid-choice'] },
+    deletion: { conflict: [400, 'invalid-delete-link'], 'account-linked': [400, 'invalid-delete-link'], 'device-unlinked': [400, 'invalid-delete-link'], unauthorized: [401, 'unauthorized'], 'invalid-choice': [400, 'invalid-delete-link'] },
   };
   for (const surface of Object.keys(expected) as Surface[]) {
     it(`reads every AccountSaveError code on the ${surface} surface`, () => {

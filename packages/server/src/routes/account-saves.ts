@@ -24,21 +24,12 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
  });});
  app.post(ROUTES.accountSavesSelect.path,options,async(req,reply)=>run(req,async(proof,device)=>{
   const body=req.body as Partial<AccountSelection>|null;const local=collection(body?.local);
-  if(!local||!revision(body?.accountRevision)||!revision(body?.deviceRevision)||!['local','device','account'].includes(body?.choice??''))return reply.code(400).send({error:'collection'});
-  if(body.localBackups!==undefined&&(!Array.isArray(body.localBackups)||body.localBackups.length>limits.maxSnapshots))return reply.code(400).send({error:'collection'});
-  const backups=(body.localBackups??[]).map(collection);
-  if(backups.some(docs=>docs===null))return reply.code(400).send({error:'collection'});
-  return deps.store.accounts.select(proof,device,{local,localBackups:backups as AccountCollection[],accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice!},limits);
+  if(!local||!revision(body?.accountRevision)||!revision(body?.deviceRevision)||(body?.choice!=='local'&&body?.choice!=='account'))return reply.code(400).send({error:'collection'});
+  return deps.store.accounts.select(proof,device,{local,accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice},limits);
  }));
  app.put(ROUTES.accountSavesWrite.path,options,async(req,reply)=>run(req,async(proof,device)=>{
   const body=req.body as {collection?:unknown;revision?:unknown}|null;const docs=collection(body?.collection);
   if(!docs||!revision(body?.revision))return reply.code(400).send({error:'collection'});
   return deps.store.accounts.write(proof,device,docs,body.revision,limits);
- }));
- app.get(ROUTES.accountSavesSnapshots.path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,async(proof,device)=>({snapshots:await deps.store.accounts.snapshots(proof,device)}));});
- app.post(ROUTES.accountSavesRestore.path,options,async(req,reply)=>run(req,async(proof,device)=>{
-  const body=req.body as {snapshotId?:unknown;revision?:unknown;local?:unknown}|null;const local=collection(body?.local);
-  if(!local||!revision(body?.revision)||typeof body?.snapshotId!=='string'||body.snapshotId.length>128)return reply.code(400).send({error:'collection'});
-  return deps.store.accounts.restore(proof,device,body.snapshotId,body.revision,local,limits);
  }));
 }

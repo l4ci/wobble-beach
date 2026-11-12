@@ -33,7 +33,7 @@ export const demoStatsAdmin = (): AdminStats => ({
   asOf: '2026-11-07T10:00:00.000Z',
   accounts: { total: 1234, new7Days: 21, new30Days: 88, unknownCreatedAt: 0 },
   devices: { guests: 4096, new7Days: 150, new30Days: 612 },
-  storage: { databaseBytes: null, documents: 9876, tombstones: 12, documentBytes: 5_000_000, accountDocuments: 321, accountDocumentBytes: 750_000, snapshots: 40, snapshotBytes: 120_000 },
+  storage: { databaseBytes: null, documents: 9876, tombstones: 12, documentBytes: 5_000_000, accountDocuments: 321, accountDocumentBytes: 750_000 },
   rooms: { current: 3, scope: 'instance', since: '2026-11-01T00:00:00.000Z', coverage: 'incomplete', days: [
     { day: '2026-11-06', code: 12, quick: 30, coverage: 'complete' }, { day: '2026-11-05', code: null, quick: null, coverage: 'unavailable' },
   ] },
@@ -72,7 +72,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     pendingConfirmation: false, busy: false, status: signedIn ? 'idle' : 'signed-out', ...options.accountView,
   };
   const saves: Writable<AccountSaveView> | null = options.saves === null ? null : {
-    scope: signedIn ? 'acct-7' : null, epoch: 1, busy: false, guestHeld: false, status: signedIn ? 'ready' : 'signed-out', candidates: [], snapshots: [], ...(options.saves as object),
+    scope: signedIn ? 'acct-7' : null, epoch: 1, busy: false, status: signedIn ? 'ready' : 'signed-out', conflict: null, ...(options.saves as object),
   };
   const note = (name: string) => async (...args: unknown[]): Promise<void> => { emit(name, args.length > 1 ? args : args[0]); };
   ctx.account = {
@@ -83,10 +83,10 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
       requestDeletion: note('account.requestDeletion'), confirmDeletion: note('account.confirmDeletion'),
     },
     saves: saves ? { get view() { return saves; }, actions: {
-      refresh: note('saves.refresh'), select: note('saves.select'), restore: note('saves.restore'), loadSnapshots: note('saves.loadSnapshots'),
-      newDevice: note('saves.newDevice'), playAsGuest: note('saves.playAsGuest'), reactivate: note('saves.reactivate'),
+      refresh: note('saves.refresh'), resolve: note('saves.resolve'), newDevice: note('saves.newDevice'), reactivate: note('saves.reactivate'),
     } } : undefined,
     open: () => emit('account.open'),
+    openConflict: () => emit('account.openConflict'),
   };
   const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), ...options.admin };
   ctx.admin = { get view() { return adminView; }, refresh: async () => emit('admin.refresh'), open: () => emit('admin.open') };

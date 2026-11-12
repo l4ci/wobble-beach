@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountOnboarding, type OnboardingPorts } from '../../../src/ui/screens/onboarding';
 import { fakeDom } from './fake-dom';
 import { t } from '../../../src/i18n';
-import type { AccountSaveCandidate, AccountSaveView, AccountView } from '../../../src/ui/contracts/account';
+import type { AccountSaveView, AccountView } from '../../../src/ui/contracts/account';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips: () => {} }));
@@ -125,11 +125,10 @@ describe('onboarding mount', () => {
     });
     describe('sign-in code', () => {
       type Status = AccountView['status'];
-      const profileDoc = (name = 'Ann') => ({ key: 'profile:1', body: { name }, updatedAt: 1 });
-      function sentLogin(opts: { code?: Status; session?: boolean; saves?: { status: AccountSaveView['status']; candidates?: AccountSaveCandidate[]; after?: AccountSaveView['status'] } } = {}) {
+      function sentLogin(opts: { code?: Status; session?: boolean; saves?: { status: AccountSaveView['status']; after?: AccountSaveView['status'] } } = {}) {
         const view = { status: 'idle' as Status, session: null as AccountView['session'] };
-        const saves = opts.saves && { view: { status: opts.saves.status, candidates: opts.saves.candidates ?? [] } as { status: AccountSaveView['status']; candidates: AccountSaveCandidate[] },
-          actions: { newDevice: vi.fn(async () => { saves!.view.status = 'choose'; }), select: vi.fn(async () => { saves!.view.status = opts.saves!.after ?? 'ready'; }) } };
+        const saves = opts.saves && { view: { status: opts.saves.status } as { status: AccountSaveView['status'] },
+          actions: { newDevice: vi.fn(async () => { saves!.view.status = opts.saves!.after ?? 'ready'; }) } };
         const account = { view, saves, open: vi.fn(),
           actions: { requestLink: vi.fn(async () => { view.status = 'sent'; }),
             submitCode: vi.fn(async () => { view.status = opts.code ?? 'idle'; if (opts.session) view.session = { accountId: 'a', isAdmin: false, csrfToken: 'c' }; }) } };
@@ -180,28 +179,22 @@ describe('onboarding mount', () => {
         }
       });
       it('loads the account profile after a good code without showing the profile form', async () => {
-        const account = [{ source: 'account' as const, collection: [profileDoc()] }], local = [{ source: 'local' as const, collection: [] }, { source: 'device' as const, collection: [] }];
-        const { d, saves, account: a, flags } = sentLogin({ session: true, saves: { status: 'device-bound', candidates: [...local, ...account] } });
+        const { d, saves, account: a, flags } = sentLogin({ session: true, saves: { status: 'device-bound' } });
         await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
         enter(d, '123456');
-        await vi.waitFor(() => expect(saves!.actions.select).toHaveBeenCalledWith('account'));
-        expect(saves!.actions.newDevice).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(saves!.actions.newDevice).toHaveBeenCalledOnce());
         expect(a.open).not.toHaveBeenCalled();
         expect(flags().profile).toBe(true);
       });
-      it('opens the account tab when no saved profile is clear to pick', async () => {
-        for (const candidates of [[{ source: 'local' as const, collection: [] }, { source: 'account' as const, collection: [] }],
-          [{ source: 'local' as const, collection: [profileDoc('Local')] }, { source: 'account' as const, collection: [profileDoc()] }]]) {
-          const { d, saves, account: a } = sentLogin({ session: true, saves: { status: 'choose', candidates } });
-          await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
-          enter(d, '123456');
-          await vi.waitFor(() => expect(a.open).toHaveBeenCalledOnce());
-          expect(saves!.actions.select).not.toHaveBeenCalled();
-        }
+      it('opens the account tab when the sync is in conflict', async () => {
+        const { d, saves, account: a } = sentLogin({ session: true, saves: { status: 'conflict' } });
+        await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+        enter(d, '123456');
+        await vi.waitFor(() => expect(a.open).toHaveBeenCalledOnce());
+        expect(saves!.actions.newDevice).not.toHaveBeenCalled();
       });
-      it('falls back to the account tab when selecting the account save fails', async () => {
-        const candidates = [{ source: 'local' as const, collection: [] }, { source: 'account' as const, collection: [profileDoc()] }];
-        const { d, account: a } = sentLogin({ session: true, saves: { status: 'choose', candidates, after: 'error' } });
+      it('falls back to the account tab when registering the device fails', async () => {
+        const { d, account: a } = sentLogin({ session: true, saves: { status: 'device-bound', after: 'error' } });
         await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
         enter(d, '123456');
         await vi.waitFor(() => expect(a.open).toHaveBeenCalledOnce());

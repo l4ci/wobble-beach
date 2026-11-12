@@ -1,12 +1,13 @@
-import type { AccountSaveCandidateSummary, AccountSaveView, AccountUi, AccountView } from '../contracts/account';
+import type { AccountSaveView, AccountUi, AccountView } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
 import { $, closestTarget, esc } from '../dom';
 import { t, textKey } from '../../i18n';
-import { parseDocKey } from '../../storage/doc-keys';
 import type { TextKey } from '../../i18n';
 import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
 import { pickSoleProfileSave } from '../components/sole-profile-save';
 import { loginCodeHtml, mountLoginCode } from '../components/login-code';
+
+export { collectionSummary } from '../components/collection-summary';
 
 /** Content of the profile's Konto tab; the profile owns the pane and its Close button. */
 const HTML = `
@@ -18,15 +19,8 @@ const HTML = `
       <button id="account-send" class="btn" type="submit"></button>
     </form>
     ${loginCodeHtml('account-code')}
-    <div id="account-candidates"></div>
-    <p id="account-guest-link" hidden><button class="link" data-link="guest" data-i18n="account.link.guest"></button></p>
     <p id="account-note" class="mute"></p>
-    <div id="account-deletion" class="actions" hidden><span class="left">${dangerLink('account-del', 'account.delete.link', 'account.delete.text', 'account.delete.request')}</span></div>
-    <section id="account-backups" hidden>
-      <button id="account-backups-back" class="btn" data-back data-i18n="account.backups.back"></button>
-      <h3 data-i18n="account.backups.title"></h3>
-      <div id="account-snapshots"></div>
-    </section>`;
+    <div id="account-deletion" class="actions" hidden><span class="left">${dangerLink('account-del', 'account.delete.link', 'account.delete.text', 'account.delete.request')}</span></div>`;
 
 export interface AccountTabHandle {
   render(): void;
@@ -35,7 +29,7 @@ export interface AccountTabHandle {
 }
 
 type Tone = 'neutral' | 'ok' | 'info' | 'warn' | 'error';
-export type KontoAction = 'confirm' | 'connect' | 'reactivate' | 'refresh';
+export type KontoAction = 'confirm' | 'connect' | 'reactivate' | 'refresh' | 'resolve';
 export interface KontoStatus {
   readonly tone: Tone;
   /** i18n key of the status text; `hint` is the key of the second line. */
@@ -43,7 +37,6 @@ export interface KontoStatus {
   readonly hint?: TextKey;
   readonly hintArgs?: Record<string, string>;
   readonly action?: KontoAction;
-  readonly link?: 'backups';
 }
 export interface KontoModel {
   readonly identity: string;
@@ -51,13 +44,11 @@ export interface KontoModel {
   /** The field for the code from the sign-in mail: only while a mail is on its way and a code can still be tried. */
   readonly showCode: boolean;
   readonly status: KontoStatus;
-  readonly showCandidates: boolean;
-  readonly showGuestLink: boolean;
   readonly showLogout: boolean;
   readonly showLocalNote: boolean;
 }
 
-const st = (tone: Tone, key: string, extra: Pick<KontoStatus, 'action' | 'link'> = {}): KontoStatus =>
+const st = (tone: Tone, key: string, extra: Pick<KontoStatus, 'action'> = {}): KontoStatus =>
   ({ tone, text: textKey(key), hint: textKey(`${key}.hint`), ...extra });
 const ACCOUNT_STATUS: Record<Exclude<AccountView['status'], 'idle'>, KontoStatus> = {
   'signed-out': { tone: 'neutral', text: 'account.status.signed-out' },
@@ -74,9 +65,9 @@ const ACCOUNT_STATUS: Record<Exclude<AccountView['status'], 'idle'>, KontoStatus
 };
 
 /** Save status of a signed-in player: one tone, one text, at most one action. */
-function saveStatus(session: NonNullable<AccountView['session']>, saves: AccountSaveView | undefined): KontoStatus {
+function saveStatus(saves: AccountSaveView | undefined): KontoStatus {
   switch (saves?.status) {
-    case 'choose': case 'conflict': return st('warn', 'account.status.choose');
+    case 'conflict': return st('warn', 'account.status.conflict', { action: 'resolve' });
     case 'device-bound': return st('warn', 'account.status.device-bound', { action: 'connect' });
     case 'disabled': return st('warn', 'account.status.disabled', { action: 'reactivate' });
     case 'paused': return st('error', 'account.status.paused', { action: 'refresh' });
@@ -84,7 +75,7 @@ function saveStatus(session: NonNullable<AccountView['session']>, saves: Account
     case 'rate-limited': return st('warn', 'account.status.saveRateLimited', { action: 'refresh' });
     case 'local-error': return st('error', 'account.status.local-error', { action: 'refresh' });
     default: // ready, pending, and the moment before the save view exists
-      return st('ok', 'account.status.synced', saves && saves.scope === session.accountId ? { link: 'backups' } : {});
+      return st('ok', 'account.status.synced');
   }
 }
 
@@ -93,7 +84,7 @@ export function kontoModel(view: AccountView, saves: AccountSaveView | undefined
   const session = view.session;
   const identity = !session ? t('account.identity.guest')
     : (session.email ? t('account.identity.signedIn', { email: session.email }) : t('account.identity.signedInNoEmail')) + (session.isAdmin ? t('account.identity.adminSuffix') : '');
-  const base = { identity, showLogout: !!session, showCode: false, showCandidates: false, showGuestLink: false, showLocalNote: false };
+  const base = { identity, showLogout: !!session, showCode: false, showLocalNote: false };
   // A received link wins over everything, also in a browser that is already signed in.
   if (view.pendingConfirmation) {
     const pending = st('info', 'account.status.pending', { action: 'confirm' });
@@ -107,42 +98,12 @@ export function kontoModel(view: AccountView, saves: AccountSaveView | undefined
     return { ...base, form: codeOpen ? 'resend' : 'send', showCode: codeOpen && view.enabled, status: ACCOUNT_STATUS[view.status] };
   }
   if (view.status === 'invalid-link' || view.status === 'wrong-browser') return { ...base, form: 'resend', status: ACCOUNT_STATUS[view.status] };
-  const status = saveStatus(session, saves);
+  const status = saveStatus(saves);
   return {
     ...base, form: 'hidden', status,
-    showCandidates: saves?.status === 'choose' || saves?.status === 'conflict',
-    showGuestLink: !!saves?.guestHeld,
     showLocalNote: status.tone === 'ok',
   };
 }
-
-/** Progress summary uses only collection data and never interpolates HTML. */
-export function collectionSummary(candidate: AccountSaveCandidateSummary): string {
-  const names: string[] = []; let games = 0, wins = 0, xp = 0, best = 0;
-  for (const doc of candidate.collection) {
-    if (!doc.body || typeof doc.body !== 'object') continue;
-    const body = doc.body as Record<string, unknown>;
-    const key = parseDocKey(doc.key);
-    if (key?.kind === 'profile' && typeof body.name === 'string') names.push(body.name);
-    if (key?.kind === 'stats') {
-      games += typeof body.games === 'number' ? body.games : 0;
-      wins += typeof body.wins === 'number' ? body.wins : 0;
-      xp += typeof body.xp === 'number' ? body.xp : 0;
-    }
-    if (key?.kind === 'streak' && typeof body.best === 'number') best = Math.max(best, body.best);
-  }
-  return t('account.save.summary', { names: names.join(', ') || t('account.save.empty'), count: names.length, games, wins, xp, best });
-}
-
-/** Localize generated archive labels without rewriting their durable server names. */
-export function snapshotTitle(snapshot: { name: string; revision: number }): string {
-  const generated = /^(local|device|account) before revision \d+$/.exec(snapshot.name);
-  if (generated) return t('account.save.beforeRevision', { source: t(`account.save.source.${generated[1] as 'local' | 'device' | 'account'}`), revision: snapshot.revision });
-  return t('account.save.snapshotName', { name: snapshot.name, revision: snapshot.revision });
-}
-
-/** Konto tab body: the main view or the backup list (a sub-view with its own Back). */
-let kontoSub: 'main' | 'backups' = 'main';
 
 const lastHtml = new WeakMap<object, string>();
 /** Assign only on change: WebKit drops a click whose target is replaced between pointerdown and pointerup. */
@@ -157,9 +118,8 @@ function statusHtml(status: KontoStatus, disabled: boolean): string {
   const hint = status.hint ? t(status.hint, status.hintArgs) : '';
   const off = disabled ? ' disabled' : '';
   const action = status.action
-    ? `<button class="btn${status.action === 'confirm' || status.action === 'connect' ? ' primary' : ''}" data-action="${status.action}"${off}>${esc(t(`account.action.${status.action}`))}</button>` : '';
-  const link = status.link ? `<button class="link" data-link="${status.link}"${off}>${esc(t(`account.link.${status.link}`))}</button>` : '';
-  return `<span class="kdot ${status.tone}"></span><span class="kt">${esc(t(status.text))}${hint ? `<small>${esc(hint)}</small>` : ''}</span>${action}${link}`;
+    ? `<button class="btn${status.action === 'confirm' || status.action === 'connect' || status.action === 'resolve' ? ' primary' : ''}" data-action="${status.action}"${off}>${esc(t(`account.action.${status.action}`))}</button>` : '';
+  return `<span class="kdot ${status.tone}"></span><span class="kt">${esc(t(status.text))}${hint ? `<small>${esc(hint)}</small>` : ''}</span>${action}`;
 }
 
 export interface AccountDeleteModel {
@@ -185,10 +145,9 @@ export interface AccountPorts {
   account?: AccountUi;
 }
 
-/** Renders the account into a pane owned by the profile: sign-in, one status line, explicit save selection and account deletion. */
+/** Renders the account into a pane owned by the profile: sign-in, one status line, the conflict popup trigger and account deletion. */
 export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTabHandle {
   pane.insertAdjacentHTML('beforeend', HTML);
-  kontoSub = 'main';
   let lastText = '';
   let deleteOpened = false;
   const code = mountLoginCode('account-code', raw => { void ctx.account?.actions.submitCode(raw); });
@@ -199,9 +158,6 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     applyI18n(pane);
     const saves = account.saves;
     const model = kontoModel(account.view, saves?.view);
-    // The backup list only exists while the status offers it; a state change (for example to choose) closes it.
-    if (kontoSub === 'backups' && !model.status.link) kontoSub = 'main';
-    $('account-backups').hidden = kontoSub !== 'backups';
 
     $('account-identity').textContent = model.identity;
     $('account-logout').hidden = !model.showLogout;
@@ -219,7 +175,6 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     $('account-form').hidden = model.form === 'hidden';
     $('account-form').style.display = model.form === 'hidden' ? 'none' : '';
     $('account-send').textContent = t(model.form === 'resend' ? 'account.resend' : 'account.send');
-    $('account-guest-link').hidden = !model.showGuestLink;
     $('account-note').hidden = !model.showLocalNote;
     $('account-note').textContent = model.showLocalNote ? t(account.view.session ? 'account.note.local' : 'account.note.guest') : '';
     const del = accountDeleteModel(account.view, deleteOpened);
@@ -235,11 +190,6 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     $<HTMLButtonElement>('account-del-go').disabled = account.view.busy || (del.stage === 'final' && !account.view.session);
     $<HTMLButtonElement>('account-del').disabled = account.view.busy;
 
-    const state = saves?.view;
-    setHtml($('account-candidates'), model.showCandidates && state
-      ? state.candidates.map(candidate => `<div class="sect" data-candidate="${candidate.source}"><p><b>${esc(t(candidate.localId ? 'account.save.otherTab' : `account.save.source.${candidate.source}`))}</b></p><p>${esc(collectionSummary(candidate))}</p><button id="account-use-${candidate.source}${candidate.localId ? '-'+esc(candidate.localId) : ''}" class="btn${candidate.source === 'account' && !candidate.localId ? ' primary' : ''}" data-source="${candidate.source}" ${candidate.localId ? `data-local-id="${esc(candidate.localId)}"` : ''} ${state.busy ? 'disabled' : ''}>${esc(t(`account.save.use.${candidate.source}`))}</button></div>`).join('') : '');
-    setHtml($('account-snapshots'), kontoSub === 'backups' && state
-      ? state.snapshots.map(snapshot => `<div class="sect" data-snapshot-id="${esc(snapshot.id)}"><p><b>${esc(snapshotTitle(snapshot))}</b></p><p>${esc(collectionSummary(snapshot))}</p><button class="btn" data-restore-id="${esc(snapshot.id)}" ${state.busy ? 'disabled' : ''}>${esc(t('account.save.restore'))}</button></div>`).join('') : '');
     for (const id of ['account-email', 'account-send', 'account-logout']) {
       $<HTMLButtonElement | HTMLInputElement>(id).disabled = account.view.busy || !account.view.enabled;
     }
@@ -258,21 +208,17 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
   }, { box: 'account-del-box', countdown: 0, onToggle: open => { deleteOpened = open; },
     // A failed stage stays open while its status lasts, so Ausblenden also clears the status.
     onCancel: () => { ctx.account?.actions.dismissDeletion?.(); } });
-  // The status line and the lists are rebuilt on render, so their buttons are handled by delegation.
+  // The status line is rebuilt on render, so its buttons are handled by delegation.
   pane.addEventListener('click', event => {
-    const el = closestTarget(event, '[data-action],[data-link],[data-source],[data-restore-id],[data-back]');
+    const el = closestTarget(event, '[data-action]');
     const account = ctx.account;
     if (!el || !account) return;
-    const { action, link, source, restoreId, localId } = el.dataset;
+    const { action } = el.dataset;
     if (action === 'confirm') void confirmLink(account);
     else if (action === 'connect') void account.saves?.actions.newDevice();
     else if (action === 'reactivate') void account.saves?.actions.reactivate?.();
     else if (action === 'refresh') { void account.actions.refresh(); void account.saves?.actions.refresh(); }
-    else if (link === 'backups') { kontoSub = 'backups'; void account.saves?.actions.loadSnapshots(); render(); }
-    else if (link === 'guest') void account.saves?.actions.playAsGuest();
-    else if (source) void (localId ? account.saves?.actions.select('local', localId) : account.saves?.actions.select(source as 'local' | 'device' | 'account'));
-    else if (restoreId) void account.saves?.actions.restore(restoreId);
-    else if (el.hasAttribute('data-back')) { kontoSub = 'main'; render(); }
+    else if (action === 'resolve') account.openConflict?.();
   });
   /** The link's confirm is the one click: when the account save is the only one with a profile it is chosen right away. */
   async function confirmLink(account: AccountUi): Promise<void> {
@@ -280,7 +226,6 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     await pickSoleProfileSave(account.saves);
   }
   function activate(): void {
-    kontoSub = 'main';
     render();
     // Reading a session never consumes an email link. Only the confirm button sends its token.
     void ctx.account?.actions.refresh();

@@ -46,16 +46,7 @@ test('account: pending confirmation shows its own confirm action; busy locks eve
   await expect(frame.locator('#account-status')).not.toHaveText('');
 });
 
-test('account: cloud choice and conflict candidates emit the chosen source', async ({ page }) => {
-  const frame = await openCase(page, 'account-save-choose', pristine);
-  await expect(frame.locator('[data-candidate]')).toHaveCount(4);
-  await frame.locator('#account-use-device').click();
-  await event(page, 'saves.select: "device"');
-  await frame.locator('[data-local-id]').click();
-  await event(page, /saves\.select.*tab-2/);
-});
-
-test('account: deletion request is a real action; snapshots list and restore', async ({ page }) => {
+test('account: deletion request is a real action', async ({ page }) => {
   let frame = await openCase(page, 'account-deletion', pristine);
   await expect(frame.locator('#account-del')).toBeVisible();
   await expect(frame.locator('#account-del-box')).toBeHidden();
@@ -63,21 +54,13 @@ test('account: deletion request is a real action; snapshots list and restore', a
   await expect(frame.locator('#account-del-box')).toBeVisible();
   await frame.locator('#account-del-go').click();
   await event(page, 'account.requestDeletion');
-  frame = await openCase(page, 'account-save-snapshots', pristine);
-  await expect(frame.locator('[data-snapshot-id]')).toHaveCount(2);
-  await frame.locator('[data-restore-id]').first().click();
-  await event(page, 'saves.restore');
-  await frame.locator('#account-backups-back').click();
-  await expect(frame.locator('#account-backups')).toBeHidden();
 });
 
-test('account: status actions and the held guest save emit their ports', async ({ page }) => {
-  let frame = await openCase(page, 'account-save-status', pristine);
-  await frame.locator('#account-status [data-link="backups"]').click();
-  await event(page, 'saves.loadSnapshots');
-  frame = await openCase(page, 'account-guest-held', pristine);
-  await frame.locator('[data-link="guest"]').click();
-  await event(page, 'saves.playAsGuest');
+test('account: the conflict popup emits its choice', async ({ page }) => {
+  const frame = await openCase(page, 'save-conflict', `${pristine}&view=whole`);
+  await frame.locator('[data-keep="other"]').click();
+  await frame.locator('[data-act="confirm"]').click();
+  await event(page, 'saves.resolve: "other"');
 });
 
 test('account: the Konto tab lives in the production profile card', async ({ page }) => {

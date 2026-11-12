@@ -36,7 +36,7 @@ describe('224 authorized aggregates',()=>{
     const r=await f.app.inject({url:'/admin/stats',headers:{cookie:admin.cookie}});
     expect(r.statusCode).toBe(200);
     expect(r.headers['cache-control']).toBe('no-store');
-    expect(r.json()).toMatchObject({asOf:new Date(f.now()).toISOString(),accounts:{total:2,new7Days:2,new30Days:2},devices:{guests:1},storage:{databaseBytes:null,documents:0,tombstones:0,snapshots:0}});
+    expect(r.json()).toMatchObject({asOf:new Date(f.now()).toISOString(),accounts:{total:2,new7Days:2,new30Days:2},devices:{guests:1},storage:{databaseBytes:null,documents:0,tombstones:0}});
     expect(r.body).not.toMatch(/example.com|accountId|deviceId|csrf|secret|127.0.0.1/);
     expect((await f.app.inject({url:'/admin/stats'})).statusCode).toBe(401);
   });

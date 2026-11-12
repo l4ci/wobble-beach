@@ -7,7 +7,7 @@ import { setLang } from '../../../src/i18n';
 import { backStep } from '../../../src/ui/menu-nav';
 import type { UiContext } from '../../../src/ui/context';
 import type { AdminView } from '../../../src/ui/contracts/admin';
-const stats = { asOf: '2026-11-03T00:00:00.000Z', accounts: { total: 4, new7Days: 0, new30Days: 2, unknownCreatedAt: 1 }, devices: { guests: 3, new7Days: 1, new30Days: 2 }, storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0, snapshots: 0, snapshotBytes: 0 } };
+const stats = { asOf: '2026-11-03T00:00:00.000Z', accounts: { total: 4, new7Days: 0, new30Days: 2, unknownCreatedAt: 1 }, devices: { guests: 3, new7Days: 1, new30Days: 2 }, storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0 } };
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 function dom() {
   const nodes = new Map<string, ReturnType<typeof node>>();

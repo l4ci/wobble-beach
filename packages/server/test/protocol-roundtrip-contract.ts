@@ -70,7 +70,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       }
     });
     it('derives the cloud-readiness paths from the table', () => {
-      for (const r of [ROUTES.deviceCreate, ROUTES.syncPush, ROUTES.syncPull, ROUTES.accountSavesRead, ROUTES.accountSavesRestore, ROUTES.adminStats, ROUTES.replayShare]) expect(isCloudPath(r.path), r.path).toBe(true);
+      for (const r of [ROUTES.deviceCreate, ROUTES.syncPush, ROUTES.syncPull, ROUTES.accountSavesRead, ROUTES.accountSavesWrite, ROUTES.adminStats, ROUTES.replayShare]) expect(isCloudPath(r.path), r.path).toBe(true);
       for (const p of ['/account', '/account/login', '/ice', '/connect-failures', '/signal', '/replays/abc']) expect(isCloudPath(p), p).toBe(p.startsWith('/account'));
     });
     it('client transport round-trips device, push (with invalid) and pull against the app', async () => {
@@ -127,7 +127,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       expect(admin.view.status).toBe('ready');
       expect(admin.view.stats?.accounts.total).toBe(1);
     });
-    it('account saves: read, select, write, snapshots and restore', async () => {
+    it('account saves: read, select and write', async () => {
       const s = await accountServer();
       const service = await s.signIn();
       await s.store.createDevice(hash('device-secret'));
@@ -137,15 +137,13 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
         expect(res.status, route.path).toBe(200);
         const data = await res.json() as never;
         expect(route.res(data), route.path).toBe(true);
-        return data as { revision: number; device: { revision: number }; snapshots: { id: string }[] };
+        return data as { revision: number; device: { revision: number }};
       };
       const first = [{ key: 'streak:1', body: { cur: 1, best: 1 } }], second = [{ key: 'streak:1', body: { cur: 2, best: 2 } }];
       const read = await call(ROUTES.accountSavesRead);
       const selected = await call(ROUTES.accountSavesSelect, { local: first, accountRevision: 0, deviceRevision: read.device.revision, choice: 'local' });
       const written = await call(ROUTES.accountSavesWrite, { collection: second, revision: selected.revision });
-      const { snapshots } = await call(ROUTES.accountSavesSnapshots);
-      expect(snapshots.length).toBeGreaterThan(0);
-      await call(ROUTES.accountSavesRestore, { snapshotId: snapshots[0]!.id, revision: written.revision, local: second });
+      expect(written.revision).toBe(selected.revision + 1);
     });
     it('ice servers', async () => {
       const app = await buildApp({ store: (await backend()).store, hashSecret: hash, newSecret: () => 'x', turn: { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(40) } });

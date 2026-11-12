@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AccountRepository, ACCOUNT_STORE_KEY } from '../../../src/storage/account-repository';
+import { AccountRepository, ACCOUNT_STORE_KEY, readAccountRoot, resolveSaves } from '../../../src/storage/account-repository';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { KEYS } from '../../../src/storage/keys';
 import { defaultSettings } from '../../../src/storage/settings-codec';
 import { newProfileStats } from '../../../src/profile/model';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import type { Profile } from '../../../src/config/types';
+import type { AccountCollection } from '@wobble/shared/protocol';
 
 const profile = (id = 'p', name = 'Guest'): Profile => ({ id, name, color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', device: 'wasd', skin: { id: 'plain', parts: [] }, inventory: ['bumps', 'ball:logo', 'plain'] });
 function fixture() {
@@ -21,6 +22,7 @@ async function seed(f: ReturnType<typeof fixture>) {
   await f.guest.saveStats('p', { ...newProfileStats(), games: 3, xp: 10 });
   await f.repo.initializeInputs!({ hasFine: true, hasCoarse: false, hasTilt: false });
   await f.guest.setInputSelection!('p', ['wasd']);
+  await f.repo.loadProfiles();
   return f.repo.capture();
 }
 async function activate(f: ReturnType<typeof fixture>, accountId = 'a', local = true) {
@@ -34,7 +36,7 @@ describe('223 atomic scoped account repository', () => {
   it('atomically adopts the whole collection and genuinely local input choices without modifying guest keys', async () => {
     const f = fixture(); const capture = await seed(f); const before = new Map(f.data);
     expect(await f.repo.activate({ accountId: 'a', collection: capture.collection, revision: 1, deviceToken: 'secret', capture, transferPreferences: true })).toBe(true);
-    for (const [key, value] of before) expect(f.data.get(key)).toBe(value);
+    for (const [key, value] of before) if (key !== ACCOUNT_STORE_KEY) expect(f.data.get(key)).toBe(value);
     expect((await f.repo.loadProfiles()).profiles[0].name).toBe('Guest');
     expect((await f.repo.loadStats('p')).games).toBe(3);
     expect((await f.repo.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(['wasd']);
@@ -104,11 +106,9 @@ describe('223 atomic scoped account repository', () => {
     expect((await f.guest.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(['wasd']);
     expect(f.repo.state()!.generation).toBe(prior);
   });
-  it('loads persisted scope before bootstrap and preserves paused account copies when returning to guest', async () => {
+  it('loads persisted scope before bootstrap with its pending account copy', async () => {
     const f = fixture(); await activate(f); await f.repo.saveProfiles([profile('p', 'Account')], 'p');
     const reboot = f.make(); expect(reboot.scope).toBe('a'); expect((await reboot.loadProfiles()).profiles[0].name).toBe('Account');
-    await reboot.playAsGuest();
-    expect((await reboot.loadProfiles()).profiles[0].name).toBe('Guest');
     expect(f.data.get(KEYS.syncToken)).toBeUndefined();
     expect(JSON.parse(f.data.get(ACCOUNT_STORE_KEY)!).accounts.a.dirty).toBe(true);
   });
@@ -276,4 +276,139 @@ it('sign-out deletes only the current account envelope, retains its binding and 
   expect([...f.data].filter(([key]) => key !== ACCOUNT_STORE_KEY)).toEqual(guest);
   expect((await stale.saveStats('p', newProfileStats())).ok).toBe(false);
   expect(f.make().root().signedOut).toBe(true);
+});
+
+describe('936 one online save per account', () => {
+  const save = (games: number, name = 'P') => [{ key: 'profile:p', body: { id: 'p', name }, updatedAt: 0 }, { key: 'stats:p', body: { games }, updatedAt: 0 }] as AccountCollection;
+  const tombstones = [{ key: 'profile:p', body: null, updatedAt: 0 }] as AccountCollection;
+  const played = (c: AccountCollection, games: number) => c.map(d => d.key.startsWith('stats:') ? { ...d, body: { ...(d.body as object), games } } : d);
+  it.each([false, true])('936 refuses stale tab progress during pending selection (account scope: %s)', async account => {
+    const f = fixture(); if (account) await activate(f); else await seed(f);
+    const other = f.make(); await f.repo.loadProfiles(); await other.loadProfiles();
+    const local = await f.repo.capture(); await f.repo.stageSelection('a', local, save(10));
+    const originalOther = f.repo.root().selection!.other;
+    expect((await f.repo.saveStats('p', { ...newProfileStats(), games: 4 })).ok).toBe(true);
+    expect((await other.saveStats('p', { ...newProfileStats(), games: 5 })).ok).toBe(false);
+    const reboot = f.make(); expect((await reboot.loadStats('p')).games).toBe(4);
+    expect(reboot.root().selection?.other).toEqual(originalOther);
+    const capture = await reboot.capture();
+    expect(await reboot.activate({ accountId: 'a', collection: capture.collection, revision: 2, deviceToken: 'token-a', capture, transferPreferences: true })).toBe(true);
+    expect((await f.make().loadStats('p')).games).toBe(4);
+  });
+  it('936 a guest with pending selection refuses sign-out until recovery completes', async () => {
+    const f = fixture(); const local = await seed(f); await f.repo.stageSelection('a', local, save(10));
+    const before = f.repo.root(); expect(await f.repo.signOut()).toBe(false); expect(f.repo.root()).toEqual(before);
+  });
+  it('936 disabling cloud drops pending selection even when already disabled', async () => {
+    const f = fixture(); const local = await seed(f); await f.repo.disableCloud();
+    await f.repo.stageSelection('a', local, save(10)); expect(f.repo.root()).toHaveProperty('selection');
+    expect(await f.repo.disableCloud()).toBe(true); expect(f.make().root()).not.toHaveProperty('selection');
+  });
+  it.each([false, true])('936 disable preserves pending-only local progress (account scope: %s)', async account => {
+    const f = fixture(); if (account) await activate(f); else await seed(f);
+    await f.repo.loadProfiles(); const local = await f.repo.capture(); await f.repo.stageSelection('a', local, save(10));
+    expect((await f.repo.saveStats('p', { ...newProfileStats(), games: 9, xp: 99 })).ok).toBe(true);
+    expect(await f.repo.disableCloud()).toBe(true);
+    const boot = f.make(); expect(boot.root()).not.toHaveProperty('selection');
+    expect(await boot.loadStats('p')).toMatchObject({ games: 9, xp: 99 });
+    expect((await boot.loadProfiles()).profiles[0].name).toBe('Guest');
+  });
+  it('936 failed guest preservation on disable retains the full pending save for retry', async () => {
+    const f = fixture(); const local = await seed(f); await f.repo.stageSelection('a', local, save(10));
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 9 });
+    f.data.set(KEYS.identities, '[]'); f.data.delete(KEYS.stats('p'));
+    const set = f.kv.set; f.kv.set = (key, value) => { if (key === KEYS.stats('p')) throw new Error('quota'); set(key, value); };
+    expect(await f.repo.disableCloud()).toBe(false);
+    expect((await f.make().loadStats('p')).games).toBe(9);
+    expect(f.make().root()).toHaveProperty('selection');
+    f.kv.set = set; expect(await f.repo.disableCloud()).toBe(true);
+    expect((await f.guest.loadProfiles()).profiles[0].name).toBe('Guest');
+    expect((await f.guest.loadStats('p')).games).toBe(9);
+    expect(f.make().root()).not.toHaveProperty('selection');
+  });
+  it.each([false, true])('936 pre-staging progress is not acknowledged by an unrelated stale-tab write (account scope: %s)', async account => {
+    const f = fixture(); if (account) await activate(f); else await seed(f);
+    const other = f.make(); await f.repo.loadProfiles(); await other.loadProfiles();
+    const staleStats = await other.loadStats('p');
+    expect((await f.repo.saveStats('p', { ...newProfileStats(), games: 9 })).ok).toBe(true);
+    expect((await other.setInputSelection!('p', ['arrows'])).ok).toBe(true);
+    const local = await f.repo.capture(); await f.repo.stageSelection('a', local, save(10));
+    expect((await other.saveStats('p', { ...staleStats, games: 5 })).ok).toBe(false);
+    expect((await f.make().loadStats('p')).games).toBe(9);
+    await other.loadProfiles(); const fresh = await other.loadStats('p');
+    expect((await other.saveStats('p', { ...fresh, games: 10 })).ok).toBe(true);
+    expect((await f.make().loadStats('p')).games).toBe(10);
+  });
+  it('936 guest captures advance their generation after each successful local write', async () => {
+    const f = fixture(); await seed(f); await f.repo.loadProfiles(); const before = await f.repo.capture();
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 9 }); const after = await f.repo.capture();
+    expect(after.generation).toBeGreaterThan(before.generation);
+    await f.repo.stageSelection('a', after, save(10));
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 11 });
+    expect((await f.repo.capture()).generation).toBeGreaterThan(after.generation);
+  });
+  it('936 a guest preference write does not load progress arriving while that write yields', async () => {
+    const f = fixture(); await seed(f); const other = f.make(); await other.loadProfiles();
+    const stale = await other.loadStats('p');
+    await Promise.all([other.setInputSelection!('p', ['arrows']), f.repo.saveStats('p', { ...newProfileStats(), games: 9 })]);
+    await other.setInputSelection!('p', ['wasd']);
+    const local = await f.repo.capture(); await f.repo.stageSelection('a', local, save(10));
+    expect((await other.saveStats('p', { ...stale, games: 5 })).ok).toBe(false);
+    expect((await f.make().loadStats('p')).games).toBe(9);
+  });
+  it('936 selection codec round-trips valid recovery and rejects malformed metadata', async () => {
+    const f = fixture(); const local = await seed(f); await f.repo.stageSelection('a', local, save(10));
+    const valid = f.repo.root(); expect(readAccountRoot(f.kv)).toEqual(valid);
+    for (const patch of [{ local: null }, { other: {} }, { accountId: '' }, { guest: { unrelated: 'data' } }, { dropGuest: 'yes' }, { shared: 'yes' }]) {
+      f.data.set(ACCOUNT_STORE_KEY, JSON.stringify({ ...valid, selection: { ...valid.selection, ...patch } }));
+      expect(() => readAccountRoot(f.kv)).toThrow('account selection invalid');
+    }
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify({ ...valid, selection: { ...valid.selection, local: { ...local, generation: -1 } } }));
+    expect(() => readAccountRoot(f.kv)).toThrow('account selection invalid');
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify({ ...valid, selection: { ...valid.selection, shared: true } }));
+    expect(readAccountRoot(f.kv).selection?.shared).toBe(true);
+  });
+  it('resolveSaves: equal saves acknowledge, an empty side takes the other, two saves with data conflict', () => {
+    expect(resolveSaves(save(1), save(1), true)).toBe('equal');
+    expect(resolveSaves(save(1), null, true)).toBe('adopt-local');
+    expect(resolveSaves([], null, true)).toBe('adopt-local');
+    expect(resolveSaves(save(1), [], true)).toBe('adopt-local');
+    expect(resolveSaves(save(1), tombstones, true)).toBe('adopt-local');
+    expect(resolveSaves(save(1), [], false)).toBe('adopt-local');
+    expect(resolveSaves(save(1), tombstones, false)).toBe('adopt-local');
+    expect(resolveSaves([], save(2), true)).toBe('adopt-account');
+    expect(resolveSaves(tombstones, save(2), true)).toBe('adopt-account');
+    expect(resolveSaves(save(1), save(2), true)).toBe('conflict');
+    // Without unsynced local changes the account is simply newer.
+    expect(resolveSaves(save(1), save(2), false)).toBe('adopt-account');
+  });
+  it('activate with dropGuest deletes the guest save after the commit; a failed commit keeps it', async () => {
+    const f = fixture(); await f.guest.saveStreak(1, { cur: 2, best: 4 }); const capture = await seed(f);
+    f.fail();
+    expect(await f.repo.activate({ accountId: 'a', collection: played(capture.collection, 7), revision: 2, deviceToken: 'a', capture, transferPreferences: false, dropGuest: true })).toBe(false);
+    expect((await f.guest.loadProfiles()).profiles.map(p => p.name)).toEqual(['Guest']);
+    const g = fixture(); await g.guest.saveStreak(1, { cur: 2, best: 4 }); const kept = await seed(g);
+    expect(await g.repo.activate({ accountId: 'a', collection: played(kept.collection, 7), revision: 2, deviceToken: 'a', capture: kept, transferPreferences: false, dropGuest: true })).toBe(true);
+    expect((await g.guest.loadProfiles()).profiles).toEqual([]);
+    expect((await g.guest.loadStats('p')).games).toBe(0);
+    expect(await g.guest.loadStreak(1)).toEqual({ cur: 0, best: 0 });
+    expect(g.repo.state()?.collection).toEqual(played(kept.collection, 7));
+  });
+  it('a tab alternative resolves locally: keeping the other replaces the save, keeping this one deletes the other', async () => {
+    const f = fixture(); await activate(f); const stale = f.make(); await stale.loadProfiles();
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 5 });
+    await stale.saveStats('p', { ...newProfileStats(), games: 8 });
+    const state = f.make().state()!; expect(state.conflicts).toHaveLength(1);
+    const id = state.conflicts[0].id, other = state.conflicts[0].collection;
+    expect(await f.repo.resolveTabConflict(id, 'other', state.generation - 1)).toBe(false);
+    expect(f.make().state()!.conflicts).toHaveLength(1);
+    expect(await f.repo.resolveTabConflict(id, 'other', state.generation)).toBe(true);
+    const after = f.make().state()!;
+    expect(after.conflicts).toEqual([]); expect(after.collection).toEqual(other); expect(after.dirty).toBe(true);
+    const g = fixture(); await activate(g); const old = g.make(); await old.loadProfiles();
+    await g.repo.saveStats('p', { ...newProfileStats(), games: 5 }); await old.saveStats('p', { ...newProfileStats(), games: 8 });
+    const mine = g.make().state()!;
+    expect(await g.repo.resolveTabConflict(mine.conflicts[0].id, 'local', mine.generation)).toBe(true);
+    expect(g.make().state()!.conflicts).toEqual([]); expect(g.make().state()!.collection).toEqual(mine.collection);
+  });
 });

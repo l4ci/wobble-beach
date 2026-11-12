@@ -25,28 +25,28 @@ export interface AccountActions {
   submitCode(code: string): Promise<void>;
   logout(): Promise<void>;
 }
-export interface AccountSaveCandidate { readonly source: 'local' | 'device' | 'account'; readonly localId?: string; readonly collection: readonly { key: string; body: unknown; updatedAt: number }[] }
-export interface AccountSaveSnapshot extends AccountSaveCandidateSummary { readonly id: string; readonly name: string; readonly revision: number }
 export interface AccountSaveCandidateSummary { readonly collection: readonly { key: string; body: unknown; updatedAt: number }[] }
+/** One save of a conflict. `local`: on this device. `account`: in the account. `tab`: a finished result of another tab of this browser. */
+export interface AccountSaveCandidate extends AccountSaveCandidateSummary { readonly source: 'local' | 'account' | 'tab' }
+/** Exactly two saves; the player keeps one and the other one is deleted for good. Nothing is merged. */
+export interface AccountSaveConflict { readonly local: AccountSaveCandidate; readonly other: AccountSaveCandidate }
 export interface AccountSaveView {
   readonly scope: string | null; readonly epoch: number; readonly busy: boolean;
-  /** The original guest save is held back; with a session the player can explicitly play it again. */
-  readonly guestHeld: boolean;
-  readonly status: 'disabled' | 'signed-out' | 'choose' | 'conflict' | 'ready' | 'pending' | 'paused' | 'device-bound' | 'rate-limited' | 'error' | 'local-error';
-  readonly candidates: readonly AccountSaveCandidate[];
-  readonly snapshots: readonly AccountSaveSnapshot[];
+  readonly status: 'disabled' | 'signed-out' | 'conflict' | 'ready' | 'pending' | 'paused' | 'device-bound' | 'rate-limited' | 'error' | 'local-error';
+  /** The open conflict while `status` is `conflict`; the object stays the same while its two saves do not change. */
+  readonly conflict: AccountSaveConflict | null;
 }
 export interface AccountSaveActions {
   reactivate?(): Promise<void>;
   refresh(): Promise<void>;
-  select(choice: 'local' | 'device' | 'account', localId?: string): Promise<void>;
-  restore(id: string): Promise<void>;
-  loadSnapshots(): Promise<void>;
+  /** Keeps one save of the open conflict (`local` or `other`) and deletes the other one. A failure keeps both and the conflict. */
+  resolve(keep: 'local' | 'other'): Promise<void>;
   newDevice(): Promise<void>;
-  playAsGuest(): Promise<void>;
 }
 export interface AccountUi {
   /** App-owned latch: the initial account lookup has settled. A null session before this is not yet a guest. */
   readonly ready: boolean;
+  /** Opens the popup for the pending save conflict. */
+  openConflict?(): void;
   readonly view: AccountView; readonly actions: AccountActions; readonly saves?: { readonly view: AccountSaveView; readonly actions: AccountSaveActions }; open(): void;
 }

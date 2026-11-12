@@ -77,7 +77,7 @@
   .lc-form[hidden]{display:none}
   .lc-form small{display:block;margin:0 0 6px}
   .prow .lc-input{letter-spacing:.2em;font-variant-numeric:tabular-nums;max-width:11em}
-  /* Konto tab: one status line (tone dot, text, one action) and the backup sub-view */
+  /* Konto tab: one status line (tone dot, text, one action) */
   .kstatus{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:10px 14px;margin:12px 0;font-weight:600}
   .kstatus .kdot{width:12px;height:12px;flex:none;border-radius:50%;border:2px solid var(--ink);background:#c7cbd6}
   .kstatus .kdot.ok{background:#35c780}.kstatus .kdot.info{background:var(--o)}.kstatus .kdot.warn{background:var(--sun)}.kstatus .kdot.error{background:#e5483a}
@@ -86,11 +86,7 @@
   #pf-account .link{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
   #pf-account .link:disabled{opacity:.45;cursor:default}
   #pf-account #account-identity{margin:0;font-weight:600}
-  #account-candidates .sect{margin:10px 0}
-  #account-candidates .sect p{margin:2px 0}
-  #account-candidates .sect .btn{margin-top:6px}
   #pf-account .mute{color:#6b7390;font-size:14px;font-weight:600}
-  #pf-account:has(#account-backups:not([hidden])) > :not(#account-backups){display:none}
   .chip.rm{position:relative}
   .chip.rm::after{content:"";position:absolute;inset:-4px 0}
   .pfchip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#f1f3f8;border:3px solid var(--ink);font-size:16px;font-weight:700}

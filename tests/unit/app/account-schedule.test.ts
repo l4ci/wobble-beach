@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arm, candidatesFor, fire, FOLLOW_POLL_MS, followPolled, followWait, IDLE_MS, initSchedule, MAX_BACKOFF_MS, refreshFailureStatus, resume, settle } from '../../../src/app/account-schedule';
-import type { LocalCapture } from '../../../src/storage/account-repository';
-import type { AccountSaveCandidates } from '../../../packages/shared/src/protocol';
+import { arm, fire, FOLLOW_POLL_MS, followPolled, followWait, IDLE_MS, initSchedule, MAX_BACKOFF_MS, refreshFailureStatus, resume, settle } from '../../../src/app/account-schedule';
 
 const visible = { hidden: false, pendingPush: false };
 
@@ -90,7 +88,7 @@ describe('account schedule: refresh failure status', () => {
     [{ kind: 'local' as const }, 'local-error'],
     [{ kind: 'other' as const }, 'error'],
     [{ kind: 'api' as const, status: 410 }, 'disabled'],
-    [{ kind: 'api' as const, status: 409 }, 'conflict'],
+    [{ kind: 'api' as const, status: 409 }, 'error'],
     [{ kind: 'api' as const, status: 401 }, 'signed-out'],
     [{ kind: 'api' as const, status: 403 }, 'device-bound'],
     [{ kind: 'api' as const, status: 429 }, 'rate-limited'],
@@ -98,16 +96,3 @@ describe('account schedule: refresh failure status', () => {
   ])('%j gives %s', (failure, status) => { expect(refreshFailureStatus(failure)).toBe(status); });
 });
 
-describe('account schedule: candidates', () => {
-  const col = (n: string) => ({ n } as never);
-  const local = { collection: col('local') } as unknown as LocalCapture;
-  const remote = (account: boolean) => ({ account: account ? { collection: col('account'), revision: 2 } : null, device: { collection: col('device'), revision: 1, linked: true } }) as unknown as AccountSaveCandidates;
-  it('lists local, device and account in that order', () => {
-    expect(candidatesFor(remote(true), local, []).map(c => c.source)).toEqual(['local', 'device', 'account']);
-  });
-  it('omits a missing account copy and appends local conflicts with their id', () => {
-    const list = candidatesFor(remote(false), local, [{ id: 'c1', collection: col('old') }]);
-    expect(list.map(c => c.source)).toEqual(['local', 'device', 'local']);
-    expect(list[2]).toMatchObject({ localId: 'c1' });
-  });
-});

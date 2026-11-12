@@ -25,8 +25,6 @@ export const deAdmin = {
   'admin.storage.tombstones': 'Dokument-Löschmarker',
   'admin.storage.accountDocuments': 'Aktive Kontodokumente',
   'admin.storage.accountDocumentBytes': 'Kontodokumente · Bytes',
-  'admin.storage.snapshots': 'Wiederherstellungssicherungen',
-  'admin.storage.snapshotBytes': 'Sicherungen · Bytes',
   'admin.bytes': '{value} Bytes',
   'admin.rooms': "Signalisierungsräume",
   'admin.rooms.current': "Offene Räume dieser Serverinstanz",

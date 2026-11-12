@@ -25,8 +25,6 @@ export const enAdmin = {
   'admin.storage.tombstones': 'Document deletion markers',
   'admin.storage.accountDocuments': 'Active account documents',
   'admin.storage.accountDocumentBytes': 'Account documents · bytes',
-  'admin.storage.snapshots': 'Recovery snapshots',
-  'admin.storage.snapshotBytes': 'Snapshots · bytes',
   'admin.bytes': '{value} bytes',
   'admin.rooms': "Signaling rooms",
   'admin.rooms.current': "Open rooms on this server instance",

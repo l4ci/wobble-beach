@@ -25,6 +25,8 @@ export interface MenuDeps {
   resetInput(): void;
   /** Neigung verweigert: 'tilt' gilt als Touch, der Hinweis darf sie nicht anpreisen */
   tiltDenied(): boolean;
+  /** The start menu was entered (startup, back from a match, a tournament or an online game). */
+  menuEntered?(): void;
 }
 
 export interface Menu extends MenuKeyboard {
@@ -82,6 +84,7 @@ export function createMenu(d: MenuDeps): Menu {
     if (kind !== 'pause') { s.mainMenu.render(); $('m-title').textContent = 'Wobble Beach'; if (!S.profile) s.onboarding.render(); replay($('m-step1')); replay($('m-brand')); } else { s.pauseMenu.render(); replay($('m-pause')); }
     d.releasePointerLock();
     d.resetInput();
+    if (kind === 'start') d.menuEntered?.();
   }
   function closeMenu(): void { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); syncButton(); $('help').style.display = ''; }
   function showMatchSetup(): void { menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); app.ui.menuMode = 'start'; router.show('m-step2'); d.screens().matchSetup.render(); }

@@ -29,5 +29,5 @@ it('224 memory storage separates docs, tombstones and archives and excludes dele
  await store.deletions.delete(proof,'delete',{async append(){},async read(){return [];}});
  expect((await auth.stats(NOW)).total).toBe(0);
  expect((await store.admin.stats(NOW)).devices).toEqual({guests:4,new7Days:1,new30Days:2});
- expect((await store.admin.stats(NOW)).storage).toMatchObject({documents:1,tombstones:1,accountDocuments:0,accountDocumentBytes:0,snapshots:0,snapshotBytes:0});
+ expect((await store.admin.stats(NOW)).storage).toMatchObject({documents:1,tombstones:1,accountDocuments:0,accountDocumentBytes:0});
 });

@@ -173,9 +173,9 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     say(status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error');
   }
   /**
-   * A signed-in player without a local profile gets the account profile, not the profile form: the one save that
-   * holds a profile is chosen, and the page reloads with it. If the choice is not clear (no saved profile, or a
-   * second save with one), the account tab opens with the choice, as a sign-in link does.
+   * A signed-in player without a local profile gets the account profile, not the profile form: the sync adopts the
+   * account save on its own when this device holds nothing, and the page reloads with it. If the sync does not become
+   * ready (a conflict, a paused cloud), the account tab opens, as a sign-in link does.
    */
   async function finishSignIn(): Promise<void> {
     const account = ctx.account;

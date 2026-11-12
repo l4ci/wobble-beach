@@ -51,7 +51,7 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  return {app,makeApp,store,auth,path,dir,proof,first,second,unrelated,headers,mails,remove,advance:(n:number)=>{now+=n;}};
 }
 async function assertPurged(db:pg.Pool,id:string):Promise<void>{
- for(const table of ['account_replays','accounts','account_collections','account_snapshots','account_sessions','account_deletion_grants','pending_account_deletions']){
+ for(const table of ['account_replays','accounts','account_collections','account_sessions','account_deletion_grants','pending_account_deletions']){
   const key=table==='accounts'?'id':'account_id';expect((await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${key}=$1`,[id])).rows[0].n,table).toBe(0);
  }
  expect((await db.query("SELECT count(*)::int AS n FROM account_login_grants WHERE email='p@example.com'")).rows[0].n).toBe(0);
@@ -87,10 +87,10 @@ describe('223 PostgreSQL deletion and replicas',()=>{
   expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);expect(await readDeletionJournal(f.path)).toHaveLength(1);
   const replica=await f.makeApp();expect((await replica.inject({url:'/v3/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);
  });
- it('serializes deletion with held account pushes and restore transactions',async()=>{
-  for(const operation of ['write','restore']){
+ it('serializes deletion with held account pushes',async()=>{
+  for(const operation of ['write']){
    const entered=deferred(),release=deferred();let hold=false;const f=await fresh({store:{beforeAccountCommit:async op=>{if(hold&&op===operation){entered.resolve();await release.promise;}}}});hold=true;
-   const work=operation==='write'?f.store.accounts.write(f.proof,f.first,collection(5),3,limits):f.store.accounts.restore(f.proof,f.first,(await f.store.accounts.snapshots(f.proof,f.first))[0]!.id,3,collection(5),limits);
+   const work=f.store.accounts.write(f.proof,f.first,collection(5),3,limits);
    await entered.promise;const deletion=f.remove();release.resolve();await work;expect((await deletion).statusCode).toBe(204);await assertPurged(pool,f.proof.accountId);
   }
  });
@@ -100,7 +100,6 @@ describe('223 PostgreSQL deletion and replicas',()=>{
   const link=f.store.accounts.select(f.proof,third,{local:collection(7),accountRevision:3,deviceRevision:1,choice:'account'},limits);
   for(let attempts=0;attempts<100;attempts++){const waiting=await pool.query("SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE 'SELECT account_id,cloud_revision FROM devices%'");if(waiting.rowCount)break;if(attempts===99)throw new Error('link did not reach its device lock');await new Promise(r=>setTimeout(r,5));}
   const deletion=f.remove();release.resolve();await upload;await link;expect((await deletion).statusCode).toBe(204);await expect(f.store.deviceBySecretHash(hash('device-third'))).rejects.toThrow('cloud-deleted');
-  expect((await pool.query('SELECT * FROM account_snapshots')).rowCount).toBe(0);
  });
  it('serializes already-running login issuance/redemption, removing their new grants/sessions too',async()=>{
   for(const operation of ['issue','redeem'] as const){
@@ -168,7 +167,7 @@ describe('223 real PostgreSQL snapshot restore with external journal',()=>{
   try{
    execFileSync('docker',['exec','-i',container,'psql','-U',user,'-d',database,'-v','ON_ERROR_STOP=1'],{input:snapshot,encoding:'utf8',maxBuffer:16*1024*1024});
    const url=new URL(source);url.pathname='/'+database;restored=createPool(url.toString());
-   expect((await restored.query('SELECT id FROM accounts WHERE id=$1',[f.proof.accountId])).rowCount).toBe(1);expect((await restored.query('SELECT * FROM account_snapshots')).rowCount).toBeGreaterThan(0);expect((await restored.query('SELECT * FROM account_deletion_grants')).rowCount).toBeGreaterThan(0);
+   expect((await restored.query('SELECT id FROM accounts WHERE id=$1',[f.proof.accountId])).rowCount).toBe(1);expect((await restored.query('SELECT * FROM account_deletion_grants')).rowCount).toBeGreaterThan(0);
    const recoveredStore=pgStore(restored);expect(await prepareCloud(recoveredStore,join(f.dir,'missing-latest-journal'))).toBe(false);
    expect(await prepareCloud(recoveredStore,f.path)).toBe(true);await assertPurged(restored,f.proof.accountId);
    const app=await f.makeApp(restored);

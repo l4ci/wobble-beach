@@ -67,10 +67,8 @@ function accountContext(h: Handles): UiContext['account'] {
       await identity.refresh(); await identity.settled();
       if (identity.view.session && accountCloud?.view.status === 'signed-out') await accountCloud.connect(identity.view.session);
     }, submitCode: code => identity.submitCode(code), requestLink: async email => { await accountCloud?.hold(); await identity.requestLink(email); } },
-    saves: accountCloud ? { view: accountCloud.view, actions: { ...accountCloud, playAsGuest: async () => {
-      if (identity.view.session) { await identity.logout(); await identity.settled(); if (identity.view.session) return; }
-      identity.discardToken(); await accountCloud?.playAsGuest();
-    } } } : undefined,
+    saves: accountCloud ? { view: accountCloud.view, actions: accountCloud } : undefined,
+    openConflict: () => h.saveConflictGate.open(),
     open: () => { h.profileScreen.show('step1', 'account'); void accountCloud?.refresh(); },
   };
 }
