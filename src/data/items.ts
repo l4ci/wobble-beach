@@ -135,12 +135,19 @@ export function exclusiveHead(skin: SkinRef): SkinRef {
   return { id: base, parts: skin.parts };
 }
 
+/** Ein Augen-Item je Skin: Das erste zählt, weitere entfallen. Idempotent; Reihenfolge der übrigen Teile bleibt. */
+export function singleEyes(skin: SkinRef): SkinRef {
+  let seen = false;
+  const parts = skin.parts.filter((id) => BY_ID.get(id)?.slot !== 'eyes' || (!seen && (seen = true)));
+  return parts.length === skin.parts.length ? skin : { id: skin.id, parts };
+}
+
 /**
- * Einzige Gültigkeitsregel für Skins (Codec und Renderer): Katalog-Gültigkeit (`validSkinRef`) plus Haar-oder-Kopfform (`exclusiveHead`).
- * Reihenfolge und Duplikate der Teile bleiben.
+ * Einzige Gültigkeitsregel für Skins (Codec und Renderer): Katalog-Gültigkeit (`validSkinRef`), Haar-oder-Kopfform (`exclusiveHead`) und ein Augen-Item (`singleEyes`).
+ * Reihenfolge und Duplikate der übrigen Teile bleiben.
  * Dass jedes Katalog-Item eine Zeichnung hat, sichert `tests/unit/data/items.test.ts`.
  */
-export const normSkinRef = (skin: SkinRef): SkinRef => exclusiveHead(validSkinRef(skin));
+export const normSkinRef = (skin: SkinRef): SkinRef => singleEyes(exclusiveHead(validSkinRef(skin)));
 
 /** Alle bekannten Item-IDs eines ausgerüsteten Skins (Kopfform zuerst). */
 export function ownedFromSkin(skin: SkinRef): string[] {

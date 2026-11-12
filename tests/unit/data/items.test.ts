@@ -65,3 +65,15 @@ describe('Haar oder Kopfform', () => {
     expect(normSkinRef({ id: 'spiky', parts: ['walrus'] })).toEqual({ id: 'spiky', parts: ['walrus'] });
   });
 });
+
+describe('ein Augen-Item je Skin', () => {
+  it('normSkinRef behält nur das erste Augen-Item, übrige Teile bleiben in Reihenfolge', () => {
+    expect(normSkinRef({ id: 'bumps', parts: ['cap', 'roundeyes:blau', 'cateyes', 'walrus'] }))
+      .toEqual({ id: 'bumps', parts: ['cap', 'roundeyes:blau', 'walrus'] });
+  });
+  it('ist idempotent und lässt einzelnes Augen-Item unberührt', () => {
+    const once = normSkinRef({ id: 'bumps', parts: ['roundeyes', 'cyclops'] });
+    expect(normSkinRef(once)).toEqual(once);
+    expect(normSkinRef({ id: 'bumps', parts: ['cyclops'] })).toEqual({ id: 'bumps', parts: ['cyclops'] });
+  });
+});
