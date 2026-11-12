@@ -66,3 +66,18 @@ test('Settings → Account keeps the logo; cards from setup have none @desktop',
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
 });
+
+// Runs on both layouts: desktop keeps the label at the logo's left edge, the mobile layout centres it above the centred logo.
+test('the version sits above the logo at its left edge, once, and clear of logo and subtitle (#931) @desktop @mobile', async ({ page }, info) => {
+  await boot(page);
+  const g = await page.evaluate(() => {
+    const box = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+    return { visible: [...document.querySelectorAll('#version, .menu-version')].filter(e => e.getClientRects().length).length, inBrand: !!document.querySelector('#m-brand .menu-brand > .menu-version'), v: box('.menu-version'), logo: box('.menu-brand .logo'), firstLetter: box('.menu-brand .logo .L'), sub: box('.menu-brand .menu-subtitle') };
+  });
+  expect(g.visible).toBe(1);
+  expect(g.inBrand).toBe(true);
+  expect(g.v.b).toBeLessThanOrEqual(g.firstLetter.t + 2);   // the logo's own box is tilted and reaches above the left edge, so compare against its first letter
+  expect(g.v.b).toBeLessThan(g.sub.t);
+  if (info.project.name.includes('mobile')) expect(Math.abs((g.v.l + g.v.r) / 2 - (g.logo.l + g.logo.r) / 2)).toBeLessThan(24);
+  else expect(Math.abs(g.v.l - g.logo.l)).toBeLessThan(24);
+});
