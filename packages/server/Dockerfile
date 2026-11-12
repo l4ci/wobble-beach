@@ -30,6 +30,8 @@ WORKDIR /app/packages/server
 ARG VERSION=unknown
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.version=$VERSION org.opencontainers.image.revision=$GIT_SHA
+# `/healthz` meldet die Version; der Wert stammt aus demselben Build-Argument wie das Label.
+ENV APP_VERSION=$VERSION
 # Migrationen laufen beim Start (main.ts). Direkt über node statt `pnpm start`: pnpm 11 prüft vor `run` die
 # Abhängigkeiten und will neu installieren, sobald ein package.json jünger ist als die (gecachte) Install-Schicht.
 # Als USER node scheitert das mit EACCES in /app, der Container startet nicht. Betriebsskripte: node dist/<name>.mjs.

@@ -317,7 +317,7 @@ Ein Username darf höchstens 2 Allokationen halten (`--user-quota=2`, kleiner al
 
 ## Health-Route, Anfrage-Log und Monitoring
 
-`GET /healthz` (öffentlich `https://wobble-beach.gg/api/healthz`) antwortet `200` nur, wenn `SELECT 1` an die Datenbank gelingt, sonst `503`. Der Body enthält nur Status, keine Kennungen: `{"status":"ok","database":true,"cloud":true}`. `cloud:false` heißt: Cloud und Konten sind nach einem Löschjournal-Fehler gesperrt (siehe `docs/account-operations.md`); der Status bleibt dann `200`, weil Signaling weiter läuft. Die Route hat kein Anfragelimit und `Cache-Control: no-store`. Der Compose-Healthcheck der API ruft sie auf und wertet nur den Statuscode (`200` = gesund). Der Web-Dienst startet erst, wenn die API gesund meldet (`depends_on` mit `condition: service_healthy`). `deploy/deploy.sh` prüft die API ebenfalls über `/healthz`.
+`GET /healthz` (öffentlich `https://wobble-beach.gg/api/healthz`) antwortet `200` nur, wenn `SELECT 1` an die Datenbank gelingt, sonst `503`. Der Body enthält nur Status, keine Kennungen: `{"status":"ok","database":true,"cloud":true,"version":"0.11.0"}` (`version` ist die Release-Version des Images, siehe Image-Labels; fehlt sie, fehlt das Feld). `cloud:false` heißt: Cloud und Konten sind nach einem Löschjournal-Fehler gesperrt (siehe `docs/account-operations.md`); der Status bleibt dann `200`, weil Signaling weiter läuft. Die Route hat kein Anfragelimit und `Cache-Control: no-store`. Der Compose-Healthcheck der API ruft sie auf und wertet nur den Statuscode (`200` = gesund). Der Web-Dienst startet erst, wenn die API gesund meldet (`depends_on` mit `condition: service_healthy`). `deploy/deploy.sh` prüft die API ebenfalls über `/healthz`.
 
 Anfrage-Log: der API-Prozess schreibt je beendeter Anfrage eine JSON-Zeile auf stdout: `{"event":"request","id":"req-1","method":"GET","route":"/v3/sync","status":200,"ms":4}`. `route` ist das Routenmuster, nie die URL. Es gibt weder Query, Header, Cookies, Tokens, Body, E-Mail-Adressen noch IP-Adressen. `/healthz` wird nicht geloggt. Fehlgeschlagene Datenbankprüfungen schreiben eine Zeile nach stderr (`health check failed: database …`).
 
@@ -409,7 +409,7 @@ On `SIGTERM` or `SIGINT` the API closes the HTTP server (signaling sockets get a
 
 ## Image-Labels
 
-Both images carry `org.opencontainers.image.version` and `org.opencontainers.image.revision`. Compose passes them as build arguments from `APP_VERSION` and `GIT_SHA`; without them both labels read `unknown`. Build with:
+Both images carry `org.opencontainers.image.version` and `org.opencontainers.image.revision`. Compose passes them as build arguments from `APP_VERSION` and `GIT_SHA`; without them both labels read `unknown`. `deploy/deploy.sh` sets both from `VERSION` and `git rev-parse HEAD` before it builds. The `api` image also sets `APP_VERSION` in its environment, and `/healthz` reports it as `version`. Manual build:
 
 ```
 APP_VERSION=$(cat VERSION) GIT_SHA=$(git rev-parse HEAD) docker compose -f deploy/docker-compose.yml build

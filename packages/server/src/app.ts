@@ -39,6 +39,8 @@ export interface AppDeps {
   signal?: { now?: () => number; idleMs?: number; pingMs?: number; /** Build ids that may use quick match; unset accepts any well-formed one. */ buildIds?: readonly string[] };
   /** Database liveness for `/healthz`. */
   ping?: () => Promise<void>;
+  /** Release version shown by `/healthz`. */
+  version?: string;
   /** Receives one allowlisted line per finished request (request id, method, route pattern, status, latency). Absent: no request log. */
   requestLog?: (line: string) => void;
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
@@ -92,7 +94,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
-  healthRoutes(app, { ping: deps.ping, cloudReady: deps.cloudReady });
+  healthRoutes(app, { ping: deps.ping, cloudReady: deps.cloudReady, version: deps.version });
   iceRoutes(app, deps.turn ?? { urls: [], secret: '' }, deps.signal?.now ?? Date.now);
   app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,

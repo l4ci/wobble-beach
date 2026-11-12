@@ -40,6 +40,7 @@ if(!cloudReady)console.error('Cloud and accounts remain unavailable until deleti
 const limits = loadLimits(process.env);
 const app = await buildApp({
   cloudReady:()=>cloudReady,
+  ...(process.env.APP_VERSION?{version:process.env.APP_VERSION}:{}),
   ping:async()=>{await pool.query('SELECT 1');},
   requestLog:line=>console.info(line),
   ...(journalPath?{deletion:{journalPath,onUncertain:()=>{cloudReady=false;}}}:{}),
