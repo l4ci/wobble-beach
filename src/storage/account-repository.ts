@@ -196,8 +196,8 @@ export class AccountRepository implements SaveRepository {
     }); } catch { return false; }
   }
   /** A stale server revision did not commit anything; only then may the staged candidates be discarded. */
-  async cancelSelection(): Promise<void> {
-    try { await this.d.exclusive(async () => { const r = this.root(); if (!this.matches(r)) return; delete r.selection; this.persist(r); }); } catch { /* Retain recovery data if cleanup fails. */ }
+  async cancelSelection(local: LocalCapture): Promise<void> {
+    try { await this.d.exclusive(async () => { const r = this.root(); if (!this.matches(r) || !r.selection || JSON.stringify(r.selection.local) !== JSON.stringify(local)) return; delete r.selection; this.persist(r); }); } catch { /* Retain recovery data if cleanup fails. */ }
   }
   async activate(a: { accountId: string; collection: AccountCollection; revision: number; deviceToken: string; capture: LocalCapture; transferPreferences: boolean; reactivate?: boolean; dropGuest?: boolean }): Promise<boolean> {
     try { return await this.d.exclusive(async () => {

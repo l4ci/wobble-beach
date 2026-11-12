@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AccountCollection } from '../../../packages/shared/src/protocol';
 import { client, collection, json, server } from './support/account-server';
 import { KEYS } from '../../../src/storage/keys';
+import { ACCOUNT_STORE_KEY } from '../../../src/storage/account-repository';
 import { newProfileStats } from '../../../src/profile/model';
 
 const identity = { accountId: 'a', csrfToken: 'csrf' };
@@ -67,7 +68,7 @@ describe('223 account collection controller', () => {
     const pair = c.cloud.view.conflict; const before = [...c.data];
     s.fetch.mockResolvedValueOnce(json({}, 500)); await c.cloud.resolve('other');
     expect(c.cloud.view.status).toBe('conflict'); expect(c.cloud.view.conflict).toBe(pair);
-    expect([...c.data].filter(([key]) => key !== 'bv.accounts.v1')).toEqual(before.filter(([key]) => key !== 'bv.accounts.v1')); expect(c.cloud.view.scope).toBeNull();
+    expect([...c.data].filter(([key]) => key !== ACCOUNT_STORE_KEY)).toEqual(before.filter(([key]) => key !== ACCOUNT_STORE_KEY)); expect(c.cloud.view.scope).toBeNull();
     expect(names(s.account!.collection)).toEqual(['Account']); expect(s.account?.revision).toBe(1);
     expect(names(s.devices.get('device')!.collection)).toEqual(['Device cloud']);
     await c.cloud.resolve('other'); expect(c.cloud.view.status).toBe('ready');
@@ -182,7 +183,7 @@ describe('223 account collection controller', () => {
   });
   it('sign out removes the local account collection, preserves guest data and restores cloud directly after login', async () => {
     const s = server(); const c = await linked(s);
-    const guestBefore = [...c.data].filter(([key]) => key !== 'bv.accounts.v1');
+    const guestBefore = [...c.data].filter(([key]) => key !== ACCOUNT_STORE_KEY);
     const staleWriter = c.cloud; c.reboot();
     await c.cloud.connect(identity);
     const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Stale offline copy';
@@ -193,7 +194,7 @@ describe('223 account collection controller', () => {
     await c.cloud.signOut();
     expect(c.cloud.view.scope).toBeNull();
     expect(c.cloud.repo.root().accounts).toEqual({});
-    expect([...c.data].filter(([key]) => key !== 'bv.accounts.v1')).toEqual(guestBefore);
+    expect([...c.data].filter(([key]) => key !== ACCOUNT_STORE_KEY)).toEqual(guestBefore);
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
     expect((await staleWriter.repo.saveStats('p', { ...newProfileStats(), games: 99 })).ok).toBe(false);
     c.reboot(); await c.cloud.connect(identity);
@@ -274,13 +275,16 @@ describe('223 account response boundaries', () => {
     expect([...c.data]).toEqual(before); expect(names(s.account!.collection)).toEqual(['Account']);
     c.kv.set = set;
   });
-  it.each(['local', 'other'] as const)('936 recovers both saves after a post-select write failure keeping %s, including reload', async keep => {
+  it.each([['local', false], ['other', false], ['local', true], ['other', true]] as const)('936 recovers both saves after a post-select write failure keeping %s (only final write: %s), including reload', async (keep, finalOnly) => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
     const set = c.kv.set;
     const fetch = s.fetch.getMockImplementation()!;
     s.fetch.mockImplementation(async (...args) => {
       const response = await fetch(...args);
-      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = () => { throw new Error('quota after select'); };
+      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = (key, value) => {
+        if (!finalOnly || key === ACCOUNT_STORE_KEY) throw new Error('quota after select');
+        set(key, value);
+      };
       return response;
     });
     await c.cloud.resolve(keep);
@@ -299,6 +303,44 @@ describe('223 account response boundaries', () => {
     expect(names(s.account!.collection)).toEqual([kept]);
     expect((await c.cloud.repo.loadProfiles()).profiles.map(p => p.name)).toEqual([kept]);
     expect(c.cloud.repo.root()).not.toHaveProperty('selection');
+  });
+  it('936 recovers both saves when the select response is lost and an immediate retry gets 409', async () => {
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
+    const fetch = s.fetch.getMockImplementation()!;
+    let loseResponse = true;
+    s.fetch.mockImplementation(async (...args) => {
+      const response = await fetch(...args);
+      if (loseResponse && String(args[0]).endsWith('/select') && response.ok) { loseResponse = false; throw new Error('response lost'); }
+      return response;
+    });
+    await c.cloud.resolve('local');
+    expect(c.cloud.view.status).toBe('conflict');
+    await c.cloud.resolve('local'); // Retries the displayed revision before the next poll.
+    await settleTimers(c);
+    c.reboot(); await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Local']);
+    expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account']);
+    await c.cloud.resolve('other');
+    expect(c.cloud.view.status).toBe('ready');
+    expect(names(s.account!.collection)).toEqual(['Account']);
+  });
+  it('936 recovers both saves when the select response is a 409 after local progress', async () => {
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
+    const fetch = s.fetch.getMockImplementation()!;
+    let release!: () => void, entered!: () => void;
+    const waiting = new Promise<void>(done => { entered = done; });
+    const gate = new Promise<void>(done => { release = done; });
+    s.fetch.mockImplementation(async (...args) => {
+      if (String(args[0]).endsWith('/select')) { entered(); await gate; }
+      return fetch(...args);
+    });
+    const resolving = c.cloud.resolve('local'); await waiting;
+    expect((await c.cloud.repo.saveStats('p', { ...newProfileStats(), games: 9 })).ok).toBe(true);
+    s.setAccount('Concurrent'); release(); await resolving; await settleTimers(c);
+    c.reboot(); await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect((await c.cloud.repo.loadStats('p')).games).toBe(9);
   });
   it('936 recovers the original pair before asking about a newer account save', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
