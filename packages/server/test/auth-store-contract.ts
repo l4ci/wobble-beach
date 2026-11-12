@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { contractSuite } from './contract-guard';
 import type { AuthStore, SessionInput } from '../src/auth-store';
-export function authStoreContract(name:string,make:()=>Promise<AuthStore>):void {
+import type { AccountDeletionStore } from '../src/deletion-store';
+export function authStoreContract(name:string,make:()=>Promise<AuthStore>,deletions:(store:AuthStore)=>AccountDeletionStore):void {
  contractSuite(`223 ${name} auth store parity`,()=>{
   const s=(hash:string,now=100):SessionInput=>({hash,now,csrfHash:'csrfhash',idleMs:100,absoluteMs:250,requestHash:'r'});
   it('atomically consumes one hashed grant, keeps same account and rejects expiry',async()=>{
@@ -24,7 +25,7 @@ export function authStoreContract(name:string,make:()=>Promise<AuthStore>):void 
   });
   describe('last online and previous visit',()=>{
    const MIN=60_000,T=1_000_000_000_000;
-   const account=async(store:AuthStore)=>{await store.issue({hash:'g',email:'p@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);return (await store.redeem('g',s('s1')))!;};
+   const account=async(store:AuthStore,session=s('s1'))=>{await store.issue({hash:'g',email:'p@example.com',accountId:null,expiresAt:session.now+100,requestHash:'r'},session.now);return (await store.redeem('g',session))!;};
    it('starts empty for an unknown account and sets last-online on the first touch',async()=>{
     const store=await make();const a=await account(store);
     expect(await store.touch('00000000-0000-4000-8000-000000000000',T)).toBeNull();
@@ -48,6 +49,19 @@ export function authStoreContract(name:string,make:()=>Promise<AuthStore>):void 
     const store=await make();const a=await account(store);
     await store.issue({hash:'g9',email:'q@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);const b=(await store.redeem('g9',s('s9')))!;
     await store.touch(a.accountId,T);expect(await store.touch(b.accountId,T+MIN)).toEqual({lastOnline:T+MIN,previousVisit:null});
+   });
+   it('clears both activity values on deletion and starts fresh on re-registration',async()=>{
+    const store=await make();const a=await account(store,{...s('s1',T),idleMs:60*MIN,absoluteMs:90*MIN});
+    expect(await store.touch(a.accountId,T)).toEqual({lastOnline:T,previousVisit:null});
+    expect(await store.touch(a.accountId,T+30*MIN)).toEqual({lastOnline:T+30*MIN,previousVisit:T});
+    const proof={accountId:a.accountId,sessionHash:'s1',now:()=>T+30*MIN};
+    expect(await store.issueDeletion('delete-activity',proof,proof.now()+MIN)).toBe(a.email);
+    await deletions(store).delete(proof,'delete-activity',{read:async()=>[],append:async()=>{}});
+    expect(await store.accountByEmail(a.email)).toBeNull();
+    expect(await store.touch(a.accountId,T+31*MIN)).toBeNull();
+    const replacement=await account(store,s('s1',T+31*MIN));
+    expect(replacement.accountId).not.toBe(a.accountId);
+    expect(await store.touch(replacement.accountId,T+31*MIN)).toEqual({lastOnline:T+31*MIN,previousVisit:null});
    });
   });
   describe('sign-in code attempts',()=>{

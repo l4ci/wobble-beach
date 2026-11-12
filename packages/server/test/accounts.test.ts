@@ -406,34 +406,50 @@ describe('941 last online and previous visit',()=>{
   it('sets last-online at sign-in, keeps previous-visit across reloads, and hands it only to its own account',async()=>{
     const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'20'});
     const first=await f.login();expect(first.response.json().previousVisit).toBeUndefined();
-    const started=f.now();
     // A reload inside the visit: no previous-visit.
     f.advance(10*MIN);
+    const firstVisit=f.now();
     expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).json().previousVisit).toBeUndefined();
     // A load after a gap of 30 minutes or more: the old last-online becomes previous-visit.
     f.advance(40*MIN);
+    const firstLastOnline=f.now();
     const me=await f.app.inject({url:'/account',headers:{cookie:first.cookie}});
-    expect(me.json().previousVisit).toBe(new Date(started+10*MIN).toISOString());
+    expect(me.statusCode).toBe(200);expect(me.json().previousVisit).toBe(new Date(firstVisit).toISOString());
     // The same visit again: unchanged.
-    f.advance(MIN);expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).json().previousVisit).toBe(new Date(started+10*MIN).toISOString());
+    f.advance(MIN);expect((await f.app.inject({url:'/account',headers:{cookie:first.cookie}})).json().previousVisit).toBe(new Date(firstVisit).toISOString());
     await f.request(undefined,'other@example.com');const other=await f.confirm();
+    expect(other.statusCode).toBe(200);const otherVisit=f.now();
     expect(other.json().accountId).not.toBe(first.accountId);
     const otherCookie=String(other.headers['set-cookie']).split(';')[0]!;
     const foreign=await f.app.inject({url:'/account?accountId='+first.accountId,headers:{cookie:otherCookie}});
+    expect(foreign.statusCode).toBe(200);
     expect(foreign.json()).toMatchObject({accountId:other.json().accountId});
     expect(foreign.json().previousVisit).toBeUndefined();expect(foreign.json().lastOnline).toBeUndefined();
+    // Once both accounts have a previous visit, neither query parameter can select the other's value.
+    f.advance(30*MIN);
+    const otherReturn=await f.app.inject({url:'/account?accountId='+first.accountId,headers:{cookie:otherCookie}});
+    expect(otherReturn.statusCode).toBe(200);
+    expect(otherReturn.json()).toMatchObject({accountId:other.json().accountId,previousVisit:new Date(otherVisit).toISOString()});
+    const firstReturn=await f.app.inject({url:'/account?accountId='+other.json().accountId,headers:{cookie:first.cookie}});
+    expect(firstReturn.statusCode).toBe(200);
+    expect(firstReturn.json()).toMatchObject({accountId:first.accountId,previousVisit:new Date(firstLastOnline).toISOString()});
     await f.app.close();
   });
   it('heartbeat needs a session and the csrf token, answers 204 and writes at most once per 5 minutes',async()=>{
     const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'20'});
     expect((await f.app.inject({method:'POST',url:'/account/heartbeat',headers:{origin}})).statusCode).toBe(401);
-    const s=await f.login();
+    const touch=vi.spyOn(f.authStore,'touch');
+    const s=await f.login();const signedInAt=f.now();
     expect((await f.app.inject({method:'POST',url:'/account/heartbeat',headers:{cookie:s.cookie,origin}})).statusCode).toBe(403);
     const beat=()=>f.app.inject({method:'POST',url:'/account/heartbeat',headers:{cookie:s.cookie,origin,'x-csrf-token':s.csrfToken}});
-    const last=async()=>(await f.authStore.touch(s.accountId,0))?.lastOnline;
-    const t1=await last();
-    f.advance(2*MIN);expect((await beat()).statusCode).toBe(204);expect(await last()).toBe(t1);
-    f.advance(4*MIN);expect((await beat()).statusCode).toBe(204);expect(await last()).toBe(t1!+6*MIN);
+    touch.mockClear();
+    f.advance(2*MIN);expect((await beat()).statusCode).toBe(204);
+    expect(touch).toHaveBeenCalledExactlyOnceWith(s.accountId,f.now());
+    await expect(touch.mock.results[0]!.value).resolves.toEqual({lastOnline:signedInAt,previousVisit:null});
+    touch.mockClear();
+    f.advance(4*MIN);expect((await beat()).statusCode).toBe(204);
+    expect(touch).toHaveBeenCalledExactlyOnceWith(s.accountId,f.now());
+    await expect(touch.mock.results[0]!.value).resolves.toEqual({lastOnline:f.now(),previousVisit:null});
     await f.app.close();
   });
 });
