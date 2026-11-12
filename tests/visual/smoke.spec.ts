@@ -28,9 +28,10 @@ async function expectIconTooltip(page: Page, id: string, label: string): Promise
 }
 
 async function playThroughMenus(page: Page, query = '', build = BUILD): Promise<void> {
-  await page.goto(build + query);
+  // Reset on the local shell before the requested build, without canceling cloud boot requests on reload.
+  await page.goto(BUILD);
   await page.evaluate(() => localStorage.clear());
-  await page.reload();
+  await page.goto(build + query);
 
   // onboarding -> profile -> main menu
   await shown(page, '#m-onboard');
