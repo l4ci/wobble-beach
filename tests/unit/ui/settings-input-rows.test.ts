@@ -75,6 +75,22 @@ describe('Settings reaction hint (#929)', () => {
   it('is hidden in purist mode', () => {
     expect(render(['mouse'], caps, true).get('r-react-hint').hidden).toBe(true);
   });
+  it('hides and returns when Purist is toggled on the open screen', () => {
+    const d = dom();
+    const session = { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist: false };
+    const ctx = {
+      ...caps, hasFine: true, session,
+      query: { tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
+      actions: { setPurist: (v: boolean) => { session.purist = v; } }, profileActions: {}, router: { show() {} },
+    } as unknown as UiContext;
+    mountSettings(d.root, ctx).render();
+    const toggle = () => (d.get('c-purist').children as unknown as { click(): void }[])[0].click();
+    expect(d.get('r-react-hint').hidden).toBe(false);
+    toggle();
+    expect(d.get('r-react-hint').hidden).toBe(true);
+    toggle();
+    expect(d.get('r-react-hint').hidden).toBe(false);
+  });
   it('has the matching bindings in the input layer', async () => {
     const { TRIGGER } = await import('../../../src/input/keyboard');
     const { BTN_REACT } = await import('../../../src/input/gamepad');

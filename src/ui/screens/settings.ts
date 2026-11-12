@@ -144,7 +144,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
       const profile = s.profile;
       inputSelectionChips($('c-devs'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderSettings(); }, () => s.profile === profile && !el.hidden);
     }
-    toggleSwitch($('c-purist'), s.purist, v => a.setPurist(v), { labelledBy: 'l-purist' });
+    toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettings(); }, { labelledBy: 'l-purist' });
     toggleSwitch($('c-sound'), !audio.muted, v => audio.muted = !v, { labelledBy: 'l-sound' });   // An = nicht stumm
     volume.value = String(audio.volume);
     chips<PointSoundStyle>($('c-point-sound'), [
