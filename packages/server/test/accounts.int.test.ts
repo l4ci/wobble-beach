@@ -3,11 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { createPool, migrate } from '../src/db';
 import { pgAuthStore } from '../src/pg-auth-store';
+import { pgStore } from '../src/pg-store';
 import { authStoreContract } from './auth-store-contract';
 let pool:pg.Pool;
 beforeAll(async()=>{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL required');pool=createPool(process.env.DATABASE_URL);await migrate(pool);});
 afterAll(async()=>{await pool.end();});
-authStoreContract('postgres',async()=>{await pool.query('TRUNCATE accounts CASCADE');return pgAuthStore(pool);});
+authStoreContract('postgres',async()=>{await pool.query('TRUNCATE accounts CASCADE');return pgAuthStore(pool);},()=>pgStore(pool).deletions);
 describe('223 additive ownership and token lifecycle',()=>{
  it('invalidates ownerless grants when upgrading an old SQL backup while preserving activated account roles',async()=>{
   const database='wobble_legacy_auth_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE DATABASE ${database}`);
