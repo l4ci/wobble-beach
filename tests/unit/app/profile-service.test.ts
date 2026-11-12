@@ -378,6 +378,28 @@ describe('online statistics count the played rules, not the local settings', () 
     S.custom.on = false; S.turbo = false; S.mode = 'bot';
   });
 
+  it('a win with custom rules that differ from the defaults counts for house rules; the loser, default custom rules and the legacy path do not (#940)', async () => {
+    const mine = createProfile({ name: 'Mine', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.profile = mine; S.mode = 'bot'; S.level = 1; S.setsMode = 1;
+    S.match.score = [15, 10]; S.match.sets = [1, 0];
+    const bumped = () => S.stats[mine.id]?.secret?.houserules;
+    S.custom = { ...CUSTOM_DEFAULT, on: true }; S.matchIdentity++;
+    recordProfileGame(0, ST);
+    expect(bumped()).toBeUndefined();   // custom switched on but nothing changed
+    S.custom = { ...CUSTOM_DEFAULT, on: true, gravity: 0.55 };
+    S.match.sets = [0, 1]; S.matchIdentity++;
+    recordProfileGame(1, ST);
+    expect(bumped()).toBeUndefined();   // lost
+    S.match.sets = [1, 0]; S.matchIdentity++;
+    recordProfileGame(0, ST);
+    expect(bumped()).toBe(1);
+    S.custom = { ...CUSTOM_DEFAULT, on: false, gravity: 0.55 }; S.matchIdentity++;
+    recordProfileGame(0, ST);
+    expect(bumped()).toBe(1);   // custom rules off: a stale choice does not count
+    S.custom = { ...CUSTOM_DEFAULT }; S.profile = null;
+    await afterToasts();
+  });
+
   it('a turbo best-of-three win with local turbo off and setsMode 1 counts as turbo and bo3, not as a shutout; the loser gets neither', async () => {
     const mine = createProfile({ name: 'Mine', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.profile = mine;

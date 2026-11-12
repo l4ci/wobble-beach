@@ -1,13 +1,14 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import type { UiContext } from '../../../src/ui/context';
 
-vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
+const chipCalls: { options: { value: unknown }[]; onPick: (v: string) => void }[] = [];
+vi.mock('../../../src/ui/components/chips', () => ({ chips: (_el: unknown, options: { value: unknown }[], _v: unknown, onPick: (v: string) => void) => { chipCalls.push({ options, onPick }); } }));
 vi.mock('../../../src/ui/components/input-selection', () => ({ inputSelectionChips() {} }));
 vi.mock('../../../src/ui/components/tilt-sensitivity', () => ({ mountTiltSensitivity: () => ({ render() {} }) }));
 afterEach(() => vi.unstubAllGlobals());
 
-it('Settings Back returns the captured token through the semantic command', () => {
+function setup(extra: Record<string, unknown> = {}) {
   const nodes = new Map<string, ReturnType<typeof node>>();
   function node() {
     const listeners = new Map<string, () => void>();
@@ -21,12 +22,34 @@ it('Settings Back returns the captured token through the semantic command', () =
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
   vi.stubGlobal('document', { getElementById: get, createElement: node, activeElement: null });
   vi.stubGlobal('navigator', {});
-  const back = vi.fn();
+  const actions = { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), ...extra };
   const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null }, query: { phase: 'menu', inputSelection: () => [] },
-    actions: { returnFromSettings: back }, screens: { matchSetup: { render() {} } } } as unknown as UiContext;
+    actions, screens: { matchSetup: { render() {} } } } as unknown as UiContext;
   const settings = mountSettings(node() as unknown as HTMLElement, ctx);
+  return { get, actions, settings };
+}
+
+it('Settings Back returns the captured token through the semantic command', () => {
+  const { get, actions, settings } = setup();
   const token = { kind: 'screen', screen: 'm-online', profileIdentity: null };
   settings.show(token as never);
   get('m-settings-back').click();
-  expect(back).toHaveBeenCalledExactlyOnceWith(token);
+  expect(actions.returnFromSettings).toHaveBeenCalledExactlyOnceWith(token);
+});
+
+describe('language chips (#940)', () => {
+  const pickLang = (lang: string) => { chipCalls.filter(c => c.options.some(o => o.value === 'de')).at(-1)!.onPick(lang); };
+  it('bump the polyglot counter when the language changed', async () => {
+    const { actions, settings } = setup({ setLanguage: vi.fn().mockResolvedValue(true) });
+    settings.show({ kind: 'screen', screen: 'm-online', profileIdentity: null } as never);
+    pickLang('en'); await Promise.resolve(); await Promise.resolve();
+    expect(actions.setLanguage).toHaveBeenCalledWith('en');
+    expect(actions.secret).toHaveBeenCalledWith('polyglot');
+  });
+  it('bump nothing when the language stayed the same', async () => {
+    const { actions, settings } = setup({ setLanguage: vi.fn().mockResolvedValue(false) });
+    settings.show({ kind: 'screen', screen: 'm-online', profileIdentity: null } as never);
+    pickLang('de'); await Promise.resolve(); await Promise.resolve();
+    expect(actions.secret).not.toHaveBeenCalled();
+  });
 });

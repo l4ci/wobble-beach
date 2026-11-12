@@ -28,7 +28,7 @@ import { t } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
-import { customOn, effSets, effTarget, targetScore } from '../config/rules';
+import { customDiffers, customOn, effSets, effTarget, targetScore } from '../config/rules';
 import { ruleInputs } from '../game/session';
 import { onlineProfileAt } from '../game/online-match';
 import { createFxRng } from './fx-rng';
@@ -263,6 +263,9 @@ export function recordLinkJoin(hash: string): void {
 }
 
 /** The rules a game was played under: online the handshake's (as effective values), otherwise the local settings. */
+/** The match ran on custom rules that differ from the defaults. */
+function houseRulesPlayed(): boolean { const r = ruleInputs(S); return customOn(r) && customDiffers(r.custom); }
+
 function playedRules(): { turbo: boolean; setsMode: number } {
   const r = ruleInputs(S);
   return { turbo: !customOn(r) && r.turbo, setsMode: S.mode === 'online' ? effSets(r) : r.setsMode };   // Custom hides the speed row, so a stale Turbo choice never counts, local or online
@@ -370,7 +373,7 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     return;
   }
   if (!claimSettlement()) return;   // a second delivery of the same match pays and counts nothing
-  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, ...playedRules() };
+  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, houseRules: houseRulesPlayed(), ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
   const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level, target: targetScore(result.turbo), pointsToWin: effTarget(ruleInputs(S)) }, [!!profiles[0], !!profiles[1]]);
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];

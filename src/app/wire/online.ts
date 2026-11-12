@@ -1,7 +1,7 @@
 import { fetchIceServers } from '../ice-config';
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { saveFile } from '../download';
-import { inviteToken, recordLinkJoin } from '../profile-service';
+import { inviteToken, recordLinkJoin, secret } from '../profile-service';
 import { S, app } from '../host';
 import * as G from '../../game/session';
 import { mathRng } from '../../sim/rng';
@@ -44,6 +44,7 @@ function createOnlineService_(h: Handles): ReturnType<typeof createOnlineService
     download: saveFile,
     startBot: () => { S.mode = 'bot'; h.menu.applyModeDefaults(); h.session.startMatch(); },   // nothing saved: a bot match for the wait, not a new default
     notify: text => toast(text),
+    rematchStarted: () => secret('rematch'),
     invite: { token: inviteToken, guestId: () => S.profile?.id ?? null, record: recordLinkJoin },
   });
 }
