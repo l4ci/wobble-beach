@@ -17,6 +17,8 @@ export interface ReactionControllerDeps {
   /** Client-pixel centre of the wheel for a match side. */
   anchor(side: 0 | 1): { x: number; y: number };
   now(): number;
+  /** A local reaction was accepted (not blocked by the cooldown or the match state). */
+  onSent?(): void;
 }
 
 /**
@@ -56,7 +58,7 @@ export function createReactionController(d: ReactionControllerDeps): { update():
         } else if (open[i] || r.released) {
           const slot = r.pick ?? aimToSlot(r.aim.x, r.aim.y);
           close(i); r.aim.x = 0; r.aim.y = 0; r.pick = null; r.released = false;
-          if (slot !== null) sendLocalReaction(d.app, i, REACTIONS[slot].id, now);
+          if (slot !== null && sendLocalReaction(d.app, i, REACTIONS[slot].id, now)) d.onSent?.();
         }
       }
     },
