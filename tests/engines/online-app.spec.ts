@@ -1012,9 +1012,9 @@ test.describe('online duel in the app', () => {
       // The drop is no synchronous phase change and a relink can pass `reconnecting` between two polls: the rebuilt
       // data channel (a second one on each page) is the safe wait for the relink.
       const wire = () => Promise.all(pages.map(p => p.evaluate(() => ({ links: window.__peerWire.links(), open: window.__peerWire.open() }))));
-      await driveUntil(pages, async () => (await wire()).every(w => w.links >= 2 && w.open) && (await Promise.all(pages.map(phase))).every(q => q === 'playing'), 30_000);
-      await driveUntil(pages, async () => (await Promise.all(pages.map(p => p.locator('#online-pause').isHidden()))).every(Boolean), 10_000);
-      await driveUntil(pages, async () => (await Promise.all(pages.map(p => checksumAt(p, 899)))).every(sum => sum !== null), 60_000);
+      await driveUntil(pages, async () => (await wire()).every(w => w.links >= 2 && w.open) && (await Promise.all(pages.map(phase))).every(q => q === 'playing'), 12_000);
+      await driveUntil(pages, async () => (await Promise.all(pages.map(p => p.locator('#online-pause').isHidden()))).every(Boolean), 5_000);
+      await driveUntil(pages, async () => (await Promise.all(pages.map(p => checksumAt(p, 899)))).every(sum => sum !== null), 40_000);
       expect(await checksumAt(a.page, 899)).toBe(await checksumAt(b.page, 899));
       expect([...a.errors, ...b.errors]).toEqual([]);
     });

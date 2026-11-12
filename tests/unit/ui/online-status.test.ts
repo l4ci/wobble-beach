@@ -182,6 +182,23 @@ describe('pauseNote', () => {
       expect(endPause).toHaveBeenCalledTimes(1);
     } finally { vi.unstubAllGlobals(); }
   });
+  it('967 the overlay shows the reconnect note while the link is lost and hides it after the relink', () => {
+    let online = view({}, { phase: 'reconnecting', reconnectLeft: 7 });
+    const note = { textContent: '' };
+    const button = { hidden: true, disabled: true, textContent: '', addEventListener: () => {} };
+    const afkEl = { hidden: true, textContent: '' };
+    const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : afkEl };
+    vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+    try {
+      const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause() {} } } } as unknown as UiContext;
+      const screen = mountOnlinePause(ctx);
+      screen.render();
+      expect([element.hidden, note.textContent]).toEqual([false, 'Verbindung unterbrochen – noch 7 s']);
+      online = { ...online, phase: 'playing' };
+      screen.render();
+      expect([element.hidden, note.textContent]).toEqual([true, '']);
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('names the reason of the other side and counts the reconnect window', () => {
     expect(at({ phase: 'paused-remote', pauseRemote: 'menu' })).toBe('Gegner pausiert (Menü) · Automatisches Ende in 60 s · Dein Pausenkonto: 30 s');
     expect(at({ phase: 'paused-remote', pauseRemote: 'focus' })).toBe('Gegner pausiert (Fenster verlassen) · Automatisches Ende in 60 s · Dein Pausenkonto: 30 s');
