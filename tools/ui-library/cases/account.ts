@@ -50,7 +50,7 @@ let popupRender: () => void = () => {};
 const saveConflictCase: LibraryCase = {
   id: 'save-conflict', presentation: 'atom', title: 'Save conflict · choose the save to keep', group: 'Feedback',
   description: 'The modal shown when the save on this device and the account save differ: two save cards with their summaries and a Keep action each, then a confirm step that names the save that is deleted for good. Nothing is merged. Decide later closes it without a choice.',
-  sources: [{ file: 'src/ui/components/save-conflict.ts', symbol: 'mountSaveConflict', selector: '#save-conflict' }, { file: 'src/ui/contracts/account.ts', symbol: 'AccountSaveConflict' }],
+  sources: [{ file: 'src/ui/components/save-conflict.ts', symbol: 'mountSaveConflict', selector: '#save-conflict' }, { file: 'src/ui/components/collection-summary.ts', symbol: 'collectionSummary', selector: '#save-conflict .sc-sum' }, { file: 'src/ui/contracts/account.ts', symbol: 'AccountSaveConflict' }],
   owners: ['save-conflict'], states: ['selection', 'confirm', 'tab'],
   obligations: ['When the popup opens (menu only, once per conflict) is decided by the app host, and the deletion itself by the cloud service; the fixture only emits saves.resolve.'],
   capabilities: 'Real dialog and production styles; resolve and the Decide later hand-off are emitted as events, the view never changes.',

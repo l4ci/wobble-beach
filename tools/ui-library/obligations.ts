@@ -154,6 +154,7 @@ export const obligations: readonly Obligation[] = [
   ...([
     ['app-controls', 'settings-default', 'default'], ['award-presenter', 'game-over-awards', 'one-award'],
     ['chips', 'chips-basic', 'normal'], ['color-options', 'chips-colors', 'color'],
+    ['collection-summary', 'save-conflict', 'selection'], ['save-conflict', 'save-conflict', 'selection'],
     ['confirm', 'feedback-confirm', 'idle'], ['custom-rule-rows', 'pause-overview', 'custom-rules'],
     ['device-options', 'settings-default', 'default'], ['help-tip', 'help-tip', 'closed'],
     ['input-selection', 'setup-local-two', 'input-free'], ['level-ring', 'level-ring', 'partial'],
