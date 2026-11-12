@@ -156,7 +156,7 @@ Not set: `includeSubDomains` on HSTS. Add it only after the operator confirms th
 
 - Body size: both Caddy layers cap request bodies on `/api/*` at 4 MB (`request_body { max_size 4MB }`). The largest API body is the account save at 3 MiB (`ACCOUNT_BODY_BYTES`), so the cap sits above it. The API keeps its own, tighter per-route limits.
 - Web container (`deploy/Caddyfile`): global `servers { timeouts { read_header 10s  read_body 60s  idle 2m } }`. There is no `write` timeout, so the signaling WebSocket stays open (the API pings every 10 s).
-- Edge snippet: `reverse_proxy` to the API uses `dial_timeout 5s` and `response_header_timeout 30s`. The WebSocket upgrade answers at once, so this does not touch signaling. Header, read and idle timeouts are global Caddy server options. They belong to the host's shared Caddyfile, which another project owns, so the snippet cannot set them. Read the live global options on Eve before deciding whether to add them there.
+- Edge snippet: `reverse_proxy` to the API uses `dial_timeout 5s` and `response_header_timeout 30s`. The WebSocket upgrade answers at once, so this does not touch signaling. Header, read and idle timeouts are global Caddy server options. They belong to the host's shared Caddyfile, which another project owns, so the snippet does not set them. Decision (2026-11-11, #781): leave the host's global timeouts as they are; only the Wobble snippet changes.
 
 ## Link previews for room links
 
