@@ -1,31 +1,54 @@
 /**
- * One connect attempt's identity. Late promises, timers and socket callbacks of an earlier attempt hold its
- * `Attempt` and ask it before they touch the service: once superseded, nothing of theirs may run.
+ * One connect attempt: its identity and the state it owns. Late promises, timers and socket callbacks of an earlier
+ * attempt hold its `Attempt` and reach that state only through `run`: once superseded, nothing of theirs may run.
  */
-export interface Attempt {
+export interface Attempt<R = unknown> {
   /** False from the moment a later attempt, or a reset, superseded this one. */
   isCurrent(): boolean;
-  /** Runs `fn` only while this attempt is current; returns `undefined` (and does nothing) once superseded. */
-  run<T>(fn: () => T): T | undefined;
+  /** Runs `fn` on this attempt's state only while it is current; returns `undefined` (and does nothing) once superseded. */
+  run<T>(fn: (state: R) => T): T | undefined;
+  /** Frees this attempt's resources (the `release` the attempts were made with) and keeps it current; nothing once superseded. */
+  release(): void;
 }
 
 /** Hands out attempts; only the newest is current. */
-export interface Attempts {
+export interface Attempts<R = unknown> {
   /** The attempt in force right now. */
-  current(): Attempt;
-  /** Ends the current attempt and starts a new one; every earlier `Attempt` stops being current. Returns the new one. */
-  supersede(): Attempt;
+  current(): Attempt<R>;
+  /**
+   * Ends the current attempt and starts a new one with fresh state; every earlier `Attempt` stops being current.
+   * The old state is released after that, so a callback its release triggers already sees the old attempt as superseded.
+   */
+  supersede(): Attempt<R>;
 }
 
-export function createAttempts(): Attempts {
+export interface AttemptState<R> {
+  /** A new attempt's state. */
+  fresh(): R;
+  /** Closes what the state holds; runs on supersede and on `Attempt.release`. */
+  release(state: R): void;
+}
+
+export function createAttempts<R = undefined>(states?: AttemptState<R>): Attempts<R> {
   let id = 0;
-  const make = (mine: number): Attempt => {
+  const fresh = (): R => (states ? states.fresh() : undefined as R);
+  const make = (mine: number, state: R): Attempt<R> => {
     const isCurrent = (): boolean => mine === id;
-    return { isCurrent, run: fn => (isCurrent() ? fn() : undefined) };
+    return {
+      isCurrent,
+      run: fn => (isCurrent() ? fn(state) : undefined),
+      release() { if (isCurrent()) states?.release(state); },
+    };
   };
-  let now = make(id);
+  let state = fresh();
+  let now = make(id, state);
   return {
     current: () => now,
-    supersede() { id++; now = make(id); return now; },
+    supersede() {
+      const old = state;
+      id++; state = fresh(); now = make(id, state);
+      states?.release(old);
+      return now;
+    },
   };
 }

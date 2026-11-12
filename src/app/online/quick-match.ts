@@ -17,9 +17,9 @@ export const QUICK_HANDSHAKE_MS = 15_000;
 export const QUICK_WAIT_PEER_MS = QUICK_ACCEPT_MS + QUICK_HANDSHAKE_MS;
 
 /** What the quick-match state needs from the rest of the service. */
-export interface QuickPorts {
+export interface QuickPorts<A extends Attempt = Attempt> {
   /** The attempt `a` failed for good (watchdog or unanswered window). */
-  fail(a: Attempt, e: unknown): void;
+  fail(a: A, e: unknown): void;
   changed(): void;
   /** The screens' view of the search (`OnlineMatch.conn`). */
   view: {
@@ -34,7 +34,7 @@ export interface QuickPorts {
  * A quick match looks for its pair until the match begins: a failed pairing starts over instead of ending.
  * Holds the search flag, the tries, both sides' "yes" and the timers (watchdog, accept countdown, alternatives).
  */
-export interface QuickMatch {
+export interface QuickMatch<A extends Attempt = Attempt> {
   /** A search is on (until the match begins): a failed pairing starts over instead of ending. */
   readonly searching: boolean;
   readonly tries: number;
@@ -55,11 +55,11 @@ export interface QuickMatch {
   clearWatchdog(): void;
   clearAlternatives(): void;
   /** Background search: the player decides on the bar; 15 s without an answer count as a failed pairing. */
-  armAccept(a: Attempt): void;
-  armWatchdog(a: Attempt, ms?: number): void;
+  armAccept(a: A): void;
+  armWatchdog(a: A, ms?: number): void;
 }
 
-export function createQuickMatch(p: QuickPorts): QuickMatch {
+export function createQuickMatch<A extends Attempt = Attempt>(p: QuickPorts<A>): QuickMatch<A> {
   let searching = false, tries = 0, selfAccepted = false, peerAccepted = false;
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   let acceptTimer: ReturnType<typeof setInterval> | undefined;

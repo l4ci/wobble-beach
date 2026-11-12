@@ -5,10 +5,9 @@ import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATE
   CONNECT_CANDIDATE_TYPES, CONNECT_FAILURE_MAX_MS, isConnectReportValue, isConnectReportBuild,
   isConnectFailureReport, ROUTES, type ConnectFailureReport } from '@wobble/shared/protocol';
 import { requestDeadline } from '../request-deadline';
-import type { Attempt } from './attempt';
 
-/** The attempt a failure belongs to. */
-export interface ConnectAttempt { owner: Attempt; started: number; role: ConnectFailureReport['role']; stage: 'transport' | 'handshake'; finished: boolean }
+/** The connect a failure belongs to; the online `Attempt` that owns it holds it. */
+export interface ConnectAttempt { started: number; role: ConnectFailureReport['role']; stage: 'transport' | 'handshake'; finished: boolean }
 
 export interface ConnectReportEnv { build(): string; now(): number; signalUrl: string }
 
