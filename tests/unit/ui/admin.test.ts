@@ -20,7 +20,7 @@ function dom() {
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
   function insert(_position: string, html: string) { for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
-  vi.stubGlobal('document', { getElementById: get, querySelector: () => null });
+  vi.stubGlobal('document', { addEventListener() {}, getElementById: get, querySelector: () => null });
   return { get, root: node() as unknown as HTMLElement };
 }
 function context(view: AdminView) {
