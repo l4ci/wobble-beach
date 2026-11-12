@@ -792,8 +792,14 @@ test('936 sign-in with guest progress opens the popup; a failed choice keeps bot
     await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     const secret = (await page.evaluate(() => localStorage.getItem('bv.sync.token')))!;
     const deviceId = (await guestStore.deviceBySecretHash(createHash('sha256').update(secret).digest('hex')))!;
-    const deviceNames = async () => (await guestStore.since(deviceId, 0, 500).then(r => r.docs, () => [])).map(d => (d.body as { name?: string })?.name);
-    await expect.poll(deviceNames).toContain('Guest Local');
+    await expect.poll(async () => (await guestStore.since(deviceId, 0, 500)).docs.map(d => (d.body as { name?: string })?.name)).toContain('Guest Local');
+    const deviceNames = async () => {
+      // The guest endpoint refuses linked devices. Read their actual docs with the account session instead.
+      const response = await b.request.get(origin + '/api/v3/account/saves', { headers: { Authorization: `Bearer ${secret}` } });
+      expect(response.ok()).toBe(true);
+      const reply = await response.json() as { device: { collection: { body: { name?: string } | null }[] } };
+      return reply.device.collection.map(d => d.body?.name);
+    };
     await account(page);
     await confirmLinkToPopup(page, await requestLink(page, 'conflict@example.test'));
     const popup = popupOf(page);
