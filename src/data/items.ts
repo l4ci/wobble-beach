@@ -104,7 +104,7 @@ export const ITEMS: readonly Item[] = [
   ...partItems('hawaiishirt', 'body', ['rot', 'gelb', 'lila']),
   ...partItems('lifevest', 'body', ['gelb', 'rot']),
   ...partItems('herocape', 'body', ['blau', 'lila', 'gelb']),
-  ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.split(':')[0], tint: GOLD_TINT, price: 0, level: Number(level) })),
+  ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.slice(0, id.indexOf(':')), tint: GOLD_TINT, price: 0, level: Number(level) })),
 ];
 
 const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
