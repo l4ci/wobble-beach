@@ -240,10 +240,11 @@ export function newestFirst(entries: readonly NewsEntry[]): NewsEntry[] {
 /** Posted within the last 7 whole days (UTC days) of `now` (epoch ms, injected: this module has no clock). */
 const isRecent = (entry: NewsEntry, now: number): boolean => now - Date.parse(`${entry.date}T00:00:00Z`) < UNREAD_WINDOW_DAYS * DAY_MS;
 
-/** Number of recent entries that were not opened on this device yet. */
-export function unreadCount(entries: readonly NewsEntry[], read: readonly string[], now: number): number {
+/** Unopened entries since the previous visit's UTC day; without a previous visit, use the guest's 7-day window. */
+export function unreadCount(entries: readonly NewsEntry[], read: readonly string[], now: number, previousVisit?: string): number {
   const seen = new Set(read);
-  return entries.filter(e => !seen.has(e.id) && isRecent(e, now)).length;
+  const since = previousVisit === undefined ? null : Math.floor(Date.parse(previousVisit) / DAY_MS) * DAY_MS;
+  return entries.filter(e => !seen.has(e.id) && (since === null ? isRecent(e, now) : Date.parse(`${e.date}T00:00:00Z`) >= since)).length;
 }
 
 /** Date order: `prev` is the next older entry, `next` the next newer one; `null` at the ends or for an unknown id. */

@@ -76,6 +76,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   };
   const note = (name: string) => async (...args: unknown[]): Promise<void> => { emit(name, args.length > 1 ? args : args[0]); };
   ctx.account = {
+    ready: true,
     get view() { return accountView; },
     actions: {
       refresh: note('account.refresh'), requestLink: note('account.requestLink'), confirm: note('account.confirm'), submitCode: note('account.submitCode'), logout: note('account.logout'),

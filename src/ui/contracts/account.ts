@@ -43,4 +43,10 @@ export interface AccountSaveActions {
   resolve(keep: 'local' | 'other'): Promise<void>;
   newDevice(): Promise<void>;
 }
-export interface AccountUi { readonly view: AccountView; readonly actions: AccountActions; readonly saves?: { readonly view: AccountSaveView; readonly actions: AccountSaveActions }; open(): void; /** Opens the conflict popup of the open conflict (the account tab's action). */ openConflict?(): void }
+export interface AccountUi {
+  /** App-owned latch: the initial account lookup has settled. A null session before this is not yet a guest. */
+  readonly ready: boolean;
+  /** Opens the popup for the pending save conflict. */
+  openConflict?(): void;
+  readonly view: AccountView; readonly actions: AccountActions; readonly saves?: { readonly view: AccountSaveView; readonly actions: AccountSaveActions }; open(): void;
+}

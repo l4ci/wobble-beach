@@ -56,7 +56,7 @@ Nach erfolgreicher Kontolöschung führt die erneute Cloud-Aktivierung über ein
 
 ## Letzte Nutzung und voriger Besuch
 
-Der Server merkt sich je Konto, wann es zuletzt benutzt wurde. Gäste haben keinen Wert und senden keinen Herzschlag. Der Wert dient dem Betreiber und dem späteren „Ungelesen“-Zähler der News; andere Spieler sehen ihn nie.
+Der Server merkt sich je Konto, wann es zuletzt benutzt wurde. Gäste haben keinen Wert und senden keinen Herzschlag. Der Wert dient dem Betreiber und dem „Ungelesen“-Zähler der News; andere Spieler sehen ihn nie.
 
 - `last_online_at`: wird bei der Anmeldung (Link oder Code), beim Laden einer bestehenden Sitzung (`GET /account`) und durch den Herzschlag gesetzt. Der Server schreibt höchstens einmal in 5 Minuten je Konto; eine frühere Meldung ändert nichts.
 - `previous_visit_at`: kommt eine Meldung nach einer Pause von 30 Minuten oder mehr, wird der alte `last_online_at` zu `previous_visit_at`. Ein Neuladen der Seite innerhalb eines Besuchs ändert ihn nicht. Bis zum zweiten Besuch ist er leer.

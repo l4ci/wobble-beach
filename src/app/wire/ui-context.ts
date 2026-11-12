@@ -61,6 +61,7 @@ function replayViewerContext(h: Handles): UiContext['replayViewer'] {
 function accountContext(h: Handles): UiContext['account'] {
   const { identity } = h;
   return {
+    get ready() { return h.account.ready; },
     view: identity.view,
     actions: { logout: () => identity.logout(), confirm: async () => { await identity.confirm(); await identity.settled(); }, requestDeletion: () => identity.requestDeletion(), confirmDeletion: () => identity.confirmDeletion(), dismissDeletion: () => identity.dismissDeletion(), refresh: async () => {
       await identity.refresh(); await identity.settled();

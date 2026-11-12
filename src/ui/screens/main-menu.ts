@@ -165,7 +165,9 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       newsKey = key;
       $('m-news-list').innerHTML = latest.map(e => `<li><button class="news-item" data-news-id="${esc(e.id)}"><time datetime="${e.date}">${esc(newsDate(e.date, lang))}</time><b>${esc(e[lang].headline)}</b><span>${esc(e[lang].extract)}</span></button></li>`).join('');
     }
-    const unread = unreadCount(NEWS, ctx.session.newsRead, Date.now());
+    const account = ctx.account;
+    const pending = account?.view.enabled && !account.ready && !account.view.session;
+    const unread = pending ? 0 : unreadCount(NEWS, ctx.session.newsRead, Date.now(), account?.view.session?.previousVisit);
     const badge = $('m-news-badge'), icon = $('m-news-icon');
     badge.hidden = unread === 0; badge.textContent = unread > 99 ? '99+' : String(unread);
     const label = unread ? t('menu.news.iconUnread', { n: unread }) : t('menu.news.icon');
