@@ -8,14 +8,16 @@ import type { Cosmetics } from '../../net/protocol';
 import { levelFor } from '../../profile/economy';
 import type { Rng } from '../../sim/rng';
 import type { AppState } from '../../game/state';
-import type { OnlineDeps } from '../online-service';
+
+/** Invite achievement: the host's token, the guest's own id for hashing, and the host's record of a link-joined guest. */
+export interface InviteDeps { token(): string | null; guestId(): string | null; record(hash: string): void }
 
 export interface CosmeticsPorts {
   /** The session `own` reads: the profile, or the typed name and chosen colour of a guest session. Read live. */
   session: Pick<AppState['session'], 'profile' | 'playerNames' | 'playerColor' | 'stats'>;
   /** The one non-simulation random source: a random colour, a seed. */
   rng: Rng;
-  invite?: OnlineDeps['invite'];
+  invite?: InviteDeps;
 }
 
 export interface OnlineCosmetics {

@@ -16,11 +16,14 @@ export interface RelinkState {
   pinned: string | null;
 }
 
+/** The signaling socket the loop rejoins on: what it heard, and a new socket when the old one is dead. */
+export type RelinkSignal = Pick<SignalLifecycle, 'open' | 'close' | 'announce'> & { session: Pick<SignalLifecycle['session'], 'current' | 'state' | 'heardReady' | 'seat'> };
+
 export interface ReconnectPorts<S extends RelinkState> {
   /** Resolves credentials before the transport starts; late responses cannot revive a cancelled attempt. */
   withIce(g: Attempt<S>, start: (servers: readonly IceServer[], source: 'api' | 'fallback', certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink>;
   connectPeer: typeof connectPeer;
-  signal: Pick<SignalLifecycle, 'open' | 'close' | 'announce'> & { session: Pick<SignalLifecycle['session'], 'current' | 'state' | 'heardReady' | 'seat'> };
+  signal: RelinkSignal;
   conn(): { role: 'host' | 'guest' | null; code: string };
   match: {
     checkDeadlines(): void;
@@ -30,8 +33,8 @@ export interface ReconnectPorts<S extends RelinkState> {
   };
   phase(): string;
   reconnectSince(): number | null;
-  /** A new link stands: the match goes on over it. Called only while `g` is current. */
-  adopt(g: Attempt<S>, l: PeerLink): void;
+  /** A new link stands: the match goes on over it. False (and `l` closed) when `g` was superseded. */
+  adopt(g: Attempt<S>, l: PeerLink): boolean;
   changed(): void;
   now(): number;
 }
@@ -53,12 +56,12 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
     return ports.withIce(g, (iceServers, iceServerSource, certificate) => {
       const remaining = timeoutMs - (ports.now() - started);
       if (!g.isCurrent() || remaining <= 0) throw new ConnectError('timeout');
-      if (signal.session.state === 'dead') {
-        signal.close();
-        signal.open();
-      }
       // This attempt owns this socket: a late settle must never touch a later session.
-      const mine = signal.session.current()!;
+      let mine = signal.session.current();
+      if (!mine || signal.session.state === 'dead') {
+        signal.close();
+        mine = signal.open();
+      }
       const c = ports.conn();
       return ports.connectPeer({
         role: c.role!, code: c.code, signaling: mine, iceServers, iceServerSource, certificate, timeoutMs: remaining, keepSignaling: true,
@@ -89,7 +92,7 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
             if (!canRelink() || currentDeadline === null || ports.now() >= currentDeadline) {
               l.close(); ports.changed(); return;
             }
-            ports.adopt(g, l);
+            if (!ports.adopt(g, l)) return;
             match.linkRestored(l.channel);
             ports.changed();
             signal.announce();   // a new socket: re-state whether the match runs

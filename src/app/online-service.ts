@@ -22,7 +22,7 @@ import { sendConnectFailureReport, type ConnectAttempt } from './online/connect-
 import { createAttempts, type Attempt } from './online/attempt';
 import { createQuickMatch, QuickNobody, QuickUnanswered, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
 import { createSignalLifecycle } from './online/signal-lifecycle';
-import { createCosmetics } from './online/cosmetics';
+import { createCosmetics, type InviteDeps } from './online/cosmetics';
 import { createReconnect } from './online/reconnect';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
@@ -82,7 +82,7 @@ export interface OnlineDeps {
   /** Optional test transport decorator; production omits it. */
   profileChannel?: (channel: Channel) => ProfiledChannel;
   /** Invite achievement: the host's token, the guest's own id for hashing, and the host's record of a link-joined guest. */
-  invite?: { token(): string | null; guestId(): string | null; record(hash: string): void };
+  invite?: InviteDeps;
   /** `certificate`: the page's one DTLS certificate (`pageCertificate`); without it every link shows a new fingerprint and no reconnect is accepted. */
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer; certificate?: () => Promise<RTCCertificate | null> };
 }
@@ -235,12 +235,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
   }
   /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. Call only while `g` is current. */
-  function adopt(g: OnlineAttempt, l: PeerLink): void {
-    g.run(r => {
+  function adopt(g: OnlineAttempt, l: PeerLink): boolean {
+    const held = g.run(r => {
       r.link = l; watch(g, l);
       if (c.role === 'guest') { r.inbox?.dispose(); r.inbox = bufferHello(l.channel); }
+      return true;
     });
+    if (!held) { l.close(); return false; }   // superseded: nobody else would close it
     showPair(g, l);
+    return true;
   }
   const reconnector = createReconnect<OnlineAttemptState>({
     withIce,
@@ -299,6 +302,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       r.link = l; watch(g, l);
       if (quick.searching) l.channel.onMessage(m => { if (g.run(s => l === s.link) && m.t === 'accept') { quick.acceptPeer(); tryStart(g); } });
       match.conn.connecting(); d.changed();
+      if (!g.isCurrent()) return undefined;   // superseded by a screen update: the release already closed `l`, store nothing on the old state
       const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer() });
       r.hs = host;
       return host;

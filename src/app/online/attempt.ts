@@ -29,25 +29,28 @@ export interface AttemptState<R> {
   release(state: R): void;
 }
 
-export function createAttempts<R = undefined>(states?: AttemptState<R>): Attempts<R> {
+/** Attempts that own no state (identity only). */
+export function createAttempts(): Attempts<undefined>;
+/** Attempts that each own a record from `states.fresh()`, released on supersede. */
+export function createAttempts<R>(states: AttemptState<R>): Attempts<R>;
+export function createAttempts(states: AttemptState<unknown> = { fresh: () => undefined, release: () => {} }): Attempts<unknown> {
   let id = 0;
-  const fresh = (): R => (states ? states.fresh() : undefined as R);
-  const make = (mine: number, state: R): Attempt<R> => {
+  const make = (mine: number, state: unknown): Attempt<unknown> => {
     const isCurrent = (): boolean => mine === id;
     return {
       isCurrent,
       run: fn => (isCurrent() ? fn(state) : undefined),
-      release() { if (isCurrent()) states?.release(state); },
+      release() { if (isCurrent()) states.release(state); },
     };
   };
-  let state = fresh();
+  let state = states.fresh();
   let now = make(id, state);
   return {
     current: () => now,
     supersede() {
       const old = state;
-      id++; state = fresh(); now = make(id, state);
-      states?.release(old);
+      id++; state = states.fresh(); now = make(id, state);
+      states.release(old);
       return now;
     },
   };
