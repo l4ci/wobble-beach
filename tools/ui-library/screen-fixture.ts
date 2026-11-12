@@ -15,7 +15,8 @@ export interface ScreenOptions {
   mode?: GameMode;
   /** Paused match menu instead of the start menu. */
   paused?: boolean;
-  account?: 'signed-out' | 'signed-in';
+  account?: 'signed-out' | 'signed-in' | 'loading';
+  previousVisit?: string;
   nudgeDue?: boolean;
   admin?: boolean;
   /** Phone-like environment: coarse pointer only, short side below the 2p lock threshold. */
@@ -104,9 +105,10 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   }
   if (options.account) {
     const signedIn = options.account === 'signed-in';
+    const ready = options.account !== 'loading';
     const ui: AccountUi = {
-      ready: true,
-      view: { enabled: true, session: signedIn ? { accountId: 'a-1', isAdmin: false, csrfToken: 'fixture' } : null, pendingConfirmation: false, busy: false, status: signedIn ? 'idle' : 'signed-out' },
+      ready,
+      view: { enabled: true, session: signedIn ? { accountId: 'a-1', isAdmin: false, csrfToken: 'fixture', previousVisit: options.previousVisit } : null, pendingConfirmation: false, busy: !ready, status: signedIn || !ready ? 'idle' : 'signed-out' },
       actions: { refresh: async () => {}, requestLink: async email => emit('account.requestLink', email), confirm: async () => {}, submitCode: async code => emit('account.submitCode', code), logout: async () => emit('account.logout') },
       open: () => emit('account.open'),
     };
