@@ -59,7 +59,7 @@ export interface StateExpectation {
   act?: () => void | Promise<void>;
 }
 
-export type CandidateKind = 'screen' | 'control' | 'state-member' | 'registry-item';
+export type CandidateKind = 'ui-module' | 'screen' | 'control' | 'state-member' | 'registry-item';
 /** Source-discovered UI producer. `key` is `<file>#<kind-prefixed id>`; see coverage.ts. */
 export interface Candidate { key: string; kind: CandidateKind; file: string; label: string }
 

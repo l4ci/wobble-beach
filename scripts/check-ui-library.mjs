@@ -10,7 +10,7 @@ const { gaps, counts } = evaluateCoverage({ candidates, obligations, cases: case
 const progress = process.argv.includes('--progress');
 const byKind = new Map();
 for (const g of gaps) byKind.set(g.kind, (byKind.get(g.kind) ?? 0) + 1);
-console.log(`discovered   ${counts.discovered}   (AST candidates in current source)`);
+console.log(`discovered   ${counts.discovered}   (module and AST candidates in current source)`);
 console.log(`declared     ${counts.declared}   (obligations mapped to existing cases and states)`);
 console.log('rendered     0   (not run: needs test:ui-library)');
 console.log('verified     0   (not run: needs test:ui-library)');

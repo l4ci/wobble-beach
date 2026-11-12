@@ -42,6 +42,13 @@ Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines
 - `app/` verdrahtet alle Schichten (Host, Persistenz, Profil-Service, Bootstrap).
 - Skins und Gesichter sind reine Render-Daten (`render/skins/`); `sim/` kennt sie nicht. Teile dürfen über die Kollisionskreise ragen.
 
+## UI: Library first
+
+- Neue UI und UI-Änderungen zuerst in `tools/ui-library` darstellen und prüfen, bevor sie im Spiel verwendet werden. Bestehende Varianten und Zustände bei Änderungen mitpflegen.
+- Spiel und Katalog verwenden dieselbe kanonische Implementierung: Produktions-CSS, Templates, Komponenten-Factories und Renderer. Keine kopierte Beispiel-Implementierung; Fixture-Adapter dürfen nur Kontext und sichere Aktions-Ports bereitstellen.
+- Neue Screens/Komponenten in `tools/ui-library/obligations.ts` auf einen ausführbaren Case mit Zuständen abbilden; `caseDecls` und Manifest synchron halten. `pnpm check:ui-library` schlägt bei neuen ungemappten Modulen, Controls oder Zuständen fehl, auch bei reinen Text-Komponenten. Nichtvisuelle Hilfsmodule brauchen eine konkrete begründete Ausnahme.
+- Vor Abgabe `pnpm check:ui-library` und `pnpm test:ui-library` ausführen. Der statische Check erkennt fehlende Einträge; die Browser-Tests prüfen die Beispiele. Er beweist weder die zeitliche Reihenfolge der Arbeit noch vollständige visuelle Parität. Ablauf und Grenzen: [docs/ui-library.md](docs/ui-library.md).
+
 ## Zeiger
 
 - Spec: `docs/superpowers/specs/2026-11-01-modular-refactor-design.md`

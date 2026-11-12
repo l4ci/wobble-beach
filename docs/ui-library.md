@@ -1,6 +1,6 @@
 # Living UI library
 
-The catalog covers every discovered source candidate with a mapped case and state (`pnpm check:ui-library` is strict and exits 0), and each case is rendered and read back in a fresh frame. It preserves the current game appearance and differences. Three stages are not done yet: the parity run against the running game, the maintainer consistency review of the families across screens, and the library-first rule for new UI, which waits for that review. The catalog makes no claim about them.
+The catalog covers every discovered source candidate with a mapped case and state (`pnpm check:ui-library` is strict and exits 0), and each case is rendered and read back in a fresh frame. It preserves the current game appearance and differences. On 2026-11-12 the maintainer inspected the running catalog and accepted it without consistency changes ([review decision](https://github.com/l4ci/wobble-beach/issues/490#issuecomment-6828802839)). The library-first rule below now applies. A separate parity run against the running game is still not reported.
 
 Run from the repository root:
 
@@ -26,7 +26,7 @@ The HUD consumes a real `Scene` and `drawFrame()`/`drawHUD()`/`drawSetDiamonds()
 
 Coverage connects current source to executable evidence, not files to badges:
 
-1. **Discovered.** `tools/ui-library/scan.ts` parses the actual source with the TypeScript AST and lists candidates: screen ids (`ScreenDef`), controls in HTML templates and `createElement` calls, exported string-union members (state types) and exported registry members. Roots: `index.html`, `src/app/boot-error.ts`, `src/input/stick.ts`, `src/ui/**`, `src/data`, `src/config/balls.ts`, `src/profile/input-selection.ts` and `src/storage/replay-codec.ts` (`discover.ts`). Controls are read from template literals and from plain string literals that hold markup (`innerHTML = '<button ...>'`, as the navigation dialog does).
+1. **Discovered.** `tools/ui-library/discover.ts` requires an explicit module obligation for every TypeScript file under `src/ui/screens/**` and `src/ui/components/**`, including text-only components. `scan.ts` also parses the actual source with the TypeScript AST and lists candidates: screen ids (`ScreenDef`), controls in HTML templates and `createElement` calls, exported string-union members (state types) and exported registry members. Roots: `index.html`, `src/app/boot-error.ts`, `src/input/stick.ts`, `src/ui/**`, `src/data`, `src/config/balls.ts`, `src/profile/input-selection.ts` and `src/storage/replay-codec.ts` (`discover.ts`). Controls are read from template literals and from plain string literals that hold markup (`innerHTML = '<button ...>'`, as the navigation dialog does).
 2. **Declared.** `tools/ui-library/obligations.ts` maps each candidate to a family occurrence, the named states it needs and the case ids that show them. `reconcile.ts` fails an obligation when the case is unknown, when a listed case no longer declares a required state, or when the source candidate vanished (stale). A candidate without an obligation is an `unmapped-candidate` gap, even inside an otherwise mapped screen. Narrow `alias` and `exclusion` entries need a specific nonvisual reason; blanket reasons (`n/a`, `default covered`, `todo`, …) are rejected.
 3. **Rendered.** The catalog counts a case only after its fresh frame mounted in the current visit.
 4. **Behavior verified.** Each case may declare `expectations`: per state a selector plus optional role, text, attribute and an `absent` selector. `verify.ts` reads them from the rendered DOM, so a `loading` case that renders ready fails. A case counts as verified only when every declared state has a passing expectation; states without one are shown as `no-expectation`.
@@ -69,7 +69,15 @@ pnpm build:ui-library
 
 Playwright starts the dedicated server without opening a desktop browser. Results and representative screenshots are ignored under `tests/visual/__out__/ui-library/`; catalog build output is below that directory too, leaving normal `dist/` intact. Catalog files live outside `src/`, so they do not enter the production multiplayer build hash (the package version remains unchanged). Run `pnpm check` and the project's visual/engine gates serially with other repository verification. This tracer does not regenerate production references.
 
-To add a subsequent case, declare it under `tools/ui-library/cases/` with its real source/owner/state and a typed production mount. Put service effects behind explicit fixture ports; use a fresh frame for globals/listeners. Prefer the real owning screen for one-off markup. Add native interaction/state assertions in `tests/ui-library/catalog.spec.ts`. Then map the new source candidates in `obligations.ts` and mirror the case in `caseDecls`; `pnpm check:ui-library` names whatever is still unmapped.
+## Library-first contribution workflow
+
+New UI and changes to existing UI must be represented in `tools/ui-library` before game usage. Start by adding or updating a case under `tools/ui-library/cases/` with its real source, owner, states and typed production mount. For an existing component, extend its case and expectations before changing its game usages. Include relevant locale, viewport and interaction variants.
+
+Implement or change the canonical factory, template, stylesheet or renderer that both the game and its catalog examples consume. The implementation can live in `src/`; library-first describes the contribution workflow, not a requirement for game code to import development tooling. Do not maintain a second appearance or behavior implementation in the catalog. Put service effects behind explicit fixture ports; use a fresh frame for globals/listeners. Prefer the real owning screen for one-off markup.
+
+Map each new module (`<file>#ui-module`) and its discovered controls/states in `obligations.ts` to executable cases and named states. Mirror the case in `caseDecls`, keep it in the browser manifest, and add native interaction/state assertions under `tests/ui-library/`. Nonvisual helpers need a specific exclusion reason; existing documented exclusions stay explicit.
+
+Run `pnpm check:ui-library` and `pnpm test:ui-library` before submitting. Both run in the project gate through `test:suites`. The cheap static check rejects a new screen/component without an entry, even if it only renders text, plus missing controls, states and stale mappings. Browser tests read the real examples and check manifest parity. These checks cannot prove edit order or detect every CSS-only change, visual branch or copied implementation; reviewers still check canonical reuse and whether changed UI is represented. No source fingerprint or passing module entry claims exhaustive visual parity.
 
 ## Chrome, pause, tournament, online AFK and canvas cases
 
@@ -98,7 +106,7 @@ Classification (36 atoms, of which 27 have state frames and 9 are single-sheet, 
 
 Limits: the boot-error notice and the touch sticks are fixed full-viewport layers in production, so their frames show them at the frame size. A state that is a result of interaction (`stay`, `leave`, `closed`) shows the state after the interaction, which can be an empty sheet.
 
-Not done yet, and not claimed here: the parity run against the running game, the maintainer consistency review across screens, and the library-first rule for new UI.
+Not yet reported: a separate parity run against the running game. The maintainer consistency review is complete; the library-first contribution workflow above applies to future UI work.
 
 ## Sound library
 

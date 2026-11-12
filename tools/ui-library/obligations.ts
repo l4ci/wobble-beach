@@ -133,6 +133,40 @@ const exclusion = (key: string, reason: string): Obligation => ({ key, states: [
  * `unmapped-candidate` gap; new sources extend this list, nothing is bulk-excluded.
  */
 export const obligations: readonly Obligation[] = [
+  // Module obligations catch text-only producers too; detailed occurrences below still govern variants.
+  ...([
+    ['account', 'account-session', 'anonymous'], ['admin', 'admin-status', 'ready'],
+    ['control-hint', 'control-hint', 'keyboard'], ['credits', 'credits', 'default'],
+    ['game-over', 'game-over-awards', 'one-award'], ['inventory', 'wardrobe-owned', 'owned'],
+    ['main-menu', 'home-guest', 'profile-guest'], ['match-setup', 'setup-bot', 'bot'],
+    ['match-setup-model', 'setup-bot', 'bot'], ['mode-select', 'mode-select', 'all-modes'],
+    ['news', 'news', 'default'], ['not-found', 'not-found', 'default'],
+    ['onboarding', 'onboarding', 'default'], ['online-end', 'online-end', 'rematch-available'],
+    ['online-lobby', 'online-lobby', 'default'], ['online-pause', 'online-pause-remote', 'menu'],
+    ['online-quick-bar', 'online-quick-bar', 'searching'], ['online-status', 'online-status-phases', 'idle'],
+    ['pause', 'pause-overview', 'bot'], ['profile', 'profile-settings', 'settings'],
+    ['replay-viewer', 'replay-viewer', 'paused'], ['replays', 'replays-empty', 'empty'],
+    ['settings', 'settings-default', 'default'], ['shop', 'shop-hidden', 'shop'],
+    ['stats', 'stats-stats', 'stats'], ['tilt-hud', 'tilt-hud', 'permission-visible'],
+    ['touch-sticks', 'touch-sticks', 'sticks'], ['tournament-overlay', 'tournament-running', 'title'],
+    ['tournament-setup', 'tournament-setup', 'default'], ['types', 'credits', 'default'],
+  ] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
+  ...([
+    ['app-controls', 'settings-default', 'default'], ['award-presenter', 'game-over-awards', 'one-award'],
+    ['chips', 'chips-basic', 'normal'], ['color-options', 'chips-colors', 'color'],
+    ['confirm', 'feedback-confirm', 'idle'], ['custom-rule-rows', 'pause-overview', 'custom-rules'],
+    ['device-options', 'settings-default', 'default'], ['help-tip', 'help-tip', 'closed'],
+    ['input-selection', 'setup-local-two', 'input-free'], ['level-ring', 'level-ring', 'partial'],
+    ['lock-reason', 'home-two-player-locked', 'quick-2p-locked'], ['login-code', 'account-code', 'code-field'],
+    ['logo', 'menu-brand', 'home'], ['match-status', 'canvas-hud', 'accessibility-description'],
+    ['menu-brand', 'menu-brand', 'home'], ['navigation-leave', 'navigation-leave', 'open'],
+    ['reaction-hint', 'settings-default', 'default'], ['slot', 'setup-local-two', 'slots'],
+    ['spinner', 'feedback-spinner', 'boot-screen'], ['tab-row', 'tab-row', 'first-active'],
+    ['tilt-sensitivity', 'settings-tilt-permission', 'tilt-permission'], ['toast', 'feedback-toast', 'text-toast'],
+    ['toggle-switch', 'toggle-switch', 'off'],
+  ] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
+  exclusion(`${C}sole-profile-save.ts#ui-module`, 'Account-save selection coordinator with no markup, styles or rendered output; its callers own the account/onboarding views.'),
+  exclusion(`${C}reaction-wheel.ts#ui-module`, 'Existing catalog limitation: the radial reaction menu is positioned on the live match canvas and covered by reaction-wheel visual scenarios, as its control obligation below records.'),
   // --- foundations and controls ---
   at(chip, 'control:create:button@chips', 'selection chip', ['normal', 'selected', 'native-disabled'], ['chips-basic']),
   at(chip, 'control:create:button@mkChip', 'button chip', ['normal'], ['chips-basic']),
