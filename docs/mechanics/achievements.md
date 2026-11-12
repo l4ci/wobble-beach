@@ -2,7 +2,7 @@
 
 # Erfolge
 
-26 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
+29 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
 
 | Erfolg | Versteckt | Stufe | Schwelle | Titel |
 | --- | --- | --- | --- | --- |
@@ -57,8 +57,17 @@
 | 🏆 Turniersiege | nein | 1 | 1 | Turniersieger |
 |  |  | 2 | 5 | Seriensieger |
 |  |  | 3 | 20 | Dynastie |
+| 💬 Gesendete Reaktionen | nein | 1 | 10 | Quasselstrippe |
+|  |  | 2 | 100 | Emoji-Fan |
+|  |  | 3 | 500 | Rad-Dreher |
+|  |  | 4 | 2000 | Sag es mit Emojis |
+| 🎞 Angesehene Replays | nein | 1 | 1 | Zurückgespult |
+|  |  | 2 | 10 | Zeitlupen-Fan |
+|  |  | 3 | 50 | Filmkritiker |
+|  |  | 4 | 200 | Director's Cut |
 | 🤝 Freunde, die über deinen Link beigetreten sind | nein | 1 | 5 | Gastgeber |
 | 🕶 Zehnmal in die Sonne geklickt | ja | 1 | 10 | Sonnenbrand |
+| 🏐 Zwölfmal auf den Logo-Ball geklickt | ja | 1 | 1 | Ballkind |
 | 🐢 Die Schildkröte angetippt | ja | 1 | 1 | Langsam, aber stetig |
 | 🐟 Den springenden Fisch angetippt | ja | 1 | 1 | Petri Heil |
 | 🪵 Fünfmal gegen den Pfosten geklopft | ja | 1 | 5 | Klopf, klopf |
