@@ -40,21 +40,22 @@ const streakFields = (b: StreakAward | null) => b
   ? { streakCount: b.count, streakTenths: b.tenths, ...(b.extraXp || b.extraGold ? { streakExtraXp: b.extraXp, streakExtraGold: b.extraGold } : {}) }
   : {};
 
-/** Pays the gold of every level reached since `rewardLevel` and raises the counter; one profile write with the XP, so a level pays once. Returns the gold paid. */
-function payLevelRewards(st: ProfileStats): number {
+/** Pays the gold and items of every level reached since `rewardLevel` and raises the counter; items go into `inventory` (mutated in place like `st`). Returns what was paid. */
+function payLevelRewards(st: ProfileStats, inventory: string[]): { gold: number; items: string[] } {
   const level = levelFor(st.xp), paid = Math.max(1, st.rewardLevel ?? 1);
-  if (level <= paid) return 0;
-  const { gold } = levelRewards(paid, level);
+  if (level <= paid) return { gold: 0, items: [] };
+  const { gold, items } = levelRewards(paid, level), fresh = items.filter(id => !inventory.includes(id));
   applyAward(st, { gold, xp: 0 });
+  inventory.push(...fresh);
   st.rewardLevel = level;
-  return gold;
+  return { gold, items: fresh };
 }
 
 /**
  * Settles one finished game into `st` (mutated in place: the service holds the live document, and a pending AFK write keeps
  * the same object). No save, no toast, no clock: the caller persists, announces `unlocks` and passes the local `hour`.
  */
-export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number }): Settlement {
+export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[] }): Settlement {
   const mode = modeOf(o), streaming = streakEligible(mode);
   const winner = o.kind === 'game' ? o.result.winner : o.winner, won = winner === o.side;
 
@@ -75,12 +76,13 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number }):
   const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
   const boosted = streaming && won ? streakAward(o.base, next) : null, award = boosted?.award ?? o.base;
   applyAward(st, award);
-  const levelGold = payLevelRewards(st);
+  const levelPaid = payLevelRewards(st, ctx.inventory);
   if (streaming) setRewardStreak(st, next);
   if (o.kind === 'afk') addAfkReceipt(st, o.receiptId);
   const view: GameAwardView = {
     name: o.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: goldFactorOf(o),
-    ...(levelGold ? { levelGold } : {}),
+    ...(levelPaid.gold ? { levelGold: levelPaid.gold } : {}),
+    ...(levelPaid.items.length ? { levelItems: levelPaid.items } : {}),
     ...streakFields(boosted),
   };
   return { award, view, unlocks: unlocksBetween(before, st, o.name, toastNamesProfile(o)) };

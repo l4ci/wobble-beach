@@ -115,7 +115,8 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
     table(['Level', 'Schwelle (XP)', 'XP seit vorigem Level'], rows),
     '## Level-Belohnungen',
     `Jedes erreichte Level zahlt \`${LR.LEVEL_GOLD} · Level\` Gold, einmalig. Der Zähler \`rewardLevel\` im Profil merkt das höchste bezahlte Level; ein Profil, das schon über Level 1 liegt, bekommt die bisher nicht bezahlten Level beim nächsten beendeten Spiel. Meilensteinlevel über 20 (30, 40, …) zahlen doppelt, bis es dafür Kosmetik gibt.`,
-    table(['Level', 'Gold'], [2, 3, 5, 10, 20, 21, 30, 40].map((l) => [l, X.levelRewards(l - 1, l).gold])),
+    table(['Level', 'Gold', 'Kosmetik'], [2, 3, 5, 10, 15, 20, 21, 30, 40].map((l) => [l, X.levelRewards(l - 1, l).gold, LR.MILESTONE_ITEMS[l] ? `${LR.MILESTONE_ITEMS[l]} ![${LR.MILESTONE_ITEMS[l]}](${itemImageMarkdownPath(LR.MILESTONE_ITEMS[l])})` : '–'])),
+    'Diese Kosmetik gibt es nur über das Level; der Shop verkauft sie nie.',
   );
 
   // --- Erfolge
@@ -129,7 +130,7 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
 
   // --- Items
   const byPart = new Map();
-  for (const it of I.ITEMS) byPart.set(it.part, [...(byPart.get(it.part) ?? []), it]);
+  for (const it of I.ITEMS.filter((i) => i.level === undefined)) byPart.set(it.part, [...(byPart.get(it.part) ?? []), it]);
   const itemRows = [...byPart.values()].map((its) => {
     const base = its.find((i) => !i.tint);
     const variants = its.filter((i) => i.tint);

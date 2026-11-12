@@ -76,7 +76,7 @@
 | 👒 Besessene Kosmetik | nein | 1 | 5 | Schaufensterbummler |
 |  |  | 2 | 15 | Modebewusst |
 |  |  | 3 | 30 | Begehbarer Kleiderschrank |
-|  |  | 4 | 295 | Garderoben-Sammler |
+|  |  | 4 | 299 | Garderoben-Sammler |
 | 🤝 Freunde, die über deinen Link beigetreten sind | nein | 1 | 5 | Gastgeber |
 | 🕶 Zehnmal in die Sonne geklickt | ja | 1 | 10 | Sonnenbrand |
 | 🏐 Zwölfmal auf den Logo-Ball geklickt | ja | 1 | 1 | Ballkind |

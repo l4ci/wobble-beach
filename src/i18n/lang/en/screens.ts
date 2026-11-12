@@ -262,6 +262,7 @@ export const enScreens = {
   'screens.variant.grün': 'Green',
   'screens.variant.schwarz': 'Black',
   'screens.variant.blond': 'Blond',
+  'screens.variant.gold': 'Gold',
 
   // ----- credits -----
   'screens.credits.tagline': 'A beach volleyball game with wobbly blobs.',
@@ -280,6 +281,8 @@ export const enScreens = {
   'screens.go.lv': 'LV',
   'screens.go.levelUp': 'Level up!',
   'screens.go.levelGold': '+{n} gold for your level',
+  'screens.go.levelItem': 'New: {name}',
+  'screens.inv.levelLocked': 'Level {n}',
 
   // ----- messages -----
   'screens.msg.tiltDenied': 'Tilt not allowed – using touch',

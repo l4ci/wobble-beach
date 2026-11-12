@@ -106,6 +106,8 @@ export interface GameAwardView {
   streakCount?: number; streakTenths?: number; streakExtraXp?: number; streakExtraGold?: number;
   /** Gold of the level-ups this settlement paid (already inside the profile, not inside `gold`); absent without one. */
   levelGold?: number;
+  /** Cosmetic ids granted by the milestone levels of this settlement; absent without one. */
+  levelItems?: string[];
 }
 
 /** Gold and cosmetic ids for the levels after `fromLevel` up to and including `toLevel`; nothing when `toLevel <= fromLevel`. */

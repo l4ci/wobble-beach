@@ -13,7 +13,7 @@ const result = (o: Partial<Omit<MatchResult, 'hour'>> = {}): Omit<MatchResult, '
 const game = (o: Partial<Omit<MatchResult, 'hour'>> = {}, side: 0 | 1 = 0): Outcome => ({ kind: 'game', name: 'Ann', side, result: result(o), base: BASE });
 const afk = (winner: 0 | 1, side: 0 | 1 = 0): Outcome => ({ kind: 'afk', name: 'Ann', side, winner, points: [8, 3], stats: ST, playSeconds: 30, base: BASE, receiptId: 'r1' });
 const forfeit = (winner: 0 | 1, side: 0 | 1 = 0): Outcome => ({ kind: 'forfeit', name: 'Ann', side, winner });
-const hour = { hour: 12 };
+const hour = { hour: 12, inventory: [] as string[] };
 
 describe('settleGame game', () => {
   it('a bot win pays base times the streak boost, scales the card by the bot factor and moves the streak', () => {
@@ -40,7 +40,7 @@ describe('settleGame game', () => {
     expect(settleGame(newProfileStats(), game({ mode: 'bot', level: 0 }), hour).view!.goldFactor).toBe(0.5);
   });
   it('the hour comes from the context (owl secret)', () => {
-    const st = newProfileStats(); settleGame(st, game(), { hour: 3 });
+    const st = newProfileStats(); settleGame(st, game(), { hour: 3, inventory: [] });
     expect(st.secret?.owl).toBe(1);
   });
 });
@@ -106,5 +106,21 @@ describe('settleGame level rewards', () => {
     const st = lvl(0); st.rewardLevel = 9;
     const { view } = settleGame(st, game({ mode: '2p' }), hour);
     expect(view).not.toHaveProperty('levelGold'); expect(st.rewardLevel).toBe(9);
+  });
+});
+
+describe('settleGame milestone items', () => {
+  const at = (xp: number, rewardLevel?: number) => { const st = newProfileStats(); st.xp = xp; if (rewardLevel) st.rewardLevel = rewardLevel; return st; };
+  it('reaching level 5 adds the level-5 item one time', () => {
+    const st = at(1550, 4), inventory = ['bumps'];   // BASE pays 100 xp: 1550 -> 1650 is level 5
+    const { view } = settleGame(st, game({ mode: '2p' }), { hour: 12, inventory });
+    expect(inventory).toContain('headband:gold'); expect(view).toMatchObject({ levelItems: ['headband:gold'] });
+    const again = settleGame(st, game({ mode: '2p' }), { hour: 12, inventory });
+    expect(inventory.filter(i => i === 'headband:gold')).toHaveLength(1); expect(again.view).not.toHaveProperty('levelItems');
+  });
+  it('a profile at level 12 gets the level-5 and level-10 items', () => {
+    const inventory = ['bumps'];
+    settleGame(at(12100), game({ mode: '2p' }), { hour: 12, inventory });
+    expect(inventory).toEqual(expect.arrayContaining(['headband:gold', 'cap:gold'])); expect(inventory).not.toContain('wizard:gold');
   });
 });

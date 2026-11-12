@@ -25,19 +25,19 @@ describe('online wins', () => {
   });
   it('counts online game wins, AFK wins and forfeit wins, but not losses or local wins', () => {
     const st = newProfileStats();
-    settleGame(st, game('online', 0), { hour: 12 });
-    settleGame(st, game('online', 1), { hour: 12 });
-    settleGame(st, game('bot', 0), { hour: 12 });
+    settleGame(st, game('online', 0), { hour: 12, inventory: [] });
+    settleGame(st, game('online', 1), { hour: 12, inventory: [] });
+    settleGame(st, game('bot', 0), { hour: 12, inventory: [] });
     expect(st.onlineWins).toBe(1);
-    settleGame(st, { kind: 'forfeit', name: 'Ann', side: 0, winner: 0 }, { hour: 12 });
-    settleGame(st, { kind: 'forfeit', name: 'Ann', side: 0, winner: 1 }, { hour: 12 });
-    settleGame(st, { kind: 'afk', name: 'Ann', side: 0, winner: 0, points: [8, 3], stats: ST, playSeconds: 30, base: BASE, receiptId: 'r1' }, { hour: 12 });
+    settleGame(st, { kind: 'forfeit', name: 'Ann', side: 0, winner: 0 }, { hour: 12, inventory: [] });
+    settleGame(st, { kind: 'forfeit', name: 'Ann', side: 0, winner: 1 }, { hour: 12, inventory: [] });
+    settleGame(st, { kind: 'afk', name: 'Ann', side: 0, winner: 0, points: [8, 3], stats: ST, playSeconds: 30, base: BASE, receiptId: 'r1' }, { hour: 12, inventory: [] });
     expect(st.onlineWins).toBe(3);
     expect(st.wins).toBe(4);   // every online win counted here is also a win in the stats
   });
   it('the first online win toasts tier one', () => {
     const st = newProfileStats();
-    const { unlocks } = settleGame(st, game('online', 0), { hour: 12 });
+    const { unlocks } = settleGame(st, game('online', 0), { hour: 12, inventory: [] });
     expect(unlocks.some(u => u.id === 'onlinewins' && u.tier === 1)).toBe(true);
   });
 });
@@ -61,7 +61,7 @@ describe('gold earned', () => {
   });
   it('a settled game adds its award, boost included', () => {
     const st = newProfileStats();
-    const { award, view } = settleGame(st, game('online', 0), { hour: 12 });
+    const { award, view } = settleGame(st, game('online', 0), { hour: 12, inventory: [] });
     expect(st.goldEarned).toBe(award!.gold + (view!.levelGold ?? 0));   // level-up gold counts as earned too
   });
   it('old stats without the field start at 0, and encode unchanged until used', () => {

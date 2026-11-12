@@ -97,8 +97,9 @@ export function itemLabel(id: string): string {
 }
 
 /** Button-Text und -Zustand je Kaufstatus. */
-export function shopButton(s: BuyStatus): { label: string; disabled: boolean } {
+export function shopButton(s: BuyStatus): { label: string; disabled: boolean; level?: number } {
   if (s.kind === 'owned') return { label: t('screens.shop.owned'), disabled: true };
+  if (s.kind === 'level') return { label: t('screens.inv.levelLocked', { n: s.level }), disabled: true, level: s.level };
   if (s.kind === 'short') return { label: t('screens.shop.short', { missing: s.missing }), disabled: true };
   return { label: t('screens.shop.buy'), disabled: false };
 }

@@ -1,4 +1,5 @@
 import { BALL_ITEMS, ballById, DEFAULT_BALL, type BallItem } from './balls';
+import { MILESTONE_ITEMS } from './level-rewards';
 import { COLOR_NAMES, COLOR_PRICES, DEFAULT_COLOR, FREE_COLORS, HAIR_TINTS, PALETTES, type ColorName } from './colors';
 import type { SkinRef } from '../config/types';
 import { defaultSkinRef } from '../config/skin';
@@ -11,7 +12,8 @@ export type ItemSlot = 'headShape' | 'hair' | 'head-top' | 'eyes' | 'eye-line' |
 export const ITEM_SLOT_ORDER: readonly ItemSlot[] = ['headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
 
 /** Ein Item = Teil (oder Kopfform) plus optionale Variantenfarbe. */
-export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number }
+/** `level`: the item is granted at that level (data/level-rewards) and never sold. */
+export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number; level?: number }
 
 /** Preise aus dem Zielwert 3–7 Standard-Bo1-Siege (30 Gold) je Item unter der Punkte-Wirtschaft (#432, #446). */
 const PRICE = { headShape: 200, base: 125, variant: 90 } as const;
@@ -37,6 +39,9 @@ const LIP_TINTS: Readonly<Record<string, Tint>> = {
   schwarz: { fill: '#2a2630', edge: '#0d0b12' },
   braun: { fill: '#8a4b3a', edge: '#43221a' },
 };
+
+/** Gold tint of the level items. */
+const GOLD_TINT: Tint = { fill: '#ffd24a', edge: '#9a6a00' };
 
 const HAIR_VARIANTS = Object.keys(HAIR_TINTS);
 
@@ -99,11 +104,14 @@ export const ITEMS: readonly Item[] = [
   ...partItems('hawaiishirt', 'body', ['rot', 'gelb', 'lila']),
   ...partItems('lifevest', 'body', ['gelb', 'rot']),
   ...partItems('herocape', 'body', ['blau', 'lila', 'gelb']),
+  ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.split(':')[0], tint: GOLD_TINT, price: 0, level: Number(level) })),
 ];
 
 const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 
 export const itemById = (id: string): Item | undefined => BY_ID.get(id);
+/** Items granted by a level instead of sold. */
+export const isLevelItem = (id: string): boolean => BY_ID.get(id)?.level !== undefined;
 
 /** Spielerfarbe als Kosmetik-Item; Farben betreten nie Skin-Slots oder Teile-Register. */
 export type ColorItemId = `color:${ColorName}`;

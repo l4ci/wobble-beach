@@ -214,7 +214,7 @@ describe('set extra by points target', () => {
 describe('levelRewards', () => {
   it('pays 20 x the new level for each level gained', () => {
     expect(levelRewards(2, 3)).toEqual({ gold: 60, items: [] });
-    expect(levelRewards(2, 5)).toEqual({ gold: 60 + 80 + 100, items: [] });
+    expect(levelRewards(2, 5).gold).toBe(60 + 80 + 100);
   });
   it('pays nothing for the same or a lower level', () => {
     expect(levelRewards(4, 4)).toEqual({ gold: 0, items: [] });
@@ -223,6 +223,14 @@ describe('levelRewards', () => {
   it('doubles a milestone level above 20 and each level of a jump pays once', () => {
     expect(levelRewards(29, 30)).toEqual({ gold: 1200, items: [] });
     expect(levelRewards(29, 31)).toEqual({ gold: 1200 + 620, items: [] });
-    expect(levelRewards(19, 20)).toEqual({ gold: 400, items: [] });
+    expect(levelRewards(19, 20).gold).toBe(400);
+  });
+});
+
+describe('levelRewards milestones', () => {
+  it('returns the milestone item of each milestone level passed', () => {
+    expect(levelRewards(4, 5).items).toEqual(['headband:gold']);
+    expect(levelRewards(1, 20).items).toEqual(['headband:gold', 'cap:gold', 'wizard:gold', 'crown:gold']);
+    expect(levelRewards(20, 30).items).toEqual([]);
   });
 });
