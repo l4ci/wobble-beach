@@ -275,7 +275,7 @@ describe('online statistics count the played rules, not the local settings', () 
         S.matchIdentity++;
         recordForfeit(winner);
 
-        const expected = { ...before, games: before.games + 1, wins: before.wins + Number(winner === side), losses: before.losses + Number(winner !== side), ...(winner === side ? { rewardStreak: 1 } : {}) };   // the winner's reward streak advances, a loser's zero streak stays unset
+        const expected = { ...before, games: before.games + 1, wins: before.wins + Number(winner === side), losses: before.losses + Number(winner !== side), ...(winner === side ? { rewardStreak: 1, onlineWins: 1 } : {}) };   // the winner's reward streak advances and the online win counts; a loser's zero streak stays unset
         expect(S.stats[mine.id]).toEqual(expected);
         expect(await repo.loadStats(mine.id)).toEqual(expected);
         expect(saveStats).toHaveBeenCalledTimes(1);

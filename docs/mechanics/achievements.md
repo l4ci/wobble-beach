@@ -2,7 +2,7 @@
 
 # Erfolge
 
-29 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
+32 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
 
 | Erfolg | Versteckt | Stufe | Schwelle | Titel |
 | --- | --- | --- | --- | --- |
@@ -65,6 +65,18 @@
 |  |  | 2 | 10 | Zeitlupen-Fan |
 |  |  | 3 | 50 | Filmkritiker |
 |  |  | 4 | 200 | Director's Cut |
+| 🌐 Online-Siege | nein | 1 | 1 | Erstes Online-Blut |
+|  |  | 2 | 10 | Netzsurfer |
+|  |  | 3 | 50 | Weltweiter Schmetterer |
+|  |  | 4 | 200 | Sandkönig des Netzes |
+| 💰 Verdientes Gold | nein | 1 | 500 | Kleingeld |
+|  |  | 2 | 5000 | Strandbaron |
+|  |  | 3 | 25000 | Sand-Tycoon |
+|  |  | 4 | 100000 | Dagobert Sandig |
+| 👒 Besessene Kosmetik | nein | 1 | 5 | Schaufensterbummler |
+|  |  | 2 | 15 | Modebewusst |
+|  |  | 3 | 30 | Begehbarer Kleiderschrank |
+|  |  | 4 | 295 | Garderoben-Sammler |
 | 🤝 Freunde, die über deinen Link beigetreten sind | nein | 1 | 5 | Gastgeber |
 | 🕶 Zehnmal in die Sonne geklickt | ja | 1 | 10 | Sonnenbrand |
 | 🏐 Zwölfmal auf den Logo-Ball geklickt | ja | 1 | 1 | Ballkind |

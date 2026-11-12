@@ -33,7 +33,7 @@ import { ruleInputs } from '../game/session';
 import { onlineProfileAt } from '../game/online-match';
 import { createFxRng } from './fx-rng';
 import { equip, equipBall, rerollPick, unequip } from '../profile/inventory';
-import { colorOfItem, type ItemSlot } from '../data/items';
+import { colorOfItem, wardrobeOwned, type ItemSlot } from '../data/items';
 import type { ColorName } from '../data/colors';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
 
@@ -231,8 +231,10 @@ export function buyItem(id: string): boolean {
     toast({ ic: '⚠️', title: t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
     return false;
   }
+  const tiersBefore = achTiers(statsOf(p), wardrobeOwned(p.inventory));
   buy(p, statsOf(p), id);
   saveProfile(); saveStatsOf(p.id);
+  announceUnlocks(p.id, unlocksBetween(tiersBefore, statsOf(p), p.name, false, wardrobeOwned(p.inventory)));
   if (colorOfItem(id)) equipItem(id);
   toast({ ic: '🛍️', title: t('screens.shop.toastBought'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
   return true;
