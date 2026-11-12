@@ -78,6 +78,9 @@ export function addObservedCounters(st: ProfileStats, side: 0 | 1, r: Pick<AfkRe
   st.maxSmashGame = Math.max(st.maxSmashGame, r.stats.smashes[side]);
 }
 
+/** One more online win; call only for a win that `wins` counts too (game, AFK and forfeit ends alike). */
+export function recordOnlineWin(st: ProfileStats): void { st.onlineWins = (st.onlineWins ?? 0) + 1; }
+
 export function bumpSecret(st: ProfileStats, key: string, n = 1): void {
   st.secret = st.secret || {};
   st.secret[key] = (st.secret[key] || 0) + n;

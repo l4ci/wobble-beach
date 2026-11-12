@@ -1,4 +1,4 @@
-import { ballById, DEFAULT_BALL, type BallItem } from './balls';
+import { BALL_ITEMS, ballById, DEFAULT_BALL, type BallItem } from './balls';
 import { COLOR_NAMES, COLOR_PRICES, DEFAULT_COLOR, FREE_COLORS, HAIR_TINTS, PALETTES, type ColorName } from './colors';
 import type { SkinRef } from '../config/types';
 import { defaultSkinRef } from '../config/skin';
@@ -119,6 +119,12 @@ export const cosmeticById = (id: string): CosmeticItem | undefined => itemById(i
 
 /** Immer besessen, nie im Shop. */
 export const FREE_ITEMS: readonly string[] = ['bumps', DEFAULT_BALL, ...FREE_COLORS.map(colorItemId)];
+
+/** Paid cosmetics (items, balls, colours without the starters): what the wardrobe achievement counts. */
+const WARDROBE_PAID = new Set<string>([...ITEMS.map(i => i.id), ...BALL_ITEMS.map(b => b.id), ...COLOR_ITEMS.map(c => c.id)].filter(id => !FREE_ITEMS.includes(id)));
+export const WARDROBE_PAID_TOTAL = WARDROBE_PAID.size;
+/** Distinct paid cosmetics in an inventory; starters and unknown ids do not count. */
+export const wardrobeOwned = (inventory: readonly string[]): number => new Set(inventory.filter(id => WARDROBE_PAID.has(id))).size;
 
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 
