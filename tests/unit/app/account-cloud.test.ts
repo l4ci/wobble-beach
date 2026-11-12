@@ -354,6 +354,28 @@ describe('223 account response boundaries', () => {
     expect((await c.guest.loadStats('p')).games).toBe(9);
     expect(s.account!.collection.find(d => d.key === 'stats:p')?.body).toMatchObject({ games: 9 });
   });
+  it('936 an interrupted signed-in choice survives a refused local sign-out and reconnect', async () => {
+    const s = server(), c = await linked(s);
+    const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Changed locally';
+    await c.cloud.repo.saveProfiles(profiles.profiles, 'p'); s.setAccount('Remote'); await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('conflict');
+    const set = c.kv.set, fetch = s.fetch.getMockImplementation()!;
+    s.fetch.mockImplementation(async (...args) => {
+      const response = await fetch(...args);
+      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = () => { throw new Error('quota'); };
+      return response;
+    });
+    await c.cloud.resolve('local'); c.kv.set = set; s.fetch.mockImplementation(fetch);
+    await c.cloud.signOut();
+    expect(c.cloud.view.status).toBe('local-error');
+    c.reboot(); await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Changed locally']);
+    expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Remote']);
+    await c.cloud.resolve('other');
+    expect(c.cloud.view.status).toBe('ready');
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Remote');
+  });
   it('unacknowledged or raced hydration keeps saves fenced instead of letting stale application state overwrite the collection', async () => {
     const s = server(); const c = await linked(s); c.onCollectionChanged.mockResolvedValue(false);
     s.setAccount('Remote'); await c.cloud.refresh();
