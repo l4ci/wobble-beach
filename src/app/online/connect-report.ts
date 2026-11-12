@@ -5,9 +5,10 @@ import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATE
   CONNECT_CANDIDATE_TYPES, CONNECT_FAILURE_MAX_MS, isConnectReportValue, isConnectReportBuild,
   isConnectFailureReport, ROUTES, type ConnectFailureReport } from '@wobble/shared/protocol';
 import { requestDeadline } from '../request-deadline';
+import type { Attempt } from './attempt';
 
 /** The attempt a failure belongs to. */
-export interface ConnectAttempt { gen: number; started: number; role: ConnectFailureReport['role']; stage: 'transport' | 'handshake'; finished: boolean }
+export interface ConnectAttempt { owner: Attempt; started: number; role: ConnectFailureReport['role']; stage: 'transport' | 'handshake'; finished: boolean }
 
 export interface ConnectReportEnv { build(): string; now(): number; signalUrl: string }
 
