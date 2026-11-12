@@ -83,7 +83,10 @@ export function tournamentAwards(tour: Tournament): Award[] {
   return tour.players.map((_, i) => tournamentAward(first === i ? 1 : 0));
 }
 
-export function applyAward(st: ProfileStats, a: Award): void { st.gold += a.gold; st.xp += a.xp; }
+export function applyAward(st: ProfileStats, a: Award): void {
+  st.gold += a.gold; st.xp += a.xp;
+  if (a.gold > 0) st.goldEarned = (st.goldEarned ?? 0) + a.gold;   // lifetime total: spending lowers `gold`, never this
+}
 
 /** XP, ab denen `level` beginnt. */
 export function thresholdFor(level: number): number { return LEVEL_STEP * (level - 1) ** 2; }
