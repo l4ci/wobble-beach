@@ -45,4 +45,8 @@ export interface AccountSaveActions {
   newDevice(): Promise<void>;
   playAsGuest(): Promise<void>;
 }
-export interface AccountUi { readonly view: AccountView; readonly actions: AccountActions; readonly saves?: { readonly view: AccountSaveView; readonly actions: AccountSaveActions }; open(): void }
+export interface AccountUi {
+  /** App-owned latch: the initial account lookup has settled. A null session before this is not yet a guest. */
+  readonly ready: boolean;
+  readonly view: AccountView; readonly actions: AccountActions; readonly saves?: { readonly view: AccountSaveView; readonly actions: AccountSaveActions }; open(): void;
+}

@@ -58,6 +58,16 @@ const homeCases: LibraryCase[] = [
       { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="v0-13-0"]', text: newestHeadline },
       { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '4' },
     ], true),
+  home('home-news-loading', 'Home · news awaiting identity', 'Both news badges stay hidden while the initial account lookup is unresolved.', { account: 'loading' },
+    ['news-loading'], [
+      { state: 'news-loading', selector: '#m-news-badge[hidden]' },
+      { state: 'news-loading', selector: '#m-news-heading-badge[hidden]' },
+    ], true),
+  home('home-news-account', 'Home · account news count', 'Only the newest post is on or after the previous visit day. Both badges show the same account count.',
+    { account: 'signed-in', previousVisit: `${NEWS[NEWS.length - 1].date}T23:59:59Z` }, ['news-account-count'], [
+      { state: 'news-account-count', selector: '#m-news-badge:not([hidden])', text: '1' },
+      { state: 'news-account-count', selector: '#m-news-heading-badge:not([hidden])', text: '1' },
+    ], true),
   home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin. The separate shop dock stays hidden by design (#243).',
     { admin: true }, ['admin-visible'], [{ state: 'admin-visible', selector: '#m-admin1:not([hidden])' }]),
   home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
