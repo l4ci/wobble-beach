@@ -6,7 +6,7 @@ import { seededRng } from '../../../src/sim/rng';
 describe('Bot vs Bot Farben', () => {
   it('würfelt beide Bots zufällig, ohne die gespeicherten Farbwahlen zu ändern', () => {
     const rng = seededRng(7);
-    const app = createAppState({ rng, ballStyleCount: 3 });
+    const app = createAppState({ rng });
     const s = app.session;
     s.playerColor = 'Blau'; s.botColorChoice = 'Rot'; s.mode = 'bots';
     const seen = [new Set<string>(), new Set<string>()];
@@ -23,7 +23,7 @@ describe('Bot vs Bot Farben', () => {
 
   it('respektiert die Farbwahl in anderen Modi', () => {
     const rng = seededRng(7);
-    const app = createAppState({ rng, ballStyleCount: 3 });
+    const app = createAppState({ rng });
     const s = app.session;
     s.playerColor = 'Blau'; s.botColorChoice = 'Rot'; s.mode = '2p';
     applyColors(app, true, rng);

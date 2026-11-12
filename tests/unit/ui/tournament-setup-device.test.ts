@@ -11,7 +11,7 @@ function setup(tiltDenied: boolean, preferences: InputPreferences) {
   const element = () => ({ addEventListener() {}, setAttribute() {}, replaceChildren() {}, querySelectorAll: () => [] });
   vi.stubGlobal('document', { getElementById: element, createElement: element });
   const root = { querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement;
-  const { session } = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
+  const { session } = createAppState({ rng: seededRng(1) });
   const capabilities = { hasFine: true, hasCoarse: false, hasTilt: true };
   const ctx = {
     session, ...capabilities,

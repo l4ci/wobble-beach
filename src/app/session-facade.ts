@@ -6,7 +6,7 @@ import type { GameMode } from '../config/rules';
 /** The slice of url-navigation that session changes need. */
 export interface NavigationSink { changed(replace?: boolean): void }
 
-export type SessionOps = Pick<typeof Game, 'newGame' | 'pauseGame' | 'resumeGame' | 'startOrRestart' | 'startMatch' | 'toMainMenu' | 'showTournament' | 'leaveTournament'>;
+export type SessionOps = Pick<typeof Game, 'newGame' | 'pauseGame' | 'resumeGame' | 'startOrRestart' | 'startMatch' | 'toMainMenu' | 'showTournament'>;
 
 /**
  * The one way the host changes the session (new game, pause, match start, tournament plan). Every change tells
@@ -39,7 +39,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     startMatch(): void { tracked(() => game.startMatch(app, d.deps())); announce(false); },
     showTournament(): void { d.rerollAfterQuit(); game.showTournament(app, d.deps()); announce(); },
     toMainMenu(): void { d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); },
-    leaveTournament(): void { game.leaveTournament(app, d.deps()); },
+    leaveTournament(): void { game.toMainMenu(app, d.deps()); },
     /** A step outside `game/` (online match opened, link state changed, start screen opened) changed what the URL should say. */
     announce(): void { announce(); },
   };

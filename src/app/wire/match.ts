@@ -25,7 +25,6 @@ import { spawnParticles as fxSpawnParticles, sandSpray as fxSandSpray } from '..
 import { burstConfetti as fxBurstConfetti } from '../../fx/confetti';
 import { reactToLanding, spawnGimmick } from '../../fx/gimmicks';
 import { view } from '../../render/view';
-import { BALL_STYLES } from '../../render/ball-styles';
 import { isNight } from '../../data/daytime';
 import { gameSounds } from '../../audio/game-sounds';
 import { BUILD_ID } from '../../config/build';
@@ -56,7 +55,7 @@ export function buildMatch(h: Handles): void {
 function createDeps(h: Handles): SessionDeps {
   const botRng = createFxRng(h.debug.botSeed);
   return {
-    rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
+    rng: mathRng, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),
     buzz, tourRecord, recordProfileGame, recordBotWatchTime,

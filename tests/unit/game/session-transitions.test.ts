@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createAppState, type AppState } from '../../../src/game/state';
-import { leaveTournament, showTournament, toMainMenu, newGame, onMatchRestarted, startOrRestart, pauseGame, resumeGame, startMatch } from '../../../src/game/session';
+import { showTournament, toMainMenu, newGame, onMatchRestarted, startOrRestart, pauseGame, resumeGame, startMatch } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
 import { setCameraTarget, stepCamera, wardrobeTarget } from '../../../src/game/camera';
 import { applyCamera, setFit, view } from '../../../src/render/view';
 
 function setup() {
   const rng = seededRng(1);
-  const app = createAppState({ rng, ballStyleCount: 3 });
+  const app = createAppState({ rng });
   const calls: string[] = [];
   const deps = {
-    rng, ballStyleCount: 3, profileOf: () => null,
+    rng, profileOf: () => null,
     openMenu: (k: string) => calls.push('open:' + k),
     closeMenu: () => calls.push('close'),
     flashControlHint: (on: boolean) => calls.push('hint:' + on),
@@ -44,12 +44,6 @@ describe('Übergänge nach idle teilen einen Reset', () => {
   it('toMainMenu', () => {
     const { app, deps, calls } = setup(); dirty(app);
     toMainMenu(app, deps);
-    expect(app.session.match.phase).toBe('menu'); expect(app.session.tour.stage).toBe('setup');
-    expectIdle(app); expect(calls).toEqual(['open:start']);
-  });
-  it('leaveTournament', () => {
-    const { app, deps, calls } = setup(); dirty(app);
-    leaveTournament(app, deps);
     expect(app.session.match.phase).toBe('menu'); expect(app.session.tour.stage).toBe('setup');
     expectIdle(app); expect(calls).toEqual(['open:start']);
   });

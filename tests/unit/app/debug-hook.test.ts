@@ -4,7 +4,7 @@ import { createDebugSession } from '../../../src/app/debug-session';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 
-const session = () => createAppState({ rng: seededRng(1), ballStyleCount: 3 }).session;
+const session = () => createAppState({ rng: seededRng(1) }).session;
 
 describe('debug.install', () => {
   it('does nothing without wbdebug=1', () => {

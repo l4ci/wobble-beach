@@ -3,7 +3,7 @@ import { createAppState } from '../../../src/game/state';
 import { ruleInputs } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
 
-function session() { return createAppState({ rng: seededRng(1), ballStyleCount: 3 }).session; }
+function session() { return createAppState({ rng: seededRng(1) }).session; }
 
 describe('ruleInputs: the one rule-input source for play and profile', () => {
   it('reads the local settings outside online', () => {

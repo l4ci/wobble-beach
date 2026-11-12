@@ -30,7 +30,7 @@ const result = (rules: RuleInputs, o: Partial<HandshakeResult> = {}): HandshakeR
 interface Peer { app: AppState; deps: TickDeps; recorded: number[]; replays: ReplayService; recordReplay(): void }
 
 function peer(side: Side, link: FakeLink, hs: HandshakeResult, build = 'b1'): Peer {
-  const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
+  const app = createAppState({ rng: seededRng(side + 1) });
   const recorded: number[] = [];
   const values = new Map<string, string>();
   const replays = new ReplayService(new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } }), () => 1234);
@@ -148,7 +148,7 @@ describe('other ends, leaving and a rematch (AC-5)', () => {
   });
   it('has no log without a match or after leaving', () => {
     const link = fakeLink({ seed: 1 });
-    const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+    const app = createAppState({ rng: seededRng(1) });
     expect(onlineMatchLog(app)).toBeNull();
     const p = peer(0, link, result(TURBO_BO3));
     p.app.session.online.phase = 'ended'; p.app.session.online.endReason = 'left';

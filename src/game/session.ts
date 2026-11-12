@@ -35,8 +35,6 @@ export interface SessionDeps {
   replay?: { meta(): { id: string; createdAt: number; build: string }; save(doc: ReplayDoc): void };
   /** Independent app-owned cosmetic entropy. Optional for headless hosts without cosmetic presentation. */
   generateBot?(): BotIdentity;
-  /** Number of selectable ball styles (render/ball-styles). */
-  ballStyleCount: number;
   burstConfetti(x: number, y: number, colors: string[], n: number): void;
   buzz(ms: number | number[]): void;
   tourRecord(winIdx: number, ms: MatchStats): void;
@@ -53,6 +51,16 @@ export interface SessionDeps {
   /** Profil, das auf dieser Seite spielt (null = keins). */
   profileOf(side: Side): Profile | null;
 }
+
+// Dependency groups: each session function takes only its group, so callers and tests build only what they use.
+/** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'generateBot' | 'inputEnvironment' | 'showInputAssignments' | 'replay'>;
+export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
+export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
+/** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
+export type GameOverDeps = Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay'>;
+/** Leaving a match for the main menu. */
+export type MenuExitDeps = Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime'>;
 
 // ---------- Regeln: dünne Wrapper um config/rules.ts; Eingaben kommen aus der Session ----------
 /** Online: the handshake rules, never the local settings (they survive the match untouched). */
@@ -144,7 +152,7 @@ export function onlineSky(s: Session): { daytime: Daytime; seasons: readonly Sea
   return s.mode === 'online' && isLive(s.online.phase) ? { daytime: s.online.daytime, seasons: s.online.seasons } : null;
 }
 
-export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'generateBot' | 'inputEnvironment' | 'showInputAssignments' | 'replay'>): boolean {
+export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
   if (twoHumans(app)) {
     const devices = s.mode === 'tournament' && tour.cur ? [tour.cur.a.device, tour.cur.b.device] : devs;
@@ -196,13 +204,13 @@ function newGameFx(app: AppState): void {
   showZoom(app.session.hud, '3', '#ffffff');
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */
-export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'generateBot' | 'profileOf' | 'replay'>): void {
+export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'replay'>): void {
   prepareBotIdentities(app, deps.generateBot);
   newGame(app, deps);
 }
 
 // Spielende: Host-Teil von gameOver (Zustand setzt sim/rules.ts gameOverSim). `ms` = Match-Statistik (nach dem Spielende-Tick unverändert, #14).
-export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay'>): void {
+export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOverDeps): void {
   const s = app.session, blobs = s.match.blobs, hud = s.hud;
   if (s.mode === 'online') s.replayRecorder = null;
   if (s.replayRecorder) {
@@ -276,11 +284,11 @@ export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>):
   s.match.phase = s.pausedFrom!; deps.closeMenu();
 }
 
-export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'generateBot' | 'showTournamentUi' | 'inputEnvironment' | 'showInputAssignments' | 'replay'>): void {
+export function startOrRestart(app: AppState, deps: StartOrRestartDeps): void {
   if (app.session.mode === 'online') return;   // a rematch is a new handshake
   if (app.session.match.phase === 'over') { if (app.session.mode === 'tournament') showTournament(app, deps); else newGame(app, deps); }
 }
-export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'generateBot' | 'closeMenu' | 'flashControlHint' | 'inputEnvironment' | 'showInputAssignments' | 'replay'>): void {
+export function startMatch(app: AppState, deps: StartMatchDeps): void {
   const s = app.session;
   if (s.match.phase === 'paused') { resumeGame(app, deps); return; }
   if (!newGame(app, deps)) return;
@@ -301,14 +309,13 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   // stepMatch kehrt in menu/tourney früh zurück: Kosmetik klingt dort nie ab, also hier auf Null.
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }
 }
-export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime'>): void {
+export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   if (app.session.mode === 'bots') deps.recordBotWatchTime?.();
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
   app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);
   enterMenu(app);
   deps.openMenu('start');
 }
-export function leaveTournament(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void { toMainMenu(app, deps); }
 /** Spielplan zeigen (nach Turnier-Match oder Spielende im Turnier). */
 export function showTournament(app: AppState, deps: Pick<SessionDeps, 'rng' | 'showTournamentUi'>): void {
   resetToIdle(app, 'tourney', deps.rng);

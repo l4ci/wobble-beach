@@ -13,7 +13,7 @@ vi.mock('../../../src/app/host', async () => {
   const { seededRng } = await import('../../../src/sim/rng');
   const { MemoryRepository } = await import('../../../src/storage/memory-repository');
   const rng = seededRng(1);
-  const app = createAppState({ rng, ballStyleCount: 4 });
+  const app = createAppState({ rng });
   const S = app.session;
   return {
     repo: new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8)),
@@ -87,7 +87,7 @@ describe('Screensaver watching through the host path', () => {
     const p = viewer('Leaving viewer');
     S.mode = 'bots';
     const deps = {
-      rng: seededRng(319), ballStyleCount: 4, profileOf: () => null, openMenu() {},
+      rng: seededRng(319), profileOf: () => null, openMenu() {},
       recordBotWatchTime: () => profileService.recordBotWatchTime(),
     };
     newGame(app, deps);
@@ -742,7 +742,7 @@ it.each(['2p', 'tournament'] as const)('273 %s match ball equipment follows reve
     startRun(tour, seededRng(273));
     nextMatch(tour);
   }
-  const deps = { rng: seededRng(273), ballStyleCount: 15, profileOf: profileService.profileAt };
+  const deps = { rng: seededRng(273), profileOf: profileService.profileAt };
   for (const participants of [[white, swirl], [swirl, white]] as const) {
     if (mode === '2p') S.coopProf = [participants[0].id, participants[1].id];
     else {
