@@ -12,6 +12,10 @@ Auf Eve verwenden die laufenden Container `/srv/wobble-beach/repo/deploy/docker-
 
 Vor Aktivierung mit dem tatsächlichen Versanddienst Verbindung und Authentifizierung prüfen, danach eine kontrollierte Testmail an ein eigenes Postfach senden und den Link in einem zweiten Browser bestätigen. Eine erfolgreiche SMTP-Verbindungsprüfung allein beweist weder Absenderfreigabe noch Zustellung. Die Repository-Tests verwenden einen lokalen SMTP-Empfänger; produktiver Versand ist ohne reale Deployment-Konfiguration **nicht verifiziert**.
 
+## Unterbrochene Spielstandwahl
+
+Bei einer fehlgeschlagenen Spielstandwahl den Browserspeicher des betroffenen Geräts erhalten. Vor der Serveranfrage speichert das Gerät beide Kandidaten als ausstehende Wahl im lokalen Kontospeicher. Eine teilweise entfernte Gastkopie oder ein fehlgeschlagener lokaler Abschluss löscht diese Kandidaten nicht; nach dem Neuladen und Anmelden erscheint der ursprüngliche Konflikt erneut. Neue lokale Spielergebnisse bleiben ebenfalls darin erhalten. Erst ein erfolgreicher Abschluss entfernt die ausstehende Wahl samt dem verworfenen Stand. Der Server hält dafür keine Sicherheitskopie vor.
+
 ## Separates Löschjournal und Wiederherstellung
 
 Der API-Container benötigt `DELETION_JOURNAL_PATH` auf einem eigenen dauerhaften Volume. Die Beispiel-Compose mountet `deletions` unter `/var/lib/wobble-deletions`, getrennt von `pgdata`. Das Journal enthält ausschließlich interne Konto-IDs und widerrufene Geräte-Tokenhashes, keine E-Mail-Adressen oder Spielstände. Ein Löschintent wird vor der Datenbanklöschung angehängt und per `fsync` gesichert. Beim Start wird das aktuelle Journal erneut auf die Datenbank angewandt, bevor Cloud/Auth erreichbar werden.

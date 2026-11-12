@@ -67,7 +67,7 @@ describe('223 account collection controller', () => {
     const pair = c.cloud.view.conflict; const before = [...c.data];
     s.fetch.mockResolvedValueOnce(json({}, 500)); await c.cloud.resolve('other');
     expect(c.cloud.view.status).toBe('conflict'); expect(c.cloud.view.conflict).toBe(pair);
-    expect([...c.data]).toEqual(before); expect(c.cloud.view.scope).toBeNull();
+    expect([...c.data].filter(([key]) => key !== 'bv.accounts.v1')).toEqual(before.filter(([key]) => key !== 'bv.accounts.v1')); expect(c.cloud.view.scope).toBeNull();
     expect(names(s.account!.collection)).toEqual(['Account']); expect(s.account?.revision).toBe(1);
     expect(names(s.devices.get('device')!.collection)).toEqual(['Device cloud']);
     await c.cloud.resolve('other'); expect(c.cloud.view.status).toBe('ready');
@@ -271,8 +271,88 @@ describe('223 account response boundaries', () => {
     c.kv.set = () => { throw new Error('quota'); };
     await c.cloud.resolve('local');
     expect(c.cloud.view.status).toBe('conflict'); expect(c.cloud.view.scope).toBeNull();
-    expect([...c.data]).toEqual(before); expect(names(s.account!.collection)).toEqual(['Local']);
+    expect([...c.data]).toEqual(before); expect(names(s.account!.collection)).toEqual(['Account']);
     c.kv.set = set;
+  });
+  it.each(['local', 'other'] as const)('936 recovers both saves after a post-select write failure keeping %s, including reload', async keep => {
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
+    const set = c.kv.set;
+    const fetch = s.fetch.getMockImplementation()!;
+    s.fetch.mockImplementation(async (...args) => {
+      const response = await fetch(...args);
+      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = () => { throw new Error('quota after select'); };
+      return response;
+    });
+    await c.cloud.resolve(keep);
+    expect(c.cloud.view.status).toBe('conflict');
+    c.kv.set = set; s.fetch.mockImplementation(fetch);
+    c.reboot(); await c.cloud.connect(identity);
+    const recoverable = new Set([...names((await c.cloud.repo.capture()).collection), ...names(c.cloud.view.conflict?.other.collection ?? []), ...names(s.account!.collection)]);
+    expect(recoverable.size).toBe(2);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Local']);
+    expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account']);
+    // The player can reverse the interrupted choice; both original saves remain recoverable.
+    await c.cloud.resolve(keep === 'local' ? 'other' : 'local');
+    expect(c.cloud.view.status).toBe('ready');
+    const kept = keep === 'local' ? 'Account' : 'Local';
+    expect(names(s.account!.collection)).toEqual([kept]);
+    expect((await c.cloud.repo.loadProfiles()).profiles.map(p => p.name)).toEqual([kept]);
+    expect(c.cloud.repo.root()).not.toHaveProperty('selection');
+  });
+  it('936 recovers the original pair before asking about a newer account save', async () => {
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
+    const set = c.kv.set, fetch = s.fetch.getMockImplementation()!;
+    s.fetch.mockImplementation(async (...args) => {
+      const response = await fetch(...args);
+      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = () => { throw new Error('quota'); };
+      return response;
+    });
+    await c.cloud.resolve('local'); c.kv.set = set; s.fetch.mockImplementation(fetch);
+    s.setAccount('Newest'); c.reboot(); await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('conflict');
+    await c.cloud.resolve('other'); await settleTimers(c);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Account']);
+    expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Newest']);
+    expect(names(s.account!.collection)).toEqual(['Newest']);
+    await c.cloud.resolve('local');
+    expect(c.cloud.view.status).toBe('ready');
+    expect(names(s.account!.collection)).toEqual(['Account']);
+    expect((await c.guest.loadProfiles()).profiles).toEqual([]);
+    expect(c.cloud.repo.root()).not.toHaveProperty('selection');
+  });
+  it.each([KEYS.activeProfile, KEYS.stats('p')])('936 partial guest removal at %s reopens the original conflict after reload', async key => {
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
+    const remove = c.kv.remove;
+    c.kv.remove = k => { if (k === key) throw new Error('remove refused'); remove(k); };
+    await c.cloud.resolve('other');
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(c.cloud.view.scope).toBeNull();
+    c.kv.remove = remove;
+    c.reboot(); await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Local']);
+    expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account']);
+    await c.cloud.resolve('local');
+    expect(c.cloud.view.status).toBe('ready');
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
+    expect((await c.cloud.repo.loadStats('p')).games).toBe(1);
+  });
+  it('936 recovers guest progress saved after an interrupted removal', async () => {
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
+    const remove = c.kv.remove;
+    c.kv.remove = () => { throw new Error('remove refused'); };
+    await c.cloud.resolve('other'); c.kv.remove = remove;
+    expect((await c.cloud.repo.saveStats('p', { ...newProfileStats(), games: 9 })).ok).toBe(true);
+    c.reboot(); await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect((await c.cloud.repo.loadStats('p')).games).toBe(9);
+    await c.cloud.resolve('local');
+    expect(c.cloud.view.status).toBe('ready');
+    expect((await c.cloud.repo.loadStats('p')).games).toBe(9);
+    expect((await c.guest.loadStats('p')).games).toBe(9);
+    expect(s.account!.collection.find(d => d.key === 'stats:p')?.body).toMatchObject({ games: 9 });
   });
   it('unacknowledged or raced hydration keeps saves fenced instead of letting stale application state overwrite the collection', async () => {
     const s = server(); const c = await linked(s); c.onCollectionChanged.mockResolvedValue(false);
