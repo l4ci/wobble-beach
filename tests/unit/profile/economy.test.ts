@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
+import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, nextMilestone, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
 import { seededRng } from '../../../src/sim/rng';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
@@ -208,5 +208,41 @@ describe('set extra by points target', () => {
     const r = { winner: 0 as const, side: 0 as const, sets: [2, 0] as [number, number], setScores: [[5, 2], [5, 3]] as [number, number][], smashes: noSmash, mode: 'bot' as const, target: 15, pointsToWin: 5, botLevel: 2 };
     // gold: (5 + 5 points + 2 sets * 1 + 10 win) * 1.5 = 33; xp: (10 points * 2 + 40 game + 40 win) * 1.5 = 150
     expect(awardFor(r)).toMatchObject({ gold: 33, xp: 150, goldPoints: 10, goldSets: 2, goldGame: 10 });
+  });
+});
+
+describe('levelRewards', () => {
+  it('pays 20 x the new level for each level gained', () => {
+    expect(levelRewards(2, 3)).toEqual({ gold: 60, items: [] });
+    expect(levelRewards(2, 5).gold).toBe(60 + 80 + 100);
+  });
+  it('pays nothing for the same or a lower level', () => {
+    expect(levelRewards(4, 4)).toEqual({ gold: 0, items: [] });
+    expect(levelRewards(9, 3)).toEqual({ gold: 0, items: [] });
+  });
+  it('doubles a milestone level above 20 and each level of a jump pays once', () => {
+    expect(levelRewards(29, 30)).toEqual({ gold: 1200, items: [] });
+    expect(levelRewards(29, 31)).toEqual({ gold: 1200 + 620, items: [] });
+    expect(levelRewards(19, 20).gold).toBe(400);
+  });
+});
+
+describe('levelRewards milestones', () => {
+  it('returns the milestone item of each milestone level passed', () => {
+    expect(levelRewards(4, 5).items).toEqual(['headband:gold']);
+    expect(levelRewards(1, 20).items).toEqual(['headband:gold', 'cap:gold', 'wizard:gold', 'crown:gold']);
+    expect(levelRewards(20, 30).items).toEqual([]);
+  });
+});
+
+describe('nextMilestone', () => {
+  it('names the next milestone level with its item', () => {
+    expect(nextMilestone(1)).toEqual({ level: 5, item: 'headband:gold', gold: 100 });
+    expect(nextMilestone(5)).toEqual({ level: 10, item: 'cap:gold', gold: 200 });
+    expect(nextMilestone(19)).toEqual({ level: 20, item: 'crown:gold', gold: 400 });
+  });
+  it('past level 20 it is the next tenth level with gold only', () => {
+    expect(nextMilestone(20)).toEqual({ level: 30, item: null, gold: 1200 });
+    expect(nextMilestone(35)).toEqual({ level: 40, item: null, gold: 1600 });
   });
 });

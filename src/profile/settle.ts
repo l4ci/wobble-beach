@@ -3,7 +3,7 @@ import type { GameMode } from '../config/rules';
 import type { ProfileStats } from '../config/types';
 import type { MatchStats } from '../sim/types';
 import { achTiers, unlocksBetween, type AchievementUnlock } from './achievements';
-import { applyAward, type Award, type GameAwardView } from './economy';
+import { applyAward, levelFor, levelRewards, milestoneItemsUpTo, type Award, type GameAwardView } from './economy';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible, type StreakAward } from './reward-streak';
 import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordOnlineWin, recordProfileSide, type MatchResult } from './stats';
 
@@ -40,11 +40,31 @@ const streakFields = (b: StreakAward | null) => b
   ? { streakCount: b.count, streakTenths: b.tenths, ...(b.extraXp || b.extraGold ? { streakExtraXp: b.extraXp, streakExtraGold: b.extraGold } : {}) }
   : {};
 
+/** Pays the gold of every level reached since `rewardLevel` and raises the counter. Returns the gold paid. */
+function payLevelGold(st: ProfileStats): number {
+  const level = levelFor(st.xp), paid = Math.max(1, st.rewardLevel ?? 1);
+  if (level <= paid) return 0;
+  const { gold } = levelRewards(paid, level);
+  applyAward(st, { gold, xp: 0 });
+  st.rewardLevel = level;
+  return gold;
+}
+
+/**
+ * Adds every milestone item up to the current level that the inventory lacks. It does not depend on `rewardLevel`: the counter lives in the stats
+ * document and the inventory in the profile, two sync keys, so a lost profile write must be repaired by the next settlement. Returns the items added.
+ */
+function grantMilestoneItems(st: ProfileStats, inventory: string[]): string[] {
+  const fresh = milestoneItemsUpTo(levelFor(st.xp)).filter(id => !inventory.includes(id));
+  inventory.push(...fresh);
+  return fresh;
+}
+
 /**
  * Settles one finished game into `st` (mutated in place: the service holds the live document, and a pending AFK write keeps
  * the same object). No save, no toast, no clock: the caller persists, announces `unlocks` and passes the local `hour`.
  */
-export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number }): Settlement {
+export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[] }): Settlement {
   const mode = modeOf(o), streaming = streakEligible(mode);
   const winner = o.kind === 'game' ? o.result.winner : o.winner, won = winner === o.side;
 
@@ -66,10 +86,13 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number }):
   const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
   const boosted = streaming && won ? streakAward(o.base, next) : null, award = boosted?.award ?? o.base;
   applyAward(st, award);
+  const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory);
   if (streaming) setRewardStreak(st, next);
   if (o.kind === 'afk') addAfkReceipt(st, o.receiptId);
   const view: GameAwardView = {
     name: o.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: goldFactorOf(o),
+    ...(levelGold ? { levelGold } : {}),
+    ...(levelItems.length ? { levelItems } : {}),
     ...streakFields(boosted),
   };
   return { award, view, unlocks: unlocksBetween(before, st, o.name, toastNamesProfile(o)) };

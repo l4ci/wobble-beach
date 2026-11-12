@@ -1,5 +1,6 @@
 import type { GameMode } from '../config/rules';
 import { AFK_WINNER_MIN_GOLD, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
+import { LEVEL_GOLD, MILESTONE_ITEMS, MILESTONE_STEP } from '../data/level-rewards';
 import { podium } from '../tournament/bracket';
 import type { Tournament } from '../tournament/model';
 import type { ProfileStats } from '../config/types';
@@ -103,6 +104,33 @@ export interface GameAwardView {
   name: string; xp: number; gold: number; goldPoints?: number; goldSets?: number; goldGame?: number; goldFactor?: number; xpBefore: number; xpAfter: number;
   /** Set only for a won streak-eligible match: win count, multiplier in tenths (10 = 1.0x) and the extras already inside `xp`/`gold`. */
   streakCount?: number; streakTenths?: number; streakExtraXp?: number; streakExtraGold?: number;
+  /** Gold of the level-ups this settlement paid (already inside the profile, not inside `gold`); absent without one. */
+  levelGold?: number;
+  /** Cosmetic ids granted by the milestone levels of this settlement; absent without one. */
+  levelItems?: string[];
+}
+
+/** Gold and cosmetic ids for the levels after `fromLevel` up to and including `toLevel`; nothing when `toLevel <= fromLevel`. */
+export function levelRewards(fromLevel: number, toLevel: number): { gold: number; items: string[] } {
+  let gold = 0; const items: string[] = [];
+  for (let l = fromLevel + 1; l <= toLevel; l++) {
+    const item = MILESTONE_ITEMS[l];
+    gold += LEVEL_GOLD * l * (l > 20 && l % MILESTONE_STEP === 0 && !item ? 2 : 1);
+    if (item) items.push(item);
+  }
+  return { gold, items };
+}
+
+/** Ids of the milestone cosmetics of every milestone level up to and including `level`. */
+export function milestoneItemsUpTo(level: number): string[] {
+  return Object.entries(MILESTONE_ITEMS).filter(([l]) => Number(l) <= level).map(([, id]) => id);
+}
+
+/** The next level above `level` that pays a cosmetic (5, 10, 15, 20), else the next tenth level, which pays gold only. */
+export function nextMilestone(level: number): { level: number; item: string | null; gold: number } {
+  let l = level + 1;
+  while (!MILESTONE_ITEMS[l] && !(l > 20 && l % MILESTONE_STEP === 0)) l++;
+  return { level: l, item: MILESTONE_ITEMS[l] ?? null, gold: levelRewards(l - 1, l).gold };
 }
 
 export interface LevelProgress { level: number; into: number; span: number; left: number }
