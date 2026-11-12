@@ -320,7 +320,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
       if (error instanceof ApiError && error.status === 410) { closeConflict(); status = 'disabled'; return; }
       // A rejected CAS did not delete a save; refresh the current pair. Other failures retain the durable
       // original candidates, including an ambiguous response after the server already committed.
-      if (error instanceof ApiError && error.status === 409 && !p.other && !alreadyStaged) await repo.cancelSelection(p.local);
+      if (p.kind === 'account' && error instanceof ApiError && error.status === 409 && !p.other && !alreadyStaged) await repo.cancelSelection(p.local);
       status = 'conflict';
       if (error instanceof LocalCommitError || (error instanceof ApiError && error.status === 409)) { pending = null; rerun = true; }
     } finally { busy = false; changed(); if (rerun) { rerun = false; arm(0); } else arm(); }
