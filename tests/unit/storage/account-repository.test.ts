@@ -287,6 +287,8 @@ describe('936 one online save per account', () => {
     expect(resolveSaves([], null, true)).toBe('adopt-local');
     expect(resolveSaves(save(1), [], true)).toBe('adopt-local');
     expect(resolveSaves(save(1), tombstones, true)).toBe('adopt-local');
+    expect(resolveSaves(save(1), [], false)).toBe('adopt-local');
+    expect(resolveSaves(save(1), tombstones, false)).toBe('adopt-local');
     expect(resolveSaves([], save(2), true)).toBe('adopt-account');
     expect(resolveSaves(tombstones, save(2), true)).toBe('adopt-account');
     expect(resolveSaves(save(1), save(2), true)).toBe('conflict');

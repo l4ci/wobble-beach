@@ -37,9 +37,9 @@ const hasData = (c: AccountCollection): boolean => c.some(doc => doc.body !== nu
 export function resolveSaves(local: AccountCollection, account: AccountCollection | null, dirty: boolean): SaveResolution {
   if (account === null) return 'adopt-local';
   if (collectionsEqual(local, account)) return 'equal';
-  if (!dirty) return 'adopt-account';
   if (!hasData(account)) return 'adopt-local';
   if (!hasData(local)) return 'adopt-account';
+  if (!dirty) return 'adopt-account';
   return 'conflict';
 }
 /** 53-bit string hash (cyrb53): identifies the guest collection a device last linked or signed out with. */
