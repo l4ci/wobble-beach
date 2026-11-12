@@ -40,7 +40,8 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   const errors: string[] = [], accountMutations: string[] = [];
   // A reload cancels the session refresh (`GET /api/account`) still in flight; WebKit reports that cancelled fetch as a page error
   // although the product handles the rejection and the spec still asserts the signed-in state after the final reload.
-  const cancelledSessionRefresh = /^Fetch API cannot load https?:\/\/[^/]+\/api\/account due to access control checks\.$/;
+  // Under load WebKit's error.message can arrive cut down to "/localhost:4173/api/account due to …", so the prefix is optional.
+  const cancelledSessionRefresh = /^(Fetch API cannot load )?(https?:)?\/{1,2}[^/\s]+\/api\/account due to access control checks\.$/;
   page.on('pageerror', error => { if (!cancelledSessionRefresh.test(error.message)) errors.push(error.message); });
   if (cloud) await page.route('**/api/**', route => {
     const { pathname } = new URL(route.request().url());

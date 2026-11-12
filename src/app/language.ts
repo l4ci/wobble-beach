@@ -47,24 +47,26 @@ export function installLanguageEffects(d: { rerenderVisible(): void; doc?: Docum
  * Publish after the queued save so reload retains the visible choice.
  * applyFromUrl is for explicit document entry, never history traversal.
  */
-export type SetLanguage = ((lang: Lang) => Promise<void>) & { applyFromUrl(lang: Lang): void };
+/** Resolves true when this call changed the shown language (not for the language already shown, nor a superseded choice). */
+export type SetLanguage = ((lang: Lang) => Promise<boolean>) & { applyFromUrl(lang: Lang): void };
 
 export function createSetLanguage(d: { session: { lang: Lang | null }; saveSettings(): Promise<unknown>; onAccepted?(lang: Lang): void }): SetLanguage {
   let generation = 0;
-  const select = async (lang: Lang) => {
+  const select = async (lang: Lang): Promise<boolean> => {
     const current = ++generation;
     // The old language stays on screen until the new table has arrived; an offline switch changes and saves nothing.
     if (!isLoaded(lang)) {
-      try { await loadLang(lang); } catch { return; }
-      if (current !== generation) return;
+      try { await loadLang(lang); } catch { return false; }
+      if (current !== generation) return false;
     }
     d.session.lang = lang;
     await d.saveSettings();
-    if (current === generation) {
-      setLang(lang);
-      // Effects may synchronously navigate; honor a newer URL language in that case too.
-      if (current === generation) d.onAccepted?.(lang);
-    }
+    if (current !== generation) return false;
+    const changed = lang !== getLang();
+    setLang(lang);
+    // Effects may synchronously navigate; honor a newer URL language in that case too.
+    if (current === generation) d.onAccepted?.(lang);
+    return changed;
   };
   return Object.assign(select, {
     applyFromUrl(lang: Lang) {

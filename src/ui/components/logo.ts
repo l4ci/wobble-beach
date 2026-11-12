@@ -53,6 +53,18 @@ export function logoHtml(ballId: string, defs: string): string {
   return `<div class="logo fly" role="img" aria-label="Wobble Beach">${logoWord('W●BBLE', 'w1', ball)}${logoWord('BEACH', 'w2', ball)}</div>`;
 }
 
+/** Klicks auf den Ball in einem Menübesuch, die den versteckten Erfolg auslösen. */
+export const LOGO_CLICK_GOAL = 12;
+
+/** Zählt Treffer und meldet das Erreichen von `goal` genau einmal; `reset` beginnt einen neuen Besuch. */
+export function createClickCounter(goal: number, onReach: () => void): { hit(): void; reset(): void } {
+  let n = 0;
+  return {
+    hit() { if (++n === goal) onReach(); },
+    reset() { n = 0; },
+  };
+}
+
 /** Drall-Physik des Klick-Gimmicks: jeder Stoß addiert Tempo, Reibung bremst exponentiell. */
 export const SPIN = { kick: 540, max: 5400, friction: 0.9, stop: 5 } as const;
 export function spinStep(vel: number, dt: number): number {

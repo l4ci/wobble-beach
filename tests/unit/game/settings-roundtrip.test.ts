@@ -7,7 +7,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { CUSTOM_DEFAULT, effTarget, targetScore } from '../../../src/config/rules';
 import type { Settings } from '../../../src/config/types';
 
-const newApp = () => createAppState({ rng: seededRng(7), ballStyleCount: 6 });
+const newApp = () => createAppState({ rng: seededRng(7) });
 
 /** Every field differs from its default, so a field missing in any mirror breaks the round-trip. */
 const CHANGED: Settings = {

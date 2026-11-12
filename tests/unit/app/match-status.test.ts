@@ -4,7 +4,7 @@ import { matchStatusView } from '../../../src/app/match-status';
 import { seededRng } from '../../../src/sim/rng';
 
 it('uses only confirmed canonical history, names and agreed capacity on both online sides', () => {
-  const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 }), s = app.session;
+  const app = createAppState({ rng: seededRng(1) }), s = app.session;
   s.mode = 'online'; s.matchIdentity = 1; s.match.phase = 'setend';
   s.online.rules = { mode: 'online', setsMode: 3, turbo: true, custom: { ...s.custom, on: true, sets: 5 } };
   s.online.cosmetics[0].name = 'Host'; s.online.cosmetics[1].name = 'Guest';

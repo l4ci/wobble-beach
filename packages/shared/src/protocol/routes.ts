@@ -3,6 +3,7 @@ import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply,
 import { isIceReply } from './ice';
 import { isReplayListReply, isShareReply } from './replay';
 import { isConnectFailureReport } from './connect-failure';
+import { isVisitMessage } from './visit';
 import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
 
 /** Path prefix of the cloud save routes (guest sync and account saves). The server answers 426 on the older prefixes. */
@@ -41,6 +42,8 @@ export const ROUTES = {
   replayShared: { method: 'GET', path: '/replays/:shareId' },
   ice: { method: 'GET', path: '/ice', res: isIceReply },
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
+  /** Anonymous visit heartbeat and funnel events; answers 204. Public: not a cloud path. */
+  visit: { method: 'POST', path: '/visit', req: isVisitMessage },
 } as const;
 
 /** A route path with its `:name` parameters filled in (URL-encoded). Throws for `.` and `..`, which encoding leaves as dot segments. */

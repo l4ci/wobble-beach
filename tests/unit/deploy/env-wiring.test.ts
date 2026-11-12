@@ -14,6 +14,7 @@ const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 const INTERNAL_SERVER_ENV: Readonly<Record<string, string>> = {
   PORT: 'the container always listens on 3000; the host port is API_PORT in the compose port mapping',
   HOST: 'the container binds 0.0.0.0 by default; exposure is controlled by the loopback port mapping',
+  APP_VERSION: 'set by the api image (ENV from the VERSION build argument); compose passes it only as a build argument',
 };
 
 /** Variables in deploy/.env that docker-compose.yml does not pass but another part of the deployment reads. */

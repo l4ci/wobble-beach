@@ -112,7 +112,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   }
   const language = $<HTMLSelectElement>('ob-lang');
   for (const lang of LANGS) language.add(new Option(langName(lang), lang));
-  language.addEventListener('change', () => { if (isLang(language.value)) ctx.actions.setLanguage(language.value); });
+  language.addEventListener('change', () => { if (isLang(language.value)) void ctx.actions.setLanguage(language.value); });
 
   function renderOnboard(): void {
     title();

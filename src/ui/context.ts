@@ -106,8 +106,8 @@ export interface UiActions {
   focusMenuFigure(on: boolean, focus?: 'head' | 'body'): void;
   /** Puristen-Modus umschalten: speichert und zeichnet Skins, Profil-Button und Hauptmenü sofort neu. */
   setPurist(v: boolean): void;
-  /** Sprache wechseln: speichert die Wahl, wirkt sofort auf alle Screens, Canvas-Texte und den Seitenkopf. */
-  setLanguage(lang: Lang): void;
+  /** Sprache wechseln: speichert die Wahl, wirkt sofort auf alle Screens, Canvas-Texte und den Seitenkopf. Liefert true, wenn sich die Sprache wirklich geändert hat. */
+  setLanguage(lang: Lang): Promise<boolean>;
   /** Kauft ein Item für das aktive Profil (zieht Gold ab, speichert Profil und Statistik, toastet). */
   buyItem(id: string): boolean;
   resumeGame(): void;

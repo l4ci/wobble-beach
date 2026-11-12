@@ -17,6 +17,10 @@ export const CUSTOM_CHOICES = {
 } as const;
 
 export const CUSTOM_DEFAULT: CustomRules = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
+/** True when `r` differs from the default rules in any field other than `on` (the play-time choice that counts for house rules). */
+export function customDiffers(r: CustomRules): boolean {
+  return (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).some(k => k !== 'on' && r[k] !== CUSTOM_DEFAULT[k]);
+}
 /** Quick match: normal speed, one set, no custom mode. */
 export const QUICK_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
 

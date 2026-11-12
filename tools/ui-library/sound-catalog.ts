@@ -1,0 +1,100 @@
+import * as sfx from '../../src/audio/sfx';
+import { gameSounds } from '../../src/audio/game-sounds';
+import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types';
+
+/** One sound the page plays. `play` calls the game's own audio code; no synthesis value is copied here. */
+export interface SoundEntry {
+  /** Stable code; the page, the tests and bug reports use it. Never reuse a retired code. */
+  code: string;
+  group: 'ball' | 'rally' | 'point' | 'end' | 'scenery';
+  label: string;
+  /** When the game plays it. */
+  when: string;
+  /** Audio exports this entry exercises, as `gameSounds.<name>` or `sfx.<name>`. */
+  uses: string[];
+  play: () => void;
+}
+
+/** Exports that are building blocks, not sounds of their own; each is played through the entries named. */
+export const INTERNAL: Record<string, string> = {
+  'sfx.refWhistle': 'takes an AudioContext and timing; it is the voice of pointSound (whistle) and jingle',
+};
+
+const ball = (code: string, label: string, when: string, uses: string[], play: () => void): SoundEntry => ({ code, group: 'ball', label, when, uses, play });
+const scenery = (code: string, label: string, when: string, name: keyof typeof sfx & string): SoundEntry => ({
+  code: `scenery.${code}`, group: 'scenery', label, when, uses: [`sfx.${name}`], play: sfx[name] as () => void,
+});
+const HIT = ['gameSounds.hitSound', 'sfx.thump'];
+const STYLE_LABEL: Record<PointSoundStyle, string> = { whistle: 'referee whistle', bell: 'bell', bubup: 'two-note bu-bup' };
+
+export const SOUNDS: SoundEntry[] = [
+  ball('hit.normal.s0', 'Normal hit, side 0', 'A player of side 0 touches the ball without a smash.', HIT, () => gameSounds.hitSound(0, false)),
+  ball('hit.normal.s1', 'Normal hit, side 1', 'A player of side 1 touches the ball without a smash.', HIT, () => gameSounds.hitSound(1, false)),
+  ball('hit.smash.s0', 'Smash, side 0', 'A player of side 0 smashes the ball.', HIT, () => gameSounds.hitSound(0, true)),
+  ball('hit.smash.s1', 'Smash, side 1', 'A player of side 1 smashes the ball.', HIT, () => gameSounds.hitSound(1, true)),
+  ball('wall', 'Wall bounce', 'The ball bounces off the rubber wall.', ['gameSounds.wallSound'], () => gameSounds.wallSound()),
+  ball('net', 'Net', 'The ball touches the net.', ['gameSounds.netSound'], () => gameSounds.netSound()),
+  { code: 'countdown', group: 'rally', label: 'Countdown beep', when: 'Each step of the countdown before a serve.', uses: ['gameSounds.countdownSound'], play: () => gameSounds.countdownSound() },
+  { code: 'serve', group: 'rally', label: 'Serve beep', when: 'The countdown ends and the ball is served.', uses: ['gameSounds.serveSound'], play: () => gameSounds.serveSound() },
+  ...POINT_SOUND_STYLES.map((style): SoundEntry => ({
+    code: `point.${style}`, group: 'point', label: `Point, ${STYLE_LABEL[style]}`, when: `A point is scored, with the point sound set to ${style}.`,
+    uses: ['gameSounds.pointSound'], play: () => gameSounds.pointSound(style),
+  })),
+  ...POINT_SOUND_STYLES.map((style): SoundEntry => ({
+    code: `end.${style}`, group: 'end', label: `Set or match end, ${STYLE_LABEL[style]}`, when: `A set or match ends, with the point sound set to ${style}.`,
+    uses: ['gameSounds.matchEndSound', ...(style === 'whistle' ? ['sfx.jingle'] : [])], play: () => gameSounds.matchEndSound(style),
+  })),
+  scenery('sand', 'Sand crunch', 'The player taps the sand.', 'sandCrunch'),
+  scenery('splash', 'Splash', 'The player taps the sea.', 'splash'),
+  scenery('sun', 'Sun ding', 'The player taps the sun.', 'sunDing'),
+  scenery('flag', 'Flag flap', 'The player taps a corner flag.', 'flagFlap'),
+  scenery('gull', 'Gull cry', 'The player taps a gull.', 'gullCry'),
+  scenery('tweet', 'Swallow tweet', 'The player taps a swallow.', 'tweet'),
+  scenery('heron', 'Heron croak', 'The player taps a heron.', 'heronCroak'),
+  scenery('crab', 'Crab clack', 'The player taps the crab.', 'crabClack'),
+  scenery('bell', 'Bell ding', 'The player taps the sailboat.', 'bellDing'),
+  scenery('ship', 'Ship horn', 'The player taps the cruise ship.', 'shipHorn'),
+  scenery('whistle', 'Whistle', 'The player taps the rowing boat.', 'whistle'),
+  scenery('seal', 'Seal snort', 'The player taps the seal.', 'sealSnort'),
+  scenery('whale', 'Whale blow', 'The player taps the whale.', 'whaleBlow'),
+  scenery('dolphin', 'Dolphin splash', 'The player taps the dolphin.', 'dolphinSplash'),
+  scenery('post', 'Post knock', 'The player taps the net post.', 'postKnock'),
+  scenery('cloud', 'Cloud fwump', 'The player taps a cloud.', 'cloudFwump'),
+];
+
+export interface Sequence { id: string; label: string; steps: { at: number; code: string }[] }
+/** Rally sequences. Codes `point` and `end` stand for the entry of the chosen style. */
+export const SEQUENCES: Sequence[] = [
+  { id: 'seq.countdown', label: 'Countdown and serve', steps: [{ at: 0, code: 'countdown' }, { at: 0.8, code: 'countdown' }, { at: 1.6, code: 'countdown' }, { at: 2.4, code: 'serve' }] },
+  { id: 'seq.hit-hit-smash', label: 'Hit, hit, smash', steps: [{ at: 0, code: 'hit.normal.s0' }, { at: 0.6, code: 'hit.normal.s1' }, { at: 1.2, code: 'hit.smash.s0' }] },
+  { id: 'seq.hit-wall-hit', label: 'Hit, wall, hit', steps: [{ at: 0, code: 'hit.normal.s0' }, { at: 0.5, code: 'wall' }, { at: 1.0, code: 'hit.normal.s1' }] },
+  { id: 'seq.smash-net', label: 'Smash into the net', steps: [{ at: 0, code: 'hit.smash.s1' }, { at: 0.35, code: 'net' }] },
+  { id: 'seq.point', label: 'Rally to a point', steps: [{ at: 0, code: 'serve' }, { at: 0.5, code: 'hit.normal.s0' }, { at: 1.1, code: 'hit.normal.s1' }, { at: 1.7, code: 'hit.smash.s0' }, { at: 2.3, code: 'point' }] },
+  { id: 'seq.set-end', label: 'Last point and set end', steps: [{ at: 0, code: 'hit.smash.s0' }, { at: 0.4, code: 'net' }, { at: 1.0, code: 'point' }, { at: 2.0, code: 'end' }] },
+];
+
+/** Steps of a sequence with `point` and `end` resolved to the chosen style. */
+export function sequenceSteps(seq: Sequence, style: PointSoundStyle): { at: number; code: string }[] {
+  return seq.steps.map(s => (s.code === 'point' || s.code === 'end' ? { at: s.at, code: `${s.code}.${style}` } : s));
+}
+
+/** Every sound export of the audio modules, in `gameSounds.<name>` / `sfx.<name>` form. */
+export function liveSoundIds(): string[] {
+  const ids = Object.keys(gameSounds).map(n => `gameSounds.${n}`);
+  for (const [name, value] of Object.entries(sfx)) if (typeof value === 'function') ids.push(`sfx.${name}`);
+  return ids;
+}
+
+export interface SoundGaps { missing: string[]; stale: string[]; duplicateCodes: string[] }
+
+/** Compares the live exports with what the library lists. Pure, so a test can feed it a broken library. */
+export function soundGaps(live: string[], entries: Pick<SoundEntry, 'code' | 'uses'>[], internal: Record<string, string>): SoundGaps {
+  const liveSet = new Set(live), listed = new Set(entries.flatMap(e => e.uses));
+  const seen = new Set<string>(), duplicateCodes: string[] = [];
+  for (const e of entries) { if (seen.has(e.code)) duplicateCodes.push(e.code); seen.add(e.code); }
+  return {
+    missing: live.filter(id => !listed.has(id) && !(id in internal)),
+    stale: [...listed, ...Object.keys(internal)].filter(id => !liveSet.has(id)),
+    duplicateCodes,
+  };
+}

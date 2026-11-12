@@ -219,7 +219,8 @@ cmd_deploy() {
   done
 
   # 3. Bauen. Scheitert der Build, laeuft noch alles unveraendert.
-  dc build "${SERVICES[@]}"
+  # Version und Commit des gebauten Stands werden Image-Labels und die Version in /healthz (docs/deploy.md, Image-Labels).
+  APP_VERSION="$(tr -d '[:space:]' < "$REPO/VERSION")" GIT_SHA="$(git rev-parse HEAD)" dc build "${SERVICES[@]}"
 
   # 3b. Quick-Match-Liste auf die Build-ID des neuen Clients stellen, bevor `api` neu erstellt wird.
   local web_image

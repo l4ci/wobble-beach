@@ -21,6 +21,9 @@ import { adminRoutes } from './routes/admin';
 import { healthRoutes, HEALTH_PATH } from './routes/health';
 import { createRoomMetrics } from './room-metrics';
 import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-store';
+import { createVisitRecorder } from './visit-recorder';
+import { memoryVisitStore, type VisitStore } from './visit-store';
+import { visitRoutes } from './routes/visit';
 
 export interface AppDeps {
   store: DocStore;
@@ -39,9 +42,13 @@ export interface AppDeps {
   signal?: { now?: () => number; idleMs?: number; pingMs?: number; /** Build ids that may use quick match; unset accepts any well-formed one. */ buildIds?: readonly string[] };
   /** Database liveness for `/healthz`. */
   ping?: () => Promise<void>;
+  /** Release version shown by `/healthz`. */
+  version?: string;
   /** Receives one allowlisted line per finished request (request id, method, route pattern, status, latency). Absent: no request log. */
   requestLog?: (line: string) => void;
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
+  /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
+  visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };
 }
 
 /** The request path as the router reads it: an absolute-form target loses its origin, the path ends at `?` or `#`, and
@@ -55,6 +62,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const limits = deps.limits ?? DEFAULT_LIMITS;
   const app = Fastify({ bodyLimit: limits.bodyBytes, trustProxy: deps.trustProxy ?? false });
   let runtimeReady=true;
+  // The one readiness source: the cloud-route gate and `/healthz` both read it, so health matches route behavior.
+  const cloudReady=():boolean=>runtimeReady&&deps.cloudReady?.()!==false;
   const deviceOf = deviceLookup(deps);
   app.setErrorHandler(errorHandler(deps));
   app.addHook('onRequest', async (req,reply) => {
@@ -65,13 +74,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if(path==='/sync'||path==='/v2/sync'||path==='/account/saves'||path.startsWith('/account/saves/')||path==='/v2/account/saves'||path.startsWith('/v2/account/saves/')) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
     }
-    if(path===ROUTES.connectFailure.path){
-      // Anonymous reports may come from another origin than the page (dev, tests): open this one route, no credentials.
+    if(path===ROUTES.connectFailure.path||path===ROUTES.visit.path){
+      // Anonymous reports and visit messages (sendBeacon preflights a JSON body) may come from another origin than the page (dev, tests): open these routes, no credentials.
       reply.header('access-control-allow-origin','*');
       if(req.method==='OPTIONS')return reply.code(204).headers({'access-control-allow-methods':'POST','access-control-allow-headers':'content-type','access-control-max-age':'600'}).send();
     }
     const cloud=isCloudPath(path);
-    if((!runtimeReady||deps.cloudReady?.()===false) && cloud) {
+    if(!cloudReady() && cloud) {
       return reply.code(503).send({error:'cloud-unavailable'});
     }
     if(cloud&&req.headers.authorization)await deviceOf(req);
@@ -92,7 +101,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
-  healthRoutes(app, { ping: deps.ping, cloudReady: deps.cloudReady });
+  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version });
   iceRoutes(app, deps.turn ?? { urls: [], secret: '' }, deps.signal?.now ?? Date.now);
   app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,
@@ -106,16 +115,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       ...(iceServers !== undefined ? { iceServers } : {}) }));
     return reply.code(204).send();
   });
+  const now = deps.signal?.now ?? deps.auth?.now ?? Date.now;
+  const visits = createVisitRecorder(deps.visits?.store ?? memoryVisitStore(), now, deps.visits);
+  visitRoutes(app, visits, now);
   accountsRoutes(app, deps);
   accountSavesRoutes(app, deps, deviceOf);
   accountDeletionRoutes(app,deps,()=>{runtimeReady=false;});
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
-  const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), deps.signal?.now ?? deps.auth?.now ?? Date.now, deps.metrics);
+  const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
   const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe);
   replaysRoutes(app, deps, deviceOf, limits);
   previewRoutes(app, rooms, limits);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); });
-  app.addHook('onClose', async () => { await metrics.close(); });
+  app.addHook('onClose', async () => { await visits.close(); await metrics.close(); });
   return app;
 }

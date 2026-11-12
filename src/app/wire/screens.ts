@@ -1,4 +1,5 @@
 import { createMenuBrand } from '../../ui/components/menu-brand';
+import { secret } from '../profile-service';
 import { mountMatchStatus } from '../../ui/components/match-status';
 import { mountAppControls } from '../../ui/components/app-controls';
 import { matchStatusView } from '../match-status';
@@ -99,7 +100,7 @@ async function openReplay(h: Handles, doc: ReplayDoc): Promise<void> {
   h.replayViewer.render();
   try {
     await loading;
-    if (S.replayPlayer === player) player.play();
+    if (S.replayPlayer === player) { player.play(); secret('replays'); }
   } catch {
     if (S.replayPlayer === player) { S.replayPlayer = null; h.replays.open(); toast(t('screens.replayViewer.failed')); }
   } finally {

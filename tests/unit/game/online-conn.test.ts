@@ -5,7 +5,7 @@ import { seededRng } from '../../../src/sim/rng';
 
 /** `OnlineMatch.conn` is the only writer of `S.online.conn`: each step moves the way to the other side. */
 function setup() {
-  const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+  const app = createAppState({ rng: seededRng(1) });
   return { c: app.session.online.conn, conn: onlineMatch(app).conn };
 }
 

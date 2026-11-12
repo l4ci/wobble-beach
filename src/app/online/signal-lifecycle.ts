@@ -1,0 +1,55 @@
+import { createSignalSession, type SignalSession } from './signal-session';
+import type { Signaling } from '../../net/signaling';
+
+/** How often the host checks whether the match flag it told the server is still true. */
+const MATCH_FLAG_POLL_MS = 1000;
+
+export interface SignalLifecyclePorts {
+  /** A new signaling socket. */
+  connect(): Signaling;
+  /** This side hosts the room. */
+  isHost(): boolean;
+  /** A match runs right now. */
+  running(): boolean;
+}
+
+export interface SignalLifecycle {
+  /** What the socket heard; closing and opening go through the lifecycle, so the poll follows the socket. */
+  readonly session: Omit<SignalSession, 'open' | 'close'>;
+  /** A new socket: nothing was announced on it yet, and the match flag is watched while it is open. */
+  open(): Signaling;
+  close(): void;
+  /** The host says whether a match runs; the server holds a lost seat only while it does. Sent once per change and per socket. */
+  announce(): void;
+}
+
+/** The signaling socket of a session with the match flag the host keeps telling the server. */
+export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecycle {
+  const signal = createSignalSession();
+  /** What the host last told the server on this socket (`match` message); undefined until it did. A new socket starts over. */
+  let announced: boolean | undefined;
+  function announce(): void {
+    const sig = signal.current();
+    if (!ports.isHost() || signal.state !== 'member' || !sig) return;
+    const running = ports.running();
+    if (announced === running) return;
+    announced = running;
+    sig.send({ t: 'match', running });
+  }
+  /** A match ends in several places (result, forfeit, AFK, lost link): while a signaling socket is open, look at the phase once a second instead of hooking each one. */
+  let flagTimer: ReturnType<typeof setInterval> | undefined;
+  return {
+    session: signal,
+    open() {
+      const s = signal.open(ports.connect);
+      announced = undefined;
+      flagTimer ??= setInterval(announce, MATCH_FLAG_POLL_MS);
+      return s;
+    },
+    close() {
+      signal.close();
+      if (flagTimer !== undefined) { clearInterval(flagTimer); flagTimer = undefined; }
+    },
+    announce,
+  };
+}

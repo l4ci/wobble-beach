@@ -99,3 +99,11 @@ Classification (36 atoms, of which 27 have state frames and 9 are single-sheet, 
 Limits: the boot-error notice and the touch sticks are fixed full-viewport layers in production, so their frames show them at the frame size. A state that is a result of interaction (`stay`, `leave`, `closed`) shows the state after the interaction, which can be an empty sheet.
 
 Not done yet, and not claimed here: the parity run against the running game, the maintainer consistency review across screens, and the library-first rule for new UI.
+
+## Sound library
+
+`tools/ui-library/sounds.html` is the sound library. It replaces the hand-copied soundboard of 2026-11-11. Open it from the same dev server as the catalog: `pnpm ui:library`, then `http://127.0.0.1:57961/tools/ui-library/sounds.html`. For another device, publish that port the way you publish the catalog (for example `tailscale serve`); the page needs no service route.
+
+The page calls the game's own audio code (`gameSounds`, `sfx`) and the game's volume curve (`setVolume`, `volumeGain`), so it holds no synthesis value. Each sound has a stable code and a line on when the game plays it. Rally sequences chain these sounds; `point` and `end` steps follow the chosen point-sound style.
+
+Entries live in `tools/ui-library/sound-catalog.ts`. `tests/unit/ui-library/sound-catalog.test.ts` (part of `pnpm check`) fails when `game-sounds.ts` or `sfx.ts` exports a sound that no entry lists, and when an entry lists an export that is gone. A new building block that is not a sound of its own goes into `INTERNAL` with a reason. `tests/ui-library/sounds.spec.ts` plays every entry in a browser (`pnpm test:ui-library`).

@@ -221,8 +221,6 @@ export interface AppState { session: Session; ui: UiState }
 
 export interface AppInit {
   rng: Rng;
-  /** Number of selectable ball styles (render/ball-styles). */
-  ballStyleCount: number;
 }
 
 export function createAppState({ rng }: AppInit): AppState {

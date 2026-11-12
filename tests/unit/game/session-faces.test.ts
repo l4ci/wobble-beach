@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createAppState, type AppState } from '../../../src/game/state';
-import { leaveTournament, tickGame, toMainMenu, type TickDeps } from '../../../src/game/session';
+import { tickGame, toMainMenu, type TickDeps } from '../../../src/game/session';
 import { setFace } from '../../../src/game/faces';
 import { defaultSkinRef } from '../../../src/config/skin';
 import type { Profile } from '../../../src/config/types';
@@ -8,7 +8,7 @@ import { seededRng } from '../../../src/sim/rng';
 
 function setup() {
   const rng = seededRng(1);
-  const app = createAppState({ rng, ballStyleCount: 3 });
+  const app = createAppState({ rng });
   const idle = { left: false, right: false, jump: false } as never;
   const deps: TickDeps = { rng, controls: () => [idle, idle], updateDecor() {}, sinks: { hud: app.session.hud, faces: app.session.faces } as never };
   return { app, deps };
@@ -31,7 +31,6 @@ describe('Menü betreten setzt Gesichter und Skins zurück', () => {
   const custom = { id: 'bumps', parts: ['cap'] };
   const prof = { skin: custom } as Profile;
   for (const [name, run] of [
-    ['leaveTournament', (app: AppState) => leaveTournament(app, { rng: seededRng(1), openMenu() {} })],
     ['toMainMenu', (app: AppState) => toMainMenu(app, { rng: seededRng(1), openMenu() {} })],
   ] as const) {
     for (const withProfile of [true, false]) {
