@@ -1,4 +1,5 @@
 import { BOT_FACTOR } from '../data/economy';
+import { wardrobeOwned } from '../data/items';
 import type { GameMode } from '../config/rules';
 import type { ProfileStats } from '../config/types';
 import type { MatchStats } from '../sim/types';
@@ -77,7 +78,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
     return { award: null, view: null, unlocks: unlocksBetween(tiers, st, o.name, false) };
   }
 
-  const before = achTiers(st), xpBefore = st.xp;
+  const before = achTiers(st, wardrobeOwned(ctx.inventory)), xpBefore = st.xp;
   if (o.kind === 'game') recordProfileSide(st, o.side, { ...o.result, hour: ctx.hour });
   else recordAfkSide(st, o.side, { winner, points: o.points, stats: o.stats, playSeconds: o.playSeconds });
   if (mode === 'online' && won) recordOnlineWin(st);
@@ -95,5 +96,5 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
     ...(levelItems.length ? { levelItems } : {}),
     ...streakFields(boosted),
   };
-  return { award, view, unlocks: unlocksBetween(before, st, o.name, toastNamesProfile(o)) };
+  return { award, view, unlocks: unlocksBetween(before, st, o.name, toastNamesProfile(o), wardrobeOwned(ctx.inventory)) };
 }

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { client, collection, json, server } from './support/account-server';
 import { KEYS } from '../../../src/storage/keys';
 import { newProfileStats } from '../../../src/profile/model';
+import { settleGame } from '../../../src/profile/settle';
+import type { Award } from '../../../src/profile/economy';
 
 const identity = { accountId: 'a', csrfToken: 'csrf' };
 async function linked(s: ReturnType<typeof server>) { const c = await client(s); await c.cloud.connect(identity); await c.cloud.select('local'); c.reboot(); await c.cloud.connect(identity); return c; }
@@ -20,6 +22,54 @@ it('disconnecting a live identity pauses sync and preserves the dirty account co
 });
 
 describe('223 account collection controller', () => {
+  it.each([['local', 1130, 1700], ['account', 1110, 1650]] as const)('997 two devices settle milestone rewards, resolve with %s and reload without double pay or item loss', async (choice, gold, xp) => {
+    const s = server(), a = await client(s);
+    await a.guest.saveStats('p', { ...newProfileStats(), xp: 1550, gold: 1000, goldEarned: 1000, rewardLevel: 4 });
+    await a.cloud.connect(identity); await a.cloud.select('local'); a.reboot(); await a.cloud.connect(identity);
+    const b = await client(s, 'Second device', 'other');
+    await b.cloud.connect(identity); await b.cloud.select('account'); b.reboot(); await b.cloud.connect(identity);
+    await a.cloud.refresh();
+
+    const settle = async (c: typeof a, base: Award) => {
+      const { profiles, activeId } = await c.cloud.repo.loadProfiles(), p = profiles[0];
+      const st = await c.cloud.repo.loadStats(p.id);
+      const settled = settleGame(st, { kind: 'game', name: p.name, side: 0, base, result: {
+        mode: '2p', level: 1, winner: 0, score: [15, 10], sets: [1, 0], maxDeficit: [0, 0],
+        stats: { longest: 0, rally: 0, smashes: [0, 0], faults: [0, 0], touches: [0, 0] },
+        playSeconds: 60, turbo: false, setsMode: 1,
+      } }, { hour: 12, inventory: p.inventory });
+      expect((await c.cloud.repo.saveStats(p.id, st)).ok).toBe(true);
+      expect((await c.cloud.repo.saveProfiles(profiles, activeId)).ok).toBe(true);
+      return settled;
+    };
+    // Both play against the same pre-milestone account, without seeing the other's settlement.
+    expect((await settle(a, { gold: 10, xp: 100 })).view).toMatchObject({ levelGold: 100, levelItems: ['headband:gold'] });
+    expect((await settle(b, { gold: 30, xp: 150 })).view).toMatchObject({ levelGold: 100, levelItems: ['headband:gold'] });
+    await a.cloud.refresh(); await b.cloud.refresh();
+    expect(b.cloud.view.status).toBe('conflict');
+    await b.cloud.select(choice);
+    expect(b.cloud.view.status).toBe('ready');
+
+    for (const c of [a, b]) {
+      c.reboot(); await c.cloud.connect(identity);
+      expect(c.cloud.repo.scope).toBe('a');
+      expect(await c.cloud.repo.loadStats('p')).toMatchObject({ gold, goldEarned: gold, xp, rewardLevel: 5 });
+      const p = (await c.cloud.repo.loadProfiles()).profiles[0];
+      expect(p.inventory.filter(id => id === 'headband:gold')).toEqual(['headband:gold']);
+      const next = await settle(c, { gold: 10, xp: 100 });
+      expect(next.view).not.toHaveProperty('levelGold');
+      expect(next.view).not.toHaveProperty('levelItems');
+    }
+    // Equal subsequent settlements converge without adding either copy of the level payment.
+    await a.cloud.refresh(); await b.cloud.refresh();
+    for (const c of [a, b]) {
+      c.reboot(); await c.cloud.connect(identity);
+      expect(c.cloud.view.status).toBe('ready');
+      expect(c.cloud.repo.state()?.dirty).toBe(false);
+      expect(await c.cloud.repo.loadStats('p')).toMatchObject({ gold: gold + 10, goldEarned: gold + 10, xp: xp + 100, rewardLevel: 5 });
+      expect((await c.cloud.repo.loadProfiles()).profiles[0].inventory.filter(id => id === 'headband:gold')).toEqual(['headband:gold']);
+    }
+  });
   it('pauses guest first, exposes local/device/account separately and sends complete CAS selection with credentials+CSRF', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s);
     const guestBefore = [...c.data]; await c.cloud.connect(identity);
