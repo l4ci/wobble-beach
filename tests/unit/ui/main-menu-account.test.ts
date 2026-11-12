@@ -3,7 +3,7 @@ import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import type { UiContext } from '../../../src/ui/context';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function dom() {
   const nodes = new Map<string, ReturnType<typeof node>>();
@@ -23,12 +23,12 @@ function dom() {
   return { get, html: () => html, root: node() as unknown as HTMLElement };
 }
 
-function mount(opts: { enabled: boolean; signedIn?: boolean; nudges?: boolean; label?: string; env?: { coarseOnly: boolean; shortSide: number; gamepads: number } }) {
+function mount(opts: { enabled: boolean; signedIn?: boolean; previousVisit?: string; ready?: boolean; nudges?: boolean; label?: string; env?: { coarseOnly: boolean; shortSide: number; gamepads: number } }) {
   const d = dom();
   const pill = d.get('m-profile1');
   const ctx = {
-    admin: undefined, router: { show: vi.fn() }, session: { profile: { id: 'p' } },
-    account: { view: { enabled: opts.enabled, session: opts.signedIn ? { accountId: 'a' } : null }, open: vi.fn() },
+    admin: undefined, router: { show: vi.fn() }, session: { profile: { id: 'p' }, newsRead: [] },
+    account: { ready: opts.ready ?? true, view: { enabled: opts.enabled, session: opts.signedIn ? { accountId: 'a', previousVisit: opts.previousVisit } : null }, open: vi.fn() },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, accountNudges: opts.nudges ?? true } },
     actions: {}, deviceEnv: () => opts.env ?? { coarseOnly: false, shortSide: 1200, gamepads: 0 },
   } as unknown as UiContext;
@@ -38,6 +38,19 @@ function mount(opts: { enabled: boolean; signedIn?: boolean; nudges?: boolean; l
   handle.render();
   return { d, pill, handle, ctx, quick: d.get('quick-2p') };
 }
+
+it('942 hides both news badges until identity resolves, then uses the account visit day', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-14T12:00:00Z'));
+  const m = mount({ enabled: true, ready: false });
+  const badges = [m.d.get('m-news-badge'), m.d.get('m-news-heading-badge')];
+  expect(badges.map(b => b.hidden)).toEqual([true, true]);
+  const account = m.ctx.account! as { ready: boolean; view: { session: object | null } };
+  account.view.session = { accountId: 'a', previousVisit: '2026-11-11T23:59:59Z' };
+  account.ready = true;
+  m.handle.render();
+  expect(badges.map(b => b.textContent)).toEqual(['1', '1']);
+  expect(badges.map(b => b.hidden)).toEqual([false, false]);
+});
 
 describe('523 account state on the profile pill', () => {
   it('has no account dock button', () => {

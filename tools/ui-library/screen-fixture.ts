@@ -105,6 +105,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   if (options.account) {
     const signedIn = options.account === 'signed-in';
     const ui: AccountUi = {
+      ready: true,
       view: { enabled: true, session: signedIn ? { accountId: 'a-1', isAdmin: false, csrfToken: 'fixture' } : null, pendingConfirmation: false, busy: false, status: signedIn ? 'idle' : 'signed-out' },
       actions: { refresh: async () => {}, requestLink: async email => emit('account.requestLink', email), confirm: async () => {}, submitCode: async code => emit('account.submitCode', code), logout: async () => emit('account.logout') },
       open: () => emit('account.open'),

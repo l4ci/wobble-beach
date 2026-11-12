@@ -20,6 +20,12 @@ describe('newestFirst', () => {
 
 describe('unreadCount', () => {
   const list = [entry('old', '2026-01-01'), entry('mid', '2026-02-05'), entry('new', '2026-02-09')];
+  it('uses the previous visit day inclusively instead of the guest window', () => {
+    const posts = [entry('before', '2026-02-01'), entry('same-day', '2026-02-02'), entry('after', '2026-02-09')];
+    expect(unreadCount(posts, [], at('2026-02-10'), '2026-02-02T23:59:59Z')).toBe(2);
+    expect(unreadCount(posts, ['same-day'], at('2026-02-10'), '2026-02-02T23:59:59Z')).toBe(1);
+    expect(unreadCount(posts, [], at('2026-02-10'), '2026-02-10T00:01:00Z')).toBe(0);
+  });
   it('counts only entries of the last 7 days that are not read', () => {
     expect(unreadCount(list, [], at('2026-02-10'))).toBe(2);
     expect(unreadCount(list, ['new'], at('2026-02-10'))).toBe(1);
