@@ -27,10 +27,10 @@ function dom() {
   return { get, root: node() as unknown as HTMLElement };
 }
 
-function render(inputs: string[], caps: { hasTilt: boolean; hasCoarse: boolean }) {
+function render(inputs: string[], caps: { hasTilt: boolean; hasCoarse: boolean }, purist = false) {
   const d = dom();
   const ctx = {
-    ...caps, hasFine: true, session: { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null },
+    ...caps, hasFine: true, session: { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist },
     query: { tiltReady: true, tiltDenied: false, inputSelection: () => inputs },
     actions: {}, profileActions: {}, router: { show() {} },
   } as unknown as UiContext;
@@ -58,6 +58,29 @@ describe('Settings input-dependent rows', () => {
       const d = render(inputs, { hasTilt: true, hasCoarse });
       expect((d.get('r-tj').style as { display: string }).display).toBe(display);
     });
+});
+
+const lines = (d: ReturnType<typeof dom>, id = 'c-react-hint') => (d.get(id).children as { textContent: string }[]).map(c => c.textContent);
+
+describe('Settings reaction hint (#929)', () => {
+  const caps = { hasTilt: true, hasCoarse: true };
+  it.each([
+    [['mouse'], /rechte|Maus/i], [['wasd'], /Q/], [['arrows'], /\./], [['gamepad'], /Y/], [['touch'], /💬/], [['tilt'], /💬/],
+  ])('%j names its real trigger', (inputs, trigger) => {
+    const d = render(inputs, caps);
+    expect(d.get('r-react-hint').hidden).toBe(false);
+    expect(lines(d)).toHaveLength(1);
+    expect(lines(d)[0]).toMatch(trigger);
+  });
+  it('is hidden in purist mode', () => {
+    expect(render(['mouse'], caps, true).get('r-react-hint').hidden).toBe(true);
+  });
+  it('has the matching bindings in the input layer', async () => {
+    const { TRIGGER } = await import('../../../src/input/keyboard');
+    const { BTN_REACT } = await import('../../../src/input/gamepad');
+    expect(TRIGGER).toEqual({ wasd: 'KeyQ', arrows: 'Period' });
+    expect(BTN_REACT).toBe(3);
+  });
 });
 
 describe('paused participant input rows', () => {
