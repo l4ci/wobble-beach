@@ -22,7 +22,7 @@ export function normStats(raw: unknown): ProfileStats {
   // Optional like the two above: an absent count keeps old documents (and their sync hash) unchanged.
   if (typeof st.rewardStreak === 'number' && Number.isFinite(st.rewardStreak) && st.rewardStreak >= 0) st.rewardStreak = Math.min(Math.floor(st.rewardStreak), Number.MAX_SAFE_INTEGER); else delete st.rewardStreak;
   // Optional lifetime counters: absent until used, so older documents keep their bytes (and sync hash).
-  for (const k of ['onlineWins', 'goldEarned'] as const) if (typeof st[k] === 'number' && Number.isFinite(st[k]) && st[k]! >= 0) st[k] = Math.floor(st[k]!); else delete st[k];
+  for (const k of ['onlineWins', 'goldEarned', 'rewardLevel'] as const) if (typeof st[k] === 'number' && Number.isFinite(st[k]) && st[k]! >= 0) st[k] = Math.floor(st[k]!); else delete st[k];
   // Optional receipts of credited AFK ends: bounded, unique, short strings; anything else (legacy or damaged) is dropped.
   if (Array.isArray(st.afkReceipts)) {
     const ids = [...new Set(st.afkReceipts.filter((v): v is string => typeof v === 'string' && v.length > 0 && v.length <= AFK_RECEIPT_MAX_LEN))].slice(-AFK_RECEIPT_CAP);

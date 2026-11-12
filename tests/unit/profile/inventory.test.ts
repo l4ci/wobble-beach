@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { buy, buyStatus } from '../../../src/profile/shop';
+import { newProfileStats } from '../../../src/profile/model';
 import { equip, equipBall, equippedIn, unequip, withItem } from '../../../src/profile/inventory';
 
 const p = (skin: { id: string; parts: string[] }, inventory: string[]) => ({ skin, inventory });
@@ -108,5 +110,17 @@ describe('Haar oder Kopfform (exklusiv)', () => {
   });
   it('Haar ablegen lässt den Standardkopf', () => {
     expect(unequip(p({ id: 'bumps', parts: ['shorthair', 'cap'] }, OWNED), 'hair')).toEqual({ id: 'bumps', parts: ['cap'] });
+  });
+});
+
+describe('level items', () => {
+  it('equip refuses a level item that is not owned and allows it once owned', () => {
+    expect(() => equip(p({ id: 'bumps', parts: [] }, OWNED), 'crown:gold')).toThrow('not owned');
+    expect(equip(p({ id: 'bumps', parts: [] }, [...OWNED, 'crown:gold']), 'crown:gold')).toEqual({ id: 'bumps', parts: ['crown:gold'] });
+  });
+  it('a level item cannot be bought, however much gold there is', () => {
+    const st = { ...newProfileStats(), gold: 99999 }, prof = { skin: { id: 'bumps', parts: [] }, inventory: [...OWNED] } as never;
+    expect(buyStatus(prof, st, 'crown:gold')).toEqual({ kind: 'level', level: 20 });
+    expect(() => buy(prof, st, 'crown:gold')).toThrow();
   });
 });

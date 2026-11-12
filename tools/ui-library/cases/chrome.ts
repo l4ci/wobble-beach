@@ -266,7 +266,7 @@ const gameOverButtons: LibraryCase = {
 const gameOverAwards: LibraryCase = {
   ...overMeta, id: 'game-over-awards', title: 'Game over · award cards',
   description: `XP and gold cards from real awardFor()/streakAward() results: one or two sides, a win streak, a level-up (old and new level), progression hidden (Purist) and no profile. ${NOTE}`,
-  states: ['one-award', 'two-awards', 'streak', 'level-up', 'progression-off', 'no-awards'],
+  states: ['one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'progression-off', 'no-awards'],
   obligations: ['The animated bar fill is a Web Animations timeline; the catalog asserts its end state, not the motion.'], capabilities: 'Real award presenter over the Game over overlay.',
   expectations: [
     { state: 'one-award', selector: '#gameover.hasawards:not(.twoawards) .award .xpbar', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true)] })() },
@@ -275,6 +275,16 @@ const gameOverAwards: LibraryCase = {
     { state: 'level-up', selector: '.award .lvnum .old', act: async () => {
       const { thresholdFor } = await import('../../../src/profile/economy');
       setGameOver({ awards: [await awardView('Ada', thresholdFor(3) - 5, true), null] })();
+    } },
+    { state: 'level-gold', selector: '.award .awline.levelgold', act: async () => {
+      const { thresholdFor, levelRewards } = await import('../../../src/profile/economy');
+      const view = await awardView('Ada', thresholdFor(3) - 5, true);
+      setGameOver({ awards: [{ ...view, levelGold: levelRewards(2, 3).gold }, null] })();
+    } },
+    { state: 'milestone', selector: '.award .awline.levelitem', act: async () => {
+      const { thresholdFor, levelRewards } = await import('../../../src/profile/economy');
+      const view = await awardView('Ada', thresholdFor(5) - 5, true), r = levelRewards(4, 5);
+      setGameOver({ awards: [{ ...view, levelGold: r.gold, levelItems: r.items }, null] })();
     } },
     { state: 'progression-off', selector: '#gameover:not([hidden])', absent: '.award', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true), null], purist: true })() },
     { state: 'no-awards', selector: '#gameover:not(.hasawards)', act: setGameOver({ awards: [null, null] }) },

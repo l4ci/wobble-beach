@@ -2267,6 +2267,17 @@ describe('SyncingRepository link-join union', () => {
     expect(await repo.loadStats('p1')).toMatchObject({ rewardStreak: 5, gold: 90, xp: 500, linkJoins: ['a', 'b'] });
   });
 
+  it('943 the winning stats body takes rewardLevel and gold together; gold is never summed', async () => {
+    const { repo, inner, transport, env } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await repo.saveStats('p1', { ...newProfileStats(), rewardLevel: 3, gold: 100, xp: 400 });
+    await repo.flush();
+    transport.put({ key: 'stats:p1', body: { ...newProfileStats(), rewardLevel: 5, gold: 250, xp: 1700 }, updatedAt: env.now + 5000 });
+    await repo.start();
+    const merged = await repo.loadStats('p1');
+    expect(merged).toMatchObject({ rewardLevel: 5, gold: 250, xp: 1700 });
+  });
+
   it('a pulled newer stats doc keeps the local-only joins, unions them and pushes the result', async () => {
     const { repo, inner, transport, env } = setup();
     await inner.saveProfiles([profile('p1')], 'p1');

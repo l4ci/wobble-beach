@@ -1,6 +1,7 @@
 import { levelProgress, levelSegments, type GameAwardView, type LevelSegment } from '../../profile/economy';
 import { getLang, t } from '../../i18n';
 import { esc } from '../dom';
+import { itemLabel } from '../item-label';
 
 /** Karten am Spielende: nur Seiten mit Award. */
 export function awardCards(awards: readonly [GameAwardView | null, GameAwardView | null]): GameAwardView[] {
@@ -51,10 +52,13 @@ export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserv
   const num = up ? `<b class="old">${before}</b><b class="new">${level}</b>` : `<b>${level}</b>`;
   const streak = a.streakCount ? `<div class="awline streak">🔥 ${t('screens.go.streak', { n: a.streakCount })}</div>`
     : reserveStreak ? '<div class="awslot" aria-hidden="true">&nbsp;</div>' : '';
-  const levelUp = up ? `<div class="awline levelup">${t('screens.go.levelUp')}</div>` : '';
+  const levelItems = (a.levelItems ?? []).map(id => `<div class="awline levelitem">${t('screens.go.levelItem', { name: esc(itemLabel(id)) })}</div>`).join('');
+  // One line for the level-up and its gold: a second line would push the card into the stats on small screens.
+  const levelUp = a.levelGold ? `<div class="awline${up ? ' levelup' : ''} levelgold">${t(up ? 'screens.go.levelUpGold' : 'screens.go.levelGold', { n: a.levelGold })}</div>`
+    : up ? `<div class="awline levelup">${t('screens.go.levelUp')}</div>` : '';
   return `<div class="award" role="group" aria-label="${esc(a.name)}">${streak}<div class="awtotals"><span class="plus">${t('screens.go.xp', { n: a.xp })}</span><span class="plus gold">${t('screens.go.gold', { n: a.gold })}</span></div>`
     + `<div class="lvpill"><span class="lvbadge">${t('screens.go.lv')} <span class="lvnum">${num}</span></span><div class="xpbar"><i style="width:${segs[segs.length - 1].to * 100}%"></i></div></div>`
-    + `${levelUp}</div>`;
+    + `${levelUp}${levelItems}</div>`;
 }
 
 /** Startet je Karte genau eine Animation pro Element (Web Animations API; `fill: both` hält den Endzustand, `finish()` springt dorthin). */

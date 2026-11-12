@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { MILESTONE_ITEMS } from '../../../src/data/level-rewards';
+import { shopItems } from '../../../src/profile/shop';
 import { FREE_ITEMS, ITEMS, exclusiveHead, itemById, normSkinRef, ownedFromSkin } from '../../../src/data/items';
 import { PALETTES } from '../../../src/data/colors';
 import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
@@ -75,5 +77,20 @@ describe('ein Augen-Item je Skin', () => {
     const once = normSkinRef({ id: 'bumps', parts: ['roundeyes', 'cyclops'] });
     expect(normSkinRef(once)).toEqual(once);
     expect(normSkinRef({ id: 'bumps', parts: ['cyclops'] })).toEqual({ id: 'bumps', parts: ['cyclops'] });
+  });
+});
+
+describe('level items', () => {
+  it('each milestone item exists, has a drawing and a level', () => {
+    for (const [lvl, id] of Object.entries(MILESTONE_ITEMS)) {
+      const item = itemById(id);
+      expect(item, id).toBeDefined(); expect(item!.level, id).toBe(Number(lvl));
+      expect(PARTS[item!.part], id).toBeDefined();
+    }
+    expect(Object.keys(MILESTONE_ITEMS).map(Number)).toEqual([5, 10, 15, 20]);
+  });
+  it('no level item is in the shop', () => {
+    const shop = new Set(shopItems().map(i => i.id));
+    for (const id of Object.values(MILESTONE_ITEMS)) expect(shop.has(id), id).toBe(false);
   });
 });

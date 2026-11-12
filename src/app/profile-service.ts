@@ -15,7 +15,7 @@ import { bumpSecret, hasAfkReceipt, recordLinkJoin as addLinkJoin, recordTournam
 import { settleGame } from '../profile/settle';
 import { previewRunningGame } from '../profile/preview';
 import { buy, buyStatus } from '../profile/shop';
-import { itemLabel } from '../ui/screens/shop';
+import { itemLabel } from '../ui/item-label';
 import { afkAward, applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
@@ -285,7 +285,7 @@ export function recordProfileForfeit(winIdx: number): void {
   if (S.mode !== 'online' || (winIdx !== 0 && winIdx !== 1)) return;
   const side = S.online.side, p = onlineProfileAt(S, side);
   if (!p || !claimSettlement()) return;
-  const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx }, { hour: new Date().getHours() });
+  const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx }, { hour: new Date().getHours(), inventory: p.inventory });
   saveStatsOf(p.id);
   announceUnlocks(p.id, unlocks);
 }
@@ -328,7 +328,7 @@ export async function recordProfileAfk(outcome: ScoredAfk): Promise<boolean> {
     smashes: match.stats.smashes, target: targetScore(rules.turbo), pointsToWin: effTarget(ruleInputs(S)), setsToWin: Math.floor(rules.setsMode / 2) + 1,
   });
   const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + evidence.score[i]) as [number, number];
-  const { view, unlocks } = settleGame(st, { kind: 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id }, { hour: new Date().getHours() });
+  const { view, unlocks } = settleGame(st, { kind: 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id }, { hour: new Date().getHours(), inventory: p.inventory });
   const publish = (): void => {
     S.lastAwards = side === 0 ? [view, null] : [null, view];
     announceUnlocks(p.id, unlocks);
@@ -336,6 +336,7 @@ export async function recordProfileAfk(outcome: ScoredAfk): Promise<boolean> {
   };
   const saved = repo.saveStats(p.id, st);
   reportSave(saved);
+  if (view?.levelItems) saveProfile();
   if ((await saved).ok) { publish(); return true; }
   const pend: PendingAfk = { id: outcome.id, profileId: p.id, publish, tries: 0, timer: null };
   pendingAfk = pend; scheduleAfkRetry(pend);
@@ -378,8 +379,9 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], base = awards[i]; if (!p || !base) continue;
-    const settled = settleGame(statsOf(p), { kind: 'game', name: p.name, side: i as 0 | 1, result, base }, { hour: new Date().getHours() });
+    const settled = settleGame(statsOf(p), { kind: 'game', name: p.name, side: i as 0 | 1, result, base }, { hour: new Date().getHours(), inventory: p.inventory });
     saveStatsOf(p.id);
+    if (settled.view?.levelItems) saveProfile();   // the milestone items are in the inventory now
     announceUnlocks(p.id, settled.unlocks);
     views[i] = settled.view;
     if (p === S.profile) refreshProfileButton();

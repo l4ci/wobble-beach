@@ -9,7 +9,8 @@ import { buyStatus } from '../../profile/shop';
 import type { Profile, SkinRef } from '../../config/types';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, closestTarget, esc, replay } from '../dom';
-import { itemLabel, shopButton, variantName } from './shop';
+import { shopButton } from './shop';
+import { itemLabel, variantName } from '../item-label';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, textKey } from '../../i18n';
@@ -63,11 +64,11 @@ const BASE_DOT: Record<string, string> = {lipstick: '#d6213f', biggrin: '#d6213f
 /** Part id of the Random tile in the ball and colour grids. */
 const RANDOM_PART = 'random';
 
-export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number }
+export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number; level?: number }
 /** Eine Kachel = ein Teil (nicht ein Item); `id` ist das Basis-Item, `swatches` die Farbpunkte (Basis zuerst, leer ohne Varianten). */
 export interface Tile { part: string; slot: ItemSlot | 'ball' | 'color'; id: string; name: string; owned: boolean; worn: boolean; price: number; swatches: Swatch[] }
 /** `clear`: Tipp auf das, was gerade nur probeweise getragen wird (nicht besessen, aber „an“). */
-export type TapTarget = { kind: 'random'; slot: 'ball' | 'color' } | { kind: 'equip'; id: string } | { kind: 'unequip'; slot: ItemSlot } | { kind: 'locked'; id: string; price: number } | { kind: 'clear' };
+export type TapTarget = { kind: 'random'; slot: 'ball' | 'color' } | { kind: 'equip'; id: string } | { kind: 'unequip'; slot: ItemSlot } | { kind: 'locked'; id: string; price: number; level?: number } | { kind: 'clear' };
 
 /** Kacheln eines Slots in `ITEMS`-Reihenfolge; die Kategorie „hair“ listet erst die Kopfformen, dann die Frisuren (Kachel-`slot` bleibt der des Items). Besessen = irgendein Item des Teils im Inventar; „an“ = ein Item des Teils getragen. */
 export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory: readonly string[]; ball?: BallId; color?: ColorName; ballRandom?: boolean; colorRandom?: boolean }): Tile[] {
@@ -91,7 +92,7 @@ export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory:
     return parts.map((part): Tile => {
       const items = ITEMS.filter(i => i.slot === sl && i.part === part), base = items[0];
       const swatches = items.length > 1
-        ? items.map((i): Swatch => ({ id: i.id, tint: i.tint, owned: p.inventory.includes(i.id), on: i.id === worn, price: i.price }))
+        ? items.map((i): Swatch => ({ id: i.id, tint: i.tint, owned: p.inventory.includes(i.id), on: i.id === worn, price: i.price, ...(i.level !== undefined ? { level: i.level } : {}) }))
         : [];
       return {
         part, slot: sl, id: base.id, name: partLabel(part), price: base.price, swatches,
@@ -126,7 +127,7 @@ export function variantBarFor(tile: Tile): Swatch[] | null {
 /** Was ein Tipp auf Kachel (oder ihren Punkt) bewirkt. */
 export function tapTarget(t: Tile, s?: Swatch): TapTarget {
   if (t.part === RANDOM_PART && (t.slot === 'ball' || t.slot === 'color')) return { kind: 'random', slot: t.slot };
-  if (s) return s.owned ? { kind: 'equip', id: s.id } : s.on ? { kind: 'clear' } : { kind: 'locked', id: s.id, price: s.price };
+  if (s) return s.owned ? { kind: 'equip', id: s.id } : s.on ? { kind: 'clear' } : { kind: 'locked', id: s.id, price: s.price, ...(s.level !== undefined ? { level: s.level } : {}) };
   if (!t.owned) return t.worn ? { kind: 'clear' } : { kind: 'locked', id: t.id, price: t.price };
   if (t.worn) return t.slot === 'headShape' || t.slot === 'ball' || t.slot === 'color' ? { kind: 'equip', id: t.id } : { kind: 'unequip', slot: t.slot };
   return { kind: 'equip', id: t.swatches.find(x => x.owned)?.id ?? t.id };   // Basis steht in der Liste vorn, sonst die erste besessene Variante
@@ -186,8 +187,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   function variantBarHtml(tile: Tile, variants: Swatch[]): string {
     return variants.map(w => {
       const { bg, edge } = dotColors(tile, w);
-      return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="background:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}${w.owned ? '' : `, ${t('screens.common.gold', { n: w.price })}`}"></button>` +
-        (w.owned ? '' : `<small aria-hidden="true">🔒 ${w.price}</small>`) + `</span>`;
+      return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="background:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}${w.owned ? '' : `, ${w.level !== undefined ? t('screens.inv.levelLocked', { n: w.level }) : t('screens.common.gold', { n: w.price })}`}"></button>` +
+        (w.owned ? '' : `<small aria-hidden="true">🔒 ${w.level !== undefined ? t('screens.inv.levelLocked', { n: w.level }) : w.price}</small>`) + `</span>`;
     }).join('');
   }
   function tileHtml(tile: Tile): string {
@@ -233,7 +234,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const owned = (id: string): boolean => p.inventory.includes(id);
     if (actionId && st) {
       const b = shopButton(buyStatus(p, st, actionId));
-      $('inv-buy-name').textContent = itemLabel(actionId); $('inv-buy-price').textContent = t('screens.common.gold', { n: cosmeticById(actionId)!.price });
+      $('inv-buy-name').textContent = itemLabel(actionId); $('inv-buy-price').textContent = b.level !== undefined ? t('screens.inv.levelLocked', { n: b.level }) : t('screens.common.gold', { n: cosmeticById(actionId)!.price });
       const buy = $<HTMLButtonElement>('inv-buy'); buy.textContent = b.label; buy.disabled = b.disabled || !preview && !owned(actionId);   // without a preview there is nothing to buy: never a live button that does nothing
       $('inv-no').style.visibility = preview ? '' : 'hidden';   // Cancel keeps its cell: no layout shift between owned and unowned colours
     }

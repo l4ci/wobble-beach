@@ -85,6 +85,8 @@ export interface ProfileStats {
   onlineWins?: number;
   /** Lifetime gold paid out as awards, never lowered by spending; absent until the first award after it was introduced, read as 0. */
   goldEarned?: number;
+  /** Highest level whose reward was paid (profile/economy `levelRewards`); absent until the first payment, read as 1. */
+  rewardLevel?: number;
 }
 
 export interface Profile {
