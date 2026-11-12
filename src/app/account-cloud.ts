@@ -212,8 +212,8 @@ export function createAccountCloud(d: Deps): AccountCloud {
       const tab = state?.conflicts[0];
       if (state && tab) { openConflict({ kind: 'tab', id: tab.id, generation: state.generation, connection: c }, { local: { source: 'local', collection: state.collection }, other: { source: 'tab', collection: tab.collection } }); return; }
       if (scope === null && Object.prototype.hasOwnProperty.call(repo.root().accountDevices ?? {}, session.accountId) && remote.device.linked && remote.account) {
-        // A re-signed-in device may hold guest progress made while signed out: it gets the same question as a new device.
-        const relink = resolveSaves(local.collection, remote.account.collection, true);
+        // Only guest progress made since this device linked or signed out is asked about; an unchanged guest save yields to the account.
+        const relink = resolveSaves(local.collection, remote.account.collection, repo.guestChangedSince(session.accountId, local.collection));
         if (relink === 'conflict') { openConflict({ kind: 'account', remote, local, connection: c }, { local: { source: 'local', collection: local.collection }, other: { source: 'account', collection: remote.account.collection } }); return; }
         if (relink !== 'adopt-local') {
           if (!(await repo.activate({ accountId: session.accountId, collection: remote.account.collection, revision: remote.account.revision, deviceToken: token, capture: local, transferPreferences: false }))) throw new LocalCommitError();

@@ -18,7 +18,7 @@ export interface AccountEnvelope {
   preferences: InputPreferences; activeId: string | null; deviceToken: string;
   conflicts: { id: string; collection: AccountCollection }[];
 }
-export interface AccountRoot { version: 1; scope: string | null; epoch: number; holdGuest: boolean; guestLinked: boolean; disabled: boolean; accounts: Record<string, AccountEnvelope>; signedOut?: boolean; accountDevices?: Record<string, string> }
+export interface AccountRoot { version: 1; scope: string | null; epoch: number; holdGuest: boolean; guestLinked: boolean; disabled: boolean; accounts: Record<string, AccountEnvelope>; signedOut?: boolean; accountDevices?: Record<string, string>; guestBaselines?: Record<string, string> }
 export interface LocalCapture { collection: AccountCollection; preferences: InputPreferences; activeId: string | null; scope: string | null; epoch: number; generation: number }
 const emptyRoot = (): AccountRoot => ({ version: 1, scope: null, epoch: 0, holdGuest: false, guestLinked: false, disabled: false, accounts: {} });
 const freshPreferences = (): InputPreferences => ({ version: 2, choices: {}, recovery: {}, deleted: [] });
@@ -38,6 +38,14 @@ export function resolveSaves(local: AccountCollection, account: AccountCollectio
   if (!hasData(local)) return 'adopt-account';
   return 'conflict';
 }
+/** 53-bit string hash (cyrb53): identifies the guest collection a device last linked or signed out with. */
+function guestHash(c: AccountCollection): string {
+  const text = JSON.stringify(c); let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) { const ch = text.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${text.length}:${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
+}
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const bad: SaveResult = { ok: false, reason: 'local' };
 
@@ -50,6 +58,7 @@ export function readAccountRoot(kv: KeyValueStore): AccountRoot {
   if (typeof r.disabled !== 'boolean') throw new Error('cloud disable state invalid');
   if (r.signedOut !== undefined && typeof r.signedOut !== 'boolean') throw new Error('account sign-out state invalid');
   if (r.accountDevices !== undefined && (!r.accountDevices || Array.isArray(r.accountDevices) || typeof r.accountDevices !== 'object' || Object.values(r.accountDevices).some(token => typeof token !== 'string' || !token))) throw new Error('account device state invalid');
+  if (r.guestBaselines !== undefined && (!r.guestBaselines || Array.isArray(r.guestBaselines) || typeof r.guestBaselines !== 'object' || Object.values(r.guestBaselines).some(hash => typeof hash !== 'string' || !hash))) throw new Error('account guest baseline invalid');
   for (const env of Object.values(r.accounts)) {
     const collection = normalizeCollection(env.collection), base = normalizeCollection(env.base);
     if (!env || typeof env.dirty !== 'boolean' || (env.activeId !== null && typeof env.activeId !== 'string') || !collection || !base || !Number.isSafeInteger(env.revision) || env.revision < 1 || !Number.isSafeInteger(env.generation) || env.generation < 0 || typeof env.deviceToken !== 'string' || !env.deviceToken) throw new Error('account state invalid');
@@ -162,11 +171,18 @@ export class AccountRepository implements SaveRepository {
       Object.defineProperty(r.accounts, a.accountId, { value: { collection, base: collection, revision: a.revision, dirty: false, generation: (old?.generation ?? 0) + 1, preferences, activeId, deviceToken: a.deviceToken, conflicts: a.accountId === this.scope ? [] : old?.conflicts ?? [] }, enumerable: true, writable: true, configurable: true });
       if (a.reactivate) r.disabled = false;
       if (r.accountDevices) delete r.accountDevices[a.accountId];
+      const dropsGuest = a.dropGuest && a.capture.scope === null;
+      // Without a drop the guest save stays as it is now; with a drop the baseline follows once the save is gone.
+      if (!dropsGuest) this.setGuestBaseline(r, a.accountId);
       r.signedOut = false;
       r.scope = a.accountId; r.epoch++; r.holdGuest = true; r.guestLinked = r.guestLinked || a.deviceToken === this.d.kv.get(KEYS.syncToken);
       this.persist(r); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.writable = false; this.pendingId = null;
       // The guest save lost the choice: removed only after the account save is committed, so a failed commit keeps both.
-      if (a.dropGuest && a.capture.scope === null) this.dropGuestSave();
+      if (dropsGuest) {
+        this.dropGuestSave();
+        // A failed write leaves no baseline: the next sign-in treats the guest save as changed and asks.
+        try { this.setGuestBaseline(r, a.accountId); this.persist(r); } catch { /* ask later rather than guess */ }
+      }
       return true;
     }); } catch { return false; }
   }
@@ -179,11 +195,20 @@ export class AccountRepository implements SaveRepository {
       this.fenceWrites();
       r.accountDevices ??= {};
       Object.defineProperty(r.accountDevices, r.scope, { value: r.accounts[r.scope].deviceToken, enumerable: true, configurable: true, writable: true });
+      this.setGuestBaseline(r, r.scope);
       delete r.accounts[r.scope]; r.scope = null; r.epoch++; r.signedOut = true;
       r.holdGuest = r.guestLinked;
       this.persist(r); this.pinnedScope = null; this.pinnedEpoch = r.epoch; this.pendingId = null; this.baseline = [];
       return true;
     }); } catch { return false; }
+  }
+  private setGuestBaseline(r: AccountRoot, accountId: string): void {
+    r.guestBaselines ??= {};
+    Object.defineProperty(r.guestBaselines, accountId, { value: guestHash(this.guestCapture().collection), enumerable: true, configurable: true, writable: true });
+  }
+  /** True when the guest save differs from the one this device last linked to or signed out of `accountId` with; unknown counts as changed. */
+  guestChangedSince(accountId: string, guest: AccountCollection): boolean {
+    try { const b = this.root().guestBaselines; return !b || !Object.prototype.hasOwnProperty.call(b, accountId) || b[accountId] !== guestHash(guest); } catch { return true; }
   }
   /** Removes the guest save of this device. Identities stay as an empty list, so the legacy migration never runs again. */
   private dropGuestSave(): void {

@@ -197,11 +197,21 @@ describe('223 account collection controller', () => {
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
     expect((await staleWriter.repo.saveStats('p', { ...newProfileStats(), games: 99 })).ok).toBe(false);
     c.reboot(); await c.cloud.connect(identity);
-    // The guest save differs from the account save: the re-signed-in device is asked, not overwritten.
-    expect(c.cloud.view.status).toBe('conflict');
-    expect(s.log.filter(x => x.path.endsWith('/select'))).toHaveLength(1);
-    await c.cloud.resolve('other');
+    expect(c.cloud.view.status).toBe('ready');
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Latest cloud');
+    expect(s.log.filter(x => x.path.endsWith('/select'))).toHaveLength(1);
+    expect(c.start).not.toHaveBeenCalled();
+  });
+  it('936 a re-signed-in device whose guest save did not change since sign-out adopts the account save without a popup', async () => {
+    const s = server(); const c = await linked(s);
+    await c.cloud.signOut();
+    expect((await c.guest.loadProfiles()).profiles[0].name).toBe('Local');
+    // Progress made while signed in lives in the account save only.
+    s.setAccount('Signed-in play');
+    c.reboot(); await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('ready'); expect(c.cloud.view.conflict).toBeNull();
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Signed-in play');
+    expect(names(s.account!.collection)).toEqual(['Signed-in play']);
   });
   it('936 a re-signed-in device with guest progress made while signed out gets the two-save popup', async () => {
     const s = server(); const c = await linked(s);
@@ -210,6 +220,8 @@ describe('223 account collection controller', () => {
     s.setAccount('Account save');
     c.reboot(); await c.cloud.connect(identity);
     expect(c.cloud.view.status).toBe('conflict');
+    // Before the player confirms, the guest save is intact (the server save is checked below).
+    expect((await c.guest.loadProfiles()).profiles[0].name).toBe('Guest progress');
     expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Guest progress']); expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account save']);
     expect(names(s.account!.collection)).toEqual(['Account save']);
     await c.cloud.resolve('other');
