@@ -1,4 +1,5 @@
-import { effectiveInputs } from '../../profile/input-selection';
+import { effectiveInputs, type InputDevice } from '../../profile/input-selection';
+import type { Device } from '../../config/types';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import { deviceOptions } from '../components/device-options';
 import { canAssignInput } from '../../profile/player-slots';
@@ -13,10 +14,14 @@ import { MAX_VOLUME } from '../../config/constants';
 import { $ } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
 import { chips } from '../components/chips';
+import { renderReactionHint } from '../components/reaction-hint';
+import { visibleFeatures } from '../../profile/features';
 import { toggleSwitch } from '../components/toggle-switch';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, langName, t, textKey } from '../../i18n';
+
+const inputsOnly = (ds: readonly Device[]): InputDevice[] => ds.filter((d): d is InputDevice => d !== 'auto');
 
 const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect" id="s-input">
@@ -24,8 +29,11 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row" id="r-settings-device"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
         <div id="settings-player-inputs" hidden>
           <div class="row"><span class="rl" id="l-settings-dev1"></span><span class="chips" id="c-settings-dev1" role="group" aria-labelledby="l-settings-dev1"></span></div>
+          <div class="row react-hint" id="r-react-hint1" hidden><span class="rl" data-i18n="screens.settings.reactions"></span><span class="hint" id="c-react-hint1"></span></div>
           <div class="row"><span class="rl" id="l-settings-dev2"></span><span class="chips" id="c-settings-dev2" role="group" aria-labelledby="l-settings-dev2"></span></div>
+          <div class="row react-hint" id="r-react-hint2" hidden><span class="rl" data-i18n="screens.settings.reactions"></span><span class="hint" id="c-react-hint2"></span></div>
         </div>
+        <div class="row react-hint" id="r-react-hint" hidden><span class="rl" data-i18n="screens.settings.reactions"></span><span class="hint" id="c-react-hint"></span></div>
         <div class="row" id="r-tj"><span class="rl" data-i18n="screens.settings.touchJump"></span><span class="chips" id="c-tj"></span></div>
         <div id="settings-tilt"></div>
         <div id="settings-tilt-calibration" hidden>
@@ -109,6 +117,8 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     $('settings-player-inputs').hidden = !participants;
     const inputs = participants ? s.devs : effectiveInputs(ctx.query.inputSelection(), ctx, ctx.query.tiltDenied);
     const tiltSelected = inputs.includes('tilt');
+    const reactions = visibleFeatures(s).reactions;
+    renderReactionHint($('r-react-hint'), $('c-react-hint'), participants ? [] : inputsOnly(inputs), reactions);
     sensitivity.render(tiltSelected);
     $('settings-tilt-calibration').hidden = !ctx.hasTilt || !tiltSelected;
     calibrate.disabled = !ctx.query.tiltReady;
@@ -119,6 +129,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
       const env = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: mode === '2p' });
       for (const side of [0, 1] as const) {
         const profile = ctx.query.profileAt(side);
+        renderReactionHint($('r-react-hint' + (side + 1)), $('c-react-hint' + (side + 1)), inputsOnly([s.devs[side]]), reactions);
         $('l-settings-dev' + (side + 1)).textContent = ctx.query.matchOverview.participants[side].name;
         const options = deviceOptions(ctx, side).map(o => ({ ...o, disabled: o.disabled || !canAssignInput(o.value, s.devs[1 - side], env()) }));
         deviceSelectionChips($('c-settings-dev' + (side + 1)), ctx, options, s.devs[side], v => {
