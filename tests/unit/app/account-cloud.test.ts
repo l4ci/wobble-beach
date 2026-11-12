@@ -375,6 +375,43 @@ describe('223 account response boundaries', () => {
     expect(c.cloud.view.status).toBe('ready');
     expect(names(s.account!.collection)).toEqual(['Account']);
   });
+  it.each([0, 1])('936 competing tab 409 cannot erase recovery after tab %s commits and fails its device write', async winner => {
+    const s = server(); s.setAccount('Account'); const c = await client(s);
+    const a = c.cloud; await a.connect(identity);
+    const b = c.reboot(); await b.connect(identity);
+    const fetch = s.fetch.getMockImplementation()!;
+    const requests: { args: Parameters<typeof s.fetch>; finish: (response: Response) => void }[] = [];
+    s.fetch.mockImplementation((...args) => String(args[0]).endsWith('/select')
+      ? new Promise<Response>(finish => { requests.push({ args, finish }); }) : fetch(...args));
+    const resolving = [a.resolve('local'), b.resolve('local')];
+    await vi.waitFor(() => expect(requests).toHaveLength(2));
+    const kept = await fetch(...requests[winner].args); expect(kept.status).toBe(200);
+    const loser = 1 - winner;
+    requests[loser].finish(await fetch(...requests[loser].args)); await resolving[loser];
+    expect(c.cloud.repo.root().selection?.other).toEqual(collection('Account'));
+    const set = c.kv.set; c.kv.set = () => { throw new Error('quota after select'); };
+    requests[winner].finish(kept); await resolving[winner]; c.kv.set = set;
+    s.fetch.mockImplementation(fetch); c.reboot(); await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('conflict');
+    expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Local']);
+    expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account']);
+    await c.cloud.resolve('other');
+    expect(c.cloud.view.status).toBe('ready'); expect(names(s.account!.collection)).toEqual(['Account']);
+  });
+  it('936 an empty device cancels its own auto-adoption staging on 409', async () => {
+    const s = server(); s.setAccount('Old account'); const c = await client(s);
+    c.data.set(KEYS.identities, '[]'); c.data.delete(KEYS.stats('p'));
+    const fetch = s.fetch.getMockImplementation()!; let raced = false;
+    s.fetch.mockImplementation(async (...args) => {
+      if (!raced && String(args[0]).endsWith('/select')) { raced = true; s.setAccount('New account'); }
+      return fetch(...args);
+    });
+    await c.cloud.connect(identity);
+    expect(c.cloud.repo.root()).not.toHaveProperty('selection');
+    await settleTimers(c);
+    expect(c.cloud.view.status).toBe('ready'); expect(c.cloud.view.conflict).toBeNull();
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('New account');
+  });
   it('936 recovers both saves when the select response is a 409 after local progress', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
     const fetch = s.fetch.getMockImplementation()!;

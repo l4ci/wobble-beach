@@ -16,6 +16,10 @@ Vor Aktivierung mit dem tatsächlichen Versanddienst Verbindung und Authentifizi
 
 Bei einer fehlgeschlagenen Spielstandwahl den Browserspeicher des betroffenen Geräts erhalten. Vor der Serveranfrage speichert das Gerät beide Kandidaten als ausstehende Wahl im lokalen Kontospeicher. Eine teilweise entfernte Gastkopie oder ein fehlgeschlagener lokaler Abschluss löscht diese Kandidaten nicht; nach dem Neuladen und Anmelden erscheint der ursprüngliche Konflikt erneut. Neue lokale Spielergebnisse bleiben ebenfalls darin erhalten. Erst ein erfolgreicher Abschluss entfernt die ausstehende Wahl samt dem verworfenen Stand. Der Server hält dafür keine Sicherheitskopie vor.
 
+Nutzen mehrere Tabs dieselbe ausstehende Wahl, entfernt eine abgewiesene Serveranfrage deren Kandidaten nicht: Eine andere Anfrage könnte bereits erfolgreich gewesen sein. Ein Schreibversuch aus einem Tab mit veraltetem Stand wird während der Wiederherstellung abgewiesen. Den aktuellen Stand vor dem Weiterspielen neu laden. Auch im Gastmodus bleibt die lokale Abmeldung bis zum Abschluss der Wahl gesperrt. Die Kontolöschung entfernt die ausstehende Wahl beim dauerhaften Sperren der Cloud.
+
+Die ausstehende Wahl ist ein optionales zusätzliches Feld im lokalen Kontospeicher der Version 1. Bestehende Daten benötigen deshalb keine Migration. Ältere Programmstände ignorieren dieses Feld und bieten die Wiederherstellung nicht; während einer ausstehenden Wahl nicht auf einen älteren Build zurückgehen.
+
 ## Separates Löschjournal und Wiederherstellung
 
 Der API-Container benötigt `DELETION_JOURNAL_PATH` auf einem eigenen dauerhaften Volume. Die Beispiel-Compose mountet `deletions` unter `/var/lib/wobble-deletions`, getrennt von `pgdata`. Das Journal enthält ausschließlich interne Konto-IDs und widerrufene Geräte-Tokenhashes, keine E-Mail-Adressen oder Spielstände. Ein Löschintent wird vor der Datenbanklöschung angehängt und per `fsync` gesichert. Beim Start wird das aktuelle Journal erneut auf die Datenbank angewandt, bevor Cloud/Auth erreichbar werden.

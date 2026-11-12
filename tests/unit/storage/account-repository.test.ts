@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AccountRepository, ACCOUNT_STORE_KEY, resolveSaves } from '../../../src/storage/account-repository';
+import { AccountRepository, ACCOUNT_STORE_KEY, readAccountRoot, resolveSaves } from '../../../src/storage/account-repository';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { KEYS } from '../../../src/storage/keys';
 import { defaultSettings } from '../../../src/storage/settings-codec';
@@ -281,6 +281,40 @@ describe('936 one online save per account', () => {
   const save = (games: number, name = 'P') => [{ key: 'profile:p', body: { id: 'p', name }, updatedAt: 0 }, { key: 'stats:p', body: { games }, updatedAt: 0 }] as AccountCollection;
   const tombstones = [{ key: 'profile:p', body: null, updatedAt: 0 }] as AccountCollection;
   const played = (c: AccountCollection, games: number) => c.map(d => d.key.startsWith('stats:') ? { ...d, body: { ...(d.body as object), games } } : d);
+  it.each([false, true])('936 refuses stale tab progress during pending selection (account scope: %s)', async account => {
+    const f = fixture(); if (account) await activate(f); else await seed(f);
+    const other = f.make(); await f.repo.loadProfiles(); await other.loadProfiles();
+    const local = await f.repo.capture(); await f.repo.stageSelection('a', local, save(10));
+    const originalOther = f.repo.root().selection!.other;
+    expect((await f.repo.saveStats('p', { ...newProfileStats(), games: 4 })).ok).toBe(true);
+    expect((await other.saveStats('p', { ...newProfileStats(), games: 5 })).ok).toBe(false);
+    const reboot = f.make(); expect((await reboot.loadStats('p')).games).toBe(4);
+    expect(reboot.root().selection?.other).toEqual(originalOther);
+    const capture = await reboot.capture();
+    expect(await reboot.activate({ accountId: 'a', collection: capture.collection, revision: 2, deviceToken: 'token-a', capture, transferPreferences: true })).toBe(true);
+    expect((await f.make().loadStats('p')).games).toBe(4);
+  });
+  it('936 a guest with pending selection refuses sign-out until recovery completes', async () => {
+    const f = fixture(); const local = await seed(f); await f.repo.stageSelection('a', local, save(10));
+    const before = f.repo.root(); expect(await f.repo.signOut()).toBe(false); expect(f.repo.root()).toEqual(before);
+  });
+  it('936 disabling cloud drops pending selection even when already disabled', async () => {
+    const f = fixture(); const local = await seed(f); await f.repo.disableCloud();
+    await f.repo.stageSelection('a', local, save(10)); expect(f.repo.root()).toHaveProperty('selection');
+    expect(await f.repo.disableCloud()).toBe(true); expect(f.make().root()).not.toHaveProperty('selection');
+  });
+  it('936 selection codec round-trips valid recovery and rejects malformed metadata', async () => {
+    const f = fixture(); const local = await seed(f); await f.repo.stageSelection('a', local, save(10));
+    const valid = f.repo.root(); expect(readAccountRoot(f.kv)).toEqual(valid);
+    for (const patch of [{ local: null }, { other: {} }, { accountId: '' }, { guest: { unrelated: 'data' } }, { dropGuest: 'yes' }, { shared: 'yes' }]) {
+      f.data.set(ACCOUNT_STORE_KEY, JSON.stringify({ ...valid, selection: { ...valid.selection, ...patch } }));
+      expect(() => readAccountRoot(f.kv)).toThrow('account selection invalid');
+    }
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify({ ...valid, selection: { ...valid.selection, local: { ...local, generation: -1 } } }));
+    expect(() => readAccountRoot(f.kv)).toThrow('account selection invalid');
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify({ ...valid, selection: { ...valid.selection, shared: true } }));
+    expect(readAccountRoot(f.kv).selection?.shared).toBe(true);
+  });
   it('resolveSaves: equal saves acknowledge, an empty side takes the other, two saves with data conflict', () => {
     expect(resolveSaves(save(1), save(1), true)).toBe('equal');
     expect(resolveSaves(save(1), null, true)).toBe('adopt-local');
