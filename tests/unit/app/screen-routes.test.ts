@@ -5,7 +5,7 @@ import { createScreenRoutes } from '../../../src/app/navigation/screen-routes';
 
 describe('match route prerequisites', () => {
   function setup() {
-    const app = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
+    const app = createAppState({ rng: seededRng(1) });
     app.session.mode = 'bot'; app.session.match.phase = 'play'; app.session.matchIdentity = 8;
     let identity: number | undefined = 8;
     const deps = { session: app.session, entryIdentity: () => identity, settings: { target: () => null } } as unknown as Parameters<typeof createScreenRoutes>[0];
@@ -28,7 +28,7 @@ describe('match route prerequisites', () => {
 
 describe('screen route presentation', () => {
   it('replays the short return animation on history traversal only', () => {
-    const app = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
+    const app = createAppState({ rng: seededRng(1) });
     app.session.profile = {} as NonNullable<typeof app.session.profile>;
     const replayScreen = vi.fn();
     const routes = createScreenRoutes({
@@ -43,7 +43,7 @@ describe('screen route presentation', () => {
 });
 
 function routeFixture(profile: unknown = { id: 'p1' }) {
-  const app = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
+  const app = createAppState({ rng: seededRng(1) });
   app.session.profile = profile as NonNullable<typeof app.session.profile>;
   let visible: string | null = 'm-step1';
   let profileTab = 'settings', statsTab = 'stats';

@@ -17,9 +17,9 @@ import { recordResult, startRun, nextMatch } from '../../../src/tournament/run';
 import { newPlayerStats } from '../../../src/tournament/model';
 
 it('starts a local replay with its own seeded RNG and preserves the scene frame', () => {
-  const app = createAppState({ rng: seededRng(1), ballStyleCount: 3 });
+  const app = createAppState({ rng: seededRng(1) });
   app.session.match.frame = 999;
-  newGame(app, { rng: seededRng(2), ballStyleCount: 3, profileOf: () => null });
+  newGame(app, { rng: seededRng(2), profileOf: () => null });
   expect(app.session.match.frame).toBe(999);
   expect(app.session).toHaveProperty('localRng');
 });
@@ -28,7 +28,7 @@ it('starts a local replay with its own seeded RNG and preserves the scene frame'
 const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const noop = () => {};
 function setup(mode: 'bot' | '2p' | 'tournament' | 'bots') {
-  const rng = seededRng(31), app = createAppState({ rng, ballStyleCount: 3 }), s = app.session;
+  const rng = seededRng(31), app = createAppState({ rng }), s = app.session;
   s.streaks[1] = { cur: 0, best: 0 }; s.mode = mode; s.devs = ['wasd', 'arrows']; s.turbo = true; s.level = 1;
   s.custom.on = true; s.custom.points = 1; s.custom.deuce = false;
   if (mode === 'tournament') {
@@ -37,7 +37,7 @@ function setup(mode: 'bot' | '2p' | 'tournament' | 'bots') {
   }
   const docs: ReplayDoc[] = [], kv = new Map<string, string>();
   const service = new ReplayService(new ReplayStore({ get: k => kv.get(k) ?? null, set: (k, v) => { kv.set(k, v); }, remove: k => { kv.delete(k); }, keys: () => [...kv.keys()] }));
-  const deps: SessionDeps = { rng, ballStyleCount: 3, profileOf: () => null,
+  const deps: SessionDeps = { rng, profileOf: () => null,
     burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, saveStreak: noop,
     openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
     replay: { meta: () => ({ id: `replay-${docs.length}`, createdAt: docs.length, build: 'test' }), save: doc => { docs.push(doc); service.onMatchEnd(doc); } },

@@ -24,7 +24,7 @@ function setup(playerCount: number) {
     createElement: make,
   });
   const root = { querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement;
-  const { session } = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
+  const { session } = createAppState({ rng: seededRng(1) });
   session.tour.players = Array.from({ length: playerCount }, (_, i) => ({
     name: `P${i}`, color: (['Orange', 'Blue', 'Green', 'Red'] as const)[i % 4], device: 'arrows', stats: newPlayerStats(), profileId: null,
   })) as typeof session.tour.players;

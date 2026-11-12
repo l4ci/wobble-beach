@@ -5,9 +5,9 @@ import { seededRng } from '../../../src/sim/rng';
 
 function setup() {
   const rng = seededRng(1);
-  const app = createAppState({ rng, ballStyleCount: 3 });
+  const app = createAppState({ rng });
   const deps = {
-    rng, ballStyleCount: 3, profileOf: () => null,
+    rng, profileOf: () => null,
     openMenu: () => {}, closeMenu: () => {}, flashControlHint: () => {}, showTournamentUi: () => {},
   };
   return { app, deps };

@@ -13,13 +13,13 @@ import type { Profile } from '../../../src/config/types';
 const idle: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 
 function fixture(mode: 'bot' | 'bots' = 'bot', cosmeticSeed = 279) {
-  const app = createAppState({ rng: seededRng(1), ballStyleCount: 3 });
+  const app = createAppState({ rng: seededRng(1) });
   app.session.mode = mode;
   app.session.streaks[app.session.level] = { cur: 0, best: 0 };
   const cosmetic = seededRng(cosmeticSeed);
   let serial = 0;
   const generateBot = vi.fn(() => ({ name: `Raw Bot ${++serial}-${Math.floor(cosmetic.next() * 1000)}`, skin: { id: 'plain', parts: ['cap:rot', 'roundeyes'] } }));
-  const deps = { rng: seededRng(9), ballStyleCount: 3, profileOf: () => null as Profile | null, generateBot,
+  const deps = { rng: seededRng(9), profileOf: () => null as Profile | null, generateBot,
     closeMenu: vi.fn(), openMenu: vi.fn(), flashControlHint: vi.fn() };
   return { app, deps, generateBot };
 }

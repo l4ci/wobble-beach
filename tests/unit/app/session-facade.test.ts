@@ -5,11 +5,11 @@ import { createSessionFacade, type SessionOps } from '../../../src/app/session-f
 import { late } from '../../../src/app/late';
 
 function setup() {
-  const app = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
+  const app = createAppState({ rng: seededRng(1) });
   const log: string[] = [];
   const op = (name: string, result?: unknown) => vi.fn(() => { log.push(name); return result; });
   const game = { newGame: op('newGame', true), pauseGame: op('pauseGame'), resumeGame: op('resumeGame'), startOrRestart: op('startOrRestart'), startMatch: op('startMatch'),
-    toMainMenu: op('toMainMenu'), showTournament: op('showTournament'), leaveTournament: op('leaveTournament') } as unknown as SessionOps;
+    toMainMenu: op('toMainMenu'), showTournament: op('showTournament') } as unknown as SessionOps;
   const changed = vi.fn((replace?: boolean) => { log.push(`changed(${replace})`); });
   const deps = {} as never;
   const facade = createSessionFacade({ app, deps: () => deps, navigation: () => ({ changed }), game,
@@ -36,7 +36,7 @@ describe('session facade', () => {
   it('leaves URL writes for the main menu and tournament exit to the router', () => {
     const f = setup();
     f.facade.toMainMenu(); f.facade.leaveTournament();
-    expect(f.log).toEqual(['reroll', 'toMainMenu', 'refreshBlob', 'leaveTournament']);
+    expect(f.log).toEqual(['reroll', 'toMainMenu', 'refreshBlob', 'toMainMenu']);
     expect(f.changed).not.toHaveBeenCalled();
   });
   it('draws the next Random pick before the bracket shows, then notifies navigation once', () => {

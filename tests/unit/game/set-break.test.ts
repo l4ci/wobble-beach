@@ -6,7 +6,7 @@ import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { seededRng } from '../../../src/sim/rng';
 
 function setup() {
-  const app = createAppState({ rng: seededRng(1), ballStyleCount: 1 });
+  const app = createAppState({ rng: seededRng(1) });
   const s = app.session;
   s.mode = '2p'; s.setsMode = 3; s.playerNames = ['Alexandra Strand Volleyball', 'Bea'];
   s.match.phase = 'play'; s.match.score = [14, 0];

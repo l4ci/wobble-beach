@@ -6,10 +6,10 @@ import { nextMatch, startRun } from '../../../src/tournament/run';
 import { newPlayerStats } from '../../../src/tournament/model';
 
 const setup = () => {
-  const rng = seededRng(31), app = createAppState({ rng, ballStyleCount: 4 });
+  const rng = seededRng(31), app = createAppState({ rng });
   app.session.mode = '2p'; app.session.devs = ['mouse', 'mouse'];
   const deps = {
-    rng, ballStyleCount: 4, profileOf: () => null, closeMenu: vi.fn(), flashControlHint: vi.fn(), showTournamentUi: vi.fn(),
+    rng, profileOf: () => null, closeMenu: vi.fn(), flashControlHint: vi.fn(), showTournamentUi: vi.fn(),
     inputEnvironment: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, gamepads: 0 }),
     showInputAssignments: vi.fn(),
   };

@@ -7,7 +7,7 @@ import type { MatchStats } from '../../../src/sim/types';
 const ms: MatchStats = { longest: 0, rally: 0, smashes: [0, 0], faults: [0, 0], touches: [0, 0] };
 
 function setup() {
-  const app = createAppState({ rng: seededRng(1), ballStyleCount: 3 });
+  const app = createAppState({ rng: seededRng(1) });
   app.session.mode = 'bot'; app.session.match.phase = 'play'; app.session.match.score = [14, 9];
   app.session.streaks[app.session.level] = { cur: 0, best: 0 };
   const deps = { rng: seededRng(1), openMenu() {}, burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: vi.fn() };
