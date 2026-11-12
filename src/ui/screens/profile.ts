@@ -3,7 +3,8 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import { COLORS } from '../../data/colors';
 import { countries } from '../../data/countries';
-import { levelProgress } from '../../profile/economy';
+import { levelProgress, nextMilestone } from '../../profile/economy';
+import { itemLabel } from '../item-label';
 import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
@@ -35,10 +36,11 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
 
 /** Kopfzeile des Profils: Ring, Name, Fortschrittsbalken und Rest bis zum nächsten Level. */
 export function profileHeader(profile: Profile, xp: number): string {
-  const { level, into, span, left } = levelProgress(xp), pct = Math.round(1000 * into / span) / 10;
+  const { level, into, span, left } = levelProgress(xp), pct = Math.round(1000 * into / span) / 10, m = nextMilestone(level);
   return `${levelRing(xp, 56)}<div class="meta"><span class="name">${esc(profile.name)} ${flagOf(profile.country)}</span>`
     + `<div class="xpbar"><i style="width:${pct}%"></i></div>`
-    + `<div class="xpline"><span>${t('screens.profile.level', { level })}</span><span>${t('screens.profile.xpLeft', { left, next: level + 1 })}</span></div></div>`;
+    + `<div class="xpline"><span>${t('screens.profile.level', { level })}</span><span>${t('screens.profile.xpLeft', { left, next: level + 1 })}</span></div>`
+    + `<div class="xpline milestone">${t('screens.profile.milestone', { level: m.level, reward: esc(m.item ? itemLabel(m.item) : t('screens.common.gold', { n: m.gold })) })}</div></div>`;
 }
 
 /** Title of the player overlay: the pill header names the player; purist mode has no pill and shows "Spieler". */

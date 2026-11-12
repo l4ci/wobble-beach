@@ -4,11 +4,11 @@ import type { SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc, replay } from '../dom';
 import { buyStatus, shopItems, type BuyStatus } from '../../profile/shop';
-import { colorOfItem, cosmeticById } from '../../data/items';
-import { colorLabel } from '../../data/colors';
+import { cosmeticById } from '../../data/items';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
-import { t, textKey } from '../../i18n';
+import { t } from '../../i18n';
+import { itemLabel, variantName } from '../item-label';
 
 const HTML = `<div id="m-shop" class="cv" hidden>
       <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="shop-gold">0</b></div>
@@ -80,25 +80,12 @@ const PART_ICON: Record<string, string> = {
   goldmedal: '🥇',
 };
 
-/** Übersetzter Text zum Schlüssel, falls es ihn gibt (sonst der Rohwert: unbekannte Teile/Varianten zeigen ihre ID). */
-function known(key: string, fallback: string): string { const v = t(textKey(key)); return v === key ? fallback : v; }
-const partName = (part: string): string => known(`screens.item.${part}`, part);
-export const variantName = (v: string): string => known(`screens.variant.${v}`, v);
-
-/** Anzeigename eines Items ("Kappe", "Kappe (Rot)"). */
-export function itemLabel(id: string): string {
-  const ball = ballById(id);
-  if (ball) return t(textKey(`ball.${ball.style}`));
-  const color = colorOfItem(id);
-  if (color) return colorLabel(color);
-  const [part, variant] = id.split(':');
-  const base = partName(part), v = variant ? variantName(variant) : null;
-  return v ? `${base} (${v})` : base;
-}
+export { itemLabel, variantName };
 
 /** Button-Text und -Zustand je Kaufstatus. */
-export function shopButton(s: BuyStatus): { label: string; disabled: boolean } {
+export function shopButton(s: BuyStatus): { label: string; disabled: boolean; level?: number } {
   if (s.kind === 'owned') return { label: t('screens.shop.owned'), disabled: true };
+  if (s.kind === 'level') return { label: t('screens.inv.levelLocked', { n: s.level }), disabled: true, level: s.level };
   if (s.kind === 'short') return { label: t('screens.shop.short', { missing: s.missing }), disabled: true };
   return { label: t('screens.shop.buy'), disabled: false };
 }

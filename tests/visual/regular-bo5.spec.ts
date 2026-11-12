@@ -101,6 +101,8 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
   await page.evaluate(() => window.__tick(2));
   expect(await page.evaluate(async () => {
     const path = '/src/app/host.ts'; const { S } = await import(path);
+    // These specs measure match gold only: level rewards (#943) are already paid, so a level-up adds none.
+    S.stats[S.profile.id].rewardLevel = 999;
     return { mode: S.mode, setsMode: S.setsMode, custom: S.custom.on };
   })).toEqual({ mode: 'bot', setsMode: format, custom: false });
 }

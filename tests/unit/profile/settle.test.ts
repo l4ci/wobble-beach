@@ -3,7 +3,8 @@ import { settleGame, type Outcome } from '../../../src/profile/settle';
 import { newProfileStats } from '../../../src/profile/model';
 import { hasAfkReceipt } from '../../../src/profile/stats';
 import type { MatchResult } from '../../../src/profile/stats';
-import type { Award } from '../../../src/profile/economy';
+import { levelSegments, type Award } from '../../../src/profile/economy';
+import { cardHtml } from '../../../src/ui/components/award-presenter';
 import type { MatchStats } from '../../../src/sim/types';
 
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
@@ -13,14 +14,14 @@ const result = (o: Partial<Omit<MatchResult, 'hour'>> = {}): Omit<MatchResult, '
 const game = (o: Partial<Omit<MatchResult, 'hour'>> = {}, side: 0 | 1 = 0): Outcome => ({ kind: 'game', name: 'Ann', side, result: result(o), base: BASE });
 const afk = (winner: 0 | 1, side: 0 | 1 = 0): Outcome => ({ kind: 'afk', name: 'Ann', side, winner, points: [8, 3], stats: ST, playSeconds: 30, base: BASE, receiptId: 'r1' });
 const forfeit = (winner: 0 | 1, side: 0 | 1 = 0): Outcome => ({ kind: 'forfeit', name: 'Ann', side, winner });
-const hour = { hour: 12 };
+const hour = { hour: 12, inventory: [] as string[] };
 
 describe('settleGame game', () => {
   it('a bot win pays base times the streak boost, scales the card by the bot factor and moves the streak', () => {
     const st = newProfileStats(); st.rewardStreak = 1;
     const { award, view, unlocks } = settleGame(st, game(), hour);
     expect(award).toMatchObject({ xp: 120, gold: 120 });   // 2nd win pays 1.2x
-    expect(st).toMatchObject({ games: 1, wins: 1, xp: award!.xp, gold: award!.gold, rewardStreak: 2 });
+    expect(st).toMatchObject({ games: 1, wins: 1, xp: award!.xp, gold: award!.gold + 40, rewardStreak: 2 });   // + level 2 gold: 120 xp reaches level 2
     expect(view).toMatchObject({ name: 'Ann', xpBefore: 0, xpAfter: award!.xp, goldFactor: 1.5, streakCount: 2, streakTenths: 12 });
     expect(unlocks.length).toBeGreaterThan(0);   // first game, first win
   });
@@ -40,7 +41,7 @@ describe('settleGame game', () => {
     expect(settleGame(newProfileStats(), game({ mode: 'bot', level: 0 }), hour).view!.goldFactor).toBe(0.5);
   });
   it('the hour comes from the context (owl secret)', () => {
-    const st = newProfileStats(); settleGame(st, game(), { hour: 3 });
+    const st = newProfileStats(); settleGame(st, game(), { hour: 3, inventory: [] });
     expect(st.secret?.owl).toBe(1);
   });
 });
@@ -81,5 +82,69 @@ describe('settleGame forfeit', () => {
     expect(unlocks.length).toBeGreaterThan(0);
     expect(unlocks.every(u => !u.sub.startsWith('Ann · '))).toBe(true);
     expect(award).toBeNull();
+  });
+});
+
+describe('settleGame level rewards', () => {
+  const lvl = (xp: number) => { const st = newProfileStats(); st.xp = xp; return st; };
+  it('a level-up adds the level gold and sets rewardLevel', () => {
+    const st = lvl(50); st.rewardLevel = 1;
+    const { view } = settleGame(st, game({ mode: '2p' }), hour);   // BASE pays 100 xp: 50 -> 150 is level 2
+    expect(view).toMatchObject({ levelGold: 40 });
+    expect(st).toMatchObject({ gold: 140, goldEarned: 140, rewardLevel: 2 });
+  });
+  it('a profile at level 6 without rewardLevel is paid levels 2 to 6 one time', () => {
+    const st = lvl(2500);   // level 6 starts at 2500
+    const first = settleGame(st, game({ mode: '2p' }), hour);
+    expect(first.view!.levelGold).toBe(40 + 60 + 80 + 100 + 120);
+    expect(st.rewardLevel).toBe(6);
+    const goldAfter = st.gold;
+    const second = settleGame(st, game({ mode: '2p' }), hour);
+    expect(second.view).not.toHaveProperty('levelGold');
+    expect(st.gold).toBe(goldAfter + BASE.gold);
+  });
+  it('rewardLevel above the current level pays nothing and does not go down', () => {
+    const st = lvl(0); st.rewardLevel = 9;
+    const { view } = settleGame(st, game({ mode: '2p' }), hour);
+    expect(view).not.toHaveProperty('levelGold'); expect(st.rewardLevel).toBe(9);
+  });
+});
+
+describe('settleGame milestone items', () => {
+  const at = (xp: number, rewardLevel?: number) => { const st = newProfileStats(); st.xp = xp; if (rewardLevel) st.rewardLevel = rewardLevel; return st; };
+  it('reaching level 5 adds the level-5 item one time', () => {
+    const st = at(1550, 4), inventory = ['bumps'];   // BASE pays 100 xp: 1550 -> 1650 is level 5
+    const { view } = settleGame(st, game({ mode: '2p' }), { hour: 12, inventory });
+    expect(inventory).toContain('headband:gold'); expect(view).toMatchObject({ levelItems: ['headband:gold'] });
+    const again = settleGame(st, game({ mode: '2p' }), { hour: 12, inventory });
+    expect(inventory.filter(i => i === 'headband:gold')).toHaveLength(1); expect(again.view).not.toHaveProperty('levelItems');
+  });
+  it('a profile at level 12 gets the level-5 and level-10 items', () => {
+    const inventory = ['bumps'];
+    settleGame(at(12100), game({ mode: '2p' }), { hour: 12, inventory });
+    expect(inventory).toEqual(expect.arrayContaining(['headband:gold', 'cap:gold'])); expect(inventory).not.toContain('wizard:gold');
+  });
+  it('repairs a lost item: rewardLevel is already raised but the inventory lacks the milestone items', () => {
+    const st = at(12100, 12), inventory = ['bumps', 'headband:gold'];   // the profile write was lost after the stats write
+    const { view } = settleGame(st, game({ mode: '2p' }), { hour: 12, inventory });
+    expect(inventory).toContain('cap:gold'); expect(view).toMatchObject({ levelItems: ['cap:gold'] });
+    expect(view).not.toHaveProperty('levelGold'); expect(st.rewardLevel).toBe(12);   // gold is paid once, the counter stays
+  });
+  it('grants only the items up to the current level', () => {
+    const inventory = ['bumps'];
+    settleGame(at(1600, 5), game({ mode: '2p' }), { hour: 12, inventory });   // level 5
+    expect(inventory).toContain('headband:gold'); expect(inventory).not.toContain('cap:gold');
+  });
+});
+
+describe('award card line', () => {
+  it('merges the level-up and its gold into one line', () => {
+    const view = { name: 'Ada', xp: 100, gold: 10, xpBefore: 50, xpAfter: 150, levelGold: 40 };
+    const html = cardHtml(view, levelSegments(50, 150));
+    expect(html.match(/awline/g)).toHaveLength(1); expect(html).toContain('levelup'); expect(html).toContain('+40 Gold');
+  });
+  it('shows the level gold alone when no level boundary was crossed (retroactive pay)', () => {
+    const html = cardHtml({ name: 'Ada', xp: 10, gold: 10, xpBefore: 500, xpAfter: 510, levelGold: 60 }, levelSegments(500, 510));
+    expect(html).toContain('levelgold'); expect(html).not.toContain('levelup');
   });
 });

@@ -18,8 +18,8 @@ try {
   const load = (p) => server.ssrLoadModule(`/src/${p}`);
   const { LANGS, loadLang } = await load('i18n/index.ts');   // the texts come from t(): load the tables first
   await Promise.all(LANGS.map(loadLang));
-  const [C, D, R, E, A, I, X, B] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts'].map(load));
-  files = build({ C, D, R, E, A, I, X, B });
+  const [C, D, R, E, A, I, X, B, LR] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts', 'data/level-rewards.ts'].map(load));
+  files = build({ C, D, R, E, A, I, X, B, LR });
   items = I.ITEMS;
 } finally {
   await server.close();
@@ -63,7 +63,7 @@ function page(title, intro, ...parts) {
   return `<!-- Generiert von scripts/gen-docs.mjs (pnpm gen:docs). Nicht von Hand ändern. -->\n\n# ${title}\n\n${intro}\n\n${parts.join('\n\n')}\n`;
 }
 
-function build({ C, D, R, E, A, I, X, B }) {
+function build({ C, D, R, E, A, I, X, B, LR }) {
   const out = {};
 
   // --- Wirtschaft
@@ -113,6 +113,10 @@ function build({ C, D, R, E, A, I, X, B }) {
     'Level-Kurve',
     `Level L beginnt bei \`${E.LEVEL_STEP} · (L − 1)²\` XP. Das Level wird aus den XP abgeleitet und nie gespeichert.`,
     table(['Level', 'Schwelle (XP)', 'XP seit vorigem Level'], rows),
+    '## Level-Belohnungen',
+    `Jedes erreichte Level zahlt \`${LR.LEVEL_GOLD} · Level\` Gold, einmalig. Der Zähler \`rewardLevel\` im Profil merkt das höchste bezahlte Level; ein Profil, das schon über Level 1 liegt, bekommt die bisher nicht bezahlten Level beim nächsten beendeten Spiel. Meilensteinlevel über 20 (30, 40, …) zahlen doppelt, bis es dafür Kosmetik gibt.`,
+    table(['Level', 'Gold', 'Kosmetik'], [2, 3, 5, 10, 15, 20, 21, 30, 40].map((l) => [l, X.levelRewards(l - 1, l).gold, LR.MILESTONE_ITEMS[l] ? `${LR.MILESTONE_ITEMS[l]} ![${LR.MILESTONE_ITEMS[l]}](${itemImageMarkdownPath(LR.MILESTONE_ITEMS[l])})` : '–'])),
+    'Diese Kosmetik gibt es nur über das Level; der Shop verkauft sie nie.',
   );
 
   // --- Erfolge
@@ -126,7 +130,7 @@ function build({ C, D, R, E, A, I, X, B }) {
 
   // --- Items
   const byPart = new Map();
-  for (const it of I.ITEMS) byPart.set(it.part, [...(byPart.get(it.part) ?? []), it]);
+  for (const it of I.ITEMS.filter((i) => i.level === undefined)) byPart.set(it.part, [...(byPart.get(it.part) ?? []), it]);
   const itemRows = [...byPart.values()].map((its) => {
     const base = its.find((i) => !i.tint);
     const variants = its.filter((i) => i.tint);
@@ -138,6 +142,9 @@ function build({ C, D, R, E, A, I, X, B }) {
     `Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten desselben Teils. Preis 0 heißt: immer besessen, nie im Shop (${I.FREE_ITEMS.join(', ')}).`,
     'Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick nach rechts. Neu erzeugen: `pnpm asset:item` für den ganzen Katalog oder `pnpm asset:item <teil-id>` für ein Teil samt Varianten. Danach `pnpm gen:docs`; `pnpm gen:docs --check` prüft auch, ob alle Bilddateien vorhanden sind.',
     table(['Teil', 'Kategorie', 'Preis', 'Bild', 'Varianten', 'Preis je Variante'], itemRows),
+    '## Level-Belohnungen',
+    'Nicht im Shop: Diese Teile gibt es nur beim Erreichen des Levels (siehe levels.md).',
+    table(['ID', 'Level', 'Bild'], I.ITEMS.filter((i) => i.level !== undefined).map((it) => [it.id, it.level, `![${it.id}](${itemImageMarkdownPath(it.id)})`])),
     '## Bälle',
     'Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.',
     table(['ID', 'Renderer-Index', 'Preis'], B.BALL_ITEMS.map(ball => [ball.id, ball.style, ball.price])),

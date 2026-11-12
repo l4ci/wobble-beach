@@ -259,6 +259,7 @@ export const deScreens = {
   'screens.variant.braun': 'Braun',
   'screens.variant.grün': 'Grün',
   'screens.variant.schwarz': 'Schwarz',
+  'screens.variant.gold': 'Gold',
   'screens.variant.blond': 'Blond',
 
   // ----- Credits -----
@@ -277,6 +278,11 @@ export const deScreens = {
   'screens.go.streak': 'Siegesserie ×{n}',
   'screens.go.lv': 'LV',
   'screens.go.levelUp': 'Level-Up!',
+  'screens.profile.milestone': 'Nächste Belohnung: Level {level} · {reward}',
+  'screens.go.levelUpGold': 'Level-Up! +{n} Gold',
+  'screens.go.levelGold': '+{n} Gold für dein Level',
+  'screens.go.levelItem': 'Neu: {name}',
+  'screens.inv.levelLocked': 'Level {n}',
 
   // ----- Meldungen -----
   'screens.msg.tiltDenied': 'Neigung nicht erlaubt – es gilt Touch',

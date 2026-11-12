@@ -14,6 +14,16 @@ describe('profileHeader (#73 AC-2)', () => {
   });
 });
 
+describe('profileHeader next milestone (#943)', () => {
+  it('names the next milestone level and its item below the XP line', () => {
+    const html = profileHeader(p, 1240);   // level 4
+    expect(html).toContain('class="xpline milestone"'); expect(html).toContain('Level 5');
+  });
+  it('past level 20 it names the gold of the next tenth level', () => {
+    expect(profileHeader(p, 100 * 24 ** 2)).toContain('Level 30');   // level 25
+  });
+});
+
 describe('player overlay title (#520)', () => {
   it('leaves the title to the pill header and names the overlay "Spieler" in purist mode', () => {
     expect(playerTitle(true)).toBe('');

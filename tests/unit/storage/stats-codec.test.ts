@@ -45,6 +45,11 @@ describe('stats codec', () => {
     expect('rewardStreak' in decodeStats(old)).toBe(false);
     expect(encodeStats(decodeStats(old))).toBe(old);
   });
+  it('rewardLevel stays absent until used, floors fractions and drops invalid values (943)', () => {
+    expect('rewardLevel' in decodeStats('{"gold":0,"xp":0}')).toBe(false);
+    expect(decodeStats('{"rewardLevel":4.9}')).toMatchObject({ rewardLevel: 4 });
+    for (const v of [-1, 'x', null, true, [], {}, 1e999]) expect('rewardLevel' in decodeStats(JSON.stringify({ rewardLevel: v })), String(v)).toBe(false);
+  });
   it('rewardStreak floors fractions, saturates at the safe bound and drops invalid values (297)', () => {
     expect(decodeStats('{"rewardStreak":3.7}')).toMatchObject({ rewardStreak: 3 });
     expect(decodeStats('{"rewardStreak":0}')).toMatchObject({ rewardStreak: 0 });
