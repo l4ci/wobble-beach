@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 declare global {
-  interface Window { __peerWire: { sent: number; received: number; open(): boolean } }
+  interface Window { __peerWire: { readonly sent: number; readonly received: number; links(): number; open(): boolean } }
 }
 
 /** Install before navigation; observe native RTC delivery without replacing the transport. */
@@ -9,19 +9,27 @@ export async function installPeerClock(page: Page): Promise<void> {
   await page.clock.install();
   await page.addInitScript(() => {
     const channels = new Set<RTCDataChannel>();
-    const wire = { sent: 0, received: 0, open: () => [...channels].some(c => c.readyState === 'open') };
+    const counts = new Map<RTCDataChannel, { sent: number; received: number }>();
+    const count = (c: RTCDataChannel) => counts.get(c) ?? (counts.set(c, { sent: 0, received: 0 }), counts.get(c)!);
+    // Packets in flight on a dropped link are gone for good: only channels that are still open owe a delivery.
+    const total = (key: 'sent' | 'received') => [...channels].filter(c => c.readyState === 'open').reduce((n, c) => n + count(c)[key], 0);
+    const wire = {
+      get sent() { return total('sent'); },
+      get received() { return total('received'); },
+      links: () => channels.size, open: () => [...channels].some(c => c.readyState === 'open'),
+    };
     window.__peerWire = wire;
     const send = RTCDataChannel.prototype.send;
     RTCDataChannel.prototype.send = function(data) {
       Reflect.apply(send, this, [data]);
-      wire.sent++;
+      count(this).sent++;
     };
     const listen = RTCDataChannel.prototype.addEventListener;
     RTCDataChannel.prototype.addEventListener = function(...args: Parameters<typeof listen>) {
       if (args[0] === 'message' && !channels.has(this)) {
         channels.add(this);
         // Count each packet once, even if the app installs several listeners.
-        Reflect.apply(listen, this, ['message', () => wire.received++]);
+        Reflect.apply(listen, this, ['message', () => count(this).received++]);
       }
       Reflect.apply(listen, this, args);
     };
