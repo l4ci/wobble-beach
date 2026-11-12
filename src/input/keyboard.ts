@@ -6,7 +6,7 @@ const KEYS1: Record<string, 'left' | 'right' | 'jump'> = { KeyA: 'left', KeyD: '
 const KEYS2: Record<string, 'left' | 'right' | 'jump'> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump' };
 const MOVE = { wasd: KEYS1, arrows: KEYS2 } as const;
 /** Reaction menu: trigger key per set, and the direction keys that aim it. Down is bound only while the menu is open. */
-const TRIGGER = { wasd: 'KeyQ', arrows: 'Period' } as const;
+export const TRIGGER = { wasd: 'KeyQ', arrows: 'Period' } as const;
 const AIM = { wasd: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' }, arrows: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' } } as const;
 type KeySet = 'wasd' | 'arrows';
 const SETS: readonly KeySet[] = ['wasd', 'arrows'];
