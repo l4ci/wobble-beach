@@ -6,7 +6,8 @@ import { levelFor, levelRewards, levelSegments } from '../../../src/profile/econ
 
 /** Level-up gold a settlement pays on top of the match award: a profile without `rewardLevel` starts at level 1. */
 const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
-import { ITEMS } from '../../../src/data/items';
+import { FREE_ITEMS, ITEMS } from '../../../src/data/items';
+import { shopItems } from '../../../src/profile/shop';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // host.ts needs a canvas and the DOM; the real AppState + a MemoryRepository stand in for it.
@@ -197,6 +198,33 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     const { profiles } = await repo.loadProfiles();
     expect(profiles.find(q => q.id === p.id)!.inventory).toContain('headband:gold');
     expect((await repo.loadStats(p.id)).rewardLevel).toBe(5);
+  });
+
+  it('997 a milestone grant announces and remembers the same collector achievement as a purchase', async () => {
+    const paid = shopItems().slice(0, 5).map(i => i.id);
+    const buyer = createProfile({ name: 'Buyer', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    buyer.inventory = [...FREE_ITEMS, ...paid.slice(0, 4)];
+    S.stats[buyer.id].gold = 100000;
+    expect(buyItem(paid[4])).toBe(true);
+    await afterToasts();
+    const bought = vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && c.ic === '👒' ? [c] : []);
+    expect(bought).toHaveLength(1);
+    expect(profileService.recentUnlocks.ids(buyer.id)).toContain('wardrobe');
+    vi.mocked(toast).mockClear();
+
+    const player = createProfile({ name: 'Player', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    player.inventory = [...FREE_ITEMS, ...paid.slice(0, 4)];
+    S.stats[player.id].xp = 1590; S.stats[player.id].rewardLevel = 4;
+    S.mode = 'bot'; S.level = 1; S.setsMode = 1;
+    S.match.score = [15, 9]; S.match.sets = [1, 0]; S.match.setScores = [];
+    recordProfileGame(0, ST);
+
+    expect(player.inventory).toContain('headband:gold');
+    expect(profileService.recentUnlocks.ids(player.id)).toContain('wardrobe');
+    await afterToasts();
+    const granted = vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && c.ic === '👒' ? [c] : []);
+    expect(granted).toHaveLength(1);
+    expect(granted[0]).toMatchObject({ ic: bought[0].ic, title: bought[0].title, sub: bought[0].sub });
   });
 
   it('tournament: last match advances bracket to done, profile gets tournament win and gold', async () => {

@@ -6,6 +6,9 @@ import type { MatchResult } from '../../../src/profile/stats';
 import { levelSegments, type Award } from '../../../src/profile/economy';
 import { cardHtml } from '../../../src/ui/components/award-presenter';
 import type { MatchStats } from '../../../src/sim/types';
+import { FREE_ITEMS } from '../../../src/data/items';
+import { shopItems } from '../../../src/profile/shop';
+import { achTiers, unlocksBetween } from '../../../src/profile/achievements';
 
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 const BASE: Award = { gold: 100, xp: 100, goldPoints: 60, goldSets: 30, goldGame: 10 };
@@ -112,6 +115,18 @@ describe('settleGame level rewards', () => {
 
 describe('settleGame milestone items', () => {
   const at = (xp: number, rewardLevel?: number) => { const st = newProfileStats(); st.xp = xp; if (rewardLevel) st.rewardLevel = rewardLevel; return st; };
+  it.each([['game', () => game()], ['afk', () => afk(0)]] as const)('%s announces a collector tier crossed by a milestone grant only once', (_kind, outcome) => {
+    const st = at(1550, 4), inventory = [...FREE_ITEMS, ...shopItems().slice(0, 4).map(i => i.id)];
+    const purchaseUnlock = unlocksBetween(achTiers(st, 4), st, 'Ann', false, 5).filter(u => u.id === 'wardrobe');
+
+    const first = settleGame(st, outcome(), { hour: 12, inventory });
+
+    expect(first.view?.levelItems).toEqual(['headband:gold']);
+    expect(first.unlocks.filter(u => u.id === 'wardrobe')).toEqual(purchaseUnlock);
+    expect(first.unlocks).toContainEqual(expect.objectContaining({ id: 'wardrobe', tier: 1 }));
+    const again = settleGame(st, outcome(), { hour: 12, inventory });
+    expect(again.unlocks.filter(u => u.id === 'wardrobe')).toEqual([]);
+  });
   it('reaching level 5 adds the level-5 item one time', () => {
     const st = at(1550, 4), inventory = ['bumps'];   // BASE pays 100 xp: 1550 -> 1650 is level 5
     const { view } = settleGame(st, game({ mode: '2p' }), { hour: 12, inventory });
