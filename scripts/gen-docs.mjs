@@ -18,8 +18,8 @@ try {
   const load = (p) => server.ssrLoadModule(`/src/${p}`);
   const { LANGS, loadLang } = await load('i18n/index.ts');   // the texts come from t(): load the tables first
   await Promise.all(LANGS.map(loadLang));
-  const [C, D, R, E, A, I, X, B] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts'].map(load));
-  files = build({ C, D, R, E, A, I, X, B });
+  const [C, D, R, E, A, I, X, B, LR] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts', 'data/level-rewards.ts'].map(load));
+  files = build({ C, D, R, E, A, I, X, B, LR });
   items = I.ITEMS;
 } finally {
   await server.close();
@@ -63,7 +63,7 @@ function page(title, intro, ...parts) {
   return `<!-- Generiert von scripts/gen-docs.mjs (pnpm gen:docs). Nicht von Hand ändern. -->\n\n# ${title}\n\n${intro}\n\n${parts.join('\n\n')}\n`;
 }
 
-function build({ C, D, R, E, A, I, X, B }) {
+function build({ C, D, R, E, A, I, X, B, LR }) {
   const out = {};
 
   // --- Wirtschaft
@@ -113,6 +113,9 @@ function build({ C, D, R, E, A, I, X, B }) {
     'Level-Kurve',
     `Level L beginnt bei \`${E.LEVEL_STEP} · (L − 1)²\` XP. Das Level wird aus den XP abgeleitet und nie gespeichert.`,
     table(['Level', 'Schwelle (XP)', 'XP seit vorigem Level'], rows),
+    '## Level-Belohnungen',
+    `Jedes erreichte Level zahlt \`${LR.LEVEL_GOLD} · Level\` Gold, einmalig. Der Zähler \`rewardLevel\` im Profil merkt das höchste bezahlte Level; ein Profil, das schon über Level 1 liegt, bekommt die bisher nicht bezahlten Level beim nächsten beendeten Spiel. Meilensteinlevel über 20 (30, 40, …) zahlen doppelt, bis es dafür Kosmetik gibt.`,
+    table(['Level', 'Gold'], [2, 3, 5, 10, 20, 21, 30, 40].map((l) => [l, X.levelRewards(l - 1, l).gold])),
   );
 
   // --- Erfolge

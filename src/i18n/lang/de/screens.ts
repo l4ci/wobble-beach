@@ -277,6 +277,7 @@ export const deScreens = {
   'screens.go.streak': 'Siegesserie ×{n}',
   'screens.go.lv': 'LV',
   'screens.go.levelUp': 'Level-Up!',
+  'screens.go.levelGold': '+{n} Gold für dein Level',
 
   // ----- Meldungen -----
   'screens.msg.tiltDenied': 'Neigung nicht erlaubt – es gilt Touch',

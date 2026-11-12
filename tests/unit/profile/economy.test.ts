@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
+import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
 import { seededRng } from '../../../src/sim/rng';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
@@ -208,5 +208,21 @@ describe('set extra by points target', () => {
     const r = { winner: 0 as const, side: 0 as const, sets: [2, 0] as [number, number], setScores: [[5, 2], [5, 3]] as [number, number][], smashes: noSmash, mode: 'bot' as const, target: 15, pointsToWin: 5, botLevel: 2 };
     // gold: (5 + 5 points + 2 sets * 1 + 10 win) * 1.5 = 33; xp: (10 points * 2 + 40 game + 40 win) * 1.5 = 150
     expect(awardFor(r)).toMatchObject({ gold: 33, xp: 150, goldPoints: 10, goldSets: 2, goldGame: 10 });
+  });
+});
+
+describe('levelRewards', () => {
+  it('pays 20 x the new level for each level gained', () => {
+    expect(levelRewards(2, 3)).toEqual({ gold: 60, items: [] });
+    expect(levelRewards(2, 5)).toEqual({ gold: 60 + 80 + 100, items: [] });
+  });
+  it('pays nothing for the same or a lower level', () => {
+    expect(levelRewards(4, 4)).toEqual({ gold: 0, items: [] });
+    expect(levelRewards(9, 3)).toEqual({ gold: 0, items: [] });
+  });
+  it('doubles a milestone level above 20 and each level of a jump pays once', () => {
+    expect(levelRewards(29, 30)).toEqual({ gold: 1200, items: [] });
+    expect(levelRewards(29, 31)).toEqual({ gold: 1200 + 620, items: [] });
+    expect(levelRewards(19, 20)).toEqual({ gold: 400, items: [] });
   });
 });

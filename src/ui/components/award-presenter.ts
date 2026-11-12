@@ -51,7 +51,8 @@ export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserv
   const num = up ? `<b class="old">${before}</b><b class="new">${level}</b>` : `<b>${level}</b>`;
   const streak = a.streakCount ? `<div class="awline streak">🔥 ${t('screens.go.streak', { n: a.streakCount })}</div>`
     : reserveStreak ? '<div class="awslot" aria-hidden="true">&nbsp;</div>' : '';
-  const levelUp = up ? `<div class="awline levelup">${t('screens.go.levelUp')}</div>` : '';
+  const levelUp = (up ? `<div class="awline levelup">${t('screens.go.levelUp')}</div>` : '')
+    + (a.levelGold ? `<div class="awline levelgold">${t('screens.go.levelGold', { n: a.levelGold })}</div>` : '');
   return `<div class="award" role="group" aria-label="${esc(a.name)}">${streak}<div class="awtotals"><span class="plus">${t('screens.go.xp', { n: a.xp })}</span><span class="plus gold">${t('screens.go.gold', { n: a.gold })}</span></div>`
     + `<div class="lvpill"><span class="lvbadge">${t('screens.go.lv')} <span class="lvnum">${num}</span></span><div class="xpbar"><i style="width:${segs[segs.length - 1].to * 100}%"></i></div></div>`
     + `${levelUp}</div>`;

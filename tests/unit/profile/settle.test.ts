@@ -20,7 +20,7 @@ describe('settleGame game', () => {
     const st = newProfileStats(); st.rewardStreak = 1;
     const { award, view, unlocks } = settleGame(st, game(), hour);
     expect(award).toMatchObject({ xp: 120, gold: 120 });   // 2nd win pays 1.2x
-    expect(st).toMatchObject({ games: 1, wins: 1, xp: award!.xp, gold: award!.gold, rewardStreak: 2 });
+    expect(st).toMatchObject({ games: 1, wins: 1, xp: award!.xp, gold: award!.gold + 40, rewardStreak: 2 });   // + level 2 gold: 120 xp reaches level 2
     expect(view).toMatchObject({ name: 'Ann', xpBefore: 0, xpAfter: award!.xp, goldFactor: 1.5, streakCount: 2, streakTenths: 12 });
     expect(unlocks.length).toBeGreaterThan(0);   // first game, first win
   });
@@ -81,5 +81,30 @@ describe('settleGame forfeit', () => {
     expect(unlocks.length).toBeGreaterThan(0);
     expect(unlocks.every(u => !u.sub.startsWith('Ann · '))).toBe(true);
     expect(award).toBeNull();
+  });
+});
+
+describe('settleGame level rewards', () => {
+  const lvl = (xp: number) => { const st = newProfileStats(); st.xp = xp; return st; };
+  it('a level-up adds the level gold and sets rewardLevel', () => {
+    const st = lvl(50); st.rewardLevel = 1;
+    const { view } = settleGame(st, game({ mode: '2p' }), hour);   // BASE pays 100 xp: 50 -> 150 is level 2
+    expect(view).toMatchObject({ levelGold: 40 });
+    expect(st).toMatchObject({ gold: 140, goldEarned: 140, rewardLevel: 2 });
+  });
+  it('a profile at level 6 without rewardLevel is paid levels 2 to 6 one time', () => {
+    const st = lvl(2500);   // level 6 starts at 2500
+    const first = settleGame(st, game({ mode: '2p' }), hour);
+    expect(first.view!.levelGold).toBe(40 + 60 + 80 + 100 + 120);
+    expect(st.rewardLevel).toBe(6);
+    const goldAfter = st.gold;
+    const second = settleGame(st, game({ mode: '2p' }), hour);
+    expect(second.view).not.toHaveProperty('levelGold');
+    expect(st.gold).toBe(goldAfter + BASE.gold);
+  });
+  it('rewardLevel above the current level pays nothing and does not go down', () => {
+    const st = lvl(0); st.rewardLevel = 9;
+    const { view } = settleGame(st, game({ mode: '2p' }), hour);
+    expect(view).not.toHaveProperty('levelGold'); expect(st.rewardLevel).toBe(9);
   });
 });

@@ -279,6 +279,7 @@ export const enScreens = {
   'screens.go.streak': 'Streak ×{n}',
   'screens.go.lv': 'LV',
   'screens.go.levelUp': 'Level up!',
+  'screens.go.levelGold': '+{n} gold for your level',
 
   // ----- messages -----
   'screens.msg.tiltDenied': 'Tilt not allowed – using touch',

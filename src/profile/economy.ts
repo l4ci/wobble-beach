@@ -1,5 +1,6 @@
 import type { GameMode } from '../config/rules';
 import { AFK_WINNER_MIN_GOLD, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
+import { LEVEL_GOLD, MILESTONE_ITEMS, MILESTONE_STEP } from '../data/level-rewards';
 import { podium } from '../tournament/bracket';
 import type { Tournament } from '../tournament/model';
 import type { ProfileStats } from '../config/types';
@@ -103,6 +104,19 @@ export interface GameAwardView {
   name: string; xp: number; gold: number; goldPoints?: number; goldSets?: number; goldGame?: number; goldFactor?: number; xpBefore: number; xpAfter: number;
   /** Set only for a won streak-eligible match: win count, multiplier in tenths (10 = 1.0x) and the extras already inside `xp`/`gold`. */
   streakCount?: number; streakTenths?: number; streakExtraXp?: number; streakExtraGold?: number;
+  /** Gold of the level-ups this settlement paid (already inside the profile, not inside `gold`); absent without one. */
+  levelGold?: number;
+}
+
+/** Gold and cosmetic ids for the levels after `fromLevel` up to and including `toLevel`; nothing when `toLevel <= fromLevel`. */
+export function levelRewards(fromLevel: number, toLevel: number): { gold: number; items: string[] } {
+  let gold = 0; const items: string[] = [];
+  for (let l = fromLevel + 1; l <= toLevel; l++) {
+    const item = MILESTONE_ITEMS[l];
+    gold += LEVEL_GOLD * l * (l > 20 && l % MILESTONE_STEP === 0 && !item ? 2 : 1);
+    if (item) items.push(item);
+  }
+  return { gold, items };
 }
 
 export interface LevelProgress { level: number; into: number; span: number; left: number }

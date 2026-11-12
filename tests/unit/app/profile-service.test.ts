@@ -2,7 +2,10 @@ import * as features from '../../../src/profile/features';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { setLang } from '../../../src/i18n';
 import { cardHtml } from '../../../src/ui/screens/game-over';
-import { levelSegments } from '../../../src/profile/economy';
+import { levelFor, levelRewards, levelSegments } from '../../../src/profile/economy';
+
+/** Level-up gold a settlement pays on top of the match award: a profile without `rewardLevel` starts at level 1. */
+const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
 import { ITEMS } from '../../../src/data/items';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -321,7 +324,9 @@ describe('online statistics count the played rules, not the local settings', () 
 
     // Winner: 10 points * 2 + 40 game + 40 win = 100 xp; 10 points + 2 sets * 1 + 10 win = 22 gold. Loser: 0 points, 40 xp, 0 gold.
     // Smashes from ST add 2 xp each: side 0 has 2, side 1 has 1.
-    const won = side === winner, smashXp = side === 0 ? 4 : 2, paid = won ? { xp: 99 + 100 + smashXp, gold: 133 } : { xp: 99 + 40 + smashXp, gold: 111 };
+    const won = side === winner, smashXp = side === 0 ? 4 : 2, paidXp = won ? 99 + 100 + smashXp : 99 + 40 + smashXp;
+    // plus the level-up gold of the XP crossing a level
+    const paid = { xp: paidXp, gold: (won ? 133 : 111) + lg(paidXp) };
     expect(S.stats[mine.id]).toMatchObject({ ...paid, games: 1, wins: Number(won), losses: Number(!won), points: won ? 5 : 0, bo3Wins: Number(won) });
     expect(await repo.loadStats(mine.id)).toMatchObject({ ...paid, games: 1, wins: Number(won) });
     expect(S.lastAwards[side]).toMatchObject(won ? { xp: 100 + smashXp, gold: 22, goldSets: 2 } : { xp: 40 + smashXp, gold: 0, goldSets: 0 });
@@ -339,7 +344,7 @@ describe('online statistics count the played rules, not the local settings', () 
     S.coopProf = [mine.id, null];
     S.match.score = [15, 9]; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]];
     recordProfileGame(0, { ...ST, smashes: [0, 0] });
-    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 110, gold: 30, wins: 1 });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 110, gold: 30 + lg(110), wins: 1 });
     expect(S.lastAwards[0]).toMatchObject({ xp: 110, gold: 30 });
     S.custom.on = false; S.mode = 'bot';
   });
@@ -369,7 +374,7 @@ describe('online statistics count the played rules, not the local settings', () 
     recordProfileGame(0, ST);
     // 10 points * 2 + 40 game + 40 win + 2 smashes * 2 = 104 xp; 10 points + 2 sets * 1 + 10 win = 22 gold (as the online Custom test).
     expect(S.lastAwards[0]).toMatchObject({ xp: 104, gold: 22, goldPoints: 10, goldSets: 2 });
-    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 203, gold: 133, wins: 1, turboWins: 0 });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 203, gold: 133 + lg(203), wins: 1, turboWins: 0 });
     S.custom.on = false; S.turbo = false; S.mode = 'bot';
   });
 
@@ -621,7 +626,7 @@ describe('regular series reward credit and presentation (#298)', () => {
       S.match.setScores = Array.from({ length: need }, () => [15, 7]);
       S.matchIdentity++;
       recordProfileGame(0, ST);
-      const credited = (await repo.loadStats(p.id)).gold - goldBefore;
+      const credited = (await repo.loadStats(p.id)).gold - goldBefore - (S.lastAwards[0]!.levelGold ?? 0);   // the match award, without level gold
       const view = S.lastAwards[0]!;
       expect(view.gold).toBe(credited);
       expect(cardHtml(view, levelSegments(view.xpBefore, view.xpAfter))).toContain(`+${credited} Gold`);
@@ -783,10 +788,10 @@ describe('297 win-streak reward multiplier', () => {
         at = n;
       }
       expect(S.stats[p.id].rewardStreak).toBe(n);
-      expect(S.stats[p.id]).toMatchObject({ xp, gold });
+      expect(S.stats[p.id]).toMatchObject({ xp, gold: gold + lg(xp) });
     }
     expect(at).toBe(11);
-    expect(await repo.loadStats(p.id)).toMatchObject({ rewardStreak: 11, xp, gold });
+    expect(await repo.loadStats(p.id)).toMatchObject({ rewardStreak: 11, xp, gold: gold + lg(xp) });
     expect(S.lastAwards[0]!.xpAfter - S.lastAwards[0]!.xpBefore).toBe(S.lastAwards[0]!.xp);
   });
 
@@ -877,7 +882,7 @@ describe('432 standard point cap through the profile service', () => {
     Object.assign(S.stats[p.id], { gold: 1234, xp: 500 });
     S.match.score = [...score]; S.match.sets = [1, 0]; S.match.setScores = [[...score]];
     recordProfileGame(0, { ...ST, smashes: [0, 0] });
-    expect(await repo.loadStats(p.id)).toMatchObject({ gold: 1234 + gold, xp: 500 + xp });
+    expect(await repo.loadStats(p.id)).toMatchObject({ gold: 1234 + gold + lg(500 + xp), xp: 500 + xp });
     expect(S.lastAwards[0]).toMatchObject({ gold, xp, goldPoints: points, goldSets: setExtra, goldGame: 10, goldFactor: 1 });
   });
 });
@@ -901,7 +906,7 @@ describe('282 scored AFK result records real partial-match credit exactly once',
   it('8-3 before any completed set: the winner gets 100 XP and the 20 gold floor, nothing else is invented', async () => {
     const mine = online(0);
     await profileService.recordProfileAfk(outcome());
-    const expected = { games: 1, wins: 1, losses: 0, points: 8, pointsAgainst: 3, smashes: 2, touches: 9, xp: 100, gold: 20, afkReceipts: ['77:1'], shutouts: 0, bo3Wins: 0, cleanWins: 0, comebacks: 0, turboWins: 0, streak: 1, bestStreak: 1, rewardStreak: 1 };
+    const expected = { games: 1, wins: 1, losses: 0, points: 8, pointsAgainst: 3, smashes: 2, touches: 9, xp: 100, gold: 20 + lg(100), afkReceipts: ['77:1'], shutouts: 0, bo3Wins: 0, cleanWins: 0, comebacks: 0, turboWins: 0, streak: 1, bestStreak: 1, rewardStreak: 1 };
     expect(S.stats[mine.id]).toMatchObject(expected);
     expect(await repo.loadStats(mine.id)).toMatchObject(expected);
     expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20, xpBefore: 0, xpAfter: 100 });
@@ -924,7 +929,7 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     const mine = online(0);
     S.stats[mine.id].rewardStreak = 3;   // this win is the 4th: 1.4x
     await profileService.recordProfileAfk(outcome());
-    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 140, gold: 28, rewardStreak: 4 });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 140, gold: 28 + lg(140), rewardStreak: 4 });
     expect(S.lastAwards[0]).toMatchObject({ xp: 140, gold: 28, xpBefore: 0, xpAfter: 140, streakCount: 4, streakTenths: 14, streakExtraXp: 40, streakExtraGold: 8 });
   });
 
@@ -960,7 +965,7 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     S.matchIdentity++;
     await profileService.recordProfileAfk(outcome());
     expect(save).toHaveBeenCalledTimes(1);
-    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, xp: 100, gold: 20 });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, xp: 100, gold: 20 + lg(100) });
     expect(S.stats[other.id]).toEqual(otherBefore);
   });
 
@@ -975,15 +980,15 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     await vi.advanceTimersByTimeAsync(5000);
     expect(save.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(save.mock.calls[1][1]).toBe(save.mock.calls[0][1]);
-    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: 100, gold: 20, afkReceipts: ['77:1'] });
-    expect(S.stats[mine.id]).toMatchObject({ games: 1, xp: 100, gold: 20 });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: 100, gold: 20 + lg(100), afkReceipts: ['77:1'] });
+    expect(S.stats[mine.id]).toMatchObject({ games: 1, xp: 100, gold: 20 + lg(100) });
     expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
   });
 
   it('Custom rules pay the same XP and gold as Standard', async () => {
     const mine = online(0, true);
     await profileService.recordProfileAfk(outcome());
-    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, points: 8, xp: 100, gold: 20, afkReceipts: ['77:1'] });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, points: 8, xp: 100, gold: 20 + lg(100), afkReceipts: ['77:1'] });
     expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
   });
 

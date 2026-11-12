@@ -61,8 +61,8 @@ describe('gold earned', () => {
   });
   it('a settled game adds its award, boost included', () => {
     const st = newProfileStats();
-    const { award } = settleGame(st, game('online', 0), { hour: 12 });
-    expect(st.goldEarned).toBe(award!.gold);
+    const { award, view } = settleGame(st, game('online', 0), { hour: 12 });
+    expect(st.goldEarned).toBe(award!.gold + (view!.levelGold ?? 0));   // level-up gold counts as earned too
   });
   it('old stats without the field start at 0, and encode unchanged until used', () => {
     const raw = JSON.stringify({ ...newProfileStats() });
