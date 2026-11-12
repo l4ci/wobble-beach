@@ -3,6 +3,7 @@ import type { createMenu } from './menu';
 import type { mountTournamentSetup } from '../ui/screens/tournament-setup';
 import { buildAccount, startAccount } from './wire/account';
 import { buildMatch } from './wire/match';
+import { buildVisits } from './wire/visits';
 import { buildOnline } from './wire/online';
 import { buildRouting } from './wire/routing';
 import { buildUiContext } from './wire/ui-context';
@@ -33,6 +34,7 @@ export interface Wired {
  */
 export function wire(): Wired {
   const h = {} as Handles;
+  buildVisits(h);
   buildAccount(h);
   h.dest = createDestinationState(h.accountLinks);
   buildMatch(h);
