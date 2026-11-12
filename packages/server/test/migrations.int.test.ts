@@ -65,6 +65,8 @@ describe('migrate() on a database with data', () => {
 
     const applied = await migrate(pool);
     expect(applied).toEqual(files.slice(files.indexOf('008_replays.sql') + 1));
+    expect(applied).toContain('016_account_last_online.sql');
+    expect(await one(pool, 'SELECT last_online_at,previous_visit_at FROM accounts WHERE id=$1', [acc])).toEqual({ last_online_at: null, previous_visit_at: null });
 
     expect((await pool.query('SELECT key,body,updated_at,seq FROM docs ORDER BY key')).rows).toEqual(docsBefore);
     expect(await one(pool, 'SELECT account_id FROM devices WHERE id=$1', [dev])).toEqual({ account_id: acc });
