@@ -52,6 +52,7 @@
   .award .lvpill .xpbar{flex:1;min-width:0}
   .award .awline{font-family:"Luckiest Guy",Impact,sans-serif;font-size:20px;line-height:1.1;color:#ff7a00;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .award .awline.levelup{color:#7dff8a}
+  .award .awslot{visibility:hidden;font-size:20px;line-height:1.1}
   /* Kompakte Karten und Button-Zeilen lassen beide Canvas-Statistikzeilen frei, auch mit gedrehten Aktionen. */
   @media (max-width:600px){
     :is(#gameover,#online-end).hasawards{padding-bottom:4px;gap:14px}
@@ -62,6 +63,7 @@
     .award .lvpill{padding:2px 8px 2px 2px;box-shadow:0 3px 0 var(--ink),0 6px 12px rgba(0,0,0,.25)}
     .award .lvbadge{font-size:13px;padding:2px 8px}
     .award .awline{font-size:16px}
+    .award .awslot{font-size:16px}
     :is(#gameover,#online-end).hasawards .plist button{line-height:1}
     /* Zwei Karten nebeneinander: die Stapelhöhe wächst nicht mit der zweiten Karte */
     :is(#gameover,#online-end).twoawards .awards{flex-direction:row;gap:6px;width:min(420px,96vw)}
@@ -69,6 +71,7 @@
     :is(#gameover,#online-end).twoawards .award .awtotals{gap:6px}
     :is(#gameover,#online-end).twoawards .award .plus{font-size:17px}
     :is(#gameover,#online-end).twoawards .award .awline{font-size:13px}
+    :is(#gameover,#online-end).twoawards .award .awslot{font-size:13px}
   }
   .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid}
   .award .lvnum b{grid-area:1/1;display:inline-block}

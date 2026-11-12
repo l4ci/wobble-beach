@@ -1,5 +1,6 @@
 import { QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS } from '../../config/net';
 import { ConnectError } from '../../net/webrtc';
+import type { Attempt } from './attempt';
 
 /** The quick-match socket closed while it waited and nobody came. */
 export class QuickNobody extends Error {}
@@ -16,11 +17,9 @@ export const QUICK_HANDSHAKE_MS = 15_000;
 export const QUICK_WAIT_PEER_MS = QUICK_ACCEPT_MS + QUICK_HANDSHAKE_MS;
 
 /** What the quick-match state needs from the rest of the service. */
-export interface QuickPorts {
-  /** False once the attempt `g` was superseded: its timers then do nothing. */
-  isCurrent(g: number): boolean;
-  /** The attempt `g` failed for good (watchdog or unanswered window). */
-  fail(g: number, e: unknown): void;
+export interface QuickPorts<A extends Attempt = Attempt> {
+  /** The attempt `a` failed for good (watchdog or unanswered window). */
+  fail(a: A, e: unknown): void;
   changed(): void;
   /** The screens' view of the search (`OnlineMatch.conn`). */
   view: {
@@ -35,7 +34,7 @@ export interface QuickPorts {
  * A quick match looks for its pair until the match begins: a failed pairing starts over instead of ending.
  * Holds the search flag, the tries, both sides' "yes" and the timers (watchdog, accept countdown, alternatives).
  */
-export interface QuickMatch {
+export interface QuickMatch<A extends Attempt = Attempt> {
   /** A search is on (until the match begins): a failed pairing starts over instead of ending. */
   readonly searching: boolean;
   readonly tries: number;
@@ -56,11 +55,11 @@ export interface QuickMatch {
   clearWatchdog(): void;
   clearAlternatives(): void;
   /** Background search: the player decides on the bar; 15 s without an answer count as a failed pairing. */
-  armAccept(g: number): void;
-  armWatchdog(g: number, ms?: number): void;
+  armAccept(a: A): void;
+  armWatchdog(a: A, ms?: number): void;
 }
 
-export function createQuickMatch(p: QuickPorts): QuickMatch {
+export function createQuickMatch<A extends Attempt = Attempt>(p: QuickPorts<A>): QuickMatch<A> {
   let searching = false, tries = 0, selfAccepted = false, peerAccepted = false;
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   let acceptTimer: ReturnType<typeof setInterval> | undefined;
@@ -90,18 +89,18 @@ export function createQuickMatch(p: QuickPorts): QuickMatch {
       if (altTimer !== undefined) { clearTimeout(altTimer); altTimer = undefined; }
       p.view.setAlternatives(false); p.view.setBackground(false);
     },
-    armAccept(g) {
+    armAccept(a) {
       clearWatchdog();
       p.view.setAcceptLeft(Math.ceil(QUICK_ACCEPT_MS / 1000));
       acceptTimer = setInterval(() => {
-        if (!p.isCurrent(g)) return;
+        if (!a.isCurrent()) return;
         p.view.setAcceptLeft(Math.max(0, (p.view.acceptLeft() ?? 0) - 1));
-        if (p.view.acceptLeft() === 0) p.fail(g, new QuickUnanswered()); else p.changed();
+        if (p.view.acceptLeft() === 0) p.fail(a, new QuickUnanswered()); else p.changed();
       }, 1000);
     },
-    armWatchdog(g, ms = QUICK_HANDSHAKE_MS) {
+    armWatchdog(a, ms = QUICK_HANDSHAKE_MS) {
       clearWatchdog();
-      watchdog = setTimeout(() => { watchdog = undefined; p.fail(g, new ConnectError('timeout')); }, ms);
+      watchdog = setTimeout(() => { watchdog = undefined; p.fail(a, new ConnectError('timeout')); }, ms);
     },
   };
 }

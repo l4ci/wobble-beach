@@ -74,6 +74,10 @@ describe('migrate() on a database with data', () => {
     expect(await one(pool, "SELECT count(*)::int AS n FROM account_replays")).toEqual({ n: 1 });
     expect((await pool.query('SELECT name FROM schema_migrations ORDER BY name')).rows.map(r => r.name)).toEqual(files);
     expect(await one(pool, 'SELECT count(*)::int AS n FROM schema_migrations WHERE checksum IS NULL')).toEqual({ n: 0 });
+    // 013 and 014 (visits) are additive: the tables start empty, a later run changes nothing.
+    expect(applied).toEqual(expect.arrayContaining(['013_visits.sql', '014_visit_daily.sql']));
+    for (const t of ['visits', 'visit_events', 'visit_daily']) expect(await one(pool, `SELECT count(*)::int AS n FROM ${t}`)).toEqual({ n: 0 });
+    expect(await migrate(pool)).toEqual([]);
   });
 
   it('fills the checksum of rows from before the column existed, then detects an edit', async () => {

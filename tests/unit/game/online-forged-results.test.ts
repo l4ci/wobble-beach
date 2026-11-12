@@ -126,7 +126,7 @@ function activeDuel(opt: { guestIdle?: boolean; minLatency?: number; maxLatency?
   const clock = { ms: 0 };
   const link = fakeLink({ seed: 3, minLatency: opt.minLatency ?? 1, maxLatency: opt.maxLatency ?? 3 });
   const peers = ([0, 1] as const).map(side => {
-    const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
+    const app = createAppState({ rng: seededRng(side + 1) });
     const sinks = {
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),

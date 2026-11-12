@@ -2,7 +2,7 @@
 
 # Erfolge
 
-26 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
+36 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
 
 | Erfolg | Versteckt | Stufe | Schwelle | Titel |
 | --- | --- | --- | --- | --- |
@@ -57,8 +57,32 @@
 | 🏆 Turniersiege | nein | 1 | 1 | Turniersieger |
 |  |  | 2 | 5 | Seriensieger |
 |  |  | 3 | 20 | Dynastie |
+| 💬 Gesendete Reaktionen | nein | 1 | 10 | Quasselstrippe |
+|  |  | 2 | 100 | Emoji-Fan |
+|  |  | 3 | 500 | Rad-Dreher |
+|  |  | 4 | 2000 | Sag es mit Emojis |
+| 🎞 Angesehene Replays | nein | 1 | 1 | Zurückgespult |
+|  |  | 2 | 10 | Zeitlupen-Fan |
+|  |  | 3 | 50 | Filmkritiker |
+|  |  | 4 | 200 | Director's Cut |
+| 🌐 Online-Siege | nein | 1 | 1 | Erstes Online-Blut |
+|  |  | 2 | 10 | Netzsurfer |
+|  |  | 3 | 50 | Weltweiter Schmetterer |
+|  |  | 4 | 200 | Sandkönig des Netzes |
+| 💰 Verdientes Gold | nein | 1 | 500 | Kleingeld |
+|  |  | 2 | 5000 | Strandbaron |
+|  |  | 3 | 25000 | Sand-Tycoon |
+|  |  | 4 | 100000 | Dagobert Sandig |
+| 👒 Besessene Kosmetik | nein | 1 | 5 | Schaufensterbummler |
+|  |  | 2 | 15 | Modebewusst |
+|  |  | 3 | 30 | Begehbarer Kleiderschrank |
+|  |  | 4 | 295 | Garderoben-Sammler |
 | 🤝 Freunde, die über deinen Link beigetreten sind | nein | 1 | 5 | Gastgeber |
+| 🔁 Online-Revanche gespielt | nein | 1 | 1 | Noch eine Runde! |
+| 📜 Mit eigenen Regeln gewonnen | nein | 1 | 1 | Regelbieger |
+| 📰 Einen Neuigkeiten-Beitrag geöffnet | nein | 1 | 1 | Strandbote-Leser |
 | 🕶 Zehnmal in die Sonne geklickt | ja | 1 | 10 | Sonnenbrand |
+| 🏐 Zwölfmal auf den Logo-Ball geklickt | ja | 1 | 1 | Ballkind |
 | 🐢 Die Schildkröte angetippt | ja | 1 | 1 | Langsam, aber stetig |
 | 🐟 Den springenden Fisch angetippt | ja | 1 | 1 | Petri Heil |
 | 🪵 Fünfmal gegen den Pfosten geklopft | ja | 1 | 5 | Klopf, klopf |
@@ -66,6 +90,7 @@
 | 🦉 Zwischen 0 und 5 Uhr gespielt | ja | 1 | 1 | Nachteule |
 | 🫠 Ein Spiel zu null verloren | ja | 1 | 1 | Charakterbildung |
 | 🎬 Die Credits gelesen | ja | 1 | 1 | Abspann-Gucker |
+| 🗣 Die Sprache gewechselt | ja | 1 | 1 | Sandsprachwunder |
 | ⏱ Spielzeit | nein | 1 | 1 h 0 min | Eine Stunde Sand |
 |  |  | 2 | 5 h 0 min | Strandurlaub |
 |  |  | 3 | 24 h 0 min | Ein ganzer Tag |

@@ -5,23 +5,24 @@ import { t } from '../i18n';
 
 export interface AchievementUnlock { id: string; tier: number; title: string; icon: string; sub: string }
 
-export function achTier(a: AchievementDef, st: ProfileStats): number {
+/** `wardrobe`: paid cosmetics owned (data/items `wardrobeOwned`). Callers whose action cannot change the inventory may omit it: both snapshots then read 0. */
+export function achTier(a: AchievementDef, st: ProfileStats, wardrobe = 0): number {
   let t = 0;
-  const v = a.val(st);
+  const v = a.val(st, wardrobe);
   for (const [n] of a.tiers) if (v >= n) t++;
   return t;
 }
 
 /** Current tier per achievement id; snapshot it before a stat mutation and diff afterwards with unlocksBetween. */
-export function achTiers(st: ProfileStats): Record<string, number> {
-  return Object.fromEntries(ACH.map(a => [a.id, achTier(a, st)]));
+export function achTiers(st: ProfileStats, wardrobe = 0): Record<string, number> {
+  return Object.fromEntries(ACH.map(a => [a.id, achTier(a, st, wardrobe)]));
 }
 
 /** Tiers reached since the `before` snapshot, in legacy order. No toast, no save, nothing persisted. */
-export function unlocksBetween(before: Record<string, number>, st: ProfileStats, name: string, withName: boolean): AchievementUnlock[] {
+export function unlocksBetween(before: Record<string, number>, st: ProfileStats, name: string, withName: boolean, wardrobe = 0): AchievementUnlock[] {
   const out: AchievementUnlock[] = [];
   for (const a of ACH) {
-    const reached = achTier(a, st), had = Number(before[a.id]) || 0;
+    const reached = achTier(a, st, wardrobe), had = Number(before[a.id]) || 0;
     for (let tier = had; tier < reached; tier++) {
       const [threshold, title] = a.tiers[tier];
       const who = withName ? name + ' · ' : '';
@@ -36,8 +37,8 @@ export function unlocksBetween(before: Record<string, number>, st: ProfileStats,
  * The catalogue with recently reached achievements first (given order, newest first); the rest keep catalogue order.
  * A still-locked hidden achievement never moves up, so its slot gives nothing away.
  */
-export function recentFirst(defs: readonly AchievementDef[], recentIds: readonly string[], st: ProfileStats): AchievementDef[] {
-  const movable = (a: AchievementDef): boolean => !a.hidden || achTier(a, st) > 0;
+export function recentFirst(defs: readonly AchievementDef[], recentIds: readonly string[], st: ProfileStats, wardrobe = 0): AchievementDef[] {
+  const movable = (a: AchievementDef): boolean => !a.hidden || achTier(a, st, wardrobe) > 0;
   const byId = new Map(defs.map(a => [a.id, a]));
   const first = [...new Set(recentIds)].map(id => byId.get(id)).filter((a): a is AchievementDef => !!a && movable(a));
   return [...first, ...defs.filter(a => !first.includes(a))];

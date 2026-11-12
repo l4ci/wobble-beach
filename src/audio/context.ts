@@ -54,3 +54,10 @@ export function tone(ac: AudioContext, t0: number, type: OscillatorType, f0: num
   if (lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f).connect(g); } else o.connect(g);
   g.connect(audioOut(ac)); o.start(t0); o.stop(t0 + dur + 0.02);
 }
+/** Percussive tone: 5 ms attack, pitch slides f0 to f1 over 70 % of the length. */
+export function knock(ac: AudioContext, t0: number, type: OscillatorType, f0: number, f1: number, dur: number, vol: number): void {
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
+  o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur * 0.7);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(audioOut(ac)); o.start(t0); o.stop(t0 + dur + 0.02);
+}

@@ -1,6 +1,7 @@
 import type { SessionQuery, SessionView, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { ACH, fmtTime } from '../../data/achievements';
+import { wardrobeOwned } from '../../data/items';
 import { achTier, recentFirst } from '../../profile/achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { $, esc } from '../dom';
@@ -80,12 +81,13 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
       cell(`${st.tournamentWins}/${st.tournaments}`, 'screens.stat.tournaments') + cell(fmtTime(st.seconds), 'screens.stat.time') +
       (ctx.query.features.progression ? cell(st.gold, 'screens.stat.gold') : '');
     renderTabs();
-    const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st), 0);
+    const owned = wardrobeOwned(profile.inventory);
+    const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st, owned), 0);
     $('pf-achcount').textContent = t('screens.profile.stages', { got, total });
     // Only the pause origin moves recent unlocks up; menu and profile keep the catalogue order.
-    const ordered = statsFrom === 'pause' && ctx.recentUnlocks ? recentFirst(ACH, ctx.recentUnlocks.ids(profile.id), st) : ACH;
+    const ordered = statsFrom === 'pause' && ctx.recentUnlocks ? recentFirst(ACH, ctx.recentUnlocks.ids(profile.id), st, owned) : ACH;
     $('pf-ach').innerHTML = ordered.map(ac => {
-      const tier = achTier(ac, st), v = ac.val(st), maxed = tier >= ac.tiers.length;
+      const tier = achTier(ac, st, owned), v = ac.val(st, owned), maxed = tier >= ac.tiers.length;
       const nextN = maxed ? ac.tiers[ac.tiers.length - 1][0] : ac.tiers[tier][0], prevN = tier > 0 ? ac.tiers[tier - 1][0] : 0;
       const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));
       const f = ac.fmt || ((x: number) => x);

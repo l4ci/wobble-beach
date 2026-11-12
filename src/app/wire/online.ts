@@ -1,7 +1,7 @@
 import { fetchIceServers } from '../ice-config';
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { saveFile } from '../download';
-import { inviteToken, recordLinkJoin } from '../profile-service';
+import { inviteToken, recordLinkJoin, secret } from '../profile-service';
 import { S, app } from '../host';
 import * as G from '../../game/session';
 import { mathRng } from '../../sim/rng';
@@ -28,6 +28,7 @@ function createOnlineService_(h: Handles): ReturnType<typeof createOnlineService
     signalUrl: debug.signalUrl || signalUrlFor(location),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
+      h.visits.matchStart('online');   // once per handshake: a rematch opens a new match as well
       const fixture = debug.fixture();
       if (fixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
       if (fixture === 'set-break') {
@@ -44,6 +45,7 @@ function createOnlineService_(h: Handles): ReturnType<typeof createOnlineService
     download: saveFile,
     startBot: () => { S.mode = 'bot'; h.menu.applyModeDefaults(); h.session.startMatch(); },   // nothing saved: a bot match for the wait, not a new default
     notify: text => toast(text),
+    rematchStarted: () => secret('rematch'),
     invite: { token: inviteToken, guestId: () => S.profile?.id ?? null, record: recordLinkJoin },
   });
 }

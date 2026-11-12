@@ -41,17 +41,20 @@ const BAR_MS = 1600, BAR_DELAY_MS = 500, POP_MS = 320;
 const FILL_SHARE = 1 - POP_MS / BAR_MS;
 
 /**
- * Schlanker Belohnungsblock (#581): +XP, +Gold, Level-Pille mit Balken und höchstens eine Zeile darunter
- * (Level-Up schlägt Serie). Rechenwege (Gold-Teile, Faktor, Serienbonus) stehen hier nicht mehr.
+ * Schlanker Belohnungsblock (#581, #935): Serie über den Zählern (+XP, +Gold), darunter Level-Pille mit Balken
+ * und bei Level-Up „Level up!“ unter dem Balken. `reserveStreak` hält bei zwei Karten, von denen nur eine
+ * eine Serie hat, eine unsichtbare Zeile frei, damit die Zähler beider Karten auf einer Höhe bleiben.
+ * Rechenwege (Gold-Teile, Faktor, Serienbonus) stehen hier nicht mehr.
  */
-export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[]): string {
+export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserveStreak = false): string {
   const { level } = levelProgress(a.xpAfter), before = segs[0].level, up = segs.length > 1;
   const num = up ? `<b class="old">${before}</b><b class="new">${level}</b>` : `<b>${level}</b>`;
-  const line = up ? `<div class="awline levelup">${t('screens.go.levelUp')}</div>`
-    : a.streakCount ? `<div class="awline streak">🔥 ${t('screens.go.streak', { n: a.streakCount })}</div>` : '';
-  return `<div class="award" role="group" aria-label="${esc(a.name)}"><div class="awtotals"><span class="plus">${t('screens.go.xp', { n: a.xp })}</span><span class="plus gold">${t('screens.go.gold', { n: a.gold })}</span></div>`
+  const streak = a.streakCount ? `<div class="awline streak">🔥 ${t('screens.go.streak', { n: a.streakCount })}</div>`
+    : reserveStreak ? '<div class="awslot" aria-hidden="true">&nbsp;</div>' : '';
+  const levelUp = up ? `<div class="awline levelup">${t('screens.go.levelUp')}</div>` : '';
+  return `<div class="award" role="group" aria-label="${esc(a.name)}">${streak}<div class="awtotals"><span class="plus">${t('screens.go.xp', { n: a.xp })}</span><span class="plus gold">${t('screens.go.gold', { n: a.gold })}</span></div>`
     + `<div class="lvpill"><span class="lvbadge">${t('screens.go.lv')} <span class="lvnum">${num}</span></span><div class="xpbar"><i style="width:${segs[segs.length - 1].to * 100}%"></i></div></div>`
-    + `${line}</div>`;
+    + `${levelUp}</div>`;
 }
 
 /** Startet je Karte genau eine Animation pro Element (Web Animations API; `fill: both` hält den Endzustand, `finish()` springt dorthin). */
@@ -82,9 +85,10 @@ export function createAwardPresenter(root: HTMLElement): (awards: AwardTuple, pr
     container.replaceChildren();
     root.classList.toggle('hasawards', cards.length > 0);
     root.classList.toggle('twoawards', cards.length > 1);
+    const reserveStreak = cards.length > 1 && cards.some(a => a.streakCount);
     for (const a of cards) {
       const segs = levelSegments(a.xpBefore, a.xpAfter);
-      container.insertAdjacentHTML('beforeend', cardHtml(a, segs));
+      container.insertAdjacentHTML('beforeend', cardHtml(a, segs, reserveStreak));
       animateCard(container.lastElementChild as HTMLElement, segs);
     }
   };

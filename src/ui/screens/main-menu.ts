@@ -10,7 +10,7 @@ import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
 import { getLang, t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
-import { LOGO_HTML, bindLogoSpin } from '../components/logo';
+import { LOGO_CLICK_GOAL, LOGO_HTML, bindLogoSpin, createClickCounter } from '../components/logo';
 import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';
 import { NEWS, newestFirst, unreadCount } from '../../data/news';
@@ -87,7 +87,7 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MainMenuPorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats'>;
+  actions: Pick<UiActions, 'secret' | 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase'>;
   screens: Pick<ScreenRegistry, 'modeSelect'>;
   session: Pick<SessionView, 'newsRead' | 'profile'>;
@@ -102,7 +102,10 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   // Ton wie die Ballberührung im Match (Stumm gilt). Touch aktiviert die Seite erst beim Loslassen:
   // der Thump liegt dann auf einem noch ruhenden Kontext, audioCtx() beim Loslassen setzt ihn fort.
-  bindLogoSpin($('m-brand'), () => gameSounds.hitSound(0, false), () => { audioCtx(); });
+  // Versteckter Erfolg: 12 Klicks auf den Ball in einem Besuch des Menüs (Verlassen setzt den Zähler zurück).
+  const logoClicks = createClickCounter(LOGO_CLICK_GOAL, () => ctx.actions.secret('logoball'));
+  bindLogoSpin($('m-brand'), () => { gameSounds.hitSound(0, false); logoClicks.hit(); }, () => { audioCtx(); });
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (el.hidden) logoClicks.reset(); }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
   const nudge = $('m-account-nudge'), pill = $('m-profile1');
   let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
   function dismissNudge(): void {

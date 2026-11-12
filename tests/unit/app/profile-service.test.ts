@@ -13,7 +13,7 @@ vi.mock('../../../src/app/host', async () => {
   const { seededRng } = await import('../../../src/sim/rng');
   const { MemoryRepository } = await import('../../../src/storage/memory-repository');
   const rng = seededRng(1);
-  const app = createAppState({ rng, ballStyleCount: 4 });
+  const app = createAppState({ rng });
   const S = app.session;
   return {
     repo: new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8)),
@@ -87,7 +87,7 @@ describe('Screensaver watching through the host path', () => {
     const p = viewer('Leaving viewer');
     S.mode = 'bots';
     const deps = {
-      rng: seededRng(319), ballStyleCount: 4, profileOf: () => null, openMenu() {},
+      rng: seededRng(319), profileOf: () => null, openMenu() {},
       recordBotWatchTime: () => profileService.recordBotWatchTime(),
     };
     newGame(app, deps);
@@ -275,7 +275,7 @@ describe('online statistics count the played rules, not the local settings', () 
         S.matchIdentity++;
         recordForfeit(winner);
 
-        const expected = { ...before, games: before.games + 1, wins: before.wins + Number(winner === side), losses: before.losses + Number(winner !== side), ...(winner === side ? { rewardStreak: 1 } : {}) };   // the winner's reward streak advances, a loser's zero streak stays unset
+        const expected = { ...before, games: before.games + 1, wins: before.wins + Number(winner === side), losses: before.losses + Number(winner !== side), ...(winner === side ? { rewardStreak: 1, onlineWins: 1 } : {}) };   // the winner's reward streak advances and the online win counts; a loser's zero streak stays unset
         expect(S.stats[mine.id]).toEqual(expected);
         expect(await repo.loadStats(mine.id)).toEqual(expected);
         expect(saveStats).toHaveBeenCalledTimes(1);
@@ -371,6 +371,28 @@ describe('online statistics count the played rules, not the local settings', () 
     expect(S.lastAwards[0]).toMatchObject({ xp: 104, gold: 22, goldPoints: 10, goldSets: 2 });
     expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 203, gold: 133, wins: 1, turboWins: 0 });
     S.custom.on = false; S.turbo = false; S.mode = 'bot';
+  });
+
+  it('a win with custom rules that differ from the defaults counts for house rules; the loser, default custom rules and the legacy path do not (#940)', async () => {
+    const mine = createProfile({ name: 'Mine', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.profile = mine; S.mode = 'bot'; S.level = 1; S.setsMode = 1;
+    S.match.score = [15, 10]; S.match.sets = [1, 0];
+    const bumped = () => S.stats[mine.id]?.secret?.houserules;
+    S.custom = { ...CUSTOM_DEFAULT, on: true }; S.matchIdentity++;
+    recordProfileGame(0, ST);
+    expect(bumped()).toBeUndefined();   // custom switched on but nothing changed
+    S.custom = { ...CUSTOM_DEFAULT, on: true, gravity: 0.55 };
+    S.match.sets = [0, 1]; S.matchIdentity++;
+    recordProfileGame(1, ST);
+    expect(bumped()).toBeUndefined();   // lost
+    S.match.sets = [1, 0]; S.matchIdentity++;
+    recordProfileGame(0, ST);
+    expect(bumped()).toBe(1);
+    S.custom = { ...CUSTOM_DEFAULT, on: false, gravity: 0.55 }; S.matchIdentity++;
+    recordProfileGame(0, ST);
+    expect(bumped()).toBe(1);   // custom rules off: a stale choice does not count
+    S.custom = { ...CUSTOM_DEFAULT }; S.profile = null;
+    await afterToasts();
   });
 
   it('a turbo best-of-three win with local turbo off and setsMode 1 counts as turbo and bo3, not as a shutout; the loser gets neither', async () => {
@@ -742,7 +764,7 @@ it.each(['2p', 'tournament'] as const)('273 %s match ball equipment follows reve
     startRun(tour, seededRng(273));
     nextMatch(tour);
   }
-  const deps = { rng: seededRng(273), ballStyleCount: 15, profileOf: profileService.profileAt };
+  const deps = { rng: seededRng(273), profileOf: profileService.profileAt };
   for (const participants of [[white, swirl], [swirl, white]] as const) {
     if (mode === '2p') S.coopProf = [participants[0].id, participants[1].id];
     else {

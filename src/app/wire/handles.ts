@@ -94,6 +94,8 @@ export interface Handles {
   accountNudge: ReturnType<typeof createAccountNudge>;
   adminService: ReturnType<typeof createAdminService>;
   account: { ready: boolean };
+  // visits
+  visits: { matchStart(mode: string): void; matchEnd(mode: string): void };
   // online
   online: { service: ReturnType<typeof createOnlineService> | null };
   onlineActions: UiContext['actions']['online'];

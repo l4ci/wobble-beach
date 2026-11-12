@@ -5,7 +5,7 @@ import { playwrightPorts } from '../support/playwright-ports';
 const { port: PORT, workers } = playwrightPorts('ui-library');
 
 export default defineConfig({
-  testDir: '.', testMatch: ['catalog.spec.ts', 'coverage.spec.ts', 't3.spec.ts', 't4.spec.ts', 't5.spec.ts', 'presentation.spec.ts'], workers, timeout: 30_000,
+  testDir: '.', testMatch: ['catalog.spec.ts', 'coverage.spec.ts', 't3.spec.ts', 't4.spec.ts', 't5.spec.ts', 'presentation.spec.ts', 'sounds.spec.ts'], workers, timeout: 30_000,
   outputDir: '../visual/__out__/ui-library/results', reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1600, height: 1100 }, deviceScaleFactor: 1 },
   webServer: {
@@ -14,5 +14,5 @@ export default defineConfig({
     env: { UI_LIBRARY_TEST: '1', UI_LIBRARY_PORT: String(PORT) },
     url: `http://127.0.0.1:${PORT}/tools/ui-library/index.html`, reuseExistingServer: false,
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [{ name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: ['--mute-audio'] } } }],
 });

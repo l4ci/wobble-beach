@@ -28,11 +28,12 @@ import { t } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
-import { customOn, effSets, effTarget, targetScore, type RuleInputs } from '../config/rules';
+import { customDiffers, customOn, effSets, effTarget, targetScore } from '../config/rules';
+import { ruleInputs } from '../game/session';
 import { onlineProfileAt } from '../game/online-match';
 import { createFxRng } from './fx-rng';
 import { equip, equipBall, rerollPick, unequip } from '../profile/inventory';
-import { colorOfItem, type ItemSlot } from '../data/items';
+import { colorOfItem, wardrobeOwned, type ItemSlot } from '../data/items';
 import type { ColorName } from '../data/colors';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
 
@@ -230,8 +231,10 @@ export function buyItem(id: string): boolean {
     toast({ ic: '⚠️', title: t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
     return false;
   }
+  const tiersBefore = achTiers(statsOf(p), wardrobeOwned(p.inventory));
   buy(p, statsOf(p), id);
   saveProfile(); saveStatsOf(p.id);
+  announceUnlocks(p.id, unlocksBetween(tiersBefore, statsOf(p), p.name, false, wardrobeOwned(p.inventory)));
   if (colorOfItem(id)) equipItem(id);
   toast({ ic: '🛍️', title: t('screens.shop.toastBought'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
   return true;
@@ -260,13 +263,14 @@ export function recordLinkJoin(hash: string): void {
 }
 
 /** The rules a game was played under: online the handshake's (as effective values), otherwise the local settings. */
+/** The match ran on custom rules that differ from the defaults. */
+function houseRulesPlayed(): boolean { const r = ruleInputs(S); return customOn(r) && customDiffers(r.custom); }
+
 function playedRules(): { turbo: boolean; setsMode: number } {
-  const r = playedRuleInputs();
+  const r = ruleInputs(S);
   return { turbo: !customOn(r) && r.turbo, setsMode: S.mode === 'online' ? effSets(r) : r.setsMode };   // Custom hides the speed row, so a stale Turbo choice never counts, local or online
 }
 
-/** The rules as inputs for eligibility checks: online the handshake's, otherwise the local mode and Custom draft. */
-function playedRuleInputs(): RuleInputs { return S.mode === 'online' ? S.online.rules : { mode: S.mode, custom: S.custom, turbo: S.turbo, setsMode: S.setsMode }; }
 
 /** Match identity whose result was already settled in this session; guards both result paths against a second delivery. */
 let settledMatchIdentity = -1;
@@ -321,7 +325,7 @@ export async function recordProfileAfk(outcome: ScoredAfk): Promise<boolean> {
   const { evidence } = outcome, rules = playedRules();
   const base = afkAward({
     winner: outcome.winner, side, sets: evidence.sets, setScores: evidence.setScores, score: evidence.score,
-    smashes: match.stats.smashes, target: targetScore(rules.turbo), pointsToWin: effTarget(playedRuleInputs()), setsToWin: Math.floor(rules.setsMode / 2) + 1,
+    smashes: match.stats.smashes, target: targetScore(rules.turbo), pointsToWin: effTarget(ruleInputs(S)), setsToWin: Math.floor(rules.setsMode / 2) + 1,
   });
   const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + evidence.score[i]) as [number, number];
   const { view, unlocks } = settleGame(st, { kind: 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id }, { hour: new Date().getHours() });
@@ -368,9 +372,9 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     return;
   }
   if (!claimSettlement()) return;   // a second delivery of the same match pays and counts nothing
-  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, ...playedRules() };
+  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, houseRules: houseRulesPlayed(), ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
-  const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level, target: targetScore(result.turbo), pointsToWin: effTarget(playedRuleInputs()) }, [!!profiles[0], !!profiles[1]]);
+  const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level, target: targetScore(result.turbo), pointsToWin: effTarget(ruleInputs(S)) }, [!!profiles[0], !!profiles[1]]);
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], base = awards[i]; if (!p || !base) continue;
