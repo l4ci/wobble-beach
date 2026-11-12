@@ -69,6 +69,17 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | lifevest | body | 125 | ![lifevest](../item-images/lifevest.png) | gelb ![lifevest:gelb](../item-images/lifevest%253Agelb.png), rot ![lifevest:rot](../item-images/lifevest%253Arot.png) | 90 |
 | herocape | body | 125 | ![herocape](../item-images/herocape.png) | blau ![herocape:blau](../item-images/herocape%253Ablau.png), lila ![herocape:lila](../item-images/herocape%253Alila.png), gelb ![herocape:gelb](../item-images/herocape%253Agelb.png) | 90 |
 
+## Level-Belohnungen
+
+Nicht im Shop: Diese Teile gibt es nur beim Erreichen des Levels (siehe levels.md).
+
+| ID | Level | Bild |
+| --- | --- | --- |
+| headband:gold | 5 | ![headband:gold](../item-images/headband%253Agold.png) |
+| cap:gold | 10 | ![cap:gold](../item-images/cap%253Agold.png) |
+| wizard:gold | 15 | ![wizard:gold](../item-images/wizard%253Agold.png) |
+| crown:gold | 20 | ![crown:gold](../item-images/crown%253Agold.png) |
+
 ## Bälle
 
 Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.
