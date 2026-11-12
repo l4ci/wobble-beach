@@ -25,3 +25,17 @@ docker stop wobble-admin-pg-w1
 ```
 
 Vor der Integration die Bereitschaft abwarten. Die Testdatenbank ist wegwerfbar; die Tests leeren ihre Anwendungstabellen. Kein Produktions-`DATABASE_URL` verwenden.
+
+## Besuche und Ereignisse
+
+Der Server zählt Besuche und wenige Spielereignisse in seiner eigenen PostgreSQL. Es gibt keine Drittdienste, keine Cookies und keinen Eintrag im Browser-Speicher. Die Besuchs-ID liegt nur im Arbeitsspeicher der Seite und endet mit dem Seitenaufruf.
+
+**Aufgezeichnet:** Besuchs-ID (Zufalls-UUID), Startzeit und letzte Aktivität (Serveruhr), Host des Referrers, Landepfad ohne Query und Fragment, und die Ereignisse `match-start` (mit Modus `solo`, `2p`, `bots`, `tournament`, `online`) und `match-end`. Die Dauer ist `last_seen_at - started_at`, eine Untergrenze.
+
+**Nicht aufgezeichnet:** IP-Adresse (sie dient nur im Arbeitsspeicher dem Ratenlimit), User-Agent, Geräte- oder Konto-ID, Client-Zeitstempel, Query-Parameter, Spielinhalte.
+
+**Wire:** `POST /api/visit`, Antwort 204, Body höchstens 1 KiB. Zehn neue Besuche und 60 Nachrichten pro Minute und IP. Ein Besuch wird nach 24 h ignoriert. Der Pfad ist nicht an den Cloud-Bereitschaftszustand gebunden.
+
+**Aufbewahrung:** Ein stündlicher Job schreibt für jeden abgeschlossenen UTC-Tag Tagessummen in `visit_daily` (Besuche, Besuche je Referrer-Host mit den 50 häufigsten plus `other`, Dauer-Klassen, Matches je Modus). Rohdaten (`visits`, `visit_events`) werden nach 90 Tagen gelöscht, und nur für Tage mit vorhandenen Summen. Die Summen bleiben. Alle Zahlen sind Untergrenzen: Werbeblocker und Besucher ohne JavaScript fehlen.
+
+**Offen:** Das Ereignis `registered` ist noch nicht verdrahtet, weil die Sitzungsantwort keine Erstaktivierung kennzeichnet.

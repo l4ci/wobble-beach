@@ -1,6 +1,7 @@
 import type { AppState } from '../game/state';
 import type * as Game from '../game/session';
 import type { SessionDeps } from '../game/session';
+import type { GameMode } from '../config/rules';
 
 /** The slice of url-navigation that session changes need. */
 export interface NavigationSink { changed(replace?: boolean): void }
@@ -18,15 +19,24 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   rerollAfterQuit(): void;
   /** Nach dem Hauptmenü: Menü-Blob in der Farbe der nächsten Wahl zeigen. */
   afterMainMenu(): void;
+  /** Funnel signal, once per match that really started (also a rematch). A resume or a refused start reports nothing. */
+  matchStarted?(mode: GameMode): void;
 }) {
   const { app, game } = d;
   const announce = (replace = true): void => d.navigation().changed(replace);
+  /** `game/session` bumps `matchIdentity` for every new match; a resume, an input conflict or an online no-op leaves it. */
+  const tracked = <T>(run: () => T): T => {
+    const before = app.session.matchIdentity;
+    const result = run();
+    if (app.session.matchIdentity !== before) d.matchStarted?.(app.session.mode);
+    return result;
+  };
   return {
-    newGame(): boolean { const started = game.newGame(app, d.deps()); announce(); return started; },
+    newGame(): boolean { const started = tracked(() => game.newGame(app, d.deps())); announce(); return started; },
     pauseGame(reason?: Parameters<SessionOps['pauseGame']>[2]): void { game.pauseGame(app, d.deps(), reason); announce(); },
     resumeGame(): void { game.resumeGame(app, d.deps()); announce(); },
-    startOrRestart(): void { game.startOrRestart(app, d.deps()); announce(); },
-    startMatch(): void { game.startMatch(app, d.deps()); announce(false); },
+    startOrRestart(): void { tracked(() => game.startOrRestart(app, d.deps())); announce(); },
+    startMatch(): void { tracked(() => game.startMatch(app, d.deps())); announce(false); },
     showTournament(): void { d.rerollAfterQuit(); game.showTournament(app, d.deps()); announce(); },
     toMainMenu(): void { d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); },
     leaveTournament(): void { game.leaveTournament(app, d.deps()); },
