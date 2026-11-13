@@ -108,7 +108,7 @@ test('range and number atom shows each complete pair in its own state frame', as
     const frame = page.locator(`figure[data-state="${state}"]`).frameLocator('iframe');
     await expect(frame.getByRole('slider')).toBeVisible();
     await expect(frame.getByRole('spinbutton')).toBeVisible();
-    await expect(frame.locator('label')).toBeVisible();
+    await expect(frame.locator(`#example-${state}-row label`)).toBeVisible();
   }
 });
 
