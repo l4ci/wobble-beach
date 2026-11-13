@@ -1,5 +1,45 @@
 # Changelog
 
+## v0.14.0 — 2026-11-13
+
+Level rewards, one online save per account, and a sturdier online game.
+
+### New
+
+- **Level rewards.** Every level-up pays 20 × level in gold (40 × level at levels 30, 40, 50 …). Levels 5, 10, 15 and 20 unlock a gold headband, cap, wizard hat and crown that the shop never sells. The profile shows the next reward, and the result card says "Level-up! +N Gold". Profiles that are already past level 1 get the rewards for those levels at their next match.
+- **One online save per account.** When the device save and the account save both hold progress and differ, a popup lets the player keep one; the other save is deleted everywhere. Equal saves, an empty side or an unchanged device save resolve on their own. Account snapshots are gone. A failed write, a reload or a second tab never loses a save, and the choice reopens until it is settled.
+- **New achievements:** online wins, wardrobe collector, gold earned, reactions sent, replays watched, logo ball, rematch, house rules, newsreader and a hidden polyglot.
+- **Main menu:** the version number sits above the logo, and the icon buttons show a styled label on hover and keyboard focus.
+- **News** count unread posts from the day of your previous visit when you are signed in.
+- **Settings** explain how to trigger the reaction wheel for each input method.
+- **Sound:** fuller hits, a rubber wall, a mesh net and shorter whistles. The UI library has a sound page that plays the game's own audio.
+- The post-round screen shows the win streak above XP and gold.
+
+### Fixed
+
+- The link-drop and reconnect engine specs no longer race the page; a flaky deletion spec in WebKit is settled.
+- Collector achievements now fire when a level reward completes a stage.
+
+### Internal
+
+- The online service is split into attempt, signaling, reconnect and cosmetics parts; a superseded attempt can no longer touch its old link.
+- The server stores last-online and previous-visit per account, and records first-party visits and funnel events without IP, user agent or account id. A passive heartbeat no longer extends an idle session.
+- `/healthz` reports the release version and the same readiness as the cloud gate. TURN relay bandwidth, quota, port range and credential lifetime are set from a measured match rate.
+- New screens and components must have a UI-library entry; `check:ui-library` fails for unmapped ones. Playwright runs make no sound. ESLint ignores rota worktrees. The full gate now runs locally before each merge, not in CI.
+
+### Deploy notes
+
+- Migration 015 drops the `account_snapshots` table for good; an older API image cannot run against the database afterwards, so do not roll back the API image past this release. Migrations 013, 014 and 016 add visit tracking and last-online columns.
+- `ACCOUNT_MAX_SNAPSHOTS` and `ACCOUNT_MAX_SNAPSHOT_BYTES` are gone; remove them from `deploy/.env`.
+- The TURN relay port range is now UDP 49160–49999: open it in the firewall before recreating coturn.
+- `deploy/docker-compose.yml` now passes every operator-tunable server setting to the API, so overrides in `deploy/.env` that had no effect before take effect after the recreate. Check them.
+- `deploy.sh` writes `SIGNAL_BUILD_IDS` on deploy and rollback (`SIGNAL_BUILD_GUARD`, default on): quick-match clients on an old build are refused until they reload. New optional `ENV_FILE`, `ENV_BACKUP_DIR` and `KEEP_ENV_BACKUPS` control the env backups.
+
+## Stats
+109 commits, 509 files changed, +8046 −1736 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.13.0...v0.14.0
+
 ## v0.13.0 — 2026-11-11
 
 Emoji reactions, livelier bots, stats from the pause menu, a sign-in code in the login mail and an onboarding start screen, plus a large hardening pass over online play, accounts, the server and the deploy.
