@@ -44,6 +44,11 @@ test('settings: volume edits normalize, synchronize and persist @desktop @mobile
     await expect(slider).toHaveValue(value);
   }
   await number.press('Tab');
+  // The repository serializes writes under an async lock; wait for the committed preference before reloading.
+  await expect.poll(() => page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('bv.settings') ?? '{}') as { volume?: number };
+    return saved.volume;
+  })).toBe(4);
   await page.reload(); // Settings is restored from its URL along with the saved preference.
   await expect(slider).toHaveValue('4');
   await expect(number).toHaveValue('4');
