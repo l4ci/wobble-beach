@@ -99,3 +99,47 @@ it('949 shares the existing session rate limit with account reads', async () => 
   expect(limited.headers['cache-control']).toBe('no-store');
   expect(limited.body).not.toContain('tracking');
 });
+
+it('995 lists UUIDs and last-online in bounded cursor pages without changing aggregate privacy', async () => {
+  const f = await fixture(), admin = await f.login('admin@example.com', true);
+  const expected: Array<{ accountId: string; lastOnlineAt: string | null }> = [{ accountId: admin.accountId, lastOnlineAt: null }];
+  for (let i = 0; i < 52; i++) {
+    const a = await f.login(`player${i}@example.com`);
+    const at = i < 3 ? null : f.now() - Math.floor(i / 3) * 1000;
+    if (at !== null) await f.auth.touch(a.accountId, at);
+    expected.push({ accountId: a.accountId, lastOnlineAt: at === null ? null : new Date(at).toISOString() });
+  }
+  await f.auth.issue({ hash: 'pending', email: 'pending@example.com', accountId: null, expiresAt: f.now() + 1000, requestHash: 'r' }, f.now());
+  expected.sort((a, b) => a.lastOnlineAt === b.lastOnlineAt ? a.accountId.localeCompare(b.accountId) : a.lastOnlineAt === null ? 1 : b.lastOnlineAt === null ? -1 : b.lastOnlineAt.localeCompare(a.lastOnlineAt));
+  const first = await f.app.inject({ url: '/admin/accounts', headers: { cookie: admin.cookie } });
+  console.info('995 page-size measurement', JSON.stringify({ status: first.statusCode, rows: first.json().accounts?.length ?? 0 }));
+  expect(first.statusCode).toBe(200);
+  expect(first.headers['cache-control']).toBe('no-store');
+  expect(first.json()).toMatchObject({ asOf: new Date(f.now()).toISOString(), accounts: expected.slice(0, 50) });
+  expect(first.json().accounts).toHaveLength(50);
+  expect(first.json().nextCursor).toEqual(expect.any(String));
+  const second = await f.app.inject({ url: `/admin/accounts?cursor=${encodeURIComponent(first.json().nextCursor)}`, headers: { cookie: admin.cookie } });
+  expect(second.statusCode).toBe(200);
+  expect(second.json().accounts).toEqual(expected.slice(50));
+  expect(second.json().nextCursor).toBeNull();
+  expect(first.body + second.body).not.toMatch(/example.com|email|csrf|previousVisit|isAdmin/);
+  expect((await f.app.inject({ url: '/admin/stats', headers: { cookie: admin.cookie } })).body).not.toMatch(/accountId|lastOnlineAt/);
+});
+
+it('995 applies live admin checks, readiness and shared auth limits to every page', async () => {
+  const f = await fixture(), user = await f.login('player@example.com'), admin = await f.login('admin@example.com', true);
+  expect((await f.app.inject('/admin/accounts')).statusCode).toBe(401);
+  expect((await f.app.inject({ url: '/admin/accounts', headers: { cookie: user.cookie } })).statusCode).toBe(403);
+  for (const cursor of ['', 'garbage', 'unknown,not-a-uuid', '2026-02-30T00:00:00.000Z,00000000-0000-4000-8000-000000000000']) {
+    const bad = await f.app.inject({ url: `/admin/accounts?cursor=${encodeURIComponent(cursor)}`, headers: { cookie: admin.cookie } });
+    expect(bad.statusCode).toBe(400); expect(bad.headers['cache-control']).toBe('no-store');
+  }
+  f.ready(false);
+  expect((await f.app.inject({ url: '/admin/accounts', headers: { cookie: admin.cookie } })).statusCode).toBe(503);
+  f.ready(true); await f.auth.setRole(admin.accountId, false);
+  expect((await f.app.inject({ url: '/admin/accounts', headers: { cookie: admin.cookie } })).statusCode).toBe(401);
+  const limited = await fixture(undefined, '2'), a = await limited.login('admin@example.com', true);
+  await limited.app.inject({ url: '/account', headers: { cookie: a.cookie } });
+  expect((await limited.app.inject({ url: '/admin/accounts', headers: { cookie: a.cookie } })).statusCode).toBe(200);
+  expect((await limited.app.inject({ url: '/admin/accounts', headers: { cookie: a.cookie } })).statusCode).toBe(429);
+});

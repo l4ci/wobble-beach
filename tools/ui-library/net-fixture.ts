@@ -3,7 +3,7 @@ import type { AdminView } from '../../src/ui/contracts/admin';
 import type { OnlineView } from '../../src/config/online-view';
 import type { UiContext } from '../../src/ui/context';
 import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
-import type { AdminStats } from '../../packages/shared/admin';
+import type { AdminAccounts, AdminStats } from '../../packages/shared/admin';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { screenModel, type ScreenOptions } from './screen-fixture';
 import type { FixtureContext } from './types';
@@ -43,6 +43,15 @@ export const demoStatsAdmin = (): AdminStats => ({
   rooms: { current: 3, scope: 'instance', since: '2026-11-01T00:00:00.000Z', coverage: 'incomplete', days: [
     { day: '2026-11-06', code: 12, quick: 30, coverage: 'complete' }, { day: '2026-11-05', code: null, quick: null, coverage: 'unavailable' },
   ] },
+});
+
+export const demoAdminAccounts = (): AdminAccounts => ({
+  asOf: '2026-11-07T10:00:00.000Z',
+  accounts: [
+    { accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: '2026-11-07T09:55:00.000Z' },
+    { accountId: '00000000-0000-4000-8000-000000000002', lastOnlineAt: null },
+  ],
+  nextCursor: 'fixture-cursor',
 });
 
 export const collection = (name: string, games: number): AccountSaveCandidate['collection'] => [
@@ -94,8 +103,8 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     open: () => emit('account.open'),
     openConflict: () => emit('account.openConflict'),
   };
-  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), ...options.admin };
-  ctx.admin = { get view() { return adminView; }, refresh: async () => emit('admin.refresh'), open: () => emit('admin.open') };
+  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', ...options.admin };
+  ctx.admin = { get view() { return adminView; }, refresh: async () => emit('admin.refresh'), loadAccounts: async cursor => emit('admin.loadAccounts', cursor), open: () => emit('admin.open') };
 
   let docs = [...(options.docs ?? [])];
   const flags = options.replayFlags ?? {};

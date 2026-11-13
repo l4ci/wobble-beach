@@ -1,4 +1,4 @@
-import type { AdminStats } from '@wobble/shared';
+import type { AdminAccounts, AdminStats } from '@wobble/shared';
 import { ROUTES } from '@wobble/shared/protocol';
 import type { AccountView } from '../ui/contracts/account';
 import type { AdminView } from '../ui/contracts/admin';
@@ -16,6 +16,8 @@ interface AdminDeps {
 /** Uses the existing account cookie and identity; aggregates never enter persisted saves. */
 export function createAdminService(d: AdminDeps) {
   let generation = 0, request = 0, stats: AdminStats | null = null;
+  let accounts: AdminAccounts | null = null, pageRequest = 0;
+  let accountsStatus: AdminView['status'] = 'idle';
   let status: AdminView['status'] = 'idle';
   let previousSession = d.account().session, previousKey = authKey();
   let deniedSession: AccountView['session'] | undefined;
@@ -28,7 +30,7 @@ export function createAdminService(d: AdminDeps) {
     if (session === previousSession && key === previousKey) return;
     if (session !== previousSession) deniedSession = undefined;
     previousSession = session; previousKey = key; generation++; request++;
-    stats = null; status = 'idle';
+    stats = null; status = 'idle'; accounts = null; accountsStatus = 'idle'; pageRequest++;
   }
   function allowed(): boolean {
     sync(); const a = d.account();
@@ -39,6 +41,8 @@ export function createAdminService(d: AdminDeps) {
   const view: AdminView = {
     get allowed() { return allowed(); },
     get stats() { return allowed() ? stats : null; },
+    get accounts() { return allowed() ? accounts : null; },
+    get accountsStatus() { return allowed() ? accountsStatus : 'denied'; },
     get status() { return allowed() ? status : 'denied'; },
   };
   async function refresh(): Promise<void> {
@@ -53,7 +57,7 @@ export function createAdminService(d: AdminDeps) {
       }, d.timeoutMs ?? 15_000);
       if (!currentRequest()) return;
       if (res.status === 401 || res.status === 403) {
-        deniedSession = d.account().session; stats = null; status = 'denied'; generation++; d.changed();
+        deniedSession = d.account().session; stats = null; accounts = null; status = 'denied'; accountsStatus = 'denied'; generation++; d.changed();
         await d.refreshAccount(); sync(); return;
       }
       if (!res.ok || !ROUTES.adminStats.res(data)) throw new Error('bad reply');
@@ -61,5 +65,26 @@ export function createAdminService(d: AdminDeps) {
     } catch { if (currentRequest()) { stats = null; status = 'error'; } }
     finally { d.changed(); }
   }
-  return { view, refresh, syncAuth() { sync(); d.changed(); } };
+  async function loadAccounts(cursor?: string): Promise<void> {
+    if (!allowed()) { accounts = null; d.changed(); return; }
+    const auth = generation, current = ++pageRequest;
+    accounts = null; accountsStatus = 'loading'; d.changed();
+    const currentRequest = () => { sync(); return auth === generation && current === pageRequest && allowed(); };
+    try {
+      const { res, data } = await requestDeadline(async signal => {
+        const query = cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
+        const res = await d.fetch(`${d.origin}${ROUTES.adminAccounts.path}${query}`, { method: ROUTES.adminAccounts.method, credentials: 'same-origin', cache: 'no-store', signal });
+        return { res, data: res.ok ? await res.json() as unknown : null };
+      }, d.timeoutMs ?? 15_000);
+      if (!currentRequest()) return;
+      if (res.status === 401 || res.status === 403) {
+        deniedSession = d.account().session; stats = null; accounts = null; status = 'denied'; accountsStatus = 'denied'; generation++; d.changed();
+        await d.refreshAccount(); sync(); return;
+      }
+      if (!res.ok || !ROUTES.adminAccounts.res(data)) throw new Error('bad reply');
+      accounts = data; accountsStatus = 'ready';
+    } catch { if (currentRequest()) { accounts = null; accountsStatus = 'error'; } }
+    finally { d.changed(); }
+  }
+  return { view, refresh, loadAccounts, syncAuth() { sync(); d.changed(); } };
 }

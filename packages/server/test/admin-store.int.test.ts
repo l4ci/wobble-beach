@@ -58,3 +58,15 @@ it('224 migration preserves old installs and SQL, reruns, and never fabricates h
   expect((await client.query('SELECT id,email,activated FROM accounts')).rowCount).toBe(2);
  }finally{await client.query('SET search_path TO public');await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);client.release();await rm(dir,{recursive:true,force:true});}
 });
+
+import { verifyAdminAccounts } from './admin-accounts-contract';
+import { parseAdminAccountCursor } from '../src/admin-accounts';
+it('995 postgres pages known and unknown timestamps consistently and skips deletion fences', async () => {
+  const auth = pgAuthStore(pool);
+  const { rows, first } = await verifyAdminAccounts(auth);
+  await pool.query('DELETE FROM accounts WHERE id=$1', [rows[49].accountId]);
+  expect((await auth.accountsPage(parseAdminAccountCursor(first.nextCursor!))).accounts).toEqual(rows.slice(50, 100));
+  await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])', [rows[0].accountId]);
+  const page = await auth.accountsPage(null);
+  expect(page.accounts.map(a => a.accountId)).not.toContain(rows[0].accountId);
+});

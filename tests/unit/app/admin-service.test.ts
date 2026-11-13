@@ -52,3 +52,48 @@ describe('224 authorized aggregate client', () => {
     expect(service.view.status).toBe('error'); expect(service.view.stats).toBeNull();
   });
 });
+
+const accountPage = { asOf: stats.asOf, accounts: [{ accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: null }], nextCursor: 'next,cursor' };
+it('995 reads account pages separately with same-origin no-store and resets on auth change', async () => {
+  const { service, fetch, account } = setup(); fetch.mockResolvedValue(reply(accountPage));
+  await service.loadAccounts();
+  expect(fetch.mock.calls[0]).toMatchObject(['/api/admin/accounts', { credentials: 'same-origin', cache: 'no-store', method: 'GET' }]);
+  expect(service.view.accounts).toEqual(accountPage);
+  await service.loadAccounts(accountPage.nextCursor);
+  expect(fetch.mock.calls[1][0]).toBe('/api/admin/accounts?cursor=next%2Ccursor');
+  account.value = { ...account.value, session: null }; service.syncAuth();
+  expect(service.view.accounts).toBeNull();
+  await service.loadAccounts(); expect(fetch).toHaveBeenCalledTimes(2);
+});
+it.each(['logout', 'switch', 'revoke'] as const)('995 ignores delayed account page after %s', async action => {
+  const { service, fetch, account } = setup(); let resolve!: (r: Response) => void;
+  fetch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+  const pending = service.loadAccounts();
+  account.value = { ...account.value, session: action === 'logout' ? null : { ...account.value.session!, accountId: action === 'switch' ? 'b' : 'a', isAdmin: action !== 'revoke' } };
+  service.syncAuth(); resolve(reply(accountPage)); await pending;
+  expect(service.view.accounts).toBeNull();
+});
+it('995 newer page wins, failure clears private rows, refresh recovers, and denial clears both surfaces', async () => {
+  const { service, fetch, refreshAccount } = setup(); let resolve!: (r: Response) => void;
+  fetch.mockImplementationOnce(() => new Promise(done => { resolve = done; })).mockResolvedValueOnce(reply({ ...accountPage, nextCursor: null }));
+  const old = service.loadAccounts(); await service.loadAccounts('new'); resolve(reply(accountPage)); await old;
+  expect(service.view.accounts?.nextCursor).toBeNull();
+  fetch.mockRejectedValueOnce(new Error('offline')); await service.loadAccounts();
+  expect(service.view.accounts).toBeNull(); expect(service.view.accountsStatus).toBe('error');
+  fetch.mockResolvedValueOnce(reply(accountPage)); await service.loadAccounts();
+  expect(service.view.accountsStatus).toBe('ready');
+  fetch.mockResolvedValueOnce(reply()); await service.refresh();
+  fetch.mockResolvedValueOnce(reply({}, 403)); await service.loadAccounts('next');
+  expect(service.view.accounts).toBeNull(); expect(service.view.stats).toBeNull();
+  expect(service.view.allowed).toBe(false); expect(refreshAccount).toHaveBeenCalledOnce();
+});
+it('995 rejects malformed pages and times out without restoring late rows', async () => {
+  vi.useFakeTimers(); const { service, fetch } = setup(20);
+  fetch.mockResolvedValueOnce(reply({ ...accountPage, accounts: [{ accountId: '<script>', lastOnlineAt: 'yesterday' }] }));
+  await service.loadAccounts(); expect(service.view.accountsStatus).toBe('error');
+  let resolve!: (r: Response) => void;
+  fetch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+  const pending = service.loadAccounts(); await vi.advanceTimersByTimeAsync(20); await pending;
+  resolve(reply(accountPage)); await vi.advanceTimersByTimeAsync(0);
+  expect(service.view.accountsStatus).toBe('error'); expect(service.view.accounts).toBeNull();
+});
