@@ -210,9 +210,13 @@ test('shop stays catalogued although hidden in navigation', async ({ page }) => 
   await expect(frame.locator('#m-shop')).toBeVisible();
 });
 
-test('credits: shared title and native anchors', async ({ page }) => {
+test('credits: shared title, native anchors and branded background', async ({ page }) => {
   const frame = await openCase(page, 'credits');
   await expect(frame.locator('#m-credits a[href]').first()).toBeVisible();
+  await expect(frame.locator('#m-brand')).toHaveJSProperty('hidden', false);
+  await expect(frame.locator('#m-brand')).toHaveJSProperty('inert', true);
+  await expect(frame.locator('#m-brand .menu-version')).toBeVisible();
+  await expect(frame.locator('#version')).toBeHidden();
   await expect(frame.locator('#m-title')).not.toHaveText('');
 });
 
