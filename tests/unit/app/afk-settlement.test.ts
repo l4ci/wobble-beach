@@ -243,4 +243,3 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     S.mode = 'bot';
   });
 });
-
