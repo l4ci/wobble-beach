@@ -1,0 +1,246 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import type { ScoredAfk } from '../../../src/game/online-terminal';
+import { levelFor, levelRewards } from '../../../src/profile/economy';
+import { createAfkSettlement } from '../../../src/app/afk-settlement';
+import { createAppState } from '../../../src/game/state';
+import { seededRng } from '../../../src/sim/rng';
+import { MemoryRepository } from '../../../src/storage/memory-repository';
+import { normProfile } from '../../../src/storage/profile-codec';
+import { newProfileStats } from '../../../src/profile/model';
+
+const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
+
+function fixture() {
+  const S = createAppState({ rng: seededRng(1) }).session;
+  const repo = new MemoryRepository(() => 'profile');
+  const mine = normProfile({ name: 'AFK', color: 'Blau', country: 'DE' }, () => 'mine')!;
+  S.profile = mine; S.profiles = [mine]; S.stats[mine.id] = newProfileStats();
+  S.mode = 'online'; S.online.side = 0;
+  S.online.rules = { mode: 'online', turbo: false, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: false } };
+  S.match.stats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
+  S.match.playSeconds = 61;
+  const announceUnlocks = vi.fn(), refreshProfileButton = vi.fn(), saveProfile = vi.fn();
+  const hour = vi.fn(() => 12), reportSave = vi.fn();
+  const settlement = createAfkSettlement({
+    session: S, repo, hour, reportSave, saveProfile, announceUnlocks, refreshProfileButton,
+    schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
+  });
+  return { S, repo, mine, settlement, announceUnlocks, refreshProfileButton, saveProfile, hour, reportSave };
+}
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+describe('AFK settlement through injected dependencies', () => {
+  it('credits the device profile and publishes only after the stats write succeeds', async () => {
+    const { S, repo, mine, settlement, announceUnlocks, refreshProfileButton, hour } = fixture();
+    const save = repo.saveStats.bind(repo);
+    vi.spyOn(repo, 'saveStats').mockImplementationOnce(async (id, st) => {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      return save(id, st);
+    });
+    const recorded = settlement.record({ kind: 'scored', id: '77:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } });
+    expect(S.lastAwards).toEqual([null, null]);
+    expect(announceUnlocks).not.toHaveBeenCalled();
+    expect(refreshProfileButton).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await recorded).toBe(true);
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: 100, afkReceipts: ['77:1'] });
+    expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
+    expect(S.lastAwards[1]).toBeNull();
+    expect(announceUnlocks).toHaveBeenCalledTimes(1);
+    expect(refreshProfileButton).toHaveBeenCalledTimes(1);
+    expect(hour).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps claims and pending retries isolated between instances', async () => {
+    const a = fixture(), b = fixture();
+    vi.spyOn(a.repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' });
+    const outcome: ScoredAfk = { kind: 'scored', id: '77:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } };
+    expect(await a.settlement.record(outcome)).toBe(false);
+    expect(b.settlement.isSettled()).toBe(false);
+    expect(await b.settlement.record(outcome)).toBe(true);
+    expect(a.S.lastAwards).toEqual([null, null]);
+    await vi.advanceTimersByTimeAsync(2000);
+    for (const ctx of [a, b]) {
+      expect(await ctx.repo.loadStats(ctx.mine.id)).toMatchObject({ games: 1, xp: 100, afkReceipts: ['77:1'] });
+      expect(ctx.announceUnlocks).toHaveBeenCalledTimes(1);
+      expect(ctx.settlement.claim()).toBe(false);
+    }
+  });
+});
+
+describe('282 scored AFK result records real partial-match credit exactly once', () => {
+  type Afk = ScoredAfk;
+  let ctx: ReturnType<typeof fixture>;
+  const outcome = (over: Partial<Afk> & { evidence?: Afk['evidence'] } = {}): Afk => ({
+    kind: 'scored', id: '77:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] }, ...over,
+  } as Afk);
+  const online = (side: 0 | 1, custom = false) => {
+    const { S } = ctx;
+    const mine = addProfile('Afk' + side);
+    S.mode = 'online'; S.online.side = side;
+    S.online.rules = { mode: 'online', turbo: false, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: custom } };
+    S.match.stats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
+    S.match.playSeconds = 61;
+    S.lastAwards = [null, null];
+    return mine;
+  };
+  beforeEach(() => { ctx = fixture(); });
+  function addProfile(name: string) {
+    const { S } = ctx;
+    const p = normProfile({ name, color: 'Blau', country: 'DE' }, () => 'profile' + S.profiles.length)!;
+    S.profile = p; S.profiles.push(p); S.stats[p.id] = newProfileStats();
+    return p;
+  }
+
+  it('8-3 before any completed set: the winner gets 100 XP and the 20 gold floor, nothing else is invented', async () => {
+    const { S, repo, settlement } = ctx;
+    const mine = online(0);
+    await settlement.record(outcome());
+    const expected = { games: 1, wins: 1, losses: 0, points: 8, pointsAgainst: 3, smashes: 2, touches: 9, xp: 100, gold: 20 + lg(100), afkReceipts: ['77:1'], shutouts: 0, bo3Wins: 0, cleanWins: 0, comebacks: 0, turboWins: 0, streak: 1, bestStreak: 1, rewardStreak: 1 };
+    expect(S.stats[mine.id]).toMatchObject(expected);
+    expect(await repo.loadStats(mine.id)).toMatchObject(expected);
+    expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20, xpBefore: 0, xpAfter: 100 });
+    expect(S.lastAwards[1]).toBeNull();
+  });
+
+  it('an AFK win advances the win streaks like a normal online win; the AFK loss resets them like a normal loss', async () => {
+    const { S, repo, settlement } = ctx;
+    const mine = online(0);
+    Object.assign(S.stats[mine.id], { streak: 2, bestStreak: 5, rewardStreak: 3 });
+    await settlement.record(outcome());
+    expect(await repo.loadStats(mine.id)).toMatchObject({ streak: 3, bestStreak: 5, rewardStreak: 4 });
+    const idle = online(1);
+    Object.assign(S.stats[idle.id], { streak: 4, bestStreak: 6, rewardStreak: 2 });
+    S.matchIdentity++;
+    await settlement.record(outcome({ id: '77:9', winner: 0 }));
+    expect(await repo.loadStats(idle.id)).toMatchObject({ streak: 0, bestStreak: 6, rewardStreak: 0 });
+  });
+
+  it('508 an AFK win pays the streak award on top of the base (20-gold floor inside the base) and shows it in the view', async () => {
+    const { S, repo, settlement } = ctx;
+    const mine = online(0);
+    S.stats[mine.id].rewardStreak = 3;   // this win is the 4th: 1.4x
+    await settlement.record(outcome());
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 140, gold: 28 + lg(140), rewardStreak: 4 });
+    expect(S.lastAwards[0]).toMatchObject({ xp: 140, gold: 28, xpBefore: 0, xpAfter: 140, streakCount: 4, streakTenths: 14, streakExtraXp: 40, streakExtraGold: 8 });
+  });
+
+  it('508 an AFK loss pays no streak award and resets the reward streak; an unscored end changes nothing', async () => {
+    const { S, settlement } = ctx;
+    const mine = online(1);
+    S.stats[mine.id].rewardStreak = 5;
+    await settlement.record(outcome({ winner: 0, evidence: { sets: [1, 0], score: [3, 8], setScores: [[15, 9]] } }));
+    expect(S.stats[mine.id]).toMatchObject({ xp: 76, gold: 9, rewardStreak: 0 });
+    expect(S.lastAwards[1]!.streakCount).toBeUndefined();
+    await settlement.record({ kind: 'unscored', id: '77:2', reason: 'untouched', evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } as unknown as Afk);
+    expect(S.stats[mine.id]).toMatchObject({ xp: 76, gold: 9, rewardStreak: 0 });
+  });
+
+  it('the idle side keeps completed-set gold only and still records the loss', async () => {
+    const { S, settlement } = ctx;
+    const mine = online(1);
+    await settlement.record(outcome({ winner: 0, evidence: { sets: [1, 0], score: [3, 8], setScores: [[15, 9]] } }));
+    expect(S.stats[mine.id]).toMatchObject({ games: 1, wins: 0, losses: 1, points: 17, pointsAgainst: 18, xp: 17 * 2 + 1 * 2 + 40, gold: 9 });
+    expect(S.lastAwards[1]).toMatchObject({ xp: 76, gold: 9 });
+  });
+
+  it('a duplicate or reloaded delivery credits nothing more; the opponent profile is never touched', async () => {
+    const { S, repo, settlement } = ctx;
+    const mine = online(0);
+    const other = addProfile('Other');
+    S.profile = mine; S.online.side = 0;
+    const otherBefore = structuredClone(S.stats[other.id]);
+    const save = vi.spyOn(repo, 'saveStats');
+    await settlement.record(outcome());
+    await settlement.record(outcome());
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][0]).toBe(mine.id);
+    // Reload: a fresh service instance receives the stored document with its receipt.
+    const reloaded = fixture();
+    reloaded.S.profile = mine;
+    reloaded.S.stats[mine.id] = await repo.loadStats(mine.id);
+    const reloadedSave = vi.spyOn(reloaded.repo, 'saveStats');
+    expect(await reloaded.settlement.record(outcome())).toBe(false);
+    expect(reloadedSave).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, xp: 100, gold: 20 + lg(100) });
+    expect(S.stats[other.id]).toEqual(otherBefore);
+  });
+
+  it('a failed write is retried with the same candidate, never applied twice, and announced only once saved', async () => {
+    const { S, repo, settlement, announceUnlocks, refreshProfileButton, reportSave } = ctx;
+    const mine = online(0);
+    const save = vi.spyOn(repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' });
+    await settlement.record(outcome());
+    expect(S.lastAwards).toEqual([null, null]);
+    expect(announceUnlocks).not.toHaveBeenCalled();
+    expect(refreshProfileButton).not.toHaveBeenCalled();
+    expect((await repo.loadStats(mine.id)).afkReceipts).toBeUndefined();
+    S.matchIdentity++;
+    await settlement.record(outcome());   // a redelivery must not apply it again either
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(save).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1][1]).toBe(save.mock.calls[0][1]);
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: 100, gold: 20 + lg(100), afkReceipts: ['77:1'] });
+    expect(S.stats[mine.id]).toMatchObject({ games: 1, xp: 100, gold: 20 + lg(100) });
+    expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(announceUnlocks).toHaveBeenCalledTimes(1);
+    expect(refreshProfileButton).toHaveBeenCalledTimes(1);
+    expect(reportSave).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops after five retries while retaining the credited document and receipt in memory', async () => {
+    const { S, repo, settlement, announceUnlocks } = ctx;
+    const mine = online(0);
+    const save = vi.spyOn(repo, 'saveStats').mockResolvedValue({ ok: false, reason: 'local' });
+    expect(await settlement.record(outcome())).toBe(false);
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(save).toHaveBeenCalledTimes(6);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(save).toHaveBeenCalledTimes(6);
+    expect(S.stats[mine.id]).toMatchObject({ games: 1, xp: 100, afkReceipts: ['77:1'] });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 0, xp: 0 });
+    expect(S.lastAwards).toEqual([null, null]);
+    expect(announceUnlocks).not.toHaveBeenCalled();
+  });
+
+  it('stops retrying when the credited profile document was removed', async () => {
+    const { S, repo, settlement, announceUnlocks } = ctx;
+    const mine = online(0);
+    const save = vi.spyOn(repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' });
+    await settlement.record(outcome());
+    delete S.stats[mine.id];
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(announceUnlocks).not.toHaveBeenCalled();
+  });
+
+  it('Custom rules pay the same XP and gold as Standard', async () => {
+    const { S, repo, settlement } = ctx;
+    const mine = online(0, true);
+    await settlement.record(outcome());
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, points: 8, xp: 100, gold: 20 + lg(100), afkReceipts: ['77:1'] });
+    expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
+  });
+
+  it('an unscored outcome or a non-online session changes and writes nothing', async () => {
+    const { S, repo, settlement } = ctx;
+    const mine = online(0);
+    const before = structuredClone(S.stats[mine.id]);
+    const save = vi.spyOn(repo, 'saveStats');
+    await settlement.record({ kind: 'unscored', id: '77:2', reason: 'untouched', evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } as unknown as Afk);
+    S.mode = 'bot';
+    await settlement.record(outcome({ id: '77:3' }));
+    expect(save).not.toHaveBeenCalled();
+    expect(S.stats[mine.id]).toEqual(before);
+    S.mode = 'bot';
+  });
+});
+
