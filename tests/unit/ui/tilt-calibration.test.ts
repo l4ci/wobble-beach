@@ -10,7 +10,7 @@ function dom() {
   function node() {
     const listeners = new Map<string, () => void>();
     return {
-      hidden: true, disabled: false, textContent: '', style: {}, id: '',
+      hidden: true, disabled: false, textContent: '', style: {}, id: '', classList: { add() {} },
       addEventListener: (name: string, callback: () => void) => listeners.set(name, callback),
       fire: (name: string) => listeners.get(name)?.(),
       querySelectorAll: () => [], querySelector: (selector: string): unknown => get(selector.slice(1)),
