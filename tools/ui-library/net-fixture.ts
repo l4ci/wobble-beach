@@ -31,6 +31,12 @@ export const cur = (): NonNullable<typeof current> => { if (!current) throw new 
 
 export const demoStatsAdmin = (): AdminStats => ({
   asOf: '2026-11-07T10:00:00.000Z',
+  tracking: {
+    coverage: 'recorded',
+    live: { windowSeconds: 60, visitors: 4, matches: { total: 3, solo: 1, '2p': 0, bots: 0, tournament: 1, online: 1 } },
+    periods: ([7, 30] as const).map(days => ({ days, from: days === 7 ? '2026-10-31T10:00:00.000Z' : '2026-10-08T10:00:00.000Z', to: '2026-11-07T10:00:00.000Z', visits: days === 7 ? 120 : 400, directVisits: 20,
+      referrers: [{ host: 'search.example', visits: 50 }, { host: 'news.example', visits: 30 }], matches: { solo: 30, '2p': 2, bots: 1, tournament: 10, online: 6 }, registrations: 3 })),
+  },
   accounts: { total: 1234, new7Days: 21, new30Days: 88, unknownCreatedAt: 0 },
   devices: { guests: 4096, new7Days: 150, new30Days: 612 },
   storage: { databaseBytes: null, documents: 9876, tombstones: 12, documentBytes: 5_000_000, accountDocuments: 321, accountDocumentBytes: 750_000 },
