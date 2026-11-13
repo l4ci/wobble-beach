@@ -35,6 +35,7 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
   });
   await page.goto('/dist-cloud/index.html');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await page.locator('#boot-loading').waitFor({ state: 'detached' });
   return { errors, hits, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; trackingUnavailable = false; }, unavailable() { trackingUnavailable = true; } };
 }
 async function insideViewport(page: Page, selector: string) {
