@@ -224,6 +224,20 @@ export const NEWS: readonly NewsEntry[] = [
       ].join('\n'),
     },
   },
+  {
+    id: 'v0-14-0',
+    date: '2026-11-13',
+    en: {
+      headline: 'Wobble Beach v0.14.0 — 2026-11-13',
+      extract: 'Level-ups now pay gold, levels 5, 10, 15 and 20 unlock gold cosmetics, and each account keeps one online save.',
+      body: '## New\n\n- Every level-up pays gold; levels 5, 10, 15 and 20 unlock a gold headband, cap, wizard hat and crown\n- The profile shows your next reward\n- One online save per account: if your device and your account hold different progress, you choose which one to keep\n- Ten new achievements, including online wins, wardrobe collector and a hidden one\n- The version sits above the logo, and the menu icons show their name on hover and focus\n- News count new posts since your last visit when you are signed in\n- Settings explain how to open the reaction wheel\n- Fuller hit sounds, a rubber wall, a mesh net and shorter whistles\n- The post-round screen shows your win streak\n\n## Fixed\n\n- Collector achievements now count level rewards\n- Security, performance and server optimisations.',
+    },
+    de: {
+      headline: 'Wobble Beach v0.14.0 — 2026-11-13',
+      extract: 'Level-ups bringen jetzt Gold, Level 5, 10, 15 und 20 schalten Gold-Kosmetik frei, und jeder Account hat einen Online-Spielstand.',
+      body: '## Neu\n\n- Jedes Level-up bringt Gold; Level 5, 10, 15 und 20 schalten Stirnband, Kappe, Zauberhut und Krone in Gold frei\n- Das Profil zeigt deine nächste Belohnung\n- Ein Online-Spielstand pro Account: Haben Gerät und Account unterschiedlichen Fortschritt, wählst du, welchen du behältst\n- Zehn neue Erfolge, darunter Online-Siege, Garderoben-Sammler und ein versteckter\n- Die Version steht über dem Logo, und die Menü-Icons zeigen ihren Namen bei Hover und Fokus\n- Neuigkeiten zählen angemeldet die neuen Beiträge seit deinem letzten Besuch\n- Die Einstellungen erklären, wie du das Reaktionsrad öffnest\n- Vollere Trefferklänge, eine Gummiwand, ein Netz aus Maschen und kürzere Pfiffe\n- Der Bildschirm nach der Runde zeigt deine Siegesserie\n\n## Behoben\n\n- Garderoben-Sammler zählt jetzt auch Level-Belohnungen\n- Sicherheit, Performance und Server-Optimierungen.',
+    },
+  },
   /* news:draft-insert */
 ];
 

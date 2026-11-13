@@ -41,13 +41,13 @@ test('account news waits for the session, excludes older posts on a fresh device
   await expect(page.locator('#m-news-icon')).toHaveAttribute('aria-label', 'News');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead ?? [])).toEqual([]);
 
-  // All four posts are inside the guest window, but only November 11 is on/after the previous visit's day.
-  release({ previousVisit: '2026-11-11T23:59:59Z' });
+  // All five posts are inside the guest window, but only November 13 is on/after the previous visit's day.
+  release({ previousVisit: '2026-11-12T23:59:59Z' });
   await expectCount(page, 1);
   if (await page.locator('#m-news-icon').isVisible()) await page.click('#m-news-icon');
   else await page.locator('.news-item').first().click();
   await expectCount(page, 0);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual(['v0-13-0']);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual(['v0-14-0']);
   await page.reload();
   await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
   await expectCount(page, 0);
@@ -56,7 +56,7 @@ test('account news waits for the session, excludes older posts on a fresh device
 test('unopened posts seen in the list stop counting on a later visit @desktop', async ({ page }) => {
   let previousVisit = '2026-11-10T23:00:00Z';
   await boot(page, async () => ({ previousVisit }));
-  await expectCount(page, 2);
+  await expectCount(page, 3);
   await expect(page.locator('.news-item')).toHaveCount(3);
   previousVisit = '2026-11-14T12:00:00Z';
   await page.reload();
@@ -68,8 +68,8 @@ test('unopened posts seen in the list stop counting on a later visit @desktop', 
 for (const [name, visit] of [['first sign-in', {}], ['guest', null]] as const) {
   test(`${name} keeps the guest news window @desktop @mobile`, async ({ page }) => {
     await boot(page, async () => visit);
-    await expectCount(page, 4);
-    await page.clock.setFixedTime(new Date('2026-11-18T12:00:00Z'));
+    await expectCount(page, 5);
+    await page.clock.setFixedTime(new Date('2026-11-20T12:00:00Z'));
     await page.reload();
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     await expectCount(page, 0);

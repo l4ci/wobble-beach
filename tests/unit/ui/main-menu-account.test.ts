@@ -48,7 +48,7 @@ it('942 hides both news badges until identity resolves, then uses the account vi
   account.view.session = { accountId: 'a', previousVisit: '2026-11-11T23:59:59Z' };
   account.ready = true;
   m.handle.render();
-  expect(badges.map(b => b.textContent)).toEqual(['1', '1']);
+  expect(badges.map(b => b.textContent)).toEqual(['2', '2']);
   expect(badges.map(b => b.hidden)).toEqual([false, false]);
 });
 
