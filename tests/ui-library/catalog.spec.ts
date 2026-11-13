@@ -111,6 +111,8 @@ for (const [selector, fallback] of [['.volume-row', '10'], ['#settings-tilt', '5
     const number = row.getByRole('spinbutton');
     await slider.focus(); await slider.press('Home'); await slider.press('ArrowRight');
     const previous = await slider.inputValue();
+    // Each range key emits input and change; their save events reach the parent asynchronously.
+    await expect(page.locator('#events li')).toHaveText(Array<string>(4).fill('settings.save'));
     await number.focus(); await number.selectText();
     const saves = await page.locator('#events li').count();
     await number.press('Backspace');
