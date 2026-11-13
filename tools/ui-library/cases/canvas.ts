@@ -245,7 +245,7 @@ export const canvasMonocle: LibraryCase = {
 };
 
 const GOLD_SURFACES = ['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])];
-const GOLD_STATES = [...GOLD_SURFACES, ...GOLD_SURFACES.map(state => `${state}-small`)];
+const GOLD_STATES = GOLD_SURFACES.flatMap(state => [state, `${state}-small`]);
 export const canvasGold: LibraryCase = {
   id: 'canvas-gold', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · gold and yellow', group: 'Canvas',
   description: 'Gold and yellow bodies and level items, drawn by the production match and wardrobe thumbnail renderers; plain colours in Purist mode. Each Gold / Yellow pair appears at phone and desktop scale.',
