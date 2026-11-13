@@ -90,7 +90,7 @@ deploy/deploy.sh edge-diff   # Edge-Snippet gegen das Repository vergleichen
 
 Ablauf von `deploy`:
 
-1. Bricht ab, wenn `db` nicht läuft, ein anderes Deployment läuft (Sperre `/tmp/wobble-beach-deploy.lock`) oder das Repository nicht auf `main` steht.
+1. Bricht ab, wenn `db` nicht läuft, ein anderes Deployment läuft (Sperre `/tmp/wobble-beach-deploy.lock`) oder das Repository nicht auf `main` steht. Prüft vor Git- und Image-Änderungen, ob die Image-IDs aller laufenden `api`- und `web`-Container noch lokal auflösbar sind. Fehlt ein Image, bricht der Standardaufruf mit dem Dienstnamen ab, bevor er Tags setzt, baut, `deploy/.env` ändert oder Container neu erstellt. Mit `--no-rollback` meldet er stattdessen einmal je betroffenem Dienst `kein Rollback-Image` und fährt mit Build, Build-ID-Schreiben und Neuerstellen fort. Noch verfügbare Images erhalten weiterhin Rollback-Tags; Dienste ohne laufenden Container werden wie bisher ohne Rollback-Image angelegt.
 2. Setzt `git tag deploy-<UTC-Zeitstempel>` auf den laufenden Stand, dann `git fetch` und `git merge --ff-only origin/main`. Kein Checkout, kein losgelöster HEAD.
 3. Gibt den Images der laufenden `api`- und `web`-Container das zusätzliche Tag `rollback-<Zeitstempel>`. Die letzten 5 Tags je Image bleiben (`KEEP_ROLLBACK`).
 4. Baut `api` und `web`. Scheitert der Build, läuft noch alles unverändert.
@@ -105,6 +105,8 @@ Grenzen:
 - Der Rollback tauscht nur Images. Er macht Datenbank-Migrationen und gespeicherte Spielstände nicht rückgängig. Nach einem Datenformatwechsel (siehe oben, Ball-Ausrüstung, `/v3`) nicht auf ein altes API-Image zurück; stattdessen `--no-rollback` nutzen und vorwärts reparieren. Das Löschjournal wird nie angefasst; siehe [Kontobetrieb](account-operations.md).
 - Die Gesundheitsprüfung nutzt die Route, die es heute gibt. Sobald die Health-Route aus #773 auf `main` liegt, die Funktion `service_healthy` in `deploy/deploy.sh` darauf umstellen.
 - Der Rollback hängt von den lokalen Docker-Images ab. `docker image prune -a` löscht auch getaggte Images, die kein Container nutzt; danach gibt es kein Rollback-Image mehr.
+
+Beim Deployment von v0.14.0 auf Eve am 2026-11-13 lieferten die laufenden Container Image-IDs, die Docker nach vorherigen Rebuilds nicht mehr als Images auflösen konnte. Das damalige Skript brach beim Rollback-Tagging ab, auch mit `--no-rollback`. Der manuelle Fallback schrieb die Build-ID des neu gebauten Web-Images als `SIGNAL_BUILD_IDS` in `deploy/.env` und erstellte danach zuerst `api`, dann `web` neu (`docker compose -f deploy/docker-compose.yml up -d --no-deps --no-build --force-recreate api`, anschließend derselbe Befehl für `web`). Vor dem jeweils nächsten Schritt die Gesundheit des Dienstes prüfen. Mit dem korrigierten Skript deckt `deploy/deploy.sh --no-pull --no-rollback` diesen Fall ab. Ein Image-Rollback nach destruktiven Migrationen bleibt ausgeschlossen; es gelten die Grenzen oben.
 
 ### Quick-Match-Schutz bei Deployment und Rollback
 
