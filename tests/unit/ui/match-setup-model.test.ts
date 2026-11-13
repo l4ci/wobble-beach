@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameMode } from '../../../src/config/rules';
 import type { Profile } from '../../../src/config/types';
 import type { CurrentMatch } from '../../../src/tournament/model';
-import { setupLayout, setupSides, type SideSources } from '../../../src/ui/screens/match-setup-model';
+import { setupConflict, setupLayout, setupSides, setupView, type SideSources, type SetupViewFacts } from '../../../src/ui/screens/match-setup-model';
 
 const MODES: GameMode[] = ['bot', '2p', 'bots', 'tournament', 'online'];
 const profile = { id: 'p1', name: 'Ada', country: 'DE' } as Profile;
@@ -69,5 +69,62 @@ describe('setupSides', () => {
     expect(a).toMatchObject({ kind: 'human', name: 'Ann', country: 'DE', level: expect.any(Number) });
     expect(b).toEqual({ kind: 'human', name: 'Ben', country: null, level: null });
     expect(asked).toEqual([]);
+  });
+});
+
+describe('setupView', () => {
+  const human = { kind: 'human', name: 'Ada', country: 'DE', level: 4 } as const;
+  const bot = { kind: 'bot', name: 'Bob', difficulty: 2 } as const;
+  const facts = (): SetupViewFacts => ({
+    mode: 'bot', twoHumans: false, bracketMatch: false, customOn: false,
+    profile, paused: false, purist: false, sides: [human, bot],
+    colors: ['#123', '#456'], bracketColors: null,
+  });
+  const view = (over: Partial<SetupViewFacts> = {}) => setupView({ ...facts(), ...over });
+
+  it('derives the bot header and regular kickoff without changing its inputs', () => {
+    const input = facts(), before = structuredClone(input);
+    const result = view(input);
+    expect(result).toMatchObject({
+      botVs: true, colors: ['#123', '#456'], soloProfile: profile,
+      policy: { showLevel: true, showIdentity: true },
+      headerKey: 'menu.setup.header', playKey: 'menu.setup.kickoff',
+      layout: { profileChip: true, coopSlots: false },
+    });
+    expect(input).toEqual(before);
+  });
+
+  it('hides local identity only when a human has no profile', () => {
+    expect(view({ mode: '2p', twoHumans: true, sides: [human, { ...human, level: null }] }).policy.showIdentity).toBe(false);
+    expect(view({ mode: '2p', twoHumans: true, sides: [human, { ...human, level: 0 }] }).policy.showIdentity).toBe(true);
+  });
+
+  it('uses bracket colors and keeps tournament identity for a guest', () => {
+    expect(view({ mode: 'tournament', bracketMatch: true, bracketColors: ['#abc', '#def'], sides: [human, { ...human, level: null }] }))
+      .toMatchObject({ botVs: false, colors: ['#abc', '#def'], soloProfile: null, policy: { showIdentity: true } });
+  });
+
+  it('keeps purist and pause policies independent of participant and layout selection', () => {
+    expect(view({ purist: true, paused: true })).toMatchObject({
+      policy: { showLevel: false, showIdentity: true },
+      headerKey: 'menu.setup.headerPause', playKey: 'menu.setup.resume',
+      layout: { profileChip: true },
+    });
+    expect(view({ mode: 'bots', profile: null })).toMatchObject({ botVs: true, soloProfile: null });
+  });
+});
+
+describe('setupConflict', () => {
+  const env = { hasFine: true, hasCoarse: false, hasTilt: false, gamepads: 0 };
+  const conflict = (mode: GameMode, two: boolean, paused: boolean) =>
+    setupConflict({ mode, twoHumans: two, paused, devices: ['wasd', 'wasd'], environment: env });
+  it('blocks conflicting local inputs even while paused', () => {
+    expect(conflict('2p', true, false)).toBe('shared');
+    expect(conflict('2p', true, true)).toBe('shared');
+  });
+  it('checks a tournament before kickoff, while allowing resume and solo play', () => {
+    expect(conflict('tournament', true, false)).toBe('shared');
+    expect(conflict('tournament', true, true)).toBeNull();
+    expect(conflict('bot', false, false)).toBeNull();
   });
 });
