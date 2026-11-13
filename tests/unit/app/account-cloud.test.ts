@@ -123,10 +123,11 @@ describe('223 account collection controller', () => {
     expect(names(s.devices.get('device')!.collection)).toEqual(['Device cloud']);
     await c.cloud.resolve('other'); expect(c.cloud.view.status).toBe('ready');
   });
-  it('936 a failed local replace after a select keeps the conflict and both local saves', async () => {
+  it('936 a failed selection staging prevents select and keeps both saves', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
     const original = c.kv.set; c.kv.set = () => { throw new Error('quota'); };
     await c.cloud.resolve('other');
+    expect(s.log.some(x => x.path.endsWith('/select'))).toBe(false);
     expect(c.cloud.view.status).toBe('conflict'); expect(c.cloud.view.scope).toBeNull();
     expect((await c.guest.loadProfiles()).profiles.map(p => p.name)).toEqual(['Local']);
     c.kv.set = original; await settleTimers(c);
@@ -316,14 +317,45 @@ describe('223 account response boundaries', () => {
     expect(s.log.length).toBe(count); expect(c.start).not.toHaveBeenCalled();
     await c.cloud.connect(identity); expect(c.cloud.view.status).toBe('ready');
   });
-  it('a quota failure after server selection keeps the old local namespace and all original data', async () => {
+  it('a quota failure before server selection keeps the old local namespace and all original data', async () => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
     const before = [...c.data]; const set = c.kv.set;
     c.kv.set = () => { throw new Error('quota'); };
     await c.cloud.resolve('local');
+    expect(s.log.some(x => x.path.endsWith('/select'))).toBe(false);
     expect(c.cloud.view.status).toBe('conflict'); expect(c.cloud.view.scope).toBeNull();
     expect([...c.data]).toEqual(before); expect(names(s.account!.collection)).toEqual(['Account']);
     c.kv.set = set;
+  });
+  it.each(['local', 'other'] as const)('974 retries the same choice after server select succeeds but local activation fails keeping %s', async keep => {
+    const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
+    const set = c.kv.set, fetch = s.fetch.getMockImplementation()!;
+    // Fail only after the server committed, at activation's final atomic account-store write.
+    s.fetch.mockImplementation(async (...args) => {
+      const response = await fetch(...args);
+      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = (key, value) => {
+        if (key === ACCOUNT_STORE_KEY) throw new Error('activation quota');
+        set(key, value);
+      };
+      return response;
+    });
+    await c.cloud.resolve(keep);
+    const kept = keep === 'local' ? 'Local' : 'Account';
+    expect(names(s.account!.collection)).toEqual([kept]); expect(s.account?.revision).toBe(2);
+    expect(s.devices.get('device')).toMatchObject({ collection: [], linked: true });
+    expect(c.cloud.view.scope).toBeNull(); expect(c.cloud.view.status).toBe('conflict');
+    expect(c.onCollectionChanged).not.toHaveBeenCalled();
+
+    c.kv.set = set; s.fetch.mockImplementation(fetch);
+    await settleTimers(c);
+    expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Local']);
+    expect(names(c.cloud.view.conflict!.other.collection)).toEqual(['Account']);
+    await c.cloud.resolve(keep);
+    expect(c.cloud.view.status).toBe('ready'); expect(c.cloud.view.conflict).toBeNull();
+    expect((await c.cloud.repo.loadProfiles()).profiles.map(p => p.name)).toEqual([kept]);
+    expect(names(s.account!.collection)).toEqual([kept]);
+    expect(c.cloud.repo.root()).not.toHaveProperty('selection');
+    expect(c.onCollectionChanged).toHaveBeenCalledWith('explicit');
   });
   it.each([['local', false], ['other', false], ['local', true], ['other', true]] as const)('936 recovers both saves after a post-select write failure keeping %s (only final write: %s), including reload', async (keep, finalOnly) => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
