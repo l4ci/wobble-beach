@@ -273,3 +273,33 @@ test('news: overlay shows the entry, the oldest post has no older step and the l
   await expect(frame.locator('#m-news-next')).toBeVisible();   // the newer real post exists
   await expect(frame.locator('#m-news-back')).toBeVisible();
 });
+
+for (const viewport of ['390x844', '768x1024', '1280x800']) {
+  test(`wardrobe variant target corners activate at ${viewport}`, async ({ page }) => {
+    // Fit the portrait iframe in the host viewport for native corner clicks.
+    await page.setViewportSize({ width: 1600, height: 1600 });
+    const frame = await openCase(page, 'wardrobe-variant-bar', `&viewport=${viewport}&verify=off`);
+    await frame.locator('[data-cat="head-top"]').click();
+    await frame.locator('.inv-main[data-part="cap"]').click();
+    const target = frame.locator('#inv-vbar .inv-sw:not(.on):not(.dim)').first();
+    const id = await target.getAttribute('data-id');
+    const hit = await target.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint(r.x + 1, r.y + 1)?.closest('.inv-sw')?.getAttribute('data-id') ?? null;
+    });
+    expect(hit).toBe(id);
+    await target.click({ position: { x: 1, y: 1 } });
+    await expect(page.locator('#events')).toContainText(`profile.equip: "${id}"`);
+  });
+
+  test(`wardrobe sizing: item and Colour grids at ${viewport}`, async ({ page }) => {
+    for (const id of ['wardrobe-owned', 'wardrobe-colors']) {
+      const frame = await openCase(page, id, `&viewport=${viewport}&verify=off`);
+      await expect(frame.locator('#inv-grid')).toBeVisible();
+      expect(await frame.locator('html').evaluate(() => `${innerWidth}x${innerHeight}`)).toBe(viewport);
+      const side = await frame.locator(id === 'wardrobe-owned' ? '#inv-grid canvas' : '#inv-grid .inv-swatch').first().evaluate(node => node.getBoundingClientRect().width);
+      if (viewport === '390x844') expect(side).toBe(id === 'wardrobe-owned' ? 64 : 38);
+      else expect(side).toBeGreaterThan(id === 'wardrobe-owned' ? 64 : 44);
+    }
+  });
+}
