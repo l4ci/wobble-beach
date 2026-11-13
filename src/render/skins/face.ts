@@ -6,6 +6,10 @@ export type { FaceKind };
 
 // Geometrie aus docs/design/2026-11-01-wobble-style-round2.html, Ursprung = Augenlinien-Anker (Mitte zwischen den Augen).
 const EYE_X = 8, GAZE = 1.5;
+/** Centre of the front eye before facing/rotation, including single and lowered eyes. */
+export function frontEyeCenter(eyes?: EyeStyle): { x: number; y: number } {
+  return { x: eyes?.single ? 0 : EYE_X, y: eyes?.id === 'sleepyeyes' ? 2 : 0 };
+}
 const ALMOND = '#241a14', MOUTH = '#5a2a0a', TEETH = '#fff8ee', TONGUE = '#ff8aa0';
 
 type Ctx = CanvasRenderingContext2D;
