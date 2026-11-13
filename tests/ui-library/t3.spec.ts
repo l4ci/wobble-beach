@@ -272,6 +272,8 @@ test('news: overlay shows the entry, the oldest post has no older step and the l
 
 for (const viewport of ['390x844', '768x1024', '1280x800']) {
   test(`wardrobe variant target corners activate at ${viewport}`, async ({ page }) => {
+    // Fit the portrait iframe in the host viewport for native corner clicks.
+    await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await openCase(page, 'wardrobe-variant-bar', `&viewport=${viewport}&verify=off`);
     await frame.locator('[data-cat="head-top"]').click();
     await frame.locator('.inv-main[data-part="cap"]').click();
@@ -283,7 +285,7 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
     });
     expect(hit).toBe(id);
     await target.click({ position: { x: 1, y: 1 } });
-    await expect(page.locator('#events')).toContainText('profile.equip');
+    await expect(page.locator('#events')).toContainText(`profile.equip: "${id}"`);
   });
 
   test(`wardrobe sizing: item and Colour grids at ${viewport}`, async ({ page }) => {
