@@ -149,12 +149,12 @@ export const foundations: LibraryCase[] = [
     sources: [{ file: 'src/ui/components/range-number.ts', symbol: 'mountRangeNumber' }, style('controls.css', '.range-number')],
     states: ['volume', 'tilt'],
     capabilities: 'Native input and keyboard; edits emit fixture events without saving settings.',
-    expectations: [{ state: 'volume', selector: '#example-volume-number' }, { state: 'tilt', selector: '#example-tilt-number' }],
+    expectations: [{ state: 'volume', selector: '#example-volume-row' }, { state: 'tilt', selector: '#example-tilt-row' }],
     async mount({ card, emit }) {
       const { mountRangeNumber } = await import('../../../src/ui/components/range-number');
       const root = specimen(card, 'Range and number');
       for (const [id, label, min, fallback] of [['volume', 'Effekt-Lautstärke', 0, 10], ['tilt', 'Neigungsempfindlichkeit', 1, 5]] as const) {
-        const row = document.createElement('div'); root.append(row);
+        const row = document.createElement('div'); row.id = `example-${id}-row`; root.append(row);
         const control = mountRangeNumber(row, { sliderId: `example-${id}`, labelId: `example-${id}-label`, min, max: 10, fallback,
           onInput: value => emit({ name: `range.${id}`, value }),
         });

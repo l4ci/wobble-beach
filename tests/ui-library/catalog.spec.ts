@@ -101,6 +101,17 @@ test('Settings effects volume has a named number input synchronized with its sli
   await expect(page.locator('#events')).toContainText('settings.save');
 });
 
+test('range and number atom shows each complete pair in its own state frame', async ({ page }) => {
+  await page.goto(`${route}?case=foundation-range-number`);
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  for (const state of ['volume', 'tilt']) {
+    const frame = page.locator(`figure[data-state="${state}"]`).frameLocator('iframe');
+    await expect(frame.getByRole('slider')).toBeVisible();
+    await expect(frame.getByRole('spinbutton')).toBeVisible();
+    await expect(frame.locator('label')).toBeVisible();
+  }
+});
+
 for (const viewport of ['1280x800', '844x390', '390x844', '320x568']) {
   test(`Settings slider pairs stay together at ${viewport}`, async ({ page }) => {
     const frame = await openCase(page, 'settings-tilt-permission', `&viewport=${viewport}&verify=off`);
