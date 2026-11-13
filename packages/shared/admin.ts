@@ -37,3 +37,10 @@ export interface AdminStats {
     }>;
   };
 }
+
+/** Admin-only account activity. Separate from the aggregate-only AdminStats contract. */
+export interface AdminAccounts {
+  asOf: string;
+  accounts: Array<{ accountId: string; lastOnlineAt: string | null }>;
+  nextCursor: string | null;
+}

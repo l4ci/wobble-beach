@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { adminAccountPage, ADMIN_ACCOUNT_PAGE_SIZE } from './admin-accounts';
 import { DAY_MS } from './admin-store';
 import { LAST_ONLINE_WRITE_MS, VISIT_GAP_MS, type AuthStore, type CodeAttempt } from './auth-store';
 import { DEFAULT_POOL_CONFIG } from './config';
@@ -11,6 +12,15 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
  /** Takes the deletion-journal lock, waiting at most `lockTimeoutMs` (this transaction only). */
  const journalLock=async(c:pg.PoolClient)=>{await c.query("SELECT set_config('lock_timeout',$1,true)",[String(lockTimeoutMs)]);await c.query('SELECT pg_advisory_xact_lock($1)',[DELETION_JOURNAL_LOCK]);};
  return {
+  async accountsPage(cursor){
+   const result=await pool.query<{id:string;last_online_at:Date|null}>(`SELECT id,last_online_at FROM accounts a
+    WHERE activated AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=a.id)
+    AND ($1::uuid IS NULL OR
+      ($2::timestamptz IS NULL AND last_online_at IS NULL AND id>$1::uuid) OR
+      ($2::timestamptz IS NOT NULL AND (last_online_at IS NULL OR last_online_at<$2 OR (last_online_at=$2 AND id>$1::uuid))))
+    ORDER BY last_online_at DESC NULLS LAST,id ASC LIMIT $3`,[cursor?.accountId??null,cursor?.lastOnlineAt??null,ADMIN_ACCOUNT_PAGE_SIZE+1]);
+   return adminAccountPage(result.rows.map(row=>({accountId:row.id,lastOnlineAt:row.last_online_at?.toISOString()??null})));
+  },
   async stats(now){
    const r=await pool.query<{total:string;week:string;month:string;unknown:string}>(`SELECT count(*) AS total,
     count(*) FILTER(WHERE created_at >= $1 AND created_at <= $3) AS week,

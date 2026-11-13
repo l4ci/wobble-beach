@@ -1,6 +1,6 @@
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
 import type { AccountView } from '../../../src/ui/contracts/account';
-import { cur, collection, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
+import { cur, collection, demoAdminAccounts, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
 import { click } from '../acts';
 import { t, type TextKey } from '../../../src/i18n';
 
@@ -159,6 +159,17 @@ const adminCase = (id: string, title: string, description: string, states: strin
   capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, {}),
 });
 const adminCases: LibraryCase[] = [
+  adminCase('admin-accounts', 'Admin · last-online per account', 'UUID labels, recorded timestamps, unknown values and cursor paging; no email.', ['ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied'], [
+    { state: 'ready', selector: '#admin-account-list', text: '00000000-0000-4000-8000-000000000001', act: setAdmin({ allowed: true, accountsStatus: 'ready', accounts: demoAdminAccounts() }) },
+    { state: 'ready', selector: '#admin-account-list', text: key('admin.accountList.unknown') },
+    { state: 'ready', selector: '#admin-accounts-next:not([hidden]):enabled' },
+    { state: 'empty', selector: '#admin-accounts-status', text: key('admin.accountList.empty'), act: setAdmin({ accounts: { ...demoAdminAccounts(), accounts: [], nextCursor: null } }) },
+    { state: 'last-page', selector: '#admin-accounts-next[hidden]', act: setAdmin({ accounts: { ...demoAdminAccounts(), nextCursor: null } }) },
+    ...(['idle', 'loading', 'error'] as const).map(state => ({ state, selector: '#admin-accounts-status', text: key(`admin.accountList.${state}`), act: setAdmin({ accounts: null, accountsStatus: state }) })),
+    { state: 'loading', selector: '#admin-account-list[aria-busy="true"]' },
+    { state: 'denied', selector: '#admin-account-list:empty', act: setAdmin({ allowed: false, accounts: demoAdminAccounts() }) },
+    { state: 'denied', selector: '#admin-accounts-next[hidden]' },
+  ]),
   adminCase('admin-status', 'Admin · every AdminView status', 'idle, loading (busy figures), ready, error and denied (role loss).', ['idle', 'loading', 'ready', 'error', 'denied'], [
     { state: 'idle', selector: '#admin-status', text: key('admin.idle'), act: setAdmin({ allowed: true, status: 'idle', stats: null }) },
     { state: 'loading', selector: '#admin-figures[aria-busy="true"]', act: setAdmin({ allowed: true, status: 'loading' }) },

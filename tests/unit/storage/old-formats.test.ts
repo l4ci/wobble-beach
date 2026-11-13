@@ -16,8 +16,9 @@ const v2 = JSON.parse(JSON.stringify(decodeProfiles(JSON.stringify([v1]), 'p', n
 
 function store(initial: Record<string, string>) {
   const values = new Map(Object.entries(initial));
-  const kv = { get: (k: string) => values.get(k) ?? null, set: (k: string, v: string) => { values.set(k, v); }, remove: (k: string) => { values.delete(k); } };
-  return { values, kv, dump: () => Object.fromEntries([...values].sort(([a], [b]) => a.localeCompare(b))) };
+  const writes: string[] = [];
+  const kv = { get: (k: string) => values.get(k) ?? null, set: (k: string, v: string) => { writes.push(k); values.set(k, v); }, remove: (k: string) => { values.delete(k); } };
+  return { values, writes, kv, dump: () => Object.fromEntries([...values].sort(([a], [b]) => a.localeCompare(b))) };
 }
 const noTransport = { pull: async () => ({ docs: [], cursor: 0 }), push: async () => ({ accepted: [], rejected: [], invalid: [] }) };
 
@@ -61,10 +62,19 @@ describe('old save formats', () => {
     expect(s.dump()).toEqual({ 'bv.profiles': raw });
   });
   it.each([['unversioned', unversioned], ['version 1', v1], ['version 2', v2], ['future', { ...v2, ballEquipmentVersion: 3 }]])(
-    'SyncingRepository loads a %s stored profile and rewrites it only when it is an upgrade source', async (_n, p) => {
+    'SyncingRepository loads a %s stored profile and rewrites it only when it is an upgrade source', async (version, p) => {
       const s = store({ 'bv.identities': JSON.stringify([p]), 'bv.sync': JSON.stringify({ seeded: true, cursor: 4, keys: [], stamps: {} }) });
       const repo = new SyncingRepository(new KvRepository(s.kv, newId), s.kv, noTransport, { clock: () => 20, schedule: () => {} });
-      expect(JSON.stringify(await repo.loadProfiles())).toMatchSnapshot();
+      const loaded = await repo.loadProfiles();
+      expect(JSON.stringify(loaded)).toMatchSnapshot();
       expect(s.dump()).toMatchSnapshot();
+      const after = s.dump();
+      const writes = s.writes.length;
+      expect(s.writes.filter(key => key === 'bv.identities')).toHaveLength(version === 'unversioned' || version === 'version 1' ? 1 : 0);
+      expect(await repo.loadProfiles()).toEqual(loaded);
+      const rebooted = new SyncingRepository(new KvRepository(s.kv, newId), s.kv, noTransport, { clock: () => 30, schedule: () => {} });
+      expect(await rebooted.loadProfiles()).toEqual(loaded);
+      expect(s.dump()).toEqual(after);
+      expect(s.writes).toHaveLength(writes);
     });
 });

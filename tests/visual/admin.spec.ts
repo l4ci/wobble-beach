@@ -30,6 +30,7 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
     if (path === '/api/account') {
       await route.fulfill({ status: admin === null ? 401 : 200, json: admin === null ? {} : { accountId: 'server-account', isAdmin: admin, email: 'p@example.com', csrfToken: 'csrf' } }); return;
     }
+    if (path === '/api/admin/accounts') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { asOf: stats.asOf, accounts: [{ accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: stats.asOf }, { accountId: '00000000-0000-4000-8000-000000000002', lastOnlineAt: null }], nextCursor: new URL(route.request().url()).searchParams.has('cursor') ? null : 'next-page' } : {} }); return; }
     if (path === '/api/admin/stats') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { ...stats, ...(trackingUnavailable ? { tracking: { coverage: 'unavailable' } } : {}) } : {} }); return; }
     await route.fulfill({ status: 200, json: {} });
   });
@@ -121,5 +122,27 @@ test('949 tracking unavailable remains distinct from zero and refresh recovers @
   expect(state.hits.filter(path => path === '/api/admin/stats')).toHaveLength(2);
   state.recover(); await page.locator('#admin-refresh').click();
   await expect(page.locator('[data-live-visitors]')).toHaveText('4');
+  expect(state.errors).toEqual([]);
+});
+
+
+test('995 account UUIDs, unknown timestamp, paging, refresh and role loss @desktop @mobile', async ({ page }, info) => {
+  if (info.project.name === 'mobile') await page.setViewportSize({ width: 390, height: 500 });
+  const state = await setup(page, 'en');
+  await page.click('#m-admin1');
+  await expect(page.locator('[data-account-row]')).toHaveCount(2);
+  await expect(page.locator('#admin-account-list')).toContainText('00000000-0000-4000-8000-000000000001');
+  await expect(page.locator('#admin-account-list')).toContainText('Unknown');
+  await expect(page.locator('#admin-account-list')).not.toContainText('@');
+  await page.locator('#admin-accounts-next').click();
+  await expect(page.locator('#admin-accounts-next')).toBeHidden();
+  await expect(page.locator('[data-account-row]')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.locator('#admin-refresh').click();
+  await expect(page.locator('#admin-accounts-next')).toBeVisible();
+  state.revoke(); await page.locator('#admin-refresh').click();
+  await expect(page.locator('#admin-account-list')).toBeEmpty();
+  await expect(page.locator('#admin-accounts-asof')).toBeEmpty();
+  await expect(page.locator('#admin-accounts-next')).toBeHidden();
   expect(state.errors).toEqual([]);
 });
