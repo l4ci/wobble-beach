@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { showTournament, toMainMenu, newGame, onMatchRestarted, startOrRestart, pauseGame, resumeGame, startMatch } from '../../../src/game/session';
@@ -7,7 +8,7 @@ import { applyCamera, setFit, view } from '../../../src/render/view';
 
 function setup() {
   const rng = seededRng(1);
-  const app = createAppState({ rng });
+  const app = createAppState({ createFxState, rng });
   const calls: string[] = [];
   const deps = {
     rng, profileOf: () => null,

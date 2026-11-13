@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type RocketFields = { v: number; vy: number; trail: { x: number; y: number; t: number }[] };
+export type { RocketFields } from '../../config/gimmick-state';
 
 export const rocket = {
   weight: 1, moving: true, layer: 'sky',

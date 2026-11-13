@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { newGame, startMatch, startOrRestart } from '../../../src/game/session';
@@ -6,7 +7,7 @@ import { nextMatch, startRun } from '../../../src/tournament/run';
 import { newPlayerStats } from '../../../src/tournament/model';
 
 const setup = () => {
-  const rng = seededRng(31), app = createAppState({ rng });
+  const rng = seededRng(31), app = createAppState({ createFxState, rng });
   app.session.mode = '2p'; app.session.devs = ['mouse', 'mouse'];
   const deps = {
     rng, profileOf: () => null, closeMenu: vi.fn(), flashControlHint: vi.fn(), showTournamentUi: vi.fn(),

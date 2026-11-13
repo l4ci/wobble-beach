@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '../../../src/config/types';
 import { createAppState } from '../../../src/game/state';
@@ -57,7 +58,7 @@ afterEach(() => { configureChips({ afterPick: () => {} }); vi.unstubAllGlobals()
 describe('Match-Setup: Kopfzeile mit Teilnehmerlabels', () => {
   const header = (purist: boolean): string => {
     const dom = setupDom();
-    const app = createAppState({ rng: seededRng(7) }), s = app.session;
+    const app = createAppState({ createFxState, rng: seededRng(7) }), s = app.session;
     const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] };
     s.profile = profile; s.profiles = [profile]; s.mode = 'bot'; s.level = 2; s.purist = purist;
     s.stats = { p1: { ...newProfileStats(), xp: 1600 } };

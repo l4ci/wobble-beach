@@ -1,3 +1,4 @@
+import { createFxState } from '../fx/state';
 import { createAppState } from '../game/state';
 import * as G from '../game/session';
 import { mathRng } from '../sim/rng';
@@ -57,7 +58,7 @@ export const ctx = (): CanvasRenderingContext2D => ctx2d ??= canvas().getContext
 // ---------- Zustand (lebt in src/game/state.ts; hier nur Aliase auf dieselben Objekte) ----------
 // Browser-Sprache vor dem ersten Zufallsnamen: createAppState würfelt die Namen schon beim Laden des Moduls (sie werden mitgespeichert)
 await applyLanguage(null);   // Top-level await: the table of the browser language arrives before the names are rolled.
-export const app = createAppState({ rng: mathRng });
+export const app = createAppState({ rng: mathRng, createFxState });
 export const S = app.session;
 export const { devs, playerNames, fx, streaks, tour, match, fxState, hud } = S;
 export const blobs = match.blobs, ball = match.ball;

@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRooms, type Member } from '../../../packages/server/src/rooms';
 import { createOnlineService, type OnlineService } from '../../../src/app/online-service';
@@ -172,7 +173,7 @@ async function match() {
   const net = new Net();
   vi.stubGlobal('RTCPeerConnection', netPeerConnection(net));
   const make = (side: Side, seed: number) => {
-    const app: AppState = createAppState({ rng: seededRng(seed) });
+    const app: AppState = createAppState({ createFxState, rng: seededRng(seed) });
     const svc: OnlineService = createOnlineService({
       app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), ballStyleCount: 14, openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
       net: { connectSignaling: () => net.connectSignaling(side), connectPeer, certificate: () => Promise.resolve({ print: side === 'host' ? '01' : '02' } as unknown as RTCCertificate) },

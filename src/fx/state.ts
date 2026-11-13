@@ -1,28 +1,5 @@
-import type { Gimmick } from './gimmicks';
-import type { ScenerySource } from './scenery-plan';
-
-export interface Particle {
-  x: number; y: number; vx: number; vy: number; life: number; color: string;
-  size?: number; sand?: boolean; drop?: boolean; floor?: number;
-}
-export interface ConfettiPiece {
-  x: number; y: number; vx: number; vy: number; rot: number; vr: number; w: number; h: number; color: string; life: number;
-}
-export interface Puff { x: number; t: number }
-export interface Ripple { x: number; y: number; t: number }
-
-/** All mutable decor state. Arrays are mutated in place (never reassigned), so the renderer can hold stable references. */
-export interface FxState {
-  particles: Particle[];
-  confetti: ConfettiPiece[];
-  puffs: Puff[];
-  ripples: Ripple[];
-  flagFlapT: [number, number];
-  sunFlash: number;
-  gimmicks: Gimmick[];
-  /** Cursor into the seeded scenery plan: when the next gimmick enters. */
-  scenery: ScenerySource;
-}
+import type { FxState } from '../config/fx-state';
+export type { Particle, ConfettiPiece, Puff, Ripple, FxState } from '../config/fx-state';
 
 export function createFxState(): FxState {
   return { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], scenery: { seed: 1, tick: 0, hold: false, next: null, draws: null } };

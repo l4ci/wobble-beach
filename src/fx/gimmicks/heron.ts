@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type HeronFields = { v: number };
+export type { HeronFields } from '../../config/gimmick-state';
 
 export const heron = {
   weight: 1, moving: true, layer: 'sky',

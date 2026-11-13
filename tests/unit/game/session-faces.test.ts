@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { tickGame, toMainMenu, type TickDeps } from '../../../src/game/session';
@@ -8,7 +9,7 @@ import { seededRng } from '../../../src/sim/rng';
 
 function setup() {
   const rng = seededRng(1);
-  const app = createAppState({ rng });
+  const app = createAppState({ createFxState, rng });
   const idle = { left: false, right: false, jump: false } as never;
   const deps: TickDeps = { rng, controls: () => [idle, idle], updateDecor() {}, sinks: { hud: app.session.hud, faces: app.session.faces } as never };
   return { app, deps };

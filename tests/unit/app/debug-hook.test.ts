@@ -1,10 +1,11 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { createDebugApi } from '../../../src/app/debug-hook';
 import { createDebugSession } from '../../../src/app/debug-session';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 
-const session = () => createAppState({ rng: seededRng(1) }).session;
+const session = () => createAppState({ createFxState, rng: seededRng(1) }).session;
 
 describe('debug.install', () => {
   it('does nothing without wbdebug=1', () => {

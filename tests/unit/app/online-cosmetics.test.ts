@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createCosmetics } from '../../../src/app/online/cosmetics';
 import { COLOR_NAMES } from '../../../src/data/colors';
@@ -6,7 +7,7 @@ import { seededRng, type Rng } from '../../../src/sim/rng';
 import type { HandshakeHost } from '../../../src/net/handshake';
 
 function setup(invite?: Parameters<typeof createCosmetics>[0]['invite'], rng: Rng = seededRng(2)) {
-  const S = createAppState({ rng: seededRng(1) }).session;
+  const S = createAppState({ createFxState, rng: seededRng(1) }).session;
   return { S, cos: createCosmetics({ session: S, rng, invite }) };
 }
 const inviteOf = (guestId: string | null) => ({ token: () => 'tok', guestId: () => guestId, record: vi.fn() });

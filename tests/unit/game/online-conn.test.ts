@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { onlineMatch } from '../../../src/game/online-match';
 import { createAppState } from '../../../src/game/state';
@@ -5,7 +6,7 @@ import { seededRng } from '../../../src/sim/rng';
 
 /** `OnlineMatch.conn` is the only writer of `S.online.conn`: each step moves the way to the other side. */
 function setup() {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   return { c: app.session.online.conn, conn: onlineMatch(app).conn };
 }
 

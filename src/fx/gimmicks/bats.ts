@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type BatsFields = { v: number; n: number };
+export type { BatsFields } from '../../config/gimmick-state';
 
 export const bats = {
   weight: 0, moving: true, layer: 'sky',

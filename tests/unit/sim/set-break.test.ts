@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { newMatchState, stepMatch } from '../../../src/sim/match';
@@ -71,7 +72,7 @@ describe('set break', () => {
   });
   it('live config and replay use agreed online speed rather than either local menu', () => {
     const { rules } = setup(1.5);
-    const app = createAppState({ rng: seededRng(1) });
+    const app = createAppState({ createFxState, rng: seededRng(1) });
     app.session.mode = 'online'; app.session.online.rules = { ...rules, mode: 'online' };
     app.session.turbo = true; app.session.custom = { ...CUSTOM_DEFAULT, on: true, speed: 0.75 };
     expect(matchConfig(app)).toMatchObject({ setBreakTicks: 390 });
