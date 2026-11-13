@@ -4,7 +4,7 @@ import type { BallState, BlobState, Phase } from '../sim/types';
 import { shadowSpan, type Shadow } from './daytime';
 import { buildBodyPath } from './skins/body';
 import { drawPartPass, PART_ORDER } from './skins/part-pass';
-import { drawFace } from './skins/face';
+import { drawFace, frontEyeCenter } from './skins/face';
 import { anchorFrames, blobGeometry } from './skins/geometry';
 import type { FaceKind } from '../game/faces';
 import type { Skin } from './skins/types';
@@ -25,6 +25,7 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   const target = phase === 'menu' ? look : ball;
   const gaze = Math.atan2(target.y - (b.y + g.uy), target.x - b.x);
   const frames = anchorFrames(g, b.x, b.y, idx, palette, gaze, env.face);
+  frames['eye-line'].frontEye = frontEyeCenter(skin.eyes);
   const body = { g, shape: skin.headShape, x: b.x, y: b.y };
   for (const part of skin.parts) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
   ctx.save();

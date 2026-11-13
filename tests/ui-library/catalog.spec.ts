@@ -279,3 +279,12 @@ test.describe('touch tooltip', () => {
     await expect(frame.locator('#toast')).toContainText('Inventar: erst ein Profil anlegen.');
   });
 });
+
+test('monocle contact sheet shows every eye family in both directions', async ({ page }) => {
+  const frame = await openCase(page, 'canvas-monocle', '&view=whole');
+  await expect(frame.locator('canvas[data-monocle][data-drawn="true"]')).toHaveCount(12);
+  for (const eyes of ['default', 'roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops']) {
+    for (const idx of [0, 1]) await expect(frame.locator(`canvas[data-monocle="${eyes}-${idx}"]`)).toBeVisible();
+  }
+  await frame.locator('#canvas-specimens').screenshot({ path: 'tests/visual/__out__/ui-library/monocle-faces.png' });
+});
