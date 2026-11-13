@@ -47,5 +47,8 @@ Zielwert: ein Item soll etwa 3–7 Standard-Siege im Best-of-1 kosten. Ein solch
 | Farbvarianten | 90 | 3.0 |
 | Basisteile und kostenpflichtige Bälle | 125 | 4.2 |
 | Kopfformen | 200 | 6.7 |
+| Körperfarbe Gold | 1000 | 33.3 |
+
+Die metallische Körperfarbe Gold ist die Ausnahme vom Zielwert; sie kostet mehr als jede andere Körperfarbe. Im Puristen-Modus bleiben die Grundfarben erhalten, Farbglanz und Metallreflexe werden ausgeblendet.
 
 Bereits gekaufte Items bleiben besessen; Preisänderungen erstatten oder buchen nichts zurück. Einzelpreise stehen im Katalog unter Items.

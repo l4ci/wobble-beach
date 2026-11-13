@@ -1,3 +1,4 @@
+import { tintFill } from '../../gold';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
@@ -8,8 +9,9 @@ export const crown: SkinPart = {
   id: 'crown',
   anchor: 'head-top',
   draw(ctx, f) {
-    const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
+    const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, false);
+    const fill = tintFill(ctx, f.tint, FILL, [-25, -19, 25, 9]);
     ctx.beginPath(); ctx.moveTo(-21, 9); ctx.lineTo(-25, -14); ctx.lineTo(-12, -4); ctx.lineTo(-6, -19); ctx.lineTo(0, -5);
     ctx.lineTo(6, -19); ctx.lineTo(12, -4); ctx.lineTo(25, -14); ctx.lineTo(21, 9); ctx.quadraticCurveTo(0, 4, -21, 9); ctx.closePath();
     fillStroke(ctx, fill, edge);

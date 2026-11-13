@@ -1,3 +1,4 @@
+import { tintFill } from '../../gold';
 import type { SkinPart } from '../types';
 
 const FILL = '#ff3b6b', EDGE = '#a81e45';
@@ -7,8 +8,9 @@ export const headband: SkinPart = {
   id: 'headband',
   anchor: 'head-top',
   draw(ctx, f) {
-    const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
+    const edge = f.tint?.edge ?? EDGE;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
+    const fill = tintFill(ctx, f.tint, FILL, [-34, 3, 22, 17]);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 2;
     // Knoten
