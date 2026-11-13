@@ -93,13 +93,44 @@ test('Settings effects volume has a named number input synchronized with its sli
   await expect(number).toHaveValue(await slider.inputValue());
   await slider.focus(); await slider.press('Home'); await slider.press('ArrowRight');
   await expect(number).toHaveValue('1');
-  for (const [raw, normalized] of [['3.6', '4'], ['-2', '0'], ['99', '10'], ['', '10']]) {
+  for (const [raw, normalized] of [['3.6', '4'], ['-2', '0'], ['99', '10']]) {
     await number.fill(raw);
-    await expect(number).toHaveValue(normalized);
+    await expect(number).toHaveValue(raw);
     await expect(slider).toHaveValue(normalized);
+    await number.press('Tab');
+    await expect(number).toHaveValue(normalized);
   }
   await expect(page.locator('#events')).toContainText('settings.save');
 });
+
+for (const [selector, fallback] of [['.volume-row', '10'], ['#settings-tilt', '5']]) {
+  test(`Settings numeric editing preserves keystrokes and defers empty fallback: ${selector}`, async ({ page }) => {
+    const frame = await openCase(page, 'settings-tilt-permission', '&verify=off');
+    const row = frame.locator(selector);
+    const slider = row.getByRole('slider');
+    const number = row.getByRole('spinbutton');
+    await slider.focus(); await slider.press('Home'); await slider.press('ArrowRight');
+    const previous = await slider.inputValue();
+    await number.focus(); await number.selectText();
+    const saves = await page.locator('#events li').count();
+    await number.press('Backspace');
+    await expect(number).toHaveValue('');
+    await expect(slider).toHaveValue(previous);
+    await expect(page.locator('#events li')).toHaveCount(saves);
+    await number.press('Tab');
+    await expect(number).toHaveValue(fallback);
+    await expect(slider).toHaveValue(fallback);
+    await number.focus(); await number.selectText(); await number.press('Backspace');
+    await number.pressSequentially('3.');
+    await expect(slider).toHaveValue('3');
+    await number.pressSequentially('6');
+    await expect(number).toHaveValue('3.6');
+    await expect(slider).toHaveValue('4');
+    await number.press('Tab');
+    await expect(number).toHaveValue('4');
+    await expect(slider).toHaveValue('4');
+  });
+}
 
 test('range and number atom shows each complete pair in its own state frame', async ({ page }) => {
   await page.goto(`${route}?case=foundation-range-number`);
@@ -110,6 +141,12 @@ test('range and number atom shows each complete pair in its own state frame', as
     await expect(frame.getByRole('spinbutton')).toBeVisible();
     await expect(frame.locator(`#example-${state}-row label`)).toBeVisible();
   }
+  const english = page.locator('figure[data-state="locale-en"]').frameLocator('iframe');
+  for (const label of ['Effects volume', 'Tilt sensitivity']) {
+    await expect(english.getByRole('slider', { name: label, exact: true })).toBeVisible();
+    await expect(english.getByRole('spinbutton', { name: label, exact: true })).toBeVisible();
+  }
+  await expect(page.locator('figure[data-state="tilt"]').frameLocator('iframe').getByRole('spinbutton', { name: 'Neigungssensibilität', exact: true })).toBeVisible();
 });
 
 for (const viewport of ['1280x800', '844x390', '390x844', '320x568']) {

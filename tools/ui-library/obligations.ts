@@ -179,7 +179,7 @@ export const obligations: readonly Obligation[] = [
   at(tip, 'control:create:button@mountHelpTip', 'help-tip', ['closed', 'hover', 'sticky', 'escape'], ['help-tip']),
   tipCase('hover-in', 'hover'), tipCase('hover-out', 'closed'), tipCase('click', 'sticky'),
   tipCase('outside-click', 'outside-click'), tipCase('escape', 'escape'), tipCase('key-enter-space', 'keyboard-activate'),
-  at(`${C}range-number.ts`, 'control:create:input@mountRangeNumber', 'range and number fields', ['volume', 'tilt'], ['foundation-range-number']),
+  at(`${C}range-number.ts`, 'control:create:input@mountRangeNumber', 'range and number fields', ['volume', 'tilt', 'locale-en'], ['foundation-range-number']),
   at(`${C}app-controls.ts`, 'control:button#settings-button', 'icon button', ['default'], ['settings-default']),
 
   // --- Home (main-menu.ts) ---
@@ -370,7 +370,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),
   kase('foundation-buttons', 'primary', 'chip', 'native-disabled', 'aria-disabled'), kase('foundation-tabs', 'tab-on', 'tab-off'),
   kase('foundation-icons', 'settings-cog', 'emoji-icon'), kase('foundation-fields', 'text-field', 'range-field', 'disabled-field'),
-  kase('foundation-range-number', 'volume', 'tilt'),
+  kase('foundation-range-number', 'volume', 'tilt', 'locale-en'),
   kase('foundation-selection', 'selected', 'unselected', 'locked-group'), kase('foundation-layout', 'row', 'actions-bar', 'wrapping-row'),
   kase('foundation-motion', 'animated', 'reduced-motion'), kase('feedback-toast', 'text-toast', 'achievement-toast'),
   kase('feedback-spinner', 'boot-screen', 'in-game-overlay', 'announced-line', 'ball-hidden'),

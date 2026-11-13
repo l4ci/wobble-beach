@@ -40,10 +40,11 @@ test('settings: volume edits normalize, synchronize and persist @desktop @mobile
   await expect(number).toHaveValue('1');
   for (const [raw, value] of [['-3', '0'], ['14', '10'], ['3.6', '4']]) {
     await number.fill(raw);
-    await expect(number).toHaveValue(value);
+    await expect(number).toHaveValue(raw);
     await expect(slider).toHaveValue(value);
+    await number.press('Tab');
+    await expect(number).toHaveValue(value);
   }
-  await number.press('Tab');
   // The repository serializes writes under an async lock; wait for the committed preference before reloading.
   await expect.poll(() => page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('bv.settings') ?? '{}') as { volume?: number };

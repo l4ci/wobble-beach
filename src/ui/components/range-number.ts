@@ -24,13 +24,21 @@ export function mountRangeNumber(root: HTMLElement, options: {
   for (const control of [slider, number]) {
     control.min = String(options.min); control.max = String(options.max); control.step = '1';
     control.setAttribute('aria-labelledby', label.id);
-    const update = () => {
+    let editing = false;
+    const update = (commit: boolean) => {
+      // Native number inputs retain partial text (for example "3.") outside .value.
+      // Reassigning .value on input would discard that text and interrupt typing.
+      if (!commit && (control.value.trim() === '' || !Number.isFinite(Number(control.value)))) return;
       const value = normalizeRangeNumber(control.value, options.min, options.max, options.fallback);
-      slider.value = number.value = String(value);
+      slider.value = String(value);
+      if (commit) number.value = String(value);
       options.onInput(value);
     };
-    control.addEventListener('input', update);
-    control.addEventListener('change', () => { update(); options.onChange?.(); });
+    const commit = () => { update(true); editing = false; options.onChange?.(); };
+    control.addEventListener('input', () => { editing = true; update(control === slider); });
+    control.addEventListener('change', commit);
+    // Invalid partial text can blur without a native change event.
+    if (control === number) control.addEventListener('blur', () => { if (editing) commit(); });
   }
   controls.append(slider, number);
   root.classList.add('row', 'range-number');
