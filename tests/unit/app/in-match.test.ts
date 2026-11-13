@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
@@ -14,7 +15,7 @@ it.each(['menu', 'tourney', 'over'])('%s is not in a match', phase => {
 });
 
 function cogVisible(phase: string, screen: string, containerVisible: boolean): boolean {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.match.phase = phase as typeof app.session.match.phase;
   app.session.profile = {} as typeof app.session.profile;
   const router = new ScreenRouter();

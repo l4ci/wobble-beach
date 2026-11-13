@@ -8,7 +8,7 @@ import { COLORS, type ColorName } from '../data/colors';
 import { randomName } from '../data/names';
 import type { Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
-import { createFxState, type FxState } from '../fx/state';
+import type { FxState } from '../config/fx-state';
 import { createHud, type HudState } from './hud-state';
 import type { FaceState } from './faces';
 import { newMatchState } from '../sim/match';
@@ -221,9 +221,10 @@ export interface AppState { session: Session; ui: UiState }
 
 export interface AppInit {
   rng: Rng;
+  createFxState: () => FxState;
 }
 
-export function createAppState({ rng }: AppInit): AppState {
+export function createAppState({ rng, createFxState }: AppInit): AppState {
   const rand = () => rng.next();
   const { muted: _muted, volume: _volume, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {

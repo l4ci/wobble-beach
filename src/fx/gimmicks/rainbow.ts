@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type RainbowFields = Record<never, never>;
+export type { RainbowFields } from '../../config/gimmick-state';
 
 export const rainbow = {
   weight: 0, moving: false, layer: 'sky',

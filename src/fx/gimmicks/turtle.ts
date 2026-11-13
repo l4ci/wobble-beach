@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type TurtleFields = { v: number };
+export type { TurtleFields } from '../../config/gimmick-state';
 
 export const turtle = {
   weight: 1, moving: true, layer: 'sand',

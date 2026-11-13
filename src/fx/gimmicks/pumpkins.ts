@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type PumpkinsFields = Record<never, never>;
+export type { PumpkinsFields } from '../../config/gimmick-state';
 
 export const pumpkins = {
   weight: 0, moving: false, layer: 'sand',

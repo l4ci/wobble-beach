@@ -30,8 +30,8 @@ const BROWSER_API = /\b(document|window|localStorage|Math\.random|new Date|setTi
 
 /** The two designated adapters: the one Math.random source and the one localStorage binding. */
 const API_ADAPTERS = new Set(['sim/rng.ts', 'storage/local-storage-repository.ts']);
-/** Exact runtime exceptions (pure data modules): state.ts builds the decor state. */
-const RUNTIME_ALLOWED: Record<string, string[]> = { 'game/state.ts': ['/fx/'] };
+/** No runtime exceptions: the host injects effect construction. */
+const RUNTIME_ALLOWED: Record<string, string[]> = {};
 /** Exact exceptions: type-only imports erased at build time. Nothing at runtime. */
 const TYPE_ONLY_ALLOWED: Record<string, string[]> = {};
 /** Exact exceptions render → game: the Typen `FaceKind`/`HudState` gehören game/ (Zustand), der Renderer liest sie. Type-only. */
@@ -152,7 +152,6 @@ describe('layer order', () => {
       { to: 'data', kind: 'type', why: 'ColorName names a data/colors key; moving the type down is a separate change' },
       { to: 'profile', kind: 'type', why: 'InputPreferences lives in profile/input-selection; moving the type down is a separate change' },
     ],
-    'game/state.ts': [{ to: 'fx', kind: 'runtime', why: 'builds the decor state (pure data), see RUNTIME_ALLOWED' }],
   };
   const layerOfFile = (r: string) => r.split('/')[0];
   /** Upward imports of one file as `layer` entries, before the exception list is applied. */

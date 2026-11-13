@@ -3,12 +3,13 @@ import { afterEach, expect, it, vi } from 'vitest';
 // Host is the browser boundary; the account, admin and replay services stay real.
 vi.mock('../../../src/app/host', async () => {
   const { createAppState } = await import('../../../src/game/state');
+  const { createFxState } = await import('../../../src/fx/state');
   const { seededRng } = await import('../../../src/sim/rng');
   const { ReplayStore } = await import('../../../src/storage/replay-store');
   const { ReplayService } = await import('../../../src/app/replay-service');
   const values = new Map<string, string>();
   return {
-    S: createAppState({ rng: seededRng(1) }).session,
+    S: createAppState({ createFxState, rng: seededRng(1) }).session,
     accountCloud: null, inIdleMenu: () => true,
     replayService: new ReplayService(new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } })),
   };

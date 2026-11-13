@@ -3,7 +3,7 @@ import { spawnSplash } from '../particles';
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type FishFields = Record<never, never>;
+export type { FishFields } from '../../config/gimmick-state';
 
 export const fish = {
   weight: 1, moving: false, layer: 'sea',

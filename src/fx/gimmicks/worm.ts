@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type WormFields = Record<never, never>;
+export type { WormFields } from '../../config/gimmick-state';
 
 export const worm = {
   weight: 1, moving: false, layer: 'sand',

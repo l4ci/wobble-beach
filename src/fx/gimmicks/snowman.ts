@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type SnowmanFields = Record<never, never>;
+export type { SnowmanFields } from '../../config/gimmick-state';
 
 export const snowman = {
   weight: 0, moving: false, layer: 'sand',

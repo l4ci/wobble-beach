@@ -3,6 +3,7 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { ScoredAfk } from '../../../src/game/online-terminal';
 import { levelFor, levelRewards } from '../../../src/profile/economy';
 import { createAfkSettlement } from '../../../src/app/afk-settlement';
+import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
@@ -12,7 +13,7 @@ import { newProfileStats } from '../../../src/profile/model';
 const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
 
 function fixture() {
-  const S = createAppState({ rng: seededRng(1) }).session;
+  const S = createAppState({ createFxState, rng: seededRng(1) }).session;
   const repo = new MemoryRepository(() => 'profile');
   const mine = normProfile({ name: 'AFK', color: 'Blau', country: 'DE' }, () => 'mine')!;
   S.profile = mine; S.profiles = [mine]; S.stats[mine.id] = newProfileStats();

@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type FireworksFields = Record<never, never>;
+export type { FireworksFields } from '../../config/gimmick-state';
 
 export const fireworks = {
   weight: 0, moving: false, layer: 'sky',

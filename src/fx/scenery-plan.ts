@@ -2,25 +2,14 @@ import type { SeasonId } from '../data/seasons';
 import { seededRng } from '../sim/rng';
 import { NIGHT_SWAP, SEASON_SWAP, SPAWN_POOL } from './gimmicks/table';
 import type { GimmickType } from './gimmicks/types';
+import type { SceneryDraw, ScenerySource } from '../config/fx-state';
+export type { SceneryDraw, ScenerySource } from '../config/fx-state';
 
 /**
  * The scenery of a match as a pure function of a seed: which gimmick appears when, and every parameter that decides how it looks.
  * Nothing here reads local state (sea effect, reduced motion, gimmicks alive, taps), so two devices with the same seed and sky
  * compute the same list. Reactions and byproducts (splashes, scares) stay on the local fx rng and are not part of it.
  */
-export interface SceneryDraw {
-  /** Zero-based position in the plan. */
-  index: number;
-  /** Decor tick at which the gimmick enters. */
-  atTick: number;
-  /** The pool pick before any swap; night and season swaps are applied by `resolveSceneryType`. */
-  drawn: GimmickType;
-  dir: 1 | -1;
-  /** May appear beside one that is already on screen (the old 20% draw). */
-  second: boolean;
-  /** Seeds the per-type spawn parameters (`GimmickDef.spawn`), so they match on both devices. */
-  seed: number;
-}
 export interface SceneryEntry extends SceneryDraw {
   type: GimmickType;
   /** The type without the season swap: what reduced motion shows in place of fireworks and fireflies. */
@@ -62,16 +51,6 @@ export function* sceneryPlan(seed: number, env: SceneryEnv): Generator<SceneryEn
   throw new Error('unreachable');
 }
 
-/** Cursor into the plan, kept in `FxState`. The draws are re-derived from `seed`, so a cursor is just numbers and an iterator. */
-export interface ScenerySource {
-  seed: number;
-  /** Decor ticks counted locally; online play passes the match tick instead. */
-  tick: number;
-  /** Debug fixtures: spawn nothing. */
-  hold: boolean;
-  next: SceneryDraw | null;
-  draws: Generator<SceneryDraw, never> | null;
-}
 /** Restarts the plan from `seed` (a new online match, or the boot seed of a local session). */
 export function resetScenery(src: ScenerySource, seed: number): void { src.seed = seed; src.tick = 0; src.next = null; src.draws = null; }
 /** The next draw not yet consumed. */

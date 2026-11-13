@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type SatelliteFields = { v: number };
+export type { SatelliteFields } from '../../config/gimmick-state';
 
 export const satellite = {
   weight: 1, moving: true, layer: 'sky',

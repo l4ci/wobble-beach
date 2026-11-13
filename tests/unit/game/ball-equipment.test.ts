@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { newGame, matchConfig } from '../../../src/game/session';
@@ -8,7 +9,7 @@ import type { Profile } from '../../../src/config/types';
 
 const profile = (id: string, ball: Profile['ball'], owned = true): Profile => ({ id, name: id, ball, ballEquipmentVersion: 2, inventory: owned ? ['ball:logo', ball] : ['ball:logo'], country: 'DE', color: 'Orange', device: 'auto', skin: { id: 'naked', parts: [] } });
 const start = (mode: '2p' | 'bot' | 'bots' = '2p') => {
-  const app = createAppState({ rng: seededRng(5) });
+  const app = createAppState({ createFxState, rng: seededRng(5) });
   app.session.mode = mode; app.session.devs = ['wasd', 'arrows'];
   const people = [profile('A', 'ball:earth'), profile('B', 'ball:swirl')];
   const deps = { rng: seededRng(7), profileOf: (side: 0 | 1) => people[side]! };
