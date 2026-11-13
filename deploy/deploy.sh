@@ -191,6 +191,26 @@ cmd_deploy() {
   local stamp branch
   stamp="$(date -u +%Y%m%d-%H%M%S)"
 
+  # Rollback-Ziele vor allen Aenderungen pruefen, auch vor Git-Tags/Pull und Image-Tags.
+  # Eine fehlende zweite Image-ID darf kein teilweise vorbereitetes Deployment hinterlassen.
+  local svc cid name image
+  declare -A rollback_image=() rollback_name=() prev_name=()
+  for svc in "${SERVICES[@]}"; do
+    cid="$(container_of "$svc")"
+    if [ -z "$cid" ]; then
+      log "$svc: kein laufender Container, kein Rollback-Image"
+      continue
+    fi
+    image="$(image_id_of "$cid")"
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+      log "$svc: kein Rollback-Image (laufendes Image $image nicht verfuegbar)"
+      [ "$rollback" -eq 0 ] || die "$svc: Deployment ohne Rollback-Image abgebrochen; bewusst --no-rollback verwenden"
+      continue
+    fi
+    rollback_image[$svc]="$image"
+    rollback_name[$svc]="$(image_name_of "$cid")"
+  done
+
   # 1. Git: aktuellen Stand taggen, dann fast-forward. Kein Checkout, kein detached HEAD.
   cd "$REPO"
   branch="$(git symbolic-ref --short -q HEAD || true)"
@@ -204,18 +224,12 @@ cmd_deploy() {
   fi
 
   # 2. Laufende Images als Rollback-Ziel festhalten (Tag am Image, kein Rebuild noetig).
-  local svc cid name
-  declare -A prev_name=()
   for svc in "${SERVICES[@]}"; do
-    cid="$(container_of "$svc")"
-    if [ -n "$cid" ]; then
-      name="$(image_name_of "$cid")"
-      docker tag "$(image_id_of "$cid")" "$name:rollback-$stamp"
-      prev_name[$svc]="$name"
-      log "$svc: Rollback-Image $name:rollback-$stamp"
-    else
-      log "$svc: kein laufender Container, kein Rollback-Image"
-    fi
+    [ -n "${rollback_image[$svc]:-}" ] || continue
+    name="${rollback_name[$svc]}"
+    docker tag "${rollback_image[$svc]}" "$name:rollback-$stamp"
+    prev_name[$svc]="$name"
+    log "$svc: Rollback-Image $name:rollback-$stamp"
   done
 
   # 3. Bauen. Scheitert der Build, laeuft noch alles unveraendert.
