@@ -47,6 +47,19 @@ export const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
 const categoryOf = (v: string | undefined): InventoryCategory | undefined => SLOTS.find(c => c.slot === v)?.slot;
 const itemSlotOf = (v: string | undefined): ItemSlot | undefined => ITEMS.find(i => i.slot === v)?.slot;
 
+/** Fit square previews into the actual drawer, reserving room for tile labels and borders.
+ * At the minimum size, long categories scroll instead of shrinking their controls. */
+function fitCells(count: number, width: number, height: number, minimum: number, maximum: number, gap: number, extraWidth = 0, extraHeight = 0): { columns: number; size: number } {
+  const limit = Math.min(count, Math.max(1, Math.floor((width + gap) / (minimum + extraWidth + gap))));
+  let columns = 1, best = -Infinity;
+  for (let n = 1; n <= limit; n++) {
+    const rows = Math.ceil(count / n);
+    const size = Math.min(maximum, (width - gap * (n - 1)) / n - extraWidth, (height - gap * (rows - 1)) / rows - extraHeight);
+    if (size > best) { best = size; columns = n; }
+  }
+  return { columns, size: Math.max(minimum, Math.floor(best)) };
+}
+
 /** Tabs der Kategorie-Zeile; leere Slots fehlen. */
 const visibleCategories = (): InventoryCategory[] =>
   SLOTS.filter(c => c.slot === 'ball' || c.slot === 'color' || ITEMS.some(i => i.slot === c.slot)).map(c => c.slot);
@@ -202,7 +215,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const ball = isRandom && tile.slot === 'ball' ? ballById(s.profile?.ball ?? DEFAULT_BALL) : ballById(tile.id);
     const color = isRandom && tile.slot === 'color' ? s.profile?.color : colorOfItem(tile.id);
     const dice = isRandom ? '<span class="inv-dice" aria-hidden="true">🎲</span>' : '';
-    const thumbHtml = dice + (color ? `<span class="inv-color" style="background:${COLORS[color][0]}"></span>` : ball ? `<img width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`);
+    const thumbHtml = dice + (color ? `<span class="inv-color" style="background:${COLORS[color][0]}"></span>` : ball ? `<img width="64" height="64" alt="" data-ball-thumb="${ball.id}" src="${ballThumb(BALL_STYLES[ball.style])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`);
     return `<div class="inv-tile${tile.worn ? ' on' : ''}${picked === tile.part && barred ? ' picked' : ''}${tile.owned ? '' : ' locked'}">` +
       `<button class="inv-main" data-part="${esc(tile.part)}"${ball || color ? ` aria-pressed="${tile.worn}"` : ''}>${thumbHtml}` +
       `<b>${esc(tile.name)}</b>${tile.owned ? '' : `<span class="inv-lock">🔒 ${tile.price}</span>`}</button>` +
@@ -257,16 +270,46 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     $('inv-vbar').hidden = !(barTile && variants);
     $('inv-vbar').innerHTML = barTile && variants ? variantBarHtml(barTile, variants) : '';
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
+    sizeGrid();
+  }
+  /** Only the item area scales. The shortest viewport axis preserves both phone orientations. */
+  function sizeGrid(): void {
+    const grid = $('inv-grid');
+    if (!grid.clientWidth || !grid.clientHeight) return; // hidden screen
+    const roomy = matchMedia('(min-width:600px) and (min-height:600px)').matches;
+    el.classList.toggle('inv-scaled', roomy);
+    if (roomy) {
+      const css = getComputedStyle(grid), portrait = matchMedia('(orientation:portrait)').matches;
+      const width = grid.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+      let height = grid.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+      const colors = cat === 'color', gap = colors ? 10 : 12;
+      if (colors) height -= $('inv-caption').offsetHeight + gap;
+      // Opening variants must not feed their growing height back into their own scale.
+      else height += $('inv-vbar').offsetHeight + $('inv-buybar').offsetHeight;
+      const { columns, size } = fitCells(grid.querySelectorAll(colors ? '.inv-swatch' : '.inv-tile').length,
+        width, height, colors ? 44 : 64, colors ? (portrait ? 128 : 160) : (portrait ? 112 : 128), gap, colors ? 0 : 22, colors ? 0 : 72);
+      el.style.setProperty('--inv-columns', String(columns));
+      el.style.setProperty(colors ? '--inv-cell' : '--inv-thumb', `${size}px`);
+      if (!colors) el.style.setProperty('--inv-scale', String(size / 64));
+    }
     const pal = paletteFor(ctx.query.blobColor(0)), dpr = Math.min(2, devicePixelRatio || 1);
     for (const cv of $('inv-grid').querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
-      cv.width = cv.height = Math.round(64 * dpr); cv.style.width = cv.style.height = '64px';
+      cv.width = cv.height = Math.round(cv.getBoundingClientRect().width * dpr);
       const c = cv.getContext('2d'); if (c) drawItemThumb(c, cv.width, cv.dataset.thumb!, pal);
     }
+    for (const img of grid.querySelectorAll<HTMLImageElement>('img[data-ball-thumb]')) {
+      const ball = ballById(img.dataset.ballThumb ?? ''), size = roomy ? Math.round(img.getBoundingClientRect().width * dpr) : 64;
+      if (ball && img.dataset.resolution !== String(size)) {
+        img.src = ballThumb(BALL_STYLES[ball.style], size); img.dataset.resolution = String(size);
+      }
+    }
   }
+  new ResizeObserver(sizeGrid).observe($('inv-grid'));
   /** Vorschau verwerfen: die Figur trägt wieder den gespeicherten Skin. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(): void {
     cat = visibleCategories()[0]; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
+    sizeGrid();
     $('inv-cats').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);

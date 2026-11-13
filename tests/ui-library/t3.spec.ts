@@ -269,3 +269,16 @@ test('news: overlay shows the entry, the oldest post has no older step and the l
   await expect(frame.locator('#m-news-next')).toBeVisible();   // the newer real post exists
   await expect(frame.locator('#m-news-back')).toBeVisible();
 });
+
+for (const viewport of ['390x844', '768x1024', '1280x800']) {
+  test(`wardrobe sizing: item and Colour grids at ${viewport}`, async ({ page }) => {
+    for (const id of ['wardrobe-owned', 'wardrobe-colors']) {
+      const frame = await openCase(page, id, `&viewport=${viewport}&verify=off`);
+      await expect(frame.locator('#inv-grid')).toBeVisible();
+      expect(await frame.locator('html').evaluate(() => `${innerWidth}x${innerHeight}`)).toBe(viewport);
+      const side = await frame.locator(id === 'wardrobe-owned' ? '#inv-grid canvas' : '#inv-grid .inv-swatch').first().evaluate(node => node.getBoundingClientRect().width);
+      if (viewport === '390x844') expect(side).toBe(id === 'wardrobe-owned' ? 64 : 38);
+      else expect(side).toBeGreaterThan(id === 'wardrobe-owned' ? 64 : 44);
+    }
+  });
+}
