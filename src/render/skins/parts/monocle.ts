@@ -1,6 +1,7 @@
 import type { SkinPart } from '../types';
+import { frontEyeCenter } from '../face';
 
-const RIM = '#d9a400', RIM_EDGE = '#7a5a00', LENS = '#e8f4ff', GLINT = '#ffffff';
+const RIM = '#d9a400', RIM_EDGE = '#7a5a00', GLINT = '#ffffff';
 
 /** Monokel am Augenlinien-Anker; ein Glas vor dem vorderen Auge, Metallrand in Variantenfarbe, Kettchen nach unten. Sitzt über `PartFrame.facing` immer auf der Blickseite. */
 export const monocle: SkinPart = {
@@ -8,16 +9,20 @@ export const monocle: SkinPart = {
   anchor: 'eye-line',
   draw(ctx, f) {
     const rim = f.tint?.fill ?? RIM, edge = f.tint?.edge ?? RIM_EDGE;
+    const center = f.frontEye ?? frontEyeCenter();
+    // Lowered sleepy eyes need a smaller rim to stay inside the eyewear frame.
+    const radius = center.y > 0 ? 5.7 : 6.5;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
+    ctx.translate(center.x, center.y);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.arc(8, -3, 6.5, 0, Math.PI * 2);
-    ctx.fillStyle = LENS; ctx.fill();
+    // Clear glass leaves the selected eye and its expression visible under the rim.
+    ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.strokeStyle = rim; ctx.lineWidth = 1.8; ctx.stroke();
-    ctx.beginPath(); ctx.arc(8, -3, 7.4, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(0, 0, radius + 0.9, 0, Math.PI * 2);
     ctx.strokeStyle = edge; ctx.lineWidth = 0.6; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(5, -6); ctx.lineTo(8, -6.5);
+    ctx.beginPath(); ctx.moveTo(-3, -3); ctx.lineTo(0, -3.5);
     ctx.strokeStyle = GLINT; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(9, 3.5); ctx.quadraticCurveTo(14, 7, 11, 7.5);
+    ctx.beginPath(); ctx.moveTo(radius * 0.7, radius * 0.7); ctx.quadraticCurveTo(radius + 3, 7.5 - center.y, radius + 1, 7.5 - center.y);
     ctx.strokeStyle = rim; ctx.lineWidth = 1; ctx.stroke();
     ctx.restore();
   },
