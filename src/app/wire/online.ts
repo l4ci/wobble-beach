@@ -9,48 +9,70 @@ import { BALL_STYLES } from '../../render/ball-styles';
 import { ICE_SERVERS } from '../../config/net';
 import { toast } from '../../ui/components/toast';
 import type { UiContext } from '../../ui/context';
-import type { Handles } from './handles';
+import type { MatchGroup } from './match';
+import type { VisitGroup } from './visits';
+import type { InputGroup } from './input';
+import type { MenuGroup } from './menu';
+import type { MatchScreens, MenuScreens } from './screens';
+import type { NavigationGroup, DestinationState } from '../navigation/wire';
 
-/** Online area: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
-export function buildOnline(h: Handles): void {
-  h.online = { service: null };
-  h.onlineActions = createOnlineActions(h);
+export interface OnlineGroup {
+  online: { service: ReturnType<typeof createOnlineService> | null };
+  onlineActions: UiContext['actions']['online'];
 }
 
-function createOnlineService_(h: Handles): ReturnType<typeof createOnlineService> {
-  const { debug, deps } = h;
+interface OnlineInputs {
+  match: Pick<MatchGroup, 'debug' | 'deps' | 'seasons' | 'session'>;
+  visits: Pick<VisitGroup, 'visits'>;
+  input: Pick<InputGroup, 'settingsUi'>;
+  menu: Pick<MenuGroup, 'menu'>;
+  matchScreens: Pick<MatchScreens, 'showControlHint'>;
+  menuScreens: Pick<MenuScreens, 'onlineStatus'>;
+  navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
+  destination: { dest: DestinationState };
+}
+
+/** Online area: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
+export function buildOnline(h: OnlineInputs): OnlineGroup {
+  const online: OnlineGroup['online'] = { service: null };
+  const onlineActions = createOnlineActions({ ...h, online });
+  return { online, onlineActions };
+}
+
+function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineService> {
+  const { debug, deps } = h.match;
   return createOnlineService({
     profileChannel: debug.profileChannel,
     app,
     iceServers: debug.stunOnlyIce
       ? ICE_SERVERS : () => fetchIceServers({ fetch: (...args) => globalThis.fetch(...args), origin: '/api' }, ICE_SERVERS),
-    rng: mathRng, seasons: h.seasons, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
+    rng: mathRng, seasons: h.match.seasons, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
     signalUrl: debug.signalUrl || signalUrlFor(location),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
-      h.visits.matchStart('online');   // once per handshake: a rematch opens a new match as well
+      h.visits.visits.matchStart('online');   // once per handshake: a rematch opens a new match as well
       const fixture = debug.fixture();
       if (fixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
       if (fixture === 'set-break') {
         S.match.phase = 'play'; S.match.score = [G.effTarget(app) - 1, 0];
         Object.assign(S.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
       }
-      if (h.settingsUi.matchStarted()) return;
-      h.menu.closeMenu(); h.showControlHint(true); h.session.announce(); },
+      if (h.input.settingsUi.matchStarted()) return;
+      h.menu.menu.closeMenu(); h.matchScreens.showControlHint(true); h.match.session.announce(); },
     changed: () => {
-      if (!h.onlineStatus.el.hidden) h.onlineStatus.render();
+      if (!h.menuScreens.onlineStatus.el.hidden) h.menuScreens.onlineStatus.render();
       // Let an explicit lobby action publish its destination before automatic room/status replacement.
-      queueMicrotask(() => queueMicrotask(() => { h.syncRoomAddress(); h.session.announce(); }));
+      queueMicrotask(() => queueMicrotask(() => { h.navigation.syncRoomAddress(); h.match.session.announce(); }));
     },
     download: saveFile,
-    startBot: () => { S.mode = 'bot'; h.menu.applyModeDefaults(); h.session.startMatch(); },   // nothing saved: a bot match for the wait, not a new default
+    startBot: () => { S.mode = 'bot'; h.menu.menu.applyModeDefaults(); h.match.session.startMatch(); },   // nothing saved: a bot match for the wait, not a new default
     notify: text => toast(text),
     rematchStarted: () => secret('rematch'),
     invite: { token: inviteToken, guestId: () => S.profile?.id ?? null, record: recordLinkJoin },
   });
 }
 
-function createOnlineActions(h: Handles): UiContext['actions']['online'] {
+function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online'>): UiContext['actions']['online'] {
   const svc = () => h.online.service ??= createOnlineService_(h);
-  return { endPause: () => svc().endPause(), host: r => svc().host(r), join: (c, v) => { const viaLink = v || h.dest.offeredRoom === c; h.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
+  return { endPause: () => svc().endPause(), host: r => svc().host(r), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
 }

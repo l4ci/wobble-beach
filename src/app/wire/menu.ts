@@ -6,30 +6,50 @@ import { match } from '../host';
 import { applyI18n } from '../../ui/i18n-dom';
 import { screensWhere } from '../../config/screens';
 import type { ScreenDef, HiddenHost } from '../../ui/router';
-import type { Handles } from './handles';
+import type { RoutingGroup } from './routing';
+import type { AccountGroup } from './account';
+import type { MatchGroup } from './match';
+import type { MenuScreens, ProfileScreens, MatchScreens } from './screens';
+import type { InputGroup } from './input';
 
-/** Menu area: language effects, screen registration and the menu controller. Runs after every screen is mounted. */
-export function buildMenu(h: Handles): void {
-  applyI18n(document);   // feste Texte der Screens und von index.html in der Startsprache
-  // Menü-Karten, zu denen man ohne eigenes render() zurückkehrt (Zurück aus Einstellungen/Profil): auch versteckt neu zeichnen
-  h.rerenderMenuCards = (): void => { for (const s of [h.mainMenu, h.modeSelect, h.pauseMenu, h.matchSetup, h.tournamentSetup, h.onlineLobby, h.onlineStatus]) s.render(); };
-  installLanguageEffects({ rerenderVisible: () => { h.matchStatus.render(); h.rerenderMenuCards(); h.rerenderAllVisible(); if (rendersGameOver(match.phase)) h.gameOver.render(); h.menu.refreshHelp(); } });
-  registerScreens(h);
-  h.menu = createMenu({
-    router: h.router,
-    screens: () => ({ onboarding: h.onboarding, mainMenu: h.mainMenu, pauseMenu: h.pauseMenu, profile: h.profileScreen, tournamentSetup: h.tournamentSetup, settings: h.settingsScreen, matchSetup: h.matchSetup, onlineLobby: h.onlineLobby }),
-    resumeGame: h.session.resumeGame, pauseGame: h.session.pauseGame, releasePointerLock, resetInput: () => h.inputApi.resetAll(),
-    tiltDenied: () => h.inputApi.tilt.permission() === 'denied',
-    menuEntered: () => h.saveConflictGate.menuEntered(),
-  });
+export interface MenuGroup {
+  menu: ReturnType<typeof createMenu>;
+  rerenderMenuCards(): void;
 }
 
-function registerScreens(h: Handles): void {
+interface MenuInputs {
+  routing: Pick<RoutingGroup, 'router' | 'screenHandles' | 'rerenderAllVisible'>;
+  account: Pick<AccountGroup, 'saveConflictGate'>;
+  match: Pick<MatchGroup, 'session'>;
+  menuScreens: Pick<MenuScreens, 'matchStatus' | 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'matchSetup' | 'tournamentSetup' | 'onlineLobby' | 'onlineStatus'>;
+  profileScreens: Pick<ProfileScreens, 'onboarding' | 'profileScreen' | 'statsScreen' | 'settingsScreen' | 'adminScreen' | 'credits' | 'notFound' | 'news' | 'shop' | 'inventory' | 'replays' | 'replayViewer'>;
+  matchScreens: Pick<MatchScreens, 'tournamentOverlay' | 'gameOver'>;
+  input: Pick<InputGroup, 'inputApi'>;
+}
+
+/** Menu area: language effects, screen registration and the menu controller. Runs after every screen is mounted. */
+export function buildMenu(h: MenuInputs): MenuGroup {
+  applyI18n(document);   // feste Texte der Screens und von index.html in der Startsprache
+  // Menü-Karten, zu denen man ohne eigenes render() zurückkehrt (Zurück aus Einstellungen/Profil): auch versteckt neu zeichnen
+  const rerenderMenuCards = (): void => { for (const s of [h.menuScreens.mainMenu, h.menuScreens.modeSelect, h.menuScreens.pauseMenu, h.menuScreens.matchSetup, h.menuScreens.tournamentSetup, h.menuScreens.onlineLobby, h.menuScreens.onlineStatus]) s.render(); };
+  installLanguageEffects({ rerenderVisible: () => { h.menuScreens.matchStatus.render(); rerenderMenuCards(); h.routing.rerenderAllVisible(); if (rendersGameOver(match.phase)) h.matchScreens.gameOver.render(); menu.refreshHelp(); } });
+  registerScreens(h);
+  const menu = createMenu({
+    router: h.routing.router,
+    screens: () => ({ onboarding: h.profileScreens.onboarding, mainMenu: h.menuScreens.mainMenu, pauseMenu: h.menuScreens.pauseMenu, profile: h.profileScreens.profileScreen, tournamentSetup: h.menuScreens.tournamentSetup, settings: h.profileScreens.settingsScreen, matchSetup: h.menuScreens.matchSetup, onlineLobby: h.menuScreens.onlineLobby }),
+    resumeGame: h.match.session.resumeGame, pauseGame: h.match.session.pauseGame, releasePointerLock, resetInput: () => h.input.inputApi.resetAll(),
+    tiltDenied: () => h.input.inputApi.tilt.permission() === 'denied',
+    menuEntered: () => h.account.saveConflictGate.menuEntered(),
+  });
+  return { menu, rerenderMenuCards };
+}
+
+function registerScreens(h: MenuInputs): void {
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
-  const register = (s: { def: ScreenDef; render(): void }, host: HiddenHost): void => { h.router.register(s.def, host); h.screenHandles.set(s.def.id, s); };
-  register(h.tournamentOverlay, h.tournamentOverlay.host);
-  for (const s of [h.onboarding, h.profileScreen, h.statsScreen, h.settingsScreen, h.adminScreen, h.credits, h.notFound, h.news, h.shop, h.inventory, h.replays, h.replayViewer]) register(s, s.el);
-  for (const s of [h.tournamentSetup, h.matchSetup, h.onlineStatus, h.onlineLobby, h.pauseMenu, h.modeSelect, h.mainMenu]) register(s, s.el);
+  const register = (s: { def: ScreenDef; render(): void }, host: HiddenHost): void => { h.routing.router.register(s.def, host); h.routing.screenHandles.set(s.def.id, s); };
+  register(h.matchScreens.tournamentOverlay, h.matchScreens.tournamentOverlay.host);
+  for (const s of [h.profileScreens.onboarding, h.profileScreens.profileScreen, h.profileScreens.statsScreen, h.profileScreens.settingsScreen, h.profileScreens.adminScreen, h.profileScreens.credits, h.profileScreens.notFound, h.profileScreens.news, h.profileScreens.shop, h.profileScreens.inventory, h.profileScreens.replays, h.profileScreens.replayViewer]) register(s, s.el);
+  for (const s of [h.menuScreens.tournamentSetup, h.menuScreens.matchSetup, h.menuScreens.onlineStatus, h.menuScreens.onlineLobby, h.menuScreens.pauseMenu, h.menuScreens.modeSelect, h.menuScreens.mainMenu]) register(s, s.el);
   // Eine Ansicht mit Flag, die niemand registriert hat, wäre ein stilles No-op: lieber Startfehler.
-  for (const id of [...screensWhere('deviceBound'), ...screensWhere('rerender')]) if (!h.screenHandles.has(id)) throw new Error(`Screen ${id} is flagged for re-render but was never registered`);
+  for (const id of [...screensWhere('deviceBound'), ...screensWhere('rerender')]) if (!h.routing.screenHandles.has(id)) throw new Error(`Screen ${id} is flagged for re-render but was never registered`);
 }
