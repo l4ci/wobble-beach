@@ -116,7 +116,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return reply.code(204).send();
   });
   const now = deps.signal?.now ?? deps.auth?.now ?? Date.now;
-  const visits = createVisitRecorder(deps.visits?.store ?? memoryVisitStore(), now, deps.visits);
+  const visitStore = deps.visits?.store ?? memoryVisitStore();
+  const visits = createVisitRecorder(visitStore, now, deps.visits);
   visitRoutes(app, visits, now);
   accountsRoutes(app, deps);
   accountSavesRoutes(app, deps, deviceOf);
@@ -127,7 +128,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe);
   replaysRoutes(app, deps, deviceOf, limits);
   previewRoutes(app, rooms, limits);
-  adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); });
+  adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now));
   app.addHook('onClose', async () => { await visits.close(); await metrics.close(); });
   return app;
 }

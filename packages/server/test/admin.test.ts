@@ -4,16 +4,17 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
+import { memoryVisitStore, type VisitStore } from '../src/visit-store';
 import { loadAuthPolicy } from '../src/auth-config';
 
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 const apps: FastifyInstance[]=[];
 afterEach(async()=>{await Promise.all(apps.splice(0).map(app=>app.close()));});
-async function fixture() {
+async function fixture(visits?: VisitStore, sessionLimit = '100') {
   let time=Date.UTC(2026,10,3);let ready=true;
   const store=memoryStore(), auth=memoryAuthStore();
-  const policy=loadAuthPolicy({AUTH_SESSION_PER_IP:'100',AUTH_SESSION_PER_SESSION:'100'});
-  const app=await buildApp({store,hashSecret:hash,newSecret:()=> 'unused',cloudReady:()=>ready,auth:{store:auth,policy,now:()=>time}});
+  const policy=loadAuthPolicy({AUTH_SESSION_PER_IP:'100',AUTH_SESSION_PER_SESSION:sessionLimit});
+  const app=await buildApp({store,hashSecret:hash,newSecret:()=> 'unused',cloudReady:()=>ready,visits: visits ? { store: visits } : undefined,auth:{store:auth,policy,now:()=>time}});
   apps.push(app);
   async function login(email:string,admin=false) {
     const token=email+':link';const secret=email+':session';
@@ -57,4 +58,44 @@ describe('224 authorized aggregates',()=>{
     const f=await fixture();const admin=await f.login('admin@example.com',true);f.ready(false);
     expect((await f.app.inject({url:'/admin/stats',headers:{cookie:admin.cookie}})).statusCode).toBe(503);
   });
+});
+
+it('949 returns current visitors and rolling visit/event totals through the guarded stats route', async () => {
+  const visits = memoryVisitStore(), f = await fixture(visits), admin = await f.login('admin@example.com', true);
+  await visits.persist({
+    visits: [{ id: 'live', startedAt: f.now(), referrerHost: 'search.example', landingPath: '/' }], seen: [],
+    events: [{ visitId: 'live', seq: 1, at: f.now(), kind: 'match-start', mode: 'solo' }],
+  });
+  const response = await f.app.inject({ url: '/admin/stats', headers: { cookie: admin.cookie } });
+  expect(response.statusCode).toBe(200);
+  expect(response.headers['cache-control']).toBe('no-store');
+  const tracking = response.json().tracking;
+  console.info('949 numeric baseline/branch measurement', JSON.stringify({ liveSections: tracking?.live ? 1 : 0, windowSeconds: tracking?.live?.windowSeconds ?? null, rollingDays: tracking?.periods?.map((p: { days: number }) => p.days) ?? [] }));
+  expect(tracking).toMatchObject({
+    coverage: 'recorded', live: { windowSeconds: 60, visitors: 1, matches: { total: 1, solo: 1, tournament: 0, online: 0 } },
+    periods: [
+      { days: 7, visits: 1, referrers: [{ host: 'search.example', visits: 1 }], matches: { solo: 1 }, registrations: 0 },
+      { days: 30, visits: 1, matches: { solo: 1 }, registrations: 0 },
+    ],
+  });
+});
+
+it('949 keeps tracking unavailable distinct from zero while retaining the other aggregates', async () => {
+  const f = await fixture({ ...memoryVisitStore(), stats: async () => { throw new Error('unavailable'); } });
+  const admin = await f.login('admin@example.com', true);
+  const response = await f.app.inject({ url: '/admin/stats', headers: { cookie: admin.cookie } });
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toMatchObject({ accounts: { total: 1 }, tracking: { coverage: 'unavailable' } });
+  expect(response.json().tracking).not.toHaveProperty('live');
+  const user = await f.login('player@example.com');
+  expect((await f.app.inject({ url: '/admin/stats', headers: { cookie: user.cookie } })).statusCode).toBe(403);
+});
+it('949 shares the existing session rate limit with account reads', async () => {
+  const f = await fixture(undefined, '2'), admin = await f.login('admin@example.com', true);
+  expect((await f.app.inject({ url: '/account', headers: { cookie: admin.cookie } })).statusCode).toBe(200);
+  expect((await f.app.inject({ url: '/admin/stats', headers: { cookie: admin.cookie } })).statusCode).toBe(200);
+  const limited = await f.app.inject({ url: '/admin/stats', headers: { cookie: admin.cookie } });
+  expect(limited.statusCode).toBe(429);
+  expect(limited.headers['cache-control']).toBe('no-store');
+  expect(limited.body).not.toContain('tracking');
 });

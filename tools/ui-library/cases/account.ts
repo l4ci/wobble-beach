@@ -168,11 +168,29 @@ const adminCases: LibraryCase[] = [
     { state: 'denied', selector: '#admin-status', text: key('admin.denied'), act: setAdmin({ allowed: false }) },
   ]),
   adminCase('admin-figures', 'Admin · aggregates', 'Accounts, devices, storage and rooms sections; an unknown storage value renders as unavailable.', ['accounts', 'devices', 'storage', 'rooms', 'unavailable-value'], [
-    { state: 'accounts', selector: '#admin-figures section:nth-child(1) h3', text: key('admin.accounts') },
-    { state: 'devices', selector: '#admin-figures section:nth-child(2) h3', text: key('admin.devices') },
-    { state: 'storage', selector: '#admin-figures section:nth-child(3) h3', text: key('admin.storage') },
-    { state: 'rooms', selector: '#admin-figures section:nth-child(4) h3', text: key('admin.rooms') },
-    { state: 'unavailable-value', selector: '#admin-figures section:nth-child(3) div:first-child dd', text: key('admin.unavailable') },
+    { state: 'accounts', selector: '#admin-figures section:nth-child(2) h3', text: key('admin.accounts') },
+    { state: 'devices', selector: '#admin-figures section:nth-child(3) h3', text: key('admin.devices') },
+    { state: 'storage', selector: '#admin-figures section:nth-child(4) h3', text: key('admin.storage') },
+    { state: 'rooms', selector: '#admin-figures section:nth-child(5) h3', text: key('admin.rooms') },
+    { state: 'unavailable-value', selector: '#admin-figures section:nth-child(4) div:first-child dd', text: key('admin.unavailable') },
+  ]),
+  adminCase('admin-tracking', 'Admin · visit and match activity', 'Persisted live visits, rolling windows, zero counts and unavailable tracking.', ['recorded', 'zero', 'unavailable', 'older-server'], [
+    { state: 'recorded', selector: '#admin-tracking [data-live-visitors]', text: '4', act: setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() }) },
+    { state: 'recorded', selector: '#admin-tracking [data-period="7"] h4', text: () => t('admin.tracking.period', { days: 7 }) },
+    { state: 'recorded', selector: '#admin-tracking [data-period="30"] h4', text: () => t('admin.tracking.period', { days: 30 }) },
+    { state: 'zero', selector: '#admin-tracking [data-live-visitors]', text: '0', act: () => {
+      const stats = demoStatsAdmin();
+      if (stats.tracking?.coverage === 'recorded') {
+        const matches = { solo: 0, '2p': 0, bots: 0, tournament: 0, online: 0 };
+        stats.tracking.live = { windowSeconds: 60, visitors: 0, matches: { ...matches, total: 0 } };
+        stats.tracking.periods = stats.tracking.periods.map(p => ({ ...p, visits: 0, directVisits: 0, registrations: 0, referrers: [], matches: { ...matches } }));
+      }
+      setAdmin({ stats })();
+    } },
+    { state: 'zero', selector: '#admin-tracking [data-live-matches]', text: '0' },
+    { state: 'zero', selector: '#admin-tracking', text: key('admin.tracking.none') },
+    { state: 'unavailable', selector: '#admin-tracking', text: key('admin.unavailable'), absent: '[data-live-visitors]', act: setAdmin({ stats: { ...demoStatsAdmin(), tracking: { coverage: 'unavailable' } } }) },
+    { state: 'older-server', selector: '#admin-tracking', text: key('admin.unavailable'), absent: '[data-live-visitors]', act: () => { const stats = demoStatsAdmin(); delete stats.tracking; setAdmin({ stats })(); } },
   ]),
 ];
 

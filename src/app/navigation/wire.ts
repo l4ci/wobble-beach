@@ -1,5 +1,4 @@
 import { createUrlNavigation } from './url-navigation';
-import type { NavigationSource } from './url-navigation';
 import { createScreenRoutes } from './screen-routes';
 import { roomCodeForAddress, updateRoomAddress } from '../room-url';
 import { closeParent } from '../close-parent';
@@ -14,32 +13,76 @@ import { $, replay } from '../../ui/dom';
 import { toast } from '../../ui/components/toast';
 import { historyBackSelector } from '../../config/screens';
 import { t } from '../../i18n';
-import type { AccountLinks, DestinationState, Handles } from '../wire/handles';
+import type { ReplayDoc } from '../../storage/replay-codec';
+import type { AccountGroup, AccountLinks } from '../wire/account';
+import type { ProfileScreens, MenuScreens, MatchScreens } from '../wire/screens';
+import type { MenuGroup } from '../wire/menu';
+import type { MatchGroup } from '../wire/match';
+import type { OnlineGroup } from '../wire/online';
+import type { RoutingGroup } from '../wire/routing';
+import type { UiContextGroup } from '../wire/ui-context';
+import type { InputGroup } from '../wire/input';
+import type { NavigationSource } from './url-navigation';
+
+export type PendingDestination = { url: string; source: NavigationSource; returnToOrigin?: boolean };
+
+/** Mutable link and navigation state shared by the destination rules and the online actions. */
+export interface DestinationState {
+  pendingDestination: PendingDestination | null;
+  offeredRoom: string | null;
+  pendingAdmin: string | null;
+  discardRoomOnBack: boolean;
+  pendingSharedReplay: ReplayDoc | null;
+  resumedSource: NavigationSource | null;
+  initialLinks: AccountLinks;
+}
+
+export interface NavigationGroup {
+  routes: ReturnType<typeof createScreenRoutes>;
+  confirmLeave: ReturnType<typeof mountNavigationLeave>;
+  syncRoomAddress(): void;
+  closePlayer(): void;
+}
+
+type NavigationInputs = { dest: DestinationState } &
+  Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
+  Pick<ProfileScreens, 'adminScreen' | 'credits' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen'> &
+  Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'> &
+  Pick<MenuGroup, 'menu'> &
+  Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'session'> &
+  Pick<OnlineGroup, 'online'> &
+  Pick<RoutingGroup, 'replayLinksSlot' | 'router' | 'screenNav'> &
+  Pick<UiContextGroup, 'setLanguage' | 'uiCtx'> &
+  Pick<InputGroup, 'settingsUi'> &
+  Pick<MatchScreens, 'tournamentOverlay'>;
+type NavigationContext = NavigationInputs & NavigationGroup;
 
 export function createDestinationState(initialLinks: AccountLinks): DestinationState {
   return { pendingDestination: null, offeredRoom: null, pendingAdmin: null, discardRoomOnBack: false, pendingSharedReplay: null, resumedSource: null, initialLinks };
 }
 
 /** Navigation area: screen routes, the deferred link destination rules and the URL navigation they plug into. */
-export function buildNavigation(h: Handles): void {
-  h.routes = createRoutes(h);
-  h.confirmLeave = mountNavigationLeave(document.body);
-  h.syncRoomAddress = () => {
+export function buildNavigation(h: NavigationInputs): NavigationGroup {
+  const routes = createRoutes(h);
+  const confirmLeave = mountNavigationLeave(document.body);
+  const syncRoomAddress = () => {
     const { dest } = h;
     const pendingCode = dest.pendingDestination ? roomFromSearch(new URL(dest.pendingDestination.url).search) : dest.offeredRoom;
     updateRoomAddress(location, history, roomCodeForAddress(S.online.conn) ?? pendingCode);
   };
-  h.closePlayer = () => closePlayer(h);
+  const group: NavigationGroup = { routes, confirmLeave, syncRoomAddress, closePlayer: () => closePlayer(context) };
+  const context = { ...h, ...group };
   h.navigationSlot.bind(createUrlNavigation({
     location, history, language: lang => h.setLanguage.applyFromUrl(lang),
-    route: () => h.dest.pendingAdmin ? '/admin' : h.routes.route(), apply: (url, source) => applyDestination(h, url, source), beforeIntake: (url, source) => beforeIntake(h, url, source), identity: () => S.matchIdentity,
-    requiresLeave: h.routes.requiresLeave, pause: () => h.session.pauseGame('menu'),
-    confirmLeave: resolve => h.confirmLeave(leave => { if (!leave) h.dest.pendingSharedReplay = null; resolve(leave); }),
+    route: () => h.dest.pendingAdmin ? '/admin' : context.routes.route(), apply: (url, source) => applyDestination(context, url, source), beforeIntake: (url, source) => beforeIntake(context, url, source), identity: () => S.matchIdentity,
+    requiresLeave: context.routes.requiresLeave, pause: () => h.session.pauseGame('menu'),
+    confirmLeave: resolve => context.confirmLeave(leave => { if (!leave) h.dest.pendingSharedReplay = null; resolve(leave); }),
     leave: () => { h.dest.pendingDestination = null; h.dest.offeredRoom = null; h.uiCtx.actions.online.leave(); h.session.toMainMenu(); },
   }));
+  return group;
 }
 
-function createRoutes(h: Handles): ReturnType<typeof createScreenRoutes> {
+function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes> {
   const { router, menu } = h;
   return createScreenRoutes({
     session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, settings: h.settingsScreen, settingsUi: h.settingsUi,
@@ -62,7 +105,7 @@ function createRoutes(h: Handles): ReturnType<typeof createScreenRoutes> {
   });
 }
 
-function resumeDestination(h: Handles): boolean {
+function resumeDestination(h: NavigationContext): boolean {
   const { dest } = h;
   if (!dest.pendingDestination) return false;
   if (!S.profile) {
@@ -76,10 +119,10 @@ function resumeDestination(h: Handles): boolean {
   return true;
 }
 
-const profileCloseInputs = (h: Handles) => ({ pendingDestination: !!h.dest.pendingDestination, hasProfile: !!S.profile, settingsTarget: !!h.settingsScreen.target() });
+const profileCloseInputs = (h: NavigationContext) => ({ pendingDestination: !!h.dest.pendingDestination, hasProfile: !!S.profile, settingsTarget: !!h.settingsScreen.target() });
 
 /** Close rules shared by both profile tabs: a deferred link destination, onboarding, Settings, then the profile's opener. */
-function closePlayer(h: Handles): void {
+function closePlayer(h: NavigationContext): void {
   const { profileScreen } = h;
   switch (profileCloseTarget(profileCloseInputs(h))) {
     case 'destination': profileScreen.leave(); resumeDestination(h); return;
@@ -89,7 +132,7 @@ function closePlayer(h: Handles): void {
   }
 }
 
-function beforeIntake(h: Handles, url: URL, source: NavigationSource): boolean {
+function beforeIntake(h: NavigationContext, url: URL, source: NavigationSource): boolean {
   const { dest, identity, replayLinksSlot } = h;
   const replayLinks = replayLinksSlot.ref;
   if (dest.discardRoomOnBack) { dest.discardRoomOnBack = false; updateRoomAddress(location, history, null); }
@@ -128,7 +171,7 @@ function beforeIntake(h: Handles, url: URL, source: NavigationSource): boolean {
   return true;
 }
 
-function applyDestination(h: Handles, url: URL, intakeSource: NavigationSource): void {
+function applyDestination(h: NavigationContext, url: URL, intakeSource: NavigationSource): void {
   const { dest, routes } = h;
   h.replayLinksSlot.ref.cancel(true);
   if (dest.pendingSharedReplay && url.hash === '#/replays/view') {
@@ -173,7 +216,7 @@ function applyDestination(h: Handles, url: URL, intakeSource: NavigationSource):
 }
 
 /** Browser events that feed the URL navigation, plus the shared replay links. */
-export function bindNavigationEvents(h: Handles): void {
+export function bindNavigationEvents(h: NavigationContext): void {
   const { dest, navigation } = h;
   h.profileScreen.onTabChange = () => navigation.schedule();
   h.statsScreen.onTabChange = () => navigation.schedule();
@@ -189,7 +232,7 @@ export function bindNavigationEvents(h: Handles): void {
   h.replayLinksSlot.bind(createReplayLinks(h));
 }
 
-function onBackClick(h: Handles, event: MouseEvent, backButtons: string): void {
+function onBackClick(h: NavigationContext, event: MouseEvent, backButtons: string): void {
   const { dest, navigation } = h;
   const button = (event.target as Element).closest?.(backButtons) as HTMLElement | null;
   if (!button || navigation.applying) return;
@@ -208,7 +251,7 @@ function onBackClick(h: Handles, event: MouseEvent, backButtons: string): void {
   navigation.back(() => { dest.discardRoomOnBack = false; button.click(); }, parent);
 }
 
-function createReplayLinks(h: Handles): ReturnType<typeof bindReplayLinks> {
+function createReplayLinks(h: NavigationContext): ReturnType<typeof bindReplayLinks> {
   const destination = (): URL => { const url = new URL(location.href); url.hash = '/replays/view'; return url; };
   return bindReplayLinks({
     page: location, history, openShared: token => replayService.openShared(token),
