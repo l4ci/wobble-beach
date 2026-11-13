@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const CONTRACTS = ['context', 'contracts/online', 'contracts/account', 'contracts/admin', 'contracts/replay'];
+const CONTRACTS = ['context', 'contracts/online', 'contracts/account', 'contracts/admin', 'contracts/replay', 'contracts/inventory'];
 
 describe('UI contract modules', () => {
   it('have no DOM globals in this Node environment', () => {
