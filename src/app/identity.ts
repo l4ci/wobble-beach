@@ -11,6 +11,7 @@ interface IdentityDeps {
   /** The guest/account save cloud that holds the device secret and the local copy; `null` without a cloud. */
   cloud: AccountCloud | null;
   timeoutMs?: number;
+  onRegistered?(): void;
 }
 export interface Identity extends AccountService {
   /** Fires only when the identity really changed, never while a request is in flight or failed. Reactions run in subscription order. */
@@ -31,7 +32,7 @@ export function createIdentity(d: IdentityDeps): Identity {
   const views = new Set<() => void>(), reactions = new Set<Reaction>();
   let key: string | undefined, settled: Promise<void> = Promise.resolve();
   const service = createAccountService({
-    origin: d.origin, fetch: d.fetch, token: d.token, deletionToken: d.deletionToken, timeoutMs: d.timeoutMs,
+    origin: d.origin, fetch: d.fetch, token: d.token, deletionToken: d.deletionToken, timeoutMs: d.timeoutMs, onRegistered: d.onRegistered,
     deviceToken: () => cloud?.deviceSecret() ?? null,
     wasSignedOut: () => { try { return !!cloud?.repo.root().signedOut; } catch { return false; } },
     canSignOut: () => cloud?.canSignOut() ?? true,

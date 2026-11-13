@@ -148,11 +148,17 @@ describe('account identity lifecycle', () => {
 
   it('936 real logout refuses a pending save choice before revoking the server session; resolving then allows logout', async () => {
     const r = await pendingChoice(), session = r.service.view.session, staged = r.c.cloud.repo.root().selection;
+    const conflict = r.c.cloud.view.conflict, before = r.c.cloud.view.status;
+    expect(r.c.cloud.canSignOut()).toBe(false);
+    expect(r.c.cloud.view.status).toBe(before);
+    expect(r.c.cloud.view.conflict).toBe(conflict);
+    expect(r.take()).toEqual([]);
     await r.service.logout(); await r.settle();
+    expect(r.service.view.status).toBe('save-choice-pending');
     expect(r.take()).not.toContain('POST /account/logout');
     expect(r.s.web.session?.accountId).toBe('a');
     expect(r.service.view.session).toEqual(session);
-    expect(r.c.cloud.view.status).toBe('local-error');
+    expect(r.c.cloud.view.status).toBe('conflict');
     expect(r.c.cloud.repo.root().selection).toEqual(staged);
     await r.c.cloud.resolve('local'); expect(r.c.cloud.view.status).toBe('ready');
     await r.service.logout(); await r.settle();

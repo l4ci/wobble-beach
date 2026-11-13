@@ -48,6 +48,8 @@ interface AccountDeps {
   /** Refuse explicit logout before revoking the server session; server-ended sessions still notify onSignedOut. */
   canSignOut?(): boolean;
   onSignedOut?(): Promise<void>;
+  /** A successful first activation, consumed from a sign-in reply only; no identity data reaches this callback. */
+  onRegistered?(): void;
   changed(): void;
   timeoutMs?: number;
 }
@@ -66,8 +68,11 @@ export interface AccountService extends AccountActions {
 
 const ACCOUNT_ROUTE = { refresh: ROUTES.accountSession, login: ROUTES.accountLogin, confirm: ROUTES.accountConfirm, logout: ROUTES.accountLogout, 'delete-link': ROUTES.accountDeleteLink, delete: ROUTES.accountDelete } as const;
 
-function sessionOf(value: unknown): AccountSession {
+function sessionOf(value: unknown, onRegistered?: () => void): AccountSession {
   if (!ROUTES.accountSession.res(value)) throw new Error('bad reply');
+  if (value.firstActivation === true) {
+    try { onRegistered?.(); } catch { /* Telemetry never fails a sign-in. */ }
+  }
   return { accountId: value.accountId, isAdmin: value.isAdmin, email: typeof value.email === 'string' && value.email ? value.email : undefined, csrfToken: value.csrfToken, previousVisit: value.previousVisit };
 }
 
@@ -92,7 +97,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     const deleting = kind === 'delete-link' || kind === 'delete';
     busy = true; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out')) status = 'idle'; d.changed();
     try {
-      if (kind === 'logout' && d.canSignOut?.() === false) { status = 'error'; return; }
+      if (kind === 'logout' && d.canSignOut?.() === false) { status = 'save-choice-pending'; return; }
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
       const headers: Record<string, string> = {};
       if (kind === 'login' || kind === 'confirm' || deleting) headers['Content-Type'] = 'application/json';
@@ -135,7 +140,7 @@ export function createAccountService(d: AccountDeps): AccountService {
       else if (kind === 'login' || kind === 'delete-link') {
         if (res.status !== 202 || !(kind === 'login' ? ROUTES.accountLogin : ROUTES.accountDeleteLink).res(data)) throw new Error('bad reply');
         if (deleting) deletionStatus = 'sent'; else status = 'sent';
-      } else { session = sessionOf(data); if ((status !== 'invalid-link' && status !== 'wrong-browser') || kind === 'confirm') status = 'idle'; if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
+      } else { session = sessionOf(data, kind === 'confirm' ? d.onRegistered : undefined); if ((status !== 'invalid-link' && status !== 'wrong-browser') || kind === 'confirm') status = 'idle'; if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
     } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; }
     finally { busy = false; d.changed(); }
   }
@@ -164,7 +169,7 @@ export function createAccountService(d: AccountDeps): AccountService {
         return { res, data: await res.json().catch(() => null) as unknown };
       }, d.timeoutMs ?? 15_000);
       const error = (data as { error?: unknown } | null)?.error;
-      if (res.ok) { session = sessionOf(data); token = null; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; }
+      if (res.ok) { session = sessionOf(data, d.onRegistered); token = null; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; }
       else if (res.status === 429) status = error === 'too-many-attempts' ? 'code-locked' : 'rate-limited';
       else if (res.status === 401) status = error === 'expired' ? 'code-expired' : 'wrong-code';
       else if (res.status === 400) status = 'wrong-code';

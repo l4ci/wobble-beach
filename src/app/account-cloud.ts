@@ -197,8 +197,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     await refresh();
   }
   function canSignOut(): boolean {
-    try { if (!repo.root().selection) return true; } catch { /* Invalid local state must not revoke the session. */ }
-    status = 'local-error'; changed(); return false;
+    try { return !repo.root().selection; } catch { return false; }
   }
   /** Only confirmed identity loss or explicit logout may discard account-scoped data. */
   async function signOut(): Promise<void> {

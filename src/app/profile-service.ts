@@ -7,16 +7,15 @@ import { recordResult } from '../tournament/run';
 import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
-import type { ScoredAfk } from '../game/online-terminal';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween, type AchievementUnlock } from '../profile/achievements';
 import { createRecentUnlocks } from '../profile/recent-unlocks';
-import { bumpSecret, hasAfkReceipt, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
+import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { settleGame } from '../profile/settle';
 import { previewRunningGame } from '../profile/preview';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/item-label';
-import { afkAward, applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
+import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
@@ -36,6 +35,7 @@ import { equip, equipBall, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, wardrobeOwned, type ItemSlot } from '../data/items';
 import type { ColorName } from '../data/colors';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
+import { createAfkSettlement } from './afk-settlement';
 
 // ---------- Profil, Statistiken, Erfolge ----------
 // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
@@ -272,76 +272,24 @@ function playedRules(): { turbo: boolean; setsMode: number } {
 }
 
 
-/** Match identity whose result was already settled in this session; guards both result paths against a second delivery. */
-let settledMatchIdentity = -1;
-/** True once per match identity (`newGame` and every online start/rematch advance it); false for a repeat. */
-function claimSettlement(): boolean {
-  if (settledMatchIdentity === S.matchIdentity) return false;
-  settledMatchIdentity = S.matchIdentity; return true;
-}
+const afkSettlement = createAfkSettlement({
+  session: S, repo, hour: () => new Date().getHours(),
+  schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
+  reportSave, saveProfile, announceUnlocks, refreshProfileButton,
+});
 
 /** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
 export function recordProfileForfeit(winIdx: number): void {
   if (S.mode !== 'online' || (winIdx !== 0 && winIdx !== 1)) return;
   const side = S.online.side, p = onlineProfileAt(S, side);
-  if (!p || !claimSettlement()) return;
+  if (!p || !afkSettlement.claim()) return;
   const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx }, { hour: new Date().getHours(), inventory: p.inventory });
   saveStatsOf(p.id);
   announceUnlocks(p.id, unlocks);
 }
 
-/** A scored AFK end whose single stats write failed: the document stays in memory with its credit and receipt. */
-interface PendingAfk { id: string; profileId: string; publish: () => void; tries: number; timer: ReturnType<typeof setTimeout> | null }
-let pendingAfk: PendingAfk | null = null;
-const AFK_RETRY_MS = 2000, AFK_RETRY_MAX = 5;
-
-/** Writes the pending AFK document once more (the same object, never a second credit); true once it is saved. */
-async function retryPendingAfk(): Promise<boolean> {
-  const pend = pendingAfk, st = pend && S.stats[pend.profileId];
-  if (!pend || !st) { pendingAfk = null; return false; }
-  if (pend.timer) { clearTimeout(pend.timer); pend.timer = null; }
-  const saved = repo.saveStats(pend.profileId, st);
-  reportSave(saved);
-  if (!(await saved).ok) { scheduleAfkRetry(pend); return false; }
-  pendingAfk = null; pend.publish(); return true;
-}
-function scheduleAfkRetry(pend: PendingAfk): void {
-  if (pend.tries++ >= AFK_RETRY_MAX) return;   // still in memory: any later save of this document carries it
-  pend.timer = setTimeout(() => { void retryPendingAfk(); }, AFK_RETRY_MS);
-}
-
-/**
- * Credits this device's profile for a peer-agreed scored AFK end, exactly once: the statistics, the reward and the receipt
- * of the outcome id go into the stats document together, in one write. A redelivery (receipt present, also after a reload)
- * or a second match result changes nothing. The opponent's profile is theirs to record.
- * Unscored ends never reach here. Awards and toasts appear only once the write succeeded.
- */
-export async function recordProfileAfk(outcome: ScoredAfk): Promise<boolean> {
-  if (S.mode !== 'online' || outcome.kind !== 'scored') return false;
-  const side = S.online.side, p = onlineProfileAt(S, side);
-  if (!p || pendingAfk?.id === outcome.id) return false;
-  const st = statsOf(p);
-  if (hasAfkReceipt(st, outcome.id) || !claimSettlement()) return false;
-  const { evidence } = outcome, rules = playedRules();
-  const base = afkAward({
-    winner: outcome.winner, side, sets: evidence.sets, setScores: evidence.setScores, score: evidence.score,
-    smashes: match.stats.smashes, target: targetScore(rules.turbo), pointsToWin: effTarget(ruleInputs(S)), setsToWin: Math.floor(rules.setsMode / 2) + 1,
-  });
-  const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + evidence.score[i]) as [number, number];
-  const { view, unlocks } = settleGame(st, { kind: 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id }, { hour: new Date().getHours(), inventory: p.inventory });
-  const publish = (): void => {
-    S.lastAwards = side === 0 ? [view, null] : [null, view];
-    announceUnlocks(p.id, unlocks);
-    if (p ===S.profile) refreshProfileButton();
-  };
-  const saved = repo.saveStats(p.id, st);
-  reportSave(saved);
-  if (view?.levelItems) saveProfile();
-  if ((await saved).ok) { publish(); return true; }
-  const pend: PendingAfk = { id: outcome.id, profileId: p.id, publish, tries: 0, timer: null };
-  pendingAfk = pend; scheduleAfkRetry(pend);
-  return false;
-}
+/** Records an agreed scored AFK end through the isolated settlement/retry service. */
+export const recordProfileAfk = afkSettlement.record;
 
 /** Credit only the unrecorded part: game over followed by End game must not count twice. */
 export function recordBotWatchTime(): void {
@@ -358,7 +306,7 @@ export function recordBotWatchTime(): void {
  */
 export function runningStats(profileId: string): ProfileStats | null {
   const unfinished = S.mode === 'online' ? S.online.phase === 'playing' : match.phase === 'paused' && S.pausedFrom !== 'over';
-  if (!unfinished || settledMatchIdentity === S.matchIdentity) return null;
+  if (!unfinished || afkSettlement.isSettled()) return null;
   const side = ([0, 1] as const).find(i => profileAt(i)?.id === profileId);
   const st = S.stats[profileId];
   if (side === undefined || !st) return null;
@@ -372,7 +320,7 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     S.lastAwards = [null, null];
     return;
   }
-  if (!claimSettlement()) return;   // a second delivery of the same match pays and counts nothing
+  if (!afkSettlement.claim()) return;   // a second delivery of the same match pays and counts nothing
   const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, houseRules: houseRulesPlayed(), ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
   const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level, target: targetScore(result.turbo), pointsToWin: effTarget(ruleInputs(S)) }, [!!profiles[0], !!profiles[1]]);

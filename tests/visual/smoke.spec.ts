@@ -20,6 +20,8 @@ async function expectIconTooltip(page: Page, id: string, label: string): Promise
   const button = page.locator(`#${id}`);
   await expect(button).toHaveAccessibleName(label);
   await expect(button).not.toHaveAttribute('title');
+  // A pointer left over the icon by an earlier click keeps the tooltip open on hover after blur.
+  await page.mouse.move(0, 0);
   await button.focus();
   await expect(page.getByRole('tooltip')).toHaveText(label);
   await expect(button).toHaveAccessibleDescription(label);

@@ -96,6 +96,12 @@ const accountCases: LibraryCase[] = [
       { state: 'pending-confirmation', selector: '#account-status [data-action="confirm"]', text: key('account.action.confirm') },
       { state: 'pending-confirmation', selector: '#account-status', text: key('account.status.pending') },
     ]),
+  account('account-sign-out-refused', 'Konto · finish the save choice before signing out', 'A refused logout keeps the conflict action and explains how to finish signing out.',
+    { account: 'signed-in', accountView: { status: 'save-choice-pending' }, saves: { status: 'conflict', conflict: conflictPair } }, ['save-choice-pending'], [
+      { state: 'save-choice-pending', selector: '#account-status', text: key('account.status.save-choice-pending') },
+      { state: 'save-choice-pending', selector: '#account-status small', text: key('account.status.save-choice-pending.hint') },
+      { state: 'save-choice-pending', selector: '#account-status [data-action="resolve"]:not(:disabled)', text: key('account.action.resolve'), absent: '#account-status [data-action="refresh"]' },
+    ]),
   account('account-code', 'Konto · sign-in code field', 'The code from the mail: the field shows while a mail is on its way and after a wrong code, locks while busy, and is gone once the code is locked or expired (the form then asks for a new mail).', { account: 'signed-out' },
     ['code-field', 'code-wrong', 'code-locked', 'code-busy'], [
       { state: 'code-field', selector: '#account-code-form:not([hidden]) #account-code', also: '#account-code-send', act: setView({ status: 'sent', busy: false }) },

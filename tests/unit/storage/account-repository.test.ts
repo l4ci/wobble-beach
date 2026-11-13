@@ -299,6 +299,17 @@ describe('936 one online save per account', () => {
     const f = fixture(); const local = await seed(f); await f.repo.stageSelection('a', local, save(10));
     const before = f.repo.root(); expect(await f.repo.signOut()).toBe(false); expect(f.repo.root()).toEqual(before);
   });
+  it.each(['local', 'other'] as const)('1002 disable after advancing a guest choice preserves the kept %s save', async keep => {
+    const f = fixture(); const local = await seed(f);
+    await f.repo.stageSelection('a', local, save(10, 'Account'));
+    expect(await f.repo.advanceSelection(keep, save(20, 'Third'))).toBe(true);
+    expect(await f.repo.disableCloud()).toBe(true);
+    const reboot = f.make();
+    expect((await reboot.loadProfiles()).profiles[0].name).toBe(keep === 'other' ? 'Account' : 'Guest');
+    expect((await reboot.loadStats('p')).games).toBe(keep === 'other' ? 10 : 3);
+    expect((await reboot.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(keep === 'other' ? undefined : ['wasd']);
+    expect(reboot.root()).not.toHaveProperty('selection');
+  });
   it('936 disabling cloud drops pending selection even when already disabled', async () => {
     const f = fixture(); const local = await seed(f); await f.repo.disableCloud();
     await f.repo.stageSelection('a', local, save(10)); expect(f.repo.root()).toHaveProperty('selection');

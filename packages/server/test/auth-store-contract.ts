@@ -5,22 +5,34 @@ import type { AccountDeletionStore } from '../src/deletion-store';
 export function authStoreContract(name:string,make:()=>Promise<AuthStore>,deletions:(store:AuthStore)=>AccountDeletionStore):void {
  contractSuite(`223 ${name} auth store parity`,()=>{
   const s=(hash:string,now=100):SessionInput=>({hash,now,csrfHash:'csrfhash',idleMs:100,absoluteMs:250,requestHash:'r'});
+  it('signals first activation once across concurrent grants, retries and later sign-ins',async()=>{
+   const store=await make();
+   for(const hash of ['g1','g2'])await store.issue({hash,email:'new@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);
+   const results=await Promise.all(['g1','g2'].map((hash,i)=>store.redeem(hash,{...s(`first-${i}`),retryMs:50})));
+   expect(results.map(a=>a?.firstActivation).sort()).toEqual([false,true]);
+   expect((await store.redeem('g1',{...s('retry'),retryMs:50}))?.firstActivation).toBe(false);
+   const account=await store.accountByEmail('new@example.com');
+   expect(account).not.toHaveProperty('firstActivation');
+   expect(await store.session('first-0',100,100)).not.toHaveProperty('firstActivation');
+   await store.issue({hash:'later',email:'new@example.com',accountId:account!.accountId,expiresAt:200,requestHash:'r'},100);
+   expect((await store.redeem('later',s('later')))?.firstActivation).toBe(false);
+  });
   it('atomically consumes one hashed grant, keeps same account and rejects expiry',async()=>{
    const store=await make();await store.issue({hash:'grant',email:'p@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);
    const results=await Promise.all([store.redeem('grant',s('s1')),store.redeem('grant',s('s2'))]);expect(results.filter(Boolean)).toHaveLength(1);
    const account=results.find(Boolean)!;await store.issue({hash:'grant2',email:'p@example.com',accountId:account.accountId,expiresAt:200,requestHash:'r'},100);
-   expect(await store.redeem('grant2',s('s3'))).toEqual(account);await store.issue({hash:'expired',email:'p@example.com',accountId:account.accountId,expiresAt:200,requestHash:'r'},100);expect(await store.redeem('expired',s('s4',200))).toBeNull();
+   expect(await store.redeem('grant2',s('s3'))).toEqual({...account,firstActivation:false});await store.issue({hash:'expired',email:'p@example.com',accountId:account.accountId,expiresAt:200,requestHash:'r'},100);expect(await store.redeem('expired',s('s4',200))).toBeNull();
   });
   it('rotates replaced sessions, enforces idle/absolute expiry, and revokes all sessions on privilege change',async()=>{
    const store=await make();await store.issue({hash:'grant',email:'p@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);const account=(await store.redeem('grant',s('s1')))!;
    await store.issue({hash:'grant2',email:'p@example.com',accountId:account.accountId,expiresAt:200,requestHash:'r'},100);await store.redeem('grant2',s('s2'),'s1');expect(await store.session('s1',100,100)).toBeNull();
-   expect(await store.session('s2',190,100)).toMatchObject(account);expect(await store.session('s2',280,100)).toMatchObject(account);expect(await store.session('s2',350,100)).toBeNull();
+   expect(await store.session('s2',190,100)).toMatchObject({accountId:account.accountId,isAdmin:account.isAdmin,email:account.email});expect(await store.session('s2',280,100)).toMatchObject({accountId:account.accountId});expect(await store.session('s2',350,100)).toBeNull();
    await store.issue({hash:'grant3',email:'p@example.com',accountId:account.accountId,expiresAt:500,requestHash:'r'},350);await store.redeem('grant3',s('s3',350));expect(await store.setRole(account.accountId,true)).toBe(true);expect(await store.session('s3',350,100)).toBeNull();expect((await store.accountByEmail('p@example.com'))?.isAdmin).toBe(true);
   });
   it('checks a session without refreshing its idle deadline when requested',async()=>{
    const store=await make();await store.issue({hash:'grant',email:'p@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);
    const account=await store.redeem('grant',s('s1'));
-   expect(await store.session('s1',190,100,undefined,false)).toMatchObject(account!);
+   expect(await store.session('s1',190,100,undefined,false)).toMatchObject({accountId:account!.accountId});
    expect(await store.session('s1',200,100,undefined,false)).toBeNull();
   });
   describe('last online and previous visit',()=>{
@@ -91,7 +103,7 @@ export function authStoreContract(name:string,make:()=>Promise<AuthStore>,deleti
     await store.issue({hash:'g',email:'p@example.com',accountId:null,expiresAt:1000,requestHash:'r'},100);
     const first=await store.redeem('g',retry('s1'));expect(first).not.toBeNull();
     expect(await store.redeem('g',{...retry('sx'),requestHash:'other'})).toBeNull();
-    expect(await store.redeem('g',retry('s2',120))).toEqual(first);
+    expect(await store.redeem('g',retry('s2',120))).toEqual({...first,firstActivation:false});
     expect((await store.session('s1',120,100))?.accountId).toBe(first!.accountId);expect((await store.session('s2',120,100))?.accountId).toBe(first!.accountId);
     expect(await store.redeem('g',retry('s3',150))).toBeNull();
     await store.issue({hash:'g2',email:'p@example.com',accountId:first!.accountId,expiresAt:1000,requestHash:'r'},100);

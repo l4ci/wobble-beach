@@ -953,121 +953,24 @@ describe('432 standard point cap through the profile service', () => {
   });
 });
 
-describe('282 scored AFK result records real partial-match credit exactly once', () => {
-  type Afk = Parameters<typeof profileService.recordProfileAfk>[0];
-  const outcome = (over: Partial<Afk> & { evidence?: Afk['evidence'] } = {}): Afk => ({
-    kind: 'scored', id: '77:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] }, ...over,
-  } as Afk);
-  const online = (side: 0 | 1, custom = false) => {
-    const mine = createProfile({ name: 'Afk' + side, color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
-    S.mode = 'online'; S.online.side = side;
-    S.online.rules = { mode: 'online', turbo: false, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: custom } };
-    S.match.stats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
-    S.match.playSeconds = 61;
-    S.lastAwards = [null, null];
-    return mine;
-  };
-  beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
-
-  it('8-3 before any completed set: the winner gets 100 XP and the 20 gold floor, nothing else is invented', async () => {
-    const mine = online(0);
-    await profileService.recordProfileAfk(outcome());
-    const expected = { games: 1, wins: 1, losses: 0, points: 8, pointsAgainst: 3, smashes: 2, touches: 9, xp: 100, gold: 20 + lg(100), afkReceipts: ['77:1'], shutouts: 0, bo3Wins: 0, cleanWins: 0, comebacks: 0, turboWins: 0, streak: 1, bestStreak: 1, rewardStreak: 1 };
-    expect(S.stats[mine.id]).toMatchObject(expected);
-    expect(await repo.loadStats(mine.id)).toMatchObject(expected);
-    expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20, xpBefore: 0, xpAfter: 100 });
-    expect(S.lastAwards[1]).toBeNull();
-  });
-
-  it('an AFK win advances the win streaks like a normal online win; the AFK loss resets them like a normal loss', async () => {
-    const mine = online(0);
-    Object.assign(S.stats[mine.id], { streak: 2, bestStreak: 5, rewardStreak: 3 });
-    await profileService.recordProfileAfk(outcome());
-    expect(await repo.loadStats(mine.id)).toMatchObject({ streak: 3, bestStreak: 5, rewardStreak: 4 });
-    const idle = online(1);
-    Object.assign(S.stats[idle.id], { streak: 4, bestStreak: 6, rewardStreak: 2 });
+describe('AFK settlement wiring', () => {
+  it('shares the match claim with game, forfeit and running-stats paths', async () => {
+    vi.useFakeTimers();
+    const mine = createProfile({ name: 'AFK', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = 'online'; S.online.side = 0; S.online.phase = 'playing';
+    S.match.stats = ST;
+    expect(profileService.runningStats(mine.id)).not.toBeNull();
+    await profileService.recordProfileAfk({ kind: 'scored', id: 'wiring:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } });
+    const after = structuredClone(S.stats[mine.id]);
+    recordProfileGame(0, ST); profileService.recordProfileForfeit(1);
+    expect(S.stats[mine.id]).toEqual(after);
+    expect(profileService.runningStats(mine.id)).toBeNull();
     S.matchIdentity++;
-    await profileService.recordProfileAfk(outcome({ id: '77:9', winner: 0 }));
-    expect(await repo.loadStats(idle.id)).toMatchObject({ streak: 0, bestStreak: 6, rewardStreak: 0 });
-  });
-
-  it('508 an AFK win pays the streak award on top of the base (20-gold floor inside the base) and shows it in the view', async () => {
-    const mine = online(0);
-    S.stats[mine.id].rewardStreak = 3;   // this win is the 4th: 1.4x
-    await profileService.recordProfileAfk(outcome());
-    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 140, gold: 28 + lg(140), rewardStreak: 4 });
-    expect(S.lastAwards[0]).toMatchObject({ xp: 140, gold: 28, xpBefore: 0, xpAfter: 140, streakCount: 4, streakTenths: 14, streakExtraXp: 40, streakExtraGold: 8 });
-  });
-
-  it('508 an AFK loss pays no streak award and resets the reward streak; an unscored end changes nothing', async () => {
-    const mine = online(1);
-    S.stats[mine.id].rewardStreak = 5;
-    await profileService.recordProfileAfk(outcome({ winner: 0, evidence: { sets: [1, 0], score: [3, 8], setScores: [[15, 9]] } }));
-    expect(S.stats[mine.id]).toMatchObject({ xp: 76, gold: 9, rewardStreak: 0 });
-    expect(S.lastAwards[1]!.streakCount).toBeUndefined();
-    await profileService.recordProfileAfk({ kind: 'unscored', id: '77:2', reason: 'untouched', evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } as unknown as Afk);
-    expect(S.stats[mine.id]).toMatchObject({ xp: 76, gold: 9, rewardStreak: 0 });
-  });
-
-  it('the idle side keeps completed-set gold only and still records the loss', async () => {
-    const mine = online(1);
-    await profileService.recordProfileAfk(outcome({ winner: 0, evidence: { sets: [1, 0], score: [3, 8], setScores: [[15, 9]] } }));
-    expect(S.stats[mine.id]).toMatchObject({ games: 1, wins: 0, losses: 1, points: 17, pointsAgainst: 18, xp: 17 * 2 + 1 * 2 + 40, gold: 9 });
-    expect(S.lastAwards[1]).toMatchObject({ xp: 76, gold: 9 });
-  });
-
-  it('a duplicate or reloaded delivery credits nothing more; the opponent profile is never touched', async () => {
-    const mine = online(0);
-    const other = createProfile({ name: 'Other', color: 'Pink', inputs: ['arrows'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
-    S.profile = mine; S.online.side = 0;
-    const otherBefore = structuredClone(S.stats[other.id]);
-    const save = vi.spyOn(repo, 'saveStats');
-    await profileService.recordProfileAfk(outcome());
-    await profileService.recordProfileAfk(outcome());
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0][0]).toBe(mine.id);
-    // reload: the stored document (with its receipt) replaces memory; the same terminal arrives again
-    S.stats[mine.id] = await repo.loadStats(mine.id);
-    S.matchIdentity++;
-    await profileService.recordProfileAfk(outcome());
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, xp: 100, gold: 20 + lg(100) });
-    expect(S.stats[other.id]).toEqual(otherBefore);
-  });
-
-  it('a failed write is retried with the same candidate, never applied twice, and announced only once saved', async () => {
-    const mine = online(0);
-    const save = vi.spyOn(repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' });
-    await profileService.recordProfileAfk(outcome());
-    expect(S.lastAwards).toEqual([null, null]);
-    expect((await repo.loadStats(mine.id)).afkReceipts).toBeUndefined();
-    S.matchIdentity++;
-    await profileService.recordProfileAfk(outcome());   // a redelivery must not apply it again either
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(save.mock.calls.length).toBeGreaterThanOrEqual(2);
-    expect(save.mock.calls[1][1]).toBe(save.mock.calls[0][1]);
-    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: 100, gold: 20 + lg(100), afkReceipts: ['77:1'] });
-    expect(S.stats[mine.id]).toMatchObject({ games: 1, xp: 100, gold: 20 + lg(100) });
-    expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
-  });
-
-  it('Custom rules pay the same XP and gold as Standard', async () => {
-    const mine = online(0, true);
-    await profileService.recordProfileAfk(outcome());
-    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, points: 8, xp: 100, gold: 20 + lg(100), afkReceipts: ['77:1'] });
-    expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
-  });
-
-  it('an unscored outcome or a non-online session changes and writes nothing', async () => {
-    const mine = online(0);
-    const before = structuredClone(S.stats[mine.id]);
-    const save = vi.spyOn(repo, 'saveStats');
-    await profileService.recordProfileAfk({ kind: 'unscored', id: '77:2', reason: 'untouched', evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } as unknown as Afk);
-    S.mode = 'bot';
-    await profileService.recordProfileAfk(outcome({ id: '77:3' }));
-    expect(save).not.toHaveBeenCalled();
-    expect(S.stats[mine.id]).toEqual(before);
-    S.mode = 'bot';
+    profileService.recordProfileForfeit(0);
+    const forfeit = structuredClone(S.stats[mine.id]);
+    expect(await profileService.recordProfileAfk({ kind: 'scored', id: 'wiring:2', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } })).toBe(false);
+    expect(S.stats[mine.id]).toEqual(forfeit);
+    S.mode = 'bot'; S.online.phase = 'idle';
   });
 });
 

@@ -25,6 +25,8 @@ export const enAccount = {
   "account.status.code-locked.hint": "This code no longer works. Request a new mail.",
   "account.status.code-expired": "Code expired",
   "account.status.code-expired.hint": "The code has expired, was already used, or belongs to another browser. Request a new mail.",
+  "account.status.save-choice-pending": "Choose your save before signing out",
+  "account.status.save-choice-pending.hint": "Finish the save choice, then sign out again.",
   "account.status.error": "That did not work",
   "account.status.error.hint": "Try again or request a new link.",
   "account.status.invalid-link": "Sign-in link expired",
