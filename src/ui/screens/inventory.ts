@@ -299,7 +299,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const tap = outsideTap; outsideTap = null;
     // Touch implicitly captures the pointer: test the release position, not e.target.
     if (tap?.id === e.pointerId && !el.hidden && e.button === 0 &&
-      Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 8 && outside(e.clientX, e.clientY)) close();
+      Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 8 && outside(e.clientX, e.clientY)) $('inv-back').click();
   }, true);
   applyI18n(el);
   return { el, def: INVENTORY_DEF, render, show, get previewBall() { return preview ? ballById(preview)?.id ?? null : null; }, get previewColor() { return preview ? colorOfItem(preview) ?? null : null; } };

@@ -28,6 +28,31 @@ async function open(page: Page, touch: boolean): Promise<void> {
 
 for (const touch of [false, true]) {
   const tag = touch ? '@mobile' : '@desktop';
+  test(`outside ${touch ? 'tap' : 'click'} preserves Back history ${tag}`, async ({ page, context }) => {
+    const reference = await context.newPage();
+    try {
+      await boot(reference);
+      await open(reference, touch);
+      await expect(reference).toHaveURL(/#\/inventory$/);
+      if (touch) await reference.locator('#inv-back').tap(); else await reference.locator('#inv-back').click();
+      await expect(reference.locator('#m-inventory')).toBeHidden();
+      const backLength = await reference.evaluate(() => history.length);
+      await reference.goBack();
+      await expect(reference.locator('#m-inventory')).toBeHidden();
+      const previousUrl = reference.url();
+
+      await boot(page);
+      await open(page, touch);
+      await expect(page).toHaveURL(/#\/inventory$/);
+      if (touch) await page.touchscreen.tap(10, 160); else await page.mouse.click(10, 160);
+      await expect(page.locator('#m-inventory')).toBeHidden();
+      expect(await page.evaluate(() => history.length), 'outside dismissal preserves the Back-button history length').toBe(backLength);
+      await page.goBack();
+      await expect(page).toHaveURL(previousUrl);
+      await expect(page.locator('#m-inventory')).toBeHidden();
+    } finally { await reference.close(); }
+  });
+
   test(`outside ${touch ? 'tap' : 'click'} shares Back cleanup and camera return ${tag}`, async ({ page }, info) => {
     await boot(page);
     const act = async (selector: string) => { if (touch) await page.locator(selector).tap(); else await page.locator(selector).click(); };
