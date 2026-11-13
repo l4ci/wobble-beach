@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
@@ -17,7 +18,7 @@ import { recordResult, startRun, nextMatch } from '../../../src/tournament/run';
 import { newPlayerStats } from '../../../src/tournament/model';
 
 it('starts a local replay with its own seeded RNG and preserves the scene frame', () => {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.match.frame = 999;
   newGame(app, { rng: seededRng(2), profileOf: () => null });
   expect(app.session.match.frame).toBe(999);
@@ -28,7 +29,7 @@ it('starts a local replay with its own seeded RNG and preserves the scene frame'
 const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const noop = () => {};
 function setup(mode: 'bot' | '2p' | 'tournament' | 'bots') {
-  const rng = seededRng(31), app = createAppState({ rng }), s = app.session;
+  const rng = seededRng(31), app = createAppState({ createFxState, rng }), s = app.session;
   s.streaks[1] = { cur: 0, best: 0 }; s.mode = mode; s.devs = ['wasd', 'arrows']; s.turbo = true; s.level = 1;
   s.custom.on = true; s.custom.points = 1; s.custom.deuce = false;
   if (mode === 'tournament') {

@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOnlineService } from '../../../src/app/online-service';
 import { createAppState } from '../../../src/game/state';
@@ -14,7 +15,7 @@ function setup() {
   const iceServers = vi.fn(() => new Promise<typeof turn>(r => { resolve = r; }));
   const connectPeer = vi.fn((_opts: ConnectOptions) => new Promise<PeerLink>(() => {}));
   const connectSignaling = vi.fn(fakeSignaling);
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const svc = createOnlineService({ app, signalUrl: 'wss://example.test/api/signal', iceServers,
     build: () => 'test', now: Date.now, rng: seededRng(2), ballStyleCount: 14,
     openMatch() {}, changed() {}, startBot() {}, notify() {}, download() {}, net: { connectSignaling, connectPeer } });
@@ -65,7 +66,7 @@ describe('per-attempt ICE configuration', () => {
     const logs = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')];
     const connectPeer = vi.fn((_opts: ConnectOptions) => new Promise<PeerLink>(() => {}));
     const connectSignaling = vi.fn(fakeSignaling);
-    const app = createAppState({ rng: seededRng(1) });
+    const app = createAppState({ createFxState, rng: seededRng(1) });
     const svc = createOnlineService({ app, signalUrl: 'wss://example.test/api/signal',
       iceServers: () => fetchIceServers({ fetch: globalThis.fetch, origin: 'https://example.test/api' }, ICE_SERVERS),
       build: () => 'test', now: Date.now, rng: seededRng(2), ballStyleCount: 14,

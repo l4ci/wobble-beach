@@ -2,7 +2,7 @@ import { W } from '../../config/constants';
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type SealFields = { snort: number };
+export type { SealFields } from '../../config/gimmick-state';
 
 export const seal = {
   weight: 1, moving: false, layer: 'sand',

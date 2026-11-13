@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS, PEER_CLOCK_SLACK_MS } from '../../../src/config/net';
@@ -126,7 +127,7 @@ function activeDuel(opt: { guestIdle?: boolean; minLatency?: number; maxLatency?
   const clock = { ms: 0 };
   const link = fakeLink({ seed: 3, minLatency: opt.minLatency ?? 1, maxLatency: opt.maxLatency ?? 3 });
   const peers = ([0, 1] as const).map(side => {
-    const app = createAppState({ rng: seededRng(side + 1) });
+    const app = createAppState({ createFxState, rng: seededRng(side + 1) });
     const sinks = {
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),

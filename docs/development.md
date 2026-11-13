@@ -27,6 +27,8 @@ tests/fixtures/            Golden-Fixtures und Skripte zu ihrer Erzeugung
 legacy/                    Originaldatei (eingefroren, Referenz)
 ```
 
+`createAppState` erhält `rng` und `createFxState` als Abhängigkeiten. `src/app/host.ts` übergibt die Factory aus `src/fx/state.ts`; `game/` importiert keine Effektlogik. Die gemeinsamen Zustandsverträge liegen in `src/config/fx-state.ts` und `src/config/gimmick-state.ts`. Bestehende Typimporte aus `fx/` bleiben über Re-Exports gültig.
+
 ## Soak-Test für Räume und Signalling
 
 `pnpm -F @wobble/server soak` startet einen lokalen Server auf einem freien Loopback-Port (nie einen bereitgestellten) und treibt ihn mit echten WebSocket-Clients: saubere und abrupte Trennungen, Wiederverbinden mit Sitz-Token, Quick Match, verlassene Räume und ein Peer, der keine Pings beantwortet. Die Uhr des Servers ist eine Fake-Uhr (`signal: { now, idleMs, pingMs }`), damit Ablauf und Sitzreservierung (60 s) in Sekunden laufen. Er gehört nicht zu `pnpm check` und nicht zum Standard-Gate. Umgebung: `SOAK_SECONDS` (120), `SOAK_SLOTS` (100 parallele Slots; deutlich mehr erschöpft lokale Ports), `SOAK_HEAP_MB` (64).

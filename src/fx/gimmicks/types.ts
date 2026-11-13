@@ -2,80 +2,9 @@ import type { FxFlags } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
 import type { Rng } from '../../sim/rng';
 import type { FxState } from '../state';
-import type { GullsFields } from './gulls';
-import type { SwallowsFields } from './swallows';
-import type { HeronFields } from './heron';
-import type { PlaneFields } from './plane';
-import type { UfoFields } from './ufo';
-import type { RocketFields } from './rocket';
-import type { SatelliteFields } from './satellite';
-import type { MeteorFields } from './meteor';
-import type { SailFields } from './sail';
-import type { RowFields } from './row';
-import type { CruiseFields } from './cruise';
-import type { FishFields } from './fish';
-import type { WormFields } from './worm';
-import type { CrabFields } from './crab';
-import type { TurtleFields } from './turtle';
-import type { KiteFields } from './kite';
-import type { DolphinFields } from './dolphin';
-import type { WhaleFields } from './whale';
-import type { CastleFields } from './castle';
-import type { SealFields } from './seal';
-import type { BatsFields } from './bats';
-import type { HedgehogFields } from './hedgehog';
-import type { PumpkinsFields } from './pumpkins';
-import type { FireworksFields } from './fireworks';
-import type { HeartBirdsFields } from './heartBirds';
-import type { RainbowFields } from './rainbow';
-import type { FirefliesFields } from './fireflies';
-import type { SantaFields } from './santa';
-import type { PartyCrabFields } from './partyCrab';
-import type { BunnyFields } from './bunny';
-import type { SnowmanFields } from './snowman';
+import type { GimmickOf, GimmickType } from '../../config/gimmick-state';
+export type { GimmickBase, GimmickType, Gimmick, GimmickOf } from '../../config/gimmick-state';
 
-export interface GimmickBase {
-  dir: number; t: number; x: number; y: number; done: boolean;
-  /** Absent until the first interaction, as in legacy decor state. */
-  scare?: number; wave?: number;
-}
-interface GimmickFields {
-  gulls: GullsFields;
-  swallows: SwallowsFields;
-  heron: HeronFields;
-  plane: PlaneFields;
-  ufo: UfoFields;
-  rocket: RocketFields;
-  satellite: SatelliteFields;
-  meteor: MeteorFields;
-  sail: SailFields;
-  row: RowFields;
-  cruise: CruiseFields;
-  fish: FishFields;
-  worm: WormFields;
-  crab: CrabFields;
-  turtle: TurtleFields;
-  kite: KiteFields;
-  dolphin: DolphinFields;
-  whale: WhaleFields;
-  castle: CastleFields;
-  seal: SealFields;
-  bats: BatsFields;
-  hedgehog: HedgehogFields;
-  pumpkins: PumpkinsFields;
-  fireworks: FireworksFields;
-  heartBirds: HeartBirdsFields;
-  rainbow: RainbowFields;
-  fireflies: FirefliesFields;
-  santa: SantaFields;
-  partyCrab: PartyCrabFields;
-  bunny: BunnyFields;
-  snowman: SnowmanFields;
-}
-export type GimmickType = keyof GimmickFields;
-export type Gimmick = { [K in GimmickType]: GimmickBase & { type: K } & GimmickFields[K] }[GimmickType];
-/** The gimmick(s) of one or more kinds. */
-export type GimmickOf<K extends GimmickType> = Extract<Gimmick, { type: K }>;
 export type GimmickLayer = 'sky' | 'sea' | 'sand';
 
 export interface GimmickEnv {

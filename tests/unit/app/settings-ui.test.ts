@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
@@ -7,7 +8,7 @@ import type { SettingsReturnTarget } from '../../../src/ui/settings-return';
 import type { ScreenId } from '../../../src/config/screens';
 
 it('yields an invalidated profile to the established onboarding presentation', () => {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.profile = null; app.session.match.phase = 'menu';
   const router = new ScreenRouter();
   const hosts = Object.fromEntries(['m-settings', 'm-step1', 'm-onboard'].map(id => [id, { hidden: id !== 'm-settings' }]));
@@ -31,7 +32,7 @@ it('yields an invalidated profile to the established onboarding presentation', (
 });
 
 function playerBackFixture(token: SettingsReturnTarget | null) {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.match.phase = 'menu';
   const router = new ScreenRouter();
   const hosts = Object.fromEntries(['m-settings', 'm-step1', 'm-profile'].map(id => [id, { hidden: id !== 'm-profile' }]));

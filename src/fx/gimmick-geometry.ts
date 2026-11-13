@@ -1,7 +1,7 @@
 import { GROUND } from '../config/constants';
 
-export interface Point { x: number; y: number }
-export interface Curve { p0: Point; p1: Point; p2: Point }
+import type { Point, Curve } from '../config/gimmick-state';
+export type { Point, Curve } from '../config/gimmick-state';
 
 export const KITE_BOAT_DX = 190;
 export const KITE_BOAT_Y = 446;

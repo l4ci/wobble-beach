@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
@@ -5,7 +6,7 @@ import { createSessionFacade, type SessionOps } from '../../../src/app/session-f
 import { late } from '../../../src/app/late';
 
 function setup(withTracker = false) {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const log: string[] = [];
   const op = (name: string, result?: unknown) => vi.fn(() => { log.push(name); return result; });
   const game = { newGame: op('newGame', true), pauseGame: op('pauseGame'), resumeGame: op('resumeGame'), startOrRestart: op('startOrRestart'), startMatch: op('startMatch'),

@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type MeteorFields = { v: number; vy: number; trail: { x: number; y: number; t: number }[] };
+export type { MeteorFields } from '../../config/gimmick-state';
 
 export const meteor = {
   weight: 1, moving: true, layer: 'sky',
