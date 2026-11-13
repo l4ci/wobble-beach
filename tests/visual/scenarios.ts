@@ -426,16 +426,16 @@ export const SCENARIOS: Scenario[] = [
     { name: `stats-stats-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openStats(page, 'stats'); await resizeTo(page, layout); } },
     { name: `stats-ach-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openStats(page, 'ach'); await resizeTo(page, layout); } },
   ]),
-  {
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: 'credits',
     preset: 'player',
-    viewport: 'desktop',
+    viewport,
     compare: 'ref',
     run: async (page) => {
       await click(page, '#m-credits1');
       await tick(page, 2);
     },
-  },
+  })),
   { name: 'not-found', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await page.evaluate(() => { location.hash = '#/foo'; }); await expect(page.locator('#m-notfound')).toBeVisible(); await tick(page, 2); } },
   { name: 'news-overlay', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await click(page, '.news-item[data-news-id="v0-12-0"]'); await click(page, '#m-news-prev'); await click(page, '#m-news-prev'); await tick(page, 2); } },   // the panel lists only the three newest posts; the two oldest are reached by stepping back
   {
