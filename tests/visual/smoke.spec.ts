@@ -562,6 +562,8 @@ for (const available of [true, false]) {
     if (available) {
       for (const [raw, value] of [['3.6', '4'], ['0', '1'], ['12', '10'], ['', '5']]) {
         await tiltNumber(page).fill(raw);
+        // Typed text stays until the field commits on blur (#930).
+        await tiltNumber(page).blur();
         await expect(tiltSlider(page)).toHaveValue(value);
         await expect(tiltNumber(page)).toHaveValue(value);
       }
