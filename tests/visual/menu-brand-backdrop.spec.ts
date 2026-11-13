@@ -21,12 +21,14 @@ test('logo stays behind the scrim without replaying while home-backed cards open
   await page.evaluate(() => { (window as any).__brandStarts = 0; document.addEventListener('animationstart', e => { if ((e.target as HTMLElement).closest('#m-brand')) (window as any).__brandStarts++; }, true); });
   const home = await brandState(page);
   expect(home.hidden).toBe(false);
-  for (const [open, card, close] of [['#m-replays1', '#m-replays', '#m-replays-back'], ['#m-ach1', '#m-stats', '#st-back'], ['#settings-button', '#m-settings', '#m-settings-back']] as const) {
+  for (const [open, card, close] of [['#m-credits1', '#m-credits', '#m-credits-back'], ['#m-replays1', '#m-replays', '#m-replays-back'], ['#m-ach1', '#m-stats', '#st-back'], ['#settings-button', '#m-settings', '#m-settings-back']] as const) {
     await page.click(open);
     await expect(page.locator(card)).toHaveJSProperty('hidden', false);
     const behind = await brandState(page);
     expect(behind).toMatchObject({ hidden: false, inert: true, count: 1 });
     expect(behind.box).toEqual(home.box);
+    await expect(page.locator('#m-brand .menu-version')).toBeVisible();
+    await expect(page.locator('#version')).toBeHidden();
     // #menu must not scroll sideways: the rotated logo overflows it by a few px on narrow screens (focus would scroll it)
     expect(await page.evaluate(() => document.getElementById('menu')!.scrollLeft)).toBe(0);
     // the scrim sits above the logo and below the card; the card keeps the hit-test

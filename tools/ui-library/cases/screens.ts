@@ -246,15 +246,30 @@ const onboardingCase: LibraryCase = {
 
 // ---------------------------------------------------------------- Credits
 const creditsCase: LibraryCase = {
-  id: 'credits', title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title and external anchors (navigation is denied by the frame). ${FIXTURE_NOTE}`,
-  sources: [src('credits.ts', 'mountCredits', '#m-credits')], owners: ['m-credits'], states: ['default'], obligations: ['Return origin (home vs pause) and long translations are visible at the narrow viewport; the origin itself is not asserted here.'],
-  capabilities: 'Real credits factory.', expectations: [{ state: 'default', selector: '#m-credits a[href]', role: 'link' }, { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.close') }],
+  id: 'credits', title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title, external anchors and branded background (navigation is denied by the frame). ${FIXTURE_NOTE}`,
+  sources: [src('credits.ts', 'mountCredits', '#m-credits'), src('main-menu.ts', 'mountMainMenu', '#m-brand'),
+    { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }], owners: ['m-credits'], states: ['default'], obligations: ['This case opens Credits from home; pause and direct-entry brand behavior is covered by the menu-brand unit tests.'],
+  capabilities: 'Real credits and main-menu factories with the production brand controller.',
+  expectations: [
+    { state: 'default', selector: '#m-credits a[href]', role: 'link' },
+    { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.close') },
+    { state: 'default', selector: '#m-brand:not([hidden])[inert] .logo', attribute: ['aria-label', 'Wobble Beach'] },
+    { state: 'default', selector: '#m-brand .menu-version' },
+  ],
   async mount(fixture) {
-    const [{ mountCredits }, model] = await Promise.all([import('../../../src/ui/screens/credits'), screenModel(fixture, {})]);
+    const [{ mountCredits }, { mountMainMenu }, { createMenuBrand }, model] = await Promise.all([
+      import('../../../src/ui/screens/credits'), import('../../../src/ui/screens/main-menu'),
+      import('../../../src/ui/components/menu-brand'), screenModel(fixture, {}),
+    ]);
+    const home = mountMainMenu(menuRoot(), model.ctx);
+    model.ctx.router.register(home.def, home.el);
     const credits = mountCredits(cardRoot(), model.ctx);
     model.ctx.router.register(credits.def, credits.el);
-    model.ctx.router.show('m-credits');
-    credits.render();
+    const brand = createMenuBrand(document.getElementById('m-brand')!, menuRoot());
+    model.ctx.router.onShow = id => brand.show(id);
+    model.ctx.router.show('m-step1');
+    home.render();
+    credits.open();
   },
 };
 
