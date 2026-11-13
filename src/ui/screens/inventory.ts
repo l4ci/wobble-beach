@@ -276,7 +276,31 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     focusTile(previewOrigin);
   });
   $('inv-no').addEventListener('click', () => { dropPreview(); render(); focusTile(previewOrigin); });
-  $('inv-back').addEventListener('click', () => { dropPreview(); a.focusMenuFigure(false); ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
+  function close(): void {
+    dropPreview(); a.focusMenuFigure(false); ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true);
+  }
+  $('inv-back').addEventListener('click', close);
+  // The drawer owns gestures that start in it. Close only after an outside tap
+  // finishes, so a scroll/drag cannot dismiss it on release over the beach.
+  let outsideTap: { id: number; x: number; y: number } | null = null;
+  const outside = (x: number, y: number): boolean => {
+    const target = document.elementFromPoint(x, y);
+    return !!target && !root.contains(target) && !target.closest('button, input, select, a');
+  };
+  document.addEventListener('pointerdown', e => {
+    outsideTap = !el.hidden && e.button === 0 && outside(e.clientX, e.clientY)
+      ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (outsideTap?.id === e.pointerId && Math.hypot(e.clientX - outsideTap.x, e.clientY - outsideTap.y) > 8) outsideTap = null;
+  }, true);
+  document.addEventListener('pointercancel', () => { outsideTap = null; }, true);
+  document.addEventListener('pointerup', e => {
+    const tap = outsideTap; outsideTap = null;
+    // Touch implicitly captures the pointer: test the release position, not e.target.
+    if (tap?.id === e.pointerId && !el.hidden && e.button === 0 &&
+      Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 8 && outside(e.clientX, e.clientY)) close();
+  }, true);
   applyI18n(el);
   return { el, def: INVENTORY_DEF, render, show, get previewBall() { return preview ? ballById(preview)?.id ?? null : null; }, get previewColor() { return preview ? colorOfItem(preview) ?? null : null; } };
 }

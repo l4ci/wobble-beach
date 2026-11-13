@@ -1,0 +1,110 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+import { finishAnimations } from './scenarios';
+import { waitForBuildBoot } from './wait-for-state';
+
+async function boot(page: Page): Promise<void> {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(preset => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  }, PRESETS.playerGold);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await waitForBuildBoot(page, 10_000);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await finishAnimations(page);
+  await page.evaluate(() => window.__tick(5));
+}
+
+async function open(page: Page, touch: boolean): Promise<void> {
+  if (touch) await page.locator('#m-inv1').tap(); else await page.locator('#m-inv1').click();
+  await finishAnimations(page);
+  await page.evaluate(() => new Promise<void>(resolve => {
+    const observer = new ResizeObserver(() => { observer.disconnect(); resolve(); });
+    observer.observe(document.querySelector('#cardwrap')!);
+  }));
+  await page.evaluate(() => window.__tick(25));
+}
+
+for (const touch of [false, true]) {
+  const tag = touch ? '@mobile' : '@desktop';
+  test(`outside ${touch ? 'tap' : 'click'} shares Back cleanup and camera return ${tag}`, async ({ page }, info) => {
+    await boot(page);
+    const act = async (selector: string) => { if (touch) await page.locator(selector).tap(); else await page.locator(selector).click(); };
+    await open(page, touch);
+    await act('#inv-back');
+    await page.evaluate(() => window.__tick(25));
+    const backUrl = page.url();
+    const backView = await page.evaluate(() => window.__wbDebug!.sceneView());
+    const saved = await page.evaluate(() => localStorage.getItem('bv.profiles'));
+    await open(page, touch);
+    await act('[data-cat="ball"]');
+    await act('.inv-main[data-part="ball:donut"]');
+    await expect(page.locator('#inv-buybar')).toBeVisible();
+    await expect(page.locator('#m-inventory')).toBeVisible();
+    await page.screenshot({ path: info.outputPath('before-outside.png') });
+    const beach = { x: 10, y: 160 };
+    if (touch) await page.touchscreen.tap(beach.x, beach.y); else await page.mouse.click(beach.x, beach.y);
+    await finishAnimations(page);
+    await page.evaluate(() => window.__tick(25));
+    await page.screenshot({ path: info.outputPath('after-outside.png') });
+    await expect(page.locator('#m-inventory')).toBeHidden();
+    await expect(page.locator('#m-playbig')).toBeVisible();
+    await expect(page).toHaveURL(backUrl);
+    expect(await page.evaluate(() => window.__wbDebug!.sceneView())).toEqual(backView);
+    expect(await page.evaluate(() => localStorage.getItem('bv.profiles'))).toBe(saved);
+    await open(page, touch);
+    await expect(page.locator('#inv-buybar')).toBeHidden();
+    // The preview is also gone when returning to its category.
+    await act('[data-cat="ball"]');
+    await expect(page.locator('#inv-buybar')).toBeHidden();
+  });
+
+  test(`figure ${touch ? 'tap' : 'click'} closes; drawer gestures keep it open ${tag}`, async ({ page }) => {
+    await boot(page);
+    await open(page, touch);
+    const act = async (selector: string) => { if (touch) await page.locator(selector).tap(); else await page.locator(selector).click(); };
+    // Category, item, variant, cancel, colour and buy actions remain in the drawer.
+    await act('[data-cat="head-top"]');
+    await act('.inv-main[data-part="cap"]');
+    await expect(page.locator('#inv-vbar')).toBeVisible();
+    if (touch) await page.locator('#inv-vbar .inv-sw[data-id="cap:rot"]').tap(); else await page.locator('#inv-vbar .inv-sw[data-id="cap:rot"]').click();
+    await expect(page.locator('#m-inventory')).toBeVisible();
+    await act('#inv-no');
+    await expect(page.locator('#m-inventory')).toBeVisible();
+    await act('[data-cat="color"]');
+    await act('.inv-swatch.locked[data-part="Pink"]');
+    await act('#inv-buy');
+    await expect(page.locator('#m-inventory')).toBeVisible();
+    const grid = (await page.locator('#inv-grid').boundingBox())!;
+    const beach = { x: 10, y: 160 };
+    // Native mouse drag: start inside, release outside. Touch has implicit capture;
+    // send its full pointer sequence with the drawer as the captured target.
+    if (!touch) {
+      await page.mouse.move(grid.x + grid.width / 2, grid.y + grid.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(beach.x, beach.y, { steps: 8 });
+      await page.mouse.up();
+    } else {
+      await page.locator('#inv-grid').evaluate((el, beach) => {
+        const b = el.getBoundingClientRect();
+        const init = { bubbles: true, pointerId: 42, pointerType: 'touch', isPrimary: true, button: 0 };
+        el.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 }));
+        el.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: beach.x, clientY: beach.y }));
+        el.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: beach.x, clientY: beach.y }));
+      }, beach);
+    }
+    await expect(page.locator('#m-inventory')).toBeVisible();
+    // A drag that starts on the beach is not an outside tap either.
+    await page.mouse.move(beach.x, beach.y); await page.mouse.down();
+    await page.mouse.move(beach.x + 30, beach.y + 30); await page.mouse.up();
+    await expect(page.locator('#m-inventory')).toBeVisible();
+    const figure = await page.evaluate(() => {
+      const v = window.__wbDebug!.sceneView();
+      return { x: 200 * v.s + v.ox, y: 430 * v.s + v.oy };
+    });
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id, figure)).toBe('c');
+    if (touch) await page.touchscreen.tap(figure.x, figure.y); else await page.mouse.click(figure.x, figure.y);
+    await expect(page.locator('#m-inventory')).toBeHidden();
+  });
+}

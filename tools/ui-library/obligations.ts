@@ -287,7 +287,7 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
 
   // --- Wardrobe and hidden shop ---
-  at(`${U}inventory.ts`, 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview'], ['wardrobe-owned', 'wardrobe-preview-purchase']),
+  at(`${U}inventory.ts`, 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview', 'inside-stays-open', 'outside-closes'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-dismiss']),
   at(`${U}inventory.ts`, 'control:button#inv-back', 'back button', ['back-above-grid'], ['wardrobe-owned']),
   at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable'], ['wardrobe-preview-purchase']),
   at(`${U}inventory.ts`, 'control:button#inv-no', 'buy bar button', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
@@ -403,6 +403,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('credits', 'default'), kase('not-found', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('home-news', 'news-panel', 'news-icon-badge'),
   kase('home-news-loading', 'news-loading'), kase('home-news-account', 'news-account-count'),
   kase('wardrobe-owned', 'owned', 'equipped', 'back-above-grid', 'none-tile'),
+  kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),
   kase('wardrobe-random-ball', 'random-ball'),
   kase('wardrobe-variant-bar', 'bar-open', 'bar-worn', 'bar-owned', 'bar-locked', 'bar-lock-price', 'cancel-label'),
   kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),

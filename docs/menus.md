@@ -8,6 +8,10 @@ Das Film-Symbol im Hauptmenü öffnet die [lokalen Replays](replays.md).
 
 `/de/` und `/en/` wählen die Sprache; Fragment-Routen wie `#/play/local` oder `#/settings` wählen die Ansicht. Die [vollständige URL-Zuordnung](navigation.md) beschreibt Direkteinstieg, Zurück/Vorwärts, Raum-Links und die Sicherheitsabfrage beim Verlassen laufender Matches.
 
+## Umkleide
+
+„Zurück“ oder ein Tipp auf die Szene außerhalb der Schublade schließt die Umkleide. Das gilt auch für die Spielerfigur. Eine ungekaufte Vorschau wird verworfen und die Kamera kehrt zur Hauptmenüansicht zurück. Aktionen in der Schublade sowie Ziehen oder Scrollen aus der Schublade heraus lassen sie geöffnet.
+
 ## Pausemenü
 
 Die Übersicht zeigt beide aktuellen Teilnehmer, Satzformat und effektives Tempo. Bei Bots steht die Schwierigkeit beim Namen. Online gelten die vereinbarten Raumregeln; im Turnier erscheinen die Teilnehmer der aktuellen Paarung. Diese Angaben lassen sich in der Pause nicht ändern. Auf schmalen Ansichten stehen Übersicht und Aktionen untereinander und lassen sich gemeinsam scrollen.

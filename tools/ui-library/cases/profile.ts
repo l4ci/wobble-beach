@@ -65,8 +65,13 @@ export const profile: LibraryCase[] = [
 // ---------------------------------------------------------------- Wardrobe
 const invSources = [src('inventory.ts', 'mountInventory', '#m-inventory'), src('inventory-model.ts', 'inventoryView'), { file: 'src/profile/shop.ts', symbol: 'buyStatus' }];
 const invMeta = { group: 'Screens', owners: ['m-inventory'], sources: invSources, capabilities: 'Real inventory factory, item/ball thumbnails and buy bar; owned items and gold live in the fixture profile. Compare the phone (390×844), tablet portrait (768×1024) and desktop landscape (1280×800) viewport presets to inspect item and colour sizing.' } as const;
-async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions): Promise<void> {
+async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false): Promise<void> {
   const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, ...options })]);
+  if (withHome) {
+    const { mountMainMenu } = await import('../../../src/ui/screens/main-menu');
+    const home = mountMainMenu(document.getElementById('menu')!, model.ctx);
+    model.ctx.router.register(home.def, home.el);
+  }
   const inventory = mountInventory(cardRoot(), model.ctx);
   model.ctx.router.register(inventory.def, inventory.el);
   inventory.show();
@@ -74,6 +79,20 @@ async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions): P
 const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'ball:white'] as const;
 const firstLocked = '#inv-grid .inv-tile:has(.inv-lock) .inv-main';
 const wardrobe: LibraryCase[] = [
+  {
+    ...invMeta, id: 'wardrobe-dismiss', title: 'Wardrobe · outside tap',
+    description: `A tap on the beach closes the wardrobe through the Back action; drawer controls keep it open. ${NOTE}`,
+    states: ['inside-stays-open', 'outside-closes'],
+    obligations: ['The figure, camera return and native touch gestures are covered in wardrobe-dismiss.spec.ts in the running game.'],
+    expectations: [
+      { state: 'inside-stays-open', selector: '#m-inventory:not([hidden])', act: () => click('#inv-cats [data-cat="ball"]') },
+      { state: 'outside-closes', selector: '#m-inventory[hidden]', act: () => {
+        const canvas = document.getElementById('c')!;
+        for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: 10, clientY: 160 }));
+      } },
+    ],
+    mount: fixture => mountWardrobe(fixture, { inventory: OWNED, gold: 500 }, true),
+  },
   {
     ...invMeta, id: 'wardrobe-owned', title: 'Wardrobe · owned and equipped', description: `Head-top category with an equipped cap, an owned headband and locked parts; the back button sits above the grid (PR484). ${NOTE}`,
     states: ['owned', 'equipped', 'back-above-grid', 'none-tile'], obligations: ['The menu figure and camera the wardrobe drives are not part of this frame.', 'The PR484 layout is not compared with the running game yet (parity run).'],
