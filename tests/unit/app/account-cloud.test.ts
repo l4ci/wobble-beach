@@ -451,6 +451,27 @@ describe('223 account response boundaries', () => {
     expect((await c.guest.loadProfiles()).profiles).toEqual([]);
     expect(c.cloud.repo.root()).not.toHaveProperty('selection');
   });
+  it.each(['410', 'account deletion'])('1002 %s after keeping the original account save never restores the discarded guest', async loss => {
+    const s = server(); s.setCollection(collection('Account', 10));
+    const c = await client(s); await c.cloud.connect(identity);
+    const set = c.kv.set, fetch = s.fetch.getMockImplementation()!;
+    s.fetch.mockImplementation(async (...args) => {
+      const response = await fetch(...args);
+      if (String(args[0]).endsWith('/select') && response.ok) c.kv.set = () => { throw new Error('quota after select'); };
+      return response;
+    });
+    await c.cloud.resolve('local'); c.kv.set = set; s.fetch.mockImplementation(fetch);
+    s.setAccount('Newest'); c.reboot(); await c.cloud.connect(identity);
+    await c.cloud.resolve('other');
+    expect(names((await c.cloud.repo.capture()).collection)).toEqual(['Account']);
+    if (loss === '410') { s.fetch.mockResolvedValueOnce(json({}, 410)); await c.cloud.refresh(); }
+    else expect(await c.cloud.prepareDeletion()).toBe(true);
+    expect(c.cloud.view.status).toBe('disabled');
+    c.reboot();
+    expect((await c.cloud.repo.loadProfiles()).profiles.map(p => p.name)).toEqual(['Account']);
+    expect((await c.cloud.repo.loadStats('p')).games).toBe(10);
+    expect(c.cloud.repo.root()).not.toHaveProperty('selection');
+  });
   it.each([KEYS.activeProfile, KEYS.stats('p')])('936 partial guest removal at %s reopens the original conflict after reload', async key => {
     const s = server(); s.setAccount('Account'); const c = await client(s); await c.cloud.connect(identity);
     const remove = c.kv.remove;
@@ -496,7 +517,7 @@ describe('223 account response boundaries', () => {
     });
     await c.cloud.resolve('local'); c.kv.set = set; s.fetch.mockImplementation(fetch);
     await c.cloud.signOut();
-    expect(c.cloud.view.status).toBe('local-error');
+    expect(c.cloud.view.status).toBe('conflict');
     c.reboot(); await c.cloud.connect(identity);
     expect(c.cloud.view.status).toBe('conflict');
     expect(names(c.cloud.view.conflict!.local.collection)).toEqual(['Changed locally']);
@@ -534,7 +555,7 @@ describe('223 account response boundaries', () => {
     const remove = c.kv.remove; c.kv.remove = () => { throw new Error('remove refused'); };
     await c.cloud.resolve('other'); c.kv.remove = remove;
     await c.cloud.refresh(); expect(c.cloud.view.status).toBe('conflict');
-    await c.cloud.signOut(); expect(c.cloud.view.status).toBe('local-error');
+    await c.cloud.signOut(); expect(c.cloud.view.status).toBe('conflict');
     await c.cloud.resolve('local');
     expect(c.cloud.view.status).toBe('ready'); expect(names(s.account!.collection)).toEqual(['Local']);
   });

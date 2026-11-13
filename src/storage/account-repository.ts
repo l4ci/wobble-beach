@@ -1,6 +1,6 @@
 import { newProfileStats as newStatsFallback } from '../profile/model';
 import { KvRepository, type KeyValueStore } from './kv-repository';
-import type { SaveRepository, SaveResult } from './repository';
+import type { LockableSaveRepository, SaveRepository, SaveResult } from './repository';
 import { normalizeCollection } from './account-protocol';
 import type { AccountCollection } from '@wobble/shared/protocol';
 import { decodeInputPreferences, reduceInputPreferences, type InputPreferences, type InputCapabilities, type InputSelection } from '../profile/input-selection';
@@ -137,7 +137,7 @@ function invalidate(preferences: InputPreferences, before: AccountCollection, af
     if (!preferences.deleted.includes(key)) preferences.deleted.push(key);
   }
 }
-interface Deps { guest: SaveRepository; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string; onWrite(): void }
+interface Deps { guest: LockableSaveRepository; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string; onWrite(): void }
 
 /** Collection, revision/outbox, selected identity and its local input map share a single atomic commit. */
 export class AccountRepository implements SaveRepository {
@@ -235,6 +235,10 @@ export class AccountRepository implements SaveRepository {
         selection.local.activeId = liveProfileIds(selection.local.collection)[0] ?? null;
         selection.local.generation++;
         selection.dropGuest = selection.local.scope === null;
+        if (selection.local.scope === null) {
+          const { map } = this.virtual(selection.local);
+          selection.guest = Object.fromEntries(Object.entries(map).filter(([key]) => isGuestKey(key)));
+        }
       }
       selection.other = next; this.persist(r); return true;
     }); } catch { return false; }
@@ -386,16 +390,16 @@ export class AccountRepository implements SaveRepository {
         this.persist(r); this.baseline = clone(selection.local.collection); this.baselineGeneration = selection.local.generation; this.d.onWrite(); return result;
       });
       if (this.scope === null) {
-        const before = this.guestCapture(), projected = this.virtual(before);
-        // Guest repositories take the same browser lock internally. Project this operation in memory first:
-        // changes arriving while its real write awaits that lock must not be mistaken for this tab's edits.
-        const projectedResult = await run(projected.repo); if (!projectedResult.ok) return projectedResult;
-        const intended = normalizeCollection(toDocs(projected.map, 0)); if (!intended) return bad;
-        const result = await run(this.d.guest); if (!result.ok) return result;
-        return await this.d.exclusive(async () => {
-          const r = this.root(); if (!this.matches(r) || r.selection) return bad;
-          const after = this.guestCapture(); r.guestGeneration = (r.guestGeneration ?? 0) + 1;
-          this.persist(r); this.trackWrite(before.collection, intended, r.guestGeneration, after.collection); return result;
+        return await this.d.guest.withWriteLock(async writer => {
+          const r = this.root(); if (!this.writable || !this.matches(r) || r.selection) return bad;
+          const before = this.guestCapture(), projected = this.virtual(before);
+          const projectedResult = await run(projected.repo); if (!projectedResult.ok) return projectedResult;
+          const intended = normalizeCollection(toDocs(projected.map, 0)); if (!intended) return bad;
+          // Reserve the generation before mutating guest keys: a failed account-root write applies no guest edit.
+          r.guestGeneration = (r.guestGeneration ?? 0) + 1; this.persist(r);
+          const result = await run(writer); if (!result.ok) return result;
+          const after = this.guestCapture();
+          this.trackWrite(before.collection, intended, r.guestGeneration, after.collection); return result;
         });
       }
       const result = await this.d.exclusive(async () => {

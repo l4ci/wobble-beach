@@ -84,6 +84,17 @@ const rows: [string, AccountView, AccountSaveView | undefined, { form: string; t
     ['ready, other scope has no backups', signedIn, saveView('ready', { scope: 'other' }), { form: 'hidden', text: 'account.status.synced' }],
     ['admin without email never shows the id', { ...guest, session: { ...session, email: undefined, isAdmin: true } }, saveView('ready'), { form: 'hidden', text: 'account.status.synced', identity: 'Angemeldet · Admin' }],
 ];
+it('1002 a refused logout explains the pending choice and keeps Resolve available', () => {
+  const d = dom(), c = context({ ...signedIn, status: 'save-choice-pending' }, { view: saveView('conflict') });
+  const handle = mountAccountTab(d.root, c.ctx); handle.render();
+  expect(d.get('account-status').innerHTML).toContain('Wähle zuerst deinen Spielstand');
+  expect(d.get('account-status').innerHTML).toContain('data-action="resolve"');
+  expect(d.get('account-status').innerHTML).not.toContain(t('account.status.local-error'));
+  const resolved = kontoModel({ ...signedIn, status: 'save-choice-pending' }, saveView('ready'));
+  expect(resolved.status.text).toBe('account.status.synced');
+
+});
+
 describe('kontoModel', () => {
   it.each(rows)('%s', (_name, view, saves, want) => {
     const model = kontoModel(view, saves);
