@@ -65,7 +65,7 @@
   .inv-lock{font-size:.75rem;font-weight:700;color:#6b7390}
   .inv-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
   /* Keep the whole rectangular target clickable; only the painted swatch is round. */
-  .inv-sw{position:relative;flex:none;box-sizing:border-box;width:44px;height:44px;padding:12px;background:transparent;border-radius:0;border:0;cursor:pointer}
+  .inv-sw{position:relative;flex:none;box-sizing:border-box;width:44px;height:44px;padding:12px;background:transparent!important;border-radius:0;border:0;cursor:pointer}
   .inv-sw::before{content:"";position:absolute;inset:0;box-sizing:border-box;padding:inherit;background:var(--inv-swatch);background-clip:content-box;border-radius:50%;pointer-events:none}
   .inv-sw::after{content:"";position:absolute;inset:12px;border:2px solid;border-color:inherit;border-radius:50%;pointer-events:none}
   .inv-sw.dim{opacity:.35}
