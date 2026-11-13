@@ -39,8 +39,8 @@ describe('223 additive ownership and token lifecycle',()=>{
   expect(await auth.accountByEmail('pending@example.com')).toBeNull();
   expect(await auth.setRole(grants[0].account_id,true)).toBe(false);
   const account=await auth.redeem('pending-one',{hash:'activated-session',csrfHash:'c',now:100,idleMs:100,absoluteMs:200,requestHash:'r'});
-  expect(account).toEqual({accountId:grants[0].account_id,isAdmin:false,email:'pending@example.com'});
-  expect(await auth.accountByEmail('pending@example.com')).toEqual(account);
+  expect(account).toEqual({accountId:grants[0].account_id,isAdmin:false,email:'pending@example.com',firstActivation:true});
+  expect(await auth.accountByEmail('pending@example.com')).toEqual({accountId:grants[0].account_id,isAdmin:false,email:'pending@example.com'});
   expect((await pool.query("SELECT account_id,auth_epoch FROM account_login_grants WHERE token_hash='pending-two'")).rows[0]).toEqual(grants[0]);
  });
 

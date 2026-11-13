@@ -99,7 +99,7 @@ export interface Handles {
   adminService: ReturnType<typeof createAdminService>;
   account: { ready: boolean };
   // visits
-  visits: { matchStart(mode: string): void; matchEnd(mode: string): void };
+  visits: { matchStart(mode: string): void; matchEnd(mode: string): void; registered(): void };
   // online
   online: { service: ReturnType<typeof createOnlineService> | null };
   onlineActions: UiContext['actions']['online'];
