@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type CruiseFields = { v: number; sinking?: { elapsed: number } };
+export type { CruiseFields } from '../../config/gimmick-state';
 
 export const cruise = {
   weight: 1, moving: true, layer: 'sea',

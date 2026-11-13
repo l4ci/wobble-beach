@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import * as features from '../../../src/profile/features';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { setLang } from '../../../src/i18n';
@@ -17,7 +18,7 @@ vi.mock('../../../src/app/host', async () => {
   const { seededRng } = await import('../../../src/sim/rng');
   const { MemoryRepository } = await import('../../../src/storage/memory-repository');
   const rng = seededRng(1);
-  const app = createAppState({ rng });
+  const app = createAppState({ createFxState, rng });
   const S = app.session;
   return {
     repo: new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8)),

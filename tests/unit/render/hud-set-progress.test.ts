@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { setLang } from '../../../src/i18n';
@@ -14,7 +15,7 @@ afterEach(() => setLang('de'));
 // the deciding set is won, and no set label or extra slot beyond the series length.
 it.each(['de', 'en'] as const)('shows exactly five set slots during play and at the completed Bo5 result (%s)', lang => {
   setLang(lang);
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const match = app.session.match;
   const fillText = vi.fn();
   const ctx = new Proxy({ font: '', fillText, measureText: () => ({ width: 20 }) }, {

@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { onlineMatch } from '../../../src/game/online-match';
@@ -14,7 +15,7 @@ const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { 
 const HS: HandshakeResult = { rules: RULES, seed: 4242, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
 
 function rig(side: 0 | 1 = 0) {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const channel = handChannel(), clock = { ms: 0 };
   onlineMatch(app).start({ result: HS, side, channel, build: 'b', now: () => clock.ms });
   return { app, channel, clock, shown: (s: 0 | 1) => app.session.reactions.bubble(s, clock.ms)?.id ?? null };

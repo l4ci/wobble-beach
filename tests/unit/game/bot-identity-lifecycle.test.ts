@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { gameOver, nameOf, newGame, prepareBotIdentities, onMatchRestarted, pauseGame, startMatch, toMainMenu, matchConfig } from '../../../src/game/session';
@@ -13,7 +14,7 @@ import type { Profile } from '../../../src/config/types';
 const idle: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 
 function fixture(mode: 'bot' | 'bots' = 'bot', cosmeticSeed = 279) {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.mode = mode;
   app.session.streaks[app.session.level] = { cur: 0, best: 0 };
   const cosmetic = seededRng(cosmeticSeed);

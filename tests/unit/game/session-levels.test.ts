@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { newGame } from '../../../src/game/session';
@@ -8,7 +9,7 @@ import type { Profile } from '../../../src/config/types';
 const profile = (id: string): Profile => ({ id, name: id, color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] });
 
 function setup(mode: 'bot' | '2p' | 'bots', profiles: [Profile | null, Profile | null]) {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.mode = mode;
   app.session.devs = ['wasd', 'arrows'];
   app.session.stats = { a: { ...newProfileStats(), xp: 1600 }, b: { ...newProfileStats(), xp: 99 } };
@@ -16,7 +17,7 @@ function setup(mode: 'bot' | '2p' | 'bots', profiles: [Profile | null, Profile |
   return app.session.playerLevels;
 }
 function countries(mode: 'bot' | '2p', profiles: [Profile | null, Profile | null]) {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.mode = mode; app.session.devs = ['wasd', 'arrows'];
   newGame(app, { rng: seededRng(1), profileOf: (i) => profiles[i] });
   return app.session.playerCountries;
@@ -41,7 +42,7 @@ describe('newGame setzt playerLevels aus dem Profil der Seite', () => {
 
 describe('newGame leert lastAwards (#73 AC-5)', () => {
   it('Award des vorigen Spiels ist beim neuen Spiel weg', () => {
-    const app = createAppState({ rng: seededRng(1) });
+    const app = createAppState({ createFxState, rng: seededRng(1) });
     expect(app.session.lastAwards).toEqual([null, null]);
     const award = { name: 'a', xp: 100, gold: 0, xpBefore: 0, xpAfter: 100 };
     (app.session as { lastAwards: unknown }).lastAwards = [award, null];

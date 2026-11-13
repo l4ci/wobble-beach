@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type HedgehogFields = { v: number };
+export type { HedgehogFields } from '../../config/gimmick-state';
 
 export const hedgehog = {
   weight: 0, moving: true, layer: 'sand',

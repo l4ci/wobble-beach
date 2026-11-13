@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { newGame, onMatchRestarted, pickSetDaytime, toMainMenu, showTournament } from '../../../src/game/session';
@@ -5,7 +6,7 @@ import { seededRng } from '../../../src/sim/rng';
 
 function setup() {
   const rng = seededRng(1);
-  const app = createAppState({ rng });
+  const app = createAppState({ createFxState, rng });
   const deps = {
     rng, profileOf: () => null,
     openMenu: () => {}, closeMenu: () => {}, flashControlHint: () => {}, showTournamentUi: () => {},

@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, QUICK_RULES } from '../../../src/config/rules';
 import { createAppState } from '../../../src/game/state';
@@ -10,7 +11,7 @@ import { configFromRules } from '../../../src/sim/replay';
 import { seededRng } from '../../../src/sim/rng';
 
 it.each(['bot', 'tournament', '2p'] as const)('regular Bo5 survives saved settings into the actual %s config', mode => {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   applySettings(app, decodeSettings(JSON.stringify({ mode, setsMode: 5 }), defaultSettings()), { muted: false, volume: 10 });
   const saved = decodeSettings(encodeSettings(collectSettings(app, { muted: false, volume: 10 })), defaultSettings());
   console.log(`MEASURE ${mode} saved regular Bo5=${saved.setsMode}, effective sets=${matchConfig(app).sets}`);
@@ -20,7 +21,7 @@ it.each(['bot', 'tournament', '2p'] as const)('regular Bo5 survives saved settin
 });
 
 it.each([[0, 0, 0], [0, 0, 1, 1, 0], [1, 1, 0, 0, 1]] as const)('regular Bo5 ends only at three wins: %j', (...winners) => {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.setsMode = 5;
   const cfg = matchConfig(app), m = app.session.match, events: SimEvent[] = [];
   for (const [index, winner] of winners.entries()) {

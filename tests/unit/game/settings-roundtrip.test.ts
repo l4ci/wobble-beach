@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { applySettings, collectSettings, type MuteFlag } from '../../../src/game/settings-store';
@@ -7,7 +8,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { CUSTOM_DEFAULT, effTarget, targetScore } from '../../../src/config/rules';
 import type { Settings } from '../../../src/config/types';
 
-const newApp = () => createAppState({ rng: seededRng(7) });
+const newApp = () => createAppState({ createFxState, rng: seededRng(7) });
 
 /** Every field differs from its default, so a field missing in any mirror breaks the round-trip. */
 const CHANGED: Settings = {

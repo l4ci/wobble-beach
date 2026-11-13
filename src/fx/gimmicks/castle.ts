@@ -4,7 +4,7 @@ import { sandSpray } from '../particles';
 import type { FxState } from '../state';
 import type { GimmickDef, GimmickOf } from './types';
 
-export type CastleFields = { fall: number };
+export type { CastleFields } from '../../config/gimmick-state';
 
 export const castle = {
   weight: 1, moving: false, layer: 'sand',
