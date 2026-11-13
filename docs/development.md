@@ -10,7 +10,7 @@ src/main.ts                Einstiegspunkt, ruft app/ auf
 src/config/                Konstanten, Schwierigkeit, Regeln
 src/data/                  Farben, Namen, Sprüche, Länder, Erfolge
 src/sim/                   deterministische Simulation (Blob, Ball, Kollision, Regeln, Match, Bot)
-src/storage/               SaveRepository, localStorage, Memory, Codecs (Migration und Normalisierung liegen in `*-codec.ts`, es gibt kein eigenes Migrationsmodul)
+src/storage/               SaveRepository, localStorage, Memory, Codecs und reine Upgrade-Funktionen
 src/tournament/            Turniermodell, Bracket, Records
 src/profile/               Profilmodell, Erfolge, Statistik
 src/audio/                 AudioContext, SFX
@@ -26,6 +26,8 @@ tests/visual/              Playwright: Pixel-Vergleich legacy vs. build, Smoke-S
 tests/fixtures/            Golden-Fixtures und Skripte zu ihrer Erzeugung
 legacy/                    Originaldatei (eingefroren, Referenz)
 ```
+
+`storage/profile-codec.ts` delegiert die Equipment-Normalisierung und die Auswahl alter Profil-Upgrades an `storage/profile-upgrades.ts`: Besitz aus alten Skins, historische Ballauswahl und Farbfreigaben werden dort ohne Schreibzugriffe verarbeitet. Die Repositories behalten ihre Schreib- und Wiederholungslogik; der Sync schreibt Upgrades weiterhin über seinen abgesicherten Outbox-Pfad. Die Gerätezuordnung bleibt separat in `storage/input-migration.ts`.
 
 `createAppState` erhält `rng` und `createFxState` als Abhängigkeiten. `src/app/host.ts` übergibt die Factory aus `src/fx/state.ts`; `game/` importiert keine Effektlogik. Die gemeinsamen Zustandsverträge liegen in `src/config/fx-state.ts` und `src/config/gimmick-state.ts`. Bestehende Typimporte aus `fx/` bleiben über Re-Exports gültig.
 
