@@ -4,7 +4,7 @@ import { COLOR_NAMES, COLOR_PRICES, DEFAULT_COLOR, FREE_COLORS, HAIR_TINTS, PALE
 import type { SkinRef } from '../config/types';
 import { defaultSkinRef } from '../config/skin';
 
-export interface Tint { fill: string; edge: string }
+export interface Tint { fill: string; edge: string; material?: 'gold' }
 
 export type ItemSlot = 'headShape' | 'hair' | 'head-top' | 'eyes' | 'eye-line' | 'mouth' | 'neck' | 'body';
 
@@ -41,7 +41,7 @@ const LIP_TINTS: Readonly<Record<string, Tint>> = {
 };
 
 /** Gold tint of the level items. */
-const GOLD_TINT: Tint = { fill: '#ffd24a', edge: '#9a6a00' };
+const GOLD_TINT: Tint = { fill: PALETTES.Gold.base, edge: PALETTES.Gold.line, material: 'gold' };
 
 const HAIR_VARIANTS = Object.keys(HAIR_TINTS);
 

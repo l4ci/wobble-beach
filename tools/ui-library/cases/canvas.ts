@@ -244,4 +244,36 @@ export const canvasMonocle: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle];
+const GOLD_STATES = ['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])];
+export const canvasGold: LibraryCase = {
+  id: 'canvas-gold', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · gold and yellow', group: 'Canvas',
+  description: 'Gold and yellow bodies and level items, drawn by the production match and wardrobe thumbnail renderers; plain colours in Purist mode.',
+  sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/thumbnail.ts', symbol: 'drawItemThumb' }],
+  owners: ['blob'], states: GOLD_STATES,
+  capabilities: 'Actual canvas rendering, fixed geometry, no simulation or transport.',
+  expectations: GOLD_STATES.map(state => ({ state, selector: `canvas[data-gold="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBlob }, { drawItemThumb }, { mkBlob }, { PALETTES }, { resolveSkin }] = await Promise.all([
+      import('../../../src/render/blob'), import('../../../src/render/skins/thumbnail'), import('../../../src/sim/blob'),
+      import('../../../src/data/colors'), import('../../../src/render/skins/registry'),
+    ]);
+    const grid = sheet('Gold / yellow · match figures and wardrobe tiles');
+    for (const state of GOLD_STATES) {
+      const { canvas, paint } = figure(grid, 'gold', state, 160, 180);
+      if (state.includes(':') || state === 'crown') {
+        paint.translate(24, 24); drawItemThumb(paint, 112, state, PALETTES.Orange);
+      } else {
+        const palette = state.startsWith('Gold') ? PALETTES.Gold : PALETTES.Gelb;
+        const blob = mkBlob(80, palette.base, palette.shade, ''); blob.y = 160;
+        const env = { shadow: null, frame: 0, phase: 'menu' as const, face: 'neutral' as const, palette,
+          colorEffects: !state.endsWith('purist'), look: { x: 200, y: 90 },
+          ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+          skin: resolveSkin({ id: 'bumps', parts: [] }) };
+        drawBlob(paint, blob, 0, env);
+      }
+      drawn(canvas);
+    }
+  },
+};
+
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle, canvasGold];

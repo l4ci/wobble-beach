@@ -159,7 +159,7 @@ export function createFrame(d: FrameDeps) {
     if (player && doc) {
       const cfg = configFromRules(doc.rules, doc.names);
       return {
-        view, match: shownMatch, trailIntensity, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)),
+        view, match: shownMatch, trailIntensity, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
         ballStyle: BALL_STYLES[doc.ballBySide ? ballStyleIndex(doc.ballBySide[replayServer(player)]) : doc.ballStyle] ?? BALL_STYLES[0], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(textKey(`menu.diff.${cfg.level}`)), level: cfg.level },
@@ -177,7 +177,7 @@ export function createFrame(d: FrameDeps) {
       : undefined;
     return {
       view, match: shownMatch, trailIntensity, menuBall,
-      resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[liveBallServer(shownMatch)])], look: d.input.look,
+      resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[liveBallServer(shownMatch)])], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(textKey(`menu.diff.${S.level}`)), level: S.level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())],

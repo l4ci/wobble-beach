@@ -1,3 +1,4 @@
+import { tintFill } from '../../gold';
 import type { SkinPart } from '../types';
 
 const FILL = '#2f8cff', EDGE = '#143f85';
@@ -7,8 +8,9 @@ export const cap: SkinPart = {
   id: 'cap',
   anchor: 'head-top',
   draw(ctx, f) {
-    const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
+    const edge = f.tint?.edge ?? EDGE;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
+    const fill = tintFill(ctx, f.tint, FILL, [-21, -11, 44, 12]);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 2.2;
     // Schirm
