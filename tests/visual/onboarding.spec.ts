@@ -153,3 +153,107 @@ test('login opens the e-mail view and Back returns to the start screen @desktop 
   await expect(page.locator('#ob-start')).toBeVisible();
   await expect(page.locator('#ob-loginview')).toBeHidden();
 });
+
+// Desktop reserves space beside the unchanged home brand; phones reserve space below it.
+test('start explains the game, translates the brand and carries language into the profile (#932) @desktop @mobile', async ({ page }, info) => {
+  await page.goto('/dist/index.html');
+  await page.locator('#boot-loading').waitFor({ state: 'detached' });
+  await expect(page.locator('#ob-new')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
+  const metrics = await page.evaluate(() => {
+    const explanation = document.querySelector('#ob-explanation')?.textContent ?? '';
+    return { visibleH1: [...document.querySelectorAll('h1')].filter(el => el.getBoundingClientRect().height > 0).length,
+      explanationSentences: explanation.match(/[.!?](?:\s|$)/g)?.length ?? 0 };
+  });
+  console.log('ONBOARDING_METRICS', info.project.name, JSON.stringify(metrics));
+  await page.screenshot({ path: info.outputPath('start.png') });
+  await expect(page.locator('#m-brand .menu-brand')).toBeVisible();
+  await expect(page.locator('#m-brand')).toHaveJSProperty('inert', true);
+  await expect(page.locator('#m-brand .menu-version')).toBeVisible();
+  await expect(page.locator('#ob-explanation')).toContainText('Beachvolleyball');
+  expect(metrics.explanationSentences).toBeGreaterThanOrEqual(1);
+  expect(metrics.explanationSentences).toBeLessThanOrEqual(2);
+  expect(metrics.visibleH1).toBe(1);
+  await expect(page.locator('#m-onboard')).toHaveAccessibleName('Wobble Beach');
+  const card = (await page.locator('#cardwrap').boundingBox())!;
+  const brand = (await page.locator('#m-brand .menu-brand').boundingBox())!;
+  const overlap = Math.max(0, Math.min(card.x + card.width, brand.x + brand.width) - Math.max(card.x, brand.x))
+    * Math.max(0, Math.min(card.y + card.height, brand.y + brand.height) - Math.max(card.y, brand.y));
+  expect(overlap, 'card leaves the home brand uncovered').toBe(0);
+  for (const selector of ['#ob-start-lang', '#ob-new', '#ob-login']) {
+    await page.locator(selector).scrollIntoViewIfNeeded();
+    const box = (await page.locator(selector).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  }
+  const tagline = await page.locator('#m-main-tagline').textContent();
+  await page.locator('#ob-start-lang').selectOption('en');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('#ob-start-lang')).toHaveValue('en');
+  await expect(page.locator('#ob-explanation')).toContainText('Beach volleyball');
+  await expect(page.locator('#ob-new')).toHaveText('New here');
+  await expect(page.locator('#ob-login')).toHaveText('Already have an account - login');
+  await expect(page.locator('#m-main-tagline')).not.toHaveText(tagline!);
+  await expect(page.locator('label[for="ob-start-lang"]')).toHaveText('Language');
+  await page.click('#ob-new');
+  await expect(page.locator('#ob-lang')).toHaveValue('en');
+  await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
+  await page.locator('#ob-lang').selectOption('de');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await page.click('#ob-back');
+  await expect(page.locator('#ob-start-lang')).toHaveValue('de');
+  await expect(page.locator('#m-brand .menu-brand')).toBeVisible();
+  await page.click('#ob-login');
+  await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
+  await page.click('#ob-login-back');
+  await page.click('#ob-new');
+  await page.fill('#ob-name', 'Brand position');
+  await page.click('#ob-go');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  expect(await page.locator('#m-brand .menu-brand').boundingBox()).toEqual(brand);
+});
+
+// Exercise the responsive boundary, the shortest supported phone portrait and phone landscape with native scrolling.
+for (const { width, height, tag } of [
+  { width: 701, height: 568, tag: '@desktop' },
+  { width: 1024, height: 768, tag: '@desktop' },
+  { width: 320, height: 568, tag: '@mobile' },
+  { width: 700, height: 568, tag: '@mobile' },
+  { width: 568, height: 320, tag: '@mobile' },
+]) {
+  test(`start controls remain reachable at ${width}x${height} (#932) ${tag}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/dist/index.html');
+    await page.locator('#boot-loading').waitFor({ state: 'detached' });
+    await expect(page.locator('#ob-new')).toBeVisible();
+    await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
+    for (const lang of ['en', 'de']) {
+      await page.locator('#ob-start-lang').selectOption(lang);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      expect(await page.locator('#cardwrap').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      for (const selector of ['#ob-start-lang', '#ob-new', '#ob-login']) {
+        const control = page.locator(selector);
+        await control.scrollIntoViewIfNeeded();
+        const box = (await control.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        expect(box.y + box.height).toBeLessThanOrEqual(height);
+        expect(await control.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }), `${selector} receives a tap`).toBe(true);
+      }
+      if (height > 500) {
+        const card = (await page.locator('#cardwrap').boundingBox())!;
+        const brand = (await page.locator('#m-brand .menu-brand').boundingBox())!;
+        expect(card.x >= brand.x + brand.width || card.y >= brand.y + brand.height, 'brand stays uncovered').toBe(true);
+      }
+    }
+    await page.click('#ob-login');
+    await expect(page.locator('#ob-email')).toBeVisible();
+  });
+}

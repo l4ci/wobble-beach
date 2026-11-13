@@ -10,6 +10,9 @@ describe('brandAfterShow: Logo hinter Karten, die vom Hauptmenü geöffnet werde
     expect(brandAfterShow(false, 'm-step1')).toEqual(home);
     expect(brandAfterShow(true, 'm-step1')).toEqual(home);
   });
+  it('shows the brand on a fresh onboarding entry (#932)', () => {
+    expect(brandAfterShow(false, 'm-onboard')).toEqual(behind);
+  });
   it('Karten vom Hauptmenü behalten das Logo, auch Settings → Account und Profil-Wechsel', () => {
     for (const id of ['m-replays', 'm-profile', 'm-stats', 'm-settings', 'm-credits'] as const) expect(brandAfterShow(true, id)).toEqual(behind);
   });

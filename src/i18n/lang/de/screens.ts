@@ -80,6 +80,7 @@ export const deScreens = {
   'screens.onboard.note': 'Dein Profil ist immer Spieler 1. Statistik und Erfolge zählen dafür. Du kannst lokal spielen oder freiwillig ein E-Mail-Konto verbinden; lokale Kopien bleiben erhalten.',
   'screens.onboard.go': "Los geht's",
   'screens.onboard.toast': 'Willkommen, {name}! Dein Profil ist angelegt.',
+  'screens.onboard.explanation': 'Beachvolleyball im Browser. Spiele gegen den Computer oder mit anderen – lokal oder online.',
   'screens.onboard.startNew': 'Neu hier',
   'screens.onboard.startLogin': 'Schon ein Konto - anmelden',
   'screens.onboard.back': 'Zurück',

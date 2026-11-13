@@ -340,7 +340,9 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 1);
     },
   })),
-  { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: 'onboarding', preset: 'empty', viewport, compare: 'ref', run: async () => {},
+  })),
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
   { name: 'main-menu-signed-in', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
   { name: 'main-menu-signed-in-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
