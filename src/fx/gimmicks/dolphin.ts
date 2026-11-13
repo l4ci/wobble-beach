@@ -3,7 +3,7 @@ import { spawnSplash } from '../particles';
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type DolphinFields = { v: number; jumps: number };
+export type { DolphinFields } from '../../config/gimmick-state';
 
 export const dolphin = {
   weight: 1, moving: true, layer: 'sea',

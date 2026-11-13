@@ -305,7 +305,10 @@ export function createAccountCloud(d: Deps): AccountCloud {
       if (rerun) { rerun = false; arm(0); } else arm();
     }
   }
-  /** The player kept one save of the open conflict. The other one is deleted for good; any failure leaves both and the conflict. */
+  /**
+   * The player keeps one save of the open conflict. Server select and device activation commit separately:
+   * a later local failure retains the staged candidates for another choice, without rolling back the server.
+   */
   async function resolve(keep: 'local' | 'other'): Promise<void> {
     if (busy || !session || !token || !pending || pending.connection !== connection) return;
     if (repo.root().disabled && !reactivating) return;

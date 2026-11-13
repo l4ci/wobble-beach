@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type UfoFields = { v: number };
+export type { UfoFields } from '../../config/gimmick-state';
 
 export const ufo = {
   weight: 1, moving: true, layer: 'sky',

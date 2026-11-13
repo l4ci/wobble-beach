@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '../../../src/config/types';
 import { createAppState } from '../../../src/game/state';
@@ -59,7 +60,7 @@ const owner = (): Profile => ({
 });
 
 function mount(profile: Profile | null, mode: 'bot' | '2p' | 'bots') {
-  const dom = setupDom(), app = createAppState({ rng: seededRng(1) }), s = app.session;
+  const dom = setupDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
   s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = ['wasd', 'arrows'];
   const ctx = {
     session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),

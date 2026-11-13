@@ -1,8 +1,7 @@
 import { rnd } from '../state';
-import type { Curve, Point } from '../gimmick-geometry';
 import type { GimmickDef } from './types';
 
-export type KiteFields = { v: number; col: string[]; cut?: { elapsed: number; curve: Curve; u: number; point: Point; body: Point; angle: number; boat: Point; gap: number } };
+export type { KiteFields } from '../../config/gimmick-state';
 
 export const KITE_COLORS = [['#ff5a5a', '#ffd21f'], ['#2f8cff', '#ffffff'], ['#2ecc71', '#ffd21f'], ['#b36bff', '#ff8cc8']];
 

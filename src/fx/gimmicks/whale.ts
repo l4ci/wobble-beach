@@ -3,7 +3,7 @@ import { whaleBlowParticle } from '../particles';
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type WhaleFields = Record<never, never>;
+export type { WhaleFields } from '../../config/gimmick-state';
 
 export const whale = {
   weight: 1, moving: false, layer: 'sea',

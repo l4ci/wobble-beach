@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createReactionController } from '../../../src/app/reaction-controller';
 import { createAppState } from '../../../src/game/state';
@@ -11,7 +12,7 @@ function rig(touchSide = -1) {
   const sent = vi.fn();
   const win = new Map<string, (e: unknown) => void>();
   vi.stubGlobal('addEventListener', (n: string, cb: (e: unknown) => void) => win.set(n, cb));
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.mode = 'bot'; app.session.match.phase = 'play';
   const intents: [ReturnType<typeof newReactionIntent>, ReturnType<typeof newReactionIntent>] = [newReactionIntent(), newReactionIntent()];
   const views: WheelView[][] = [[], []];

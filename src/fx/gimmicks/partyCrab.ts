@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type PartyCrabFields = { v: number };
+export type { PartyCrabFields } from '../../config/gimmick-state';
 
 export const partyCrab = {
   weight: 0, moving: true, layer: 'sand',

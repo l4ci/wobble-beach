@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import { createAppState } from '../../../src/game/state';
@@ -6,7 +7,7 @@ import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { seededRng } from '../../../src/sim/rng';
 
 function setup() {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session;
   s.mode = '2p'; s.setsMode = 3; s.playerNames = ['Alexandra Strand Volleyball', 'Bea'];
   s.match.phase = 'play'; s.match.score = [14, 0];

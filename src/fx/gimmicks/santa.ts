@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type SantaFields = { v: number };
+export type { SantaFields } from '../../config/gimmick-state';
 
 export const santa = {
   weight: 0, moving: true, layer: 'sky',

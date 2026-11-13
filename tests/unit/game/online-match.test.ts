@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { PAUSE_BUDGET_MS, RECONNECT_MS } from '../../../src/config/net';
@@ -16,7 +17,7 @@ const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { 
 const HS: HandshakeResult = { rules: RULES, seed: 4242, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
 
 function host() {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const channel = handChannel(), clock = { ms: 0 };
   const m = onlineMatch(app);
   m.start({ result: HS, side: 0, channel, build: 'b', now: () => clock.ms });
@@ -49,7 +50,7 @@ describe('OnlineMatch', () => {
   it('shows the host\'s sky while the match runs and gives the local sky back at every end', () => {
     const sky = { ...HS, daytime: 'dusk' as const, seasons: ['winter' as const] };
     const start = () => {
-      const app = createAppState({ rng: seededRng(1) });
+      const app = createAppState({ createFxState, rng: seededRng(1) });
       app.session.daytime = 'noon';
       onlineMatch(app).start({ result: sky, side: 1, channel: handChannel(), build: 'b' });
       return app;

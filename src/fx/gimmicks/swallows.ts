@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type SwallowsFields = { v: number; n: number };
+export type { SwallowsFields } from '../../config/gimmick-state';
 
 export const swallows = {
   weight: 1, moving: true, layer: 'sky',

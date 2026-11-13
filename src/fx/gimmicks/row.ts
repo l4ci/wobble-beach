@@ -2,7 +2,7 @@ import { rnd } from '../state';
 import type { GimmickDef } from './types';
 import { HULL_COLORS } from './sail';
 
-export type RowFields = { v: number; hull: string };
+export type { RowFields } from '../../config/gimmick-state';
 
 export const row = {
   weight: 1, moving: true, layer: 'sea',

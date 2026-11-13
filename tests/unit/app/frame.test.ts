@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { blobBallCollision } from '../../../src/sim/collision';
 import { matchConfig } from '../../../src/game/session';
 import { pointFor } from '../../../src/sim/rules';
@@ -36,14 +37,14 @@ it('presents supplied scenery objects and steps only its own clouds', () => {
   scenery.clouds.push({ x: 100, y: 50, s: .4, v: 2, a: 1, img: {} as HTMLCanvasElement });
   otherScenery.clouds.push({ ...scenery.clouds[0] });
   scenery.glitter.push({ dx: 1, dy: 2, w: 3, p: 4 });
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.match.phase = 'paused';
   const deps = { app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE, IDLE] as const, look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   };
   const frame = createFrame({ ...deps, scenery });
-  const otherFrame = createFrame({ ...deps, app: createAppState({ rng: seededRng(2) }), scenery: otherScenery });
+  const otherFrame = createFrame({ ...deps, app: createAppState({ createFxState, rng: seededRng(2) }), scenery: otherScenery });
   const decor = frame.buildScene().decor;
   expect(decor.clouds).toBe(scenery.clouds);
   expect(decor.glitter).toBe(scenery.glitter);
@@ -60,7 +61,7 @@ it.each([
   ['tournament', ['Tour Left', 'Tour Right'], ['Tour Changed', 'Tour Renamed']],
   ['online', ['Peer Left', 'Peer Right'], ['Peer Changed', 'Peer Renamed']],
 ] as const)('derives live %s scene names from the supplied app', (mode, initial, renamed) => {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session;
   s.mode = mode; s.playerNames = ['Mara', 'Niko'];
   s.botIdentities = [
@@ -88,7 +89,7 @@ it.each([
 it('reads live injected seasons for cosmetic spawns without changing the match RNG', () => {
   const run = (seasonal: boolean) => {
     const rng = seededRng(8);
-    const app = createAppState({ rng });
+    const app = createAppState({ createFxState, rng });
     const s = app.session;
     s.match.phase = 'paused'; s.fx.gimmicks = true; s.fx.sea = true;
     let seasons: readonly ('halloween')[] = [];
@@ -112,7 +113,7 @@ it.each([
   ['newYear', false, 'rocket', 'fireworks', 'rocket'],
   ['midsummer', true, 'gulls', 'fireflies', 'bats'],
 ] as const)('passes reduced-motion preferences into %s selection', (season: SeasonId, night, drawn, ordinary, reduced) => {
-  const app = createAppState({ rng: seededRng(8) });
+  const app = createAppState({ createFxState, rng: seededRng(8) });
   const s = app.session;
   s.match.phase = 'paused'; s.daytime = night ? 'night' : 'noon';
   s.fx.gimmicks = true; s.fx.sea = true;
@@ -130,7 +131,7 @@ it.each([
 });
 
 it('uses the effective daytime for subsequent automatic decorations without resetting existing ones', () => {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session;
   s.match.phase = 'paused'; s.daytime = 'night'; s.daytimePin = 'night'; s.purist = true;
   s.fx.gimmicks = true; s.fx.sea = true;
@@ -151,7 +152,7 @@ it('uses the effective daytime for subsequent automatic decorations without rese
 
 it.each(['bot', '2p', 'bots', 'tournament', 'online'] as const)('uses live local noon lighting and shadows in %s, including paused draws', mode => {
   vi.stubGlobal('Path2D', class { ellipse() {} });
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session;
   s.mode = mode; s.daytime = 'night'; s.daytimePin = 'night'; s.fx.shadows = true;
   const stops: string[] = [], ellipses: unknown[][] = [];
@@ -191,7 +192,7 @@ it.each(['bot', '2p', 'bots', 'tournament', 'online'] as const)('uses live local
 it('previews onboarding color through the renderer without changing an existing profile or match', () => {
   vi.stubGlobal('Path2D', class { ellipse() {} });
   const rng = seededRng(1);
-  const app = createAppState({ rng });
+  const app = createAppState({ createFxState, rng });
   const s = app.session;
   s.profile = normProfile({ name: 'Existing', color: 'Blau' }, () => 'existing')!;
   s.profiles = [s.profile]; s.playerColor = 'Blau';
@@ -231,7 +232,7 @@ it('previews onboarding color through the renderer without changing an existing 
 
 it('draws the online preview world and the confirmed score through the real renderer', () => {
   vi.stubGlobal('Path2D', class { ellipse() {} });
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const channel = handChannel();
   onlineMatch(app).start({ side: 0, channel, build: 'test', result: { daytime: 'noon', seasons: [], 
     seed: 42, maxPredictionTicks: 8, delay: 2, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
@@ -277,7 +278,7 @@ it('keeps simulation and rewards identical after decor cleanup, later spawns and
   const run = (extraDraws: number, collapse: boolean) => {
     const sim = seededRng(347), cosmetic = seededRng(811);
     vi.spyOn(Math, 'random').mockImplementation(() => sim.next());
-    const app = createAppState({ rng: sim });
+    const app = createAppState({ createFxState, rng: sim });
     const s = app.session;
     s.profile = normProfile({ name: 'Isolation', color: 'Blau' }, () => 'isolation')!;
     s.profiles = [s.profile];
@@ -338,7 +339,7 @@ it('keeps simulation and rewards identical after decor cleanup, later spawns and
 
 function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void): string[] {
   vi.stubGlobal('Path2D', class { ellipse() {} });
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.playerNames = ['A', 'B'];
   configure(app);
   app.session.match.phase = 'play';
@@ -382,7 +383,7 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
   const { replayFixture } = await import('../../support/replay-fixture');
   const { doc } = replayFixture();
   const player = new ReplayPlayer(); await player.load(doc); player.seek(1000); player.play();
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.replayPlayer = player;
   const before = structuredClone({ match: app.session.match, stats: app.session.stats, profile: app.session.profile, streaks: app.session.streaks });
   const calls: { method: string; args: unknown[] }[] = [];
@@ -421,7 +422,7 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
 
 
 it('273 ball uses the displayed rollback server, while contacts and confirmed state cannot override it', () => {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session;
   s.mode = 'online'; s.online.phase = 'playing'; s.ballBySide = ['ball:earth', 'ball:swirl'];
   const preview = snapshotMatch(s.match);
@@ -444,7 +445,7 @@ it('273 ball uses the displayed rollback server, while contacts and confirmed st
 
 
 it('273/529 an actual opponent collision preserves serving equipment through the award, until the respawn', () => {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session, m = s.match;
   s.mode = '2p'; s.ballBySide = ['ball:earth', 'ball:swirl']; m.server = 0; m.phase = 'play';
   const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
@@ -462,7 +463,7 @@ it('273/529 an actual opponent collision preserves serving equipment through the
 });
 
 it('450 home shows live equipped menu ball independently of server, purist and gimmicks', () => {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session;
   s.match.phase = 'menu'; s.match.server = 1; s.ballBySide = ['ball:swirl', 'ball:earth'];
   s.profile = normProfile({ id: 'menu', name: 'Menu', ball: 'ball:donut', inventory: ['ball:donut', 'ball:earth'], ballEquipmentVersion: 1 }, () => 'menu')!;
@@ -486,7 +487,7 @@ it('450 home shows live equipped menu ball independently of server, purist and g
 });
 
 it('451 locked ball previews are live and local to the wardrobe', () => {
-  const app = createAppState({ rng: seededRng(1) }), s = app.session;
+  const app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
   s.match.phase = 'menu';
   s.profile = normProfile({ name: 'Menu', ball: 11 }, () => 'menu')!;
   let screen: ScreenId = 'm-inventory', preview: import('../../../src/data/balls').BallId | null = 'ball:donut';
@@ -505,7 +506,7 @@ it('451 locked ball previews are live and local to the wardrobe', () => {
 });
 
 it('529 ball keeps the finished rally server skin through point, set break and over until the respawn', () => {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session, m = s.match;
   s.mode = '2p'; s.ballBySide = ['ball:earth', 'ball:swirl']; m.server = 0; m.phase = 'play'; m.frame = 100;
   const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
@@ -527,7 +528,7 @@ it('529 ball keeps the finished rally server skin through point, set break and o
 });
 
 it('529 online preview and confirmed match keep the same ball skin through the handover at ended', () => {
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session, confirmed = s.match;
   s.mode = 'online'; s.online.phase = 'playing'; s.ballBySide = ['ball:earth', 'ball:swirl'];
   confirmed.server = 0; confirmed.phase = 'play'; confirmed.frame = 100;

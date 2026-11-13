@@ -1,7 +1,7 @@
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
-export type GullsFields = { v: number; n: number };
+export type { GullsFields } from '../../config/gimmick-state';
 
 export const gulls = {
   weight: 1, moving: true, layer: 'sky',

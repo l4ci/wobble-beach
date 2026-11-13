@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
@@ -22,7 +23,7 @@ const result = (o: Partial<HandshakeResult> = {}): HandshakeResult =>
 interface Peer { app: AppState; deps: TickDeps; recorded: number[]; frames: () => InputFrame; hold: { frame: InputFrame; tick: number } }
 
 function peer(side: Side, link: FakeLink, hs = result(), script: (tick: number) => InputFrame = () => IDLE): Peer {
-  const app = createAppState({ rng: seededRng(side + 1) });
+  const app = createAppState({ createFxState, rng: seededRng(side + 1) });
   const recorded: number[] = [];
   const hold = { frame: IDLE, tick: 0 };
   const sinks = {
@@ -62,7 +63,7 @@ describe('display metadata after startOnline (#283)', () => {
   });
   it('local profile data never overwrites the remote claim', () => {
     const link = fakeLink({ seed: 3 });
-    const app = createAppState({ rng: seededRng(1) });
+    const app = createAppState({ createFxState, rng: seededRng(1) });
     app.session.profile = { id: 'me', name: 'Me', color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'US', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] };
     app.session.stats = { me: { ...app.session.stats['me'], xp: 99999 } as never };
     onlineMatch(app).start({ result: hs(), side: 1, channel: link.ends[1], build: 'b' });
@@ -71,7 +72,7 @@ describe('display metadata after startOnline (#283)', () => {
   });
   it('a new match with swapped roles follows the new host/guest order', () => {
     const link = fakeLink({ seed: 3 });
-    const app = createAppState({ rng: seededRng(1) });
+    const app = createAppState({ createFxState, rng: seededRng(1) });
     onlineMatch(app).start({ result: hs(), side: 0, channel: link.ends[0], build: 'b' });
     expect([app.session.playerLevels, app.session.playerCountries]).toEqual([[4, 9], ['DE', 'FR']]);
     const swapped = result({ cosmetics: [meta(cos('Gus', 'Blau'), 'FR', 9), meta(cos('Hanna', 'Orange'), 'DE', 4)] });

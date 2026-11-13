@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // bootstrap.ts steht zwischen Persistenz und DOM-Verdrahtung. Nur die DOM-gebundenen Blätter sind ersetzt;
@@ -8,7 +9,7 @@ vi.mock('../../../src/app/host', async () => {
   const { createAppState } = await import('../../../src/game/state');
   const { seededRng } = await import('../../../src/sim/rng');
   const { MemoryRepository } = await import('../../../src/storage/memory-repository');
-  const app = createAppState({ rng: seededRng(1) });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
   const repo = new MemoryRepository(() => 'id');
   return {
     app, S: app.session, repo, canvas: () => ({ style: {} }), ctx: () => ({}), fx: app.session.fx, streaks: app.session.streaks, tour: app.session.tour,

@@ -1,3 +1,4 @@
+import { createFxState } from '../../../src/fx/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
@@ -17,7 +18,7 @@ function setup(profiles: Profile[], host: Profile | null) {
   const element = () => ({ addEventListener() {}, setAttribute() {}, replaceChildren() {}, querySelectorAll: () => [] });
   vi.stubGlobal('document', { getElementById: element, createElement: element });
   const root = { querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement;
-  const { session } = createAppState({ rng: seededRng(1) });
+  const { session } = createAppState({ createFxState, rng: seededRng(1) });
   session.profiles = profiles; session.profile = host;
   const ctx = {
     session, hasFine: true, hasCoarse: false, hasTilt: true,
