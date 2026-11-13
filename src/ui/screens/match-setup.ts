@@ -7,9 +7,8 @@ import { CUSTOM_CHOICES as CC } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { canAssignInput, effectivePairing, inputConflict } from '../../profile/player-slots';
-import { accessibleParticipantLabel, participantLabel, showLocalIdentity, type Participant } from '../../profile/participant-label';
-import { setupLayout, setupSides } from './match-setup-model';
-import { visibleFeatures } from '../../profile/features';
+import { accessibleParticipantLabel, participantLabel, type Participant } from '../../profile/participant-label';
+import { setupConflict, setupSides, setupView } from './match-setup-model';
 import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
 import { ownedColors } from '../../profile/colors';
@@ -95,23 +94,27 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     const two = ctx.query.twoHumans(), botsM = s.mode === 'bots', locked = ctx.query.menuMode === 'pause';
     const tn = s.mode === 'tournament' ? s.tour.cur : null;
     if (two && !tn) a.applyCoopProfiles();
-    const bot0 = botsM, bot1 = s.mode === 'bot' || botsM;
-    $('m-vs').classList.toggle('bot-vs', bot0 || bot1);
+    const bot1 = s.mode === 'bot' || botsM;
     const [side0, side1] = setupSides({
       mode: s.mode, level: s.level, bracket: tn, botName: side => ctx.query.botName(side), playerNames: [s.playerNames[0], s.playerNames[1]],
       profile: s.profile, profileAt: i => ctx.query.profileAt(i), profileById: ref => ctx.query.profileById(ref), xp: id => s.stats[id]?.xp ?? 0,
     });
-    const humans = [side0, side1].filter(p => p.kind === 'human');
-    const policy = { showLevel: visibleFeatures(s).progression, showIdentity: showLocalIdentity(s.mode, humans.map(p => p.kind === 'human' && (p.level !== null))) };
+    const view = setupView({
+      mode: s.mode, twoHumans: two, bracketMatch: !!tn, customOn: s.custom.on, profile: s.profile,
+      paused: locked, purist: s.purist, sides: [side0, side1],
+      colors: tn ? ['', ''] : [ctx.query.blobColor(0), ctx.query.blobColor(1)],
+      bracketColors: tn ? [COLORS[tn.a.color][0], COLORS[tn.b.color][0]] : null,
+    });
+    const { layout, policy } = view;
+    $('m-vs').classList.toggle('bot-vs', view.botVs);
     const n0 = participantLabel(side0, policy), n1 = participantLabel(side1, policy);
     const aria = (p: Participant): string => ` role="img" aria-label="${esc(accessibleParticipantLabel(p, policy))}"`;
     const aria0 = aria(side0), aria1 = aria(side1);
-    const c0 = tn ? COLORS[tn.a.color][0] : ctx.query.blobColor(0), c1 = tn ? COLORS[tn.b.color][0] : ctx.query.blobColor(1);
-    $('m-vs').innerHTML = `<i style="color:${c0}"${aria0}>${esc(n0)}</i> vs <em style="color:${c1}"${aria1}>${esc(n1)}</em><small>${t(locked ? 'menu.setup.headerPause' : 'menu.setup.header')}</small>`;
-    $('m-play').textContent = t(locked ? 'menu.setup.resume' : 'menu.setup.kickoff');
+    const [c0, c1] = view.colors;
+    $('m-vs').innerHTML = `<i style="color:${c0}"${aria0}>${esc(n0)}</i> vs <em style="color:${c1}"${aria1}>${esc(n1)}</em><small>${t(view.headerKey)}</small>`;
+    $('m-play').textContent = t(view.playKey);
     // Eigener Modus (Lokal Coop und Bot)
     const custom = s.custom;
-    const layout = setupLayout({ mode: s.mode, twoHumans: two, bracketMatch: !!tn, customOn: custom.on, profile: s.profile });
     $('r-rules').style.display = layout.rulesSwitch ? '' : 'none';
     chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, label: t('menu.setup.custom') }], custom.on, v => custom.on = v, locked);
     const cuOn = layout.customRows;
@@ -134,10 +137,9 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('m-input').style.display = layout.inputRows ? '' : 'none';
     $('m-names').style.display = layout.nameRows ? '' : 'none';   // vs Bot: Gerät und Spieler kommen aus Profil/Einstellungen
     const coop = layout.coopSlots;
-    const pr = [s.mode === 'bot' ? s.profile : null, null];
     if (s.mode === 'bot' && s.profile) { s.playerNames[0] = s.profile.name; s.playerColor = s.profile.color; }   // Gerät nur beim Moduswechsel/Profiländerung übernehmen
     // Solo: eine Spieler-Zeile (Profil oder Name)
-    const p0 = pr[0];
+    const p0 = view.soloProfile;
     $('r-prof1').hidden = !layout.profileChip; $('r-name1').hidden = !layout.nameField;
     $('r-prof2').hidden = true; $('r-name2').hidden = true;
     $('l-prof1').textContent = t('menu.player'); $('l-name1').textContent = t('menu.player');
@@ -196,7 +198,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('m-step2').style.display = '';
     chips($('c-col1'), colorOptions(pool, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); });
     chips($('c-col2'), colorOptions(pool, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); });
-    const conflict = two && (!locked || s.mode === '2p') ? inputConflict(s.devs, inputEnv()) : null;
+    const conflict = setupConflict({ mode: s.mode, twoHumans: two, paused: locked, devices: s.devs, environment: inputEnv() });
     // Keep the explanation next to the controls inside the scrolling setup, including local slots.
     (coop ? $('m-slots') : $('m-input')).after($('m-input-conflict'));
     (coop ? $('m-slots') : $('m-input')).setAttribute('aria-describedby', 'm-input-conflict');

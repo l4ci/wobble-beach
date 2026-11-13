@@ -1,7 +1,10 @@
 import type { GameMode } from '../../config/rules';
-import type { Profile } from '../../config/types';
+import type { Device, Profile } from '../../config/types';
 import { levelFor } from '../../profile/economy';
-import type { Participant } from '../../profile/participant-label';
+import { visibleFeatures } from '../../profile/features';
+import { showLocalIdentity, type LabelPolicy, type Participant } from '../../profile/participant-label';
+import { inputConflict, type InputConflict, type InputEnvironment } from '../../profile/player-slots';
+import type { TextKey } from '../../i18n';
 import type { CurrentMatch } from '../../tournament/model';
 
 /** What the setup screen shows for the current mode: which rows exist and which of them are replaced by the Custom rows. */
@@ -94,4 +97,44 @@ export function setupSides(src: SideSources): [Participant, Participant] {
     : bot1 ? { kind: 'bot', name: src.botName(1), difficulty: src.level }
       : human(src.playerNames[1], src.profileAt(1));
   return [side0, side1];
+}
+
+export interface SetupViewFacts extends SetupFacts {
+  paused: boolean;
+  purist: boolean;
+  sides: readonly [Participant, Participant];
+  colors: readonly [string, string];
+  bracketColors: readonly [string, string] | null;
+}
+
+export interface SetupView {
+  layout: SetupLayout;
+  policy: LabelPolicy;
+  botVs: boolean;
+  colors: readonly [string, string];
+  soloProfile: Profile | null;
+  headerKey: TextKey;
+  playKey: TextKey;
+}
+
+/** Presentation decisions only: no DOM, translation state, lookups or session writes. */
+export function setupView(f: SetupViewFacts): SetupView {
+  const humans = f.sides.filter(p => p.kind === 'human');
+  return {
+    layout: setupLayout(f),
+    policy: { showLevel: visibleFeatures(f).progression, showIdentity: showLocalIdentity(f.mode, humans.map(p => p.level !== null)) },
+    botVs: f.mode === 'bots' || f.mode === 'bot',
+    colors: f.bracketColors ?? f.colors,
+    soloProfile: f.mode === 'bot' ? f.profile : null,
+    headerKey: f.paused ? 'menu.setup.headerPause' : 'menu.setup.header',
+    playKey: f.paused ? 'menu.setup.resume' : 'menu.setup.kickoff',
+  };
+}
+
+/** Evaluate after the screen's device controls, which can synchronize current assignments. */
+export function setupConflict(f: {
+  mode: GameMode; twoHumans: boolean; paused: boolean;
+  devices: readonly Device[]; environment: InputEnvironment;
+}): InputConflict | null {
+  return f.twoHumans && (!f.paused || f.mode === '2p') ? inputConflict(f.devices, f.environment) : null;
 }
