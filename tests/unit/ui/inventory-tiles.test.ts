@@ -193,7 +193,7 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
   };
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  vi.stubGlobal('document', { getElementById: get, activeElement: null });
+  vi.stubGlobal('document', { getElementById: get, activeElement: null, addEventListener: vi.fn() });
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('ResizeObserver', class { observe() {} });
