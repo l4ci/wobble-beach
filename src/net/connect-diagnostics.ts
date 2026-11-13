@@ -7,7 +7,7 @@ export type SeenCandidateType = typeof CONNECT_CANDIDATE_TYPES[number];
 export interface StateStep { state: string; atMs: number }
 
 export interface ConnectDiagnostics {
-  /** Coarse count of STUN and TURN servers offered, and whether they came from the API or the built-in fallback. */
+  /** Coarse count of STUN and TURN servers offered, and whether they came from signaling, the legacy API or the built-in fallback. */
   servers: Pick<ConnectIceSummary, 'stun' | 'turn' | 'source'>;
   /** ICE connection state changes, each with the ms since the attempt started. */
   ice: StateStep[];
@@ -23,7 +23,7 @@ export interface ConnectSummaryInput extends ConnectDiagnostics {
   elapsedMs: number;
 }
 
-export function newDiagnostics(servers: readonly IceServer[] = [], source: 'api' | 'fallback' = 'fallback'): ConnectDiagnostics {
+export function newDiagnostics(servers: readonly IceServer[] = [], source: 'api' | 'signal' | 'fallback' = 'fallback'): ConnectDiagnostics {
   const offered = (scheme: RegExp) => servers.filter(s => (Array.isArray(s.urls) ? s.urls : [s.urls]).some(url => scheme.test(url))).length;
   return { servers: { stun: offered(/^stuns?:/i), turn: offered(/^turns?:/i), source }, ice: [], gathering: [], local: [], remote: [] };
 }

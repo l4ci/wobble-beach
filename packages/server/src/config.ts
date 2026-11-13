@@ -88,16 +88,17 @@ export const SIGNAL_PING_MS = 10_000;
 export { SIGNAL_IDLE_MS } from '@wobble/shared';
 
 /**
- * Lifetime of a TURN REST credential. The client fetches a fresh one before every connection attempt, so it only has to
- * outlast the wait for the peer. coturn checks the expiry when it looks up the key (a new allocation); a Refresh on the
+ * Lifetime of a TURN REST credential. Paired seats reuse a credential while at least half its lifetime remains.
+ * coturn checks the expiry when it looks up the key (a new allocation); a Refresh on the
  * same session reuses the stored key, so a running relayed match is not cut after expiry. Short lives free relay ports sooner (#708).
  */
 export const TURN_TTL_SECONDS = 3600;
+/** Bound live usernames, including those whose members have left. coturn allows two allocations per username. */
+export const TURN_USERS_PER_ADDRESS = 4;
+export const TURN_USERS_TOTAL = 100;
 
 /**
- * Per-IP budget for `GET /ice`, independent of the signaling and sync limits. A player fetches once per connection
- * attempt (at most 3 quick-match tries per search). Each credential can hold 2 of the 41 relay ports, so a high
- * budget lets one IP take every port within a minute (#708).
+ * Per-IP budget for the anonymous STUN-only discovery route, independent of signaling and sync limits.
  */
 export const ICE_REQUESTS_PER_MINUTE_PER_IP = 6;
 export const ICE_RATE_WINDOW = '1 minute';

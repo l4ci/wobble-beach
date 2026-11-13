@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAttempts } from '../../../src/app/online/attempt';
 import { createReconnect, type RelinkState } from '../../../src/app/online/reconnect';
-import { ConnectError, type PeerLink } from '../../../src/net/webrtc';
+import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
 
 const PINNED = 'sha-256 PEER';
 
@@ -11,16 +11,18 @@ function link(remoteFingerprint: string): PeerLink & { close: ReturnType<typeof 
   } as never;
 }
 
-function setup() {
+function setup(allowTurn = true) {
   const attempts = createAttempts<RelinkState>({ fresh: () => ({ relinking: false, pinned: PINNED }), release: () => {} });
   const calls: Array<{ resolve(l: PeerLink): void; reject(e: unknown): void }> = [];
-  const connectPeer = vi.fn(() => new Promise<PeerLink>((resolve, reject) => { calls.push({ resolve, reject }); }));
+  const connectPeer = vi.fn((_opts: ConnectOptions) => new Promise<PeerLink>((resolve, reject) => { calls.push({ resolve, reject }); }));
   const st = { phase: 'reconnecting', now: 0, deadline: 1_000_000 as number | null };
   const adopt = vi.fn(() => true);
   const linkRestored = vi.fn();
   const mine = { close: vi.fn() };
+  const turn: NonNullable<ConnectOptions['turn']> = { ice: [{ urls: 'turn:relay.test', username: 'cached', credential: 'secret' }] };
   const r = createReconnect<RelinkState>({
-    withIce: (_g, start) => start([], 'fallback', undefined),
+    turn, allowTurn,
+    withCertificate: (_g, start) => start([], undefined),
     connectPeer: connectPeer as never,
     signal: {
       session: { state: 'member', current: () => mine, heardReady: false, seat: null } as never,
@@ -34,12 +36,32 @@ function setup() {
     reconnectSince: () => null,
     adopt, changed: vi.fn(), now: () => st.now,
   });
-  return { attempts, g: attempts.current(), calls, connectPeer, st, adopt, linkRestored, r };
+  return { attempts, g: attempts.current(), calls, connectPeer, st, adopt, linkRestored, r, turn };
 }
 
 describe('createReconnect', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
+
+  it.each([true, false])('passes the shared cache, attempt guard and allowTurn=%s to every reconnect', async allowTurn => {
+    const { r, g, attempts, calls, connectPeer, turn } = setup(allowTurn);
+    void r.reconnect(g);
+    const first = connectPeer.mock.calls[0][0];
+    expect(first.turn).toBe(turn);
+    expect(first.allowTurn).toBe(allowTurn);
+    expect(first.isCurrent?.()).toBe(true);
+    calls[0]!.reject(new ConnectError('ice-failed'));
+    await vi.advanceTimersByTimeAsync(500);
+    const retry = connectPeer.mock.calls[1][0];
+    expect(retry.turn).toBe(turn);
+    expect(retry.allowTurn).toBe(allowTurn);
+    expect(retry.isCurrent?.()).toBe(true);
+    attempts.supersede();
+    expect(first.isCurrent?.()).toBe(false);
+    expect(retry.isCurrent?.()).toBe(false);
+    calls[1]!.reject(new ConnectError('signaling-closed'));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
   it('returns without a second loop while one runs', async () => {
     const { r, g, connectPeer } = setup();

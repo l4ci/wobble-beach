@@ -161,6 +161,24 @@ describe('attempt resource ownership', () => {
 });
 
 describe('222 reconnect uses match deadline', () => {
+  it('shares the initial TURN cache and attempt guard with reconnects on replacement sockets', async () => {
+    const { svc, attempts, sockets, link } = await liveGuest();
+    const initial = attempts[0]!.opts;
+    expect(initial.turn).toBeDefined();
+    initial.turn!.ice = [{ urls: 'turn:relay.test', username: 'cached', credential: 'secret' }];
+    sockets[0]!.end();
+    link.drop();
+    expect(attempts).toHaveLength(2);
+    const reconnect = attempts[1]!.opts;
+    expect(sockets).toHaveLength(2);
+    expect(reconnect.turn).toBe(initial.turn);
+    expect(reconnect.iceServers).toBe(initial.iceServers);
+    expect(reconnect.isCurrent?.()).toBe(true);
+    svc.leave();
+    expect(initial.isCurrent?.()).toBe(false);
+    expect(reconnect.isCurrent?.()).toBe(false);
+  });
+
   it.each([11_000, 59_499])('retries after %i ms and recovers before the 60-second uncertain deadline', async elapsed => {
     const { app, svc, attempts } = await reconnectingGuest();
     await vi.advanceTimersByTimeAsync(elapsed);

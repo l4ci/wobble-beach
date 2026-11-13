@@ -1,5 +1,5 @@
 import type { IceServer } from '../../config/net';
-import { ConnectError, type connectPeer, type PeerLink } from '../../net/webrtc';
+import { ConnectError, type connectPeer, type ConnectOptions, type PeerLink } from '../../net/webrtc';
 import type { Attempt } from './attempt';
 import type { SignalLifecycle } from './signal-lifecycle';
 
@@ -20,9 +20,12 @@ export interface RelinkState {
 export type RelinkSignal = Pick<SignalLifecycle, 'open' | 'close' | 'announce'> & { session: Pick<SignalLifecycle['session'], 'current' | 'state' | 'heardReady' | 'seat'> };
 
 export interface ReconnectPorts<S extends RelinkState> {
-  /** Resolves credentials before the transport starts; late responses cannot revive a cancelled attempt. */
-  withIce(g: Attempt<S>, start: (servers: readonly IceServer[], source: 'api' | 'fallback', certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink>;
+  /** Prepares the certificate and base list before the transport starts. */
+  withCertificate(g: Attempt<S>, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink>;
   connectPeer: typeof connectPeer;
+  /** The same service-level cache as the initial pairing, including replacement sockets. */
+  turn: NonNullable<ConnectOptions['turn']>;
+  allowTurn?: boolean;
   signal: RelinkSignal;
   conn(): { role: 'host' | 'guest' | null; code: string };
   match: {
@@ -53,7 +56,7 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
    */
   async function relink(g: Attempt<S>, timeoutMs: number): Promise<PeerLink> {
     const started = ports.now();
-    return ports.withIce(g, (iceServers, iceServerSource, certificate) => {
+    return ports.withCertificate(g, (iceServers, certificate) => {
       const remaining = timeoutMs - (ports.now() - started);
       if (!g.isCurrent() || remaining <= 0) throw new ConnectError('timeout');
       // This attempt owns this socket: a late settle must never touch a later session.
@@ -64,7 +67,8 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
       }
       const c = ports.conn();
       return ports.connectPeer({
-        role: c.role!, code: c.code, signaling: mine, iceServers, iceServerSource, certificate, timeoutMs: remaining, keepSignaling: true,
+        role: c.role!, code: c.code, signaling: mine, iceServers, iceServerSource: 'fallback', certificate, timeoutMs: remaining, keepSignaling: true,
+        turn: ports.turn, allowTurn: ports.allowTurn, isCurrent: g.isCurrent,
         rejoin: { reuse: signal.session.state === 'member', peerReady: c.role === 'host' ? signal.session.heardReady : undefined, seat: signal.session.seat },
       }).finally(() => { if (!g.isCurrent()) mine.close(); });
     });

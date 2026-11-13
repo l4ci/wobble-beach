@@ -1,4 +1,5 @@
 /** Room codes: 4 characters, no 0/O/1/I so a code survives being read aloud. */
+import { isIceReply, type IceServerEntry } from './ice';
 import { isObj, lit, opt, str, tagged, variant, type Check } from './check';
 /** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
 export const SIGNAL_MAX_BYTES = 16 * 1024;
@@ -35,22 +36,25 @@ export type SignalPayload =
 /** Client to server. */
 export type ClientMsg =
   /** `name` and `lang` are optional (old clients send neither): the host's display name and UI language, shown in the link preview. */
-  | { t: 'create'; name?: string; lang?: SignalLang }
+  | { t: 'create'; name?: string; lang?: SignalLang; turnUser?: string }
   /** `seat`: the token the server gave this client for the room (`room` or `joined`); it is how a returning player takes back the seat it lost. */
-  | { t: 'join'; code: string; seat?: string }
+  | { t: 'join'; code: string; seat?: string; turnUser?: string }
   /** Atomic quick match: join the room that waits for this build, or open a listed one. Answered with `joined` or `room`. */
-  | { t: 'quick'; build: string }
+  | { t: 'quick'; build: string; turnUser?: string }
   | { t: 'signal'; data: SignalPayload }
   /** The host says whether a match runs in the room. The server holds a seat lost with its socket only while it does; a room whose host never says so (an older client) holds it always. */
   | { t: 'match'; running: boolean }
+  /** Request credentials only for a currently paired room member; the hint grants no membership. */
+  | { t: 'turn'; turnUser?: string; request?: number }
   | { t: 'leave' };
 
 /** Server to client. A relayed `signal` arrives as sent. */
 export type ServerMsg =
   /** `seat`: a secret token for the seat this client holds (the server always sends it); the server hands the freed seat back only to a `join` that carries it. */
   | { t: 'room'; code: string; seat?: string }
-  | { t: 'joined'; code: string; role: SignalRole; seat?: string }
-  | { t: 'peer-joined' }
+  | { t: 'joined'; code: string; role: SignalRole; seat?: string; ice?: IceServerEntry[] }
+  | { t: 'peer-joined'; ice?: IceServerEntry[] }
+  | { t: 'turn'; ice?: IceServerEntry[]; request?: number }
   | { t: 'peer-left' }
   | { t: 'signal'; data: SignalPayload }
   | { t: 'error'; code: SignalErrorCode };
@@ -63,10 +67,12 @@ const SIGNAL_PAYLOAD = tagged<SignalPayload, 'kind'>('kind', {
   ice: (v): v is Extract<SignalPayload, { kind: 'ice' }> => isObj(v) && 'candidate' in v,
   ready: (v): v is Extract<SignalPayload, { kind: 'ready' }> => isObj(v) && typeof v.listener === 'number',
 });
+const SIGNAL_ICE: Check<IceServerEntry[]> = (v): v is IceServerEntry[] => isIceReply({ iceServers: v });
 const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   room: variant({ code: str(), seat: opt(str()) }),
-  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest'), seat: opt(str()) }),
-  'peer-joined': variant({}),
+  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest'), seat: opt(str()), ice: opt(SIGNAL_ICE) }),
+  'peer-joined': variant({ ice: opt(SIGNAL_ICE) }),
+  turn: variant({ ice: opt(SIGNAL_ICE), request: opt((v): v is number => Number.isSafeInteger(v) && (v as number) >= 1) }),
   'peer-left': variant({}),
   signal: variant({ data: SIGNAL_PAYLOAD }),
   error: variant({ code: lit(...SIGNAL_ERROR_CODES) }),
@@ -82,27 +88,29 @@ function cleanName(v: unknown): string | undefined {
   return name.length >= 1 && name.length <= SIGNAL_NAME_MAX ? name : undefined;
 }
 
-/** The client message in `raw`, or null when it is not JSON or not one of the five shapes. */
+/** The client message in `raw`, or null when it is not JSON or not a client message. */
 export function parseClientMsg(raw: string): ClientMsg | null {
   let v: unknown;
   try { v = JSON.parse(raw); } catch { return null; }
   if (!isObj(v)) return null;
+  const turnUser = typeof v.turnUser === 'string' && v.turnUser.length > 0 && v.turnUser.length <= 128 ? { turnUser: v.turnUser } : {};
   switch (v.t) {
+    case 'turn': return { t: 'turn', ...turnUser, ...(Number.isSafeInteger(v.request) && (v.request as number) >= 1 ? { request: v.request as number } : {}) };
     case 'leave': return { t: 'leave' };
     case 'match': return typeof v.running === 'boolean' ? { t: 'match', running: v.running } : null;
     case 'create': {
       const name = cleanName(v.name);
       const lang = v.lang === 'de' || v.lang === 'en' ? v.lang : undefined;
-      return { t: 'create', ...(name !== undefined && { name }), ...(lang !== undefined && { lang }) };
+      return { t: 'create', ...turnUser, ...(name !== undefined && { name }), ...(lang !== undefined && { lang }) };
     }
-    case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code, ...(typeof v.seat === 'string' && v.seat.length <= SIGNAL_SEAT_MAX && { seat: v.seat }) } : null;
-    case 'quick': return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build } : null;
+    case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code, ...turnUser, ...(typeof v.seat === 'string' && v.seat.length <= SIGNAL_SEAT_MAX && { seat: v.seat }) } : null;
+    case 'quick': return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build, ...turnUser } : null;
     case 'signal': return SIGNAL_PAYLOAD(v.data) ? { t: 'signal', data: v.data } : null;
     default: return null;
   }
 }
 
-/** The server message in `raw`, or null when it is not JSON or not one of the six shapes. */
+/** The server message in `raw`, or null when it is not JSON or not a server message. */
 export function parseServerMsg(raw: string): ServerMsg | null {
   try { const v: unknown = JSON.parse(raw); return SERVER_MSG(v) ? v : null; } catch { return null; }
 }

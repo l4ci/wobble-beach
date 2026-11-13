@@ -1,11 +1,16 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
+import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
+import type { TurnConfig } from './config';
+import { createTurnCredentials, type TurnRefusal } from './turn-credentials';
 
 /** One end of a connection, as the rooms see it. */
-export interface Member { send(msg: ServerMsg): void }
+export interface Member { send(msg: ServerMsg): void; readonly address?: string }
 
 export interface RoomsOptions {
   now(): number;
+  turn?: TurnConfig;
+  /** Receives only a refusal reason and a cumulative counter, never an address or credential. */
+  onTurnRefused?(reason: TurnRefusal, count: number): void;
   /** A room with one member lives this long without traffic. A room with two never expires. */
   idleMs: number;
   /** Uniform integer in [0, max). Defaults to a CSPRNG; tests pass a script. */
@@ -24,25 +29,27 @@ export interface RoomsOptions {
 export interface RoomCard { name: string; lang: SignalLang }
 
 export type CreateResult = { code: string; seat: string } | { error: 'bad-request' };
-export type JoinResult = { role: SignalRole; seat: string } | { error: 'not-found' | 'full' | 'bad-request' };
+export type JoinResult = { role: SignalRole; seat: string; ice?: IceServerEntry[] } | { error: 'not-found' | 'full' | 'bad-request' };
 
-export type QuickResult = { code: string; role: SignalRole; waiting: boolean; seat: string } | { error: 'bad-request' | 'queue-full' };
+export type QuickResult = { code: string; role: SignalRole; waiting: boolean; seat: string; ice?: IceServerEntry[] } | { error: 'bad-request' | 'queue-full' };
 
 export interface Rooms {
-  /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. */
-  create(member: Member, card?: RoomCard): CreateResult;
+  /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. `turnUser` is only a reuse hint, validated when the room pairs. */
+  create(member: Member, card?: RoomCard, turnUser?: string): CreateResult;
   /**
    * Takes the free role: guest, or host when the host has left. Every seat has a secret token (`seat` in the result).
    * A seat lost with its socket (`leave` with `keepSeat`) is held for `reserveMs`: only a `join` with its token gets it back, others get `full`.
    */
-  join(code: string, member: Member, seat?: string): JoinResult;
+  join(code: string, member: Member, seat?: string, turnUser?: string): JoinResult;
   /**
    * Atomic quick match: joins the listed room that waits for `build` (role guest, the waiting host hears `peer-joined`),
    * else opens a listed room of its own and waits (`waiting`). At most one room per build is listed; a room leaves the
    * list when it fills, empties or expires.
    * Opening a listing counts against `owner` (`queue-full` beyond `quickPerOwner`); joining one does not.
    */
-  quick(member: Member, build: string, owner: string): QuickResult;
+  quick(member: Member, build: string, owner: string, turnUser?: string): QuickResult;
+  /** Issues or reuses TURN only for a current seat in a paired live room. */
+  turn(member: Member, turnUser?: string): IceServerEntry[] | undefined;
   /** The card of the live code room `code`, or null when it is unknown, expired, a quick-match room or has no card. Never extends the room's life. */
   card(code: string): RoomCard | null;
   /** Sends `data` to the other member of `from`'s room; false when there is none. */
@@ -58,11 +65,12 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build id this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
+interface Room { turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build id this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
 
-export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire, reserveMs = 60_000 }: RoomsOptions): Rooms {
+export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire, reserveMs = 60_000, turn, onTurnRefused }: RoomsOptions): Rooms {
+  const credentials = createTurnCredentials(turn, now, onTurnRefused);
   const rooms = new Map<string, Room>();
   const roomOf = new Map<Member, string>();
   /** Build id -> code of the one listed room waiting for a partner. */
@@ -90,17 +98,17 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   const other = (room: Room, m: Member) => (room.host === m ? room.guest : room.host);
 
   const self: Rooms = {
-    create(member, card) {
+    create(member, card, turnUser) {
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { host: member, guest: null, lastActivity: now(), card, seats: { host: seat, guest: randomUUID() } });
+      rooms.set(code, { host: member, guest: null, lastActivity: now(), card, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       roomOf.set(member, code);
       return { code, seat };
     },
-    join(code, member, seat) {
+    join(code, member, seat, turnUser) {
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       const room = rooms.get(code);
@@ -108,17 +116,22 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       if (room.host && room.guest) return { error: 'full' };
       const role: SignalRole = room.host === null ? 'host' : 'guest';
       if (room.reserved && now() < room.reserved.until && room.reserved.role === role && seat !== room.seats[role]) return { error: 'full' };
-      if (!room.reserved || room.reserved.role !== role || now() >= room.reserved.until) room.seats[role] = randomUUID();
+      if (!room.reserved || room.reserved.role !== role || now() >= room.reserved.until) {
+        room.seats[role] = randomUUID();
+        if (room.turnUsers) delete room.turnUsers[role];
+      }
       room.reserved = undefined;
       const waiting = room.host ?? room.guest;
       room[role] = member;
       if (room.host && room.guest) delist(code, room);
       roomOf.set(member, code);
       room.lastActivity = now();
-      waiting?.send({ t: 'peer-joined' });
-      return { role, seat: room.seats[role] };
+      const waitingIce = waiting ? self.turn(waiting) : undefined;
+      waiting?.send({ t: 'peer-joined', ...(waitingIce ? { ice: waitingIce } : {}) });
+      const ice = self.turn(member, turnUser);
+      return { role, seat: room.seats[role], ...(ice ? { ice } : {}) };
     },
-    quick(member, build, owner) {
+    quick(member, build, owner, turnUser) {
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       const listed = queue.get(build);
@@ -130,19 +143,31 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         roomOf.set(member, listed);
         room.lastActivity = now();
         delist(listed, room);
-        host.send({ t: 'peer-joined' });
-        return { code: listed, role: 'guest', waiting: false, seat: room.seats.guest };
+        const hostIce = self.turn(host);
+        host.send({ t: 'peer-joined', ...(hostIce ? { ice: hostIce } : {}) });
+        const ice = self.turn(member, turnUser);
+        return { code: listed, role: 'guest', waiting: false, seat: room.seats.guest, ...(ice ? { ice } : {}) };
       }
       if (queue.size >= quickKeys) return { error: 'queue-full' };
       if ((listings.get(owner) ?? 0) >= quickPerOwner) return { error: 'queue-full' };
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { host: member, guest: null, lastActivity: now(), listed: build, owner, seats: { host: seat, guest: randomUUID() } });
+      rooms.set(code, { host: member, guest: null, lastActivity: now(), listed: build, owner, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       listings.set(owner, (listings.get(owner) ?? 0) + 1);
       roomOf.set(member, code);
       queue.set(build, code);
       return { code, role: 'host', waiting: true, seat };
+    },
+    turn(member, turnUser) {
+      self.sweep();
+      const room = rooms.get(roomOf.get(member) ?? '');
+      if (!room?.host || !room.guest) return undefined;
+      const role = room.host === member ? 'host' : room.guest === member ? 'guest' : undefined;
+      if (!role) return undefined;
+      const ice = credentials.issue(member.address, room.turnUsers?.[role], turnUser);
+      if (ice) (room.turnUsers ??= {})[role] = ice[0]!.username!;
+      return ice;
     },
     card(code) {
       self.sweep();
@@ -170,6 +195,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       left.send({ t: 'peer-left' });
     },
     sweep() {
+      credentials.prune();
       const expired: Member[] = [];
       for (const [code, room] of rooms) {
         const alone = room.host && room.guest ? null : room.host ?? room.guest;
