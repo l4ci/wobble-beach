@@ -211,4 +211,37 @@ export const canvasFaces: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces];
+
+// Monocle fit is shown with the production renderer before it is used in game scenes.
+const MONOCLE_FACES = ['default', 'roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops'] as const;
+const MONOCLE_STATES = MONOCLE_FACES.flatMap(eyes => [0, 1].map(idx => `${eyes}-${idx}`));
+export const canvasMonocle: LibraryCase = {
+  id: 'canvas-monocle', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · monocle fit across faces', group: 'Canvas',
+  description: 'The real blob and monocle renderer on every eye family, both directions, three head shapes and varied body deformations. Includes an orange cyclops and red paired eyes with a belt.',
+  sources: [{ file: 'src/render/skins/parts/monocle.ts', symbol: 'monocle' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
+  owners: ['blob'], states: MONOCLE_STATES,
+  capabilities: 'Frozen production blobs, actual canvas, all monocle colours; no simulation or transport.',
+  expectations: MONOCLE_STATES.map(state => ({ state, selector: `canvas[data-monocle="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBlob }, { mkBlob }, { PALETTES }, { resolveSkin }, { SHEET_STATES }] = await Promise.all([
+      import('../../../src/render/blob'), import('../../../src/sim/blob'), import('../../../src/data/colors'),
+      import('../../../src/render/skins/registry'), import('../../../src/render/skins/sheet'),
+    ]);
+    const grid = sheet('Monocle · faces, head shapes and body deformations');
+    for (const [i, eyes] of MONOCLE_FACES.entries()) for (const idx of [0, 1]) {
+      const state = SHEET_STATES[i], palette = eyes === 'cyclops' ? PALETTES.Orange : PALETTES.Rot;
+      const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0;
+      Object.assign(blob.cos, state, { wobT: 0 });
+      const { canvas, paint } = figure(grid, 'monocle', `${eyes}-${idx}`, 180, 200);
+      paint.setTransform(1.5, 0, 0, 1.5, 90, 180);
+      drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
+        look: { x: idx === 0 ? 100 : -100, y: -70 },
+        ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+        skin: resolveSkin({ id: ['bumps', 'plain', 'spiky'][i % 3],
+          parts: [...(eyes === 'default' ? [] : [eyes]), ['monocle', 'monocle:silber', 'monocle:roségold'][i % 3], 'leatherbelt'] }) });
+      drawn(canvas);
+    }
+  },
+};
+
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle];
