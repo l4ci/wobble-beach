@@ -92,7 +92,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     const deleting = kind === 'delete-link' || kind === 'delete';
     busy = true; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out')) status = 'idle'; d.changed();
     try {
-      if (kind === 'logout' && d.canSignOut?.() === false) { status = 'error'; return; }
+      if (kind === 'logout' && d.canSignOut?.() === false) { status = 'save-choice-pending'; return; }
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
       const headers: Record<string, string> = {};
       if (kind === 'login' || kind === 'confirm' || deleting) headers['Content-Type'] = 'application/json';

@@ -22,3 +22,8 @@ export interface SaveRepository {
   loadStreak(level: number): Promise<Streak>;
   saveStreak(level: number, s: Streak): Promise<SaveResult>;
 }
+
+/** A writer valid only during the callback, while this repository owns the shared storage lock. */
+export interface LockableSaveRepository extends SaveRepository {
+  withWriteLock<T>(run: (writer: SaveRepository) => Promise<T>): Promise<T>;
+}

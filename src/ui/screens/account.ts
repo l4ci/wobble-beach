@@ -54,6 +54,7 @@ const ACCOUNT_STATUS: Record<Exclude<AccountView['status'], 'idle'>, KontoStatus
   'signed-out': { tone: 'neutral', text: 'account.status.signed-out' },
   sent: st('info', 'account.status.sent'),
   error: st('error', 'account.status.error'),
+  'save-choice-pending': st('warn', 'account.status.save-choice-pending', { action: 'resolve' }),
   'invalid-link': st('error', 'account.status.invalid-link'),
   'wrong-browser': st('error', 'account.status.wrong-browser'),
   'wrong-code': st('error', 'account.status.wrong-code'),
@@ -98,7 +99,8 @@ export function kontoModel(view: AccountView, saves: AccountSaveView | undefined
     return { ...base, form: codeOpen ? 'resend' : 'send', showCode: codeOpen && view.enabled, status: ACCOUNT_STATUS[view.status] };
   }
   if (view.status === 'invalid-link' || view.status === 'wrong-browser') return { ...base, form: 'resend', status: ACCOUNT_STATUS[view.status] };
-  const status = saveStatus(saves);
+  const status = view.status === 'save-choice-pending' && saves?.status === 'conflict'
+    ? ACCOUNT_STATUS['save-choice-pending'] : saveStatus(saves);
   return {
     ...base, form: 'hidden', status,
     showLocalNote: status.tone === 'ok',

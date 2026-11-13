@@ -5,7 +5,7 @@ import { decodeProfiles, encodeProfiles, omitDevice, splitNestedProfiles, unsupp
 import { decodeStats, encodeStats } from './stats-codec';
 import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from './settings-codec';
 import { KEYS } from './keys';
-import type { SaveRepository, SaveResult } from './repository';
+import type { LockableSaveRepository, SaveResult } from './repository';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 /** Minimal string store; implementations may throw (quota, privacy mode). */
@@ -20,19 +20,24 @@ const OK: SaveResult = { ok: true };
 const LOCAL: SaveResult = { ok: false, reason: 'local' };
 
 /** Shared repository logic over any string store. Never throws; failed writes come back as `{ ok: false, reason: 'local' }`. */
-export class KvRepository implements SaveRepository {
+export class KvRepository implements LockableSaveRepository {
   /** Migration split whose commit marker is not written yet; pins generated ids and serves stats until committed. */
-  private pending: { profiles: Profile[]; stats: Record<string, ProfileStats> } | null = null;
+  private readonly migration: { pending: { profiles: Profile[]; stats: Record<string, ProfileStats> } | null };
 
   constructor(private readonly kv: KeyValueStore, private readonly genId: () => string,
-    private readonly exclusive: <T>(fn: () => Promise<T>) => Promise<T> = fn => fn()) {}
+    private readonly exclusive: <T>(fn: () => Promise<T>) => Promise<T> = fn => fn(),
+    migration?: KvRepository['migration']) { this.migration = migration ?? { pending: null }; }
+
+  withWriteLock<T>(run: (writer: KvRepository) => Promise<T>): Promise<T> {
+    return this.exclusive(() => run(new KvRepository(this.kv, this.genId, fn => fn(), this.migration)));
+  }
 
   /** Capture only this device's raw legacy values before any cloud adoption. Journal, cleanup, then version marker. */
   initializeInputs(caps: InputCapabilities): Promise<SaveResult> {
     return this.exclusive(async () => {
       try {
         await this.loadProfilesUnlocked(); // existing nested-profile migration pins IDs before input migration
-        if (this.pending) return LOCAL;
+        if (this.migration.pending) return LOCAL;
         const migration = migrateInputs(this.kv.get(KEYS.settings), this.kv.get(KEYS.identities), caps);
         if (!migration) return LOCAL;
         if (migration.upToDate) return OK;
@@ -122,10 +127,10 @@ export class KvRepository implements SaveRepository {
       if (rawIdentities !== null) return decodeProfiles(rawIdentities, rawActive, this.genId);
       const rawNested = this.kv.get(KEYS.nestedProfiles), rawLegacy = this.kv.get(KEYS.legacyProfile);
       if (rawNested === null && rawLegacy === null) return { profiles: [], activeId: null };
-      if (this.pending) { const { profiles } = this.pending; this.commitPending(); return decodeProfiles(encodeProfiles(profiles), rawActive, this.genId); }
+      if (this.migration.pending) { const { profiles } = this.migration.pending; this.commitPending(); return decodeProfiles(encodeProfiles(profiles), rawActive, this.genId); }
       if (unsupportedProfileSchema(rawNested) || unsupportedProfileSchema(rawLegacy)) return { profiles: [], activeId: null };
       const { profiles, stats } = splitNestedProfiles(rawNested, rawLegacy, this.genId);
-      this.pending = { profiles, stats };
+      this.migration.pending = { profiles, stats };
       this.commitPending();
       return decodeProfiles(encodeProfiles(profiles), rawActive, this.genId);
     } catch { return { profiles: [], activeId: null }; }
@@ -133,7 +138,7 @@ export class KvRepository implements SaveRepository {
 
   /** Writes stats per profile, then the marker. On failure `pending` stays set and the marker absent. */
   private commitPending(): boolean {
-    const p = this.pending;
+    const p = this.migration.pending;
     if (!p) return true;
     try {
       for (const pr of p.profiles) {
@@ -142,7 +147,7 @@ export class KvRepository implements SaveRepository {
         this.kv.set(KEYS.stats(pr.id), encodeStats(st));
       }
       this.kv.set(KEYS.identities, encodeProfiles(p.profiles));
-      this.pending = null;
+      this.migration.pending = null;
       return true;
     } catch { return false; }
   }
@@ -168,18 +173,22 @@ export class KvRepository implements SaveRepository {
   }
 
   async loadStats(profileId: string): Promise<ProfileStats> {
-    const pend = this.pending?.stats[profileId];
+    const pend = this.migration.pending?.stats[profileId];
     if (pend) return pend;
     try { return decodeStats(this.kv.get(KEYS.stats(profileId))); } catch { return decodeStats(null); }
   }
 
   async saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> {
-    if (this.pending?.stats[profileId]) this.pending.stats[profileId] = s;
-    try { this.kv.set(KEYS.stats(profileId), encodeStats(s)); return OK; } catch { return LOCAL; }
+    return this.exclusive(async () => {
+      if (this.migration.pending?.stats[profileId]) this.migration.pending.stats[profileId] = s;
+      try { this.kv.set(KEYS.stats(profileId), encodeStats(s)); return OK; } catch { return LOCAL; }
+    });
   }
 
   async deleteStats(profileId: string): Promise<SaveResult> {
-    try { this.kv.remove(KEYS.stats(profileId)); return OK; } catch { return LOCAL; }
+    return this.exclusive(async () => {
+      try { this.kv.remove(KEYS.stats(profileId)); return OK; } catch { return LOCAL; }
+    });
   }
 
   async loadStreak(level: number): Promise<Streak> {
@@ -187,6 +196,8 @@ export class KvRepository implements SaveRepository {
   }
 
   async saveStreak(level: number, s: Streak): Promise<SaveResult> {
-    try { this.kv.set(KEYS.streak(level), JSON.stringify(s)); return OK; } catch { return LOCAL; }
+    return this.exclusive(async () => {
+      try { this.kv.set(KEYS.streak(level), JSON.stringify(s)); return OK; } catch { return LOCAL; }
+    });
   }
 }

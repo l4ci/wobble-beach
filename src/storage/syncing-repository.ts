@@ -5,7 +5,7 @@ import { decodeStreak } from './streak-codec';
 import { decodeProfiles, unsupportedProfileSchema } from './profile-codec';
 import { profilesToUpgrade } from './profile-upgrades';
 import type { KeyValueStore, KvRepository } from './kv-repository';
-import type { SaveRepository, SaveResult } from './repository';
+import type { LockableSaveRepository, SaveRepository, SaveResult } from './repository';
 import { validateDoc, wins } from './sync-docs';
 import { SyncOutbox, unusable } from './sync-outbox';
 import {
@@ -60,7 +60,7 @@ const MAX_PAGES = 1000;
  * before the document is written; a second one confirms the stamp afterwards. Push reads `meta`, the raw store under the inner repository,
  * never the decoding loads, which turn absent or corrupt data into defaults.
  */
-export class SyncingRepository implements SaveRepository {
+export class SyncingRepository implements LockableSaveRepository {
   private readonly outbox: SyncOutbox;
   private known: Map<string, string> | null = null; // profile id -> serialized profile, as of the last save/load
   private running: Promise<void> | null = null;
@@ -85,6 +85,25 @@ export class SyncingRepository implements SaveRepository {
     this.dispatch({ type: 'check' });
   }
 
+  /** Keep outbox marks and the caller's known profiles in this instance; only lock acquisition is skipped. */
+  withWriteLock<T>(run: (writer: SaveRepository) => Promise<T>): Promise<T> {
+    return this.serial(() => this.inner.withWriteLock(inner => run({
+      loadSettings: defaults => inner.loadSettings(defaults),
+      loadTourPlayers: () => inner.loadTourPlayers(),
+      saveSettings: (settings, players) => inner.saveSettings(settings, players),
+      initializeInputs: caps => inner.initializeInputs(caps),
+      setInputSelection: (id, selection) => inner.setInputSelection(id, selection),
+      deleteInputSelection: id => inner.deleteInputSelection(id),
+      loadProfiles: () => this.loadProfilesUnlocked(inner),
+      saveProfiles: (profiles, activeId) => this.saveProfilesUnlocked(profiles, activeId, inner),
+      loadStats: id => inner.loadStats(id),
+      saveStats: (id, stats) => this.guarded([{ key: docKey.stats(id), h: docHash(docKey.stats(id), stats) }], () => inner.saveStats(id, stats)),
+      deleteStats: id => this.guarded([{ key: docKey.stats(id), h: DEL }], () => inner.deleteStats(id)),
+      loadStreak: level => inner.loadStreak(level),
+      saveStreak: (level, streak) => this.guarded([{ key: docKey.streak(level), h: docHash(docKey.streak(level), streak) }], () => inner.saveStreak(level, streak)),
+    })));
+  }
+
   loadSettings(defaults?: Settings): Promise<Settings | null> { return this.inner.loadSettings(defaults); }
   loadTourPlayers(): Promise<TourPlayerSeed[] | null> { return this.inner.loadTourPlayers(); }
   saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<SaveResult> { return this.serial(() => this.inner.saveSettings(s, tourPlayers)); }
@@ -101,42 +120,46 @@ export class SyncingRepository implements SaveRepository {
   loadStreak(level: number): Promise<Streak> { return this.inner.loadStreak(level); }
 
   loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }> {
-    return this.serial(async () => {
-      const r = await this.inner.loadProfiles();
-      // A schema upgrade is an ordinary marked write, retaining queued keys, proofs and cursor.
-      // Only recognized persisted legacy profiles are upgrade sources; never rewrite a future document.
-      const raw = this.rawProfiles();
-      if (raw instanceof Map) {
-        const upgrades = profilesToUpgrade(r.profiles, raw);
-        if (upgrades.length) {
-          const changed = upgrades.map(p => ({ key: docKey.profile(p.id), h: docHash(docKey.profile(p.id), p) }));
-          await this.guarded(changed, () => this.inner.saveProfiles(r.profiles, r.activeId));
-        }
+    return this.serial(() => this.loadProfilesUnlocked());
+  }
+
+  private async loadProfilesUnlocked(inner: KvRepository = this.inner): Promise<{ profiles: Profile[]; activeId: string | null }> {
+    const r = await inner.loadProfiles();
+    // A schema upgrade is an ordinary marked write, retaining queued keys, proofs and cursor.
+    // Only recognized persisted legacy profiles are upgrade sources; never rewrite a future document.
+    const raw = this.rawProfiles();
+    if (raw instanceof Map) {
+      const upgrades = profilesToUpgrade(r.profiles, raw);
+      if (upgrades.length) {
+        const changed = upgrades.map(p => ({ key: docKey.profile(p.id), h: docHash(docKey.profile(p.id), p) }));
+        await this.guarded(changed, () => inner.saveProfiles(r.profiles, r.activeId));
       }
-      this.known = snapshot(r.profiles);
-      return r;
-    });
+    }
+    this.known = snapshot(r.profiles);
+    return r;
   }
 
   saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> {
-    return this.serial(async () => {
-      // One read of the stored list, before anything is changed: unreadable means refuse, never "empty".
-      const stored = this.storedProfiles();
-      if (stored === 'error') return { ok: false, reason: 'local' };
-      const before = await this.knownProfiles();
-      const after = snapshot(profiles);
-      const changed: Change[] = [];
-      for (const p of profiles) if (before.get(p.id) !== after.get(p.id)) changed.push({ key: docKey.profile(p.id), h: docHash(docKey.profile(p.id), p) });
-      for (const id of before.keys()) if (!after.has(id)) changed.push({ key: docKey.profile(id), h: DEL });
-      // The caller's list is a view that may predate adoptions (a pull, a rejected push, another tab): write its changes
-      // onto the stored list, never the list itself, so documents it never saw are neither dropped nor resurrected.
-      // A corrupt stored list is replaced by the caller's.
-      const write = stored === 'corrupt' ? profiles : rebase(stored, profiles, before, after);
-      const active = activeId !== null && !write.some(p => p.id === activeId) ? (write[0]?.id ?? null) : activeId;
-      const r = await this.guarded(changed, () => this.inner.saveProfiles(write, active, stored === 'corrupt' ? [] : stored.map(p => p.id)));
-      if (r.ok) this.known = after; // what the caller has seen, not what is stored
-      return r;
-    });
+    return this.serial(() => this.saveProfilesUnlocked(profiles, activeId));
+  }
+
+  private async saveProfilesUnlocked(profiles: Profile[], activeId: string | null, inner: KvRepository = this.inner): Promise<SaveResult> {
+    // One read of the stored list, before anything is changed: unreadable means refuse, never "empty".
+    const stored = this.storedProfiles();
+    if (stored === 'error') return { ok: false, reason: 'local' };
+    const before = await this.knownProfiles(inner);
+    const after = snapshot(profiles);
+    const changed: Change[] = [];
+    for (const p of profiles) if (before.get(p.id) !== after.get(p.id)) changed.push({ key: docKey.profile(p.id), h: docHash(docKey.profile(p.id), p) });
+    for (const id of before.keys()) if (!after.has(id)) changed.push({ key: docKey.profile(id), h: DEL });
+    // The caller's list is a view that may predate adoptions (a pull, a rejected push, another tab): write its changes
+    // onto the stored list, never the list itself, so documents it never saw are neither dropped nor resurrected.
+    // A corrupt stored list is replaced by the caller's.
+    const write = stored === 'corrupt' ? profiles : rebase(stored, profiles, before, after);
+    const active = activeId !== null && !write.some(p => p.id === activeId) ? (write[0]?.id ?? null) : activeId;
+    const r = await this.guarded(changed, () => inner.saveProfiles(write, active, stored === 'corrupt' ? [] : stored.map(p => p.id)));
+    if (r.ok) this.known = after; // what the caller has seen, not what is stored
+    return r;
   }
 
   saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> {
@@ -340,8 +363,8 @@ export class SyncingRepository implements SaveRepository {
     return decodeProfiles(identities, active, () => `unnamed-${++n}`).profiles;
   }
 
-  private async knownProfiles(): Promise<Map<string, string>> {
-    if (!this.known) this.known = snapshot((await this.inner.loadProfiles()).profiles);
+  private async knownProfiles(inner: KvRepository = this.inner): Promise<Map<string, string>> {
+    if (!this.known) this.known = snapshot((await inner.loadProfiles()).profiles);
     return this.known;
   }
 
