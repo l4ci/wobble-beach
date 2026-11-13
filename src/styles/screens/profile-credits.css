@@ -157,7 +157,7 @@
   /* Item-area measurements come from the same factory in the game and UI library.
      Phone rules above stay intact; only roomy drawers receive these bounded sizes. */
   .inv-scaled .inv-grid{grid-template-columns:repeat(var(--inv-columns),minmax(0,1fr));gap:12px}
-  .inv-scaled .inv-main{font-size:min(20px,calc(13px * var(--inv-scale,1)))}
+  .inv-scaled .inv-main{font-size:min(18px,calc(13px * var(--inv-scale,1)))}
   .inv-scaled .inv-main canvas,.inv-scaled .inv-main > img,.inv-scaled .inv-x,.inv-scaled .inv-tile .inv-color{width:var(--inv-thumb,64px);height:var(--inv-thumb,64px)}
   .inv-scaled .inv-x{font-size:calc(34px * var(--inv-scale,1))}
   .inv-scaled .inv-dots.hint{gap:calc(3px * var(--inv-scale,1));height:auto;min-height:calc(10px * var(--inv-scale,1));flex-wrap:wrap}
