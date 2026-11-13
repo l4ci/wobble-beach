@@ -83,6 +83,7 @@ export const discoveredFiles = [
   "src/ui/components/navigation-leave.ts",
   "src/ui/components/slot.ts",
   "src/ui/components/tilt-sensitivity.ts",
+  "src/ui/components/range-number.ts",
   "src/ui/components/toast.ts",
   "src/ui/screens/account.ts",
   "src/ui/screens/admin.ts",

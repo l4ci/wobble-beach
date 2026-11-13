@@ -143,6 +143,25 @@ export const foundations: LibraryCase[] = [
         <div class="row prow"><input disabled value="Disabled" aria-label="Disabled"></div>`);
     },
   }),
+  foundation('range-number', {
+    title: 'Range and number · shared settings control',
+    description: 'Production slider and number entry, kept together below the label on narrow viewports.',
+    sources: [{ file: 'src/ui/components/range-number.ts', symbol: 'mountRangeNumber' }, style('controls.css', '.range-number')],
+    states: ['volume', 'tilt'],
+    capabilities: 'Native input and keyboard; edits emit fixture events without saving settings.',
+    expectations: [{ state: 'volume', selector: '#example-volume-number' }, { state: 'tilt', selector: '#example-tilt-number' }],
+    async mount({ card, emit }) {
+      const { mountRangeNumber } = await import('../../../src/ui/components/range-number');
+      const root = specimen(card, 'Range and number');
+      for (const [id, label, min, fallback] of [['volume', 'Effekt-Lautstärke', 0, 10], ['tilt', 'Neigungsempfindlichkeit', 1, 5]] as const) {
+        const row = document.createElement('div'); root.append(row);
+        const control = mountRangeNumber(row, { sliderId: `example-${id}`, labelId: `example-${id}-label`, min, max: 10, fallback,
+          onInput: value => emit({ name: `range.${id}`, value }),
+        });
+        control.render(fallback, label);
+      }
+    },
+  }),
   foundation('selection', {
     title: 'Selection · selected, unselected, locked group',
     description: 'Production chips() in a normal group and in a `.chips.locked` group (pointer lock, not native disabled).',

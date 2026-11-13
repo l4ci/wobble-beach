@@ -84,6 +84,53 @@ test('tracer Settings production composition, permission and paused participants
   await expect(page.locator('#events')).toContainText('settings.return: \"pause\"');
 });
 
+test('Settings effects volume has a named number input synchronized with its slider', async ({ page }) => {
+  const frame = await openCase(page, 'settings-default', '&verify=off');
+  const row = frame.locator('.volume-row');
+  const slider = row.locator('input[type=range]');
+  const number = row.getByRole('spinbutton', { name: 'Effekt-Lautstärke', exact: true });
+  await expect(number).toHaveCount(1);
+  await expect(number).toHaveValue(await slider.inputValue());
+  await slider.focus(); await slider.press('Home'); await slider.press('ArrowRight');
+  await expect(number).toHaveValue('1');
+  for (const [raw, normalized] of [['3.6', '4'], ['-2', '0'], ['99', '10'], ['', '10']]) {
+    await number.fill(raw);
+    await expect(number).toHaveValue(normalized);
+    await expect(slider).toHaveValue(normalized);
+  }
+  await expect(page.locator('#events')).toContainText('settings.save');
+});
+
+for (const viewport of ['1280x800', '844x390', '390x844', '320x568']) {
+  test(`Settings slider pairs stay together at ${viewport}`, async ({ page }) => {
+    const frame = await openCase(page, 'settings-tilt-permission', `&viewport=${viewport}&verify=off`);
+    for (const selector of ['.volume-row', '#settings-tilt']) {
+      const row = frame.locator(selector);
+      await row.scrollIntoViewIfNeeded();
+      const label = (await row.locator('.rl').boundingBox())!;
+      const slider = (await row.locator('input[type=range]').boundingBox())!;
+      const number = (await row.locator('input[type=number]').boundingBox())!;
+      const bounds = (await row.boundingBox())!;
+      expect(number.x).toBeGreaterThanOrEqual(slider.x + slider.width);
+      expect(Math.abs(number.y + number.height / 2 - slider.y - slider.height / 2)).toBeLessThan(1);
+      expect(slider.x).toBeGreaterThanOrEqual(bounds.x);
+      expect(number.x + number.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+      if (viewport === '1280x800' || viewport === '844x390') {
+        expect(Math.abs(label.y + label.height / 2 - slider.y - slider.height / 2)).toBeLessThan(1);
+        // Even at a desktop viewport, a constrained row wraps the entire pair together.
+        await row.evaluate(node => { node.style.width = '280px'; });
+        const wrappedLabel = (await row.locator('.rl').boundingBox())!;
+        const wrappedSlider = (await row.locator('input[type=range]').boundingBox())!;
+        const wrappedNumber = (await row.locator('input[type=number]').boundingBox())!;
+        expect(wrappedSlider.y).toBeGreaterThanOrEqual(wrappedLabel.y + wrappedLabel.height);
+        expect(Math.abs(wrappedNumber.y + wrappedNumber.height / 2 - wrappedSlider.y - wrappedSlider.height / 2)).toBeLessThan(1);
+      } else {
+        expect(slider.y).toBeGreaterThanOrEqual(label.y + label.height);
+      }
+    }
+  });
+}
+
 test('tracer settled canvas HUD, real set diamonds and accessibility mirror', async ({ page }) => {
   await openCase(page, 'canvas-hud');
   const frame = preview(page);
