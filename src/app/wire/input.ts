@@ -16,15 +16,33 @@ import { mountReactionWheel } from '../../ui/components/reaction-wheel';
 import { resize, view } from '../../render/view';
 import { menuBtn, menuEl, localInputCapabilities } from '../../ui/device';
 import { app, S, canvas, ctx, devs, match, blobs, isBot, twoHumans, CLOUDS, GLITTER, sandTex } from '../host';
-import type { Handles } from './handles';
+import type { MatchGroup } from './match';
+import type { MenuGroup } from './menu';
+import type { RoutingGroup } from './routing';
+import type { MenuScreens, ProfileScreens, MatchScreens } from './screens';
+
+export interface InputGroup {
+  inputApi: ReturnType<typeof attachInput>;
+  settingsUi: ReturnType<typeof createSettingsUi>;
+  frame: ReturnType<typeof createFrame>;
+}
+
+interface InputInputs {
+  match: Pick<MatchGroup, 'session' | 'seasons' | 'reducedMotion' | 'debug' | 'fxRng' | 'fxSeed' | 'sinks'>;
+  menu: Pick<MenuGroup, 'menu'>;
+  routing: Pick<RoutingGroup, 'tiltDenied' | 'scene' | 'router' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe'>;
+  menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus'>;
+  profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'onboarding' | 'inventory'>;
+  matchScreens: Pick<MatchScreens, 'controlHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'tiltHud'>;
+}
 
 /** Input, settings UI, the frame loop callbacks and the viewport handler. */
-export function buildInput(h: Handles): void {
-  const { session } = h;
-  const { menu } = h;
+export function buildInput(h: InputInputs): InputGroup {
+  const { session } = h.match;
+  const { menu } = h.menu;
   const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu: session.toMainMenu, pauseGame: session.pauseGame });
   const inputEnv = { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied) };
-  h.inputApi = attachInput({
+  const inputApi = attachInput({
     env: inputEnv,
     reactionsOn: () => visibleFeatures(S).reactions,
     touchJump: () => S.touchJump,
@@ -41,23 +59,23 @@ export function buildInput(h: Handles): void {
     menuKey: menu.menuKey,
     pauseGame: session.pauseGame,
     autoPause: inputActions.autoPause,
-    gamepadActive: a => h.controlHint.setGamepad(a),
-    tiltPermission: state => { if (state === 'granted') app.ui.tiltDenied = false; createTiltPermissionHandler(h.tiltDenied)(state); },
-    sceneClick: h.scene.sceneClick,
-    sceneFxAt: h.scene.sceneFxAt,
-    menuSceneClick: h.scene.menuSceneClick,
+    gamepadActive: a => h.matchScreens.controlHint.setGamepad(a),
+    tiltPermission: state => { if (state === 'granted') app.ui.tiltDenied = false; createTiltPermissionHandler(h.routing.tiltDenied)(state); },
+    sceneClick: h.routing.scene.sceneClick,
+    sceneFxAt: h.routing.scene.sceneFxAt,
+    menuSceneClick: h.routing.scene.menuSceneClick,
   });
-  h.settingsUi = createSettingsUi({
-    app, router: h.router, menu, menuEl, menuButton: menuBtn, settings: h.settingsScreen, mainMenu: h.mainMenu,
-    onlineStatus: h.onlineStatus, tournament: h.tournamentOverlay, onlinePause: h.onlinePause, controls: h.appControls, pauseGame: session.pauseGame,
-    releaseInputs: () => { releasePointerLock(); h.inputApi.resetAll(); },
+  const settingsUi = createSettingsUi({
+    app, router: h.routing.router, menu, menuEl, menuButton: menuBtn, settings: h.profileScreens.settingsScreen, mainMenu: h.menuScreens.mainMenu,
+    onlineStatus: h.menuScreens.onlineStatus, tournament: h.matchScreens.tournamentOverlay, onlinePause: h.matchScreens.onlinePause, controls: h.matchScreens.appControls, pauseGame: session.pauseGame,
+    releaseInputs: () => { releasePointerLock(); inputApi.resetAll(); },
   });
-  h.updateSettingsUiSlot.bind(h.settingsUi.update);
-  h.settingsUi.update();
+  h.routing.updateSettingsUiSlot.bind(settingsUi.update);
+  settingsUi.update();
   const pickRef: { pick: (i: number, slot: number) => void } = { pick: () => {} };
   const wheels = [0, 1].map(i => mountReactionWheel(document.body, slot => pickRef.pick(i, slot))) as [ReturnType<typeof mountReactionWheel>, ReturnType<typeof mountReactionWheel>];
   const reactionUi = createReactionController({
-    app, intents: h.inputApi.reactions, wheels, button: document.getElementById('react-btn')!,
+    app, intents: inputApi.reactions, wheels, button: document.getElementById('react-btn')!,
     touchSide: () => [0, 1].find(i => usesSource(inputEnv, i, 'touch') || usesSource(inputEnv, i, 'tilt')) ?? -1,
     anchor: side => {
       const rect = canvas().getBoundingClientRect(), b = blobs[side];
@@ -67,30 +85,32 @@ export function buildInput(h: Handles): void {
     onSent: () => secret('reactions'),
   });
   pickRef.pick = reactionUi.pick;
-  h.frame = createFrameLoop(h, reactionUi);
+  const frame = createFrameLoop({ ...h, inputApi, settingsUi }, reactionUi);
   attachZoomLock(menuEl, document.querySelector<HTMLMetaElement>('meta[name=viewport]'));
-  attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.menuSceneLayout.invalidate(); }, visibleScreen: () => h.router.visible(), reorientWardrobe: h.wardrobe.reorient }));
+  attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.routing.menuSceneLayout.invalidate(); }, visibleScreen: () => h.routing.router.visible(), reorientWardrobe: h.routing.wardrobe.reorient }));
+  return { inputApi, settingsUi, frame };
 }
 
-function createFrameLoop(h: Handles, reactionUi: { update(): void }): ReturnType<typeof createFrame> {
-  const { menu, inputApi } = h;
+function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'settingsUi'>, reactionUi: { update(): void }): ReturnType<typeof createFrame> {
+  const { menu } = h.menu;
+  const { inputApi } = h;
   return createFrame({
     scenery: { clouds: CLOUDS, glitter: GLITTER, sandTex },
-    seasons: h.seasons, reducedMotion: h.reducedMotion, reactionUi,
+    seasons: h.match.seasons, reducedMotion: h.match.reducedMotion, reactionUi,
     // Bot reactions draw from their own cosmetic stream, never the sim's or the effects'. The debug harness keeps them off so reference scenes stay fixed.
-    botReactionRand: h.debug.on ? undefined : (rng => () => rng.next())(createFxRng()),
-    hudObstruction: h.appControls.bounds, hudSize: readHudSize,
-    fxRng: h.fxRng, scenerySeed: sceneryFrom(h.fxSeed),   // local and tournament matches keep their own scenery, from the random fx seed
-    renderMatchStatus: () => h.matchStatus.render(),
-    renderReplayViewer: () => { if (!h.replayViewer.el.hidden) h.replayViewer.render(); },
-    onboardingColor: () => h.onboarding.previewColor, menuColorPreview: () => h.inventory.previewColor,
-    menuBallPreview: () => h.inventory.previewBall, menuBallPlacement: h.menuSceneLayout.ball,
-    app, visibleScreen: () => h.router.visible(), input: inputApi, sinks: h.sinks, renderGameOver: () => h.gameOver.render(), renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.onlineEnd.render(); h.onlinePause.render(); h.quickBar.render(); h.settingsUi.update(); }, ctx: ctx(),
+    botReactionRand: h.match.debug.on ? undefined : (rng => () => rng.next())(createFxRng()),
+    hudObstruction: h.matchScreens.appControls.bounds, hudSize: readHudSize,
+    fxRng: h.match.fxRng, scenerySeed: sceneryFrom(h.match.fxSeed),   // local and tournament matches keep their own scenery, from the random fx seed
+    renderMatchStatus: () => h.menuScreens.matchStatus.render(),
+    renderReplayViewer: () => { if (!h.profileScreens.replayViewer.el.hidden) h.profileScreens.replayViewer.render(); },
+    onboardingColor: () => h.profileScreens.onboarding.previewColor, menuColorPreview: () => h.profileScreens.inventory.previewColor,
+    menuBallPreview: () => h.profileScreens.inventory.previewBall, menuBallPlacement: h.routing.menuSceneLayout.ball,
+    app, visibleScreen: () => h.routing.router.visible(), input: inputApi, sinks: h.match.sinks, renderGameOver: () => h.matchScreens.gameOver.render(), renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.settingsUi.update(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();
-      h.controlHint.setTilt(wanted);
-      h.tiltHud.update(wanted && !menu.menuOpen(), inputApi.tilt.permission() === 'needed');
+      h.matchScreens.controlHint.setTilt(wanted);
+      h.matchScreens.tiltHud.update(wanted && !menu.menuOpen(), inputApi.tilt.permission() === 'needed');
     },
   });
 }

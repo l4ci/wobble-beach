@@ -7,50 +7,80 @@ import { attachReplayCloud } from '../replay-cloud';
 import { saveSettings } from '../persistence';
 import { createSaveConflictGate } from '../save-conflict-gate';
 import { S, accountCloud, replayService, inIdleMenu } from '../host';
-import type { Handles } from './handles';
+import type { VisitGroup } from './visits';
+import type { DestinationState } from '../navigation/wire';
+import type { createUrlNavigation } from '../navigation/url-navigation';
+
+export type AccountLinks = ReturnType<typeof takeAccountLinks>;
+
+export interface AccountGroup {
+  accountLinks: AccountLinks;
+  identity: ReturnType<typeof createIdentity>;
+  accountNudge: ReturnType<typeof createAccountNudge>;
+  saveConflictGate: ReturnType<typeof createSaveConflictGate>;
+  adminService: ReturnType<typeof createAdminService>;
+  account: { ready: boolean };
+}
+
+interface AccountInputs {
+  visits: Pick<VisitGroup, 'visits'>;
+  menuScreens: { mainMenu: { render(): void } };
+  profileScreens: {
+    profileScreen: { renderAccount(): void };
+    adminScreen: { render(): void };
+    replays: { el: Pick<HTMLElement, 'hidden'>; render(): void };
+    saveConflict: { open(): void; close(): void; render(): void; isOpen(): boolean };
+  };
+}
+interface AccountStartInputs {
+  mainMenu: { render(): void };
+  dest: DestinationState;
+  navigation: Pick<ReturnType<typeof createUrlNavigation>, 'resume'>;
+}
 
 /** Account area: the identity, its consumers (profile, admin, menu, replays, cloud), the sign-in nudge and the admin service. */
-export function buildAccount(h: Handles): void {
-  h.accountLinks = takeAccountLinks(location, history);
-  h.account = { ready: false };
+export function buildAccount(h: AccountInputs): AccountGroup {
+  const accountLinks = takeAccountLinks(location, history);
+  const account = { ready: false };
   const http = { origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: ((...args) => fetch(...args)) as typeof fetch };
-  h.identity = createIdentity({
-    ...http, token: h.accountLinks.login, deletionToken: h.accountLinks.deletion,
+  const identity = createIdentity({
+    ...http, token: accountLinks.login, deletionToken: accountLinks.deletion,
     cloud: accountCloud,
-    onRegistered: () => h.visits.registered(),
+    onRegistered: () => h.visits.visits.registered(),
   });
   // Reihenfolge: erst die Ansichten, dann die Reaktionen auf einen echten Identitätswechsel (Replays, dann Cloud).
-  bindIdentityConsumers(h.identity, {
-    profile: () => h.profileScreen.renderAccount(), admin: () => h.adminService.syncAuth(), menu: () => h.mainMenu.render(),
-    replays: who => { replayService.connect(who); if (!h.replays.el.hidden) h.replays.render(); },
+  bindIdentityConsumers(identity, {
+    profile: () => h.profileScreens.profileScreen.renderAccount(), admin: () => adminService.syncAuth(), menu: () => h.menuScreens.mainMenu.render(),
+    replays: who => { replayService.connect(who); if (!h.profileScreens.replays.el.hidden) h.profileScreens.replays.render(); },
     cloud: who => accountCloud?.connect(who),
   });
   const heartbeat = startHeartbeat({
-    send: () => h.identity.heartbeat(), signedIn: () => !!h.identity.view.session, visible: () => !document.hidden,
+    send: () => identity.heartbeat(), signedIn: () => !!identity.view.session, visible: () => !document.hidden,
     now: () => Date.now(), setInterval: (fn, ms) => setInterval(fn, ms),
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) heartbeat.shown(); });
   attachReplayCloud(replayService, { ...http, deviceToken: () => accountCloud?.deviceSecret() ?? null });
-  h.accountNudge = createAccountNudge({
+  const accountNudge = createAccountNudge({
     settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,
-    account: () => h.identity.view, ready: () => h.account.ready, now: () => new Date(), save: () => { void saveSettings(); },
+    account: () => identity.view, ready: () => account.ready, now: () => new Date(), save: () => { void saveSettings(); },
   });
   // The popup mounts with the profile screens; the gate reads it lazily.
-  h.saveConflictGate = createSaveConflictGate({ conflict: () => accountCloud?.view.conflict ?? null, inMenu: inIdleMenu, popup: () => h.saveConflict });
-  h.adminService = createAdminService({
+  const saveConflictGate = createSaveConflictGate({ conflict: () => accountCloud?.view.conflict ?? null, inMenu: inIdleMenu, popup: () => h.profileScreens.saveConflict });
+  const adminService = createAdminService({
     ...http,
-    account: () => h.identity.view, refreshAccount: () => h.identity.refresh(),
-    changed: () => { h.mainMenu.render(); h.adminScreen.render(); },
+    account: () => identity.view, refreshAccount: () => identity.refresh(),
+    changed: () => { h.menuScreens.mainMenu.render(); h.profileScreens.adminScreen.render(); },
   });
+  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, account };
 }
 
 /** Resolves the account once at startup; a pending admin link waits for it. */
-export async function startAccount(h: Handles): Promise<void> {
-  const { identity } = h;
+export async function startAccount(group: AccountGroup, h: AccountStartInputs): Promise<void> {
+  const { identity, account } = group;
   if (identity.view.pendingConfirmation || identity.view.pendingDeletion) await accountCloud?.hold();
   await identity.refresh();
   if (identity.view.status === 'error' || identity.view.status === 'unavailable' || identity.view.status === 'rate-limited' || identity.view.status === 'cloud-deleted') await accountCloud?.hold();
   await identity.settled();
-  h.account.ready = true; h.mainMenu.render();
+  account.ready = true; h.mainMenu.render();
   if (h.dest.pendingAdmin) { const url = h.dest.pendingAdmin; h.dest.pendingAdmin = null; history.replaceState(history.state, '', url); h.navigation.resume(); }
 }
