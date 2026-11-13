@@ -174,7 +174,7 @@ describe('948 POST /visit', () => {
   });
 
   it('answers 204 at once while the store hangs, and a full queue still answers 204', async () => {
-    const hang: VisitStore = { persist: () => new Promise(() => {}), rollUp: () => new Promise(() => {}), daily: async () => [] };
+    const hang: VisitStore = { ...memoryVisitStore(), persist: () => new Promise(() => {}), rollUp: () => new Promise(() => {}), daily: async () => [] };
     const { post } = await make({ store: hang, queueLimit: 4 });
     for (let i = 0; i < 20; i++) expect((await post({ visit: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, first }, `192.0.2.${i}`)).statusCode).toBe(204);
   });

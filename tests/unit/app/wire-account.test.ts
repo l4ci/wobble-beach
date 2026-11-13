@@ -1,0 +1,87 @@
+import { afterEach, expect, it, vi } from 'vitest';
+
+// Host is the browser boundary; the account, admin and replay services stay real.
+vi.mock('../../../src/app/host', async () => {
+  const { createAppState } = await import('../../../src/game/state');
+  const { createFxState } = await import('../../../src/fx/state');
+  const { seededRng } = await import('../../../src/sim/rng');
+  const { ReplayStore } = await import('../../../src/storage/replay-store');
+  const { ReplayService } = await import('../../../src/app/replay-service');
+  const values = new Map<string, string>();
+  return {
+    S: createAppState({ createFxState, rng: seededRng(1) }).session,
+    accountCloud: null, inIdleMenu: () => true,
+    replayService: new ReplayService(new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } })),
+  };
+});
+
+import { buildAccount, startAccount } from '../../../src/app/wire/account';
+import { late } from '../../../src/app/late';
+import { replayService } from '../../../src/app/host';
+
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+it('constructs an independent account group, retaining a consumed grant without signing in', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('location', new URL('https://game.test/?room=ABCD#account-token=secret&account-hint=player'));
+  const replaceState = vi.fn();
+  vi.stubGlobal('history', { state: null, replaceState });
+  vi.stubGlobal('document', { hidden: false, addEventListener() {} });
+  const visits = { visits: { registered: vi.fn(), matchStart() {}, matchEnd() {} } };
+  const menuScreens = { mainMenu: { render: vi.fn() } };
+  const profileScreens = {
+    profileScreen: { renderAccount: vi.fn() }, adminScreen: { render: vi.fn() },
+    replays: { el: { hidden: true }, render: vi.fn() },
+    saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
+  };
+  const inputs = { visits, menuScreens, profileScreens };
+  const group = buildAccount(inputs);
+  expect(group).toBeDefined();
+  expect(inputs).not.toHaveProperty('identity');
+  expect(group.accountLinks).toEqual({ login: 'secret', deletion: null, hint: 'player' });
+  expect(group.identity.view.pendingConfirmation).toBe(true);
+  expect(group.identity.view.session).toBeNull();
+  expect(group.account.ready).toBe(false);
+  expect(replaceState).toHaveBeenCalledWith(null, '', '/?room=ABCD');
+  expect(menuScreens.mainMenu.render).not.toHaveBeenCalled();
+  expect(visits.visits.registered).not.toHaveBeenCalled();
+});
+
+it('binds the later views before identity activation and resumes a deferred admin entry after startup', async () => {
+  vi.useFakeTimers();
+  vi.stubEnv('VITE_API_ORIGIN', '/api');
+  vi.stubGlobal('location', new URL('https://game.test/#account-token=secret'));
+  const replaceState = vi.fn();
+  vi.stubGlobal('history', { state: null, replaceState });
+  vi.stubGlobal('document', { hidden: false, addEventListener() {} });
+  const session = { accountId: 'player', isAdmin: true, csrfToken: 'csrf' };
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>(async (_url, init) => new Response(JSON.stringify({ ...session, firstActivation: init?.method === 'POST' }))));
+  type Inputs = Parameters<typeof buildAccount>[0];
+  const menuScreens = late<Inputs['menuScreens']>('menu screens');
+  const profileScreens = late<Inputs['profileScreens']>('profile screens');
+  const registered = vi.fn();
+  const group = buildAccount({ visits: { visits: { registered, matchStart() {}, matchEnd() {} } }, menuScreens: menuScreens.ref, profileScreens: profileScreens.ref });
+  const renderMenu = vi.fn(), renderAccount = vi.fn();
+  menuScreens.bind({ mainMenu: { render: renderMenu } });
+  profileScreens.bind({
+    profileScreen: { renderAccount }, adminScreen: { render() {} },
+    replays: { el: { hidden: true }, render() {} },
+    saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
+  });
+  await group.identity.confirm(); await group.identity.settled();
+  expect(registered).toHaveBeenCalledOnce();
+  expect(group.adminService.view.allowed).toBe(true);
+  expect(replayService.signedIn()).toBe(true);
+  expect(renderAccount).toHaveBeenCalled();
+  const resume = vi.fn();
+  const dest = {
+    pendingDestination: null, offeredRoom: null, pendingAdmin: 'https://game.test/#/admin',
+    discardRoomOnBack: false, pendingSharedReplay: null, resumedSource: null, initialLinks: group.accountLinks,
+  };
+  await startAccount(group, { mainMenu: { render: renderMenu }, dest, navigation: { resume } });
+  expect(group.account.ready).toBe(true);
+  expect(dest.pendingAdmin).toBeNull();
+  expect(replaceState).toHaveBeenLastCalledWith(null, '', 'https://game.test/#/admin');
+  expect(resume).toHaveBeenCalledOnce();
+  expect(registered).toHaveBeenCalledOnce();
+});

@@ -1,4 +1,3 @@
-import type { Side } from '../../sim/types';
 import { createSeasons } from '../seasons';
 import { createShowInputAssignments } from '../input-assignments';
 import { createSessionFacade } from '../session-facade';
@@ -15,8 +14,6 @@ import {
 import { createShowTournamentUi, releasePointerLock } from '../screen-actions';
 import { app, S, fx, fxState, hud, blobs, repo, buzz, nameOf, replayService } from '../host';
 import * as G from '../../game/session';
-import type { SessionDeps } from '../../game/session';
-import type { EffectSinks } from '../../game/effects-bridge';
 import { mathRng } from '../../sim/rng';
 import { createBotIdentity } from '../../profile/bot-identity';
 import { newId } from '../../profile/model';
@@ -29,31 +26,64 @@ import { isNight } from '../../data/daytime';
 import { gameSounds } from '../../audio/game-sounds';
 import { BUILD_ID } from '../../config/build';
 import { deviceEnv, localInputCapabilities } from '../../ui/device';
-import type { Handles } from './handles';
+import type { Side } from '../../sim/types';
+import type { SessionDeps } from '../../game/session';
+import type { EffectSinks } from '../../game/effects-bridge';
+import type { VisitGroup } from './visits';
+import type { MenuGroup } from './menu';
+import type { InputGroup } from './input';
+import type { OnlineGroup } from './online';
+import type { MatchScreens } from './screens';
 
-/** Match area: effects seed, season calendar, the session facade, its deps, the effect sinks and the debug hook. */
-export function buildMatch(h: Handles): void {
-  h.fxSeed = randomFxSeed();
-  h.fxRng = createFxRng(h.fxSeed);
-  h.seasonCalendar = createSeasons({ now: () => new Date(), onlineSeasons: () => G.onlineSky(S)?.seasons });
-  h.seasons = h.seasonCalendar.current;
-  const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
-  h.reducedMotion = () => reducedMotionQuery.matches;
-  // Session-Wechsel laufen über die Fassade: sie meldet jede Änderung genau einmal an die URL-Navigation (Deps unten, lazy)
-  h.navigationSlot = late<ReturnType<typeof createUrlNavigation>>('navigation');
-  h.navigation = h.navigationSlot.ref;
-  h.session = createSessionFacade({
-    app, deps: () => h.deps, navigation: () => h.navigation, game: G,
-    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, matchStarted: mode => h.visits.matchStart(mode),
-  });
-  h.debug = createDebugSession(location.search);
-  h.deps = createDeps(h);
-  h.sinks = createSinks(h);
-  installDebug(h);
+type Slot<T extends object> = ReturnType<typeof late<T>>;
+
+export interface MatchGroup {
+  fxSeed: number;
+  fxRng: ReturnType<typeof createFxRng>;
+  seasonCalendar: ReturnType<typeof createSeasons>;
+  seasons: ReturnType<typeof createSeasons>['current'];
+  reducedMotion: () => boolean;
+  navigationSlot: Slot<ReturnType<typeof createUrlNavigation>>;
+  navigation: ReturnType<typeof createUrlNavigation>;
+  session: ReturnType<typeof createSessionFacade>;
+  debug: ReturnType<typeof createDebugSession>;
+  deps: SessionDeps;
+  sinks: EffectSinks;
 }
 
-function createDeps(h: Handles): SessionDeps {
+interface MatchInputs {
+  visits: Pick<VisitGroup, 'visits'>;
+  menu: Pick<MenuGroup, 'menu'>;
+  input: Pick<InputGroup, 'inputApi' | 'frame'>;
+  online: Pick<OnlineGroup, 'online'>;
+  screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
+}
+
+/** Match area: effects seed, season calendar, the session facade, its deps, the effect sinks and the debug hook. */
+export function buildMatch(h: MatchInputs): MatchGroup {
+  const fxSeed = randomFxSeed();
+  const fxRng = createFxRng(fxSeed);
+  const seasonCalendar = createSeasons({ now: () => new Date(), onlineSeasons: () => G.onlineSky(S)?.seasons });
+  const seasons = seasonCalendar.current;
+  const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+  const reducedMotion: MatchGroup['reducedMotion'] = () => reducedMotionQuery.matches;
+  // Session-Wechsel laufen über die Fassade: sie meldet jede Änderung genau einmal an die URL-Navigation (Deps unten, lazy)
+  const navigationSlot = late<ReturnType<typeof createUrlNavigation>>('navigation');
+  const navigation = navigationSlot.ref;
+  const session = createSessionFacade({
+    app, deps: () => deps, navigation: () => navigation, game: G,
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, matchStarted: mode => h.visits.visits.matchStart(mode),
+  });
+  const debug = createDebugSession(location.search);
+  const deps = createDeps({ ...h, debug, fxRng });
+  const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session });
+  installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
+  return { fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, debug, deps, sinks };
+}
+
+function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'>): SessionDeps {
   const botRng = createFxRng(h.debug.botSeed);
+  const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
     rng: mathRng, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
@@ -61,21 +91,21 @@ function createDeps(h: Handles): SessionDeps {
     buzz, tourRecord, recordProfileGame, recordBotWatchTime,
     inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
     showInputAssignments: createShowInputAssignments({
-      resetInput: () => h.inputApi.resetAll(), releasePointerLock, isTournament: () => S.mode === 'tournament', showTournamentUi: () => h.deps.showTournamentUi(),
-      showMatchSetup: () => h.menu.showMatchSetup(),
+      resetInput: () => h.input.inputApi.resetAll(), releasePointerLock, isTournament: () => S.mode === 'tournament', showTournamentUi: () => showTournamentUi(),
+      showMatchSetup: () => h.menu.menu.showMatchSetup(),
     }),
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
-    openMenu: kind => h.menu.openMenu(kind), closeMenu: () => h.menu.closeMenu(),
-    showTournamentUi: createShowTournamentUi({ closeMenu: () => h.menu.closeMenu(), hideMenuButton: () => h.menu.hideButton(), releasePointerLock, showOverlay: () => h.tournamentOverlay.show() }),
-    flashControlHint: humans => h.showControlHint(humans),
+    openMenu: kind => h.menu.menu.openMenu(kind), closeMenu: () => h.menu.menu.closeMenu(),
+    showTournamentUi,
+    flashControlHint: humans => h.screens.showControlHint(humans),
   };
 }
 
 /** Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest */
-function createSinks(h: Handles): EffectSinks {
+function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seasonCalendar' | 'session'>): EffectSinks {
   const { fxRng } = h;
   // An online result is recorded as a replay at the settled game-over callback, beside the local recorder in G.gameOver.
-  const finishGame = (winner: Side): void => { if (S.mode === 'online') h.online.service?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, h.deps); };
+  const finishGame = (winner: Side): void => { if (S.mode === 'online') h.online.online.service?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, h.deps); };
   return {
     hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), blobColor: i => blobs[i].color, nameOf,
     ...gameSounds, buzz,
@@ -85,7 +115,7 @@ function createSinks(h: Handles): EffectSinks {
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onOnlineAfk: outcome => { void recordProfileAfk(outcome); releasePointerLock(); },
-    onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock, matchEnded: mode => h.visits.matchEnd(mode) }),
+    onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock, matchEnded: mode => h.visits.visits.matchEnd(mode) }),
     onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, h.deps),
     onTournamentDue: () => h.session.showTournament(),
@@ -93,11 +123,11 @@ function createSinks(h: Handles): EffectSinks {
 }
 
 /** Test-Hook für visuelle Szenarien (nur mit ?wbdebug=1) */
-function installDebug(h: Handles): void {
+function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'reducedMotion' | 'seasonCalendar'>): void {
   const { debug } = h;
   debug.install(createDebugApi(S, debug.setBuild, (type, x) => {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
     spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
-  }, () => h.online.service?.dropLink(), () => h.online.service?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => h.frame.draw(), scene: () => h.frame.buildScene() }, h.seasonCalendar.pin), window);
+  }, () => h.online.online.service?.dropLink(), () => h.online.online.service?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => h.input.frame.draw(), scene: () => h.input.frame.buildScene() }, h.seasonCalendar.pin), window);
 }

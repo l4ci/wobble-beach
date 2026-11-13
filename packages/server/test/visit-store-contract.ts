@@ -11,6 +11,64 @@ const totals = async (store: VisitStore, day: string) => Object.fromEntries((awa
 
 export function visitStoreContract(name: string, make: () => Promise<VisitFixture>) {
   describe(`948 ${name} visit store`, () => {
+    describe('949 admin activity snapshot', () => {
+      it('counts the last lifecycle event per live visit, ignores registrations and expires silent matches', async () => {
+        const { store } = await make();
+        await store.persist({
+          visits: [start('edge', NOW - 60_000), start('stale', NOW - 60_001), start('ended', NOW - 1000), start('registered', NOW - 1000), start('old', NOW - 31 * DAY), start('future', NOW + 1), start('future-seen', NOW - 1000)],
+          seen: [{ id: 'old', at: NOW }, { id: 'future-seen', at: NOW + 1 }],
+          events: [ev('edge', 1, NOW - 60_000), ev('stale', 1, NOW - 60_001, 'match-start', 'online'),
+            ev('ended', 2, NOW, 'match-end'), ev('ended', 1, NOW - 1000),
+            ev('registered', 1, NOW - 1000, 'match-start', 'tournament'), ev('registered', 2, NOW, 'registered'),
+            ev('old', 2, NOW - 1, 'match-start', 'online'), ev('old', 1, NOW, 'match-end'),
+            ev('old', 3, NOW + 1, 'match-end'), ev('future', 1, NOW + 1), ev('future-seen', 1, NOW - 1000)],
+        });
+        expect((await store.stats(NOW)).live).toEqual({ windowSeconds: 60, visitors: 4, matches: { total: 3, solo: 1, '2p': 0, bots: 0, tournament: 1, online: 1 } });
+        expect((await store.stats(NOW + 60_002)).live).toEqual({ windowSeconds: 60, visitors: 0, matches: { total: 0, solo: 0, '2p': 0, bots: 0, tournament: 0, online: 0 } });
+      });
+      it('uses inclusive rolling 7/30-day boundaries, event times and raw rows without adding daily totals', async () => {
+        const { store } = await make();
+        await store.persist({
+          visits: [start('now', NOW, 'search.example'), start('week', NOW - 7 * DAY), start('before-week', NOW - 7 * DAY - 1, 'search.example'), start('month', NOW - 30 * DAY, 'direct'), start('old', NOW - 30 * DAY - 1), start('future', NOW + 1)], seen: [],
+          events: [ev('now', 1, NOW), ev('week', 1, NOW - 7 * DAY, 'match-start', 'tournament'), ev('week', 2, NOW - 7 * DAY + 1, 'match-end'),
+            ev('before-week', 1, NOW - 7 * DAY - 1, 'match-start', 'online'), ev('month', 1, NOW - 30 * DAY, 'registered'),
+            ev('old', 1, NOW, 'match-start', 'bots'), ev('future', 1, NOW + 1)],
+        });
+        const result = await store.stats(NOW);
+        expect(result.periods).toEqual([
+          { days: 7, from: '2026-10-28T12:00:00.000Z', to: '2026-11-04T12:00:00.000Z', visits: 2, directVisits: 1, referrers: [{ host: 'search.example', visits: 1 }], matches: { solo: 1, '2p': 0, bots: 1, tournament: 1, online: 0 }, registrations: 0 },
+          { days: 30, from: '2026-10-05T12:00:00.000Z', to: '2026-11-04T12:00:00.000Z', visits: 4, directVisits: 1, referrers: [{ host: 'search.example', visits: 2 }, { host: 'direct', visits: 1 }], matches: { solo: 1, '2p': 0, bots: 1, tournament: 1, online: 1 }, registrations: 1 },
+        ]);
+        await store.rollUp(NOW);
+        expect(await store.stats(NOW)).toEqual(result);
+      });
+      it('ranks at most 50 referrer hosts with deterministic ties and keeps direct visits separate', async () => {
+        const { store } = await make();
+        await store.persist({ visits: [
+          ...Array.from({ length: 51 }, (_, i) => start(`h${i}`, NOW, `h${String(i).padStart(2, '0')}.example`)),
+          start('extra', NOW, 'h50.example'), start('direct', NOW),
+        ], seen: [], events: [] });
+        for (const p of (await store.stats(NOW)).periods) {
+          expect(p.visits).toBe(53); expect(p.directVisits).toBe(1);
+          expect(p.referrers).toHaveLength(50);
+          expect(p.referrers[0]).toEqual({ host: 'h50.example', visits: 2 });
+          expect(p.referrers[1]).toEqual({ host: 'h00.example', visits: 1 });
+          expect(p.referrers[49]).toEqual({ host: 'h48.example', visits: 1 });
+        }
+      });
+      it('keeps every recorded mode in the live total and split', async () => {
+        const { store } = await make();
+        const modes = ['solo', '2p', 'bots', 'tournament', 'online'] as const;
+        await store.persist({ visits: modes.map(mode => start(mode, NOW)), seen: [], events: modes.map(mode => ev(mode, 1, NOW, 'match-start', mode)) });
+        expect((await store.stats(NOW)).live.matches).toEqual({ total: 5, solo: 1, '2p': 1, bots: 1, tournament: 1, online: 1 });
+      });
+      it('reports recorded zeros for an empty store', async () => {
+        const { store } = await make(), result = await store.stats(NOW);
+        expect(result.coverage).toBe('recorded'); expect(result.live.visitors).toBe(0); expect(result.live.matches.total).toBe(0);
+        expect(result.periods.map(p => [p.days, p.visits, p.directVisits, p.registrations, p.referrers])).toEqual([[7, 0, 0, 0, []], [30, 0, 0, 0, []]]);
+      });
+    });
+
     describe('persist', () => {
       it('stores a new visit with last seen at its start', async () => {
         const { store, read } = await make();

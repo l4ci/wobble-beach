@@ -9,75 +9,101 @@ import { assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
 import { deviceEnv, hasFine, hasCoarse, hasTilt, hasGamepadApi } from '../../ui/device';
 import type { UiContext, ProfileFrom } from '../../ui/context';
-import type { Handles } from './handles';
+import type { AccountGroup } from './account';
+import type { MatchGroup } from './match';
+import type { OnlineGroup } from './online';
+import type { RoutingGroup } from './routing';
+import type { MenuScreens, ProfileScreens, MatchScreens } from './screens';
+import type { InputGroup } from './input';
+import type { MenuGroup } from './menu';
 
-/** The UI context every screen reads: session, queries and actions, all resolved lazily against the other areas. */
-export function buildUiContext(h: Handles): void {
-  h.replayState = { loading: false };
-  h.setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.replaceLanguage() });
-  h.uiCtx = {
-    router: h.router, deviceEnv, accountNudge: h.accountNudge, replays: replayService,
-    replayViewer: replayViewerContext(h),
+export interface UiContextGroup {
+  setLanguage: ReturnType<typeof createSetLanguage>;
+  replayState: { loading: boolean };
+  uiCtx: UiContext;
+}
+
+interface UiContextInputs {
+  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate'>;
+  match: Pick<MatchGroup, 'session' | 'deps'>;
+  online: Pick<OnlineGroup, 'onlineActions'>;
+  routing: Pick<RoutingGroup, 'router' | 'screenNav' | 'wardrobe' | 'setPurist'>;
+  menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
+  profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'shop' | 'profileScreen' | 'statsScreen' | 'credits' | 'news'>;
+  matchScreens: Pick<MatchScreens, 'gameOver'>;
+  input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
+  navigation: Pick<MatchGroup, 'navigation'>;
+  menu: Pick<MenuGroup, 'menu'>;
+}
+
+/** Shared screen context: routing/account/session already exist; screen, menu and input callbacks close the bootstrap cycles. */
+export function buildUiContext(h: UiContextInputs): UiContextGroup {
+  const replayState = { loading: false };
+  const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.navigation.replaceLanguage() });
+  const uiCtx: UiContext = {
+    router: h.routing.router, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
+    replayViewer: replayViewerContext(replayState),
     get hasFine() { return hasFine(); },
     get hasCoarse() { return hasCoarse(); },
     get hasTilt() { return hasTilt(); },
     get hasGamepadApi() { return hasGamepadApi(); },
-    admin: { view: h.adminService.view, refresh: () => h.adminService.refresh(), open: () => h.adminScreen.show() },
+    admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), open: () => h.profileScreens.adminScreen.show() },
     account: accountContext(h),
     recentUnlocks,
     statsPreview: { running: runningStats },
     screens: {
-      get onboarding() { return h.onboarding; },
-      get mainMenu() { return h.mainMenu; },
-      get matchSetup() { return h.matchSetup; },
-      get tournamentSetup() { return h.tournamentSetup; },
-      get gameOver() { return h.gameOver; },
-      get shop() { return h.shop; },
-      get modeSelect() { return h.modeSelect; },
-      get onlineLobby() { return h.onlineLobby; },
-      get onlineStatus() { return h.onlineStatus; },
+      get onboarding() { return h.profileScreens.onboarding; },
+      get mainMenu() { return h.menuScreens.mainMenu; },
+      get matchSetup() { return h.menuScreens.matchSetup; },
+      get tournamentSetup() { return h.menuScreens.tournamentSetup; },
+      get gameOver() { return h.matchScreens.gameOver; },
+      get shop() { return h.profileScreens.shop; },
+      get modeSelect() { return h.menuScreens.modeSelect; },
+      get onlineLobby() { return h.menuScreens.onlineLobby; },
+      get onlineStatus() { return h.menuScreens.onlineStatus; },
     },
     session: S,
     query: {
       get matchOverview() { return matchOverview(app); },
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
-      get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt() && h.inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
+      get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt() && h.input.inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
     },
-    actions: actionsContext(h),
+    actions: actionsContext(h, setLanguage),
     profileActions,
   };
+  return { setLanguage, replayState, uiCtx };
 }
 
-function replayViewerContext(h: Handles): UiContext['replayViewer'] {
+function replayViewerContext(replayState: UiContextGroup['replayState']): UiContext['replayViewer'] {
   return {
-    get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: h.replayState.loading, doc: p?.doc ?? null }; },
+    get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: replayState.loading, doc: p?.doc ?? null }; },
     toggle: () => { const p = S.replayPlayer; if (p?.playing) p.pause(); else p?.play(); },
     pause: () => S.replayPlayer?.pause(), seek: tick => S.replayPlayer?.seek(tick), step: n => S.replayPlayer?.step(n),
-    close: () => { S.replayPlayer?.dispose(); S.replayPlayer = null; h.replayState.loading = false; },
+    close: () => { S.replayPlayer?.dispose(); S.replayPlayer = null; replayState.loading = false; },
   };
 }
 
-function accountContext(h: Handles): UiContext['account'] {
-  const { identity } = h;
+function accountContext(h: UiContextInputs): UiContext['account'] {
+  const { identity } = h.account;
   return {
-    get ready() { return h.account.ready; },
+    get ready() { return h.account.account.ready; },
     view: identity.view,
     actions: { logout: () => identity.logout(), confirm: async () => { await identity.confirm(); await identity.settled(); }, requestDeletion: () => identity.requestDeletion(), confirmDeletion: () => identity.confirmDeletion(), dismissDeletion: () => identity.dismissDeletion(), refresh: async () => {
       await identity.refresh(); await identity.settled();
       if (identity.view.session && accountCloud?.view.status === 'signed-out') await accountCloud.connect(identity.view.session);
     }, submitCode: code => identity.submitCode(code), requestLink: async email => { await accountCloud?.hold(); await identity.requestLink(email); } },
     saves: accountCloud ? { view: accountCloud.view, actions: accountCloud } : undefined,
-    openConflict: () => h.saveConflictGate.open(),
-    open: () => { h.profileScreen.show('step1', 'account'); void accountCloud?.refresh(); },
+    openConflict: () => h.account.saveConflictGate.open(),
+    open: () => { h.profileScreens.profileScreen.show('step1', 'account'); void accountCloud?.refresh(); },
   };
 }
 
-function actionsContext(h: Handles): UiContext['actions'] {
-  const { newGame, resumeGame, startMatch, toMainMenu, showTournament, leaveTournament, startOrRestart } = h.session;
-  return { requestTilt: () => h.inputApi.tilt.request(), recalibrateTilt: () => h.inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { h.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.deps.generateBot); assignSkins(app, profileAt); },
-    showProfile: (from: ProfileFrom) => h.profileScreen.show(from), showStats: (from, tab) => h.statsScreen.show(from, tab), showSettings: () => { h.settingsUi.showSettings(); },
-    returnFromSettings: target => { h.settingsUi.returnFromSettings(target); },
-    openCredits: () => h.credits.open(), openNews: id => { h.news.open(id); }, openShop: h.screenNav.openShop, openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays, focusMenuFigure: h.wardrobe.focus, setPurist: h.setPurist, setLanguage: h.setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
-    applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: h.onlineActions };
+function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLanguage']): UiContext['actions'] {
+  const { newGame, resumeGame, startMatch, toMainMenu, showTournament, leaveTournament, startOrRestart } = h.match.session;
+  return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { h.menu.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
+    showProfile: (from: ProfileFrom) => h.profileScreens.profileScreen.show(from), showStats: (from, tab) => h.profileScreens.statsScreen.show(from, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
+    returnFromSettings: target => { h.input.settingsUi.returnFromSettings(target); },
+    openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openShop: h.routing.screenNav.openShop, openInventory: h.routing.screenNav.openInventory, openReplays: h.routing.screenNav.openReplays, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+    applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: h.online.onlineActions };
 }

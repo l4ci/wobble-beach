@@ -11,59 +11,88 @@ import { assignMenuSkins, assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
 import { view } from '../../render/view';
 import { ScreenRouter } from '../../ui/router';
-import type { ScreenId } from '../../config/screens';
 import { $, clearQuickReturn } from '../../ui/dom';
 import { toast } from '../../ui/components/toast';
+import type { ScreenId } from '../../config/screens';
 import type { createMenuBrand } from '../../ui/components/menu-brand';
 import type { bindReplayLinks } from '../replay-links';
-import type { Handles } from './handles';
+import type { MatchGroup } from './match';
+import type { MenuGroup } from './menu';
+import type { MenuScreens, ProfileScreens } from './screens';
 
-/** Router, menu scene, screen navigation and the re-render lists. Screens register later (`mountScreens`); every read is lazy. */
-export function buildRouting(h: Handles): void {
-  // Von onShow gelesen, aber erst später gebaut: ein zu früher Zugriff wirft, statt still nichts zu tun.
-  h.updateSettingsUiSlot = late<() => void>('settings UI');
-  h.menuBrandSlot = late<ReturnType<typeof createMenuBrand>>('menu brand');
-  h.replayLinksSlot = late<ReturnType<typeof bindReplayLinks>>('replay links');
-  h.router = new ScreenRouter();
-  h.router.onShow = id => onShow(h, id);
-  h.menuSceneLayout = createMenuSceneLayout(canvas, () => { if (h.router.visible() === 'm-inventory') h.wardrobe.reorient(); });
-  h.wardrobe = createWardrobeCamera({ camera: S.camera, layout: h.menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
-  h.scene = createSceneInteraction({ view, fx, fxState, rng: h.fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => h.menu.menuOpen(), secret,
-    menuBallAt: () => menuBallVisible(match.phase, h.router.visible()) ? h.menuSceneLayout.ball('m-step1', blobs[0].x) : undefined, rerollPicks: rerollRandomPicks });
-  h.screenNav = createScreenNav({ router: h.router, mainMenu: { render: () => h.mainMenu.render() }, shop: { open: () => h.shop.open() }, inventory: { show: () => h.inventory.show() }, replays: { open: () => h.replays.open() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
-  h.setPurist = createSetPurist({
-    session: S, menuPhase: () => match.phase === 'menu', saveSettings,
-    assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),
-    refreshProfileButton, renderMainMenu: () => h.mainMenu.render(),
-  });
-  /** Alle Ansichten nach ihrer Registrierung (siehe `register` in `buildMenu`); die Re-Render-Listen filtern die Registry und lesen hier. */
-  h.screenHandles = new Map<ScreenId, { render(): void }>();
-  h.rerenderDevicePanels = createRerenderVisible({ flag: 'deviceBound', router: h.router, handles: h.screenHandles });
-  addEventListener('gamepadconnected', h.rerenderDevicePanels);
-  addEventListener('gamepaddisconnected', h.rerenderDevicePanels);
-  for (const query of ['(any-pointer:fine)', '(any-pointer:coarse)']) {
-    matchMedia(query).addEventListener('change', () => { if (S.mode === '2p') h.rerenderDevicePanels(); });
-  }
-  // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
-  h.rerenderAllVisible = createRerenderVisible({ flag: 'rerender', router: h.router, handles: h.screenHandles });
-  h.tiltDenied = createTiltDenied({
-    uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => null, setProfileDevice: () => {},
-    demoteOnboardingTilt: () => h.onboarding.demoteTilt(), refreshHelp: () => h.menu.refreshHelp(),
-    rerenderVisible: h.rerenderDevicePanels,
-    toast: text => toast(text),
-  });
+type Slot<T extends object> = ReturnType<typeof late<T>>;
+
+export interface RoutingGroup {
+  updateSettingsUiSlot: Slot<() => void>;
+  menuBrandSlot: Slot<ReturnType<typeof createMenuBrand>>;
+  replayLinksSlot: Slot<ReturnType<typeof bindReplayLinks>>;
+  router: ScreenRouter;
+  menuSceneLayout: ReturnType<typeof createMenuSceneLayout>;
+  wardrobe: ReturnType<typeof createWardrobeCamera>;
+  scene: ReturnType<typeof createSceneInteraction>;
+  screenNav: ReturnType<typeof createScreenNav>;
+  setPurist: ReturnType<typeof createSetPurist>;
+  screenHandles: Map<ScreenId, { render(): void }>;
+  rerenderDevicePanels: ReturnType<typeof createRerenderVisible>;
+  rerenderAllVisible: ReturnType<typeof createRerenderVisible>;
+  tiltDenied: ReturnType<typeof createTiltDenied>;
 }
 
-function onShow(h: Handles, id: ScreenId): void {
-  if (h.navigationSlot.bound && id === 'm-step1' && !S.profile) { h.menu.openMenu('start'); return; }
-  if (!h.navigation.applying) h.replayLinksSlot.ref.cancel();
+interface RoutingInputs {
+  match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation'>;
+  menu: Pick<MenuGroup, 'menu'>;
+  menuScreens: Pick<MenuScreens, 'mainMenu'>;
+  profileScreens: Pick<ProfileScreens, 'shop' | 'inventory' | 'replays' | 'onboarding'>;
+}
+
+/** Router, menu scene, screen navigation and the re-render lists. Screens register later (`mountScreens`); every read is lazy. */
+export function buildRouting(h: RoutingInputs): RoutingGroup {
+  // Von onShow gelesen, aber erst später gebaut: ein zu früher Zugriff wirft, statt still nichts zu tun.
+  const updateSettingsUiSlot = late<() => void>('settings UI');
+  const menuBrandSlot = late<ReturnType<typeof createMenuBrand>>('menu brand');
+  const replayLinksSlot = late<ReturnType<typeof bindReplayLinks>>('replay links');
+  const router = new ScreenRouter();
+  const callbacks = { ...h, updateSettingsUiSlot, menuBrandSlot, replayLinksSlot };
+  router.onShow = id => onShow(callbacks, id);
+  const menuSceneLayout = createMenuSceneLayout(canvas, () => { if (router.visible() === 'm-inventory') wardrobe.reorient(); });
+  const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
+  const scene = createSceneInteraction({ view, fx, fxState, rng: h.match.fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => h.menu.menu.menuOpen(), secret,
+    menuBallAt: () => menuBallVisible(match.phase, router.visible()) ? menuSceneLayout.ball('m-step1', blobs[0].x) : undefined, rerollPicks: rerollRandomPicks });
+  const screenNav = createScreenNav({ router, mainMenu: { render: () => h.menuScreens.mainMenu.render() }, shop: { open: () => h.profileScreens.shop.open() }, inventory: { show: () => h.profileScreens.inventory.show() }, replays: { open: () => h.profileScreens.replays.open() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
+  const setPurist = createSetPurist({
+    session: S, menuPhase: () => match.phase === 'menu', saveSettings,
+    assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),
+    refreshProfileButton, renderMainMenu: () => h.menuScreens.mainMenu.render(),
+  });
+  /** Alle Ansichten nach ihrer Registrierung (siehe `register` in `buildMenu`); die Re-Render-Listen filtern die Registry und lesen hier. */
+  const screenHandles = new Map<ScreenId, { render(): void }>();
+  const rerenderDevicePanels = createRerenderVisible({ flag: 'deviceBound', router, handles: screenHandles });
+  addEventListener('gamepadconnected', rerenderDevicePanels);
+  addEventListener('gamepaddisconnected', rerenderDevicePanels);
+  for (const query of ['(any-pointer:fine)', '(any-pointer:coarse)']) {
+    matchMedia(query).addEventListener('change', () => { if (S.mode === '2p') rerenderDevicePanels(); });
+  }
+  // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
+  const rerenderAllVisible = createRerenderVisible({ flag: 'rerender', router, handles: screenHandles });
+  const tiltDenied = createTiltDenied({
+    uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => null, setProfileDevice: () => {},
+    demoteOnboardingTilt: () => h.profileScreens.onboarding.demoteTilt(), refreshHelp: () => h.menu.menu.refreshHelp(),
+    rerenderVisible: rerenderDevicePanels,
+    toast: text => toast(text),
+  });
+  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, scene, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied };
+}
+
+function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot'>, id: ScreenId): void {
+  if (h.match.navigationSlot.bound && id === 'm-step1' && !S.profile) { h.menu.menu.openMenu('start'); return; }
+  if (!h.match.navigation.applying) h.replayLinksSlot.ref.cancel();
   if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }
   if (id === 'm-step2') assignSkins(app, profileAt);
   h.menuBrandSlot.ref.show(id);
   cameraForScreen(S.camera, id);
   h.updateSettingsUiSlot.ref();
-  h.menu.syncButton();   // the X names what it does on the screen now visible
-  h.menu.kbRefocus(id);   // Tab/Enter, switch or screen reader: land on the new screen (no-op after pointer input); focus already on it stays
-  h.navigation.schedule();
+  h.menu.menu.syncButton();   // the X names what it does on the screen now visible
+  h.menu.menu.kbRefocus(id);   // Tab/Enter, switch or screen reader: land on the new screen (no-op after pointer input); focus already on it stays
+  h.match.navigation.schedule();
   clearQuickReturn(id);   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
 }
