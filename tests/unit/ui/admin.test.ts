@@ -23,9 +23,9 @@ function dom() {
   vi.stubGlobal('document', { addEventListener() {}, getElementById: get, querySelector: () => null });
   return { get, root: node() as unknown as HTMLElement };
 }
-function context(view: AdminView) {
+function context(view: Omit<AdminView, 'accounts' | 'accountsStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
   const refresh = vi.fn(async () => {}), open = vi.fn(), show = vi.fn();
-  const ctx = { admin: { view, refresh, open }, router: { show }, session: { profile: null }, query: { features: { inventory: true, achievements: true } }, actions: {}, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
+  const ctx = { admin: { view: { accounts: null, accountsStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), open }, router: { show }, session: { profile: null }, query: { features: { inventory: true, achievements: true } }, actions: {}, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
   return { ctx, refresh, open, show };
 }
 describe('224 admin screen', () => {
@@ -49,7 +49,7 @@ describe('224 admin screen', () => {
   it('clears figures on denial even after direct navigation and disables refresh', () => {
     const d = dom(), c = context({ allowed: true, stats, status: 'ready' }); const screen = mountAdmin(d.root, c.ctx, () => {});
     expect(d.get('admin-figures').innerHTML).toContain('Registrierte Konten');
-    c.ctx.admin = { ...c.ctx.admin!, view: { allowed: false, stats, status: 'ready' } }; screen.render();
+    c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: false, stats, status: 'ready' } }; screen.render();
     expect(d.get('admin-figures').innerHTML).toBe(''); expect(d.get('admin-asof').textContent).toBe(''); expect(d.get('admin-refresh').disabled).toBe(true);
     d.get('admin-refresh').fire('click'); expect(c.refresh).not.toHaveBeenCalled();
   });
@@ -109,4 +109,21 @@ it.each(['de', 'en'] as const)('949 shows unavailable tracking without invented 
     expect(html).not.toContain('data-live-visitors');
     expect(html).not.toContain('data-period=');
   }
+});
+
+it.each(['de', 'en'] as const)('995 shows full UUIDs, unknown times, paging and clears rows on denial in %s', async lang => {
+  setLang(lang);
+  const { demoAdminAccounts } = await import('../../../tools/ui-library/net-fixture');
+  const d = dom(), loadAccounts = vi.fn(async () => {}), page = demoAdminAccounts();
+  const c = context({ allowed: true, stats, status: 'ready', accounts: page, accountsStatus: 'ready' });
+  c.ctx.admin!.loadAccounts = loadAccounts;
+  const screen = mountAdmin(d.root, c.ctx, () => {});
+  expect(d.get('admin-account-list').innerHTML).toContain(page.accounts[0].accountId);
+  expect(d.get('admin-account-list').innerHTML).toContain(lang === 'de' ? 'Unbekannt' : 'Unknown');
+  expect(d.get('admin-account-list').innerHTML).not.toContain('admin.');
+  expect(d.get('admin-accounts-next').hidden).toBe(false);
+  d.get('admin-accounts-next').fire('click'); expect(loadAccounts).toHaveBeenCalledWith(page.nextCursor);
+  c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: false } }; screen.render();
+  expect(d.get('admin-account-list').innerHTML).toBe(''); expect(d.get('admin-accounts-next').hidden).toBe(true);
+  d.get('admin-accounts-next').fire('click'); expect(loadAccounts).toHaveBeenCalledTimes(1);
 });

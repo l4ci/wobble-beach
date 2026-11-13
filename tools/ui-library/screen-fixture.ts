@@ -115,7 +115,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     ctx.account = ui;
     ctx.accountNudge = { due: !!options.nudgeDue, shown: () => emit('account.nudge.shown') };
   }
-  if (options.admin) ctx.admin = { view: { allowed: true, status: 'idle', stats: null }, refresh: async () => {}, open: () => emit('admin.open') };
+  if (options.admin) ctx.admin = { view: { allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle' }, refresh: async () => {}, loadAccounts: async () => {}, open: () => emit('admin.open') };
   return model;
 }
 

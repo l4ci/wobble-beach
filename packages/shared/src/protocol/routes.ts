@@ -1,4 +1,4 @@
-import { isAdminStats } from './admin';
+import { isAdminAccounts, isAdminStats } from './admin';
 import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply, isSessionReply } from './account';
 import { isIceReply } from './ice';
 import { isReplayListReply, isShareReply } from './replay';
@@ -35,6 +35,7 @@ export const ROUTES = {
   accountSavesPoll: { method: 'GET', path: `${SAVES}/poll`, res: isAccountSavePoll },
   accountSavesWrite: { method: 'PUT', path: SAVES, res: isAccountSave },
   accountSavesSelect: { method: 'POST', path: `${SAVES}/select`, res: isAccountSave },
+  adminAccounts: { method: 'GET', path: '/admin/accounts', res: isAdminAccounts },
   adminStats: { method: 'GET', path: '/admin/stats', res: isAdminStats },
   accountReplays: { method: 'GET', path: '/account/replays', res: isReplayListReply },
   accountReplayRead: { method: 'GET', path: '/account/replays/:id' },
@@ -57,7 +58,7 @@ export const routePath = (path: string, params: Record<string, string> = {}): st
   });
 
 const CLOUD_EXACT: ReadonlySet<string> = new Set([
-  ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.replayShare.path,
+  ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.adminAccounts.path, ROUTES.replayShare.path,
 ]);
 /** Paths that fail closed (503) until the cloud is ready: the device, save, account, admin and share routes. */
 export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || path.startsWith('/account/');

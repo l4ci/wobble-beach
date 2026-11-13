@@ -47,7 +47,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     get hasCoarse() { return hasCoarse(); },
     get hasTilt() { return hasTilt(); },
     get hasGamepadApi() { return hasGamepadApi(); },
-    admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), open: () => h.profileScreens.adminScreen.show() },
+    admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), open: () => h.profileScreens.adminScreen.show() },
     account: accountContext(h),
     recentUnlocks,
     statsPreview: { running: runningStats },

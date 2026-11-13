@@ -1,4 +1,6 @@
 import type { AdminStats } from '@wobble/shared';
+import { adminAccountPage, compareAdminAccounts, type AdminAccountCursor } from './admin-accounts';
+import type { AdminAccounts } from '@wobble/shared';
 import { inWindow } from './admin-store';
 import { randomUUID } from 'node:crypto';
 import type { AccountProof } from './account-save-store';
@@ -30,6 +32,7 @@ export const LAST_ONLINE_WRITE_MS=5*60_000;
 /** What the server keeps of an account's use. `previousVisit` is `null` until a second visit begins. */
 export interface Activity { lastOnline:number; previousVisit:number|null }
 export interface AuthStore {
+ accountsPage(cursor:AdminAccountCursor|null):Promise<Omit<AdminAccounts,'asOf'>>;
  stats(now:number):Promise<AdminStats['accounts']>;
  isSessionLive?(hash:string,accountId:string,now:number):boolean;
  memoryDeletion?:MemoryDeletionAuth;
@@ -84,6 +87,11 @@ export function memoryAuthStore():AuthStore {
  };
  return {
   memoryDeletion,isSessionLive:live,
+  async accountsPage(cursor){
+   if(pending)await pending;
+   const rows=[...activated].filter(id=>!fenced.has(id)).map(accountId=>({accountId,lastOnlineAt:lastOnline.has(accountId)?new Date(lastOnline.get(accountId)!).toISOString():null}));
+   return adminAccountPage(rows.filter(row=>!cursor||compareAdminAccounts(row,cursor)>0).sort(compareAdminAccounts));
+  },
   async stats(now){
    const dates=[...activated].filter(id=>!fenced.has(id)).map(id=>createdAt.get(id));
    return {total:dates.length,new7Days:dates.filter(at=>at!==undefined&&inWindow(at,now,7)).length,new30Days:dates.filter(at=>at!==undefined&&inWindow(at,now,30)).length,unknownCreatedAt:dates.filter(at=>at===undefined).length};

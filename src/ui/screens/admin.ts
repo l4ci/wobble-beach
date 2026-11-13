@@ -10,6 +10,14 @@ const HTML = `<div id="m-admin" class="cv" hidden>
   <p id="admin-status" role="status" aria-live="polite"></p>
   <p id="admin-asof"></p>
   <div id="admin-figures"></div>
+  <section id="admin-accounts" class="sect" hidden>
+    <h3 data-i18n="admin.accountList.title"></h3>
+    <p data-i18n="admin.accountList.hint"></p>
+    <p id="admin-accounts-status" role="status" aria-live="polite"></p>
+    <p id="admin-accounts-asof"></p>
+    <div id="admin-account-list"></div>
+    <button id="admin-accounts-next" data-i18n="admin.accountList.next" hidden></button>
+  </section>
   <div class="actions">
     <button id="admin-refresh" data-i18n="admin.refresh"></button>
     <button id="admin-back" class="primary" data-i18n="screens.common.close"></button>
@@ -90,13 +98,30 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     $('admin-asof').textContent = stats ? t('admin.asOf', { time: new Date(stats.asOf).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : '';
     $('admin-status').textContent = !allowed ? t('admin.denied') : view.status === 'ready' ? '' : t(`admin.${view.status}`);
     $('admin-figures').setAttribute('aria-busy', String(view?.status === 'loading'));
-    $<HTMLButtonElement>('admin-refresh').disabled = !allowed || view?.status === 'loading';
+    const page = allowed ? view.accounts : null;
+    const accountStatus = allowed ? view.accountsStatus : 'denied';
+    $('admin-accounts').hidden = !allowed;
+    $('admin-account-list').innerHTML = page ? `<dl>${page.accounts.map(a => `<div data-account-row style="margin:12px 0"><dt style="overflow-wrap:anywhere;font-family:monospace">${esc(a.accountId)}</dt><dd style="margin:4px 0 0;font-variant-numeric:tabular-nums">${a.lastOnlineAt === null ? esc(t('admin.accountList.unknown')) : `<time datetime="${esc(a.lastOnlineAt)}">${esc(new Date(a.lastOnlineAt).toLocaleString(getLang(), { timeZoneName: 'short' }))}</time>`}</dd></div>`).join('')}</dl>` : '';
+    $('admin-account-list').setAttribute('aria-busy', String(accountStatus === 'loading'));
+    $('admin-accounts-status').textContent = !allowed ? '' : accountStatus === 'ready' ? (page?.accounts.length ? '' : t('admin.accountList.empty')) : accountStatus === 'denied' ? t('admin.denied') : t(`admin.accountList.${accountStatus}`);
+    $('admin-accounts-asof').textContent = page ? t('admin.accountList.asOf', { time: new Date(page.asOf).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : '';
+    $('admin-accounts-next').hidden = !page?.nextCursor;
+    $<HTMLButtonElement>('admin-accounts-next').disabled = !allowed || accountStatus === 'loading';
+    $<HTMLButtonElement>('admin-refresh').disabled = !allowed || view?.status === 'loading' || accountStatus === 'loading';
   }
   $('admin-back').addEventListener('click', back);
-  $('admin-refresh').addEventListener('click', () => { if (ctx.admin?.view.allowed) void ctx.admin.refresh(); });
+  function refresh(): void {
+    if (!ctx.admin?.view.allowed) return;
+    void ctx.admin.refresh(); void ctx.admin.loadAccounts();
+  }
+  $('admin-refresh').addEventListener('click', refresh);
+  $('admin-accounts-next').addEventListener('click', () => {
+    const admin = ctx.admin;
+    if (admin?.view.allowed && admin.view.accountsStatus !== 'loading' && admin.view.accounts?.nextCursor) void admin.loadAccounts(admin.view.accounts.nextCursor);
+  });
   function show(): void {
     if (!ctx.admin?.view.allowed) return;
-    ctx.router.show(ADMIN_DEF.id); render(); void ctx.admin.refresh();
+    ctx.router.show(ADMIN_DEF.id); render(); refresh();
   }
   render();
   return { el, def: ADMIN_DEF, render, show };

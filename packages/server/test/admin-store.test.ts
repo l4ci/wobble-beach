@@ -31,3 +31,8 @@ it('224 memory storage separates docs, tombstones and archives and excludes dele
  expect((await store.admin.stats(NOW)).devices).toEqual({guests:4,new7Days:1,new30Days:2});
  expect((await store.admin.stats(NOW)).storage).toMatchObject({documents:1,tombstones:1,accountDocuments:0,accountDocumentBytes:0});
 });
+
+import { verifyAdminAccounts } from './admin-accounts-contract';
+it('995 memory pages known and unknown timestamps consistently without reserved accounts', async () => {
+  await verifyAdminAccounts(memoryAuthStore());
+});
