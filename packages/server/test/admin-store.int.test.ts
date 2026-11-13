@@ -64,9 +64,9 @@ import { parseAdminAccountCursor } from '../src/admin-accounts';
 it('995 postgres pages known and unknown timestamps consistently and skips deletion fences', async () => {
   const auth = pgAuthStore(pool);
   const { rows, first } = await verifyAdminAccounts(auth);
-  await pool.query('DELETE FROM accounts WHERE id=$1', [rows[49].accountId]);
+  await pool.query('DELETE FROM accounts WHERE id=$1', [rows[49]!.accountId]);
   expect((await auth.accountsPage(parseAdminAccountCursor(first.nextCursor!))).accounts).toEqual(rows.slice(50, 100));
-  await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])', [rows[0].accountId]);
+  await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])', [rows[0]!.accountId]);
   const page = await auth.accountsPage(null);
-  expect(page.accounts.map(a => a.accountId)).not.toContain(rows[0].accountId);
+  expect(page.accounts.map(a => a.accountId)).not.toContain(rows[0]!.accountId);
 });
