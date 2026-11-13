@@ -36,6 +36,7 @@ export function buildVisits(h: Handles): void {
   const tracker = origin === null ? null : createVisitTracker(browserDeps(`${origin}${ROUTES.visit.path}`));
   tracker?.start();
   h.visits = {
+    registered: () => { tracker?.event('registered'); },
     matchStart: mode => { if (!S.replayPlayer) tracker?.event('match-start', visitMode(mode)); },
     matchEnd: mode => { if (!S.replayPlayer) tracker?.event('match-end', visitMode(mode)); },
   };

@@ -36,10 +36,13 @@ export function parseKnown(q: unknown): AccountSaveKnown | null {
 
 /** The signed-in session: `GET /account` and `POST /account/confirm`. `email` is absent for accounts without one. */
 export interface SessionReply { accountId: string; isAdmin: boolean; email?: unknown; csrfToken: string;
+  /** True only on the sign-in reply that first activates the account; false on later sign-ins and retries, absent on session reads. */
+  firstActivation?: boolean;
   /** ISO time of this account's previous visit; absent until a second visit began. Only the account itself gets it. */
   previousVisit?: string }
 export const isSessionReply = (v: unknown): v is SessionReply =>
   obj(v) && typeof v.accountId === 'string' && v.accountId !== '' && typeof v.isAdmin === 'boolean' && typeof v.csrfToken === 'string' && v.csrfToken !== ''
+  && (v.firstActivation === undefined || typeof v.firstActivation === 'boolean')
   && (v.previousVisit === undefined || (typeof v.previousVisit === 'string' && !Number.isNaN(Date.parse(v.previousVisit))));
 /** How often a signed-in, visible page tells the server it is still in use (`POST /account/heartbeat`). The server writes at most once per this time. */
 export const HEARTBEAT_INTERVAL_MS = 5 * 60_000;

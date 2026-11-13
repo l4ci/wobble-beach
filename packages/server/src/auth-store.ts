@@ -6,6 +6,8 @@ import { AccountSaveError } from './account-save-store';
 import { CloudUnavailableError } from './store';
 import type { MemoryDeletionAuth } from './deletion-store';
 export interface Account { accountId:string; isAdmin:boolean; email:string }
+/** Only the redemption that changes an inactive account to active reports true. */
+export interface AccountSignIn extends Account { firstActivation:boolean }
 export interface LoginGrant { hash:string; email:string; accountId:string|null; expiresAt:number; authEpoch?:number; requestHash:string;
  /** Keyed hash of the 6-digit code that completes this grant; absent on a grant that only has a link. */
  codeHash?:string }
@@ -33,7 +35,7 @@ export interface AuthStore {
  memoryDeletion?:MemoryDeletionAuth;
  issue(grant:LoginGrant,now:number):Promise<void>;
  accountByEmail(email:string):Promise<Account|null>;
- redeem(hash:string,session:SessionInput,replacedHash?:string):Promise<Account|null>;
+ redeem(hash:string,session:SessionInput,replacedHash?:string):Promise<AccountSignIn|null>;
  /** Counts one guess against the login request bound to this browser, atomically, and returns what is needed to check it. */
  attemptCode(requestHash:string,now:number,maxAttempts:number):Promise<CodeAttempt>;
  /** A live grant exists for this token hash, whatever browser it is bound to; tells a wrong browser from an expired link. */
@@ -112,15 +114,16 @@ export function memoryAuthStore():AuthStore {
     const a=accountOf(r.accountId);if(!a)return null;
     // The first session stays: two retries in flight must not invalidate each other's cookie. It is also the anchor, so a logout ends retries.
     if(replaced)sessions.delete(replaced);
-    sessions.set(s.hash,{accountId:a.accountId,csrfHash:s.csrfHash,idleAt:at+s.idleMs,absoluteAt:at+s.absoluteMs});return {...a};
+    sessions.set(s.hash,{accountId:a.accountId,csrfHash:s.csrfHash,idleAt:at+s.idleMs,absoluteAt:at+s.absoluteMs});return {...a,firstActivation:false};
    }
    if(grant.requestHash!==s.requestHash)return null;
    const a=accounts.get(grant.email);if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();
    grants.delete(hash);if(!a||a.accountId!==grant.accountId||grant.authEpoch!==(epochs.get(grant.accountId)??0))return null;
-   if(!activated.has(a.accountId))createdAt.set(a.accountId,at);activated.add(a.accountId);
+   const firstActivation=!activated.has(a.accountId);
+   if(firstActivation)createdAt.set(a.accountId,at);activated.add(a.accountId);
    if(replaced)sessions.delete(replaced);
    sessions.set(s.hash,{accountId:a.accountId,csrfHash:s.csrfHash,idleAt:at+s.idleMs,absoluteAt:at+s.absoluteMs});
-   if(s.retryMs)redeemed.set(hash,{requestHash:s.requestHash,accountId:a.accountId,sessionHash:s.hash,until:at+s.retryMs});return {...a};
+   if(s.retryMs)redeemed.set(hash,{requestHash:s.requestHash,accountId:a.accountId,sessionHash:s.hash,until:at+s.retryMs});return {...a,firstActivation};
   },
   async session(hash,now,idleMs,clock,refreshIdle=true){
    now=clock?.()??now;cleanup(now);const s=sessions.get(hash);if(!s)return null;if(fenced.has(s.accountId))throw new CloudUnavailableError();

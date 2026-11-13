@@ -17,6 +17,7 @@ export function buildAccount(h: Handles): void {
   h.identity = createIdentity({
     ...http, token: h.accountLinks.login, deletionToken: h.accountLinks.deletion,
     cloud: accountCloud,
+    onRegistered: () => h.visits.registered(),
   });
   // Reihenfolge: erst die Ansichten, dann die Reaktionen auf einen echten Identitätswechsel (Replays, dann Cloud).
   bindIdentityConsumers(h.identity, {

@@ -3,16 +3,18 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ROUTES, isCloudPath, routePath, type SyncDoc } from '@wobble/shared';
+import { ROUTES, isCloudPath, routePath, type SyncDoc, type VisitMessage } from '@wobble/shared';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { createAccountService } from '../../../src/app/account-service';
 import { createAdminService } from '../../../src/app/admin-service';
+import { createVisitTracker } from '../../../src/app/visit-tracker';
 import { createTokenSource, fetchTransport } from '../../../src/app/cloud-transport';
 import { fetchIceServers } from '../../../src/app/ice-config';
 import { ReplayCloud } from '../../../src/app/replay-cloud';
 import { buildApp, type AppDeps } from '../src/app';
 import { loadAuthPolicy } from '../src/auth-config';
 import { initializeDeletionJournal } from '../src/deletion-journal';
+import { memoryVisitStore } from '../src/visit-store';
 
 type Backend = { store: NonNullable<AppDeps['store']>; authStore: NonNullable<AppDeps['auth']>['store'] };
 
@@ -43,10 +45,11 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
   async function accountServer() {
     const dir = await mkdtemp(join(tmpdir(), 'wobble-roundtrip-')); dirs.push(dir);
     const journalPath = join(dir, 'journal'); await initializeDeletionJournal(journalPath);
-    const links: string[] = [], { store, authStore } = await backend();
+    const links: string[] = [], codes: string[] = [], visits = memoryVisitStore(), { store, authStore } = await backend();
     const policy = loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '50', AUTH_REQUESTS_PER_IP: '100', AUTH_CONFIRM_PER_IP: '100', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' });
     const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('base64url'), deletion: { journalPath },
-      auth: { store: authStore, policy, now: Date.now, mailer: { async sendLogin(_email, link) { links.push(decodeURIComponent(link.split('=')[1]!.split('&')[0]!)); } } } });
+      visits: { store: visits },
+      auth: { store: authStore, policy, now: Date.now, mailer: { async sendLogin(_email, link, _purpose, code) { links.push(decodeURIComponent(link.split('=')[1]!.split('&')[0]!)); if (code) codes.push(code); } } } });
     apps.push(app);
     const f = via(app);
     const account = (extra: Partial<Parameters<typeof createAccountService>[0]> = {}) => createAccountService({ origin: '', fetch: f, deviceToken: () => 'device-secret', changed() {}, ...extra });
@@ -57,7 +60,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       await service.confirm();
       return service;
     }
-    return { app, f, store, authStore, links, account, signIn };
+    return { app, f, store, authStore, links, codes, visits, account, signIn };
   }
   const kv = () => { const m = new Map<string, string>(); return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => { m.set(k, v); }, remove: (k: string) => { m.delete(k); } }; };
 
@@ -88,6 +91,38 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
   });
 
   describe('client reply guards against the real app', () => {
+    it.each(['link', 'code'] as const)('records exactly one anonymous registration from the first %s sign-in', async method => {
+      const s = await accountServer(), sent: Promise<unknown>[] = [], messages: VisitMessage[] = [], anonymous = via(s.app);
+      let tick!: () => void;
+      const tracker = createVisitTracker({
+        send: msg => { messages.push(msg); const request = anonymous('/visit', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msg) }); sent.push(request); return request; },
+        beacon() {}, visibility: { hidden: () => false, onChange() {} }, onPageHide() {},
+        schedule: fn => { tick = fn; return () => {}; },
+        referrer: () => '', path: () => '/', host: () => 'wobble-beach.gg', newId: () => '11111111-1111-4111-8111-111111111111',
+      });
+      const service = s.account({ onRegistered: () => tracker.event('registered') });
+      const signIn = async () => {
+        await service.requestLink('player@example.com');
+        if (method === 'link') { service.receiveToken(s.links.at(-1)!); await service.confirm(); }
+        else await service.submitCode(s.codes.at(-1)!);
+      };
+      const registrations = () => messages.flatMap(m => m.events ?? []).filter(e => e.kind === 'registered').length;
+      tracker.start(); await signIn(); tick();
+      const first = registrations();
+      await service.confirm(); await service.refresh(); tick();
+      await service.logout(); await signIn(); tick();
+      if (process.env.REGISTRATION_METRICS) console.info(`registration ${method}: first=${first}, later=${registrations() - first}`);
+      await Promise.all(sent); await s.app.close(); apps.splice(apps.indexOf(s.app), 1);
+      expect(first).toBe(1); expect(registrations() - first).toBe(0);
+      const raw = s.visits.dump();
+      expect(raw.events).toEqual([{ visitId: '11111111-1111-4111-8111-111111111111', seq: 1, at: expect.any(Number), kind: 'registered', mode: null }]);
+      expect(raw.visits).toEqual([{ id: '11111111-1111-4111-8111-111111111111', startedAt: expect.any(Number), lastSeenAt: expect.any(Number), referrerHost: null, landingPath: '/' }]);
+      expect(JSON.stringify(raw)).not.toContain('player@example.com');
+      expect(JSON.stringify(raw)).not.toContain(service.view.session!.accountId);
+      const at = raw.events[0]!.at, day = new Date(at).toISOString().slice(0, 10);
+      await s.visits.rollUp(at + 2 * 86_400_000);
+      expect(await s.visits.daily(day, day)).toContainEqual({ day, metric: 'registrations', key: '', value: 1 });
+    });
     it('account service: login, confirm, session, delete-link and logout', async () => {
       const s = await accountServer();
       const service = s.account();

@@ -232,11 +232,11 @@ describe('sign-in code next to the link',()=>{
   it('signs in with the correct code and gives the same result as the link',async()=>{
     const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'10'});await f.request();const viaCode=await f.submitCode(f.mails[0]!.code);
     expect(viaCode.statusCode).toBe(200);const body=viaCode.json<{accountId:string;isAdmin:boolean;email:string;csrfToken:string}>();
-    expect(body).toMatchObject({isAdmin:false,email:'player@example.com'});expect(Object.keys(body).sort()).toEqual(['accountId','csrfToken','email','isAdmin']);
+    expect(body).toMatchObject({isAdmin:false,email:'player@example.com',firstActivation:true});expect(Object.keys(body).sort()).toEqual(['accountId','csrfToken','email','firstActivation','isAdmin']);
     const cookies=[viaCode.headers['set-cookie']].flat().map(String);expect(cookies[0]).toMatch(/^wobble_session=[^;]+; Path=\/api; HttpOnly; Secure; SameSite=Strict/);expect(cookies[1]).toMatch(/^__Secure-wobble_login=;.*Max-Age=0/);
-    const me=await f.app.inject({url:'/account',headers:{cookie:cookies[0]!.split(';')[0]}});expect(me.statusCode).toBe(200);expect(me.json().accountId).toBe(body.accountId);expect(me.json().csrfToken).toBe(body.csrfToken);
+    const me=await f.app.inject({url:'/account',headers:{cookie:cookies[0]!.split(';')[0]}});expect(me.statusCode).toBe(200);expect(me.json().accountId).toBe(body.accountId);expect(me.json().csrfToken).toBe(body.csrfToken);expect(me.json()).not.toHaveProperty('firstActivation');
     await f.request();const viaLink=await f.confirm();expect(viaLink.statusCode).toBe(200);expect(viaLink.json().accountId).toBe(body.accountId);
-    expect(Object.keys(viaLink.json()).sort()).toEqual(Object.keys(body).sort());await f.app.close();
+    expect(Object.keys(viaLink.json()).sort()).toEqual(Object.keys(body).sort());expect(viaLink.json().firstActivation).toBe(false);await f.app.close();
   });
   it('keeps leading zeros',async()=>{
     const f=await fixture({},()=>'000042');await f.request();expect(f.mails[0]!.code).toBe('000042');
