@@ -200,7 +200,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   function variantBarHtml(tile: Tile, variants: Swatch[]): string {
     return variants.map(w => {
       const { bg, edge } = dotColors(tile, w);
-      return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="background:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}${w.owned ? '' : `, ${w.level !== undefined ? t('screens.inv.levelLocked', { n: w.level }) : t('screens.common.gold', { n: w.price })}`}"></button>` +
+      return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="--inv-swatch:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}${w.owned ? '' : `, ${w.level !== undefined ? t('screens.inv.levelLocked', { n: w.level }) : t('screens.common.gold', { n: w.price })}`}"></button>` +
         (w.owned ? '' : `<small aria-hidden="true">🔒 ${w.level !== undefined ? t('screens.inv.levelLocked', { n: w.level }) : w.price}</small>`) + `</span>`;
     }).join('');
   }

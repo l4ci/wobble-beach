@@ -64,8 +64,9 @@
   .inv-color{display:block;box-sizing:border-box;width:64px;height:64px;border-radius:50%;border:3px solid var(--ink)}
   .inv-lock{font-size:.75rem;font-weight:700;color:#6b7390}
   .inv-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-  /* Separate 44px cells keep 20px swatches; clip overrides the inline background shorthand. */
-  .inv-sw{position:relative;flex:none;box-sizing:border-box;width:44px;height:44px;padding:12px;background-clip:content-box!important;border-radius:50%;border:0;cursor:pointer}
+  /* Keep the whole rectangular target clickable; only the painted swatch is round. */
+  .inv-sw{position:relative;flex:none;box-sizing:border-box;width:44px;height:44px;padding:12px;background:transparent;border-radius:0;border:0;cursor:pointer}
+  .inv-sw::before{content:"";position:absolute;inset:0;box-sizing:border-box;padding:inherit;background:var(--inv-swatch);background-clip:content-box;border-radius:50%;pointer-events:none}
   .inv-sw::after{content:"";position:absolute;inset:12px;border:2px solid;border-color:inherit;border-radius:50%;pointer-events:none}
   .inv-sw.dim{opacity:.35}
   /* Variant bar (#671): tiles show only hint dots; the chosen part's colours sit in a fixed bar above the gold row. */
@@ -87,7 +88,8 @@
   #m-inventory > .shopgold::before{content:"";width:28px;height:28px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23ffc83d' stroke='%23143f85' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23d9a400' stroke-width='2.5'/%3E%3Cpath d='M9 8a10 10 0 0 1 9-3' stroke='%23fff3b0' stroke-width='2.5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center/contain no-repeat}
   .inv-vbar .vsw{flex:none;display:flex;flex-direction:column;align-items:center}
   .inv-vbar .vsw small{font-size:.625rem;font-weight:700;color:#6b7390;margin-top:-6px}
-  .inv-vbar .inv-sw:focus-visible{outline:3px solid var(--ink);outline-offset:-4px}
+  .inv-vbar .inv-sw:focus-visible{outline:none}
+  .inv-vbar .inv-sw:focus-visible::before{outline:3px solid var(--ink);outline-offset:-4px}
   .inv-sw.on::after{box-shadow:0 0 0 3px var(--sun)}
   /* Colour category (#565): compact swatch grid, name and price only in the caption row. */
   .inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,44px);justify-content:space-between;gap:4px;align-content:start}

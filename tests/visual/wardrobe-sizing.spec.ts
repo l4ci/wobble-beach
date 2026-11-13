@@ -5,6 +5,38 @@ import { PRESETS } from './presets';
 // A real touch context covers the 44px target requirement, including tablet portrait.
 test.use({ hasTouch: true });
 
+test('wardrobe variant targets activate across their whole box at six viewports @desktop @mobile', async ({ page }) => {
+  await page.addInitScript(preset => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  }, PRESETS.playerInventory);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366], [1280, 800], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/dist/index.html');
+    await page.click('#m-inv1');
+    await page.click('[data-cat="head-top"]');
+    await page.click('.inv-main[data-part="cap"]');
+    for (const [horizontal, vertical] of [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]]) {
+      const target = page.locator('#inv-vbar .inv-sw:not(.on):not(.dim)').first();
+      const id = await target.getAttribute('data-id');
+      await target.scrollIntoViewIfNeeded();
+      const point = await target.evaluate((el, [horizontal, vertical]) => {
+        const r = el.getBoundingClientRect();
+        const x = 1 + (r.width - 2) * horizontal, y = 1 + (r.height - 2) * vertical;
+        return { x, y, width: r.width, height: r.height,
+          hit: document.elementFromPoint(r.x + x, r.y + y)?.closest('.inv-sw')?.getAttribute('data-id') ?? null };
+      }, [horizontal, vertical]);
+      expect(point.width).toBeGreaterThanOrEqual(44);
+      expect(point.height).toBeGreaterThanOrEqual(44);
+      expect(point.hit, `${width}x${height} target ${id} at ${horizontal},${vertical}`).toBe(id);
+      await target.tap({ position: { x: point.x, y: point.y } });
+      await expect(page.locator(`#inv-vbar .inv-sw[data-id="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
+      await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts))
+        .toContain(id);
+    }
+  }
+});
+
 test('wardrobe sizing follows free area, preserves phone sizes and touch targets @desktop', async ({ page }, info) => {
   await page.addInitScript(preset => {
     for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);

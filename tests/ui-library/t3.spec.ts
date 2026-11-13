@@ -271,6 +271,21 @@ test('news: overlay shows the entry, the oldest post has no older step and the l
 });
 
 for (const viewport of ['390x844', '768x1024', '1280x800']) {
+  test(`wardrobe variant target corners activate at ${viewport}`, async ({ page }) => {
+    const frame = await openCase(page, 'wardrobe-variant-bar', `&viewport=${viewport}&verify=off`);
+    await frame.locator('[data-cat="head-top"]').click();
+    await frame.locator('.inv-main[data-part="cap"]').click();
+    const target = frame.locator('#inv-vbar .inv-sw:not(.on):not(.dim)').first();
+    const id = await target.getAttribute('data-id');
+    const hit = await target.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint(r.x + 1, r.y + 1)?.closest('.inv-sw')?.getAttribute('data-id') ?? null;
+    });
+    expect(hit).toBe(id);
+    await target.click({ position: { x: 1, y: 1 } });
+    await expect(page.locator('#events')).toContainText('profile.equip');
+  });
+
   test(`wardrobe sizing: item and Colour grids at ${viewport}`, async ({ page }) => {
     for (const id of ['wardrobe-owned', 'wardrobe-colors']) {
       const frame = await openCase(page, id, `&viewport=${viewport}&verify=off`);
