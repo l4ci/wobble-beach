@@ -102,7 +102,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
   healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version });
-  iceRoutes(app, deps.turn ?? { urls: [], secret: '' }, deps.signal?.now ?? Date.now);
+  iceRoutes(app);
   app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,
     // A separate global budget bounds log volume without retaining IP/device keys or looking up credentials.
@@ -125,7 +125,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
-  const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe);
+  const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe, deps.turn);
   replaysRoutes(app, deps, deviceOf, limits);
   previewRoutes(app, rooms, limits);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now));

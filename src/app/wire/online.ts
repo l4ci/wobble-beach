@@ -1,4 +1,3 @@
-import { fetchIceServers } from '../ice-config';
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { saveFile } from '../download';
 import { inviteToken, recordLinkJoin, secret } from '../profile-service';
@@ -44,8 +43,8 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
   return createOnlineService({
     profileChannel: debug.profileChannel,
     app,
-    iceServers: debug.stunOnlyIce
-      ? ICE_SERVERS : () => fetchIceServers({ fetch: (...args) => globalThis.fetch(...args), origin: '/api' }, ICE_SERVERS),
+    iceServers: ICE_SERVERS,
+    allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasons, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
     signalUrl: debug.signalUrl || signalUrlFor(location),
     build: debug.build, replay: deps.replay,

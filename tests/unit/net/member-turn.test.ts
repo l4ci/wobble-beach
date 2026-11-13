@@ -1,0 +1,152 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { connectPeer, type ConnectOptions } from '../../../src/net/webrtc';
+import { formatConnectIceSummary, isConnectFailureReport } from '../../../packages/shared/src/protocol/connect-failure';
+import { parseServerMsg } from '../../../packages/shared/src/protocol/signal';
+import { FakePeerConnection, fakeSignaling, type FakeSignaling } from './fake-webrtc';
+
+const base = [{ urls: 'stun:example.test' }];
+const ice = (seconds: number) => [{ urls: 'turn:localhost:20101', username: `${Math.floor(Date.now() / 1000) + seconds}:id`, credential: 'secret' }];
+const reply = (sig: FakeSignaling, servers?: ReturnType<typeof ice>) => sig.emit({ t: 'turn', ice: servers, request: sig.sent.filter(m => m.t === 'turn').at(-1)?.request });
+const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); FakePeerConnection.all = []; vi.stubGlobal('RTCPeerConnection', FakePeerConnection); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+function start(extra: Partial<ConnectOptions> = {}) {
+  const sig = fakeSignaling();
+  const result = connectPeer({ role: 'guest', code: 'ABCD', signaling: sig, iceServers: base, timeoutMs: 15000, keepSignaling: true, ...extra }).catch(e => e);
+  return { sig, result };
+}
+describe('TURN from live membership', () => {
+  it.each(['host', 'guest', 'quick'] as const)('%s installs pairing credentials before constructing RTC', async role => {
+    const { sig } = start({ role, quick: { build: 'b', pairedTimeoutMs: 15000, onSeat() {} } });
+    const turn = ice(3600);
+    if (role === 'host') sig.emit({ t: 'peer-joined', ice: turn });
+    else sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', ice: turn });
+    await flush();
+    expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: [...base, ...turn] });
+  });
+  it('validates credentials and their bounds in server messages', () => {
+    for (const t of ['joined', 'peer-joined', 'turn']) {
+      const msg = { t, code: 'ABCD', role: 'guest', ice: ice(3600) };
+      expect(parseServerMsg(JSON.stringify(msg))).toEqual(msg);
+      expect(parseServerMsg(JSON.stringify({ ...msg, ice: [{ urls: 'turn:localhost' }] }))).toBeNull();
+      expect(parseServerMsg(JSON.stringify({ ...msg, ice: Array(9).fill(ice(3600)[0]) }))).toBeNull();
+    }
+  });
+  it('refreshes a live seat below ten minutes and buffers ready/ICE while waiting', async () => {
+    const turn = { ice: ice(599) };
+    const { sig } = start({ role: 'host', rejoin: { reuse: true }, turn });
+    expect(sig.sent).toEqual([{ t: 'turn', turnUser: turn.ice[0].username, request: expect.any(Number) }]);
+    sig.emit({ t: 'signal', data: { kind: 'ready', listener: 9 } });
+    sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'buffered' } } });
+    expect(FakePeerConnection.all).toHaveLength(0);
+    const fresh = ice(3600);
+    reply(sig, fresh);
+    await flush();
+    expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: [...base, ...fresh] });
+    sig.emit({ t: 'signal', data: { kind: 'answer', sdp: 'answer' } }); await flush();
+    expect(FakePeerConnection.all[0]?.added).toEqual([{ candidate: 'buffered' }]);
+    expect(turn.ice).toEqual(fresh);
+  });
+  it('reuses a cached credential at ten minutes without waiting', () => {
+    const turn = { ice: ice(600) };
+    const { sig } = start({ rejoin: { reuse: true }, turn });
+    expect(sig.sent[0]).toMatchObject({ t: 'signal', data: { kind: 'ready' } });
+    expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: [...base, ...turn.ice] });
+  });
+  it('times out refresh at two seconds on STUN and ignores the late reply', async () => {
+    const turn = { ice: ice(1) };
+    const { sig } = start({ rejoin: { reuse: true }, turn });
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(FakePeerConnection.all).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: base });
+    reply(sig, ice(3600));
+    expect(FakePeerConnection.all).toHaveLength(1);
+    expect(turn.ice).toBeUndefined();
+  });
+  it('keeps the attempt deadline and ignores cancelled refreshes', async () => {
+    let current = true;
+    const turn = { ice: ice(1) }, old = turn.ice;
+    const { sig, result } = start({ timeoutMs: 1000, rejoin: { reuse: true }, turn, isCurrent: () => current });
+    current = false;
+    reply(sig, ice(3600));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await result).reason).toBeDefined();
+    expect(FakePeerConnection.all).toHaveLength(0);
+    expect(turn.ice).toBe(old);
+  });
+  it('sends a reuse hint on new sockets and quick retries, but waits for pairing authority', () => {
+    const turn = { ice: ice(3600) };
+    const { sig } = start({ rejoin: { reuse: false, seat: 'seat' }, turn });
+    expect(sig.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'seat', turnUser: turn.ice[0].username }]);
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: base });
+    const quick = start({ role: 'quick', turn: { ice: ice(3600) }, quick: { build: 'b', pairedTimeoutMs: 15000, onSeat() {} } });
+    expect(quick.sig.sent[0]).toMatchObject({ t: 'quick', turnUser: ice(3600)[0].username });
+  });
+});
+
+describe('TURN fallback and late work', () => {
+  it('does not use signaling TURN in the explicit STUN-only debug mode', async () => {
+    const turn = { ice: ice(3600) };
+    const { sig } = start({ turn, allowTurn: false });
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', ice: ice(3600) });
+    expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: base });
+    await flush();
+  });
+  it('records signal as the credential source without usernames or passwords', async () => {
+    const { sig, result } = start({ timeoutMs: 5 });
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', ice: ice(3600) });
+    await vi.advanceTimersByTimeAsync(5);
+    const failure = await result;
+    expect(failure.diagnostics.servers).toEqual({ stun: 1, turn: 1, source: 'signal' });
+    expect(JSON.stringify(failure.diagnostics)).not.toContain('secret');
+  });
+  it('accepts an explicit no-credential refresh and continues STUN-only immediately', () => {
+    const turn = { ice: ice(1) };
+    const { sig } = start({ turn, rejoin: { reuse: true } });
+    reply(sig);
+    expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: base });
+    expect(turn.ice).toBeUndefined();
+  });
+  it('stale pairing cannot update shared credentials or create a peer', () => {
+    let current = true;
+    const turn = { ice: ice(3600) }, old = turn.ice;
+    const { sig } = start({ turn, isCurrent: () => current });
+    current = false;
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', ice: ice(3600) });
+    expect(FakePeerConnection.all).toHaveLength(0);
+    expect(turn.ice).toBe(old);
+  });
+});
+
+
+it('ignores an expired refresh reply during a later wait on the same socket', async () => {
+  const sig = fakeSignaling(), turn = { ice: ice(1) };
+  const opts = { role: 'guest' as const, code: 'ABCD', signaling: sig, iceServers: base, timeoutMs: 100, keepSignaling: true, turn, rejoin: { reuse: true } };
+  const first = connectPeer(opts).catch(e => e);
+  const oldRequest = sig.sent.find(m => m.t === 'turn');
+  await vi.advanceTimersByTimeAsync(100);
+  await first;
+  void connectPeer({ ...opts, timeoutMs: 5000 }).catch(() => {});
+  const currentRequest = sig.sent.filter(m => m.t === 'turn').at(-1);
+  expect(currentRequest?.request).not.toBe(oldRequest?.request);
+  sig.emit({ t: 'turn', request: oldRequest?.request, ice: ice(3600) });
+  expect(FakePeerConnection.all).toHaveLength(0);
+  reply(sig, ice(3600));
+  expect(FakePeerConnection.all).toHaveLength(1);
+});
+
+
+it('accepts the bounded signal source in anonymous failure reports', () => {
+  const iceServers = formatConnectIceSummary({ stun: 1, turn: 1, source: 'signal', localRelays: 0, remoteRelays: 1 });
+  expect(iceServers).toContain('(signal)');
+  expect(isConnectFailureReport({ reason: 'timeout', role: 'guest', elapsedMs: 15000, ice: [], gathering: [], local: [], remote: [], build: 'unknown', browser: 'chromium', iceServers })).toBe(true);
+});
+
+it('does not open RTC after the quick pairing callback cancels the attempt', () => {
+  let current = true;
+  const { sig } = start({ role: 'quick', isCurrent: () => current, quick: { build: 'b', pairedTimeoutMs: 15000, onSeat() { current = false; } } });
+  sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', ice: ice(3600) });
+  expect(FakePeerConnection.all).toHaveLength(0);
+});

@@ -33,7 +33,7 @@ export const isConnectReportBuild = (value: unknown): value is string =>
 export interface ConnectIceSummary {
   stun: number;
   turn: number;
-  source: 'api' | 'fallback';
+  source: 'api' | 'signal' | 'fallback';
   localRelays: number;
   remoteRelays: number;
 }
@@ -41,13 +41,13 @@ export interface ConnectIceSummary {
 /** Sanitize even runtime-cast diagnostics: interpolation must never copy peer strings. */
 export function formatConnectIceSummary(i: ConnectIceSummary): string {
   const count = (n: number) => typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(99, Math.floor(n))) : 0;
-  const turn = count(i.turn), source = i.source === 'api' ? 'api' : 'fallback';
+  const turn = count(i.turn), source = i.source === 'api' || i.source === 'signal' ? i.source : 'fallback';
   return `stun x${count(i.stun)}, ${turn ? `turn x${turn}` : 'turn unavailable'} (${source}); relay local ${count(i.localRelays)}, remote ${count(i.remoteRelays)}`;
 }
 
 const isConnectIceSummary = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= 64
-  && /^stun x[0-9]{1,2}, (?:turn x[0-9]{1,2}|turn unavailable) \((?:api|fallback)\); relay local [0-9]{1,2}, remote [0-9]{1,2}$/.test(value);
+  && /^stun x[0-9]{1,2}, (?:turn x[0-9]{1,2}|turn unavailable) \((?:api|signal|fallback)\); relay local [0-9]{1,2}, remote [0-9]{1,2}$/.test(value);
 
 export function isConnectFailureReport(value: unknown): value is ConnectFailureReport {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;

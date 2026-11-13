@@ -36,3 +36,12 @@ describe('parseClientMsg match', () => {
     expect(parseClientMsg('{"t":"match"}')).toBeNull();
   });
 });
+
+describe('member TURN signaling', () => {
+  it('accepts bounded reuse hints and refresh requests', () => {
+    for (const msg of [{ t: 'turn' }, { t: 'turn', turnUser: '3600:id', request: 5 }, { t: 'join', code: 'ABCD', turnUser: '3600:id' }, { t: 'quick', build: 'b', turnUser: '3600:id' }]) {
+      expect(parseClientMsg(JSON.stringify(msg))).toEqual(msg);
+    }
+    expect(parseClientMsg(JSON.stringify({ t: 'turn', turnUser: 'x'.repeat(129) }))).toEqual({ t: 'turn' });
+  });
+});

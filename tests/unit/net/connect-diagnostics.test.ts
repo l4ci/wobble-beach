@@ -41,7 +41,7 @@ it('summarizeConnectSuccess is one short line', () => {
   expect(summarizeConnectSuccess('guest', 'srflx')).toBe('[net] connected (guest), candidate pair: srflx');
 });
 
-it.each(['api', 'fallback'] as const)('reports offered servers and gathered relays separately (%s), without identifiers', source => {
+it.each(['api', 'signal', 'fallback'] as const)('reports offered servers and gathered relays separately (%s), without identifiers', source => {
   const d = newDiagnostics([{ urls: 'stun:example.test' }, { urls: ['turn:relay.example:3478?transport=udp', 'turn:relay.example:3478?transport=tcp'], username: 'ephemeral-user', credential: 'derived-password' }], source);
   const before = summarizeConnectFailure({ ...d, reason: 'timeout', role: 'quick', elapsedMs: 15000 });
   expect(before.lines).toHaveLength(5);

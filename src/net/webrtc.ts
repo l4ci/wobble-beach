@@ -2,7 +2,7 @@ import type { IceServer } from '../config/net';
 import type { Channel } from './channel';
 import { parseNetMsg, type NetMsg } from './protocol';
 import type { Signaling } from './signaling';
-import type { SignalLang, SignalPayload } from '@wobble/shared/protocol';
+import type { ServerMsg, SignalLang, SignalPayload } from '@wobble/shared/protocol';
 import { candidateTypeOf, logConnectFailure, newDiagnostics, type ConnectDiagnostics } from './connect-diagnostics';
 
 export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full' | 'room-expired';
@@ -49,7 +49,13 @@ export interface ConnectOptions {
   onRoom?: (code: string) => void;
   signaling: Signaling;
   iceServers: readonly IceServer[];
-  iceServerSource?: 'api' | 'fallback';
+  iceServerSource?: 'api' | 'signal' | 'fallback';
+  /** Page-session cache: survives retries and new sockets; the server still authorizes every new seat. */
+  turn?: { ice?: readonly IceServer[] };
+  /** Stale callbacks must not change the shared cache or open a replacement connection. */
+  isCurrent?: () => boolean;
+  /** Explicit STUN-only diagnostic mode. */
+  allowTurn?: boolean;
   /** From the call, not from the first message. */
   timeoutMs: number;
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */
@@ -67,12 +73,17 @@ export interface ConnectOptions {
 }
 
 const CHANNEL_LABEL = 'wobble';
+const TURN_REFRESH_BEFORE_MS = 10 * 60_000;
+const TURN_REFRESH_WAIT_MS = 2000;
+const MAX_BUFFERED_SIGNALS = 256;
 
 /** How long a link may sit in ICE `disconnected` before it counts as lost and the reconnect flow starts. */
 export const ICE_DISCONNECTED_GRACE_MS = 4000;
 
 /** Names the listeners of this page: a `ready` of a later attempt never reads as one from an earlier one. */
 let nextListener = 1;
+/** Correlates refreshes even when a timed-out attempt and its successor share a socket. */
+let nextTurnRequest = 1;
 
 let pageCert: Promise<RTCCertificate | null> | null = null;
 /**
@@ -172,7 +183,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * closing the signaling first (it opens its channel before we do) does not count as a failure once both descriptions
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
-export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card, iceServerSource = 'fallback', certificate }: ConnectOptions): Promise<PeerLink> {
+export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true }: ConnectOptions): Promise<PeerLink> {
   return new Promise<PeerLink>((resolve, reject) => {
     /** Settled by the server in a quick match; until then a quick seeker counts as host (nobody offers before `peer-joined`). */
     let role: 'host' | 'guest' = wanted === 'guest' ? 'guest' : 'host';
@@ -184,19 +195,35 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
     let settled = false;
     const offs: Array<() => void> = [];
     const startedAt = Date.now();
-    const diag = newDiagnostics(iceServers, iceServerSource);
+    const base = allowTurn ? iceServers : iceServers.filter(s => !(Array.isArray(s.urls) ? s.urls : [s.urls]).some(u => /^turns?:/i.test(u)));
+    let activeIce = base;
+    const diag = newDiagnostics(base, iceServerSource);
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let refreshing = false;
+    let refreshRequest: number | undefined;
+    const signalBuffer: ServerMsg[] = [];
+    const cached = allowTurn ? turn?.ice : undefined;
+    const turnUser = cached?.find(s => s.username)?.username;
+    const reuseHint = turnUser ? { turnUser } : {};
+    function useIce(ice: readonly IceServer[] | undefined): void {
+      if (!isCurrent() || !allowTurn) return;
+      activeIce = ice ? [...base, ...ice] : base;
+      if (turn) turn.ice = ice;
+      diag.servers = newDiagnostics(activeIce, ice ? 'signal' : iceServerSource).servers;
+    }
 
-    const finish = () => { settled = true; if (timer !== undefined) clearTimeout(timer); for (const off of offs) off(); };
+    const finish = () => { settled = true; if (timer !== undefined) clearTimeout(timer); clearTimeout(refreshTimer); signalBuffer.length = 0; for (const off of offs) off(); };
     const fail = (reason: ConnectErrorReason) => {
       if (settled) return;
       finish();
-      pc?.close();
+      drop();
       if (!keepSignaling) signaling.close();
       logConnectFailure({ ...diag, reason, role: wanted, elapsedMs: Date.now() - startedAt });
       reject(new ConnectError(reason, diag));
     };
     const succeed = (dc: RTCDataChannel) => {
       if (settled) return;
+      if (!isCurrent()) { fail('signaling-closed'); return; }
       finish();
       const link = peerLink(pc!, dc);
       if (!keepSignaling) signaling.close();
@@ -212,16 +239,16 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
     function drop(): void { pc?.close(); pc = null; remoteSet = false; exchanged = false; pending = []; }
     function open(): RTCPeerConnection {
       drop();
-      const next = new RTCPeerConnection({ iceServers: iceServers.map(s => ({ ...s })), ...(certificate ? { certificates: [certificate] } : {}) });
+      const next = new RTCPeerConnection({ iceServers: activeIce.map(s => ({ ...s })), ...(certificate ? { certificates: [certificate] } : {}) });
       pc = next;
       next.addEventListener('icecandidate', e => {
-        if (!e.candidate) return;
+        if (!e.candidate || next !== pc || !isCurrent()) return;
         const json = e.candidate.toJSON();
         diag.local.push(candidateTypeOf(json.candidate));
         send({ kind: 'ice', candidate: json });
       });
       next.addEventListener('iceconnectionstatechange', () => {
-        if (next !== pc) return;
+        if (settled || next !== pc || !isCurrent()) return;
         diag.ice.push({ state: next.iceConnectionState, atMs: Date.now() - startedAt });
         if (next.iceConnectionState === 'failed') fail('ice-failed');
       });
@@ -238,7 +265,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
     async function setRemote(type: 'offer' | 'answer', sdp: string): Promise<void> {
       const next = pc!;
       await next.setRemoteDescription({ type, sdp });
-      if (next !== pc) return;
+      if (settled || next !== pc || !isCurrent()) return;
       remoteSet = true;
       for (const c of pending.splice(0)) await addCandidate(next, c);
     }
@@ -264,30 +291,43 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
       dc.addEventListener('open', () => succeed(dc));
       const desc = await next.createOffer();
       await next.setLocalDescription(desc);
-      if (next !== pc) return;
+      if (settled || next !== pc || !isCurrent()) return;
       send(to === undefined ? { kind: 'offer', sdp: desc.sdp ?? '' } : { kind: 'offer', sdp: desc.sdp ?? '', listener: to });
     }
     async function answer(sdp: string): Promise<void> {
       if (remoteSet) listen();   // the host started over: its earlier offer is dead, and so is what we answered to it
       const next = pc!;
       await setRemote('offer', sdp);
-      if (next !== pc) return;
+      if (settled || next !== pc || !isCurrent()) return;
       const desc = await next.createAnswer();
       await next.setLocalDescription(desc);
-      if (next !== pc) return;
+      if (settled || next !== pc || !isCurrent()) return;
       exchanged = true;
       send({ kind: 'answer', sdp: desc.sdp ?? '' });
     }
 
     offs.push(signaling.onClose(() => { if (!exchanged) fail('signaling-closed'); }));
-    offs.push(signaling.onMessage(msg => {
+    function onMessage(msg: ServerMsg): void {
       if (settled) return;
+      if (!isCurrent()) { fail('signaling-closed'); return; }
+      if (refreshing && (msg.t === 'signal' || msg.t === 'joined' || msg.t === 'peer-joined')) {
+        // The wait is at most two seconds; bound even a misbehaving peer's backlog.
+        if (signalBuffer.length >= MAX_BUFFERED_SIGNALS) { fail('signaling-closed'); return; }
+        signalBuffer.push(msg);
+        return;
+      }
       switch (msg.t) {
         case 'room':
           if (wanted === 'quick') { role = 'host'; quick?.onSeat('host', msg.code); } else onRoom?.(msg.code);
           break;
         case 'joined': {
-          if (wanted === 'quick') { role = 'guest'; quick?.onSeat('guest', msg.code); startClock(); listen(); break; }
+          useIce(msg.ice);
+          if (wanted === 'quick') {
+            role = 'guest'; quick?.onSeat('guest', msg.code);
+            if (!isCurrent()) { fail('signaling-closed'); break; }
+            if (settled) break;
+            startClock(); listen(); break;
+          }
           if (role === 'host') break;   // a rejoining host: the guest says `ready`
           // A rejoin takes whichever seat is free (its old socket may still hold its own): who offers goes by `role`, the server only relays.
           if (rejoin) { sayReady(); break; }
@@ -296,6 +336,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
           break;
         }
         case 'peer-joined':
+          useIce(msg.ice);
           if (!rejoin) { if (role === 'host') { startClock(); guard(offer()); } }
           else if (role === 'guest') sayReady();   // a new socket: whatever the host heard or offered before is gone
           break;
@@ -319,24 +360,53 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
           }
           break;
         }
+        case 'turn':
+          if (refreshing && msg.request === refreshRequest) finishRefresh(msg.ice);
+          break;
         case 'error':
           if (exchanged) break;   // a relay to a peer that already left
           if (rejoin && msg.code === 'bad-request') break;   // a relay met an empty seat: its owner hears `ready` when it is back
           fail(msg.code === 'not-found' || msg.code === 'full' || msg.code === 'queue-full' ? msg.code : msg.code === 'expired' ? 'room-expired' : 'signaling-closed');
           break;
       }
-    }));
+    }
+    offs.push(signaling.onMessage(onMessage));
 
+    function resumeMember(): void {
+      if (role === 'guest') sayReady();
+      else if (rejoin?.peerReady !== undefined) guard(offer(rejoin.peerReady));
+    }
+    function finishRefresh(ice?: readonly IceServer[]): void {
+      if (settled || !refreshing) return;
+      refreshing = false;
+      clearTimeout(refreshTimer);
+      if (!isCurrent()) { fail('signaling-closed'); return; }
+      useIce(ice);
+      resumeMember();
+      for (const msg of signalBuffer.splice(0)) onMessage(msg);
+    }
+
+    if (!isCurrent()) { fail('signaling-closed'); return; }
     if (wanted === 'quick') {
-      if (!quick) fail('not-found'); else signaling.send({ t: 'quick', build: quick.build });
+      if (!quick) fail('not-found'); else signaling.send({ t: 'quick', build: quick.build, ...reuseHint });
     } else if (rejoin) {
       if (code === undefined) fail('not-found');
-      else if (role === 'guest') {
-        if (rejoin.reuse) sayReady(); else signaling.send({ t: 'join', code, seat: rejoin.seat });
-      } else if (!rejoin.reuse) signaling.send({ t: 'join', code, seat: rejoin.seat });
-      else if (rejoin.peerReady !== undefined) guard(offer(rejoin.peerReady));
+      else if (!rejoin.reuse) signaling.send({ t: 'join', code, seat: rejoin.seat, ...reuseHint });
+      else {
+        const expires = Number(turnUser?.split(':')[0]) * 1000;
+        if (cached && (!Number.isFinite(expires) || expires - Date.now() < TURN_REFRESH_BEFORE_MS)) {
+          refreshing = true;
+          refreshRequest = nextTurnRequest++;
+          // The attempt's existing timer remains authoritative, including when less than two seconds remain.
+          refreshTimer = setTimeout(() => finishRefresh(), Math.min(TURN_REFRESH_WAIT_MS, timeoutMs));
+          signaling.send({ t: 'turn', ...reuseHint, request: refreshRequest });
+        } else {
+          if (cached) useIce(cached);
+          resumeMember();
+        }
+      }
     } else if (role === 'host') signaling.send({ t: 'create', ...card });
     else if (code === undefined) fail('not-found');
-    else signaling.send({ t: 'join', code });
+    else signaling.send({ t: 'join', code, ...reuseHint });
   });
 }

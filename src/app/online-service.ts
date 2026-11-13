@@ -2,7 +2,7 @@ import { pickDaytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
-import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, ICE_SERVERS, type IceServer } from '../config/net';
+import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineFailure } from '../config/online-view';
@@ -16,7 +16,7 @@ import { summarizeConnectSuccess } from '../net/connect-diagnostics';
 import { SIGNAL_IDLE_MS } from '@wobble/shared/protocol';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
-import { ConnectError, connectPeer, pageCertificate, type PeerLink } from '../net/webrtc';
+import { ConnectError, connectPeer, pageCertificate, type ConnectOptions, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
 import { sendConnectFailureReport, type ConnectAttempt } from './online/connect-report';
 import { createAttempts, type Attempt } from './online/attempt';
@@ -53,8 +53,10 @@ export function signalUrlFor(loc: Pick<Location, 'protocol' | 'host'>): string {
 export interface OnlineDeps {
   app: AppState;
   signalUrl: string;
-  /** Production fetches credentials per attempt; explicit static lists keep deterministic transport adapters synchronous. */
-  iceServers: readonly IceServer[] | (() => Promise<readonly IceServer[]>);
+  /** Static base list; the transport adds member credentials from signaling. */
+  iceServers: readonly IceServer[];
+  /** False keeps debug fixtures STUN-only even when signaling offers TURN. Default: true. */
+  allowTurn?: boolean;
   /** The build id both sides compare; a function so the debug hook can override it. */
   build(): string;
   /** Monotonic milliseconds (`performance.now`). */
@@ -123,6 +125,9 @@ export interface OnlineService extends OnlineActions {
 /** Wires signaling, WebRTC, handshake and the online mode (`game/online-match.ts`) to the screens' `OnlineActions`. */
 export function createOnlineService(deps: OnlineDeps): OnlineService {
   const source = deps.net ?? { connectSignaling, connectPeer, certificate: pageCertificate };
+  /** Survives retries, replacement sockets and new rooms for this page's online service. */
+  const turn: NonNullable<ConnectOptions['turn']> = {};
+  const allowTurn = deps.allowTurn ?? true;
   const profiles = new WeakMap<PeerLink, ProfiledChannel>();
   const connectProfiled: typeof connectPeer = options => source.connectPeer(options).then(raw => {
     if (!deps.profileChannel) return raw;
@@ -223,16 +228,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     }));
   }
 
-  /** Resolve credentials before opening signaling or starting connectPeer's timer; late responses cannot revive a cancelled attempt. */
-  function withIce(g: OnlineAttempt, start: (servers: readonly IceServer[], source: 'api' | 'fallback', certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
+  /** Prepare the page certificate before opening signaling or starting the transport timer. */
+  function withIce(g: OnlineAttempt, start: (servers: readonly IceServer[], source: 'fallback', certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
+    const go = (certificate?: RTCCertificate): Promise<PeerLink> => g.isCurrent()
+      ? start(d.iceServers, 'fallback', certificate) : Promise.reject(new ConnectError('signaling-closed'));
     const cert = d.net.certificate?.();
-    const go = (servers: readonly IceServer[], source: 'api' | 'fallback'): Promise<PeerLink> => !cert ? start(servers, source, undefined)
-      : cert.then(c => { if (!g.isCurrent()) throw new ConnectError('signaling-closed'); return start(servers, source, c ?? undefined); });
-    if (typeof d.iceServers !== 'function') return go(d.iceServers, 'fallback');
-    return d.iceServers().then(servers => {
-      if (!g.isCurrent()) throw new ConnectError('signaling-closed');
-      return go(servers, servers === ICE_SERVERS ? 'fallback' : 'api');
-    });
+    return cert ? cert.then(c => go(c ?? undefined)) : go();
   }
   /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. Call only while `g` is current. */
   function adopt(g: OnlineAttempt, l: PeerLink): boolean {
@@ -248,6 +249,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const reconnector = createReconnect<OnlineAttemptState>({
     withIce,
     connectPeer: d.net.connectPeer,
+    turn, allowTurn,
     signal: signalLife,
     conn: () => c,
     match,
@@ -285,6 +287,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const signaling = openSignal();
       return d.net.connectPeer({
         role, code, signaling, iceServers, iceServerSource, certificate, timeoutMs, keepSignaling: true,
+        turn, allowTurn, isCurrent: g.isCurrent,
         onRoom: room => g.run(() => { match.conn.roomCode(room); d.changed(); announceMatch(); }),
         card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
       });
@@ -381,6 +384,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const signaling = openSignal();
       return d.net.connectPeer({
         role: 'quick', signaling, iceServers, iceServerSource, certificate, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
+        turn, allowTurn, isCurrent: g.isCurrent,
         quick: {
           build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
           onSeat: (role, code) => g.run(() => {

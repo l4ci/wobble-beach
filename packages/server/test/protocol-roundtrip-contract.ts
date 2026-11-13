@@ -180,14 +180,12 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       const written = await call(ROUTES.accountSavesWrite, { collection: second, revision: selected.revision });
       expect(written.revision).toBe(selected.revision + 1);
     });
-    it('ice servers', async () => {
+    it('anonymous ice discovery remains STUN-only with TURN configured', async () => {
       const app = await buildApp({ store: (await backend()).store, hashSecret: hash, newSecret: () => 'x', turn: { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(40) } });
       apps.push(app);
       const fallback = [{ urls: 'stun:fallback.example:3478' }];
       const servers = await fetchIceServers({ fetch: via(app), origin: '' }, fallback);
-      expect(servers).toHaveLength(2); // the server's list, not the fallback
-      expect(servers[1]).toMatchObject({ urls: ['turn:relay.example:3478?transport=udp'] });
-      expect(servers[1]!.credential).toBeTruthy();
+      expect(servers).toEqual([{ urls: 'stun:stun.l.google.com:19302' }]);
     });
     it('account replays and shares', async () => {
       const s = await accountServer();

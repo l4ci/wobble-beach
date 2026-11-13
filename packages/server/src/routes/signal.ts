@@ -1,6 +1,6 @@
 import { parseClientMsg, SIGNAL_MAX_BYTES, type ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
-import { SIGNAL_MAX_BUFFERED_BYTES, type Limits } from '../config';
+import { SIGNAL_MAX_BUFFERED_BYTES, type Limits, type TurnConfig } from '../config';
 import { clientKey } from '../client-ip';
 import { createRooms, type Member, type Rooms } from '../rooms';
 import { createBudget, sendBounded } from '../signal-budget';
@@ -14,7 +14,7 @@ const CLIENT_BUILD_ID = /^[0-9a-f]{12}$/;
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
  * members. Takes no device token; connections are limited per IP.
  */
-export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[] }, observe: (kind: 'code' | 'quick') => void = () => {}): Rooms {
+export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[] }, observe: (kind: 'code' | 'quick') => void = () => {}, turn?: TurnConfig): Rooms {
   /** `alive`: heard from since the last ping. `lastMessage`: when the client last sent anything. */
   interface Live { socket: { close(code: number, reason: string): void; terminate(): void; ping(): void }; alive: boolean; lastMessage: number }
   const sockets = new Map<Member, Live>();
@@ -22,7 +22,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   const open = new Map<string, number>();
   let openTotal = 0;
   // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
-  const rooms = createRooms({ now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: ms => { for (const m of ms) { m.send({ t: 'error', code: 'expired' }); sockets.get(m)?.socket.close(1000, 'room expired'); } } });
+  const rooms = createRooms({ turn, onTurnRefused: (reason, count) => { console.info(JSON.stringify({ event: 'turn-refused', reason, count })); }, now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: ms => { for (const m of ms) { m.send({ t: 'error', code: 'expired' }); sockets.get(m)?.socket.close(1000, 'room expired'); } } });
   // Budgets for sockets that are already accepted: the connect rate limit below says nothing about what one socket sends.
   const perConnection = createBudget(clock.now, { messages: limits.signalMessagesPerMinute, bytes: limits.signalBytesPerMinute });
   const perIp = createBudget(clock.now, { messages: limits.signalMessagesPerMinutePerIp, bytes: limits.signalBytesPerMinutePerIp });
@@ -60,7 +60,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     const ipKey = clientKey(req.ip);
     open.set(ipKey, (open.get(ipKey) ?? 0) + 1);
     openTotal++;
-    const member: Member = { send: msg => sendBounded(socket, JSON.stringify(msg), SIGNAL_MAX_BUFFERED_BYTES) };
+    const member: Member = { address: ipKey, send: msg => sendBounded(socket, JSON.stringify(msg), SIGNAL_MAX_BUFFERED_BYTES) };
     const live: Live = { socket, alive: true, lastMessage: clock.now() };
     sockets.set(member, live);
     socket.on('pong', () => { live.alive = true; });
@@ -84,17 +84,22 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
         }
         case 'join': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
-          const r = rooms.join(msg.code.toUpperCase(), member, msg.seat);
-          if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role, seat: r.seat });
+          const r = rooms.join(msg.code.toUpperCase(), member, msg.seat, msg.turnUser);
+          if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role, seat: r.seat, ...(r.ice ? { ice: r.ice } : {}) });
           break;
         }
         case 'quick': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           if (!CLIENT_BUILD_ID.test(msg.build) || (clock.buildIds && !clock.buildIds.includes(msg.build))) { fail('bad-request'); break; }
-          const r = rooms.quick(member, msg.build, ipKey);
+          const r = rooms.quick(member, msg.build, ipKey, msg.turnUser);
           if ('error' in r) fail(r.error);
           else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code, seat: r.seat }); }
-          else member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat });
+          else member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat, ...(r.ice ? { ice: r.ice } : {}) });
+          break;
+        }
+        case 'turn': {
+          const ice = rooms.turn(member, msg.turnUser);
+          member.send({ t: 'turn', ...(ice ? { ice } : {}), ...(msg.request !== undefined ? { request: msg.request } : {}) });
           break;
         }
         case 'signal':
