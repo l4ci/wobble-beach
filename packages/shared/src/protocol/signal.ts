@@ -36,7 +36,7 @@ export type SignalPayload =
 /** Client to server. */
 export type ClientMsg =
   /** `name` and `lang` are optional (old clients send neither): the host's display name and UI language, shown in the link preview. */
-  | { t: 'create'; name?: string; lang?: SignalLang }
+  | { t: 'create'; name?: string; lang?: SignalLang; turnUser?: string }
   /** `seat`: the token the server gave this client for the room (`room` or `joined`); it is how a returning player takes back the seat it lost. */
   | { t: 'join'; code: string; seat?: string; turnUser?: string }
   /** Atomic quick match: join the room that waits for this build, or open a listed one. Answered with `joined` or `room`. */
@@ -101,7 +101,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case 'create': {
       const name = cleanName(v.name);
       const lang = v.lang === 'de' || v.lang === 'en' ? v.lang : undefined;
-      return { t: 'create', ...(name !== undefined && { name }), ...(lang !== undefined && { lang }) };
+      return { t: 'create', ...turnUser, ...(name !== undefined && { name }), ...(lang !== undefined && { lang }) };
     }
     case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code, ...turnUser, ...(typeof v.seat === 'string' && v.seat.length <= SIGNAL_SEAT_MAX && { seat: v.seat }) } : null;
     case 'quick': return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build, ...turnUser } : null;

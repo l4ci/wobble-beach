@@ -8,6 +8,15 @@ describe('parseClientMsg create', () => {
   it('carries the host name and language', () => {
     expect(parseClientMsg('{"t":"create","name":"Volker","lang":"de"}')).toEqual({ t: 'create', name: 'Volker', lang: 'de' });
   });
+  it('carries a bounded TURN reuse hint while dropping invalid optional hints', () => {
+    for (const turnUser of ['3600:id', 'x'.repeat(128)]) {
+      const msg = { t: 'create', name: 'Volker', lang: 'de', turnUser };
+      expect(parseClientMsg(JSON.stringify(msg))).toEqual(msg);
+    }
+    for (const turnUser of ['', 'x'.repeat(129), 7, null]) {
+      expect(parseClientMsg(JSON.stringify({ t: 'create', turnUser }))).toEqual({ t: 'create' });
+    }
+  });
   it('trims the name and strips control characters', () => {
     expect(parseClientMsg('{"t":"create","name":"  Vol\\u0000ker\\n "}')).toEqual({ t: 'create', name: 'Volker' });
   });

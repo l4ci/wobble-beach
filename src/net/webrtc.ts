@@ -405,7 +405,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
           resumeMember();
         }
       }
-    } else if (role === 'host') signaling.send({ t: 'create', ...card });
+    } else if (role === 'host') signaling.send({ t: 'create', ...card, ...reuseHint });
     else if (code === undefined) fail('not-found');
     else signaling.send({ t: 'join', code, ...reuseHint });
   });

@@ -9,10 +9,10 @@ function member(address: string): Member & { address: string; got: ServerMsg[] }
   const got: ServerMsg[] = [];
   return { address, got, send: msg => { got.push(msg); } };
 }
-function setup() {
+function setup(idleMs = 60_000) {
   let time = 1_800_000_000_000;
   const refused = vi.fn();
-  const options = { now: () => time, idleMs: 60_000, turn, onTurnRefused: refused };
+  const options = { now: () => time, idleMs, turn, onTurnRefused: refused };
   const rooms = createRooms(options);
   const request = (m: Member, turnUser?: string) => rooms.turn(m, turnUser);
   const pair = (a = member('host'), b = member('guest'), turnUser?: string) => {
@@ -131,6 +131,47 @@ describe('room-bound TURN issuance', () => {
     expect(refused).toHaveBeenLastCalledWith('address', 16);
     advance(ttl);
     expect(pair(member('same'), member('same')).joined.ice).toHaveLength(1);
+  });
+
+  it('reuses a code host credential over more than four recreated rooms without issuing while unpaired', () => {
+    const { rooms, refused } = setup();
+    let first: string | undefined;
+    const hostUsers: Array<string | undefined> = [];
+    for (let i = 0; i < 6; i++) {
+      const a = member('same-host'), b = member(`guest-${i}`);
+      const created = rooms.create(a, undefined, first);
+      expect(created).not.toHaveProperty('ice');
+      expect(rooms.turn(a, first)).toBeUndefined();
+      expect(a.got).toEqual([]);
+      if ('error' in created) throw new Error(created.error);
+      rooms.join(created.code, b);
+      const ice = (a.got[0] as { ice?: IceServerEntry[] }).ice;
+      first ??= user(ice);
+      hostUsers.push(user(ice));
+      rooms.leave(a); rooms.leave(b);
+    }
+    expect(first).toEqual(expect.any(String));
+    expect(hostUsers).toEqual(Array<string>(6).fill(first!));
+    expect(refused).not.toHaveBeenCalled();
+  });
+
+  it.each(['unknown', 'other-address', 'aged-while-waiting'] as const)('validates a code host %s reuse hint only on pairing', kind => {
+    const { rooms, pair, request, advance } = setup(ttl);
+    const { a, b } = pair();
+    const first = user(request(a))!;
+    rooms.leave(a); rooms.leave(b);
+    const host = member(kind === 'other-address' ? 'stranger' : 'host');
+    const hint = kind === 'unknown' ? first + 'x' : first;
+    const created = rooms.create(host, undefined, hint);
+    expect(request(host, hint)).toBeUndefined();
+    expect(host.got).toEqual([]);
+    if ('error' in created) throw new Error(created.error);
+    if (kind === 'aged-while-waiting') advance(ttl / 2 + 1);
+    rooms.join(created.code, member('new-guest'));
+    const ice = (host.got[0] as { ice?: IceServerEntry[] }).ice;
+    expect(user(ice)).toEqual(expect.any(String));
+    expect(user(ice)).not.toBe(hint);
+    expect(user(ice)).not.toBe(first);
   });
 
   it('caps the global live ledger at 100 and counts every refusal without retaining address data', () => {

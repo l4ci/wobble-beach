@@ -35,6 +35,7 @@ describe('TURN from live membership', () => {
   it('refreshes a live seat below ten minutes and buffers ready/ICE while waiting', async () => {
     const turn = { ice: ice(599) };
     const { sig } = start({ role: 'host', rejoin: { reuse: true }, turn });
+    expect(sig.sent.filter(m => m.t === 'turn')).toHaveLength(1);
     expect(sig.sent).toEqual([{ t: 'turn', turnUser: turn.ice[0].username, request: expect.any(Number) }]);
     sig.emit({ t: 'signal', data: { kind: 'ready', listener: 9 } });
     sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'buffered' } } });
@@ -50,6 +51,7 @@ describe('TURN from live membership', () => {
   it('reuses a cached credential at ten minutes without waiting', () => {
     const turn = { ice: ice(600) };
     const { sig } = start({ rejoin: { reuse: true }, turn });
+    expect(sig.sent.filter(m => m.t === 'turn')).toHaveLength(0);
     expect(sig.sent[0]).toMatchObject({ t: 'signal', data: { kind: 'ready' } });
     expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: [...base, ...turn.ice] });
   });
@@ -64,16 +66,37 @@ describe('TURN from live membership', () => {
     expect(FakePeerConnection.all).toHaveLength(1);
     expect(turn.ice).toBeUndefined();
   });
-  it('keeps the attempt deadline and ignores cancelled refreshes', async () => {
+  it('rejects a cancelled refresh as signaling-closed without changing credentials', async () => {
     let current = true;
     const turn = { ice: ice(1) }, old = turn.ice;
     const { sig, result } = start({ timeoutMs: 1000, rejoin: { reuse: true }, turn, isCurrent: () => current });
     current = false;
     reply(sig, ice(3600));
     await vi.advanceTimersByTimeAsync(1000);
-    expect((await result).reason).toBeDefined();
+    expect((await result).reason).toBe('signaling-closed');
     expect(FakePeerConnection.all).toHaveLength(0);
     expect(turn.ice).toBe(old);
+  });
+  it('sends the cached username when creating another code room and waits for pairing', () => {
+    const turn = { ice: ice(3600) };
+    const { sig } = start({ role: 'host', turn });
+    expect(sig.sent).toEqual([{ t: 'create', turnUser: turn.ice[0].username }]);
+    sig.emit({ t: 'room', code: 'ABCD' });
+    expect(FakePeerConnection.all).toHaveLength(0);
+    sig.emit({ t: 'peer-joined', ice: turn.ice });
+    expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: [...base, ...turn.ice] });
+  });
+  it('ends a silent refresh at the shorter attempt deadline without opening RTC', async () => {
+    const { sig, result } = start({ timeoutMs: 1000, rejoin: { reuse: true }, turn: { ice: ice(1) } });
+    let settled = false;
+    void result.then(() => { settled = true; });
+    expect(sig.sent.filter(m => m.t === 'turn')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(settled).toBe(false);
+    expect(FakePeerConnection.all).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await result).reason).toBe('timeout');
+    expect(FakePeerConnection.all).toHaveLength(0);
   });
   it('sends a reuse hint on new sockets and quick retries, but waits for pairing authority', () => {
     const turn = { ice: ice(3600) };
@@ -118,35 +141,33 @@ describe('TURN fallback and late work', () => {
     expect(FakePeerConnection.all).toHaveLength(0);
     expect(turn.ice).toBe(old);
   });
-});
 
+  it('ignores an expired refresh reply during a later wait on the same socket', async () => {
+    const sig = fakeSignaling(), turn = { ice: ice(1) };
+    const opts = { role: 'guest' as const, code: 'ABCD', signaling: sig, iceServers: base, timeoutMs: 100, keepSignaling: true, turn, rejoin: { reuse: true } };
+    const first = connectPeer(opts).catch(e => e);
+    const oldRequest = sig.sent.find(m => m.t === 'turn');
+    await vi.advanceTimersByTimeAsync(100);
+    await first;
+    void connectPeer({ ...opts, timeoutMs: 5000 }).catch(() => {});
+    const currentRequest = sig.sent.filter(m => m.t === 'turn').at(-1);
+    expect(currentRequest?.request).not.toBe(oldRequest?.request);
+    sig.emit({ t: 'turn', request: oldRequest?.request, ice: ice(3600) });
+    expect(FakePeerConnection.all).toHaveLength(0);
+    reply(sig, ice(3600));
+    expect(FakePeerConnection.all).toHaveLength(1);
+  });
 
-it('ignores an expired refresh reply during a later wait on the same socket', async () => {
-  const sig = fakeSignaling(), turn = { ice: ice(1) };
-  const opts = { role: 'guest' as const, code: 'ABCD', signaling: sig, iceServers: base, timeoutMs: 100, keepSignaling: true, turn, rejoin: { reuse: true } };
-  const first = connectPeer(opts).catch(e => e);
-  const oldRequest = sig.sent.find(m => m.t === 'turn');
-  await vi.advanceTimersByTimeAsync(100);
-  await first;
-  void connectPeer({ ...opts, timeoutMs: 5000 }).catch(() => {});
-  const currentRequest = sig.sent.filter(m => m.t === 'turn').at(-1);
-  expect(currentRequest?.request).not.toBe(oldRequest?.request);
-  sig.emit({ t: 'turn', request: oldRequest?.request, ice: ice(3600) });
-  expect(FakePeerConnection.all).toHaveLength(0);
-  reply(sig, ice(3600));
-  expect(FakePeerConnection.all).toHaveLength(1);
-});
+  it('accepts the bounded signal source in anonymous failure reports', () => {
+    const iceServers = formatConnectIceSummary({ stun: 1, turn: 1, source: 'signal', localRelays: 0, remoteRelays: 1 });
+    expect(iceServers).toContain('(signal)');
+    expect(isConnectFailureReport({ reason: 'timeout', role: 'guest', elapsedMs: 15000, ice: [], gathering: [], local: [], remote: [], build: 'unknown', browser: 'chromium', iceServers })).toBe(true);
+  });
 
-
-it('accepts the bounded signal source in anonymous failure reports', () => {
-  const iceServers = formatConnectIceSummary({ stun: 1, turn: 1, source: 'signal', localRelays: 0, remoteRelays: 1 });
-  expect(iceServers).toContain('(signal)');
-  expect(isConnectFailureReport({ reason: 'timeout', role: 'guest', elapsedMs: 15000, ice: [], gathering: [], local: [], remote: [], build: 'unknown', browser: 'chromium', iceServers })).toBe(true);
-});
-
-it('does not open RTC after the quick pairing callback cancels the attempt', () => {
-  let current = true;
-  const { sig } = start({ role: 'quick', isCurrent: () => current, quick: { build: 'b', pairedTimeoutMs: 15000, onSeat() { current = false; } } });
-  sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', ice: ice(3600) });
-  expect(FakePeerConnection.all).toHaveLength(0);
+  it('does not open RTC after the quick pairing callback cancels the attempt', () => {
+    let current = true;
+    const { sig } = start({ role: 'quick', isCurrent: () => current, quick: { build: 'b', pairedTimeoutMs: 15000, onSeat() { current = false; } } });
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', ice: ice(3600) });
+    expect(FakePeerConnection.all).toHaveLength(0);
+  });
 });

@@ -78,7 +78,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
       if (!msg) { fail('bad-request'); return; }
       switch (msg.t) {
         case 'create': {
-          const r = rooms.create(member, msg.name === undefined ? undefined : { name: msg.name, lang: msg.lang ?? 'en' });
+          const r = rooms.create(member, msg.name === undefined ? undefined : { name: msg.name, lang: msg.lang ?? 'en' }, msg.turnUser);
           if ('error' in r) fail(r.error); else { observe('code'); member.send({ t: 'room', code: r.code, seat: r.seat }); }
           break;
         }

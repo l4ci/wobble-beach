@@ -9,7 +9,6 @@ import { createAccountService } from '../../../src/app/account-service';
 import { createAdminService } from '../../../src/app/admin-service';
 import { createVisitTracker } from '../../../src/app/visit-tracker';
 import { createTokenSource, fetchTransport } from '../../../src/app/cloud-transport';
-import { fetchIceServers } from '../../../src/app/ice-config';
 import { ReplayCloud } from '../../../src/app/replay-cloud';
 import { buildApp, type AppDeps } from '../src/app';
 import { loadAuthPolicy } from '../src/auth-config';
@@ -183,9 +182,11 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
     it('anonymous ice discovery remains STUN-only with TURN configured', async () => {
       const app = await buildApp({ store: (await backend()).store, hashSecret: hash, newSecret: () => 'x', turn: { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(40) } });
       apps.push(app);
-      const fallback = [{ urls: 'stun:fallback.example:3478' }];
-      const servers = await fetchIceServers({ fetch: via(app), origin: '' }, fallback);
-      expect(servers).toEqual([{ urls: 'stun:stun.l.google.com:19302' }]);
+      const response = await via(app)(ROUTES.ice.path, { method: ROUTES.ice.method });
+      expect(response.status).toBe(200);
+      const body: unknown = await response.json();
+      expect(ROUTES.ice.res(body)).toBe(true);
+      expect(body).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 3600 });
     });
     it('account replays and shares', async () => {
       const s = await accountServer();

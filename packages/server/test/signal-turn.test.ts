@@ -59,6 +59,29 @@ describe('TURN over signaling', () => {
     expect(await a.next()).toEqual({ t: 'turn', request: 17 });
   });
 
+  it('reuses the code host hint across more than four paired rooms at one address', async () => {
+    const { connect } = await setup();
+    const a = await connect(), b = await connect();
+    let hostUser: string | undefined, guestUser: string | undefined;
+    for (let i = 0; i < 6; i++) {
+      a.send({ t: 'create', turnUser: hostUser });
+      const room = await a.next();
+      expect(room).toMatchObject({ t: 'room', code: expect.any(String) });
+      expect(room).not.toHaveProperty('ice');
+      a.send({ t: 'turn', turnUser: hostUser });
+      expect(await a.next()).toEqual({ t: 'turn' });
+      b.send({ t: 'join', code: room.code, turnUser: guestUser });
+      const guest = await b.next(), host = await a.next();
+      expect(username(host)).toEqual(expect.any(String));
+      expect(username(guest)).toEqual(expect.any(String));
+      hostUser ??= username(host); guestUser ??= username(guest);
+      expect(username(host)).toBe(hostUser);
+      expect(username(guest)).toBe(guestUser);
+      a.send({ t: 'leave' }); await b.next();
+      b.send({ t: 'leave' });
+    }
+  });
+
   it('preserves a credential on reserved rejoin and refreshes it below half TTL', async () => {
     const { connect, advance } = await setup();
     const a = await connect(), b = await connect();

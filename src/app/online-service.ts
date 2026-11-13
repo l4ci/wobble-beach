@@ -229,9 +229,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   /** Prepare the page certificate before opening signaling or starting the transport timer. */
-  function withIce(g: OnlineAttempt, start: (servers: readonly IceServer[], source: 'fallback', certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
+  function withCertificate(g: OnlineAttempt, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
     const go = (certificate?: RTCCertificate): Promise<PeerLink> => g.isCurrent()
-      ? start(d.iceServers, 'fallback', certificate) : Promise.reject(new ConnectError('signaling-closed'));
+      ? start(d.iceServers, certificate) : Promise.reject(new ConnectError('signaling-closed'));
     const cert = d.net.certificate?.();
     return cert ? cert.then(c => go(c ?? undefined)) : go();
   }
@@ -247,7 +247,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     return true;
   }
   const reconnector = createReconnect<OnlineAttemptState>({
-    withIce,
+    withCertificate,
     connectPeer: d.net.connectPeer,
     turn, allowTurn,
     signal: signalLife,
@@ -283,10 +283,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     g.run(r => (r.ready && r.link && r.hs ? { result: r.ready, link: r.link, host: r.hs as HandshakeHost } : null)) ?? null;
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: OnlineAttempt): Promise<PeerLink> {
     g.run(r => { r.report = { started: d.now(), role, stage: 'transport', finished: false }; });
-    return withIce(g, (iceServers, iceServerSource, certificate) => {
+    return withCertificate(g, (iceServers, certificate) => {
       const signaling = openSignal();
       return d.net.connectPeer({
-        role, code, signaling, iceServers, iceServerSource, certificate, timeoutMs, keepSignaling: true,
+        role, code, signaling, iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
         turn, allowTurn, isCurrent: g.isCurrent,
         onRoom: room => g.run(() => { match.conn.roomCode(room); d.changed(); announceMatch(); }),
         card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
@@ -380,10 +380,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     quick.countTry();
     match.conn.searching();
     d.changed();
-    withIce(g, (iceServers, iceServerSource, certificate) => {
+    withCertificate(g, (iceServers, certificate) => {
       const signaling = openSignal();
       return d.net.connectPeer({
-        role: 'quick', signaling, iceServers, iceServerSource, certificate, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
+        role: 'quick', signaling, iceServers, iceServerSource: 'fallback', certificate, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
         turn, allowTurn, isCurrent: g.isCurrent,
         quick: {
           build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,

@@ -22,7 +22,7 @@ function setup(allowTurn = true) {
   const turn: NonNullable<ConnectOptions['turn']> = { ice: [{ urls: 'turn:relay.test', username: 'cached', credential: 'secret' }] };
   const r = createReconnect<RelinkState>({
     turn, allowTurn,
-    withIce: (_g, start) => start([], 'fallback', undefined),
+    withCertificate: (_g, start) => start([], undefined),
     connectPeer: connectPeer as never,
     signal: {
       session: { state: 'member', current: () => mine, heardReady: false, seat: null } as never,

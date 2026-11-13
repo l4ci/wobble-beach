@@ -34,8 +34,8 @@ export type JoinResult = { role: SignalRole; seat: string; ice?: IceServerEntry[
 export type QuickResult = { code: string; role: SignalRole; waiting: boolean; seat: string; ice?: IceServerEntry[] } | { error: 'bad-request' | 'queue-full' };
 
 export interface Rooms {
-  /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. */
-  create(member: Member, card?: RoomCard): CreateResult;
+  /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. `turnUser` is only a reuse hint, validated when the room pairs. */
+  create(member: Member, card?: RoomCard, turnUser?: string): CreateResult;
   /**
    * Takes the free role: guest, or host when the host has left. Every seat has a secret token (`seat` in the result).
    * A seat lost with its socket (`leave` with `keepSeat`) is held for `reserveMs`: only a `join` with its token gets it back, others get `full`.
@@ -98,13 +98,13 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   const other = (room: Room, m: Member) => (room.host === m ? room.guest : room.host);
 
   const self: Rooms = {
-    create(member, card) {
+    create(member, card, turnUser) {
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { host: member, guest: null, lastActivity: now(), card, seats: { host: seat, guest: randomUUID() } });
+      rooms.set(code, { host: member, guest: null, lastActivity: now(), card, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       roomOf.set(member, code);
       return { code, seat };
     },
