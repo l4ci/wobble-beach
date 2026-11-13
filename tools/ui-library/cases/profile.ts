@@ -64,7 +64,7 @@ export const profile: LibraryCase[] = [
 
 // ---------------------------------------------------------------- Wardrobe
 const invSources = [src('inventory.ts', 'mountInventory', '#m-inventory'), { file: 'src/profile/shop.ts', symbol: 'buyStatus' }];
-const invMeta = { group: 'Screens', owners: ['m-inventory'], sources: invSources, capabilities: 'Real inventory factory, item/ball thumbnails and buy bar; owned items and gold live in the fixture profile.' } as const;
+const invMeta = { group: 'Screens', owners: ['m-inventory'], sources: invSources, capabilities: 'Real inventory factory, item/ball thumbnails and buy bar; owned items and gold live in the fixture profile. Compare the phone (390×844), tablet portrait (768×1024) and desktop landscape (1280×800) viewport presets to inspect item and colour sizing.' } as const;
 async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions): Promise<void> {
   const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, ...options })]);
   const inventory = mountInventory(cardRoot(), model.ctx);

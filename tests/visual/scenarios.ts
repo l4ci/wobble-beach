@@ -898,6 +898,16 @@ export const SCENARIOS: Scenario[] = [
     await click(page, '[data-cat="ball"]');
     await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
   } },
+  ...(['head-top', 'color'] as const).map((category): Scenario => ({
+    name: `inventory-tablet-${category}`, preset: 'playerHats', viewport: 'desktop', compare: 'ref',
+    run: async page => {
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
+      await click(page, '#m-inv1');
+      await click(page, `[data-cat="${category}"]`);
+      await settleMenuScene(page);
+    },
+  })),
   { name: 'main-menu-small-portrait', preset: 'playerDonut', viewport: 'desktop', compare: 'ref', run: async page => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });

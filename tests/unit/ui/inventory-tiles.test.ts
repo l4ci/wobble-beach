@@ -196,6 +196,7 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
   vi.stubGlobal('document', { getElementById: get, activeElement: null });
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('ResizeObserver', class { observe() {} });
   const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo', ...state };
   const equip = vi.fn(), unequip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
   const ctx = { session: { profile, stats: { p1: { gold: 500 } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
