@@ -40,7 +40,11 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   // Schattenbahn und Glanz, auf den Körper geclippt
   // Ellipsen als Path2D, damit der aktuelle Pfad der Körper bleibt
   ctx.save(); ctx.clip();
-  if (!metal) {
+  if (metal) {
+    // Clipped inner rim follows the actual deformed silhouette. Reuse the body
+    // path: no extra paths, textures or animation allocations per frame.
+    ctx.strokeStyle = '#fff8dc'; ctx.lineWidth = 4.8; ctx.lineJoin = 'round'; ctx.stroke();
+  } else {
     const band = new Path2D(); band.ellipse(g.mx + 6, -18, 40, 22, 0, 0, Math.PI * 2);
     ctx.fillStyle = palette.shade; ctx.fill(band);
   }

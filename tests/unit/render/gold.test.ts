@@ -51,3 +51,28 @@ it('prices Gold at 1000 in the wardrobe registry, above every other colour', () 
   expect(COLOR_PRICES.Gold).toBe(1000);
   expect(COLOR_PRICES.Gold).toBeGreaterThan(Math.max(...COLOR_NAMES.filter(n => n !== 'Gold').map(n => COLOR_PRICES[n])));
 });
+
+it('reflects near-white light and deep bronze with a sharp environment band', () => {
+  const bands = stops(body('Gold')).map(([at, color]) => ({
+    at: Number(at),
+    rgb: String(color).slice(1).match(/../g)!.map(hex => parseInt(hex, 16)),
+  }));
+  expect(bands.some(({ rgb: [r, g, b] }) => r <= 107 && g <= 63 && b <= 10), 'deep bronze core').toBe(true);
+  expect(bands.some(({ rgb: [r, g, b] }) => r >= 248 && g >= 248 && b >= 220), 'near-white warm specular').toBe(true);
+  expect(bands.some((band, i) => {
+    const previous = bands[i - 1];
+    return previous && band.at - previous.at <= 0.025 &&
+      Math.abs(band.rgb[1] - previous.rgb[1]) >= 80;
+  }), 'hard reflection transition').toBe(true);
+});
+
+it('keeps the metal rim inside the silhouette and omits it for plain colours', () => {
+  const metal = body('Gold');
+  const rim = metal.findIndex(([op, value]) => op === 'strokeStyle' && value === '#fff8dc');
+  expect(rim, 'warm silhouette rim').toBeGreaterThan(0);
+  expect(metal.slice(0, rim).some(([op]) => op === 'clip'), 'rim clipped to body').toBe(true);
+  expect(metal.slice(rim + 1).some(([op, value]) => op === 'strokeStyle' && value === PALETTES.Gold.line), 'outer contour retained').toBe(true);
+  for (const calls of [body('Gold', false), body('Gelb')]) {
+    expect(calls.some(([op, value]) => op === 'strokeStyle' && value === '#fff8dc')).toBe(false);
+  }
+});

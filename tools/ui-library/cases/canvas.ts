@@ -244,10 +244,11 @@ export const canvasMonocle: LibraryCase = {
   },
 };
 
-const GOLD_STATES = ['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])];
+const GOLD_SURFACES = ['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])];
+const GOLD_STATES = [...GOLD_SURFACES, ...GOLD_SURFACES.map(state => `${state}-small`)];
 export const canvasGold: LibraryCase = {
   id: 'canvas-gold', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · gold and yellow', group: 'Canvas',
-  description: 'Gold and yellow bodies and level items, drawn by the production match and wardrobe thumbnail renderers; plain colours in Purist mode.',
+  description: 'Gold and yellow bodies and level items, drawn by the production match and wardrobe thumbnail renderers; plain colours in Purist mode. Each Gold / Yellow pair appears at phone and desktop scale.',
   sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/thumbnail.ts', symbol: 'drawItemThumb' }],
   owners: ['blob'], states: GOLD_STATES,
   capabilities: 'Actual canvas rendering, fixed geometry, no simulation or transport.',
@@ -257,21 +258,30 @@ export const canvasGold: LibraryCase = {
       import('../../../src/render/blob'), import('../../../src/render/skins/thumbnail'), import('../../../src/sim/blob'),
       import('../../../src/data/colors'), import('../../../src/render/skins/registry'),
     ]);
-    const grid = sheet('Gold / yellow · match figures and wardrobe tiles');
-    for (const state of GOLD_STATES) {
-      const { canvas, paint } = figure(grid, 'gold', state, 160, 180);
-      if (state.includes(':') || state === 'crown') {
-        paint.translate(24, 24); drawItemThumb(paint, 112, state, PALETTES.Orange);
-      } else {
-        const palette = state.startsWith('Gold') ? PALETTES.Gold : PALETTES.Gelb;
-        const blob = mkBlob(80, palette.base, palette.shade, ''); blob.y = 160;
-        const env = { shadow: null, frame: 0, phase: 'menu' as const, face: 'neutral' as const, palette,
-          colorEffects: !state.endsWith('purist'), look: { x: 200, y: 90 },
-          ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
-          skin: resolveSkin({ id: 'bumps', parts: [] }) };
-        drawBlob(paint, blob, 0, env);
+    const grid = sheet('Gold / yellow · large figures and small phone tiles');
+    for (let pair = 0; pair < GOLD_SURFACES.length; pair += 2) {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;align-items:end;width:100%';
+      grid.append(row);
+      for (const small of [false, true]) for (const surface of GOLD_SURFACES.slice(pair, pair + 2)) {
+        const state = `${surface}${small ? '-small' : ''}`;
+        const { canvas, paint } = figure(row, 'gold', state, small ? 72 : 144, small ? 96 : 192);
+        if (surface.includes(':') || surface === 'crown') {
+          paint.translate(small ? 4 : 8, small ? 20 : 40);
+          drawItemThumb(paint, small ? 64 : 128, surface, PALETTES.Orange);
+        } else {
+          const palette = surface.startsWith('Gold') ? PALETTES.Gold : PALETTES.Gelb;
+          const scale = small ? 0.7 : 1.6;
+          paint.translate(canvas.width / 2, canvas.height - 8); paint.scale(scale, scale);
+          const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0;
+          const env = { shadow: null, frame: 0, phase: 'menu' as const, face: 'neutral' as const, palette,
+            colorEffects: !surface.endsWith('purist'), look: { x: 200, y: -70 },
+            ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+            skin: resolveSkin({ id: 'bumps', parts: [] }) };
+          drawBlob(paint, blob, 0, env);
+        }
+        drawn(canvas);
       }
-      drawn(canvas);
     }
   },
 };
