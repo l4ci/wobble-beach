@@ -88,3 +88,25 @@ it.each(['de', 'en'] as const)('224 unavailable room history never invents zeros
   expect(html).toContain(lang === 'de' ? 'Fehlende Werte sind keine Nullen' : 'Missing values are not zeros');
   expect(html).toContain('<td>—</td><td>—</td>'); expect(html).not.toContain('admin.');
 });
+
+it('949 renders live activity and both rolling windows from the shared catalog fixture', async () => {
+  const { demoStatsAdmin } = await import('../../../tools/ui-library/net-fixture');
+  setLang('en');
+  const html = adminFigures(demoStatsAdmin());
+  expect(html).toContain('data-live-visitors');
+  expect(html).toContain('Current visits');
+  expect(html).toContain('data-period="7"');
+  expect(html).toContain('data-period="30"');
+  expect(html).toContain('search.example');
+});
+
+it.each(['de', 'en'] as const)('949 shows unavailable tracking without invented zeros in %s', lang => {
+  setLang(lang);
+  for (const tracking of [undefined, { coverage: 'unavailable' as const }]) {
+    const html = adminFigures({ ...stats, tracking });
+    expect(html).toContain('id="admin-tracking"');
+    expect(html).toContain(lang === 'de' ? 'Nicht verfügbar' : 'Unavailable');
+    expect(html).not.toContain('data-live-visitors');
+    expect(html).not.toContain('data-period=');
+  }
+});

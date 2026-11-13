@@ -1,4 +1,4 @@
-import type { AdminStats } from '@wobble/shared';
+import { VISIT_MODES, type AdminStats, type VisitMode } from '@wobble/shared';
 import type { AdminUi } from '../contracts/admin';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { insertCard, type ScreenHandle } from './types';
@@ -29,10 +29,30 @@ export function adminFigures(stats: AdminStats): string {
     }).join('');
     return `<section class="sect"><h3>${esc(t(`admin.${name}`))}</h3><dl>${rows}</dl>${hint ? `<p>${esc(t(hint))}</p>` : ''}</section>`;
   }
-  return group('accounts', ['total', 'new7Days', 'new30Days', 'unknownCreatedAt'], 'admin.accountHint')
+  return trackingFigures(stats.tracking)
+    + group('accounts', ['total', 'new7Days', 'new30Days', 'unknownCreatedAt'], 'admin.accountHint')
     + group('devices', ['guests', 'new7Days', 'new30Days'], 'admin.deviceHint')
     + group('storage', ['databaseBytes', 'documents', 'documentBytes', 'tombstones', 'accountDocuments', 'accountDocumentBytes'])
     + roomFigures(stats.rooms);
+}
+
+function trackingFigures(tracking: AdminStats['tracking']): string {
+  const title = `<h3>${esc(t('admin.tracking.title'))}</h3>`;
+  if (!tracking || tracking.coverage === 'unavailable') return `<section id="admin-tracking" class="sect">${title}<p>${esc(t('admin.unavailable'))}</p></section>`;
+  const row = (label: string, value: number, marker = '') => `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin:8px 0"><dt style="overflow-wrap:anywhere">${esc(label)}</dt><dd ${marker} style="margin:0;font-variant-numeric:tabular-nums">${esc(value.toLocaleString(getLang()))}</dd></div>`;
+  const modes = (values: Record<VisitMode, number>) => VISIT_MODES.map(mode => row(t(textKey(`admin.tracking.${mode}`)), values[mode])).join('');
+  const periods = tracking.periods.map(p => `<div data-period="${p.days}">
+    <h4>${esc(t('admin.tracking.period', { days: p.days }))}</h4>
+    <dl>${row(t('admin.tracking.visits'), p.visits, 'data-visits')}${row(t('admin.tracking.direct'), p.directVisits)}${row(t('admin.tracking.registrations'), p.registrations)}</dl>
+    <h5>${esc(t('admin.tracking.matches'))}</h5><dl>${modes(p.matches)}</dl>
+    <h5>${esc(t('admin.tracking.referrers'))}</h5>${p.referrers.length ? `<dl>${p.referrers.map(r => row(r.host, r.visits)).join('')}</dl>` : `<p>${esc(t('admin.tracking.none'))}</p>`}
+  </div>`).join('');
+  return `<section id="admin-tracking" class="sect">${title}
+    <h4>${esc(t('admin.tracking.live'))}</h4>
+    <dl>${row(t('admin.tracking.visitors'), tracking.live.visitors, 'data-live-visitors')}${row(t('admin.tracking.activeMatches'), tracking.live.matches.total, 'data-live-matches')}${modes(tracking.live.matches)}</dl>
+    <p>${esc(t('admin.tracking.liveHint', { seconds: tracking.live.windowSeconds }))}</p>
+    ${periods}<p>${esc(t('admin.tracking.hint'))}</p>
+  </section>`;
 }
 
 function roomFigures(rooms: AdminStats['rooms']): string {

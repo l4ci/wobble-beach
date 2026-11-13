@@ -2,15 +2,22 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import type { AdminStats } from '../../packages/shared';
 
+// Chromium and WebKit, desktop and mobile: translated aggregate states and scroll/overflow behavior.
 const stats: AdminStats = {
   asOf: '2026-11-03T00:00:00.000Z',
+  tracking: {
+    coverage: 'recorded', live: { windowSeconds: 60, visitors: 4, matches: { total: 3, solo: 1, '2p': 0, bots: 0, tournament: 1, online: 1 } },
+    periods: ([7, 30] as const).map(days => ({ days, from: days === 7 ? '2026-10-27T00:00:00.000Z' : '2026-10-04T00:00:00.000Z', to: '2026-11-03T00:00:00.000Z', visits: days === 7 ? 1234 : 4321, directVisits: 20,
+      referrers: [{ host: 'search.example', visits: 50 }, { host: ['x'.repeat(63), 'x'.repeat(63), 'x'.repeat(63), 'x'.repeat(61)].join('.'), visits: 1 }],
+      matches: { solo: 30, '2p': 2, bots: 1, tournament: 10, online: 6 }, registrations: 3 })),
+  },
   accounts: { total: 12345, new7Days: 2, new30Days: 20, unknownCreatedAt: 1 },
   devices: { guests: 54321, new7Days: 3, new30Days: 30 },
   storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0 },
   rooms: { current: 3, scope: 'instance', since: '2026-11-02T12:00:00.000Z', coverage: 'incomplete', days: Array.from({ length: 30 }, (_, index) => ({ day: new Date(Date.UTC(2026, 9, 5 + index)).toISOString().slice(0, 10), code: index < 28 ? null : index, quick: index < 28 ? null : 0, coverage: index < 28 ? 'uninstrumented' : 'incomplete' })) },
 };
 async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null = true) {
-  let admin = initialAdmin, statsStatus = 200;
+  let admin = initialAdmin, statsStatus = 200, trackingUnavailable = false;
   const hits: string[] = [], errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(({ preset, lang }) => {
@@ -23,12 +30,12 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
     if (path === '/api/account') {
       await route.fulfill({ status: admin === null ? 401 : 200, json: admin === null ? {} : { accountId: 'server-account', isAdmin: admin, email: 'p@example.com', csrfToken: 'csrf' } }); return;
     }
-    if (path === '/api/admin/stats') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? stats : {} }); return; }
+    if (path === '/api/admin/stats') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { ...stats, ...(trackingUnavailable ? { tracking: { coverage: 'unavailable' } } : {}) } : {} }); return; }
     await route.fulfill({ status: 200, json: {} });
   });
   await page.goto('/dist-cloud/index.html');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  return { errors, hits, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; } };
+  return { errors, hits, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; trackingUnavailable = false; }, unavailable() { trackingUnavailable = true; } };
 }
 async function insideViewport(page: Page, selector: string) {
   const box = await page.locator(selector).boundingBox(), viewport = page.viewportSize()!;
@@ -47,6 +54,15 @@ for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#admin-figures tbody tr')).toHaveCount(30);
     await expect(page.locator('#admin-asof')).toContainText(lang === 'de' ? 'Datenstand' : 'As of');
     await expect(page.locator('#admin-refresh')).toBeEnabled();
+    await expect(page.locator('[data-live-visitors]')).toHaveText('4');
+    await expect(page.locator('[data-live-matches]')).toHaveText('3');
+    await expect(page.locator('[data-period]')).toHaveCount(2);
+    await expect(page.locator('[data-period="7"] h4')).toHaveText(lang === 'de' ? 'Letzte 7 Tage' : 'Last 7 days');
+    await expect(page.locator('[data-period="30"] h4')).toHaveText(lang === 'de' ? 'Letzte 30 Tage' : 'Last 30 days');
+    await expect(page.locator('#admin-tracking')).toContainText('search.example');
+    await expect(page.locator('#admin-tracking')).toContainText(lang === 'de' ? '60 Sekunden' : '60 seconds');
+    await expect(page.locator('#admin-tracking')).toContainText(lang === 'de' ? 'Untergrenzen' : 'lower bounds');
+    await page.screenshot({ path: info.outputPath(`admin-tracking-${lang}.png`) });
     await page.locator('#cardwrap').evaluate(el => { el.scrollTop = el.scrollHeight; });
     await insideViewport(page, '#admin-back'); await insideViewport(page, '#m-title');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -90,4 +106,19 @@ test('224 loading response cannot restore aggregates after logout @desktop @mobi
   await page.evaluate(() => { document.getElementById('m-admin')!.hidden = false; });
   await expect(page.locator('#admin-figures')).toBeEmpty(); await expect(page.locator('#admin-asof')).toBeEmpty();
   await expect(page.locator('#m-admin1')).toHaveJSProperty('hidden', true); expect(state.errors).toEqual([]);
+});
+
+test('949 tracking unavailable remains distinct from zero and refresh recovers @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en');
+  await page.click('#m-admin1');
+  await expect(page.locator('[data-live-visitors]')).toHaveText('4');
+  expect(state.hits.filter(path => path === '/api/admin/stats')).toHaveLength(1);
+  state.unavailable(); await page.locator('#admin-refresh').click();
+  await expect(page.locator('#admin-tracking')).toContainText('Unavailable');
+  await expect(page.locator('#admin-tracking [data-live-visitors]')).toHaveCount(0);
+  await expect(page.locator('#admin-figures')).toContainText('Registered accounts');
+  expect(state.hits.filter(path => path === '/api/admin/stats')).toHaveLength(2);
+  state.recover(); await page.locator('#admin-refresh').click();
+  await expect(page.locator('[data-live-visitors]')).toHaveText('4');
+  expect(state.errors).toEqual([]);
 });
