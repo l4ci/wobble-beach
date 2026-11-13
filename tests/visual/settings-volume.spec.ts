@@ -22,5 +22,35 @@ test('settings: the volume row overlaps no neighbour row and stays inside the ca
     expect(apart, `${sel} vs volume row`).toBe(true);
   }
   const label = (await page.locator('#l-volume').boundingBox())!;
-  expect(label.x + label.width, 'label ends before slider').toBeLessThanOrEqual(slider.x + 0.5);
+  expect(label.y + label.height, 'phone landscape label sits above slider').toBeLessThanOrEqual(slider.y + 0.5);
+});
+
+test('settings: volume edits normalize, synchronize and persist @desktop @mobile', async ({ page }) => {
+  await page.goto('/dist/index.html');
+  await page.evaluate(preset => { localStorage.clear(); for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.player);
+  await page.reload();
+  await page.click('#settings-button');
+  const slider = page.locator('#settings-volume');
+  const number = page.locator('.volume-row input[type=number]');
+  await expect(number).toHaveAccessibleName(await page.locator('#l-volume').innerText());
+  await expect(slider).toHaveAttribute('min', '0');
+  await expect(slider).toHaveAttribute('max', '10');
+  await expect(slider).toHaveAttribute('step', '1');
+  await slider.focus(); await slider.press('Home'); await slider.press('ArrowRight');
+  await expect(number).toHaveValue('1');
+  for (const [raw, value] of [['-3', '0'], ['14', '10'], ['3.6', '4']]) {
+    await number.fill(raw);
+    await expect(number).toHaveValue(raw);
+    await expect(slider).toHaveValue(value);
+    await number.press('Tab');
+    await expect(number).toHaveValue(value);
+  }
+  // The repository serializes writes under an async lock; wait for the committed preference before reloading.
+  await expect.poll(() => page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('bv.settings') ?? '{}') as { volume?: number };
+    return saved.volume;
+  })).toBe(4);
+  await page.reload(); // Settings is restored from its URL along with the saved preference.
+  await expect(slider).toHaveValue('4');
+  await expect(number).toHaveValue('4');
 });

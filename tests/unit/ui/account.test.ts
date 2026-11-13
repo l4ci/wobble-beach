@@ -21,7 +21,7 @@ function dom() {
     const listeners = new Map<string, (event: { preventDefault(): void; target?: Target }) => void>();
     let html = '';
     const self = {
-      hidden: true, disabled: false, textContent: '', value: '', valid: true, style: {}, id: '',
+      hidden: true, disabled: false, textContent: '', value: '', valid: true, style: {}, id: '', classList: { add() {} },
       writes: 0, attrs: {} as Record<string, string>,
       get innerHTML() { return html; }, set innerHTML(v: string) { html = v; self.writes++; },
       addEventListener: (name: string, callback: (event: { preventDefault(): void; target?: Target }) => void) => listeners.set(name, callback),

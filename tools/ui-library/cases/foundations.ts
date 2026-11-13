@@ -143,6 +143,36 @@ export const foundations: LibraryCase[] = [
         <div class="row prow"><input disabled value="Disabled" aria-label="Disabled"></div>`);
     },
   }),
+  foundation('range-number', {
+    title: 'Range and number · shared settings control',
+    description: 'Production slider and number entry, kept together below the label on narrow viewports.',
+    sources: [{ file: 'src/ui/components/range-number.ts', symbol: 'mountRangeNumber' }, style('controls.css', '.range-number')],
+    states: ['volume', 'tilt', 'locale-en'],
+    capabilities: 'Native input and keyboard; edits emit fixture events without saving settings.',
+    expectations: [
+      { state: 'volume', selector: '#example-volume-row' }, { state: 'tilt', selector: '#example-tilt-row' },
+      { state: 'locale-en', selector: '#example-volume-en-row', text: 'Effects volume' },
+      { state: 'locale-en', selector: '#example-tilt-en-row', text: 'Tilt sensitivity' },
+    ],
+    async mount({ card, emit }) {
+      const { mountRangeNumber } = await import('../../../src/ui/components/range-number');
+      const { t, getLang, setLang, loadLang } = await import('../../../src/i18n');
+      await loadLang('en');
+      const root = specimen(card, 'Range and number');
+      const originalLang = getLang();
+      for (const suffix of ['', '-en']) {
+        setLang(suffix ? 'en' : originalLang);
+        for (const [id, key, min, fallback] of [['volume', 'screens.settings.volume', 0, 10], ['tilt', 'screens.settings.tiltSensitivity', 1, 5]] as const) {
+          const row = document.createElement('div'); row.id = `example-${id}${suffix}-row`; root.append(row);
+          const control = mountRangeNumber(row, { sliderId: `example-${id}${suffix}`, labelId: `example-${id}${suffix}-label`, min, max: 10, fallback,
+            onInput: value => emit({ name: `range.${id}`, value }),
+          });
+          control.render(fallback, t(key));
+        }
+      }
+      setLang(originalLang);
+    },
+  }),
   foundation('selection', {
     title: 'Selection · selected, unselected, locked group',
     description: 'Production chips() in a normal group and in a `.chips.locked` group (pointer lock, not native disabled).',
