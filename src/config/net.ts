@@ -1,6 +1,6 @@
 /** Browser ICE configuration. Long-lived TURN secrets never belong here. */
 export interface IceServer { urls: string | string[]; username?: string; credential?: string }
-/** Direct-connect fallback; the API adds short-lived TURN credentials per attempt. Tests use this STUN-only list. */
+/** Direct-connect fallback; signaling adds short-lived TURN credentials at pairing. Tests use this STUN-only list. */
 export const ICE_SERVERS: readonly IceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 /** `connectPeer` gives up this long after the call. */
 export const CONNECT_TIMEOUT_MS = 15_000;

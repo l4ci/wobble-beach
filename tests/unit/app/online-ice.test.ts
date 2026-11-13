@@ -5,80 +5,93 @@ import { createAppState } from '../../../src/game/state';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
-import { fetchIceServers } from '../../../src/app/ice-config';
 import { ICE_SERVERS } from '../../../src/config/net';
 import { fakeSignaling } from '../net/fake-webrtc';
 
 const turn = [{ urls: ['turn:relay.example:3478?transport=udp'], username: '3600:random', credential: 'derived' }];
-function setup() {
-  let resolve!: (servers: typeof turn) => void;
-  const iceServers = vi.fn(() => new Promise<typeof turn>(r => { resolve = r; }));
+function setup({ waitCertificate = false, allowTurn = true } = {}) {
+  let resolve!: (certificate: RTCCertificate | null) => void;
+  const certificate = vi.fn(() => new Promise<RTCCertificate | null>(r => { resolve = r; }));
   const connectPeer = vi.fn((_opts: ConnectOptions) => new Promise<PeerLink>(() => {}));
   const connectSignaling = vi.fn(fakeSignaling);
   const app = createAppState({ createFxState, rng: seededRng(1) });
-  const svc = createOnlineService({ app, signalUrl: 'wss://example.test/api/signal', iceServers,
+  const svc = createOnlineService({ app, signalUrl: 'wss://example.test/api/signal', iceServers: ICE_SERVERS, allowTurn,
     build: () => 'test', now: Date.now, rng: seededRng(2), ballStyleCount: 14,
-    openMatch() {}, changed() {}, startBot() {}, notify() {}, download() {}, net: { connectSignaling, connectPeer } });
-  return { svc, app, iceServers, connectPeer, connectSignaling, resolve: () => resolve(turn) };
+    openMatch() {}, changed() {}, startBot() {}, notify() {}, download() {},
+    net: { connectSignaling, connectPeer, ...(waitCertificate ? { certificate } : {}) } });
+  return { svc, app, certificate, connectPeer, connectSignaling, resolve: (cert: RTCCertificate | null = null) => resolve(cert) };
 }
-beforeEach(() => vi.useFakeTimers());
+function start(t: ReturnType<typeof setup>, role: 'host' | 'guest' | 'quick') {
+  if (role === 'host') t.svc.host({ mode: 'online', turbo: false, setsMode: 1, custom: CUSTOM_DEFAULT });
+  else if (role === 'guest') t.svc.join('ABCD'); else t.svc.quick();
+}
+beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true })); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-describe('per-attempt ICE configuration', () => {
-  it.each(['host', 'guest', 'quick'] as const)('%s awaits credentials before starting the connection timer', async role => {
-    const t = setup();
-    if (role === 'host') t.svc.host({ mode: 'online', turbo: false, setsMode: 1, custom: CUSTOM_DEFAULT });
-    else if (role === 'guest') t.svc.join('ABCD'); else t.svc.quick();
-    expect(t.iceServers).toHaveBeenCalledTimes(1);
+describe('signaling ICE configuration', () => {
+  it.each(['host', 'guest', 'quick'] as const)('%s passes the base list and live attempt to the transport without fetching /ice', role => {
+    const t = setup(); start(t, role);
+    expect(t.connectPeer).toHaveBeenCalledTimes(1);
+    const opts = t.connectPeer.mock.calls[0][0];
+    expect(opts).toMatchObject({ role, iceServers: ICE_SERVERS, iceServerSource: 'fallback', turn: {}, allowTurn: true });
+    expect(opts.iceServers).toBe(ICE_SERVERS);
+    expect(opts.isCurrent?.()).toBe(true);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    t.svc.leave();
+    expect(opts.isCurrent?.()).toBe(false);
+  });
+
+  it.each(['host', 'guest', 'quick'] as const)('%s awaits the certificate before opening signaling or starting the connection timer', async role => {
+    const t = setup({ waitCertificate: true }); start(t, role);
+    expect(t.certificate).toHaveBeenCalledTimes(1);
     expect(t.connectPeer).not.toHaveBeenCalled();
     expect(t.connectSignaling).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1900);
-    t.resolve(); await vi.advanceTimersByTimeAsync(0);
+    const cert = {} as RTCCertificate;
+    t.resolve(cert); await vi.advanceTimersByTimeAsync(0);
     expect(t.connectPeer).toHaveBeenCalledTimes(1);
-    expect(t.connectPeer.mock.calls[0][0]).toMatchObject({ role, iceServers: turn, iceServerSource: 'api', timeoutMs: role === 'host' ? 300000 : 15000 });
+    expect(t.connectPeer.mock.calls[0][0]).toMatchObject({ role, iceServers: ICE_SERVERS, iceServerSource: 'fallback', certificate: cert,
+      timeoutMs: role === 'host' ? 300000 : 15000 });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
     t.svc.leave();
   });
 
-  it('does not start a cancelled attempt when its configuration arrives late', async () => {
-    const t = setup(); t.svc.join('ABCD'); t.svc.leave();
-    expect(t.iceServers).toHaveBeenCalledTimes(1);
+  it('does not start a cancelled attempt when its certificate arrives late', async () => {
+    const t = setup({ waitCertificate: true }); t.svc.join('ABCD'); t.svc.leave();
     t.resolve(); await vi.advanceTimersByTimeAsync(0);
     expect(t.connectPeer).not.toHaveBeenCalled();
     expect(t.connectSignaling).not.toHaveBeenCalled();
     expect(t.app.session.online.conn.phase).toBe('idle');
   });
 
-  it('fetches fresh credentials for every quick retry', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
-    const t = setup(); t.svc.quick();
-    expect(t.iceServers).toHaveBeenCalledTimes(1);
-    t.resolve(); await vi.advanceTimersByTimeAsync(0);
-    t.connectPeer.mockImplementationOnce(() => Promise.reject(new ConnectError('ice-failed')));
-    t.svc.leave(); t.svc.quick(); t.resolve(); await vi.advanceTimersByTimeAsync(0);
-    expect(t.iceServers).toHaveBeenCalledTimes(3);
-    t.svc.leave();
+  it('retains the same TURN cache over quick retries, replacement sockets and new searches', async () => {
+    // A transport rejection starts the next pairing try on a fresh signaling socket.
+    const u = setup();
+    u.connectPeer.mockImplementationOnce(() => Promise.reject(new ConnectError('ice-failed')));
+    u.svc.quick();
+    const retryFirst = u.connectPeer.mock.calls[0][0];
+    expect(retryFirst.turn).toBeDefined();
+    retryFirst.turn!.ice = turn;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(u.connectPeer).toHaveBeenCalledTimes(2);
+    const retry = u.connectPeer.mock.calls[1][0];
+    expect(retry.turn).toBe(retryFirst.turn);
+    expect(retry.turn!.ice).toBe(turn);
+    expect(retry.iceServers).toBe(ICE_SERVERS);
+    expect(retry.isCurrent?.()).toBe(true);
+    expect(retryFirst.isCurrent?.()).toBe(false);
+    expect(u.connectSignaling).toHaveBeenCalledTimes(2);
+    u.svc.leave(); u.svc.quick();
+    expect(u.connectPeer.mock.calls[2][0].turn).toBe(retryFirst.turn);
+    expect(u.connectPeer.mock.calls[2][0].iceServers).toBe(ICE_SERVERS);
+    expect(vi.mocked(globalThis.fetch).mock.calls.some(([url]) => String(url).endsWith('/ice'))).toBe(false);
+    u.svc.leave();
   });
 
-  it('a rate-limited /ice (429) connects on the STUN fallback without a failure report or error', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async url =>
-      String(url).endsWith('/ice') ? new Response('', { status: 429 }) : new Response(null, { status: 204 }));
-    vi.stubGlobal('fetch', fetch);
-    const logs = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')];
-    const connectPeer = vi.fn((_opts: ConnectOptions) => new Promise<PeerLink>(() => {}));
-    const connectSignaling = vi.fn(fakeSignaling);
-    const app = createAppState({ createFxState, rng: seededRng(1) });
-    const svc = createOnlineService({ app, signalUrl: 'wss://example.test/api/signal',
-      iceServers: () => fetchIceServers({ fetch: globalThis.fetch, origin: 'https://example.test/api' }, ICE_SERVERS),
-      build: () => 'test', now: Date.now, rng: seededRng(2), ballStyleCount: 14,
-      openMatch() {}, changed() {}, startBot() {}, notify() {}, download() {}, net: { connectSignaling, connectPeer } });
-    try {
-      svc.join('ABCD'); await vi.advanceTimersByTimeAsync(0);
-      expect(connectPeer.mock.calls[0][0].iceServers).toBe(ICE_SERVERS);
-      expect(connectPeer.mock.calls[0][0].iceServerSource).toBe('fallback');
-      expect(connectSignaling).toHaveBeenCalledTimes(1);
-      expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(['https://example.test/api/ice']);
-      expect(app.session.online.conn.phase).not.toBe('failed');
-      for (const log of logs) expect(log).not.toHaveBeenCalled();
-    } finally { svc.leave(); logs.forEach(log => log.mockRestore()); }
+  it.each(['host', 'guest', 'quick'] as const)('%s preserves the debug STUN-only setting', role => {
+    const t = setup({ allowTurn: false }); start(t, role);
+    expect(t.connectPeer.mock.calls[0][0].allowTurn).toBe(false);
+    expect(t.connectPeer.mock.calls[0][0].iceServers).toBe(ICE_SERVERS);
+    t.svc.leave();
   });
 });

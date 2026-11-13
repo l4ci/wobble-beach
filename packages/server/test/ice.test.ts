@@ -1,4 +1,3 @@
-import { createHmac } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
@@ -11,25 +10,35 @@ const makeApp = (config = turn) => buildApp({
 });
 
 describe('GET /ice', () => {
-  it('mints non-cacheable TURN REST credentials, expiring in exactly 3600 seconds', async () => {
+  it('returns non-cacheable STUN only even when TURN is configured', async () => {
     const app = await makeApp();
     try {
       const response = await app.inject({ method: 'GET', url: '/ice' });
       expect(response.statusCode).toBe(200);
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers['access-control-allow-origin']).toBeUndefined();
-      const body = response.json();
-      expect(body.ttlSeconds).toBe(3600);
-      expect(body.iceServers[0]).toEqual({ urls: 'stun:stun.l.google.com:19302' });
-      expect(body.iceServers).toHaveLength(2);
-      const relay = body.iceServers[1];
-      expect(relay.urls).toEqual(turn.urls);
-      expect(relay.username).toMatch(/^1800003600:[a-f0-9]{32}$/);
-      expect(relay.credential).toBe(createHmac('sha1', turn.secret).update(relay.username).digest('base64'));
+      expect(response.json()).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 3600 });
       expect(response.body).not.toContain(turn.secret);
-      expect(Buffer.byteLength(response.body)).toBeLessThan(1024);
-      const next = (await app.inject({ method: 'GET', url: '/ice' })).json();
-      expect(next.iceServers[1].username).not.toBe(relay.username);
+    } finally { await app.close(); }
+  });
+
+  it('issues no anonymous usernames across multiple addresses within one live TTL window', async () => {
+    const app = await makeApp();
+    try {
+      const all = new Set<string>();
+      let largestAddress = 0;
+      for (let address = 1; address <= 18; address++) {
+        const users = new Set<string>();
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const response = await app.inject({ method: 'GET', url: '/ice', remoteAddress: `192.0.2.${address}` });
+          expect(response.statusCode).toBe(200);
+          for (const server of response.json().iceServers as Array<{ username?: string }>) {
+            if (server.username) { users.add(server.username); all.add(server.username); }
+          }
+        }
+        largestAddress = Math.max(largestAddress, users.size);
+      }
+      expect({ perAddress: largestAddress, global: all.size }).toEqual({ perAddress: 0, global: 0 });
     } finally { await app.close(); }
   });
 

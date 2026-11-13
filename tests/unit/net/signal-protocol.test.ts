@@ -8,6 +8,15 @@ describe('parseClientMsg create', () => {
   it('carries the host name and language', () => {
     expect(parseClientMsg('{"t":"create","name":"Volker","lang":"de"}')).toEqual({ t: 'create', name: 'Volker', lang: 'de' });
   });
+  it('carries a bounded TURN reuse hint while dropping invalid optional hints', () => {
+    for (const turnUser of ['3600:id', 'x'.repeat(128)]) {
+      const msg = { t: 'create', name: 'Volker', lang: 'de', turnUser };
+      expect(parseClientMsg(JSON.stringify(msg))).toEqual(msg);
+    }
+    for (const turnUser of ['', 'x'.repeat(129), 7, null]) {
+      expect(parseClientMsg(JSON.stringify({ t: 'create', turnUser }))).toEqual({ t: 'create' });
+    }
+  });
   it('trims the name and strips control characters', () => {
     expect(parseClientMsg('{"t":"create","name":"  Vol\\u0000ker\\n "}')).toEqual({ t: 'create', name: 'Volker' });
   });
@@ -34,5 +43,14 @@ describe('parseClientMsg match', () => {
     expect(parseClientMsg('{"t":"match","running":true}')).toEqual({ t: 'match', running: true });
     expect(parseClientMsg('{"t":"match","running":"yes"}')).toBeNull();
     expect(parseClientMsg('{"t":"match"}')).toBeNull();
+  });
+});
+
+describe('member TURN signaling', () => {
+  it('accepts bounded reuse hints and refresh requests', () => {
+    for (const msg of [{ t: 'turn' }, { t: 'turn', turnUser: '3600:id', request: 5 }, { t: 'join', code: 'ABCD', turnUser: '3600:id' }, { t: 'quick', build: 'b', turnUser: '3600:id' }]) {
+      expect(parseClientMsg(JSON.stringify(msg))).toEqual(msg);
+    }
+    expect(parseClientMsg(JSON.stringify({ t: 'turn', turnUser: 'x'.repeat(129) }))).toEqual({ t: 'turn' });
   });
 });
