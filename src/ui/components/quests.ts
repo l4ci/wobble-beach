@@ -82,8 +82,7 @@ function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null,
     if (!current || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const next = event.key === 'Home' ? 'daily' : event.key === 'End' ? 'weekly' : current === 'daily' ? 'weekly' : 'daily';
-    tab(next);
-    root.querySelector<HTMLElement>(`[data-quest-tab="${next}"]`)?.focus();
+    tab(next); root.querySelector<HTMLElement>(`[data-quest-tab="${next}"]`)?.focus();
   });
 }
 /** Canonical inline card; catalog and main menu consume exactly this factory. Reads never activate quests. */
