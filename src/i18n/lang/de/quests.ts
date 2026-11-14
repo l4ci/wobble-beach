@@ -3,7 +3,6 @@ export const deQuests = {
   "quests.openCount": "{n} offene {n|Quest|Quests}",
   "quests.daily": "Heute",
   "quests.weekly": "Diese Woche",
-  "quests.close": "Zurück",
   "quests.profile": "Profil",
   "quests.noProfile": "Quests brauchen ein lokales Profil. Ein Konto ist nicht nötig.",
   "quests.loading": "Quests werden geladen …",

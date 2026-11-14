@@ -94,7 +94,7 @@ test('quests persist their board and desktop progress across reload @desktop', a
   const before = (await stored(page)).quests;
   expect(before.daily.quests).toHaveLength(3);
   expect(before.weekly.quests).toHaveLength(2);
-  await card.locator('[data-quest-tab="weekly"]').click();
+  await card.locator('[data-tab="weekly"]').click();
   await expect(card.locator('[data-quest-row]')).toHaveCount(2);
   await page.reload();
   await finishAnimations(page);

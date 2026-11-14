@@ -3,7 +3,6 @@ export const enQuests = {
   "quests.openCount": "{n} open {n|quest|quests}",
   "quests.daily": "Today",
   "quests.weekly": "This week",
-  "quests.close": "Back",
   "quests.profile": "Profile",
   "quests.noProfile": "Quests need a local profile. No account is required.",
   "quests.loading": "Loading quests …",

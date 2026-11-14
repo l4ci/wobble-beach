@@ -9,6 +9,7 @@ import { onLangChange, t, textKey } from '../../i18n';
 import { esc } from '../dom';
 import { itemLabel } from '../item-label';
 import { toast } from './toast';
+import { tabRow } from './tab-row';
 
 export interface QuestPorts {
   session: Pick<SessionView, 'profile' | 'profiles'>;
@@ -34,9 +35,6 @@ function restriction(q: QuestInstance): string {
   const modifier = q.params.rule === 'gravity' ? q.params.value === 1.4 ? 'jupiter' : 'moon' : q.params.rule === 'ball' ? q.params.value === .7 ? 'small' : 'huge' : q.params.rule === 'speed' ? 'speed' : 'touches';
   return kind === 'custom' ? t('quests.custom', { modifier: t(`quests.modifier.${modifier}`) }) : t(`quests.${kind}`);
 }
-function tabs(period: Period, scope: string): string {
-  return `<div class="quest-tabs" role="tablist" aria-label="${esc(t('quests.title'))}"><button type="button" role="tab" data-quest-tab="daily" id="${scope}-tab-daily" aria-controls="${scope}-list" tabindex="${period === 'daily' ? 0 : -1}" aria-selected="${period === 'daily'}">${esc(t('quests.daily'))}</button><button type="button" role="tab" data-quest-tab="weekly" id="${scope}-tab-weekly" aria-controls="${scope}-list" tabindex="${period === 'weekly' ? 0 : -1}" aria-selected="${period === 'weekly'}">${esc(t('quests.weekly'))}</button></div>`;
-}
 function row(q: QuestInstance, pending: readonly string[]): string {
   const phase = q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : q.progress > 0 ? 'in-progress' : 'open';
   const label = goal(q);
@@ -54,35 +52,36 @@ function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boo
     return error || `<p role="status" data-quest-state="${status}">${esc(t(`quests.${status}`))}</p>`;
   }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return `${error}${tabs(period, scope)}<div id="${scope}-list" role="tabpanel" aria-labelledby="${scope}-tab-${period}"><ul class="quest-list" data-quest-period="${period}">${state[period].quests.map(q => row(q, view.pendingReceiptIds)).join('')}</ul></div><footer class="quest-footer"><p>${esc(t(period === 'daily' ? 'quests.dailyReset' : 'quests.weeklyReset'))}</p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
+  return `${error}<div data-quest-tabs aria-label="${esc(t('quests.title'))}"></div><div id="${scope}-list" role="tabpanel" aria-labelledby="${scope}-tab-${period}"><ul class="quest-list" data-quest-period="${period}">${state[period].quests.map(q => row(q, view.pendingReceiptIds)).join('')}</ul></div><footer class="quest-footer"><p>${esc(t(period === 'daily' ? 'quests.dailyReset' : 'quests.weeklyReset'))}</p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
 }
-/** Replacing an identical node can swallow WebKit's pending click. Keep live focus across changed data. */
-function paint(root: HTMLElement, html: string): void {
-  if (root.innerHTML === html) return;
+// tabRow mounts its own buttons after the template, so compare the source markup rather than innerHTML.
+const markup = new WeakMap<HTMLElement, string>();
+/** Keep identical nodes for WebKit's pending clicks, and restore live focus after changed data. */
+function paint(root: HTMLElement, html: string, period: Period, onTab: (period: Period) => void): void {
+  const changed = markup.get(root) !== html;
   const active = document.activeElement as HTMLElement | null;
-  const selector = active && root.contains(active) ? active.id ? `#${active.id}` : active.dataset.questRetry ? '[data-quest-retry]' : active.dataset.questTab ? `[data-quest-tab="${active.dataset.questTab}"]` : null : null;
-  root.innerHTML = html;
-  if (selector) (root.querySelector<HTMLElement>(selector) ?? root.querySelector<HTMLElement>('#quest-close'))?.focus();
+  const selector = active && root.contains(active) ? active.id ? `#${active.id}` : active.dataset.questRetry ? '[data-quest-retry]' : null : null;
+  if (changed) {
+    root.innerHTML = html;
+    markup.set(root, html);
+  }
+  const tabs = root.querySelector<HTMLElement>('[data-quest-tabs]');
+  if (tabs) {
+    tabRow(tabs, [
+      { id: 'daily', label: t('quests.daily'), controls: `${root.id}-list`, elId: `${root.id}-tab-daily` },
+      { id: 'weekly', label: t('quests.weekly'), controls: `${root.id}-list`, elId: `${root.id}-tab-weekly` },
+    ], period, id => onTab(id as Period));
+  }
+  if (changed && selector) (root.querySelector<HTMLElement>(selector) ?? root.querySelector<HTMLElement>('#quest-close'))?.focus();
 }
-function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null, tab: (period: Period) => void): void {
+function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null): void {
   root.addEventListener('click', event => {
-    const control = (event.target as Element | null)?.closest<HTMLElement>('[data-quest-tab],[data-quest-retry]');
+    const control = (event.target as Element | null)?.closest<HTMLElement>('[data-quest-retry]');
     if (!control || !root.contains(control)) return;
-    const period = control.dataset.questTab;
-    if (period === 'daily' || period === 'weekly') tab(period);
-    else {
-      const id = selected();
-      if (id) void ctx.quests?.retry(id).catch(() => {
-        // The service publishes persistence failures as status 'error'; retry owns no second UI message.
-      });
-    }
-  });
-  root.addEventListener('keydown', event => {
-    const current = (event.target as HTMLElement).dataset.questTab;
-    if (!current || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const next = event.key === 'Home' ? 'daily' : event.key === 'End' ? 'weekly' : current === 'daily' ? 'weekly' : 'daily';
-    tab(next); root.querySelector<HTMLElement>(`[data-quest-tab="${next}"]`)?.focus();
+    const id = selected();
+    if (id) void ctx.quests?.retry(id).catch(() => {
+      // The service publishes persistence failures as status 'error'; retry owns no second UI message.
+    });
   });
 }
 /** Canonical inline card; catalog and main menu consume exactly this factory. Reads never activate quests. */
@@ -94,9 +93,9 @@ export function mountQuestPanel(root: HTMLElement, ctx: QuestPorts, options: Pan
     root.hidden = !ctx.query.features.quests;
     if (root.hidden) return;
     const profile = ctx.session.profiles.find(p => p.id === options.profileId());
-    paint(root, `<h2>${esc(t('quests.title'))}${profile ? ` <span>· ${esc(profile.name)}</span>` : ''}</h2>${contents(ctx, options.profileId(), period, false, scope)}`);
+    paint(root, `<h2>${esc(t('quests.title'))}${profile ? ` <span>· ${esc(profile.name)}</span>` : ''}</h2>${contents(ctx, options.profileId(), period, false, scope)}`, period, value => { period = value; render(); });
   }
-  bind(root, ctx, options.profileId, value => { period = value; render(); });
+  bind(root, ctx, options.profileId);
   ctx.quests?.subscribe(() => render()); onLangChange(render); render();
   return { render };
 }
@@ -121,9 +120,9 @@ export function questSurface(ctx: QuestPorts): Surface {
     }
     if (!dialog.open) return;
     const choices = profiles(); if (!choices.some(p => p.id === selectedId)) selectedId = choices[0]?.id ?? null;
-    paint(dialog, `<header class="quest-sheet-head"><button type="button" id="quest-close">← ${esc(t('quests.close'))}</button><h2 id="quest-title">${esc(t('quests.title'))}${choices.length === 1 ? ` · ${esc(choices[0].name)}` : ''}</h2></header>${choices.length > 1 ? `<label class="quest-profile-label" for="quest-profile">${esc(t('quests.profile'))}</label><select id="quest-profile">${choices.map(p => `<option value="${esc(p.id)}"${p.id === selectedId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : ''}${contents(ctx, selectedId, period, from === 'pause', 'quest-dialog')}`);
+    paint(dialog, `<header class="quest-sheet-head"><h2 id="quest-title">${esc(t('quests.title'))}${choices.length === 1 ? ` · ${esc(choices[0].name)}` : ''}</h2></header><div class="quest-sheet-body">${choices.length > 1 ? `<label class="quest-profile-label" for="quest-profile">${esc(t('quests.profile'))}</label><select id="quest-profile">${choices.map(p => `<option value="${esc(p.id)}"${p.id === selectedId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : ''}${contents(ctx, selectedId, period, from === 'pause', 'quest-dialog')}</div><div class="actions"><button type="button" id="quest-close" class="primary">${esc(t('screens.common.close'))}</button></div>`, period, value => { period = value; render(); });
   }
-  bind(dialog, ctx, () => selectedId, value => { period = value; render(); });
+  bind(dialog, ctx, () => selectedId);
   dialog.addEventListener('click', event => { if ((event.target as Element | null)?.closest('#quest-close')) close(); });
   dialog.addEventListener('change', event => { if ((event.target as HTMLElement).id === 'quest-profile') { selectedId = (event.target as HTMLSelectElement).value; render(); } });
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
@@ -154,7 +153,12 @@ export function questSurface(ctx: QuestPorts): Surface {
   const surface: Surface = { render, close, open(nextFrom, opener, nextPeriod = 'daily') {
     if (!ctx.query.features.quests) return;
     origin = opener; from = nextFrom; period = nextPeriod; selectedId = profiles()[0]?.id ?? null;
-    if (!dialog.open) dialog.showModal(); render(); dialog.querySelector<HTMLElement>('#quest-close')?.focus();
+    if (!dialog.open) dialog.showModal();
+    render();
+    const initial = dialog.querySelector<HTMLElement>('#quest-profile')
+      ?? dialog.querySelector<HTMLElement>('[role=tab][aria-selected=true]')
+      ?? dialog.querySelector<HTMLElement>('[data-quest-retry],#quest-close');
+    initial?.focus();
   } };
   surfaces.set(ctx, surface); return surface;
 }

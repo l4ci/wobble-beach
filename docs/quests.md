@@ -12,6 +12,8 @@ Jede Quest hat ihre eigene Modusbedingung. Regulär beendete Spiele zählen; Rep
 
 Ein Match über eine Resetgrenze zählt zu den beim Start festgehaltenen Quests. Dafür dürfen höchstens ein älterer Tages- und ein älterer Wochenzeitraum vorübergehend erhalten bleiben. Neuladen setzt ein unvollendetes Match nicht fort. Wird eine benötigte Farbe oder Kosmetik aus dem Katalog entfernt, wird nur die betroffene Quest durch das vorgesehene Turbo-Ziel ersetzt; Identität, Fortschritt und bereits gutgeschriebenes Gold bleiben erhalten. Ein kleineres Profilinventar allein verändert eine bereits zugeteilte Quest nicht.
 
+Der Quest-Dialog verwendet wie die Statistik die gemeinsamen Tabs für „Heute“ und „Diese Woche“. „Schließen“ steht unten rechts; Escape und die Schaltfläche geben den Fokus an den Menü- oder Pause-Eintrag zurück. Bei mehreren beteiligten Profilen startet der Fokus in der Profilauswahl, sonst auf dem aktiven Tab. Die Liste scrollt bei geringer Bildschirmhöhe, während die Schließen-Aktion erreichbar bleibt.
+
 ## Speicherung und Synchronisation
 
 `ProfileStats.quests` ist optional und liegt zusammen mit `gold` und `goldEarned` im Dokument `stats:<profileId>`. Eine abgeschlossene Quest enthält den Beleg `quest:<Quest-ID>`; abgeschlossener Fortschritt und Beleg gehören zusammen. Fortschritt, Beleg und Gold werden gemeinsam gespeichert. Wiederholte Zustellung oder Wiederholung eines fehlgeschlagenen Schreibversuchs zahlt nicht erneut.

@@ -15,10 +15,57 @@ async function openQuest(page: import('@playwright/test').Page, id: string, extr
   return page.frameLocator('iframe[title="Production UI preview"]');
 }
 
+for (const viewport of ['320x568', '1280x800']) {
+  for (const origin of ['home', 'pause']) {
+    test(`quest popup uses shared tabs and a footer close from ${origin} at ${viewport}`, async ({ page }) => {
+      const frame = await openQuest(page, `quests-${origin}`, `&verify=off&locale=en&viewport=${viewport}`);
+      const opener = frame.locator(origin === 'home' ? '#m-quests' : '#p-quests');
+      await opener.click();
+      const dialog = frame.locator('#quest-dialog');
+      await expect(dialog.locator('header button')).toHaveCount(0);
+      const close = dialog.locator('.actions > #quest-close.primary');
+      await expect(close).toHaveText('Close');
+      await expect(close).toBeInViewport();
+      const tabs = dialog.getByRole('tablist');
+      await expect(tabs).toHaveClass('tabrow');
+      const today = tabs.getByRole('tab', { name: 'Today', exact: true });
+      const week = tabs.getByRole('tab', { name: 'This week', exact: true });
+      await expect(today).toBeFocused();
+      await today.press('ArrowRight');
+      await expect(week).toBeFocused();
+      await expect(week).toHaveAttribute('aria-selected', 'true');
+      await expect(dialog.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', await week.getAttribute('id') as string);
+      await expect(dialog.getByRole('tabpanel')).toHaveAttribute('id', await week.getAttribute('aria-controls') as string);
+      await frame.locator('body').evaluate(() => document.dispatchEvent(new Event('quest-fixture-progress')));
+      await expect(week).toBeFocused();
+      await week.press('ArrowLeft');
+      await expect(today).toBeFocused();
+      const geometry = await close.evaluate(el => {
+        const button = el.getBoundingClientRect();
+        const panel = el.closest('dialog')!.getBoundingClientRect();
+        const body = el.closest('dialog')!.querySelector('.quest-sheet-body')!.getBoundingClientRect();
+        return { buttonRight: button.right, panelRight: panel.right, buttonTop: button.top, bodyBottom: body.bottom };
+      });
+      expect(geometry.panelRight - geometry.buttonRight).toBeLessThan(30);
+      // The scrollable list ends before the fixed actions row, even on a short phone.
+      expect(geometry.buttonTop).toBeGreaterThanOrEqual(geometry.bodyBottom);
+      await today.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(opener).toBeFocused();
+      await opener.click();
+      await close.click();
+      await expect(dialog).toBeHidden();
+      await expect(opener).toBeFocused();
+      await expect(page.locator('#events')).not.toContainText('match.resume');
+    });
+  }
+}
+
 test('quest matrix verifies both periods, all progress phases and mobile/desktop', async ({ page }) => {
   for (const { id, phase, size } of QUEST_MATRIX) {
     const frame = await openQuest(page, id, `&view=whole&viewport=${size === 'mobile' ? '390x844' : '1280x800'}`);
     await expect(page.locator(`#expectations [data-state="${phase}"]`), id).toHaveAttribute('data-status', 'pass');
+    await expect(frame.getByRole('tablist')).toHaveClass('tabrow');
     await expect(frame.getByRole('tabpanel').getByRole('list')).toHaveCount(1);
     const progress = frame.getByRole('progressbar').first();
     await expect(progress).toHaveAttribute('aria-valuemin', '0');
@@ -39,24 +86,25 @@ test('quest matrix verifies both periods, all progress phases and mobile/desktop
 test('quest sheet preserves tabs, participant choice, native modal focus and retry', async ({ page }) => {
   let frame = await openQuest(page, 'quests-participants', '&verify=off&viewport=390x844');
   await expect(frame.locator('#quest-dialog')).toBeVisible();
+  await expect(frame.locator('#quest-profile')).toBeFocused();
   await frame.locator('#quest-close').focus();
   await frame.locator('#quest-close').press('Shift+Tab');
   expect(await frame.locator('#quest-dialog').evaluate(el => el.contains(document.activeElement))).toBe(true);
   await frame.locator('#quest-profile').selectOption('p-bo');
   await expect(frame.locator('#quest-profile')).toHaveValue('p-bo');
   await expect(frame.getByRole('progressbar').first()).toHaveAttribute('aria-valuenow', '3');
-  await frame.locator('#quest-dialog [data-quest-tab="weekly"]').click();
+  await frame.locator('#quest-dialog [data-tab="weekly"]').click();
   await expect(frame.locator('#quest-dialog [data-quest-period="weekly"]')).toBeVisible();
   await expect(frame.locator('#quest-profile')).toHaveValue('p-bo');
-  const weekly = frame.locator('#quest-dialog [data-quest-tab="weekly"]');
+  const weekly = frame.locator('#quest-dialog [data-tab="weekly"]');
   await expect(weekly).toHaveAttribute('tabindex', '0');
   await weekly.focus();
   await weekly.press('Home');
-  await expect(frame.locator('#quest-dialog [data-quest-tab="daily"]')).toBeFocused();
-  await frame.locator('#quest-dialog [data-quest-tab="daily"]').press('End');
+  await expect(frame.locator('#quest-dialog [data-tab="daily"]')).toBeFocused();
+  await frame.locator('#quest-dialog [data-tab="daily"]').press('End');
   await expect(weekly).toBeFocused();
   await weekly.press('ArrowRight');
-  await expect(frame.locator('#quest-dialog [data-quest-tab="daily"]')).toBeFocused();
+  await expect(frame.locator('#quest-dialog [data-tab="daily"]')).toBeFocused();
   await frame.locator('#quest-close').focus();
   await frame.locator('#quest-close').press('Escape');
   await expect(frame.locator('#quest-dialog')).toBeHidden();
@@ -67,6 +115,16 @@ test('quest sheet preserves tabs, participant choice, native modal focus and ret
   await expect(page.locator('#events')).toContainText('quests.retry');
   await expect(frame.locator('[data-quest-retry]')).toHaveCount(0);
   await expect(frame.locator('#quest-dialog [data-quest-row]')).toHaveCount(3);
+});
+
+test('quest empty states focus their footer close', async ({ page }) => {
+  for (const state of ['loading', 'unsupported', 'no-profile']) {
+    const frame = await openQuest(page, `quests-${state}`, '&verify=off&viewport=320x568');
+    await expect(frame.locator('#quest-dialog .actions #quest-close')).toBeFocused();
+    await expect(frame.locator('#quest-close')).toBeInViewport();
+    await frame.locator('#quest-close').press('Tab');
+    await expect(frame.locator('#quest-close')).toBeFocused();
+  }
 });
 
 for (const locale of ['de', 'en']) {
@@ -101,7 +159,7 @@ test('quest sheet keeps live focus and participant selection; Purist closes it a
     await lang.loadLang('en');
     lang.setLang('en');
   });
-  await expect(frame.locator('#quest-close')).toContainText('Back');
+  await expect(frame.locator('#quest-close')).toHaveText('Close');
   await expect(frame.locator('#quest-profile')).toHaveValue('p-bo');
   await expect(frame.locator('#quest-profile')).toBeFocused();
   await frame.locator('body').evaluate(() => {

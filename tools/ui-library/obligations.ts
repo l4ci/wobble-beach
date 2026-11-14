@@ -139,11 +139,9 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'desktop-card', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-no-badge', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-desktop-badge', 'quests-home-long-name', 'quests-home-nudge']),
   at(`${U}pause.ts`, 'control:button#p-quests', 'quest pause entry', ['entry', 'open', 'closed'], ['quests-pause']),
 
-  at(`${C}quests.ts`, 'ui-module', 'quest list and native sheet', ['open', 'in-progress', 'complete-pending', 'credited'], ['quests-daily-open-desktop', 'quests-daily-in-progress-desktop', 'quests-daily-complete-pending-desktop', 'quests-daily-credited-desktop']),
-  at(`${C}quests.ts`, 'control:button[data-quest-tab=daily]', 'quest period tabs', ['open'], ['quests-daily-open-mobile']),
-  at(`${C}quests.ts`, 'control:button[data-quest-tab=weekly]', 'quest period tabs', ['open'], ['quests-weekly-open-mobile']),
+  at(`${C}quests.ts`, 'ui-module', 'quest list and native sheet', ['open', 'in-progress', 'complete-pending', 'credited', 'period-tabs', 'footer-close'], ['quests-daily-open-desktop', 'quests-daily-in-progress-desktop', 'quests-daily-complete-pending-desktop', 'quests-daily-credited-desktop', 'quests-pause']),
   at(`${C}quests.ts`, 'control:button[data-quest-retry=save]', 'quest save retry', ['error-retry'], ['quests-error-retry']),
-  at(`${C}quests.ts`, 'control:button#quest-close', 'quest modal back', ['open'], ['quests-daily-open-mobile']),
+  at(`${C}quests.ts`, 'control:button#quest-close', 'quest modal close', ['footer-close'], ['quests-pause']),
   at(`${C}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
 
   // Module obligations catch text-only producers too; detailed occurrences below still govern variants.
@@ -373,7 +371,7 @@ const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
 export const caseDecls: readonly CaseDecl[] = [
   kase('quests-desktop-badge', 'desktop-card', 'badge'),
   ...['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
-  kase('quests-home', 'card', 'entry'), kase('quests-pause', 'entry', 'open', 'closed'),
+  kase('quests-home', 'card', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'footer-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
   ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated'].map(state => kase(`quests-${state}`, state)),
 
