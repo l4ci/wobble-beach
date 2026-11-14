@@ -1,19 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountModeSelect } from '../../../src/ui/screens/mode-select';
 import type { UiContext } from '../../../src/ui/context';
+import { COLORS } from '../../../src/data/colors';
+import { recordingCanvas } from '../fx/recording-canvas';
 
-vi.mock('../../../src/render/blob', () => ({ drawBlob() {} }));
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
 
 function setup() {
+  vi.stubGlobal('Path2D', class { ellipse() {} });
   function node(mode = '') {
     const listeners = new Map<string, () => void>();
-    return { dataset: { mode }, classList: { toggle() {} }, style: {},
+    const paint = recordingCanvas(); paint.canvas.width = 384; paint.canvas.height = 296;
+    return { paint, dataset: { mode }, classList: { toggle() {} }, style: {},
       addEventListener: (event: string, fn: () => void) => listeners.set(event, fn),
       click: () => listeners.get('click')?.(), setAttribute() {}, removeAttribute() {},
-      querySelectorAll: () => [], querySelector: () => ({ width: 384, height: 296, getContext: () => ({ clearRect() {}, save() {}, scale() {}, translate() {}, restore() {} }) }),
+      querySelectorAll: () => [], querySelector: () => paint.canvas,
     };
   }
   const cards = ['bot', 'bots', '2p', 'tournament', 'online'].map(node);
@@ -21,8 +24,8 @@ function setup() {
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
   const el = { ...node(), querySelectorAll: () => cards, querySelector: () => cards[2] };
   vi.stubGlobal('document', { getElementById: (id: string) => id === 'm-sub' ? el : get(id), documentElement: {} });
-  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
-  const session = { mode: 'bot', profile: null, tour: { players: [] as unknown[] } };
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => COLORS[name === '--p' ? 'Gold' : 'Gelb'][0] }));
+  const session = { purist: false, mode: 'bot', profile: null, tour: { players: [] as unknown[] } };
   const applyModeDefaults = vi.fn(), saveSettings = vi.fn(), show = vi.fn(), render = vi.fn(), syncProfiles = vi.fn();
   const addPlayer = vi.fn((persist = true) => { session.tour.players.push({ name: 'guest' }); if (persist) saveSettings(); });
   const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
@@ -81,4 +84,26 @@ describe('mode selection navigation', () => {
     expect(s.session.mode).toBe('tournament'); expect(s.saveSettings).not.toHaveBeenCalled();
     expect(s.show).toHaveBeenLastCalledWith('m-online');
   });
+});
+
+
+it('repaints every Purist card without gold metal, rim or glossy-colour highlights', () => {
+  const s = setup();
+  for (const purist of [true, false, true]) {
+    s.session.purist = purist;
+    s.cards.forEach(card => { card.paint.calls.length = 0; });
+    s.screen.render();
+    for (const [i, card] of s.cards.entries()) {
+      const calls = card.paint.calls;
+      const gradients = calls.filter(([op]) => op === 'createLinearGradient');
+      const pathFills = calls.filter(([op, path]) => op === 'fill' && path instanceof Path2D);
+      const hasGold = i !== 1; // all except the Grau / Weiß spectator card
+      expect(gradients, `${card.dataset.mode}, purist=${purist}`).toHaveLength(!purist && hasGold ? 1 : 0);
+      if (purist) {
+        expect(calls.some(([op, value]) => op === 'strokeStyle' && value === '#fff8dc'), card.dataset.mode).toBe(false);
+        // Exactly one ordinary shade per player: any gloss ellipse adds a fill.
+        expect(pathFills, card.dataset.mode).toHaveLength(i === 3 ? 4 : 2);
+      }
+    }
+  }
 });

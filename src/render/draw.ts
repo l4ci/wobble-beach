@@ -28,6 +28,8 @@ export interface Scene extends HudScene {
   faces: [FaceKind, FaceKind]; skins: [Skin, Skin];
   /** Tageszeit des Satzes (Mittag im Menü). */
   daytime: Daytime;
+  /** Local colour effects; disabled by Purist mode, including during replay. */
+  colorEffects?: boolean;
   menuBall?: MenuBall;
   /** Ball-trail opacity 0..1 (speed-driven, smoothed by the host). */
   trailIntensity: number;
@@ -51,7 +53,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.globalAlpha = 1;
   const menuScene = match.phase === 'menu';
   const blobEnv = (i: 0 | 1) => ({ shadow, frame: match.frame, phase: match.phase, ball, look: scene.look,
-    palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i] });
+    colorEffects: scene.colorEffects, palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i] });
   drawBlob(ctx, blobs[0], 0, blobEnv(0)); if (!menuScene) drawBlob(ctx, blobs[1], 1, blobEnv(1));
   // Berührungs-Anzeige unter der jeweiligen Figur (folgt dem Blob)
   if (['countdown', 'serve', 'play', 'point', 'setend'].includes(match.phase)) {

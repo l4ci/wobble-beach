@@ -80,8 +80,13 @@ const homeCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Mode select
-async function mountModes(fixture: FixtureContext, options: ScreenOptions): Promise<void> {
+async function mountModes(fixture: FixtureContext, options: ScreenOptions, gold = false): Promise<void> {
   const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), screenModel(fixture, options)]);
+  if (gold) {
+    const { COLORS } = await import('../../../src/data/colors');
+    document.documentElement.style.setProperty('--p', COLORS.Gold[0]);
+    document.documentElement.style.setProperty('--o', COLORS.Gelb[0]);
+  }
   const modes = mountModeSelect(menuRoot(), model.ctx);
   model.ctx.router.register(modes.def, modes.el);
   model.ctx.router.show('m-sub');
@@ -100,6 +105,14 @@ const modeCases: LibraryCase[] = [
     ],
     mount: fixture => mountModes(fixture, {}),
   },
+  ...[false, true].map((purist): LibraryCase => ({
+    id: `mode-select-gold${purist ? '-purist' : ''}`, title: `Mode select · Gold${purist ? ' · Purist' : ''}`, group: 'Screens',
+    description: `Gold player and Yellow opponent on every applicable card, plus the fixed tournament colours. Purist removes metal, rim and colour gloss. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], states: ['all-cards'],
+    capabilities: 'Canonical mode-select renderer with Gold/Yellow fixture accents and the real Purist policy.',
+    expectations: [{ state: 'all-cards', selector: '#m-sub .cards' }],
+    mount: fixture => mountModes(fixture, { purist }, true),
+  })),
   {
     id: 'mode-select-two-player-locked', title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player card (aria-disabled + .locked). ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'], states: ['2p-locked'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad.',

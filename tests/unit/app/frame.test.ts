@@ -189,6 +189,19 @@ it.each(['bot', '2p', 'bots', 'tournament', 'online'] as const)('uses live local
   }
 });
 
+it('switches colour effects live with Purist mode on the rendered scene', () => {
+  const app = createAppState({ createFxState, rng: seededRng(1) });
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  expect(frame.buildScene()).toMatchObject({ colorEffects: true });
+  app.session.purist = true;
+  expect(frame.buildScene()).toMatchObject({ colorEffects: false });
+  app.session.purist = false;
+  expect(frame.buildScene()).toMatchObject({ colorEffects: true });
+});
+
 it('previews onboarding color through the renderer without changing an existing profile or match', () => {
   vi.stubGlobal('Path2D', class { ellipse() {} });
   const rng = seededRng(1);

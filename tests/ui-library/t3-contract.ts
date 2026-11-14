@@ -16,6 +16,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'home-account-signed-in': ['account-signed-in'],
   'mode-select': ['bot', 'bots', '2p', 'tournament', 'online'],
   'mode-select-two-player-locked': ['2p-locked'],
+  'mode-select-gold': ['all-cards'], 'mode-select-gold-purist': ['all-cards'],
   'setup-bot': ['bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'],
   'setup-bots': ['bots'],
   'setup-local-two': ['local-two', 'slots', 'input-free'],

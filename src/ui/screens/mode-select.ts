@@ -3,6 +3,7 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import type { GameMode } from '../../config/rules';
 import { PALETTES, paletteFor, type Palette } from '../../data/colors';
 import { mkBlob } from '../../sim/blob';
+import { visibleFeatures } from '../../profile/features';
 import { drawBlob } from '../../render/blob';
 import { resolveSkin } from '../../render/skins/registry';
 import { $, replay } from '../dom';
@@ -38,7 +39,7 @@ const HTML = `<div id="m-sub" hidden>
   </div>`;
 
 /** Same body, shading and face as the game, in a fixed scene scaled by CSS with the card. */
-function paintPlayers(canvas: HTMLCanvasElement, palettes: readonly Palette[]): void {
+function paintPlayers(canvas: HTMLCanvasElement, palettes: readonly Palette[], colorEffects: boolean): void {
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const scale = palettes.length === 4 ? .48 : .78;
@@ -52,7 +53,7 @@ function paintPlayers(canvas: HTMLCanvasElement, palettes: readonly Palette[]): 
     ctx.translate(192 * (i + .5) / palettes.length, 132);
     ctx.scale(scale, scale);
     drawBlob(ctx, blob, side, {
-      shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette, skin,
+      shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette, skin, colorEffects,
       look: { x: side === 0 ? 100 : -100, y: -70 },
       ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
     });
@@ -111,6 +112,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
   function render(): void {
     const { Grün: green, Weiß: white } = PALETTES;
+    const colorEffects = visibleFeatures(s).skins;
     // Preserve the old cards' profile accent and opponent color, read again on every opening.
     const style = getComputedStyle(document.documentElement);
     const player = paletteFor(style.getPropertyValue('--p').trim());
@@ -120,7 +122,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
       const palettes = mode === 'tournament' ? [player, green, PALETTES.Pink, PALETTES.Gelb]
         : mode === 'bots' ? [PALETTES.Grau, white]
         : [player, mode === 'bot' ? PALETTES.Grau : opponent];
-      paintPlayers(card.querySelector<HTMLCanvasElement>('canvas')!, palettes);
+      paintPlayers(card.querySelector<HTMLCanvasElement>('canvas')!, palettes, colorEffects);
     });
     const b = el.querySelector<HTMLElement>('.modebtn[data-mode="2p"]')!, { locked, reason } = twoPlayerLock(ctx.deviceEnv());
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
