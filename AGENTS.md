@@ -13,7 +13,7 @@ pnpm test         # Vitest (Unit-Tests, inkl. Architektur-Test)
 pnpm test:coverage  # Coverage je Verzeichnis für storage, net, sim, profile; Untergrenze für storage (nicht in check; Server: pnpm -F @wobble/server test:coverage)
 pnpm test:visual  # build + Playwright: 183 Pixel-Szenarien gegen gespeicherte Referenzbilder + Verhaltens-Specs
 pnpm test:visual:refs  # Referenzbilder neu erzeugen (nur nach gewollter Optik-Änderung, eigener Commit)
-pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergleichen
+pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergleichen; Online-App-Specs brauchen `pnpm build:test && pnpm build:cloud:test`
 pnpm lint         # ESLint (typescript-eslint): floating promises, `any` ohne `// legacy:`-Kommentar, `.only` in Tests; keine Formatregeln
 pnpm check        # typecheck + lint + test + build
 pnpm test:assets  # node --test: Asset-Skripte und Teilbilder (nacheinander, teilen Port 5199)
