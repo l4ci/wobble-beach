@@ -6,6 +6,7 @@ import { drawFace } from './face';
 import { anchorFrames, blobGeometry } from './geometry';
 import { HEAD_SHAPES } from './head-shapes';
 import { eyesForItem, partForItem } from './registry';
+import { fitFrameFor, SLOT_FRAMES } from './fit';
 
 const NEUTRAL = blobGeometry({ wob: 0, wobT: 0, sway: 0, shrinkT: 0 }, 0, 0);
 /** Ausschnitt in Blob-Koordinaten (Welt-px), der in das Kachel-Canvas passt: Kopf, Hals bzw. Körper. */
@@ -18,12 +19,24 @@ const WINDOW = 78, HEAD_Y = -72, NECK_Y = -50, BODY_Y = -28;
 export function drawItemThumb(ctx: CanvasRenderingContext2D, size: number, itemId: string, palette: Palette): void {
   const item = itemById(itemId); if (!item) return;
   const headShape = item.slot === 'headShape' ? HEAD_SHAPES[item.id] ?? HEAD_SHAPES.bumps : HEAD_SHAPES.bumps;
-  // Der Körperausschnitt umfasst den ganzen neuen Rahmen bis zu den Füßen.
-  const k = size / (item.slot === 'body' ? 100 : WINDOW);
+  const frames = anchorFrames(NEUTRAL, 0, 0, 0, palette, 0), part = partForItem(itemId);
+  // Default crops stay pixel-identical; explicitly larger parts include their full
+  // neutral fit envelope with padding (the Santa beard hangs below the head crop).
+  let windowSize = item.slot === 'body' ? 100 : WINDOW, cx = 0;
+  let cy = item.slot === 'body' ? BODY_Y : item.slot === 'neck' ? NECK_Y : HEAD_Y;
+  if (part) {
+    const envelope = fitFrameFor(part.id, part.anchor);
+    if (envelope !== SLOT_FRAMES[part.anchor]) {
+      const f = frames[part.anchor], pad = 4;
+      const x0 = Math.min(-windowSize / 2, f.x + envelope.x0 - pad), x1 = Math.max(windowSize / 2, f.x + envelope.x1 + pad);
+      const y0 = Math.min(cy - windowSize / 2, f.y + envelope.y0 - pad), y1 = Math.max(cy + windowSize / 2, f.y + envelope.y1 + pad);
+      windowSize = Math.max(x1 - x0, y1 - y0); cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+    }
+  }
+  const k = size / windowSize;
   ctx.save();
-  ctx.translate(size / 2, size / 2); ctx.scale(k, k); ctx.translate(0, -(item.slot === 'body' ? BODY_Y : item.slot === 'neck' ? NECK_Y : HEAD_Y));
-  const frames = anchorFrames(NEUTRAL, 0, 0, 0, palette, 0);
-  const part = partForItem(itemId), body = { g: NEUTRAL, shape: headShape, x: 0, y: 0 };
+  ctx.translate(size / 2, size / 2); ctx.scale(k, k); ctx.translate(-cx, -cy);
+  const body = { g: NEUTRAL, shape: headShape, x: 0, y: 0 };
   if (part) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
   buildBodyPath(ctx, NEUTRAL, headShape);
   ctx.fillStyle = palette.base; ctx.fill();

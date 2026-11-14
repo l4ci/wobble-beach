@@ -36,3 +36,20 @@ test('Santa beard is wide, long and full at court, inventory and large preview s
     assert.ok(row.white >= 900 * row.scale ** 2, `beard too hollow: ${JSON.stringify(row)}`);
   }
 });
+
+test('the canonical 64px wardrobe crop contains all the white beard fur', async () => {
+  const whiteBorder = await page.evaluate(async () => {
+    const { drawItemThumb } = await import('/src/render/skins/thumbnail.ts');
+    const { PALETTES } = await import('/src/data/colors.ts');
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d'); drawItemThumb(ctx, 64, 'santabeard', PALETTES.Orange);
+    const data = ctx.getImageData(0, 0, 64, 64).data;
+    let white = 0;
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (x === 0 || x === 63 || y === 0 || y === 63) {
+      const n = (y * 64 + x) * 4;
+      if (data[n] >= 240 && data[n + 1] >= 235 && data[n + 2] >= 225 && data[n + 3] >= 240) white++;
+    }
+    return white;
+  });
+  assert.equal(whiteBorder, 0, 'white fur must not be cropped at a thumbnail edge');
+});
