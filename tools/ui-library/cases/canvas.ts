@@ -290,7 +290,7 @@ export const canvasGold: LibraryCase = {
 const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white'] as const;
 export const canvasWinter: LibraryCase = {
   id: 'canvas-winter', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · winter wardrobe', group: 'Canvas',
-  description: 'Santa, elf and reindeer pieces plus the snowman material, coal eyes and carrot nose. Fixed white Santa beard is costume fur independent of hair dye; the mouth opening leaves existing moustaches visible. Both directions, all head shapes, and a plain Purist snowman use production rendering.',
+  description: 'Santa, elf and reindeer pieces plus the snowman material, coal eyes and carrot nose. Side-facing, silhouette-fitted white Santa beard is costume fur independent of hair dye; the mouth opening leaves existing moustaches visible. Both directions, all head shapes, and a plain Purist snowman use production rendering.',
   sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/registry.ts', symbol: 'resolveSkin' }],
   owners: ['blob'], states: [...WINTER_LOOKS], capabilities: 'Canonical renderer and item IDs; frozen geometry.',
   expectations: WINTER_LOOKS.map(state => ({ state, selector: `canvas[data-winter="${state}"][data-drawn="true"]` })),
@@ -318,24 +318,20 @@ export const canvasWinter: LibraryCase = {
   },
 };
 
+const BEARD_PARTS = ['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'] as const;
 const BEARD_SIZES = ['beard-thumbnail', 'beard-court', 'beard-large'] as const;
-export const canvasSantaBeard: LibraryCase = {
-  id: 'canvas-santa-beard', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · full Santa beard', group: 'Canvas',
-  description: 'The full white Santa beard in the real 64px wardrobe thumbnail and on court/large figures, across all heads, expressions and facings. Costume fur covers the lower face while leaving an expression opening.',
-  sources: [{ file: 'src/render/skins/parts/santabeard.ts', symbol: 'santabeard' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/thumbnail.ts', symbol: 'drawItemThumb' }],
-  owners: ['blob'], states: [...BEARD_SIZES], capabilities: 'Canonical item thumbnail and blob renderers with frozen deformations.',
-  expectations: BEARD_SIZES.map(state => ({ state, selector: `canvas[data-beard-size="${state}"][data-drawn="true"]` })),
-  async mount() {
-    const [{ drawBlob }, { drawItemThumb }, { mkBlob }, { PALETTES }, { resolveSkin }, { SHEET_STATES }] = await Promise.all([
-      import('../../../src/render/blob'), import('../../../src/render/skins/thumbnail'), import('../../../src/sim/blob'),
-      import('../../../src/data/colors'), import('../../../src/render/skins/registry'), import('../../../src/render/skins/sheet'),
-    ]);
-    const grid = sheet('Santa beard · wardrobe, court and large preview'), palette = PALETTES.Orange;
-    const thumb = figure(grid, 'beard', '64px wardrobe thumbnail', 64, 64);
-    thumb.canvas.dataset.beardSize = 'beard-thumbnail'; drawItemThumb(thumb.paint, 64, 'santabeard', palette); drawn(thumb.canvas);
+async function mountBeards(parts: readonly string[], title: string) {
+  const [{ drawBlob }, { drawItemThumb }, { mkBlob }, { PALETTES }, { resolveSkin }, { SHEET_STATES }] = await Promise.all([
+    import('../../../src/render/blob'), import('../../../src/render/skins/thumbnail'), import('../../../src/sim/blob'),
+    import('../../../src/data/colors'), import('../../../src/render/skins/registry'), import('../../../src/render/skins/sheet'),
+  ]);
+  const grid = sheet(title), palette = PALETTES.Orange;
+  for (const part of parts) {
+    const thumb = figure(grid, 'beard', `${part} · 64px wardrobe thumbnail`, 64, 64);
+    thumb.canvas.dataset.beardSize = 'beard-thumbnail'; drawItemThumb(thumb.paint, 64, part, palette); drawn(thumb.canvas);
     for (const size of ['beard-court', 'beard-large'] as const) for (const [headIndex, head] of ['bumps', 'plain', 'spiky'].entries()) for (const [faceIndex, face] of FACE_IDS.entries()) for (const idx of [0, 1]) {
       const small = size === 'beard-court', zoom = small ? 0.55 : 1.5;
-      const { canvas, paint } = figure(grid, 'beard', `${size} · ${head} · ${face} · ${idx === 0 ? 'right' : 'left'}`, small ? 80 : 160, small ? 96 : 220);
+      const { canvas, paint } = figure(grid, 'beard', `${part} · ${size} · ${head} · ${face} · ${idx === 0 ? 'right' : 'left'}`, small ? 80 : 160, small ? 96 : 220);
       canvas.dataset.beardSize = size;
       const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0;
       Object.assign(blob.cos, SHEET_STATES[(headIndex + faceIndex + idx) % SHEET_STATES.length], { wobT: 0 });
@@ -343,10 +339,27 @@ export const canvasSantaBeard: LibraryCase = {
       drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face, palette,
         look: { x: idx === 0 ? 100 : -100, y: -70 },
         ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
-        skin: resolveSkin({ id: head, parts: ['santabeard'] }) });
+        skin: resolveSkin({ id: head, parts: [part] }) });
       drawn(canvas);
     }
-  },
+  }
+}
+
+export const canvasSantaBeard: LibraryCase = {
+  id: 'canvas-santa-beard', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · full Santa beard', group: 'Canvas',
+  description: 'The full white Santa beard in the real 64px wardrobe thumbnail and on court/large figures, across all heads, expressions and facings. The fur shifts and tilts with facing, remains inside the figure silhouette, and covers the lower face while leaving an expression opening.',
+  sources: [{ file: 'src/render/skins/parts/santabeard.ts', symbol: 'santabeard' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/thumbnail.ts', symbol: 'drawItemThumb' }],
+  owners: ['blob'], states: [...BEARD_SIZES], capabilities: 'Canonical item thumbnail and blob renderers with frozen deformations.',
+  expectations: BEARD_SIZES.map(state => ({ state, selector: `canvas[data-beard-size="${state}"][data-drawn="true"]` })),
+  mount: () => mountBeards(['santabeard'], 'Santa beard · wardrobe, court and large preview'),
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasWinter, canvasSantaBeard];
+export const canvasBeards: LibraryCase = {
+  ...canvasSantaBeard,
+  id: 'canvas-beards', title: 'Canvas · side-facing beards',
+  description: 'All five moustaches shift and tilt toward the face direction and stay inside the actual figure silhouette. Canonical wardrobe thumbnails and court/large figures show every expression, head and facing.',
+  sources: [{ file: 'src/render/skins/parts/mustache.ts', symbol: 'walrus' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/thumbnail.ts', symbol: 'drawItemThumb' }],
+  mount: () => mountBeards(BEARD_PARTS, 'Beards · wardrobe, court and large preview'),
+};
+
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasWinter, canvasSantaBeard, canvasBeards];

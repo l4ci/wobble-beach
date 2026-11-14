@@ -53,3 +53,48 @@ test('the canonical 64px wardrobe crop contains all the white beard fur', async 
   });
   assert.equal(whiteBorder, 0, 'white fur must not be cropped at a thumbnail edge');
 });
+
+
+test('every beard follows facing and stays within the deformed figure silhouette', async () => {
+  const result = await page.evaluate(async () => {
+    const { PARTS } = await import('/src/render/skins/registry.ts');
+    const { PALETTES } = await import('/src/data/colors.ts');
+    const { drawPartPass } = await import('/src/render/skins/part-pass.ts');
+    const { buildBodyPath } = await import('/src/render/skins/body.ts');
+    const { HEAD_SHAPES } = await import('/src/render/skins/head-shapes.ts');
+    const { anchorFrames, blobGeometry } = await import('/src/render/skins/geometry.ts');
+    const { SHEET_STATES } = await import('/src/render/skins/sheet.ts');
+    const ids = ['santabeard', 'walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'];
+    const canvas = () => { const c = document.createElement('canvas'); c.width = c.height = 180; return c.getContext('2d', { willReadFrequently: true }); };
+    const ink = canvas(), mask = canvas(), issues = [], directions = [];
+    for (const id of ids) {
+      // A side-view beard must change when facing flips around its own mouth anchor.
+      for (const expression of ['neutral', 'jump', 'smash', 'lost', 'cheer']) {
+      const rasters = [];
+      for (const facing of [1, -1]) {
+        ink.setTransform(1, 0, 0, 1, 0, 0); ink.clearRect(0, 0, 180, 180);
+        PARTS[id].draw(ink, { x: 90, y: 90, rot: 0, scale: 1, facing, expression, gaze: 0, palette: PALETTES.Orange });
+        rasters.push(ink.getImageData(0, 0, 180, 180).data);
+      }
+      let changed = 0;
+      for (let n = 3; n < rasters[0].length; n += 4) if (rasters[0][n] !== rasters[1][n]) changed++;
+      directions.push({ id, expression, changed });
+      }
+      for (const state of SHEET_STATES) for (const shape of Object.values(HEAD_SHAPES)) for (const idx of [0, 1]) for (const expression of ['neutral', 'jump', 'smash', 'lost', 'cheer']) for (const zoom of [0.55, 1.5]) {
+        const g = blobGeometry({ ...state, wobT: 0 }, 0, 0);
+        const f = anchorFrames(g, 0, 0, idx, PALETTES.Orange, 0, expression).mouth;
+        for (const ctx of [ink, mask]) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 180, 180); ctx.setTransform(zoom, 0, 0, zoom, 90, 170); }
+        mask.save(); mask.scale(g.sx * g.shr, g.sy * g.shr); buildBodyPath(mask, g, shape); mask.fill(); mask.restore();
+        drawPartPass(ink, PARTS[id], f, 'front', { g, shape, x: 0, y: 0 });
+        const a = ink.getImageData(0, 0, 180, 180).data, b = mask.getImageData(0, 0, 180, 180).data;
+        let outside = 0, visible = 0;
+        for (let n = 3; n < a.length; n += 4) { if (a[n] > 0) visible++; if (a[n] > 0 && b[n] === 0) outside++; }
+        if (outside || !visible) issues.push({ id, state: state.label, shape: shape.id, idx, expression, zoom, outside, visible });
+      }
+    }
+    return { directions, issues };
+  });
+  console.log(JSON.stringify({ directions: result.directions, outsideCases: result.issues.length, examples: result.issues.slice(0, 3) }));
+  for (const row of result.directions) assert.ok(row.changed > 10, `front-facing beard: ${JSON.stringify(row)}`);
+  assert.equal(result.issues.length, 0, `beard pixels outside figure: ${JSON.stringify(result.issues.slice(0, 3))}`);
+});

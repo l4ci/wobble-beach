@@ -1,10 +1,11 @@
 import type { SkinPart } from '../types';
+import { applyBeardFrame } from '../beard-frame';
 /** Full costume-white beard, independent of hair dye. The opening keeps expression
  * and moustache readable; broad scalloped fur hangs from the cheeks onto the chest. */
 export const santabeard: SkinPart = {
-  id: 'santabeard', anchor: 'mouth',
+  id: 'santabeard', anchor: 'mouth', clipToBody: true,
   draw(ctx, f) {
-    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
+    ctx.save(); applyBeardFrame(ctx, f);
     const opening = f.expression === 'cheer' || f.expression === 'jump' || f.expression === 'smash' ? 10 : 8;
     ctx.fillStyle = f.tint?.fill ?? '#fff8ee'; ctx.strokeStyle = f.tint?.edge ?? '#a7b4be';
     ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
