@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { IceServerEntry } from '@wobble/shared';
-import { TURN_TTL_SECONDS, TURN_USERS_PER_ADDRESS, TURN_USERS_TOTAL, type TurnConfig } from './config';
+import { TURN_ADDRESS_WINDOW_MS, TURN_TTL_SECONDS, TURN_USERS_PER_ADDRESS, TURN_USERS_TOTAL, type TurnConfig } from './config';
 
 export type TurnRefusal = 'address' | 'global';
 interface Issued { address: string; expiresAt: number }
@@ -8,10 +8,15 @@ interface Issued { address: string; expiresAt: number }
 /** Live coturn usernames survive room/seat deletion: leaving must never refund an allocation budget. */
 export function createTurnCredentials(config: TurnConfig | undefined, now: () => number, onRefused?: (reason: TurnRefusal, count: number) => void) {
   const live = new Map<string, Issued>();
+  const issuedAt = new Map<string, number[]>();
   let refusals = 0;
   const prune = () => {
     const time = now();
     for (const [username, issued] of live) if (issued.expiresAt <= time) live.delete(username);
+    for (const [address, times] of issuedAt) {
+      const recent = times.filter(at => time - at < TURN_ADDRESS_WINDOW_MS);
+      if (recent.length) issuedAt.set(address, recent); else issuedAt.delete(address);
+    }
   };
   return {
     prune,
@@ -26,12 +31,13 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
         if (issued?.address === address && issued.expiresAt - time >= TURN_TTL_SECONDS * 500) { username = candidate; break; }
       }
       if (!username) {
-        const addressCount = [...live.values()].filter(issued => issued.address === address).length;
+        const addressCount = issuedAt.get(address)?.length ?? 0;
         const reason = addressCount >= TURN_USERS_PER_ADDRESS ? 'address' : live.size >= TURN_USERS_TOTAL ? 'global' : undefined;
         if (reason) { onRefused?.(reason, ++refusals); return undefined; }
         const expires = Math.floor(time / 1000) + TURN_TTL_SECONDS;
         username = `${expires}:${randomBytes(16).toString('hex')}`;
         live.set(username, { address, expiresAt: expires * 1000 });
+        issuedAt.set(address, [...(issuedAt.get(address) ?? []), time]);
       }
       return [{ urls: [...config.urls], username, credential: createHmac('sha1', config.secret).update(username).digest('base64') }];
     },

@@ -83,6 +83,7 @@ export function statusModel(v: OnlineView, showLevel: boolean): StatusModel {
     model.title = `${t(v.playlist.nameKey)} · ${model.title}`;
     model.rules = ruleLabels(eventRuleInputs(v.playlist, 'online'));
   }
+  if (v.conn.turnUnavailable) model.detail = [model.detail, t('online.turn.unavailable')].filter(Boolean).join(' · ');
   return model;
 }
 

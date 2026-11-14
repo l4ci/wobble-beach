@@ -1,3 +1,4 @@
+import { recordLocalDeparture } from '../profile-service';
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { saveFile } from '../download';
 import { inviteToken, recordLinkJoin, secret } from '../profile-service';
@@ -42,6 +43,7 @@ export function buildOnline(h: OnlineInputs): OnlineGroup {
 function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineService> {
   const { debug, deps } = h.match;
   return createOnlineService({
+    leaving: recordLocalDeparture,
     profileChannel: debug.profileChannel,
     app,
     iceServers: ICE_SERVERS,

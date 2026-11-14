@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { weeklyEventAt, EVENT_ADMISSION_GRACE_MS } from '@wobble/shared';
+import { createRooms, type Member } from '../src/rooms';
+const turn = { urls: ['turn:relay.example:3478'], secret: 'a'.repeat(32) };
+const member = (address: string): Member => ({ address, send() {} });
+describe('TURN match admission', () => {
+  it.each([false, true])('waits ten seconds after pairing (event=%s)', event => {
+    let time = 1_800_000_000_000;
+    const rooms = createRooms({ now: () => time, idleMs: 60_000, turn });
+    const host = member('host'), guest = member('guest');
+    const created = rooms.create(host, undefined, undefined, event ? weeklyEventAt(time) : undefined);
+    if ('error' in created) throw new Error(created.error);
+    const joined = rooms.join(created.code, guest);
+    expect(joined).not.toHaveProperty('ice');
+    expect(rooms.turn(host)).toBeUndefined();
+    time += 9999;
+    expect(rooms.turn(host)).toBeUndefined();
+    time++;
+    expect(rooms.turn(host)).toHaveLength(1);
+    rooms.leave(guest);
+    expect(rooms.turn(guest)).toBeUndefined();
+    expect(rooms.turn(host)).toBeUndefined();
+  });
+  it('retains TURN access for a running event after admission grace', () => {
+    const event = weeklyEventAt(1_800_000_000_000);
+    let time = event.endsAt - 1000;
+    const rooms = createRooms({ now: () => time, idleMs: 60_000, turn });
+    const host = member('host'), guest = member('guest');
+    const room = rooms.create(host, undefined, undefined, event);
+    if ('error' in room) throw new Error(room.error);
+    rooms.join(room.code, guest);
+    rooms.setMatch(host, true);
+    time = event.endsAt + EVENT_ADMISSION_GRACE_MS;
+    expect(rooms.turn(host, undefined, true)).toHaveLength(1);
+  });
+  it('admits a paired event handshake inside admission grace, never an unpaired member', () => {
+    const event = weeklyEventAt(1_800_000_000_000);
+    let time = event.endsAt - 1000;
+    const rooms = createRooms({ now: () => time, idleMs: 60_000, turn });
+    const host = member('host'), guest = member('guest');
+    const room = rooms.create(host, undefined, undefined, event);
+    if ('error' in room) throw new Error(room.error);
+    rooms.join(room.code, guest);
+    time = event.endsAt + EVENT_ADMISSION_GRACE_MS - 1;
+    expect(rooms.turn(host, undefined, true)).toHaveLength(1);
+    time++;
+    expect(rooms.turn(host, undefined, true)).toBeUndefined();
+    rooms.leave(guest);
+    expect(rooms.turn(host, undefined, true)).toBeUndefined();
+  });
+});

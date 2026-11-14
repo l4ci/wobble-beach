@@ -64,7 +64,7 @@ export type ServerMsg =
   | ({ t: 'peer-joined'; ice?: IceServerEntry[] } & EventSignalMetadata)
   | { t: 'event-info'; playlist: WeeklyEventDescriptor; serverTime: number }
   | { t: 'playlist'; playlist: WeeklyEventDescriptor; serverTime: number }
-  | { t: 'turn'; ice?: IceServerEntry[]; request?: number }
+  | { t: 'turn'; ice?: IceServerEntry[]; request?: number; turnUnavailable?: 'address' | 'global' }
   | { t: 'peer-left' }
   | { t: 'signal'; data: SignalPayload }
   | { t: 'error'; code: SignalErrorCode };
@@ -86,7 +86,7 @@ const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   'peer-joined': variant({ ice: opt(SIGNAL_ICE), ...eventMetadata }),
   'event-info': variant({ playlist: isWeeklyEventDescriptor, serverTime: timestamp }),
   playlist: variant({ playlist: isWeeklyEventDescriptor, serverTime: timestamp }),
-  turn: variant({ ice: opt(SIGNAL_ICE), request: opt((v): v is number => Number.isSafeInteger(v) && (v as number) >= 1) }),
+  turn: variant({ ice: opt(SIGNAL_ICE), turnUnavailable: opt(lit('address', 'global')), request: opt((v): v is number => Number.isSafeInteger(v) && (v as number) >= 1) }),
   'peer-left': variant({}),
   signal: variant({ data: SIGNAL_PAYLOAD }),
   error: variant({ code: lit(...SIGNAL_ERROR_CODES) }),

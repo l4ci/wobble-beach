@@ -186,7 +186,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       expect(response.status).toBe(200);
       const body: unknown = await response.json();
       expect(ROUTES.ice.res(body)).toBe(true);
-      expect(body).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 3600 });
+      expect(body).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 300 });
     });
     it('account replays and shares', async () => {
       const s = await accountServer();

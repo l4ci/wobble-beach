@@ -461,6 +461,8 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('navigation-leave', 'open', 'stay', 'leave', 'closed'), kase('menu-brand', 'home', 'behind-card', 'hidden'),
   kase('boot-error', 'alert'), kase('level-ring', 'empty', 'partial', 'large'),
   kase('online-afk-warning', 'self', 'other', 'both', 'paused-owned', 'hidden'),
+  kase('online-turn-unavailable', 'relay-unavailable'),
+  kase('online-end-departure', 'departure-win', 'departure-loss'),
   kase('online-end-afk', 'scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'),
   kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse'),
   kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createRooms, type Member } from '../src/rooms';
 
 const turn = { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(32) };
-const ttl = 3_600_000;
+const ttl = 300_000;
 function member(address: string): Member & { address: string; got: ServerMsg[] } {
   const got: ServerMsg[] = [];
   return { address, got, send: msg => { got.push(msg); } };
@@ -14,12 +14,15 @@ function setup(idleMs = 60_000) {
   const refused = vi.fn();
   const options = { now: () => time, idleMs, turn, onTurnRefused: refused };
   const rooms = createRooms(options);
-  const request = (m: Member, turnUser?: string) => rooms.turn(m, turnUser);
+  const request = (m: Member, turnUser?: string) => rooms.turn(m, turnUser, true);
   const pair = (a = member('host'), b = member('guest'), turnUser?: string) => {
     const created = rooms.create(a);
     if ('error' in created) throw new Error(created.error);
     const joined = rooms.join(created.code, b, undefined, turnUser);
     if ('error' in joined) throw new Error(joined.error);
+    const hostIce = request(a);
+    if (hostIce) (a.got[0] as { ice?: IceServerEntry[] }).ice = hostIce;
+    joined.ice = request(b, turnUser);
     return { a, b, code: created.code, joined };
   };
   return { rooms, refused, request, pair, advance: (ms: number) => { time += ms; } };
@@ -33,7 +36,7 @@ describe('room-bound TURN issuance', () => {
     expect(joined.ice).toHaveLength(1);
     const relay = joined.ice![0]!;
     expect(relay.urls).toEqual(turn.urls);
-    expect(relay.username).toMatch(/^1800003600:[a-f0-9]{32}$/);
+    expect(relay.username).toMatch(/^1800000300:[a-f0-9]{32}$/);
     expect(relay.credential).toBe(createHmac('sha1', turn.secret).update(relay.username!).digest('base64'));
     expect(a.got[0]).toMatchObject({ t: 'peer-joined', ice: [expect.objectContaining({ username: expect.any(String) })] });
     expect(user((a.got[0] as { ice?: IceServerEntry[] }).ice)).not.toBe(relay.username);
@@ -51,12 +54,14 @@ describe('room-bound TURN issuance', () => {
   });
 
   it('issues to both quick-match seats only when paired', () => {
-    const { rooms } = setup();
+    const { rooms, request } = setup();
     const a = member('a'), b = member('b');
     rooms.quick(a, 'build', 'a');
     const result = rooms.quick(b, 'build', 'b');
-    expect(result).toMatchObject({ waiting: false, ice: [expect.objectContaining({ username: expect.any(String) })] });
-    expect(a.got[0]).toMatchObject({ t: 'peer-joined', ice: expect.any(Array) });
+    expect(result).toMatchObject({ waiting: false });
+    expect(result).not.toHaveProperty('ice');
+    expect(request(a)).toHaveLength(1);
+    expect(request(b)).toHaveLength(1);
   });
 
   it('reuses at exactly half TTL and refreshes below half while retaining the old live ledger entry', () => {
@@ -83,10 +88,11 @@ describe('room-bound TURN issuance', () => {
     expect(request(a)).toBeUndefined();
     expect(request(b)).toBeUndefined();
     const back = member('guest');
-    expect(rooms.join(code, back, joined.seat)).toMatchObject({ ice: [expect.objectContaining({ username: before })] });
+    rooms.join(code, back, joined.seat);
+    expect(user(request(back))).toBe(before);
     rooms.leave(back);
     const stranger = member('guest');
-    expect(rooms.join(code, stranger)).toMatchObject({ ice: [expect.objectContaining({ username: expect.any(String) })] });
+    rooms.join(code, stranger);
     expect(user(request(stranger))).not.toBe(before);
     expect(request(back, before)).toBeUndefined();
   });
@@ -129,12 +135,12 @@ describe('room-bound TURN issuance', () => {
     expect(usernames.size).toBe(4);
     expect(refused).toHaveBeenCalledTimes(16);
     expect(refused).toHaveBeenLastCalledWith('address', 16);
-    advance(ttl);
+    advance(3_600_000);
     expect(pair(member('same'), member('same')).joined.ice).toHaveLength(1);
   });
 
   it('reuses a code host credential over more than four recreated rooms without issuing while unpaired', () => {
-    const { rooms, refused } = setup();
+    const { rooms, refused, request } = setup();
     let first: string | undefined;
     const hostUsers: Array<string | undefined> = [];
     for (let i = 0; i < 6; i++) {
@@ -145,7 +151,7 @@ describe('room-bound TURN issuance', () => {
       expect(a.got).toEqual([]);
       if ('error' in created) throw new Error(created.error);
       rooms.join(created.code, b);
-      const ice = (a.got[0] as { ice?: IceServerEntry[] }).ice;
+      const ice = request(a);
       first ??= user(ice);
       hostUsers.push(user(ice));
       rooms.leave(a); rooms.leave(b);
@@ -168,20 +174,20 @@ describe('room-bound TURN issuance', () => {
     if ('error' in created) throw new Error(created.error);
     if (kind === 'aged-while-waiting') advance(ttl / 2 + 1);
     rooms.join(created.code, member('new-guest'));
-    const ice = (host.got[0] as { ice?: IceServerEntry[] }).ice;
+    const ice = request(host);
     expect(user(ice)).toEqual(expect.any(String));
     expect(user(ice)).not.toBe(hint);
     expect(user(ice)).not.toBe(first);
   });
 
-  it('caps the global live ledger at 100 and counts every refusal without retaining address data', () => {
+  it('caps the global live ledger at 400 and counts every refusal without retaining address data', () => {
     const { pair, refused, advance } = setup();
     const users = new Set<string>();
-    for (let i = 0; i < 51; i++) {
+    for (let i = 0; i < 201; i++) {
       const { a, joined } = pair(member(`h${i}`), member(`g${i}`));
       for (const ice of [(a.got[0] as { ice?: IceServerEntry[] }).ice, joined.ice]) if (user(ice)) users.add(user(ice)!);
     }
-    expect(users.size).toBe(100);
+    expect(users.size).toBe(400);
     expect(refused.mock.calls).toEqual([['global', 1], ['global', 2]]);
     advance(ttl);
     expect(pair(member('h-new'), member('g-new')).joined.ice).toHaveLength(1);
