@@ -107,6 +107,18 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     expect(S.lastAwards[1]).toBeNull();
   });
 
+  it('1048 a custom 5-point AFK win scales the flat XP and leaves the reward streak alone', async () => {
+    const { S, repo, settlement } = ctx;
+    const mine = online(0, true);
+    S.online.rules.custom.points = 5;
+    Object.assign(S.stats[mine.id], { rewardStreak: 3 });
+    await settlement.record(outcome({ evidence: { sets: [0, 0], score: [4, 1], setScores: [] } }));
+    // 4 points * 2 + 2 smashes * 2 + (40 + 40) * 5/15 = 38.67
+    expect(S.lastAwards[0]).toMatchObject({ xp: 39 });
+    expect(S.lastAwards[0]!.streakCount).toBeUndefined();
+    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 3 });
+  });
+
   it('an AFK win advances the win streaks like a normal online win; the AFK loss resets them like a normal loss', async () => {
     const { S, repo, settlement } = ctx;
     const mine = online(0);

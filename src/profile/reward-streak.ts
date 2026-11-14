@@ -8,7 +8,7 @@ export const STREAK_CAP = 10;
 /**
  * Only full bot and online matches take part in the reward streak (#1048: a custom target below the standard one is short).
  */
-export function streakEligible(mode: GameMode, full = true): boolean {
+export function streakEligible(mode: GameMode, full: boolean): boolean {
   return full && (mode === 'bot' || mode === 'online');
 }
 

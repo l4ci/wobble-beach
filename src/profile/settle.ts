@@ -17,9 +17,9 @@ import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordOnli
  * - forfeit: agreed forfeit; games/wins/losses and the reward streak (advanced for the winner, broken for the loser); no reward; toasts never name the profile.
  */
 export type Outcome =
-  | { kind: 'game'; name: string; side: 0 | 1; result: Omit<MatchResult, 'hour'>; base: Award; full?: boolean }
-  | { kind: 'afk'; name: string; side: 0 | 1; winner: 0 | 1; points: readonly [number, number]; stats: MatchStats; playSeconds: number; base: Award; receiptId: string; full?: boolean }
-  | { kind: 'forfeit'; name: string; side: 0 | 1; winner: 0 | 1; full?: boolean };
+  | { kind: 'game'; name: string; side: 0 | 1; result: Omit<MatchResult, 'hour'>; base: Award; full: boolean }
+  | { kind: 'afk'; name: string; side: 0 | 1; winner: 0 | 1; points: readonly [number, number]; stats: MatchStats; playSeconds: number; base: Award; receiptId: string; full: boolean }
+  | { kind: 'forfeit'; name: string; side: 0 | 1; winner: 0 | 1; full: boolean };
 
 export interface Settlement {
   /** The reward after the streak boost; null when the outcome pays none. */
@@ -68,7 +68,7 @@ function grantMilestoneItems(st: ProfileStats, inventory: string[], seasons: rea
  * the same object). No save, no toast, no clock: the caller persists, announces `unlocks` and passes the local `hour`.
  */
 export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[] }): Settlement {
-  const mode = modeOf(o), streaming = streakEligible(mode, o.full ?? true);
+  const mode = modeOf(o), streaming = streakEligible(mode, o.full);
   const winner = o.kind === 'game' ? o.result.winner : o.winner, won = winner === o.side;
 
   if (o.kind === 'forfeit') {

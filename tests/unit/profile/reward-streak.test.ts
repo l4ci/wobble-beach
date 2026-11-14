@@ -21,8 +21,8 @@ describe('reward streak (#297)', () => {
     for (const n of [1, 2, 5, 10]) expect(streakAward({ xp: 100, gold: 70 }, n).award.gold).toBeGreaterThan(streakAward({ xp: 100, gold: 50 }, n).award.gold);
   });
   it('only bot and online matches are eligible, Custom included', () => {
-    for (const m of ['bot', 'online'] as const) expect(streakEligible(m)).toBe(true);
-    for (const m of ['2p', 'tournament', 'bots'] as const) expect(streakEligible(m)).toBe(false);
+    for (const m of ['bot', 'online'] as const) expect(streakEligible(m, true)).toBe(true);
+    for (const m of ['2p', 'tournament', 'bots'] as const) expect(streakEligible(m, true)).toBe(false);
   });
   it('a reset of an absent count keeps the field absent', () => {
     const st = newProfileStats(); setRewardStreak(st, 0); expect('rewardStreak' in st).toBe(false);
@@ -41,6 +41,6 @@ describe('streak on short matches (#1048)', () => {
     expect(streakEligible('bot', true)).toBe(true);
     expect(streakEligible('bot', false)).toBe(false);
     expect(streakEligible('online', false)).toBe(false);
-    expect(streakEligible('bot')).toBe(true);
+    expect(streakEligible('bot', true)).toBe(true);
   });
 });

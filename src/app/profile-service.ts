@@ -17,7 +17,7 @@ import { settleGame } from '../profile/settle';
 import { previewRunningGame } from '../profile/preview';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/item-label';
-import { applyAward, gameAwards, isFullMatch, tournamentAwards, type GameAwardView } from '../profile/economy';
+import { applyAward, fullMatchOf, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
@@ -274,7 +274,7 @@ function playedRules(): { turbo: boolean; setsMode: number } {
 }
 
 /** Whether the rules in play reach the standard target of their speed; a shorter custom target is a short match (#1048). */
-function fullMatchPlayed(): boolean { return isFullMatch(effTarget(ruleInputs(S)), targetScore(playedRules().turbo)); }
+function fullMatchPlayed(): boolean { return fullMatchOf(ruleInputs(S)); }
 
 const afkSettlement = createAfkSettlement({
   session: S, repo, hour: () => new Date().getHours(),

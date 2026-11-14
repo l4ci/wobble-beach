@@ -1,4 +1,4 @@
-import type { GameMode } from '../config/rules';
+import { customOn, effTarget, targetScore, type GameMode, type RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
 import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { itemById, itemInSeason } from '../data/items';
@@ -12,6 +12,9 @@ export function setExtraFor(target: number): number { return SET_EXTRA_BY_TARGET
 
 /** A full match plays to the standard target of its speed (15, Turbo 10) or more; only a shorter custom target is short. */
 export function isFullMatch(pointsToWin: number, target: number): boolean { return pointsToWin >= target; }
+
+/** Whether the played rules are a full match; the one definition for game, AFK and forfeit settlement. */
+export function fullMatchOf(r: RuleInputs): boolean { return isFullMatch(effTarget(r), targetScore(!customOn(r) && r.turbo)); }
 
 /** Share of the flat match XP (played and won) a match pays: pointsToWin / 15 for a short custom match, else 1. */
 export function matchScale(pointsToWin: number, target: number): number {

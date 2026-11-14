@@ -15,7 +15,7 @@ import type { MatchStats } from '../../../src/sim/types';
 const def = (id: string) => ACH.find(a => a.id === id)!;
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 const BASE = { gold: 100, xp: 100 };
-const game = (mode: 'online' | 'bot', winner: 0 | 1): Outcome => ({ kind: 'game', name: 'Ann', side: 0, base: BASE,
+const game = (mode: 'online' | 'bot', winner: 0 | 1): Outcome => ({ kind: 'game', name: 'Ann', side: 0, base: BASE, full: true,
   result: { winner, score: [15, 10], sets: [1, 0], stats: ST, maxDeficit: [0, 0], playSeconds: 60, level: 1, mode, turbo: false, setsMode: 1 } });
 const profile = (inventory: string[]): Profile => ({ id: 'p', name: 'T', color: 'Blau', device: 'auto', ball: DEFAULT_BALL, ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory });
 
@@ -29,9 +29,9 @@ describe('online wins', () => {
     settleGame(st, game('online', 1), { hour: 12, inventory: [] });
     settleGame(st, game('bot', 0), { hour: 12, inventory: [] });
     expect(st.onlineWins).toBe(1);
-    settleGame(st, { kind: 'forfeit', name: 'Ann', side: 0, winner: 0 }, { hour: 12, inventory: [] });
-    settleGame(st, { kind: 'forfeit', name: 'Ann', side: 0, winner: 1 }, { hour: 12, inventory: [] });
-    settleGame(st, { kind: 'afk', name: 'Ann', side: 0, winner: 0, points: [8, 3], stats: ST, playSeconds: 30, base: BASE, receiptId: 'r1' }, { hour: 12, inventory: [] });
+    settleGame(st, { kind: 'forfeit', name: 'Ann', side: 0, winner: 0, full: true }, { hour: 12, inventory: [] });
+    settleGame(st, { kind: 'forfeit', name: 'Ann', side: 0, winner: 1, full: true }, { hour: 12, inventory: [] });
+    settleGame(st, { kind: 'afk', name: 'Ann', side: 0, winner: 0, points: [8, 3], stats: ST, playSeconds: 30, base: BASE, receiptId: 'r1', full: true }, { hour: 12, inventory: [] });
     expect(st.onlineWins).toBe(3);
     expect(st.wins).toBe(4);   // every online win counted here is also a win in the stats
   });
