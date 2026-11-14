@@ -1,6 +1,7 @@
+import type { SeasonId } from '../../data/seasons';
 import type { BallId } from '../../data/balls';
 import type { ColorName } from '../../data/colors';
-import type { ItemSlot, Tint } from '../../data/items';
+import type { Item, ItemSlot, Tint } from '../../data/items';
 import type { Profile, ProfileStats, SkinRef } from '../../config/types';
 import type { BuyStatus } from '../../profile/shop';
 
@@ -27,7 +28,9 @@ export interface InventoryLabels {
   state(state: SwatchState): string;
 }
 export interface InventoryFacts {
-  seasons?: readonly import('../../data/seasons').SeasonId[];
+  /** Optional catalog context for canonical UI-library samples. */
+  catalog?: readonly Item[];
+  seasons?: readonly SeasonId[];
   profile: Profile;
   stats: ProfileStats | undefined;
   category: InventoryCategory;
@@ -43,5 +46,5 @@ export interface InventoryView {
   caption: string;
   barTile: Tile | undefined;
   variants: Swatch[] | null;
-  buyBar: BuyBar & { status: BuyStatus | null; disabled: boolean; price: number; cancelVisible: boolean };
+  buyBar: BuyBar & { season?: SeasonId; status: BuyStatus | null; disabled: boolean; price: number; cancelVisible: boolean };
 }

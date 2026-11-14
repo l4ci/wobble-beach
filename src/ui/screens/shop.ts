@@ -114,7 +114,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     $('shop-gold').textContent = String(st.gold);
     const seasons = ctx.query?.itemSeasons?.() ?? [];
     $('shop-grid').innerHTML = shopItems(seasons, ctx.catalog).map(item => {
-      const status = buyStatus(p, st, item.id, seasons), b = shopButton(status);
+      const status = buyStatus(p, st, item.id, seasons, ctx.catalog), b = shopButton(status);
       const ball = ballById(item.id);
       const body = 'slot' in item ? item : null;
       const ic = ball ? `<img width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">` : PART_ICON[body!.part] ?? '❓';

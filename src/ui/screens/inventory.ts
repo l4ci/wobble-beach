@@ -3,7 +3,7 @@ import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
-import { ITEMS, colorOfItem, type ItemSlot } from '../../data/items';
+import { ITEMS, colorOfItem, type Item, type ItemSlot } from '../../data/items';
 import { COLORS, PALETTES, HAIR_BASE, colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 import type { ColorSwatch, InventoryCategory, InventoryLabels, InventoryTileInput, Swatch, Tile } from '../contracts/inventory';
@@ -93,6 +93,8 @@ export interface InventoryHandle extends ScreenHandle { show(): void; readonly p
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface InventoryPorts {
+  /** Optional catalog context for canonical UI-library samples. */
+  catalog?: readonly Item[];
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'buyItem' | 'focusMenuFigure'>;
   profileActions: Pick<ProfileActions, 'equip' | 'equipRandom' | 'preview' | 'clearPreview' | 'unequip'>;
@@ -158,14 +160,18 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const gridScroll = $('inv-grid').scrollTop;
     title();
     const p = s.profile; if (!p) return;
-    const view = inventoryView({ profile: p, stats: s.stats[p.id], category: cat, picked, preview, seasons: ctx.query.itemSeasons?.() }, inventoryLabels());
+    const view = inventoryView({ profile: p, stats: s.stats[p.id], category: cat, picked, preview, seasons: ctx.query.itemSeasons?.(), catalog: ctx.catalog }, inventoryLabels());
     $('inv-gold').textContent = String(view.gold);
     const { barTile, variants, buyBar: barView } = view;
     const bar = $('inv-buybar'); bar.hidden = barView.hidden;
     bar.classList.toggle('bare', barView.bare);
     if (barView.actionId && barView.status) {
       const b = shopButton(barView.status);
-      $('inv-buy-name').textContent = itemLabel(barView.actionId); $('inv-buy-price').textContent = b.level !== undefined ? t('screens.inv.levelLocked', { n: b.level }) : t('screens.common.gold', { n: barView.price });
+      $('inv-buy-name').textContent = itemLabel(barView.actionId);
+      const price = b.level !== undefined ? t('screens.inv.levelLocked', { n: b.level }) : t('screens.common.gold', { n: barView.price });
+      // Out of season the disabled button carries the season; during its sale the price does.
+      const season = barView.season && barView.status.kind !== 'season' ? t(textKey(`screens.shop.season.${barView.season}`)) : '';
+      $('inv-buy-price').textContent = season ? `${price} · ${season}` : price;
       const buy = $<HTMLButtonElement>('inv-buy'); buy.textContent = b.label; buy.disabled = barView.disabled;
       $('inv-no').style.visibility = barView.cancelVisible ? '' : 'hidden';
     }
