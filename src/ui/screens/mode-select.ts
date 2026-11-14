@@ -1,3 +1,5 @@
+import { mountWeeklyEventEntry } from '../components/weekly-event-entry';
+import type { WeeklyEventPorts } from '../contracts/weekly-event';
 import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import type { GameMode } from '../../config/rules';
@@ -68,11 +70,13 @@ export const MODE_SELECT_DEF: ScreenDef = {
 
 export interface ModeSelectHandle extends ScreenHandle {
   /** Apply a setup destination in memory; only explicit user choices persist it. */
+  openEvent?(): void;
   select(mode: GameMode, persist?: boolean): boolean;
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ModeSelectPorts {
+  weeklyEvent?: WeeklyEventPorts;
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'tournamentSetup'>;
@@ -84,6 +88,7 @@ export interface ModeSelectPorts {
 export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSelectHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
+  const weeklyEvent = ctx.weeklyEvent ? mountWeeklyEventEntry(el.querySelector<HTMLElement>('.cards')!, ctx.weeklyEvent) : null;
   let preparedMode: GameMode | null = null;
   function select(mode: GameMode, persist = false): boolean {
     if (mode === 'online') {   // never a saved mode: the match sets it when it starts
@@ -111,6 +116,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   $('m-sub-back').addEventListener('click', () => { ctx.router.show('m-step1'); replay($('m-step1'), true); });
   /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
   function render(): void {
+    weeklyEvent?.render();
     const { Grün: green, Weiß: white } = PALETTES;
     const colorEffects = visibleFeatures(s).skins;
     // Preserve the old cards' profile accent and opponent color, read again on every opening.
@@ -130,5 +136,5 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     describeLock(b, $('m-sub-2p-reason'), reason);
   }
   applyI18n(el); render();
-  return { el, def: MODE_SELECT_DEF, render, select };
+  return { el, def: MODE_SELECT_DEF, render, select, openEvent: () => weeklyEvent?.open() };
 }

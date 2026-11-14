@@ -1,3 +1,4 @@
+import { weeklyEventAt } from '@wobble/shared/protocol';
 import type { LibraryCase, SourceRef, StateExpectation } from '../types';
 import type { OnlineFailure } from '../../../src/config/online-view';
 import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
@@ -11,7 +12,7 @@ const src = (file: string, symbol: string, selector?: string): SourceRef => ({ f
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
 const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
-const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'room-expired', 'queue-full', 'nobody', 'other'];
+const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable'];
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
 const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null };
 
@@ -112,6 +113,10 @@ async function mountOverlays(fixture: Parameters<LibraryCase['mount']>[0], optio
   svc.setRender(render);
   render();
   setCurrent({ ...svc, render });
+  window.__onlineEventFixture = { rollover: (refresh = true) => {
+    options.eventClock = svc.online.playlist?.endsAt ?? 0;
+    if (refresh) render();
+  } };
 }
 const overlay = (id: string, title: string, description: string, which: readonly ('pause' | 'end' | 'bar')[], options: ServiceOptions, states: string[], expectations: StateExpectation[], file: string): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: [src(file, 'overlay over the canvas')], owners: which.map(w => ({ pause: 'online-pause', end: 'online-end', bar: 'online-quick-bar' })[w]),
@@ -183,4 +188,29 @@ function patchOnline(rest: Record<string, unknown>, conn: Record<string, unknown
 }
 void click;
 
-export const online: LibraryCase[] = [lobby, ...statusCases, ...overlayCases, ...afkOverlays];
+const EVENT = weeklyEventAt(Date.parse('2026-11-12T12:00:00Z'));
+const eventName = () => t(EVENT.nameKey);
+const eventCases: LibraryCase[] = [
+  status('online-event-status', 'Online event · search, empty queue and found', 'Captured event identity remains visible while searching and after pairing; the no-opponent alternative stays an explicit bot choice.', ['event-search', 'event-no-opponent', 'event-found'], [
+    { state: 'event-search', selector: '#os-title', text: eventName },
+    { state: 'event-no-opponent', selector: '#os-bot:not([hidden])', act: () => patchOnline({}, { alternatives: true }) },
+    { state: 'event-no-opponent', selector: '#os-title', text: eventName },
+    { state: 'event-found', selector: '#os-title', text: eventName, act: () => patchOnline({}, { phase: 'found', role: 'host', quick: false }) },
+    { state: 'event-found', selector: '#os-rules', text: () => t('online.rule.gravity', { n: EVENT.rules.gravity }) },
+  ], { online: { playlist: EVENT, conn: { phase: 'waiting', role: 'host', quick: true } } }),
+  overlay('online-event-bar', 'Online event · background search and acceptance', 'The captured playlist name stays on the background search and opponent-acceptance bar.', ['bar'],
+    { sessionMode: 'bot', online: { playlist: EVENT, conn: { phase: 'waiting', quick: true, background: true, role: 'host' } } }, ['event-background', 'event-accept'], [
+      { state: 'event-background', selector: '#oq-text', text: eventName },
+      { state: 'event-accept', selector: '#oq-text', text: eventName, act: () => patchOnline({}, { acceptLeft: 12, phase: 'found' }) },
+      { state: 'event-accept', selector: '#oq-play:not([hidden])' },
+    ], 'online-quick-bar.ts'),
+  ...[false, true].map(expired => overlay(`online-event-end${expired ? '-expired' : ''}`, `Online event · ${expired ? 'new event consent' : 'same-week rematch'}`, 'Read-only current name and full rules precede the explicit rematch action. A running match retains its original descriptor.', ['end'],
+    { ...base, eventClock: expired ? EVENT.endsAt : EVENT.endsAt - 1, online: { playlist: EVENT, phase: 'ended', connectionAlive: true } }, [expired ? 'event-new-week' : 'event-rematch'], [
+      { state: expired ? 'event-new-week' : 'event-rematch', selector: '#oe-rematch:enabled', text: () => t(expired ? 'event.playNew' : 'online.end.rematch') },
+      { state: expired ? 'event-new-week' : 'event-rematch', selector: '#oe-note', text: () => t((expired ? weeklyEventAt(EVENT.endsAt) : EVENT).nameKey) },
+    ], 'online-end.ts')),
+];
+
+export const online: LibraryCase[] = [lobby, ...statusCases, ...overlayCases, ...afkOverlays, ...eventCases];
+
+declare global { interface Window { __onlineEventFixture?: { rollover(refresh?: boolean): void } } }

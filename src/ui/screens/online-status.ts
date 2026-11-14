@@ -1,3 +1,4 @@
+import { eventRuleInputs } from '../../config/weekly-event';
 import type { OnlineFailure, OnlineView } from '../../config/online-view';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
@@ -74,6 +75,15 @@ export interface StatusModel {
 }
 
 export function statusModel(v: OnlineView, showLevel: boolean): StatusModel {
+  const model = ordinaryStatusModel(v, showLevel);
+  if (v.playlist && model.title) {
+    model.title = `${t(v.playlist.nameKey)} · ${model.title}`;
+    model.rules = ruleLabels(eventRuleInputs(v.playlist, 'online'));
+  }
+  return model;
+}
+
+function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
   const { conn } = v, host = conn.role === 'host';
   const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, busy: false };
   switch (conn.phase) {

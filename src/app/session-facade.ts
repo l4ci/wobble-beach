@@ -21,6 +21,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   afterMainMenu(): void;
   /** Funnel signal, once per match that really started (also a rematch). A resume or a refused start reports nothing. */
   matchStarted?(mode: GameMode): void;
+  /** Admission for a fresh match (for example, an expired event needs new consent). Never gates a resume. */
+  beforeNewMatch?(): boolean;
 }) {
   const { app, game } = d;
   const announce = (replace = true): void => d.navigation().changed(replace);
@@ -32,11 +34,11 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     return result;
   };
   return {
-    newGame(): boolean { const started = tracked(() => game.newGame(app, d.deps())); announce(); return started; },
+    newGame(): boolean { if (d.beforeNewMatch?.() === false) return false; const started = tracked(() => game.newGame(app, d.deps())); announce(); return started; },
     pauseGame(reason?: Parameters<SessionOps['pauseGame']>[2]): void { game.pauseGame(app, d.deps(), reason); announce(); },
     resumeGame(): void { game.resumeGame(app, d.deps()); announce(); },
-    startOrRestart(): void { tracked(() => game.startOrRestart(app, d.deps())); announce(); },
-    startMatch(): void { tracked(() => game.startMatch(app, d.deps())); announce(false); },
+    startOrRestart(): void { if (app.session.match.phase === 'over' && d.beforeNewMatch?.() === false) return; tracked(() => game.startOrRestart(app, d.deps())); announce(); },
+    startMatch(): void { if (app.session.match.phase !== 'paused' && d.beforeNewMatch?.() === false) return; tracked(() => game.startMatch(app, d.deps())); announce(false); },
     showTournament(): void { d.rerollAfterQuit(); game.showTournament(app, d.deps()); announce(); },
     toMainMenu(): void { d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); },
     leaveTournament(): void { game.toMainMenu(app, d.deps()); },

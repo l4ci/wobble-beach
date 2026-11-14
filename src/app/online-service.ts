@@ -13,10 +13,11 @@ import { isLive, onlineMatch } from '../game/online-match';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import { summarizeConnectSuccess } from '../net/connect-diagnostics';
-import { SIGNAL_IDLE_MS } from '@wobble/shared/protocol';
+import { eventForWeek, isEventPlaylist, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { eventRuleInputs } from '../config/weekly-event';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
-import { ConnectError, connectPeer, pageCertificate, type ConnectOptions, type PeerLink } from '../net/webrtc';
+import { canonicalEventDescriptor, EventConnectError, ConnectError, connectPeer, pageCertificate, type ConnectOptions, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
 import { sendConnectFailureReport, type ConnectAttempt } from './online/connect-report';
 import { createAttempts, type Attempt } from './online/attempt';
@@ -24,6 +25,7 @@ import { createQuickMatch, QuickNobody, QuickUnanswered, QUICK_START_MS, QUICK_W
 import { createSignalLifecycle } from './online/signal-lifecycle';
 import { createCosmetics, type InviteDeps } from './online/cosmetics';
 import { createReconnect } from './online/reconnect';
+import { createEventSession } from './online/event-session';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
 export const HOST_WAIT_MS = SIGNAL_IDLE_MS;
@@ -31,6 +33,7 @@ export const GUEST_CONNECT_MS = CONNECT_TIMEOUT_MS;
 
 /** What the player sees for a way the connection or handshake ended. */
 export function failureOf(e: unknown): OnlineFailure {
+  if (e instanceof EventConnectError) return e.reason;
   if (e instanceof ConnectError) {
     switch (e.reason) {
       case 'not-found': return 'not-found';
@@ -61,6 +64,8 @@ export interface OnlineDeps {
   build(): string;
   /** Monotonic milliseconds (`performance.now`). */
   now(): number;
+  /** Epoch milliseconds; event time uses a server anchor after the capability probe. */
+  wallNow?(): number;
   /** The one non-simulation random source: seeds, a random ball. */
   rng: Rng;
   /** The seasons this device shows now; as host they go to the guest in `hello`. Default: none. */
@@ -75,7 +80,7 @@ export interface OnlineDeps {
   /** Something the screens show changed behind their back. */
   changed(): void;
   /** A local bot match begins (mode, settings and a new game); the quick-match search goes on behind it. */
-  startBot(): void;
+  startBot(event?: WeeklyEventDescriptor): void;
   /** A short message outside any screen (a toast): the background search ended. */
   notify(text: string): void;
   /** Hands a file to the player (a browser download); `app/wiring.ts` implements it. */
@@ -94,6 +99,8 @@ const LEAVE_GRACE_MS = 300;
 
 /** What one connect attempt owns; a fresh record is where every reset starts. Reached only through `Attempt.run`. */
 interface OnlineAttemptState {
+  playlistChecked: boolean;
+  rematchToken: number;
   hs: HandshakeHost | HandshakeGuest | null;
   link: PeerLink | null;
   /** The link is open; false from its close until a reconnect found a new one. */
@@ -114,6 +121,8 @@ interface OnlineAttemptState {
 type OnlineAttempt = Attempt<OnlineAttemptState>;
 
 export interface OnlineService extends OnlineActions {
+  currentEvent(): Promise<WeeklyEventDescriptor>;
+  eventNow(): number;
   /** Called at the confirmed game-over boundary, once per runner. */
   recordReplay(): void;
   /** Test hook (`__wbDebug.online.exportLog`): after a match, saves its input log as a file; does nothing while there is none. */
@@ -138,20 +147,36 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   });
   const d = { ...deps, net: { ...source, connectPeer: connectProfiled } };
   const { app } = d, S = app.session, match = onlineMatch(app), o = S.online, c = o.conn;
+  const events = createEventSession({ connect: () => d.net.connectSignaling(d.signalUrl), now: d.now, wallNow: () => d.wallNow?.() ?? Date.now() });
+  let selectedEvent: WeeklyEventDescriptor | null = null;
+  let roomEvent: WeeklyEventDescriptor | null = null;
+  let eventExpiryTimer: ReturnType<typeof setTimeout> | undefined;
   let recordedRunner: typeof o.runner = null;
   const signalLife = createSignalLifecycle({
     connect: () => d.net.connectSignaling(d.signalUrl),
     isHost: () => c.role === 'host',
     running: () => isLive(o.phase),
   });
-  const signal = signalLife.session, openSignal = signalLife.open, closeSignal = signalLife.close, announceMatch = signalLife.announce;
+  const signal = signalLife.session, closeSignal = signalLife.close, announceMatch = signalLife.announce;
+  const openSignal = () => {
+    const sig = signalLife.open();
+    const g = attempts.current();
+    sig.onMessage(msg => {
+      if (msg.t !== 'playlist' || !g.isCurrent()) return;
+      const event = canonicalEventDescriptor(msg.playlist);
+      if (!event || !Number.isFinite(msg.serverTime)) return;
+      events.adopt(msg.serverTime); roomEvent = event;
+      d.changed();
+    });
+    return sig;
+  };
   const { own, inviteOffer, linkJoinOf, countLinkJoin, newSeed } = createCosmetics({ session: S, rng: d.rng, invite: d.invite });
   /**
    * Every reset supersedes the attempt: a late promise of an earlier one sees it is not current and does nothing, and
    * cannot reach the state below. Superseding releases the old attempt's handshake, socket, link and inbox.
    */
   const attempts = createAttempts<OnlineAttemptState>({
-    fresh: () => ({ hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, report: null }),
+    fresh: () => ({ playlistChecked: false, rematchToken: 0, hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, report: null }),
     release(r) {
       r.hs?.close(); r.hs = null;
       closeSignal();
@@ -181,6 +206,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   function reset(): void {
+    clearTimeout(eventExpiryTimer); eventExpiryTimer = undefined;
+    events.cancel(); selectedEvent = null; roomEvent = null;
     quick.clearWatchdog();
     attempts.supersede();   // the new attempt starts with no link, handshake, pin or link flag
     signal.forgetSeat();
@@ -191,10 +218,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   function fail(g: OnlineAttempt, e: unknown): void {
     if (!g.isCurrent()) return;
+    clearTimeout(eventExpiryTimer); eventExpiryTimer = undefined;
+    if (quick.searching && selectedEvent && events.now() >= selectedEvent.endsAt) e = new EventConnectError('event-expired');
     reportFailure(g, e);
     if (quick.searching) {
       const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired;
-      const retry = !lonely && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
+      const retry = !(e instanceof EventConnectError) && (!selectedEvent || events.now() < selectedEvent.endsAt)
+        && !lonely && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
       if (retry) { const next = attempts.supersede(); quick.clearWatchdog(); quick.clearAccepts(); startQuickAttempt(next); return; }
       if (lonely) e = new QuickNobody();
       quick.stopSearch(); quick.clearWatchdog();
@@ -247,6 +277,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     return true;
   }
   const reconnector = createReconnect<OnlineAttemptState>({
+    playlist: () => o.playlist ?? undefined,
+    onPlaylist: (event, serverTime) => { if (event && serverTime !== undefined) events.adopt(serverTime); roomEvent = event; },
     withCertificate,
     connectPeer: d.net.connectPeer,
     turn, allowTurn,
@@ -265,6 +297,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** Call only while `g` is current. */
   function begin(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
+    if (roomEvent && events.now() >= roomEvent.endsAt + 45_000) { fail(g, new EventConnectError('event-expired')); return; }
+    clearTimeout(eventExpiryTimer); eventExpiryTimer = undefined;
     g.run(r => {
       r.report = null;
       // The handshake is over; its listener would swallow the hello of the next one.
@@ -288,6 +322,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       return d.net.connectPeer({
         role, code, signaling, iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
         turn, allowTurn, isCurrent: g.isCurrent,
+        playlist: selectedEvent ?? undefined, onPlaylist: (event, time) => learnPlaylist(g, event, time),
         onRoom: room => g.run(() => { match.conn.roomCode(room); d.changed(); announceMatch(); }),
         card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
       });
@@ -299,6 +334,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     await hostLink(g, l, rules);
   }
   async function hostLink(g: OnlineAttempt, l: PeerLink, rules: RuleInputs): Promise<void> {
+    if (selectedEvent && (!g.run(r => r.playlistChecked) || !sameEventPlaylist(selectedEvent, roomEvent))) { l.close(); throw new EventConnectError('event-unavailable'); }
+    if (roomEvent) rules = eventRuleInputs(roomEvent, 'online');
     const host = g.run(r => {
       if (r.report) r.report.stage = 'handshake';
       if (quick.searching) quick.armWatchdog(g);
@@ -306,7 +343,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (quick.searching) l.channel.onMessage(m => { if (g.run(s => l === s.link) && m.t === 'accept') { quick.acceptPeer(); tryStart(g); } });
       match.conn.connecting(); d.changed();
       if (!g.isCurrent()) return undefined;   // superseded by a screen update: the release already closed `l`, store nothing on the old state
-      const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer() });
+      const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer(), playlist: roomEvent ?? undefined });
       r.hs = host;
       return host;
     });
@@ -315,7 +352,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!g.isCurrent()) return;
     countLinkJoin(host);
     g.run(r => { r.ready = result; });
-    match.preview(result);
+    match.preview({ ...result, playlist: roomEvent });
     match.conn.found(); d.changed();
     showPair(g, l);
     if (!quick.searching) return;
@@ -330,19 +367,21 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     await guestLink(g, l);
   }
   async function guestLink(g: OnlineAttempt, l: PeerLink): Promise<void> {
+    if (selectedEvent && (!g.run(r => r.playlistChecked) || !sameEventPlaylist(selectedEvent, roomEvent))) { l.close(); throw new EventConnectError('event-unavailable'); }
     const guest = g.run(r => {
       if (r.report) r.report.stage = 'handshake';
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       r.inbox = bufferHello(l.channel);
-      const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), ...(quick.searching ? { expectRules: QUICK_RULES } : {}) });
+      const guest = guestHandshake({ channel: r.inbox.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink),
+        expectPlaylist: roomEvent ?? undefined, ...(roomEvent ? { expectRules: eventRuleInputs(roomEvent, 'online') } : quick.searching ? { expectRules: QUICK_RULES } : {}) });
       r.hs = guest;
       return guest;
     });
     if (!guest) { l.close(); return; }
     const preview = await guest.preview;
     if (!g.isCurrent()) return;
-    match.preview({ rules: preview.rules, cosmetics: [preview.host, own()] });
+    match.preview({ rules: preview.rules, cosmetics: [preview.host, own()], playlist: roomEvent });
     match.conn.found(); d.changed();
     showPair(g, l);
     if (quick.searching && c.background) quick.armAccept(g);   // the player decides on the bar; the host starts after our `accept`
@@ -362,6 +401,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!g.isCurrent() || !quick.searching || c.role !== 'host' || c.phase !== 'found' || !quick.selfAccepted || !quick.peerAccepted) return;
     const s = startable(g);
     if (!s) return;
+    if (roomEvent && events.now() >= roomEvent.endsAt + 45_000) { fail(g, new EventConnectError('event-expired')); return; }
     s.host.start();
     begin(g, s.result, 0, s.link);
   }
@@ -376,6 +416,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
 
   /** One pairing try on a new socket: the server seats us, then it is an ordinary host or guest link. */
   function startQuickAttempt(g: OnlineAttempt): void {
+    if (selectedEvent && events.now() >= selectedEvent.endsAt) { fail(g, new EventConnectError('event-expired')); return; }
+    if (selectedEvent) armEventExpiry(g, selectedEvent);
     g.run(r => { r.report = { started: d.now(), role: 'quick', stage: 'transport', finished: false }; });
     quick.countTry();
     match.conn.searching();
@@ -385,6 +427,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       return d.net.connectPeer({
         role: 'quick', signaling, iceServers, iceServerSource: 'fallback', certificate, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
         turn, allowTurn, isCurrent: g.isCurrent,
+        playlist: selectedEvent ?? undefined, onPlaylist: (event, time) => learnPlaylist(g, event, time),
         quick: {
           build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
           onSeat: (role, code) => g.run(() => {
@@ -394,32 +437,67 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           }),
         },
       });
-    }).then(l => (c.role === 'host' ? hostLink(g, l, QUICK_RULES) : guestLink(g, l))).catch(e => fail(g, e));
+    }).then(l => (c.role === 'host' ? hostLink(g, l, selectedEvent ? eventRuleInputs(selectedEvent, 'online') : QUICK_RULES) : guestLink(g, l))).catch(e => fail(g, e));
+  }
+
+  function learnPlaylist(g: OnlineAttempt, event: WeeklyEventDescriptor | null, serverTime?: number): void {
+    g.run(r => {
+      if (selectedEvent && !sameEventPlaylist(selectedEvent, event)) { fail(g, new EventConnectError('event-unavailable')); return; }
+      r.playlistChecked = true;
+      roomEvent = event;
+      if (event && serverTime !== undefined) events.adopt(serverTime);
+      if (!isLive(o.phase)) o.playlist = event;
+    });
+  }
+  /** Capability succeeds before an event can open a matchmaking socket. */
+  function armEventExpiry(g: OnlineAttempt, event: WeeklyEventDescriptor): void {
+    clearTimeout(eventExpiryTimer);
+    eventExpiryTimer = setTimeout(() => {
+      if (g.isCurrent() && !signal.paired && !isLive(o.phase)) fail(g, new EventConnectError('event-expired'));
+    }, Math.max(0, event.endsAt - events.now()));
+  }
+  function preparePlaylist(g: OnlineAttempt, playlist: EventPlaylist | undefined, launch: () => void): void {
+    if (playlist === undefined) { launch(); return; }
+    if (!isEventPlaylist(playlist)) { fail(g, new EventConnectError('event-unavailable')); return; }
+    void events.current().then(event => {
+      if (!g.isCurrent()) return;
+      if (!sameEventPlaylist(playlist, event)) { fail(g, new EventConnectError('event-expired')); return; }
+      selectedEvent = event;
+      armEventExpiry(g, event);
+      launch();
+    }, error => fail(g, error));
   }
 
   const api: OnlineService = {
+    currentEvent: async () => events.current(),
+    eventNow: events.now,
     endPause() { match.endPause(); d.changed(); },
     dropLink() { attempts.current().run(r => r.link?.close()); },
-    host(rules) {
+    host(rules, playlist) {
       reset();
       const g = attempts.current();
       match.conn.hosting();
-      const r: RuleInputs = { ...rules, mode: 'online', custom: { ...rules.custom } };
-      match.preview({ rules: r, cosmetics: [own(), own()] });
       d.changed();
-      runHost(g, r).catch(e => fail(g, e));
+      preparePlaylist(g, playlist, () => {
+        const r: RuleInputs = selectedEvent ? eventRuleInputs(selectedEvent, 'online') : { ...rules, mode: 'online', custom: { ...rules.custom } };
+        match.preview({ rules: r, cosmetics: [own(), own()], playlist: selectedEvent });
+        d.changed();
+        runHost(g, r).catch(e => fail(g, e));
+      });
     },
-    quick() {
+    quick(playlist) {
       reset();
       const g = attempts.current();
       match.conn.quick(); quick.startSearch();   // the alternatives timer survives a failed try (the attempt is superseded); reset() clears it
-      match.preview({ rules: QUICK_RULES, cosmetics: [own(), own()] });
-      startQuickAttempt(g);
+      preparePlaylist(g, playlist, () => {
+        match.preview({ rules: selectedEvent ? eventRuleInputs(selectedEvent, 'online') : QUICK_RULES, cosmetics: [own(), own()], playlist: selectedEvent });
+        startQuickAttempt(g);
+      });
     },
     playBotWhileWaiting() {
       if (!c.quick || !quick.searching || c.phase !== 'waiting' || c.background) return;
       match.conn.background(true);
-      d.startBot();
+      d.startBot(selectedEvent ?? undefined);
       d.changed();
     },
     join(code, fromLink = false) {
@@ -436,17 +514,44 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (c.role !== 'host' || c.phase !== 'found') return;
       const s = startable(g);
       if (!s) return;
+      if (roomEvent && events.now() >= roomEvent.endsAt + 45_000) { fail(g, new EventConnectError('event-expired')); return; }
       s.host.start();
       begin(g, s.result, 0, s.link);
     },
-    rematch() {
+    rematch(playlist) {
       const g = attempts.current();
       const l = g.run(r => (r.linkAlive ? r.link : null));
       if (!l || o.phase !== 'ended' || c.rematch.mine || c.error) return;
       match.conn.rematchAsked(true);
+      const token = g.run(r => ++r.rematchToken);
       match.disposeRunner();   // whichever way the match ended, the channel is the handshake's now
       profiles.get(l)?.reset();
-      askRematch(g, l);
+      if (!o.playlist) {
+        if (playlist) { match.conn.rematchFailed('event-unavailable'); d.changed(); return; }
+        askRematch(g, l); return;
+      }
+      const desired = playlist ?? o.playlist;
+      const expected = isEventPlaylist(desired) ? eventForWeek(desired.weekId) : null;
+      if (!expected || events.now() >= expected.endsAt) { match.conn.rematchFailed('event-expired'); d.changed(); return; }
+      clearTimeout(eventExpiryTimer);
+      eventExpiryTimer = setTimeout(() => {
+        if (!g.isCurrent() || g.run(r => r.rematchToken) !== token || o.phase !== 'ended') return;
+        g.run(r => { r.rematchToken++; r.hs?.close(); r.hs = null; });
+        match.conn.rematchAsked(false); d.changed();
+      }, Math.max(0, expected.endsAt - events.now()));
+      void events.current().then(async current => {
+        if (!g.isCurrent() || g.run(r => r.rematchToken) !== token) return;
+        if (!sameEventPlaylist(expected, current)) throw new EventConnectError('event-expired');
+        const sig = signal.current();
+        if (!sig) throw new EventConnectError('event-unavailable');
+        if (!sameEventPlaylist(signal.playlist ?? roomEvent, expected)) {
+          announceMatch();
+          const renewed = await events.renewal(sig, expected, c.role === 'host');
+          if (!g.isCurrent() || g.run(r => r.rematchToken) !== token) return;
+          roomEvent = renewed;
+        }
+        askRematch(g, l, expected);
+      }).catch(error => g.run(r => { if (r.rematchToken === token) { match.conn.rematchFailed(failureOf(error)); d.changed(); } }));
     },
     recordReplay() {
       if (!d.replay || !o.runner || recordedRunner === o.runner || o.phase !== 'ended' || o.endReason !== 'over') return;
@@ -473,24 +578,26 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   };
   return api;
   /** The rematch handshake on a link that is up. Call only while `g` is current. */
-  function askRematch(g: OnlineAttempt, l: PeerLink): void {
+  function askRematch(g: OnlineAttempt, l: PeerLink, event?: WeeklyEventDescriptor): void {
+    const token = g.run(r => r.rematchToken);
+    const current = () => g.isCurrent() && g.run(r => r.rematchToken) === token;
     g.run(r => {
       if (c.role === 'host') {
-        const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer() });
+        const host = hostHandshake({ channel: l.channel, build: d.build(), rules: event ? eventRuleInputs(event, 'online') : o.rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer(), playlist: event });
         r.hs = host;
         // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
         void host.result.then(result => {
-          if (!g.isCurrent()) return;
+          if (!current()) return;
           countLinkJoin(host);
           host.start();
           begin(g, result, 0, l);
           d.rematchStarted?.();
-        }, e => g.run(() => { match.conn.rematchFailed(failureOf(e)); d.changed(); }));
+        }, e => { if (current()) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
       } else {
-        const guest = guestHandshake({ channel: r.inbox?.channel ?? l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), expectRules: o.rules });
+        const guest = guestHandshake({ channel: r.inbox?.channel ?? l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), expectRules: event ? eventRuleInputs(event, 'online') : o.rules, expectPlaylist: event });
         r.hs = guest;
-        void guest.preview.catch(e => g.run(() => { match.conn.rematchFailed(failureOf(e)); d.changed(); }));
-        void guest.started.then(result => g.run(() => { begin(g, result, 1, l); d.rematchStarted?.(); }), () => {});
+        void guest.preview.catch(e => { if (current()) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
+        void guest.started.then(result => { if (current()) { begin(g, result, 1, l); d.rematchStarted?.(); } }, () => {});
       }
     });
     d.changed();

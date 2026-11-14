@@ -2,6 +2,7 @@ import type { IceServer } from '../../config/net';
 import { ConnectError, type connectPeer, type ConnectOptions, type PeerLink } from '../../net/webrtc';
 import type { Attempt } from './attempt';
 import type { SignalLifecycle } from './signal-lifecycle';
+import type { EventPlaylist } from '@wobble/shared/protocol';
 
 /** Pause between two tries to find the other side again inside the match deadline. */
 const RELINK_RETRY_MS = 500;
@@ -20,6 +21,8 @@ export interface RelinkState {
 export type RelinkSignal = Pick<SignalLifecycle, 'open' | 'close' | 'announce'> & { session: Pick<SignalLifecycle['session'], 'current' | 'state' | 'heardReady' | 'seat'> };
 
 export interface ReconnectPorts<S extends RelinkState> {
+  playlist?(): EventPlaylist | undefined;
+  onPlaylist?: ConnectOptions['onPlaylist'];
   /** Prepares the certificate and base list before the transport starts. */
   withCertificate(g: Attempt<S>, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink>;
   connectPeer: typeof connectPeer;
@@ -69,6 +72,7 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
       return ports.connectPeer({
         role: c.role!, code: c.code, signaling: mine, iceServers, iceServerSource: 'fallback', certificate, timeoutMs: remaining, keepSignaling: true,
         turn: ports.turn, allowTurn: ports.allowTurn, isCurrent: g.isCurrent,
+        playlist: ports.playlist?.(), onPlaylist: ports.onPlaylist,
         rejoin: { reuse: signal.session.state === 'member', peerReady: c.role === 'host' ? signal.session.heardReady : undefined, seat: signal.session.seat },
       }).finally(() => { if (!g.isCurrent()) mine.close(); });
     });

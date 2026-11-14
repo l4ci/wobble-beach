@@ -2,7 +2,7 @@ import type { IceServer } from '../config/net';
 import type { Channel } from './channel';
 import { parseNetMsg, type NetMsg } from './protocol';
 import type { Signaling } from './signaling';
-import type { ServerMsg, SignalLang, SignalPayload } from '@wobble/shared/protocol';
+import { eventForWeek, isWeeklyEventDescriptor, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type ServerMsg, type SignalLang, type SignalPayload } from '@wobble/shared/protocol';
 import { candidateTypeOf, logConnectFailure, newDiagnostics, type ConnectDiagnostics } from './connect-diagnostics';
 
 export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full' | 'room-expired';
@@ -10,6 +10,15 @@ export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full'
 export class ConnectError extends Error {
   /** `diagnostics` is what the attempt saw (states and candidate types); it is already in the console, the UI does not use it. */
   constructor(readonly reason: ConnectErrorReason, readonly diagnostics?: ConnectDiagnostics) { super(`connect failed: ${reason}`); this.name = 'ConnectError'; }
+}
+
+export class EventConnectError extends Error {
+  constructor(readonly reason: 'event-expired' | 'event-unavailable') { super(reason); }
+}
+
+/** Canonical server metadata; never adopt caller-created rules or expiry fields. */
+export function canonicalEventDescriptor(value: unknown): WeeklyEventDescriptor | null {
+  return isWeeklyEventDescriptor(value) ? eventForWeek(value.weekId) : null;
 }
 
 /**
@@ -34,6 +43,9 @@ export interface PeerLink {
 }
 
 export interface ConnectOptions {
+  playlist?: EventPlaylist;
+  /** Validated before SDP negotiation. Null denotes an ordinary room. */
+  onPlaylist?(playlist: WeeklyEventDescriptor | null, serverTime?: number): void;
   /**
    * `quick`: the server decides which seat we get (`room` = host, `joined` = guest) once it paired us by build id; `quick` is required.
    * The deadline starts at the pairing, not at the call: waiting for someone has no end here.
@@ -183,7 +195,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * closing the signaling first (it opens its channel before we do) does not count as a failure once both descriptions
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
-export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true }: ConnectOptions): Promise<PeerLink> {
+export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist }: ConnectOptions): Promise<PeerLink> {
   return new Promise<PeerLink>((resolve, reject) => {
     /** Settled by the server in a quick match; until then a quick seeker counts as host (nobody offers before `peer-joined`). */
     let role: 'host' | 'guest' = wanted === 'guest' ? 'guest' : 'host';
@@ -193,6 +205,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
     let exchanged = false;
     let pending: unknown[] = [];
     let settled = false;
+    let negotiatedPlaylist: WeeklyEventDescriptor | null = null;
     const offs: Array<() => void> = [];
     const startedAt = Date.now();
     const base = allowTurn ? iceServers : iceServers.filter(s => !(Array.isArray(s.urls) ? s.urls : [s.urls]).some(u => /^turns?:/i.test(u)));
@@ -221,6 +234,28 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
       logConnectFailure({ ...diag, reason, role: wanted, elapsedMs: Date.now() - startedAt });
       reject(new ConnectError(reason, diag));
     };
+    const failEvent = (reason: 'event-expired' | 'event-unavailable') => {
+      if (settled) return;
+      finish(); drop();
+      if (!keepSignaling) signaling.close();
+      reject(new EventConnectError(reason));
+    };
+    function metadata(msg: { playlist?: WeeklyEventDescriptor; serverTime?: number }, paired = false): boolean {
+      if (msg.playlist === undefined) {
+        if (playlist || negotiatedPlaylist) { failEvent('event-unavailable'); return false; }
+        onPlaylist?.(null); return isCurrent();
+      }
+      const event = canonicalEventDescriptor(msg.playlist);
+      if ((!playlist && wanted !== 'guest') || !event || !Number.isFinite(msg.serverTime) || (playlist && !sameEventPlaylist(playlist, event))
+        || (negotiatedPlaylist && !sameEventPlaylist(negotiatedPlaylist, event))) {
+        failEvent('event-unavailable'); return false;
+      }
+      if (!rejoin && (msg.serverTime! < event.startsAt || msg.serverTime! >= event.endsAt + (paired ? 45_000 : 0))) {
+        failEvent('event-expired'); return false;
+      }
+      negotiatedPlaylist = event;
+      onPlaylist?.(event, msg.serverTime); return isCurrent();
+    }
     const succeed = (dc: RTCDataChannel) => {
       if (settled) return;
       if (!isCurrent()) { fail('signaling-closed'); return; }
@@ -318,9 +353,11 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
       }
       switch (msg.t) {
         case 'room':
+          if (!metadata(msg)) break;
           if (wanted === 'quick') { role = 'host'; quick?.onSeat('host', msg.code); } else onRoom?.(msg.code);
           break;
         case 'joined': {
+          if (!metadata(msg, true)) break;
           useIce(msg.ice);
           if (wanted === 'quick') {
             role = 'guest'; quick?.onSeat('guest', msg.code);
@@ -336,6 +373,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
           break;
         }
         case 'peer-joined':
+          if (!metadata(msg, true)) break;
           useIce(msg.ice);
           if (!rejoin) { if (role === 'host') { startClock(); guard(offer()); } }
           else if (role === 'guest') sayReady();   // a new socket: whatever the host heard or offered before is gone
@@ -364,6 +402,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
           if (refreshing && msg.request === refreshRequest) finishRefresh(msg.ice);
           break;
         case 'error':
+          if (msg.code === 'event-expired' || msg.code === 'event-unavailable') { failEvent(msg.code); break; }
           if (exchanged) break;   // a relay to a peer that already left
           if (rejoin && msg.code === 'bad-request') break;   // a relay met an empty seat: its owner hears `ready` when it is back
           fail(msg.code === 'not-found' || msg.code === 'full' || msg.code === 'queue-full' ? msg.code : msg.code === 'expired' ? 'room-expired' : 'signaling-closed');
@@ -388,7 +427,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
 
     if (!isCurrent()) { fail('signaling-closed'); return; }
     if (wanted === 'quick') {
-      if (!quick) fail('not-found'); else signaling.send({ t: 'quick', build: quick.build, ...reuseHint });
+      if (!quick) fail('not-found'); else signaling.send({ t: 'quick', build: quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
     } else if (rejoin) {
       if (code === undefined) fail('not-found');
       else if (!rejoin.reuse) signaling.send({ t: 'join', code, seat: rejoin.seat, ...reuseHint });
@@ -405,7 +444,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
           resumeMember();
         }
       }
-    } else if (role === 'host') signaling.send({ t: 'create', ...card, ...reuseHint });
+    } else if (role === 'host') signaling.send({ t: 'create', ...card, ...reuseHint, ...(playlist ? { playlist } : {}) });
     else if (code === undefined) fail('not-found');
     else signaling.send({ t: 'join', code, ...reuseHint });
   });

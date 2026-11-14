@@ -26,6 +26,8 @@ import { resetCamera } from './camera';
 import { isLive, onlineMatch } from './online-match';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
+import { eventRuleInputs } from '../config/weekly-event';
+import { clearWeeklyEvent } from './weekly-event';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
 export interface SessionDeps {
@@ -64,7 +66,11 @@ export type MenuExitDeps = Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatc
 
 // ---------- Regeln: dünne Wrapper um config/rules.ts; Eingaben kommen aus der Session ----------
 /** Online: the handshake rules, never the local settings (they survive the match untouched). */
-export function ruleInputs(s: Session): R.RuleInputs { return s.mode === 'online' ? s.online.rules : { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }; }
+export function ruleInputs(s: Session): R.RuleInputs {
+  if (s.mode === 'online') return s.online.rules;
+  if (s.mode === 'bot' && s.weeklyEvent) return eventRuleInputs(s.weeklyEvent, 'bot');
+  return { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode };
+}
 export function customRulesOn(app: AppState): boolean { return R.customOn(ruleInputs(app.session)); }
 /** Effective custom rules, null while the standard rules apply. */
 export function effCustom(app: AppState): R.CustomRules | null { const r = ruleInputs(app.session); return R.customOn(r) ? r.custom : null; }
@@ -180,7 +186,8 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const seed = s.localRng.state() >>> 0;
   const recorder = deps.replay ? new ReplayRecorder() : null;
   // Metadata is completed below once skins and ball style have been assigned.
-  const replayRules = { ...ruleInputs(s), custom: { ...s.custom }, level: s.level, ballR: s.ballR, maxTouches: s.maxTouches };
+  const inputs = ruleInputs(s);
+  const replayRules = { ...inputs, custom: { ...inputs.custom }, level: s.level, ballR: s.ballR, maxTouches: s.maxTouches };
   s.matchIdentity++;
   s.botWatchRecordedSeconds = 0;
   assignSkins(app, deps.profileOf);
@@ -311,6 +318,8 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
 }
 export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   if (app.session.mode === 'bots') deps.recordBotWatchTime?.();
+  clearWeeklyEvent(app.session);
+  applyCustomRules(app);
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
   app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);
   enterMenu(app);
