@@ -16,12 +16,12 @@ describe('debug session', () => {
     expect(createDebugSession('?wbdebug=1').stunOnlyIce).toBe(false);
   });
   it('ignores a remote wbsignal in a release build', () => {
-    const d = createDebugSession('?wbdebug=1&wbsignal=wss://evil.example', false);
+    const d = createDebugSession('?wbdebug=1&wbsignal=wss://evil.example', false, true);
     expect([d.on, d.stunOnlyIce, d.signalUrl]).toEqual([true, false, null]);
   });
   it('keeps loopback wbsignal targets in a release build', () => {
     for (const url of ['ws://localhost:9', 'ws://127.0.0.1:9']) {
-      const d = createDebugSession(`?wbdebug=1&wbsignal=${url}`, false);
+      const d = createDebugSession(`?wbdebug=1&wbsignal=${url}`, false, true);
       expect([d.stunOnlyIce, d.signalUrl]).toEqual([true, url]);
     }
   });
@@ -46,5 +46,20 @@ describe('debug session', () => {
     expect([d.build(), d.fixture()]).toEqual(['other', 'flight']);
     d.setBuild(null); d.setFixture(null);
     expect([d.build(), d.fixture()]).toEqual([BUILD_ID, null]);
+  });
+});
+
+describe('debug session in a build without the test hook', () => {
+  it('ignores ?wbdebug=1 and installs nothing', () => {
+    const d = createDebugSession('?wbdebug=1&wbsignal=ws://localhost:9', false, false);
+    const target = {} as Window;
+    d.install({} as DebugApi, target);
+    expect([d.on, d.botSeed, d.profileChannel, d.stunOnlyIce, d.signalUrl, target.__wbDebug]).toEqual([false, undefined, undefined, false, null, undefined]);
+  });
+  it('installs the hook in a build with the flag', () => {
+    const d = createDebugSession('?wbdebug=1', false, true);
+    const target = {} as Window, api = {} as DebugApi;
+    d.install(api, target);
+    expect(target.__wbDebug).toBe(api);
   });
 });

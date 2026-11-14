@@ -11,11 +11,12 @@ type Fixture = 'flight' | 'set-break';
 /**
  * Everything the visual and engine harnesses change through `?wbdebug=1`: the build id, the simulated link and
  * the online match fixture, plus the signaling and ICE overrides of the engine app harness. Outside debug mode
- * every value is inert, so bootstrap reads the query in one place instead of at each use.
+ * (always, in a build made without `WB_DEBUG_HOOK=1`) every value is inert, so bootstrap reads the query in one place instead of at each use.
  */
-export function createDebugSession(search: string, dev: boolean = import.meta.env.DEV) {
+export function createDebugSession(search: string, dev: boolean = import.meta.env.DEV, hook: boolean = dev || __WB_DEBUG_HOOK__) {
   const query = new URLSearchParams(search);
-  const on = query.get('wbdebug') === '1';
+  // `hook` is a build-time constant: a production build is made without it, so no URL can turn the hook on.
+  const on = hook && query.get('wbdebug') === '1';
   const signal = on ? query.get('wbsignal') : null;
   // Release builds honour the override only for a loopback target, so a shared link cannot redirect signaling.
   const signalOk = signal !== null && signal !== '' && (dev || isLoopbackWs(signal));

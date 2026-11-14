@@ -6,7 +6,8 @@ Beach-Volleyball im Browser. TypeScript + Vite, pnpm 11. Refactor aus `legacy/Wo
 
 ```
 pnpm dev          # Vite Dev-Server
-pnpm build        # Produktions-Build nach dist/
+pnpm build        # Produktions-Build nach dist/ (ohne Debug-Hook)
+pnpm build:test   # wie build, mit `?wbdebug=1`-Hook für die Suites (auch build:cloud:test); Produktion setzt WB_DEBUG_HOOK nie
 pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest (Unit-Tests, inkl. Architektur-Test)
 pnpm test:coverage  # Coverage je Verzeichnis für storage, net, sim, profile; Untergrenze für storage (nicht in check; Server: pnpm -F @wobble/server test:coverage)

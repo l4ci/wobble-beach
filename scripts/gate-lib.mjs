@@ -52,8 +52,8 @@ export function chainOf(script) {
   return script.split(' && ').map(c => c.trim()).filter(Boolean);
 }
 
-/** The builds the gate runs once for the whole run. Chains drop these commands. */
-export const SHARED_BUILDS = ['pnpm build', 'pnpm build:cloud'];
+/** The builds the gate runs once for the whole run (the `:test` ones carry the debug hook the suites load). Chains drop these commands. */
+export const SHARED_BUILDS = ['pnpm build', 'pnpm build:cloud', 'pnpm build:test', 'pnpm build:cloud:test'];
 
 /**
  * A script's commands without the shared builds. Fails safe: if the script has no shared build
