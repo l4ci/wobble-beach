@@ -460,3 +460,14 @@ test('monocle contact sheet shows every eye family in both directions', async ({
   }
   await frame.locator('#canvas-specimens').screenshot({ path: 'tests/visual/__out__/ui-library/monocle-faces.png' });
 });
+
+for (const [lang, label] of [['de', 'Nur im Winter'], ['en', 'Winter only']] as const) {
+  test(`seasonal shop shows its winter window and hides the offer in summer (${lang})`, async ({ page }) => {
+    let frame = await openCase(page, 'shop-in-season', `&view=whole&locale=${lang}`);
+    await expect(frame.locator('.shopitem:has([data-buy="cap"]) .shop-season')).toHaveText(label);
+    await expect(frame.locator('[data-buy="cap"]')).toBeEnabled();
+    frame = await openCase(page, 'shop-out-of-season', `&view=whole&locale=${lang}`);
+    await expect(frame.locator('[data-buy="cap"]')).toHaveCount(0);
+    await expect(frame.locator('[data-buy="plain"]')).toBeVisible();
+  });
+}

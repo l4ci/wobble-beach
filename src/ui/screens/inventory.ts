@@ -96,7 +96,7 @@ export interface InventoryPorts {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'buyItem' | 'focusMenuFigure'>;
   profileActions: Pick<ProfileActions, 'equip' | 'equipRandom' | 'preview' | 'clearPreview' | 'unequip'>;
-  query: Pick<SessionQuery, 'blobColor'>;
+  query: Pick<SessionQuery, 'blobColor' | 'itemSeasons'>;
   session: SessionView;
 }
 
@@ -158,7 +158,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const gridScroll = $('inv-grid').scrollTop;
     title();
     const p = s.profile; if (!p) return;
-    const view = inventoryView({ profile: p, stats: s.stats[p.id], category: cat, picked, preview }, inventoryLabels());
+    const view = inventoryView({ profile: p, stats: s.stats[p.id], category: cat, picked, preview, seasons: ctx.query.itemSeasons?.() }, inventoryLabels());
     $('inv-gold').textContent = String(view.gold);
     const { barTile, variants, buyBar: barView } = view;
     const bar = $('inv-buybar'); bar.hidden = barView.hidden;

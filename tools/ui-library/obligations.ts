@@ -412,7 +412,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-categories', 'ball', 'color', 'chip-order', ...SLOTS),
   kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),
   kase('wardrobe-swatches', 'swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'),
-  kase('shop-hidden', 'shop'),
+  kase('shop-hidden', 'shop'), kase('shop-in-season', 'in-season'), kase('shop-out-of-season', 'out-of-season'),
   // account, admin, replays, online
   kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'),
   kase('account-sign-out-refused', 'save-choice-pending'),

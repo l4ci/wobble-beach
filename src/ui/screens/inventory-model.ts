@@ -95,7 +95,7 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
   const tiles = tilesFor(category, { ...p, skin }, labels);
   const barTile = picked ? tiles.find(tile => tile.part === picked) : undefined;
   const bar = buyBarFor(preview, picked, barTile);
-  const status = bar.actionId && stats ? buyStatus(p, stats, bar.actionId) : null;
+  const status = bar.actionId && stats ? buyStatus(p, stats, bar.actionId, f.seasons) : null;
   const colors = category === 'color';
   const swatches = colors ? colorSwatches(tiles, p.color, labels) : [];
   const selected = (preview ? colorOfItem(preview) : null) ?? (p.colorRandom ? RANDOM_PART : p.color);

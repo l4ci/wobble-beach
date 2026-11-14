@@ -27,6 +27,7 @@ export interface InventoryLabels {
   state(state: SwatchState): string;
 }
 export interface InventoryFacts {
+  seasons?: readonly import('../../data/seasons').SeasonId[];
   profile: Profile;
   stats: ProfileStats | undefined;
   category: InventoryCategory;

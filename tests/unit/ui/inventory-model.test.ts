@@ -1,3 +1,4 @@
+import { itemById } from '../../../src/data/items';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import type { Profile } from '../../../src/config/types';
@@ -94,4 +95,21 @@ describe('inventoryPreviewSkin', () => {
     for (const preview of [null, 'ball:beach', 'color:Pink']) expect(inventoryPreviewSkin(skin, preview)).toBe(skin);
     expect(skin.parts).toEqual(['cap:rot']);
   });
+});
+
+it('disables a seasonal preview purchase out of season and keeps owned variants available', () => {
+  const item = itemById('cap:gelb')!, previous = item.season;
+  item.season = 'winter';
+  try {
+    expect(view({ picked: 'cap', preview: item.id, seasons: [] }).buyBar).toMatchObject({
+      disabled: true, status: { kind: 'season', season: 'winter' },
+    });
+    expect(view({ picked: 'cap', preview: item.id, seasons: ['winter'] }).buyBar).toMatchObject({
+      disabled: false, status: { kind: 'buyable' },
+    });
+    const p = profile(); p.inventory.push(item.id); p.skin.parts = [item.id];
+    expect(view({ profile: p, picked: 'cap', seasons: [] }).tiles.find(t => t.part === 'cap')).toMatchObject({ owned: true, worn: true });
+  } finally {
+    if (previous === undefined) delete item.season; else item.season = previous;
+  }
 });

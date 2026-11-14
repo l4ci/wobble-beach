@@ -1,6 +1,7 @@
 import { BALL_ITEMS, ballById, DEFAULT_BALL, type BallItem } from './balls';
 import { MILESTONE_ITEMS } from './level-rewards';
 import { COLOR_NAMES, COLOR_PRICES, DEFAULT_COLOR, FREE_COLORS, HAIR_TINTS, PALETTES, type ColorName } from './colors';
+import type { SeasonId } from './seasons';
 import type { SkinRef } from '../config/types';
 import { defaultSkinRef } from '../config/skin';
 
@@ -12,8 +13,8 @@ export type ItemSlot = 'headShape' | 'hair' | 'head-top' | 'eyes' | 'eye-line' |
 export const ITEM_SLOT_ORDER: readonly ItemSlot[] = ['headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
 
 /** Ein Item = Teil (oder Kopfform) plus optionale Variantenfarbe. */
-/** `level`: the item is granted at that level (data/level-rewards) and never sold. */
-export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number; level?: number }
+/** `level`: granted at that level, never sold. `season`: acquired only in that calendar season; ownership never expires. */
+export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number; level?: number; season?: SeasonId }
 
 /** Preise aus dem Zielwert 3–7 Standard-Bo1-Siege (30 Gold) je Item unter der Punkte-Wirtschaft (#432, #446). */
 const PRICE = { headShape: 200, base: 125, variant: 90 } as const;
@@ -122,6 +123,11 @@ export const colorOfItem = (id: string): ColorName | null => COLOR_BY_ID.get(id)
 /** Shared purchase lookup; balls and colours never enter player skin slots. */
 export type CosmeticItem = Item | BallItem | ColorItem;
 export const cosmeticById = (id: string): CosmeticItem | undefined => itemById(id) ?? ballById(id) ?? COLOR_BY_ID.get(id);
+
+/** Acquisition follows the caller's calendar; ownership and equipment never expire. */
+export function itemInSeason(item: CosmeticItem | undefined, seasons: readonly SeasonId[]): boolean {
+  return !item || !('season' in item) || item.season === undefined || seasons.includes(item.season);
+}
 
 /** Immer besessen, nie im Shop. */
 export const FREE_ITEMS: readonly string[] = ['bumps', DEFAULT_BALL, ...FREE_COLORS.map(colorItemId)];

@@ -1,6 +1,7 @@
 import { BOT_FACTOR } from '../data/economy';
 import { wardrobeOwned } from '../data/items';
 import type { GameMode } from '../config/rules';
+import type { SeasonId } from '../config/sky';
 import type { ProfileStats } from '../config/types';
 import type { MatchStats } from '../sim/types';
 import { achTiers, unlocksBetween, type AchievementUnlock } from './achievements';
@@ -52,11 +53,11 @@ function payLevelGold(st: ProfileStats): number {
 }
 
 /**
- * Adds every milestone item up to the current level that the inventory lacks. It does not depend on `rewardLevel`: the counter lives in the stats
+ * Adds every in-season milestone item up to the current level that the inventory lacks. It does not depend on `rewardLevel`: the counter lives in the stats
  * document and the inventory in the profile, two sync keys, so a lost profile write must be repaired by the next settlement. Returns the items added.
  */
-function grantMilestoneItems(st: ProfileStats, inventory: string[]): string[] {
-  const fresh = milestoneItemsUpTo(levelFor(st.xp)).filter(id => !inventory.includes(id));
+function grantMilestoneItems(st: ProfileStats, inventory: string[], seasons: readonly SeasonId[]): string[] {
+  const fresh = milestoneItemsUpTo(levelFor(st.xp), seasons).filter(id => !inventory.includes(id));
   inventory.push(...fresh);
   return fresh;
 }
@@ -65,7 +66,7 @@ function grantMilestoneItems(st: ProfileStats, inventory: string[]): string[] {
  * Settles one finished game into `st` (mutated in place: the service holds the live document, and a pending AFK write keeps
  * the same object). No save, no toast, no clock: the caller persists, announces `unlocks` and passes the local `hour`.
  */
-export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[] }): Settlement {
+export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[] }): Settlement {
   const mode = modeOf(o), streaming = streakEligible(mode);
   const winner = o.kind === 'game' ? o.result.winner : o.winner, won = winner === o.side;
 
@@ -87,7 +88,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
   const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
   const boosted = streaming && won ? streakAward(o.base, next) : null, award = boosted?.award ?? o.base;
   applyAward(st, award);
-  const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory);
+  const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory, ctx.seasons ?? []);
   if (streaming) setRewardStreak(st, next);
   if (o.kind === 'afk') addAfkReceipt(st, o.receiptId);
   const view: GameAwardView = {
