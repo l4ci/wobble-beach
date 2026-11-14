@@ -2,6 +2,24 @@ import { expect, test, type Page } from '@playwright/test';
 import { REGISTRY_CASES, REQUIRED_CASES } from './t3-contract';
 
 const route = '/tools/ui-library/index.html';
+
+test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/tools/ui-library/frame.html?case=wardrobe-owned&verify=off');
+  const thumbnail = page.locator('.inv-main[data-part="cap"] canvas');
+  await expect(thumbnail).toBeVisible();
+  // The browser intersects touch-action from the hit target to its scroll owner.
+  const actions = await thumbnail.evaluate(el => {
+    const actions: string[] = [];
+    for (let node: Element | null = el; node; node = node.parentElement) {
+      actions.push(getComputedStyle(node).touchAction);
+      if (node.id === 'inv-grid') break;
+    }
+    return actions;
+  });
+  expect(actions.every(action => ['auto', 'manipulation', 'pan-y'].includes(action)), JSON.stringify(actions)).toBe(true);
+  await expect(page.locator('#c')).toHaveCSS('touch-action', 'none');
+});
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 /** The catalog silently falls back to the first case for an unknown id, so assert the id actually stuck. */
 async function openCase(page: Page, id: string, extra = '') {
@@ -278,6 +296,29 @@ test('news: overlay shows the entry, the oldest post has no older step and the l
   await expect(frame.locator('#m-news-prev')).toBeHidden();
   await expect(frame.locator('#m-news-next')).toBeVisible();   // the newer real post exists
   await expect(frame.locator('#m-news-back')).toBeVisible();
+});
+
+test('news: footer keeps the Newer label on desktop and shrinks to a named 44 px arrow on a phone (#1053)', async ({ page }) => {
+  let frame = await openCase(page, 'news', '&locale=en&verify=off');
+  await expect(frame.locator('#m-news-pos')).toHaveCount(0);
+  await expect(frame.locator('#m-news-next .news-label')).toBeVisible();
+  await expect(frame.locator('#m-news-next')).toHaveAccessibleName('Newer');
+  frame = await openCase(page, 'news', '&viewport=390x844&locale=en&verify=off');
+  await expect(frame.locator('#m-news-next .news-label')).toBeHidden();
+  await expect(frame.locator('#m-news-next')).toHaveAccessibleName('Newer');
+  const [next, back] = await Promise.all(['#m-news-next', '#m-news-back'].map(s => frame.locator(s).boundingBox()));
+  expect(next!.width).toBeGreaterThanOrEqual(44); expect(next!.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(next!.y - back!.y)).toBeLessThan(2);   // one row
+});
+
+test('news: news-steps case shows Older, Newer and Close in one row at desktop and phone width (#1053)', async ({ page }) => {
+  for (const viewport of ['', '&viewport=390x844']) {
+    const frame = await openCase(page, 'news-steps', `${viewport}&locale=en&verify=off`);
+    await expect(frame.locator('#m-news-prev')).toBeVisible();
+    await expect(frame.locator('#m-news-next')).toBeVisible();
+    const [p, n, c] = await Promise.all(['#m-news-prev', '#m-news-next', '#m-news-back'].map(s => frame.locator(s).boundingBox()));
+    expect(Math.abs(p!.y - n!.y)).toBeLessThan(2); expect(Math.abs(p!.y - c!.y)).toBeLessThan(2);
+  }
 });
 
 for (const viewport of ['390x844', '768x1024', '1280x800']) {

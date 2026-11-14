@@ -16,9 +16,8 @@ const HTML = `<div id="m-news" class="cv" hidden data-i18n-aria-label="menu.news
       </article>
       <div class="actions news-nav">
         <span class="left">
-          <button id="m-news-prev" data-i18n="menu.news.prev"></button>
-          <button id="m-news-next" data-i18n="menu.news.next"></button>
-          <span id="m-news-pos" class="news-pos" aria-live="polite"></span>
+          <button id="m-news-prev" class="news-step" data-i18n-aria-label="menu.news.prev"><span aria-hidden="true">←</span><span class="news-label" data-i18n="menu.news.prev"></span></button>
+          <button id="m-news-next" class="news-step" data-i18n-aria-label="menu.news.next"><span class="news-label" data-i18n="menu.news.next"></span><span aria-hidden="true">→</span></button>
         </span>
         <button id="m-news-back" class="primary" data-i18n="screens.common.close"></button>
       </div>
@@ -59,7 +58,6 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
     $('m-news-body').innerHTML = renderMarkdown(text.body);   // renderMarkdown escapes the source; see ui/markdown
     $<HTMLButtonElement>('m-news-prev').hidden = !prev;
     $<HTMLButtonElement>('m-news-next').hidden = !next;
-    $('m-news-pos').textContent = t('menu.news.position', { n: NEWS.length - newestFirst(NEWS).findIndex(e => e.id === entry.id), total: NEWS.length });
     $('m-news-article').setAttribute('aria-label', t('menu.news.article'));
     if (!el.hidden) $('m-title').textContent = '';
   }

@@ -89,16 +89,16 @@ describe('draftEntry', () => {
     const e = draftEntry(parseNewestSection(SAMPLE));
     expect(e.id).toBe('v0-10-0');
     expect(e.date).toBe('2026-11-08');
-    expect(e.en.headline).toBe('Wobble Beach v0.10.0 — 2026-11-08');
-    expect(e.de.headline).toBe(e.en.headline);
+    expect(e.en.headline).toBe('Version 0.10.0: <summary>');
+    expect(e.de.headline).toBe('Version 0.10.0: <Zusammenfassung>');
     expect(e.en.extract.length).toBeLessThanOrEqual(140);
     expect(e.en.extract.startsWith('Profile and account merge')).toBe(true);
     expect(e.en.body).toContain('## New');
-    expect(e.en.body).toContain('## Changed');
+    expect(e.en.body).toContain('## Improved');
     expect(e.en.body).toContain('## Fixed');
     expect(e.en.body).toContain('- One player overlay');
     expect(e.de.body).toContain('## Neu');
-    expect(e.de.body).toContain('## Geändert');
+    expect(e.de.body).toContain('## Verbessert');
     expect(e.de.body).toContain('## Behoben');
     expect(e.de.body).toContain(DE_GENERIC);
     expect(e.en.body.split(EN_GENERIC)).toHaveLength(2);
@@ -118,7 +118,7 @@ describe('draftEntry edge cases', () => {
   });
   it('keeps German history headings in the public sections', () => {
     const e = draftEntry(parseNewestSection('## v1.0.0 — 2026-01-01\n\nHi.\n\n### Neu\n\n- Hut.\n\n### Verbessert\n\n- Ball.\n'));
-    expect(e.en.body).toBe('## New\n\n- Hut\n\n## Changed\n\n- Ball');
+    expect(e.en.body).toBe(`## New\n\n- Hut\n\n## Improved\n\n- Ball\n\n## Fixed\n\n- ${EN_GENERIC}`);
   });
 });
 
@@ -132,6 +132,10 @@ describe('renderEntryTs', () => {
     expect(ts).toContain('\\n');
     expect(ts).not.toContain('`');
     expect(ts).toContain('TODO: translate');
+    expect(ts.indexOf('    de: {')).toBeGreaterThan(0);
+    expect(ts.indexOf('    de: {')).toBeLessThan(ts.indexOf('    en: {'));
+    expect(ts).toContain("body: [");
+    expect(ts).toContain("].join('\\n'),");
     expect(ts.split('\n').every((l: string) => !l.includes('\r'))).toBe(true);
   });
 });
