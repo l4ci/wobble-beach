@@ -1,0 +1,46 @@
+import type { LibraryCase } from '../types';
+import { t } from '../../../src/i18n';
+import { screenModel } from '../screen-fixture';
+import { weeklyEventAt } from '@wobble/shared/protocol';
+
+export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'].map(state => ({
+  id: `weekly-event-${state}`, title: `Weekly event · ${state}`, group: 'Screens',
+  description: 'Canonical event card with fixture action ports. Bot play never needs an online capability.',
+  sources: [{ file: 'src/ui/components/weekly-event-entry.ts', symbol: 'mountWeeklyEventEntry' }, { file: 'src/ui/screens/mode-select.ts', symbol: 'mountModeSelect' }],
+  owners: ['m-sub'], states: [state],
+  capabilities: 'Frozen global UTC schedule, real expandable rules and actions; no profile or quest services.',
+  obligations: ['Running-match and online lifecycle status belong to integration fixtures; this case proves event admission controls only.'],
+  expectations: [
+    { state, selector: '.weekly-event', absent: '.weekly-event .quest' },
+    { state, selector: '#weekly-event-toggle[aria-expanded="true"]' },
+    { state, selector: '[data-event-rules]', text: () => t('event.format') },
+    { state, selector: ['unsupported', 'error', 'probing', 'mismatch'].includes(state) ? '#weekly-event-quick:disabled' : '#weekly-event-quick:enabled' },
+    ...(['unsupported', 'error'].includes(state) ? [{ state, selector: '[data-event-status]', text: () => t('event.unavailable') }] : []),
+  ],
+  async mount(fixture) {
+    const { mountModeSelect } = await import('../../../src/ui/screens/mode-select');
+    const model = await screenModel(fixture, { profile: state !== 'no-profile', purist: state === 'purist' });
+    let clock = Date.parse('2026-11-12T12:00:00Z');
+    if (state !== 'compound') {
+      while (weeklyEventAt(clock).rules.gravity !== 1 && weeklyEventAt(clock).rules.ball !== 1 || weeklyEventAt(clock).rules.speed !== 1) clock += 604800000;
+    }
+    if (state === 'compound') {
+      while (Object.values(weeklyEventAt(clock).rules).filter(v => typeof v === 'number' && [0.55, 1.4, 0.7, 1.6, 0.75].includes(v)).length < 2) clock += 604800000;
+    }
+    if (state === 'boundary') clock = weeklyEventAt(clock).endsAt - 60000;
+    model.ctx.weeklyEvent = {
+      now: () => clock,
+      checkOnline: () => state === 'probing' ? new Promise(() => {}) : state === 'unsupported' || state === 'error' ? Promise.reject(new Error(state)) : Promise.resolve(weeklyEventAt(clock + (state === 'mismatch' ? 604800000 : 0))),
+      startBot: (event, level) => fixture.emit({ name: 'event.bot', value: { event, level } }),
+      quick: event => fixture.emit({ name: 'event.quick', value: event }),
+      host: event => fixture.emit({ name: 'event.host', value: event }),
+    };
+    const screen = mountModeSelect(document.getElementById('menu')!, model.ctx);
+    model.ctx.router.register(screen.def, screen.el); model.ctx.router.show('m-sub'); screen.render();
+    screen.el.querySelector<HTMLButtonElement>('#weekly-event-toggle')!.click();
+    window.__weeklyEventFixture = { rollover: () => { clock = weeklyEventAt(clock).endsAt; screen.render(); }, refresh: () => screen.render() };
+    await Promise.resolve(); await Promise.resolve();
+  },
+}));
+
+declare global { interface Window { __weeklyEventFixture?: { rollover(): void; refresh(): void } } }

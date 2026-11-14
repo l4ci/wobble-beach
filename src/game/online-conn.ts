@@ -44,6 +44,7 @@ export function onlineConn(app: AppState): OnlineConnOps {
   const c = app.session.online.conn;
   return {
     reset() {
+      app.session.online.playlist = null;
       c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
       c.rematch.mine = false; c.quick = false; c.alternatives = false; c.background = false; c.acceptLeft = null;
     },
@@ -58,7 +59,7 @@ export function onlineConn(app: AppState): OnlineConnOps {
     pairType(type) { c.pairType = type; },
     failed(error) { c.phase = 'failed'; c.error = error; },
     rematchFailed(error) { c.error = error; },
-    rematchAsked(asked) { c.rematch.mine = asked; },
+    rematchAsked(asked) { c.rematch.mine = asked; if (!asked) c.error = null; },
     alternatives(on) { c.alternatives = on; },
     background(on) { c.background = on; },
     acceptLeft(seconds) { c.acceptLeft = seconds; },

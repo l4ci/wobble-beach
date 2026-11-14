@@ -98,6 +98,7 @@ function account4(): Obligation[] {
     at(S, 'control:button#os-back', 'back button', ['waiting'], ['online-status-phases']),
     at(S, 'control:button#os-start', 'primary button', ['found-host', 'found-guest'], ['online-status-views']),
     at(S, 'control:button#os-share', 'primary button', ['quick-alternatives', 'host-waiting'], ['online-status-views']),
+    at(S, 'control:button#os-standard', 'Standard quick match', ['event-search', 'event-no-opponent', 'event-found'], ['online-event-status']),
     at(S, 'control:button#os-bot', 'primary button', ['quick-alternatives'], ['online-status-views']),
     at(S, 'control:button#os-reload', 'primary button', ['version'], ['online-status-failures']),
     at(P, 'control:button#op-end', 'overlay button', ['can-end'], ['online-pause-remote']),
@@ -108,7 +109,7 @@ function account4(): Obligation[] {
     at(E, 'control:button#oe-leave', 'overlay button', ['rematch-available'], ['online-end']),
     ...same(S, 'StatusModel.kind', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'status kind', 'online-status-phases'),
     ...same(OV, 'OnlineConnPhase', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'connection phase', 'online-status-phases'),
-    ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'room-expired', 'queue-full', 'nobody', 'other'], 'connection failure', 'online-status-failures'),
+    ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable'], 'connection failure', 'online-status-failures'),
     ...same(OV, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
     ...same(OV, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
     ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
@@ -136,6 +137,10 @@ const exclusion = (key: string, reason: string): Obligation => ({ key, states: [
  * `unmapped-candidate` gap; new sources extend this list, nothing is bulk-excluded.
  */
 export const obligations: readonly Obligation[] = [
+  ...['ui-module', 'control:button#weekly-event-toggle', 'control:input', 'control:input@2', 'control:input@3', 'control:button#weekly-event-bot', 'control:button#weekly-event-quick', 'control:button#weekly-event-host', 'control:button#weekly-event-retry'].map(id => at(`${C}weekly-event-entry.ts`, id, 'weekly event admission', ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'], ['weekly-event-supported', 'weekly-event-unsupported', 'weekly-event-probing', 'weekly-event-error', 'weekly-event-compound', 'weekly-event-boundary', 'weekly-event-no-profile', 'weekly-event-purist', 'weekly-event-mismatch'])),
+  at(`${U}online-status.ts`, 'ui-module', 'online status module', ['idle', 'event-search', 'event-no-opponent', 'event-found'], ['online-status-phases', 'online-event-status']),
+  at(`${U}online-quick-bar.ts`, 'ui-module', 'background search module', ['searching', 'event-background', 'event-accept'], ['online-quick-bar', 'online-event-bar']),
+  at(`${U}online-end.ts`, 'ui-module', 'online end module', ['rematch-available', 'event-rematch', 'event-new-week'], ['online-end', 'online-event-end', 'online-event-end-expired']),
   // Module obligations catch text-only producers too; detailed occurrences below still govern variants.
   ...([
     ['account', 'account-session', 'anonymous'], ['admin', 'admin-status', 'ready'],
@@ -145,9 +150,8 @@ export const obligations: readonly Obligation[] = [
     ['main-menu', 'home-guest', 'profile-guest'], ['match-setup', 'setup-bot', 'bot'],
     ['match-setup-model', 'setup-bot', 'bot'], ['mode-select', 'mode-select', 'all-modes'],
     ['news', 'news', 'default'], ['not-found', 'not-found', 'default'],
-    ['onboarding', 'onboarding', 'default'], ['online-end', 'online-end', 'rematch-available'],
+    ['onboarding', 'onboarding', 'default'],
     ['online-lobby', 'online-lobby', 'default'], ['online-pause', 'online-pause-remote', 'menu'],
-    ['online-quick-bar', 'online-quick-bar', 'searching'], ['online-status', 'online-status-phases', 'idle'],
     ['pause', 'pause-overview', 'bot'], ['profile', 'profile-settings', 'settings'],
     ['replay-viewer', 'replay-viewer', 'paused'], ['replays', 'replays-empty', 'empty'],
     ['settings', 'settings-default', 'default'], ['shop', 'shop-hidden', 'shop'],
@@ -361,6 +365,11 @@ const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
  * The catalog compares this mirror with the manifest at load and reports any drift as a gap.
  */
 export const caseDecls: readonly CaseDecl[] = [
+  { id: 'online-event-status', states: ['event-search', 'event-no-opponent', 'event-found'] },
+  { id: 'online-event-bar', states: ['event-background', 'event-accept'] },
+  { id: 'online-event-end', states: ['event-rematch'] },
+  { id: 'online-event-end-expired', states: ['event-new-week'] },
+  ...['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'].map(state => ({ id: `weekly-event-${state}`, states: [state] })),
   // foundations, controls and Settings
   kase('chips-basic', 'normal', 'selected', 'native-disabled', 'keyboard'), kase('chips-locked', 'locked', 'selected'),
   kase('chips-colors', 'color', 'random', 'native-disabled'),
@@ -432,7 +441,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('replay-viewer', 'paused', 'playing', 'loading', 'seeked', 'marks'),
   kase('online-lobby', 'default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'),
   kase('online-status-phases', 'idle', 'waiting', 'connecting', 'found', 'failed'),
-  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'room-expired', 'queue-full', 'nobody', 'other'),
+  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable'),
   kase('online-status-views', 'quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'),
   kase('online-match-phases', 'idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'),
   kase('online-pause-remote', 'menu', 'focus', 'held', 'can-end'),
