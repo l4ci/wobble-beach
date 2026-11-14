@@ -34,7 +34,7 @@ describe('rooms', () => {
     const { rooms } = setup();
     const code = codeOf(rooms.create(member()));
     expect(rooms.join('ZZZZ', member())).toEqual({ error: 'not-found' });
-    expect(rooms.join(code, member())).toEqual({ role: 'guest', seat: expect.any(String) });
+    expect(rooms.join(code, member())).toMatchObject({ role: 'guest', seat: expect.any(String) });
     expect(rooms.join(code, member())).toEqual({ error: 'full' });
   });
 
@@ -66,7 +66,7 @@ describe('rooms', () => {
     expect(host.got).toEqual([{ t: 'peer-joined' }]);
     rooms.leave(guest);
     expect(host.got).toEqual([{ t: 'peer-joined' }, { t: 'peer-left' }]);
-    expect(rooms.join(code, next)).toEqual({ role: 'guest', seat: expect.any(String) });
+    expect(rooms.join(code, next)).toMatchObject({ role: 'guest', seat: expect.any(String) });
     expect(host.got.at(-1)).toEqual({ t: 'peer-joined' });
   });
 
@@ -77,7 +77,7 @@ describe('rooms', () => {
     rooms.join(code, guest);
     rooms.leave(host);
     expect(guest.got.at(-1)).toEqual({ t: 'peer-left' });
-    expect(rooms.join(code, next)).toEqual({ role: 'host', seat: expect.any(String) });
+    expect(rooms.join(code, next)).toMatchObject({ role: 'host', seat: expect.any(String) });
   });
 
   it('expires a room with one member after idleMs and drops an empty room at once', () => {
@@ -122,7 +122,7 @@ describe('rooms', () => {
     advance(RECONNECT_MS);
     expect(rooms.sweep()).toEqual([]);
     const again = member();
-    expect(rooms.join(code, again)).toEqual({ role: 'guest', seat: expect.any(String) });
+    expect(rooms.join(code, again)).toMatchObject({ role: 'guest', seat: expect.any(String) });
     expect(host.got.at(-1)).toEqual({ t: 'peer-joined' });
     expect(SIGNAL_IDLE_MS).toBeGreaterThan(RECONNECT_MS);
   });
@@ -137,7 +137,7 @@ describe('rooms', () => {
     expect(rooms.sweep()).toEqual([]);
     expect(rooms.relay(guest, { kind: 'ready', listener: 1 })).toBe(false);   // nobody to hear it yet: the client waits for peer-joined
     const back = member();
-    expect(rooms.join(code, back)).toEqual({ role: 'host', seat: expect.any(String) });
+    expect(rooms.join(code, back)).toMatchObject({ role: 'host', seat: expect.any(String) });
     expect(guest.got.at(-1)).toEqual({ t: 'peer-joined' });
     expect(rooms.relay(guest, { kind: 'ready', listener: 1 })).toBe(true);
     expect(back.got.at(-1)).toEqual({ t: 'signal', data: { kind: 'ready', listener: 1 } });
@@ -191,7 +191,7 @@ describe('rooms: quick match', () => {
     const { rooms } = setup();
     const a = member(), friend = member(), b = member();
     const first = seated(rooms.quick(a, 'x', 'o'));
-    expect(rooms.join(first.code, friend)).toEqual({ role: 'guest', seat: expect.any(String) });
+    expect(rooms.join(first.code, friend)).toMatchObject({ role: 'guest', seat: expect.any(String) });
     const next = seated(rooms.quick(b, 'x', 'o'));
     expect(next).toMatchObject({ role: 'host', waiting: true });
     expect(next.code).not.toBe(first.code);
@@ -272,10 +272,10 @@ describe('rooms: seats', () => {
     expect(rooms.join(code, member())).toEqual({ error: 'full' });
     expect(rooms.join(code, member(), 'wrong')).toEqual({ error: 'full' });
     const back = member();
-    expect(rooms.join(code, back, seat)).toEqual({ role: 'guest', seat });
+    expect(rooms.join(code, back, seat)).toMatchObject({ role: 'guest', seat });
     rooms.leave(back, true);
     advance(1000);
-    expect(rooms.join(code, member())).toEqual({ role: 'guest', seat: expect.any(String) });
+    expect(rooms.join(code, member())).toMatchObject({ role: 'guest', seat: expect.any(String) });
   });
 
   it('holds the host seat the same way when the host drops', () => {
@@ -287,7 +287,7 @@ describe('rooms: seats', () => {
     rooms.join(code, guest);
     rooms.leave(host, true);
     expect(rooms.join(code, member())).toEqual({ error: 'full' });
-    expect(rooms.join(code, member(), hostSeat)).toEqual({ role: 'host', seat: hostSeat });
+    expect(rooms.join(code, member(), hostSeat)).toMatchObject({ role: 'host', seat: hostSeat });
   });
 
   it('frees a seat at once when its player leaves on purpose', () => {
@@ -296,7 +296,7 @@ describe('rooms: seats', () => {
     const code = codeOf(rooms.create(host));
     rooms.join(code, guest);
     rooms.leave(guest);
-    expect(rooms.join(code, member())).toEqual({ role: 'guest', seat: expect.any(String) });
+    expect(rooms.join(code, member())).toMatchObject({ role: 'guest', seat: expect.any(String) });
   });
 
   it('holds a lost seat only while the host says a match runs: lobby frees it, match holds it, the end frees it', () => {
@@ -307,13 +307,13 @@ describe('rooms: seats', () => {
     const first = seatOf(rooms.join(code, guest));
     rooms.leave(guest, true);
     const second = member();
-    expect(rooms.join(code, second)).toEqual({ role: 'guest', seat: expect.any(String) });   // lobby: anyone takes it at once
+    expect(rooms.join(code, second)).toMatchObject({ role: 'guest', seat: expect.any(String) });   // lobby: anyone takes it at once
     rooms.setMatch(host, true);
     rooms.leave(second, true);
     expect(rooms.join(code, member())).toEqual({ error: 'full' });   // match: held
     expect(rooms.join(code, member(), first)).toEqual({ error: 'full' });   // a token of an earlier seat does not fit
     rooms.setMatch(host, false);   // the match ended
-    expect(rooms.join(code, member())).toEqual({ role: 'guest', seat: expect.any(String) });
+    expect(rooms.join(code, member())).toMatchObject({ role: 'guest', seat: expect.any(String) });
   });
 
   it('only the host sets the match state; a room never told holds always', () => {
@@ -329,7 +329,7 @@ describe('rooms: seats', () => {
   it('ignores a seat token for a seat that is not reserved: a first join works as before', () => {
     const { rooms } = seats();
     const code = codeOf(rooms.create(member()));
-    expect(rooms.join(code, member(), 'anything')).toEqual({ role: 'guest', seat: expect.any(String) });
+    expect(rooms.join(code, member(), 'anything')).toMatchObject({ role: 'guest', seat: expect.any(String) });
   });
 });
 

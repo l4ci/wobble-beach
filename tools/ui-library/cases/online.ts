@@ -68,6 +68,7 @@ const status = (id: string, title: string, description: string, states: string[]
   id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: statusSources, owners: ['m-online-status'], states, expectations, obligations,
   capabilities: 'Real online-status factory; the room link is built from the frame origin; share and clipboard are denied by the frame.', mount: fixture => mountStatus(fixture, options),
 });
+const relayCase = status('online-turn-unavailable', 'Online status · relay full', 'The relay credential pool is full; a direct STUN connection is still attempted.', ['relay-unavailable'], [{ state: 'relay-unavailable', selector: '#os-detail', text: key('online.turn.unavailable') }], { online: { conn: { phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: true } } });
 const PHASES = ['idle', 'waiting', 'connecting', 'found', 'failed'] as const;
 const statusCases: LibraryCase[] = [
   status('online-status-phases', 'Online status · every connection phase', 'idle, waiting, connecting, found and failed.', [...PHASES], [
@@ -158,6 +159,14 @@ const overlayCases: LibraryCase[] = [
       { state: 'found', selector: '#oq-text', text: key('online.bar.found', { name: 'Bo', n: 12 }) },
     ], 'online-quick-bar.ts'),
 ];
+const departureOverlays: LibraryCase[] = [
+  overlay('online-end-departure', 'Online end · opponent left', 'A departure after a point awards the remaining player a win at the current score; the leaver loses.', ['end'],
+    { ...base, online: { phase: 'ended', connectionAlive: false, departureEnd: { winner: 0, sets: [0, 0], score: [1, 3] } } }, ['departure-win', 'departure-loss'], [
+      { state: 'departure-win', selector: '#oe-note', text: key('online.end.departure.win') },
+      { state: 'departure-win', selector: '#oe-note', text: key('online.end.departure.score', { sets: '0:0', score: '1:3' }) },
+      { state: 'departure-loss', selector: '#oe-note', text: key('online.end.departure.lose'), act: () => patchOnline({ departureEnd: { winner: 1, sets: [0, 0], score: [1, 3] } }) },
+    ], 'online-end.ts'),
+];
 const afkSide = (warning: boolean, left: number) => ({ warning, left });
 const afk = (self: boolean, other: boolean, rest: Record<string, unknown> = {}) => () => patchOnline({ phase: 'playing', pauseLeft: 0, pauseHeld: false, pauseRemote: null, afkEnd: null, ...rest, afk: [afkSide(self, 20), afkSide(other, 12)] });
 const afkOverlays: LibraryCase[] = [
@@ -215,6 +224,6 @@ const eventCases: LibraryCase[] = [
     ], 'online-end.ts')),
 ];
 
-export const online: LibraryCase[] = [lobby, ...statusCases, ...overlayCases, ...afkOverlays, ...eventCases];
+export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, ...overlayCases, ...afkOverlays, ...departureOverlays, ...eventCases];
 
 declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void } } }

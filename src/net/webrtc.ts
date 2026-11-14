@@ -68,6 +68,8 @@ export interface ConnectOptions {
   isCurrent?: () => boolean;
   /** Explicit STUN-only diagnostic mode. */
   allowTurn?: boolean;
+  /** The credential pool is full; direct STUN negotiation continues. */
+  onTurnUnavailable?(): void;
   /** From the call, not from the first message. */
   timeoutMs: number;
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */
@@ -85,7 +87,7 @@ export interface ConnectOptions {
 }
 
 const CHANNEL_LABEL = 'wobble';
-const TURN_REFRESH_BEFORE_MS = 10 * 60_000;
+const TURN_REFRESH_BEFORE_MS = 150_000;
 const TURN_REFRESH_WAIT_MS = 2000;
 const MAX_BUFFERED_SIGNALS = 256;
 
@@ -195,7 +197,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * closing the signaling first (it opens its channel before we do) does not count as a failure once both descriptions
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
-export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist }: ConnectOptions): Promise<PeerLink> {
+export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable }: ConnectOptions): Promise<PeerLink> {
   return new Promise<PeerLink>((resolve, reject) => {
     /** Settled by the server in a quick match; until then a quick seeker counts as host (nobody offers before `peer-joined`). */
     let role: 'host' | 'guest' = wanted === 'guest' ? 'guest' : 'host';
@@ -214,10 +216,18 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     let refreshing = false;
     let refreshRequest: number | undefined;
+    let pairingTurnRequested = false;
+    let turnUnavailableNotified = false;
+    let refreshPair: Extract<ServerMsg, { t: 'joined' | 'peer-joined' }> | undefined;
     const signalBuffer: ServerMsg[] = [];
     const cached = allowTurn ? turn?.ice : undefined;
     const turnUser = cached?.find(s => s.username)?.username;
     const reuseHint = turnUser ? { turnUser } : {};
+    function notifyTurnUnavailable(): void {
+      if (turnUnavailableNotified) return;
+      turnUnavailableNotified = true;
+      onTurnUnavailable?.();
+    }
     function useIce(ice: readonly IceServer[] | undefined): void {
       if (!isCurrent() || !allowTurn) return;
       activeIce = ice ? [...base, ...ice] : base;
@@ -281,6 +291,13 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
         const json = e.candidate.toJSON();
         diag.local.push(candidateTypeOf(json.candidate));
         send({ kind: 'ice', candidate: json });
+      });
+      next.addEventListener('icecandidateerror', event => {
+        if (settled || next !== pc || !isCurrent() || !allowTurn || event.errorCode !== 486) return;
+        // coturn may retain allocations beyond REST credential expiry. Browsers that
+        // expose the TURN quota error can report real capacity pressure immediately.
+        useIce(undefined);
+        notifyTurnUnavailable();
       });
       next.addEventListener('iceconnectionstatechange', () => {
         if (settled || next !== pc || !isCurrent()) return;
@@ -351,6 +368,17 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
         signalBuffer.push(msg);
         return;
       }
+      if ((msg.t === 'joined' || msg.t === 'peer-joined') && !msg.ice && allowTurn && turn && !pairingTurnRequested) {
+        if (!metadata(msg, true)) return;
+        pairingTurnRequested = true;
+        refreshPair = msg;
+        startClock();
+        // The server issues TURN only after it relays a signal. A fresh pairing has sent none yet, so send an inert
+        // `ready` (no listener of a rejoin: listener 0 is never offered to) before the one request.
+        if (!rejoin) send({ kind: 'ready', listener: 0 });
+        requestTurn();
+        return;
+      }
       switch (msg.t) {
         case 'room':
           if (!metadata(msg)) break;
@@ -399,7 +427,10 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
           break;
         }
         case 'turn':
-          if (refreshing && msg.request === refreshRequest) finishRefresh(msg.ice);
+          if (refreshing && msg.request === refreshRequest) {
+            if (msg.turnUnavailable) notifyTurnUnavailable();
+            finishRefresh(msg.ice);
+          }
           break;
         case 'error':
           if (msg.code === 'event-expired' || msg.code === 'event-unavailable') { failEvent(msg.code); break; }
@@ -421,10 +452,17 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
       clearTimeout(refreshTimer);
       if (!isCurrent()) { fail('signaling-closed'); return; }
       useIce(ice);
-      resumeMember();
+      const pair = refreshPair; refreshPair = undefined;
+      if (pair) onMessage({ ...pair, ...(ice ? { ice: [...ice] } : {}) }); else resumeMember();
       for (const msg of signalBuffer.splice(0)) onMessage(msg);
     }
 
+    function requestTurn(): void {
+      refreshing = true;
+      refreshRequest = nextTurnRequest++;
+      refreshTimer = setTimeout(() => finishRefresh(), Math.min(TURN_REFRESH_WAIT_MS, timeoutMs));
+      signaling.send({ t: 'turn', ...reuseHint, request: refreshRequest });
+    }
     if (!isCurrent()) { fail('signaling-closed'); return; }
     if (wanted === 'quick') {
       if (!quick) fail('not-found'); else signaling.send({ t: 'quick', build: quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
@@ -433,12 +471,8 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
       else if (!rejoin.reuse) signaling.send({ t: 'join', code, seat: rejoin.seat, ...reuseHint });
       else {
         const expires = Number(turnUser?.split(':')[0]) * 1000;
-        if (cached && (!Number.isFinite(expires) || expires - Date.now() < TURN_REFRESH_BEFORE_MS)) {
-          refreshing = true;
-          refreshRequest = nextTurnRequest++;
-          // The attempt's existing timer remains authoritative, including when less than two seconds remain.
-          refreshTimer = setTimeout(() => finishRefresh(), Math.min(TURN_REFRESH_WAIT_MS, timeoutMs));
-          signaling.send({ t: 'turn', ...reuseHint, request: refreshRequest });
+        if (allowTurn && turn && (!cached || !Number.isFinite(expires) || expires - Date.now() < TURN_REFRESH_BEFORE_MS)) {
+          requestTurn();
         } else {
           if (cached) useIce(cached);
           resumeMember();

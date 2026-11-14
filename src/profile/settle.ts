@@ -14,11 +14,12 @@ import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordOnli
  * `full: false` marks a short custom match (#1048): it pays its scaled reward but leaves the reward streak untouched.
  * - game: played to the end; stats, reward and streak; toasts name the profile in 2p.
  * - afk: peer-agreed scored AFK end; partial stats, reward, streak and the outcome receipt; toasts never name the profile.
+ * - departure: current-score online win, or an unrewarded local loss; observed stats, streak and receipt.
  * - forfeit: agreed forfeit; games/wins/losses and the reward streak (advanced for the winner, broken for the loser); no reward; toasts never name the profile.
  */
 export type Outcome =
   | { kind: 'game'; name: string; side: 0 | 1; result: Omit<MatchResult, 'hour'>; base: Award; full: boolean }
-  | { kind: 'afk'; name: string; side: 0 | 1; winner: 0 | 1; points: readonly [number, number]; stats: MatchStats; playSeconds: number; base: Award; receiptId: string; full: boolean }
+  | { kind: 'afk' | 'departure'; name: string; side: 0 | 1; winner: 0 | 1; points: readonly [number, number]; stats: MatchStats; playSeconds: number; base: Award; receiptId: string; full: boolean }
   | { kind: 'forfeit'; name: string; side: 0 | 1; winner: 0 | 1; full: boolean };
 
 export interface Settlement {
@@ -91,7 +92,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
   applyAward(st, award);
   const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory, ctx.seasons ?? []);
   if (streaming) setRewardStreak(st, next);
-  if (o.kind === 'afk') addAfkReceipt(st, o.receiptId);
+  if (o.kind !== 'game') addAfkReceipt(st, o.receiptId);
   const view: GameAwardView = {
     name: o.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: goldFactorOf(o),
     ...(levelGold ? { levelGold } : {}),

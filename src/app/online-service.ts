@@ -75,6 +75,8 @@ export interface OnlineDeps {
   replay?: SessionDeps['replay'];
   /** The match begins: close the menu, hide the screens. */
   openMatch(): void;
+  /** Persist a running local departure before the service restores local mode. */
+  leaving?(): void;
   /** A rematch handshake succeeded and its match begins (not the first match of a link); the rematch achievement counts it. */
   rematchStarted?(): void;
   /** Something the screens show changed behind their back. */
@@ -276,12 +278,17 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     showPair(g, l);
     return true;
   }
+  function turnUnavailable(): void {
+    match.conn.turnUnavailable();
+    d.notify(t('online.turn.unavailable'));
+    d.changed();
+  }
   const reconnector = createReconnect<OnlineAttemptState>({
     playlist: () => o.playlist ?? undefined,
     onPlaylist: (event, serverTime) => { if (event && serverTime !== undefined) events.adopt(serverTime); roomEvent = event; },
     withCertificate,
     connectPeer: d.net.connectPeer,
-    turn, allowTurn,
+    turn, allowTurn, onTurnUnavailable: turnUnavailable,
     signal: signalLife,
     conn: () => c,
     match,
@@ -307,7 +314,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     match.conn.rematchAsked(false);
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     g.run(r => { r.pinned = l.remoteFingerprint; });
-    match.start({ result, side, channel: l.channel, build: d.build(), now: d.now });
+    match.start({ result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone });
     announceMatch();   // running: the server holds a lost seat from now on
     d.openMatch();
   }
@@ -330,7 +337,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const signaling = openSignal();
       return d.net.connectPeer({
         role, code, signaling, iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
-        turn, allowTurn, isCurrent: g.isCurrent,
+        turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent,
         playlist: selectedEvent ?? undefined, onPlaylist: (event, time) => learnPlaylist(g, event, time),
         onRoom: room => g.run(() => { match.conn.roomCode(room); d.changed(); announceMatch(); }),
         card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
@@ -433,7 +440,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const signaling = openSignal();
       return d.net.connectPeer({
         role: 'quick', signaling, iceServers, iceServerSource: 'fallback', certificate, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
-        turn, allowTurn, isCurrent: g.isCurrent,
+        turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent,
         playlist: selectedEvent ?? undefined, onPlaylist: (event, time) => learnPlaylist(g, event, time),
         quick: {
           build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
@@ -572,6 +579,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (log) d.download(`wobble-beach-log-${log.seed}-${log.side === 0 ? 'host' : 'guest'}.json`, JSON.stringify(log));
     },
     leave() {
+      d.leaving?.();
       // Giving up in a match: the other side hears `leave` (`leaveOnline`); the link stays open a moment so it gets out.
       // Taken off the attempt first, so the reset below does not close it at once.
       const l = isLive(o.phase) ? attempts.current().run(r => { const l = r.link; r.link = null; return l; }) : null;

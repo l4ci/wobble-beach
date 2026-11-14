@@ -1,0 +1,118 @@
+import type { Profile } from '../../config/types';
+import type { QuestPorts } from '../components/quests';
+import type { ScreenDef, ScreenRouter } from '../router';
+import type { ScreenHandle } from './types';
+import { insertCard } from './types';
+import { mountQuestList } from '../components/quests';
+import { toast } from '../components/toast';
+import { $, esc } from '../dom';
+import { t } from '../../i18n';
+
+const HTML = `<div id="m-quests-screen" class="cv" hidden>
+      <div id="quest-participants"></div>
+      <div id="quest-content"></div>
+      <div class="actions">
+        <button id="quest-close" class="primary" data-i18n="screens.common.close"></button>
+      </div>
+    </div>`;
+
+export const QUESTS_DEF: ScreenDef = { id: 'm-quests-screen', group: 'menu', primary: 'quest-close' };
+export type QuestsFrom = 'menu' | 'pause';
+export interface QuestsHandle extends ScreenHandle {
+  open(from: QuestsFrom, opener: HTMLElement, period?: 'daily' | 'weekly'): void;
+  close(): void;
+  /** Cleanup when a route or match transition hides this screen. Does not navigate or focus. */
+  leave(): void;
+}
+export interface QuestsPorts extends QuestPorts { router: Pick<ScreenRouter, 'show'> }
+
+/** The same card/title/footer topology as Stats. Opening this view keeps its existing menu or pause route. */
+export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: QuestsFrom) => void): QuestsHandle {
+  const el = insertCard(root, QUESTS_DEF.id, HTML);
+  const participants = $('quest-participants');
+  let active = false;
+  let origin: HTMLElement | null = null;
+  let from: QuestsFrom = 'menu';
+  let selectedId: string | null = null;
+  const noticeTexts = new Set<string>();
+  const list = mountQuestList($('quest-content'), ctx, {
+    profileId: () => selectedId,
+    get pause() { return from === 'pause'; },
+  });
+
+  function profiles(): Profile[] {
+    const choices = from === 'menu' ? [ctx.session.profile] : [ctx.query.profileAt(0), ctx.query.profileAt(1)];
+    return choices.filter((p): p is Profile => !!p).filter((p, i, all) => all.findIndex(other => other.id === p.id) === i);
+  }
+  function leave(): void {
+    if (!active) return;
+    active = false;
+    origin = null;
+    from = 'menu';
+    selectedId = null;
+    list.setPeriod('daily');
+    $('m-title').textContent = 'Wobble Beach';
+  }
+  function close(): void {
+    if (!active || el.hidden) return;
+    const returnFrom = from, returnOrigin = origin;
+    el.hidden = true;
+    leave();
+    back(returnFrom);
+    if (returnOrigin?.isConnected) returnOrigin.focus();
+  }
+  function render(): void {
+    if (!ctx.query.features.quests) {
+      close();
+      const notice = document.getElementById('toast');
+      if (notice && [...noticeTexts].some(message => notice.textContent?.includes(message))) notice.classList.remove('show');
+      return;
+    }
+    if (!active || el.hidden) return;
+    const choices = profiles();
+    if (!choices.some(p => p.id === selectedId)) selectedId = choices[0]?.id ?? null;
+    const html = choices.length > 1 ? `<label class="quest-profile-label" for="quest-profile">${esc(t('quests.profile'))}</label><select id="quest-profile">${choices.map(p => `<option value="${esc(p.id)}"${p.id === selectedId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : '';
+    if (participants.innerHTML !== html) {
+      const focused = participants.contains(document.activeElement);
+      participants.innerHTML = html;
+      if (focused) participants.querySelector<HTMLElement>('select')?.focus();
+    }
+    $('m-title').textContent = t('quests.title');
+    const closeLabel = t('screens.common.close');
+    if ($('quest-close').textContent !== closeLabel) $('quest-close').textContent = closeLabel;
+    list.render();
+  }
+  $('quest-close').addEventListener('click', close);
+  participants.addEventListener('change', event => {
+    selectedId = (event.target as HTMLSelectElement).value;
+    list.render();
+  });
+  const announced = new Set<string>();
+  ctx.quests?.subscribe(event => {
+    render();
+    if (!event) return;
+    const key = `${event.profileId}:${[...event.instanceIds].sort().join(',')}`;
+    if (announced.has(key)) return;
+    announced.add(key);
+    if (ctx.query.features.quests) {
+      const message = t('quests.notification', { n: event.gold });
+      noticeTexts.add(message);
+      toast({ ic: '✓', title: message, sub: '', show: () => ctx.query.features.quests });
+    }
+  });
+  return {
+    el, def: QUESTS_DEF, render, close, leave,
+    open(nextFrom, opener, period = 'daily') {
+      if (!ctx.query.features.quests) return;
+      active = true;
+      origin = opener; from = nextFrom; selectedId = profiles()[0]?.id ?? null;
+      ctx.router.show(QUESTS_DEF.id);
+      list.setPeriod(period);
+      render();
+      const initial = el.querySelector<HTMLElement>('#quest-profile')
+        ?? el.querySelector<HTMLElement>('[role=tab][aria-selected=true]')
+        ?? el.querySelector<HTMLElement>('[data-quest-retry],#quest-close');
+      initial?.focus();
+    },
+  };
+}

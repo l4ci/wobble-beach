@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { EVENT_ADMISSION_GRACE_MS, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
-import type { TurnConfig } from './config';
+import { TURN_PAIR_MIN_MS, type TurnConfig } from './config';
 import { createTurnCredentials, type TurnRefusal } from './turn-credentials';
 
 /** One end of a connection, as the rooms see it. */
@@ -30,7 +30,7 @@ export interface RoomCard { name: string; lang: SignalLang }
 
 type EventError = 'event-expired' | 'event-unavailable';
 export type CreateResult = ({ code: string; seat: string } & EventSignalMetadata) | { error: 'bad-request' | EventError };
-export type JoinResult = ({ role: SignalRole; seat: string; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'not-found' | 'full' | 'bad-request' | EventError };
+export type JoinResult = ({ role: SignalRole; seat: string; peer: boolean; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'not-found' | 'full' | 'bad-request' | EventError };
 
 export type QuickResult = ({ code: string; role: SignalRole; waiting: boolean; seat: string; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'bad-request' | 'queue-full' | EventError };
 
@@ -68,7 +68,7 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
+interface Room { pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
 
@@ -139,13 +139,13 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       room.reserved = undefined;
       const waiting = room.host ?? room.guest;
       room[role] = member;
-      if (room.host && room.guest) { room.paired = true; delist(code, room); }
+      if (room.host && room.guest) { room.paired = true; room.pairedAt = now(); room.handshake = false; delist(code, room); }
       roomOf.set(member, code);
       room.lastActivity = now();
       const waitingIce = waiting ? self.turn(waiting) : undefined;
       waiting?.send({ t: 'peer-joined', ...metadata(room), ...(waitingIce ? { ice: waitingIce } : {}) });
       const ice = self.turn(member, turnUser);
-      return { role, seat: room.seats[role], ...metadata(room), ...(ice ? { ice } : {}) };
+      return { role, seat: room.seats[role], peer: waiting !== null, ...metadata(room), ...(ice ? { ice } : {}) };
     },
     quick(member, build, owner, turnUser, playlist) {
       const event = admit(playlist);
@@ -159,6 +159,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         const host = room.host!;
         room.guest = member;
         room.paired = true;
+        room.pairedAt = now(); room.handshake = false;
         room.seats.guest = randomUUID();
         roomOf.set(member, listed);
         room.lastActivity = now();
@@ -183,8 +184,11 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       self.sweep();
       const room = rooms.get(roomOf.get(member) ?? '');
       if (!room?.host || !room.guest) return undefined;
+      if (room.playlist && room.match !== true && now() >= room.playlist.endsAt
+        && (room.started || now() >= room.playlist.endsAt + EVENT_ADMISSION_GRACE_MS)) return undefined;
       const role = room.host === member ? 'host' : room.guest === member ? 'guest' : undefined;
       if (!role) return undefined;
+      if (!room.handshake && now() - (room.pairedAt ?? now()) < TURN_PAIR_MIN_MS) return undefined;
       const ice = credentials.issue(member.address, room.turnUsers?.[role], turnUser);
       if (ice) (room.turnUsers ??= {})[role] = ice[0]!.username!;
       return ice;
@@ -198,6 +202,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const to = room && other(room, from);
       if (!room || !to) return false;
       room.lastActivity = now();
+      room.handshake = true;
       to.send({ t: 'signal', data });
       return true;
     },
@@ -208,6 +213,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const room = rooms.get(code)!;
       const role: SignalRole = room.host === member ? 'host' : 'guest';
       room[role] = null;
+      room.pairedAt = undefined; room.handshake = false;
       const left = room.host ?? room.guest;
       if (!left) { delist(code, room); rooms.delete(code); return; }
       room.lastActivity = now();

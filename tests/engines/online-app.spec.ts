@@ -126,6 +126,16 @@ test.describe('online duel in the app', () => {
     const stats = JSON.parse(localStorage.getItem(`bv.stats.${id}`) ?? '{}') as Record<string, number>;
     return { games: stats.games ?? 0, wins: stats.wins ?? 0, losses: stats.losses ?? 0, xp: stats.xp ?? 0, gold: stats.gold ?? 0 };
   });
+  /** Quest gold (#1038) is paid on top of match gold and its board differs per profile: mark the stored quest state as unreadable so the quest service stays off and only match and level gold remain. */
+  const pinQuestBoard = async (page: Page) => {
+    await page.evaluate(() => {
+      const id = (JSON.parse(localStorage.getItem('bv.identities')!) as { id: string }[])[0]!.id;
+      const stats = JSON.parse(localStorage.getItem(`bv.stats.${id}`) ?? '{}') as Record<string, unknown>;
+      localStorage.setItem(`bv.stats.${id}`, JSON.stringify({ ...stats, quests: 'pinned-off' }));
+    });
+    await page.reload();
+    await page.waitForFunction(() => !!window.__wbDebug);
+  };
   // In a match the cog is hidden: pause (Escape) if the pause list is not up, then open Settings from it.
   async function openSettingsFromPause(page: Page): Promise<void> {
     if (!(await page.locator('#m-pause').isVisible())) await page.keyboard.press('Escape');
@@ -1142,6 +1152,7 @@ test.describe('online duel in the app', () => {
 
     test('two strangers find each other without a code or a kickoff, play, record the result and rematch', async ({ browser }) => {
       const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+      await Promise.all([a.page, b.page].map(pinQuestBoard));
       await quick(a.page);
       await expect(a.page.locator('#os-title')).toHaveText('Suche Gegner …');
       await quick(b.page);

@@ -29,6 +29,7 @@ export interface ReconnectPorts<S extends RelinkState> {
   /** The same service-level cache as the initial pairing, including replacement sockets. */
   turn: NonNullable<ConnectOptions['turn']>;
   allowTurn?: boolean;
+  onTurnUnavailable?: ConnectOptions['onTurnUnavailable'];
   signal: RelinkSignal;
   conn(): { role: 'host' | 'guest' | null; code: string };
   match: {
@@ -71,7 +72,7 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
       const c = ports.conn();
       return ports.connectPeer({
         role: c.role!, code: c.code, signaling: mine, iceServers, iceServerSource: 'fallback', certificate, timeoutMs: remaining, keepSignaling: true,
-        turn: ports.turn, allowTurn: ports.allowTurn, isCurrent: g.isCurrent,
+        turn: ports.turn, allowTurn: ports.allowTurn, onTurnUnavailable: ports.onTurnUnavailable, isCurrent: g.isCurrent,
         playlist: ports.playlist?.(), onPlaylist: ports.onPlaylist,
         rejoin: { reuse: signal.session.state === 'member', peerReady: c.role === 'host' ? signal.session.heardReady : undefined, seat: signal.session.seat },
       }).finally(() => { if (!g.isCurrent()) mine.close(); });

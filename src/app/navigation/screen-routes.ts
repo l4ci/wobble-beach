@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { visibleFeatures } from '../../profile/features';
 import type { ScreenRouter } from '../../ui/router';
 import type { ProfileHandle } from '../../ui/screens/profile';
+import type { QuestsHandle } from '../../ui/screens/quests';
 import type { StatsHandle } from '../../ui/screens/stats';
 import type { SettingsHandle } from '../../ui/screens/settings';
 import type { NavigationSource } from './url-navigation';
@@ -20,6 +21,7 @@ interface RouteDeps {
   menu: Pick<Menu, 'menuOpen' | 'openMenu' | 'showContainer' | 'closeMenu'>;
   profile: ProfileHandle;
   stats: StatsHandle;
+  quests: Pick<QuestsHandle, 'leave'>;
   settings: Pick<SettingsHandle, 'target'>;
   settingsUi: { showSettings(): void; backToSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
   selectMode(mode: GameMode): boolean;
@@ -79,6 +81,7 @@ export function createScreenRoutes(d: RouteDeps) {
     const path = url.hash === '#/' ? '' : url.hash.replace(/^#/, '');
     const previous = d.router.visible();
     if (previous === 'm-replay-viewer' && path !== '/replays/view') d.closeReplay();
+    if (previous === 'm-quests-screen') d.quests.leave();
     if (previous === 'm-stats' && !playerPath(path)) d.stats.leave();
     if ((previous === 'm-profile' || previous === 'm-stats') && !playerPath(path)) d.profile.leave();
     if (previous === 'm-inventory' && path !== '/inventory') d.clearInventory();

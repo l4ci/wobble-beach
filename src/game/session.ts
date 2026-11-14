@@ -265,7 +265,16 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   deps.updateDecor(match.frame + 1);
   tickHud(hud);
   if (match.phase !== 'paused') tickFaces(app.session.faces);   // Gesichter stehen in der Pause still
-  if (app.session.mode === 'online') { app.session.replayRecorder = null; app.session.localRng = null; for (const e of onlineMatch(app).tick(deps)) { if (e.kind === 'forfeit') deps.sinks.onOnlineForfeit?.(e.winner); else deps.sinks.onOnlineAfk?.(e.outcome); } }
+  if (app.session.mode === 'online') {
+    deps.sinks.trackOnlineStreak?.();
+    app.session.replayRecorder = null; app.session.localRng = null;
+    for (const e of onlineMatch(app).tick(deps)) {
+      if (e.kind === 'forfeit') deps.sinks.onOnlineForfeit?.(e.winner);
+      else if (e.kind === 'afk') deps.sinks.onOnlineAfk?.(e.outcome);
+      else deps.sinks.onOnlineDeparture?.(e.outcome);
+    }
+    deps.sinks.trackOnlineStreak?.();
+  }
   else if (match.phase !== 'paused') {
     const inputs = deps.controls();
     for (const i of [0, 1] as const) if (!app.session.inputSeen[i] && hasIntent(inputs[i])) app.session.inputSeen[i] = true;
