@@ -1,4 +1,4 @@
-import { goldGradient } from './gold';
+import { goldBodyGradient } from './gold';
 import { GROUND } from '../config/constants';
 import type { Palette } from '../data/colors';
 import type { BallState, BlobState, Phase } from '../sim/types';
@@ -36,7 +36,7 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   ctx.scale(g.sx * g.shr, g.sy * g.shr);
   buildBodyPath(ctx, g, skin.headShape);
   const metal = env.colorEffects !== false && palette.material === 'gold';
-  ctx.fillStyle = metal ? goldGradient(ctx, -32, g.uy - 28, 32, 0) : palette.base; ctx.fill();
+  ctx.fillStyle = metal ? goldBodyGradient(ctx, g.uy - 28) : palette.base; ctx.fill();
   // Schattenbahn und Glanz, auf den Körper geclippt
   // Ellipsen als Path2D, damit der aktuelle Pfad der Körper bleibt
   ctx.save(); ctx.clip();
