@@ -117,10 +117,11 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
       const status = buyStatus(p, st, item.id, seasons, ctx.catalog), b = shopButton(status);
       const ball = ballById(item.id);
       const body = 'slot' in item ? item : null;
+      const season = 'season' in item ? item.season : undefined;
       const ic = ball ? `<img width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">` : PART_ICON[body!.part] ?? '❓';
       const tint = body?.tint ? ` style="background:${body.tint.fill};border-color:${body.tint.edge}"` : '';
       return `<div class="shopitem${status.kind === 'owned' ? ' owned' : ''}"><span class="ic"${tint}>${ic}</span><b>${esc(itemLabel(item.id))}</b><small>${t('screens.common.gold', { n: item.price })}</small>` +
-        (body?.season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${body.season}`)))}</small>` : '') +
+        (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') +
         `<button data-buy="${esc(item.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button></div>`;
     }).join('');
   }

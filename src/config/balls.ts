@@ -3,7 +3,7 @@ export const BALL_IDS = [
   'ball:white', 'ball:swirl', 'ball:beach', 'ball:panels', 'ball:leather',
   'ball:sunset', 'ball:football', 'ball:basketball', 'ball:tennis', 'ball:watermelon',
   'ball:rainbow', 'ball:earth', 'ball:smiley', 'ball:donut', 'ball:logo',
-  'ball:coconut', 'ball:pufferfish', 'ball:disco', 'ball:eight',
+  'ball:coconut', 'ball:pufferfish', 'ball:disco', 'ball:eight', 'ball:present',
 ] as const;
 export type BallId = typeof BALL_IDS[number];
 export const DEFAULT_BALL: BallId = 'ball:logo';
@@ -14,7 +14,8 @@ export const DEFAULT_BALL: BallId = 'ball:logo';
 export const BALL_EQUIPMENT_VERSION = 2;
 
 export const isBallId = (id: unknown): id is BallId => typeof id === 'string' && (BALL_IDS as readonly string[]).includes(id);
-export const legacyBall = (value: unknown): BallId | undefined => typeof value === 'number' && Number.isInteger(value) && value >= 0 ? BALL_IDS[value] : undefined;
+/** Only the 19 historical numeric choices migrate; new skins require explicit ownership. */
+export const legacyBall = (value: unknown): BallId | undefined => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 19 ? BALL_IDS[value] : undefined;
 export const ballStyleIndex = (id: BallId): number => {
   const index = BALL_IDS.indexOf(id);
   return index >= 0 ? index : BALL_IDS.indexOf(DEFAULT_BALL);

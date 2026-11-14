@@ -16,7 +16,11 @@ const server = await createServer({
   optimizeDeps: { noDiscovery: true, entries: [] },
 });
 let items;
-try { ({ ITEMS: items } = await server.ssrLoadModule('/src/data/items.ts')); }
+try {
+  const { ITEMS } = await server.ssrLoadModule('/src/data/items.ts');
+  const { BALL_ITEMS } = await server.ssrLoadModule('/src/data/balls.ts');
+  items = [...ITEMS, ...BALL_ITEMS.map(ball => ({ ...ball, part: ball.id }))];
+}
 finally { await server.close(); }
 
 test('filenames are injective and Markdown URLs decode to the actual filenames', () => {
@@ -31,7 +35,7 @@ test('filenames are injective and Markdown URLs decode to the actual filenames',
   assert.ok(!itemImageMarkdownPath('cap(weiß)').includes('('));
 });
 
-test('committed catalog has exactly one linked full-figure PNG per runtime item', () => {
+test('committed catalog has exactly one linked PNG per runtime item and ball', () => {
   const files = readdirSync(join(root, 'docs/item-images')).filter(name => name.endsWith('.png')).sort();
   assert.deepEqual(files, items.map(item => itemImageFilename(item.id)).sort());
   const markdown = readFileSync(join(root, 'docs/mechanics/items.md'), 'utf8');
@@ -62,8 +66,8 @@ test('CLI renders whole neutral figures, variants and head shapes deterministica
     assert.equal(result.status, 0, result.stderr || result.stdout);
   };
   try {
-    for (const output of ['first', 'second']) for (const part of ['cap', 'sunglasses', 'plain']) run(part, join(dir, output));
-    const selected = items.filter(item => ['cap', 'sunglasses', 'plain'].includes(item.part));
+    for (const output of ['first', 'second']) for (const part of ['cap', 'sunglasses', 'plain', 'ball:present']) run(part, join(dir, output));
+    const selected = items.filter(item => ['cap', 'sunglasses', 'plain', 'ball:present'].includes(item.part));
     assert.deepEqual(readdirSync(join(dir, 'first')).sort(), selected.map(item => itemImageFilename(item.id)).sort());
     for (const item of selected) {
       const name = itemImageFilename(item.id);

@@ -20,7 +20,7 @@ try {
   await Promise.all(LANGS.map(loadLang));
   const [C, D, R, E, A, I, X, B, LR] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts', 'data/level-rewards.ts'].map(load));
   files = build({ C, D, R, E, A, I, X, B, LR });
-  items = I.ITEMS;
+  items = [...I.ITEMS, ...B.BALL_ITEMS];
 } finally {
   await server.close();
 }
@@ -150,7 +150,8 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
     table(['ID', 'Level', 'Bild'], I.ITEMS.filter((i) => i.level !== undefined).map((it) => [it.id, it.level, `![${it.id}](${itemImageMarkdownPath(it.id)})`])),
     '## Bälle',
     'Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.',
-    table(['ID', 'Renderer-Index', 'Preis'], B.BALL_ITEMS.map(ball => [ball.id, ball.style, ball.price])),
+    'Die Ballbilder verwenden den Spielrenderer. Einzelbild erzeugen: `pnpm asset:item ball:present` (oder eine andere Ball-ID). Saisonale Bälle werden nur in ihrer Saison verkauft; Besitz und Ausrüstung bleiben ganzjährig erhalten.',
+    table(['ID', 'Renderer-Index', 'Preis', 'Saison', 'Bild'], B.BALL_ITEMS.map(ball => [ball.id, ball.style, ball.price, ball.season ?? '–', `![${ball.id}](${itemImageMarkdownPath(ball.id)})`])),
   );
 
   // --- Bewegung
