@@ -192,6 +192,22 @@
   .ob-brand{display:flex;justify-content:center;padding:12px 0 20px;font-size:clamp(40px,11vw,64px)}
   .ob-brand h1{margin:0;font:inherit;letter-spacing:inherit}
   .ob-brand .logo{position:relative;left:auto;right:auto;top:auto;transform:none;animation:none;font-size:inherit;text-align:center}
-  .ob-choices{flex-direction:column;align-items:stretch;justify-content:center}
+  .ob-explanation{margin:0 0 16px;font-size:17px;line-height:1.45;text-align:center;text-wrap:pretty}
+  .ob-language{justify-content:center}
+  .cardwrap .ob-choices{position:static;flex-direction:column;align-items:stretch;justify-content:center}
   #ob-login-status:empty{display:none}
   .notfound h3{margin:8px 0 4px;font-size:22px}
+
+  /* The start card leaves the home brand at its usual position. Other onboarding views keep the centred card. */
+  @media (min-width:701px){
+    #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])){justify-content:flex-end;padding:24px 3vw}
+    #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])) .cardwrap{box-sizing:border-box;width:min(500px,46vw)}
+  }
+  @media (max-width:700px){
+    #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])){align-items:flex-end}
+    /* Reserve the centred wordmark + subtitle above the scrollable card, including wide phones. */
+    #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])) .cardwrap{box-sizing:border-box;max-height:calc(var(--app-height,100dvh) - max(230px,35vh,45vw) - 24px)}
+  }
+  @media (max-width:700px) and (max-height:500px){
+    #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])) .cardwrap{max-height:calc(var(--app-height,100dvh) - 24px)}
+  }

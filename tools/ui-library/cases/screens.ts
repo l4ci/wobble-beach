@@ -206,13 +206,15 @@ function showOnboardingView(view: 'start' | 'profile' | 'login'): void {
 }
 const onboardingCase: LibraryCase = {
   id: 'onboarding', title: 'Onboarding · start, login, draft, random name, tilt permission', group: 'Screens',
-  description: `First-run card on a tilt-capable touch device: the start screen with the logo and two choices, the email login with its check-your-mail state, and the profile draft. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
-  sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }],
+  description: `First-run card on a tilt-capable touch device: the start screen with both logos, a game explanation, language choice and two actions, the email login with its check-your-mail state, and the profile draft. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
+  sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), src('main-menu.ts', 'mountMainMenu', '#m-brand'), { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }, { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }],
   owners: ['m-onboard'], states: ['start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
   obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised.', 'The code check is a fixture port: 111111 answers wrong, 222222 answers expired. The real server check, the binding cookie and the profile load after a good code are not exercised.'],
   capabilities: 'Fixture: coarse pointer + tilt. The permission result is a controlled promise, not a sensor.',
   expectations: [
     { state: 'start', selector: '#ob-start #ob-new.primary', act: () => showOnboardingView('start'), also: '#ob-start #ob-login' },
+    { state: 'start', selector: '#ob-explanation', text: () => t('screens.onboard.explanation') },
+    { state: 'start', selector: '#ob-start-lang', also: '#m-brand:not([hidden])[inert] .menu-version' },
     { state: 'login', selector: '#ob-loginview #ob-email', act: () => showOnboardingView('login'), also: '#ob-login-send' },
     { state: 'mail-sent', selector: '#ob-mail #ob-mail-text', text: 'a@b.test', act: async () => {
       showOnboardingView('login');
@@ -228,7 +230,13 @@ const onboardingCase: LibraryCase = {
     { state: 'tilt-denied', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { showOnboardingView('profile'); const api = setupApi(); mutableQuery(api).tiltDenied = true; api.render(); } },
   ],
   async mount(fixture) {
-    const [{ mountOnboarding }, model] = await Promise.all([import('../../../src/ui/screens/onboarding'), screenModel(fixture, { tilt: true, account: 'signed-out' })]);
+    const [{ mountOnboarding }, { mountMainMenu }, { createMenuBrand }, model] = await Promise.all([
+      import('../../../src/ui/screens/onboarding'), import('../../../src/ui/screens/main-menu'),
+      import('../../../src/ui/components/menu-brand'), screenModel(fixture, { tilt: true, account: 'signed-out' }),
+    ]);
+    const home = mountMainMenu(menuRoot(), model.ctx);
+    model.ctx.router.register(home.def, home.el);
+    home.render();
     // Permission stays pending until the denied step; the draft selection must not change meanwhile.
     model.ctx.actions.requestTilt = () => { fixture.emit({ name: 'onboarding.requestTilt' }); return new Promise<boolean>(() => {}); };
     // The fixture port reports the mail as sent, the status the service sets after a 202.
@@ -238,6 +246,9 @@ const onboardingCase: LibraryCase = {
     account.actions.submitCode = async code => { await submitted(code); (account.view as { status: string }).status = code === '222222' ? 'code-expired' : 'wrong-code'; };
     const onboarding = mountOnboarding(cardRoot(), model.ctx);
     model.ctx.router.register(onboarding.def, onboarding.el);
+    const brand = createMenuBrand(document.getElementById('m-brand')!, menuRoot());
+    model.ctx.router.onShow = id => brand.show(id);
+    model.rerender(() => onboarding.render());
     model.ctx.router.show('m-onboard');
     onboarding.render();
     window.__wbSetup = { ctx: model.ctx, render: () => onboarding.render() };

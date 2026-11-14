@@ -164,7 +164,13 @@ test('profile: Profil and Konto tabs, stats button, purist; delete confirmation 
 test('onboarding: draft fields, random name and localized selects', async ({ page }) => {
   const frame = await openCase(page, 'onboarding', '&verify=off');
   await expect(frame.locator('#m-onboard')).toBeVisible();
+  await expect(frame.locator('#ob-explanation')).toContainText('Beachvolleyball');
+  await expect(frame.locator('#m-brand .menu-brand')).toBeVisible();
+  await frame.locator('#ob-start-lang').selectOption('en');
+  await expect(frame.locator('#ob-explanation')).toContainText('Beach volleyball');
+  await expect(frame.locator('#ob-new')).toHaveText('New here');
   await frame.locator('#ob-new').click();
+  await expect(frame.locator('#ob-lang')).toHaveValue('en');
   await expect(frame.locator('#ob-name')).toBeVisible();
   await expect(frame.locator('#ob-country')).toBeVisible();
   await expect(frame.locator('#ob-lang')).toBeVisible();
