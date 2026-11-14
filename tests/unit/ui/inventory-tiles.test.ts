@@ -93,15 +93,15 @@ describe('colorSwatches', () => {
 });
 
 describe('tilesFor', () => {
-  it('shows four eye shapes and previews color ownership independently of glasses', () => {
+  it('shows six eye shapes and previews color ownership independently of glasses', () => {
     const p = prof({ id: 'bumps', parts: ['sunglasses:rosa', 'cateyes:grün'] }, ['bumps', 'sunglasses:rosa', 'cateyes:grün']);
     const eyes = tilesFor('eyes', p);
-    expect(eyes.map(t => t.part)).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops']);
+    expect(eyes.map(t => t.part)).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'charcoaleyes']);
     const cat = eyes.find(t => t.part === 'cateyes')!;
     expect(cat).toMatchObject({ owned: true, worn: true, name: 'Katzenaugen' });
     expect(tapTarget(cat)).toEqual({ kind: 'unequip', slot: 'eyes' });
     expect(tapTarget(cat, cat.swatches.find(s => s.id === 'cateyes:lila'))).toEqual({ kind: 'locked', id: 'cateyes:lila', price: 90 });
-    expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([['sunglasses', true], ['nerdglasses', false], ['monocle', false], ['divingmask', false], ['heartglasses', false], ['starglasses', false], ['glasses3d', false], ['skigoggles', false]]);
+    expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([['sunglasses', true], ['nerdglasses', false], ['monocle', false], ['divingmask', false], ['heartglasses', false], ['starglasses', false], ['glasses3d', false], ['skigoggles', false], ['carrotnose', false]]);
   });
   it('Besitz kommt nur über Varianten: nur cap:rot → Kachel besessen, Basis-Punkt gesperrt', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap:rot']), 'cap');
@@ -144,7 +144,7 @@ describe('tilesFor', () => {
     expect(tilesFor('hair', prof(bare, [])).filter(t => t.slot === 'headShape').every(t => t.swatches.length === 0)).toBe(true);
   });
   it('eine Kachel pro Teil in ITEMS-Reihenfolge', () => {
-    expect(tilesFor('head-top', prof(bare, [])).map(t => t.part)).toEqual(['cap', 'headband', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard']);
+    expect(tilesFor('head-top', prof(bare, [])).map(t => t.part)).toEqual(['cap', 'headband', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard', 'santahat', 'elfhat', 'antlers']);
     expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 3)).toEqual(['bumps', 'plain', 'spiky']);
   });
 });
@@ -213,10 +213,10 @@ describe('colour', () => {
   const FREE = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
   const owned = ['bumps', ...FREE.map(n => `color:${n}`), 'color:Gold'];
 
-  it('lists all 29 colours in catalogue order, locked unless free or owned, on for the profile colour', () => {
+  it('lists all 30 colours in catalogue order, locked unless free or owned, on for the profile colour', () => {
     const tiles = tilesFor('color', { ...prof(bare, owned), color: 'Gold' });
     expect(tiles.map(t => t.part)).toEqual(['random', ...COLOR_NAMES]);
-    expect(tiles).toHaveLength(30);
+    expect(tiles).toHaveLength(31);
     expect(tiles.filter(t => !t.owned).map(t => t.part)).toEqual(COLOR_NAMES.filter(n => !FREE.includes(n) && n !== 'Gold'));
     expect(tiles.filter(t => t.worn).map(t => t.part)).toEqual(['Gold']);
     expect(tiles.find(t => t.part === 'Pink')).toMatchObject({ id: 'color:Pink', owned: false, price: 75 });
