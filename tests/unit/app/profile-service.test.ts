@@ -30,6 +30,7 @@ vi.mock('../../../src/app/host', async () => {
     twoHumans: () => S.mode === '2p' || S.mode === 'tournament',
   };
 });
+vi.mock('../../../src/app/quests', () => ({ activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), abandonQuestMatch: vi.fn() }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
 vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
@@ -39,6 +40,7 @@ vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof impo
 import { app, repo, S, tour, applyColors } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
 import { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
+import { activateQuestProfile, settleQuestMatch, abandonQuestMatch } from '../../../src/app/quests';
 import * as profileService from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
@@ -1075,6 +1077,39 @@ describe('profile close rules (#680)', () => {
     for (const phase of ['menu', 'tourney'] as const) { S.match.phase = phase; expect(accountLinkShowsSettings()).toBe(false); }
     for (const phase of ['play', 'over'] as const) { S.match.phase = phase; expect(accountLinkShowsSettings()).toBe(true); }
     S.match.phase = 'menu';
+  });
+});
+
+
+describe('quest profile lifecycle bindings', () => {
+  beforeEach(() => {
+    S.profiles = []; S.profile = null; S.stats = {}; S.mode = 'bot'; S.level = 1;
+    S.custom = { ...CUSTOM_DEFAULT }; S.turbo = false; S.setsMode = 1; S.replayPlayer = null;
+    vi.mocked(activateQuestProfile).mockClear(); vi.mocked(settleQuestMatch).mockClear(); vi.mocked(abandonQuestMatch).mockClear();
+  });
+  const make = (name: string) => createProfile({ name, color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+  it('activates created/switched profiles and removes only deleted profile stats', () => {
+    const p = make('P'), q = make('Q'), kept = S.stats[q.id];
+    expect(activateQuestProfile).toHaveBeenCalledTimes(2);
+    profileService.switchProfile(p.id); profileService.deleteActiveProfile();
+    expect(activateQuestProfile).toHaveBeenCalledTimes(4);
+    expect(S.profile).toBe(q); expect(S.stats[p.id]).toBeUndefined(); expect(S.stats[q.id]).toBe(kept);
+  });
+  it('settles quest evidence once after ordinary profile gold has been applied', () => {
+    const p = make('P'); S.match.score = [15, 8]; S.match.sets = [1, 0]; S.match.setScores = [[15, 8]];
+    vi.mocked(settleQuestMatch).mockImplementationOnce((winner, stats) => {
+      expect(winner).toBe(0); expect(stats).toBe(ST);
+      expect(S.stats[p.id].games).toBe(1); expect(S.stats[p.id].gold).toBeGreaterThan(0);
+    });
+    recordProfileGame(0, ST); recordProfileGame(0, ST);
+    expect(settleQuestMatch).toHaveBeenCalledOnce();
+  });
+  it('abandons spectator and online forfeit captures without normal quest settlement', () => {
+    make('P'); S.mode = 'bots'; recordProfileGame(0, ST);
+    expect(abandonQuestMatch).toHaveBeenCalledOnce(); expect(settleQuestMatch).not.toHaveBeenCalled();
+    S.mode = 'online'; S.online.side = 0; S.matchIdentity++;
+    profileService.recordProfileForfeit(1);
+    expect(abandonQuestMatch).toHaveBeenCalledTimes(2); expect(settleQuestMatch).not.toHaveBeenCalled();
   });
 });
 

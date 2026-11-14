@@ -23,9 +23,11 @@ vi.mock('../../../src/app/persistence', async () => {
   return { collectSettings: defaultSettings, saveProfile: vi.fn() };
 });
 vi.mock('../../../src/app/profile-service', () => ({ profileById: () => null, applyProfileToPlayer1: vi.fn(), refreshProfileButton: vi.fn() }));
+vi.mock('../../../src/app/quests', () => ({ initializeQuests: vi.fn(async () => {}), replaceQuestCollection: vi.fn(), activateQuestProfile: vi.fn() }));
 vi.mock('../../../src/game/loop', () => ({ startLoop: vi.fn(() => calls.push('startLoop')) }));
 
 import { repo, S, accountCloud, onAccountCollectionChange } from '../../../src/app/host';
+import { initializeQuests, replaceQuestCollection, activateQuestProfile } from '../../../src/app/quests';
 import { saveProfile } from '../../../src/app/persistence';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
@@ -47,7 +49,7 @@ interface FakeEl { id: string; textContent: string; role?: string; style: Record
 const shown: FakeEl[] = [];
 
 beforeEach(() => {
-  calls.length = 0; shown.length = 0;
+  calls.length = 0; shown.length = 0; vi.mocked(initializeQuests).mockClear(); vi.mocked(replaceQuestCollection).mockClear(); vi.mocked(activateQuestProfile).mockClear();
   vi.mocked(onAccountCollectionChange).mockClear(); vi.mocked(saveProfile).mockClear();
   S.match.phase = 'menu'; S.tour.stage = 'setup';
   vi.stubGlobal('location', { pathname: '/', reload: vi.fn() });
@@ -61,6 +63,31 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('boot error boundary (#13 AC-3)', () => {
+  it('waits for durable quest initialization before opening the usable menu', async () => {
+    let release!: () => void;
+    vi.mocked(initializeQuests).mockImplementationOnce(() => new Promise<void>(resolve => { release = resolve; }));
+    const w = wired(), booted = boot(() => w);
+    await vi.waitFor(() => expect(initializeQuests).toHaveBeenCalledOnce());
+    expect(w.menu.openMenu).not.toHaveBeenCalled();
+    release(); await booted;
+    expect(w.menu.openMenu).toHaveBeenCalledOnce();
+  });
+  it('invalidates captured quests before replacing stats and activates after the hydration callback returns', async () => {
+    vi.useFakeTimers();
+    try {
+      await boot(wired);
+      const old = S.stats;
+      vi.mocked(replaceQuestCollection).mockImplementationOnce(() => { expect(S.stats).toBe(old); });
+      const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
+      expect(await handler('incoming')).toBe(true);
+      expect(S.stats).not.toBe(old);
+      expect(replaceQuestCollection).toHaveBeenCalledOnce();
+      expect(activateQuestProfile).not.toHaveBeenCalled();
+      await vi.runOnlyPendingTimersAsync();
+      expect(activateQuestProfile).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('prepares the routed destination before reloading an explicit account collection choice', async () => {
     const w = wired(); await boot(() => w);
     const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];

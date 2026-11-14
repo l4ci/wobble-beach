@@ -3,6 +3,7 @@ import { createMenu } from '../menu';
 import { rendersGameOver } from '../match-phase';
 import { releasePointerLock } from '../screen-actions';
 import { match } from '../host';
+import { abandonQuestMatch, refreshQuests } from '../quests';
 import { applyI18n } from '../../ui/i18n-dom';
 import { screensWhere } from '../../config/screens';
 import type { ScreenDef, HiddenHost } from '../../ui/router';
@@ -22,7 +23,7 @@ interface MenuInputs {
   account: Pick<AccountGroup, 'saveConflictGate'>;
   match: Pick<MatchGroup, 'session'>;
   menuScreens: Pick<MenuScreens, 'matchStatus' | 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'matchSetup' | 'tournamentSetup' | 'onlineLobby' | 'onlineStatus'>;
-  profileScreens: Pick<ProfileScreens, 'onboarding' | 'profileScreen' | 'statsScreen' | 'settingsScreen' | 'adminScreen' | 'credits' | 'notFound' | 'news' | 'shop' | 'inventory' | 'replays' | 'replayViewer'>;
+  profileScreens: Pick<ProfileScreens, 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'settingsScreen' | 'adminScreen' | 'credits' | 'notFound' | 'news' | 'shop' | 'inventory' | 'replays' | 'replayViewer'>;
   matchScreens: Pick<MatchScreens, 'tournamentOverlay' | 'gameOver'>;
   input: Pick<InputGroup, 'inputApi'>;
 }
@@ -39,7 +40,7 @@ export function buildMenu(h: MenuInputs): MenuGroup {
     screens: () => ({ onboarding: h.profileScreens.onboarding, mainMenu: h.menuScreens.mainMenu, pauseMenu: h.menuScreens.pauseMenu, profile: h.profileScreens.profileScreen, tournamentSetup: h.menuScreens.tournamentSetup, settings: h.profileScreens.settingsScreen, matchSetup: h.menuScreens.matchSetup, onlineLobby: h.menuScreens.onlineLobby }),
     resumeGame: h.match.session.resumeGame, pauseGame: h.match.session.pauseGame, releasePointerLock, resetInput: () => h.input.inputApi.resetAll(),
     tiltDenied: () => h.input.inputApi.tilt.permission() === 'denied',
-    menuEntered: () => h.account.saveConflictGate.menuEntered(),
+    menuEntered: () => { if (match.phase === 'menu' || match.phase === 'tourney') abandonQuestMatch(); refreshQuests(true); h.account.saveConflictGate.menuEntered(); },
   });
   return { menu, rerenderMenuCards };
 }
@@ -48,7 +49,7 @@ function registerScreens(h: MenuInputs): void {
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   const register = (s: { def: ScreenDef; render(): void }, host: HiddenHost): void => { h.routing.router.register(s.def, host); h.routing.screenHandles.set(s.def.id, s); };
   register(h.matchScreens.tournamentOverlay, h.matchScreens.tournamentOverlay.host);
-  for (const s of [h.profileScreens.onboarding, h.profileScreens.profileScreen, h.profileScreens.statsScreen, h.profileScreens.settingsScreen, h.profileScreens.adminScreen, h.profileScreens.credits, h.profileScreens.notFound, h.profileScreens.news, h.profileScreens.shop, h.profileScreens.inventory, h.profileScreens.replays, h.profileScreens.replayViewer]) register(s, s.el);
+  for (const s of [h.profileScreens.onboarding, h.profileScreens.profileScreen, h.profileScreens.statsScreen, h.profileScreens.questScreen, h.profileScreens.settingsScreen, h.profileScreens.adminScreen, h.profileScreens.credits, h.profileScreens.notFound, h.profileScreens.news, h.profileScreens.shop, h.profileScreens.inventory, h.profileScreens.replays, h.profileScreens.replayViewer]) register(s, s.el);
   for (const s of [h.menuScreens.tournamentSetup, h.menuScreens.matchSetup, h.menuScreens.onlineStatus, h.menuScreens.onlineLobby, h.menuScreens.pauseMenu, h.menuScreens.modeSelect, h.menuScreens.mainMenu]) register(s, s.el);
   // Eine Ansicht mit Flag, die niemand registriert hat, wäre ein stilles No-op: lieber Startfehler.
   for (const id of [...screensWhere('deviceBound'), ...screensWhere('rerender')]) if (!h.routing.screenHandles.has(id)) throw new Error(`Screen ${id} is flagged for re-render but was never registered`);
