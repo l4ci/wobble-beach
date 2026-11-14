@@ -309,3 +309,17 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
     }
   });
 }
+
+
+test('Purist mode cards remove gold metal and glossy-colour effects', async ({ page }) => {
+  const images = async (id: string) => {
+    const frame = await openCase(page, id);
+    return frame.locator('.modebtn canvas').evaluateAll((canvases: HTMLCanvasElement[]) => canvases.map(canvas => canvas.toDataURL()));
+  };
+  const ordinary = await images('mode-select-gold');
+  const purist = await images('mode-select-gold-purist');
+  expect(ordinary).toHaveLength(5); expect(purist).toHaveLength(5);
+  // The spectator card has glossy Grau, and tournament has Grün/Pink/Gelb:
+  // the policy applies to every figure, including the fixed palettes.
+  for (let i = 0; i < 5; i++) expect(purist[i], `card ${i}`).not.toBe(ordinary[i]);
+});

@@ -389,6 +389,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('home-account-signed-in', 'account-signed-in'),
   // mode select and setup
   kase('mode-select', 'all-modes', 'bot', 'bots', '2p', 'tournament', 'online'), kase('mode-select-two-player-locked', '2p-locked'),
+  kase('mode-select-gold', 'all-cards'), kase('mode-select-gold-purist', 'all-cards'),
   kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'), kase('setup-bots', 'bots'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
