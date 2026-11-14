@@ -46,6 +46,27 @@ async function boot(page: Page, purist = false) {
 async function stored(page: Page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}'));
 }
+async function expectProfileQuestEntry(page: Page): Promise<void> {
+  const opener = page.locator('#m-quests');
+  await expect(opener).toBeVisible();
+  const icon = (await opener.boundingBox())!;
+  const profile = (await page.locator('#m-profile1').boundingBox())!;
+  const state = (await stored(page)).quests;
+  const count = [...state.daily.quests, ...state.weekly.quests]
+    .filter((quest: { progress: number; target: number }) => quest.progress < quest.target).length;
+  const badge = page.locator('#m-quests-badge');
+  const badgeText = await badge.count() ? await badge.textContent() : null;
+  console.log(`QUEST ENTRY ${JSON.stringify({ viewport: page.viewportSize(), icon, profile, open: count, badge: badgeText })}`);
+  expect(icon.width).toBeGreaterThanOrEqual(44);
+  expect(icon.height).toBeGreaterThanOrEqual(44);
+  await expect(opener).toHaveAccessibleName(new RegExp(`quest.*${count}`, 'i'));
+  await expect(badge).toHaveText(String(count));
+  const gap = Math.max(profile.x - icon.x - icon.width, icon.x - profile.x - profile.width);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(24);
+  const overlap = Math.min(icon.y + icon.height, profile.y + profile.height) - Math.max(icon.y, profile.y);
+  expect(overlap).toBeGreaterThanOrEqual(Math.min(icon.height, profile.height) / 2);
+}
 
 async function startBot(page: Page) {
   await page.click('#m-playbig');
@@ -63,6 +84,12 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await expect(card).toBeVisible();
   await expect(card.locator('[data-quest-row]')).toHaveCount(3);
   await expect(card.getByRole('progressbar')).toHaveCount(3);
+  await expectProfileQuestEntry(page);
+  await page.locator('#m-quests').click();
+  await expect(page.locator('#quest-dialog')).toBeVisible();
+  await page.locator('#quest-close').click();
+  await expect(page.locator('#m-quests')).toBeFocused();
+  await expect(card).toBeVisible();
   await page.screenshot({ path: info.outputPath('quests-home-desktop.png') });
   const before = (await stored(page)).quests;
   expect(before.daily.quests).toHaveLength(3);
@@ -81,6 +108,7 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   const opener = page.locator('#m-quests');
   await expect(opener).toBeVisible();
   await expect(opener).toHaveAccessibleName(/quest/i);
+  await expectProfileQuestEntry(page);
   const b = (await opener.boundingBox())!;
   expect(b.width).toBeGreaterThanOrEqual(44);
   expect(b.height).toBeGreaterThanOrEqual(44);
@@ -178,7 +206,7 @@ test('quests add fixed gold once through real settlement even in Purist @desktop
   await expect(page.locator('#m-quests')).not.toBeVisible();
 });
 
-test('quests compact desktop summary leaves menu controls usable @desktop', async ({ page }) => {
+test('quests compact desktop entry leaves menu controls usable @desktop', async ({ page }) => {
   await boot(page);
   for (const [width, height] of [[900, 600], [768, 1024]]) {
     await page.setViewportSize({ width, height });
@@ -189,6 +217,7 @@ test('quests compact desktop summary leaves menu controls usable @desktop', asyn
     await finishAnimations(page);
     const opener = page.locator('#m-quests');
     await expect(opener).toBeVisible();
+    await expectProfileQuestEntry(page);
     const b = (await opener.boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(0);
     expect(b.y).toBeGreaterThanOrEqual(0);

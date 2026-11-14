@@ -1,5 +1,6 @@
 export const enQuests = {
   "quests.title": "Quests",
+  "quests.openCount": "{n} open quests",
   "quests.daily": "Today",
   "quests.weekly": "This week",
   "quests.close": "Back",

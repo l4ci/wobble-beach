@@ -15,16 +15,23 @@ function board(profile: string): QuestState {
 }
 
 async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase: string, mobile: boolean, screen?: 'home' | 'pause'): Promise<void> {
-  const [{ mountQuestPanel, questSurface }, model] = await Promise.all([import('../../../src/ui/components/quests'), screenModel(fixture, { profile: phase !== 'no-profile', purist: phase === 'purist', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
+  const [{ mountQuestPanel, questSurface }, model] = await Promise.all([import('../../../src/ui/components/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
   const ctx = model.ctx;
+  if (phase === 'home-long-name' && ctx.session.profile) ctx.session.profile.name = 'Alexandria von Volleyballstrand';
   const state = board('p-ada');
   const profileStates = new Map<string, QuestState>([['p-ada', state]]);
   for (const p of [state.daily, state.weekly]) {
     for (const q of p.quests) {
-      q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['complete-pending', 'credited'].includes(phase) ? q.target : 0;
+      q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['complete-pending', 'credited', 'home-no-badge', 'home-pending'].includes(phase) ? q.target : 0;
       if (q.progress === q.target) {
         q.receipt = `quest:${q.id}`;
       }
+    }
+  }
+  if (phase === 'home-badge') {
+    for (const quest of [state.daily.quests[0], state.weekly.quests[0]]) {
+      quest.progress = quest.target;
+      quest.receipt = `quest:${quest.id}`;
     }
   }
   state.daily.quests[1].params = { rule: 'gravity', value: 1.4 };
@@ -48,14 +55,14 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     other.daily.quests[0].progress = 3;
     profileStates.set(bo.id, other);
   }
-  let status: 'loading' | 'saving' | 'saved' | 'error' | 'unsupported' = phase === 'complete-pending' ? 'saving' : phase === 'loading' ? 'loading' : phase === 'error-retry' ? 'error' : phase === 'unsupported' ? 'unsupported' : 'saved';
+  let status: 'loading' | 'saving' | 'saved' | 'error' | 'unsupported' = ['complete-pending', 'home-pending'].includes(phase) ? 'saving' : phase === 'loading' ? 'loading' : phase === 'error-retry' ? 'error' : ['unsupported', 'home-unknown'].includes(phase) ? 'unsupported' : 'saved';
   const listeners = new Set<(event?: {
     profileId: string;
     gold: number;
     instanceIds: string[];
   }) => void>();
   ctx.quests = {
-    view: id => ({ state: phase === 'loading' || ['loading', 'unsupported'].includes(status) ? null : profileStates.get(id) ?? state, status, pendingReceiptIds: phase === 'complete-pending' ? [...state.daily.quests, ...state.weekly.quests].flatMap(q => q.receipt ? [q.receipt] : []) : [] }),
+    view: id => ({ state: phase === 'loading' || ['loading', 'unsupported'].includes(status) ? null : profileStates.get(id) ?? state, status, pendingReceiptIds: ['complete-pending', 'home-pending', 'home-badge'].includes(phase) ? (phase === 'home-badge' ? [state.daily.quests[0]] : [...state.daily.quests, ...state.weekly.quests]).flatMap(q => q.receipt ? [q.receipt] : []) : [] }),
     subscribe: listener => {
       listeners.add(listener);
       return () => {
@@ -93,6 +100,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     ctx.router.register(handle.def, handle.el);
     ctx.router.show(handle.def.id);
     handle.render();
+    if (screen === 'home' && ctx.session.profile) (await import('../../../src/ui/screens/profile')).updateProfileButton(ctx.session.profile, 1450);
     const { mountAppControls } = await import('../../../src/ui/components/app-controls');
     const toolbar = mountAppControls(document.body, ctx);
     const menuButton = document.getElementById('menubtn')!;
@@ -123,7 +131,16 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
 }
 
 export const questCases: LibraryCase[] = [
-  { id: 'quests-home', title: 'Quests · home card and compact entry', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, states: ['card', 'entry'], capabilities: NOTE, expectations: [{ state: 'card', selector: '#m-quest-card [data-quest-row]' }, { state: 'entry', selector: '#m-quests:not([hidden])' }], mount: fixture => mount(fixture, 'daily', 'in-progress', false, 'home') },
+  { id: 'quests-desktop-badge', title: 'Quests · desktop card and profile badge', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, states: ['desktop-card', 'badge'], capabilities: NOTE, expectations: [{ state: 'desktop-card', selector: '#m-quest-card:not([hidden]) [data-quest-row]' }, { state: 'badge', selector: '#m-quests-badge:not([hidden])', text: '3' }], mount: fixture => mount(fixture, 'daily', 'home-badge', false, 'home') },
+
+  ...['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map((state): LibraryCase => ({
+    id: `quests-home-${state}`, title: `Quests · profile entry · ${state}`, group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'],
+    description: NOTE, states: [state], capabilities: NOTE,
+    expectations: [{ state, selector: '#m-quests-badge', ...(state === 'badge' ? { text: '3' } : ['long-name', 'nudge'].includes(state) ? { text: '5' } : { attribute: ['hidden', ''] as const }) }],
+    mount: fixture => mount(fixture, 'daily', `home-${state}`, false, 'home'),
+  })),
+
+  { id: 'quests-home', title: 'Quests · home card and profile entry', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, states: ['card', 'entry'], capabilities: NOTE, expectations: [{ state: 'card', selector: '#m-quest-card [data-quest-row]' }, { state: 'entry', selector: '#m-quests:not([hidden])' }], mount: fixture => mount(fixture, 'daily', 'in-progress', false, 'home') },
   { id: 'quests-pause', title: 'Quests · pause opener and focus return', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/pause.ts', symbol: 'mountPause' }], owners: ['m-pause'], description: NOTE, states: ['entry', 'open', 'closed'], capabilities: NOTE, expectations: [{ state: 'entry', selector: '#p-quests:not([hidden])' }, { state: 'open', selector: '#quest-dialog[open] .quest-durable', act: () => click('#p-quests') }, { state: 'closed', selector: '#p-quests', focused: true, absent: '#quest-dialog[open]', act: () => click('#quest-close') }], mount: fixture => mount(fixture, 'daily', 'in-progress', true, 'pause') },
   ...QUEST_MATRIX.map(({ id, period, phase, size }): LibraryCase => ({
     id, title: `Quests · ${period} · ${phase} · ${size}`, group: size === 'desktop' ? 'Controls' : 'Screens', presentation: size === 'desktop' ? 'atom' : 'composition', cellHeight: 520, sources, owners: ['quests'],

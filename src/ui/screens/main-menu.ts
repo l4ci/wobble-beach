@@ -1,4 +1,4 @@
-import { mountQuestPanel, questSurface, questSummary } from '../components/quests';
+import { mountQuestPanel, questSurface, questSummary, questOpenCount } from '../components/quests';
 import { mountIconTooltip } from '../components/icon-tooltip';
 import type { AccountUi } from '../contracts/account';
 import type { AdminUi } from '../contracts/admin';
@@ -38,6 +38,7 @@ const HTML = `<div id="m-brand" hidden>
     <div class="stack">
       <div class="pfpill-wrap fly">
         <button class="pfpill" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>
+        <button id="m-quests" type="button" hidden><span id="m-quests-badge" hidden aria-hidden="true"></span></button>
         <div class="account-nudge-live" aria-live="polite" aria-atomic="true"><button id="m-account-nudge" hidden></button></div>
       </div>
       <button class="play fly" id="m-playbig" data-i18n="menu.main.play"></button>
@@ -50,7 +51,6 @@ const HTML = `<div id="m-brand" hidden>
       <button class="play-link fly d1" id="m-wardrobe" data-i18n="menu.main.wardrobe"></button>
     </div>
     <section id="m-quest-card" hidden></section>
-    <button id="m-quests" type="button" hidden></button>
     <button class="credlink" id="m-credits1" data-i18n="menu.main.credits"></button>
     <div class="dock fly d2">
       <button id="m-admin1" hidden data-i18n-aria-label="admin.title"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--o)" d="M4 12h4v8H4zM10 4h4v16h-4zM16 8h4v12h-4z"/><path d="M4 20V12h4v8M10 20V4h4v16M16 20V8h4v12"/></svg></button>
@@ -106,6 +106,7 @@ export interface MainMenuPorts {
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   let questPanel: ReturnType<typeof mountQuestPanel> | null = null;
+  let questTriggerHtml = '';
   function renderQuests(): void {
     const trigger = $('m-quests'), card = $('m-quest-card');
     trigger.hidden = card.hidden = !ctx.query.features.quests;
@@ -113,10 +114,14 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       questPanel ??= mountQuestPanel(card, ctx, { profileId: () => ctx.session.profile?.id ?? null });
       questPanel.render();
       const view = ctx.session.profile ? ctx.quests?.view(ctx.session.profile.id) : undefined;
-      const summary = questSummary(view?.state ?? null, view?.pendingReceiptIds ?? []);
+      const open = questOpenCount(view?.state ?? null);
+      const summary = open === null ? t('quests.title') : `${questSummary(view?.state ?? null, view?.pendingReceiptIds ?? [])} · ${t('quests.openCount', { n: open })}`;
       trigger.setAttribute('aria-label', summary);
-      const html = `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5h11M9 12h11M9 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/></svg><span class="quest-trigger-label">${esc(summary)}</span>`;
-      if (trigger.innerHTML !== html) trigger.innerHTML = html;
+      const html = `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5h11M9 12h11M9 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/></svg><span class="quest-trigger-label">${esc(summary)}</span><span id="m-quests-badge" aria-hidden="true"${open ? '' : ' hidden'}>${open || ''}</span>`;
+      if (questTriggerHtml !== html) {
+        trigger.innerHTML = html;
+        questTriggerHtml = html;
+      }
       questSurface(ctx).render();
     } else if (questPanel) questSurface(ctx).render();
   }

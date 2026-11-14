@@ -183,8 +183,97 @@ for (const locale of ['de', 'en']) {
   test(`quest loading copy distinguishes saving in ${locale}`, async ({ page }) => {
     const frame = await openQuest(page, 'quests-loading', `&verify=off&locale=${locale}&viewport=390x844`);
     const status = frame.locator('#quest-dialog [role="status"]');
-    await expect(status).toHaveText(locale === 'de' ? 'Aufgaben werden geladen …' : 'Loading quests …');
+    await expect(status).toHaveText(locale === 'de' ? 'Quests werden geladen …' : 'Loading quests …');
     await frame.locator('body').evaluate(() => document.dispatchEvent(new Event('quest-fixture-saving')));
-    await expect(status).toHaveText(locale === 'de' ? 'Aufgaben werden gespeichert …' : 'Saving quests …');
+    await expect(status).toHaveText(locale === 'de' ? 'Quests werden gespeichert …' : 'Saving quests …');
   });
+}
+
+for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
+  test(`quest profile-adjacent metric ${viewport}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const frame = await openQuest(page, 'quests-home-badge', `&verify=off&viewport=${viewport}`);
+    const metrics = await frame.locator('#m-quests').evaluate(el => {
+      const quest = el.getBoundingClientRect();
+      const profile = document.getElementById('m-profile1')!.getBoundingClientRect();
+      const badge = document.getElementById('m-quests-badge');
+      return {
+        quest: { x: quest.x, y: quest.y, width: quest.width, height: quest.height },
+        profile: { x: profile.x, y: profile.y, width: profile.width, height: profile.height },
+        gap: quest.left - profile.right,
+        verticalOverlap: Math.max(0, Math.min(quest.bottom, profile.bottom) - Math.max(quest.top, profile.top)),
+        badgeCount: badge && !badge.hidden ? Number(badge.textContent) : null,
+      };
+    });
+    console.log('QUEST_ENTRY_METRIC', viewport, JSON.stringify(metrics));
+    await expect(frame.locator('#m-quests-badge')).toHaveText('3');
+    await expect(frame.locator('#m-quests')).toHaveAccessibleName(/3 (?:offene|open) Quests/i);
+    expect(metrics.quest.width).toBeGreaterThanOrEqual(44);
+    expect(metrics.quest.height).toBeGreaterThanOrEqual(44);
+    expect(metrics.gap).toBeGreaterThanOrEqual(0);
+    expect(metrics.gap).toBeLessThanOrEqual(24);
+    expect(metrics.verticalOverlap).toBeGreaterThanOrEqual(Math.min(metrics.quest.height, metrics.profile.height) / 2);
+  });
+}
+
+test('quest entry states distinguish open goals, complete-pending, missing data and Purist', async ({ page }) => {
+  for (const state of ['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist']) {
+    const frame = await openQuest(page, `quests-home-${state}`, '&viewport=390x844');
+    await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    if (state === 'badge') {
+      await expect(frame.locator('#m-quests-badge')).toHaveText('3');
+    } else {
+      await expect(frame.locator('#m-quests-badge')).toBeHidden();
+    }
+    if (state === 'no-profile' || state === 'unknown') {
+      await expect(frame.locator('#m-quests')).toHaveAccessibleName('Quests');
+    }
+    if (state === 'no-badge' || state === 'pending') {
+      await expect(frame.locator('#m-quests')).toHaveAccessibleName(/0 (?:offene|open) Quests/i);
+    }
+    if (state === 'purist') {
+      await expect(frame.locator('#m-quests')).toBeHidden();
+    } else {
+      await expect(frame.locator('#m-quests')).toBeVisible();
+    }
+  }
+  const desktop = await openQuest(page, 'quests-desktop-badge', '&viewport=1280x800');
+  for (const state of ['desktop-card', 'badge']) {
+    await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+  }
+  await desktop.locator('#m-quests').click();
+  await expect(desktop.locator('#quest-dialog')).toBeVisible();
+});
+
+for (const viewport of ['320x568', '390x844', '844x400']) {
+  for (const state of ['long-name', 'nudge']) {
+    test(`quest profile row fits ${state} ${viewport}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const frame = await openQuest(page, `quests-home-${state}`, `&viewport=${viewport}`);
+      await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+      await expect(frame.locator('#m-quests-badge')).toHaveText('5');
+      const facts = await frame.locator('#m-quests').evaluate(el => {
+        const button = el.getBoundingClientRect();
+        const badge = document.getElementById('m-quests-badge')!.getBoundingClientRect();
+        const painted = { left: Math.min(button.left, badge.left), top: Math.min(button.top, badge.top), right: Math.max(button.right, badge.right), bottom: Math.max(button.bottom, badge.bottom) };
+        const obstacles = [...document.querySelectorAll('#m-playbig,#m-profile1,.sub button,#m-wardrobe,.logo .L,.logo-ball,.menu-version,#settings-button,#m-account-nudge')];
+        const overlaps = obstacles.filter(other => {
+          const box = other.getBoundingClientRect();
+          return box.width > 0 && box.height > 0 && painted.left < box.right && painted.right > box.left && painted.top < box.bottom && painted.bottom > box.top;
+        }).map(other => other.id || other.className);
+        return { painted, overlaps, width: innerWidth, height: innerHeight, buttonWidth: button.width, buttonHeight: button.height };
+      });
+      console.log('QUEST_ROW_METRIC', state, viewport, JSON.stringify(facts));
+      expect(facts.overlaps).toEqual([]);
+      expect(facts.buttonWidth).toBeGreaterThanOrEqual(44);
+      expect(facts.buttonHeight).toBeGreaterThanOrEqual(44);
+      expect(facts.painted.left).toBeGreaterThanOrEqual(0);
+      expect(facts.painted.top).toBeGreaterThanOrEqual(0);
+      expect(facts.painted.right).toBeLessThanOrEqual(facts.width);
+      expect(facts.painted.bottom).toBeLessThanOrEqual(facts.height);
+      await frame.locator('body').screenshot({ path: test.info().outputPath(`quest-profile-${state}-${viewport}.png`) });
+      await frame.locator('#m-quests').click();
+      await expect(frame.locator('#quest-dialog')).toBeVisible();
+    });
+  }
 }

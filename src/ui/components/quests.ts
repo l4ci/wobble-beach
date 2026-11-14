@@ -82,7 +82,8 @@ function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null,
     if (!current || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const next = event.key === 'Home' ? 'daily' : event.key === 'End' ? 'weekly' : current === 'daily' ? 'weekly' : 'daily';
-    tab(next); root.querySelector<HTMLElement>(`[data-quest-tab="${next}"]`)?.focus();
+    tab(next);
+    root.querySelector<HTMLElement>(`[data-quest-tab="${next}"]`)?.focus();
   });
 }
 /** Canonical inline card; catalog and main menu consume exactly this factory. Reads never activate quests. */
@@ -163,4 +164,10 @@ export function questSurface(ctx: QuestPorts): Surface {
 export function questSummary(state: QuestState | null, pending: readonly string[]): string {
   const count = (kind: Period): number => state?.[kind].quests.filter(q => q.receipt && !pending.includes(q.receipt)).length ?? 0;
   return t('quests.summary', { daily: count('daily'), weekly: count('weekly') });
+}
+
+/** Current daily and weekly goals still below target; null means the board is not available. */
+export function questOpenCount(state: QuestState | null): number | null {
+  if (!state) return null;
+  return [...state.daily.quests, ...state.weekly.quests].filter(quest => quest.progress < quest.target).length;
 }
