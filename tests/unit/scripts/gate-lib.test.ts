@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { STEPS, chainOf, portPlan, selectSteps, summaryLines, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
+import { SHARED_BUILDS, STEPS, chainOf, portPlan, selectSteps, summaryLines, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
 
 describe('selectSteps', () => {
   it('runs only check for text files', () => {
@@ -59,7 +59,7 @@ describe('script chains', () => {
     for (const name of ['check', 'test:visual', 'test:engines']) {
       const all = chainOf(scripts[name]), kept = withoutSharedBuilds(scripts[name]);
       expect(kept.length, name).toBeGreaterThan(0);
-      expect(all.filter(c => !kept.includes(c)).every(c => c === 'pnpm build' || c === 'pnpm build:cloud'), name).toBe(true);
+      expect(all.filter(c => !kept.includes(c)).every(c => SHARED_BUILDS.includes(c)), name).toBe(true);
     }
     expect(withoutSharedBuilds(scripts.check)).toContain('pnpm test');
     expect(withoutSharedBuilds(scripts['test:visual'])).toContain('playwright test');

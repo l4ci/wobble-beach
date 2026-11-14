@@ -29,6 +29,8 @@ curl -H "Host: wobble-beach.gg" http://127.0.0.1:8092/    # 200 mit index.html
 curl -X POST http://127.0.0.1:8093/devices                 # 201: API läuft
 ```
 
+Das Web-Image baut mit `pnpm build` (`deploy/Dockerfile.web`) und ohne `WB_DEBUG_HOOK`. Der Debug-Hook (`window.__wbDebug` mit Punkte-Fixtures) gehört nur in Test-Builds (`pnpm build:test`, `pnpm build:cloud:test`, `WB_DEBUG_HOOK=1`). Ein Release-Build ignoriert `?wbdebug=1`; `tests/unit/build/debug-hook-flag.test.ts` baut ohne Flag und prüft, dass die Fixtures fehlen. Setze `WB_DEBUG_HOOK` nie in `deploy/Dockerfile.web` oder in der Compose-Datei.
+
 Update mit dem Ball-Spielstand-Upgrade:
 
 ```
