@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
+import { EVENT_ADMISSION_GRACE_MS, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
 import type { TurnConfig } from './config';
 import { createTurnCredentials, type TurnRefusal } from './turn-credentials';
 
@@ -11,16 +11,16 @@ export interface RoomsOptions {
   turn?: TurnConfig;
   /** Receives only a refusal reason and a cumulative counter, never an address or credential. */
   onTurnRefused?(reason: TurnRefusal, count: number): void;
-  /** A room with one member lives this long without traffic. A room with two never expires. */
+  /** A room with one member lives this long without traffic. Paired rooms retain their captured event; unpaired event rooms expire at reset. */
   idleMs: number;
   /** Uniform integer in [0, max). Defaults to a CSPRNG; tests pass a script. */
   randomInt?(max: number): number;
-  /** Distinct build ids that may wait in the quick-match queue at once. Default 64. */
+  /** Distinct build/playlist buckets that may wait in the quick-match queue at once. Default 64. */
   quickKeys?: number;
   /** Listings one owner (the caller's address) may hold in the quick-match queue at once. Default 2. */
   quickPerOwner?: number;
   /** Called with the members of every room a sweep dropped, whichever call ran it (create, join, quick or the timer), so the caller can close their sockets. */
-  onExpire?(members: Member[]): void;
+  onExpire?(members: Member[], reason?: 'expired' | 'event-expired'): void;
   /** How long a seat that was lost with its socket stays reserved for the player who held it. Default 60 s, the client's reconnect window. */
   reserveMs?: number;
 }
@@ -28,14 +28,15 @@ export interface RoomsOptions {
 /** What a link preview shows of a room: its host's name and UI language. */
 export interface RoomCard { name: string; lang: SignalLang }
 
-export type CreateResult = { code: string; seat: string } | { error: 'bad-request' };
-export type JoinResult = { role: SignalRole; seat: string; ice?: IceServerEntry[] } | { error: 'not-found' | 'full' | 'bad-request' };
+type EventError = 'event-expired' | 'event-unavailable';
+export type CreateResult = ({ code: string; seat: string } & EventSignalMetadata) | { error: 'bad-request' | EventError };
+export type JoinResult = ({ role: SignalRole; seat: string; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'not-found' | 'full' | 'bad-request' | EventError };
 
-export type QuickResult = { code: string; role: SignalRole; waiting: boolean; seat: string; ice?: IceServerEntry[] } | { error: 'bad-request' | 'queue-full' };
+export type QuickResult = ({ code: string; role: SignalRole; waiting: boolean; seat: string; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'bad-request' | 'queue-full' | EventError };
 
 export interface Rooms {
   /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. `turnUser` is only a reuse hint, validated when the room pairs. */
-  create(member: Member, card?: RoomCard, turnUser?: string): CreateResult;
+  create(member: Member, card?: RoomCard, turnUser?: string, playlist?: EventPlaylist): CreateResult;
   /**
    * Takes the free role: guest, or host when the host has left. Every seat has a secret token (`seat` in the result).
    * A seat lost with its socket (`leave` with `keepSeat`) is held for `reserveMs`: only a `join` with its token gets it back, others get `full`.
@@ -43,19 +44,21 @@ export interface Rooms {
   join(code: string, member: Member, seat?: string, turnUser?: string): JoinResult;
   /**
    * Atomic quick match: joins the listed room that waits for `build` (role guest, the waiting host hears `peer-joined`),
-   * else opens a listed room of its own and waits (`waiting`). At most one room per build is listed; a room leaves the
+   * else opens a listed room of its own and waits (`waiting`). At most one room per build/playlist is listed; a room leaves the
    * list when it fills, empties or expires.
    * Opening a listing counts against `owner` (`queue-full` beyond `quickPerOwner`); joining one does not.
    */
-  quick(member: Member, build: string, owner: string, turnUser?: string): QuickResult;
+  quick(member: Member, build: string, owner: string, turnUser?: string, playlist?: EventPlaylist): QuickResult;
   /** Issues or reuses TURN only for a current seat in a paired live room. */
   turn(member: Member, turnUser?: string): IceServerEntry[] | undefined;
   /** The card of the live code room `code`, or null when it is unknown, expired, a quick-match room or has no card. Never extends the room's life. */
   card(code: string): RoomCard | null;
   /** Sends `data` to the other member of `from`'s room; false when there is none. */
   relay(from: Member, data: SignalPayload): boolean;
-  /** The host says a match runs (`true`) or not. `false` frees a held seat at once. Ignored from anyone but the host. A room never told keeps its seats held always. */
-  setMatch(member: Member, running: boolean): void;
+  /** The host says a match runs (`true`) or not. `false` frees an ordinary room’s held seat; event rooms retain reconnect reservations through settlement. Ignored from anyone but the host. A room never told keeps its seats held always. */
+  setMatch(member: Member, running: boolean): EventError | undefined;
+  /** Host-only refresh for an already paired, non-running event room. */
+  playlist(member: Member, playlist: EventPlaylist): 'bad-request' | EventError | undefined;
   /** Whether `member` is in a room (as host or guest). */
   has(member: Member): boolean;
   /** Removes `member`; the one left behind hears `peer-left`. A room left empty is dropped. `keepSeat`: the member did not choose to go (its socket closed), so its seat waits for it. */
@@ -65,7 +68,7 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build id this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
+interface Room { playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
 
@@ -73,7 +76,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   const credentials = createTurnCredentials(turn, now, onTurnRefused);
   const rooms = new Map<string, Room>();
   const roomOf = new Map<Member, string>();
-  /** Build id -> code of the one listed room waiting for a partner. */
+  /** Build/playlist key -> code of its one room waiting for a partner. */
   const queue = new Map<string, string>();
   /** Owner -> number of listings it holds. */
   const listings = new Map<string, number>();
@@ -95,18 +98,28 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
     }
     return null;
   }
+  function metadata(room: Room): EventSignalMetadata { return room.playlist ? { playlist: room.playlist, serverTime: now() } : {}; }
+  function admit(playlist: EventPlaylist | undefined): WeeklyEventDescriptor | EventError | undefined {
+    if (playlist === undefined) return undefined;
+    if (!isEventPlaylist(playlist)) return 'event-unavailable';
+    const event = eventForWeek(playlist.weekId)!;
+    if (now() >= event.endsAt) return 'event-expired';
+    return sameEventPlaylist(event, weeklyEventAt(now())) ? event : 'event-unavailable';
+  }
   const other = (room: Room, m: Member) => (room.host === m ? room.guest : room.host);
 
   const self: Rooms = {
-    create(member, card, turnUser) {
+    create(member, card, turnUser, playlist) {
+      const event = admit(playlist);
+      if (typeof event === 'string') return { error: event };
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { host: member, guest: null, lastActivity: now(), card, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
+      rooms.set(code, { playlist: event, host: member, guest: null, lastActivity: now(), card, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       roomOf.set(member, code);
-      return { code, seat };
+      return { code, seat, ...(event ? { playlist: event, serverTime: now() } : {}) };
     },
     join(code, member, seat, turnUser) {
       if (roomOf.has(member)) return { error: 'bad-request' };
@@ -114,6 +127,9 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const room = rooms.get(code);
       if (!room) return { error: 'not-found' };
       if (room.host && room.guest) return { error: 'full' };
+      const expired = room.playlist && now() >= room.playlist.endsAt;
+      const reconnect = room.paired && room.reserved && now() < room.reserved.until && seat === room.seats[room.reserved.role];
+      if (expired && !reconnect) return { error: 'event-expired' };
       const role: SignalRole = room.host === null ? 'host' : 'guest';
       if (room.reserved && now() < room.reserved.until && room.reserved.role === role && seat !== room.seats[role]) return { error: 'full' };
       if (!room.reserved || room.reserved.role !== role || now() >= room.reserved.until) {
@@ -123,41 +139,45 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       room.reserved = undefined;
       const waiting = room.host ?? room.guest;
       room[role] = member;
-      if (room.host && room.guest) delist(code, room);
+      if (room.host && room.guest) { room.paired = true; delist(code, room); }
       roomOf.set(member, code);
       room.lastActivity = now();
       const waitingIce = waiting ? self.turn(waiting) : undefined;
-      waiting?.send({ t: 'peer-joined', ...(waitingIce ? { ice: waitingIce } : {}) });
+      waiting?.send({ t: 'peer-joined', ...metadata(room), ...(waitingIce ? { ice: waitingIce } : {}) });
       const ice = self.turn(member, turnUser);
-      return { role, seat: room.seats[role], ...(ice ? { ice } : {}) };
+      return { role, seat: room.seats[role], ...metadata(room), ...(ice ? { ice } : {}) };
     },
-    quick(member, build, owner, turnUser) {
+    quick(member, build, owner, turnUser, playlist) {
+      const event = admit(playlist);
+      if (typeof event === 'string') return { error: event };
+      const key = event ? `${build}:event:${event.catalogVersion}:${event.weekId}:${event.eventId}` : build;
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
-      const listed = queue.get(build);
+      const listed = queue.get(key);
       if (listed !== undefined) {
         const room = rooms.get(listed)!;
         const host = room.host!;
         room.guest = member;
+        room.paired = true;
         room.seats.guest = randomUUID();
         roomOf.set(member, listed);
         room.lastActivity = now();
         delist(listed, room);
         const hostIce = self.turn(host);
-        host.send({ t: 'peer-joined', ...(hostIce ? { ice: hostIce } : {}) });
+        host.send({ t: 'peer-joined', ...metadata(room), ...(hostIce ? { ice: hostIce } : {}) });
         const ice = self.turn(member, turnUser);
-        return { code: listed, role: 'guest', waiting: false, seat: room.seats.guest, ...(ice ? { ice } : {}) };
+        return { code: listed, ...metadata(room), role: 'guest', waiting: false, seat: room.seats.guest, ...(ice ? { ice } : {}) };
       }
       if (queue.size >= quickKeys) return { error: 'queue-full' };
       if ((listings.get(owner) ?? 0) >= quickPerOwner) return { error: 'queue-full' };
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { host: member, guest: null, lastActivity: now(), listed: build, owner, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
+      rooms.set(code, { playlist: event, host: member, guest: null, lastActivity: now(), listed: key, owner, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       listings.set(owner, (listings.get(owner) ?? 0) + 1);
       roomOf.set(member, code);
-      queue.set(build, code);
-      return { code, role: 'host', waiting: true, seat };
+      queue.set(key, code);
+      return { code, role: 'host', waiting: true, seat, ...(event ? { playlist: event, serverTime: now() } : {}) };
     },
     turn(member, turnUser) {
       self.sweep();
@@ -191,28 +211,49 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const left = room.host ?? room.guest;
       if (!left) { delist(code, room); rooms.delete(code); return; }
       room.lastActivity = now();
-      room.reserved = keepSeat && room.match !== false ? { role, until: now() + reserveMs } : undefined;
+      room.reserved = keepSeat && (room.match !== false || (room.playlist && room.paired)) ? { role, until: now() + reserveMs } : undefined;
       left.send({ t: 'peer-left' });
     },
     sweep() {
       credentials.prune();
       const expired: Member[] = [];
+      const eventExpiredMembers: Member[] = [];
       for (const [code, room] of rooms) {
         const alone = room.host && room.guest ? null : room.host ?? room.guest;
-        if (!alone || now() - room.lastActivity < idleMs) continue;
+        const eventExpired = room.playlist && !room.paired && now() >= room.playlist.endsAt;
+        if (!alone || (!eventExpired && now() - room.lastActivity < idleMs)) continue;
+        if (eventExpired) eventExpiredMembers.push(alone);
         delist(code, room);
         rooms.delete(code);
         roomOf.delete(alone);
         expired.push(alone);
       }
-      if (expired.length > 0) onExpire?.(expired);
+      if (eventExpiredMembers.length > 0) onExpire?.(eventExpiredMembers, 'event-expired');
+      const idleExpired = expired.filter(member => !eventExpiredMembers.includes(member));
+      if (idleExpired.length > 0) onExpire?.(idleExpired, 'expired');
       return expired;
     },
     setMatch(member, running) {
       const room = rooms.get(roomOf.get(member) ?? '');
       if (!room || room.host !== member) return;
+      if (running && room.playlist && room.match !== true && now() >= room.playlist.endsAt
+        && (room.started || !room.paired || now() >= room.playlist.endsAt + EVENT_ADMISSION_GRACE_MS)) return 'event-expired';
       room.match = running;
-      if (!running) room.reserved = undefined;
+      if (running) room.started = true;
+      if (!running && !room.playlist) room.reserved = undefined;
+      return undefined;
+    },
+    playlist(member, playlist) {
+      const room = rooms.get(roomOf.get(member) ?? '');
+      if (!room || room.host !== member || !room.guest || !room.playlist || room.match === true) return 'bad-request';
+      const event = admit(playlist);
+      if (!event || typeof event === 'string') return event ?? 'event-unavailable';
+      room.playlist = event;
+      room.started = false;
+      const message: ServerMsg = { t: 'playlist', playlist: event, serverTime: now() };
+      room.host.send(message);
+      room.guest.send(message);
+      return undefined;
     },
     has(member) { return roomOf.has(member); },
     get size() { return rooms.size; },

@@ -8,6 +8,20 @@ Online-Matches puffern lokale Eingaben für 2–4 Spielticks. Fehlen kurz gegner
 
 Mit `?wbdebug=1` liefert `__wbDebug.online.netStats()` RTT, Schwankungen, bestätigten und dargestellten Fortschritt, Wartephasen, Korrekturen und lokale Frame-Abstände. Ein großer Frame-Abstand belegt einen lokalen Aussetzer; fehlende gegnerische Eingaben allein beweisen keine Netzwerkursache. Die Diagnose ändert den ausgehandelten Puffer während des Matches nicht.
 
+## Wöchentliches Event
+
+Die Modusauswahl zeigt ein wöchentliches Event mit Namen, festen Regeln und verbleibender Zeit. Es wechselt weltweit am Montag um 00:00 UTC. Die aufgeklappte Karte nennt zusätzlich den Wechsel in der lokalen Zeitzone und bietet alle drei Bot-Stufen, eine eigene Online-Suche und Code-Räume. Gespeicherte Custom-Einstellungen und die gewöhnliche Bot-Schwierigkeit bleiben erhalten. Event-Matches verwenden die normalen Bot- beziehungsweise Online-Belohnungen; es gibt keinen zusätzlichen Event-Bonus.
+
+Der versionierte Katalog enthält sechs Presets: Jupiter (Schwerkraft 1,4), Mond (0,55), kleinen Ball (0,7), großen Ball auf dem Mond (Schwerkraft 0,55, Ballgröße 1,6), kleinen Ball bei Tempo 0,75 und Jupiter bei Tempo 0,75. Alle Events spielen einen Satz bis 15, mit zwei Punkten Abstand und höchstens drei Kontakten. Eine deterministische Mischung verwendet jedes Preset einmal pro Sechs-Wochen-Block, ohne direkte Wiederholung an der Blockgrenze. Katalog, Wochenberechnung und Testvektoren liegen in `@wobble/shared`; eine veröffentlichte Katalogversion darf nicht nachträglich verändert werden.
+
+Nach Matchende bleiben die reservierten Plätze eines Event-Raums bei einer Verbindungstrennung noch 60 Sekunden für Wiederverbindung und Ergebnisabgleich erhalten. Andere Spieler erhalten während dieser Reservierung „Raum voll“.
+
+Die Event-Suche ist von der normalen Schnellsuche getrennt. Bei leerer Event-Warteschlange bietet sie Bot-Spiel oder einen ausdrücklichen Wechsel zur Standard-Schnellsuche an; sie wechselt niemals automatisch. Vor dem ersten Online-Angebot bestätigt der Server per `event-info` seine Unterstützung und die aktuelle Event-Beschreibung. Alte oder unerreichbare Server zeigen einen Fehler; Bot-Spiele bleiben verfügbar. Code-Räume übernehmen ihre Event-Regeln vom Server. Beide Peers prüfen im Handshake die Wochenkennung, Katalogversion, Eventkennung und sämtliche Spielregeln. Ein Event darf nie stillschweigend als normales Match beginnen.
+
+Laufende Matches behalten ihre Regeln über den Wochenwechsel, auch bei Wiederverbindung. Vor dem Wechsel bereits verbundene Paare erhalten höchstens 45 Sekunden für den ersten Start. Der Host prüft dieses Zeitfenster vor dem Senden der Startnachricht; ein bereits zugelassener Gast folgt dieser Entscheidung auch dann, wenn die Nachricht erst nach Ablauf des Fensters ankommt. Alte offene Suchplätze verfallen; neue Spieler können einem abgelaufenen Event-Raum nicht mehr beitreten. Für ein neues Match nach dem Wechsel zeigt die Oberfläche die neuen Regeln und verlangt eine neue Bestätigung. Bei einem verbundenen Paar erneuert der Host die Raum-Beschreibung über `playlist`, bevor beide dem neuen Match zustimmen.
+
+Quests behalten ihre Profil-Zeitzone. Die Schnittstelle `eventRulePredicates` liefert der Quest-Implementierung die abweichenden Werte für Tempo, Schwerkraft und Ballgröße. Eine Quest friert ihre Regeln bei Zuweisung ein; sie bleibt nach dem Event-Wechsel im gewöhnlichen Custom-Modus erfüllbar. Die Verknüpfung der Quest-Kandidaten wird separat in #1038 umgesetzt.
+
 ## Gemeinsame Szenerie
 
 In einem Online-Match sehen beide Spieler dieselben Gimmicks zu denselben Spielticks unter demselben Himmel. Der Host schickt im Handshake (`hello`) seine Tageszeit (`daytime`) und seine aktiven Festzeiten (`seasons`); die Uhr des Hosts gilt für das ganze Match, der Gast zeigt sie bis zum Ende an und kehrt danach zur lokalen Uhr zurück. Ein `hello` ohne gültige Felder lehnt der Gast als `invalid` ab; eine Protokollversion ist dafür nicht nötig, weil der Handshake gemischte Builds ohnehin ablehnt.

@@ -32,6 +32,7 @@ import { createOnlineTerminal, type AfkEndView, type OnlineTerminal } from './on
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
 import type { OnlineConnPhase, OnlineFailure, OnlinePhase } from '../config/online-view';
+import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 export type { OnlineConnPhase, OnlineFailure, OnlinePhase };
 
@@ -64,6 +65,7 @@ export interface OnlineConn {
  * local `turbo`/`setsMode`/`custom`/`level`, so the local settings survive the match (`rules()` reads this in mode 'online').
  */
 export interface OnlineState {
+  playlist: WeeklyEventDescriptor | null;
   /** The side this device plays on the net (0 = host). Its own controls always drive side 0 locally, `controls()[0]`. */
   side: Side;
   rules: RuleInputs;
@@ -146,6 +148,7 @@ export interface OnlineState {
 export function createOnlineState(): OnlineState {
   const cos = (): Cosmetics => ({ ball: DEFAULT_BALL, name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
   return {
+    playlist: null,
     side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
@@ -167,6 +170,10 @@ export function createOnlineState(): OnlineState {
  * Reassignable fields (`custom`, `coopProf`, `profiles`, `profile`, ...) must be read live from `app.session`.
  */
 export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat'> {
+  /** Captured bot-event rules for this match; never persisted with ordinary settings. */
+  weeklyEvent: WeeklyEventDescriptor | null;
+  /** Selected event bot difficulty, separate from the saved ordinary level. */
+  eventBotLevel: number | null;
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
   /** Emoji reaction gate and bubbles per match side. Presentation only: never part of the sim, checksums or replays. */
@@ -229,6 +236,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const { muted: _muted, volume: _volume, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
+    weeklyEvent: null, eventBotLevel: null,
     matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, localRng: null, replayRecorder: null, replayPlayer: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],

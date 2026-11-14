@@ -13,6 +13,7 @@ import type { MatchState, Side } from '../sim/types';
 import type { ReactionId } from '../config/reactions';
 import type { Profile } from '../config/types';
 import type { RuleInputs } from '../config/rules';
+import { eventForWeek, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { resetCamera } from './camera';
 import { handleSimEvents } from './effects-bridge';
 import { resetFaces } from './faces';
@@ -392,6 +393,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   s.mode = 'online';
   o.side = side;
   o.rules = { ...result.rules, mode: 'online', custom: { ...result.rules.custom } };
+  o.playlist = result.playlist ? eventForWeek(result.playlist.weekId) : null;
   o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
   o.phase = 'playing'; o.endReason = null; o.message = ''; o.settleAt = null; o.settledAt = null; o.peerSettled = false; o.held = [];
   o.rng = seededRng(result.seed);
@@ -569,7 +571,7 @@ export interface OnlineMatch {
   /** Stops the runner's line to the other side, whichever way the match ended: the channel is the rematch handshake's now. */
   disposeRunner(): void;
   /** Before the match starts: what the status screen shows of the found opponent. */
-  preview(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics] }): void;
+  preview(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics]; playlist?: WeeklyEventDescriptor | null }): void;
 }
 
 const matches = new WeakMap<AppState, OnlineMatch>();
@@ -597,6 +599,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
       preview: result => {
         const o = app.session.online;
         o.rules = { ...result.rules, custom: { ...result.rules.custom } };
+        o.playlist = result.playlist ?? null;
         o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
       },
     };

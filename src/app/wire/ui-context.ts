@@ -2,6 +2,8 @@ import { itemSeasons } from '../seasons';
 import { createSetLanguage } from '../language';
 import { inputSelection, runningStats, profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, recentUnlocks } from '../profile-service';
 import { matchOverview } from '../match-overview';
+import { createWeeklyEventPorts } from '../weekly-event';
+import { clearWeeklyEvent } from '../../game/weekly-event';
 import { saveSettings } from '../persistence';
 import { app, S, blobs, twoHumans, nameOf, applyColors, accountCloud, replayService } from '../host';
 import * as G from '../../game/session';
@@ -26,7 +28,7 @@ export interface UiContextGroup {
 
 interface UiContextInputs {
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate'>;
-  match: Pick<MatchGroup, 'session' | 'deps'>;
+  match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'onlineActions'>;
   routing: Pick<RoutingGroup, 'router' | 'screenNav' | 'wardrobe' | 'setPurist'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
@@ -41,7 +43,25 @@ interface UiContextInputs {
 export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const replayState = { loading: false };
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.navigation.replaceLanguage() });
+  const weeklyEvent = createWeeklyEventPorts({
+    session: S, now: () => h.online.onlineActions.eventNow?.() ?? Date.now(),
+    online: {
+      currentEvent: () => h.online.onlineActions.currentEvent?.() ?? Promise.reject(new Error('Event server is unavailable')),
+      quick: playlist => h.online.onlineActions.quick(playlist),
+      host: (rules, playlist) => h.online.onlineActions.host(rules, playlist),
+    },
+    startMatch: () => h.match.session.startMatch(),
+    openEvent: () => {
+      if (S.match.phase !== 'menu') h.match.session.toMainMenu();
+      h.routing.router.show('m-sub');
+      h.menuScreens.modeSelect.render();
+      h.menuScreens.modeSelect.openEvent?.();
+    },
+    openOnline: () => { h.routing.router.show('m-online-status'); h.menuScreens.onlineStatus.render(); },
+  });
+  h.match.matchAdmissionSlot.bind(weeklyEvent.admitNewMatch);
   const uiCtx: UiContext = {
+    weeklyEvent: weeklyEvent.ports,
     router: h.routing.router, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
     replayViewer: replayViewerContext(replayState),
     get hasFine() { return hasFine(); },
@@ -103,7 +123,7 @@ function accountContext(h: UiContextInputs): UiContext['account'] {
 
 function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLanguage']): UiContext['actions'] {
   const { newGame, resumeGame, startMatch, toMainMenu, showTournament, leaveTournament, startOrRestart } = h.match.session;
-  return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { h.menu.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
+  return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearWeeklyEvent(S); h.menu.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
     showProfile: (from: ProfileFrom) => h.profileScreens.profileScreen.show(from), showStats: (from, tab) => h.profileScreens.statsScreen.show(from, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
     returnFromSettings: target => { h.input.settingsUi.returnFromSettings(target); },
     openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openShop: h.routing.screenNav.openShop, openInventory: h.routing.screenNav.openInventory, openReplays: h.routing.screenNav.openReplays, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,

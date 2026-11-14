@@ -1,0 +1,51 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+
+async function boot(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-11-15T23:59:59Z'));
+  await page.addInitScript(preset => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  }, PRESETS.player);
+  // A pre-event server cannot acknowledge the probe. It must remain a visible failure.
+  await page.routeWebSocket('**/api/signal', socket => {
+    socket.onMessage(() => socket.send(JSON.stringify({ t: 'error', code: 'bad-request' })));
+  });
+  await page.goto('/dist/en/index.html?wbdebug=1#/play');
+  await expect(page.locator('#weekly-event-toggle')).toBeVisible();
+}
+
+for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses the actual mode entry @desktop @mobile`, async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await boot(page);
+  const settings = await page.evaluate(() => localStorage.getItem('bv.settings'));
+  await page.click('#weekly-event-toggle');
+  await expect(page.locator('[data-event-status]')).toContainText('server update required');
+  await expect(page.locator('#weekly-event-quick')).toBeDisabled();
+  await page.locator(`input[name="event-level"][value="${level}"]`).check();
+  await page.click('#weekly-event-bot');
+  await expect(page).toHaveURL(/#\/match\/bot$/);
+  await expect.poll(() => page.evaluate(() => window.__wbDebug?.online.world().phase)).toMatch(/countdown|serve|play/);
+  expect(await page.evaluate(() => localStorage.getItem('bv.settings'))).toBe(settings);
+  await page.click('#menubtn');
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await page.clock.setFixedTime(new Date('2026-11-16T00:00:00Z'));
+  await page.click('#p-resume');
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page).toHaveURL(/#\/match\/bot$/);
+  expect(errors).toEqual([]);
+});
+
+test('weekly event refreshes the displayed rules on foreground after Monday UTC @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await page.click('#weekly-event-toggle');
+  const previous = await page.locator('[data-event-name]').textContent();
+  await expect(page.locator('[data-event-countdown]')).toContainText('1 minute');
+  await page.clock.setFixedTime(new Date('2026-11-16T00:00:00Z'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('[data-event-name]')).not.toHaveText(previous!);
+  await expect(page.locator('[data-event-status]')).toContainText('event has changed');
+  await expect(page.locator('[data-event-rules]')).toContainText('1 set to 15');
+  await expect(page.locator('[data-event-reset]')).toContainText('2026-11-23 00:00 UTC');
+  await expect(page.locator('#weekly-event-quick')).toBeDisabled();
+});

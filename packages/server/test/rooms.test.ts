@@ -1,4 +1,4 @@
-import { RECONNECT_MS, ROOM_CODE_ALPHABET, type ServerMsg } from '@wobble/shared';
+import { weeklyEventAt, RECONNECT_MS, ROOM_CODE_ALPHABET, type ServerMsg } from '@wobble/shared';
 import { describe, expect, it } from 'vitest';
 import { SIGNAL_IDLE_MS } from '../src/config';
 import { createRooms, type Member } from '../src/rooms';
@@ -331,4 +331,140 @@ describe('rooms: seats', () => {
     const code = codeOf(rooms.create(member()));
     expect(rooms.join(code, member(), 'anything')).toEqual({ role: 'guest', seat: expect.any(String) });
   });
+});
+
+
+describe('rooms: weekly events', () => {
+  function eventRooms(options: { quickKeys?: number; quickPerOwner?: number } = {}) {
+    let now = Date.parse('2026-11-15T23:59:59Z');
+    let n = 0;
+    const expired: string[] = [];
+    const rooms = createRooms({ now: () => now, idleMs: 600_000, randomInt: max => (n += 7) % max,
+      onExpire: (members, reason) => { for (const m of members) { m.send({ t: 'error', code: reason ?? 'expired' }); expired.push(reason ?? 'expired'); } }, ...options });
+    return { rooms, event: weeklyEventAt(now), advance: (ms: number) => { now += ms; }, current: () => weeklyEventAt(now), expired };
+  }
+
+  it('isolates Standard, event, and builds while canonicalizing rules', () => {
+    const { rooms, event } = eventRooms();
+    const host = member(), guest = member();
+    const a = rooms.quick(host, 'a', 'host', undefined, { ...event, rules: { ball: 99 } } as unknown as typeof event);
+    const standard = rooms.quick(member(), 'a', 'standard');
+    const different = rooms.quick(member(), 'b', 'other', undefined, event);
+    expect(a).toMatchObject({ waiting: true, playlist: event, serverTime: expect.any(Number) });
+    expect(standard).toMatchObject({ waiting: true });
+    expect(different).toMatchObject({ waiting: true });
+    expect(rooms.quick(guest, 'a', 'guest', undefined, event)).toMatchObject({ waiting: false, playlist: event });
+    expect(host.got).toEqual([expect.objectContaining({ t: 'peer-joined', playlist: event, serverTime: expect.any(Number) })]);
+  });
+
+  it('rejects invalid versions, future events and expired requests without allocating', () => {
+    const { rooms, event, advance, current } = eventRooms();
+    expect(rooms.create(member(), undefined, undefined, { ...event, catalogVersion: 99 } as unknown as typeof event)).toEqual({ error: 'event-unavailable' });
+    const future = weeklyEventAt(event.endsAt);
+    expect(rooms.quick(member(), 'a', 'x', undefined, future)).toEqual({ error: 'event-unavailable' });
+    advance(1000);
+    expect(current()).toEqual(future);
+    expect(rooms.quick(member(), 'a', 'x', undefined, event)).toEqual({ error: 'event-expired' });
+    expect(rooms.size).toBe(0);
+  });
+
+  it('enforces aggregate playlist bucket and owner caps', () => {
+    const { rooms, event } = eventRooms({ quickKeys: 2, quickPerOwner: 1 });
+    rooms.quick(member(), 'a', 'same');
+    expect(rooms.quick(member(), 'a', 'same', undefined, event)).toEqual({ error: 'queue-full' });
+    expect(rooms.quick(member(), 'a', 'other', undefined, event)).toMatchObject({ waiting: true });
+    expect(rooms.quick(member(), 'b', 'third')).toEqual({ error: 'queue-full' });
+    expect(rooms.quick(member(), 'a', 'same', undefined, event)).toMatchObject({ waiting: false });
+  });
+
+  it('expires unpaired rooms at reset and frees their listing caps', () => {
+    const { rooms, event, advance, current, expired } = eventRooms({ quickKeys: 1, quickPerOwner: 1 });
+    const host = member();
+    rooms.quick(host, 'a', 'same', undefined, event);
+    advance(1000);
+    expect(rooms.sweep()).toEqual([host]);
+    expect(expired).toEqual(['event-expired']);
+    expect(rooms.quick(member(), 'a', 'same', undefined, current())).toMatchObject({ waiting: true });
+  });
+
+  it('allows a bounded initial admission but never a new stranger after expiry', () => {
+    const { rooms, event, advance } = eventRooms();
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host, undefined, undefined, event));
+    expect(rooms.join(code, guest)).toMatchObject({ role: 'guest', playlist: event });
+    advance(1001);
+    expect(rooms.setMatch(host, true)).toBeUndefined();
+    advance(45_000);
+    expect(rooms.setMatch(host, true)).toBeUndefined(); // Running snapshot is unchanged.
+    rooms.setMatch(host, false);
+    expect(rooms.setMatch(host, true)).toBe('event-expired');
+    rooms.leave(guest);
+    expect(rooms.join(code, member())).toEqual({ error: 'event-expired' });
+  });
+
+  it('rejects initial kickoff after admission grace', () => {
+    const { rooms, event, advance } = eventRooms();
+    const host = member();
+    const code = codeOf(rooms.create(host, undefined, undefined, event));
+    rooms.join(code, member());
+    advance(46_000);
+    expect(rooms.setMatch(host, true)).toBe('event-expired');
+  });
+
+  it('keeps running and settling token reconnects on their captured event', () => {
+    for (const running of [true, false]) {
+      const { rooms, event, advance } = eventRooms();
+      const host = member(), guest = member();
+      const code = codeOf(rooms.create(host, undefined, undefined, event));
+      const joined = rooms.join(code, guest);
+      if ('error' in joined) throw new Error(joined.error);
+      rooms.setMatch(host, true);
+      advance(1000);
+      if (!running) rooms.setMatch(host, false);
+      rooms.leave(guest, true);
+      expect(rooms.join(code, member())).toEqual({ error: 'event-expired' });
+      expect(rooms.join(code, member(), joined.seat)).toMatchObject({ role: 'guest', playlist: event });
+    }
+  });
+
+  it('refreshes only paired non-running event rooms from their host and notifies both', () => {
+    const { rooms, event, advance, current } = eventRooms();
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host, undefined, undefined, event));
+    expect(rooms.playlist(host, event)).toBe('bad-request');
+    rooms.join(code, guest);
+    rooms.setMatch(host, true);
+    advance(1000);
+    const next = current();
+    expect(rooms.playlist(host, next)).toBe('bad-request');
+    rooms.setMatch(host, false);
+    expect(rooms.playlist(guest, next)).toBe('bad-request');
+    expect(rooms.playlist(host, event)).toBe('event-expired');
+    expect(rooms.playlist(host, next)).toBeUndefined();
+    expect(host.got.at(-1)).toEqual({ t: 'playlist', playlist: next, serverTime: next.startsAt });
+    expect(guest.got.at(-1)).toEqual(host.got.at(-1));
+    expect(rooms.setMatch(host, true)).toBeUndefined();
+    const plain = member();
+    rooms.join(codeOf(rooms.create(plain)), member());
+    expect(rooms.playlist(plain, next)).toBe('bad-request');
+  });
+});
+
+
+it('retains an event seat lost during gameplay when the host enters settlement', () => {
+  let now = Date.parse('2026-11-15T23:59:59Z');
+  const event = weeklyEventAt(now);
+  const rooms = createRooms({ now: () => now, idleMs: 600_000 });
+  const host = member(), guest = member();
+  const created = rooms.create(host, undefined, undefined, event);
+  if ('error' in created) throw new Error(created.error);
+  const joined = rooms.join(created.code, guest);
+  if ('error' in joined) throw new Error(joined.error);
+  rooms.setMatch(host, true);
+  rooms.leave(guest, true);
+  now += 1000;
+  rooms.setMatch(host, false);
+  expect(rooms.join(created.code, member(), joined.seat)).toMatchObject({ role: 'guest', playlist: event });
+  rooms.leave(host, true);
+  expect(rooms.join(created.code, member(), created.seat)).toMatchObject({ role: 'host', playlist: event });
 });

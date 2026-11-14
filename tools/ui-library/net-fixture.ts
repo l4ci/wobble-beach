@@ -1,3 +1,4 @@
+import { weeklyEventAt } from '@wobble/shared/protocol';
 import type { AccountSaveCandidate, AccountSaveView, AccountView } from '../../src/ui/contracts/account';
 import type { AdminView } from '../../src/ui/contracts/admin';
 import type { OnlineView } from '../../src/config/online-view';
@@ -22,6 +23,7 @@ export interface ServiceOptions extends Omit<ScreenOptions, 'account' | 'admin'>
   online?: OnlineOverride;
   sessionMode?: 'online' | 'bot';
   length?: number;
+  eventClock?: number;
 }
 
 /** The model of the case currently mounted in this frame, so state acts can mutate it and re-render. */
@@ -130,6 +132,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   // The Settings fixture's `online` port is a throwing Proxy; replace it rather than assign into it.
   (ctx.actions as { online: UiContext['actions']['online'] }).online = {
     host: action('online.host'), join: action('online.join'), quick: action('online.quick'), playBotWhileWaiting: action('online.playBotWhileWaiting'),
+    eventNow: () => options.eventClock ?? 0, currentEvent: async () => weeklyEventAt(options.eventClock ?? 0),
     start: action('online.start'), rematch: action('online.rematch', () => { online.conn.rematch.mine = true; }),
     endPause: action('online.endPause'), leave: action('online.leave'),
   };

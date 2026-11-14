@@ -1,3 +1,4 @@
+import { effectiveBotLevel } from '../game/weekly-event';
 import { accessibleBotLabel, botDifficultyName } from '../profile/bot-label';
 import type { MatchStatusView } from '../ui/components/match-status';
 import type { AppState } from '../game/state';
@@ -11,6 +12,6 @@ export function matchStatusView(app: AppState): MatchStatusView {
     active: s.matchIdentity > 0 && m.phase !== 'menu' && m.phase !== 'tourney',
     maxSets: effSets(app), score: m.score, sets: m.sets, setScores: m.setScores,
     server: m.server, over: m.phase === 'over',
-    names: [0, 1].map(i => isBot(app, i) ? accessibleBotLabel(nameOf(app, i), botDifficultyName(s.level)) : nameOf(app, i)) as [string, string],
+    names: [0, 1].map(i => isBot(app, i) ? accessibleBotLabel(nameOf(app, i), botDifficultyName(effectiveBotLevel(s))) : nameOf(app, i)) as [string, string],
   };
 }

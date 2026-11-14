@@ -176,6 +176,8 @@ Social networks that scrape `https://wobble-beach.gg/de/?room=CODE` or `/en/?roo
 
 ## Quick-match limits
 
+Weekly events require the event-capable signaling server before the client is published. Deploy the API first: it must answer `event-info` with the canonical versioned descriptor and server time, separate event quick-match buckets, and preserve event descriptors in code rooms and reconnects. Then deploy the client. An old server leaves event online actions unavailable with a visible update-required message; bot play still works. The normal playlist remains compatible. Catalogue v1 is a frozen schedule: change catalogue identity/version for future rule or schedule changes, never silently reinterpret existing weeks.
+
 The API bounds the quick-match queue (`packages/server/src/config.ts`, env overrides in `deploy/.env`):
 
 - `SIGNAL_QUICK_KEYS` (default 64): distinct build ids that may wait at once. Beyond it a new listing gets `queue-full`.
