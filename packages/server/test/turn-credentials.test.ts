@@ -19,7 +19,8 @@ describe('TURN abuse budgets', () => {
   });
   it('fits the real coturn user quota and bandwidth reservation capacity', () => {
     const compose = readFileSync(new URL('../../../deploy/docker-compose.yml', import.meta.url), 'utf8');
-    const value = (flag: string) => Number(new RegExp(`--${flag}=(\\d+)`).exec(compose)?.[1]);
+    const command = compose.split('\n').filter(line => !line.trimStart().startsWith('#')).join('\n');
+    const value = (flag: string) => Number(new RegExp(`--${flag}=(\\d+)`).exec(command)?.[1]);
     const servingUsers = Math.floor(Math.min(value('total-quota'), value('bps-capacity') / value('max-bps')) / value('user-quota'));
     expect(TURN_USERS_TOTAL).toBeLessThanOrEqual(servingUsers);
     expect(TURN_USERS_TOTAL / TURN_USERS_PER_ADDRESS).toBeGreaterThanOrEqual(100);
@@ -28,8 +29,8 @@ describe('TURN abuse budgets', () => {
     let now = 1_800_000_000_000;
     const refused = vi.fn();
     const pool = createTurnCredentials(config, () => now, refused);
-    const users = Array.from({ length: 1 }, () => pool.issue('same')![0]!.username!);
-    expect(Number(users[0]!.split(':')[0]) * 1000 - now).toBeLessThanOrEqual(300_000);
+    const username = pool.issue('same')![0]!.username!;
+    expect(Number(username.split(':')[0]) * 1000 - now).toBeLessThanOrEqual(300_000);
     now += 300_001;
     expect(pool.issue('same')).toBeUndefined();
     expect(refused).toHaveBeenLastCalledWith('address', 1);
@@ -42,7 +43,7 @@ describe('TURN abuse budgets', () => {
     expect(TURN_TTL_SECONDS).toBeLessThanOrEqual(300);
     const refused = vi.fn();
     const pool = createTurnCredentials(config, () => 1_800_000_000_000, refused);
-    for (let address = 0; address < 100; address++) for (let i = 0; i < 1; i++) {
+    for (let address = 0; address < 100; address++) {
       expect(pool.issue(`address-${address}`)).toHaveLength(1);
     }
     expect(pool.issue('honest')).toBeUndefined();
