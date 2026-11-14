@@ -146,3 +146,12 @@ export function eventRulePredicates(event: WeeklyEventDescriptor): readonly Even
     .filter(property => event.rules[property] !== BASE_RULES[property])
     .map(property => Object.freeze({ property, value: event.rules[property] })));
 }
+
+/** Full wire descriptors must carry exactly the scheduled rules and metadata. */
+export function isWeeklyEventDescriptor(value: unknown): value is WeeklyEventDescriptor {
+  if (!isEventPlaylist(value) || !isObj(value)) return false;
+  const canonical = eventForWeek(value.weekId)!;
+  if (value.nameKey !== canonical.nameKey || value.startsAt !== canonical.startsAt
+    || value.endsAt !== canonical.endsAt || value.offlineBotAvailable !== true || !isObj(value.rules)) return false;
+  return Object.entries(canonical.rules).every(([key, expected]) => (value.rules as Record<string, unknown>)[key] === expected);
+}
