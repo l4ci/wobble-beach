@@ -280,6 +280,19 @@ test('news: overlay shows the entry, the oldest post has no older step and the l
   await expect(frame.locator('#m-news-back')).toBeVisible();
 });
 
+test('news: footer keeps the Newer label on desktop and shrinks to a named 44 px arrow on a phone (#1053)', async ({ page }) => {
+  let frame = await openCase(page, 'news', '&locale=en&verify=off');
+  await expect(frame.locator('#m-news-pos')).toHaveCount(0);
+  await expect(frame.locator('#m-news-next .news-label')).toBeVisible();
+  await expect(frame.locator('#m-news-next')).toHaveAccessibleName('Newer');
+  frame = await openCase(page, 'news', '&viewport=390x844&locale=en&verify=off');
+  await expect(frame.locator('#m-news-next .news-label')).toBeHidden();
+  await expect(frame.locator('#m-news-next')).toHaveAccessibleName('Newer');
+  const [next, back] = await Promise.all(['#m-news-next', '#m-news-back'].map(s => frame.locator(s).boundingBox()));
+  expect(next!.width).toBeGreaterThanOrEqual(44); expect(next!.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(next!.y - back!.y)).toBeLessThan(2);   // one row
+});
+
 for (const viewport of ['390x844', '768x1024', '1280x800']) {
   test(`wardrobe variant target corners activate at ${viewport}`, async ({ page }) => {
     // Fit the portrait iframe in the host viewport for native corner clicks.

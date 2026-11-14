@@ -320,11 +320,11 @@ const newsCase: LibraryCase = {
   expectations: [
     { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
     { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
-    { state: 'default', selector: '#m-news-pos', text: () => t('menu.news.position', { n: 1, total: NEWS.length }) },
+    { state: 'default', selector: '#m-news-next[aria-label]', text: () => t('menu.news.next') },
     { state: 'entry-hello-world', selector: '#m-news-headline', text: () => NEWS[0][getLang()].headline },
     { state: 'entry-hello-world', selector: '#m-news-date[datetime="2026-11-09"]' },
-    { state: 'prev-disabled', selector: '#m-news-prev[hidden]', text: () => t('menu.news.prev') },
-    { state: 'next-disabled', selector: '#m-news-next:not([hidden])', text: () => t('menu.news.next') },
+    { state: 'prev-disabled', selector: '#m-news-prev[hidden] .news-label', text: () => t('menu.news.prev') },
+    { state: 'next-disabled', selector: '#m-news-next:not([hidden]) .news-label', text: () => t('menu.news.next') },
   ],
   async mount(fixture) {
     const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);
