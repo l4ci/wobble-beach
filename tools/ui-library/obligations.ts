@@ -389,6 +389,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('home-account-signed-in', 'account-signed-in'),
   // mode select and setup
   kase('mode-select', 'all-modes', 'bot', 'bots', '2p', 'tournament', 'online'), kase('mode-select-two-player-locked', '2p-locked'),
+  kase('mode-select-gold', 'all-cards'), kase('mode-select-gold-purist', 'all-cards'),
   kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'), kase('setup-bots', 'bots'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
@@ -455,6 +456,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),
   kase('canvas-seasons', 'newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'),
   kase('canvas-monocle', ...['default', 'roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops'].flatMap(eyes => [0, 1].map(idx => `${eyes}-${idx}`))),
+  kase('canvas-gold', ...['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['tongue', 'fangs', 'whistle', 'sunglasses', 'buttoneyes', 'sleepyeyes'].flatMap(face => [`Gold-face-${face}`, `Gelb-face-${face}`]), ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])].flatMap(state => [state, `${state}-small`])),
   kase('canvas-faces', 'neutral', 'jump', 'smash', 'lost', 'cheer'),
   // registry selectors: one state per live member
   kase('registry-colors', ...COLORS), kase('registry-balls', ...BALLS), kase('registry-items', ...ITEMS, 'computed-producers', 'hair-tint:base', ...HAIR_TINTS.map(t => `hair-tint:${t}`)),

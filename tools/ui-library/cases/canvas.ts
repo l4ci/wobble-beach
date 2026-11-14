@@ -244,4 +244,47 @@ export const canvasMonocle: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle];
+const GOLD_FACE_PARTS: Record<string, string> = { tongue: 'tongue:lila', fangs: 'fangs:grau', whistle: 'whistle', sunglasses: 'sunglasses', buttoneyes: 'buttoneyes', sleepyeyes: 'sleepyeyes' };
+const GOLD_SURFACES = ['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...Object.keys(GOLD_FACE_PARTS).flatMap(face => [`Gold-face-${face}`, `Gelb-face-${face}`]), ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])];
+const GOLD_STATES = GOLD_SURFACES.flatMap(state => [state, `${state}-small`]);
+export const canvasGold: LibraryCase = {
+  id: 'canvas-gold', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · gold and yellow', group: 'Canvas',
+  description: 'Gold and yellow bodies and level items, drawn by the production match and wardrobe thumbnail renderers; plain colours in Purist mode. Each Gold / Yellow pair appears at phone and desktop scale, including dark tongue/fangs, whistle, sunglasses and alternate eyes for face readability.',
+  sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/thumbnail.ts', symbol: 'drawItemThumb' }],
+  owners: ['blob'], states: GOLD_STATES,
+  capabilities: 'Actual canvas rendering, fixed geometry, no simulation or transport.',
+  expectations: GOLD_STATES.map(state => ({ state, selector: `canvas[data-gold="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBlob }, { drawItemThumb }, { mkBlob }, { PALETTES }, { resolveSkin }] = await Promise.all([
+      import('../../../src/render/blob'), import('../../../src/render/skins/thumbnail'), import('../../../src/sim/blob'),
+      import('../../../src/data/colors'), import('../../../src/render/skins/registry'),
+    ]);
+    const grid = sheet('Gold / yellow · large figures and small phone tiles');
+    for (let pair = 0; pair < GOLD_SURFACES.length; pair += 2) {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;align-items:end;width:100%';
+      grid.append(row);
+      for (const small of [false, true]) for (const surface of GOLD_SURFACES.slice(pair, pair + 2)) {
+        const state = `${surface}${small ? '-small' : ''}`;
+        const { canvas, paint } = figure(row, 'gold', state, small ? 72 : 144, small ? 96 : 192);
+        if (surface.includes(':') || surface === 'crown') {
+          paint.translate(small ? 4 : 8, small ? 20 : 40);
+          drawItemThumb(paint, small ? 64 : 128, surface, PALETTES.Orange);
+        } else {
+          const palette = surface.startsWith('Gold') ? PALETTES.Gold : PALETTES.Gelb;
+          const scale = small ? 0.7 : 1.6;
+          paint.translate(canvas.width / 2, canvas.height - 8); paint.scale(scale, scale);
+          const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0;
+          const env = { shadow: null, frame: 0, phase: 'menu' as const, face: 'neutral' as const, palette,
+            colorEffects: !surface.endsWith('purist'), look: { x: 200, y: -70 },
+            ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+            skin: resolveSkin({ id: 'bumps', parts: surface.includes('-face-') ? [GOLD_FACE_PARTS[surface.split('-face-')[1]]] : [] }) };
+          drawBlob(paint, blob, 0, env);
+        }
+        drawn(canvas);
+      }
+    }
+  },
+};
+
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle, canvasGold];

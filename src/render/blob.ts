@@ -1,3 +1,4 @@
+import { goldBodyGradient } from './gold';
 import { GROUND } from '../config/constants';
 import type { Palette } from '../data/colors';
 import type { BallState, BlobState, Phase } from '../sim/types';
@@ -12,6 +13,8 @@ import type { Skin } from './skins/types';
 export interface BlobEnv {
   /** Schattenvektor der Tageszeit; null = kein Schatten (Effekt aus oder Nacht). */
   shadow: Shadow | null; frame: number; phase: Phase; ball: BallState; look: { x: number; y: number };
+  /** False in Purist mode: ordinary flat colour paint, without gloss or metal. */
+  colorEffects?: boolean;
   palette: Palette; skin: Skin; face: FaceKind;
 }
 
@@ -32,13 +35,20 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   ctx.translate(b.x, b.y);
   ctx.scale(g.sx * g.shr, g.sy * g.shr);
   buildBodyPath(ctx, g, skin.headShape);
-  ctx.fillStyle = palette.base; ctx.fill();
+  const metal = env.colorEffects !== false && palette.material === 'gold';
+  ctx.fillStyle = metal ? goldBodyGradient(ctx, g.uy - 28) : palette.base; ctx.fill();
   // Schattenbahn und Glanz, auf den Körper geclippt
   // Ellipsen als Path2D, damit der aktuelle Pfad der Körper bleibt
   ctx.save(); ctx.clip();
-  const band = new Path2D(); band.ellipse(g.mx + 6, -18, 40, 22, 0, 0, Math.PI * 2);
-  ctx.fillStyle = palette.shade; ctx.fill(band);
-  if (palette.gloss) {
+  if (metal) {
+    // Clipped inner rim follows the actual deformed silhouette. Reuse the body
+    // path: no extra paths, textures or animation allocations per frame.
+    ctx.strokeStyle = '#fff8dc'; ctx.lineWidth = 4.8; ctx.lineJoin = 'round'; ctx.stroke();
+  } else {
+    const band = new Path2D(); band.ellipse(g.mx + 6, -18, 40, 22, 0, 0, Math.PI * 2);
+    ctx.fillStyle = palette.shade; ctx.fill(band);
+  }
+  if (!metal && env.colorEffects !== false && palette.gloss) {
     const gloss = new Path2D(); gloss.ellipse(g.ux - 8, g.uy - 12, 7, 4, -0.6, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff'; ctx.fill(gloss);
   }

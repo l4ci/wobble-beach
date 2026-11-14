@@ -33,13 +33,13 @@ const FALLBACK_ORDER: readonly ColorName[] = [
 export const fallbackColor = (taken: readonly (ColorName | string | null)[], pool: readonly ColorName[] = COLOR_NAMES): ColorName | undefined =>
   FALLBACK_ORDER.find(c => pool.includes(c) && !taken.includes(c));
 
-/** Gold-Preis je Farbe als Wardrobe-Item (Stufen: frei 0, häufig 75, selten 125, besonders 200, Premium 300). */
+/** Gold-Preis je Farbe als Wardrobe-Item (Stufen: frei 0, häufig 75, selten 125, besonders 200, Gold 1000). */
 export const COLOR_PRICES: Readonly<Record<ColorName, number>> = {
   Rot: 0, Blau: 0, Grün: 0, Gelb: 0, Orange: 0,
   Pink: 75, Lila: 75, Türkis: 75, Hellblau: 75, Mint: 75, Rosa: 75,
   Koralle: 125, Dunkelgrün: 125, Oliv: 125, Navy: 125, Beere: 125, Braun: 125, Grau: 125,
   Weiß: 200, Schwarz: 200,
-  Gold: 300,
+  Gold: 1000,
   Lavendel: 75, Pfirsich: 75, Sand: 75,
   Limette: 125, Bordeaux: 125, Petrol: 125, Magenta: 125, Senf: 125,
 };
@@ -50,7 +50,7 @@ export const FREE_COLORS: readonly ColorName[] = ['Rot', 'Blau', 'Grün', 'Gelb'
 /** Anzeigename in der aktiven Sprache. Die ID (`Blau`, …) bleibt der gespeicherte Wert und darf nie angezeigt werden. */
 export const colorLabel = (id: ColorName): string => t(`color.${id}` as TextKey);
 
-export interface Palette { base: string; line: string; shade: string; patch: string; gloss: boolean }
+export interface Palette { base: string; line: string; shade: string; patch: string; gloss: boolean; material?: 'gold' }
 
 // Comic-Paletten. line = HSL-Lightness von base −20 Punkte, Sättigung +8 (max 100); shade = Lightness −12 Punkte.
 // Von Hand berechnet und als Literale abgelegt. Weiß hat feste graue Kontur, Schwarz eine feste helle; Hellblau und Mint haben Lightness −30 statt −20, weil −20 unter dem Minimum bleibt. Pink-line liegt mit 1.61 knapp über dem Kontrastminimum 1.6.
@@ -68,7 +68,7 @@ export const PALETTES: Record<ColorName, Palette> = {
   Mint: { base: '#6ff2c4', line: '#09bf7f', shade: '#37edad', patch: '#c4fde8', gloss: true },
   Rosa: { base: '#ffa6c9', line: '#ff408b', shade: '#ff69a4', patch: '#ffd6e6', gloss: true },
   Koralle: { base: '#ff6f59', line: '#f22000', shade: '#ff3a1c', patch: '#ffb0a3', gloss: true },
-  Gold: { base: '#d9a400', line: '#735700', shade: '#9c7600', patch: '#ffd95c', gloss: true },
+  Gold: { base: '#d9a400', line: '#735700', shade: '#9c7600', patch: '#ffd95c', gloss: true, material: 'gold' },
   Dunkelgrün: { base: '#1e7a46', line: '#082a17', shade: '#12492a', patch: '#5fbf85', gloss: true },
   Oliv: { base: '#8a9a2b', line: '#454e11', shade: '#5f6a1e', patch: '#c9d66b', gloss: true },
   Navy: { base: '#1d3f8f', line: '#09193d', shade: '#13295c', patch: '#6f8fd8', gloss: true },

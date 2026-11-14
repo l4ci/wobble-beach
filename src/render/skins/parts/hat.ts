@@ -7,6 +7,6 @@ export function beginHat(ctx: CanvasRenderingContext2D, f: PartFrame, directed: 
 }
 
 /** Füllt und umrandet den aktuellen Pfad. */
-export function fillStroke(ctx: CanvasRenderingContext2D, fill: string, edge: string): void {
+export function fillStroke(ctx: CanvasRenderingContext2D, fill: string | CanvasGradient, edge: string): void {
   ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.fill(); ctx.stroke();
 }

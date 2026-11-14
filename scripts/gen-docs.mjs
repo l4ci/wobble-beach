@@ -102,7 +102,9 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
       ['Farbvarianten', priceVariant, (priceVariant / boWin).toFixed(1)],
       ['Basisteile und kostenpflichtige Bälle', priceBase, (priceBase / boWin).toFixed(1)],
       ['Kopfformen', priceHead, (priceHead / boWin).toFixed(1)],
+      ['Körperfarbe Gold', I.cosmeticById('color:Gold').price, (I.cosmeticById('color:Gold').price / boWin).toFixed(1)],
     ]),
+    'Die metallische Körperfarbe Gold ist die Ausnahme vom Zielwert; sie kostet mehr als jede andere Körperfarbe. Im Puristen-Modus bleiben die Grundfarben erhalten, Farbglanz und Metallreflexe werden ausgeblendet.',
     'Bereits gekaufte Items bleiben besessen; Preisänderungen erstatten oder buchen nichts zurück. Einzelpreise stehen im Katalog unter Items.',
   );
 

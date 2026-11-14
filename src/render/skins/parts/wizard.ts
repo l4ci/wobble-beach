@@ -1,3 +1,4 @@
+import { tintFill } from '../../gold';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
@@ -8,8 +9,9 @@ export const wizard: SkinPart = {
   id: 'wizard',
   anchor: 'head-top',
   draw(ctx, f) {
-    const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
+    const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);
+    const fill = tintFill(ctx, f.tint, FILL, [-32, -44, 32, 10]);
     // Krempe
     ctx.beginPath(); ctx.moveTo(-32, 10); ctx.quadraticCurveTo(-30, 2, -18, 1); ctx.lineTo(18, 1);
     ctx.quadraticCurveTo(30, 2, 32, 10); ctx.quadraticCurveTo(0, 4, -32, 10); ctx.closePath();
