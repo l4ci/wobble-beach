@@ -209,8 +209,12 @@ test('wardrobe: PR484 layout, equip, locked preview with buy bar, focus return a
   })).toBe(true);
   await expect(frame.locator('#inv-grid .inv-tile.on').first()).toBeVisible();
   // PR484: a re-render keeps the grid scroll position (only meaningful when the grid actually scrolls).
-  const scrolled = await frame.locator('#inv-grid').evaluate(grid => { grid.scrollTop = 60; return grid.scrollTop; });
-  await frame.locator('#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part]').first().click();
+  await frame.locator('#inv-grid').evaluate(grid => { grid.scrollTop = 60; });
+  const equipTile = frame.locator('#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part]').first();
+  // Native click scrolling happens before the render handler; measure its settled starting position.
+  await equipTile.scrollIntoViewIfNeeded();
+  const scrolled = await frame.locator('#inv-grid').evaluate(grid => grid.scrollTop);
+  await equipTile.click();
   if (scrolled > 0) expect(await frame.locator('#inv-grid').evaluate(grid => grid.scrollTop)).toBe(scrolled);
   await expect(page.locator('#events')).toContainText('profile.equip');
   frame = await openCase(page, 'wardrobe-preview-purchase', '&verify=off');
