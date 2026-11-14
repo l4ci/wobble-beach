@@ -40,7 +40,7 @@ Solange bestätigt noch kein Punkt gefallen ist, endet die Wartezeit nach 15 Sek
 
 ## Verlassen und Verbindungsabbruch
 
-Nach mindestens einem bestätigten Punkt gilt das Verlassen als Niederlage. Das gilt für „Verlassen“, das Schließen oder Neuladen des Tabs und eine Verbindung, die innerhalb des bestehenden Wiederverbindungsfensters nicht zurückkehrt. Der verbleibende Spieler gewinnt beim aktuellen bestätigten Stand, auch wenn er hinten liegt. Die Endanzeige nennt den Abbruch und den Stand („Gegner hat verlassen: Sieg gewertet“ / „Opponent left: win awarded“).
+Nach mindestens einem bestätigten Punkt gilt das Verlassen als Niederlage. Das gilt für „Verlassen“, das Schließen oder Neuladen des Tabs und einen belegten Abgang vom Signalisierungsserver, der innerhalb des bestehenden Wiederverbindungsfensters nicht zurückkehrt. Fällt nur der P2P-Pfad aus, während beide Signalisierungsplätze belegt bleiben, zählt das Match für niemanden. Der verbleibende Spieler gewinnt beim aktuellen bestätigten Stand, auch wenn er hinten liegt. Die Endanzeige nennt den Abbruch und den Stand („Gegner hat verlassen: Sieg gewertet“ / „Opponent left: win awarded“).
 
 Der Sieger erhält die normalen Online-XP für die tatsächlich gespielten Punkte und Schmetterbälle, den Spiel- und Siegbonus sowie Gold für gespielte Punkte, tatsächlich gewonnene Sätze und den Matchsieg. Es wird kein Satz und kein Punkt hinzugerechnet. Der Sieg setzt die Belohnungsserie fort. Der Verlassende erhält keine Belohnung; seine Serie wird zurückgesetzt. Die Ergebnisquittung und die Gutschrift werden gemeinsam gespeichert und verhindern eine zweite Auszahlung bei wiederholter Zustellung, auch nach Neuladen.
 
