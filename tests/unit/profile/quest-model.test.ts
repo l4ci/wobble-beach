@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { activateQuests } from '../../../src/profile/quest-model';
+const input = { profileId: 'alice', now: 1794826800000, zone: 'Europe/Berlin', inventory: {colors:['Blau'],items:['round'],balls:['classic']} };
+describe('quest assignment contract', () => {
+  it('assigns three daily and two weekly quests with fixed reward caps', () => {
+    const {state} = activateQuests(undefined, input);
+    expect(state.schemaVersion).toBe(1);
+    expect(state.daily.quests).toHaveLength(3);
+    expect(state.weekly.quests).toHaveLength(2);
+    expect(state.daily.quests.reduce((n,q)=>n+q.gold,0)).toBe(30);
+  });
+});
+it('freezes assignments and the first zone on refresh and backward clock changes',()=>{
+ const first=activateQuests(undefined,input).state;
+ const second=activateQuests(first,{...input,now:input.now-86400000,zone:'America/New_York'}).state;
+ expect(second.daily).toEqual(first.daily);expect(second.weekly).toEqual(first.weekly);expect(second.zone).toBe(input.zone);
+ expect(activateQuests(undefined,input).state).toEqual(first);
+});
+it('scales only newly assigned partial weeks and never rerolls on equipment changes',()=>{
+ const sun={...input,now:Date.parse('2026-11-15T12:00:00Z')};
+ const first=activateQuests(undefined,sun).state;
+ expect(first.weekly.quests.map(q=>q.typeId)).not.toContain('W01');
+ expect(first.weekly.quests.reduce((n,q)=>n+q.gold,0)).toBe(11);
+ expect(activateQuests(first,{...sun,inventory:{colors:['Blau','Rot'],items:['round','hat'],balls:['classic','new']}}).state).toEqual(first);
+});
+import { captureQuestMatch, captureQuestParticipants, settleQuestMatch } from '../../../src/profile/quest-model';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import type { QuestMatchResult } from '../../../src/config/quests';
+const matchInput={matchId:'game-1',profileId:'alice',side:1 as const,rules:{mode:'bot' as const,turbo:false,setsMode:1 as const,custom:{...CUSTOM_DEFAULT}},loadout:{color:'Blau',items:['round'],ball:'classic'},botLevel:1};
+const outcome: QuestMatchResult={endKind:'normal',setScores:[[15,12],[10,15],[13,15]],winner:1,touches:[0,50],smashes:[0,10]};
+it('credits capped fixed gold once and rejects duplicate partial progress',()=>{
+ const state=activateQuests(undefined,input).state;
+ state.daily.quests=[{id:'alice:q',typeId:'D02',slot:'A',target:50,gold:5,progress:0,distinct:[],params:{}}];state.weekly.quests=[];
+ const capture=captureQuestMatch(state,matchInput);
+ const first=settleQuestMatch(state,capture,outcome);
+ expect(first.state.daily.quests[0]!.progress).toBe(42);expect(first.gold).toBe(0);
+ expect(settleQuestMatch(first.state,capture,outcome)).toEqual({state:first.state,gold:0});
+ const next=captureQuestMatch(first.state,{...matchInput,matchId:'game-2'});
+ const second=settleQuestMatch(first.state,next,outcome);
+ expect(second.state.daily.quests[0]!.progress).toBe(50);expect(second.gold).toBe(5);
+ expect(second.state.daily.quests[0]!.receipt).toBe('quest:alice:q');
+ expect(settleQuestMatch(second.state,next,outcome).gold).toBe(0);
+ expect(state.daily.quests[0]!.progress).toBe(0);
+});
+it('retains only captured old periods and credits their start equipment across reset',()=>{
+ const state=activateQuests(undefined,{...input,now:Date.parse('2026-11-14T22:58:00Z')}).state;
+ state.daily.quests=[{id:'alice:old',typeId:'D05',slot:'B',target:1,gold:10,progress:0,distinct:[],params:{color:'Blau'}}];
+ const capture=captureQuestMatch(state,matchInput);
+ matchInput.loadout.color='Rot';expect(capture.loadout.color).toBe('Blau');matchInput.loadout.color='Blau';
+ const refreshed=activateQuests(state,{...input,now:Date.parse('2026-11-15T00:30:00Z'),inFlightInstanceIds:capture.instanceIds}).state;
+ const paid=settleQuestMatch(refreshed,capture,outcome);
+ expect(paid.gold).toBeGreaterThanOrEqual(10);
+ expect(paid.state.daily.quests.every(q=>q.progress===0)).toBe(true);
+ expect(paid.state.archived[0]!.quests[0]!.receipt).toBeTruthy();
+ expect(activateQuests(paid.state,{...input,now:Date.parse('2026-11-15T00:30:00Z')}).state.archived).toEqual([]);
+ const manyDays=activateQuests(refreshed,{...input,now:Date.parse('2026-11-23T00:30:00Z'),inFlightInstanceIds:capture.instanceIds}).state;
+ expect(manyDays.archived.length).toBeLessThanOrEqual(2);
+});
+it('deduplicates a repeated profile in local slots',()=>{
+ const state=activateQuests(undefined,input).state;
+ expect(captureQuestParticipants([{state,input:matchInput},{state,input:{...matchInput,side:0}}])).toHaveLength(1);
+});
+it('has the approved catalogue size and fixed full-week budget',async()=>{
+ const {QUEST_CATALOGUE}=await import('../../../src/profile/quest-catalogue');
+ expect(QUEST_CATALOGUE.filter(q=>q.id[0]==='D')).toHaveLength(18);
+ expect(QUEST_CATALOGUE.filter(q=>q.id[0]==='W')).toHaveLength(14);
+ const monday=activateQuests(undefined,{...input,now:Date.parse('2026-11-16T12:00:00Z')}).state;
+ expect(monday.weekly.quests.reduce((n,q)=>n+q.gold,0)).toBe(80);
+});
+it('never loses receipts or pays again when a removed cosmetic needs repair',()=>{
+ const state=activateQuests(undefined,input).state;
+ state.daily.quests=[{id:'retained',typeId:'D06',slot:'B',target:1,gold:10,progress:1,distinct:[],params:{item:'removed'},receipt:'quest:retained'}];
+ const updated=activateQuests(state,input);
+ expect(updated.gold).toBe(0);expect(updated.state.daily.quests[0]).toMatchObject({id:'retained',typeId:'D08',gold:10,progress:1,receipt:'quest:retained',goalUpdated:true});
+});
+it('records intentional distinct visits only, caps and credits them once',()=>{
+ const now=Date.parse('2026-11-16T12:00:00Z');
+ const state=activateQuests(undefined,{...input,now}).state;
+ state.weekly.quests=[{id:'visits',typeId:'W01',slot:'R',target:3,gold:30,progress:0,distinct:[],params:{}}];
+ const background=activateQuests(state,{...input,now,intentional:false});
+ expect(background.state.weekly.quests[0]!.progress).toBe(0);
+ const monday=activateQuests(background.state,{...input,now});
+ expect(activateQuests(monday.state,{...input,now}).state.weekly.quests[0]!.progress).toBe(1);
+ const tuesday=activateQuests(monday.state,{...input,now:now+86400000});
+ expect(activateQuests(tuesday.state,{...input,now}).state.weekly.quests[0]!.progress).toBe(2);
+ const wednesday=activateQuests(tuesday.state,{...input,now:now+2*86400000});
+ expect(wednesday.gold).toBe(30);expect(wednesday.state.weekly.quests[0]!.progress).toBe(3);
+ expect(activateQuests(wednesday.state,{...input,now:now+3*86400000}).gold).toBe(0);
+ expect(wednesday.state.weekly.quests[0]!.distinct).toHaveLength(3);
+});
+it('fails closed when sequence space is exhausted or an invalid complete quest sees a nonnormal end',()=>{
+ const state=activateQuests(undefined,input).state;
+ expect(()=>captureQuestMatch({...state,settlementSequence:Number.MAX_SAFE_INTEGER},matchInput)).toThrow(RangeError);
+ state.daily.quests=[{id:'uncredited',typeId:'D01',slot:'A',target:1,gold:5,progress:1,distinct:[],params:{}}];state.weekly.quests=[];
+ const capture=captureQuestMatch(state,matchInput);
+ expect(settleQuestMatch(state,capture,{...outcome,endKind:'afk'}).gold).toBe(0);
+ expect(settleQuestMatch(state,{...capture,sequence:Number.MAX_SAFE_INTEGER+1},outcome)).toEqual({state,gold:0});
+});

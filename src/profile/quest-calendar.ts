@@ -1,0 +1,31 @@
+/** Gregorian civil arithmetic, independent of host zone and Date globals. */
+export function civilDay(year: number, month: number, day: number): number {
+  year -= month <= 2 ? 1 : 0;
+  const era = Math.floor(year / 400), y = year - era * 400;
+  const m = month + (month > 2 ? -3 : 9);
+  return era * 146097 + y * 365 + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor((153 * m + 2) / 5) + day - 1 - 719468;
+}
+export function dayKey(day: number): string {
+  const z = day + 719468, era = Math.floor(z / 146097), doe = z - era * 146097;
+  const yoe = Math.floor((doe - Math.floor(doe/1460) + Math.floor(doe/36524) - Math.floor(doe/146096))/365);
+  let y = yoe + era * 400;
+  const doy = doe - (365*yoe + Math.floor(yoe/4) - Math.floor(yoe/100)), mp = Math.floor((5*doy+2)/153);
+  const d = doy - Math.floor((153*mp+2)/5)+1, m = mp + (mp < 10 ? 3 : -9);
+  y += m <= 2 ? 1 : 0;
+  return `${y.toString().padStart(4,'0')}-${m.toString().padStart(2,'0')}-${d.toString().padStart(2,'0')}`;
+}
+function zonedDay(now: number, formatter: Intl.DateTimeFormat): number {
+  const parts = formatter.formatToParts(now);
+  const value = (type: string) => Number(parts.find(p=>p.type===type)?.value);
+  return civilDay(value('year'),value('month'),value('day'));
+}
+function boundary(now: number, formatter: Intl.DateTimeFormat, target: number): number {
+  let lo=now, hi=now+9*86400000;
+  while (hi-lo>1) { const mid=Math.floor((lo+hi)/2); if(zonedDay(mid,formatter)>=target) hi=mid; else lo=mid; }
+  return hi;
+}
+export function calendarAt(now: number, zone: string) {
+  const formatter=new Intl.DateTimeFormat('en-US', {timeZone:zone,year:'numeric',month:'numeric',day:'numeric'});
+  const day = zonedDay(now,formatter), weekday=((day+3)%7+7)%7, monday=day-weekday;
+  return {day:dayKey(day),week:dayKey(monday),remainingDates:7-weekday,nextDaily:boundary(now,formatter,day+1),nextWeekly:boundary(now,formatter,monday+7)};
+}

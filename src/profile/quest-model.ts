@@ -1,0 +1,77 @@
+import type { QuestActivation, QuestState, QuestReduction, QuestPeriod, QuestInstance, QuestInventory, QuestSlot, QuestCaptureInput, QuestMatchCapture, QuestMatchResult } from '../config/quests';
+import { calendarAt } from './quest-calendar';
+import { QUEST_CATALOGUE, QUEST_MODIFIERS, type QuestDefinition } from './quest-catalogue';
+import { questIncrement } from './quest-progress';
+function randomFor(seed: string): () => number {
+  let value=2166136261;
+  for(const c of seed) value=Math.imul(value^c.charCodeAt(0),16777619)>>>0;
+  return ()=>{value=(Math.imul(value,1664525)+1013904223)>>>0; return value/4294967296;};
+}
+function period(kind: 'daily'|'weekly', key: string, input: QuestActivation, remaining: number, today?: QuestPeriod): QuestPeriod {
+  const rng=randomFor(`${input.profileId}:${kind}:${key}:1`);
+  const pick=<T>(values: readonly T[]): T=>values[Math.floor(rng()*values.length)]!;
+  const inventory: QuestInventory={colors:[...new Set(input.inventory.colors)].sort(),items:[...new Set(input.inventory.items)].sort(),balls:[...new Set(input.inventory.balls)].sort()};
+  const quests: QuestInstance[]=[];
+  for(const slot of (kind==='daily'?['A','B','C']:['R','V']) as QuestSlot[]) {
+    const family=slot==='B'?(rng()<0.8?'ordinary':'custom'):slot==='R'?(rng()<0.75?'ordinary':'custom'):'ordinary';
+    let candidates=QUEST_CATALOGUE.filter(d=>d.slot===slot && d.family===family && !(d.id==='W01'&&remaining<3) && !(d.id==='D05'&&!inventory.colors.length) && !(d.id==='D06'&&!inventory.items.length) && !(d.id==='D07'&&!inventory.balls.length) && !(d.id==='W02'&&inventory.colors.length<2));
+    if(slot==='V'&&today){const metric=QUEST_CATALOGUE.find(d=>d.id===today.quests.find(q=>q.slot==='C')?.typeId)?.metric;const diverse=candidates.filter(d=>d.metric!==metric);if(diverse.length)candidates=diverse;}
+    const def: QuestDefinition=pick(candidates);
+    let targets=def.targets.filter(t=>def.id!=='W01'||t<=remaining);
+    if(def.id==='W02') targets=targets.filter(t=>t<=inventory.colors.length);
+    let target=pick(targets), gold=def.gold;
+    if(kind==='weekly') {if(!['W01','W02','W03'].includes(def.id))target=Math.max(1,Math.ceil(target*remaining/7));gold=Math.max(1,Math.floor(gold*remaining/7));}
+    const params: QuestInstance['params']={};
+    if(def.id==='D04')params.botLevel=pick([0,1,2]);
+    if(def.id==='D05')params.color=pick(inventory.colors);
+    if(def.id==='D06')params.item=pick(inventory.items);
+    if(def.id==='D07')params.ball=pick(inventory.balls);
+    if(def.family==='custom'){const index=Number(def.id.slice(1))-(kind==='daily'?13:9);const [rule,value]=QUEST_MODIFIERS[index]!;params.rule=rule;params.value=value;}
+    quests.push({id:`${input.profileId}:${kind}:${key}:${slot}`,typeId:def.id,slot,target,gold,progress:0,distinct:[],params});
+  }
+  return {key,kind,catalogueVersion:1,quests};
+}
+function credit(q: QuestInstance): number {if(q.progress<q.target||q.receipt)return 0;q.receipt=`quest:${q.id}`;return q.gold;}
+/** No writes or clocks: persist the returned state and gold atomically with stats. */
+export function activateQuests(previous: QuestState | undefined, input: QuestActivation): QuestReduction {
+  const calendar=calendarAt(input.now,previous?.zone??input.zone);
+  const retained=new Set(input.inFlightInstanceIds??[]);
+  const archived=(previous?.archived??[]).filter(p=>p.quests.some(q=>retained.has(q.id)));
+  let daily=previous?.daily, weekly=previous?.weekly;
+  if(!daily||daily.key<calendar.day){if(daily?.quests.some(q=>retained.has(q.id)))archived.push(daily);daily=period('daily',calendar.day,input,calendar.remainingDates);}
+  if(!weekly||weekly.key<calendar.week){if(weekly?.quests.some(q=>retained.has(q.id)))archived.push(weekly);weekly=period('weekly',calendar.week,input,calendar.remainingDates,daily);}
+  const state: QuestState={schemaVersion:1,settlementSequence:previous?.settlementSequence??0,zone:previous?.zone??input.zone,daily,weekly,archived:archived.filter((p,i,all)=>all.findIndex(other=>other.kind===p.kind)===i).map(copyPeriod)};
+  state.daily=copyPeriod(daily);state.weekly=copyPeriod(weekly);
+  for(const p of [state.daily,state.weekly])for(const q of p.quests){
+    const impossible=(q.typeId==='D05'&&!input.inventory.colors.includes(q.params.color??''))||(q.typeId==='D06'&&!input.inventory.items.includes(q.params.item??''))||(q.typeId==='D07'&&!input.inventory.balls.includes(q.params.ball??''))||(q.typeId==='W02'&&new Set(input.inventory.colors).size<q.target);
+    if(impossible){q.typeId=p.kind==='daily'?'D08':'W04';q.params={};q.goalUpdated=true;}
+  }
+  let gold=0;
+  // A backward clock never supplies a visit to a past or future assignment.
+  if(input.intentional!==false && calendar.week===weekly.key && calendar.day>=daily.key){for(const q of state.weekly.quests){if(q.typeId==='W01'&&!q.receipt&&!q.distinct.includes(calendar.day)){q.distinct=[...q.distinct,calendar.day].sort().slice(0,7);q.progress=Math.min(q.target,q.distinct.length);gold+=credit(q);}}}
+  return {state,gold};
+}
+function copyPeriod(p: QuestPeriod): QuestPeriod {return {...p,quests:p.quests.map(q=>({...q,params:{...q.params},distinct:[...q.distinct]}))};}
+export function captureQuestMatch(state: QuestState, input: QuestCaptureInput): QuestMatchCapture {
+  if(!Number.isSafeInteger(state.settlementSequence)||state.settlementSequence<0||state.settlementSequence>=Number.MAX_SAFE_INTEGER)throw new RangeError('Quest settlement sequence exhausted');
+  return {...input,sequence:state.settlementSequence+1,rules:{...input.rules,custom:{...input.rules.custom}},loadout:{...input.loadout,items:[...input.loadout.items]},instanceIds:[...state.daily.quests,...state.weekly.quests].map(q=>q.id)};
+}
+/** Local slots with the same profile must capture only the first participating side. */
+export function captureQuestParticipants(participants: readonly {state: QuestState; input: QuestCaptureInput}[]): QuestMatchCapture[] {
+  const seen=new Set<string>();return participants.filter(p=>{if(seen.has(p.input.profileId))return false;seen.add(p.input.profileId);return true;}).map(p=>captureQuestMatch(p.state,p.input));
+}
+export function settleQuestMatch(previous: QuestState, capture: QuestMatchCapture, result: QuestMatchResult): QuestReduction {
+  if(!Number.isSafeInteger(capture.sequence)||capture.sequence<=previous.settlementSequence)return {state:previous,gold:0};
+  const state: QuestState={...previous,daily:copyPeriod(previous.daily),weekly:copyPeriod(previous.weekly),archived:previous.archived.map(copyPeriod)};
+  let gold=0;
+  if(result.endKind!=='normal'||result.replay||capture.rules.mode==='bots'){state.settlementSequence=capture.sequence;return {state,gold};}
+  for(const p of [state.daily,state.weekly,...state.archived])for(const q of p.quests){
+    if(!capture.instanceIds.includes(q.id)||q.receipt)continue;
+    const increment=questIncrement(q,capture,result);
+    if(typeof increment==='string'){if(!q.distinct.includes(increment))q.distinct.push(increment);q.distinct=q.distinct.slice(0,q.target);q.progress=Math.min(q.target,q.distinct.length);}
+    else q.progress=Math.min(q.target,q.progress+Math.max(0,increment));
+    gold+=credit(q);
+  }
+  state.settlementSequence=capture.sequence;
+  return {state,gold};
+}
