@@ -105,6 +105,7 @@
   .range-number-controls{display:flex;align-items:center;gap:8px;flex:1 1 200px;min-width:0;max-width:300px}
   .range-number input[type=range],.tilt-sensitivity input[type=range],.volume-row input[type=range]{flex:1 1 120px;min-width:0;max-width:220px;min-height:44px;padding:0;accent-color:var(--ink)}
   .range-number input[type=number],.tilt-sensitivity input[type=number]{flex:none;box-sizing:border-box;width:72px;min-height:44px;padding:8px;border:3px solid var(--ink);border-radius:999px;background:#fff;font:inherit;color:var(--ink)}
+  #menu :is(.range-number,.tilt-sensitivity) input[type=number]{font-variant-numeric:tabular-nums}
   @media (max-width:700px){.range-number > .rl{flex-basis:100%}}
 
 /* Main-screen icon labels share the game's ink outline and paper surface. */
