@@ -10,9 +10,30 @@ async function settle(page: Page): Promise<void> {
   await finishAnimations(page);
 }
 
+/**
+ * Bounding box of an element once its layout stopped moving. The menu's entrance animations start when the menu
+ * is revealed, which under load can be after `settle` ran, so a single read can catch Play mid-flight (#1070).
+ * Finish what is running and poll until two reads, one poll interval apart, agree; the comparison stays exact.
+ */
+async function settledBox(page: Page, selector: string) {
+  const el = page.locator(selector);
+  await el.waitFor({ state: 'visible' });
+  let previous = '';
+  await expect.poll(async () => {
+    await finishAnimations(page);
+    const now = JSON.stringify(await el.boundingBox());
+    const same = now === previous;
+    previous = now;
+    return same;
+  }, { message: `${selector} keeps moving` }).toBe(true);
+  return el.boundingBox();
+}
+
 async function readable(page: Page, selector: string): Promise<void> {
   const copy = page.locator(selector);
   await expect(copy).toBeVisible();
+  // Measure after the entrance animation ended; the bounds checks below stay exact (#1070).
+  await settledBox(page, selector);
   const bounds = await copy.evaluate(el => {
     const r = el.getBoundingClientRect();
     const range = document.createRange(); range.selectNodeContents(el);
@@ -68,6 +89,24 @@ async function homeCopyClear(page: Page): Promise<void> {
   expect(geometry.logoOverlaps).toEqual([]);
 }
 
+// #1070: the Play box must be read only after its entrance animation ended, even when that animation starts late.
+test('play box measurement waits for a late entrance animation @mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(({ preset }) => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    Math.random = () => 1 / 32;
+  }, { preset: PRESETS.player });
+  await page.goto('/dist/index.html');
+  await settle(page);
+  const resting = await settledBox(page, '#m-playbig');
+  // Replay the entrance as a late menu reveal would.
+  await page.evaluate(() => {
+    const play = document.getElementById('m-playbig')!;
+    play.classList.remove('fly'); void play.offsetWidth; play.classList.add('fly');
+  });
+  expect(await settledBox(page, '#m-playbig')).toEqual(resting);
+});
+
 for (const [random, en, de] of [
   [1 / 32, 'only for experienced LAN gamers', 'nur für erfahrene LAN-Gamer'],
   [3 / 32, 'like crack, but free', 'wie Crack, nur gratis'],
@@ -88,7 +127,7 @@ for (const [random, en, de] of [
     await homeCopyClear(page);
     // Any later accidental reroll must pick a different message.
     await page.evaluate(random => { Math.random = () => random < 0.5 ? 0.99 : 0; }, random);
-    const playBefore = await page.locator('#m-playbig').boundingBox();
+    const playBefore = await settledBox(page, '#m-playbig');
     // A setting update rerenders the main menu, while a language change reapplies DOM i18n.
     await page.click('#settings-button');
     await page.locator('#c-lang').getByRole('button', { name: 'Deutsch', exact: true }).click();
@@ -104,7 +143,7 @@ for (const [random, en, de] of [
     await page.click('#m-settings-back');
     await settle(page);
     await expect(tagline).toHaveText(en);
-    expect(await page.locator('#m-playbig').boundingBox()).toEqual(playBefore);
+    expect(await settledBox(page, '#m-playbig')).toEqual(playBefore);
     await page.click('#m-playbig');
     await settle(page);
     await expect(page.locator('#m-mode-subtitle')).toHaveText('… or not if you’ve got something better to do.');
