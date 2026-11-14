@@ -128,6 +128,7 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
   out['achievements.md'] = page(
     'Erfolge',
     `${A.ACH.length} Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.`,
+    'Der Garderoben-Erfolg zählt nur dauerhaft verfügbare Kosmetik ohne Starter-Items. Saisonale oder Event-Items zählen weder zum Besitzfortschritt noch zur höchsten Schwelle; alle Stufen sind ohne saisonale Käufe erreichbar.',
     table(['Erfolg', 'Versteckt', 'Stufe', 'Schwelle', 'Titel'], achRows),
   );
 
