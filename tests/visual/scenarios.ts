@@ -340,7 +340,9 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 1);
     },
   })),
-  { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: 'onboarding', preset: 'empty', viewport, compare: 'ref', run: async () => {},
+  })),
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => [
     { name: `gold-wardrobe-${viewport}`, preset: 'metallicGold', viewport, compare: 'ref', run: async page => {
       await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-cat="color"]'); await tick(page, 2);
@@ -349,6 +351,7 @@ export const SCENARIOS: Scenario[] = [
       await startMatch(page, 'bot'); await tick(page, 10);
     } },
   ]),
+
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
   { name: 'main-menu-signed-in', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
   { name: 'main-menu-signed-in-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },

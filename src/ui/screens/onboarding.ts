@@ -20,6 +20,8 @@ import { loginCodeHtml, mountLoginCode } from '../components/login-code';
 const HTML = `<div id="m-onboard" class="cv" hidden>
       <div id="ob-start">
         <div class="ob-brand"><h1 id="ob-heading">${logoHtml('ob-logo-ball', 'wb-ob')}</h1></div>
+        <p id="ob-explanation" class="ob-explanation" data-i18n="screens.onboard.explanation"></p>
+        <div class="row ob-language"><label class="rl" for="ob-start-lang" data-i18n="screens.settings.language"></label><select id="ob-start-lang"></select></div>
         <div class="actions ob-choices">
           <button id="ob-new" class="primary" data-i18n="screens.onboard.startNew"></button>
           <button id="ob-login" data-i18n="screens.onboard.startLogin"></button>
@@ -110,9 +112,11 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     $('ob-login-status').textContent = '';
     code.clear();
   }
-  const language = $<HTMLSelectElement>('ob-lang');
-  for (const lang of LANGS) language.add(new Option(langName(lang), lang));
-  language.addEventListener('change', () => { if (isLang(language.value)) void ctx.actions.setLanguage(language.value); });
+  const languages = ['ob-start-lang', 'ob-lang'].map(id => $<HTMLSelectElement>(id));
+  for (const language of languages) {
+    for (const lang of LANGS) language.add(new Option(langName(lang), lang));
+    language.addEventListener('change', () => { if (isLang(language.value)) void ctx.actions.setLanguage(language.value); });
+  }
 
   function renderOnboard(): void {
     title();
@@ -124,7 +128,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       d.inputs = value; d.explicitInputs = true; renderOnboard();
     }, () => draft === d && !el.hidden, () => d.inputs);
     renderCountrySelect($<HTMLSelectElement>('ob-country'), d.country);
-    language.value = getLang();
+    for (const language of languages) language.value = getLang();
   }
   $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); $<HTMLInputElement>('ob-name').value = draft!.name; });
   $('ob-name').addEventListener('input', e => { draft!.name = (e.target as HTMLInputElement).value; });

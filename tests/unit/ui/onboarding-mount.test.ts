@@ -21,8 +21,10 @@ function ports(account?: OnboardingPorts['account']) {
   return { ctx, createFromDraft, show, refreshButton, render, setLanguage };
 }
 
-/** The welcome language `<select>` takes its options through `add`, which the generic double lacks. */
-function withLanguageSelect(d: ReturnType<typeof fakeDom>) { Object.assign(d.get('ob-lang'), { add: vi.fn() }); }
+/** Both language selects take their options through `add`, which the generic double lacks. */
+function withLanguageSelect(d: ReturnType<typeof fakeDom>) {
+  for (const id of ['ob-start-lang', 'ob-lang']) Object.assign(d.get(id), { add: vi.fn() });
+}
 
 afterEach(() => vi.unstubAllGlobals());
 

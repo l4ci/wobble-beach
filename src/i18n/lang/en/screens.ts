@@ -82,6 +82,7 @@ export const enScreens = {
   'screens.onboard.note': 'Your profile is always Player 1. Stats and achievements belong to it. You can play locally or optionally connect an email account; local copies are preserved.',
   'screens.onboard.go': "Let's go",
   'screens.onboard.toast': 'Welcome, {name}! Your profile is ready.',
+  'screens.onboard.explanation': 'Beach volleyball in your browser. Play against the computer or other players, locally or online.',
   'screens.onboard.startNew': 'New here',
   'screens.onboard.startLogin': 'Already have an account - login',
   'screens.onboard.back': 'Back',
