@@ -7,7 +7,7 @@ const SECTIONS = {
   de: { names: ['Neu', 'Verbessert', 'Behoben'], generic: 'Sicherheit, Performance und Server-Optimierungen.' },
 } as const;
 
-export function formatProblems(version: string, lang: 'en' | 'de', text: NewsText): string[] {
+function formatProblems(version: string, lang: 'en' | 'de', text: NewsText): string[] {
   const out: string[] = [];
   const { names, generic } = SECTIONS[lang];
   if (!new RegExp(`^Version ${version.replace(/\./g, '\\.')}: \\S.*[^.\\s]$`).test(text.headline)) out.push(`headline "${text.headline}" is not "Version ${version}: <summary>" without a trailing dot`);
@@ -23,8 +23,11 @@ export function formatProblems(version: string, lang: 'en' | 'de', text: NewsTex
   if (order.includes(-1)) out.push(`unknown section among ${found.join(', ')}`);
   else if (order.some((n, i) => i > 0 && n <= order[i - 1]!)) out.push(`sections ${found.join(', ')} are not in the order ${names.join(', ')}`);
   if (lines[0] !== `## ${found[0]}`) out.push('body does not start with a section heading');
-  const fixed = lines.slice(lines.indexOf(`## ${names[2]}`) + 1).filter(l => l.trim());
+  const fixedAt = lines.indexOf(`## ${names[2]}`);
+  if (fixedAt < 0) out.push(`the ${names[2]} section is missing`);
+  const fixed = fixedAt < 0 ? [] : lines.slice(fixedAt + 1).filter(l => l.trim());
   if (!fixed.length || fixed.at(-1) !== `- ${generic}`) out.push(`the last Fixed bullet is not "${generic}"`);
+  for (const l of lines) if (l.trim() && !l.startsWith('## ') && !l.startsWith('- ')) out.push(`body line "${l}" is neither a heading nor a "- " bullet`);
   for (let i = 0; i < found.length; i++) {
     const start = lines.indexOf(`## ${found[i]}`), end = i + 1 < found.length ? lines.indexOf(`## ${found[i + 1]}`) : lines.length;
     if (!lines.slice(start + 1, end).some(l => l.startsWith('- '))) out.push(`section ${found[i]} is empty`);
@@ -41,6 +44,12 @@ describe('version posts follow the news format rule (#1055)', () => {
       it(`${e.id} ${lang}`, () => expect(formatProblems(version, lang, e[lang])).toEqual([]));
     }
   }
+  it('fails explicitly for a missing Fixed section and a loose line', () => {
+    const t: NewsText = { headline: 'Version 1.0.0: x', extract: 'One.', body: '## New\n\n- a\n\nloose text' };
+    const p = formatProblems('1.0.0', 'en', t);
+    expect(p.some(x => x.includes('Fixed section is missing'))).toBe(true);
+    expect(p.some(x => x.includes('loose text'))).toBe(true);
+  });
   it('rejects the old draft layout', () => {
     const old: NewsText = { headline: 'Wobble Beach v0.14.0 — 2026-11-13', extract: 'One. Two.', body: '## Changed\n\n- x' };
     expect(formatProblems('0.14.0', 'en', old).length).toBeGreaterThanOrEqual(4);

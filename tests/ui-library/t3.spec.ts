@@ -293,6 +293,16 @@ test('news: footer keeps the Newer label on desktop and shrinks to a named 44 px
   expect(Math.abs(next!.y - back!.y)).toBeLessThan(2);   // one row
 });
 
+test('news: news-steps case shows Older, Newer and Close in one row at desktop and phone width (#1053)', async ({ page }) => {
+  for (const viewport of ['', '&viewport=390x844']) {
+    const frame = await openCase(page, 'news-steps', `${viewport}&locale=en&verify=off`);
+    await expect(frame.locator('#m-news-prev')).toBeVisible();
+    await expect(frame.locator('#m-news-next')).toBeVisible();
+    const [p, n, c] = await Promise.all(['#m-news-prev', '#m-news-next', '#m-news-back'].map(s => frame.locator(s).boundingBox()));
+    expect(Math.abs(p!.y - n!.y)).toBeLessThan(2); expect(Math.abs(p!.y - c!.y)).toBeLessThan(2);
+  }
+});
+
 for (const viewport of ['390x844', '768x1024', '1280x800']) {
   test(`wardrobe variant target corners activate at ${viewport}`, async ({ page }) => {
     // Fit the portrait iframe in the host viewport for native corner clicks.

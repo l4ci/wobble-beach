@@ -335,4 +335,22 @@ const newsCase: LibraryCase = {
   },
 };
 
-export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase];
+// A middle post: the full Older + Newer + Close row, shown at desktop and phone width through the viewport control (#1053).
+const newsStepsCase: LibraryCase = {
+  ...newsCase, id: 'news-steps', title: 'News · both steps', description: `The real News overlay on a middle post: Older, Newer and Close in one row. Phone widths show the steps as arrows only. ${FIXTURE_NOTE}`,
+  states: ['default'], obligations: ['Select a phone viewport to see the arrow-only steps; stepping is covered by unit tests of the data helpers.'],
+  expectations: [
+    { state: 'default', selector: '#m-news-prev:not([hidden])', role: 'button' },
+    { state: 'default', selector: '#m-news-next:not([hidden])', role: 'button' },
+    { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
+  ],
+  async mount(fixture) {
+    const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);
+    model.ctx.session.newsRead.push(...NEWS.map(e => e.id));
+    const news = mountNews(cardRoot(), model.ctx);
+    model.ctx.router.register(news.def, news.el);
+    news.open('v0-12-0');
+  },
+};
+
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase];
