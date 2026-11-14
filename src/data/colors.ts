@@ -2,7 +2,7 @@ import { t, type TextKey } from '../i18n';
 
 export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' | 'Rot' | 'Türkis' | 'Weiß'
   | 'Hellblau' | 'Mint' | 'Rosa' | 'Koralle' | 'Gold' | 'Dunkelgrün' | 'Oliv' | 'Navy' | 'Beere' | 'Braun' | 'Grau' | 'Schwarz'
-  | 'Limette' | 'Lavendel' | 'Pfirsich' | 'Bordeaux' | 'Petrol' | 'Sand' | 'Magenta' | 'Senf';
+  | 'Limette' | 'Lavendel' | 'Pfirsich' | 'Bordeaux' | 'Petrol' | 'Sand' | 'Magenta' | 'Senf' | 'Schneemann';
 
 // [Füllfarbe, helle Farbe]
 // Reihenfolge = Farbverlauf (Wardrobe, Shop, Zufall): Rot → Orange → Gelb → Grün → Blau → Violett → Pink, Neutrale zuletzt. Gespeichert wird der Name, nie der Index.
@@ -14,7 +14,7 @@ export const COLORS: Record<ColorName, readonly [string, string]> = {
   Petrol: ['#0f6e7a', '#5fb3bd'], Hellblau: ['#7fd3ff', '#c6ecff'], Blau: ['#2f8cff', '#8ac2ff'], Navy: ['#1d3f8f', '#6f8fd8'],
   Lavendel: ['#a98bf0', '#d9ccfb'], Lila: ['#9b5cff', '#cdb0ff'], Beere: ['#8e2a6b', '#d070b4'], Magenta: ['#d6249f', '#f08ad0'],
   Pink: ['#ff4fa3', '#ffa3d1'], Rosa: ['#ffa6c9', '#ffd6e6'],
-  Weiß: ['#e8e8e8', '#ffffff'], Grau: ['#8e9aa8', '#c9ced4'], Schwarz: ['#2a2d3a', '#5c6070'],
+  Weiß: ['#e8e8e8', '#ffffff'], Schneemann: ['#f4f9fc', '#ffffff'], Grau: ['#8e9aa8', '#c9ced4'], Schwarz: ['#2a2d3a', '#5c6070'],
 };
 
 /** Ausweichfarbe für unbekannte oder doppelte Namen (wie `paletteFor`); unabhängig von der Anzeigereihenfolge. */
@@ -26,7 +26,7 @@ export const COLOR_NAMES = Object.keys(COLORS) as ColorName[];
 const FALLBACK_ORDER: readonly ColorName[] = [
   'Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis', 'Weiß', 'Hellblau', 'Mint', 'Rosa', 'Koralle',
   'Gold', 'Dunkelgrün', 'Oliv', 'Navy', 'Beere', 'Braun', 'Grau', 'Schwarz',
-  'Limette', 'Lavendel', 'Pfirsich', 'Bordeaux', 'Petrol', 'Sand', 'Magenta', 'Senf',
+  'Limette', 'Lavendel', 'Pfirsich', 'Bordeaux', 'Petrol', 'Sand', 'Magenta', 'Senf', 'Schneemann',
 ];
 
 /** Erste Farbe aus `pool` (Standard: alle) in `FALLBACK_ORDER`, die nicht in `taken` ist. */
@@ -38,7 +38,7 @@ export const COLOR_PRICES: Readonly<Record<ColorName, number>> = {
   Rot: 0, Blau: 0, Grün: 0, Gelb: 0, Orange: 0,
   Pink: 75, Lila: 75, Türkis: 75, Hellblau: 75, Mint: 75, Rosa: 75,
   Koralle: 125, Dunkelgrün: 125, Oliv: 125, Navy: 125, Beere: 125, Braun: 125, Grau: 125,
-  Weiß: 200, Schwarz: 200,
+  Weiß: 200, Schwarz: 200, Schneemann: 200,
   Gold: 1000,
   Lavendel: 75, Pfirsich: 75, Sand: 75,
   Limette: 125, Bordeaux: 125, Petrol: 125, Magenta: 125, Senf: 125,
@@ -50,7 +50,7 @@ export const FREE_COLORS: readonly ColorName[] = ['Rot', 'Blau', 'Grün', 'Gelb'
 /** Anzeigename in der aktiven Sprache. Die ID (`Blau`, …) bleibt der gespeicherte Wert und darf nie angezeigt werden. */
 export const colorLabel = (id: ColorName): string => t(`color.${id}` as TextKey);
 
-export interface Palette { base: string; line: string; shade: string; patch: string; gloss: boolean; material?: 'gold' }
+export interface Palette { base: string; line: string; shade: string; patch: string; gloss: boolean; material?: 'gold' | 'snow' }
 
 // Comic-Paletten. line = HSL-Lightness von base −20 Punkte, Sättigung +8 (max 100); shade = Lightness −12 Punkte.
 // Von Hand berechnet und als Literale abgelegt. Weiß hat feste graue Kontur, Schwarz eine feste helle; Hellblau und Mint haben Lightness −30 statt −20, weil −20 unter dem Minimum bleibt. Pink-line liegt mit 1.61 knapp über dem Kontrastminimum 1.6.
@@ -64,6 +64,7 @@ export const PALETTES: Record<ColorName, Palette> = {
   Rot: { base: '#e63946', line: '#ac0d19', shade: '#c81926', patch: '#ff8a94', gloss: true },
   Türkis: { base: '#1fc8c8', line: '#0c7575', shade: '#179393', patch: '#8af0f0', gloss: true },
   Weiß: { base: '#e8e8e8', line: '#9aa3ad', shade: '#d6dde4', patch: '#ffffff', gloss: false },
+  Schneemann: { base: '#f4f9fc', line: '#526879', shade: '#d1e1e9', patch: '#ffffff', gloss: false, material: 'snow' },
   Hellblau: { base: '#7fd3ff', line: '#0096e5', shade: '#42beff', patch: '#c6ecff', gloss: true },
   Mint: { base: '#6ff2c4', line: '#09bf7f', shade: '#37edad', patch: '#c4fde8', gloss: true },
   Rosa: { base: '#ffa6c9', line: '#ff408b', shade: '#ff69a4', patch: '#ffd6e6', gloss: true },

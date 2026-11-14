@@ -1,5 +1,7 @@
-import { PALETTES } from '../../data/colors';
-import { ITEMS, type Item } from '../../data/items';
+import { PALETTES, type ColorName } from '../../data/colors';
+import { colorOfItem, ITEMS, type Item } from '../../data/items';
+import { mkBlob } from '../../sim/blob';
+import { drawBlob } from '../blob';
 import { drawPartPass, type PartBody } from './part-pass';
 import { buildBodyPath } from './body';
 import { bodyTransformPoint } from './body-transform';
@@ -7,7 +9,7 @@ import { drawFace, type FaceKind } from './face';
 import { fitViolations, mirrorMetric, mirrorFails, colorChangeMetric, colorChangeFails, overlapMetric, faceOverlapFails, SLOT_FRAMES, type Box } from './fit';
 import { anchorFrames, blobGeometry } from './geometry';
 import { HEAD_SHAPES } from './head-shapes';
-import { eyesForItem, partForItem, PARTS } from './registry';
+import { eyesForItem, partForItem, PARTS, resolveSkin } from './registry';
 import { EYE_STYLES } from './eyes';
 import type { Anchor, PartFrame } from './types';
 
@@ -279,6 +281,8 @@ function renderPartStrip(partId: string, items: Item[], report: Pick<SheetResult
 
 /** Kontaktbogen eines Teils (Verformung × Blickrichtung × Kopfform, danach alle Varianten) samt Passform-Prüfung. */
 export function renderSheet(partId: string, doc: Document = document): SheetResult {
+  const color = colorOfItem(partId);
+  if (color) return renderColorSheet(partId, color, doc);
   if (partId in HEAD_SHAPES) return renderHeadShapeSheet(partId, doc);
   const isEyes = partId in EYE_STYLES;
   if (!(partId in PARTS) && !isEyes) throw new Error(`Teil "${partId}" fehlt in PARTS/EYE_STYLES (registry.ts)`);
@@ -343,6 +347,68 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
     return { canvas: cv, issues, box, metrics, warnings };
   }
   return { canvas: cv, issues, box, metrics, warnings };
+}
+
+/** Body colours use the actual game renderer, without inventing a SkinPart slot.
+ * Compare alpha against the same plain body to detect escaped material ink;
+ * measure every deformation, head and facing on an unclipped full-figure raster.
+ */
+function renderColorSheet(id: string, color: ColorName, doc: Document): SheetResult {
+  const shapes = Object.keys(HEAD_SHAPES), size = 96, rowH = size + LABEL_H + PAD;
+  const W = PAD + COLS * (size + PAD), rows = shapes.length * 2;
+  const metricY = HEAD_H + rows * rowH, H = metricY + 3 * LABEL_H + PAD;
+  const canvas = doc.createElement('canvas'); canvas.width = W * S; canvas.height = H * S;
+  const ctx = canvas.getContext('2d')!; ctx.scale(S, S);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'top';
+  ctx.fillText(`${id} · Körperfarbe · alle Kopfformen und Verformungen`, PAD, 3);
+  const probe = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const issues: FitIssue[] = [], box: Record<string, Box | null> = {}, tiles: SheetTile[] = [];
+  const draw = (c: Ctx, state: typeof SHEET_STATES[number], shape: string, idx: 0 | 1, effects: boolean) => {
+    const palette = PALETTES[color], blob = mkBlob(150, palette.base, palette.shade, '');
+    blob.y = 260; Object.assign(blob.cos, state, { wobT: 0 });
+    drawBlob(c, blob, idx, {
+      palette, colorEffects: effects, skin: resolveSkin({ id: shape, parts: [] }), face: 'neutral',
+      shadow: null, frame: 0, phase: 'menu', look: { x: 150 + (idx === 0 ? 100 : -100), y: 190 },
+      ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+    });
+  };
+  let row = 0;
+  for (const shape of shapes) for (const idx of [0, 1] as const) {
+    for (const [stateIndex, state] of SHEET_STATES.entries()) {
+      const plain = worldRaster(probe, c => draw(c, state, shape, idx, false));
+      const painted = worldRaster(probe, c => draw(c, state, shape, idx, true));
+      let x0 = 300, y0 = 300, x1 = -1, y1 = -1, escaped = 0;
+      for (let y = 0; y < 300; y++) for (let x = 0; x < 300; x++) {
+        const p = (y * 300 + x) * 4;
+        if (painted[p + 3]) {
+          x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1);
+          if (!plain[p + 3]) escaped++;
+        }
+      }
+      const bounds = x1 < 0 ? null : { x0: x0 - 150, y0: y0 - 260, x1: x1 - 150, y1: y1 - 260 };
+      const facing = idx === 0 ? 1 : -1;
+      const messages: string[] = [];
+      if (!bounds) messages.push('leere Fläche');
+      if (x0 <= 0 || y0 <= 0 || x1 >= 300 || y1 >= 300) messages.push('Körper berührt den Rasterrand');
+      if (escaped) messages.push(`${escaped} Materialpixel außerhalb der Körperkontur`);
+      if (messages.length) issues.push({ item: id, facing, box: bounds, messages: [`${shape}/${state.label}: ${messages.join('; ')}`] });
+      if (stateIndex === 0 && shape === 'bumps') box[idx === 0 ? 'rechts' : 'links'] = bounds;
+      const x = PAD + stateIndex * (size + PAD), y = HEAD_H + row * rowH;
+      // The same canonical raster is used for the tile and its clipping check.
+      ctx.fillStyle = '#f4efe4'; ctx.fillRect(x, y, size, size);
+      ctx.drawImage(probe.canvas, 80, 130, 140, 140, x, y, size, size);
+      const label = `${shape} ${idx === 0 ? '▶' : '◀'} ${state.label}`;
+      ctx.fillStyle = '#555'; ctx.font = '10px sans-serif'; ctx.fillText(label, x, y + size + 2, size);
+      tiles.push({ item: id, state: stateIndex, idx, shape, label });
+    }
+    row++;
+  }
+  ctx.fillStyle = issues.length ? '#a12a1e' : '#333'; ctx.font = '10px sans-serif';
+  ctx.fillText(`${tiles.length} Körperraster · alpha > 0 · keine Randberührung`, PAD, metricY);
+  ctx.fillText('Material-Clipping: Vergleich mit demselben Körper ohne Farbeffekte', PAD, metricY + LABEL_H);
+  ctx.fillText(issues.length ? `${issues.length} Fehler; Details im Terminal` : 'Prüfung: ok · Material bleibt innerhalb der Körperkontur', PAD, metricY + 2 * LABEL_H);
+  return { canvas, issues, box, tiles };
 }
 
 /** Head contour alone, then every hat/hair base in every state and facing.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buy, buyStatus, shopItems } from '../../../src/profile/shop';
 import { newProfileStats } from '../../../src/profile/model';
-import { ITEMS, FREE_ITEMS, ITEM_SLOT_ORDER, itemById, type Item } from '../../../src/data/items';
+import { ITEMS, FREE_ITEMS, ITEM_SLOT_ORDER, itemById, itemInSeason, type Item } from '../../../src/data/items';
 import { withItem } from '../../../src/profile/inventory';
 import { resolveSkin } from '../../../src/render/skins/registry';
 import type { Profile } from '../../../src/config/types';
@@ -58,8 +58,8 @@ describe('shopItems', () => {
     p.skin = withItem(p.skin, 'spiky');
     expect(resolveSkin(p.skin).headShape.id).toBe('spiky');
   });
-  it('lists every item except the free ones', () => {
-    expect(shopItems().map(i => i.id).sort()).toEqual([...ITEMS, ...BALL_ITEMS].filter(i => !FREE_ITEMS.includes(i.id) && !(itemById(i.id)?.level !== undefined)).map(i => i.id).sort());
+  it('lists every in-season item except the free ones', () => {
+    expect(shopItems().map(i => i.id).sort()).toEqual([...ITEMS, ...BALL_ITEMS].filter(i => !FREE_ITEMS.includes(i.id) && !(itemById(i.id)?.level !== undefined) && itemInSeason(i, [])).map(i => i.id).sort());
     expect(shopItems().every(i => i.price > 0)).toBe(true);
   });
   it('groups items by slot in ITEM_SLOT_ORDER, keeping catalog order inside a slot', () => {
@@ -67,7 +67,7 @@ describe('shopItems', () => {
     const ranks = bodyItems().map(i => rank(i.id));
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
     const eye = bodyItems().filter(i => i.slot === 'eye-line').map(i => i.id);
-    expect(eye).toEqual(ITEMS.filter(i => i.slot === 'eye-line').map(i => i.id));
+    expect(eye).toEqual(ITEMS.filter(i => i.slot === 'eye-line' && itemInSeason(i, [])).map(i => i.id));
   });
 });
 

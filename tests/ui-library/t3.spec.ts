@@ -262,7 +262,7 @@ test('stats: tabs switch sections, Purist drops the achievements tab, Close repo
 test('wardrobe: the colour category shows five free colours, the Random swatch and a lock on every other swatch', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-colors', '&verify=off');
   await expect(frame.locator('#inv-grid .inv-swatch:not(.locked)')).toHaveCount(6);   // Random + five free colours
-  await expect(frame.locator('#inv-grid .inv-swatch.locked .inv-lock')).toHaveCount(24);
+  await expect(frame.locator('#inv-grid .inv-swatch.locked .inv-lock')).toHaveCount(25);
 });
 
 test('danger link: the box expands, arms the final button and collapses on cancel', async ({ page }) => {

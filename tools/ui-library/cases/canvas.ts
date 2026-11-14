@@ -287,4 +287,35 @@ export const canvasGold: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle, canvasGold];
+const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white'] as const;
+export const canvasWinter: LibraryCase = {
+  id: 'canvas-winter', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · winter wardrobe', group: 'Canvas',
+  description: 'Santa, elf and reindeer pieces plus the snowman material, coal eyes and carrot nose. Fixed white Santa beard is costume fur independent of hair dye; the mouth opening leaves existing moustaches visible. Both directions, all head shapes, and a plain Purist snowman use production rendering.',
+  sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/registry.ts', symbol: 'resolveSkin' }],
+  owners: ['blob'], states: [...WINTER_LOOKS], capabilities: 'Canonical renderer and item IDs; frozen geometry.',
+  expectations: WINTER_LOOKS.map(state => ({ state, selector: `canvas[data-winter="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBlob }, { mkBlob }, { PALETTES }, { resolveSkin }] = await Promise.all([
+      import('../../../src/render/blob'), import('../../../src/sim/blob'), import('../../../src/data/colors'), import('../../../src/render/skins/registry'),
+    ]);
+    const grid = sheet('Winter · costumes and snow / plain white comparison');
+    const looks: Record<string, string[]> = {
+      santa: ['santahat', 'santabeard', 'santaoutfit'], elf: ['elfhat', 'elfoutfit'], antlers: ['antlers'],
+      'beard-hair': ['santabeard', 'shorthair:blau', 'handlebar:blond'], snowman: ['charcoaleyes', 'carrotnose'],
+      'snowman-purist': ['charcoaleyes', 'carrotnose'], white: ['charcoaleyes', 'carrotnose'],
+    };
+    for (const state of WINTER_LOOKS) for (const [i, head] of ['bumps', 'plain', 'spiky'].entries()) for (const idx of [0, 1]) {
+      const palette = state.startsWith('snowman') ? PALETTES.Schneemann : state === 'white' ? PALETTES.Weiß : PALETTES.Orange;
+      const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0; blob.cos.wob = [0, 0.3, -0.28][i];
+      const { canvas, paint } = figure(grid, 'winter', state, 160, 260);
+      paint.translate(80, 244); paint.scale(1.45, 1.45);
+      drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
+        colorEffects: !state.endsWith('purist'), look: { x: idx === 0 ? 150 : -150, y: -70 },
+        ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+        skin: resolveSkin({ id: head, parts: looks[state] }) });
+      drawn(canvas);
+    }
+  },
+};
+
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasWinter];
