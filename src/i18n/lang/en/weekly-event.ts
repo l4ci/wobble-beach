@@ -1,8 +1,9 @@
 export const enWeeklyEvent = {
+  'event.standardQuick': 'Standard quick match',
   'event.playNew': 'Play new event',
   'event.title': 'Weekly Event',
-  'event.name.jupiter': 'Jupiter', 'event.name.moon': 'Moon', 'event.name.mini': 'Mini', 'event.name.huge': 'Huge ball',
-  'event.name.moon-huge': 'Huge ball on the Moon', 'event.name.slow-mini': 'Slow-motion Mini', 'event.name.slow-jupiter': 'Slow-motion Jupiter', 'event.name.fast-huge': 'Fast-forward huge ball',
+  'event.name.jupiter': 'Jupiter', 'event.name.moon': 'Moon', 'event.name.mini': 'Mini',
+  'event.name.moon-huge': 'Huge ball on the Moon', 'event.name.slow-mini': 'Slow-motion Mini', 'event.name.slow-jupiter': 'Slow-motion Jupiter',
   'event.remainingDays': '{days} {days|day|days} and {hours} {hours|hour|hours} left', 'event.remainingHours': '{hours} {hours|hour|hours} and {minutes} {minutes|minute|minutes} left', 'event.remainingMinutes': '{minutes} {minutes|minute|minutes} left',
   'event.gravity': 'Gravity: {value}×', 'event.ball': 'Ball size: {value}×', 'event.speed': 'Speed: {value}×',
   'event.format': '1 set to 15 · win by 2 · maximum 3 contacts',

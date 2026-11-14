@@ -8,10 +8,18 @@ export function selectWeeklyEvent(session: Session, event: WeeklyEventDescriptor
   if (!canonical) throw new Error('Invalid weekly event identity');
   session.weeklyEvent = canonical;
   session.mode = 'bot';
-  session.level = level;
+  session.eventBotLevel = level;
 }
 
 /** Ordinary mode selection and leaving the match discard only the transient event context. */
 export function clearWeeklyEvent(session: Session): void {
   session.weeklyEvent = null;
+  session.eventBotLevel = null;
+}
+
+/** Event difficulty is match context; the ordinary saved preference stays untouched. */
+export function effectiveBotLevel(session: Session): number {
+  return session.mode === 'bot' && session.weeklyEvent !== null
+    ? session.eventBotLevel ?? session.level
+    : session.level;
 }

@@ -1,6 +1,6 @@
 import { isObj } from './protocol/check';
 
-export type WeeklyEventId = 'jupiter' | 'moon' | 'mini' | 'huge' | 'moon-huge' | 'slow-mini' | 'slow-jupiter' | 'fast-huge';
+export type WeeklyEventId = 'jupiter' | 'moon' | 'mini' | 'moon-huge' | 'slow-mini' | 'slow-jupiter';
 export type WeeklyEventNameKey = `event.name.${WeeklyEventId}`;
 
 export interface EventPlaylist {
@@ -13,7 +13,7 @@ export interface EventPlaylist {
 /** Complete curated v1 rules; these deliberately introduce no new gameplay choice. */
 export interface WeeklyEventRules {
   readonly on: true;
-  readonly speed: 0.75 | 1 | 1.25;
+  readonly speed: 0.75 | 1;
   readonly sets: 1;
   readonly points: 15;
   readonly deuce: true;
@@ -50,11 +50,9 @@ export const EVENT_PRESETS: readonly WeeklyEventPreset[] = Object.freeze([
   preset('jupiter', { gravity: 1.4 }),
   preset('moon', { gravity: 0.55 }),
   preset('mini', { ball: 0.7 }),
-  preset('huge', { ball: 1.6 }),
   preset('moon-huge', { gravity: 0.55, ball: 1.6 }),
   preset('slow-mini', { speed: 0.75, ball: 0.7 }),
   preset('slow-jupiter', { speed: 0.75, gravity: 1.4 }),
-  preset('fast-huge', { speed: 1.25, ball: 1.6 }),
 ]);
 
 const WEEK_MS = 604800000;
@@ -68,7 +66,7 @@ function presetAt(entries: readonly WeeklyEventPreset[], index: number): WeeklyE
 }
 
 /**
- * Frozen v1 algorithm: signed blocks of eight weeks relative to EPOCH_MS; uint32
+ * Frozen v1 algorithm: signed blocks of six weeks relative to EPOCH_MS; uint32
  * seed = imul(block, 0x9e3779b1) XOR 0x57424531; xorshift32 (13,17,5) supplies
  * each descending Fisher-Yates index via unsigned remainder. It never uses the
  * simulation RNG. Negative blocks use the same defined uint32 arithmetic.

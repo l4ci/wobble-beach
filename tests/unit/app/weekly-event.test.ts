@@ -3,24 +3,28 @@ import { weeklyEventAt } from '@wobble/shared/protocol';
 import { createWeeklyEventPorts } from '../../../src/app/weekly-event';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
+import { matchConfig } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
 
 function setup() {
-  const session = createAppState({ createFxState, rng: seededRng(1) }).session;
+  const app = createAppState({ createFxState, rng: seededRng(1) }), session = app.session;
   let now = 1794787200000;
   const event = weeklyEventAt(now);
   const online = { currentEvent: vi.fn(async () => event), quick: vi.fn(), host: vi.fn() };
   const startMatch = vi.fn(), openEvent = vi.fn(), openOnline = vi.fn();
   const service = createWeeklyEventPorts({ session, now: () => now, online, startMatch, openEvent, openOnline });
-  return { ...service, session, event, online, startMatch, openEvent, openOnline, time: (value: number) => { now = value; } };
+  return { ...service, app, session, event, online, startMatch, openEvent, openOnline, time: (value: number) => { now = value; } };
 }
 
 describe('weekly event app admission', () => {
   it.each([0, 1, 2])('starts a bot at level %i without overwriting saved settings', level => {
     const f = setup(), saved = structuredClone(f.session.custom);
+    f.session.level = (level + 1) % 3;
+    const ordinaryLevel = f.session.level;
     f.ports.startBot(f.event, level);
     expect(f.session.weeklyEvent).toEqual(f.event);
-    expect(f.session.level).toBe(level);
+    expect(matchConfig(f.app).level).toBe(level);
+    expect(f.session.level).toBe(ordinaryLevel);
     expect(f.session.custom).toEqual(saved);
     expect(f.startMatch).toHaveBeenCalledOnce();
     expect(f.online.currentEvent).not.toHaveBeenCalled();

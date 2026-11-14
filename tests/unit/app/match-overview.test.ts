@@ -1,3 +1,5 @@
+import { weeklyEventAt } from '@wobble/shared/protocol';
+import { selectWeeklyEvent } from '../../../src/game/weekly-event';
 import { createFxState } from '../../../src/fx/state';
 import { expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
@@ -58,4 +60,11 @@ it('exposes the effective custom rules only while custom applies', () => {
   expect(matchOverview(app).customRules).toBeNull();
   s.mode = 'online'; s.online.rules = { mode: 'online', setsMode: 1, turbo: false, custom: { ...s.custom, on: true, gravity: 0.55 } };
   expect(matchOverview(app).customRules?.gravity).toBe(0.55);
+});
+
+it.each([0, 1, 2])('shows event difficulty %i independently of the ordinary preference', level => {
+  const app = fixture(), s = app.session;
+  selectWeeklyEvent(s, weeklyEventAt(1767571200000), level);
+  s.level = (level + 1) % 3;
+  expect(matchOverview(app).participants.map(p => p.difficulty)).toEqual([null, level]);
 });

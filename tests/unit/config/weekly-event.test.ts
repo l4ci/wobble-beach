@@ -5,11 +5,11 @@ import { eventRuleInputs } from '../../../src/config/weekly-event';
 
 const EPOCH = 1767571200000; // Monday 2026-01-05 00:00 UTC
 const WEEK = 604800000;
-const ids = ['jupiter', 'moon', 'mini', 'huge', 'moon-huge', 'slow-mini', 'slow-jupiter', 'fast-huge'];
+const ids = ['jupiter', 'moon', 'mini', 'moon-huge', 'slow-mini', 'slow-jupiter'];
 const overrides = [
-  { gravity: 1.4 }, { gravity: 0.55 }, { ball: 0.7 }, { ball: 1.6 },
+  { gravity: 1.4 }, { gravity: 0.55 }, { ball: 0.7 },
   { gravity: 0.55, ball: 1.6 }, { speed: 0.75, ball: 0.7 },
-  { speed: 0.75, gravity: 1.4 }, { speed: 1.25, ball: 1.6 },
+  { speed: 0.75, gravity: 1.4 },
 ];
 
 describe('weekly event contract', () => {
@@ -19,7 +19,7 @@ describe('weekly event contract', () => {
     }
   });
 
-  it('contains exactly the eight approved complete presets using current custom choices', () => {
+  it('contains exactly the six approved complete presets using current custom choices', () => {
     expect(shared.EVENT_PRESETS.map(p => p.eventId)).toEqual(ids);
     for (const [index, preset] of shared.EVENT_PRESETS.entries()) {
       expect(preset.rules).toEqual({ ...CUSTOM_DEFAULT, on: true, ...overrides[index] });
@@ -34,21 +34,26 @@ describe('weekly event contract', () => {
   });
 
   it('pins v1 shuffle vectors, including negative blocks and boundary swaps', () => {
+    // Independently derived with Python integer arithmetic (not imported scheduler code):
+    // epoch 2026-01-05T00:00Z; block=floor(week/6); seed=((block*0x9e3779b1)
+    // mod 2**32) XOR 0x57424531; xorshift32(13,17,5), descending Fisher-Yates
+    // unsigned remainder. Blocks 1 and 3 swap their first two entries because
+    // their raw first ID equals the preceding raw block's last ID.
     const vectors = [
-      [-1, ['slow-jupiter', 'jupiter', 'mini', 'slow-mini', 'huge', 'fast-huge', 'moon', 'moon-huge']],
-      [0, ['fast-huge', 'moon-huge', 'slow-jupiter', 'jupiter', 'mini', 'slow-mini', 'moon', 'huge']],
-      [1, ['moon', 'slow-jupiter', 'moon-huge', 'huge', 'fast-huge', 'jupiter', 'slow-mini', 'mini']],
-      [3, ['fast-huge', 'jupiter', 'moon-huge', 'slow-jupiter', 'huge', 'moon', 'slow-mini', 'mini']],
+      [-1, ['slow-mini', 'moon', 'slow-jupiter', 'jupiter', 'moon-huge', 'mini']],
+      [0, ['moon-huge', 'slow-mini', 'mini', 'moon', 'jupiter', 'slow-jupiter']],
+      [1, ['moon', 'slow-jupiter', 'jupiter', 'mini', 'moon-huge', 'slow-mini']],
+      [3, ['moon', 'mini', 'slow-jupiter', 'moon-huge', 'jupiter', 'slow-mini']],
     ] as const;
     for (const [block, expected] of vectors) {
-      expect(expected.map((_, i) => shared.weeklyEventAt(EPOCH + (block * 8 + i) * WEEK).eventId)).toEqual(expected);
+      expect(expected.map((_, i) => shared.weeklyEventAt(EPOCH + (block * 6 + i) * WEEK).eventId)).toEqual(expected);
     }
   });
 
-  it('uses all presets once per eight-week block with no consecutive repeat', () => {
+  it('uses all presets once per six-week block with no consecutive repeat', () => {
     let previous = '';
     for (let block = -100; block < 100; block++) {
-      const blockIds = Array.from({ length: 8 }, (_, i) => shared.weeklyEventAt(EPOCH + (block * 8 + i) * WEEK).eventId);
+      const blockIds = Array.from({ length: 6 }, (_, i) => shared.weeklyEventAt(EPOCH + (block * 6 + i) * WEEK).eventId);
       expect([...blockIds].sort()).toEqual([...ids].sort());
       for (const id of blockIds) {
         expect(id).not.toBe(previous);
@@ -86,7 +91,7 @@ describe('weekly event contract', () => {
     expect(shared.isEventPlaylist(shared.weeklyEventAt(EPOCH - WEEK))).toBe(true);
     for (const bad of [null, [], {}, { kind: 'event', catalogVersion: 1, weekId: 'bad' }, { ...playlist, kind: 'standard' }, { ...playlist, catalogVersion: 2 },
       { ...playlist, weekId: '2026-01-06' }, { ...playlist, weekId: '2026-01-12' },
-      { ...playlist, eventId: 'unknown' }, { ...playlist, eventId: 'moon' }]) {
+      { ...playlist, eventId: 'unknown' }, { ...playlist, eventId: 'huge' }, { ...playlist, eventId: 'fast-huge' }, { ...playlist, eventId: 'moon' }]) {
       expect(shared.isEventPlaylist(bad)).toBe(false);
     }
     expect(shared.sameEventPlaylist(event, playlist)).toBe(true);
@@ -96,7 +101,7 @@ describe('weekly event contract', () => {
   });
 
   it('returns only nondefault modifiers in stable speed/gravity/ball order', () => {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 6; i++) {
       const event = shared.weeklyEventAt(EPOCH + i * WEEK);
       const expected = (['speed', 'gravity', 'ball'] as const)
         .filter(property => event.rules[property] !== 1)
@@ -107,7 +112,7 @@ describe('weekly event contract', () => {
   });
 
   it('adapts every preset to isolated bot/online custom inputs with turbo disabled', () => {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 6; i++) {
       const event = shared.weeklyEventAt(EPOCH + i * WEEK);
       for (const mode of ['bot', 'online'] as const) {
         const input = eventRuleInputs(event, mode);

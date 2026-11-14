@@ -1,3 +1,6 @@
+import { weeklyEventAt } from '@wobble/shared/protocol';
+import { selectWeeklyEvent, clearWeeklyEvent } from '../../../src/game/weekly-event';
+import { matchConfig } from '../../../src/game/session';
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
@@ -87,4 +90,25 @@ describe('targetScore ist eine Ableitung aus turbo', () => {
     expect(effTarget({ ...r, turbo: false })).toBe(15);
     expect(effTarget({ ...r, mode: '2p', custom: { ...r.custom, on: true }, turbo: false })).toBe(7);
   });
+});
+
+it.each([0, 1, 2])('event difficulty %i never replaces the ordinary difficulty in an unrelated settings save', async level => {
+  const app = newApp(), audio = { muted: false, volume: 10 };
+  app.session.level = (level + 1) % 3;
+  const ordinaryLevel = app.session.level;
+  selectWeeklyEvent(app.session, weeklyEventAt(1767571200000), level);
+  expect(matchConfig(app).level).toBe(level);
+  expect(app.session.level).toBe(ordinaryLevel);
+  app.session.vibration = false;
+  const settings = collectSettings(app, audio);
+  expect(settings.level).toBe(ordinaryLevel);
+  expect(Object.keys(settings).sort()).toEqual(Object.keys(defaultSettings()).sort());
+  const repo = new MemoryRepository(() => 'event-settings');
+  await repo.saveSettings(settings, []);
+  const loaded = await repo.loadSettings(defaultSettings());
+  expect(loaded?.level).toBe(ordinaryLevel);
+  applySettings(app, { ...settings, level: 2 }, audio);
+  expect(matchConfig(app).level).toBe(level);
+  clearWeeklyEvent(app.session);
+  expect(matchConfig(app).level).toBe(2);
 });

@@ -1,3 +1,4 @@
+import { effectiveBotLevel } from '../game/weekly-event';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { ownedColors } from '../profile/colors';
@@ -321,9 +322,9 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     return;
   }
   if (!afkSettlement.claim()) return;   // a second delivery of the same match pays and counts nothing
-  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, houseRules: houseRulesPlayed(), ...playedRules() };
+  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: effectiveBotLevel(S), mode: S.mode, houseRules: houseRulesPlayed(), ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
-  const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level, target: targetScore(result.turbo), pointsToWin: effTarget(ruleInputs(S)) }, [!!profiles[0], !!profiles[1]]);
+  const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: effectiveBotLevel(S), target: targetScore(result.turbo), pointsToWin: effTarget(ruleInputs(S)) }, [!!profiles[0], !!profiles[1]]);
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], base = awards[i]; if (!p || !base) continue;

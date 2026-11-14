@@ -1,12 +1,4 @@
-import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-
-it('mode selection mounts the canonical weekly event entry before ordinary cards', () => {
-  const source = readFileSync('src/ui/screens/mode-select.ts', 'utf8');
-  expect(source).toContain('mountWeeklyEventEntry');
-  expect(source).toContain('weeklyEvent?.render()');
-});
-
 import { eventRemaining } from '../../../src/ui/components/weekly-event-entry';
 import { loadLang, setLang } from '../../../src/i18n';
 

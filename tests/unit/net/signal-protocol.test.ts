@@ -57,9 +57,19 @@ describe('member TURN signaling', () => {
 });
 
 describe('weekly event signaling admission', () => {
+  it('ignores unrelated playlist fields on messages that do not select a playlist', () => {
+    for (const msg of [
+      { t: 'join', code: 'ABCD', seat: 'mine' }, { t: 'turn', request: 1 },
+      { t: 'leave' }, { t: 'match', running: false }, { t: 'event-info' },
+    ]) {
+      for (const playlist of [null, {}, 'unknown']) {
+        expect(parseClientMsg(JSON.stringify({ ...msg, playlist }))).toEqual(msg);
+      }
+    }
+  });
   const playlist = { kind: 'event', catalogVersion: 1, weekId: '2026-11-09', eventId: 'mini' };
   it('does not silently downgrade an invalid event selector to Standard', () => {
-    for (const t of ['create', 'quick']) {
+    for (const t of ['create', 'quick', 'playlist']) {
       expect(parseClientMsg(JSON.stringify({ t, build: 'abcdef123456', playlist: null }))).toBeNull();
       expect(parseClientMsg(JSON.stringify({ t, build: 'abcdef123456', playlist: { ...playlist, catalogVersion: 99 } }))).toBeNull();
     }

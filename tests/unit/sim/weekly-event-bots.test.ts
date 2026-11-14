@@ -10,7 +10,7 @@ import { cfgFrom } from './helpers';
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 // Same 20-minute tick ceiling as support/strength.ts; unchanged botControl drives both sides.
 const MAX_TICKS = 60 * 60 * 20;
-const events = Array.from({ length: 8 }, (_, i) => weeklyEventAt(1767571200000 + i * 604800000));
+const events = Array.from({ length: 6 }, (_, i) => weeklyEventAt(1767571200000 + i * 604800000));
 const cases = EVENT_PRESETS.flatMap(preset => {
   const event = events.find(candidate => candidate.eventId === preset.eventId);
   if (!event) throw new Error(`Missing scheduled preset ${preset.eventId}`);

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
-import { gameOver, matchConfig, newGame, ruleInputs, toMainMenu } from '../../../src/game/session';
+import { gameOver, matchConfig, newGame, onMatchRestarted, ruleInputs, toMainMenu } from '../../../src/game/session';
 import { clearWeeklyEvent, selectWeeklyEvent } from '../../../src/game/weekly-event';
 import { seededRng } from '../../../src/sim/rng';
 import { stepMatch } from '../../../src/sim/match';
@@ -10,7 +10,7 @@ import { checksumMatch } from '../../../src/sim/checksum';
 import { replayMatch } from '../../../src/sim/replay';
 import { decodeReplay } from '../../../src/storage/replay-codec';
 
-const events = Array.from({ length: 8 }, (_, i) => weeklyEventAt(1767571200000 + i * 604800000));
+const events = Array.from({ length: 6 }, (_, i) => weeklyEventAt(1767571200000 + i * 604800000));
 const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 function setup() {
   const rng = seededRng(1);
@@ -38,10 +38,29 @@ describe('weekly bot event lifecycle', () => {
       expect(session.weeklyEvent).toEqual(event);
       expect(Object.isFrozen(session.weeklyEvent)).toBe(true);
       expect(Object.isFrozen(session.weeklyEvent?.rules)).toBe(true);
-      expect(session.mode).toBe('bot'); expect(session.level).toBe(level);
+      expect(matchConfig(app).level).toBe(level);
+      expect(session.mode).toBe('bot'); expect(session.level).toBe(1);
       expect(session.custom).toBe(original);
       expect([session.turbo, session.setsMode]).toEqual([true, 5]);
     }
+  });
+
+  it('retains the selected difficulty on automatic restart, replaces it on reselect and clears to the latest ordinary choice', () => {
+    const { app, rng } = setup(), session = app.session;
+    session.level = 0;
+    const deps = { rng, profileOf: () => null };
+    selectWeeklyEvent(session, events[0], 2);
+    newGame(app, deps);
+    expect(matchConfig(app).level).toBe(2);
+    onMatchRestarted(app, deps);
+    expect(matchConfig(app).level).toBe(2);
+    selectWeeklyEvent(session, events[1], 1);
+    newGame(app, deps);
+    expect(matchConfig(app).level).toBe(1);
+    session.level = 2;
+    clearWeeklyEvent(session);
+    expect(matchConfig(app).level).toBe(2);
+    expect(session.level).toBe(2);
   });
 
   it('rejects invalid bot levels and identities without changing the session', () => {
@@ -64,6 +83,7 @@ describe('weekly bot event lifecycle', () => {
     for (const mode of ['2p', 'bots', 'tournament'] as const) {
       session.mode = mode;
       expect(ruleInputs(session)).toEqual({ mode, custom: session.custom, turbo: true, setsMode: 5 });
+      expect(matchConfig(app).level).toBe(1);
     }
   });
 
@@ -87,6 +107,8 @@ describe('weekly bot event lifecycle', () => {
   it('uses the existing bot result/streak path without changing event rules', () => {
     const { app } = setup(), session = app.session;
     selectWeeklyEvent(session, events[0], 2);
+    session.level = 0;
+    session.streaks[0] = { cur: 7, best: 8 };
     session.streaks[2] = { cur: 1, best: 1 };
     const recordProfileGame = vi.fn(), saveStreak = vi.fn();
     gameOver(app, 0, session.match.stats, {
@@ -94,13 +116,15 @@ describe('weekly bot event lifecycle', () => {
     });
     expect(recordProfileGame).toHaveBeenCalledExactlyOnceWith(0, session.match.stats);
     expect(saveStreak).toHaveBeenCalledExactlyOnceWith(2, { cur: 2, best: 2 });
+    expect(session.streaks[0]).toEqual({ cur: 7, best: 8 });
     expect(session.mode).toBe('bot'); expect(session.weeklyEvent).toEqual(events[0]);
   });
 });
 
 for (const event of events) it(`replays ${event.eventId} physics from effective rules and preserves saved settings`, () => {
   const { app, rng } = setup(), session = app.session;
-  const saved = structuredClone({ custom: session.custom, turbo: session.turbo, setsMode: session.setsMode });
+  session.level = 2;
+  const saved = structuredClone({ level: session.level, custom: session.custom, turbo: session.turbo, setsMode: session.setsMode });
   selectWeeklyEvent(session, event, 1);
   expect(newGame(app, { rng, profileOf: () => null, replay: {
     meta: () => ({ id: 'event-replay', createdAt: 0, build: 'test' }), save: () => {},
@@ -116,7 +140,7 @@ for (const event of events) it(`replays ${event.eventId} physics from effective 
   expect(session.match.phase).toBe('over');
   const doc = recorder.finish(session.match);
   expect(doc.rules.custom).toEqual(event.rules);
-  expect(doc.rules).toMatchObject({ mode: 'bot', turbo: false, setsMode: 1 });
+  expect(doc.rules).toMatchObject({ mode: 'bot', level: 1, turbo: false, setsMode: 1 });
   expect(checksumMatch(replayMatch(decodeReplay(doc)))).toBe(checksumMatch(session.match));
-  expect({ custom: session.custom, turbo: session.turbo, setsMode: session.setsMode }).toEqual(saved);
+  expect({ level: session.level, custom: session.custom, turbo: session.turbo, setsMode: session.setsMode }).toEqual(saved);
 });

@@ -11,6 +11,9 @@ export const SIGNAL_MAX_BYTES = 16 * 1024;
  */
 export const SIGNAL_IDLE_MS = 5 * 60_000;
 
+/** First start for a pair admitted before reset: 15s acceptance + 15s handshake + 15s scheduling margin. */
+export const EVENT_ADMISSION_GRACE_MS = 45_000;
+
 /** Longest host name a `create` may carry; the same limit as a profile name in the handshake. */
 export const SIGNAL_NAME_MAX = 18;
 export type SignalLang = 'de' | 'en';
@@ -99,27 +102,40 @@ function cleanName(v: unknown): string | undefined {
   return name.length >= 1 && name.length <= SIGNAL_NAME_MAX ? name : undefined;
 }
 
+function cleanPlaylist(value: unknown): EventPlaylist | null {
+  return isEventPlaylist(value) ? {
+    kind: value.kind, catalogVersion: value.catalogVersion, weekId: value.weekId, eventId: value.eventId,
+  } : null;
+}
+
 /** The client message in `raw`, or null when it is not JSON or not a client message. */
 export function parseClientMsg(raw: string): ClientMsg | null {
   let v: unknown;
   try { v = JSON.parse(raw); } catch { return null; }
   if (!isObj(v)) return null;
   const turnUser = typeof v.turnUser === 'string' && v.turnUser.length > 0 && v.turnUser.length <= 128 ? { turnUser: v.turnUser } : {};
-  const playlist = v.playlist === undefined ? undefined : isEventPlaylist(v.playlist) ? { kind: v.playlist.kind, catalogVersion: v.playlist.catalogVersion, weekId: v.playlist.weekId, eventId: v.playlist.eventId } : null;
-  if ('playlist' in v && !playlist) return null;
   switch (v.t) {
     case 'event-info': return { t: 'event-info' };
-    case 'playlist': return playlist ? { t: 'playlist', playlist } : null;
+    case 'playlist': {
+      const playlist = cleanPlaylist(v.playlist);
+      return playlist ? { t: 'playlist', playlist } : null;
+    }
     case 'turn': return { t: 'turn', ...turnUser, ...(Number.isSafeInteger(v.request) && (v.request as number) >= 1 ? { request: v.request as number } : {}) };
     case 'leave': return { t: 'leave' };
     case 'match': return typeof v.running === 'boolean' ? { t: 'match', running: v.running } : null;
     case 'create': {
+      const playlist = v.playlist === undefined ? undefined : cleanPlaylist(v.playlist);
+      if (playlist === null) return null;
       const name = cleanName(v.name);
       const lang = v.lang === 'de' || v.lang === 'en' ? v.lang : undefined;
       return { t: 'create', ...turnUser, ...(playlist ? { playlist } : {}), ...(name !== undefined && { name }), ...(lang !== undefined && { lang }) };
     }
     case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code, ...turnUser, ...(typeof v.seat === 'string' && v.seat.length <= SIGNAL_SEAT_MAX && { seat: v.seat }) } : null;
-    case 'quick': return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build, ...turnUser, ...(playlist ? { playlist } : {}) } : null;
+    case 'quick': {
+      const playlist = v.playlist === undefined ? undefined : cleanPlaylist(v.playlist);
+      if (playlist === null) return null;
+      return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build, ...turnUser, ...(playlist ? { playlist } : {}) } : null;
+    }
     case 'signal': return SIGNAL_PAYLOAD(v.data) ? { t: 'signal', data: v.data } : null;
     default: return null;
   }

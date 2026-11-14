@@ -98,6 +98,7 @@ function account4(): Obligation[] {
     at(S, 'control:button#os-back', 'back button', ['waiting'], ['online-status-phases']),
     at(S, 'control:button#os-start', 'primary button', ['found-host', 'found-guest'], ['online-status-views']),
     at(S, 'control:button#os-share', 'primary button', ['quick-alternatives', 'host-waiting'], ['online-status-views']),
+    at(S, 'control:button#os-standard', 'Standard quick match', ['event-search', 'event-no-opponent', 'event-found'], ['online-event-status']),
     at(S, 'control:button#os-bot', 'primary button', ['quick-alternatives'], ['online-status-views']),
     at(S, 'control:button#os-reload', 'primary button', ['version'], ['online-status-failures']),
     at(P, 'control:button#op-end', 'overlay button', ['can-end'], ['online-pause-remote']),

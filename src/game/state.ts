@@ -172,6 +172,8 @@ export function createOnlineState(): OnlineState {
 export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat'> {
   /** Captured bot-event rules for this match; never persisted with ordinary settings. */
   weeklyEvent: WeeklyEventDescriptor | null;
+  /** Selected event bot difficulty, separate from the saved ordinary level. */
+  eventBotLevel: number | null;
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
   /** Emoji reaction gate and bubbles per match side. Presentation only: never part of the sim, checksums or replays. */
@@ -234,7 +236,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const { muted: _muted, volume: _volume, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    weeklyEvent: null,
+    weeklyEvent: null, eventBotLevel: null,
     matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, localRng: null, replayRecorder: null, replayPlayer: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],

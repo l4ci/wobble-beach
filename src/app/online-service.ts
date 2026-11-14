@@ -13,7 +13,7 @@ import { isLive, onlineMatch } from '../game/online-match';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import { summarizeConnectSuccess } from '../net/connect-diagnostics';
-import { eventForWeek, isEventPlaylist, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { EVENT_ADMISSION_GRACE_MS, eventForWeek, isEventPlaylist, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
@@ -297,7 +297,6 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** Call only while `g` is current. */
   function begin(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
-    if (roomEvent && events.now() >= roomEvent.endsAt + 45_000) { fail(g, new EventConnectError('event-expired')); return; }
     clearTimeout(eventExpiryTimer); eventExpiryTimer = undefined;
     g.run(r => {
       r.report = null;
@@ -311,6 +310,16 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     match.start({ result, side, channel: l.channel, build: d.build(), now: d.now });
     announceMatch();   // running: the server holds a lost seat from now on
     d.openMatch();
+  }
+  /** Decide once before sending start. The admitted guest follows this decision,
+   * even when delivery crosses the boundary on its independently anchored clock. */
+  function startHost(g: OnlineAttempt, result: HandshakeResult, host: HandshakeHost, link: PeerLink): boolean {
+    if (roomEvent && events.now() >= roomEvent.endsAt + EVENT_ADMISSION_GRACE_MS) {
+      fail(g, new EventConnectError('event-expired')); return false;
+    }
+    host.start();
+    begin(g, result, 0, link);
+    return true;
   }
   /** The host's finished handshake and its link, when the match can begin now. */
   const startable = (g: OnlineAttempt): { result: HandshakeResult; link: PeerLink; host: HandshakeHost } | null =>
@@ -401,9 +410,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!g.isCurrent() || !quick.searching || c.role !== 'host' || c.phase !== 'found' || !quick.selfAccepted || !quick.peerAccepted) return;
     const s = startable(g);
     if (!s) return;
-    if (roomEvent && events.now() >= roomEvent.endsAt + 45_000) { fail(g, new EventConnectError('event-expired')); return; }
-    s.host.start();
-    begin(g, s.result, 0, s.link);
+    startHost(g, s.result, s.host, s.link);
   }
   /** This side's player wants the match: the guest says so, the host starts as soon as the guest did too. */
   function acceptSelf(g: OnlineAttempt): void {
@@ -514,9 +521,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (c.role !== 'host' || c.phase !== 'found') return;
       const s = startable(g);
       if (!s) return;
-      if (roomEvent && events.now() >= roomEvent.endsAt + 45_000) { fail(g, new EventConnectError('event-expired')); return; }
-      s.host.start();
-      begin(g, s.result, 0, s.link);
+      startHost(g, s.result, s.host, s.link);
     },
     rematch(playlist) {
       const g = attempts.current();
@@ -589,9 +594,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         void host.result.then(result => {
           if (!current()) return;
           countLinkJoin(host);
-          host.start();
-          begin(g, result, 0, l);
-          d.rematchStarted?.();
+          if (startHost(g, result, host, l)) d.rematchStarted?.();
         }, e => { if (current()) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
       } else {
         const guest = guestHandshake({ channel: r.inbox?.channel ?? l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), expectRules: event ? eventRuleInputs(event, 'online') : o.rules, expectPlaylist: event });

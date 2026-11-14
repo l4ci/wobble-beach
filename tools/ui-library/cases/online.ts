@@ -60,6 +60,7 @@ async function mountStatus(fixture: Parameters<LibraryCase['mount']>[0], options
   svc.ctx.router.show('m-online-status');
   handle.render();
   svc.setRender(() => handle.render());
+  window.__onlineStatusFixture = { alternatives: () => { svc.online.conn.alternatives = true; handle.render(); } };
   setCurrent({ ...svc, render: () => handle.render() });
 }
 const statusSources = [src('online-status.ts', 'mountOnlineStatus / statusModel', '#m-online-status'), { file: 'src/config/online-view.ts', symbol: 'OnlineConnPhase / OnlineFailure' }];
@@ -191,11 +192,14 @@ void click;
 const EVENT = weeklyEventAt(Date.parse('2026-11-12T12:00:00Z'));
 const eventName = () => t(EVENT.nameKey);
 const eventCases: LibraryCase[] = [
-  status('online-event-status', 'Online event · search, empty queue and found', 'Captured event identity remains visible while searching and after pairing; the no-opponent alternative stays an explicit bot choice.', ['event-search', 'event-no-opponent', 'event-found'], [
+  status('online-event-status', 'Online event · search, empty queue and found', 'Captured event identity remains visible while searching and after pairing; empty queues offer explicit Standard quick match and bot choices.', ['event-search', 'event-no-opponent', 'event-found'], [
     { state: 'event-search', selector: '#os-title', text: eventName },
+    { state: 'event-search', selector: '#os-standard[hidden]' },
     { state: 'event-no-opponent', selector: '#os-bot:not([hidden])', act: () => patchOnline({}, { alternatives: true }) },
     { state: 'event-no-opponent', selector: '#os-title', text: eventName },
+    { state: 'event-no-opponent', selector: '#os-standard:not([hidden])', text: key('event.standardQuick') },
     { state: 'event-found', selector: '#os-title', text: eventName, act: () => patchOnline({}, { phase: 'found', role: 'host', quick: false }) },
+    { state: 'event-found', selector: '#os-standard[hidden]' },
     { state: 'event-found', selector: '#os-rules', text: () => t('online.rule.gravity', { n: EVENT.rules.gravity }) },
   ], { online: { playlist: EVENT, conn: { phase: 'waiting', role: 'host', quick: true } } }),
   overlay('online-event-bar', 'Online event · background search and acceptance', 'The captured playlist name stays on the background search and opponent-acceptance bar.', ['bar'],
@@ -213,4 +217,4 @@ const eventCases: LibraryCase[] = [
 
 export const online: LibraryCase[] = [lobby, ...statusCases, ...overlayCases, ...afkOverlays, ...eventCases];
 
-declare global { interface Window { __onlineEventFixture?: { rollover(refresh?: boolean): void } } }
+declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void } } }

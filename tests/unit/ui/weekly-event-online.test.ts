@@ -27,3 +27,15 @@ it('keeps ordinary and running captured-event names stable across rollover', () 
   expect(endModel('online', running, event.endsAt).visible).toBe(false);
   expect(quickBarModel('bot', running).text).toContain(t(event.nameKey));
 });
+
+it('offers Standard quick match only after an event quick search has no opponent', () => {
+  const searching = view();
+  expect(statusModel(searching, true)).toMatchObject({ canStandard: false });
+  const empty = { ...searching, conn: { ...searching.conn, alternatives: true } };
+  expect(statusModel(empty, true)).toMatchObject({ canStandard: true, canBot: true });
+  expect(statusModel({ ...empty, playlist: null }, true)).toMatchObject({ canStandard: false });
+  for (const phase of ['idle', 'connecting', 'found', 'failed'] as const) {
+    expect(statusModel({ ...empty, conn: { ...empty.conn, phase } }, true)).toMatchObject({ canStandard: false });
+  }
+  expect(statusModel({ ...empty, conn: { ...empty.conn, quick: false } }, true)).toMatchObject({ canStandard: false });
+});

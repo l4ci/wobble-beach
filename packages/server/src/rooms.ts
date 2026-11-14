@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
+import { EVENT_ADMISSION_GRACE_MS, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
 import type { TurnConfig } from './config';
 import { createTurnCredentials, type TurnRefusal } from './turn-credentials';
 
@@ -71,8 +71,6 @@ export interface Rooms {
 interface Room { playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
-/** Acceptance (15s), transport/handshake (15s), and one peer scheduling margin (15s). */
-export const EVENT_ADMISSION_GRACE_MS = 45_000;
 
 export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire, reserveMs = 60_000, turn, onTurnRefused }: RoomsOptions): Rooms {
   const credentials = createTurnCredentials(turn, now, onTurnRefused);

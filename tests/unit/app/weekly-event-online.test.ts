@@ -35,12 +35,63 @@ function hello(playlist = event) {
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true })); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+it('accepts the admitted host start when delivery crosses the first-start grace boundary', async () => {
+  const t = setup(), admitted = event.endsAt - 1000;
+  t.service.join('ABCD');
+  t.sockets[0].emit({ t: 'joined', code: 'ABCD', role: 'guest', playlist: event, serverTime: admitted });
+  t.attempts[0].options.onPlaylist?.(event, admitted);
+  const l = link(); t.attempts[0].resolve(l); await flush();
+  l.channel.deliver(hello()); await flush();
+  // The host admitted its start inside the 45-second window; transport delivery
+  // reaches this already admitted guest just beyond that boundary.
+  t.elapsed(46_001);
+  l.channel.deliver({ t: 'start', delay: 3, maxPredictionTicks: 8 }); await flush();
+  expect(t.app.session.online.phase).toBe('playing');
+  expect(t.app.session.online.playlist).toEqual(event);
+  t.service.leave();
+});
+
+it('refuses a host start at the grace boundary before sending start to the guest', async () => {
+  const t = setup(), admitted = event.endsAt - 1000;
+  t.service.host(eventRuleInputs(event, 'online'), event);
+  t.sockets[0].emit({ t: 'event-info', playlist: event, serverTime: admitted }); await flush();
+  t.sockets[1].emit({ t: 'room', code: 'ABCD', playlist: event, serverTime: admitted });
+  t.sockets[1].emit({ t: 'peer-joined', playlist: event, serverTime: admitted });
+  t.attempts[0].options.onRoom?.('ABCD');
+  t.attempts[0].options.onPlaylist?.(event, admitted);
+  const l = link(); t.attempts[0].resolve(l); await flush();
+  l.channel.deliver({ t: 'welcome', cosmetics: cos });
+  for (let n = 0; n < 5; n++) l.channel.deliver({ t: 'pong', n });
+  await flush();
+  t.elapsed(46_000); t.service.start();
+  expect(l.channel.sent.filter(m => m.t === 'start')).toEqual([]);
+  expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'event-expired' });
+  t.service.leave();
+});
+
 it('fails visibly against an old server without opening a Standard matchmaking attempt', async () => {
   const t = setup(); t.service.quick(event);
   expect(t.attempts).toHaveLength(0);
   t.sockets[0].emit({ t: 'error', code: 'bad-request' }); await flush();
   expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'event-unavailable' });
   expect(t.attempts).toHaveLength(0); expect(t.sockets[0].closeCalled).toBe(true);
+  t.service.leave();
+});
+
+it('replaces an event search with Standard only when explicitly requested', async () => {
+  const t = setup(); t.service.quick(event);
+  t.sockets[0].emit({ t: 'event-info', playlist: event, serverTime: time }); await flush();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(t.app.session.online.conn.alternatives).toBe(true);
+  expect(t.app.session.online.playlist).toEqual(event);
+  expect(t.attempts).toHaveLength(1);
+  t.service.quick();
+  expect(t.attempts).toHaveLength(2);
+  expect(t.attempts[0].options.isCurrent?.()).toBe(false);
+  expect(t.attempts[1].options.playlist).toBeUndefined();
+  expect(t.app.session.online.playlist).toBeNull();
+  expect(t.app.session.online.rules.custom.on).toBe(false);
+  expect(t.app.session.online.conn.alternatives).toBe(false);
   t.service.leave();
 });
 

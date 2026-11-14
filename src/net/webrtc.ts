@@ -2,7 +2,7 @@ import type { IceServer } from '../config/net';
 import type { Channel } from './channel';
 import { parseNetMsg, type NetMsg } from './protocol';
 import type { Signaling } from './signaling';
-import { eventForWeek, isWeeklyEventDescriptor, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type ServerMsg, type SignalLang, type SignalPayload } from '@wobble/shared/protocol';
+import { EVENT_ADMISSION_GRACE_MS, eventForWeek, isWeeklyEventDescriptor, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type ServerMsg, type SignalLang, type SignalPayload } from '@wobble/shared/protocol';
 import { candidateTypeOf, logConnectFailure, newDiagnostics, type ConnectDiagnostics } from './connect-diagnostics';
 
 export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full' | 'room-expired';
@@ -250,7 +250,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
         || (negotiatedPlaylist && !sameEventPlaylist(negotiatedPlaylist, event))) {
         failEvent('event-unavailable'); return false;
       }
-      if (!rejoin && (msg.serverTime! < event.startsAt || msg.serverTime! >= event.endsAt + (paired ? 45_000 : 0))) {
+      if (!rejoin && (msg.serverTime! < event.startsAt || msg.serverTime! >= event.endsAt + (paired ? EVENT_ADMISSION_GRACE_MS : 0))) {
         failEvent('event-expired'); return false;
       }
       negotiatedPlaylist = event;

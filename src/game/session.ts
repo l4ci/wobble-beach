@@ -27,7 +27,7 @@ import { isLive, onlineMatch } from './online-match';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
 import { eventRuleInputs } from '../config/weekly-event';
-import { clearWeeklyEvent } from './weekly-event';
+import { clearWeeklyEvent, effectiveBotLevel } from './weekly-event';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
 export interface SessionDeps {
@@ -107,7 +107,7 @@ export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity
 // Eingaben der Simulation für diesen Tick (effektive Regeln live, BALL_R/MAX_TOUCHES aus applyCustomRules)
 export function matchConfig(app: AppState): MatchConfig {
   const s = app.session;
-  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : s.level, setBreakTicks: R.setBreakTicks(ruleInputs(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
+  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : effectiveBotLevel(s), setBreakTicks: R.setBreakTicks(ruleInputs(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
     ballR: s.ballR, maxTouches: s.maxTouches, isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)] };
 }
 export function resetPositions(app: AppState, rng: Rng): void { simResetPositions(app.session.match, matchConfig(app), rng); }
@@ -187,7 +187,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const recorder = deps.replay ? new ReplayRecorder() : null;
   // Metadata is completed below once skins and ball style have been assigned.
   const inputs = ruleInputs(s);
-  const replayRules = { ...inputs, custom: { ...inputs.custom }, level: s.level, ballR: s.ballR, maxTouches: s.maxTouches };
+  const replayRules = { ...inputs, custom: { ...inputs.custom }, level: effectiveBotLevel(s), ballR: s.ballR, maxTouches: s.maxTouches };
   s.matchIdentity++;
   s.botWatchRecordedSeconds = 0;
   assignSkins(app, deps.profileOf);
@@ -234,9 +234,9 @@ export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOve
   if (s.mode === 'tournament') deps.tourRecord(idx, ms);
   deps.recordProfileGame(idx, ms);
   if (s.mode === 'bot') {
-    const st = s.streaks[s.level];
+    const level = effectiveBotLevel(s), st = s.streaks[level];
     if (idx === 0) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
-    deps.saveStreak(s.level, st);
+    deps.saveStreak(level, st);
   }
 }
 
