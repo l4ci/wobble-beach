@@ -156,6 +156,8 @@ test('login opens the e-mail view and Back returns to the start screen @desktop 
 
 // Desktop reserves space beside the unchanged home brand; phones reserve space below it.
 test('start explains the game, translates the brand and carries language into the profile (#932) @desktop @mobile', async ({ page }, info) => {
+  // Pin the LAN tagline, whose German and English texts differ (#1036).
+  await page.addInitScript(() => { Math.random = () => 1 / 32; });
   await page.goto('/dist/index.html');
   await page.locator('#boot-loading').waitFor({ state: 'detached' });
   await expect(page.locator('#ob-new')).toBeVisible();
@@ -189,14 +191,15 @@ test('start explains the game, translates the brand and carries language into th
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   }
-  const tagline = await page.locator('#m-main-tagline').textContent();
+  const tagline = page.locator('#m-main-tagline');
+  await expect(tagline).toHaveText('nur für erfahrene LAN-Gamer');
   await page.locator('#ob-start-lang').selectOption('en');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('#ob-start-lang')).toHaveValue('en');
   await expect(page.locator('#ob-explanation')).toContainText('Beach volleyball');
   await expect(page.locator('#ob-new')).toHaveText('New here');
   await expect(page.locator('#ob-login')).toHaveText('Already have an account - login');
-  await expect(page.locator('#m-main-tagline')).not.toHaveText(tagline!);
+  await expect(tagline).toHaveText('only for experienced LAN gamers');
   await expect(page.locator('label[for="ob-start-lang"]')).toHaveText('Language');
   await page.click('#ob-new');
   await expect(page.locator('#ob-lang')).toHaveValue('en');
