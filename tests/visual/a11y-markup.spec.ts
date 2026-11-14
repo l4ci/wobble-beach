@@ -71,21 +71,31 @@ test('keyboard focus ring on a card control reaches 3:1 against the card (#835) 
   expect(contrast(parseColor(ring.color), parseColor(ring.card))).toBeGreaterThanOrEqual(3);
 });
 
-test('onboarding: one visible h1 and a named dialog on all three views (#891) @desktop', async ({ page }) => {
-  await page.goto(BUILD);
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
+test('onboarding: one visible h1 and a named dialog on every view (#891 #933) @desktop @mobile', async ({ page }) => {
+  await page.route('**/api/**', route => route.request().url().endsWith('/account/login')
+    ? route.fulfill({ status: 202, json: { status: 'sent' } }) : route.fulfill({ status: 401, json: {} }));
+  await page.goto('/dist-cloud/index.html');
   const card = page.locator('#m-onboard');
+  async function heading(id: string): Promise<void> {
+    await expect(page.locator('h1:visible')).toHaveCount(1);
+    const own = page.locator('#' + id);
+    await expect(own).toBeVisible();
+    await expect(card).toHaveAccessibleName((await own.textContent())!);
+    await expect(card).toHaveAttribute('aria-labelledby', id);
+  }
   await expect(card).toHaveJSProperty('hidden', false);
-  await expect(page.locator('h1:visible')).toHaveCount(1);
-  await expect(page.locator('#ob-start h1')).toBeVisible();
-  await expect(card).toHaveAccessibleName('Wobble Beach');
+  await heading('ob-heading');
   await page.click('#ob-new');
-  await expect(page.locator('h1:visible')).toHaveCount(1);
-  await expect(page.locator('h1#m-title')).toHaveText('Wobble Beach');
-  await expect(card).toHaveAccessibleName('Wobble Beach');
+  await heading('ob-profile-heading');
+  await expect(page.locator('#m-title')).toBeHidden();
   await page.click('#ob-back');
+  await heading('ob-heading');
   await page.click('#ob-login');
-  await expect(card).toHaveAccessibleName('Wobble Beach');
-  await expect(page.locator('h1:visible')).toHaveCount(1);
+  await heading('ob-login-heading');
+  await page.fill('#ob-email', 'a@b.test');
+  await page.click('#ob-login-send');
+  await expect(page.locator('#ob-mail')).toBeVisible();
+  await heading('ob-mail-heading');
+  await page.click('#ob-login-back');
+  await heading('ob-heading');
 });

@@ -176,7 +176,7 @@
   .news-date{margin:0 0 6px;font-size:13px;font-weight:600;color:#6b7390;letter-spacing:.06em}
   .news-article h2{margin:0 0 10px;font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;font-size:34px;line-height:1.05;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);text-wrap:balance}
   .news-article h2:focus{outline:none}
-  .news-body{font-size:16px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
+  .news-body,.ob-body{font-size:16px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
   .news-body p,.news-body ul,.news-body ol{margin:0 0 10px}
   .news-body h3,.news-body h4{margin:14px 0 4px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#6b7390}
   .news-body ul,.news-body ol{padding-left:1.3em}
@@ -195,6 +195,10 @@
   .ob-explanation{margin:0 0 16px;font-size:17px;line-height:1.45;text-align:center;text-wrap:pretty}
   .ob-language{justify-content:center}
   .cardwrap .ob-choices{position:static;flex-direction:column;align-items:stretch;justify-content:center}
+  .ob-title{font-size:inherit;line-height:inherit}
+  .ob-body small{font-size:inherit}
+  .ob-note{opacity:.6;margin:8px 0 0}
+  .ob-login-explanation{opacity:.6;margin:0 0 8px}
   #ob-login-status:empty{display:none}
   .notfound h3{margin:8px 0 4px;font-size:22px}
 
