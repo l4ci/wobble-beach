@@ -416,3 +416,20 @@ test('Purist mode cards remove gold metal and glossy-colour effects', async ({ p
   // the policy applies to every figure, including the fixed palettes.
   for (let i = 0; i < 5; i++) expect(purist[i], `card ${i}`).not.toBe(ordinary[i]);
 });
+
+for (const locale of ['de', 'en']) test(`Snowman swatch is distinct from White and previews show winter metadata (${locale})`, async ({ page }) => {
+  for (const state of ['in-season', 'out-of-season']) {
+    const frame = await openCase(page, `wardrobe-snowman-${state}`, `&locale=${locale}&verify=off`);
+    const snow = frame.locator('.inv-swatch[data-part="Schneemann"] .inv-color');
+    await expect(snow).toHaveCSS('background-image', /data:image\/svg/);
+    await expect(frame.locator('.inv-swatch[data-part="Weiß"] .inv-color')).toHaveCSS('background-image', 'none');
+    const label = locale === 'de' ? 'Nur im Winter' : 'Winter only';
+    if (state === 'in-season') {
+      await expect(frame.locator('#inv-buy-price')).toContainText(label);
+      await expect(frame.locator('#inv-buy')).toBeEnabled();
+    } else {
+      await expect(frame.locator('#inv-buy')).toHaveText(label);
+      await expect(frame.locator('#inv-buy')).toBeDisabled();
+    }
+  }
+});

@@ -421,6 +421,8 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-variant-bar', 'bar-open', 'bar-worn', 'bar-owned', 'bar-locked', 'bar-lock-price', 'cancel-label'),
   kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),
   kase('wardrobe-categories', 'ball', 'color', 'chip-order', ...SLOTS),
+  kase('wardrobe-snowman-in-season', 'snow-marker', 'snowman-in-season'),
+  kase('wardrobe-snowman-out-of-season', 'snow-marker', 'snowman-out-of-season'),
   kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),
   kase('wardrobe-swatches', 'swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'),
   kase('wardrobe-in-season', 'seasonal-in-season'), kase('wardrobe-out-of-season', 'seasonal-out-of-season'),
