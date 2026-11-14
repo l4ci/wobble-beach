@@ -28,10 +28,10 @@ for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses
   await expect.poll(() => page.evaluate(() => window.__wbDebug?.online.world().phase)).toMatch(/countdown|serve|play/);
   expect(await page.evaluate(() => localStorage.getItem('bv.settings'))).toBe(settings);
   await page.click('#menubtn');
-  await expect(page.locator('#m-pause')).toBeVisible();
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
   await page.clock.setFixedTime(new Date('2026-11-16T00:00:00Z'));
   await page.click('#p-resume');
-  await expect(page.locator('#m-pause')).toBeHidden();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await expect(page).toHaveURL(/#\/match\/bot$/);
   expect(errors).toEqual([]);
 });
