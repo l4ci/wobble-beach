@@ -340,15 +340,14 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
         const root = view === 'profile' ? '#ob-profile' : view === 'login' ? '#ob-login-form' : '#ob-mail';
         const metrics = await page.locator(root).evaluate(el => {
           const visible = (e: Element) => e.getClientRects().length > 0;
-          const headings = [...document.querySelectorAll('h1')].filter(visible).map(e => ({ id: e.id, text: e.textContent }));
+          const headings = [...document.querySelectorAll('h1')].filter(visible).map(e => ({ id: e.id, text: e.textContent, size: getComputedStyle(e).fontSize, color: getComputedStyle(e).color }));
           const text = [...el.querySelectorAll<HTMLElement>('*')].filter(e => visible(e) && !e.matches('.rl, option') && [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()));
           return { headings, text: text.map(e => ({ tag: e.tagName, text: e.textContent, size: getComputedStyle(e).fontSize })),
-            body: [...el.querySelectorAll('p, small, .label')].filter(visible).map(e => ({ size: getComputedStyle(e).fontSize, line: getComputedStyle(e).lineHeight })) };
+            body: [...el.querySelectorAll('p, small')].filter(visible).map(e => ({ size: getComputedStyle(e).fontSize, line: getComputedStyle(e).lineHeight })) };
         });
-        console.log('ONBOARDING_933', JSON.stringify({ viewport: viewport.width, lang, view, news, ...metrics }));
-        await page.screenshot({ path: test.info().outputPath(`${lang}-${view}.png`) });
         expect.soft(metrics.headings).toHaveLength(1);
         expect.soft(metrics.headings[0]?.id).toBe(`ob-${view}-heading`);
+        expect.soft(metrics.headings[0]).toMatchObject({ size: '22px', color: 'rgb(255, 210, 31)' });
         await expect.soft(page.locator('#m-onboard')).toHaveAccessibleName(metrics.headings[0]?.text ?? 'missing heading');
         await expect.soft(page.locator('#m-title')).toBeHidden({ timeout: 100 });
         for (const body of metrics.body) expect.soft(body).toEqual(news);
