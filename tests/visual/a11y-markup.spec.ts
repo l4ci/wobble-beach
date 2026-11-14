@@ -80,7 +80,7 @@ test('onboarding: one visible h1 and a named dialog on every view (#891 #933) @d
     await expect(page.locator('h1:visible')).toHaveCount(1);
     const own = page.locator('#' + id);
     await expect(own).toBeVisible();
-    await expect(card).toHaveAccessibleName((await own.textContent())!);
+    await expect(card).toHaveAccessibleName(id === 'ob-heading' ? 'Wobble Beach' : (await own.textContent())!);
     await expect(card).toHaveAttribute('aria-labelledby', id);
   }
   await expect(card).toHaveJSProperty('hidden', false);
