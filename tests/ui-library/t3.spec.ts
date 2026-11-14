@@ -2,6 +2,24 @@ import { expect, test, type Page } from '@playwright/test';
 import { REGISTRY_CASES, REQUIRED_CASES } from './t3-contract';
 
 const route = '/tools/ui-library/index.html';
+
+test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/tools/ui-library/frame.html?case=wardrobe-owned&verify=off');
+  const thumbnail = page.locator('.inv-main[data-part="cap"] canvas');
+  await expect(thumbnail).toBeVisible();
+  // The browser intersects touch-action from the hit target to its scroll owner.
+  const actions = await thumbnail.evaluate(el => {
+    const actions: string[] = [];
+    for (let node: Element | null = el; node; node = node.parentElement) {
+      actions.push(getComputedStyle(node).touchAction);
+      if (node.id === 'inv-grid') break;
+    }
+    return actions;
+  });
+  expect(actions.every(action => ['auto', 'manipulation', 'pan-y'].includes(action)), JSON.stringify(actions)).toBe(true);
+  await expect(page.locator('#c')).toHaveCSS('touch-action', 'none');
+});
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 /** The catalog silently falls back to the first case for an unknown id, so assert the id actually stuck. */
 async function openCase(page: Page, id: string, extra = '') {
