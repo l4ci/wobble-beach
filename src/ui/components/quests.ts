@@ -49,7 +49,10 @@ function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boo
   if (view.status === 'unsupported') return `<p data-quest-state="unsupported">${esc(t('quests.unsupported'))}</p>`;
   const state = view.state;
   const error = view.status === 'error' ? `<div class="quest-error" role="status"><p>${esc(t('quests.error'))}</p><button type="button" data-quest-retry="save">${esc(t('quests.retry'))}</button></div>` : '';
-  if (!state) return error || `<p role="status" data-quest-state="loading">${esc(t('quests.loading'))}</p>`;
+  if (!state) {
+    const status = view.status === 'saving' ? 'saving' : 'loading';
+    return error || `<p role="status" data-quest-state="${status}">${esc(t(`quests.${status}`))}</p>`;
+  }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return `${error}${tabs(period, scope)}<div id="${scope}-list" role="tabpanel" aria-labelledby="${scope}-tab-${period}"><ul class="quest-list" data-quest-period="${period}">${state[period].quests.map(q => row(q, view.pendingReceiptIds)).join('')}</ul></div><footer class="quest-footer"><p>${esc(t(period === 'daily' ? 'quests.dailyReset' : 'quests.weeklyReset'))}</p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
 }
@@ -67,7 +70,12 @@ function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null,
     if (!control || !root.contains(control)) return;
     const period = control.dataset.questTab;
     if (period === 'daily' || period === 'weekly') tab(period);
-    else { const id = selected(); if (id) void ctx.quests?.retry(id).catch(() => {}); }
+    else {
+      const id = selected();
+      if (id) void ctx.quests?.retry(id).catch(() => {
+        // The service publishes persistence failures as status 'error'; retry owns no second UI message.
+      });
+    }
   });
   root.addEventListener('keydown', event => {
     const current = (event.target as HTMLElement).dataset.questTab;

@@ -4,18 +4,30 @@ import { activateQuests } from '../../../src/profile/quest-model';
 import type { QuestState } from '../../../src/config/quests';
 import { decodeStats, encodeStats } from '../../../src/storage/stats-codec';
 import { newProfileStats } from '../../../src/profile/model';
-
 export function board(now = Date.UTC(2026, 10, 9), profileId = 'p'): QuestState {
-  return activateQuests(undefined, { profileId, now, zone: 'Europe/Berlin', intentional: false, inventory: { colors: ['Rot', 'Blau', 'Gruen'], items: ['hat'], balls: ['classic'] } }).state;
+  return activateQuests(undefined, {
+    profileId,
+    now,
+    zone: 'Europe/Berlin',
+    intentional: false,
+    inventory: {
+      colors: ['Rot', 'Blau', 'Grün'],
+      items: ['cap'],
+      balls: ['ball:logo']
+    }
+  }).state;
 }
 const clone = (s: QuestState) => structuredClone(s);
 describe('quest codec', () => {
   it('accepts generated boards across all weekdays, targets and catalogue candidates', () => {
     const ids = new Set<string>();
-    for (let day = 9; day <= 15; day++) for (let n = 0; n < 180; n++) {
-      const state = board(Date.UTC(2026, 10, day), `p${n}`);
-      state.daily.quests.forEach(q => ids.add(q.typeId)); state.weekly.quests.forEach(q => ids.add(q.typeId));
-      expect(parseQuestState(JSON.parse(JSON.stringify(state)))).toEqual(state);
+    for (let day = 9; day <= 15; day++) {
+      for (let n = 0; n < 180; n++) {
+        const state = board(Date.UTC(2026, 10, day), `p${n}`);
+        state.daily.quests.forEach(q => ids.add(q.typeId));
+        state.weekly.quests.forEach(q => ids.add(q.typeId));
+        expect(parseQuestState(JSON.parse(JSON.stringify(state)))).toEqual(state);
+      }
     }
     expect(ids.size).toBe(32);
   });
@@ -30,48 +42,116 @@ describe('quest codec', () => {
   });
   it('rejects unsafe, unsupported and inconsistent persisted state', () => {
     const mutations: ((s: QuestState) => void)[] = [
-      s => { s.schemaVersion = 2 as 1; }, s => { s.zone = 'Mars/Olympus'; },
-      s => { s.settlementSequence = Number.MAX_SAFE_INTEGER + 1; }, s => { s.settlementSequence = -1; },
-      s => { s.daily.key = '2026-02-30'; }, s => { s.weekly.key = '2026-11-10'; },
-      s => { s.daily.catalogueVersion = 2 as 1; }, s => { s.daily.quests.pop(); },
-      s => { s.daily.quests[0]!.gold = 9000; }, s => { s.daily.quests[0]!.target = 9000; },
-      s => { s.daily.quests[0]!.typeId = 'D99'; }, s => { s.daily.quests[0]!.params = { rule: 'speed', value: 9 }; },
-      s => { s.daily.quests[0]!.progress = -1; }, s => { s.daily.quests[0]!.distinct = ['x']; },
-      s => { s.daily.quests[0]!.id = 'other'; }, s => { s.daily.quests[0]!.goalUpdated = true; },
-      s => { s.archived = [clone(s).daily, clone(s).daily]; },
+      s => {
+        s.schemaVersion = 2 as 1;
+      }, s => {
+        s.zone = 'Mars/Olympus';
+      },
+      s => {
+        s.settlementSequence = Number.MAX_SAFE_INTEGER + 1;
+      }, s => {
+        s.settlementSequence = -1;
+      },
+      s => {
+        s.daily.key = '2026-02-30';
+      }, s => {
+        s.weekly.key = '2026-11-10';
+      },
+      s => {
+        s.daily.catalogueVersion = 2 as 1;
+      }, s => {
+        s.daily.quests.pop();
+      },
+      s => {
+        s.daily.quests[0]!.gold = 9000;
+      }, s => {
+        s.daily.quests[0]!.target = 9000;
+      },
+      s => {
+        s.daily.quests[0]!.typeId = 'D99';
+      }, s => {
+        s.daily.quests[0]!.params = { rule: 'speed', value: 9 };
+      },
+      s => {
+        s.daily.quests[0]!.progress = -1;
+      }, s => {
+        s.daily.quests[0]!.distinct = ['x'];
+      },
+      s => {
+        s.daily.quests[0]!.id = 'other';
+      }, s => {
+        s.daily.quests[0]!.goalUpdated = true;
+      },
+      s => {
+        s.archived = [clone(s).daily, clone(s).daily];
+      },
     ];
-    for (const mutate of mutations) { const state = board(); mutate(state); expect(parseQuestState(state)).toBeNull(); }
-    for (const value of [null, undefined, [], 1, 'x']) expect(parseQuestState(value)).toBeNull();
+    for (const mutate of mutations) {
+      const state = board();
+      mutate(state);
+      expect(parseQuestState(state)).toBeNull();
+    }
+    for (const value of [null, undefined, [], 1, 'x']) {
+      expect(parseQuestState(value)).toBeNull();
+    }
   });
   it('accepts capped distinct progress, partial-week visits and repaired W02 goals', () => {
     const s = board(Date.UTC(2026, 10, 11));
     const q = s.weekly.quests[0]!;
-    Object.assign(q, { typeId: 'W01', target: 3, gold: 21, progress: 1, distinct: ['2026-11-11'], params: {} });
+    Object.assign(q, {
+      typeId: 'W01',
+      target: 3,
+      gold: 21,
+      progress: 1,
+      distinct: ['2026-11-11'],
+      params: {}
+    });
     expect(parseQuestState(s)).toEqual(s);
-    q.distinct = ['2026-11-11', '2026-11-11']; expect(parseQuestState(s)).toBeNull();
-    Object.assign(q, { typeId: 'W04', target: 3, progress: 1, distinct: ['Rot'], goalUpdated: true });
+    q.distinct = ['2026-11-11', '2026-11-11'];
+    expect(parseQuestState(s)).toBeNull();
+    Object.assign(q, {
+      typeId: 'W04',
+      target: 3,
+      progress: 1,
+      distinct: ['Rot'],
+      goalUpdated: true
+    });
     expect(parseQuestState(s)).toEqual(s);
   });
   it('rejects noncanonical Custom parameters and mismatched partial-week slot rewards', () => {
     const s = board(Date.UTC(2026, 10, 11)), q = s.daily.quests[1]!;
-    Object.assign(q, { typeId: 'D13', target: 1, params: { rule: 'gravity', value: 1.4 } });
+    Object.assign(q, {
+      typeId: 'D13',
+      target: 1,
+      params: { rule: 'gravity', value: 1.4 }
+    });
     expect(parseQuestState(s)).toEqual(s);
-    q.params.value = 0.55; expect(parseQuestState(s)).toBeNull();
-    q.params.value = 1.4; q.params.botLevel = 1; expect(parseQuestState(s)).toBeNull();
+    q.params.value = 0.55;
+    expect(parseQuestState(s)).toBeNull();
+    q.params.value = 1.4;
+    q.params.botLevel = 1;
+    expect(parseQuestState(s)).toBeNull();
     delete q.params.botLevel;
-    s.weekly.quests[1]!.gold = 50; expect(parseQuestState(s)).toBeNull();
+    s.weekly.quests[1]!.gold = 50;
+    expect(parseQuestState(s)).toBeNull();
   });
   it('retains only one older archived period per kind', () => {
-    const s = board(); s.archived = [board(Date.UTC(2026, 10, 8)).daily, board(Date.UTC(2026, 10, 2)).weekly];
+    const s = board();
+    s.archived = [board(Date.UTC(2026, 10, 8)).daily, board(Date.UTC(2026, 10, 2)).weekly];
     expect(parseQuestState(s)).toEqual(s);
-    s.archived.push(clone(s).daily); expect(parseQuestState(s)).toBeNull();
+    s.archived.push(clone(s).daily);
+    expect(parseQuestState(s)).toBeNull();
   });
   it('keeps legacy bytes and opaque future or malformed quest payloads without activation or payout', () => {
     const legacy = encodeStats({ ...newProfileStats(), gold: 17 });
     expect(encodeStats(decodeStats(legacy))).toBe(legacy);
     expect(decodeStats(legacy)).not.toHaveProperty('quests');
     for (const quests of [board(), { schemaVersion: 7, future: [1, 2] }, { schemaVersion: 1, broken: true }, null, 'damaged']) {
-      const raw = JSON.stringify({ ...newProfileStats(), gold: 17, quests });
+      const raw = JSON.stringify({
+        ...newProfileStats(),
+        gold: 17,
+        quests
+      });
       expect(encodeStats(decodeStats(raw))).toBe(raw);
     }
   });

@@ -20,7 +20,7 @@ Bei Bot gegen Bot bietet das Pausemenü „Spiel beenden“ (Englisch: „End ga
 
 ## Quests
 
-Das Hauptmenü zeigt [tägliche und wöchentliche Quests](quests.md) mit Fortschritt und Goldbetrag. Auf kleinen Ansichten öffnet das Quest-Symbol die vollständige Liste; im Pausemenü führt „Quests“ nach „Statistik“ zur gleichen Ansicht. Schließen oder Escape gibt den Fokus an den Auslöser zurück und setzt ein pausiertes Spiel nicht fort. Im lokalen Zweispielermodus lässt sich das Profil des Teilnehmers wählen.
+Das Hauptmenü zeigt [tägliche und wöchentliche Quests](quests.md) mit Fortschritt und Goldbetrag. Auf kleinen Ansichten öffnet das Quest-Symbol die vollständige Liste; im Pausemenü führt „Aufgaben“ nach „Statistik“ zur gleichen Ansicht. Schließen oder Escape gibt den Fokus an den Auslöser zurück und setzt ein pausiertes Spiel nicht fort. Im lokalen Zweispielermodus lässt sich das Profil des Teilnehmers wählen.
 
 Die Zeile unter jeder Aufgabe nennt die erlaubten Modi und gegebenenfalls die Custom-Mindestlänge. Fortschritt stammt aus beendeten Matches. „Wird gespeichert“ und eine fehlgeschlagene Speicherung sind vom bereits gutgeschriebenen Gold getrennt; es gibt keinen Abholen-Knopf. Der Puristenmodus blendet Karte, Zugänge und Goldmeldungen aus, während Aufgaben und Auszahlung weiterlaufen.
 

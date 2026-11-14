@@ -6,42 +6,91 @@ import { COLORS, FREE_COLORS } from '../../../src/data/colors';
 import { BALL_IDS, DEFAULT_BALL } from '../../../src/data/balls';
 import { questInventory, questParticipants, questResult } from '../../../src/app/quest-context';
 import type { Profile } from '../../../src/config/types';
-const profile = (id='p'): Profile => ({ id, name: id, color:'Rot', country:'DE', device:'wasd', ball:DEFAULT_BALL, ballEquipmentVersion:2, skin:{id:'plain',parts:['cap:rot']},inventory:['plain','cap:rot','color:Gold',BALL_IDS[1]!,'unknown','ball:unknown','color:Unknown'] });
-const session = () => createAppState({rng:seededRng(1),createFxState}).session;
+const profile = (id = 'p'): Profile => ({
+  id,
+  name: id,
+  color: 'Rot',
+  country: 'DE',
+  device: 'wasd',
+  ball: DEFAULT_BALL,
+  ballEquipmentVersion: 2,
+  skin: { id: 'plain', parts: ['cap:rot'] },
+  inventory: ['plain', 'cap:rot', 'color:Gold', BALL_IDS[1]!, 'unknown', 'ball:unknown', 'color:Unknown']
+});
+const session = () => createAppState({ rng: seededRng(1), createFxState }).session;
 it('builds canonical owned pools with free colours, default head/ball and no unknown IDs', () => {
-  const p=profile(), pool=questInventory(p);
-  expect(new Set(pool.colors)).toEqual(new Set([...FREE_COLORS,'Gold']));
-  expect(new Set(pool.items)).toEqual(new Set(['bumps','plain','cap:rot']));
-  expect(new Set(pool.balls)).toEqual(new Set([DEFAULT_BALL,BALL_IDS[1]]));
-  p.inventory.push('cap:rot'); expect(questInventory(p).items).toHaveLength(3);
+  const p = profile(), pool = questInventory(p);
+  expect(new Set(pool.colors)).toEqual(new Set([...FREE_COLORS, 'Gold']));
+  expect(new Set(pool.items)).toEqual(new Set(['bumps', 'plain', 'cap:rot']));
+  expect(new Set(pool.balls)).toEqual(new Set([DEFAULT_BALL, BALL_IDS[1]]));
+  p.inventory.push('cap:rot');
+  expect(questInventory(p).items).toHaveLength(3);
 });
 it('captures the correct local sides and logical equipped cosmetics despite Purist renderer suppression', () => {
-  const s=session(), p=profile(), other=profile('q'); s.mode='2p';s.matchIdentity=12;
-  s.skins=[{id:'bumps',parts:[]},{id:'bumps',parts:[]}];s.resolvedColor=['Gold','Blau'];s.ballBySide=[BALL_IDS[1]!,DEFAULT_BALL];
-  const inputs=questParticipants(s,i=>i===0?p:other);
-  expect(inputs.map(q=>[q.profileId,q.side,q.matchId])).toEqual([['p',0,'12'],['q',1,'12']]);
-  expect(inputs[0]?.loadout).toEqual({color:'Gold',items:['plain','cap:rot'],ball:BALL_IDS[1]});
-  p.skin.parts.length=0;s.custom.gravity=4;s.resolvedColor[0]='Rot';
-  expect(inputs[0]?.loadout.items).toEqual(['plain','cap:rot']);expect(inputs[0]?.rules.custom.gravity).not.toBe(4);
+  const s = session(), p = profile(), other = profile('q');
+  s.mode = '2p';
+  s.matchIdentity = 12;
+  s.skins = [{ id: 'bumps', parts: [] }, { id: 'bumps', parts: [] }];
+  s.resolvedColor = ['Gold', 'Blau'];
+  s.ballBySide = [BALL_IDS[1]!, DEFAULT_BALL];
+  const inputs = questParticipants(s, i => i === 0 ? p : other);
+  expect(inputs.map(q => [q.profileId, q.side, q.matchId])).toEqual([['p', 0, '12'], ['q', 1, '12']]);
+  expect(inputs[0]?.loadout).toEqual({
+    color: 'Gold',
+    items: ['plain', 'cap:rot'],
+    ball: BALL_IDS[1]
+  });
+  p.skin.parts.length = 0;
+  s.custom.gravity = 4;
+  s.resolvedColor[0] = 'Rot';
+  expect(inputs[0]?.loadout.items).toEqual(['plain', 'cap:rot']);
+  expect(inputs[0]?.rules.custom.gravity).not.toBe(4);
 });
 it('uses actual tournament blob colours and frozen online handshake cosmetics', () => {
-  const s=session(), p=profile();s.mode='tournament';s.resolvedColor=['Rot','Blau'];s.match.blobs[0].color=COLORS.Gold[0];
-  expect(questParticipants(s,()=>p)[0]?.loadout.color).toBe('Gold');
-  s.mode='online';s.online.side=1;s.online.cosmetics[1].skin={id:'spiky',parts:['sunglasses']};s.online.rules.custom.speed=1.5;
-  const inputs=questParticipants(s,()=>p);
-  expect(inputs).toHaveLength(1);expect(inputs[0]?.side).toBe(1);expect(inputs[0]?.loadout.items).toEqual(['spiky','sunglasses']);expect(inputs[0]?.rules.custom.speed).toBe(1.5);
-  s.online.cosmetics[1].skin.parts.length=0;expect(inputs[0]?.loadout.items).toEqual(['spiky','sunglasses']);
+  const s = session(), p = profile();
+  s.mode = 'tournament';
+  s.resolvedColor = ['Rot', 'Blau'];
+  s.match.blobs[0].color = COLORS.Gold[0];
+  expect(questParticipants(s, () => p)[0]?.loadout.color).toBe('Gold');
+  s.mode = 'online';
+  s.online.side = 1;
+  s.online.cosmetics[1].skin = { id: 'spiky', parts: ['sunglasses'] };
+  s.online.rules.custom.speed = 1.5;
+  const inputs = questParticipants(s, () => p);
+  expect(inputs).toHaveLength(1);
+  expect(inputs[0]?.side).toBe(1);
+  expect(inputs[0]?.loadout.items).toEqual(['spiky', 'sunglasses']);
+  expect(inputs[0]?.rules.custom.speed).toBe(1.5);
+  s.online.cosmetics[1].skin.parts.length = 0;
+  expect(inputs[0]?.loadout.items).toEqual(['spiky', 'sunglasses']);
 });
 it('excludes duplicate profiles, bot spectators, replays and the bot side', () => {
-  const s=session(), p=profile();s.mode='2p';expect(questParticipants(s,()=>p)).toHaveLength(1);
-  s.mode='bot';expect(questParticipants(s,()=>p).map(q=>q.side)).toEqual([0]);
-  s.mode='bots';expect(questParticipants(s,()=>p)).toEqual([]);
-  s.mode='bot';s.replayPlayer={} as NonNullable<typeof s.replayPlayer>;expect(questParticipants(s,()=>p)).toEqual([]);
+  const s = session(), p = profile();
+  s.mode = '2p';
+  expect(questParticipants(s, () => p)).toHaveLength(1);
+  s.mode = 'bot';
+  expect(questParticipants(s, () => p).map(q => q.side)).toEqual([0]);
+  s.mode = 'bots';
+  expect(questParticipants(s, () => p)).toEqual([]);
+  s.mode = 'bot';
+  s.replayPlayer = {} as NonNullable<typeof s.replayPlayer>;
+  expect(questParticipants(s, () => p)).toEqual([]);
 });
 it('copies all finished set scores and each side statistic, preserving side winner', () => {
-  const s=session();s.match.setScores=[[15,10],[8,15],[17,15]];s.match.stats.touches=[22,33];s.match.stats.smashes=[4,7];
-  const result=questResult(s,1,s.match.stats);
-  expect(result).toEqual({endKind:'normal',winner:1,setScores:[[15,10],[8,15],[17,15]],touches:[22,33],smashes:[4,7]});
-  s.match.setScores[0]![0]=999;s.match.stats.touches[1]=999;
-  expect(result.setScores[0]).toEqual([15,10]);expect(result.touches).toEqual([22,33]);
+  const s = session();
+  s.match.setScores = [[15, 10], [8, 15], [17, 15]];
+  s.match.stats.touches = [22, 33];
+  s.match.stats.smashes = [4, 7];
+  const result = questResult(s, 1, s.match.stats);
+  expect(result).toEqual({
+    endKind: 'normal',
+    winner: 1,
+    setScores: [[15, 10], [8, 15], [17, 15]],
+    touches: [22, 33],
+    smashes: [4, 7]
+  });
+  s.match.setScores[0]![0] = 999;
+  s.match.stats.touches[1] = 999;
+  expect(result.setScores[0]).toEqual([15, 10]);
+  expect(result.touches).toEqual([22, 33]);
 });
