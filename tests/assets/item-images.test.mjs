@@ -16,7 +16,11 @@ const server = await createServer({
   optimizeDeps: { noDiscovery: true, entries: [] },
 });
 let items;
-try { ({ ITEMS: items } = await server.ssrLoadModule('/src/data/items.ts')); }
+try {
+  const { ITEMS } = await server.ssrLoadModule('/src/data/items.ts');
+  const { COLOR_NAMES, PALETTES } = await server.ssrLoadModule('/src/data/colors.ts');
+  items = [...ITEMS, ...COLOR_NAMES.filter(color => PALETTES[color].material === 'snow').map(color => ({ id: `color:${color}`, part: `color:${color}` }))];
+}
 finally { await server.close(); }
 
 test('filenames are injective and Markdown URLs decode to the actual filenames', () => {
@@ -62,8 +66,8 @@ test('CLI renders whole neutral figures, variants and head shapes deterministica
     assert.equal(result.status, 0, result.stderr || result.stdout);
   };
   try {
-    for (const output of ['first', 'second']) for (const part of ['cap', 'sunglasses', 'plain']) run(part, join(dir, output));
-    const selected = items.filter(item => ['cap', 'sunglasses', 'plain'].includes(item.part));
+    for (const output of ['first', 'second']) for (const part of ['cap', 'sunglasses', 'plain', 'color:Schneemann']) run(part, join(dir, output));
+    const selected = items.filter(item => ['cap', 'sunglasses', 'plain', 'color:Schneemann'].includes(item.part));
     assert.deepEqual(readdirSync(join(dir, 'first')).sort(), selected.map(item => itemImageFilename(item.id)).sort());
     for (const item of selected) {
       const name = itemImageFilename(item.id);

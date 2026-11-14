@@ -18,6 +18,13 @@ export const SLOT_FRAMES: Record<Anchor, Box> = {
   neck: { x0: -30, y0: -6, x1: 30, y1: 14 },
 };
 
+/** The explicitly requested full Santa beard (#1067) hangs onto the chest.
+ * Its own envelope does not relax the shared moustache/mouth limits. */
+const PART_FRAMES: Readonly<Record<string, Box>> = {
+  santabeard: { x0: -28, y0: -8, x1: 28, y1: 38 },
+};
+export const fitFrameFor = (part: string, anchor: Anchor): Box => PART_FRAMES[part] ?? SLOT_FRAMES[anchor];
+
 /** Verständliche Meldungen, wenn `drawn` den Rahmen verlässt; leer = passt. `drawn === null`: Teil zeichnet nichts. */
 export function fitViolations(drawn: Box | null, frame: Box, tol = 1): string[] {
   if (!drawn) return ['Teil zeichnet nichts (leere Fläche am Anker)'];

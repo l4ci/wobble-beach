@@ -16,11 +16,11 @@ describe('palettes', () => {
       expect(PALETTES[n].patch).toBe(COLORS[n][1]);
     }
   });
-  it('offers 29 colours in one hue gradient: warm to cool, then pinks, neutrals last', () => {
+  it('offers 30 colours in one hue gradient: warm to cool, then pinks, neutrals last', () => {
     expect(COLOR_NAMES).toEqual([
       'Bordeaux', 'Rot', 'Koralle', 'Pfirsich', 'Orange', 'Braun', 'Sand', 'Gold', 'Senf', 'Gelb',
       'Oliv', 'Limette', 'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy',
-      'Lavendel', 'Lila', 'Beere', 'Magenta', 'Pink', 'Rosa', 'Weiß', 'Grau', 'Schwarz',
+      'Lavendel', 'Lila', 'Beere', 'Magenta', 'Pink', 'Rosa', 'Weiß', 'Schneemann', 'Grau', 'Schwarz',
     ]);
     expect(COLORS['Hellblau']).toEqual(['#7fd3ff', '#c6ecff']);
     expect(COLORS['Schwarz']).toEqual(['#2a2d3a', '#5c6070']);

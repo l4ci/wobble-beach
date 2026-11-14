@@ -19,6 +19,7 @@ const HTML = `<div id="m-shop" class="cv" hidden>
 export const SHOP_DEF: ScreenDef = { id: 'm-shop', group: 'menu', primary: 'shop-back' };
 
 const PART_ICON: Record<string, string> = {
+  santahat: '🎅', santabeard: '🎅', santaoutfit: '🎅', elfhat: '🧝', elfoutfit: '🧝', antlers: '🦌', charcoaleyes: '⛄', carrotnose: '🥕',
   plain: '🥚',
   spiky: '🌵',
   sunglasses: '🕶️',

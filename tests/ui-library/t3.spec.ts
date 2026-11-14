@@ -209,8 +209,12 @@ test('wardrobe: PR484 layout, equip, locked preview with buy bar, focus return a
   })).toBe(true);
   await expect(frame.locator('#inv-grid .inv-tile.on').first()).toBeVisible();
   // PR484: a re-render keeps the grid scroll position (only meaningful when the grid actually scrolls).
-  const scrolled = await frame.locator('#inv-grid').evaluate(grid => { grid.scrollTop = 60; return grid.scrollTop; });
-  await frame.locator('#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part]').first().click();
+  await frame.locator('#inv-grid').evaluate(grid => { grid.scrollTop = 60; });
+  const equipTile = frame.locator('#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part]').first();
+  // Native click scrolling happens before the render handler; measure its settled starting position.
+  await equipTile.scrollIntoViewIfNeeded();
+  const scrolled = await frame.locator('#inv-grid').evaluate(grid => grid.scrollTop);
+  await equipTile.click();
   if (scrolled > 0) expect(await frame.locator('#inv-grid').evaluate(grid => grid.scrollTop)).toBe(scrolled);
   await expect(page.locator('#events')).toContainText('profile.equip');
   frame = await openCase(page, 'wardrobe-preview-purchase', '&verify=off');
@@ -262,7 +266,7 @@ test('stats: tabs switch sections, Purist drops the achievements tab, Close repo
 test('wardrobe: the colour category shows five free colours, the Random swatch and a lock on every other swatch', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-colors', '&verify=off');
   await expect(frame.locator('#inv-grid .inv-swatch:not(.locked)')).toHaveCount(6);   // Random + five free colours
-  await expect(frame.locator('#inv-grid .inv-swatch.locked .inv-lock')).toHaveCount(24);
+  await expect(frame.locator('#inv-grid .inv-swatch.locked .inv-lock')).toHaveCount(25);
 });
 
 test('danger link: the box expands, arms the final button and collapses on cancel', async ({ page }) => {
@@ -411,4 +415,21 @@ test('Purist mode cards remove gold metal and glossy-colour effects', async ({ p
   // The spectator card has glossy Grau, and tournament has Grün/Pink/Gelb:
   // the policy applies to every figure, including the fixed palettes.
   for (let i = 0; i < 5; i++) expect(purist[i], `card ${i}`).not.toBe(ordinary[i]);
+});
+
+for (const locale of ['de', 'en']) test(`Snowman swatch is distinct from White and previews show winter metadata (${locale})`, async ({ page }) => {
+  for (const state of ['in-season', 'out-of-season']) {
+    const frame = await openCase(page, `wardrobe-snowman-${state}`, `&locale=${locale}&verify=off`);
+    const snow = frame.locator('.inv-swatch[data-part="Schneemann"] .inv-color');
+    await expect(snow).toHaveCSS('background-image', /data:image\/svg/);
+    await expect(frame.locator('.inv-swatch[data-part="Weiß"] .inv-color')).toHaveCSS('background-image', 'none');
+    const label = locale === 'de' ? 'Nur im Winter' : 'Winter only';
+    if (state === 'in-season') {
+      await expect(frame.locator('#inv-buy-price')).toContainText(label);
+      await expect(frame.locator('#inv-buy')).toBeEnabled();
+    } else {
+      await expect(frame.locator('#inv-buy')).toHaveText(label);
+      await expect(frame.locator('#inv-buy')).toBeDisabled();
+    }
+  }
 });

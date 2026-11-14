@@ -1,4 +1,5 @@
 import { goldBodyGradient } from './gold';
+import { drawSnowTexture } from './snow';
 import { GROUND } from '../config/constants';
 import type { Palette } from '../data/colors';
 import type { BallState, BlobState, Phase } from '../sim/types';
@@ -13,7 +14,7 @@ import type { Skin } from './skins/types';
 export interface BlobEnv {
   /** Schattenvektor der Tageszeit; null = kein Schatten (Effekt aus oder Nacht). */
   shadow: Shadow | null; frame: number; phase: Phase; ball: BallState; look: { x: number; y: number };
-  /** False in Purist mode: ordinary flat colour paint, without gloss or metal. */
+  /** False in Purist mode: ordinary flat colour paint, without material effects or gloss. */
   colorEffects?: boolean;
   palette: Palette; skin: Skin; face: FaceKind;
 }
@@ -52,6 +53,7 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
     const gloss = new Path2D(); gloss.ellipse(g.ux - 8, g.uy - 12, 7, 4, -0.6, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff'; ctx.fill(gloss);
   }
+  if (env.colorEffects !== false && palette.material === 'snow') drawSnowTexture(ctx);
   ctx.restore();
   // Transformation zurück, dann Kontur: der Pfad liegt schon in Canvas-Koordinaten, die Linie bleibt 2,6 px breit, egal wie stark gequetscht
   ctx.restore();

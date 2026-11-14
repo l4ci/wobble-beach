@@ -232,4 +232,27 @@ const seasonalWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const
   },
 }));
 
-export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...seasonalShop, ...seasonalWardrobe];
+const snowmanWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const).map(state => ({
+  ...invMeta, id: `wardrobe-snowman-${state}`, title: `Wardrobe · Snowman · ${state}`,
+  description: `The shipped Snowman colour next to plain White, with its own snowflake swatch and the canonical winter purchase label. ${NOTE}`,
+  states: ['snow-marker', `snowman-${state}`],
+  expectations: [
+    { state: 'snow-marker', selector: '.inv-swatch[data-part="Schneemann"] .inv-color[style*="svg"]' },
+    state === 'in-season'
+      ? { state: `snowman-${state}`, selector: '#inv-buybar:not([hidden]) #inv-buy-price', text: () => t('screens.shop.season.winter') }
+      : { state: `snowman-${state}`, selector: '#inv-buybar:not([hidden]) #inv-buy:disabled', text: () => t('screens.shop.season.winter') },
+  ],
+  async mount(fixture) {
+    const [{ mountInventory }, { activeSeasons }, model] = await Promise.all([
+      import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'),
+      screenModel(fixture, { profile: true, inventory: ['bumps'], gold: 500 }),
+    ]);
+    const screen = mountInventory(cardRoot(), { ...model.ctx,
+      query: { ...model.ctx.query, itemSeasons: () => activeSeasons(2026, state === 'in-season' ? 12 : 7, 1) },
+    });
+    model.ctx.router.register(screen.def, screen.el); screen.show();
+    click('#inv-cats [data-cat="color"]'); click('.inv-swatch[data-part="Schneemann"]');
+  },
+}));
+
+export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...seasonalShop, ...seasonalWardrobe, ...snowmanWardrobe];
