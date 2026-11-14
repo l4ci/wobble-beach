@@ -1,8 +1,13 @@
 import { t, type TextKey } from '../i18n';
-export interface BallStyle { /** Anzeigename in der aktiven Sprache (Getter: wechselt mit der Sprache). */ readonly name: string; draw(ctx: CanvasRenderingContext2D, R: number): void }
+export interface BallStyle {
+  /** Anzeigename in der aktiven Sprache (Getter: wechselt mit der Sprache). */ readonly name: string;
+  /** Own silhouette, shading and outline; maximum radial extent in ball radii. Absent: circular pattern. */
+  readonly shapeExtent?: number;
+  draw(ctx: CanvasRenderingContext2D, R: number): void;
+}
 
 // ---------- Ballmuster (Index wird aus der Ball-Ausrüstung abgeleitet) ----------
-const RAW_STYLES: readonly { draw: BallStyle['draw'] }[] = [
+const RAW_STYLES: readonly Pick<BallStyle, 'draw' | 'shapeExtent'>[] = [
   { draw: (ctx, R) => {            // weiß, 6 Gruppen à 3 parallele Streifen
       ctx.fillStyle = '#f6f2e8'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = 'rgba(40,40,50,.6)'; ctx.lineWidth = 1.4;
@@ -205,37 +210,42 @@ const RAW_STYLES: readonly { draw: BallStyle['draw'] }[] = [
       ctx.beginPath(); ctx.arc(0, -R * 0.15, R * 0.1, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.arc(0, R * 0.1, R * 0.14, 0, Math.PI * 2); ctx.stroke();
     } },
-  { draw: (ctx, R) => {                   // Geschenk: rote Schachtel, goldene Bänder und Schleife im runden Ball
-      ctx.fillStyle = '#8f233d'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
-      // The box sits inside the shared circular clip, so every size retains its ball silhouette.
-      ctx.fillStyle = '#d83950'; ctx.fillRect(-R * 0.77, -R * 0.48, R * 1.54, R * 1.25);
-      ctx.fillStyle = '#b72843'; ctx.fillRect(R * 0.54, -R * 0.48, R * 0.23, R * 1.25);
-      ctx.fillStyle = '#f25865'; ctx.fillRect(-R * 0.83, -R * 0.54, R * 1.66, R * 0.22);
-      ctx.strokeStyle = '#791e35'; ctx.lineWidth = R * 0.045;
-      ctx.strokeRect(-R * 0.77, -R * 0.32, R * 1.54, R * 1.09);
+  { shapeExtent: 1.55, draw: (ctx, R) => { // Der Ball ist das Geschenk: Schachtel und Schleife, ohne runden Hintergrund
+      const paper = ctx.createLinearGradient(-R, -R, R, R);
+      paper.addColorStop(0, '#f25865'); paper.addColorStop(0.5, '#d83950'); paper.addColorStop(1, '#b72843');
+      ctx.fillStyle = paper; ctx.fillRect(-R, -R, R * 2, R * 2);
+      ctx.fillStyle = '#b72843'; ctx.fillRect(R * 0.73, -R, R * 0.27, R * 2);
+      ctx.strokeStyle = '#791e35'; ctx.lineWidth = R * 0.05;
+      ctx.strokeRect(-R, -R, R * 2, R * 2);
+      ctx.fillStyle = '#f25865'; ctx.fillRect(-R * 1.05, -R, R * 2.1, R * 0.27);
+      ctx.strokeRect(-R * 1.05, -R, R * 2.1, R * 0.27);
       ctx.fillStyle = '#ffd366';
-      ctx.fillRect(-R * 0.12, -R * 0.54, R * 0.24, R * 1.31);
-      ctx.fillRect(-R * 0.77, R * 0.12, R * 1.54, R * 0.21);
-      ctx.fillStyle = '#fff0a4'; ctx.fillRect(-R * 0.09, -R * 0.54, R * 0.055, R * 1.31);
+      ctx.fillRect(-R * 0.14, -R, R * 0.28, R * 2);
+      ctx.fillRect(-R, -R * 0.04, R * 2, R * 0.25);
+      ctx.fillStyle = '#fff0a4'; ctx.fillRect(-R * 0.1, -R, R * 0.06, R * 2);
       // Filled loops and a dark crease keep the bow readable at the mini rule's radius.
       ctx.fillStyle = '#ffd366'; ctx.strokeStyle = '#9d591f'; ctx.lineWidth = R * 0.035;
       for (const side of [-1, 1]) {
-        ctx.beginPath(); ctx.moveTo(0, -R * 0.53);
-        ctx.bezierCurveTo(side * R * 0.82, -R * 0.46, side * R * 0.58, -R * 1.08, side * R * 0.26, -R * 0.85);
-        ctx.quadraticCurveTo(side * R * 0.09, -R * 0.74, 0, -R * 0.53); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(side * R * 0.07, -R * 0.55); ctx.lineTo(side * R * 0.39, -R * 0.73); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, -R);
+        ctx.bezierCurveTo(side * R * 0.82, -R * 0.9, side * R * 0.78, -R * 1.55, side * R * 0.3, -R * 1.38);
+        ctx.quadraticCurveTo(side * R * 0.1, -R * 1.25, 0, -R); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(side * R * 0.08, -R * 1.02); ctx.lineTo(side * R * 0.45, -R * 1.25); ctx.stroke();
       }
-      ctx.fillStyle = '#ffe58b'; ctx.beginPath(); ctx.ellipse(0, -R * 0.56, R * 0.13, R * 0.105, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffe58b'; ctx.beginPath(); ctx.ellipse(0, -R * 1.02, R * 0.14, R * 0.115, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     } },
 ];
 
-export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ get name() { return t(`ball.${i}` as TextKey); }, draw: b.draw }));
+export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ ...b, get name() { return t(`ball.${i}` as TextKey); } }));
 
 // Kleine Vorschau-Bilder für das Menü: eigenes Offscreen-Canvas, kein globaler ctx
 export function ballThumb(style: BallStyle, size = 64): string {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d')!;
-  const h = size / 2, R = h - 4;
+  const h = size / 2, R = (h - 4) / (style.shapeExtent ?? 1);
+  if (style.shapeExtent !== undefined) {
+    g.translate(h, h); g.rotate(0.4); style.draw(g, R);
+    return c.toDataURL();
+  }
   g.translate(h, h); g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip(); g.rotate(0.4);
   style.draw(g, R);
   g.setTransform(1, 0, 0, 1, 0, 0);

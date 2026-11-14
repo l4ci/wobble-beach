@@ -37,7 +37,7 @@ export const registry: LibraryCase[] = [
     },
   },
   {
-    ...meta, id: 'registry-balls', title: 'Registry · balls', description: `Every ball id with its production thumbnail. ${NOTE}`,
+    ...meta, id: 'registry-balls', title: 'Registry · balls', description: `Every ball id with its production thumbnail, including the present's box silhouette and bow. ${NOTE}`,
     sources: [{ file: 'src/config/balls.ts', symbol: 'BALL_IDS' }, { file: 'src/data/balls.ts', symbol: 'BALL_ITEMS' }, { file: 'src/render/ball-styles.ts', symbol: 'ballThumb' }],
     states: [...BALLS], obligations: ['The ball in play and the menu ball are canvas compositions and not part of this frame.'], capabilities: 'Production ball thumbnail renderer.', expectations: BALLS.map(member),
     async mount({ card }) {

@@ -290,7 +290,7 @@ export const canvasGold: LibraryCase = {
 const presentStates = ['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`));
 const canvasPresentBall: LibraryCase = {
   id: 'canvas-present-ball', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · present ball', group: 'Canvas',
-  description: 'The production ball renderer at every custom-rule size and four spin angles. The circular silhouette stays the collision size; wrapping, ribbon and bow rotate together.',
+  description: 'The ball itself is a wrapped box, drawn by the production renderer at every custom-rule size and four spin angles. Its corners and bow can extend beyond the unchanged collision circle; no round backing is drawn.',
   sources: [{ file: 'src/render/ball.ts', symbol: 'drawBall' }, { file: 'src/render/ball-styles.ts', symbol: 'BALL_STYLES' }],
   owners: ['ball'], states: presentStates, capabilities: 'Real ball renderer, fixed ball positions and angles, no simulation.',
   expectations: presentStates.map(state => ({ state, selector: `canvas[data-present="${state}"][data-drawn="true"]` })),
@@ -303,8 +303,8 @@ const canvasPresentBall: LibraryCase = {
     const sizes = { mini: CUSTOM_CHOICES.ball[2], normal: CUSTOM_CHOICES.ball[0], huge: CUSTOM_CHOICES.ball[1] };
     const style = BALL_STYLES[ballById('ball:present')!.style];
     for (const [size, factor] of Object.entries(sizes)) for (let turn = 0; turn < 4; turn++) {
-      const { canvas, paint } = figure(grid, 'present', `${size}-${turn}`, 112, 112);
-      drawBall(paint, { x: 56, y: 56, ang: turn * Math.PI / 2, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, BALL_R0 * factor, null, style);
+      const { canvas, paint } = figure(grid, 'present', `${size}-${turn}`, 144, 144);
+      drawBall(paint, { x: 72, y: 72, ang: turn * Math.PI / 2, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, BALL_R0 * factor, null, style);
       drawn(canvas);
     }
   },

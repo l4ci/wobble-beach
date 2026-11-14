@@ -18,8 +18,9 @@ export function renderItemImage(id: string, doc: Document = document): HTMLCanva
   canvas.width = canvas.height = ITEM_IMAGE_SIZE;
   const ctx = canvas.getContext('2d')!;
   if (ball) {
-    drawBall(ctx, { x: 80, y: 80, ang: 0.4, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, 72, null, BALL_STYLES[ball.style]);
-  } else if (item) {
+    const style = BALL_STYLES[ball.style];
+    drawBall(ctx, { x: 80, y: 80, ang: 0.4, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, 72 / (style.shapeExtent ?? 1), null, style);
+  } else {
     const palette = PALETTES.Orange;
     const blob = mkBlob(80, palette.base, palette.shade, '');
     blob.y = 144;
@@ -27,7 +28,7 @@ export function renderItemImage(id: string, doc: Document = document): HTMLCanva
       shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
       look: { x: blob.x + 100, y: blob.y - 70 },
       ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
-      skin: resolveSkin(item.slot === 'headShape' ? { id, parts: [] } : { id: 'bumps', parts: [id] }),
+      skin: resolveSkin(item!.slot === 'headShape' ? { id, parts: [] } : { id: 'bumps', parts: [id] }),
     });
   }
 
