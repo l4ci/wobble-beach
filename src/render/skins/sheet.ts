@@ -6,7 +6,7 @@ import { drawPartPass, type PartBody } from './part-pass';
 import { buildBodyPath } from './body';
 import { bodyTransformPoint } from './body-transform';
 import { drawFace, type FaceKind } from './face';
-import { fitViolations, mirrorMetric, mirrorFails, colorChangeMetric, colorChangeFails, overlapMetric, faceOverlapFails, SLOT_FRAMES, type Box } from './fit';
+import { fitViolations, mirrorMetric, mirrorFails, colorChangeMetric, colorChangeFails, overlapMetric, faceOverlapFails, SLOT_FRAMES, fitFrameFor, type Box } from './fit';
 import { anchorFrames, blobGeometry } from './geometry';
 import { HEAD_SHAPES } from './head-shapes';
 import { eyesForItem, partForItem, PARTS, resolveSkin } from './registry';
@@ -36,8 +36,8 @@ export interface TileView { cx: number; cy: number; size: number }
  * Sichtfenster (Weltkoordinaten, quadratisch) einer Kachel: umschließt den Slot-Rahmen des Ankers in allen
  * Verformungszuständen und beiden Blickrichtungen, plus `VIEW_PAD`. So liegt alles, was der Rahmen erlaubt, im Bild.
  */
-export function tileView(anchor: Anchor): TileView {
-  const fr = SLOT_FRAMES[anchor], palette = PALETTES.Orange;
+export function tileView(anchor: Anchor, fr: Box = SLOT_FRAMES[anchor]): TileView {
+  const palette = PALETTES.Orange;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const s of SHEET_STATES) for (const idx of [0, 1] as const) {
     const f = anchorFrames(blobGeometry({ wob: s.wob, wobT: 0, sway: s.sway, shrinkT: s.shrinkT }, 0, 0), 0, 0, idx, palette, 0)[anchor];
@@ -59,7 +59,7 @@ function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: s
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, size, size); ctx.clip();
   ctx.fillStyle = '#f4efe4'; ctx.fillRect(x, y, size, size);
-  const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor), k = size / v.size;
+  const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor, fitFrameFor(item.part, item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor)), k = size / v.size;
   ctx.translate(x + size / 2, y + size / 2); ctx.scale(k, k); ctx.translate(-v.cx, -v.cy);
   const frames = anchorFrames(g, 0, 0, idx, palette, gaze, kind);
   const body = { g, shape: HEAD_SHAPES[shapeId], x: 0, y: 0 };
@@ -137,7 +137,7 @@ function measureSheet(items: Item[], anchor: Anchor, isEyes: boolean, doc: Docum
       const b = drawn.length ? { x0: Math.min(...drawn.map(b => b.x0)), y0: Math.min(...drawn.map(b => b.y0)),
         x1: Math.max(...drawn.map(b => b.x1)), y1: Math.max(...drawn.map(b => b.y1)) } : null;
       if (it === items[0]) box[facing === 1 ? 'rechts' : 'links'] = b;
-      const messages = fitViolations(b, SLOT_FRAMES[anchor]);
+      const messages = fitViolations(b, fitFrameFor(it.part, anchor));
       if (messages.length) issues.push({ item: it.id, facing, box: b, messages });
     }
     for (const kind of kinds) {
@@ -259,6 +259,8 @@ function renderPartStrip(partId: string, items: Item[], report: Pick<SheetResult
   const tiles = sheetTiles(items), size = 96, cols = Math.min(7, tiles.length), rowH = size + LABEL_H + PAD;
   const W = PAD + cols * (size + PAD), metricY = HEAD_H + Math.ceil(tiles.length / cols) * rowH;
   const lines = reportLines(report);
+  const anchor = PARTS[partId].anchor, frame = fitFrameFor(partId, anchor);
+  if (frame !== SLOT_FRAMES[anchor]) lines.splice(1, 0, `Teil-Hülle (#1067): x ${frame.x0}…${frame.x1}, y ${frame.y0}…${frame.y1}`);
   const H = metricY + lines.length * LABEL_H + PAD, canvas = doc.createElement('canvas');
   canvas.width = W * S; canvas.height = H * S;
   const ctx = canvas.getContext('2d')!; ctx.scale(S, S);

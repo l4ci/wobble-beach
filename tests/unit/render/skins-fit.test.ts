@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitViolations } from '../../../src/render/skins/fit';
+import { fitFrameFor, fitViolations } from '../../../src/render/skins/fit';
 import { PARTS } from '../../../src/render/skins/registry';
 import { ITEMS } from '../../../src/data/items';
 
@@ -29,4 +29,12 @@ describe('Registrierung', () => {
       for (const i of items) expect(i.slot, i.id).toBe(part.anchor);
     }
   });
+});
+
+it('allows the full Santa beard without relaxing the moustache frame', () => {
+  const fullBeard = { x0: -28, y0: -7, x1: 28, y1: 38 };
+  expect(fitViolations(fullBeard, fitFrameFor('santabeard', 'mouth'))).toEqual([]);
+  for (const moustache of ['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu']) {
+    expect(fitViolations(fullBeard, fitFrameFor(moustache, 'mouth'))).not.toEqual([]);
+  }
 });

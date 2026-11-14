@@ -318,4 +318,35 @@ export const canvasWinter: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasWinter];
+const BEARD_SIZES = ['beard-thumbnail', 'beard-court', 'beard-large'] as const;
+export const canvasSantaBeard: LibraryCase = {
+  id: 'canvas-santa-beard', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · full Santa beard', group: 'Canvas',
+  description: 'The full white Santa beard in the real 64px wardrobe thumbnail and on court/large figures, across all heads, expressions and facings. Costume fur covers the lower face while leaving an expression opening.',
+  sources: [{ file: 'src/render/skins/parts/santabeard.ts', symbol: 'santabeard' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/thumbnail.ts', symbol: 'drawItemThumb' }],
+  owners: ['blob'], states: [...BEARD_SIZES], capabilities: 'Canonical item thumbnail and blob renderers with frozen deformations.',
+  expectations: BEARD_SIZES.map(state => ({ state, selector: `canvas[data-beard-size="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBlob }, { drawItemThumb }, { mkBlob }, { PALETTES }, { resolveSkin }, { SHEET_STATES }] = await Promise.all([
+      import('../../../src/render/blob'), import('../../../src/render/skins/thumbnail'), import('../../../src/sim/blob'),
+      import('../../../src/data/colors'), import('../../../src/render/skins/registry'), import('../../../src/render/skins/sheet'),
+    ]);
+    const grid = sheet('Santa beard · wardrobe, court and large preview'), palette = PALETTES.Orange;
+    const thumb = figure(grid, 'beard', '64px wardrobe thumbnail', 64, 64);
+    thumb.canvas.dataset.beardSize = 'beard-thumbnail'; drawItemThumb(thumb.paint, 64, 'santabeard', palette); drawn(thumb.canvas);
+    for (const size of ['beard-court', 'beard-large'] as const) for (const [headIndex, head] of ['bumps', 'plain', 'spiky'].entries()) for (const [faceIndex, face] of FACE_IDS.entries()) for (const idx of [0, 1]) {
+      const small = size === 'beard-court', zoom = small ? 0.55 : 1.5;
+      const { canvas, paint } = figure(grid, 'beard', `${size} · ${head} · ${face} · ${idx === 0 ? 'right' : 'left'}`, small ? 80 : 160, small ? 96 : 220);
+      canvas.dataset.beardSize = size;
+      const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0;
+      Object.assign(blob.cos, SHEET_STATES[(headIndex + faceIndex + idx) % SHEET_STATES.length], { wobT: 0 });
+      paint.translate(canvas.width / 2, canvas.height - 8); paint.scale(zoom, zoom);
+      drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face, palette,
+        look: { x: idx === 0 ? 100 : -100, y: -70 },
+        ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+        skin: resolveSkin({ id: head, parts: ['santabeard'] }) });
+      drawn(canvas);
+    }
+  },
+};
+
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasWinter, canvasSantaBeard];
