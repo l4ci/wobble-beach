@@ -99,7 +99,8 @@ const BUILD_ID = buildId();
 
 export default defineConfig({
   base: './',
-  define: { __WB_BUILD__: JSON.stringify(BUILD_ID) },
+  // WB_DEBUG_HOOK=1 (pnpm build:test, build:cloud:test) keeps the `?wbdebug=1` test hook; every other build drops it.
+  define: { __WB_BUILD__: JSON.stringify(BUILD_ID), __WB_DEBUG_HOOK__: JSON.stringify(process.env.WB_DEBUG_HOOK === '1') },
   plugins: [versionPlugin(), languageEntriesPlugin(), buildIdFilePlugin(BUILD_ID)],
   build: {
     target: 'es2022',

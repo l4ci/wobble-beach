@@ -125,9 +125,11 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
   };
 }
 
-/** Test-Hook für visuelle Szenarien (nur mit ?wbdebug=1) */
+/** Test-Hook für visuelle Szenarien (nur in Test-Builds, `pnpm build:test`, und mit ?wbdebug=1) */
 function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'reducedMotion' | 'seasonCalendar'>): void {
   const { debug } = h;
+  // Build-time gate: a production build drops the fixtures with this branch; no URL can bring them back.
+  if (!__WB_DEBUG_HOOK__ && !import.meta.env.DEV) return;
   debug.install(createDebugApi(S, debug.setBuild, (type, x) => {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
     spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);

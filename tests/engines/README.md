@@ -43,8 +43,8 @@ ROTA_PORT_BASE=20200 ROTA_PORT_BLOCK=100 PORT=20200 pnpm test:engines
 CLI-Overrides der Workerzahl werden von der Fixture vor dem Binden ebenfalls geprüft.
 `parallelIndex` bleibt bei einem Worker-Neustart gleich; der wachsende `workerIndex` wird
 nicht zur Portvergabe verwendet. Parallele Aufrufe brauchen eigene Worktrees und Portblöcke.
-Die Online-App-Tests benötigen weiterhin einen aktuellen App-Build (`pnpm build` oder
-`pnpm check`); `pnpm test:engines` baut den separaten Sim-Harness.
+Die Online-App-Tests benötigen aktuelle Test-Builds mit Debug-Hook (`pnpm build:test && pnpm build:cloud:test`,
+oder vorher `pnpm test:visual`); `pnpm build` und `pnpm check` bauen ohne Hook (#1046). `pnpm test:engines` baut nur den separaten Sim-Harness.
 
 ## Lockstep von Hand in zwei Tabs
 
