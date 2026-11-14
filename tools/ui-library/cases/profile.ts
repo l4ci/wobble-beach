@@ -94,7 +94,7 @@ const wardrobe: LibraryCase[] = [
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, gold: 500 }, true),
   },
   {
-    ...invMeta, id: 'wardrobe-owned', title: 'Wardrobe · owned and equipped', description: `Head-top category with an equipped cap, an owned headband and locked parts; the back button sits above the grid (PR484). ${NOTE}`,
+    ...invMeta, id: 'wardrobe-owned', title: 'Wardrobe · owned and equipped', description: `Head-top category with an equipped cap, an owned headband and locked parts; the back button sits above the grid (PR484). Touch scrolling can start on thumbnails, labels and colour hints without picking an item. ${NOTE}`,
     states: ['owned', 'equipped', 'back-above-grid', 'none-tile'], obligations: ['The menu figure and camera the wardrobe drives are not part of this frame.', 'The PR484 layout is not compared with the running game yet (parity run).'],
     expectations: [
       { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked) .inv-main[data-part]' }, { state: 'equipped', selector: '#inv-grid .inv-tile.on .inv-main[data-part]' },
