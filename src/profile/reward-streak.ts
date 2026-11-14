@@ -6,10 +6,10 @@ import type { Award } from './economy';
 export const STREAK_CAP = 10;
 
 /**
- * Only bot and online matches take part in the reward streak; their rules (Custom included) all pay rewards.
+ * Only full bot and online matches take part in the reward streak (#1048: a custom target below the standard one is short).
  */
-export function streakEligible(mode: GameMode): boolean {
-  return mode === 'bot' || mode === 'online';
+export function streakEligible(mode: GameMode, full = true): boolean {
+  return full && (mode === 'bot' || mode === 'online');
 }
 
 /** Count after one eligible match: a win adds one (saturating at the safe integer bound), a loss resets. */

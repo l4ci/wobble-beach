@@ -189,3 +189,19 @@ describe('award card line', () => {
     expect(html).toContain('levelgold'); expect(html).not.toContain('levelup');
   });
 });
+
+describe('settleGame short matches (#1048)', () => {
+  it('a short bot win neither advances nor resets the streak', () => {
+    const st = newProfileStats(); st.rewardStreak = 3;
+    const out = game(); if (out.kind === 'game') out.full = false;
+    const { view } = settleGame(st, out, hour);
+    expect(st.rewardStreak).toBe(3);
+    expect(view?.streakCount).toBeUndefined();
+  });
+  it('a short bot loss keeps the streak', () => {
+    const st = newProfileStats(); st.rewardStreak = 3;
+    const out = game({ winner: 1 }); if (out.kind === 'game') out.full = false;
+    settleGame(st, out, hour);
+    expect(st.rewardStreak).toBe(3);
+  });
+});

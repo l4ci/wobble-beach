@@ -35,3 +35,12 @@ it('streak 2 multiplies the full points award after the bot factor', () => {
   expect(streakAward(awardFor(result), 2)).toMatchObject({ award: { gold: 36 }, extraGold: 6 });
   expect(streakAward(awardFor({ ...result, botLevel: 2 }), 2)).toMatchObject({ award: { gold: 54 }, extraGold: 9 });
 });
+
+describe('streak on short matches (#1048)', () => {
+  it('streakEligible needs a full match', () => {
+    expect(streakEligible('bot', true)).toBe(true);
+    expect(streakEligible('bot', false)).toBe(false);
+    expect(streakEligible('online', false)).toBe(false);
+    expect(streakEligible('bot')).toBe(true);
+  });
+});
