@@ -78,7 +78,15 @@ test('every beard follows facing and stays within the deformed figure silhouette
       }
       let changed = 0;
       for (let n = 3; n < rasters[0].length; n += 4) if (rasters[0][n] !== rasters[1][n]) changed++;
-      directions.push({ id, expression, changed });
+      let weight = 0, sumX = 0, sumY = 0, sumXX = 0, sumXY = 0, tipWeight = 0, tipSumX = 0;
+      for (let y = 0; y < 180; y++) for (let x = 0; x < 180; x++) {
+        const w = rasters[0][(y * 180 + x) * 4 + 3], dx = x + 0.5 - 90, dy = y + 0.5 - 90;
+        if (dy >= 30) { tipWeight += w; tipSumX += w * dx; }
+        weight += w; sumX += w * dx; sumY += w * dy; sumXX += w * dx * dx; sumXY += w * dx * dy;
+      }
+      const centerX = sumX / weight;
+      const slope = (sumXY / weight - centerX * sumY / weight) / (sumXX / weight - centerX ** 2);
+      directions.push({ id, expression, changed, centerX, slope, tipX: tipSumX / tipWeight });
       }
       for (const state of SHEET_STATES) for (const shape of Object.values(HEAD_SHAPES)) for (const idx of [0, 1]) for (const expression of ['neutral', 'jump', 'smash', 'lost', 'cheer']) for (const zoom of [0.55, 1.5]) {
         const g = blobGeometry({ ...state, wobT: 0 }, 0, 0);
@@ -95,6 +103,42 @@ test('every beard follows facing and stays within the deformed figure silhouette
     return { directions, issues };
   });
   console.log(JSON.stringify({ directions: result.directions, outsideCases: result.issues.length, examples: result.issues.slice(0, 3) }));
-  for (const row of result.directions) assert.ok(row.changed > 10, `front-facing beard: ${JSON.stringify(row)}`);
+  for (const row of result.directions) {
+    assert.ok(row.changed > 10, `front-facing beard: ${JSON.stringify(row)}`);
+    assert.ok(row.centerX > 0.4, `beard must shift toward the face direction: ${JSON.stringify(row)}`);
+    if (row.id === 'santabeard') assert.ok(row.tipX > 2, `full beard tip must lean forward: ${JSON.stringify(row)}`);
+    else assert.ok(row.slope < -0.04, `moustache must tilt toward the face direction: ${JSON.stringify(row)}`);
+  }
   assert.equal(result.issues.length, 0, `beard pixels outside figure: ${JSON.stringify(result.issues.slice(0, 3))}`);
+});
+
+test('every beard variant stays inside the canonical wardrobe thumbnail silhouette', async () => {
+  const result = await page.evaluate(async () => {
+    const { PARTS } = await import('/src/render/skins/registry.ts');
+    const { ITEMS } = await import('/src/data/items.ts');
+    const { drawItemThumb } = await import('/src/render/skins/thumbnail.ts');
+    const { PALETTES } = await import('/src/data/colors.ts');
+    const ids = ['santabeard', 'walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'];
+    const issues = []; let cases = 0;
+    for (const item of ITEMS.filter(i => ids.includes(i.part))) for (const size of [64, 128]) {
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      drawItemThumb(ctx, size, item.id, PALETTES.Orange);
+      const worn = ctx.getImageData(0, 0, size, size).data;
+      // Keep the canonical item crop and body; omit only this product's ink.
+      const part = PARTS[item.part], draw = part.draw;
+      try {
+        part.draw = () => {}; ctx.clearRect(0, 0, size, size);
+        drawItemThumb(ctx, size, item.id, PALETTES.Orange);
+      } finally { part.draw = draw; }
+      const bare = ctx.getImageData(0, 0, size, size).data;
+      let outside = 0;
+      for (let n = 3; n < worn.length; n += 4) if (worn[n] > 0 && bare[n] === 0) outside++;
+      if (outside) issues.push({ item: item.id, size, outside });
+      cases++;
+    }
+    return { cases, issues };
+  });
+  assert.equal(result.cases, 72);
+  assert.deepEqual(result.issues, []);
 });
