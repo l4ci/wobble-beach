@@ -34,13 +34,23 @@ function setup(idleMs = 60_000) {
 const user = (ice?: IceServerEntry[]) => ice?.[0]?.username;
 
 describe('room-bound TURN issuance', () => {
-  it('does not count a placeholder ready signal as handshake evidence', () => {
+  it('counts a relayed ready as handshake evidence, so a fresh pairing gets TURN before the pairing minimum', () => {
+    const { rooms } = setup();
+    const a = member('host'), b = member('guest');
+    const created = rooms.create(a);
+    if ('error' in created) throw new Error(created.error);
+    rooms.join(created.code, b);
+    expect(rooms.turn(b)).toBeUndefined();
+    rooms.relay(b, { kind: 'ready', listener: 1 });
+    expect(rooms.turn(b)).toHaveLength(1);
+  });
+
+  it('falls back to the pairing minimum when no signal was relayed', () => {
     const { rooms, advance } = setup();
     const a = member('host'), b = member('guest');
     const created = rooms.create(a);
     if ('error' in created) throw new Error(created.error);
     rooms.join(created.code, b);
-    rooms.relay(b, { kind: 'ready', listener: 1 });
     expect(rooms.turn(b)).toBeUndefined();
     advance(10_001);
     expect(rooms.turn(b)).toHaveLength(1);

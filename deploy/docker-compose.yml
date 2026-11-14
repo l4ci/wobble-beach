@@ -161,7 +161,9 @@ services:
   # Optional TURN fallback. Enable explicitly with --profile turn after setting deploy/.env.
   # Caddy cannot proxy this UDP traffic. coturn binds 3478 and 49160-49999 directly on the host network.
   # Relay ports: 840 (49160-49999). One allocation holds one port. --total-quota=200 stays far below
-  # that, so the pool cannot run dry; --user-quota=2 limits one quota identity (the API keeps it stable per client address, so renewed usernames share it; at most 100 addresses hold credentials at once). Open the firewall range before
+  # that, so the pool cannot run dry; --user-quota=2 limits one quota identity. The API keeps that
+  # identity stable per client address, so renewed usernames share it; at most 100 addresses hold
+  # credentials at once. Open the firewall range before
   # recreating coturn (docs/deploy.md). --bps-capacity=16000000 caps all sessions together at the
   # ceiling from before the wider pool. coturn reserves --max-bps from the capacity for every allocation,
   # so --total-quota must not exceed capacity / max-bps (16000000 / 80000 = 200). --max-bps=80000 bytes/s

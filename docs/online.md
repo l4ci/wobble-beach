@@ -50,7 +50,7 @@ Ergebnisse bleiben lokal beim jeweiligen Profil; der Signalisierungsserver speic
 
 ## TURN-Relay und gemeinsame Adressen
 
-Das Relay (TURN) steht nur Sitzen eines gepaarten Raums offen, nach einem echten Angebot/einer Antwort oder nach 10 Sekunden Paarung; ein bloßes `ready` zählt nicht. Der Server gibt je Adresse höchstens vier neue Credentials pro Stunde aus, genug für Revanche oder späte Wiederverbindung. Alle Spieler hinter derselben öffentlichen Adresse (gemeinsame NAT, z. B. WLAN, Schule, Mobilfunk-CGNAT) teilen diese vier Ausgaben und zwei Relay-Allokationen; danach läuft ihre Verbindung ohne Relay (nur STUN), und auf harten Netzen kann sie scheitern. Betrieb: `docs/deploy.md`.
+Das Relay (TURN) steht nur Sitzen eines gepaarten Raums offen, sobald der Server das erste Signal des P2P-Handshakes (`ready`, Angebot oder Antwort) weiterleitet, spätestens nach 10 Sekunden Paarung. Der Client sendet beim Paaren zuerst ein inertes `ready` und fragt danach einmal an; eine bloße `turn`-Anfrage zählt nicht. Der Server gibt je Adresse höchstens vier neue Credentials pro Stunde aus, genug für Revanche oder späte Wiederverbindung. Alle Spieler hinter derselben öffentlichen Adresse (gemeinsame NAT, z. B. WLAN, Schule, Mobilfunk-CGNAT) teilen diese vier Ausgaben und zwei Relay-Allokationen; danach läuft ihre Verbindung ohne Relay (nur STUN), und auf harten Netzen kann sie scheitern. Betrieb: `docs/deploy.md`.
 
 ## Online-Inaktivität (AFK)
 

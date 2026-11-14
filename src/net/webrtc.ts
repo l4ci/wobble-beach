@@ -373,6 +373,9 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
         pairingTurnRequested = true;
         refreshPair = msg;
         startClock();
+        // The server issues TURN only after it relays a signal. A fresh pairing has sent none yet, so send an inert
+        // `ready` (no listener of a rejoin: listener 0 is never offered to) before the one request.
+        if (!rejoin) send({ kind: 'ready', listener: 0 });
         requestTurn();
         return;
       }

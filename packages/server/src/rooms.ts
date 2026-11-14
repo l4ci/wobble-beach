@@ -202,8 +202,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const to = room && other(room, from);
       if (!room || !to) return false;
       room.lastActivity = now();
-      // Only a real SDP exchange proves a handshake; a `ready` placeholder costs nothing to send.
-      if (data.kind === 'offer' || data.kind === 'answer') room.handshake = true;
+      room.handshake = true;
       to.send({ t: 'signal', data });
       return true;
     },

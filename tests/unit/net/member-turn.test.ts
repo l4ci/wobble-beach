@@ -25,7 +25,8 @@ describe('TURN from live membership', () => {
     const request = sig.sent.find(m => m.t === 'turn');
     expect(request).toBeDefined();
     const requestIndex = sig.sent.findIndex(m => m.t === 'turn');
-    expect(sig.sent.slice(0, requestIndex).filter(m => m.t === 'signal')).toEqual([]);   // no placeholder evidence
+    // the server counts a relayed signal as handshake evidence, so the first one precedes the one request
+    expect(sig.sent.slice(0, requestIndex).filter(m => m.t === 'signal')).toEqual([{ t: 'signal', data: { kind: 'ready', listener: 0 } }]);
     sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'pending' } } });
     sig.emit({ t: 'turn', request: request?.request, turnUnavailable: 'global' });
     expect(onTurnUnavailable).toHaveBeenCalledTimes(1);

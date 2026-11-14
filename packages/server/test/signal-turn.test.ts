@@ -45,11 +45,16 @@ describe('TURN over signaling', () => {
     expect(await a.next()).toEqual({ t: 'turn', request: 1 });
     a.send({ t: 'signal', data: { kind: 'ready', listener: 1 } });
     expect(await b.next()).toMatchObject({ t: 'signal', data: { kind: 'ready' } });
-    a.send({ t: 'turn', request: 5 });
-    expect(await a.next()).toEqual({ t: 'turn', request: 5 });   // a placeholder ready is no evidence
-    a.send({ t: 'signal', data: { kind: 'offer', sdp: 'v=0' } }); await b.next();
     a.send({ t: 'turn', request: 2 });
     expect(await a.next()).toMatchObject({ t: 'turn', request: 2, ice: expect.any(Array) });
+  });
+  it('gives a fresh pairing TURN on first connect: the inert ready precedes the one request', async () => {
+    const { connect } = await setup(); const a = await connect(), b = await connect();
+    a.send({ t: 'create' }); const room = await a.next();
+    b.send({ t: 'join', code: room.code }); await b.next(); await a.next();
+    b.send({ t: 'signal', data: { kind: 'ready', listener: 0 } }); await a.next();
+    b.send({ t: 'turn', request: 1 });
+    expect(await b.next()).toMatchObject({ t: 'turn', request: 1, ice: expect.any(Array) });
   });
   async function pair(a: Awaited<ReturnType<Awaited<ReturnType<typeof setup>>['connect']>>, b: typeof a, quick = false) {
     a.send(quick ? { t: 'quick', build: 'aaaaaaaaaaaa' } : { t: 'create' });
