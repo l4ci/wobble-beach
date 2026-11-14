@@ -10,7 +10,7 @@ import { late } from '../late';
 import { reportSave } from '../persistence';
 import { startQuestMatch, abandonQuestMatch, refreshQuests } from '../quests';
 import {
-  profileAt, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor,
+  profileAt, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileOnlineResult, trackOnlineStreak, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor,
 } from '../profile-service';
 import { createShowTournamentUi, releasePointerLock } from '../screen-actions';
 import { app, S, fx, fxState, hud, blobs, repo, buzz, nameOf, replayService } from '../host';
@@ -119,7 +119,9 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
     sandSpray: (x, n, big) => fxSandSpray(fxState, fxRng, fx.particles, x, n, big),
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
-    onOnlineAfk: outcome => { void recordProfileAfk(outcome); releasePointerLock(); },
+    trackOnlineStreak,
+    onOnlineDeparture: outcome => { void recordProfileOnlineResult(outcome); releasePointerLock(); },
+    onOnlineAfk: outcome => { void recordProfileOnlineResult(outcome); releasePointerLock(); },
     onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock, matchEnded: mode => h.visits.visits.matchEnd(mode) }),
     onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) startQuestMatch(profileAt); },

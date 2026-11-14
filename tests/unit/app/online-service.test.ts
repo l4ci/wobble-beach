@@ -2,6 +2,7 @@ import { createFxState } from '../../../src/fx/state';
 import type { Cosmetics } from '../../../src/net/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOnlineService, type OnlineService, type OnlineDeps } from '../../../src/app/online-service';
+import { RECONNECT_MS } from '../../../src/config/net';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
@@ -38,12 +39,12 @@ function fakeLink(fingerprint: string | null = 'sha-256 PEER') {
   };
 }
 
-function setup(download: (name: string, text: string) => void = () => {}, profileChannel?: OnlineDeps['profileChannel']) {
+function setup(download: (name: string, text: string) => void = () => {}, profileChannel?: OnlineDeps['profileChannel'], leaving?: OnlineDeps['leaving']) {
   const attempts: Attempt[] = [];
   const sockets: FakeSignaling[] = [];
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
   const svc: OnlineService = createOnlineService({
-    app, profileChannel, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download, startBot() {}, notify() {},
+    app, profileChannel, leaving, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download, startBot() {}, notify() {},
     net: {
       connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
@@ -104,6 +105,51 @@ async function terminalHost() {
 
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true })); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+it('announces the local leave while its online match is still available to settlement', async () => {
+  const leaving = vi.fn();
+  const t = setup(() => {}, undefined, leaving);
+  t.svc.join('ABCD');
+  const link = fakeLink(); t.attempts[0]!.resolve(link); await flush();
+  link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, daytime: 'dusk', seasons: [], cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null } });
+  await flush(); link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
+  t.app.session.match.score = [0, 1];
+  leaving.mockImplementation(() => {
+    expect(t.app.session.mode).toBe('online');
+    expect(t.app.session.online.phase).toBe('playing');
+    expect(t.app.session.match.score).toEqual([0, 1]);
+  });
+  t.svc.leave();
+  expect(leaving).toHaveBeenCalledTimes(1);
+  expect(t.app.session.online.phase).toBe('idle');
+});
+
+it.each([false, true])('requires positive signaling evidence for a scored timeout win (peer left=%s)', async departed => {
+  const t = await liveGuest();
+  const m = onlineMatch(t.app);
+  t.app.session.match.score = [1, 3];
+  if (departed) t.sockets[0]!.emit({ t: 'peer-left' });
+  t.link.drop();
+  await vi.advanceTimersByTimeAsync(RECONNECT_MS);
+  const result = m.tick({} as never);
+  if (departed) expect(result).toMatchObject([{ kind: 'departure', outcome: { winner: 1 } }]);
+  else expect(result).toEqual([]);
+  expect(m.view().phase).toBe('ended');
+  t.svc.leave();
+});
+
+it('does not keep stale departure evidence after the peer returns to signaling', async () => {
+  const t = await liveGuest();
+  const m = onlineMatch(t.app);
+  t.app.session.match.score = [1, 3];
+  t.sockets[0]!.emit({ t: 'peer-left' });
+  t.sockets[0]!.emit({ t: 'peer-joined' });
+  t.link.drop();
+  await vi.advanceTimersByTimeAsync(RECONNECT_MS);
+  expect(m.tick({} as never)).toEqual([]);
+  expect(m.view()).toMatchObject({ phase: 'ended', endReason: 'disconnected', departureEnd: null });
+  t.svc.leave();
+});
 
 describe('attempt resource ownership', () => {
   it('replacing a guest closes its handshake, socket, link and inbox before a late rejection can affect the next attempt', async () => {

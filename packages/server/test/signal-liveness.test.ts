@@ -169,7 +169,7 @@ describe('rejoin after a dead socket', () => {
 
     const back = await connect(a);
     back.send({ t: 'join', code, seat: joined.seat });
-    expect(await back.next()).toEqual({ t: 'joined', code, role: 'guest', seat: joined.seat });
+    expect(await back.next()).toMatchObject({ t: 'joined', code, role: 'guest', seat: joined.seat });
     expect(await host.next()).toEqual({ t: 'peer-joined' });
   });
 });

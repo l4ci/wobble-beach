@@ -1,6 +1,6 @@
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { saveFile } from '../download';
-import { inviteToken, recordLinkJoin, secret, profileAt } from '../profile-service';
+import { inviteToken, recordLinkJoin, secret, recordLocalDeparture, profileAt } from '../profile-service';
 import { S, app } from '../host';
 import { startQuestMatch, abandonQuestMatch } from '../quests';
 import * as G from '../../game/session';
@@ -43,6 +43,7 @@ export function buildOnline(h: OnlineInputs): OnlineGroup {
 function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineService> {
   const { debug, deps } = h.match;
   return createOnlineService({
+    leaving: recordLocalDeparture,
     profileChannel: debug.profileChannel,
     app,
     iceServers: ICE_SERVERS,

@@ -9,6 +9,7 @@ export type AfkOutcome = Readonly<
   | { kind: 'scored'; id: string; winner: Side; basis: AfkBasis; evidence: AfkEvidence }
   | { kind: 'unscored'; id: string; reason: AfkUnscoredReason; evidence: AfkEvidence }
 >;
+export type ScoredDeparture = Readonly<{ kind: 'departure'; id: string; winner: Side; evidence: AfkEvidence }>;
 export type ScoredAfk = Extract<AfkOutcome, { kind: 'scored' }>;
 
 /** What the end screen needs of an agreed AFK end: the winner and score, or why there is none. */
@@ -65,7 +66,7 @@ export interface OnlineTerminal {
   beginAfk(epoch: number): boolean;
   cancelAfk(): void;
   commitAfk(epoch: number, outcome: AfkOutcome): boolean;
-  settle(kind: 'over' | 'pause'): boolean;
+  settle(kind: 'over' | 'pause' | 'departure'): boolean;
   takeScored(): ScoredAfk | null;
 }
 export function createOnlineTerminal(): OnlineTerminal {

@@ -3,7 +3,7 @@ import { QUIPS, quip } from '../data/quips';
 import { t } from '../i18n';
 import type { Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
-import type { ScoredAfk } from './online-terminal';
+import type { ScoredAfk, ScoredDeparture } from './online-terminal';
 import { pointReasonText } from './hud-text';
 import { clearReason, clearZoom, showReason, showScoreFx, showZoom, type HudState } from './hud-state';
 import { resetFaces, setFace, forceFace, clearFace, type FaceState } from './faces';
@@ -41,6 +41,9 @@ export interface EffectSinks {
   onOnlineForfeit?(winner: Side): void;
   /** A peer-agreed AFK end with a winner, handed out once per match (recorded by the profile service). */
   onOnlineAfk?(outcome: ScoredAfk): void;
+  onOnlineDeparture?(outcome: ScoredDeparture): void;
+  /** Protects the stored streak once a confirmed point exists; restores an uncounted end. */
+  trackOnlineStreak?(): void;
   onGameOver(winner: Side): void;
   /** After `hud.zoomFx = null`: the host picks the next ball style. */
   onNextSet(): void;

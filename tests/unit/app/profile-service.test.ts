@@ -964,7 +964,7 @@ describe('AFK settlement wiring', () => {
     S.mode = 'online'; S.online.side = 0; S.online.phase = 'playing';
     S.match.stats = ST;
     expect(profileService.runningStats(mine.id)).not.toBeNull();
-    await profileService.recordProfileAfk({ kind: 'scored', id: 'wiring:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } });
+    await profileService.recordProfileOnlineResult({ kind: 'scored', id: 'wiring:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } });
     const after = structuredClone(S.stats[mine.id]);
     recordProfileGame(0, ST); profileService.recordProfileForfeit(1);
     expect(S.stats[mine.id]).toEqual(after);
@@ -972,7 +972,7 @@ describe('AFK settlement wiring', () => {
     S.matchIdentity++;
     profileService.recordProfileForfeit(0);
     const forfeit = structuredClone(S.stats[mine.id]);
-    expect(await profileService.recordProfileAfk({ kind: 'scored', id: 'wiring:2', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } })).toBe(false);
+    expect(await profileService.recordProfileOnlineResult({ kind: 'scored', id: 'wiring:2', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } })).toBe(false);
     expect(S.stats[mine.id]).toEqual(forfeit);
     S.mode = 'bot'; S.online.phase = 'idle';
   });

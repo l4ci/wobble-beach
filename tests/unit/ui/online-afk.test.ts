@@ -114,3 +114,17 @@ describe('one countdown at a time while paused with a warning (AC-4)', () => {
     expect(afkNotes('online', paused(20, 5, { pauseHeld: true }))).toHaveLength(1);
   });
 });
+
+describe('departure result on the online end screen', () => {
+  afterEach(() => setLang('de'));
+  it('shows the actual score and the awarded winner in both languages', () => {
+    const departureEnd = { winner: 0, sets: [0, 1], score: [1, 3] } as const;
+    const ended = (side: number) => endModel('online', view([NONE, NONE], { phase: 'ended', side, departureEnd })).note;
+    setLang('en');
+    expect(ended(0)).toBe('Opponent left: win awarded Sets 0:1 · score 1:3');
+    expect(ended(1)).toContain('You left: match lost');
+    setLang('de');
+    expect(ended(0)).toContain('Gegner hat verlassen: Sieg gewertet');
+    expect(ended(0)).toContain('0:1');
+  });
+});

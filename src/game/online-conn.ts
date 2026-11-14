@@ -25,6 +25,7 @@ export interface OnlineConnOps {
   /** The handshake delivered the opponent. */
   found(): void;
   /** The type of the local ICE candidate in use. */
+  turnUnavailable(): void;
   pairType(type: string | null): void;
   /** The attempt ended; the screens show why. */
   failed(error: OnlineFailure): void;
@@ -45,6 +46,7 @@ export function onlineConn(app: AppState): OnlineConnOps {
   return {
     reset() {
       app.session.online.playlist = null;
+      c.turnUnavailable = false;
       c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
       c.rematch.mine = false; c.quick = false; c.alternatives = false; c.background = false; c.acceptLeft = null;
     },
@@ -56,6 +58,7 @@ export function onlineConn(app: AppState): OnlineConnOps {
     roomCode(code) { c.code = code; },
     connecting() { c.phase = 'connecting'; },
     found() { c.phase = 'found'; },
+    turnUnavailable() { c.turnUnavailable = true; },
     pairType(type) { c.pairType = type; },
     failed(error) { c.phase = 'failed'; c.error = error; },
     rematchFailed(error) { c.error = error; },

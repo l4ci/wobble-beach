@@ -31,12 +31,13 @@ import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } 
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { customDiffers, customOn, effSets, effTarget, targetScore } from '../config/rules';
 import { ruleInputs } from '../game/session';
-import { onlineProfileAt } from '../game/online-match';
+import { onlineProfileAt, isLive } from '../game/online-match';
 import { createFxRng } from './fx-rng';
 import { equip, equipBall, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, wardrobeOwned, type ItemSlot } from '../data/items';
 import type { ColorName } from '../data/colors';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
+import { evidenceOf } from '../game/online-terminal';
 import { createAfkSettlement } from './afk-settlement';
 import { activateQuestProfile, settleQuestMatch, abandonQuestMatch } from './quests';
 
@@ -294,8 +295,18 @@ export function recordProfileForfeit(winIdx: number): void {
   announceUnlocks(p.id, unlocks);
 }
 
-/** Records an agreed scored AFK end through the isolated settlement/retry service. */
-export const recordProfileAfk: typeof afkSettlement.record = outcome => { abandonQuestMatch(); return afkSettlement.record(outcome); };
+/** Records scored AFK and departure results through the shared settlement/retry service. */
+export const recordProfileOnlineResult: typeof afkSettlement.record = outcome => { abandonQuestMatch(); return afkSettlement.record(outcome); };
+
+export const trackOnlineStreak = () => { void afkSettlement.track(); };
+/** Persist the local loss before leaving restores the previous mode and clears the match. */
+export function recordLocalDeparture(): void {
+  void afkSettlement.track();
+  if (S.mode !== 'online' || !isLive(S.online.phase)) return;
+  const evidence = evidenceOf(match);
+  if (!evidence.score.some(n => n > 0) && !evidence.sets.some(n => n > 0) && !evidence.setScores.some(p => p.some(n => n > 0))) return;
+  void afkSettlement.record({ kind: 'departure', id: `${S.online.seed}:departure`, winner: S.online.side === 0 ? 1 : 0, evidence });
+}
 
 /** Credit only the unrecorded part: game over followed by End game must not count twice. */
 export function recordBotWatchTime(): void {
