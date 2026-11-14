@@ -21,6 +21,18 @@ if (Array.from(viewport.options).some(option => option.value === params.get('vie
 if (params.get('view') === 'whole') view.value = 'whole';
 let selected: LibraryCase = findCase(params.get('case')) ?? cases[0];
 let generation = 0;
+// State verifiers may focus controls inside their frame. Keep the user's place in
+// the shell, but release it when they deliberately enter a preview.
+let shellFocus: HTMLElement | null = null;
+const releaseShellFocus = (event: Event): void => { if (event.isTrusted) shellFocus = null; };
+document.addEventListener('focusin', event => {
+  if (event.target instanceof HTMLElement && !element('preview').contains(event.target)) shellFocus = event.target;
+});
+document.addEventListener('pointerdown', releaseShellFocus, true);
+document.addEventListener('keydown', event => { if (event.key === 'Tab') releaseShellFocus(event); }, true);
+function restoreShellFocus(frame: HTMLIFrameElement): void {
+  if (shellFocus?.isConnected && document.activeElement === frame) shellFocus.focus({ preventScroll: true });
+}
 /** One state frame per declared state for atoms; compositions, single-sheet atoms and the whole-case view use one frame. */
 interface Cell { frame: HTMLIFrameElement; state: string | null; done: boolean; started: boolean; failed?: boolean }
 /** Cells load one after the other, so a dialog or focus in one frame is never disturbed by a sibling's focus calls. */
@@ -32,6 +44,12 @@ let cellsOfRender: Cell[] = [];
 let renderVerification = new Map<string, StateVerification[]>();
 const usesStateCells = (item: LibraryCase) => item.presentation === 'atom' && item.atomLayout !== 'single-sheet' && view.value !== 'whole';
 const rendered = new Set<string>(), verified = new Set<string>();
+function updateSelection(): void {
+  for (const button of element('case-list').querySelectorAll<HTMLButtonElement>('button')) {
+    if (button.dataset.caseId === selected.id) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+}
 function list(): void {
   const root = element('case-list'); root.replaceChildren();
   const query = search.value.toLocaleLowerCase();
@@ -42,11 +60,12 @@ function list(): void {
     const heading = document.createElement('h3'); heading.textContent = group; root.append(heading);
     for (const item of members) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = item.title;
-      button.setAttribute('aria-current', String(item === selected));
+      button.dataset.caseId = item.id;
       button.addEventListener('click', () => { selected = item; render(); }); root.append(button);
     }
   }
   element('no-results').hidden = !!matches.length;
+  updateSelection();
 }
 const addItem = (parent: HTMLElement, text: string, attrs: Record<string, string> = {}): HTMLLIElement => {
   const item = document.createElement('li'); item.textContent = text;
@@ -79,6 +98,10 @@ function frameSize(): [string, string] {
 }
 function makeFrame(state: string | null): HTMLIFrameElement {
   const frame = document.createElement('iframe'); frame.title = 'Production UI preview';
+  frame.addEventListener('load', () => {
+    frame.contentDocument?.addEventListener('pointerdown', releaseShellFocus, true);
+    frame.contentDocument?.addEventListener('keydown', releaseShellFocus, true);
+  });
   if (state) frame.setAttribute('aria-label', `${selected.title} · ${state}`);
   // allow-forms lets production submit handlers run; the frame CSP (form-action 'none') still blocks any real form navigation.
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
@@ -94,6 +117,7 @@ function makeFrame(state: string | null): HTMLIFrameElement {
   return frame;
 }
 function render(): void {
+  if (document.activeElement instanceof HTMLElement && !element('preview').contains(document.activeElement)) shellFocus = document.activeElement;
   const nextParams = new URLSearchParams({ case: selected.id, locale: locale.value, viewport: viewport.value });
   if (view.value === 'whole') nextParams.set('view', 'whole');
   if (params.get('verify') === 'off') nextParams.set('verify', 'off');
@@ -135,7 +159,7 @@ function render(): void {
     }));
   } else preview.replaceChildren(cellsOfRender[0].frame);
   startNext();
-  list(); coverage();
+  updateSelection(); coverage();
 }
 window.addEventListener('message', event => {
   if (event.origin !== location.origin) return;
@@ -144,6 +168,7 @@ window.addEventListener('message', event => {
   if (!cell || !data || typeof data !== 'object' || !('channel' in data) || data.channel !== 'wb-ui-library' || !('generation' in data) || data.generation !== String(generation)) return;
   const message = data as FrameMessage;
   if (message.type === 'rendered') {
+    restoreShellFocus(cell.frame);
     cell.done = true; startNext(); renderVerification.set(cell.state ?? '', message.verification);
     if (cell === cellsOfRender[0]) element('frame-facts').textContent = message.facts;
     // Atom cells grow to their content; fixed-position specimens keep the minimum height.
@@ -161,6 +186,7 @@ window.addEventListener('message', event => {
     const item = document.createElement('li'); item.textContent = `${message.event.name}${message.event.value === undefined ? '' : `: ${JSON.stringify(message.event.value)}`}`;
     element('events').append(item);
   } else if (message.type === 'error') {
+    restoreShellFocus(cell.frame);
     if (!cell.done) { cell.done = true; cell.failed = true; startNext(); }
     element('preview-state').textContent = 'Error'; element('diagnostics').textContent += `${message.error}\n`;
   }
@@ -168,4 +194,5 @@ window.addEventListener('message', event => {
 search.addEventListener('input', list);
 locale.addEventListener('change', render); viewport.addEventListener('change', render); view.addEventListener('change', render);
 element('reset').addEventListener('click', render);
+list();
 render();
