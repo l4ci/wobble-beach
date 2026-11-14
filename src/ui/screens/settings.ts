@@ -108,7 +108,25 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     back.setAttribute('data-i18n', key);
     back.textContent = t(key);
   }
+  /** The nearest ancestor of the card (or the card) that scrolls. */
+  function scroller(): HTMLElement {
+    for (let n: HTMLElement | null = el; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight && getComputedStyle(n).overflowY !== 'visible') return n;
+    return el;
+  }
+  /** Redraws rebuild every control host: keep the scroll offset and put focus back on the same control. */
   function renderSettings(): void {
+    const box = scroller(), top = box.scrollTop;
+    const active = document.activeElement as HTMLElement | null;
+    const host = active && el.contains(active) ? active.closest<HTMLElement>('[id]:not(button)') : null;
+    const index = host && active ? [...host.querySelectorAll('button')].indexOf(active as HTMLButtonElement) : -1;
+    drawSettings();
+    if (!el.hidden) {
+      const again = host && index >= 0 ? host.isConnected ? host.querySelectorAll('button')[index] as HTMLElement | undefined : undefined : undefined;
+      if (again && document.activeElement !== again) again.focus({ preventScroll: true });
+      box.scrollTop = top;
+    }
+  }
+  function drawSettings(): void {
     renderBackLabel();
     if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
