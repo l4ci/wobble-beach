@@ -17,9 +17,10 @@ export interface QuickBarModel {
 export function quickBarModel(mode: string, v: OnlineView): QuickBarModel {
   const { conn } = v;
   if (mode === 'online' || !conn.quick || !conn.background) return { visible: false, text: '', canPlay: false };
-  if (conn.acceptLeft === null) return { visible: true, text: t('online.bar.searching'), canPlay: false };
+  const prefix = v.playlist ? `${t(v.playlist.nameKey)} · ` : '';
+  if (conn.acceptLeft === null) return { visible: true, text: prefix + t('online.bar.searching'), canPlay: false };
   const host = conn.role === 'host';
-  return { visible: true, text: t('online.bar.found', { name: v.cosmetics[host ? 1 : 0].name, n: conn.acceptLeft }), canPlay: true };
+  return { visible: true, text: prefix + t('online.bar.found', { name: v.cosmetics[host ? 1 : 0].name, n: conn.acceptLeft }), canPlay: true };
 }
 
 const HTML = `<div id="online-quick-bar" hidden>

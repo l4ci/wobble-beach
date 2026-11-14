@@ -81,6 +81,21 @@ export function wire(): Wired {
   };
   const navigation = navigationSlot.bind(buildNavigation(h));
   bindNavigationEvents({ ...h, ...navigation });
+  let eventMinute = -1;
+  const refreshEvent = (): void => {
+    if (h.router.visible() !== 'm-sub') return;
+    const now = h.uiCtx.weeklyEvent?.now();
+    if (now === undefined) return;
+    const minute = Math.floor(now / 60_000);
+    if (minute === eventMinute) return;
+    eventMinute = minute;
+    h.modeSelect.render();
+  };
+  // Monday UTC is a minute boundary. Actions independently recheck admission at the click.
+  setInterval(refreshEvent, 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { eventMinute = -1; refreshEvent(); }
+  });
   return {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
     openRoomLink: () => { h.navigation.start(); },

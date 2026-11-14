@@ -28,7 +28,7 @@ async function settle(page: Page) {
 }
 
 const screens = [
-  { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.group', last: '.modebtn[data-mode="online"]' },
+  { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '.modebtn[data-mode="online"]' },
   { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '#ol-join' },
   { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '.olcard' },
   { mode: 'bot', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-rules', last: '#c-diff' },
@@ -121,7 +121,32 @@ test('header flow: visible content follows the complete title at every height @d
           const title = root.querySelector(s.title)!.getBoundingClientRect();
           const content = root.querySelector<HTMLElement>(s.content)!;
           content.scrollTop = 0;
-          const first = root.querySelector(s.first)!.getBoundingClientRect();
+          const firstElement = root.querySelector(s.first)!;
+          const first = firstElement.getBoundingClientRect();
+          const scroll = content.getBoundingClientRect();
+          // The event is prepended to the real mode-card scroll surface. Measuring
+          // the older .group skips it and reports the event's height as title gap.
+          let event = null;
+          if (!s.mode) {
+            const toggle = firstElement.querySelector('#weekly-event-toggle')!;
+            const button = toggle.getBoundingClientRect();
+            const left = Math.max(button.left, scroll.left, 0), right = Math.min(button.right, scroll.right, innerWidth);
+            const top = Math.max(button.top, scroll.top, 0), bottom = Math.min(button.bottom, scroll.bottom, innerHeight);
+            const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+            event = {
+              actualFirstChild: content.firstElementChild === firstElement,
+              inScrollSurface: firstElement.parentElement === content && ['auto', 'scroll'].includes(getComputedStyle(content).overflowY),
+              topClearance: first.top - scroll.top,
+              bottomClearance: Math.min(scroll.bottom, innerHeight) - first.bottom,
+              visibleArea: Math.max(0, Math.min(first.right, scroll.right, innerWidth) - Math.max(first.left, scroll.left, 0))
+                * Math.max(0, Math.min(first.bottom, scroll.bottom, innerHeight) - Math.max(first.top, scroll.top, 0)),
+              toggleVisibleArea: Math.max(0, right - left) * Math.max(0, bottom - top),
+              toggleFullyVisible: button.left >= Math.max(scroll.left, 0) && button.right <= Math.min(scroll.right, innerWidth)
+                && button.top >= Math.max(scroll.top, 0) && button.bottom <= Math.min(scroll.bottom, innerHeight),
+              toggleHeight: button.height,
+              toggleHit: hit === toggle || toggle.contains(hit),
+            };
+          }
           const back = root.querySelector('.back')!.getBoundingClientRect();
           const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
           const walker = document.createTreeWalker(root.querySelector(s.title)!, NodeFilter.SHOW_TEXT);
@@ -132,7 +157,7 @@ test('header flow: visible content follows the complete title at every height @d
             ink.push(...range.getClientRects());
           }
           return { gap: first.top - title.bottom, contentTop: content.getBoundingClientRect().top, titleTop: Math.min(...ink.map(r => r.top)),
-            controlsBottom: Math.max(back.bottom, settings.bottom), settingsRight: settings.right, width: innerWidth };
+            controlsBottom: Math.max(back.bottom, settings.bottom), settingsRight: settings.right, width: innerWidth, event };
         }, screen);
         gaps.push(geometry.gap);
         if (!process.env.MEASURE_HEADERS) {
@@ -140,6 +165,17 @@ test('header flow: visible content follows the complete title at every height @d
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeLessThanOrEqual(36);
           expect(geometry.titleTop).toBeGreaterThanOrEqual(geometry.controlsBottom + 4);
           expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);
+          if (!screen.mode) {
+            expect(geometry.event!.actualFirstChild).toBe(true);
+            expect(geometry.event!.inScrollSurface).toBe(true);
+            expect(geometry.event!.topClearance).toBeGreaterThanOrEqual(0);
+            expect(geometry.event!.bottomClearance).toBeGreaterThanOrEqual(0);
+            expect(geometry.event!.visibleArea).toBeGreaterThan(0);
+            expect(geometry.event!.toggleVisibleArea).toBeGreaterThan(0);
+            expect(geometry.event!.toggleFullyVisible).toBe(true);
+            expect(geometry.event!.toggleHeight).toBeGreaterThanOrEqual(44);
+            expect(geometry.event!.toggleHit).toBe(true);
+          }
           const last = page.locator(screen.root).locator(screen.last);
           await page.locator(screen.root).locator(screen.content).evaluate(el => { el.scrollTop = el.scrollHeight; });
           const bounds = await last.boundingBox();
@@ -147,7 +183,7 @@ test('header flow: visible content follows the complete title at every height @d
           expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(scroll!.y + scroll!.height + 1);
         }
       }
-      measurements.push({ screen: screen.mode || 'modes', width, minGap: Math.min(...gaps), maxGap: Math.max(...gaps) });
+      measurements.push({ screen: screen.mode || 'modes', width, gaps, minGap: Math.min(...gaps), maxGap: Math.max(...gaps) });
       if (!process.env.MEASURE_HEADERS) expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
     }
   }

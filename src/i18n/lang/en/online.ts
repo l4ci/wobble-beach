@@ -49,6 +49,8 @@ export const enOnline = {
   'online.err.queue-full': 'Too busy right now – try again later',
   'online.err.nobody': 'Nobody is around right now',
   'online.err.other': 'Connection failed',
+  'online.err.event-expired': 'This weekly event has expired. Choose the new event.',
+  'online.err.event-unavailable': 'Weekly event unavailable online. Please update.',
   // ----- host rules (the guest only reads them) -----
   'online.rule.turbo': 'Turbo',
   'online.rule.normal': 'Normal',

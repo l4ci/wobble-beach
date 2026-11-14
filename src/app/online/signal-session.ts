@@ -1,4 +1,5 @@
 import type { Signaling } from '../../net/signaling';
+import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 /** `outside`: open, but the server has not seated it (not yet, or its join failed); `dead`: a new socket is needed. */
 export type SignalState = 'dead' | 'outside' | 'member';
@@ -8,6 +9,7 @@ export type SignalState = 'dead' | 'outside' | 'member';
  * This holds the socket and what it heard: whether the server seated it, the seat token, the guest's last `ready`.
  */
 export interface SignalSession {
+  readonly playlist: WeeklyEventDescriptor | null;
   /** Follows a new socket; the caller keeps ownership of the previous one (`close` first when needed). */
   open(connect: () => Signaling): Signaling;
   /** The open socket; null when there is none. */
@@ -30,6 +32,7 @@ export function createSignalSession(): SignalSession {
   let heardReady: number | undefined;
   let seat: string | undefined;
   let paired = false;
+  let playlist: WeeklyEventDescriptor | null = null;
   return {
     open(connect) {
       const s = connect();
@@ -38,6 +41,7 @@ export function createSignalSession(): SignalSession {
       s.onClose(() => { if (sig === s) state = 'dead'; });
       s.onMessage(m => {
         if (sig !== s) return;
+        if (m.t === 'room' || m.t === 'joined' || m.t === 'peer-joined' || m.t === 'playlist') playlist = m.playlist ?? null;
         if (m.t === 'room' || m.t === 'joined') { state = 'member'; seat = m.seat; }
         if (m.t === 'peer-joined' || m.t === 'joined') paired = true;
         else if (m.t === 'signal' && m.data.kind === 'ready') heardReady = m.data.listener;
@@ -50,7 +54,8 @@ export function createSignalSession(): SignalSession {
     get heardReady() { return heardReady; },
     forgetReady() { heardReady = undefined; },
     get seat() { return seat; },
-    forgetSeat() { seat = undefined; },
+    forgetSeat() { seat = undefined; playlist = null; },
+    get playlist() { return playlist; },
     get paired() { return paired; },
   };
 }

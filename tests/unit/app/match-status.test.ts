@@ -1,3 +1,5 @@
+import { weeklyEventAt } from '@wobble/shared/protocol';
+import { selectWeeklyEvent } from '../../../src/game/weekly-event';
 import { createFxState } from '../../../src/fx/state';
 import { expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
@@ -18,4 +20,12 @@ it('uses only confirmed canonical history, names and agreed capacity on both onl
   s.online.side = 1;
   expect(matchStatusView(app)).toEqual(host);
   expect(host).toMatchObject({ maxSets: 5, setScores: [[3, 10], [10, 5]], sets: [1, 1], names: ['Host', 'Guest'], over: false });
+});
+
+it.each([0, 1, 2])('labels the event bot with its selected difficulty %i', level => {
+  const app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
+  selectWeeklyEvent(s, weeklyEventAt(1767571200000), level);
+  const selected = matchStatusView(app).names;
+  s.level = (level + 1) % 3;
+  expect(matchStatusView(app).names).toEqual(selected);
 });

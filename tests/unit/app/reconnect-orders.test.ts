@@ -141,7 +141,7 @@ class Net {
   /** What `routes/signal.ts` does with a message. */
   private serverGot(s: NetSocket, raw: string): void {
     const msg = parseClientMsg(raw);
-    const fail = (code: 'not-found' | 'full' | 'bad-request') => s.member.send({ t: 'error', code });
+    const fail = (code: 'not-found' | 'full' | 'bad-request' | 'event-expired' | 'event-unavailable') => s.member.send({ t: 'error', code });
     if (!msg) { fail('bad-request'); return; }
     switch (msg.t) {
       case 'create': { const r = this.rooms.create(s.member); if ('error' in r) fail(r.error); else s.member.send({ t: 'room', code: r.code, seat: r.seat }); break; }

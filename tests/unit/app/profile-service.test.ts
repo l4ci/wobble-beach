@@ -1,3 +1,5 @@
+import { weeklyEventAt } from '@wobble/shared/protocol';
+import { selectWeeklyEvent, clearWeeklyEvent } from '../../../src/game/weekly-event';
 import { createFxState } from '../../../src/fx/state';
 import * as features from '../../../src/profile/features';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
@@ -1073,6 +1075,23 @@ describe('profile close rules (#680)', () => {
     for (const phase of ['menu', 'tourney'] as const) { S.match.phase = phase; expect(accountLinkShowsSettings()).toBe(false); }
     for (const phase of ['play', 'over'] as const) { S.match.phase = phase; expect(accountLinkShowsSettings()).toBe(true); }
     S.match.phase = 'menu';
+  });
+});
+
+describe('weekly event difficulty settlement', () => {
+  afterEach(() => { clearWeeklyEvent(S); });
+  it.each([0, 1, 2])('records bot wins and reward factor at event level %i', level => {
+    vi.useFakeTimers();
+    const mine = createProfile({ name: 'Event player', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.coopProf = [mine.id, null];
+    selectWeeklyEvent(S, weeklyEventAt(1767571200000), level);
+    // An ordinary setting update during the event must not change settlement.
+    S.level = (level + 1) % 3;
+    S.match.score = [15, 0]; S.match.sets = [1, 0]; S.match.setScores = [[15, 0]];
+    recordProfileGame(0, { ...ST, smashes: [0, 0] });
+    expect(S.stats[mine.id].botWins).toEqual([0, 1, 2].map(i => Number(i === level)));
+    expect(S.lastAwards[0]).toMatchObject({ goldFactor: [0.5, 1, 1.5][level] });
+    expect(S.level).toBe((level + 1) % 3);
   });
 });
 
