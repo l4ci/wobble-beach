@@ -146,6 +146,7 @@ class Net {
     switch (msg.t) {
       case 'create': { const r = this.rooms.create(s.member); if ('error' in r) fail(r.error); else s.member.send({ t: 'room', code: r.code, seat: r.seat }); break; }
       case 'join': { const r = this.rooms.join(msg.code, s.member, msg.seat); if ('error' in r) fail(r.error); else s.member.send({ t: 'joined', code: msg.code, role: r.role, seat: r.seat }); break; }
+      case 'turn': { const ice = this.rooms.turn(s.member, msg.turnUser, true); s.member.send({ t: 'turn', request: msg.request, ...(ice ? { ice } : {}) }); break; }
       case 'match': this.rooms.setMatch(s.member, msg.running); if (s.side === 'host') this.matchSent.push(msg.running); break;
       case 'signal': if (!this.rooms.relay(s.member, msg.data)) fail('bad-request'); break;
       case 'leave': this.rooms.leave(s.member); break;
