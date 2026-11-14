@@ -343,6 +343,20 @@ export const SCENARIOS: Scenario[] = [
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: 'onboarding', preset: 'empty', viewport, compare: 'ref', run: async () => {},
   })),
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => (['profile', 'login', 'mail'] as const).map((view): Scenario => ({
+    name: `onboarding-${view}`, preset: 'empty', viewport, compare: 'ref', cloud: true,
+    async routes(context) {
+      await context.route('**/api/account/login', route => route.fulfill({ status: 202, json: { status: 'sent' } }));
+    },
+    async run(page) {
+      await page.click(view === 'profile' ? '#ob-new' : '#ob-login');
+      if (view === 'mail') {
+        await page.fill('#ob-email', 'a@b.test');
+        await page.click('#ob-login-send');
+        await expect(page.locator('#ob-mail')).toBeVisible();
+      }
+    },
+  }))),
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => [
     { name: `gold-wardrobe-${viewport}`, preset: 'metallicGold', viewport, compare: 'ref', run: async page => {
       await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-cat="color"]'); await tick(page, 2);

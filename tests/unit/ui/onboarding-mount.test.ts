@@ -72,13 +72,17 @@ describe('onboarding mount', () => {
       d.get('ob-new').fire('click');
       expect(flags()).toEqual({ start: true, profile: false, login: true });
     });
-    it('names the dialog by the logo heading on the start view and by the title elsewhere', () => {
+    it('names the dialog by the logo heading on the start view and by each inner view heading', () => {
       const { d, screen } = mounted();
       const card = Object.assign(d.get('m-onboard'), { setAttribute: vi.fn() });
       screen.render();
       expect(card.setAttribute).toHaveBeenLastCalledWith('aria-labelledby', 'ob-heading');
       d.get('ob-new').fire('click');
-      expect(card.setAttribute).toHaveBeenLastCalledWith('aria-labelledby', 'm-title');
+      expect(card.setAttribute).toHaveBeenLastCalledWith('aria-labelledby', 'ob-profile-heading');
+      expect(d.get('m-title').textContent).toBe('');
+      d.get('ob-back').fire('click');
+      d.get('ob-login').fire('click');
+      expect(card.setAttribute).toHaveBeenLastCalledWith('aria-labelledby', 'ob-login-heading');
     });
     it('opens the login view from the login choice', () => {
       const { d, flags } = mounted();
@@ -141,9 +145,11 @@ describe('onboarding mount', () => {
       const enter = (d: ReturnType<typeof fakeDom>, value: string) => { d.get('ob-code').value = value; d.get('ob-code-form').fire('submit', { preventDefault() {} }); };
       it('shows the code field next to the mail text', async () => {
         const { d } = sentLogin();
+        const labelledBy = vi.spyOn(d.get('m-onboard'), 'setAttribute');
         await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
         expect(d.get('ob-code-form').hidden).toBe(false);
         expect(d.get('ob-mail-text').textContent).toContain('me@example.com');
+        expect(labelledBy).toHaveBeenLastCalledWith('aria-labelledby', 'ob-mail-heading');
       });
       it('sends the typed digits as they are and does not send an empty field', async () => {
         const { d, account } = sentLogin({ code: 'wrong-code' });
@@ -165,11 +171,13 @@ describe('onboarding mount', () => {
       });
       it.each(['code-locked', 'code-expired'] as const)('says to request a new mail after %s and returns to the e-mail form', async status => {
         const { d } = sentLogin({ code: status });
+        const labelledBy = vi.spyOn(d.get('m-onboard'), 'setAttribute');
         await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
         enter(d, '000000');
         await vi.waitFor(() => expect(d.get('ob-login-form').hidden).toBe(false));
         expect(d.get('ob-mail').hidden).toBe(true);
         expect(d.get('ob-login-status').textContent).toContain(t(`account.status.${status}.hint`));
+        expect(labelledBy).toHaveBeenLastCalledWith('aria-labelledby', 'ob-login-heading');
       });
       it('names a rate limit and an unavailable service', async () => {
         for (const status of ['rate-limited', 'unavailable'] as const) {

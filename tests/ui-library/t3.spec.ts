@@ -310,6 +310,54 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
   });
 }
 
+for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 }]) {
+  test(`onboarding inner views use their own h1 and news typography at ${viewport.width}px (#933)`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    // Open the canonical composition directly so the viewport belongs to the screen, not catalog chrome.
+    await page.goto('/tools/ui-library/frame.html?case=onboarding&verify=off');
+    await expect(page.locator('#ob-new')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
+    const news = await page.evaluate(() => {
+      const body = document.createElement('p');
+      body.className = 'news-body';
+      document.body.append(body);
+      const style = getComputedStyle(body);
+      const result = { size: style.fontSize, line: style.lineHeight };
+      body.remove();
+      return result;
+    });
+    for (const lang of ['de', 'en']) {
+      await page.locator('#ob-start-lang').selectOption(lang);
+      for (const view of ['profile', 'login', 'mail'] as const) {
+        if (view === 'profile') await page.click('#ob-new');
+        if (view === 'login') await page.click('#ob-login');
+        if (view === 'mail') {
+          await page.fill('#ob-email', 'a@b.test');
+          await page.click('#ob-login-send');
+          await expect(page.locator('#ob-mail')).toBeVisible();
+        }
+        const root = view === 'profile' ? '#ob-profile' : view === 'login' ? '#ob-login-form' : '#ob-mail';
+        const metrics = await page.locator(root).evaluate(el => {
+          const visible = (e: Element) => e.getClientRects().length > 0;
+          const headings = [...document.querySelectorAll('h1')].filter(visible).map(e => ({ id: e.id, text: e.textContent, size: getComputedStyle(e).fontSize, color: getComputedStyle(e).color }));
+          const text = [...el.querySelectorAll<HTMLElement>('*')].filter(e => visible(e) && !e.matches('.rl, option') && [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()));
+          return { headings, text: text.map(e => ({ tag: e.tagName, text: e.textContent, size: getComputedStyle(e).fontSize })),
+            body: [...el.querySelectorAll('p, small')].filter(visible).map(e => ({ size: getComputedStyle(e).fontSize, line: getComputedStyle(e).lineHeight })) };
+        });
+        expect.soft(metrics.headings).toHaveLength(1);
+        expect.soft(metrics.headings[0]?.id).toBe(`ob-${view}-heading`);
+        expect.soft(metrics.headings[0]).toMatchObject({ size: '22px', color: 'rgb(255, 210, 31)' });
+        await expect.soft(page.locator('#m-onboard')).toHaveAccessibleName(metrics.headings[0]?.text ?? 'missing heading');
+        await expect.soft(page.locator('#m-title')).toBeHidden({ timeout: 100 });
+        for (const body of metrics.body) expect.soft(body).toEqual(news);
+        for (const text of metrics.text) expect.soft(parseFloat(text.size), text.text ?? text.tag).toBeGreaterThanOrEqual(parseFloat(news.size));
+        if (view === 'profile') await page.click('#ob-back');
+        if (view === 'mail') await page.click('#ob-login-back');
+      }
+    }
+  });
+}
 
 test('Purist mode cards remove gold metal and glossy-colour effects', async ({ page }) => {
   const images = async (id: string) => {

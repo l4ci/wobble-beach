@@ -27,25 +27,25 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
           <button id="ob-login" data-i18n="screens.onboard.startLogin"></button>
         </div>
       </div>
-      <div id="ob-profile" hidden>
-        <div class="label" data-i18n="screens.onboard.welcome"></div>
+      <div id="ob-profile" class="ob-body" hidden>
+        <h1 id="ob-profile-heading" class="label ob-title" data-i18n="screens.onboard.welcome"></h1>
         <div class="row prow"><label class="rl" for="ob-name" data-i18n="screens.common.name"></label><input id="ob-name" maxlength="18" spellcheck="false" data-i18n-placeholder="screens.onboard.namePlaceholder"><button class="chip" id="ob-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName"><span aria-hidden="true">🎲</span></button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.color"></span><span class="chips sw" id="ob-color"></span></div>
         <div class="row" id="ob-devrow"><span class="rl" data-i18n="screens.common.input"></span><span class="chips" id="ob-dev"></span></div>
         <div class="row"><label class="rl" for="ob-country" data-i18n="screens.common.country"></label><select id="ob-country"></select></div>
         <div class="row"><label class="rl" for="ob-lang" data-i18n="screens.settings.language"></label><select id="ob-lang"></select></div>
-        <p style="font-size:12px;opacity:.6;margin:8px 0 0" data-i18n="screens.onboard.note"></p>
+        <p class="ob-note" data-i18n="screens.onboard.note"></p>
         <div class="actions"><button id="ob-back" data-i18n="screens.onboard.back"></button><button id="ob-go" class="primary" data-i18n="screens.onboard.go"></button></div>
       </div>
-      <div id="ob-loginview" hidden>
+      <div id="ob-loginview" class="ob-body" hidden>
         <form id="ob-login-form">
-          <div class="label" data-i18n="screens.onboard.loginTitle"></div>
-          <p style="font-size:12px;opacity:.6;margin:0 0 8px" data-i18n="screens.onboard.loginText"></p>
+          <h1 id="ob-login-heading" class="label ob-title" data-i18n="screens.onboard.loginTitle"></h1>
+          <p class="ob-login-explanation" data-i18n="screens.onboard.loginText"></p>
           <div class="row prow"><label class="rl" for="ob-email" data-i18n="account.email"></label><input id="ob-email" type="email" autocomplete="email" maxlength="254" required></div>
           <div class="actions"><button id="ob-login-send" class="primary" type="submit" data-i18n="account.send"></button></div>
         </form>
         <div id="ob-mail" hidden>
-          <div class="label" data-i18n="screens.onboard.mailTitle"></div>
+          <h1 id="ob-mail-heading" class="label ob-title" data-i18n="screens.onboard.mailTitle"></h1>
           <p id="ob-mail-text"></p>
           ${loginCodeHtml('ob-code')}
         </div>
@@ -101,11 +101,13 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     if (next !== 'login') resetLogin();
     title();
   }
-  /** The start view shows the logo as its h1, so the shared card title stays empty there and the dialog is named by that heading (#839, #891). */
+  /** Each view owns its visible h1 and names the dialog; the shared card title stays empty (#839, #891, #933). */
   function title(): void {
     if (el.hidden) return;
-    $('m-title').textContent = view === 'start' ? '' : 'Wobble Beach';
-    el.setAttribute('aria-labelledby', view === 'start' ? 'ob-heading' : 'm-title');
+    $('m-title').textContent = '';
+    const heading = view === 'start' ? 'ob-heading' : view === 'profile' ? 'ob-profile-heading'
+      : $('ob-mail').hidden ? 'ob-login-heading' : 'ob-mail-heading';
+    el.setAttribute('aria-labelledby', heading);
   }
   function resetLogin(): void {
     $('ob-login-form').hidden = false; $('ob-mail').hidden = true;
@@ -152,6 +154,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       $('ob-login-form').hidden = true; $('ob-mail').hidden = false;
       $('ob-mail-text').textContent = t('screens.onboard.mailText', { email });
       $('ob-login-status').textContent = '';
+      title();
     } else {
       // Not sent: keep the form so the player can try again, and say why.
       $('ob-login-status').textContent = t(textKey(status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error'));
@@ -172,7 +175,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     if (status === 'code-locked' || status === 'code-expired') {
       // The code is dead: back to the e-mail form, which asks for a new mail.
       $('ob-login-form').hidden = false; $('ob-mail').hidden = true; code.clear();
-      say(`account.status.${status}`); return;
+      title(); say(`account.status.${status}`); return;
     }
     say(status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error');
   }
