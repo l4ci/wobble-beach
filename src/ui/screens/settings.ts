@@ -114,19 +114,19 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     return el;
   }
   /** Redraws rebuild every control host: keep the scroll offset and put focus back on the same control. */
-  function renderSettings(): void {
+  function renderSettingsKeepingPlace(): void {
     const box = scroller(), top = box.scrollTop;
     const active = document.activeElement as HTMLElement | null;
     const host = active && el.contains(active) ? active.closest<HTMLElement>('[id]:not(button)') : null;
     const index = host && active ? [...host.querySelectorAll('button')].indexOf(active as HTMLButtonElement) : -1;
-    drawSettings();
+    renderSettings();
     if (!el.hidden) {
       const again = host && index >= 0 ? host.isConnected ? host.querySelectorAll('button')[index] as HTMLElement | undefined : undefined : undefined;
       if (again && document.activeElement !== again) again.focus({ preventScroll: true });
       box.scrollTop = top;
     }
   }
-  function drawSettings(): void {
+  function renderSettings(): void {
     renderBackLabel();
     if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
@@ -157,13 +157,13 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
           if (v === 'auto' || !canAssignInput(v, s.devs[1 - side], env())) return;
           s.devs[side] = v;
           if (mode === 'tournament' && match) (side === 0 ? match.a : match.b).device = v;
-          a.saveSettings(); renderSettings();
+          a.saveSettings(); renderSettingsKeepingPlace();
         }, () => !el.hidden && settingsFrom === target && s.mode === mode && ctx.query.profileAt(side) === profile
           && (mode !== 'tournament' || s.tour.cur === match));
       }
     } else {
       const profile = s.profile;
-      inputSelectionChips($('c-devs'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderSettings(); }, () => s.profile === profile && !el.hidden);
+      inputSelectionChips($('c-devs'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderSettingsKeepingPlace(); }, () => s.profile === profile && !el.hidden);
     }
     toggleSwitch($('c-purist'), s.purist, v => a.setPurist(v), { labelledBy: 'l-purist' });
     toggleSwitch($('c-sound'), !audio.muted, v => audio.muted = !v, { labelledBy: 'l-sound' });   // An = nicht stumm
@@ -186,13 +186,13 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     for (const k of ['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'] as (keyof FxFlags)[]) {
       const label = t(textKey(`screens.settings.fx.${k}`));
       const b = document.createElement('button'); b.className = 'chip' + (fx[k] ? ' on' : ''); b.textContent = (fx[k] ? '✓ ' : '') + label;
-      b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettings(); }); fxEl.appendChild(b);
+      b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettingsKeepingPlace(); }); fxEl.appendChild(b);
     }
   }
   function show(from: SettingsReturnTarget): void {
     settingsFrom = from;
     focusOrigin = document.activeElement as HTMLElement | null;
-    ctx.router.show('m-settings'); renderSettings();
+    ctx.router.show('m-settings'); renderSettingsKeepingPlace();
     el.querySelector<HTMLElement>('button:not([disabled])')?.focus();
   }
   function settingsBack(): void {
@@ -205,7 +205,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   }
   applyI18n(el);
   $('m-settings-back').addEventListener('click', settingsBack);
-  return { el, def: SETTINGS_DEF, render: renderSettings, show,
+  return { el, def: SETTINGS_DEF, render: renderSettingsKeepingPlace, show,
     target: () => settingsFrom,
     retarget: from => { settingsFrom = from; renderBackLabel(); },
     clear: () => { settingsFrom = null; focusOrigin = null; renderBackLabel(); },
