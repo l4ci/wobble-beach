@@ -1,0 +1,95 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+
+test.use({ viewport: { width: 390, height: 600 } });
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(preset => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  }, PRESETS.playerInventory);
+  await page.goto('/dist/index.html');
+  await page.locator('#m-inv1').tap();
+  await page.evaluate(() => document.fonts.ready);
+});
+
+/** Real browser input: DOM-dispatched touch events cannot trigger native scrolling. */
+async function drag(page: Page, target: Locator, dx: number, dy: number): Promise<void> {
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  expect(await target.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), { x, y }), 'drag starts on the requested surface').toBe(true);
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 10; step++) {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * step / 10, y: y + dy * step / 10 }] });
+      await page.waitForTimeout(20);
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally { await session.detach(); }
+}
+
+async function selection(page: Page) {
+  return page.evaluate(() => ({
+    saved: localStorage.getItem('bv.identities'),
+    picked: document.querySelector('.inv-tile.picked .inv-main')?.getAttribute('data-part') ?? null,
+    preview: document.querySelector('#inv-buybar')!.hasAttribute('hidden'),
+    previewName: document.querySelector('#inv-buy-name')?.textContent,
+    variants: document.querySelector('#inv-vbar')!.hasAttribute('hidden'),
+    variant: document.querySelector('#inv-vbar .inv-sw.on')?.getAttribute('data-id') ?? null,
+    category: document.querySelector('.inv-cat.on')?.getAttribute('data-cat'),
+  }));
+}
+
+for (const surface of ['canvas', 'b', '.inv-dot']) {
+  test(`dragging a tile ${surface} scrolls without selecting or dismissing @mobile`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Playwright only exposes native touch-move input through Chromium CDP.');
+    await page.locator('[data-cat="head-top"]').tap();
+    const before = await selection(page);
+    await drag(page, page.locator('.inv-tile:has([data-part="cap"])').locator(surface).first(), 0, -90);
+    await expect.poll(() => page.locator('#inv-grid').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    expect(await selection(page)).toEqual(before);
+    await expect(page.locator('#m-inventory')).toBeVisible();
+  });
+}
+
+test('colour, variant and category drags scroll without picking @mobile', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Playwright only exposes native touch-move input through Chromium CDP.');
+  const grid = page.locator('#inv-grid');
+  expect(await grid.evaluate(el => el.scrollHeight > el.clientHeight), 'the swatch fixture must overflow').toBe(true);
+  let before = await selection(page);
+  await drag(page, page.locator('.inv-swatch').nth(7), 0, -90);
+  await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect(await selection(page)).toEqual(before);
+  // Hair has enough variants to overflow; the cap's five swatches fit this phone.
+  await page.locator('[data-cat="hair"]').tap();
+  await page.locator('.inv-main[data-part="shorthair"]').tap();
+  before = await selection(page);
+  expect(await page.locator('#inv-vbar').evaluate(el => el.scrollWidth > el.clientWidth), 'the variant fixture must overflow').toBe(true);
+  const barStart = await page.locator('#inv-vbar').evaluate(el => el.scrollLeft);
+  await drag(page, page.locator('#inv-vbar .inv-sw').nth(3), -120, 0);
+  await expect.poll(() => page.locator('#inv-vbar').evaluate(el => el.scrollLeft)).toBeGreaterThan(barStart);
+  expect(await selection(page)).toEqual(before);
+  const catsStart = await page.locator('#inv-cats').evaluate(el => el.scrollLeft);
+  await drag(page, page.locator('[data-cat="hair"]'), -120, 0);
+  await expect.poll(() => page.locator('#inv-cats').evaluate(el => el.scrollLeft)).toBeGreaterThan(catsStart);
+  expect(await selection(page)).toEqual(before);
+  await expect(page.locator('#m-inventory')).toBeVisible();
+});
+
+test('touch policy and native taps preserve selection in both engines @mobile', async ({ page }) => {
+  await page.locator('[data-cat="head-top"]').tap();
+  await expect(page.locator('.inv-main[data-part="cap"] canvas')).toHaveCSS('touch-action', 'auto');
+  await expect(page.locator('#inv-grid')).toHaveCSS('touch-action', 'pan-y');
+  await expect(page.locator('#inv-vbar')).toHaveCSS('touch-action', 'pan-x');
+  await expect(page.locator('#inv-cats')).toHaveCSS('touch-action', 'pan-x');
+  await expect(page.locator('#c')).toHaveCSS('touch-action', 'none');
+  await page.locator('.inv-main[data-part="cap"]').tap();
+  await expect(page.locator('#inv-vbar')).toBeVisible();
+  await page.locator('#inv-vbar [data-id="cap:gelb"]').tap();
+  await expect(page.locator('#inv-vbar [data-id="cap:gelb"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-cat="color"]').tap();
+  await page.locator('.inv-swatch[data-part="Rot"]').tap();
+  await expect(page.locator('.inv-swatch[data-part="Rot"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#m-inventory')).toBeVisible();
+});
