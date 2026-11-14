@@ -294,7 +294,7 @@ export const obligations: readonly Obligation[] = [
   // --- Wardrobe and hidden shop ---
   at(`${U}inventory.ts`, 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview', 'inside-stays-open', 'outside-closes'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-dismiss']),
   at(`${U}inventory.ts`, 'control:button#inv-back', 'back button', ['back-above-grid'], ['wardrobe-owned']),
-  at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable'], ['wardrobe-preview-purchase']),
+  at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable', 'seasonal-in-season', 'seasonal-out-of-season'], ['wardrobe-preview-purchase', 'wardrobe-in-season', 'wardrobe-out-of-season']),
   at(`${U}inventory.ts`, 'control:button#inv-no', 'buy bar button', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
   at(`${U}inventory.ts`, 'control:button.inv-sw', 'variant bar swatch', ['bar-worn', 'bar-owned', 'bar-locked'], ['wardrobe-variant-bar']),
   // The scanner numbers same-class buttons in source order: bare = colour swatch, @2 = item tile (incl. the Random ball tile), @3 = the none tile.
@@ -421,7 +421,8 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-categories', 'ball', 'color', 'chip-order', ...SLOTS),
   kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),
   kase('wardrobe-swatches', 'swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'),
-  kase('shop-hidden', 'shop'),
+  kase('wardrobe-in-season', 'seasonal-in-season'), kase('wardrobe-out-of-season', 'seasonal-out-of-season'),
+  kase('shop-hidden', 'shop'), kase('shop-in-season', 'in-season'), kase('shop-out-of-season', 'out-of-season'),
   // account, admin, replays, online
   kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'),
   kase('account-sign-out-refused', 'save-choice-pending'),

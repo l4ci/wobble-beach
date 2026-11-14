@@ -1,5 +1,7 @@
 import type { GameMode } from '../config/rules';
+import type { SeasonId } from '../config/sky';
 import { AFK_WINNER_MIN_GOLD, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
+import { itemById, itemInSeason } from '../data/items';
 import { LEVEL_GOLD, MILESTONE_ITEMS, MILESTONE_STEP } from '../data/level-rewards';
 import { podium } from '../tournament/bracket';
 import type { Tournament } from '../tournament/model';
@@ -110,20 +112,20 @@ export interface GameAwardView {
   levelItems?: string[];
 }
 
-/** Gold and cosmetic ids for the levels after `fromLevel` up to and including `toLevel`; nothing when `toLevel <= fromLevel`. */
-export function levelRewards(fromLevel: number, toLevel: number): { gold: number; items: string[] } {
+/** Gold and in-season cosmetic ids for the levels after `fromLevel` up to and including `toLevel`; nothing when `toLevel <= fromLevel`. */
+export function levelRewards(fromLevel: number, toLevel: number, seasons: readonly SeasonId[] = []): { gold: number; items: string[] } {
   let gold = 0; const items: string[] = [];
   for (let l = fromLevel + 1; l <= toLevel; l++) {
     const item = MILESTONE_ITEMS[l];
     gold += LEVEL_GOLD * l * (l > 20 && l % MILESTONE_STEP === 0 && !item ? 2 : 1);
-    if (item) items.push(item);
+    if (item && itemInSeason(itemById(item), seasons)) items.push(item);
   }
   return { gold, items };
 }
 
-/** Ids of the milestone cosmetics of every milestone level up to and including `level`. */
-export function milestoneItemsUpTo(level: number): string[] {
-  return Object.entries(MILESTONE_ITEMS).filter(([l]) => Number(l) <= level).map(([, id]) => id);
+/** Ids of the in-season milestone cosmetics of every milestone level up to and including `level`. */
+export function milestoneItemsUpTo(level: number, seasons: readonly SeasonId[] = []): string[] {
+  return Object.entries(MILESTONE_ITEMS).filter(([l, id]) => Number(l) <= level && itemInSeason(itemById(id), seasons)).map(([, id]) => id);
 }
 
 /** The next level above `level` that pays a cosmetic (5, 10, 15, 20), else the next tenth level, which pays gold only. */

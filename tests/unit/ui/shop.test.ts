@@ -37,3 +37,12 @@ it('names ball cosmetics using their translated renderer names', () => {
   }
   setLang('de');
 });
+
+it('labels the seasonal purchase restriction in German and English', () => {
+  try {
+    setLang('de');
+    expect(shopButton({ kind: 'season', season: 'winter' })).toEqual({ label: 'Nur im Winter', disabled: true });
+    setLang('en');
+    expect(shopButton({ kind: 'season', season: 'winter' })).toEqual({ label: 'Winter only', disabled: true });
+  } finally { setLang('de'); }
+});

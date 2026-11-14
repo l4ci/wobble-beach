@@ -30,3 +30,8 @@ export function createSeasons(deps: Deps): Seasons {
     pin: id => { pinned = id === null ? [] : [id]; },
   };
 }
+
+/** Fresh local calendar for acquisitions; online scenery and debug pins never extend a sale. */
+export function itemSeasons(date = new Date()): readonly SeasonId[] {
+  return activeSeasons(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}

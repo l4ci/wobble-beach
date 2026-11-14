@@ -1094,3 +1094,26 @@ describe('weekly event difficulty settlement', () => {
     expect(S.level).toBe((level + 1) % 3);
   });
 });
+
+it('uses the local season calendar for purchases and preserves owned seasonal equipment after winter', () => {
+  vi.useFakeTimers();
+  const cap = ITEMS.find(i => i.id === 'cap')!, previous = cap.season;
+  cap.season = 'winter';
+  try {
+    const p = createProfile({ name: 'Season', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' }); S.stats[p.id].gold = 500;
+    vi.setSystemTime(new Date(2026, 6, 1));
+    expect(buyItem('cap')).toBe(false);
+    expect(p.inventory).not.toContain('cap');
+    expect(S.stats[p.id].gold).toBe(500);
+    expect(vi.mocked(toast).mock.lastCall?.[0]).toMatchObject({ title: 'Nur im Winter' });
+    vi.setSystemTime(new Date(2026, 11, 1));
+    expect(buyItem('cap')).toBe(true);
+    expect(S.stats[p.id].gold).toBe(375);
+    vi.setSystemTime(new Date(2027, 2, 1));
+    equipItem('cap');
+    expect(p.skin.parts).toContain('cap');
+    expect(p.inventory).toContain('cap');
+  } finally {
+    if (previous === undefined) delete cap.season; else cap.season = previous;
+  }
+});

@@ -188,4 +188,48 @@ const wardrobe: LibraryCase[] = [
   },
 ];
 
-export const profileCases: LibraryCase[] = [...profile, ...wardrobe];
+const seasonalShop: LibraryCase[] = (['in-season', 'out-of-season'] as const).map(state => ({
+  group: 'Screens', owners: ['m-shop'], id: `shop-${state}`, title: `Shop · winter sample · ${state}`,
+  description: `Seasonal metadata on a sample cap, using the production shop factory and offer filter. No shipped item is made seasonal. ${NOTE}`,
+  sources: [src('shop.ts', 'mountShop', '#shop-grid'), { file: 'src/profile/shop.ts', symbol: 'shopItems' }],
+  states: [state], capabilities: 'Canonical shop with a sample catalog and a fixed local calendar date.',
+  expectations: state === 'in-season'
+    ? [{ state, selector: '.shopitem:has([data-buy="cap"]) .shop-season', text: () => t('screens.shop.season.winter') },
+       { state, selector: '[data-buy="cap"]:not(:disabled)' }]
+    : [{ state, selector: '#shop-grid [data-buy="plain"]', absent: '#shop-grid [data-buy="cap"]' }],
+  async mount(fixture) {
+    const [{ mountShop }, { ITEMS }, { activeSeasons }, model] = await Promise.all([
+      import('../../../src/ui/screens/shop'), import('../../../src/data/items'), import('../../../src/data/seasons'),
+      screenModel(fixture, { profile: true, gold: 500 }),
+    ]);
+    const shop = mountShop(cardRoot(), { ...model.ctx,
+      query: { itemSeasons: () => activeSeasons(2026, state === 'in-season' ? 12 : 7, 1) },
+      catalog: ITEMS.map(item => item.id === 'cap' ? { ...item, season: 'winter' } : item),
+    });
+    model.ctx.router.register(shop.def, shop.el); shop.open();
+  },
+}));
+
+const seasonalWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const).map(state => ({
+  ...invMeta, id: `wardrobe-${state}`, title: `Wardrobe · winter sample · ${state}`,
+  description: `Unowned winter cap preview in the production wardrobe, with a fixed calendar date and sample metadata. Inspect at desktop (1280×800) and phone (390×844) viewport presets. ${NOTE}`,
+  states: [`seasonal-${state}`],
+  expectations: state === 'in-season'
+    ? [{ state: `seasonal-${state}`, selector: '#inv-buybar:not([hidden]) #inv-buy-price', text: () => t('screens.shop.season.winter') },
+       { state: `seasonal-${state}`, selector: '#inv-buy:not(:disabled)' }]
+    : [{ state: `seasonal-${state}`, selector: '#inv-buybar:not([hidden]) #inv-buy:disabled', text: () => t('screens.shop.season.winter') }],
+  async mount(fixture) {
+    const [{ mountInventory }, { ITEMS }, { activeSeasons }, model] = await Promise.all([
+      import('../../../src/ui/screens/inventory'), import('../../../src/data/items'), import('../../../src/data/seasons'),
+      screenModel(fixture, { profile: true, inventory: ['bumps'], gold: 500 }),
+    ]);
+    const inventory = mountInventory(cardRoot(), { ...model.ctx,
+      query: { ...model.ctx.query, itemSeasons: () => activeSeasons(2026, state === 'in-season' ? 12 : 7, 1) },
+      catalog: ITEMS.map(item => item.id === 'cap' ? { ...item, season: 'winter' } : item),
+    });
+    model.ctx.router.register(inventory.def, inventory.el); inventory.show();
+    click('#inv-cats [data-cat="head-top"]'); click('#inv-grid .inv-main[data-part="cap"]');
+  },
+}));
+
+export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...seasonalShop, ...seasonalWardrobe];

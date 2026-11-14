@@ -6,7 +6,7 @@ import type { MatchResult } from '../../../src/profile/stats';
 import { levelSegments, type Award } from '../../../src/profile/economy';
 import { cardHtml } from '../../../src/ui/components/award-presenter';
 import type { MatchStats } from '../../../src/sim/types';
-import { FREE_ITEMS } from '../../../src/data/items';
+import { FREE_ITEMS, itemById } from '../../../src/data/items';
 import { shopItems } from '../../../src/profile/shop';
 import { achTiers, unlocksBetween } from '../../../src/profile/achievements';
 
@@ -115,6 +115,32 @@ describe('settleGame level rewards', () => {
 
 describe('settleGame milestone items', () => {
   const at = (xp: number, rewardLevel?: number) => { const st = newProfileStats(); st.xp = xp; if (rewardLevel) st.rewardLevel = rewardLevel; return st; };
+  it.each([['game', () => game({ mode: '2p' })], ['afk', () => afk(0)]] as const)('%s defers seasonal items, keeps level gold and catches up once when the season returns', (_kind, outcome) => {
+    const item = itemById('headband:gold')!;
+    const previous = item.season;
+    item.season = 'halloween';
+    try {
+      const st = at(1550, 4), inventory = ['bumps'];
+      const outside = settleGame(st, outcome(), { hour: 12, inventory, seasons: ['winter'] });
+      expect(inventory).toEqual(['bumps']);
+      expect(outside.view).not.toHaveProperty('levelItems');
+      expect(outside.view?.levelGold).toBe(100);
+      expect(st).toMatchObject({ gold: BASE.gold + 100, rewardLevel: 5 });
+
+      const active = settleGame(st, outcome(), { hour: 12, inventory, seasons: ['halloween'] });
+      expect(active.view?.levelItems).toEqual(['headband:gold']);
+      expect(active.view).not.toHaveProperty('levelGold');
+      const again = settleGame(st, outcome(), { hour: 12, inventory, seasons: ['halloween'] });
+      expect(again.view).not.toHaveProperty('levelItems');
+      expect(inventory.filter(id => id === 'headband:gold')).toHaveLength(1);
+
+      settleGame(st, outcome(), { hour: 12, inventory });
+      expect(inventory).toContain('headband:gold');
+    } finally {
+      if (previous === undefined) delete item.season;
+      else item.season = previous;
+    }
+  });
   it.each([['game', () => game()], ['afk', () => afk(0)]] as const)('%s announces a collector tier crossed by a milestone grant only once', (_kind, outcome) => {
     const st = at(1550, 4), inventory = [...FREE_ITEMS, ...shopItems().slice(0, 4).map(i => i.id)];
     const purchaseUnlock = unlocksBetween(achTiers(st, 4), st, 'Ann', false, 5).filter(u => u.id === 'wardrobe');
