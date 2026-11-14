@@ -59,14 +59,23 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
     setTab: vi.fn((tab: string) => { statsTab = tab; }), tab: () => statsTab, leave: vi.fn(), from: () => 'menu',
   };
   const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
+  const quests = { leave: vi.fn() };
   const notice = vi.fn(), focusPauseStats = vi.fn();
   const routes = createScreenRoutes({
-    session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
+    session: app.session, router, menu, profile: profileHandle, stats: statsHandle, quests, settings: { target: () => null },
     render: vi.fn(), replayScreen: vi.fn(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => true, adminAllowed: () => false,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { app, routes, notice, focusPauseStats, profile: profileHandle, stats: statsHandle, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { app, routes, notice, focusPauseStats, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
+
+it.each(['initial', 'history'] as const)('cleans up the quest screen on %s route intake', source => {
+  const f = routeFixture();
+  f.setVisible('m-quests-screen');
+  f.routes.apply(at('/play'), source);
+  expect(f.quests.leave).toHaveBeenCalledOnce();
+  expect(f.visibleScreen()).toBe('m-sub');
+});
 
 describe('stats screen routes', () => {
   it.each([['/profile/stats', 'stats'], ['/profile/achievements', 'ach']])('opens %s on m-stats', (path, tab) => {
