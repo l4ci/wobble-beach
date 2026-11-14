@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import type { IceServerEntry } from '@wobble/shared';
-import { TURN_ADDRESS_WINDOW_MS, TURN_TTL_SECONDS, TURN_USERS_PER_ADDRESS, TURN_USERS_TOTAL, type TurnConfig } from './config';
+import { TURN_ADDRESS_WINDOW_MS, TURN_TTL_SECONDS, TURN_ADDRESSES_TOTAL, TURN_USERS_PER_ADDRESS, type TurnConfig } from './config';
 
 export type TurnRefusal = 'address' | 'global';
 interface Issued { address: string; expiresAt: number }
@@ -18,6 +18,7 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
       if (recent.length) issuedAt.set(address, recent); else issuedAt.delete(address);
     }
   };
+  const liveAddress = (address: string) => [...live.values()].some(i => i.address === address);
   return {
     prune,
     issue(address: string | undefined, cached?: string, requested?: string): IceServerEntry[] | undefined {
@@ -32,7 +33,7 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
       }
       if (!username) {
         const addressCount = issuedAt.get(address)?.length ?? 0;
-        const reason = addressCount >= TURN_USERS_PER_ADDRESS ? 'address' : live.size >= TURN_USERS_TOTAL ? 'global' : undefined;
+        const reason = addressCount >= TURN_USERS_PER_ADDRESS ? 'address' : !liveAddress(address) && new Set([...live.values()].map(i => i.address)).size >= TURN_ADDRESSES_TOTAL ? 'global' : undefined;
         if (reason) { onRefused?.(reason, ++refusals); return undefined; }
         const expires = Math.floor(time / 1000) + TURN_TTL_SECONDS;
         // coturn strips the numeric timestamp when enforcing user-quota. Keep the

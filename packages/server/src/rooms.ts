@@ -30,7 +30,7 @@ export interface RoomCard { name: string; lang: SignalLang }
 
 type EventError = 'event-expired' | 'event-unavailable';
 export type CreateResult = ({ code: string; seat: string } & EventSignalMetadata) | { error: 'bad-request' | EventError };
-export type JoinResult = ({ role: SignalRole; seat: string; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'not-found' | 'full' | 'bad-request' | EventError };
+export type JoinResult = ({ role: SignalRole; seat: string; peer: boolean; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'not-found' | 'full' | 'bad-request' | EventError };
 
 export type QuickResult = ({ code: string; role: SignalRole; waiting: boolean; seat: string; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'bad-request' | 'queue-full' | EventError };
 
@@ -145,7 +145,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const waitingIce = waiting ? self.turn(waiting) : undefined;
       waiting?.send({ t: 'peer-joined', ...metadata(room), ...(waitingIce ? { ice: waitingIce } : {}) });
       const ice = self.turn(member, turnUser);
-      return { role, seat: room.seats[role], ...metadata(room), ...(ice ? { ice } : {}) };
+      return { role, seat: room.seats[role], peer: waiting !== null, ...metadata(room), ...(ice ? { ice } : {}) };
     },
     quick(member, build, owner, turnUser, playlist) {
       const event = admit(playlist);
@@ -202,7 +202,8 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const to = room && other(room, from);
       if (!room || !to) return false;
       room.lastActivity = now();
-      room.handshake = true;
+      // Only a real SDP exchange proves a handshake; a `ready` placeholder costs nothing to send.
+      if (data.kind === 'offer' || data.kind === 'answer') room.handshake = true;
       to.send({ t: 'signal', data });
       return true;
     },

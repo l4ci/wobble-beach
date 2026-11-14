@@ -4,7 +4,7 @@ import type { WebSocket } from 'ws';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
-import { DEFAULT_LIMITS } from '../src/config';
+import { DEFAULT_LIMITS, TURN_USERS_PER_ADDRESS } from '../src/config';
 
 const turn = { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(32) };
 type Reply = { t: string; code?: string; seat?: string; role?: string; ice?: IceServerEntry[] };
@@ -45,6 +45,9 @@ describe('TURN over signaling', () => {
     expect(await a.next()).toEqual({ t: 'turn', request: 1 });
     a.send({ t: 'signal', data: { kind: 'ready', listener: 1 } });
     expect(await b.next()).toMatchObject({ t: 'signal', data: { kind: 'ready' } });
+    a.send({ t: 'turn', request: 5 });
+    expect(await a.next()).toEqual({ t: 'turn', request: 5 });   // a placeholder ready is no evidence
+    a.send({ t: 'signal', data: { kind: 'offer', sdp: 'v=0' } }); await b.next();
     a.send({ t: 'turn', request: 2 });
     expect(await a.next()).toMatchObject({ t: 'turn', request: 2, ice: expect.any(Array) });
   });
@@ -54,7 +57,7 @@ describe('TURN over signaling', () => {
     b.send(quick ? { t: 'quick', build: 'aaaaaaaaaaaa' } : { t: 'join', code: room.code });
     const joined = await b.next(), peer = await a.next();
     expect(joined).not.toHaveProperty('ice'); expect(peer).not.toHaveProperty('ice');
-    a.send({ t: 'signal', data: { kind: 'ready', listener: 1 } }); await b.next();
+    a.send({ t: 'signal', data: { kind: 'offer', sdp: 'v=0' } }); await b.next();
     return { room, joined };
   }
   it('issues only when paired members start the handshake and revokes departed members', async () => {
@@ -79,7 +82,7 @@ describe('TURN over signaling', () => {
   it('keeps the one-per-hour budget after short credentials expire', async () => {
     const { connect, advance } = await setup();
     const a = await connect(), b = await connect(); await pair(a, b);
-    for (let i = 0; i < 1; i++) {
+    for (let i = 0; i < TURN_USERS_PER_ADDRESS; i++) {
       a.send({ t: 'turn' }); expect(username(await a.next())).toEqual(expect.any(String));
       advance(300_001);
     }
@@ -95,7 +98,7 @@ describe('TURN over signaling', () => {
     const back = await connect();
     back.send({ t: 'turn', turnUser: username(first) }); expect(await back.next()).toEqual({ t: 'turn' });
     back.send({ t: 'join', code: room.code, seat: joined.seat }); await back.next(); await a.next();
-    back.send({ t: 'signal', data: { kind: 'ready', listener: 2 } }); await a.next();
+    back.send({ t: 'signal', data: { kind: 'offer', sdp: 'v=0' } }); await a.next();
     back.send({ t: 'turn', turnUser: username(first) }); expect(username(await back.next())).toBe(username(first));
   });
   it('quick pairing defers issuance and reuses same-address hints only for live seats', async () => {

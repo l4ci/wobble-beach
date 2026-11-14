@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { type IceServerEntry, type ServerMsg } from '@wobble/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { TURN_USERS_PER_ADDRESS } from '../src/config';
 import { createRooms, type Member } from '../src/rooms';
 
 const turn = { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(32) };
@@ -15,7 +16,7 @@ function setup(idleMs = 60_000) {
   const options = { now: () => time, idleMs, turn, onTurnRefused: refused };
   const rooms = createRooms(options);
   const request = (m: Member, turnUser?: string) => {
-    rooms.relay(m, { kind: 'ready', listener: 1 });
+    rooms.relay(m, { kind: 'offer', sdp: 'v=0' });
     return rooms.turn(m, turnUser);
   };
   const pair = (a = member('host'), b = member('guest'), turnUser?: string) => {
@@ -33,6 +34,18 @@ function setup(idleMs = 60_000) {
 const user = (ice?: IceServerEntry[]) => ice?.[0]?.username;
 
 describe('room-bound TURN issuance', () => {
+  it('does not count a placeholder ready signal as handshake evidence', () => {
+    const { rooms, advance } = setup();
+    const a = member('host'), b = member('guest');
+    const created = rooms.create(a);
+    if ('error' in created) throw new Error(created.error);
+    rooms.join(created.code, b);
+    rooms.relay(b, { kind: 'ready', listener: 1 });
+    expect(rooms.turn(b)).toBeUndefined();
+    advance(10_001);
+    expect(rooms.turn(b)).toHaveLength(1);
+  });
+
   it('issues separate signed credentials to both paired seats', () => {
     const { pair } = setup();
     const { a, joined } = pair();
@@ -74,17 +87,20 @@ describe('room-bound TURN issuance', () => {
     advance(ttl / 2);
     expect(user(request(a))).toBe(first);
     advance(1);
-    expect(request(a)).toBeUndefined();
-    expect(refused).toHaveBeenCalledWith('address', 1);
-    advance(3_600_000);
-    const renewed = user(request(a));
+    const renewed = user(request(a));   // a rematch or reconnect renews within the hour
     expect(renewed).toEqual(expect.any(String));
     expect(renewed).not.toBe(first);
     expect(renewed!.split(':')[1]).toBe(first!.split(':')[1]);
+    for (let n = 2; n < TURN_USERS_PER_ADDRESS; n++) { advance(ttl); expect(request(a)).toHaveLength(1); }
+    advance(ttl);
+    expect(request(a)).toBeUndefined();
+    expect(refused).toHaveBeenCalledWith('address', 1);
+    advance(3_600_000);
+    expect(request(a)).toHaveLength(1);
   });
 
   it('preserves a reserved seat credential on rejoin and rejects the old member after its seat is replaced', () => {
-    const { rooms, pair, request } = setup();
+    const { rooms, pair, request, advance } = setup();
     const { a, b, code, joined } = pair();
     const before = user(joined.ice);
     rooms.leave(b, true);
@@ -94,6 +110,7 @@ describe('room-bound TURN issuance', () => {
     rooms.join(code, back, joined.seat);
     expect(user(request(back))).toBe(before);
     rooms.leave(back);
+    advance(1000);
     const stranger = member('guest');
     rooms.join(code, stranger);
     expect(user(request(stranger))).not.toBe(before);
@@ -136,8 +153,8 @@ describe('room-bound TURN issuance', () => {
       rooms.leave(a); rooms.leave(b);
     }
     expect(usernames.size).toBe(1);
-    expect(refused).toHaveBeenCalledTimes(19);
-    expect(refused).toHaveBeenLastCalledWith('address', 19);
+    expect(refused).toHaveBeenCalledTimes(20 - TURN_USERS_PER_ADDRESS);
+    expect(refused).toHaveBeenLastCalledWith('address', 20 - TURN_USERS_PER_ADDRESS);
     advance(3_600_000);
     expect(user(request(pair(member('same'), member('other')).a))).toEqual(expect.any(String));
   });
@@ -169,6 +186,7 @@ describe('room-bound TURN issuance', () => {
     const { a, b } = pair();
     const first = user(request(a))!;
     rooms.leave(a); rooms.leave(b);
+    advance(1000);
     const host = member(kind === 'other-address' ? 'stranger' : 'host');
     const hint = kind === 'unknown' ? first + 'x' : first;
     const created = rooms.create(host, undefined, hint);
@@ -178,8 +196,7 @@ describe('room-bound TURN issuance', () => {
     if (kind === 'aged-while-waiting') advance(ttl / 2 + 1);
     rooms.join(created.code, member('new-guest'));
     const ice = request(host);
-    if (kind === 'other-address') expect(user(ice)).toEqual(expect.any(String));
-    else expect(ice).toBeUndefined();
+    expect(user(ice)).toEqual(expect.any(String));   // a hint never revives a credential; the address renews its own
     expect(user(ice)).not.toBe(hint);
     expect(user(ice)).not.toBe(first);
   });
@@ -197,13 +214,15 @@ describe('room-bound TURN issuance', () => {
     expect(pair(member('h-new'), member('g-new')).joined.ice).toHaveLength(1);
   });
 
-  it('does not reuse aged presented usernames or refund the hourly budget at expiry', () => {
+  it('does not reuse aged presented usernames, and the hourly budget refunds nothing at expiry', () => {
     const { pair, advance } = setup();
     const first = user(pair().joined.ice);
     advance(ttl / 2 + 1);
-    expect(pair(member('h2'), member('guest'), first).joined.ice).toBeUndefined();
+    const second = user(pair(member('h2'), member('guest'), first).joined.ice);
+    expect(second).not.toBe(first);
     advance(ttl);
-    expect(pair(member('h3'), member('guest'), first).joined.ice).toBeUndefined();
+    for (let n = 2; n < TURN_USERS_PER_ADDRESS; n++) { expect(pair(member(`h${n}`), member('guest'), first).joined.ice).toHaveLength(1); advance(ttl); }
+    expect(pair(member('h9'), member('guest'), first).joined.ice).toBeUndefined();
     advance(3_600_000);
     expect(user(pair(member('h4'), member('guest'), first).joined.ice)).toEqual(expect.any(String));
   });

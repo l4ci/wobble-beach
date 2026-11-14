@@ -46,7 +46,8 @@ export function createSignalSession(): SignalSession {
         if (m.t === 'room' || m.t === 'joined' || m.t === 'peer-joined' || m.t === 'playlist') playlist = m.playlist ?? null;
         if (m.t === 'room' || m.t === 'joined') { state = 'member'; seat = m.seat; }
         if (m.t === 'peer-left') peerGone = true;
-        if (m.t === 'peer-joined' || m.t === 'joined') { paired = true; peerGone = false; }
+        if (m.t === 'joined' && m.peer === false) { paired = false; peerGone = true; }
+        else if (m.t === 'peer-joined' || m.t === 'joined') { paired = true; peerGone = false; }
         else if (m.t === 'signal' && m.data.kind === 'ready') heardReady = m.data.listener;
       });
       return s;

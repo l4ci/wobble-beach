@@ -458,9 +458,6 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
       refreshing = true;
       refreshRequest = nextTurnRequest++;
       refreshTimer = setTimeout(() => finishRefresh(), Math.min(TURN_REFRESH_WAIT_MS, timeoutMs));
-      // A paired readiness signal is observable handshake evidence on the server.
-      // Send it before the credential request, without opening an unconfigured RTC peer.
-      send({ kind: 'ready', listener: nextListener++ });
       signaling.send({ t: 'turn', ...reuseHint, request: refreshRequest });
     }
     if (!isCurrent()) { fail('signaling-closed'); return; }

@@ -93,11 +93,11 @@ export { SIGNAL_IDLE_MS } from '@wobble/shared';
  * same session reuses the stored key, so a running relayed match is not cut after expiry. Credential expiry does not reclaim an existing allocation.
  */
 export const TURN_TTL_SECONDS = 300;
-/** Max new usernames per address per rolling hour; expiry and departure never refund it. */
-export const TURN_USERS_PER_ADDRESS = 1;
-/** Bound unexpired usernames to coturn’s 200 allocations / 2 per quota identity.
- * One new username per address per hour requires at least 100 addresses to fill it. */
-export const TURN_USERS_TOTAL = 100;
+/** Max new usernames per address per rolling hour (#1014 ceiling); expiry and departure never refund it. Rematches and reconnects renew within it. */
+export const TURN_USERS_PER_ADDRESS = 4;
+/** Max distinct addresses (coturn quota identities) holding an unexpired username. coturn allows 2 allocations per identity,
+ * so 100 addresses fill its 200 allocations; fewer cannot, however often they renew. */
+export const TURN_ADDRESSES_TOTAL = 100;
 /** Issuance budget remains hourly even after short-lived credentials expire. */
 export const TURN_ADDRESS_WINDOW_MS = 60 * 60_000;
 /** Pairing alone must persist this long; a server-relayed signal establishes an early handshake. */

@@ -25,7 +25,7 @@ describe('TURN from live membership', () => {
     const request = sig.sent.find(m => m.t === 'turn');
     expect(request).toBeDefined();
     const requestIndex = sig.sent.findIndex(m => m.t === 'turn');
-    expect(sig.sent.slice(0, requestIndex)).toContainEqual({ t: 'signal', data: { kind: 'ready', listener: expect.any(Number) } });
+    expect(sig.sent.slice(0, requestIndex).filter(m => m.t === 'signal')).toEqual([]);   // no placeholder evidence
     sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'pending' } } });
     sig.emit({ t: 'turn', request: request?.request, turnUnavailable: 'global' });
     expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
@@ -54,7 +54,7 @@ describe('TURN from live membership', () => {
     const turn = { ice: ice(149) };
     const { sig } = start({ role: 'host', rejoin: { reuse: true }, turn });
     expect(sig.sent.filter(m => m.t === 'turn')).toHaveLength(1);
-    expect(sig.sent).toEqual([{ t: 'signal', data: { kind: 'ready', listener: expect.any(Number) } }, { t: 'turn', turnUser: turn.ice[0].username, request: expect.any(Number) }]);
+    expect(sig.sent).toEqual([{ t: 'turn', turnUser: turn.ice[0].username, request: expect.any(Number) }]);
     sig.emit({ t: 'signal', data: { kind: 'ready', listener: 9 } });
     sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'buffered' } } });
     expect(FakePeerConnection.all).toHaveLength(0);

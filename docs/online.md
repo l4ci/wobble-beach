@@ -48,6 +48,10 @@ Damit ein Tab-Schließen die alte Belohnungsserie nicht bewahrt, wird nach dem e
 
 Ergebnisse bleiben lokal beim jeweiligen Profil; der Signalisierungsserver speichert keine Resultate. Eine Abbruchwertung braucht einen belegten Abgang: eine `leave`-Nachricht oder die Meldung `peer-left` des Signalisierungsservers. Nach Ablauf des Wiederverbindungsfensters erhält nur der noch angemeldete Spieler mit diesem Nachweis den Sieg; konnte der eigene Signalisierungsplatz nicht zurückkehren, wird lokal die Niederlage gewertet. Bleiben beide Signalisierungsplätze belegt und fällt nur der P2P-Pfad aus, endet das Match auf beiden Geräten ungewertet: keine Spiele, Siege, Niederlagen, Belohnung oder Änderung der Serie. Der vorläufige Serien-Reset wird dabei wiederhergestellt. Diese Regel ist keine serverseitig beglaubigte Rangliste.
 
+## TURN-Relay und gemeinsame Adressen
+
+Das Relay (TURN) steht nur Sitzen eines gepaarten Raums offen, nach einem echten Angebot/einer Antwort oder nach 10 Sekunden Paarung; ein bloßes `ready` zählt nicht. Der Server gibt je Adresse höchstens vier neue Credentials pro Stunde aus, genug für Revanche oder späte Wiederverbindung. Alle Spieler hinter derselben öffentlichen Adresse (gemeinsame NAT, z. B. WLAN, Schule, Mobilfunk-CGNAT) teilen diese vier Ausgaben und zwei Relay-Allokationen; danach läuft ihre Verbindung ohne Relay (nur STUN), und auf harten Netzen kann sie scheitern. Betrieb: `docs/deploy.md`.
+
 ## Online-Inaktivität (AFK)
 
 Im laufenden Online-Match zählt pro Spieler die Zeit ohne bewusste Eingabe. Gezählt wird nur Zeit, in der Spiel und Eingaben wirklich fließen; Pausen, Verbindungsprobleme, ausbleibende Gegnereingaben, Ladehänger und Sprünge der Uhr zählen nicht. Bewegung, Sprung und neue Touch-Ziele setzen die Zeit zurück; Rauschen eines Sticks oder Neigungssensors nicht.
