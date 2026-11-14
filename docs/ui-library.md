@@ -51,6 +51,7 @@ Compare `wardrobe-owned` and `wardrobe-colors` with the phone (390×844), tablet
 
 - **Registries.** `registry-*` cases render one specimen per live member (colours, balls, items, countries, achievements, devices) tagged `data-registry-member`. `ITEMS` is built by `flatMap`, so the AST reports it as a `*computed` candidate and the committed snapshot in `obligations.ts` carries the runtime list. `t3-contract.test.ts` compares every snapshot list with the live registry.
 - **State acts.** A `StateExpectation` may carry `act`, a native interaction run in the frame before that state is read (a key press that dismisses the account nudge, the delete countdown, opening the buy bar). Acts change the preview, so add `&verify=off` to the catalog URL to get the pristine interactive case; `t3.spec.ts` does this for its interaction tests.
+- **Seasonal shop.** `shop-in-season` and `shop-out-of-season` use the production shop with a sample catalog: an existing cap receives winter metadata only in the fixture context. Fixed December and July dates exercise the canonical offer filter; no shipped item is made seasonal. The catalog browser tests check the seasonal label in German and English.
 - **Known inert markup.** `#m-main` and `#m-resume` in match setup, and the `#m-shop1` dock button, are `hidden` and never unhidden by any code path; they are catalogued as exclusions or hidden states, not as visible controls.
 
 ## Account, admin, replay and online cases
