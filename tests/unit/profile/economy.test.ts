@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, nextMilestone, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
+import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, milestoneItemsUpTo, nextMilestone, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
+import { itemById } from '../../../src/data/items';
 import { seededRng } from '../../../src/sim/rng';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
@@ -228,6 +229,22 @@ describe('levelRewards', () => {
 });
 
 describe('levelRewards milestones', () => {
+  it('withholds seasonal cosmetics outside their season while preserving gold and ordinary milestones', () => {
+    const item = itemById('headband:gold')!;
+    const previous = item.season;
+    item.season = 'halloween';
+    try {
+      expect(levelRewards(4, 5)).toEqual({ gold: 100, items: [] });
+      expect(levelRewards(4, 10, ['winter'])).toEqual({ gold: 900, items: ['cap:gold'] });
+      expect(levelRewards(4, 10, ['winter', 'halloween'])).toEqual({ gold: 900, items: ['headband:gold', 'cap:gold'] });
+      expect(milestoneItemsUpTo(10)).toEqual(['cap:gold']);
+      expect(milestoneItemsUpTo(10, ['winter'])).toEqual(['cap:gold']);
+      expect(milestoneItemsUpTo(10, ['halloween'])).toEqual(['headband:gold', 'cap:gold']);
+    } finally {
+      if (previous === undefined) delete item.season;
+      else item.season = previous;
+    }
+  });
   it('returns the milestone item of each milestone level passed', () => {
     expect(levelRewards(4, 5).items).toEqual(['headband:gold']);
     expect(levelRewards(1, 20).items).toEqual(['headband:gold', 'cap:gold', 'wizard:gold', 'crown:gold']);

@@ -1,3 +1,4 @@
+import { itemSeasons } from '../seasons';
 import { createSetLanguage } from '../language';
 import { inputSelection, runningStats, profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, recentUnlocks } from '../profile-service';
 import { matchOverview } from '../match-overview';
@@ -64,6 +65,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     },
     session: S,
     query: {
+      itemSeasons,
       get matchOverview() { return matchOverview(app); },
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },

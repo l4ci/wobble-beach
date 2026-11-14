@@ -1,3 +1,4 @@
+import { itemSeasons } from './seasons';
 import { customOn, effSets, effTarget, targetScore } from '../config/rules';
 import { ruleInputs } from '../game/session';
 import { onlineProfileAt } from '../game/online-match';
@@ -72,7 +73,7 @@ export function createAfkSettlement(deps: AfkSettlementDeps) {
       smashes: match.stats.smashes, target: targetScore(turbo), pointsToWin: effTarget(rules), setsToWin: Math.floor(effSets(rules) / 2) + 1,
     });
     const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + evidence.score[i]) as [number, number];
-    const { view, unlocks } = settleGame(st, { kind: 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id }, { hour: deps.hour(), inventory: p.inventory });
+    const { view, unlocks } = settleGame(st, { kind: 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id }, { hour: deps.hour(), inventory: p.inventory, seasons: itemSeasons() });
     const publish = (): void => {
       S.lastAwards = side === 0 ? [view, null] : [null, view];
       deps.announceUnlocks(p.id, unlocks);

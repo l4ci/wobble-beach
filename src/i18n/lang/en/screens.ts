@@ -166,6 +166,14 @@ export const enScreens = {
   'screens.ach.secretUnlocked': 'Secret achievement unlocked',
 
   // ----- shop, wardrobe -----
+  'screens.shop.season.newYear': 'New Year only',
+  'screens.shop.season.valentine': 'Valentine’s only',
+  'screens.shop.season.stPatrick': 'St Patrick’s only',
+  'screens.shop.season.easter': 'Easter only',
+  'screens.shop.season.midsummer': 'Midsummer only',
+  'screens.shop.season.halloween': 'Halloween only',
+  'screens.shop.season.christmas': 'Christmas only',
+  'screens.shop.season.winter': 'Winter only',
   'screens.shop.owned': 'Owned',
   'screens.shop.short': '{missing} more gold',
   'screens.shop.buy': 'Buy',

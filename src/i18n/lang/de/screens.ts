@@ -164,6 +164,14 @@ export const deScreens = {
   'screens.ach.secretUnlocked': 'Geheimer Erfolg freigeschaltet',
 
   // ----- Shop, Umkleide -----
+  'screens.shop.season.newYear': 'Nur zu Neujahr',
+  'screens.shop.season.valentine': 'Nur zu Valentinstag',
+  'screens.shop.season.stPatrick': 'Nur zu St. Patrick',
+  'screens.shop.season.easter': 'Nur zu Ostern',
+  'screens.shop.season.midsummer': 'Nur zu Mittsommer',
+  'screens.shop.season.halloween': 'Nur zu Halloween',
+  'screens.shop.season.christmas': 'Nur zu Weihnachten',
+  'screens.shop.season.winter': 'Nur im Winter',
   'screens.shop.owned': 'Im Besitz',
   'screens.shop.short': 'Noch {missing} Gold',
   'screens.shop.buy': 'Kaufen',

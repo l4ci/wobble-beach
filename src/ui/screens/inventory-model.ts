@@ -95,7 +95,9 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
   const tiles = tilesFor(category, { ...p, skin }, labels);
   const barTile = picked ? tiles.find(tile => tile.part === picked) : undefined;
   const bar = buyBarFor(preview, picked, barTile);
-  const status = bar.actionId && stats ? buyStatus(p, stats, bar.actionId) : null;
+  const status = bar.actionId && stats ? buyStatus(p, stats, bar.actionId, f.seasons, f.catalog) : null;
+  const trialItem = preview ? f.catalog?.find(item => item.id === preview) ?? itemById(preview) : undefined;
+  const season = preview && !p.inventory.includes(preview) ? trialItem?.season : undefined;
   const colors = category === 'color';
   const swatches = colors ? colorSwatches(tiles, p.color, labels) : [];
   const selected = (preview ? colorOfItem(preview) : null) ?? (p.colorRandom ? RANDOM_PART : p.color);
@@ -105,7 +107,7 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
     colors, swatches, caption: swatches.find(w => w.name === selected)?.caption ?? '',
     barTile, variants: barTile ? variantBarFor(barTile) : null,
     buyBar: {
-      ...bar, status, disabled: status?.kind !== 'buyable' || !preview && !!bar.actionId && !p.inventory.includes(bar.actionId),
+      ...bar, bare: bar.bare && !season, season, status, disabled: status?.kind !== 'buyable' || !preview && !!bar.actionId && !p.inventory.includes(bar.actionId),
       price: status && bar.actionId ? cosmeticById(bar.actionId)!.price : 0, cancelVisible: !!preview,
     },
   };
