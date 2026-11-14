@@ -267,3 +267,60 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     S.mode = 'bot';
   });
 });
+
+describe('departure streak protection', () => {
+  function playing() {
+    const f = fixture();
+    f.S.stats[f.mine.id].rewardStreak = 7;
+    f.S.online.phase = 'playing';
+    return f;
+  }
+
+  it('persists a streak reset after the first point so a tab close cannot keep the old streak', async () => {
+    const { S, repo, mine, settlement } = playing();
+    await repo.saveStats(mine.id, S.stats[mine.id]);
+    await settlement.track();
+    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 7 });
+    S.match.score = [0, 1];
+    await settlement.track();
+    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0, games: 0 });
+  });
+
+  it.each(['desync', 'disconnected'] as const)('restores the original streak for an uncounted %s after reconnect', async reason => {
+    const { S, repo, mine, settlement } = playing();
+    S.match.score = [0, 1];
+    await settlement.track();
+    S.online.phase = 'reconnecting';
+    await settlement.track();
+    S.online.phase = 'playing';
+    await settlement.track();
+    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0, games: 0 });
+    S.online.phase = 'ended'; S.online.endReason = reason;
+    await settlement.track();
+    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 7, games: 0, wins: 0, losses: 0, xp: 0 });
+  });
+
+  it('uses the prior streak on a real result and leaves no hold that can restore over the result', async () => {
+    const { S, repo, mine, settlement } = playing();
+    S.match.score = [1, 0];
+    await settlement.track();
+    const outcome = { kind: 'departure' as const, id: 'match:departure', winner: 0 as const, evidence: { sets: [0, 0] as [number, number], score: [1, 0] as [number, number], setScores: [] } };
+    await settlement.record(outcome);
+    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 8, games: 1, wins: 1 });
+    S.online.phase = 'ended'; S.online.endReason = 'desync';
+    await settlement.track();
+    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 8, games: 1, wins: 1 });
+  });
+
+  it('records the local leaver loss without rewards, and a fresh page reads the reset', async () => {
+    const { S, repo, mine, settlement } = playing();
+    S.match.score = [1, 0];
+    await settlement.track();
+    await settlement.record({ kind: 'departure', id: 'match:departure', winner: 1, evidence: { sets: [0, 0], score: [1, 0], setScores: [] } });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0, games: 1, losses: 1, xp: 0, gold: 0, afkReceipts: ['match:departure'] });
+    const reboot = playing();
+    reboot.S.stats[mine.id] = await repo.loadStats(mine.id);
+    await reboot.settlement.track();
+    expect(reboot.S.stats[mine.id].rewardStreak).toBe(0);
+  });
+});

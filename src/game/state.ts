@@ -105,6 +105,7 @@ export interface OnlineState {
   /** Monotonic milliseconds, injected: the deadlines run on it and are judged at the next tick. */
   now: () => number;
   present: () => boolean;
+  peerGone: () => boolean;
   /** Who has paused: this side (`local`) and/or the other (`remote`). */
   control: PauseControl | null;
   connectionAlive: boolean;
@@ -158,7 +159,7 @@ export function createOnlineState(): OnlineState {
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
-    channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0, present: () => true,
+    channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0, present: () => true, peerGone: () => false,
     control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, departureEnd: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
     syncAt: -Infinity, syncPending: null, settledAt: null, peerSettled: false,

@@ -73,7 +73,17 @@ function resetSimState(m: MatchState): void {
   assignInPlace(m, newMatchState([[a.color, a.light], [b.color, b.light]], [a.name, b.name]));
 }
 
-export interface OnlineStart { result: HandshakeResult; side: Side; channel: Channel; /** The build id both sides agreed on; it goes into the input log. */ build: string; /** Monotonic milliseconds; the pause and reconnect deadlines run on it. Default: a clock that stands still. */ now?: () => number; /** Whether this device still holds its signaling seat at a reconnect timeout. */ present?: () => boolean }
+export interface OnlineStart {
+  result: HandshakeResult; side: Side; channel: Channel;
+  /** The build id both sides agreed on; it goes into the input log. */
+  build: string;
+  /** Monotonic milliseconds; pause and reconnect deadlines run on it. Default: a clock that stands still. */
+  now?: () => number;
+  /** Whether this device still holds its signaling seat at a reconnect timeout. */
+  present?: () => boolean;
+  /** Positive signaling evidence that the opponent left its seat. Unknown defaults to false. */
+  peerGone?: () => boolean;
+}
 
 /** This side has paused (menu or lost focus): the single definition of "the player is paused". Settings and routing add their own conditions on top (e.g. a locked control, the match phase). */
 export const isPaused = (o: Pick<Session['online'], 'pauseLocal'>): boolean => o.pauseLocal !== null;
@@ -370,7 +380,9 @@ function checkDeadlines(app: AppState): void {
     const left = o.reconnectWindow - (now - o.reconnectSince);
     if (left <= 0) {
       if (o.phase === 'ended') { o.reconnectSince = null; o.control?.disconnect(); }
-      else finishDeparture(app, 'disconnected', o.present() ? o.side : (1 - o.side) as Side);
+      else if (!o.present()) finishDeparture(app, 'disconnected', (1 - o.side) as Side);
+      else if (o.peerGone()) finishDeparture(app, 'disconnected');
+      else endOnline(o, 'disconnected');   // P2P-only failure with both seats present identifies no leaver
     } else o.reconnectLeft = Math.ceil(left / 1000);
     return;
   }
@@ -399,7 +411,7 @@ function endForPause(app: AppState): void {
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
  * `result`, nothing from the local settings or `mathRng`, so both sides build the same sim and show each other's looks.
  */
-function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true }: OnlineStart): void {
+function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false }: OnlineStart): void {
   const s = app.session, o = s.online;
   o.runner?.dispose(); o.stopControl?.();
   if (s.mode !== 'online') o.prevMode = s.mode;
@@ -411,7 +423,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.phase = 'playing'; o.endReason = null; o.message = ''; o.settleAt = null; o.settledAt = null; o.peerSettled = false; o.held = [];
   o.rng = seededRng(result.seed);
   o.checkpoints.clear();
-  o.now = now; o.present = present;
+  o.now = now; o.present = present; o.peerGone = peerGone;
   o.afkState = createAfk(); o.afkOwn = createAfk(); syncAfkView(o);
   o.terminal = createOnlineTerminal(); o.afkRun = null; o.afkEnd = null; o.afkEpoch = 0; o.afkCross = null;
   o.delay = result.delay; o.seed = result.seed; o.build = build;

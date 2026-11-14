@@ -16,11 +16,11 @@ const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { 
 const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
 const HS: HandshakeResult = { rules: RULES, seed: 4242, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
 
-function host(present = () => true) {
+function host(present = () => true, peerGone = () => false) {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const channel = handChannel(), clock = { ms: 0 };
   const m = onlineMatch(app);
-  m.start({ result: HS, side: 0, channel, build: 'b', now: () => clock.ms, present });
+  m.start({ result: HS, side: 0, channel, build: 'b', now: () => clock.ms, present, peerGone });
   return { app, m, channel, clock, tickDeps: {} as TickDeps };
 }
 
@@ -134,12 +134,24 @@ describe('OnlineMatch', () => {
     expect(m.reconnectDeadline()).toBeNull();
   });
 
-  it('awards a scored reconnect timeout to the seat still present in signaling', () => {
-    const { app, m, clock, tickDeps } = host();
+  it('awards a scored reconnect timeout only after signaling reported the opponent left', () => {
+    const { app, m, clock, tickDeps } = host(() => true, () => true);
     app.session.match.score = [0, 1];
     m.linkLost(); clock.ms = RECONNECT_MS;
     expect(m.tick(tickDeps)).toMatchObject([{ kind: 'departure', outcome: { winner: 0 } }]);
     expect(m.tick(tickDeps)).toEqual([]);
+  });
+
+  it('leaves both devices uncounted when only the P2P path fails', () => {
+    const a = host(), b = host();
+    b.m.start({ result: HS, side: 1, channel: b.channel, build: 'b', now: () => b.clock.ms });
+    for (const p of [a, b]) {
+      p.app.session.match.score = [1, 3];
+      p.m.linkLost(); p.clock.ms = RECONNECT_MS;
+      expect(p.m.tick(p.tickDeps)).toEqual([]);
+      expect(p.m.view()).toMatchObject({ phase: 'ended', endReason: 'disconnected', departureEnd: null });
+      expect(p.m.tick(p.tickDeps)).toEqual([]);
+    }
   });
 
   it('counts a lost local network as a loss when our seat did not return', () => {

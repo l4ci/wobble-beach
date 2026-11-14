@@ -24,6 +24,8 @@ export interface SignalSession {
   forgetSeat(): void;
   /** The server paired the current quick socket (`peer-joined` or `joined`): closing before is "nobody there", after is a failed pairing. */
   readonly paired: boolean;
+  /** The latest room observation explicitly removed the other seat. */
+  readonly peerGone: boolean;
 }
 
 export function createSignalSession(): SignalSession {
@@ -31,19 +33,20 @@ export function createSignalSession(): SignalSession {
   let state: SignalState = 'dead';
   let heardReady: number | undefined;
   let seat: string | undefined;
-  let paired = false;
+  let paired = false, peerGone = false;
   let playlist: WeeklyEventDescriptor | null = null;
   return {
     open(connect) {
       const s = connect();
       sig = s;
-      state = 'outside'; heardReady = undefined; paired = false;
+      state = 'outside'; heardReady = undefined; paired = false; peerGone = false;
       s.onClose(() => { if (sig === s) state = 'dead'; });
       s.onMessage(m => {
         if (sig !== s) return;
         if (m.t === 'room' || m.t === 'joined' || m.t === 'peer-joined' || m.t === 'playlist') playlist = m.playlist ?? null;
         if (m.t === 'room' || m.t === 'joined') { state = 'member'; seat = m.seat; }
-        if (m.t === 'peer-joined' || m.t === 'joined') paired = true;
+        if (m.t === 'peer-left') peerGone = true;
+        if (m.t === 'peer-joined' || m.t === 'joined') { paired = true; peerGone = false; }
         else if (m.t === 'signal' && m.data.kind === 'ready') heardReady = m.data.listener;
       });
       return s;
@@ -57,5 +60,6 @@ export function createSignalSession(): SignalSession {
     forgetSeat() { seat = undefined; playlist = null; },
     get playlist() { return playlist; },
     get paired() { return paired; },
+    get peerGone() { return peerGone; },
   };
 }

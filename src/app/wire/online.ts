@@ -1,7 +1,6 @@
-import { recordLocalDeparture } from '../profile-service';
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { saveFile } from '../download';
-import { inviteToken, recordLinkJoin, secret } from '../profile-service';
+import { inviteToken, recordLinkJoin, secret, recordLocalDeparture } from '../profile-service';
 import { S, app } from '../host';
 import * as G from '../../game/session';
 import { clearWeeklyEvent, selectWeeklyEvent } from '../../game/weekly-event';

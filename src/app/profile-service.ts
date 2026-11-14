@@ -291,10 +291,9 @@ export function recordProfileForfeit(winIdx: number): void {
   announceUnlocks(p.id, unlocks);
 }
 
-/** Records an agreed scored AFK end through the isolated settlement/retry service. */
-export const recordProfileAfk = afkSettlement.record;
+/** Records scored AFK and departure results through the shared settlement/retry service. */
+export const recordProfileOnlineResult = afkSettlement.record;
 
-export const recordProfileDeparture = afkSettlement.record;
 export const trackOnlineStreak = () => { void afkSettlement.track(); };
 /** Persist the local loss before leaving restores the previous mode and clears the match. */
 export function recordLocalDeparture(): void {

@@ -314,7 +314,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     match.conn.rematchAsked(false);
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     g.run(r => { r.pinned = l.remoteFingerprint; });
-    match.start({ result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member' });
+    match.start({ result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone });
     announceMatch();   // running: the server holds a lost seat from now on
     d.openMatch();
   }

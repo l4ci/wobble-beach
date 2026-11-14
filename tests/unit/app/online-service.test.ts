@@ -2,6 +2,7 @@ import { createFxState } from '../../../src/fx/state';
 import type { Cosmetics } from '../../../src/net/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOnlineService, type OnlineService, type OnlineDeps } from '../../../src/app/online-service';
+import { RECONNECT_MS } from '../../../src/config/net';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
@@ -121,6 +122,33 @@ it('announces the local leave while its online match is still available to settl
   t.svc.leave();
   expect(leaving).toHaveBeenCalledTimes(1);
   expect(t.app.session.online.phase).toBe('idle');
+});
+
+it.each([false, true])('requires positive signaling evidence for a scored timeout win (peer left=%s)', async departed => {
+  const t = await liveGuest();
+  const m = onlineMatch(t.app);
+  t.app.session.match.score = [1, 3];
+  if (departed) t.sockets[0]!.emit({ t: 'peer-left' });
+  t.link.drop();
+  await vi.advanceTimersByTimeAsync(RECONNECT_MS);
+  const result = m.tick({} as never);
+  if (departed) expect(result).toMatchObject([{ kind: 'departure', outcome: { winner: 1 } }]);
+  else expect(result).toEqual([]);
+  expect(m.view().phase).toBe('ended');
+  t.svc.leave();
+});
+
+it('does not keep stale departure evidence after the peer returns to signaling', async () => {
+  const t = await liveGuest();
+  const m = onlineMatch(t.app);
+  t.app.session.match.score = [1, 3];
+  t.sockets[0]!.emit({ t: 'peer-left' });
+  t.sockets[0]!.emit({ t: 'peer-joined' });
+  t.link.drop();
+  await vi.advanceTimersByTimeAsync(RECONNECT_MS);
+  expect(m.tick({} as never)).toEqual([]);
+  expect(m.view()).toMatchObject({ phase: 'ended', endReason: 'disconnected', departureEnd: null });
+  t.svc.leave();
 });
 
 describe('attempt resource ownership', () => {
