@@ -93,6 +93,7 @@ export interface UiActions {
   applyModeDefaults(): void;
   showProfile(from: ProfileFrom): void;
   /** Statistik/Erfolge als eigene Ansicht; `from` entscheidet, wohin „Schließen“ führt. */
+  showQuests(from: 'menu' | 'pause', opener: HTMLElement): void;
   showStats(from: 'menu' | 'profile' | 'pause', tab: 'stats' | 'ach'): void;
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;

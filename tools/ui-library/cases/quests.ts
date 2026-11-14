@@ -4,7 +4,7 @@ import { screenModel, demoProfile } from '../screen-fixture';
 import { click } from '../acts';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../quest-contract';
 
-const sources = [{ file: 'src/ui/components/quests.ts', symbol: 'mountQuestPanel / questSurface' }];
+const sources = [{ file: 'src/ui/components/quests.ts', symbol: 'mountQuestPanel / mountQuestList' }, { file: 'src/ui/screens/quests.ts', symbol: 'mountQuests / QUESTS_DEF' }];
 
 const NOTE = 'Production quest component with local view/action ports. No activation, storage, clock or reward service is constructed.';
 
@@ -15,7 +15,7 @@ function board(profile: string): QuestState {
 }
 
 async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase: string, mobile: boolean, screen?: 'home' | 'pause'): Promise<void> {
-  const [{ mountQuestPanel, questSurface }, model] = await Promise.all([import('../../../src/ui/components/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
+  const [{ mountQuestPanel }, { mountQuests }, model] = await Promise.all([import('../../../src/ui/components/quests'), import('../../../src/ui/screens/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
   const ctx = model.ctx;
   if (phase === 'home-long-name' && ctx.session.profile) ctx.session.profile.name = 'Alexandria von Volleyballstrand';
   const state = board('p-ada');
@@ -95,6 +95,9 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     ctx.session.purist = true;
     listeners.forEach(listener => listener());
   });
+  const surface = mountQuests(document.getElementById('cardwrap')!, ctx, from => ctx.router.show(from === 'pause' ? 'm-pause' : 'm-step1'));
+  ctx.router.register(surface.def, surface.el);
+  ctx.actions.showQuests = (from, opener) => surface.open(from, opener);
   if (screen) {
     const handle = screen === 'home' ? (await import('../../../src/ui/screens/main-menu')).mountMainMenu(document.getElementById('menu')!, ctx) : (await import('../../../src/ui/screens/pause')).mountPause(document.getElementById('menu')!, ctx);
     ctx.router.register(handle.def, handle.el);
@@ -120,7 +123,9 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   fixture.card.append(root);
   if (mobile || QUEST_EXTRA_STATES.includes(phase as typeof QUEST_EXTRA_STATES[number])) {
     root.innerHTML = '<button class="btn" id="quest-fixture-open">Quests</button>';
-    const surface = questSurface(ctx);
+    const hostId = phase === 'participants' || phase === 'reset-archived' ? 'm-pause' : 'm-step1';
+    root.id = hostId;
+    ctx.router.register({ id: hostId, group: 'menu' }, root);
     const open = (): void => surface.open(phase === 'participants' || phase === 'reset-archived' ? 'pause' : 'menu', document.getElementById('quest-fixture-open')!, period);
     root.querySelector('button')!.addEventListener('click', open);
     open();
@@ -141,24 +146,24 @@ export const questCases: LibraryCase[] = [
   })),
 
   { id: 'quests-home', title: 'Quests · home card and profile entry', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, states: ['card', 'entry'], capabilities: NOTE, expectations: [{ state: 'card', selector: '#m-quest-card [data-quest-row]' }, { state: 'entry', selector: '#m-quests:not([hidden])' }], mount: fixture => mount(fixture, 'daily', 'in-progress', false, 'home') },
-  { id: 'quests-pause', title: 'Quests · pause opener and focus return', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/pause.ts', symbol: 'mountPause' }], owners: ['m-pause'], description: NOTE, states: ['entry', 'open', 'period-tabs', 'footer-close', 'closed'], capabilities: NOTE, expectations: [{ state: 'entry', selector: '#p-quests:not([hidden])' }, { state: 'open', selector: '#quest-dialog[open] .quest-durable', act: () => click('#p-quests') }, { state: 'period-tabs', selector: '#quest-dialog .tabrow[role=tablist]' }, { state: 'footer-close', selector: '#quest-dialog .actions > #quest-close.primary' }, { state: 'closed', selector: '#p-quests', focused: true, absent: '#quest-dialog[open]', act: () => click('#quest-close') }], mount: fixture => mount(fixture, 'daily', 'in-progress', true, 'pause') },
+  { id: 'quests-pause', title: 'Quests · pause opener and focus return', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/pause.ts', symbol: 'mountPause' }], owners: ['m-pause'], description: NOTE, states: ['entry', 'open', 'period-tabs', 'footer-close', 'closed'], capabilities: NOTE, expectations: [{ state: 'entry', selector: '#p-quests:not([hidden])' }, { state: 'open', selector: '#m-quests-screen:not([hidden]) .quest-durable', act: () => click('#p-quests') }, { state: 'period-tabs', selector: '#m-quests-screen .tabrow[role=tablist]' }, { state: 'footer-close', selector: '#m-quests-screen .actions > #quest-close.primary' }, { state: 'closed', selector: '#p-quests', focused: true, absent: '#m-quests-screen:not([hidden])', act: () => click('#quest-close') }], mount: fixture => mount(fixture, 'daily', 'in-progress', true, 'pause') },
   ...QUEST_MATRIX.map(({ id, period, phase, size }): LibraryCase => ({
-    id, title: `Quests · ${period} · ${phase} · ${size}`, group: size === 'desktop' ? 'Controls' : 'Screens', presentation: size === 'desktop' ? 'atom' : 'composition', cellHeight: 520, sources, owners: ['quests'],
+    id, title: `Quests · ${period} · ${phase} · ${size}`, group: size === 'desktop' ? 'Controls' : 'Screens', presentation: size === 'desktop' ? 'atom' : 'composition', cellHeight: 520, sources, owners: size === 'desktop' ? ['quests'] : ['m-quests-screen'],
     description: NOTE, states: [phase], obligations: ['Fixture state proves presentation; application settlement and persistence are tested separately.'], capabilities: NOTE,
     expectations: [{ state: phase, selector: `[data-quest-period="${period}"] [data-quest-row][data-quest-status="${phase}"]` }],
     mount: fixture => mount(fixture, period, phase, size === 'mobile'),
   })),
   ...QUEST_EXTRA_STATES.map((phase): LibraryCase => ({
-    id: `quests-${phase}`, title: `Quests · ${phase}`, group: 'Screens', sources, owners: ['quests'], description: NOTE, states: [phase], capabilities: NOTE,
+    id: `quests-${phase}`, title: `Quests · ${phase}`, group: 'Screens', sources, owners: ['m-quests-screen'], description: NOTE, states: [phase], capabilities: NOTE,
     obligations: ['Time and durable credit transitions belong to application-service tests.'],
-    expectations: phase === 'purist' ? [{ state: phase, selector: '#quest-dialog:not([open])', absent: '#quest-dialog[open]' }]
+    expectations: phase === 'purist' ? [{ state: phase, selector: '#m-quests-screen[hidden]', absent: '#m-quests-screen:not([hidden])' }]
       : phase === 'error-retry' ? [{ state: phase, selector: '[data-quest-retry]', act: () => {
           } }]
         : phase === 'participants' ? [{ state: phase, selector: '#quest-profile option[value="p-bo"]' }]
-          : phase === 'reset-archived' ? [{ state: phase, selector: '#quest-dialog .quest-previous' }]
-            : phase === 'custom-long' ? [{ state: phase, selector: '#quest-dialog [data-quest-row] .quest-restriction' }]
-              : phase === 'goal-updated' ? [{ state: phase, selector: '#quest-dialog .quest-updated' }]
-                : [{ state: phase, selector: `#quest-dialog [data-quest-state="${phase}"]` }],
+          : phase === 'reset-archived' ? [{ state: phase, selector: '#m-quests-screen .quest-previous' }]
+            : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-restriction' }]
+              : phase === 'goal-updated' ? [{ state: phase, selector: '#m-quests-screen .quest-updated' }]
+                : [{ state: phase, selector: `#m-quests-screen [data-quest-state="${phase}"]` }],
     mount: fixture => mount(fixture, 'daily', phase, true),
   })),
 ];

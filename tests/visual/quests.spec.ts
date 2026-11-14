@@ -85,8 +85,11 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await expect(card.locator('[data-quest-row]')).toHaveCount(3);
   await expect(card.getByRole('progressbar')).toHaveCount(3);
   await expectProfileQuestEntry(page);
+  const menuUrl = page.url();
   await page.locator('#m-quests').click();
-  await expect(page.locator('#quest-dialog')).toBeVisible();
+  await expect(page.locator('#cardwrap #m-quests-screen')).toBeVisible();
+  await expect(page.locator('#m-title')).toHaveText('Quests');
+  expect(page.url()).toBe(menuUrl);
   await page.locator('#quest-close').click();
   await expect(page.locator('#m-quests')).toBeFocused();
   await expect(card).toBeVisible();
@@ -122,7 +125,7 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   }
   await page.screenshot({ path: info.outputPath('quests-home-mobile.png') });
   await opener.click();
-  const dialog = page.locator('#quest-dialog');
+  const dialog = page.locator('#m-quests-screen');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('progressbar')).toHaveCount(3);
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -135,10 +138,17 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   await finishAnimations(page);
   await page.click('#p-quests');
   await expect(dialog).toBeVisible();
+  const pauseUrl = page.url();
   await page.click('#quest-close');
   await expect(dialog).not.toBeVisible();
   await expect(page.locator('#p-quests')).toBeFocused();
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#p-resume')).toBeVisible();
+  await page.click('#p-quests');
+  expect(page.url()).toBe(pauseUrl);
+  await page.click('#menubtn');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#p-quests')).toBeFocused();
   await expect(page.locator('#p-resume')).toBeVisible();
   expect(await page.evaluate(async () => {
     const path = '/src/app/host.ts';
@@ -231,7 +241,7 @@ test('quests compact desktop entry leaves menu controls usable @desktop', async 
     }
     // Native hit testing at the measured point avoids WebKit's scroll animation waiting on the frozen rAF clock.
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    await expect(page.locator('#quest-dialog')).toBeVisible();
+    await expect(page.locator('#m-quests-screen')).toBeVisible();
     const close = (await page.locator('#quest-close').boundingBox())!;
     await page.mouse.click(close.x + close.width / 2, close.y + close.height / 2);
     await expect(opener).toBeFocused();

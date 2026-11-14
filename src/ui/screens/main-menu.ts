@@ -1,4 +1,4 @@
-import { mountQuestPanel, questSurface, questSummary, questOpenCount } from '../components/quests';
+import { mountQuestPanel, questSummary, questOpenCount } from '../components/quests';
 import { mountIconTooltip } from '../components/icon-tooltip';
 import type { AccountUi } from '../contracts/account';
 import type { AdminUi } from '../contracts/admin';
@@ -91,7 +91,7 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MainMenuPorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'secret' | 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats'>;
+  actions: Pick<UiActions, 'secret' | 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt'>;
   screens: Pick<ScreenRegistry, 'modeSelect'>;
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles'>;
@@ -122,10 +122,9 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
         trigger.innerHTML = html;
         questTriggerHtml = html;
       }
-      questSurface(ctx).render();
-    } else if (questPanel) questSurface(ctx).render();
+    }
   }
-  $('m-quests').addEventListener('click', () => questSurface(ctx).open('menu', $('m-quests')));
+  $('m-quests').addEventListener('click', () => ctx.actions.showQuests('menu', $('m-quests')));
   ctx.quests?.subscribe(() => renderQuests());
 
   const tooltips = (['m-admin1', 'm-inv1', 'm-shop1', 'm-replays1', 'm-ach1', 'm-news-icon'] as const).map(id =>

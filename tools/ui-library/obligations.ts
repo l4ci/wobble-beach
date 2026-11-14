@@ -141,8 +141,12 @@ export const obligations: readonly Obligation[] = [
 
   at(`${C}quests.ts`, 'ui-module', 'quest list and native sheet', ['open', 'in-progress', 'complete-pending', 'credited', 'period-tabs', 'footer-close'], ['quests-daily-open-desktop', 'quests-daily-in-progress-desktop', 'quests-daily-complete-pending-desktop', 'quests-daily-credited-desktop', 'quests-pause']),
   at(`${C}quests.ts`, 'control:button[data-quest-retry=save]', 'quest save retry', ['error-retry'], ['quests-error-retry']),
-  at(`${C}quests.ts`, 'control:button#quest-close', 'quest modal close', ['footer-close'], ['quests-pause']),
-  at(`${C}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
+  at(`${U}quests.ts`, 'ui-module', 'quest screen card', ['open', 'period-tabs', 'footer-close'], ['quests-daily-open-mobile', 'quests-pause']),
+  at(`${U}quests.ts`, 'screen:m-quests-screen', 'quest screen card', ['open'], ['quests-daily-open-mobile', 'quests-pause']),
+  at(`${U}quests.ts`, 'state:QuestsFrom.menu', 'quest menu origin', ['open'], ['quests-daily-open-mobile']),
+  at(`${U}quests.ts`, 'state:QuestsFrom.pause', 'quest pause origin', ['open', 'closed'], ['quests-pause']),
+  at(`${U}quests.ts`, 'control:button#quest-close', 'quest modal close', ['footer-close'], ['quests-pause']),
+  at(`${U}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
 
   // Module obligations catch text-only producers too; detailed occurrences below still govern variants.
   ...([

@@ -15,13 +15,57 @@ async function openQuest(page: import('@playwright/test').Page, id: string, extr
   return page.frameLocator('iframe[title="Production UI preview"]');
 }
 
+async function popupAtoms(frame: import('@playwright/test').FrameLocator, selector: string) {
+  return frame.locator(selector).evaluate(root => {
+    const card = root.closest('.cardwrap');
+    if (!card) return null;
+    const styles = (el: Element, properties: string[]) => {
+      const css = getComputedStyle(el);
+      return Object.fromEntries(properties.map(key => [key, css.getPropertyValue(key)]));
+    };
+    const surface = ['background-color', 'border', 'border-radius', 'padding', 'font-family', 'font-size', 'box-shadow'];
+    const type = ['font-family', 'font-size', 'font-weight', 'line-height', 'color', '-webkit-text-stroke'];
+    return {
+      card: styles(card, surface),
+      title: styles(document.getElementById('m-title')!, type),
+      tabs: styles(root.querySelector('[role=tablist]')!, surface),
+      selected: styles(root.querySelector('[role=tab][aria-selected=true]')!, [...surface, ...type]),
+      other: styles(root.querySelector('[role=tab][aria-selected=false]')!, [...surface, ...type]),
+      actions: styles(root.querySelector('.actions')!, surface),
+      close: styles(root.querySelector('.actions .primary')!, [...surface, ...type]),
+    };
+  });
+}
+
+for (const viewport of ['390x844', '1280x800']) {
+  for (const origin of ['home', 'pause']) {
+    test(`quest and achievement popup atoms match from ${origin} at ${viewport}`, async ({ page }) => {
+      let frame = await openQuest(page, 'stats-achievements', `&verify=off&locale=en&viewport=${viewport}`);
+      const expected = await popupAtoms(frame, '#m-stats');
+      expect(expected).not.toBeNull();
+      await frame.locator('body').screenshot({ path: test.info().outputPath('achievement-popup.png') });
+      frame = await openQuest(page, `quests-${origin}`, `&verify=off&locale=en&viewport=${viewport}`);
+      await frame.locator(origin === 'home' ? '#m-quests' : '#p-quests').click();
+      console.log('QUEST_CARD_METRIC', origin, viewport, await frame.locator('#m-quests-screen').evaluate(el => ({
+        card: !!el.closest('#cardwrap'), width: el.getBoundingClientRect().width, containerWidth: (el.closest('#cardwrap') ?? el).getBoundingClientRect().width,
+      })));
+      const actual = await popupAtoms(frame, '#m-quests-screen');
+      expect(actual).not.toBeNull();
+      expect(actual).toEqual(expected);
+      await expect(frame.locator('#m-title')).toHaveText('Quests');
+      await expect(frame.locator('#m-quests-screen')).toHaveAttribute('aria-labelledby', 'm-title');
+      await frame.locator('body').screenshot({ path: test.info().outputPath('quest-popup.png') });
+    });
+  }
+}
+
 for (const viewport of ['320x568', '1280x800']) {
   for (const origin of ['home', 'pause']) {
     test(`quest popup uses shared tabs and a footer close from ${origin} at ${viewport}`, async ({ page }) => {
       const frame = await openQuest(page, `quests-${origin}`, `&verify=off&locale=en&viewport=${viewport}`);
       const opener = frame.locator(origin === 'home' ? '#m-quests' : '#p-quests');
       await opener.click();
-      const dialog = frame.locator('#quest-dialog');
+      const dialog = frame.locator('#m-quests-screen');
       await expect(dialog.locator('header button')).toHaveCount(0);
       const close = dialog.locator('.actions > #quest-close.primary');
       await expect(close).toHaveText('Close');
@@ -42,13 +86,12 @@ for (const viewport of ['320x568', '1280x800']) {
       await expect(today).toBeFocused();
       const geometry = await close.evaluate(el => {
         const button = el.getBoundingClientRect();
-        const panel = el.closest('dialog')!.getBoundingClientRect();
-        const body = el.closest('dialog')!.querySelector('.quest-sheet-body')!.getBoundingClientRect();
-        return { buttonRight: button.right, panelRight: panel.right, buttonTop: button.top, bodyBottom: body.bottom };
+        const panel = el.closest('.cardwrap')!.getBoundingClientRect();
+        return { buttonRight: button.right, panelRight: panel.right, buttonTop: button.top };
       });
       expect(geometry.panelRight - geometry.buttonRight).toBeLessThan(30);
-      // The scrollable list ends before the fixed actions row, even on a short phone.
-      expect(geometry.buttonTop).toBeGreaterThanOrEqual(geometry.bodyBottom);
+      // The shared card footer stays reachable while the card content scrolls.
+      expect(await close.evaluate(el => getComputedStyle(el.parentElement!).position)).toBe('sticky');
       await today.press('Escape');
       await expect(dialog).toBeHidden();
       await expect(opener).toBeFocused();
@@ -74,7 +117,7 @@ test('quest matrix verifies both periods, all progress phases and mobile/desktop
     await expect(progress).toHaveAttribute('aria-label', /.+/);
     await expect(page.locator('#diagnostics')).toHaveText('');
     if (phase === 'open' && id.includes('daily')) {
-      await frame.locator(size === 'mobile' ? '#quest-dialog' : '.quest-panel').screenshot({ path: test.info().outputPath(`quests-${size}.png`) });
+      await frame.locator(size === 'mobile' ? '#m-quests-screen' : '.quest-panel').screenshot({ path: test.info().outputPath(`quests-${size}.png`) });
     }
   }
   for (const phase of QUEST_EXTRA_STATES) {
@@ -83,44 +126,44 @@ test('quest matrix verifies both periods, all progress phases and mobile/desktop
   }
 });
 
-test('quest sheet preserves tabs, participant choice, native modal focus and retry', async ({ page }) => {
+test('quest card preserves tabs, participant choice, screen-card focus and retry', async ({ page }) => {
   let frame = await openQuest(page, 'quests-participants', '&verify=off&viewport=390x844');
-  await expect(frame.locator('#quest-dialog')).toBeVisible();
+  await expect(frame.locator('#m-quests-screen')).toBeVisible();
   await expect(frame.locator('#quest-profile')).toBeFocused();
   await frame.locator('#quest-close').focus();
   await frame.locator('#quest-close').press('Shift+Tab');
-  expect(await frame.locator('#quest-dialog').evaluate(el => el.contains(document.activeElement))).toBe(true);
+  expect(await frame.locator('#m-quests-screen').evaluate(el => el.contains(document.activeElement))).toBe(true);
   await frame.locator('#quest-profile').selectOption('p-bo');
   await expect(frame.locator('#quest-profile')).toHaveValue('p-bo');
   await expect(frame.getByRole('progressbar').first()).toHaveAttribute('aria-valuenow', '3');
-  await frame.locator('#quest-dialog [data-tab="weekly"]').click();
-  await expect(frame.locator('#quest-dialog [data-quest-period="weekly"]')).toBeVisible();
+  await frame.locator('#m-quests-screen [data-tab="weekly"]').click();
+  await expect(frame.locator('#m-quests-screen [data-quest-period="weekly"]')).toBeVisible();
   await expect(frame.locator('#quest-profile')).toHaveValue('p-bo');
-  const weekly = frame.locator('#quest-dialog [data-tab="weekly"]');
+  const weekly = frame.locator('#m-quests-screen [data-tab="weekly"]');
   await expect(weekly).toHaveAttribute('tabindex', '0');
   await weekly.focus();
   await weekly.press('Home');
-  await expect(frame.locator('#quest-dialog [data-tab="daily"]')).toBeFocused();
-  await frame.locator('#quest-dialog [data-tab="daily"]').press('End');
+  await expect(frame.locator('#m-quests-screen [data-tab="daily"]')).toBeFocused();
+  await frame.locator('#m-quests-screen [data-tab="daily"]').press('End');
   await expect(weekly).toBeFocused();
   await weekly.press('ArrowRight');
-  await expect(frame.locator('#quest-dialog [data-tab="daily"]')).toBeFocused();
+  await expect(frame.locator('#m-quests-screen [data-tab="daily"]')).toBeFocused();
   await frame.locator('#quest-close').focus();
   await frame.locator('#quest-close').press('Escape');
-  await expect(frame.locator('#quest-dialog')).toBeHidden();
+  await expect(frame.locator('#m-quests-screen')).toBeHidden();
   await expect(frame.locator('#quest-fixture-open')).toBeFocused();
   await expect(page.locator('#events')).not.toContainText('match.resume');
   frame = await openQuest(page, 'quests-error-retry', '&verify=off&viewport=390x844');
   await frame.locator('[data-quest-retry]').click();
   await expect(page.locator('#events')).toContainText('quests.retry');
   await expect(frame.locator('[data-quest-retry]')).toHaveCount(0);
-  await expect(frame.locator('#quest-dialog [data-quest-row]')).toHaveCount(3);
+  await expect(frame.locator('#m-quests-screen [data-quest-row]')).toHaveCount(3);
 });
 
 test('quest empty states focus their footer close', async ({ page }) => {
   for (const state of ['loading', 'unsupported', 'no-profile']) {
     const frame = await openQuest(page, `quests-${state}`, '&verify=off&viewport=320x568');
-    await expect(frame.locator('#quest-dialog .actions #quest-close')).toBeFocused();
+    await expect(frame.locator('#m-quests-screen .actions #quest-close')).toBeFocused();
     await expect(frame.locator('#quest-close')).toBeInViewport();
     await frame.locator('#quest-close').press('Tab');
     await expect(frame.locator('#quest-close')).toBeFocused();
@@ -132,7 +175,7 @@ for (const locale of ['de', 'en']) {
     test(`quest long restrictions fit ${locale} ${viewport} with reduced motion`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       const frame = await openQuest(page, 'quests-custom-long', `&verify=off&locale=${locale}&viewport=${viewport}`);
-      const dialog = frame.locator('#quest-dialog');
+      const dialog = frame.locator('#m-quests-screen');
       await expect(dialog).toBeVisible();
       const geometry = await dialog.evaluate(el => ({ width: el.getBoundingClientRect().width, viewport: innerWidth, scroll: el.scrollWidth, client: el.clientWidth }));
       expect(geometry.width).toBeLessThanOrEqual(geometry.viewport);
@@ -146,7 +189,7 @@ for (const locale of ['de', 'en']) {
   }
 }
 
-test('quest sheet keeps live focus and participant selection; Purist closes it and suppresses notices', async ({ page }) => {
+test('quest card keeps live focus and participant selection; Purist closes it and suppresses notices', async ({ page }) => {
   const frame = await openQuest(page, 'quests-participants', '&verify=off&viewport=390x844');
   await frame.locator('#quest-profile').selectOption('p-bo');
   await frame.locator('#quest-profile').focus();
@@ -166,7 +209,7 @@ test('quest sheet keeps live focus and participant selection; Purist closes it a
     document.dispatchEvent(new Event('quest-fixture-purist'));
     document.dispatchEvent(new Event('quest-fixture-credit'));
   });
-  await expect(frame.locator('#quest-dialog')).toBeHidden();
+  await expect(frame.locator('#m-quests-screen')).toBeHidden();
   await expect(frame.locator('#toast')).not.toContainText('Quest complete');
 });
 
@@ -198,16 +241,16 @@ for (const viewport of ['900x600', '768x1024', '320x568', '390x844', '844x400', 
     expect(result.bottom).toBeLessThanOrEqual(result.viewportHeight);
     if (!full) {
       await frame.locator('#m-quests').click();
-      await expect(frame.locator('#quest-dialog')).toBeVisible();
+      await expect(frame.locator('#m-quests-screen')).toBeVisible();
     }
     await frame.locator('body').screenshot({ path: test.info().outputPath(`quest-sheet-from-home-${viewport}.png`) });
   });
 }
 
-test('quest pause opens the shared sheet and closing restores pause focus', async ({ page }) => {
+test('quest pause opens the shared card and closing restores pause focus', async ({ page }) => {
   const frame = await openQuest(page, 'quests-pause', '&verify=off&viewport=320x568');
   await frame.locator('#p-quests').click();
-  await expect(frame.locator('#quest-dialog')).toBeVisible();
+  await expect(frame.locator('#m-quests-screen')).toBeVisible();
   await expect(frame.locator('.quest-durable')).toContainText('abgeschlossenen Spielen');
   await frame.locator('#quest-close').click();
   await expect(frame.locator('#p-quests')).toBeFocused();
@@ -240,7 +283,7 @@ test('quest notifications require a durable event, deduplicate it, and disappear
 for (const locale of ['de', 'en']) {
   test(`quest loading copy distinguishes saving in ${locale}`, async ({ page }) => {
     const frame = await openQuest(page, 'quests-loading', `&verify=off&locale=${locale}&viewport=390x844`);
-    const status = frame.locator('#quest-dialog [role="status"]');
+    const status = frame.locator('#m-quests-screen [role="status"]');
     await expect(status).toHaveText(locale === 'de' ? 'Quests werden geladen …' : 'Loading quests …');
     await frame.locator('body').evaluate(() => document.dispatchEvent(new Event('quest-fixture-saving')));
     await expect(status).toHaveText(locale === 'de' ? 'Quests werden gespeichert …' : 'Saving quests …');
@@ -300,7 +343,7 @@ test('quest entry states distinguish open goals, complete-pending, missing data 
     await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
   }
   await desktop.locator('#m-quests').click();
-  await expect(desktop.locator('#quest-dialog')).toBeVisible();
+  await expect(desktop.locator('#m-quests-screen')).toBeVisible();
 });
 
 for (const viewport of ['320x568', '390x844', '844x400']) {
@@ -331,7 +374,7 @@ for (const viewport of ['320x568', '390x844', '844x400']) {
       expect(facts.painted.bottom).toBeLessThanOrEqual(facts.height);
       await frame.locator('body').screenshot({ path: test.info().outputPath(`quest-profile-${state}-${viewport}.png`) });
       await frame.locator('#m-quests').click();
-      await expect(frame.locator('#quest-dialog')).toBeVisible();
+      await expect(frame.locator('#m-quests-screen')).toBeVisible();
     });
   }
 }

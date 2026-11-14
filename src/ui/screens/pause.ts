@@ -1,5 +1,4 @@
-import { questSurface } from '../components/quests';
-import type { MatchOverview, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { MatchOverview, SessionQuery, SessionView, UiActions } from '../context';
 import type { GameMode } from '../../config/rules';
 import type { ScreenDef } from '../router';
 import { $, esc } from '../dom';
@@ -42,17 +41,15 @@ export function overviewHtml(view: MatchOverview): string {
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface PausePorts {
-  quests?: UiContext['quests'];
-  actions: Pick<UiActions, 'online' | 'resumeGame' | 'showSettings' | 'showStats' | 'toMainMenu'>;
-  query: Pick<SessionQuery, 'features' | 'matchOverview' | 'phase' | 'profileAt'>;
-  session: Pick<SessionView, 'mode' | 'pausedFrom' | 'profile' | 'profiles'>;
+  actions: Pick<UiActions, 'online' | 'resumeGame' | 'showSettings' | 'showStats' | 'showQuests' | 'toMainMenu'>;
+  query: Pick<SessionQuery, 'features' | 'matchOverview' | 'phase'>;
+  session: Pick<SessionView, 'mode' | 'pausedFrom'>;
 }
 
 export function mountPause(root: HTMLElement, ctx: PausePorts): ScreenHandle {
   const el = insertScreen(root, PAUSE_DEF.id, HTML);
   applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode);
-  let surface: ReturnType<typeof questSurface> | null = null;
-  $('p-quests').addEventListener('click', () => { surface = questSurface(ctx); surface.open('pause', $('p-quests')); });
+  $('p-quests').addEventListener('click', () => { ctx.actions.showQuests('pause', $('p-quests')); });
   $('p-resume').addEventListener('click', ctx.actions.resumeGame);
   $('p-settings').addEventListener('click', ctx.actions.showSettings);
   $('p-stats').addEventListener('click', () => ctx.actions.showStats('pause', 'stats'));
@@ -67,7 +64,6 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): ScreenHandle {
       // Purist mode hides achievements and stats wherever the main menu does.
       $('p-stats').hidden = !ctx.query.features.achievements;
       $('p-quests').hidden = !ctx.query.features.quests;
-      surface?.render();
       $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode);
       $('p-overview').innerHTML = overviewHtml(ctx.query.matchOverview);
     },

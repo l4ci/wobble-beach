@@ -1,4 +1,3 @@
-import type { Profile } from '../../config/types';
 import type { QuestInstance, QuestState } from '../../config/quests';
 import type { SessionQuery, SessionView } from '../context';
 import type { QuestUi } from '../contracts/quests';
@@ -8,7 +7,6 @@ import { colorLabel, type ColorName } from '../../data/colors';
 import { onLangChange, t, textKey } from '../../i18n';
 import { esc } from '../dom';
 import { itemLabel } from '../item-label';
-import { toast } from './toast';
 import { tabRow } from './tab-row';
 
 export interface QuestPorts {
@@ -16,9 +14,7 @@ export interface QuestPorts {
   query: Pick<SessionQuery, 'features' | 'profileAt'>;
   quests?: QuestUi;
 }
-interface PanelOptions { profileId(): string | null; period?: 'daily' | 'weekly' }
-interface Surface { open(from: 'menu' | 'pause', opener: HTMLElement, period?: 'daily' | 'weekly'): void; render(): void; close(): void }
-const surfaces = new WeakMap<object, Surface>();
+interface PanelOptions { profileId(): string | null; period?: 'daily' | 'weekly'; pause?: boolean }
 type Period = 'daily' | 'weekly';
 let panelSequence = 0;
 
@@ -86,81 +82,28 @@ function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null)
 }
 /** Canonical inline card; catalog and main menu consume exactly this factory. Reads never activate quests. */
 export function mountQuestPanel(root: HTMLElement, ctx: QuestPorts, options: PanelOptions): { render(): void } {
-  let period = options.period ?? 'daily';
   root.classList.add('quest-panel');
+  return mountList(root, ctx, options, true);
+}
+
+/** Quest content inside the same screen card as Stats; shared atoms inherit the card's typography. */
+export function mountQuestList(root: HTMLElement, ctx: QuestPorts, options: PanelOptions) {
+  return mountList(root, ctx, options, false);
+}
+
+function mountList(root: HTMLElement, ctx: QuestPorts, options: PanelOptions, heading: boolean) {
+  let period = options.period ?? 'daily';
   const scope = root.id || `quest-panel-${++panelSequence}`; root.id = scope;
   function render(): void {
     root.hidden = !ctx.query.features.quests;
     if (root.hidden) return;
     const profile = ctx.session.profiles.find(p => p.id === options.profileId());
-    paint(root, `<h2>${esc(t('quests.title'))}${profile ? ` <span>· ${esc(profile.name)}</span>` : ''}</h2>${contents(ctx, options.profileId(), period, false, scope)}`, period, value => { period = value; render(); });
+    const title = heading ? `<h2>${esc(t('quests.title'))}${profile ? ` <span>· ${esc(profile.name)}</span>` : ''}</h2>` : '';
+    paint(root, `${title}${contents(ctx, options.profileId(), period, options.pause ?? false, scope)}`, period, value => { period = value; render(); });
   }
   bind(root, ctx, options.profileId);
   ctx.quests?.subscribe(() => render()); onLangChange(render); render();
-  return { render };
-}
-/** One native modal per shared screen context, reached from both home and pause. */
-export function questSurface(ctx: QuestPorts): Surface {
-  const existing = surfaces.get(ctx); if (existing) return existing;
-  const dialog = document.createElement('dialog'); dialog.id = 'quest-dialog'; dialog.className = 'quest-sheet';
-  dialog.setAttribute('aria-labelledby', 'quest-title'); document.body.append(dialog);
-  const noticeTexts = new Set<string>();
-  let origin: HTMLElement | null = null, from: 'menu' | 'pause' = 'menu', selectedId: string | null = null, period: Period = 'daily';
-  const profiles = (): Profile[] => {
-    const choices = from === 'menu' ? [ctx.session.profile] : [ctx.query.profileAt(0), ctx.query.profileAt(1)];
-    return choices.filter((p): p is Profile => !!p).filter((p, i, all) => all.findIndex(other => other.id === p.id) === i);
-  };
-  function close(): void { if (!dialog.open) return; dialog.close(); if (origin?.isConnected) origin.focus(); }
-  function render(): void {
-    if (!ctx.query.features.quests) {
-      close();
-      const notice = document.getElementById('toast');
-      if (notice && [...noticeTexts].some(message => notice.textContent?.includes(message))) notice.classList.remove('show');
-      return;
-    }
-    if (!dialog.open) return;
-    const choices = profiles(); if (!choices.some(p => p.id === selectedId)) selectedId = choices[0]?.id ?? null;
-    paint(dialog, `<header class="quest-sheet-head"><h2 id="quest-title">${esc(t('quests.title'))}${choices.length === 1 ? ` · ${esc(choices[0].name)}` : ''}</h2></header><div class="quest-sheet-body">${choices.length > 1 ? `<label class="quest-profile-label" for="quest-profile">${esc(t('quests.profile'))}</label><select id="quest-profile">${choices.map(p => `<option value="${esc(p.id)}"${p.id === selectedId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : ''}${contents(ctx, selectedId, period, from === 'pause', 'quest-dialog')}</div><div class="actions"><button type="button" id="quest-close" class="primary">${esc(t('screens.common.close'))}</button></div>`, period, value => { period = value; render(); });
-  }
-  bind(dialog, ctx, () => selectedId);
-  dialog.addEventListener('click', event => { if ((event.target as Element | null)?.closest('#quest-close')) close(); });
-  dialog.addEventListener('change', event => { if ((event.target as HTMLElement).id === 'quest-profile') { selectedId = (event.target as HTMLSelectElement).value; render(); } });
-  dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
-  dialog.addEventListener('keydown', event => {
-    event.stopPropagation();
-    if (event.key !== 'Tab') return;
-    // Native dialogs may hand focus to the embedding page at an iframe boundary. Keep the sheet's cycle local.
-    const controls = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]):not([tabindex="-1"]),select:not([disabled])')].filter(el => el.getClientRects().length > 0);
-    const first = controls[0], last = controls[controls.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-  });
-  const announced = new Set<string>();
-  ctx.quests?.subscribe(event => {
-    render();
-    if (event) {
-      const key = `${event.profileId}:${[...event.instanceIds].sort().join(',')}`;
-      if (!announced.has(key)) {
-        announced.add(key);
-        if (ctx.query.features.quests) {
-          const message = t('quests.notification', { n: event.gold }); noticeTexts.add(message);
-          toast({ ic: '✓', title: message, sub: '', show: () => ctx.query.features.quests });
-        }
-      }
-    }
-  });
-  onLangChange(render);
-  const surface: Surface = { render, close, open(nextFrom, opener, nextPeriod = 'daily') {
-    if (!ctx.query.features.quests) return;
-    origin = opener; from = nextFrom; period = nextPeriod; selectedId = profiles()[0]?.id ?? null;
-    if (!dialog.open) dialog.showModal();
-    render();
-    const initial = dialog.querySelector<HTMLElement>('#quest-profile')
-      ?? dialog.querySelector<HTMLElement>('[role=tab][aria-selected=true]')
-      ?? dialog.querySelector<HTMLElement>('[data-quest-retry],#quest-close');
-    initial?.focus();
-  } };
-  surfaces.set(ctx, surface); return surface;
+  return { render, setPeriod(value: Period): void { period = value; render(); } };
 }
 
 /** Accessible compact entry summary; receipts still pending a save are excluded from its completed count. */
