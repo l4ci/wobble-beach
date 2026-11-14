@@ -1,3 +1,4 @@
+import { itemSeasons } from './seasons';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { ownedColors } from '../profile/colors';
@@ -23,7 +24,7 @@ import type { OnboardDraft } from '../ui/screens/onboarding';
 import type { ProfileActions } from '../ui/context';
 import { localInputCapabilities } from '../ui/device';
 import { toast } from '../ui/components/toast';
-import { t } from '../i18n';
+import { t, textKey } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
@@ -229,13 +230,13 @@ function announceUnlocks(profileId: string, unlocks: readonly AchievementUnlock[
 /** Kauf im Shop: Gold abziehen, Item ins Inventar, Profil UND Statistik speichern, toasten. */
 export function buyItem(id: string): boolean {
   const p = S.profile; if (!p) return false;
-  const status = buyStatus(p, statsOf(p), id);
+  const seasons = itemSeasons(), status = buyStatus(p, statsOf(p), id, seasons);
   if (status.kind !== 'buyable') {   // `buy` würfe hier; der Screen soll Rückmeldung statt eines Fehlers bekommen
-    toast({ ic: '⚠️', title: t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
+    toast({ ic: '⚠️', title: status.kind === 'season' ? t(textKey(`screens.shop.season.${status.season}`)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
     return false;
   }
   const tiersBefore = achTiers(statsOf(p), wardrobeOwned(p.inventory));
-  buy(p, statsOf(p), id);
+  buy(p, statsOf(p), id, seasons);
   saveProfile(); saveStatsOf(p.id);
   announceUnlocks(p.id, unlocksBetween(tiersBefore, statsOf(p), p.name, false, wardrobeOwned(p.inventory)));
   if (colorOfItem(id)) equipItem(id);
@@ -287,7 +288,7 @@ export function recordProfileForfeit(winIdx: number): void {
   abandonQuestMatch();
   const side = S.online.side, p = onlineProfileAt(S, side);
   if (!p || !afkSettlement.claim()) return;
-  const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx }, { hour: new Date().getHours(), inventory: p.inventory });
+  const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
   saveStatsOf(p.id);
   announceUnlocks(p.id, unlocks);
 }
@@ -332,7 +333,7 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], base = awards[i]; if (!p || !base) continue;
-    const settled = settleGame(statsOf(p), { kind: 'game', name: p.name, side: i as 0 | 1, result, base }, { hour: new Date().getHours(), inventory: p.inventory });
+    const settled = settleGame(statsOf(p), { kind: 'game', name: p.name, side: i as 0 | 1, result, base }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
     saveStatsOf(p.id);
     if (settled.view?.levelItems) saveProfile();   // the milestone items are in the inventory now
     announceUnlocks(p.id, settled.unlocks);

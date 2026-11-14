@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { createSeasons } from '../../../src/app/seasons';
+import { describe, expect, it, vi } from 'vitest';
+import { createSeasons, itemSeasons } from '../../../src/app/seasons';
 import { activeSeasons, type SeasonId } from '../../../src/data/seasons';
 
 describe('seasons', () => {
@@ -35,4 +35,18 @@ describe('seasons', () => {
     online = undefined;
     expect(s.current()).toEqual([first]);
   });
+});
+
+it('uses a fresh local acquisition calendar across rollover, independent of scenery overrides', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2026, 1, 28, 23, 59));
+    const sky = createSeasons({ now: () => new Date(), onlineSeasons: () => ['winter'] });
+    sky.pin('christmas');
+    expect(itemSeasons()).toEqual(['winter']);
+    vi.setSystemTime(new Date(2026, 2, 1, 0, 1));
+    expect(itemSeasons()).toEqual([]);
+    expect(sky.current()).toEqual(['winter']);
+    expect(itemSeasons(new Date(2026, 11, 1))).toEqual(['winter']);
+  } finally { vi.useRealTimers(); }
 });

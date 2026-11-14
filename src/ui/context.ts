@@ -45,6 +45,8 @@ export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo
 
 /** Lesende Ableitungen, die nicht im `Session`-Objekt liegen (Match-Phase, Menümodus, Blobfarben, Profilsuche). */
 export interface SessionQuery {
+  /** Local calendar for acquiring cosmetics; independent of match scenery. */
+  itemSeasons?(): readonly import('../data/seasons').SeasonId[];
   readonly matchOverview: MatchOverview;
   inputSelection(id?: string | null): InputSelection;
   readonly phase: string;
