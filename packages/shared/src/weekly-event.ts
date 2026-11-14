@@ -1,0 +1,148 @@
+import { isObj } from './protocol/check';
+
+export type WeeklyEventId = 'jupiter' | 'moon' | 'mini' | 'huge' | 'moon-huge' | 'slow-mini' | 'slow-jupiter' | 'fast-huge';
+export type WeeklyEventNameKey = `event.name.${WeeklyEventId}`;
+
+export interface EventPlaylist {
+  readonly kind: 'event';
+  readonly catalogVersion: 1;
+  readonly weekId: string;
+  readonly eventId: WeeklyEventId;
+}
+
+/** Complete curated v1 rules; these deliberately introduce no new gameplay choice. */
+export interface WeeklyEventRules {
+  readonly on: true;
+  readonly speed: 0.75 | 1 | 1.25;
+  readonly sets: 1;
+  readonly points: 15;
+  readonly deuce: true;
+  readonly gravity: 1 | 0.55 | 1.4;
+  readonly ball: 1 | 1.6 | 0.7;
+  readonly touches: 3;
+}
+
+export interface WeeklyEventDescriptor extends EventPlaylist {
+  readonly nameKey: WeeklyEventNameKey;
+  readonly startsAt: number;
+  readonly endsAt: number;
+  readonly rules: WeeklyEventRules;
+  readonly offlineBotAvailable: true;
+}
+
+export interface WeeklyEventPreset {
+  readonly eventId: WeeklyEventId;
+  readonly nameKey: WeeklyEventNameKey;
+  readonly rules: WeeklyEventRules;
+}
+
+const BASE_RULES: WeeklyEventRules = Object.freeze({
+  on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3,
+});
+
+function preset(eventId: WeeklyEventId, overrides: Partial<WeeklyEventRules>): WeeklyEventPreset {
+  const nameKey: WeeklyEventNameKey = `event.name.${eventId}`;
+  return Object.freeze({ eventId, nameKey, rules: Object.freeze({ ...BASE_RULES, ...overrides }) });
+}
+
+/** Catalogue order is part of schedule v1, not a presentation sort order. */
+export const EVENT_PRESETS: readonly WeeklyEventPreset[] = Object.freeze([
+  preset('jupiter', { gravity: 1.4 }),
+  preset('moon', { gravity: 0.55 }),
+  preset('mini', { ball: 0.7 }),
+  preset('huge', { ball: 1.6 }),
+  preset('moon-huge', { gravity: 0.55, ball: 1.6 }),
+  preset('slow-mini', { speed: 0.75, ball: 0.7 }),
+  preset('slow-jupiter', { speed: 0.75, gravity: 1.4 }),
+  preset('fast-huge', { speed: 1.25, ball: 1.6 }),
+]);
+
+const WEEK_MS = 604800000;
+const EPOCH_MS = 1767571200000; // Monday 2026-01-05 00:00:00 UTC.
+
+/** Keep array bounds explicit even if a future catalogue change breaks an index invariant. */
+function presetAt(entries: readonly WeeklyEventPreset[], index: number): WeeklyEventPreset {
+  const entry = Number.isInteger(index) ? entries[index] : undefined;
+  if (entry === undefined) throw new RangeError('Invalid weekly event catalogue index');
+  return entry;
+}
+
+/**
+ * Frozen v1 algorithm: signed blocks of eight weeks relative to EPOCH_MS; uint32
+ * seed = imul(block, 0x9e3779b1) XOR 0x57424531; xorshift32 (13,17,5) supplies
+ * each descending Fisher-Yates index via unsigned remainder. It never uses the
+ * simulation RNG. Negative blocks use the same defined uint32 arithmetic.
+ */
+function rawBlock(block: number): WeeklyEventPreset[] {
+  let state = (Math.imul(block, 0x9e3779b1) ^ 0x57424531) >>> 0;
+  const entries = [...EVENT_PRESETS];
+  for (let i = entries.length - 1; i > 0; i--) {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    state >>>= 0;
+    const j = state % (i + 1);
+    [entries[i], entries[j]] = [presetAt(entries, j), presetAt(entries, i)];
+  }
+  return entries;
+}
+
+function descriptor(startsAt: number, weekId: string): WeeklyEventDescriptor {
+  const week = Math.floor((startsAt - EPOCH_MS) / WEEK_MS);
+  const block = Math.floor(week / EVENT_PRESETS.length);
+  const entries = rawBlock(block);
+  // A first/second swap preserves the last entry, so the previous RAW block
+  // suffices even when that block itself needed correction. No history walk.
+  if (presetAt(entries, 0).eventId === presetAt(rawBlock(block - 1), EVENT_PRESETS.length - 1).eventId) {
+    [entries[0], entries[1]] = [presetAt(entries, 1), presetAt(entries, 0)];
+  }
+  const selected = presetAt(entries, week - block * EVENT_PRESETS.length);
+  return Object.freeze({
+    kind: 'event', catalogVersion: 1, weekId, ...selected,
+    startsAt, endsAt: startsAt + WEEK_MS, offlineBotAvailable: true,
+  });
+}
+
+/** Timestamp in, immutable snapshot out. No clock reads; intervals are [start,end). */
+export function weeklyEventAt(nowMs: number): WeeklyEventDescriptor {
+  if (!Number.isFinite(nowMs)) throw new RangeError('Invalid weekly event timestamp');
+  const startsAt = EPOCH_MS + Math.floor((nowMs - EPOCH_MS) / WEEK_MS) * WEEK_MS;
+  const date = new Date(startsAt);
+  if (!Number.isFinite(date.getTime())) throw new RangeError('Invalid weekly event timestamp');
+  const weekId = date.toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekId)) throw new RangeError('Weekly event year must have four digits');
+  return descriptor(startsAt, weekId);
+}
+
+/** Canonical Monday UTC identity. Historical/future weeks are allowed, not admitted here. */
+export function eventForWeek(weekId: string): WeeklyEventDescriptor | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekId)) return null;
+  const startsAt = Date.parse(`${weekId}T00:00:00.000Z`);
+  if (!Number.isFinite(startsAt) || (startsAt - EPOCH_MS) % WEEK_MS !== 0) return null;
+  if (new Date(startsAt).toISOString().slice(0, 10) !== weekId) return null;
+  return descriptor(startsAt, weekId);
+}
+
+/** Validates scheduled identity; online admission separately checks server time. */
+export function isEventPlaylist(value: unknown): value is EventPlaylist {
+  if (!isObj(value) || value.kind !== 'event' || value.catalogVersion !== 1 || typeof value.weekId !== 'string') return false;
+  const event = eventForWeek(value.weekId);
+  return event !== null && event.eventId === value.eventId;
+}
+
+export function sameEventPlaylist(a: unknown, b: unknown): boolean {
+  return isEventPlaylist(a) && isEventPlaylist(b)
+    && a.catalogVersion === b.catalogVersion && a.weekId === b.weekId && a.eventId === b.eventId;
+}
+
+export interface EventRulePredicate {
+  readonly property: 'speed' | 'gravity' | 'ball';
+  readonly value: number;
+}
+
+/** Stable order; excludes the Custom toggle and unchanged format/contact settings. */
+export function eventRulePredicates(event: WeeklyEventDescriptor): readonly EventRulePredicate[] {
+  return Object.freeze((['speed', 'gravity', 'ball'] as const)
+    .filter(property => event.rules[property] !== BASE_RULES[property])
+    .map(property => Object.freeze({ property, value: event.rules[property] })));
+}
