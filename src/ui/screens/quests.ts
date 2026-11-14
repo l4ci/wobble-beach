@@ -6,7 +6,7 @@ import { insertCard } from './types';
 import { mountQuestList } from '../components/quests';
 import { toast } from '../components/toast';
 import { $, esc } from '../dom';
-import { onLangChange, t } from '../../i18n';
+import { t } from '../../i18n';
 
 const HTML = `<div id="m-quests-screen" class="cv" hidden>
       <div id="quest-participants"></div>
@@ -21,6 +21,8 @@ export type QuestsFrom = 'menu' | 'pause';
 export interface QuestsHandle extends ScreenHandle {
   open(from: QuestsFrom, opener: HTMLElement, period?: 'daily' | 'weekly'): void;
   close(): void;
+  /** Cleanup when a route or match transition hides this screen. Does not navigate or focus. */
+  leave(): void;
 }
 export interface QuestsPorts extends QuestPorts { router: Pick<ScreenRouter, 'show'> }
 
@@ -28,10 +30,10 @@ export interface QuestsPorts extends QuestPorts { router: Pick<ScreenRouter, 'sh
 export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: QuestsFrom) => void): QuestsHandle {
   const el = insertCard(root, QUESTS_DEF.id, HTML);
   const participants = $('quest-participants');
+  let active = false;
   let origin: HTMLElement | null = null;
   let from: QuestsFrom = 'menu';
   let selectedId: string | null = null;
-  let previousTitle = '';
   const noticeTexts = new Set<string>();
   const list = mountQuestList($('quest-content'), ctx, {
     profileId: () => selectedId,
@@ -42,12 +44,22 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
     const choices = from === 'menu' ? [ctx.session.profile] : [ctx.query.profileAt(0), ctx.query.profileAt(1)];
     return choices.filter((p): p is Profile => !!p).filter((p, i, all) => all.findIndex(other => other.id === p.id) === i);
   }
+  function leave(): void {
+    if (!active) return;
+    active = false;
+    origin = null;
+    from = 'menu';
+    selectedId = null;
+    list.setPeriod('daily');
+    $('m-title').textContent = 'Wobble Beach';
+  }
   function close(): void {
-    if (el.hidden) return;
+    if (!active || el.hidden) return;
+    const returnFrom = from, returnOrigin = origin;
     el.hidden = true;
-    $('m-title').textContent = previousTitle;
-    back(from);
-    if (origin?.isConnected) origin.focus();
+    leave();
+    back(returnFrom);
+    if (returnOrigin?.isConnected) returnOrigin.focus();
   }
   function render(): void {
     if (!ctx.query.features.quests) {
@@ -56,7 +68,7 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       if (notice && [...noticeTexts].some(message => notice.textContent?.includes(message))) notice.classList.remove('show');
       return;
     }
-    if (el.hidden) return;
+    if (!active || el.hidden) return;
     const choices = profiles();
     if (!choices.some(p => p.id === selectedId)) selectedId = choices[0]?.id ?? null;
     const html = choices.length > 1 ? `<label class="quest-profile-label" for="quest-profile">${esc(t('quests.profile'))}</label><select id="quest-profile">${choices.map(p => `<option value="${esc(p.id)}"${p.id === selectedId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : '';
@@ -75,16 +87,6 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
     selectedId = (event.target as HTMLSelectElement).value;
     list.render();
   });
-  el.addEventListener('keydown', event => {
-    // Keep local tabs and Escape out of the game's spatial keyboard navigation.
-    event.stopPropagation();
-    if (event.key === 'Escape') { event.preventDefault(); close(); return; }
-    if (event.key !== 'Tab') return;
-    const controls = [...el.querySelectorAll<HTMLElement>('button:not([disabled]):not([tabindex="-1"]),select:not([disabled])')].filter(control => control.getClientRects().length > 0);
-    const first = controls[0], last = controls[controls.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-  });
   const announced = new Set<string>();
   ctx.quests?.subscribe(event => {
     render();
@@ -98,12 +100,11 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       toast({ ic: '✓', title: message, sub: '', show: () => ctx.query.features.quests });
     }
   });
-  onLangChange(render);
   return {
-    el, def: QUESTS_DEF, render, close,
+    el, def: QUESTS_DEF, render, close, leave,
     open(nextFrom, opener, period = 'daily') {
       if (!ctx.query.features.quests) return;
-      if (el.hidden) previousTitle = $('m-title').textContent ?? '';
+      active = true;
       origin = opener; from = nextFrom; selectedId = profiles()[0]?.id ?? null;
       ctx.router.show(QUESTS_DEF.id);
       list.setPeriod(period);

@@ -42,7 +42,7 @@ function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boo
   if (!view || view.status === 'loading') return `<p role="status" data-quest-state="loading">${esc(t('quests.loading'))}</p>`;
   if (view.status === 'unsupported') return `<p data-quest-state="unsupported">${esc(t('quests.unsupported'))}</p>`;
   const state = view.state;
-  const error = view.status === 'error' ? `<div class="quest-error" role="status"><p>${esc(t('quests.error'))}</p><button type="button" data-quest-retry="save">${esc(t('quests.retry'))}</button></div>` : '';
+  const error = view.status === 'error' ? `<div class="quest-error" role="status"><p>${esc(t('quests.error'))}</p><button type="button" class="btn" data-quest-retry="save">${esc(t('quests.retry'))}</button></div>` : '';
   if (!state) {
     const status = view.status === 'saving' ? 'saving' : 'loading';
     return error || `<p role="status" data-quest-state="${status}">${esc(t(`quests.${status}`))}</p>`;
@@ -83,7 +83,11 @@ function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null)
 /** Canonical inline card; catalog and main menu consume exactly this factory. Reads never activate quests. */
 export function mountQuestPanel(root: HTMLElement, ctx: QuestPorts, options: PanelOptions): { render(): void } {
   root.classList.add('quest-panel');
-  return mountList(root, ctx, options, true);
+  const list = mountList(root, ctx, options, true);
+  ctx.quests?.subscribe(list.render);
+  onLangChange(list.render);
+  list.render();
+  return list;
 }
 
 /** Quest content inside the same screen card as Stats; shared atoms inherit the card's typography. */
@@ -102,8 +106,7 @@ function mountList(root: HTMLElement, ctx: QuestPorts, options: PanelOptions, he
     paint(root, `${title}${contents(ctx, options.profileId(), period, options.pause ?? false, scope)}`, period, value => { period = value; render(); });
   }
   bind(root, ctx, options.profileId);
-  ctx.quests?.subscribe(() => render()); onLangChange(render); render();
-  return { render, setPeriod(value: Period): void { period = value; render(); } };
+  return { render, setPeriod(value: Period): void { period = value; } };
 }
 
 /** Accessible compact entry summary; receipts still pending a save are excluded from its completed count. */

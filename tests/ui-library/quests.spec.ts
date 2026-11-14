@@ -38,6 +38,33 @@ async function popupAtoms(frame: import('@playwright/test').FrameLocator, select
 }
 
 for (const viewport of ['390x844', '1280x800']) {
+  test(`quest retry uses the shared secondary button at ${viewport}`, async ({ page }) => {
+    const frame = await openQuest(page, 'quests-error-retry', `&verify=off&viewport=${viewport}`);
+    const retry = frame.locator('[data-quest-retry]');
+    const size = await retry.boundingBox();
+    console.log('QUEST_RETRY_METRIC', viewport, size);
+    expect(size!.height).toBeGreaterThanOrEqual(44);
+    await expect(retry).toHaveClass('btn');
+    await retry.click();
+    await expect(page.locator('#events')).toContainText('quests.retry');
+    await expect(retry).toHaveCount(0);
+  });
+}
+
+test('quest card passes spatial and Tab keys to the shared keyboard layer', async ({ page }) => {
+  const frame = await openQuest(page, 'quests-daily-open-mobile', '&verify=off&viewport=390x844');
+  await frame.locator('body').evaluate(() => {
+    window.addEventListener('keydown', event => {
+      document.body.dataset.questKey = `${event.code}:${event.defaultPrevented}`;
+    });
+  });
+  await frame.getByRole('tab', { name: 'Heute', exact: true }).press('ArrowDown');
+  await expect(frame.locator('body')).toHaveAttribute('data-quest-key', 'ArrowDown:false');
+  await frame.locator('#quest-close').press('Tab');
+  await expect(frame.locator('body')).toHaveAttribute('data-quest-key', 'Tab:false');
+});
+
+for (const viewport of ['390x844', '1280x800']) {
   for (const origin of ['home', 'pause']) {
     test(`quest and achievement popup atoms match from ${origin} at ${viewport}`, async ({ page }) => {
       let frame = await openQuest(page, 'stats-achievements', `&verify=off&locale=en&viewport=${viewport}`);
@@ -92,7 +119,7 @@ for (const viewport of ['320x568', '1280x800']) {
       expect(geometry.panelRight - geometry.buttonRight).toBeLessThan(30);
       // The shared card footer stays reachable while the card content scrolls.
       expect(await close.evaluate(el => getComputedStyle(el.parentElement!).position)).toBe('sticky');
-      await today.press('Escape');
+      await close.click();
       await expect(dialog).toBeHidden();
       await expect(opener).toBeFocused();
       await opener.click();
@@ -149,7 +176,7 @@ test('quest card preserves tabs, participant choice, screen-card focus and retry
   await weekly.press('ArrowRight');
   await expect(frame.locator('#m-quests-screen [data-tab="daily"]')).toBeFocused();
   await frame.locator('#quest-close').focus();
-  await frame.locator('#quest-close').press('Escape');
+  await frame.locator('#quest-close').click();
   await expect(frame.locator('#m-quests-screen')).toBeHidden();
   await expect(frame.locator('#quest-fixture-open')).toBeFocused();
   await expect(page.locator('#events')).not.toContainText('match.resume');
@@ -165,8 +192,6 @@ test('quest empty states focus their footer close', async ({ page }) => {
     const frame = await openQuest(page, `quests-${state}`, '&verify=off&viewport=320x568');
     await expect(frame.locator('#m-quests-screen .actions #quest-close')).toBeFocused();
     await expect(frame.locator('#quest-close')).toBeInViewport();
-    await frame.locator('#quest-close').press('Tab');
-    await expect(frame.locator('#quest-close')).toBeFocused();
   }
 });
 
@@ -196,12 +221,7 @@ test('quest card keeps live focus and participant selection; Purist closes it an
   await frame.locator('body').evaluate(() => document.dispatchEvent(new Event('quest-fixture-progress')));
   await expect(frame.locator('#quest-profile')).toHaveValue('p-bo');
   await expect(frame.locator('#quest-profile')).toBeFocused();
-  await frame.locator('body').evaluate(async () => {
-    const source = '/src/i18n/index.ts';
-    const lang = await import(source);
-    await lang.loadLang('en');
-    lang.setLang('en');
-  });
+  await frame.locator('body').evaluate(() => document.dispatchEvent(new Event('quest-fixture-language')));
   await expect(frame.locator('#quest-close')).toHaveText('Close');
   await expect(frame.locator('#quest-profile')).toHaveValue('p-bo');
   await expect(frame.locator('#quest-profile')).toBeFocused();

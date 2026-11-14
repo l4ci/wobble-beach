@@ -7,7 +7,7 @@ import type { ReplayDoc } from '../../../src/storage/replay-codec';
 import { backStep } from '../../../src/ui/menu-nav';
 import { toast } from '../../../src/ui/components/toast';
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-// This replay screen fixture has no native-dialog DOM; quest behavior has its own browser composition.
+// The replay fixture omits quest content; dedicated browser cases exercise the quest screen.
 vi.mock('../../../src/ui/components/quests', () => ({ mountQuestPanel: () => ({ render() {} }), questSummary: () => 'Quests', questOpenCount: () => null }));
 import { setLang } from '../../../src/i18n';
 

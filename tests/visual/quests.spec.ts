@@ -90,6 +90,9 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await expect(page.locator('#cardwrap #m-quests-screen')).toBeVisible();
   await expect(page.locator('#m-title')).toHaveText('Quests');
   expect(page.url()).toBe(menuUrl);
+  await page.locator('#m-quests-screen [data-tab="daily"]').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#quest-close')).toBeFocused();
   await page.locator('#quest-close').click();
   await expect(page.locator('#m-quests')).toBeFocused();
   await expect(card).toBeVisible();
@@ -103,6 +106,13 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await finishAnimations(page);
   await expect(card).toBeVisible();
   expect((await stored(page)).quests).toEqual(before);
+  await page.locator('#m-quests').click();
+  await page.evaluate(() => { location.hash = '/play'; });
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-title')).toHaveText('Wobble Beach');
+  await page.goBack();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-title')).toHaveText('Wobble Beach');
 });
 
 test('quests mobile entry and pause sheet preserve focus and fit minimum phone @mobile', async ({ page }, info) => {
