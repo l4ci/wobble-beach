@@ -26,3 +26,11 @@ rota proof record 1014 -- env TURN_SERVER_REF=2c088d0e658fdbc7496696481429d77cb1
 ```
 
 Result JSON is retained in `baseline.log`, `branch.log`, `direct-old-client.log`, or `direct-old-server.log` under the ignored output directory. Source snapshots live under its `node_modules` directory so TypeScript's test include does not discover old source versions. A direct check with the current server observes one credential per seat even though the selected connection uses host/STUN candidates.
+
+To check quota normalization on the same pinned coturn without browsers:
+
+```sh
+rota proof record 1049 -- bash tests/turn-local/quota-normalization.sh
+```
+
+The fixture uses the assigned block's base+80 for TURN and base+81 through base+99 for relay listeners, on a disposable internal Docker network. A first timestamp obtains two allocations, a renewed timestamp with the same quota suffix gets error 486, and a different suffix obtains two allocations. This verifies that changing the credential timestamp cannot accumulate extra allocation quota when the address suffix stays stable. Logs remain under the ignored `tests/visual/__out__/turn-quota${ROTA_DB_SUFFIX}` directory. It does not measure current production occupancy or test five-minute expiry.
