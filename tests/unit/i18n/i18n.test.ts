@@ -81,6 +81,13 @@ describe('t / tList', () => {
     expect(t('menu.tour.doneSub', { n: 4, games: 1 })).toBe('4 Spieler · 1 Spiel');
     expect(t('account.save.summary', { count: 1, names: 'A', games: 1, wins: 1, xp: 5, best: 1 })).toContain('1 Profil: A · 1 Spiel · 1 Sieg');
   });
+  it.each([
+    ['en', ['0 open quests', '1 open quest', '2 open quests']],
+    ['de', ['0 offene Quests', '1 offene Quest', '2 offene Quests']],
+  ] as const)('pluralises the open quest count in %s', (lang, labels) => {
+    setLang(lang);
+    labels.forEach((label, n) => expect(t('quests.openCount', { n })).toBe(label));
+  });
   it('falls back to German when a language lacks a key', () => {
     (de as Record<string, unknown>)['test.only-de'] = 'nur deutsch';
     try { setLang('en'); expect(t('test.only-de' as never)).toBe('nur deutsch'); }

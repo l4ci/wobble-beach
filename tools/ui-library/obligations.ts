@@ -137,6 +137,18 @@ const exclusion = (key: string, reason: string): Obligation => ({ key, states: [
  * `unmapped-candidate` gap; new sources extend this list, nothing is bulk-excluded.
  */
 export const obligations: readonly Obligation[] = [
+  at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'desktop-card', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-no-badge', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-desktop-badge', 'quests-home-long-name', 'quests-home-nudge']),
+  at(`${U}pause.ts`, 'control:button#p-quests', 'quest pause entry', ['entry', 'open', 'closed'], ['quests-pause']),
+
+  at(`${C}quests.ts`, 'ui-module', 'quest list and inline panel', ['open', 'in-progress', 'complete-pending', 'credited', 'period-tabs', 'footer-close'], ['quests-daily-open-desktop', 'quests-daily-in-progress-desktop', 'quests-daily-complete-pending-desktop', 'quests-daily-credited-desktop', 'quests-pause']),
+  at(`${C}quests.ts`, 'control:button[data-quest-retry=save]', 'quest save retry', ['error-retry'], ['quests-error-retry']),
+  at(`${U}quests.ts`, 'ui-module', 'quest screen card', ['open', 'period-tabs', 'footer-close'], ['quests-daily-open-mobile', 'quests-pause']),
+  at(`${U}quests.ts`, 'screen:m-quests-screen', 'quest screen card', ['open'], ['quests-daily-open-mobile', 'quests-pause']),
+  at(`${U}quests.ts`, 'state:QuestsFrom.menu', 'quest menu origin', ['open'], ['quests-daily-open-mobile']),
+  at(`${U}quests.ts`, 'state:QuestsFrom.pause', 'quest pause origin', ['open', 'closed'], ['quests-pause']),
+  at(`${U}quests.ts`, 'control:button#quest-close', 'quest screen close', ['footer-close'], ['quests-pause']),
+  at(`${U}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
+
   ...['ui-module', 'control:button#weekly-event-toggle', 'control:input', 'control:input@2', 'control:input@3', 'control:button#weekly-event-bot', 'control:button#weekly-event-quick', 'control:button#weekly-event-host', 'control:button#weekly-event-retry'].map(id => at(`${C}weekly-event-entry.ts`, id, 'weekly event admission', ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'], ['weekly-event-supported', 'weekly-event-unsupported', 'weekly-event-probing', 'weekly-event-error', 'weekly-event-compound', 'weekly-event-boundary', 'weekly-event-no-profile', 'weekly-event-purist', 'weekly-event-mismatch'])),
   at(`${U}online-status.ts`, 'ui-module', 'online status module', ['idle', 'event-search', 'event-no-opponent', 'event-found'], ['online-status-phases', 'online-event-status']),
   at(`${U}online-quick-bar.ts`, 'ui-module', 'background search module', ['searching', 'event-background', 'event-accept'], ['online-quick-bar', 'online-event-bar']),
@@ -365,6 +377,12 @@ const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
  * The catalog compares this mirror with the manifest at load and reports any drift as a gap.
  */
 export const caseDecls: readonly CaseDecl[] = [
+  kase('quests-desktop-badge', 'desktop-card', 'badge'),
+  ...['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
+  kase('quests-home', 'card', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'footer-close', 'closed'),
+  ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
+  ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated'].map(state => kase(`quests-${state}`, state)),
+
   { id: 'online-event-status', states: ['event-search', 'event-no-opponent', 'event-found'] },
   { id: 'online-event-bar', states: ['event-background', 'event-accept'] },
   { id: 'online-event-end', states: ['event-rematch'] },

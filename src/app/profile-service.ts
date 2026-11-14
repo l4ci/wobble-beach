@@ -38,6 +38,7 @@ import { colorOfItem, wardrobeOwned, type ItemSlot } from '../data/items';
 import type { ColorName } from '../data/colors';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
 import { createAfkSettlement } from './afk-settlement';
+import { activateQuestProfile, settleQuestMatch, abandonQuestMatch } from './quests';
 
 // ---------- Profil, Statistiken, Erfolge ----------
 // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
@@ -61,6 +62,7 @@ export function profileById(id: ProfileRef | undefined): Profile | null { return
 function setActiveProfile(p: Profile | null): void {
   S.profile = p; saveProfile();
   applyProfileToPlayer1(); applyColors(false); refreshProfileButton();
+  activateQuestProfile();
 }
 /** Profil-Button neu zeichnen; ohne sichtbaren Fortschritt (Puristen-Modus) ohne Level. */
 export function refreshProfileButton(): void {
@@ -86,6 +88,7 @@ export function createProfile(d: OnboardDraft): Profile {
   S.profiles.push(S.profile); S.stats[S.profile.id] = newProfileStats(); saveProfile();
   if (d.explicitInputs) setInputs(d.inputs, S.profile.id);
   applyProfileToPlayer1(); applyColors(true);
+  activateQuestProfile();
   return S.profile;
 }
 export const freeColor = (exclude: readonly string[], pool?: readonly ColorName[]) => pickFreeColor(exclude, mathRng, pool);
@@ -283,6 +286,7 @@ const afkSettlement = createAfkSettlement({
 /** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
 export function recordProfileForfeit(winIdx: number): void {
   if (S.mode !== 'online' || (winIdx !== 0 && winIdx !== 1)) return;
+  abandonQuestMatch();
   const side = S.online.side, p = onlineProfileAt(S, side);
   if (!p || !afkSettlement.claim()) return;
   const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
@@ -291,7 +295,7 @@ export function recordProfileForfeit(winIdx: number): void {
 }
 
 /** Records an agreed scored AFK end through the isolated settlement/retry service. */
-export const recordProfileAfk = afkSettlement.record;
+export const recordProfileAfk: typeof afkSettlement.record = outcome => { abandonQuestMatch(); return afkSettlement.record(outcome); };
 
 /** Credit only the unrecorded part: game over followed by End game must not count twice. */
 export function recordBotWatchTime(): void {
@@ -318,6 +322,7 @@ export function runningStats(profileId: string): ProfileStats | null {
 
 export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   if (S.mode === 'bots') {
+    abandonQuestMatch();
     recordBotWatchTime();
     S.lastAwards = [null, null];
     return;
@@ -336,6 +341,7 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     views[i] = settled.view;
     if (p === S.profile) refreshProfileButton();
   }
+  settleQuestMatch(winIdx as 0 | 1, ms);
   S.lastAwards = views;   // neues Tupel pro Spiel: das Game-Over-Overlay baut die Karten nur bei neuer Referenz
 }
 

@@ -16,6 +16,7 @@ import { mountGameOver } from '../../ui/screens/game-over';
 import { mountPause } from '../../ui/screens/pause';
 import { mountOnboarding } from '../../ui/screens/onboarding';
 import { mountProfile } from '../../ui/screens/profile';
+import { mountQuests } from '../../ui/screens/quests';
 import { mountStats } from '../../ui/screens/stats';
 import { mountCredits } from '../../ui/screens/credits';
 import { mountNotFound } from '../../ui/screens/not-found';
@@ -71,6 +72,7 @@ export interface ProfileScreens {
   profileScreen: ReturnType<typeof mountProfile>;
   saveConflict: SaveConflictHandle;
   statsScreen: ReturnType<typeof mountStats>;
+  questScreen: ReturnType<typeof mountQuests>;
   credits: ReturnType<typeof mountCredits>;
   notFound: ReturnType<typeof mountNotFound>;
   news: ReturnType<typeof mountNews>;
@@ -140,6 +142,13 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
     else if (from === 'pause') { h.routing.router.show('m-pause'); h.menuScreens.pauseMenu.render(); h.menu.menu.syncButton(); replay($('m-pause'), true); $('p-stats').focus(); }
     else { h.routing.router.show('m-step1'); h.menuScreens.mainMenu.render(); replay($('m-step1'), true); }
   });
+  const questScreen = mountQuests(cardwrap, uiCtx, from => {
+    const id = from === 'pause' ? 'm-pause' : 'm-step1';
+    h.routing.router.show(id);
+    (from === 'pause' ? h.menuScreens.pauseMenu : h.menuScreens.mainMenu).render();
+    h.menu.menu.syncButton();
+    replay($(id), true);
+  });
   const credits = mountCredits(cardwrap, uiCtx);
   const notFound = mountNotFound(cardwrap, uiCtx);
   const news = mountNews(cardwrap, uiCtx);
@@ -158,7 +167,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   const shop = mountShop(cardwrap, uiCtx);
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
-  return { onboarding, profileScreen, saveConflict, statsScreen, credits, notFound, news, inventory, replays, replayViewer, settingsScreen, adminScreen, shop, openReplay };
+  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, notFound, news, inventory, replays, replayViewer, settingsScreen, adminScreen, shop, openReplay };
 }
 
 async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {

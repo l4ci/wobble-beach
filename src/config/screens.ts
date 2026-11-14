@@ -4,7 +4,7 @@ export interface ScreenMeta {
   readonly path?: string;
   /** Button, den Esc in dieser Ansicht klickt. */
   readonly backButton?: string;
-  /** Der Zurück-Button geht direkt zum Start, ohne History-Eintrag: die URL-Navigation fängt seinen Klick nicht ab (Shop: `route()` kennt keine Adresse). */
+  /** Der Zurück-Button nutzt sein eigenes Rückkehrziel, ohne History-Eintrag: die URL-Navigation fängt seinen Klick nicht ab (Shop: `route()` kennt keine Adresse). */
   readonly directBack?: true;
   /** Karte über dem Start: das Logo bleibt hinter dem Scrim sichtbar (#454). */
   readonly brand?: true;
@@ -35,6 +35,7 @@ const SCREEN_META = {
   'm-replays': { path: '/replays', backButton: 'm-replays-back', brand: true, rerender: true },
   'm-replay-viewer': { path: '/replays/view', backButton: 'replay-close', rerender: true },
   'm-profile': { backButton: 'pf-back', brand: true, rerender: true },
+  'm-quests-screen': { backButton: 'quest-close', directBack: true, brand: true, rerender: true },
   'm-stats': { backButton: 'st-back', brand: true, rerender: true },
   'm-pause': {},
   'm-news': { backButton: 'm-news-back', brand: true, rerender: true },

@@ -8,6 +8,7 @@ import { createUrlNavigation } from '../navigation/url-navigation';
 import { createFxRng, randomFxSeed } from '../fx-rng';
 import { late } from '../late';
 import { reportSave } from '../persistence';
+import { startQuestMatch, abandonQuestMatch, refreshQuests } from '../quests';
 import {
   profileAt, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor,
 } from '../profile-service';
@@ -74,7 +75,8 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const matchAdmissionSlot = late<() => boolean>('match admission');
   const session = createSessionFacade({
     app, deps: () => deps, navigation: () => navigation, game: G,
-    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, matchStarted: mode => h.visits.visits.matchStart(mode),
+    rerollAfterQuit: () => { abandonQuestMatch(); rerollAfterQuit(); }, afterMainMenu: refreshMenuBlobColor,
+    matchStarted: mode => { startQuestMatch(profileAt); h.visits.visits.matchStart(mode); },
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
   });
   const debug = createDebugSession(location.search);
@@ -98,7 +100,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'>): Sessi
       showMatchSetup: () => h.menu.menu.showMatchSetup(),
     }),
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
-    openMenu: kind => h.menu.menu.openMenu(kind), closeMenu: () => h.menu.menu.closeMenu(),
+    openMenu: kind => { if (kind === 'pause') refreshQuests(true); h.menu.menu.openMenu(kind); }, closeMenu: () => h.menu.menu.closeMenu(),
     showTournamentUi,
     flashControlHint: humans => h.screens.showControlHint(humans),
   };
@@ -120,7 +122,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
     onOnlineAfk: outcome => { void recordProfileAfk(outcome); releasePointerLock(); },
     onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock, matchEnded: mode => h.visits.visits.matchEnd(mode) }),
     onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
-    onMatchRestarted: () => G.onMatchRestarted(app, h.deps),
+    onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) startQuestMatch(profileAt); },
     onTournamentDue: () => h.session.showTournament(),
   };
 }

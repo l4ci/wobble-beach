@@ -42,7 +42,7 @@ interface RoutingInputs {
   match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation'>;
   menu: Pick<MenuGroup, 'menu'>;
   menuScreens: Pick<MenuScreens, 'mainMenu'>;
-  profileScreens: Pick<ProfileScreens, 'shop' | 'inventory' | 'replays' | 'onboarding'>;
+  profileScreens: Pick<ProfileScreens, 'shop' | 'inventory' | 'replays' | 'onboarding' | 'questScreen'>;
 }
 
 /** Router, menu scene, screen navigation and the re-render lists. Screens register later (`mountScreens`); every read is lazy. */
@@ -84,6 +84,8 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
 }
 
 function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot'>, id: ScreenId): void {
+  // Direct match-driven screen changes also leave the card; route intake has the same idempotent cleanup.
+  if (id !== 'm-quests-screen' && h.profileScreens.questScreen.el.hidden) h.profileScreens.questScreen.leave();
   if (h.match.navigationSlot.bound && id === 'm-step1' && !S.profile) { h.menu.menu.openMenu('start'); return; }
   if (!h.match.navigation.applying) h.replayLinksSlot.ref.cancel();
   if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }

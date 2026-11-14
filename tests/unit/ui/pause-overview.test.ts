@@ -33,7 +33,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('lists Settings between Resume and the leave action and opens Settings', () => {
   const f = fixture();
   const order = [...f.markup.matchAll(/<button[^>]*id="([^"]+)"/g)].map(m => m[1]);
-  expect(order).toEqual(['p-resume', 'p-settings', 'p-stats', 'p-main']);
+  expect(order).toEqual(['p-resume', 'p-settings', 'p-stats', 'p-quests', 'p-main']);
   f.nodes.get('p-settings')!.click();
   expect(f.actions.showSettings).toHaveBeenCalledOnce();
 });
