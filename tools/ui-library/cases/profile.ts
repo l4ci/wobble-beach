@@ -254,7 +254,7 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
         buy(p, stats, id, seasons); fixture.emit({ name: 'profile.buy', value: id }); return true;
       } },
       profileActions: { ...model.ctx.profileActions, equip(id) {
-        p.ball = equipBall(p, id); p.ballRandom = false; fixture.emit({ name: 'profile.equip', value: id });
+        p.ball = equipBall(p, id); delete p.ballRandom; fixture.emit({ name: 'profile.equip', value: id });
       } },
     });
     model.ctx.router.register(inventory.def, inventory.el); inventory.show();
