@@ -1,0 +1,44 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createFxState } from '../../../src/fx/state';
+const api = vi.hoisted(() => ({ activate:vi.fn(async()=>{}), refresh:vi.fn(async()=>{}), start:vi.fn((..._args: unknown[])=>{}), settle:vi.fn(async()=>{}), abandon:vi.fn(), replace:vi.fn(), subscribe:vi.fn(), view:vi.fn(), retry:vi.fn(),dispose:vi.fn() }));
+vi.mock('../../../src/app/quest-service', () => ({ createQuestService: () => api }));
+vi.mock('../../../src/app/host', async () => {
+  const {createAppState}=await import('../../../src/game/state');
+  const {seededRng}=await import('../../../src/sim/rng');
+  return {S:createAppState({rng:seededRng(1),createFxState}).session,repo:{saveStats:vi.fn()}};
+});
+vi.mock('../../../src/app/persistence', () => ({reportSave:vi.fn()}));
+beforeEach(() => { vi.resetModules();vi.clearAllMocks(); });
+afterEach(() => vi.unstubAllGlobals());
+async function fixture() {
+  const handlers=new Map<string,()=>void>();
+  const doc={hidden:false,addEventListener:(name:string,run:()=>void)=>handlers.set(name,run)};
+  vi.stubGlobal('document',doc);
+  const binding=await import('../../../src/app/quests'), {S}=await import('../../../src/app/host');
+  const {newProfileStats}=await import('../../../src/profile/model');
+  S.profile={id:'p',name:'P',color:'Rot',country:'DE',device:'wasd',ball:'ball:logo',ballEquipmentVersion:2,skin:{id:'plain',parts:['cap']},inventory:['plain','cap']};
+  S.profiles=[S.profile];S.stats.p=newProfileStats();
+  return {binding,S,doc,handlers};
+}
+it('remains idle before bootstrap and initializes once with intentional foreground activation', async () => {
+  const {binding}=await fixture();
+  binding.activateQuestProfile();binding.refreshQuests(true);binding.startQuestMatch(()=>null);
+  expect(api.activate).not.toHaveBeenCalled();expect(api.start).not.toHaveBeenCalled();
+  let release!:()=>void;api.activate.mockImplementationOnce(()=>new Promise<void>(resolve=>{release=resolve;}));
+  let ready=false;const initial=binding.initializeQuests().then(()=>{ready=true;});
+  await Promise.resolve();expect(ready).toBe(false);expect(api.activate).toHaveBeenCalledWith('p',true);
+  release();await initial;await binding.initializeQuests();expect(api.activate).toHaveBeenCalledTimes(1);
+});
+it('only counts actual foreground activation and refreshes passively without manufacturing visits',async()=>{
+  const {binding,doc,handlers}=await fixture();await binding.initializeQuests();vi.clearAllMocks();
+  doc.hidden=true;handlers.get('visibilitychange')!();binding.refreshQuests(true);expect(api.activate).not.toHaveBeenCalled();
+  doc.hidden=false;handlers.get('visibilitychange')!();expect(api.activate).toHaveBeenCalledWith('p',true);
+  binding.refreshQuests();expect(api.refresh).toHaveBeenCalledOnce();
+});
+it('passes concrete start snapshots and copied full-set terminal evidence to the service',async()=>{
+  const {binding,S}=await fixture();await binding.initializeQuests();S.mode='bot';S.matchIdentity=7;S.resolvedColor[0]='Gold';
+  binding.startQuestMatch(()=>S.profile);S.profile!.skin.parts.length=0;
+  expect(api.start.mock.calls[0]![0]).toEqual([expect.objectContaining({profileId:'p',side:0,matchId:'7',loadout:{color:'Gold',items:['plain','cap'],ball:'ball:logo'}})]);
+  S.match.setScores=[[15,9],[10,15],[15,12]];S.match.stats.smashes=[3,4];binding.settleQuestMatch(0,S.match.stats);
+  expect(api.settle).toHaveBeenCalledWith(expect.objectContaining({endKind:'normal',setScores:[[15,9],[10,15],[15,12]],winner:0,smashes:[3,4]}));
+});

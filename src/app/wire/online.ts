@@ -1,7 +1,8 @@
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { saveFile } from '../download';
-import { inviteToken, recordLinkJoin, secret } from '../profile-service';
+import { inviteToken, recordLinkJoin, secret, profileAt } from '../profile-service';
 import { S, app } from '../host';
+import { startQuestMatch, abandonQuestMatch } from '../quests';
 import * as G from '../../game/session';
 import { mathRng } from '../../sim/rng';
 import { BALL_STYLES } from '../../render/ball-styles';
@@ -49,6 +50,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     signalUrl: debug.signalUrl || signalUrlFor(location),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
+      startQuestMatch(profileAt);
       h.visits.visits.matchStart('online');   // once per handshake: a rematch opens a new match as well
       const fixture = debug.fixture();
       if (fixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
@@ -73,5 +75,5 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
 
 function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online'>): UiContext['actions']['online'] {
   const svc = () => h.online.service ??= createOnlineService_(h);
-  return { endPause: () => svc().endPause(), host: r => svc().host(r), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
+  return { endPause: () => svc().endPause(), host: r => svc().host(r), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => { abandonQuestMatch(); svc().leave(); } };
 }

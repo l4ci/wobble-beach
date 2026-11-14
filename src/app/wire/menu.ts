@@ -3,6 +3,7 @@ import { createMenu } from '../menu';
 import { rendersGameOver } from '../match-phase';
 import { releasePointerLock } from '../screen-actions';
 import { match } from '../host';
+import { abandonQuestMatch, refreshQuests } from '../quests';
 import { applyI18n } from '../../ui/i18n-dom';
 import { screensWhere } from '../../config/screens';
 import type { ScreenDef, HiddenHost } from '../../ui/router';
@@ -39,7 +40,7 @@ export function buildMenu(h: MenuInputs): MenuGroup {
     screens: () => ({ onboarding: h.profileScreens.onboarding, mainMenu: h.menuScreens.mainMenu, pauseMenu: h.menuScreens.pauseMenu, profile: h.profileScreens.profileScreen, tournamentSetup: h.menuScreens.tournamentSetup, settings: h.profileScreens.settingsScreen, matchSetup: h.menuScreens.matchSetup, onlineLobby: h.menuScreens.onlineLobby }),
     resumeGame: h.match.session.resumeGame, pauseGame: h.match.session.pauseGame, releasePointerLock, resetInput: () => h.input.inputApi.resetAll(),
     tiltDenied: () => h.input.inputApi.tilt.permission() === 'denied',
-    menuEntered: () => h.account.saveConflictGate.menuEntered(),
+    menuEntered: () => { if (match.phase === 'menu' || match.phase === 'tourney') abandonQuestMatch(); refreshQuests(true); h.account.saveConflictGate.menuEntered(); },
   });
   return { menu, rerenderMenuCards };
 }
