@@ -5,7 +5,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { createSessionFacade, type SessionOps } from '../../../src/app/session-facade';
 import { late } from '../../../src/app/late';
 
-function setup(withTracker = false) {
+function setup(withTracker = false, beforeNewMatch?: () => boolean) {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const log: string[] = [];
   const op = (name: string, result?: unknown) => vi.fn(() => { log.push(name); return result; });
@@ -16,11 +16,35 @@ function setup(withTracker = false) {
   const started = vi.fn();
   const facade = createSessionFacade({ app, deps: () => deps, navigation: () => ({ changed }), game,
     rerollAfterQuit: () => { log.push('reroll'); }, afterMainMenu: () => { log.push('refreshBlob'); },
-    ...(withTracker ? { matchStarted: started } : {}) });
+    ...(withTracker ? { matchStarted: started } : {}), ...(beforeNewMatch ? { beforeNewMatch } : {}) });
   return { facade, game, changed, log, app, deps, started };
 }
 
 describe('session facade', () => {
+  it('refuses a fresh match or rematch when its captured weekly event has expired', () => {
+    const confirmNewEvent = vi.fn(() => false);
+    const f = setup(true, confirmNewEvent);
+    f.app.session.match.phase = 'over';
+    expect(f.facade.newGame()).toBe(false);
+    f.facade.startMatch();
+    f.facade.startOrRestart();
+    expect(confirmNewEvent).toHaveBeenCalledTimes(3);
+    expect(f.game.newGame).not.toHaveBeenCalled();
+    expect(f.game.startMatch).not.toHaveBeenCalled();
+    expect(f.game.startOrRestart).not.toHaveBeenCalled();
+    expect(f.started).not.toHaveBeenCalled();
+    expect(f.changed).not.toHaveBeenCalled();
+  });
+  it('can resume an old event after the boundary without re-admitting the match', () => {
+    const admit = vi.fn(() => false);
+    const f = setup(false, admit);
+    f.app.session.match.phase = 'paused';
+    f.facade.startMatch();
+    f.facade.resumeGame();
+    expect(admit).not.toHaveBeenCalled();
+    expect(f.game.startMatch).toHaveBeenCalledOnce();
+    expect(f.game.resumeGame).toHaveBeenCalledOnce();
+  });
   it.each([
     ['newGame', 'changed(true)'], ['pauseGame', 'changed(true)'], ['resumeGame', 'changed(true)'], ['startOrRestart', 'changed(true)'],
     ['startMatch', 'changed(false)'],

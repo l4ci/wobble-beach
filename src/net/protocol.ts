@@ -5,6 +5,7 @@ import { REACTION_IDS, type ReactionId } from '../config/reactions';
 import { isFrame } from '../sim/input-frame';
 import type { InputFrame } from '../sim/types';
 import { bool, int, list, lit, nullable, num, opt, obj, pair, str, tagged, unchecked, variant, type Check } from '@wobble/shared/protocol';
+import type { EventPlaylist } from '@wobble/shared/protocol';
 
 /** What one side shows the other: shape-checked only, an unknown skin id is dropped later by `resolveSkin`. */
 /** `country` (`XX` = unknown) and `level` (null = unknown) are display-only peer claims: never part of the checksum, rules, rewards or accounts. */
@@ -56,7 +57,7 @@ export type NetMsg =
       /** The host's sky: both sides show it for the whole match, so the shared scenery looks the same. */
       daytime: Daytime; seasons: SeasonId[];
       /** The host's invite token; a guest that came through the room link answers with a hash of it (`welcome.linkJoin`). */
-      invite?: string }
+      invite?: string; playlist?: EventPlaylist }
   /** `linkJoin.id`: `inviteHash(guest profile id, hello.invite)`; only a guest that joined through `?room=CODE` sends it. */
   | { t: 'welcome'; cosmetics: Cosmetics; linkJoin?: { id: string } }
   | { t: 'reject'; reason: RejectReason }
@@ -124,7 +125,7 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   'afk-cancel': variant({ match, epoch: count() }),
   input: variant({ tick: count(), frame: isFrame }),
   checksum: variant({ tick: count(), sum: count(0xffffffff), inputs: count(0xffffffff) }),
-  hello: variant({ build: str(), rules: unchecked(), seed: unchecked(), daytime: unchecked(), seasons: unchecked(), cosmetics: unchecked(), invite: unchecked() }),
+  hello: variant({ build: str(), rules: unchecked(), seed: unchecked(), daytime: unchecked(), seasons: unchecked(), cosmetics: unchecked(), invite: unchecked(), playlist: unchecked() }),
   welcome: variant({ cosmetics: unchecked(), linkJoin: unchecked() }),
   reject: variant({ reason: str() as Check<RejectReason> }),
   react: variant({ match, id: lit<ReactionId>(...REACTION_IDS) }),

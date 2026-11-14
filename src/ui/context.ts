@@ -1,3 +1,4 @@
+import type { WeeklyEventPorts } from './contracts/weekly-event';
 import type { InputSelection } from '../profile/input-selection';
 import type { ScreenRouter } from './router';
 import type { SettingsReturnTarget } from './settings-return';
@@ -182,6 +183,7 @@ export type DevicePorts = Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt' | 
 
 export interface UiContext {
   quests?: QuestUi;
+  weeklyEvent?: WeeklyEventPorts;
   replayViewer?: ReplayViewerUi;
   replays: { share?(id: string): Promise<string>; list(): readonly ReplayDoc[]; /** Full re-simulation; only the final checksum decides, not the build stamp. */ verify(doc: ReplayDoc): ReplayVerdict; remove(id: string): boolean | Promise<boolean>; refresh?(): Promise<void>; source?(): 'account' | 'local'; signedIn?(): boolean; open?(doc: ReplayDoc): void; /** The latest finished match was refused by the store (size or storage limit). */ readonly refused?: boolean };
   admin?: AdminUi;

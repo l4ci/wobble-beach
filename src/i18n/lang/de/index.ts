@@ -1,4 +1,5 @@
 import { deQuests } from './quests';
+import { deWeeklyEvent } from './weekly-event';
 import { deAdmin } from './admin';
 import { deAccount } from './account';
 import { deMenu } from './menu';
@@ -9,4 +10,4 @@ import { deMeta } from './meta';
 import { deOnline } from './online';
 
 /** Deutsch ist die Quellsprache: seine Schlüssel definieren `MsgKey`, jede weitere Sprache muss sie vollständig abdecken. */
-export const de = { ...deQuests, ...deMeta, ...deMenu, ...deScreens, ...deGame, ...deData, ...deOnline, ...deAccount, ...deAdmin } as const;
+export const de = { ...deQuests, ...deWeeklyEvent, ...deMeta, ...deMenu, ...deScreens, ...deGame, ...deData, ...deOnline, ...deAccount, ...deAdmin } as const;

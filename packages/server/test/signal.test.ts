@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { ServerMsg } from '@wobble/shared';
+import { weeklyEventAt, type ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -329,4 +329,72 @@ it('224 metric storage never blocks code/quick admission or peer signaling durin
     quick.send({ t: 'signal', data: { kind: 'answer', sdp: 'quick still playable' } });
     expect(await partner.next()).toEqual({ t: 'signal', data: { kind: 'answer', sdp: 'quick still playable' } });
   } finally { release(); }
+});
+
+
+describe('weekly event signaling', () => {
+  it('probes without allocating a room and admits canonical event quick matches separately', async () => {
+    const now = Date.parse('2026-11-14T12:00:00Z');
+    const a = await start(undefined, { now: () => now });
+    const host = await connect(a), guest = await connect(a), standard = await connect(a);
+    const playlist = weeklyEventAt(now);
+    host.send({ t: 'event-info' });
+    expect(await host.next()).toEqual({ t: 'event-info', playlist, serverTime: now });
+    host.send({ t: 'quick', build: 'abcdef123456', playlist: { ...playlist, rules: { hacked: true } } });
+    expect(await host.next()).toMatchObject({ t: 'room', playlist, serverTime: now });
+    standard.send({ t: 'quick', build: 'abcdef123456' });
+    expect(await standard.next()).toMatchObject({ t: 'room' });
+    guest.send({ t: 'quick', build: 'abcdef123456', playlist });
+    expect(await guest.next()).toMatchObject({ t: 'joined', role: 'guest', playlist, serverTime: now });
+    expect(await host.next()).toMatchObject({ t: 'peer-joined', playlist, serverTime: now });
+  });
+});
+
+
+describe('event code room lifecycle over signaling', () => {
+  it('reports metadata to both roles and renews both only after the match finishes', async () => {
+    let now = Date.parse('2026-11-15T23:59:59Z');
+    const a = await start(undefined, { now: () => now });
+    const host = await connect(a), guest = await connect(a);
+    const event = weeklyEventAt(now);
+    host.send({ t: 'create', playlist: event });
+    const room = await host.next();
+    expect(room).toMatchObject({ t: 'room', playlist: event, serverTime: now });
+    if (room.t !== 'room') throw new Error('Missing room');
+    guest.send({ t: 'join', code: room.code });
+    expect(await guest.next()).toMatchObject({ t: 'joined', playlist: event, serverTime: now });
+    expect(await host.next()).toMatchObject({ t: 'peer-joined', playlist: event, serverTime: now });
+    host.send({ t: 'match', running: true });
+    host.send({ t: 'event-info' }); // Barrier: running was processed.
+    await host.next();
+    now += 1000;
+    const next = weeklyEventAt(now);
+    host.send({ t: 'playlist', playlist: next });
+    expect(await host.next()).toEqual({ t: 'error', code: 'bad-request' });
+    guest.send({ t: 'playlist', playlist: next });
+    expect(await guest.next()).toEqual({ t: 'error', code: 'bad-request' });
+    host.send({ t: 'match', running: false });
+    host.send({ t: 'playlist', playlist: next });
+    expect(await host.next()).toEqual({ t: 'playlist', playlist: next, serverTime: now });
+    expect(await guest.next()).toEqual({ t: 'playlist', playlist: next, serverTime: now });
+  });
+
+  it('fails closed on malformed, unsupported, expired and future event requests', async () => {
+    const now = Date.parse('2026-11-14T12:00:00Z');
+    const a = await start(undefined, { now: () => now });
+    const client = await connect(a);
+    const event = weeklyEventAt(now);
+    for (const t of ['create', 'quick']) {
+      for (const playlist of [null, { ...event, catalogVersion: 99 }, { ...event, eventId: 'unknown' }]) {
+        client.send({ t, build: 'abcdef123456', playlist });
+        expect(await client.next()).toEqual({ t: 'error', code: 'bad-request' });
+      }
+      client.send({ t, build: 'abcdef123456', playlist: weeklyEventAt(event.startsAt - 1) });
+      expect(await client.next()).toEqual({ t: 'error', code: 'event-expired' });
+      client.send({ t, build: 'abcdef123456', playlist: weeklyEventAt(event.endsAt) });
+      expect(await client.next()).toEqual({ t: 'error', code: 'event-unavailable' });
+    }
+    client.send({ t: 'create' });
+    expect(await client.next()).toMatchObject({ t: 'room' });
+  });
 });

@@ -1,15 +1,17 @@
+import { sameEventPlaylist, weeklyEventAt, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { eventRuleInputs } from '../../config/weekly-event';
 import type { OnlineView } from '../../config/online-view';
 import type { ScreenRouter } from '../router';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import { $, replay } from '../dom';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
-import { onlineErrorText } from './online-status';
+import { onlineErrorText, ruleLabels } from './online-status';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 import { createAwardPresenter } from '../components/award-presenter';
 
-export interface OnlineEndModel { visible: boolean; note: string; rematchLabel: string; rematchDisabled: boolean; /** The room under the code is gone: the way on is a new one. */ newRoom: boolean; }
+export interface OnlineEndModel { playlist?: WeeklyEventDescriptor; visible: boolean; note: string; rematchLabel: string; rematchDisabled: boolean; /** The room under the code is gone: the way on is a new one. */ newRoom: boolean; }
 
 /** The agreed AFK end: who was away, who won with which score, or why nothing counts. */
 function afkNote(v: OnlineView): string {
@@ -20,7 +22,18 @@ function afkNote(v: OnlineView): string {
 }
 
 /** The end-of-match overlay of an online match: after our ask the button waits, after the other side left it is locked. */
-export function endModel(mode: string, v: OnlineView): OnlineEndModel {
+export function endModel(mode: string, v: OnlineView, now?: number): OnlineEndModel {
+  const model = ordinaryEndModel(mode, v);
+  if (!v.playlist) return model;
+  const expired = now !== undefined && now >= v.playlist.endsAt;
+  const playlist = expired ? weeklyEventAt(now) : v.playlist;
+  model.playlist = playlist;
+  model.note = [model.note, t(playlist.nameKey), ...ruleLabels(eventRuleInputs(playlist, 'online'))].filter(Boolean).join(' · ');
+  if (expired && !v.conn.rematch.mine) model.rematchLabel = t('event.playNew');
+  return model;
+}
+
+function ordinaryEndModel(mode: string, v: OnlineView): OnlineEndModel {
   const { rematch, error } = v.conn;
   const visible = mode === 'online' && v.phase === 'ended';
   const note = v.afkEnd ? afkNote(v) : v.message || (error ? onlineErrorText(error) : '');
@@ -55,29 +68,51 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   const presentAwards = createAwardPresenter(el);
   const rematch = el.querySelector<HTMLButtonElement>('#oe-rematch')!, note = el.querySelector<HTMLElement>('#oe-note')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
+  let shownPlaylist: WeeklyEventDescriptor | null = null;
+  let activationPlaylist: WeeklyEventDescriptor | null | undefined;
+  for (const button of [rematch, newRoom]) {
+    button.addEventListener('pointerdown', () => { activationPlaylist = shownPlaylist; });
+    button.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') activationPlaylist = shownPlaylist; });
+  }
+  const model = () => endModel(ctx.session.mode, ctx.query.online, ctx.actions.online.eventNow?.());
+  function confirmed(m: OnlineEndModel): boolean {
+    const consent = activationPlaylist === undefined ? shownPlaylist : activationPlaylist;
+    activationPlaylist = undefined;
+    return m.playlist ? consent !== null && sameEventPlaylist(m.playlist, consent) : consent === null;
+  }
+  function render(): void {
+    const m = model();
+    if (el.hidden === m.visible) el.hidden = !m.visible;
+    if (!m.visible) return;
+    shownPlaylist = m.playlist ?? null;
+    el.classList.toggle('event-end', !!m.playlist);
+    presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
+    if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }
+    if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;
+    if (rematch.disabled !== m.rematchDisabled) rematch.disabled = m.rematchDisabled;
+    rematch.hidden = m.newRoom;
+    if (newRoom.hidden === m.newRoom) newRoom.hidden = !m.newRoom;
+    const roomLabel = t(m.playlist && ctx.query.online.playlist && m.playlist.weekId !== ctx.query.online.playlist.weekId ? 'event.playNew' : 'online.end.newRoom');
+    if (newRoom.textContent !== roomLabel) newRoom.textContent = roomLabel;
+  }
   rematch.addEventListener('click', () => {
-    if (!endModel(ctx.session.mode, ctx.query.online).rematchDisabled) ctx.actions.online.rematch();
+    const m = model();
+    if (!confirmed(m)) { render(); return; }
+    if (!m.rematchDisabled) { if (m.playlist) ctx.actions.online.rematch(m.playlist); else ctx.actions.online.rematch(); }
   });
   newRoom.addEventListener('click', () => {
-    const rules = ctx.query.online.rules;
+    const m = model();
+    if (!confirmed(m)) { render(); return; }
+    const rules = m.playlist ? eventRuleInputs(m.playlist, 'online') : ctx.query.online.rules;
     ctx.actions.online.leave(); ctx.actions.exitToMenu();
-    ctx.actions.online.host({ ...rules, custom: { ...rules.custom } });
+    if (m.playlist) ctx.actions.online.host({ ...rules, custom: { ...rules.custom } }, m.playlist);
+    else ctx.actions.online.host({ ...rules, custom: { ...rules.custom } });
     ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status'));
   });
   el.querySelector('#oe-leave')!.addEventListener('click', () => { ctx.actions.online.leave(); ctx.actions.exitToMenu(); });
   return {
     el, def: { id: 'online-end', group: 'overlay' },
     /** Per frame: visibility from mode and match phase; the text nodes only change when the text does. */
-    render() {
-      const m = endModel(ctx.session.mode, ctx.query.online);
-      if (el.hidden === m.visible) el.hidden = !m.visible;
-      if (!m.visible) return;
-      presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
-      if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }
-      if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;
-      if (rematch.disabled !== m.rematchDisabled) rematch.disabled = m.rematchDisabled;
-      rematch.hidden = m.newRoom;
-      if (newRoom.hidden === m.newRoom) newRoom.hidden = !m.newRoom;
-    },
+    render,
   };
 }

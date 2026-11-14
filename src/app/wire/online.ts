@@ -4,6 +4,7 @@ import { inviteToken, recordLinkJoin, secret, profileAt } from '../profile-servi
 import { S, app } from '../host';
 import { startQuestMatch, abandonQuestMatch } from '../quests';
 import * as G from '../../game/session';
+import { clearWeeklyEvent, selectWeeklyEvent } from '../../game/weekly-event';
 import { mathRng } from '../../sim/rng';
 import { BALL_STYLES } from '../../render/ball-styles';
 import { ICE_SERVERS } from '../../config/net';
@@ -46,7 +47,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     app,
     iceServers: ICE_SERVERS,
     allowTurn: !debug.stunOnlyIce,
-    rng: mathRng, seasons: h.match.seasons, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
+    rng: mathRng, seasons: h.match.seasons, ballStyleCount: BALL_STYLES.length, now: () => performance.now(), wallNow: () => Date.now(),
     signalUrl: debug.signalUrl || signalUrlFor(location),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
@@ -66,7 +67,11 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
       queueMicrotask(() => queueMicrotask(() => { h.navigation.syncRoomAddress(); h.match.session.announce(); }));
     },
     download: saveFile,
-    startBot: () => { S.mode = 'bot'; h.menu.menu.applyModeDefaults(); h.match.session.startMatch(); },   // nothing saved: a bot match for the wait, not a new default
+    startBot: event => {
+      if (event) selectWeeklyEvent(S, event, S.level);
+      else { clearWeeklyEvent(S); S.mode = 'bot'; h.menu.menu.applyModeDefaults(); }
+      h.match.session.startMatch();
+    },   // nothing saved: a bot match for the wait, not a new default
     notify: text => toast(text),
     rematchStarted: () => secret('rematch'),
     invite: { token: inviteToken, guestId: () => S.profile?.id ?? null, record: recordLinkJoin },
@@ -75,5 +80,5 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
 
 function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online'>): UiContext['actions']['online'] {
   const svc = () => h.online.service ??= createOnlineService_(h);
-  return { endPause: () => svc().endPause(), host: r => svc().host(r), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => { abandonQuestMatch(); svc().leave(); } };
+  return { endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => { abandonQuestMatch(); svc().leave(); }, currentEvent: () => svc().currentEvent(), eventNow: () => h.online.service?.eventNow() ?? Date.now() };
 }

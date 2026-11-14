@@ -1,3 +1,4 @@
+import { effectiveBotLevel } from '../game/weekly-event';
 import { BALL_R0 } from '../config/constants';
 import { screenMeta, type ScreenId } from '../config/screens';
 import { restingMenuBall, type MenuBallPlacement } from '../render/menu-ball';
@@ -169,6 +170,7 @@ export function createFrame(d: FrameDeps) {
         decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds, glitter, sandTex },
       };
     }
+    const level = effectiveBotLevel(S);
     const screen = d.visibleScreen();
     const ballKind = screen ? screenMeta(screen).ball : undefined;
     const menuBall = match.phase === 'menu' && screen && ballKind
@@ -179,10 +181,10 @@ export function createFrame(d: FrameDeps) {
       view, match: shownMatch, trailIntensity, menuBall,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[liveBallServer(shownMatch)])], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
-      rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(textKey(`menu.diff.${S.level}`)), level: S.level },
+      rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(textKey(`menu.diff.${level}`)), level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())],
       hud, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
-      names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[S.level],
+      names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[level],
       decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds, glitter, sandTex },
     };
   }

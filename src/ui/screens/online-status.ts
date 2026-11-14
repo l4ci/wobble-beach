@@ -1,3 +1,4 @@
+import { eventRuleInputs } from '../../config/weekly-event';
 import type { OnlineFailure, OnlineView } from '../../config/online-view';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
@@ -69,13 +70,25 @@ export interface StatusModel {
   showLink: boolean;
   /** The same: a bot match can fill the wait. */
   canBot: boolean;
+  /** Empty event queue: Standard matchmaking requires a fresh explicit choice. */
+  canStandard: boolean;
   /** The shared spinner is up: the handshake runs and nothing else changes on screen. */
   busy: boolean;
 }
 
 export function statusModel(v: OnlineView, showLevel: boolean): StatusModel {
+  const model = ordinaryStatusModel(v, showLevel);
+  model.canStandard = !!v.playlist && !!model.canBot;
+  if (v.playlist && model.title) {
+    model.title = `${t(v.playlist.nameKey)} · ${model.title}`;
+    model.rules = ruleLabels(eventRuleInputs(v.playlist, 'online'));
+  }
+  return model;
+}
+
+function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
   const { conn } = v, host = conn.role === 'host';
-  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, busy: false };
+  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, canStandard: false, busy: false };
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
@@ -122,6 +135,7 @@ const HTML = `<div id="m-online-status" hidden>
         <div class="oslink" id="os-link" hidden></div>
         <button class="go" id="os-start" data-i18n="menu.setup.kickoff" hidden></button>
         <button class="go" id="os-share" data-i18n="online.status.share" hidden></button>
+        <button class="btn" id="os-standard" data-i18n="event.standardQuick" hidden></button>
         <button class="go" id="os-bot" data-i18n="online.status.bot" hidden></button>
         <button class="go" id="os-reload" data-i18n="online.status.reload" hidden></button>
       </div>
@@ -163,6 +177,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): Sc
     $('os-reload').hidden = !m.canReload;
     $('os-share').hidden = !m.canShare;
     $('os-bot').hidden = !m.canBot;
+    $('os-standard').hidden = !m.canStandard;
     if (m.showLink) showUrl(roomLink(location, ctx.query.online.conn.code)); else if (!m.canShare) showUrl(null);
   }
   /** The room link in the read-only box (hidden when null). */
@@ -191,6 +206,9 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): Sc
     const url = roomLink(location, ctx.query.online.conn.code);
     if (!url) return;
     void copy(url).then(ok => { if (!ok) box.select(); });
+  });
+  $('os-standard').addEventListener('click', () => {
+    if (statusModel(ctx.query.online, visibleFeatures(ctx.session).progression).canStandard) ctx.actions.online.quick();
   });
   $('os-bot').addEventListener('click', () => ctx.actions.online.playBotWhileWaiting());
   $('os-start').addEventListener('click', () => ctx.actions.online.start());

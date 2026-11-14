@@ -1,3 +1,5 @@
+import { weeklyEventAt } from '@wobble/shared/protocol';
+import { selectWeeklyEvent } from '../../../src/game/weekly-event';
 import { createFxState } from '../../../src/fx/state';
 import { blobBallCollision } from '../../../src/sim/collision';
 import { matchConfig } from '../../../src/game/session';
@@ -575,4 +577,19 @@ it('529 ball server tracker: live holds regardless of frame, seekable falls back
   replay({ phase: 'play', server: 0, frame: 50 });
   expect(replay({ phase: 'point', server: 1, frame: 60 })).toBe(0);
   expect(replay({ phase: 'point', server: 1, frame: 10 })).toBe(1); // seek back
+});
+
+it.each([0, 1, 2])('builds event HUD difficulty and streak from selected level %i', level => {
+  const app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
+  selectWeeklyEvent(s, weeklyEventAt(1767571200000), level);
+  s.level = (level + 1) % 3;
+  s.streaks[level] = { cur: 3, best: 7 };
+  s.streaks[s.level] = { cur: 1, best: 2 };
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  const scene = frame.buildScene();
+  expect(scene.rules.level).toBe(level);
+  expect(scene.streak).toEqual({ cur: 3, best: 7 });
 });

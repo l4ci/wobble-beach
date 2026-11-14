@@ -1,4 +1,5 @@
 import { questCases } from './cases/quests';
+import { weeklyEvents } from './cases/weekly-event';
 import { iconTooltip } from './cases/icon-tooltip';
 import { controls } from './cases/controls';
 import { menu } from './cases/menu';
@@ -15,7 +16,7 @@ import { online } from './cases/online';
 import { chrome } from './cases/chrome';
 
 /** A declared case is an executable example, never a completeness badge for its source owner. */
-export const cases = [...questCases, ...foundations, ...controls, iconTooltip, ...registry, ...feedback, ...screens, ...profileCases, ...stats, ...accountAdmin, ...replays, ...online, ...chrome, ...menu, ...canvas];
+export const cases = [...questCases, ...weeklyEvents, ...foundations, ...controls, iconTooltip, ...registry, ...feedback, ...screens, ...profileCases, ...stats, ...accountAdmin, ...replays, ...online, ...chrome, ...menu, ...canvas];
 export const findCase = (id: string | null) => cases.find(item => item.id === id);
 
 /** This protects only the original tracer set, not exhaustive production source coverage. */

@@ -1,4 +1,4 @@
-import { parseClientMsg, SIGNAL_MAX_BYTES, type ServerMsg } from '@wobble/shared';
+import { parseClientMsg, weeklyEventAt, SIGNAL_MAX_BYTES, type ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import { SIGNAL_MAX_BUFFERED_BYTES, type Limits, type TurnConfig } from '../config';
 import { clientKey } from '../client-ip';
@@ -22,7 +22,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   const open = new Map<string, number>();
   let openTotal = 0;
   // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
-  const rooms = createRooms({ turn, onTurnRefused: (reason, count) => { console.info(JSON.stringify({ event: 'turn-refused', reason, count })); }, now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: ms => { for (const m of ms) { m.send({ t: 'error', code: 'expired' }); sockets.get(m)?.socket.close(1000, 'room expired'); } } });
+  const rooms = createRooms({ turn, onTurnRefused: (reason, count) => { console.info(JSON.stringify({ event: 'turn-refused', reason, count })); }, now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: (ms, reason = 'expired') => { for (const m of ms) { m.send({ t: 'error', code: reason }); sockets.get(m)?.socket.close(1000, 'room expired'); } } });
   // Budgets for sockets that are already accepted: the connect rate limit below says nothing about what one socket sends.
   const perConnection = createBudget(clock.now, { messages: limits.signalMessagesPerMinute, bytes: limits.signalBytesPerMinute });
   const perIp = createBudget(clock.now, { messages: limits.signalMessagesPerMinutePerIp, bytes: limits.signalBytesPerMinutePerIp });
@@ -78,23 +78,31 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
       if (!msg) { fail('bad-request'); return; }
       switch (msg.t) {
         case 'create': {
-          const r = rooms.create(member, msg.name === undefined ? undefined : { name: msg.name, lang: msg.lang ?? 'en' }, msg.turnUser);
-          if ('error' in r) fail(r.error); else { observe('code'); member.send({ t: 'room', code: r.code, seat: r.seat }); }
+          const r = rooms.create(member, msg.name === undefined ? undefined : { name: msg.name, lang: msg.lang ?? 'en' }, msg.turnUser, msg.playlist);
+          if ('error' in r) fail(r.error); else { observe('code'); member.send({ t: 'room', code: r.code, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}) }); }
           break;
         }
         case 'join': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.join(msg.code.toUpperCase(), member, msg.seat, msg.turnUser);
-          if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role, seat: r.seat, ...(r.ice ? { ice: r.ice } : {}) });
+          if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) });
           break;
         }
         case 'quick': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           if (!CLIENT_BUILD_ID.test(msg.build) || (clock.buildIds && !clock.buildIds.includes(msg.build))) { fail('bad-request'); break; }
-          const r = rooms.quick(member, msg.build, ipKey, msg.turnUser);
+          const r = rooms.quick(member, msg.build, ipKey, msg.turnUser, msg.playlist);
           if ('error' in r) fail(r.error);
-          else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code, seat: r.seat }); }
-          else member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat, ...(r.ice ? { ice: r.ice } : {}) });
+          else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}) }); }
+          else member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) });
+          break;
+        }
+        case 'event-info':
+          member.send({ t: 'event-info', playlist: weeklyEventAt(clock.now()), serverTime: clock.now() });
+          break;
+        case 'playlist': {
+          const error = rooms.playlist(member, msg.playlist);
+          if (error) fail(error);
           break;
         }
         case 'turn': {
@@ -105,9 +113,11 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
         case 'signal':
           if (!rooms.relay(member, msg.data)) fail('bad-request');
           break;
-        case 'match':
-          rooms.setMatch(member, msg.running);
+        case 'match': {
+          const error = rooms.setMatch(member, msg.running);
+          if (error) fail(error);
           break;
+        }
         case 'leave':
           rooms.leave(member);
           break;

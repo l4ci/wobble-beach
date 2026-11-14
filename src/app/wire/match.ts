@@ -39,6 +39,7 @@ import type { MatchScreens } from './screens';
 type Slot<T extends object> = ReturnType<typeof late<T>>;
 
 export interface MatchGroup {
+  matchAdmissionSlot: Slot<() => boolean>;
   fxSeed: number;
   fxRng: ReturnType<typeof createFxRng>;
   seasonCalendar: ReturnType<typeof createSeasons>;
@@ -71,16 +72,18 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   // Session-Wechsel laufen über die Fassade: sie meldet jede Änderung genau einmal an die URL-Navigation (Deps unten, lazy)
   const navigationSlot = late<ReturnType<typeof createUrlNavigation>>('navigation');
   const navigation = navigationSlot.ref;
+  const matchAdmissionSlot = late<() => boolean>('match admission');
   const session = createSessionFacade({
     app, deps: () => deps, navigation: () => navigation, game: G,
     rerollAfterQuit: () => { abandonQuestMatch(); rerollAfterQuit(); }, afterMainMenu: refreshMenuBlobColor,
     matchStarted: mode => { startQuestMatch(profileAt); h.visits.visits.matchStart(mode); },
+    beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
   });
   const debug = createDebugSession(location.search);
   const deps = createDeps({ ...h, debug, fxRng });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
-  return { fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, debug, deps, sinks };
+  return { matchAdmissionSlot, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, debug, deps, sinks };
 }
 
 function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'>): SessionDeps {

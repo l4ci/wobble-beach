@@ -5,6 +5,8 @@ import { seededRng } from '../../../src/sim/rng';
 import { COLORS, FREE_COLORS } from '../../../src/data/colors';
 import { BALL_IDS, DEFAULT_BALL } from '../../../src/data/balls';
 import { questInventory, questParticipants, questResult } from '../../../src/app/quest-context';
+import { weeklyEventAt } from '@wobble/shared/protocol';
+import { clearWeeklyEvent, selectWeeklyEvent } from '../../../src/game/weekly-event';
 import type { Profile } from '../../../src/config/types';
 const profile = (id = 'p'): Profile => ({
   id,
@@ -18,6 +20,19 @@ const profile = (id = 'p'): Profile => ({
   inventory: ['plain', 'cap:rot', 'color:Gold', BALL_IDS[1]!, 'unknown', 'ball:unknown', 'color:Unknown']
 });
 const session = () => createAppState({ rng: seededRng(1), createFxState }).session;
+it.each([0, 1, 2])('captures event difficulty %i and rules independently of ordinary preferences', level => {
+  const s = session(), p = profile();
+  s.level = (level + 1) % 3;
+  const event = weeklyEventAt(1767571200000);
+  selectWeeklyEvent(s, event, level);
+  const captured = questParticipants(s, () => p)[0]!;
+  expect(captured.botLevel).toBe(level);
+  expect(captured.rules).toEqual({ mode: 'bot', custom: event.rules, turbo: false, setsMode: 1 });
+  clearWeeklyEvent(s);
+  expect(captured.botLevel).toBe(level);
+  expect(captured.rules.custom).toEqual(event.rules);
+  expect(questParticipants(s, () => p)[0]!.botLevel).toBe(s.level);
+});
 it('builds canonical owned pools with free colours, default head/ball and no unknown IDs', () => {
   const p = profile(), pool = questInventory(p);
   expect(new Set(pool.colors)).toEqual(new Set([...FREE_COLORS, 'Gold']));

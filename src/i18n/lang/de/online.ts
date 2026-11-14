@@ -47,6 +47,8 @@ export const deOnline = {
   'online.err.queue-full': 'Gerade zu viel los – versuch es später noch mal',
   'online.err.nobody': 'Gerade ist niemand da',
   'online.err.other': 'Verbindung fehlgeschlagen',
+  'online.err.event-expired': 'Das Wochen-Event ist abgelaufen. Wähle das neue Event.',
+  'online.err.event-unavailable': 'Wochen-Event online nicht verfügbar. Bitte aktualisieren.',
   // ----- Regeln des Hosts (Gast sieht sie nur) -----
   'online.rule.turbo': 'Turbo',
   'online.rule.normal': 'Normal',
