@@ -15,7 +15,7 @@ after(async () => { await browser.close(); await server.close(); });
 const page = await browser.newPage();
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
 
-test('the ball is a wrapped box at every rule size and spin, with unchanged collision state', async () => {
+test('the ball is a round wrapped present with a bow past the circle at every rule size and spin', async () => {
   const rows = await page.evaluate(async () => {
     const { BALL_STYLES } = await import('/src/render/ball-styles.ts');
     const { ballById } = await import('/src/data/balls.ts');
@@ -26,7 +26,7 @@ test('the ball is a wrapped box at every rule size and spin, with unchanged coll
     if (!present) return [];
     const result = [];
     for (const factor of CUSTOM_CHOICES.ball) for (const ang of [0, 0.4, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
-      const radius = BALL_R0 * factor, extent = 1.55, size = Math.ceil(radius * extent * 2) + 8;
+      const radius = BALL_R0 * factor, extent = 1.1, size = Math.ceil(radius * extent * 2) + 8;
       const ball = { x: size / 2, y: size / 2, ang, vx: 3, vy: -2, lastHitBy: -1, grounded: false };
       const before = JSON.stringify(ball);
       const render = style => {
@@ -41,23 +41,22 @@ test('the ball is a wrapped box at every rule size and spin, with unchanged coll
         const y = Math.floor(ball.y + lx * Math.sin(ang) + ly * Math.cos(ang));
         return actual[(y * size + x) * 4 + 3];
       };
-      const corners = [-1, 1].flatMap(x => [-1, 1].map(y => alphaAt(x * radius * 0.8, y * radius * 0.8))).filter(a => a > 200).length;
-      const outsideBox = [[-1.12, 0], [1.12, 0], [0, 1.12]].filter(([x, y]) => alphaAt(x * radius, y * radius) > 0).length;
+      const cornerPaint = [-1, 1].flatMap(x => [-1, 1].map(y => alphaAt(x * radius * 0.8, y * radius * 0.8))).filter(a => a > 0).length;
+      const sidePaint = [[-1.05, 0], [1.05, 0], [0, 1.05]].filter(([x, y]) => alphaAt(x * radius, y * radius) > 0).length;
+      const roundBody = alphaAt(radius * 0.7, 0) > 200 && alphaAt(0, radius * 0.7) > 200;
       let escaped = 0, outsideCollision = 0, red = 0, gold = 0, bow = 0;
       for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
         const i = (y * size + x) * 4, [r, g, b, a] = actual.slice(i, i + 4);
         const distance = Math.hypot(x + 0.5 - ball.x, y + 0.5 - ball.y);
         if (a && distance > radius * extent + 1) escaped++;
-        if (a > 200 && distance > radius + 1) outsideCollision++;
+        if (a > 128 && distance > radius + 0.5) outsideCollision++;
         if (a > 200 && r > g * 1.5 && r > b * 1.2) red++;
         if (a > 200 && r > g && g > b * 1.25 && g > 100) {
           gold++;
-          // Locate the bow in the rotating ball's frame, above the box lid.
-          const localY = -(x + 0.5 - ball.x) * Math.sin(ang) + (y + 0.5 - ball.y) * Math.cos(ang);
-          if (localY < -radius * 1.05) bow++;
+          if (distance > radius + 0.5) bow++;
         }
       }
-      result.push({ radius, ang, escaped, outsideCollision, corners, outsideBox, red, gold, bow, unchanged: JSON.stringify(ball) === before });
+      result.push({ radius, ang, escaped, outsideCollision, cornerPaint, sidePaint, roundBody, red, gold, bow, unchanged: JSON.stringify(ball) === before });
     }
     return result;
   });
@@ -65,16 +64,17 @@ test('the ball is a wrapped box at every rule size and spin, with unchanged coll
   for (const row of rows) {
     const label = `radius ${row.radius}, angle ${row.ang}`;
     assert.equal(row.escaped, 0, `${label}: outside declared render bounds`);
-    assert.equal(row.corners, 4, `${label}: the present itself must have four filled box corners`);
-    assert.equal(row.outsideBox, 0, `${label}: paint remains beyond the box sides`);
-    assert.ok(row.outsideCollision > 0, `${label}: box silhouette is still clipped to the collision circle`);
+    assert.equal(row.cornerPaint, 0, `${label}: box corners are painted outside the round body`);
+    assert.equal(row.sidePaint, 0, `${label}: paint beyond the round outline besides the bow`);
+    assert.ok(row.roundBody, `${label}: round body is not filled`);
+    assert.ok(row.outsideCollision > 0, `${label}: the bow does not leave the circle`);
     assert.ok(row.red > 0 && row.gold > 0 && row.bow > 0, `${label}: missing wrapping, ribbon or bow`);
     assert.ok(row.unchanged, `${label}: renderer mutated ball state`);
-    console.log(`${label}: escaped=${row.escaped}, outside collision=${row.outsideCollision}, corners=${row.corners}, outside box=${row.outsideBox}, red=${row.red}, gold=${row.gold}, bow=${row.bow}`);
+    console.log(`${label}: escaped=${row.escaped}, outside collision=${row.outsideCollision}, corner paint=${row.cornerPaint}, side paint=${row.sidePaint}, red=${row.red}, gold=${row.gold}, bow=${row.bow}`);
   }
 });
 
-test('the registry thumbnail keeps the box corners and bow', async () => {
+test('the registry thumbnail is round and keeps the bow', async () => {
   const alpha = await page.evaluate(async () => {
     const { BALL_STYLES, ballThumb } = await import('/src/render/ball-styles.ts');
     const { ballById } = await import('/src/data/balls.ts');
@@ -82,12 +82,15 @@ test('the registry thumbnail keeps the box corners and bow', async () => {
     const image = new Image(); image.src = ballThumb(style); await image.decode();
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
     const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0);
-    const pixels = ctx.getImageData(0, 0, 64, 64).data, radius = 28 / (style.shapeExtent ?? 1);
-    const at = (x, y) => pixels[(Math.floor(32 + (x * Math.sin(0.4) + y * Math.cos(0.4)) * radius) * 64
-      + Math.floor(32 + (x * Math.cos(0.4) - y * Math.sin(0.4)) * radius)) * 4 + 3];
-    return [...[-1, 1].flatMap(x => [-1, 1].map(y => at(x * 0.8, y * 0.8))), at(0, -1.1)];
+    const pixels = ctx.getImageData(0, 0, 64, 64).data, radius = 28;
+    const a = (x, y) => pixels[(y * 64 + x) * 4 + 3];
+    let bow = 0;
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (a(x, y) > 200 && Math.hypot(x + 0.5 - 32, y + 0.5 - 32) > radius + 0.5) bow++;
+    return { bow, corners: [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => a(Math.floor(32 + x * radius * 0.8), Math.floor(32 + y * radius * 0.8))), full: [24, 8].map(d => a(32, d)) };
   });
-  assert.ok(alpha.every(a => a > 200), 'production thumbnail clipped the box corners or bow');
+  assert.ok(alpha.bow > 0, 'thumbnail lost the bow');
+  assert.ok(alpha.corners.every(a => a === 0), 'thumbnail is not round');
+  assert.ok(alpha.full.every(a => a > 200), 'thumbnail body is not filled');
 });
 
 test('existing ball catalog images stay pixel-identical', async () => {

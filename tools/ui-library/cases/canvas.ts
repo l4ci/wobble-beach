@@ -290,7 +290,7 @@ export const canvasGold: LibraryCase = {
 const presentStates = ['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`));
 const canvasPresentBall: LibraryCase = {
   id: 'canvas-present-ball', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · present ball', group: 'Canvas',
-  description: 'The ball itself is a wrapped box, drawn by the production renderer at every custom-rule size and four spin angles. Its corners and bow can extend beyond the unchanged collision circle; no round backing is drawn.',
+  description: 'The ball is a round wrapped present with ribbon bands and a bow, drawn by the production renderer at every custom-rule size and four spin angles. Only the bow extends beyond the unchanged collision circle.',
   sources: [{ file: 'src/render/ball.ts', symbol: 'drawBall' }, { file: 'src/render/ball-styles.ts', symbol: 'BALL_STYLES' }],
   owners: ['ball'], states: presentStates, capabilities: 'Real ball renderer, fixed ball positions and angles, no simulation.',
   expectations: presentStates.map(state => ({ state, selector: `canvas[data-present="${state}"][data-drawn="true"]` })),

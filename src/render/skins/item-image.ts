@@ -19,7 +19,7 @@ export function renderItemImage(id: string, doc: Document = document): HTMLCanva
   const ctx = canvas.getContext('2d')!;
   if (ball) {
     const style = BALL_STYLES[ball.style];
-    drawBall(ctx, { x: 80, y: 80, ang: 0.4, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, 72 / (style.shapeExtent ?? 1), null, style);
+    drawBall(ctx, { x: 80, y: 80, ang: 0.4, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, 72, null, style);
   } else {
     const palette = PALETTES.Orange;
     const blob = mkBlob(80, palette.base, palette.shade, '');
