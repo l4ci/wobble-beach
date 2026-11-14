@@ -65,6 +65,8 @@ test.beforeAll(async ({}, info) => {
   moduleServer = await createServer({
     cacheDir: join(import.meta.dirname, '__out__', `vite-${cacheScope}-${info.parallelIndex}`),
     server: { host: '127.0.0.1', port: modulePort, strictPort: true, hmr: false },
+    // The gate runs with NODE_ENV=production, so DEV is false here: the module server needs the test hook (#1046).
+    define: { __WB_DEBUG_HOOK__: 'true' },
   });
   await moduleServer.listen();
 });

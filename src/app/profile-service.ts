@@ -136,7 +136,7 @@ function writeColor(color: Profile['color'], random: boolean): void {
 export function setProfileColor(color: Profile['color']): void { writeColor(color, false); }
 /** Cosmetic draws (#577) use the cosmetics stream, never Math.random (see fx-rng.ts). */
 // A fixed debug seed keeps harness runs repeatable, like botRng in wiring.ts.
-const pickRng = createFxRng(typeof location !== 'undefined' && new URLSearchParams(location.search).get('wbdebug') === '1' ? 281 : undefined);
+const pickRng = createFxRng((import.meta.env.DEV || __WB_DEBUG_HOOK__) && typeof location !== 'undefined' && new URLSearchParams(location.search).get('wbdebug') === '1' ? 281 : undefined);
 const pickSource = (): number => pickRng.next();
 /** Equips Random for the ball or colour (also rerolls while it is already worn). Draws only owned items; `ball`/`color` keep the concrete pick. */
 export function equipRandom(kind: 'ball' | 'color'): void {

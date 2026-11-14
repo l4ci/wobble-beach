@@ -135,9 +135,9 @@ and cleanup; composited canvas measurements check sinking decks, castle flatteni
 string gap at the tapped point. Full-scene screenshots are Playwright attachments, without stored refs.
 The spec also checks pause-button occlusion, ordinary jump input and right-click exclusion.
 
-Focused run (after `pnpm build`, with the worker's allocated `PORT`):
+Focused run (after `pnpm build:test`, with the worker's allocated `PORT`):
 `pnpm exec playwright test tests/visual/gimmick-reactions.spec.ts`.
-The fixture and paint APIs exist only through the existing `?wbdebug=1` hook.
+The fixture and paint APIs exist only through the existing `?wbdebug=1` hook, and only in test builds (`pnpm build:test`, `pnpm build:cloud:test`; `pnpm test:visual` and `pnpm gate` make them). A plain `pnpm build` has no hook.
 
 ## Ordered set progress (#286)
 
