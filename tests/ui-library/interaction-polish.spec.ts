@@ -1,0 +1,99 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function open(page: Page, id: string) {
+  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&view=whole`);
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  return page.frameLocator('iframe[title="Production UI preview"]');
+}
+
+test.describe('interaction polish', () => {
+  test.use({ hasTouch: true });
+
+  test('small controls keep their painted size and expose a 44px square touch target', async ({ page }) => {
+    for (const [id, selector, size] of [['help-tip', '.helpbtn', 30], ['tournament-setup', '.chip.rm', null]] as const) {
+      const frame = await open(page, id);
+      const control = frame.locator(selector).first();
+      await expect(control).toBeVisible();
+      await frame.locator('body').evaluate(async () => {
+        await document.fonts.ready;
+        for (const animation of document.getAnimations()) animation.finish();
+      });
+      await control.scrollIntoViewIfNeeded();
+      const measured = await control.evaluate(el => {
+        const r = el.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+        const hits = (x: number, y: number) => { const hit = document.elementFromPoint(x, y); return hit === el || el.contains(hit); };
+        let width = 0, height = 0;
+        for (let offset = -200; offset < 200; offset++) {
+          if (hits(cx + offset + .5, cy)) width++;
+          if (hits(cx, cy + offset + .5)) height++;
+        }
+        return { width: r.width, height: r.height, hitWidth: width, hitHeight: height,
+          corners: [-21.5, 21.5].every(x => [-21.5, 21.5].every(y => hits(cx + x, cy + y))) };
+      });
+      console.log(`${selector}: ${JSON.stringify(measured)}`);
+      if (size !== null) { expect(measured.width).toBe(size); expect(measured.height).toBe(size); }
+      expect(measured.hitWidth).toBeGreaterThanOrEqual(44);
+      expect(measured.hitHeight).toBeGreaterThanOrEqual(44);
+      expect(measured.corners).toBe(true);
+      const before = await frame.locator(selector).count();
+      const box = (await control.boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2 - 21.5, box.y + box.height / 2 - 21.5);
+      if (id === 'help-tip') await expect(control).toHaveAttribute('aria-expanded', 'true');
+      else await expect(frame.locator(selector)).toHaveCount(before - 1);
+    }
+  });
+
+  test('changing balances, awards and settings readouts use tabular figures', async ({ page }) => {
+    for (const [id, selector] of [['shop-hidden', '.shopgold b'], ['game-over-awards', '.award .plus, .award .lvnum, .award .awline'], ['foundation-range-number', 'input[type=number]']] as const) {
+      const frame = await open(page, id);
+      const values = frame.locator(selector);
+      expect(await values.count()).toBeGreaterThan(0);
+      for (const value of await values.all()) await expect(value).toHaveCSS('font-variant-numeric', 'tabular-nums');
+    }
+  });
+
+  test('reduced motion stops logo loops and interactive transitions', async ({ page }) => {
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({ reducedMotion });
+      let frame = await open(page, 'home-profile');
+      for (const selector of ['.logo .L', '.logo-ball', '.logo-ball .core']) {
+        const names = await frame.locator(selector).evaluateAll(els => els.map(el => getComputedStyle(el).animationName));
+        expect(names.length).toBeGreaterThan(0);
+        expect(names.every(name => name === 'none')).toBe(reducedMotion === 'reduce');
+      }
+      for (const selector of ['.play', '.play-link', '.dock button']) {
+        const times = await frame.locator(selector).evaluateAll(els => els.map(el => getComputedStyle(el).transitionDuration));
+        expect(times.length).toBeGreaterThan(0);
+        expect(times.every(time => time === '0s')).toBe(reducedMotion === 'reduce');
+      }
+      frame = await open(page, 'foundation-motion');
+      const slot = frame.locator('.reaction-slot').first();
+      if (reducedMotion === 'reduce') await expect(slot).toHaveCSS('transition-duration', '0s');
+      else await expect(slot).not.toHaveCSS('transition-duration', '0s');
+    }
+  });
+
+  test('cartoon surfaces retain their active fill and quick-bar chips sink with their shadow', async ({ page }) => {
+    let frame = await open(page, 'chips-basic');
+    const chip = frame.locator('.chip:not(.on):not(:disabled)').first();
+    await chip.hover();
+    await page.mouse.down();
+    await expect(chip).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await page.mouse.up();
+
+    frame = await open(page, 'tilt-hud');
+    const overlay = frame.locator('#tiltperm');
+    await overlay.hover(); await page.mouse.down();
+    await expect(overlay).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.25)');
+    await page.mouse.up();
+
+    frame = await open(page, 'online-quick-bar');
+    const cancel = frame.locator('#oq-cancel');
+    await expect(cancel).toHaveCSS('box-shadow', / 0px 4px 0px/);
+    await cancel.hover(); await page.mouse.down();
+    await expect(cancel).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 3)');
+    await expect(cancel).toHaveCSS('box-shadow', / 0px 1px 0px/);
+    await expect(cancel).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await page.mouse.up();
+  });
+});

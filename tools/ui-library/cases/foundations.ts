@@ -213,18 +213,22 @@ export const foundations: LibraryCase[] = [
   }),
   foundation('motion', {
     title: 'Motion · animated and reduced-motion',
-    description: 'Production transitions follow `prefers-reduced-motion`. The frame records the active mode; use the browser emulation to compare. Entrance animations of full screens belong to their screens.',
-    sources: [style('motion.css', '@media (prefers-reduced-motion: reduce)'), style('controls.css', '.chip:active transition')],
+    description: 'Production chip presses and a real reaction wheel. Reaction-slot transitions follow `prefers-reduced-motion`. The frame records the active mode; use the browser emulation to compare. Entrance animations of full screens belong to their screens.',
+    sources: [style('motion.css', '@media (prefers-reduced-motion: reduce)'), style('controls.css', '.chip:active transition'), { file: 'src/ui/components/reaction-wheel.ts', symbol: 'mountReactionWheel' }],
     states: ['animated', 'reduced-motion'],
     capabilities: 'Actual browser media query; no changed motion rules.',
     obligations: [LATER.menus, 'Canvas motion and toast queues are not exercised here; the canvas cases draw settled frames.'],
-    expectations: [{ state: 'animated', selector: '#library-specimen .chip' }, { state: 'reduced-motion', selector: 'html[data-motion]' }],
+    expectations: [{ state: 'animated', selector: '#library-specimen .chip' }, { state: 'reduced-motion', selector: 'html[data-motion]', also: '.reaction-slot' }],
     async mount({ card }) {
       const { mkChip } = await import('../../../src/ui/components/chips');
       const root = specimen(card, 'Motion');
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
       document.documentElement.dataset.motion = reduced ? 'reduced' : 'animated';
       root.append(mkChip(reduced ? 'Reduced motion' : 'Press me (animated)', () => {}));
+      const { mountReactionWheel } = await import('../../../src/ui/components/reaction-wheel');
+      const wheel = mountReactionWheel(root, slot => root.dataset.reaction = String(slot));
+      wheel.render({ open: true, slot: 0, waitMs: 0, x: 260, y: 150, touch: true });
+      root.style.minHeight = '250px';
     },
   }),
 ];

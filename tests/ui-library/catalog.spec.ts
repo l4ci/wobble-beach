@@ -9,6 +9,130 @@ async function openCase(page: Page, id: string, extra = '') {
   return preview(page);
 }
 
+test('catalog shell keeps case buttons and keyboard focus through selection and preview controls', async ({ page }) => {
+  await openCase(page, 'foundation-buttons');
+  const buttons = page.locator('#case-list button');
+  const target = buttons.nth(1);
+  const next = buttons.nth(2);
+  const original = await target.elementHandle();
+  await target.focus();
+  await target.press('Enter');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await expect(target).toBeFocused();
+  expect(await target.evaluate((node, saved) => node === saved, original)).toBe(true);
+  await page.keyboard.press('Tab');
+  await expect(next).toBeFocused();
+  await next.press('Space');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await expect(next).toBeFocused();
+  await expect(next).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#case-list [aria-current]')).toHaveCount(1);
+  await expect(next).toHaveCSS('font-weight', '700');
+  await page.getByLabel('Locale', { exact: true }).selectOption('en');
+  await page.getByRole('button', { name: 'Reset preview', exact: true }).click();
+  expect(await target.evaluate((node, saved) => node === saved, original)).toBe(true);
+  await page.getByLabel('Search cases').fill('help tip');
+  await expect(buttons).toHaveCount(2);
+  await buttons.first().click();
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await expect(buttons.first()).toBeFocused();
+  await expect(buttons.first()).toHaveAttribute('aria-current', 'page');
+});
+
+for (const destination of ['toolbar', 'preview']) {
+  test(`catalog shell respects focus moved to ${destination} while state verification loads`, async ({ page }) => {
+    await openCase(page, 'foundation-buttons');
+    let release!: () => void, reached!: () => void;
+    const paused = new Promise<void>(resolve => { release = resolve; });
+    const requested = new Promise<void>(resolve => { reached = resolve; });
+    await page.route('**/frame.html?**', async route => {
+      if (new URL(route.request().url()).searchParams.get('state') === 'keyboard-activate') {
+        reached(); await paused;
+      }
+      await route.continue();
+    });
+    await page.getByLabel('Search cases').fill('help tip');
+    const selected = page.locator('#case-list button').first();
+    await selected.click();
+    await requested;
+    try {
+      if (destination === 'toolbar') await page.getByLabel('Locale', { exact: true }).focus();
+      else await page.frameLocator('figure[data-state="closed"] iframe').getByRole('button').click();
+    } finally { release(); }
+    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    if (destination === 'toolbar') await expect(page.getByLabel('Locale', { exact: true })).toBeFocused();
+    else {
+      await expect(selected).not.toBeFocused();
+      expect(await page.locator('#preview iframe').evaluateAll(frames => frames.some(frame => frame === document.activeElement))).toBe(true);
+    }
+  });
+}
+
+test('catalog shell keeps navigation and preview toolbar visible on wide screens', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await openCase(page, 'foundation-buttons');
+  await page.evaluate(() => window.scrollTo(0, 700));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  for (const selector of ['nav', '.toolbar']) {
+    const box = await page.locator(selector).boundingBox();
+    expect(box!.y, selector).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height, selector).toBeLessThanOrEqual(900);
+  }
+  const last = page.locator('#case-list button').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await expect(page.locator('.toolbar')).toBeInViewport();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('nav')).toHaveCSS('position', 'static');
+  await expect(page.locator('.toolbar')).toHaveCSS('position', 'static');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('catalog shell comparison cells share row height with readable labels', async ({ page }) => {
+  await openCase(page, 'foundation-text');
+  const figures = page.locator('#preview figure');
+  const boxes = await figures.evaluateAll(nodes => nodes.map(node => {
+    const { y, height } = node.getBoundingClientRect();
+    const frame = node.querySelector('iframe')!;
+    return { y, height, frameHeight: frame.clientHeight, contentHeight: Number(frame.height) };
+  }));
+  console.log('AC-4 comparison geometry:', JSON.stringify(boxes));
+  expect(boxes).toHaveLength(2);
+  expect(boxes[0].y).toBe(boxes[1].y);
+  expect(boxes[0].height).toBe(boxes[1].height);
+  for (const box of boxes) expect(box.frameHeight).toBeGreaterThanOrEqual(box.contentHeight);
+  await expect(figures.locator('figcaption')).toHaveText(['row-label', 'body-paragraph']);
+  for (const caption of await figures.locator('figcaption').all()) {
+    await expect(caption).toHaveCSS('font-size', '14px');
+    await expect(caption).toHaveCSS('line-height', '21px');
+    await expect(caption).toHaveCSS('color', 'rgb(29, 35, 64)');
+  }
+});
+
+test('catalog shell controls meet 40px and changing readouts use tabular figures', async ({ page }) => {
+  for (const width of [1600, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const file of ['index.html', 'sounds.html']) {
+      await page.goto(`/tools/ui-library/${file}?case=foundation-buttons`);
+      await expect(page.locator(file === 'index.html' ? '#preview-state' : '#volume-readout')).not.toBeEmpty();
+      const sizes = await page.locator('input, select, button, summary').evaluateAll(nodes => nodes.map(node => ({
+        name: node.id || node.textContent?.trim(), height: node.getBoundingClientRect().height,
+      })).filter(node => node.height > 0));
+      const minimum = Math.min(...sizes.map(node => node.height));
+      console.log('AC-5 controls:', JSON.stringify({ file, width, minimum, below40: sizes.filter(node => node.height < 40) }));
+      expect.soft(minimum, `${file} controls at ${width}px`).toBeGreaterThanOrEqual(40);
+      for (const selector of file === 'index.html' ? ['#coverage-summary', '#coverage'] : ['#volume-readout']) {
+        expect.soft(await page.locator(selector).evaluate(node => getComputedStyle(node).fontVariantNumeric), selector).toBe('tabular-nums');
+      }
+    }
+  }
+  const before = await page.locator('#volume-readout').textContent();
+  await page.getByLabel('Effects volume').focus();
+  await page.getByLabel('Effects volume').press('Home');
+  await expect(page.locator('#volume-readout')).not.toHaveText(before!);
+});
+
 test('wardrobe outside tap closes while drawer controls keep it open', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-dismiss', '&view=whole&verify=off');
   await frame.locator('#inv-cats [data-cat="ball"]').click();

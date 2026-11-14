@@ -43,7 +43,7 @@
   :is(#gameover,#online-end) .awards{display:flex;flex-direction:column;gap:12px;width:min(300px,90vw)}
   :is(#gameover,#online-end).hasawards{padding-bottom:5vh}
   /* Belohnungsblock (#581): ohne Karte, wie die Buttons frei über der Szene; Kontur der Schrift trägt die Lesbarkeit */
-  .award{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .award{display:flex;flex-direction:column;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
   .award .awtotals{display:flex;justify-content:center;align-items:baseline;gap:18px}
   .award .plus{font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;line-height:1;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .award .plus.gold{color:#f2a900}
