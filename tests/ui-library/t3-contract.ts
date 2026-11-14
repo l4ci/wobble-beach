@@ -38,6 +38,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'not-found': ['default'],
   'home-news': ['news-panel', 'news-icon-badge'],
   'news': ['default', 'entry-hello-world', 'prev-disabled', 'next-disabled'],
+  'news-steps': ['default'],
   // PR484: back button is a top .back.btn outside .actions
   'wardrobe-owned': ['owned', 'equipped', 'back-above-grid'],
   'wardrobe-preview-purchase': ['locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'],

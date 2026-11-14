@@ -320,11 +320,11 @@ const newsCase: LibraryCase = {
   expectations: [
     { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
     { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
-    { state: 'default', selector: '#m-news-pos', text: () => t('menu.news.position', { n: 1, total: NEWS.length }) },
+    { state: 'default', selector: '#m-news-next[aria-label]', text: () => t('menu.news.next') },
     { state: 'entry-hello-world', selector: '#m-news-headline', text: () => NEWS[0][getLang()].headline },
     { state: 'entry-hello-world', selector: '#m-news-date[datetime="2026-11-09"]' },
-    { state: 'prev-disabled', selector: '#m-news-prev[hidden]', text: () => t('menu.news.prev') },
-    { state: 'next-disabled', selector: '#m-news-next:not([hidden])', text: () => t('menu.news.next') },
+    { state: 'prev-disabled', selector: '#m-news-prev[hidden] .news-label', text: () => t('menu.news.prev') },
+    { state: 'next-disabled', selector: '#m-news-next:not([hidden]) .news-label', text: () => t('menu.news.next') },
   ],
   async mount(fixture) {
     const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);
@@ -335,4 +335,22 @@ const newsCase: LibraryCase = {
   },
 };
 
-export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase];
+// A middle post: the full Older + Newer + Close row, shown at desktop and phone width through the viewport control (#1053).
+const newsStepsCase: LibraryCase = {
+  ...newsCase, id: 'news-steps', title: 'News · both steps', description: `The real News overlay on a middle post: Older, Newer and Close in one row. Phone widths show the steps as arrows only. ${FIXTURE_NOTE}`,
+  states: ['default'], obligations: ['Select a phone viewport to see the arrow-only steps; stepping is covered by unit tests of the data helpers.'],
+  expectations: [
+    { state: 'default', selector: '#m-news-prev:not([hidden])', role: 'button' },
+    { state: 'default', selector: '#m-news-next:not([hidden])', role: 'button' },
+    { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
+  ],
+  async mount(fixture) {
+    const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);
+    model.ctx.session.newsRead.push(...NEWS.map(e => e.id));
+    const news = mountNews(cardRoot(), model.ctx);
+    model.ctx.router.register(news.def, news.el);
+    news.open('v0-12-0');
+  },
+};
+
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase];
