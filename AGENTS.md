@@ -25,7 +25,7 @@ pnpm gen:golden   # Golden-Fixtures aus instrumentierter Legacy-Kopie neu erzeug
 
 ## Verifikation
 
-Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines && pnpm test:suites`; `pnpm gate` führt dieselben Schritte aus, mit gemeinsamem Build und parallel (Zahl der Tests je Schritt steht in der Zusammenfassung). Nach dem Merge nach `main` läuft immer das ganze Gate (`pnpm gate`), nie `gate:changed`. Läuft ein Gate, ist Port 4173 belegt (`PORT=<freier Block aus 15 Ports> pnpm gate` weicht aus). Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert.
+Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines && pnpm test:suites`; `pnpm gate` führt dieselben Schritte aus, mit gemeinsamem Build und parallel (Zahl der Tests je Schritt steht in der Zusammenfassung). Nach dem Merge nach `main` läuft immer das ganze Gate (`pnpm gate`), nie `gate:changed`. Läuft ein Gate, ist Port 4173 belegt (`PORT=<freier Block aus 15 Ports> pnpm gate` weicht aus). Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert. Review-Screenshots und Belegbilder nie committen; Bilder im Repository sind nur Referenzbilder in `tests/visual/__refs__` und Katalogbilder in `docs/item-images`.
 
 ## Modulregeln
 
