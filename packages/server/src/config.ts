@@ -90,16 +90,17 @@ export { SIGNAL_IDLE_MS } from '@wobble/shared';
 /**
  * Lifetime of a TURN REST credential. Paired seats reuse a credential while at least half its lifetime remains.
  * coturn checks the expiry when it looks up the key (a new allocation); a Refresh on the
- * same session reuses the stored key, so a running relayed match is not cut after expiry. Short lives free relay ports sooner (#708).
+ * same session reuses the stored key, so a running relayed match is not cut after expiry. Credential expiry does not reclaim an existing allocation.
  */
 export const TURN_TTL_SECONDS = 300;
 /** Max new usernames per address per rolling hour; expiry and departure never refund it. */
-export const TURN_USERS_PER_ADDRESS = 4;
-/** Bound unexpired usernames, including departed seats: 400 / 4 requires at least 100 addresses. */
-export const TURN_USERS_TOTAL = 400;
+export const TURN_USERS_PER_ADDRESS = 1;
+/** Bound unexpired usernames to coturn’s 200 allocations / 2 per quota identity.
+ * One new username per address per hour requires at least 100 addresses to fill it. */
+export const TURN_USERS_TOTAL = 100;
 /** Issuance budget remains hourly even after short-lived credentials expire. */
 export const TURN_ADDRESS_WINDOW_MS = 60 * 60_000;
-/** Pairing alone must persist this long; a member starting its handshake may request immediately. */
+/** Pairing alone must persist this long; a server-relayed signal establishes an early handshake. */
 export const TURN_PAIR_MIN_MS = 10_000;
 
 /**

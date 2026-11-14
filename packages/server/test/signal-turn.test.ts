@@ -10,7 +10,7 @@ const turn = { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repe
 type Reply = { t: string; code?: string; seat?: string; role?: string; ice?: IceServerEntry[] };
 let app: Awaited<ReturnType<typeof buildApp>> | undefined;
 afterEach(async () => { await app?.close(); app = undefined; vi.restoreAllMocks(); });
-async function setup(config: Partial<AppDeps> = {}, addressed = false) {
+async function setup(config: Partial<AppDeps> = {}, addressed = true) {
   let time = 1_800_000_000_000;
   app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'secret', turn, signal: { now: () => time, idleMs: 60_000 }, ...config });
   // injectWS uses in-memory streams without addresses. Give the route independent client IPs
@@ -37,17 +37,29 @@ async function setup(config: Partial<AppDeps> = {}, addressed = false) {
 const username = (m: Reply) => m.ice?.[0]?.username;
 
 describe('TURN over signaling', () => {
+  it('does not treat a bare TURN request as proof of a paired handshake', async () => {
+    const { connect } = await setup(); const a = await connect(), b = await connect();
+    a.send({ t: 'create' }); const room = await a.next();
+    b.send({ t: 'join', code: room.code }); await b.next(); await a.next();
+    a.send({ t: 'turn', request: 1 });
+    expect(await a.next()).toEqual({ t: 'turn', request: 1 });
+    a.send({ t: 'signal', data: { kind: 'ready', listener: 1 } });
+    expect(await b.next()).toMatchObject({ t: 'signal', data: { kind: 'ready' } });
+    a.send({ t: 'turn', request: 2 });
+    expect(await a.next()).toMatchObject({ t: 'turn', request: 2, ice: expect.any(Array) });
+  });
   async function pair(a: Awaited<ReturnType<Awaited<ReturnType<typeof setup>>['connect']>>, b: typeof a, quick = false) {
     a.send(quick ? { t: 'quick', build: 'aaaaaaaaaaaa' } : { t: 'create' });
     const room = await a.next();
     b.send(quick ? { t: 'quick', build: 'aaaaaaaaaaaa' } : { t: 'join', code: room.code });
     const joined = await b.next(), peer = await a.next();
     expect(joined).not.toHaveProperty('ice'); expect(peer).not.toHaveProperty('ice');
+    a.send({ t: 'signal', data: { kind: 'ready', listener: 1 } }); await b.next();
     return { room, joined };
   }
   it('issues only when paired members start the handshake and revokes departed members', async () => {
     const { connect } = await setup();
-    const a = await connect(), b = await connect();
+    const a = await connect(), b = await connect('192.0.2.2');
     a.send({ t: 'turn' }); expect(await a.next()).toEqual({ t: 'turn' });
     const { joined } = await pair(a, b);
     a.send({ t: 'turn', request: 1 }); const host = await a.next();
@@ -64,10 +76,10 @@ describe('TURN over signaling', () => {
     const { connect } = await setup(); const a = await connect();
     a.send({ t: 'turn', request: 17 }); expect(await a.next()).toEqual({ t: 'turn', request: 17 });
   });
-  it('keeps the four-per-hour budget after short credentials expire', async () => {
+  it('keeps the one-per-hour budget after short credentials expire', async () => {
     const { connect, advance } = await setup();
     const a = await connect(), b = await connect(); await pair(a, b);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 1; i++) {
       a.send({ t: 'turn' }); expect(username(await a.next())).toEqual(expect.any(String));
       advance(300_001);
     }
@@ -83,6 +95,7 @@ describe('TURN over signaling', () => {
     const back = await connect();
     back.send({ t: 'turn', turnUser: username(first) }); expect(await back.next()).toEqual({ t: 'turn' });
     back.send({ t: 'join', code: room.code, seat: joined.seat }); await back.next(); await a.next();
+    back.send({ t: 'signal', data: { kind: 'ready', listener: 2 } }); await a.next();
     back.send({ t: 'turn', turnUser: username(first) }); expect(username(await back.next())).toBe(username(first));
   });
   it('quick pairing defers issuance and reuses same-address hints only for live seats', async () => {
@@ -96,9 +109,8 @@ describe('TURN over signaling', () => {
   it('reports an empty global pool and logs an address-free counter', async () => {
     const log = vi.spyOn(console, 'info').mockImplementation(() => {});
     const { connect } = await setup({ limits: { ...DEFAULT_LIMITS, signalSocketsPerIp: 1000, signalConnectsPerMinutePerIp: 1000, signalJoinsPerMinutePerIp: 1000 } }, true);
-    for (let i = 0; i < 200; i++) {
-      const address = `192.0.2.${Math.floor(i / 2) + 1}`;
-      const a = await connect(address), b = await connect(address);
+    for (let i = 0; i < 50; i++) {
+      const a = await connect(`192.0.2.${i * 2 + 1}`), b = await connect(`192.0.2.${i * 2 + 2}`);
       await pair(a, b);
       a.send({ t: 'turn' }); expect(username(await a.next())).toEqual(expect.any(String));
       b.send({ t: 'turn' }); expect(username(await b.next())).toEqual(expect.any(String));

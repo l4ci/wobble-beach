@@ -217,11 +217,17 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
     let refreshing = false;
     let refreshRequest: number | undefined;
     let pairingTurnRequested = false;
+    let turnUnavailableNotified = false;
     let refreshPair: Extract<ServerMsg, { t: 'joined' | 'peer-joined' }> | undefined;
     const signalBuffer: ServerMsg[] = [];
     const cached = allowTurn ? turn?.ice : undefined;
     const turnUser = cached?.find(s => s.username)?.username;
     const reuseHint = turnUser ? { turnUser } : {};
+    function notifyTurnUnavailable(): void {
+      if (turnUnavailableNotified) return;
+      turnUnavailableNotified = true;
+      onTurnUnavailable?.();
+    }
     function useIce(ice: readonly IceServer[] | undefined): void {
       if (!isCurrent() || !allowTurn) return;
       activeIce = ice ? [...base, ...ice] : base;
@@ -285,6 +291,13 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
         const json = e.candidate.toJSON();
         diag.local.push(candidateTypeOf(json.candidate));
         send({ kind: 'ice', candidate: json });
+      });
+      next.addEventListener('icecandidateerror', event => {
+        if (settled || next !== pc || !isCurrent() || !allowTurn || event.errorCode !== 486) return;
+        // coturn may retain allocations beyond REST credential expiry. Browsers that
+        // expose the TURN quota error can report real capacity pressure immediately.
+        useIce(undefined);
+        notifyTurnUnavailable();
       });
       next.addEventListener('iceconnectionstatechange', () => {
         if (settled || next !== pc || !isCurrent()) return;
@@ -412,7 +425,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
         }
         case 'turn':
           if (refreshing && msg.request === refreshRequest) {
-            if (msg.turnUnavailable === 'global') onTurnUnavailable?.();
+            if (msg.turnUnavailable) notifyTurnUnavailable();
             finishRefresh(msg.ice);
           }
           break;
@@ -445,6 +458,9 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
       refreshing = true;
       refreshRequest = nextTurnRequest++;
       refreshTimer = setTimeout(() => finishRefresh(), Math.min(TURN_REFRESH_WAIT_MS, timeoutMs));
+      // A paired readiness signal is observable handshake evidence on the server.
+      // Send it before the credential request, without opening an unconfigured RTC peer.
+      send({ kind: 'ready', listener: nextListener++ });
       signaling.send({ t: 'turn', ...reuseHint, request: refreshRequest });
     }
     if (!isCurrent()) { fail('signaling-closed'); return; }

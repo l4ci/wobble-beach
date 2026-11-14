@@ -50,7 +50,7 @@ export interface Rooms {
    */
   quick(member: Member, build: string, owner: string, turnUser?: string, playlist?: EventPlaylist): QuickResult;
   /** Issues or reuses TURN only for a current seat in a paired live room. */
-  turn(member: Member, turnUser?: string, handshake?: boolean): IceServerEntry[] | undefined;
+  turn(member: Member, turnUser?: string): IceServerEntry[] | undefined;
   /** The card of the live code room `code`, or null when it is unknown, expired, a quick-match room or has no card. Never extends the room's life. */
   card(code: string): RoomCard | null;
   /** Sends `data` to the other member of `from`'s room; false when there is none. */
@@ -180,7 +180,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       queue.set(key, code);
       return { code, role: 'host', waiting: true, seat, ...(event ? { playlist: event, serverTime: now() } : {}) };
     },
-    turn(member, turnUser, handshake = false) {
+    turn(member, turnUser) {
       self.sweep();
       const room = rooms.get(roomOf.get(member) ?? '');
       if (!room?.host || !room.guest) return undefined;
@@ -188,7 +188,6 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         && (room.started || now() >= room.playlist.endsAt + EVENT_ADMISSION_GRACE_MS)) return undefined;
       const role = room.host === member ? 'host' : room.guest === member ? 'guest' : undefined;
       if (!role) return undefined;
-      if (handshake) room.handshake = true;
       if (!room.handshake && now() - (room.pairedAt ?? now()) < TURN_PAIR_MIN_MS) return undefined;
       const ice = credentials.issue(member.address, room.turnUsers?.[role], turnUser);
       if (ice) (room.turnUsers ??= {})[role] = ice[0]!.username!;
@@ -203,6 +202,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const to = room && other(room, from);
       if (!room || !to) return false;
       room.lastActivity = now();
+      room.handshake = true;
       to.send({ t: 'signal', data });
       return true;
     },

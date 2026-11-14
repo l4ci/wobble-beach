@@ -14,7 +14,10 @@ function setup(idleMs = 60_000) {
   const refused = vi.fn();
   const options = { now: () => time, idleMs, turn, onTurnRefused: refused };
   const rooms = createRooms(options);
-  const request = (m: Member, turnUser?: string) => rooms.turn(m, turnUser, true);
+  const request = (m: Member, turnUser?: string) => {
+    rooms.relay(m, { kind: 'ready', listener: 1 });
+    return rooms.turn(m, turnUser);
+  };
   const pair = (a = member('host'), b = member('guest'), turnUser?: string) => {
     const created = rooms.create(a);
     if ('error' in created) throw new Error(created.error);
@@ -64,20 +67,20 @@ describe('room-bound TURN issuance', () => {
     expect(request(b)).toHaveLength(1);
   });
 
-  it('reuses at exactly half TTL and refreshes below half while retaining the old live ledger entry', () => {
+  it('reuses at half TTL, then keeps the hourly cap until renewal is allowed', () => {
     const { pair, request, advance, refused } = setup();
-    const { a } = pair(member('same'), member('same'));
+    const { a } = pair();
     const first = user(request(a));
     advance(ttl / 2);
     expect(user(request(a))).toBe(first);
     advance(1);
-    expect(user(request(a))).not.toBe(first);
-    // Two original credentials plus one replacement; the other seat can fill the fourth slot.
-    const { b } = pair(member('same'), member('other'));
-    expect(user(request(b))).toEqual(expect.any(String));
-    const next = pair(member('same'), member('other-2'));
-    expect(request(next.a)).toBeUndefined();
-    expect(refused).toHaveBeenCalled();
+    expect(request(a)).toBeUndefined();
+    expect(refused).toHaveBeenCalledWith('address', 1);
+    advance(3_600_000);
+    const renewed = user(request(a));
+    expect(renewed).toEqual(expect.any(String));
+    expect(renewed).not.toBe(first);
+    expect(renewed!.split(':')[1]).toBe(first!.split(':')[1]);
   });
 
   it('preserves a reserved seat credential on rejoin and rejects the old member after its seat is replaced', () => {
@@ -115,7 +118,7 @@ describe('room-bound TURN issuance', () => {
     const reused = pair(member('other-host'), member('guest'), first);
     expect(user(reused.joined.ice)).toBe(first);
     const forged = pair(member('h2'), member('new'), first + 'x');
-    expect(user(forged.joined.ice)).toEqual(expect.any(String));
+    expect(forged.joined.ice).toHaveLength(1);
     expect(user(forged.joined.ice)).not.toBe(first);
     const alien = pair(member('h3'), member('alien'), first);
     expect(user(alien.joined.ice)).not.toBe(first);
@@ -124,7 +127,7 @@ describe('room-bound TURN issuance', () => {
   });
 
   it('retains the per-address cap through repeated create/join/leave and prunes only on expiry', () => {
-    const { rooms, pair, advance, refused } = setup();
+    const { rooms, pair, request, advance, refused } = setup();
     const usernames = new Set<string>();
     for (let i = 0; i < 10; i++) {
       const { a, b, joined } = pair(member('same'), member('same'));
@@ -132,11 +135,11 @@ describe('room-bound TURN issuance', () => {
       for (const ice of [hostIce, joined.ice]) if (user(ice)) usernames.add(user(ice)!);
       rooms.leave(a); rooms.leave(b);
     }
-    expect(usernames.size).toBe(4);
-    expect(refused).toHaveBeenCalledTimes(16);
-    expect(refused).toHaveBeenLastCalledWith('address', 16);
+    expect(usernames.size).toBe(1);
+    expect(refused).toHaveBeenCalledTimes(19);
+    expect(refused).toHaveBeenLastCalledWith('address', 19);
     advance(3_600_000);
-    expect(pair(member('same'), member('same')).joined.ice).toHaveLength(1);
+    expect(user(request(pair(member('same'), member('other')).a))).toEqual(expect.any(String));
   });
 
   it('reuses a code host credential over more than four recreated rooms without issuing while unpaired', () => {
@@ -175,32 +178,33 @@ describe('room-bound TURN issuance', () => {
     if (kind === 'aged-while-waiting') advance(ttl / 2 + 1);
     rooms.join(created.code, member('new-guest'));
     const ice = request(host);
-    expect(user(ice)).toEqual(expect.any(String));
+    if (kind === 'other-address') expect(user(ice)).toEqual(expect.any(String));
+    else expect(ice).toBeUndefined();
     expect(user(ice)).not.toBe(hint);
     expect(user(ice)).not.toBe(first);
   });
 
-  it('caps the global live ledger at 400 and counts every refusal without retaining address data', () => {
+  it('caps the global live ledger at 100 and counts every refusal without retaining address data', () => {
     const { pair, refused, advance } = setup();
     const users = new Set<string>();
-    for (let i = 0; i < 201; i++) {
+    for (let i = 0; i < 51; i++) {
       const { a, joined } = pair(member(`h${i}`), member(`g${i}`));
       for (const ice of [(a.got[0] as { ice?: IceServerEntry[] }).ice, joined.ice]) if (user(ice)) users.add(user(ice)!);
     }
-    expect(users.size).toBe(400);
+    expect(users.size).toBe(100);
     expect(refused.mock.calls).toEqual([['global', 1], ['global', 2]]);
     advance(ttl);
     expect(pair(member('h-new'), member('g-new')).joined.ice).toHaveLength(1);
   });
 
-  it('does not reuse expired or less-than-half-lived presented usernames', () => {
+  it('does not reuse aged presented usernames or refund the hourly budget at expiry', () => {
     const { pair, advance } = setup();
     const first = user(pair().joined.ice);
     advance(ttl / 2 + 1);
-    const second = user(pair(member('h2'), member('guest'), first).joined.ice);
-    expect(second).toEqual(expect.any(String));
-    expect(second).not.toBe(first);
+    expect(pair(member('h2'), member('guest'), first).joined.ice).toBeUndefined();
     advance(ttl);
-    expect(user(pair(member('h3'), member('guest'), second).joined.ice)).not.toBe(second);
+    expect(pair(member('h3'), member('guest'), first).joined.ice).toBeUndefined();
+    advance(3_600_000);
+    expect(user(pair(member('h4'), member('guest'), first).joined.ice)).toEqual(expect.any(String));
   });
 });

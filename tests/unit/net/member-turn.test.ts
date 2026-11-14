@@ -24,6 +24,8 @@ describe('TURN from live membership', () => {
     expect(FakePeerConnection.all).toHaveLength(0);
     const request = sig.sent.find(m => m.t === 'turn');
     expect(request).toBeDefined();
+    const requestIndex = sig.sent.findIndex(m => m.t === 'turn');
+    expect(sig.sent.slice(0, requestIndex)).toContainEqual({ t: 'signal', data: { kind: 'ready', listener: expect.any(Number) } });
     sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'pending' } } });
     sig.emit({ t: 'turn', request: request?.request, turnUnavailable: 'global' });
     expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
@@ -52,7 +54,7 @@ describe('TURN from live membership', () => {
     const turn = { ice: ice(149) };
     const { sig } = start({ role: 'host', rejoin: { reuse: true }, turn });
     expect(sig.sent.filter(m => m.t === 'turn')).toHaveLength(1);
-    expect(sig.sent).toEqual([{ t: 'turn', turnUser: turn.ice[0].username, request: expect.any(Number) }]);
+    expect(sig.sent).toEqual([{ t: 'signal', data: { kind: 'ready', listener: expect.any(Number) } }, { t: 'turn', turnUser: turn.ice[0].username, request: expect.any(Number) }]);
     sig.emit({ t: 'signal', data: { kind: 'ready', listener: 9 } });
     sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'buffered' } } });
     expect(FakePeerConnection.all).toHaveLength(0);
@@ -128,6 +130,28 @@ describe('TURN from live membership', () => {
 });
 
 describe('TURN fallback and late work', () => {
+  it('uses the same visible STUN fallback for the shared-address issuance quota', () => {
+    const turn = { ice: ice(1) }, onTurnUnavailable = vi.fn();
+    const { sig } = start({ turn, onTurnUnavailable, rejoin: { reuse: true } });
+    const request = sig.sent.find(m => m.t === 'turn');
+    sig.emit({ t: 'turn', request: request?.request, turnUnavailable: 'address' });
+    expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
+    expect(turn.ice).toBeUndefined();
+    expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: base });
+  });
+  it('reports a real TURN 486 quota rejection once and clears cached credentials while STUN remains eligible', () => {
+    const turn = { ice: ice(300) }, onTurnUnavailable = vi.fn();
+    const { sig } = start({ turn, onTurnUnavailable });
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', ice: turn.ice });
+    const pc = FakePeerConnection.all[0]!;
+    expect(pc.config).toMatchObject({ iceServers: expect.arrayContaining([base[0]]) });
+    pc.dispatchEvent(Object.assign(new Event('icecandidateerror'), { errorCode: 486 }));
+    expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
+    expect(turn.ice).toBeUndefined();
+    expect(pc.closed).toBe(false);
+    pc.dispatchEvent(Object.assign(new Event('icecandidateerror'), { errorCode: 486 }));
+    expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
+  });
   it('does not use signaling TURN in the explicit STUN-only debug mode', async () => {
     const turn = { ice: ice(3600) };
     const { sig } = start({ turn, allowTurn: false });

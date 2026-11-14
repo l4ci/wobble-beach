@@ -31,7 +31,7 @@ describe('TURN match admission', () => {
     rooms.join(room.code, guest);
     rooms.setMatch(host, true);
     time = event.endsAt + EVENT_ADMISSION_GRACE_MS;
-    expect(rooms.turn(host, undefined, true)).toHaveLength(1);
+    expect(rooms.turn(host)).toHaveLength(1);
   });
   it('admits a paired event handshake inside admission grace, never an unpaired member', () => {
     const event = weeklyEventAt(1_800_000_000_000);
@@ -42,10 +42,10 @@ describe('TURN match admission', () => {
     if ('error' in room) throw new Error(room.error);
     rooms.join(room.code, guest);
     time = event.endsAt + EVENT_ADMISSION_GRACE_MS - 1;
-    expect(rooms.turn(host, undefined, true)).toHaveLength(1);
+    expect(rooms.turn(host)).toHaveLength(1);
     time++;
-    expect(rooms.turn(host, undefined, true)).toBeUndefined();
+    expect(rooms.turn(host)).toBeUndefined();
     rooms.leave(guest);
-    expect(rooms.turn(host, undefined, true)).toBeUndefined();
+    expect(rooms.turn(host)).toBeUndefined();
   });
 });

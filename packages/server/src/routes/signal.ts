@@ -108,7 +108,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
         }
         case 'turn': {
           turnRefusal = undefined;
-          const ice = rooms.turn(member, msg.turnUser, true);
+          const ice = rooms.turn(member, msg.turnUser);
           member.send({ t: 'turn', ...(ice ? { ice } : {}), ...(turnRefusal ? { turnUnavailable: turnRefusal } : {}), ...(msg.request !== undefined ? { request: msg.request } : {}) });
           break;
         }

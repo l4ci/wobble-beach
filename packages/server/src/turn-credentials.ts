@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import type { IceServerEntry } from '@wobble/shared';
 import { TURN_ADDRESS_WINDOW_MS, TURN_TTL_SECONDS, TURN_USERS_PER_ADDRESS, TURN_USERS_TOTAL, type TurnConfig } from './config';
 
@@ -35,7 +35,10 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
         const reason = addressCount >= TURN_USERS_PER_ADDRESS ? 'address' : live.size >= TURN_USERS_TOTAL ? 'global' : undefined;
         if (reason) { onRefused?.(reason, ++refusals); return undefined; }
         const expires = Math.floor(time / 1000) + TURN_TTL_SECONDS;
-        username = `${expires}:${randomBytes(16).toString('hex')}`;
+        // coturn strips the numeric timestamp when enforcing user-quota. Keep the
+        // keyed address identity stable so renewal cannot accumulate more allocations.
+        const quotaIdentity = createHmac('sha256', config.secret).update('turn-quota:').update(address).digest('hex').slice(0, 32);
+        username = `${expires}:${quotaIdentity}`;
         live.set(username, { address, expiresAt: expires * 1000 });
         issuedAt.set(address, [...(issuedAt.get(address) ?? []), time]);
       }
