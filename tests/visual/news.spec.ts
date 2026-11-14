@@ -11,7 +11,7 @@ const V12_HEADLINE = 'Version 0.12.0: diving masks, disco balls and eight new co
 const V13 = 'v0-13-0';   // the fourth real post, dated 2026-11-11
 const V13_HEADLINE = 'Version 0.13.0: emojis, lively bots and stats in the pause menu';
 const NEWEST = 'v0-14-0';   // the newest real post, dated 2026-11-13
-const NEWEST_HEADLINE = 'Wobble Beach v0.14.0 — 2026-11-13';   // the real posts are dated 2026-11-09 to 2026-11-13, so every test pins "now" one day after the newest
+const NEWEST_HEADLINE = 'Version 0.14.0: gold for level-ups, one online save and ten new achievements';   // the real posts are dated 2026-11-09 to 2026-11-13, so every test pins "now" one day after the newest
 
 async function boot(page: Page, hash = '') {
   await page.clock.setFixedTime(new Date('2026-11-14T12:00:00Z'));
@@ -129,7 +129,6 @@ test.describe('desktop panel', () => {
     await addPosts(page);
     await page.locator('.news-item').filter({ hasText: 'Second post' }).click();
     await expect(page.locator('#m-news-headline')).toHaveText('Second post');
-    await expect(page.locator('#m-news-pos')).toHaveText('6 of 7');
     await page.click('#m-news-next');
     await expect(page.locator('#m-news-headline')).toHaveText('Third post');
     expect(await hash(page)).toBe('#/news/third');
@@ -290,3 +289,43 @@ test.describe('overlay layout and scroll', () => {
     expect(await page.evaluate(() => { const a = document.activeElement as HTMLElement | null; return !!a && a.offsetParent !== null && !!a.closest('#m-news'); })).toBe(true);   // focus never sits on a hidden button
   });
 });
+
+// #1053: the footer is one row at every width from 320 px; labels give way to arrows only when they do not fit.
+for (const [locale, prev, next] of [['en-US', 'Older', 'Newer'], ['de-DE', 'Älter', 'Neuer']] as const) {
+  test.describe(`footer row, ${locale}`, () => {
+    test.use({ locale });
+    const rect = (page: Page, sel: string) => page.locator(sel).evaluate(el => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, w: r.width, h: r.height }; });
+    const open = async (page: Page, width: number) => {
+      await page.setViewportSize({ width, height: 700 });
+      await boot(page, `#/news/${V12}`);   // a post with both an older and a newer neighbour
+      await expect(page.locator('#m-news-next')).toBeVisible();
+      await expect(page.locator('#m-news-prev')).toBeVisible();
+    };
+
+    test(`wide: text labels with arrows, no position text @desktop`, async ({ page }) => {
+      await open(page, 1280);
+      await expect(page.locator('#m-news-pos')).toHaveCount(0);
+      await expect(page.locator('#m-news-prev')).toHaveText(new RegExp(`^←\\s*${prev}$`));
+      await expect(page.locator('#m-news-next')).toHaveText(new RegExp(`^${next}\\s*→$`));
+    });
+
+    for (const width of [320, 360, 393, 430]) {
+      test(`${width} px: one row, arrows only, named, 44 px targets @mobile`, async ({ page }) => {
+        await open(page, width);
+        const [p, n, c] = await Promise.all(['#m-news-prev', '#m-news-next', '#m-news-back'].map(s => rect(page, s)));
+        expect(Math.abs(p.t - n.t), 'prev/next share a row').toBeLessThan(2);
+        expect(Math.abs(p.t - c.t), 'close shares the row').toBeLessThan(2);
+        expect(c.r).toBeLessThanOrEqual(width);
+        expect(p.l).toBeGreaterThanOrEqual(0);
+        expect(p.r).toBeLessThanOrEqual(n.l + 1);
+        expect(n.r).toBeLessThan(c.l);
+        expect(p.w).toBeGreaterThanOrEqual(44); expect(p.h).toBeGreaterThanOrEqual(44);
+        expect(n.w).toBeGreaterThanOrEqual(44); expect(n.h).toBeGreaterThanOrEqual(44);
+        await expect(page.locator('#m-news-prev')).toHaveAccessibleName(prev);
+        await expect(page.locator('#m-news-next')).toHaveAccessibleName(next);
+        await expect(page.locator('#m-news-prev .news-label')).toBeHidden();
+        await expect(page.locator('#m-news-next .news-label')).toBeHidden();
+      });
+    }
+  });
+}
