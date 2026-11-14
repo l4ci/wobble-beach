@@ -1,0 +1,159 @@
+import { expect, test, type Page } from '@playwright/test';
+import { createServer, type ViteDevServer } from 'vite';
+import { join } from 'node:path';
+import { playwrightPorts } from '../support/playwright-ports';
+import { PRESETS } from './presets';
+import { finishAnimations } from './scenarios';
+
+let modulePort: number;
+let server: ViteDevServer;
+test.beforeAll(async ({}, info) => {
+  modulePort = playwrightPorts('visual', process.env, info.config.workers).workerPort(info.parallelIndex);
+  server = await createServer({
+    cacheDir: join(import.meta.dirname, '__out__', `quest-vite-${process.env.ROTA_DB_SUFFIX ?? 'w2'}-${info.parallelIndex}`),
+    server: { host: '127.0.0.1', port: modulePort, strictPort: true, hmr: false },
+  });
+  await server.listen();
+});
+test.afterAll(async () => { await server?.close(); });
+
+async function boot(page: Page, purist = false) {
+  await page.addInitScript(({ preset, purist }) => {
+    if (localStorage.getItem('bv.profiles')) return;
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    const settings = JSON.parse(localStorage.getItem('bv.settings')!);
+    localStorage.setItem('bv.settings', JSON.stringify({ ...settings, purist, lang: 'en' }));
+  }, { preset: PRESETS.player, purist });
+  await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await page.evaluate(() => window.__tick(2));
+  await finishAnimations(page);
+}
+async function stored(page: Page) {
+  return page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}'));
+}
+async function startBot(page: Page) {
+  await page.click('#m-playbig'); await finishAnimations(page);
+  await page.click('.modebtn[data-mode="bot"]'); await finishAnimations(page);
+  await page.click('#m-play');
+  await page.evaluate(() => window.__tick(2));
+}
+
+// These run against the real app and repository. The library separately covers the complete presentation matrix.
+test('quests persist their board and desktop progress across reload @desktop', async ({ page }, info) => {
+  await boot(page);
+  const card = page.locator('#m-quest-card');
+  await expect(card).toBeVisible();
+  await expect(card.locator('[data-quest-row]')).toHaveCount(3);
+  await expect(card.getByRole('progressbar')).toHaveCount(3);
+  await page.screenshot({ path: info.outputPath('quests-home-desktop.png') });
+  const before = (await stored(page)).quests;
+  expect(before.daily.quests).toHaveLength(3); expect(before.weekly.quests).toHaveLength(2);
+  await card.locator('[data-quest-tab="weekly"]').click();
+  await expect(card.locator('[data-quest-row]')).toHaveCount(2);
+  await page.reload(); await finishAnimations(page);
+  await expect(card).toBeVisible();
+  expect((await stored(page)).quests).toEqual(before);
+});
+
+test('quests mobile entry and pause sheet preserve focus and fit minimum phone @mobile', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await boot(page);
+  const opener = page.locator('#m-quests');
+  await expect(opener).toBeVisible();
+  await expect(opener).toHaveAccessibleName(/quest/i);
+  const b = (await opener.boundingBox())!;
+  expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(320);
+  for (const selector of ['#settings-button', '#m-news-icon', '#m-brand .logo .L', '#m-brand .logo-ball', '#m-playbig']) {
+    for (const part of await page.locator(selector).all()) {
+      const other = (await part.boundingBox())!;
+      expect(b.x + b.width <= other.x || other.x + other.width <= b.x || b.y + b.height <= other.y || other.y + other.height <= b.y, `quest entry must clear ${selector}`).toBe(true);
+    }
+  }
+  await page.screenshot({ path: info.outputPath('quests-home-mobile.png') });
+  await opener.click();
+  const dialog = page.locator('#quest-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('progressbar')).toHaveCount(3);
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('quests-sheet-mobile.png') });
+  await page.keyboard.press('Escape'); await expect(dialog).not.toBeVisible(); await expect(opener).toBeFocused();
+  await startBot(page); await page.click('#menubtn'); await finishAnimations(page);
+  await page.click('#p-quests'); await expect(dialog).toBeVisible();
+  await page.click('#quest-close'); await expect(dialog).not.toBeVisible();
+  await expect(page.locator('#p-quests')).toBeFocused(); await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#p-resume')).toBeVisible();
+  expect(await page.evaluate(async () => { const path = '/src/app/host.ts'; return (await import(path)).S.match.phase; })).toBe('paused');
+});
+
+test('quests add fixed gold once through real settlement even in Purist @desktop @mobile', async ({ page }) => {
+  await boot(page, true);
+  await expect(page.locator('#m-quests')).not.toBeVisible();
+  await expect(page.locator('#m-quest-card')).not.toBeVisible();
+  await page.evaluate(async () => {
+    const hostPath = '/src/app/host.ts', questPath = '/src/app/quests.ts';
+    const { S, repo } = await import(hostPath), { quests } = await import(questPath);
+    const st = S.stats[S.profile.id];
+    // One payable participation row; other rows require a second match or Turbo.
+    const q = structuredClone(st.quests);
+    q.daily.quests = q.daily.quests.map((old: { id: string; slot: string }, i: number) => ({
+      id: old.id, slot: old.slot, typeId: ['D01', 'D08', 'D09'][i], target: [1, 2, 2][i], gold: [5, 10, 15][i], progress: 0, distinct: [], params: {},
+    }));
+    q.weekly.quests = q.weekly.quests.map((old: { id: string; slot: string; gold: number }, i: number) => ({
+      id: old.id, slot: old.slot, gold: old.gold, typeId: i === 0 ? 'W03' : 'W05', target: i === 0 ? 3 : 6, progress: 0, distinct: [], params: {},
+    }));
+    st.quests = q; st.rewardLevel = 999;
+    await repo.saveStats(S.profile.id, st);
+    quests.replace(); await quests.activate(S.profile.id, false);
+  });
+  await startBot(page);
+  await page.evaluate(async () => {
+    const path = '/src/app/host.ts'; const { S } = await import(path);
+    const m = S.match; m.phase = 'play'; m.score = [14, 0];
+    Object.assign(m.ball, { x: 760, y: 480, vx: 0, vy: 5, grounded: false });
+    window.__tick(2);
+  });
+  await expect.poll(async () => (await stored(page)).gold).toBe(35);
+  const paid = await stored(page);
+  expect(paid.quests.daily.quests[0].progress).toBe(1);
+  expect(paid.quests.daily.quests[0].receipt).toBe(`quest:${paid.quests.daily.quests[0].id}`);
+  expect(paid.goldEarned).toBe(35);
+  await page.evaluate(async () => {
+    const hostPath = '/src/app/host.ts', profilePath = '/src/app/profile-service.ts';
+    const { S } = await import(hostPath), { recordProfileGame } = await import(profilePath);
+    recordProfileGame(0, S.match.stats);
+  });
+  expect((await stored(page)).gold).toBe(35);
+  await page.reload(); await finishAnimations(page);
+  expect((await stored(page)).gold).toBe(35);
+  await expect(page.locator('#m-quests')).not.toBeVisible();
+});
+
+
+test('quests compact desktop summary leaves menu controls usable @desktop', async ({ page }) => {
+  await boot(page);
+  for (const [width, height] of [[900, 600], [768, 1024]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => { window.__tick(2); return document.body.clientWidth === innerWidth; })).toBe(true);
+    await finishAnimations(page);
+    const opener = page.locator('#m-quests'); await expect(opener).toBeVisible();
+    const b = (await opener.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(width); expect(b.y + b.height).toBeLessThanOrEqual(height);
+    for (const selector of ['#settings-button', '#m-news-panel', '#m-playbig', '#m-profile1', '#m-step1 .sub button', '#m-wardrobe', '#m-brand .logo .L', '#m-brand .logo-ball']) {
+      for (const part of await page.locator(selector).all()) {
+        const other = (await part.boundingBox())!;
+        expect(b.x + b.width <= other.x || other.x + other.width <= b.x || b.y + b.height <= other.y || other.y + other.height <= b.y, `${width}x${height}: quest summary clears ${selector}`).toBe(true);
+      }
+    }
+    // Native hit testing at the measured point avoids WebKit's scroll animation waiting on the frozen rAF clock.
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await expect(page.locator('#quest-dialog')).toBeVisible();
+    const close = (await page.locator('#quest-close').boundingBox())!;
+    await page.mouse.click(close.x + close.width / 2, close.y + close.height / 2);
+    await expect(opener).toBeFocused();
+  }
+});

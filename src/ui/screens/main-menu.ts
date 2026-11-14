@@ -1,3 +1,4 @@
+import { mountQuestPanel, questSurface, questSummary } from '../components/quests';
 import { mountIconTooltip } from '../components/icon-tooltip';
 import type { AccountUi } from '../contracts/account';
 import type { AdminUi } from '../contracts/admin';
@@ -48,6 +49,8 @@ const HTML = `<div id="m-brand" hidden>
       </div>
       <button class="play-link fly d1" id="m-wardrobe" data-i18n="menu.main.wardrobe"></button>
     </div>
+    <section id="m-quest-card" hidden></section>
+    <button id="m-quests" type="button" hidden></button>
     <button class="credlink" id="m-credits1" data-i18n="menu.main.credits"></button>
     <div class="dock fly d2">
       <button id="m-admin1" hidden data-i18n-aria-label="admin.title"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--o)" d="M4 12h4v8H4zM10 4h4v16h-4zM16 8h4v12h-4z"/><path d="M4 20V12h4v8M10 20V4h4v16M16 20V8h4v12"/></svg></button>
@@ -89,9 +92,10 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 export interface MainMenuPorts {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'secret' | 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats'>;
-  query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase'>;
+  query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt'>;
   screens: Pick<ScreenRegistry, 'modeSelect'>;
-  session: Pick<SessionView, 'newsRead' | 'profile'>;
+  session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles'>;
+  quests?: UiContext['quests'];
   account?: AccountUi;
   accountNudge?: UiContext['accountNudge'];
   admin?: AdminUi;
@@ -101,6 +105,24 @@ export interface MainMenuPorts {
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
+  let questPanel: ReturnType<typeof mountQuestPanel> | null = null;
+  function renderQuests(): void {
+    const trigger = $('m-quests'), card = $('m-quest-card');
+    trigger.hidden = card.hidden = !ctx.query.features.quests;
+    if (ctx.query.features.quests) {
+      questPanel ??= mountQuestPanel(card, ctx, { profileId: () => ctx.session.profile?.id ?? null });
+      questPanel.render();
+      const view = ctx.session.profile ? ctx.quests?.view(ctx.session.profile.id) : undefined;
+      const summary = questSummary(view?.state ?? null, view?.pendingReceiptIds ?? []);
+      trigger.setAttribute('aria-label', summary);
+      const html = `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5h11M9 12h11M9 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/></svg><span class="quest-trigger-label">${esc(summary)}</span>`;
+      if (trigger.innerHTML !== html) trigger.innerHTML = html;
+      questSurface(ctx).render();
+    } else if (questPanel) questSurface(ctx).render();
+  }
+  $('m-quests').addEventListener('click', () => questSurface(ctx).open('menu', $('m-quests')));
+  ctx.quests?.subscribe(() => renderQuests());
+
   const tooltips = (['m-admin1', 'm-inv1', 'm-shop1', 'm-replays1', 'm-ach1', 'm-news-icon'] as const).map(id =>
     mountIconTooltip($(id), {
       enabled: () => !el.hidden && !root.hidden && !root.classList.contains('hidden'),
@@ -218,6 +240,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     } else if (!nudge.hidden && nudge.textContent !== t('menu.main.accountNudge.saveProgress')) nudge.textContent = t('menu.main.accountNudge.saveProgress');
     // Der separate Shop bleibt bis zur Überarbeitung verborgen (#243), unabhängig von den Features.
     for (const [id, on] of [['m-inv1', f.inventory], ['m-wardrobe', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
+    renderQuests();
     tooltips.forEach(tip => tip.refresh());
   }
   function openWardrobe(): void {

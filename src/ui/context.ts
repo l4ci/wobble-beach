@@ -17,6 +17,7 @@ import type { VisibleFeatures } from '../profile/features';
 import type { ReplayDoc, ReplayVerdict } from '../storage/replay-codec';
 import type { OnlineView } from '../config/online-view';
 import type { OnlineActions } from './contracts/online';
+import type { QuestUi } from './contracts/quests';
 import type { AccountUi } from './contracts/account';
 import type { AdminUi } from './contracts/admin';
 import type { ReplayViewerUi } from './contracts/replay';
@@ -176,6 +177,7 @@ export interface ScreenRegistry {
 export type DevicePorts = Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt' | 'hasGamepadApi' | 'deviceEnv'>;
 
 export interface UiContext {
+  quests?: QuestUi;
   replayViewer?: ReplayViewerUi;
   replays: { share?(id: string): Promise<string>; list(): readonly ReplayDoc[]; /** Full re-simulation; only the final checksum decides, not the build stamp. */ verify(doc: ReplayDoc): ReplayVerdict; remove(id: string): boolean | Promise<boolean>; refresh?(): Promise<void>; source?(): 'account' | 'local'; signedIn?(): boolean; open?(doc: ReplayDoc): void; /** The latest finished match was refused by the store (size or storage limit). */ readonly refused?: boolean };
   admin?: AdminUi;

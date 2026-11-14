@@ -97,6 +97,25 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
   await page.click('#m-playbig'); await finishAnimations(page);
   await page.click('.modebtn[data-mode="bot"]'); await finishAnimations(page);
   await page.getByRole('button', { name: `Best of ${format}`, exact: true }).click();
+  await page.evaluate(async () => {
+    const hostPath = '/src/app/host.ts', questsPath = '/src/app/quests.ts', colorsPath = '/src/profile/colors.ts', codecPath = '/src/storage/quest-codec.ts';
+    const { S, repo } = await import(hostPath), { quests } = await import(questsPath);
+    const { ownedColors } = await import(colorsPath), { parseQuestState } = await import(codecPath);
+    const st = S.stats[S.profile.id], state = structuredClone(st.quests);
+    // Isolate ordinary match gold: these quests were already credited and their gold spent.
+    // quests.spec.ts separately verifies the additive payout through this same match-end path.
+    for (const q of [...state.daily.quests, ...state.weekly.quests]) {
+      q.progress = q.target; q.receipt = `quest:${q.id}`;
+      if (q.typeId === 'W01') q.distinct = Array.from({ length: q.target }, (_, i) => {
+        const day = new Date(`${state.daily.key}T12:00:00Z`); day.setUTCDate(day.getUTCDate() + i); return day.toISOString().slice(0, 10);
+      });
+      if (q.typeId === 'W02') q.distinct = ownedColors(S.profile).slice(0, q.target);
+      if (q.typeId === 'W03') q.distinct = ['0', '1', '2'].slice(0, q.target);
+    }
+    if (!parseQuestState(state)) throw new Error('Invalid prepaid quest fixture');
+    quests.replace(); st.quests = state;
+    await repo.saveStats(S.profile.id, st); await quests.activate(S.profile.id, false);
+  });
   await page.click('#m-play');
   await page.evaluate(() => window.__tick(2));
   expect(await page.evaluate(async () => {

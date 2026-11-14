@@ -1,0 +1,89 @@
+import type { QuestInstance, QuestState } from '../../../src/config/quests';
+import type { FixtureContext, LibraryCase } from '../types';
+import { screenModel, demoProfile } from '../screen-fixture';
+import { click } from '../acts';
+import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../quest-contract';
+
+const sources = [{ file: 'src/ui/components/quests.ts', symbol: 'mountQuestPanel / questSurface' }];
+const NOTE = 'Production quest component with local view/action ports. No activation, storage, clock or reward service is constructed.';
+const instance = (profile: string, typeId: QuestInstance['typeId'], slot: QuestInstance['slot'], target: number, gold: number): QuestInstance => ({ id: `${profile}:${typeId}:${slot}`, typeId, slot, target, gold, progress: 0, distinct: [], params: {} });
+function board(profile: string): QuestState {
+  return { schemaVersion: 1, settlementSequence: 0, zone: 'Pacific/Auckland', daily: { key: '2026-11-14', kind: 'daily', catalogueVersion: 1, quests: [instance(profile, 'D02', 'A', 15, 5), instance(profile, 'D13', 'B', 2, 10), instance(profile, 'D10', 'C', 3, 15)] }, weekly: { key: '2026-11-09', kind: 'weekly', catalogueVersion: 1, quests: [instance(profile, 'W09', 'R', 6, 30), instance(profile, 'W07', 'V', 175, 50)] }, archived: [] };
+}
+async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase: string, mobile: boolean, screen?: 'home' | 'pause'): Promise<void> {
+  const [{ mountQuestPanel, questSurface }, model] = await Promise.all([import('../../../src/ui/components/quests'), screenModel(fixture, { profile: phase !== 'no-profile', purist: phase === 'purist', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
+  const ctx = model.ctx;
+  const state = board('p-ada');
+  const profileStates = new Map<string, QuestState>([['p-ada', state]]);
+  for (const p of [state.daily, state.weekly]) for (const q of p.quests) {
+    q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['complete-pending', 'credited'].includes(phase) ? q.target : 0;
+    if (q.progress === q.target) q.receipt = `quest:${q.id}`;
+  }
+  state.daily.quests[1].params = { rule: 'gravity', value: 1.4 };
+  state.weekly.quests[0].params = { rule: 'gravity', value: 1.4 };
+  if (phase === 'goal-updated') Object.assign(state.daily.quests[1], { typeId: 'D08', goalUpdated: true, params: {}, progress: 1 });
+  if (phase === 'reset-archived') state.archived.push({ ...state.daily, key: '2026-11-13' });
+  if (phase === 'participants') {
+    const bo = { ...demoProfile(), id: 'p-bo', name: 'Bo' };
+    ctx.session.profiles.push(bo); ctx.query.profileAt = i => i ? bo : ctx.session.profile;
+    const other = structuredClone(state);
+    for (const period of [other.daily, other.weekly]) for (const q of period.quests) q.id = q.id.replace('p-ada', 'p-bo');
+    other.daily.quests[0].progress = 3; profileStates.set(bo.id, other);
+  }
+  let status: 'loading' | 'saving' | 'saved' | 'error' | 'unsupported' = phase === 'complete-pending' ? 'saving' : phase === 'loading' ? 'loading' : phase === 'error-retry' ? 'error' : phase === 'unsupported' ? 'unsupported' : 'saved';
+  const listeners = new Set<(event?: { profileId: string; gold: number; instanceIds: string[] }) => void>();
+  ctx.quests = {
+    view: id => ({ state: ['loading', 'unsupported'].includes(status) ? null : profileStates.get(id) ?? state, status, pendingReceiptIds: phase === 'complete-pending' ? [...state.daily.quests, ...state.weekly.quests].flatMap(q => q.receipt ? [q.receipt] : []) : [] }),
+    subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    retry: async id => { fixture.emit({ name: 'quests.retry', value: id }); status = 'saved'; listeners.forEach(listener => listener()); },
+    refresh: async () => { fixture.emit({ name: 'quests.refresh' }); },
+  };
+  document.addEventListener('quest-fixture-progress', () => { for (const current of profileStates.values()) current.daily.quests[0].progress++; listeners.forEach(listener => listener()); });
+  document.addEventListener('quest-fixture-credit', () => { listeners.forEach(listener => listener({ profileId: 'p-ada', gold: 5, instanceIds: ['fixture-credit'] })); });
+  document.addEventListener('quest-fixture-purist', () => { ctx.session.purist = true; listeners.forEach(listener => listener()); });
+  if (screen) {
+    const handle = screen === 'home' ? (await import('../../../src/ui/screens/main-menu')).mountMainMenu(document.getElementById('menu')!, ctx) : (await import('../../../src/ui/screens/pause')).mountPause(document.getElementById('menu')!, ctx);
+    ctx.router.register(handle.def, handle.el); ctx.router.show(handle.def.id); handle.render();
+    const { mountAppControls } = await import('../../../src/ui/components/app-controls');
+    const toolbar = mountAppControls(document.body, ctx);
+    const menuButton = document.getElementById('menubtn')!;
+    menuButton.classList.toggle('hidden', screen === 'home');
+    menuButton.classList.toggle('in-match', screen === 'pause'); menuButton.classList.toggle('is-close', screen === 'pause');
+    toolbar.update({ visible: true });
+    if (screen === 'home') {
+      const { createMenuBrand } = await import('../../../src/ui/components/menu-brand');
+      createMenuBrand(document.getElementById('m-brand')!, document.getElementById('menu')!).show('m-step1');
+    }
+    return;
+  }
+  const root = document.createElement('section'); root.className = 'cv'; root.hidden = phase === 'purist'; fixture.card.append(root);
+  if (mobile || QUEST_EXTRA_STATES.includes(phase as typeof QUEST_EXTRA_STATES[number])) {
+    root.innerHTML = '<button class="btn" id="quest-fixture-open">Quests</button>';
+    const surface = questSurface(ctx);
+    const open = (): void => surface.open(phase === 'participants' || phase === 'reset-archived' ? 'pause' : 'menu', document.getElementById('quest-fixture-open')!, period);
+    root.querySelector('button')!.addEventListener('click', open); open();
+  } else mountQuestPanel(root, ctx, { profileId: () => ctx.session.profile?.id ?? null, period });
+}
+export const questCases: LibraryCase[] = [
+  { id: 'quests-home', title: 'Quests · home card and compact entry', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, states: ['card', 'entry'], capabilities: NOTE, expectations: [{ state: 'card', selector: '#m-quest-card [data-quest-row]' }, { state: 'entry', selector: '#m-quests:not([hidden])' }], mount: fixture => mount(fixture, 'daily', 'in-progress', false, 'home') },
+  { id: 'quests-pause', title: 'Quests · pause opener and focus return', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/pause.ts', symbol: 'mountPause' }], owners: ['m-pause'], description: NOTE, states: ['entry', 'open', 'closed'], capabilities: NOTE, expectations: [{ state: 'entry', selector: '#p-quests:not([hidden])' }, { state: 'open', selector: '#quest-dialog[open] .quest-durable', act: () => click('#p-quests') }, { state: 'closed', selector: '#p-quests', focused: true, absent: '#quest-dialog[open]', act: () => click('#quest-close') }], mount: fixture => mount(fixture, 'daily', 'in-progress', true, 'pause') },
+
+  ...QUEST_MATRIX.map(({ id, period, phase, size }): LibraryCase => ({
+    id, title: `Quests · ${period} · ${phase} · ${size}`, group: size === 'desktop' ? 'Controls' : 'Screens', presentation: size === 'desktop' ? 'atom' : 'composition', cellHeight: 520, sources, owners: ['quests'],
+    description: NOTE, states: [phase], obligations: ['Fixture state proves presentation; application settlement and persistence are tested separately.'], capabilities: NOTE,
+    expectations: [{ state: phase, selector: `[data-quest-period="${period}"] [data-quest-row][data-quest-status="${phase}"]` }],
+    mount: fixture => mount(fixture, period, phase, size === 'mobile'),
+  })),
+  ...QUEST_EXTRA_STATES.map((phase): LibraryCase => ({
+    id: `quests-${phase}`, title: `Quests · ${phase}`, group: 'Screens', sources, owners: ['quests'], description: NOTE, states: [phase], capabilities: NOTE,
+    obligations: ['Time and durable credit transitions belong to application-service tests.'],
+    expectations: phase === 'purist' ? [{ state: phase, selector: '#quest-dialog:not([open])', absent: '#quest-dialog[open]' }]
+      : phase === 'error-retry' ? [{ state: phase, selector: '[data-quest-retry]', act: () => { /* Retry is exercised by the native browser test. */ } }]
+      : phase === 'participants' ? [{ state: phase, selector: '#quest-profile option[value="p-bo"]' }]
+      : phase === 'reset-archived' ? [{ state: phase, selector: '#quest-dialog .quest-previous' }]
+      : phase === 'custom-long' ? [{ state: phase, selector: '#quest-dialog [data-quest-row] .quest-restriction' }]
+      : phase === 'goal-updated' ? [{ state: phase, selector: '#quest-dialog .quest-updated' }]
+      : [{ state: phase, selector: `#quest-dialog [data-quest-state="${phase}"]` }],
+    mount: fixture => mount(fixture, 'daily', phase, true),
+  })),
+];

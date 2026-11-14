@@ -18,6 +18,12 @@ Die Übersicht zeigt beide aktuellen Teilnehmer, Satzformat und effektives Tempo
 
 Bei Bot gegen Bot bietet das Pausemenü „Spiel beenden“ (Englisch: „End game“). In laufenden Matches mit menschlichen Spielern heißt die Aktion „Aufgeben“ beziehungsweise „Give up“.
 
+## Quests
+
+Das Hauptmenü zeigt [tägliche und wöchentliche Quests](quests.md) mit Fortschritt und Goldbetrag. Auf kleinen Ansichten öffnet das Quest-Symbol die vollständige Liste; im Pausemenü führt „Quests“ nach „Statistik“ zur gleichen Ansicht. Schließen oder Escape gibt den Fokus an den Auslöser zurück und setzt ein pausiertes Spiel nicht fort. Im lokalen Zweispielermodus lässt sich das Profil des Teilnehmers wählen.
+
+Die Zeile unter jeder Aufgabe nennt die erlaubten Modi und gegebenenfalls die Custom-Mindestlänge. Fortschritt stammt aus beendeten Matches. „Wird gespeichert“ und eine fehlgeschlagene Speicherung sind vom bereits gutgeschriebenen Gold getrennt; es gibt keinen Abholen-Knopf. Der Puristenmodus blendet Karte, Zugänge und Goldmeldungen aus, während Aufgaben und Auszahlung weiterlaufen.
+
 ## Menüsprüche
 
 Unter dem Logo steht pro Seitenbesuch ein zufälliger Spruch. Beim Wechsel zwischen Menüs oder Einstellungen bleibt er erhalten; ein Sprachwechsel übersetzt dieselbe Zeile. Auch die Spielauswahl hat einen eigenen Untertitel.

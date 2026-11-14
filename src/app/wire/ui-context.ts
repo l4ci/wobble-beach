@@ -1,3 +1,4 @@
+import { quests } from '../quests';
 import { createSetLanguage } from '../language';
 import { inputSelection, runningStats, profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, recentUnlocks } from '../profile-service';
 import { matchOverview } from '../match-overview';
@@ -49,6 +50,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     get hasGamepadApi() { return hasGamepadApi(); },
     admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), open: () => h.profileScreens.adminScreen.show() },
     account: accountContext(h),
+    quests,
     recentUnlocks,
     statsPreview: { running: runningStats },
     screens: {

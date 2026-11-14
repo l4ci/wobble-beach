@@ -12,6 +12,7 @@
 - [Online-Spielfluss und Pausen](online.md)
 - [Kosmetik und Stranddekoration](cosmetics.md)
 - [Optionale Spielerkonten](accounts.md)
+- [Tägliche und wöchentliche Quests](quests.md)
 - [Deploy](deploy.md)
 - [Release-Checkliste inkl. News-Entwurf](release.md)
 - [Kontobetrieb, Mailversand und Wiederherstellung](account-operations.md)
