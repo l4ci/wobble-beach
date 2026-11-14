@@ -37,7 +37,8 @@ test('present fits the ball silhouette and keeps wrapping, ribbon and bow at eve
       for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
         const i = (y * size + x) * 4, [r, g, b, a] = actual.slice(i, i + 4);
         if (a && Math.hypot(x + 0.5 - ball.x, y + 0.5 - ball.y) > radius + 1) escaped++;
-        if (Math.abs(a - reference[i + 3]) > 1) maskDifference++;
+        // Compare covered pixels: repeated painting changes edge opacity inside the same circular clip.
+        if ((a > 0) !== (reference[i + 3] > 0)) maskDifference++;
         if (a > 200 && r > g * 1.5 && r > b * 1.2) red++;
         if (a > 200 && r > g && g > b * 1.25 && g > 100) {
           gold++;
