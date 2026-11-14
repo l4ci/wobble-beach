@@ -11,7 +11,7 @@ const V12_HEADLINE = 'Version 0.12.0: diving masks, disco balls and eight new co
 const V13 = 'v0-13-0';   // the fourth real post, dated 2026-11-11
 const V13_HEADLINE = 'Version 0.13.0: emojis, lively bots and stats in the pause menu';
 const NEWEST = 'v0-14-0';   // the newest real post, dated 2026-11-13
-const NEWEST_HEADLINE = 'Wobble Beach v0.14.0 — 2026-11-13';   // the real posts are dated 2026-11-09 to 2026-11-13, so every test pins "now" one day after the newest
+const NEWEST_HEADLINE = 'Version 0.14.0: gold for level-ups, one online save and ten new achievements';   // the real posts are dated 2026-11-09 to 2026-11-13, so every test pins "now" one day after the newest
 
 async function boot(page: Page, hash = '') {
   await page.clock.setFixedTime(new Date('2026-11-14T12:00:00Z'));
