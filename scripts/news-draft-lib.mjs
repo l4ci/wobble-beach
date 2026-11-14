@@ -13,10 +13,13 @@ const GENERIC = {
   en: 'Security, performance and server optimisations.',
   de: 'Sicherheit, Performance und Server-Optimierungen.',
 };
+// Published section names, in the fixed order of the news format (docs/release.md): New, Improved, Fixed.
+// `Changed` is the internal key of the changelog's "Changed" section.
 const HEADINGS = {
-  en: { New: 'New', Changed: 'Changed', Fixed: 'Fixed' },
-  de: { New: 'Neu', Changed: 'Geändert', Fixed: 'Behoben' },
+  en: { New: 'New', Changed: 'Improved', Fixed: 'Fixed' },
+  de: { New: 'Neu', Changed: 'Verbessert', Fixed: 'Behoben' },
 };
+const SUMMARY_PLACEHOLDER = { en: '<summary>', de: '<Zusammenfassung>' };
 const SECTION_NAMES = ['New', 'Changed', 'Fixed'];
 // Changelog headings (English and German history) that feed the public sections.
 const SECTION_ALIASES = { New: 'New', Neu: 'New', Changed: 'Changed', Geändert: 'Changed', Verbessert: 'Changed', Fixed: 'Fixed', Behoben: 'Fixed' };
@@ -77,18 +80,16 @@ function trimExtract(intro, lang, max = 140) {
 }
 
 export function draftEntry(parsed) {
-  const { version, date, intro, sections, internal = [] } = parsed;
-  const headline = `Wobble Beach v${version} — ${date}`;
-  const hasInternal = internal.length > 0 || SECTION_NAMES.some((n) => sections[n].some((b) => INTERNAL_RE.test(b)));
+  const { version, date, intro, sections } = parsed;
+  const headline = (lang) => `Version ${version}: ${SUMMARY_PLACEHOLDER[lang]}`;
   const body = (lang) => {
-    // collapseInternal filters and shortens each section; the generic line is added once, to the last section with items.
+    // collapseInternal filters and shortens each section; the generic line is always the last Fixed bullet.
     const kept = Object.fromEntries(SECTION_NAMES.map((n) => [n, collapseInternal(sections[n], lang).filter((i) => i !== GENERIC[lang])]));
-    const last = [...SECTION_NAMES].reverse().find((n) => kept[n].length) ?? 'Fixed';
-    if (hasInternal) kept[last].push(GENERIC[lang]);
+    kept.Fixed.push(GENERIC[lang]);
     return SECTION_NAMES.filter((n) => kept[n].length)
       .map((n) => `## ${HEADINGS[lang][n]}\n\n${kept[n].map((i) => `- ${i}`).join('\n')}`).join('\n\n');
   };
-  const text = (lang) => ({ headline, extract: trimExtract(intro, lang), body: body(lang) });
+  const text = (lang) => ({ headline: headline(lang), extract: trimExtract(intro, lang), body: body(lang) });
   return { id: `v${version.replace(/\./g, '-')}`, date, en: text('en'), de: text('de') };
 }
 
@@ -99,16 +100,19 @@ export function renderEntryTs(entry) {
     `    ${key}: {`,
     `      headline: ${q(t.headline)},`,
     `      extract: ${q(t.extract)},`,
-    `      body: ${q(t.body)},`,
+    '      body: [',
+    ...t.body.split('\n').map((l) => `        ${q(l)},`),
+    "      ].join('\\n'),",
     '    },',
   ];
+  // Source layout of the earlier posts: `de` before `en`, the body as a list of lines.
   return [
     '  {',
     `    id: ${q(entry.id)},`,
     `    date: ${q(entry.date)},`,
-    ...block('en', entry.en),
     '    // TODO: translate the de block (copied from en)',
     ...block('de', entry.de),
+    ...block('en', entry.en),
     '  },',
   ].join('\n');
 }
