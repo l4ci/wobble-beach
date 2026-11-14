@@ -12,6 +12,8 @@ test.beforeAll(async ({}, info) => {
   server = await createServer({
     cacheDir: join(import.meta.dirname, '__out__', `quest-vite-${process.env.ROTA_DB_SUFFIX ?? 'w2'}-${info.parallelIndex}`),
     server: { host: '127.0.0.1', port: modulePort, strictPort: true, hmr: false },
+    // The merge gate sets NODE_ENV=production; the fixture server still needs the test hook.
+    define: { __WB_DEBUG_HOOK__: 'true' },
   });
   await server.listen();
 });

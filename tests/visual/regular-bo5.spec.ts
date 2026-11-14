@@ -115,7 +115,8 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
       if (q.typeId === 'W03') q.distinct = ['0', '1', '2'].slice(0, q.target);
     }
     if (!parseQuestState(state)) throw new Error('Invalid prepaid quest fixture');
-    quests.replace(); st.quests = state;
+    // UI subscribers read during replace(), so install the fixture before invalidating their cache.
+    st.quests = state; quests.replace();
     await repo.saveStats(S.profile.id, st); await quests.activate(S.profile.id, false);
   });
   await page.click('#m-play');
