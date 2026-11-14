@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 
-test.use({ viewport: { width: 390, height: 700 } });
+test.use({ viewport: { width: 390, height: 600 } });
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -54,6 +54,7 @@ for (const surface of ['canvas', 'b', '.inv-dot']) {
 test('colour, variant and category drags scroll without picking @mobile', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright only exposes native touch-move input through Chromium CDP.');
   const grid = page.locator('#inv-grid');
+  expect(await grid.evaluate(el => el.scrollHeight > el.clientHeight), 'the swatch fixture must overflow').toBe(true);
   let before = await selection(page);
   await drag(page, page.locator('.inv-swatch').nth(7), 0, -90);
   await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
