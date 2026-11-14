@@ -19,13 +19,15 @@ function body(name: keyof typeof PALETTES, colorEffects = true) {
   return r.calls;
 }
 
-it('uses one metallic reflection for Gold bodies and all four level items, distinct from yellow', () => {
+it('keeps Gold bodies and all four level items metallic, distinct from yellow', () => {
   const gold = stops(body('Gold'));
   expect(gold.length).toBeGreaterThanOrEqual(5);
   expect(new Set(gold.map(([, color]) => color)).size).toBeGreaterThanOrEqual(4);
+  const reference = recordingCanvas(); drawItemThumb(reference.ctx, 64, 'cap:gold', PALETTES.Orange);
+  const itemGold = stops(reference.calls);
   for (const part of ['headband', 'cap', 'wizard', 'crown']) {
     const r = recordingCanvas(); drawItemThumb(r.ctx, 64, `${part}:gold`, PALETTES.Orange);
-    expect(stops(r.calls), part).toEqual(gold);
+    expect(stops(r.calls), part).toEqual(itemGold);
     const yellowId = part === 'crown' ? part : `${part}:gelb`;
     expect(cosmeticById(yellowId), yellowId).toBeDefined();
     const yellow = recordingCanvas(); drawItemThumb(yellow.ctx, 64, yellowId, PALETTES.Orange);
@@ -52,8 +54,9 @@ it('prices Gold at 1000 in the wardrobe registry, above every other colour', () 
   expect(COLOR_PRICES.Gold).toBeGreaterThan(Math.max(...COLOR_NAMES.filter(n => n !== 'Gold').map(n => COLOR_PRICES[n])));
 });
 
-it('reflects near-white light and deep bronze with a sharp environment band', () => {
-  const bands = stops(body('Gold')).map(([at, color]) => ({
+it('keeps the approved items near-white and deep bronze with a sharp reflection', () => {
+  const item = recordingCanvas(); drawItemThumb(item.ctx, 64, 'cap:gold', PALETTES.Orange);
+  const bands = stops(item.calls).map(([at, color]) => ({
     at: Number(at),
     rgb: String(color).slice(1).match(/../g)!.map(hex => parseInt(hex, 16)),
   }));
@@ -75,4 +78,31 @@ it('keeps the metal rim inside the silhouette and omits it for plain colours', (
   for (const calls of [body('Gold', false), body('Gelb')]) {
     expect(calls.some(([op, value]) => op === 'strokeStyle' && value === '#fff8dc')).toBe(false);
   }
+});
+
+// Sample the emitted canvas paint independently of its stop positions: the face
+// needs readable ink even when the reflection parameters change.
+function reflectedRgb(calls: Call[], x: number, y: number): number[] {
+  const [, x0, y0, x1, y1] = calls.find(([op]) => op === 'createLinearGradient')!;
+  const dx = Number(x1) - Number(x0), dy = Number(y1) - Number(y0);
+  const t = Math.max(0, Math.min(1, ((x - Number(x0)) * dx + (y - Number(y0)) * dy) / (dx * dx + dy * dy)));
+  const bands = stops(calls).map(([at, color]) => ({ at: Number(at), rgb: String(color).slice(1).match(/../g)!.map(hex => parseInt(hex, 16)) }));
+  const upper = bands.findIndex(band => band.at >= t);
+  if (upper === 0) return bands[0].rgb;
+  const a = bands[upper - 1], b = bands[upper];
+  return a.rgb.map((v, i) => v + (b.rgb[i] - v) * (t - a.at) / (b.at - a.at));
+}
+function luminance(rgb: number[]): number {
+  const linear = rgb.map(v => v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+  return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+}
+it('keeps the face and hanging mouth cosmetics on readable light gold', () => {
+  const calls = body('Gold');
+  const ink = luminance([0x73, 0x57, 0]);
+  for (let x = -24; x <= 24; x += 4) for (let y = -82; y <= -44; y += 2) {
+    const contrast = (luminance(reflectedRgb(calls, x, y)) + 0.05) / (ink + 0.05);
+    expect(contrast, `face background at ${x},${y}`).toBeGreaterThanOrEqual(3);
+  }
+  const shadows = stops(calls).map(([, color]) => luminance(String(color).slice(1).match(/../g)!.map(hex => parseInt(hex, 16))));
+  expect(Math.min(...shadows), 'body-wide shadow value').toBeGreaterThanOrEqual(0.2);
 });

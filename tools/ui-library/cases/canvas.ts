@@ -244,11 +244,12 @@ export const canvasMonocle: LibraryCase = {
   },
 };
 
-const GOLD_SURFACES = ['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])];
+const GOLD_FACE_PARTS: Record<string, string> = { tongue: 'tongue:lila', fangs: 'fangs:grau', whistle: 'whistle', sunglasses: 'sunglasses', buttoneyes: 'buttoneyes', sleepyeyes: 'sleepyeyes' };
+const GOLD_SURFACES = ['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...Object.keys(GOLD_FACE_PARTS).flatMap(face => [`Gold-face-${face}`, `Gelb-face-${face}`]), ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])];
 const GOLD_STATES = GOLD_SURFACES.flatMap(state => [state, `${state}-small`]);
 export const canvasGold: LibraryCase = {
   id: 'canvas-gold', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · gold and yellow', group: 'Canvas',
-  description: 'Gold and yellow bodies and level items, drawn by the production match and wardrobe thumbnail renderers; plain colours in Purist mode. Each Gold / Yellow pair appears at phone and desktop scale.',
+  description: 'Gold and yellow bodies and level items, drawn by the production match and wardrobe thumbnail renderers; plain colours in Purist mode. Each Gold / Yellow pair appears at phone and desktop scale, including dark tongue/fangs, whistle, sunglasses and alternate eyes for face readability.',
   sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/thumbnail.ts', symbol: 'drawItemThumb' }],
   owners: ['blob'], states: GOLD_STATES,
   capabilities: 'Actual canvas rendering, fixed geometry, no simulation or transport.',
@@ -277,7 +278,7 @@ export const canvasGold: LibraryCase = {
           const env = { shadow: null, frame: 0, phase: 'menu' as const, face: 'neutral' as const, palette,
             colorEffects: !surface.endsWith('purist'), look: { x: 200, y: -70 },
             ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
-            skin: resolveSkin({ id: 'bumps', parts: [] }) };
+            skin: resolveSkin({ id: 'bumps', parts: surface.includes('-face-') ? [GOLD_FACE_PARTS[surface.split('-face-')[1]]] : [] }) };
           drawBlob(paint, blob, 0, env);
         }
         drawn(canvas);

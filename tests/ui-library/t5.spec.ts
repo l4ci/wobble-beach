@@ -145,7 +145,7 @@ test('the Node-readable case mirror matches the manifest (no drift) once the chr
 
 test('gold sheet pairs every surface with Yellow at phone and desktop scale', async ({ page }) => {
   const frame = await openCase(page, 'canvas-gold');
-  const surfaces = ['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['headband', 'cap', 'wizard', 'crown'].flatMap(part => [`${part}:gold`, part === 'crown' ? part : `${part}:gelb`])];
+  const surfaces = ['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['tongue', 'fangs', 'whistle', 'sunglasses', 'buttoneyes', 'sleepyeyes'].flatMap(face => [`Gold-face-${face}`, `Gelb-face-${face}`]), ...['headband', 'cap', 'wizard', 'crown'].flatMap(part => [`${part}:gold`, part === 'crown' ? part : `${part}:gelb`])];
   for (const surface of surfaces) for (const suffix of ['', '-small']) {
     const state = `${surface}${suffix}`;
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
@@ -155,14 +155,14 @@ test('gold sheet pairs every surface with Yellow at phone and desktop scale', as
   for (const suffix of ['', '-small']) {
     const pixels = await frame.locator(`canvas[data-gold="Gold${suffix}"]`).evaluate((canvas: HTMLCanvasElement) => {
       const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
-      let bronze = 0, specular = 0;
+      let shadow = 0, specular = 0;
       for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255) {
-        if (data[i] <= 107 && data[i + 1] <= 63 && data[i + 2] <= 10) bronze++;
+        if (data[i] <= 198 && data[i + 1] <= 145 && data[i + 2] <= 40) shadow++;
         if (data[i] >= 248 && data[i + 1] >= 248 && data[i + 2] >= 220) specular++;
       }
-      return { bronze, specular };
+      return { shadow, specular };
     });
-    expect(pixels.bronze, `bronze core ${suffix}`).toBeGreaterThan(10);
+    expect(pixels.shadow, `gold core ${suffix}`).toBeGreaterThan(10);
     expect(pixels.specular, `specular streak ${suffix}`).toBeGreaterThan(0);
     expect(await fingerprint(frame, `canvas[data-gold="Gold${suffix}"]`)).not.toEqual(await fingerprint(frame, `canvas[data-gold="Gelb${suffix}"]`));
   }
