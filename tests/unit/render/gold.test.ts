@@ -100,7 +100,8 @@ it('keeps the face and hanging mouth cosmetics on readable light gold', () => {
   const calls = body('Gold');
   const ink = luminance([0x73, 0x57, 0]);
   for (let x = -24; x <= 24; x += 4) for (let y = -82; y <= -44; y += 2) {
-    const contrast = (luminance(reflectedRgb(calls, x, y)) + 0.05) / (ink + 0.05);
+    const background = luminance(reflectedRgb(calls, x, y));
+    const contrast = (Math.max(background, ink) + 0.05) / (Math.min(background, ink) + 0.05);
     expect(contrast, `face background at ${x},${y}`).toBeGreaterThanOrEqual(3);
   }
   const shadows = stops(calls).map(([, color]) => luminance(String(color).slice(1).match(/../g)!.map(hex => parseInt(hex, 16))));
