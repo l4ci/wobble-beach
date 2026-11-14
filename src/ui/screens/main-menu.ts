@@ -38,8 +38,8 @@ const HTML = `<div id="m-brand" hidden>
     <div class="stack">
       <div class="pfpill-wrap fly">
         <button class="pfpill" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>
-        <button id="m-quests" type="button" hidden><span id="m-quests-badge" hidden aria-hidden="true"></span></button>
         <div class="account-nudge-live" aria-live="polite" aria-atomic="true"><button id="m-account-nudge" hidden></button></div>
+        <button id="m-quests" type="button" hidden><span id="m-quests-badge" hidden aria-hidden="true"></span></button>
       </div>
       <button class="play fly" id="m-playbig" data-i18n="menu.main.play"></button>
       <div class="sub fly d1">

@@ -15,6 +15,22 @@ async function openQuest(page: import('@playwright/test').Page, id: string, extr
   return page.frameLocator('iframe[title="Production UI preview"]');
 }
 
+for (const viewport of ['320x568', '1280x800']) {
+  test(`quest entry preserves profile-to-nudge keyboard flow at ${viewport}`, async ({ page }) => {
+    const frame = await openQuest(page, 'quests-home-nudge', `&verify=off&viewport=${viewport}`);
+    const pill = frame.locator('#m-profile1'), nudge = frame.locator('#m-account-nudge');
+    await expect(nudge).toBeVisible();
+    await pill.focus();
+    await pill.press('Tab');
+    await expect(nudge).toBeFocused();
+    await nudge.press('Escape');
+    await expect(nudge).toBeHidden();
+    await expect(pill).toBeFocused();
+    await pill.press('Tab');
+    await expect(frame.locator('#m-quests')).toBeFocused();
+  });
+}
+
 async function popupAtoms(frame: import('@playwright/test').FrameLocator, selector: string) {
   return frame.locator(selector).evaluate(root => {
     const card = root.closest('.cardwrap');
