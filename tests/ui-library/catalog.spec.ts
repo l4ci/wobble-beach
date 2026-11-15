@@ -468,10 +468,10 @@ for (const [lang, label] of [['de', 'Nur im Winter'], ['en', 'Winter only']] as 
       await expect(frame.locator(`.shopitem:has([data-buy="${id}"]) .shop-season`), id).toHaveText(label);
       await expect(frame.locator(`[data-buy="${id}"]`), id).toBeEnabled();
     }
-    await expect(frame.locator('[data-buy="heartglasses"]')).toBeVisible();
+    await expect(frame.locator('[data-buy="heartglasses:rosa"]')).toBeVisible();
     frame = await openCase(page, 'shop-featured-out-of-season', `&view=whole&locale=${lang}`);
     for (const id of ['santahat', 'ball:present', 'color:Schneemann']) await expect(frame.locator(`[data-buy="${id}"]`), id).toHaveCount(0);
-    await expect(frame.locator('[data-buy="heartglasses"]')).toBeVisible();
+    await expect(frame.locator('[data-buy="heartglasses:rosa"]')).toBeVisible();
   });
 }
 

@@ -5,9 +5,9 @@ import { paletteFor } from '../../data/colors';
 import type { SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc, replay } from '../dom';
-import { SHOP_CATEGORIES, buyStatus, featuredShop, shopCategoryItems, type BuyStatus, type ShopCategory } from '../../profile/shop';
+import { SHOP_CATEGORIES, buyStatus, featuredShop, shopCategoryItems, shopGroups, type BuyStatus, type ShopCategory, type ShopGroup } from '../../profile/shop';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
-import { CATEGORY_TABS, colorBackground } from '../cosmetic-tiles';
+import { CATEGORY_TABS, colorBackground, variantSwatchHtml } from '../cosmetic-tiles';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, textKey } from '../../i18n';
@@ -55,6 +55,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const el = insertCard(root, SHOP_DEF.id, HTML);
   const s = ctx.session;
   let tab: ShopTab = FEATURED;   // Screen-lokaler Zustand
+  const picked = new Map<string, string>();   // part → colour the buy button buys
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.shop'); }
   const seasons = () => ctx.query?.itemSeasons?.() ?? [];
 
@@ -64,16 +65,23 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (ball) return `<img class="ic" width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">`;
     return `<canvas class="ic" width="64" height="64" data-thumb="${esc(item.id)}"></canvas>`;
   }
-  function tileHtml(item: CosmeticItem): string {
-    const p = s.profile!, st = s.stats[p.id];
-    const status = buyStatus(p, st, item.id, seasons(), ctx.catalog), b = shopButton(status);
+  /** One tile per part (#1061): the picked colour's thumb, name, price and buy button; owned colours stay as dimmed swatches. */
+  function tileHtml(group: ShopGroup): string {
+    const p = s.profile!, st = s.stats[p.id], owned = (i: CosmeticItem) => p.inventory.includes(i.id);
+    const item = group.items.find(i => i.id === picked.get(group.part) && !owned(i)) ?? group.items.find(i => !owned(i))!;
+    const b = shopButton(buyStatus(p, st, item.id, seasons(), ctx.catalog));
     const season = 'season' in item ? item.season : undefined;
-    return `<div class="shopitem${status.kind === 'owned' ? ' owned' : ''}">${thumbHtml(item)}<b>${esc(itemLabel(item.id))}</b><small>${t('screens.common.gold', { n: item.price })}</small>` +
-      (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') +
+    const swatches = group.items.length > 1 ? `<div class="shop-vars">${group.items.map(i => variantSwatchHtml({
+      part: group.part, id: i.id, ...('tint' in i && i.tint ? { tint: i.tint } : {}), on: i === item, dim: owned(i), disabled: owned(i),
+      label: owned(i) ? `${itemLabel(i.id)}, ${t('screens.shop.owned')}` : itemLabel(i.id),
+    })).join('')}</div>` : '';
+    return `<div class="shopitem">${thumbHtml(item)}<b>${esc(itemLabel(item.id))}</b><small>${t('screens.common.gold', { n: item.price })}</small>` +
+      (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') + swatches +
       `<button data-buy="${esc(item.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button></div>`;
   }
-  const section = (heading: string, items: readonly CosmeticItem[]): string =>
-    items.length ? `<h2 class="shop-sec">${esc(heading)}</h2>${items.map(tileHtml).join('')}` : '';
+  const tiles = (items: readonly CosmeticItem[]): ShopGroup[] => shopGroups(items, s.profile!.inventory);
+  const section = (heading: string, groups: readonly ShopGroup[]): string =>
+    groups.length ? `<h2 class="shop-sec">${esc(heading)}</h2>${groups.map(tileHtml).join('')}` : '';
 
   function render(): void {
     title();
@@ -86,9 +94,9 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     }).join('');
     if (tab === FEATURED) {
       const f = featuredShop(seasons(), ctx.catalog);
-      $('shop-grid').innerHTML = section(t('screens.shop.onSale'), f.onSale) +
-        (f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), f.newest.items) : '');
-    } else $('shop-grid').innerHTML = shopCategoryItems(tab, seasons(), ctx.catalog).map(tileHtml).join('');
+      $('shop-grid').innerHTML = section(t('screens.shop.onSale'), tiles(f.onSale)) +
+        (f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), tiles(f.newest.items)) : '');
+    } else $('shop-grid').innerHTML = tiles(shopCategoryItems(tab, seasons(), ctx.catalog)).map(tileHtml).join('');
     paintThumbs();
   }
   function paintThumbs(): void {
@@ -105,8 +113,9 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   });
   $('shop-grid').addEventListener('click', e => {
     const id = closestTarget(e, 'button[data-buy]')?.dataset.buy;
-    if (!id || !cosmeticById(id)) return;
-    ctx.actions.buyItem(id); render();
+    if (id) { if (cosmeticById(id)) { ctx.actions.buyItem(id); render(); } return; }
+    const sw = closestTarget(e, 'button.inv-sw')?.dataset;
+    if (sw?.part && sw.id) { picked.set(sw.part, sw.id); render(); }
   });
   $('shop-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
   function open(next: ShopTab = FEATURED): void { tab = next; ctx.router.show('m-shop'); render(); $('shop-grid').scrollTop = 0; }

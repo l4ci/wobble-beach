@@ -308,7 +308,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button#inv-back', 'back button', ['back-above-grid'], ['wardrobe-owned']),
   at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable', 'seasonal-in-season', 'seasonal-out-of-season'], ['wardrobe-preview-purchase', 'wardrobe-in-season', 'wardrobe-out-of-season']),
   at(`${U}inventory.ts`, 'control:button#inv-no', 'buy bar button', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
-  at(`${U}inventory.ts`, 'control:button.inv-sw', 'variant bar swatch', ['bar-worn', 'bar-owned', 'bar-locked'], ['wardrobe-variant-bar']),
+  at('src/ui/cosmetic-tiles.ts', 'control:button.inv-sw', 'variant swatch (wardrobe bar, shop group)', ['bar-worn', 'bar-owned', 'bar-locked', 'variants-dimmed'], ['wardrobe-variant-bar', 'shop-cat-eye-line']),
   // The scanner numbers same-class buttons in source order: bare = colour swatch, @2 = item tile (incl. the Random ball tile), @3 = the none tile.
   at(`${U}inventory.ts`, 'control:button.inv-main', 'colour swatch', ['swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'], ['wardrobe-swatches']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball']),
@@ -319,7 +319,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'tab-color'], ['shop-featured-in-season', 'shop-cat-color']),
   at(`${U}shop.ts`, 'control:button#shop-back', 'back button', ['featured-tab'], ['shop-featured-in-season']),
   at(`${U}shop.ts`, 'control:button.inv-cat', 'category tab', ['featured-tab', 'tab-color'], ['shop-featured-in-season', 'shop-cat-color']),
-  at(`${U}shop.ts`, 'control:button', 'shop tile', ['on-sale', 'season-label', 'new-release', 'winter-absent'], ['shop-featured-in-season', 'shop-featured-out-of-season']),
+  at(`${U}shop.ts`, 'control:button', 'shop tile', ['on-sale', 'season-label', 'new-release', 'winter-absent', 'variants-dimmed', 'fully-owned-absent'], ['shop-featured-in-season', 'shop-featured-out-of-season', 'shop-cat-eye-line']),
 
   // --- Registries: one state per member in the registry case ---
   at('src/data/colors.ts', 'state:Palette.material.gold', 'body material', ['Gold', 'Gold-purist'], ['canvas-gold']),
@@ -449,9 +449,12 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-swatches', 'swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'),
   kase('wardrobe-in-season', 'seasonal-in-season'), kase('wardrobe-out-of-season', 'seasonal-out-of-season'),
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
-  kase('shop-featured-in-season', 'featured-tab', 'on-sale', 'season-label', 'new-release'),
-  kase('shop-featured-out-of-season', 'featured-tab', 'new-release', 'winter-absent'),
-  ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].flatMap(cat => [kase(`shop-cat-${cat}`, `tab-${cat}`, `offer-${cat}`), kase(`shop-cat-${cat}-out-of-season`, `tab-${cat}`, `offer-${cat}`)]),
+  kase('shop-featured-in-season', 'featured-tab', 'on-sale', 'season-label', 'new-release', 'variants-dimmed', 'fully-owned-absent'),
+  kase('shop-featured-out-of-season', 'featured-tab', 'new-release', 'winter-absent', 'variants-dimmed', 'fully-owned-absent'),
+  ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].flatMap(cat => {
+    const own = cat === 'eye-line' ? ['variants-dimmed', 'fully-owned-absent'] : [];
+    return [kase(`shop-cat-${cat}`, `tab-${cat}`, `offer-${cat}`, ...own), kase(`shop-cat-${cat}-out-of-season`, `tab-${cat}`, `offer-${cat}`, ...own)];
+  }),
   // account, admin, replays, online
   kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'),
   kase('account-sign-out-refused', 'save-choice-pending'),

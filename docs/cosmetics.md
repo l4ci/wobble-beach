@@ -18,10 +18,12 @@ Beim Laden älterer Spielstände bleibt ein gültiger, ausdrücklich gewählter 
 
 Der Shop-Knopf im Dock des Hauptmenüs öffnet den Shop. Er erscheint nur mit aktivem Profil und nicht im Puristen-Modus. Der Shop hat dieselben Kategorien wie die Umkleide, in derselben Reihenfolge und mit denselben Namen. Davor steht die Ansicht **Empfohlen**, mit der der Shop öffnet. Gekauft wird in Shop und Umkleide über dieselbe Aktion (`buyItem` → `buyStatus`/`buy`): Preis, Gold, Levelsperre und Saison gelten in beiden gleich. Ein gekauftes Teil ist sofort in der Umkleide anziehbar.
 
+In jeder Ansicht steht je Teil eine Kachel. Hat das Teil Farbvarianten, zeigt die Kachel sie als Farbpunkte, wie die Umkleide (`variantSwatchHtml` in `src/ui/cosmetic-tiles.ts`). Ein Tipp auf einen Farbpunkt wählt die Farbe, die der Kaufknopf kauft. Besessene Farben bleiben gedimmt sichtbar und sind nicht wählbar. Sind alle angebotenen Farben eines Teils gekauft, fehlt das Teil im Shop; eine Farbe oder ein Ball ohne Varianten fehlt nach dem Kauf (`shopGroups` in `src/profile/shop.ts`).
+
 **Empfohlen** zeigt bis zu zwei Abschnitte:
 
 1. **Jetzt im Angebot**: alle saisonalen Items, deren Saison gerade läuft, mit ihrem Saisonhinweis. Außerhalb jeder Saison fehlt der Abschnitt.
-2. **Neu in Version X**: die dauerhaften Items der neuesten Version, je Teil eine Kachel (das Basis-Item; Farbvarianten stehen in der Kategorie). „Neueste Version“ ist die höchste Version unter den dauerhaften Items, die der Shop gerade verkauft. Saisonale Items zählen hier nicht, sie stehen schon im ersten Abschnitt.
+2. **Neu in Version X**: die dauerhaften Items der neuesten Version, je Teil eine Kachel mit seinen Farbvarianten. „Neueste Version“ ist die höchste Version unter den dauerhaften Items, die der Shop gerade verkauft. Saisonale Items zählen hier nicht, sie stehen schon im ersten Abschnitt.
 
 Die Version jedes Items steht in `src/data/releases.ts`: ein Eintrag je Version mit den Teilen, Farben (`color:<Name>`) und Bällen, die sie neu brachte. Varianten erben die Version ihres Teils. Ein neues Item kommt in den Eintrag der nächsten Version; fehlt diese, wird sie angelegt. `tests/unit/profile/featured-shop.test.ts` schlägt fehl, wenn ein verkauftes Item keine Version hat oder doppelt eingetragen ist.
 

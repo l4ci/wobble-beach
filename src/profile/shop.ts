@@ -44,8 +44,6 @@ export const SHOP_CATEGORIES: readonly ShopCategory[] = ['color', 'ball', 'hair'
 
 const categoryOf = (item: CosmeticItem): ShopCategory => 'kind' in item ? item.kind : item.slot === 'headShape' ? 'hair' : item.slot;
 const seasonal = (item: CosmeticItem): boolean => 'season' in item && item.season !== undefined;
-/** A colour variant of a part (`cap:rot`); Featured shows the part once, its variants stay in the category. */
-const isVariant = (item: CosmeticItem): boolean => 'part' in item && item.id !== item.part;
 
 /** Everything the shop sells today: paid colours, then `shopItems`. */
 function offer(seasons: readonly SeasonId[], catalog: readonly Item[]): CosmeticItem[] {
@@ -57,15 +55,28 @@ export function shopCategoryItems(category: ShopCategory, seasons: readonly Seas
   return offer(seasons, catalog).filter(i => categoryOf(i) === category);
 }
 
+/** Offered items of one part (`cap`, `cap:rot`, …); a ball or colour is a group of one. */
+export interface ShopGroup { part: string; items: CosmeticItem[] }
+
+/** Groups shop items by part in their order and leaves out every group whose items are all owned (fully bought, #1061). */
+export function shopGroups(items: readonly CosmeticItem[], owned: readonly string[]): ShopGroup[] {
+  const groups = new Map<string, CosmeticItem[]>();
+  for (const item of items) {
+    const part = 'part' in item ? item.part : item.id;
+    groups.set(part, [...groups.get(part) ?? [], item]);
+  }
+  return [...groups].filter(([, g]) => g.some(i => !owned.includes(i.id))).map(([part, g]) => ({ part, items: g }));
+}
+
 export interface FeaturedShop { onSale: CosmeticItem[]; newest: { release: string; items: CosmeticItem[] } | null }
 
 /**
- * Featured view (#1061). `onSale`: every seasonal item on sale now. `newest`: the permanent items (one per part) of the
+ * Featured view (#1061). `onSale`: every seasonal item on sale now. `newest`: the permanent items (variants included) of the
  * highest release among the permanent items on sale now; seasonal items stay out of it because `onSale` shows them.
  */
 export function featuredShop(seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): FeaturedShop {
   const all = offer(seasons, catalog);
-  const permanent = all.filter(i => !seasonal(i) && !isVariant(i));
+  const permanent = all.filter(i => !seasonal(i));
   const release = permanent.map(releaseOf).filter((v): v is string => v !== undefined).reduce<string | null>((a, b) => a === null || compareRelease(b, a) > 0 ? b : a, null);
   return { onSale: all.filter(seasonal), newest: release === null ? null : { release, items: permanent.filter(i => releaseOf(i) === release) } };
 }
