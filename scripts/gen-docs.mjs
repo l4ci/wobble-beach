@@ -85,6 +85,8 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
       ['Siegbonus', E.XP_WIN_BONUS],
     ]),
     'Formel: `XP = Punkte · XP je Punkt + Schmetterbälle · XP je Schmetterball + XP je Spiel (+ Siegbonus bei Sieg)`, danach mal Bot-Faktor, gerundet.',
+    `Kurze Matches: Spielt ein Eigenes Match auf weniger als ${E.FULL_MATCH_POINTS} Punkte je Satz (Standard-Turbo mit 10 Punkten zählt als volles Match), zahlt es den Spiel- und Siegbonus anteilig: Punktziel / ${E.FULL_MATCH_POINTS}, bei 5 Punkten also ein Drittel (${Math.round(E.XP_PER_GAME / 3)} statt ${E.XP_PER_GAME} XP je Spiel, ${Math.round(E.XP_WIN_BONUS / 3)} statt ${E.XP_WIN_BONUS} Siegbonus). Punkt- und Schmetterball-XP bleiben unverändert. Das Gold hängt schon von den Punkten ab und bleibt, wie es ist. Ein kurzes Match verändert die Siegesserie nicht: weder Sieg noch Niederlage.`,
+    'Lokal zu zweit: Eine Seite, die im ganzen Match keine Eingabe gesendet hat, erhält weder XP noch Gold. Die andere Seite zahlt normal. Die Siegesserie gilt dort ohnehin nicht.',
     '## Gold',
     table(['Quelle', 'Gold'], [
       ['je eigenem Punkt (pro Satz maximal 15, Turbo 10)', E.GOLD_PER_POINT],
@@ -93,7 +95,7 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
       ['Turniersieg (Platz 1)', E.GOLD_TOURNAMENT_WIN],
     ]),
     `Gold = eigene Punkte (je Satz bis zum Standardziel: 15, Turbo 10) × ${E.GOLD_PER_POINT} + ${E.SET_EXTRA} je gewonnenem Satz + ${E.GAME_EXTRA} bei Matchsieg, danach mal Bot-Faktor und gerundet. Auch die verlierende Seite erhält Punkte- und Satzgold. Ein regulärer Best-of-3-Sieg mit 15:0-Sätzen zahlt ${30 * E.GOLD_PER_POINT + 2 * E.SET_EXTRA + E.GAME_EXTRA} Gold, ein Best-of-5-Sieg mit 15:0-Sätzen ${45 * E.GOLD_PER_POINT + 3 * E.SET_EXTRA + E.GAME_EXTRA} Gold (jeweils vor dem Faktor). Die Ergebnisanzeige zeigt die Teile vor Faktor und Siegesserie sowie die gutgeschriebene Summe auch online.`,
-    'Die Siegesserie multipliziert bei einem berechtigten Bot- oder Online-Sieg das gesamte Gold nach dem Bot-Faktor, einschließlich Punkte-, Satz- und Matchanteil. Niederlagen erhalten keinen Serienaufschlag und setzen die Siegesserie zurück. Turnierspiele nutzen Faktor 1; Platz 1 erhält zusätzlich den festen Turniersieg-Betrag. Aufgeben vergibt weiterhin keine Belohnung. Bereits gespeichertes Gold bleibt erhalten.',
+    'Die Siegesserie multipliziert bei einem berechtigten Bot- oder Online-Sieg das gesamte Gold nach dem Bot-Faktor, einschließlich Punkte-, Satz- und Matchanteil. Niederlagen erhalten keinen Serienaufschlag und setzen die Siegesserie zurück. Berechtigt sind nur volle Matches mit mindestens 15 Punkten je Satz (Turbo mit 10 zählt als voll). Turnierspiele nutzen Faktor 1; Platz 1 erhält zusätzlich den festen Turniersieg-Betrag. Aufgeben vergibt weiterhin keine Belohnung. Bereits gespeichertes Gold bleibt erhalten.',
     '## Bot-Faktoren',
     table(['Stufe', 'Faktor auf Gold und XP'], lv),
     '## Shop-Preise',

@@ -370,14 +370,14 @@ describe('online statistics count the played rules, not the local settings', () 
 
     recordProfileGame(winner, ST);
 
-    // Winner: 10 points * 2 + 40 game + 40 win = 100 xp; 10 points + 2 sets * 1 + 10 win = 22 gold. Loser: 0 points, 40 xp, 0 gold.
-    // Smashes from ST add 2 xp each: side 0 has 2, side 1 has 1.
-    const won = side === winner, smashXp = side === 0 ? 4 : 2, paidXp = won ? 99 + 100 + smashXp : 99 + 40 + smashXp;
+    // Target 5 is a short match (#1048): the flat 40 game + 40 win XP pays 5/15 of itself. Winner: 10 points * 2 + 80/3 = 46.67 xp; 10 points + 2 sets * 1 + 10 win = 22 gold.
+    // Loser: 0 points, 40/3 = 13.33 xp, 0 gold. Smashes from ST add 2 xp each: side 0 has 2, side 1 has 1.
+    const won = side === winner, smashXp = side === 0 ? 4 : 2, gained = Math.round((won ? 20 + 80 / 3 : 40 / 3) + smashXp), paidXp = 99 + gained;
     // plus the level-up gold of the XP crossing a level
     const paid = { xp: paidXp, gold: (won ? 133 : 111) + lg(paidXp) };
     expect(S.stats[mine.id]).toMatchObject({ ...paid, games: 1, wins: Number(won), losses: Number(!won), points: won ? 5 : 0, bo3Wins: Number(won) });
     expect(await repo.loadStats(mine.id)).toMatchObject({ ...paid, games: 1, wins: Number(won) });
-    expect(S.lastAwards[side]).toMatchObject(won ? { xp: 100 + smashXp, gold: 22, goldSets: 2 } : { xp: 40 + smashXp, gold: 0, goldSets: 0 });
+    expect(S.lastAwards[side]).toMatchObject(won ? { xp: gained, gold: 22, goldSets: 2 } : { xp: gained, gold: 0, goldSets: 0 });
     recordProfileGame(winner, ST); // re-entering result recording must never pay twice
     profileService.recordProfileForfeit(winner); // reconnect/pause terminal path
     expect(await repo.loadStats(mine.id)).toMatchObject(paid);
@@ -390,7 +390,7 @@ describe('online statistics count the played rules, not the local settings', () 
     S.custom = { ...CUSTOM_DEFAULT, on: true };
     S.online.rules.custom.on = false;
     S.coopProf = [mine.id, null];
-    S.match.score = [15, 9]; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]];
+    S.match.score = [15, 9]; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]]; S.inputSeen = [true, true];
     recordProfileGame(0, { ...ST, smashes: [0, 0] });
     expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 110, gold: 30 + lg(110), wins: 1 });
     expect(S.lastAwards[0]).toMatchObject({ xp: 110, gold: 30 });
@@ -420,9 +420,9 @@ describe('online statistics count the played rules, not the local settings', () 
     S.match.score = [5, 0]; S.match.sets = [2, 0]; S.match.setScores = [[5, 0], [5, 0]];
     S.lastAwards = [null, null];
     recordProfileGame(0, ST);
-    // 10 points * 2 + 40 game + 40 win + 2 smashes * 2 = 104 xp; 10 points + 2 sets * 1 + 10 win = 22 gold (as the online Custom test).
-    expect(S.lastAwards[0]).toMatchObject({ xp: 104, gold: 22, goldPoints: 10, goldSets: 2 });
-    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 203, gold: 133 + lg(203), wins: 1, turboWins: 0 });
+    // 10 points * 2 + (40 game + 40 win) * 5/15 + 2 smashes * 2 = 51 xp (short match, #1048); 10 points + 2 sets * 1 + 10 win = 22 gold (as the online Custom test).
+    expect(S.lastAwards[0]).toMatchObject({ xp: 51, gold: 22, goldPoints: 10, goldSets: 2 });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 150, gold: 133 + lg(150), wins: 1, turboWins: 0 });
     S.custom.on = false; S.turbo = false; S.mode = 'bot';
   });
 
@@ -832,6 +832,20 @@ it.each(['2p', 'tournament'] as const)('273 %s match ball equipment follows reve
   }
 });
 
+describe('1048 idle local two-player side', () => {
+  it('pays an idle side nothing and the active side its normal award', () => {
+    const a = createProfile({ name: 'Act', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const b = createProfile({ name: 'Idl', color: 'Rot', inputs: ['arrows'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = '2p'; S.level = 1; S.custom = { ...CUSTOM_DEFAULT, on: false }; S.coopProf = [a.id, b.id];
+    S.match.score = [15, 9]; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]];
+    S.inputSeen = [true, false];
+    recordProfileGame(0, { ...ST, smashes: [0, 0] });
+    expect(S.lastAwards[0]).toMatchObject({ xp: 110, gold: 30 });
+    expect(S.lastAwards[1]).toMatchObject({ xp: 0, gold: 0 });
+    S.mode = 'bot';
+  });
+});
+
 describe('297 win-streak reward multiplier', () => {
   beforeEach(() => { vi.useFakeTimers(); S.custom.on = false; S.online.rules = { mode: 'online', setsMode: 1, turbo: false, custom: { ...CUSTOM_DEFAULT, on: false } }; });
   afterEach(() => { S.mode = 'bot'; S.online.rules.custom.on = false; });
@@ -865,6 +879,20 @@ describe('297 win-streak reward multiplier', () => {
     expect(S.lastAwards[0]!.xpAfter - S.lastAwards[0]!.xpBefore).toBe(S.lastAwards[0]!.xp);
   });
 
+  it('1048 a short custom bot match leaves the count alone, a 15-point custom match advances it', () => {
+    const p = mk(); S.stats[p.id].rewardStreak = 2; S.coopProf = [p.id, null];
+    S.mode = 'bot'; S.level = 1; S.turbo = false; S.matchIdentity++;
+    S.custom = { ...CUSTOM_DEFAULT, on: true, sets: 1, points: 5 };
+    S.match.score = [5, 0]; S.match.sets = [1, 0]; S.match.setScores = [[5, 0]]; S.lastAwards = [null, null];
+    recordProfileGame(0, ST);
+    expect(S.stats[p.id].rewardStreak).toBe(2); expect(S.lastAwards[0]!.streakCount).toBeUndefined();
+    S.custom = { ...CUSTOM_DEFAULT, on: true, sets: 1, points: 15 }; S.matchIdentity++;
+    S.match.score = [15, 0]; S.match.setScores = [[15, 0]]; S.lastAwards = [null, null];
+    recordProfileGame(0, ST);
+    expect(S.stats[p.id].rewardStreak).toBe(3);
+    S.custom.on = false;
+  });
+
   it('shares one count across bot and online and resets on a loss without a multiplier', () => {
     const p = mk(); play(0, 'bot'); play(0, 'online'); S.level = 0; play(0, 'bot');
     expect(S.stats[p.id].rewardStreak).toBe(3);
@@ -885,7 +913,7 @@ describe('297 win-streak reward multiplier', () => {
 
   it.each([0, 1] as const)('2p neither advances nor resets the count (winner %i)', winner => {
     const p = mk(); S.stats[p.id].rewardStreak = 4; const xp = S.stats[p.id].xp;
-    S.coopProf = [p.id, null];
+    S.coopProf = [p.id, null]; S.inputSeen = [true, true];
     play(winner, '2p');
     expect(S.stats[p.id].rewardStreak).toBe(4);
     expect(S.lastAwards[0]!.streakExtraXp).toBeUndefined(); expect(S.lastAwards[0]!.streakCount).toBeUndefined();
@@ -950,7 +978,7 @@ describe('432 standard point cap through the profile service', () => {
     S.online.side = 0; S.online.rules = { mode: 'online', turbo, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: false } };
     S.coopProf = [p.id, null]; S.custom = { ...CUSTOM_DEFAULT, on: mode === '2p', points: 50 };
     Object.assign(S.stats[p.id], { gold: 1234, xp: 500 });
-    S.match.score = [...score]; S.match.sets = [1, 0]; S.match.setScores = [[...score]];
+    S.match.score = [...score]; S.match.sets = [1, 0]; S.match.setScores = [[...score]]; S.inputSeen = [true, true];
     recordProfileGame(0, { ...ST, smashes: [0, 0] });
     expect(await repo.loadStats(p.id)).toMatchObject({ gold: 1234 + gold + lg(500 + xp), xp: 500 + xp });
     expect(S.lastAwards[0]).toMatchObject({ gold, xp, goldPoints: points, goldSets: setExtra, goldGame: 10, goldFactor: 1 });

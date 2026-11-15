@@ -1,6 +1,6 @@
-import type { GameMode } from '../config/rules';
+import { customOn, effTarget, targetScore, type GameMode, type RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
-import { AFK_WINNER_MIN_GOLD, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
+import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { cosmeticById, itemInSeason } from '../data/items';
 import { LEVEL_GOLD, MILESTONE_ITEMS, MILESTONE_STEP } from '../data/level-rewards';
 import { podium } from '../tournament/bracket';
@@ -9,6 +9,17 @@ import type { ProfileStats } from '../config/types';
 
 /** Gold extra per won set for the effective points target of the played rules. */
 export function setExtraFor(target: number): number { return SET_EXTRA_BY_TARGET[target] ?? SET_EXTRA; }
+
+/** A full match plays to the standard target of its speed (15, Turbo 10) or more; only a shorter custom target is short. */
+export function isFullMatch(pointsToWin: number, target: number): boolean { return pointsToWin >= target; }
+
+/** Whether the played rules are a full match; the one definition for game, AFK and forfeit settlement. */
+export function fullMatchOf(r: RuleInputs): boolean { return isFullMatch(effTarget(r), targetScore(!customOn(r) && r.turbo)); }
+
+/** Share of the flat match XP (played and won) a match pays: pointsToWin / 15 for a short custom match, else 1. */
+export function matchScale(pointsToWin: number, target: number): number {
+  return isFullMatch(pointsToWin, target) ? 1 : Math.max(0, pointsToWin) / FULL_MATCH_POINTS;
+}
 
 export interface Award {
   gold: number; xp: number;
@@ -42,7 +53,7 @@ export function awardFor(r: GameResult): Award {
   if (r.mode === 'bots') return { ...NONE };
   const f = r.mode === 'bot' ? (BOT_FACTOR[r.botLevel] ?? 1) : 1, won = r.winner === r.side;
   const points = r.setScores.reduce((n, s) => n + s[r.side], 0);
-  const xp = points * XP_PER_POINT + r.smashes[r.side] * XP_PER_SMASH + XP_PER_GAME + (won ? XP_WIN_BONUS : 0);
+  const xp = points * XP_PER_POINT + r.smashes[r.side] * XP_PER_SMASH + (XP_PER_GAME + (won ? XP_WIN_BONUS : 0)) * matchScale(r.pointsToWin, r.target);
   const goldPoints = r.setScores.reduce((n, s) => n + Math.min(s[r.side], r.target), 0) * GOLD_PER_POINT;
   const goldSets = r.sets[r.side] * setExtraFor(r.pointsToWin), goldGame = won ? GAME_EXTRA : 0;
   const gold = Math.round((goldPoints + goldSets + goldGame) * f);
@@ -65,7 +76,7 @@ export interface AfkResult {
  */
 export function afkAward(r: AfkResult): Award {
   const won = r.winner === r.side, points = r.setScores.reduce((n, s) => n + s[r.side], 0) + r.score[r.side];
-  const xp = points * XP_PER_POINT + r.smashes[r.side] * XP_PER_SMASH + XP_PER_GAME + (won ? XP_WIN_BONUS : 0);
+  const xp = Math.round(points * XP_PER_POINT + r.smashes[r.side] * XP_PER_SMASH + (XP_PER_GAME + (won ? XP_WIN_BONUS : 0)) * matchScale(r.pointsToWin, r.target));
   const goldPoints = r.setScores.reduce((n, s) => n + Math.min(s[r.side], r.target), 0) * GOLD_PER_POINT;
   const goldSets = r.sets[r.side] * setExtraFor(r.pointsToWin), goldGame = won && r.sets[r.side] >= r.setsToWin ? GAME_EXTRA : 0;
   const gold = goldPoints + goldSets + goldGame;
@@ -73,9 +84,9 @@ export function afkAward(r: AfkResult): Award {
   return { gold, xp, goldPoints, goldSets, goldGame };
 }
 
-/** Gutschriften beider Seiten; `null` für eine Seite ohne Profil. */
-export function gameAwards(r: Omit<GameResult, 'side'>, hasProfile: readonly [boolean, boolean]): [Award | null, Award | null] {
-  return [0, 1].map(i => hasProfile[i] ? awardFor({ ...r, side: i as 0 | 1 }) : null) as [Award | null, Award | null];
+/** Gutschriften beider Seiten; `null` für eine Seite ohne Profil. Eine `idle`e Seite (lokal zu zweit, nie Eingabe) erhält nichts. */
+export function gameAwards(r: Omit<GameResult, 'side'>, hasProfile: readonly [boolean, boolean], idle: readonly [boolean, boolean] = [false, false]): [Award | null, Award | null] {
+  return [0, 1].map(i => hasProfile[i] ? (idle[i] ? { ...NONE } : awardFor({ ...r, side: i as 0 | 1 })) : null) as [Award | null, Award | null];
 }
 
 export function tournamentAward(place: number): Award { return place === 1 ? { gold: GOLD_TOURNAMENT_WIN, xp: 0 } : { ...NONE }; }

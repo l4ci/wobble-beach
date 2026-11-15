@@ -7,6 +7,8 @@ export const XP_PER_SMASH = 2;
 export const XP_PER_GAME = 40;
 export const XP_WIN_BONUS = 40;
 export const GOLD_PER_POINT = 1;
+/** Points per set of a full match (#1048): a shorter custom target pays the flat match XP pro rata and does not advance the reward streak. */
+export const FULL_MATCH_POINTS = 15;
 /** Extra je tatsächlich gewonnenem Satz, für beide Seiten, nach effektivem Punktziel. */
 export const SET_EXTRA_BY_TARGET: Readonly<Record<number, number>> = { 5: 1, 10: 3, 15: 5, 21: 8, 25: 10 };
 /** Satz-Extra für ein Punktziel außerhalb der Tabelle. */
