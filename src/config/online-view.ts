@@ -45,6 +45,7 @@ export interface OnlineView {
   readonly afk: readonly [OnlineAfkSide, OnlineAfkSide];
   /** The agreed AFK end (winner and score, or why none); null for any other ending. */
   readonly afkEnd?: OnlineAfkEnd | null;
+  readonly departureEnd?: Readonly<{ winner: 0 | 1; sets: readonly [number, number]; score: readonly [number, number] }> | null;
   readonly connectionAlive: boolean;
   readonly message: string;
   readonly conn: {
@@ -52,6 +53,7 @@ export interface OnlineView {
     readonly role: 'host' | 'guest' | null;
     readonly code: string;
     readonly error: OnlineFailure | null;
+    readonly turnUnavailable?: boolean;
     readonly pairType: string | null;
     readonly rematch: { readonly mine: boolean };
     readonly quick: boolean;

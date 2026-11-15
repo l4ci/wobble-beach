@@ -60,11 +60,11 @@ export type EventSignalMetadata = { playlist?: WeeklyEventDescriptor; serverTime
 export type ServerMsg =
   /** `seat`: a secret token for the seat this client holds (the server always sends it); the server hands the freed seat back only to a `join` that carries it. */
   | ({ t: 'room'; code: string; seat?: string } & EventSignalMetadata)
-  | ({ t: 'joined'; code: string; role: SignalRole; seat?: string; ice?: IceServerEntry[] } & EventSignalMetadata)
+  | ({ t: 'joined'; code: string; role: SignalRole; seat?: string; /** False: the join found the opponent seat empty. */ peer?: boolean; ice?: IceServerEntry[] } & EventSignalMetadata)
   | ({ t: 'peer-joined'; ice?: IceServerEntry[] } & EventSignalMetadata)
   | { t: 'event-info'; playlist: WeeklyEventDescriptor; serverTime: number }
   | { t: 'playlist'; playlist: WeeklyEventDescriptor; serverTime: number }
-  | { t: 'turn'; ice?: IceServerEntry[]; request?: number }
+  | { t: 'turn'; ice?: IceServerEntry[]; request?: number; turnUnavailable?: 'address' | 'global' }
   | { t: 'peer-left' }
   | { t: 'signal'; data: SignalPayload }
   | { t: 'error'; code: SignalErrorCode };
@@ -82,11 +82,11 @@ const timestamp: Check<number> = (v): v is number => typeof v === 'number' && Nu
 const eventMetadata = { playlist: opt(isWeeklyEventDescriptor), serverTime: opt(timestamp) };
 const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   room: variant({ code: str(), seat: opt(str()), ...eventMetadata }),
-  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest'), seat: opt(str()), ice: opt(SIGNAL_ICE), ...eventMetadata }),
+  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest'), seat: opt(str()), peer: opt((v): v is boolean => typeof v === 'boolean'), ice: opt(SIGNAL_ICE), ...eventMetadata }),
   'peer-joined': variant({ ice: opt(SIGNAL_ICE), ...eventMetadata }),
   'event-info': variant({ playlist: isWeeklyEventDescriptor, serverTime: timestamp }),
   playlist: variant({ playlist: isWeeklyEventDescriptor, serverTime: timestamp }),
-  turn: variant({ ice: opt(SIGNAL_ICE), request: opt((v): v is number => Number.isSafeInteger(v) && (v as number) >= 1) }),
+  turn: variant({ ice: opt(SIGNAL_ICE), turnUnavailable: opt(lit('address', 'global')), request: opt((v): v is number => Number.isSafeInteger(v) && (v as number) >= 1) }),
   'peer-left': variant({}),
   signal: variant({ data: SIGNAL_PAYLOAD }),
   error: variant({ code: lit(...SIGNAL_ERROR_CODES) }),

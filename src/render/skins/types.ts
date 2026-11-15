@@ -26,7 +26,7 @@ export interface SkinPart {
   anchor: Anchor;
   /** Optional cloth behind the body fill, after the shadow. */
   drawBehind?(ctx: CanvasRenderingContext2D, f: PartFrame): void;
-  /** Body-surface clothing only; clip at the actual deformed silhouette. */
+  /** Surface-fitted clothing or facial hair; clip at the actual deformed silhouette. */
   clipToBody?: boolean;
   draw(ctx: CanvasRenderingContext2D, f: PartFrame): void;
 }

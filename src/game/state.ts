@@ -28,15 +28,15 @@ import { newTournament, type Tournament } from '../tournament/model';
 import { createReactions, type Reactions } from './reactions';
 import type { PauseControl } from './online-control';
 import { createAfk, type AfkRun, type AfkSideView, type AfkState } from './online-afk';
-import { createOnlineTerminal, type AfkEndView, type OnlineTerminal } from './online-terminal';
+import { createOnlineTerminal, type AfkEndView, type OnlineTerminal, type ScoredDeparture } from './online-terminal';
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
-import type { OnlineConnPhase, OnlineFailure, OnlinePhase } from '../config/online-view';
+import type { OnlineConnPhase, OnlineFailure, OnlinePhase, OnlineView } from '../config/online-view';
 import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 export type { OnlineConnPhase, OnlineFailure, OnlinePhase };
 
-/** Forfeits count W/L only; scoreless, simultaneous and ambiguous disconnects have no result. */
+/** Pause forfeits count W/L only; scored departures carry a separate current-score outcome. */
 export type OnlineEnd = 'forfeit' | 'scoreless' | 'simultaneous' | 'over' | 'afk' | 'desync' | 'abandoned' | 'disconnected' | 'left';
 /** The way to the other side, before and after a match. Written only through `OnlineMatch.conn` (game/online-conn.ts); the screens `online-lobby` and `online-status` show it. */
 export interface OnlineConn {
@@ -45,6 +45,8 @@ export interface OnlineConn {
   /** Room code; '' until the server made the room. */
   code: string;
   error: OnlineFailure | null;
+  /** The relay credential pool refused this attempt; STUN remains available. */
+  turnUnavailable?: boolean;
   /** Type of the local ICE candidate in use (`PairType`), null until known. */
   pairType: string | null;
   /** After a match: whether this side asked for a rematch (the other side's ask only shows as the start). */
@@ -102,6 +104,8 @@ export interface OnlineState {
   build: string;
   /** Monotonic milliseconds, injected: the deadlines run on it and are judged at the next tick. */
   now: () => number;
+  present: () => boolean;
+  peerGone: () => boolean;
   /** Who has paused: this side (`local`) and/or the other (`remote`). */
   control: PauseControl | null;
   connectionAlive: boolean;
@@ -123,6 +127,8 @@ export interface OnlineState {
   afkEpoch: number;
   /** Guest: the tick its own clock ran out and when it was last reported; resent until the host proposes. */
   afkCross: { tick: number; at: number } | null;
+  departureEnd: OnlineView['departureEnd'];
+  departure: ScoredDeparture | null;
   forfeitWinner: Side | null;
   forfeitRecorded: boolean;
   pauseLocal: PauseReason | null;
@@ -153,8 +159,8 @@ export function createOnlineState(): OnlineState {
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
-    channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0,
-    control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
+    channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0, present: () => true, peerGone: () => false,
+    control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, departureEnd: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
     syncAt: -Infinity, syncPending: null, settledAt: null, peerSettled: false,
     get canEndPause() { return this.control?.canEnd ?? false; },

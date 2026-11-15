@@ -46,7 +46,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { dest: DestinationState } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'adminScreen' | 'credits' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen'> &
+  Pick<ProfileScreens, 'adminScreen' | 'credits' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'session'> &
@@ -85,7 +85,7 @@ export function buildNavigation(h: NavigationInputs): NavigationGroup {
 function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes> {
   const { router, menu } = h;
   return createScreenRoutes({
-    session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, settings: h.settingsScreen, settingsUi: h.settingsUi,
+    session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, quests: h.questScreen, settings: h.settingsScreen, settingsUi: h.settingsUi,
     selectMode: mode => h.modeSelect.select(mode, false),
     render: id => {
       const screens = [h.mainMenu, h.modeSelect, h.matchSetup, h.tournamentSetup, h.onlineLobby, h.onlineStatus, h.credits, h.notFound, h.replayViewer, h.tournamentOverlay];

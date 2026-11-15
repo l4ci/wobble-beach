@@ -1,3 +1,10 @@
+import { santahat } from './parts/santahat';
+import { santabeard } from './parts/santabeard';
+import { santaoutfit } from './parts/santaoutfit';
+import { elfhat } from './parts/elfhat';
+import { elfoutfit } from './parts/elfoutfit';
+import { antlers } from './parts/antlers';
+import { carrotnose } from './parts/carrotnose';
 import { ITEMS, normSkinRef } from '../../data/items';
 import { defaultSkinRef } from '../../config/skin';
 import type { SkinRef } from '../../config/types';
@@ -49,6 +56,7 @@ import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
 export const PARTS: Record<string, SkinPart> = {
+  santahat, santabeard, santaoutfit, elfhat, elfoutfit, antlers, carrotnose,
   sunglasses, cap, headband, lei, napoleon, crown, pirate, bikehelmet, soldierhelmet, wizard,
   piratebelt, leatherbelt, goldchain, vampirecape, overalls, tutu, spacesuit, jumpsuit,
   swimring, stripedswimsuit, hawaiishirt, lifevest, herocape,

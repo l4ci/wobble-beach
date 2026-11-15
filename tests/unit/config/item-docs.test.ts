@@ -43,7 +43,7 @@ it('generates base and variant image links in the catalog rows', () => {
 
 function imageFixtures(dir: string) {
   mkdirSync(join(dir, 'docs/item-images'), { recursive: true });
-  for (const item of [...ITEMS, ...BALL_ITEMS]) {
+  for (const item of [...ITEMS, { id: 'color:Schneemann' }, ...BALL_ITEMS]) {
     // Deliberately not valid PNGs: the check promises existence, not pixel freshness.
     writeFileSync(join(dir, 'docs/item-images', `${encodeURIComponent(item.id)}.png`), 'existing image');
   }

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
+import { waitForBuildBoot } from './wait-for-state';
 
 test.use({ locale: 'de-DE' });
 
@@ -18,10 +19,11 @@ test('Purist toggles pinned night to menu noon during a paused match @desktop @m
   await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset; }, preset);
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist/index.html?wbdebug=1');
-  await page.waitForFunction(() => !!window.__wbDebug);
+  await waitForBuildBoot(page, test.info().timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await tick(page);
   const menuNoon = await sky(page);
+  expect(menuNoon[3], 'the noon baseline must be a painted frame').toBe(255);
   await page.evaluate(() => window.__wbDebug!.pinDaytime('night'));
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="bot"]');

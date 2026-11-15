@@ -1,10 +1,11 @@
 import { HAIR_BASE } from '../../../data/colors';
 import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
+import { applyBeardFrame } from '../beard-frame';
 
 // Koordinaten am Mund-Anker: 12 px unter der Augenlinie. Die Mundoberkante liegt bei y ≈ 0…2, die Augenunterkante bei y ≈ −6:
 // Bärte bleiben in y −5…3 (Ausnahme Fu Manchu, dessen Enden neben dem Mund bis y 12 fallen) und lassen den Mund frei.
-// Symmetrisch, braucht kein `facing`. Zeichnet die rechte Hälfte und spiegelt sie.
+// Die Grundform zeichnet zwei Hälften; der gemeinsame Bart-Frame folgt der Blickseite.
 
 type Half = (ctx: CanvasRenderingContext2D) => void;
 
@@ -12,8 +13,9 @@ function mustache(id: string, half: Half): SkinPart {
   return {
     id,
     anchor: 'mouth',
+    clipToBody: true,
     draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
-      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
+      ctx.save(); applyBeardFrame(ctx, f);
       ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 1.2;
       const fill = f.tint?.fill ?? HAIR_BASE.fill, edge = f.tint?.edge ?? HAIR_BASE.edge;
       for (const s of [1, -1]) { ctx.save(); ctx.scale(s, 1); half(ctx); fillStroke(ctx, fill, edge); ctx.restore(); }

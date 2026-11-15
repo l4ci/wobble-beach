@@ -148,7 +148,27 @@ function cyclops(ctx: Ctx, kind: FaceKind, _side: number, gx: number, gy: number
   ctx.restore();
 }
 
+/** Irregular charcoal lumps, with faceted highlights instead of coloured irises. */
+function charcoal(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
+  ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing;
+  const c = f.tint ?? { fill: '#282c31', edge: '#101419' };
+  const height = kind === 'jump' ? 1.12 : kind === 'lost' ? 0.8 : kind === 'smash' ? 0.9 : 1;
+  ctx.translate(gx * 0.5, gy * 0.5); ctx.scale(1, height);
+  ctx.beginPath(); ctx.moveTo(-5, -2); ctx.lineTo(-3, -5); ctx.lineTo(2, -4.5); ctx.lineTo(5, -1);
+  ctx.lineTo(4, 3); ctx.lineTo(0, 5); ctx.lineTo(-4, 3); ctx.closePath(); ctx.fillStyle = c.fill; ctx.fill(); stroke(ctx, c.edge, 1);
+  ctx.beginPath(); ctx.moveTo(-3, -2); ctx.lineTo(0, -3); ctx.lineTo(2, -1); ctx.lineTo(-1, 0); ctx.closePath(); ctx.fillStyle = '#58616b'; ctx.fill();
+  if (kind === 'cheer') {
+    ctx.beginPath(); ctx.moveTo(-3, 2); ctx.quadraticCurveTo(0, -2, 3, 2); stroke(ctx, '#dce4eb', 1.2);
+  } else if (kind === 'smash') {
+    ctx.beginPath(); ctx.moveTo(-4, -3); ctx.lineTo(4, -side * 2); stroke(ctx, c.edge, 2);
+  } else if (kind === 'lost') {
+    ctx.beginPath(); ctx.moveTo(-3, 2); ctx.quadraticCurveTo(0, 0, 3, 2); stroke(ctx, '#8996a1', 0.9);
+  }
+  ctx.restore();
+}
+
 export const EYE_STYLES: Record<string, EyeStyle> = {
+  charcoaleyes: { id: 'charcoaleyes', draw: charcoal },
   roundeyes: { id: 'roundeyes', draw: round },
   cateyes: { id: 'cateyes', draw: cat },
   buttoneyes: { id: 'buttoneyes', draw: button },

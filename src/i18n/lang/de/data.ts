@@ -146,7 +146,7 @@ export const deData = {
   'color.Lila': 'Lila',
   'color.Rot': 'Rot',
   'color.Türkis': 'Türkis',
-  'color.Weiß': 'Weiß',
+  'color.Schneemann': 'Schneemann', 'color.Weiß': 'Weiß',
   'color.Hellblau': 'Hellblau',
   'color.Mint': 'Mint',
   'color.Rosa': 'Rosa',

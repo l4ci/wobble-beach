@@ -26,7 +26,7 @@ const harness = {
       }
     });
     const iceServers = direct ? [{ urls: `stun:203.0.113.2:${params.get('turnPort')}` }] : [];
-    void connectPeer({ role, code: room, signaling, iceServers, timeoutMs: 15_000,
+    void connectPeer({ role, code: room, signaling, iceServers, turn: {}, timeoutMs: 15_000,
       keepSignaling: true, onRoom: room => { code = room; },
     }).then(result => {
       link = result;

@@ -68,6 +68,14 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | hawaiishirt | body | 125 | ![hawaiishirt](../item-images/hawaiishirt.png) | rot ![hawaiishirt:rot](../item-images/hawaiishirt%253Arot.png), gelb ![hawaiishirt:gelb](../item-images/hawaiishirt%253Agelb.png), lila ![hawaiishirt:lila](../item-images/hawaiishirt%253Alila.png) | 90 |
 | lifevest | body | 125 | ![lifevest](../item-images/lifevest.png) | gelb ![lifevest:gelb](../item-images/lifevest%253Agelb.png), rot ![lifevest:rot](../item-images/lifevest%253Arot.png) | 90 |
 | herocape | body | 125 | ![herocape](../item-images/herocape.png) | blau ![herocape:blau](../item-images/herocape%253Ablau.png), lila ![herocape:lila](../item-images/herocape%253Alila.png), gelb ![herocape:gelb](../item-images/herocape%253Agelb.png) | 90 |
+| santahat | head-top | 125 | ![santahat](../item-images/santahat.png) | – | – |
+| santabeard | mouth | 125 | ![santabeard](../item-images/santabeard.png) | – | – |
+| santaoutfit | body | 125 | ![santaoutfit](../item-images/santaoutfit.png) | – | – |
+| elfhat | head-top | 125 | ![elfhat](../item-images/elfhat.png) | – | – |
+| elfoutfit | body | 125 | ![elfoutfit](../item-images/elfoutfit.png) | – | – |
+| antlers | head-top | 125 | ![antlers](../item-images/antlers.png) | – | – |
+| charcoaleyes | eyes | 125 | ![charcoaleyes](../item-images/charcoaleyes.png) | – | – |
+| carrotnose | eye-line | 125 | ![carrotnose](../item-images/carrotnose.png) | – | – |
 
 ## Level-Belohnungen
 
@@ -79,6 +87,14 @@ Nicht im Shop: Diese Teile gibt es nur beim Erreichen des Levels (siehe levels.m
 | cap:gold | 10 | ![cap:gold](../item-images/cap%253Agold.png) |
 | wizard:gold | 15 | ![wizard:gold](../item-images/wizard%253Agold.png) |
 | crown:gold | 20 | ![crown:gold](../item-images/crown%253Agold.png) |
+
+## Körperfarben
+
+Schneemann hat eine eigene körnige Schneeoberfläche; Farbeffekte aus zeigt die schlichte Grundfarbe. Kauf nur im Winter, Besitz und Ausrüstung bleiben erhalten.
+
+| ID | Preis | Saison | Bild |
+| --- | --- | --- | --- |
+| color:Schneemann | 200 | winter | ![color:Schneemann](../item-images/color%253ASchneemann.png) |
 
 ## Bälle
 

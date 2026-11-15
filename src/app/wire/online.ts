@@ -1,7 +1,8 @@
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { saveFile } from '../download';
-import { inviteToken, recordLinkJoin, secret } from '../profile-service';
+import { inviteToken, recordLinkJoin, secret, recordLocalDeparture, profileAt } from '../profile-service';
 import { S, app } from '../host';
+import { startQuestMatch, abandonQuestMatch } from '../quests';
 import * as G from '../../game/session';
 import { clearWeeklyEvent, selectWeeklyEvent } from '../../game/weekly-event';
 import { mathRng } from '../../sim/rng';
@@ -42,6 +43,7 @@ export function buildOnline(h: OnlineInputs): OnlineGroup {
 function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineService> {
   const { debug, deps } = h.match;
   return createOnlineService({
+    leaving: recordLocalDeparture,
     profileChannel: debug.profileChannel,
     app,
     iceServers: ICE_SERVERS,
@@ -50,6 +52,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     signalUrl: debug.signalUrl || signalUrlFor(location),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
+      startQuestMatch(profileAt);
       h.visits.visits.matchStart('online');   // once per handshake: a rematch opens a new match as well
       const fixture = debug.fixture();
       if (fixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
@@ -78,5 +81,5 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
 
 function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online'>): UiContext['actions']['online'] {
   const svc = () => h.online.service ??= createOnlineService_(h);
-  return { endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), currentEvent: () => svc().currentEvent(), eventNow: () => h.online.service?.eventNow() ?? Date.now() };
+  return { endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => { abandonQuestMatch(); svc().leave(); }, currentEvent: () => svc().currentEvent(), eventNow: () => h.online.service?.eventNow() ?? Date.now() };
 }

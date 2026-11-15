@@ -105,6 +105,7 @@ export const ITEMS: readonly Item[] = [
   ...partItems('hawaiishirt', 'body', ['rot', 'gelb', 'lila']),
   ...partItems('lifevest', 'body', ['gelb', 'rot']),
   ...partItems('herocape', 'body', ['blau', 'lila', 'gelb']),
+  ...([['santahat', 'head-top'], ['santabeard', 'mouth'], ['santaoutfit', 'body'], ['elfhat', 'head-top'], ['elfoutfit', 'body'], ['antlers', 'head-top'], ['charcoaleyes', 'eyes'], ['carrotnose', 'eye-line']] as const).flatMap(([part, slot]) => partItems(part, slot, []).map(item => ({ ...item, season: 'winter' as const }))),
   ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.slice(0, id.indexOf(':')), tint: GOLD_TINT, price: 0, level: Number(level) })),
 ];
 
@@ -114,9 +115,9 @@ export const itemById = (id: string): Item | undefined => BY_ID.get(id);
 
 /** Spielerfarbe als Kosmetik-Item; Farben betreten nie Skin-Slots oder Teile-Register. */
 export type ColorItemId = `color:${ColorName}`;
-export interface ColorItem { id: ColorItemId; kind: 'color'; color: ColorName; price: number }
+export interface ColorItem { id: ColorItemId; kind: 'color'; color: ColorName; price: number; season?: SeasonId }
 export const colorItemId = (name: ColorName): ColorItemId => `color:${name}`;
-const COLOR_ITEMS: readonly ColorItem[] = COLOR_NAMES.map((color) => ({ id: colorItemId(color), kind: 'color', color, price: COLOR_PRICES[color] }));
+const COLOR_ITEMS: readonly ColorItem[] = COLOR_NAMES.map((color) => ({ id: colorItemId(color), kind: 'color', color, price: COLOR_PRICES[color], ...(color === 'Schneemann' ? { season: 'winter' as const } : {}) }));
 const COLOR_BY_ID = new Map<string, ColorItem>(COLOR_ITEMS.map((i) => [i.id, i]));
 export const colorOfItem = (id: string): ColorName | null => COLOR_BY_ID.get(id)?.color ?? null;
 

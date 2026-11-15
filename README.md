@@ -31,6 +31,7 @@ pnpm asset:sheet <teil-id>  # Kompakter Kontaktbogen mit Qualitätsprüfung
 - [Online-Spielfluss und Pausen](docs/online.md)
 - [Kosmetik und Stranddekoration](docs/cosmetics.md)
 - [Optionale Spielerkonten](docs/accounts.md)
+- [Tägliche und wöchentliche Quests](docs/quests.md)
 - [Deploy](docs/deploy.md)
 - [Kontobetrieb, Mailversand und Wiederherstellung](docs/account-operations.md)
 - [Admin-Kennzahlen](docs/admin.md)

@@ -20,7 +20,7 @@ try {
   await Promise.all(LANGS.map(loadLang));
   const [C, D, R, E, A, I, X, B, LR] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts', 'data/level-rewards.ts'].map(load));
   files = build({ C, D, R, E, A, I, X, B, LR });
-  items = [...I.ITEMS, ...B.BALL_ITEMS];
+  items = [...I.ITEMS, I.cosmeticById('color:Schneemann'), ...B.BALL_ITEMS];
 } finally {
   await server.close();
 }
@@ -149,6 +149,9 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
     '## Level-Belohnungen',
     'Nicht im Shop: Diese Teile gibt es nur beim Erreichen des Levels (siehe levels.md).',
     table(['ID', 'Level', 'Bild'], I.ITEMS.filter((i) => i.level !== undefined).map((it) => [it.id, it.level, `![${it.id}](${itemImageMarkdownPath(it.id)})`])),
+    '## Körperfarben',
+    'Schneemann hat eine eigene körnige Schneeoberfläche; Farbeffekte aus zeigt die schlichte Grundfarbe. Kauf nur im Winter, Besitz und Ausrüstung bleiben erhalten.',
+    table(['ID', 'Preis', 'Saison', 'Bild'], [I.cosmeticById('color:Schneemann')].map(it => [it.id, it.price, it.season, `![${it.id}](${itemImageMarkdownPath(it.id)})`])),
     '## Bälle',
     'Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.',
     'Die Ballbilder verwenden den Spielrenderer. Einzelbild erzeugen: `pnpm asset:item ball:present` (oder eine andere Ball-ID). Saisonale Bälle werden nur in ihrer Saison verkauft; Besitz und Ausrüstung bleiben ganzjährig erhalten.',

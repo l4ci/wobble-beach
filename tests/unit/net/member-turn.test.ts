@@ -16,6 +16,25 @@ function start(extra: Partial<ConnectOptions> = {}) {
   return { sig, result };
 }
 describe('TURN from live membership', () => {
+  it.each(['host', 'guest', 'quick'] as const)('%s requests a handshake credential only after pairing', role => {
+    const onTurnUnavailable = vi.fn();
+    const { sig } = start({ role, turn: {}, onTurnUnavailable, quick: { build: 'b', pairedTimeoutMs: 15000, onSeat() {} } });
+    expect(sig.sent.some(m => m.t === 'turn')).toBe(false);
+    if (role === 'host') sig.emit({ t: 'peer-joined' }); else sig.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    expect(FakePeerConnection.all).toHaveLength(0);
+    const request = sig.sent.find(m => m.t === 'turn');
+    expect(request).toBeDefined();
+    const requestIndex = sig.sent.findIndex(m => m.t === 'turn');
+    // the server counts a relayed signal as handshake evidence, so the first one precedes the one request
+    expect(sig.sent.slice(0, requestIndex).filter(m => m.t === 'signal')).toEqual([{ t: 'signal', data: { kind: 'ready', listener: 0 } }]);
+    sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'pending' } } });
+    sig.emit({ t: 'turn', request: request?.request, turnUnavailable: 'global' });
+    expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
+    expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: base });
+    sig.emit({ t: 'turn', request: request?.request, turnUnavailable: 'global' });
+    expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['host', 'guest', 'quick'] as const)('%s installs pairing credentials before constructing RTC', async role => {
     const { sig } = start({ role, quick: { build: 'b', pairedTimeoutMs: 15000, onSeat() {} } });
     const turn = ice(3600);
@@ -32,8 +51,8 @@ describe('TURN from live membership', () => {
       expect(parseServerMsg(JSON.stringify({ ...msg, ice: Array(9).fill(ice(3600)[0]) }))).toBeNull();
     }
   });
-  it('refreshes a live seat below ten minutes and buffers ready/ICE while waiting', async () => {
-    const turn = { ice: ice(599) };
+  it('refreshes a live seat below half the five-minute TTL and buffers ready/ICE while waiting', async () => {
+    const turn = { ice: ice(149) };
     const { sig } = start({ role: 'host', rejoin: { reuse: true }, turn });
     expect(sig.sent.filter(m => m.t === 'turn')).toHaveLength(1);
     expect(sig.sent).toEqual([{ t: 'turn', turnUser: turn.ice[0].username, request: expect.any(Number) }]);
@@ -48,8 +67,8 @@ describe('TURN from live membership', () => {
     expect(FakePeerConnection.all[0]?.added).toEqual([{ candidate: 'buffered' }]);
     expect(turn.ice).toEqual(fresh);
   });
-  it('reuses a cached credential at ten minutes without waiting', () => {
-    const turn = { ice: ice(600) };
+  it('reuses a cached credential at half the five-minute TTL without waiting', () => {
+    const turn = { ice: ice(150) };
     const { sig } = start({ rejoin: { reuse: true }, turn });
     expect(sig.sent.filter(m => m.t === 'turn')).toHaveLength(0);
     expect(sig.sent[0]).toMatchObject({ t: 'signal', data: { kind: 'ready' } });
@@ -103,6 +122,8 @@ describe('TURN from live membership', () => {
     const { sig } = start({ rejoin: { reuse: false, seat: 'seat' }, turn });
     expect(sig.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'seat', turnUser: turn.ice[0].username }]);
     sig.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    expect(FakePeerConnection.all).toHaveLength(0);
+    reply(sig);
     expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: base });
     const quick = start({ role: 'quick', turn: { ice: ice(3600) }, quick: { build: 'b', pairedTimeoutMs: 15000, onSeat() {} } });
     expect(quick.sig.sent[0]).toMatchObject({ t: 'quick', turnUser: ice(3600)[0].username });
@@ -110,6 +131,28 @@ describe('TURN from live membership', () => {
 });
 
 describe('TURN fallback and late work', () => {
+  it('uses the same visible STUN fallback for the shared-address issuance quota', () => {
+    const turn = { ice: ice(1) }, onTurnUnavailable = vi.fn();
+    const { sig } = start({ turn, onTurnUnavailable, rejoin: { reuse: true } });
+    const request = sig.sent.find(m => m.t === 'turn');
+    sig.emit({ t: 'turn', request: request?.request, turnUnavailable: 'address' });
+    expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
+    expect(turn.ice).toBeUndefined();
+    expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: base });
+  });
+  it('reports a real TURN 486 quota rejection once and clears cached credentials while STUN remains eligible', () => {
+    const turn = { ice: ice(300) }, onTurnUnavailable = vi.fn();
+    const { sig } = start({ turn, onTurnUnavailable });
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', ice: turn.ice });
+    const pc = FakePeerConnection.all[0]!;
+    expect(pc.config).toMatchObject({ iceServers: expect.arrayContaining([base[0]]) });
+    pc.dispatchEvent(Object.assign(new Event('icecandidateerror'), { errorCode: 486 }));
+    expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
+    expect(turn.ice).toBeUndefined();
+    expect(pc.closed).toBe(false);
+    pc.dispatchEvent(Object.assign(new Event('icecandidateerror'), { errorCode: 486 }));
+    expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
+  });
   it('does not use signaling TURN in the explicit STUN-only debug mode', async () => {
     const turn = { ice: ice(3600) };
     const { sig } = start({ turn, allowTurn: false });

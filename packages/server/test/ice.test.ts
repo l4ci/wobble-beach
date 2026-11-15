@@ -17,7 +17,7 @@ describe('GET /ice', () => {
       expect(response.statusCode).toBe(200);
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers['access-control-allow-origin']).toBeUndefined();
-      expect(response.json()).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 3600 });
+      expect(response.json()).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 300 });
       expect(response.body).not.toContain(turn.secret);
     } finally { await app.close(); }
   });
@@ -51,7 +51,7 @@ describe('GET /ice', () => {
     try {
       const response = await app.inject({ method: 'GET', url: '/ice' });
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 3600 });
+      expect(response.json()).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 300 });
       expect(response.headers['cache-control']).toBe('no-store');
     } finally { await app.close(); }
   });

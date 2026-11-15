@@ -16,6 +16,7 @@ import { applyDocumentLanguage, applyLanguage, languageFromPath } from './langua
 import { reportBootFailure } from './boot-error';
 import { hideBootLoading } from './boot-loading';
 import type { Wired } from './wiring';
+import { initializeQuests, replaceQuestCollection, activateQuestProfile } from './quests';
 
 /**
  * Bootstrap order (spec 6.9). Module evaluation only creates state and render assets (host.ts);
@@ -49,6 +50,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile ? S.profile.id : null);
   tournamentSetup.syncProfiles();
   if (S.profile) { applyProfileToPlayer1(); refreshProfileButton(); }
+  await initializeQuests();
   // 3. Render-Assets und Audio sind beim Modul-Laden entstanden (host.ts); Audio initialisiert lazy beim ersten Ton
   // 4. Farben, Startmenü (Screens sind in wire() gemountet)
   applyColors(true);
@@ -68,7 +70,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.
   onAccountCollectionChange(async reason => {
-    if (reason !== 'incoming') { prepareCollectionReload(); location.reload(); return false; }
+    if (reason !== 'incoming') { replaceQuestCollection(); prepareCollectionReload(); location.reload(); return false; }
     const menuReady = (): boolean => S.match.phase === 'menu' && S.tour.stage !== 'running';
     if (!accountCloud || !menuReady()) return false;
     const { scope, epoch } = accountCloud.view;
@@ -79,6 +81,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
       Promise.all([...DIFF.keys()].map(async level => [level, await repo.loadStreak(level)] as const)),
     ]);
     if (scope !== accountCloud.view.scope || epoch !== accountCloud.view.epoch || !menuReady()) return false;
+    replaceQuestCollection();
     S.profiles = profiles.profiles;
     S.profile = profiles.profiles.find(p => p.id === profiles.activeId) ?? profiles.profiles[0] ?? null;
     S.stats = Object.fromEntries(stats);
@@ -88,6 +91,8 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
     tournamentSetup.syncProfiles();
     applyProfileToPlayer1(); refreshProfileButton(); applyColors(false);
     refreshAccountViews();
+    // Account hydration releases its write fence after this callback returns.
+    setTimeout(activateQuestProfile, 0);
     return true;
   });
   // Identity resolves in the background: play never waits, but guest uploads must wait so a

@@ -123,3 +123,17 @@ it('uses sample seasonal metadata without mutating the shipped catalog and clear
   expect(view({ ...input, preview: null }).buyBar).toMatchObject({ season: undefined, bare: true });
   expect(item.season).toBeUndefined();
 });
+
+it('retains winter metadata for the Snowman colour preview and clears the label once owned', () => {
+  const input = { category: 'color' as const, picked: 'Schneemann', preview: 'color:Schneemann' };
+  expect(view({ ...input, seasons: ['winter'] }).buyBar).toMatchObject({
+    season: 'winter', price: 200, bare: false, disabled: false, status: { kind: 'buyable' },
+  });
+  expect(view({ ...input, seasons: [] }).buyBar).toMatchObject({
+    season: 'winter', disabled: true, status: { kind: 'season', season: 'winter' },
+  });
+  const p = profile(); p.inventory.push('color:Schneemann');
+  expect(view({ ...input, profile: p, seasons: [] }).buyBar).toMatchObject({
+    season: undefined, disabled: true, status: { kind: 'owned' },
+  });
+});

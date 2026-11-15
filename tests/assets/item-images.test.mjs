@@ -19,7 +19,8 @@ let items;
 try {
   const { ITEMS } = await server.ssrLoadModule('/src/data/items.ts');
   const { BALL_ITEMS } = await server.ssrLoadModule('/src/data/balls.ts');
-  items = [...ITEMS, ...BALL_ITEMS.map(ball => ({ ...ball, part: ball.id }))];
+  const { COLOR_NAMES, PALETTES } = await server.ssrLoadModule('/src/data/colors.ts');
+  items = [...ITEMS, ...COLOR_NAMES.filter(color => PALETTES[color].material === 'snow').map(color => ({ id: `color:${color}`, part: `color:${color}` })), ...BALL_ITEMS.map(ball => ({ ...ball, part: ball.id }))];
 }
 finally { await server.close(); }
 
@@ -66,8 +67,8 @@ test('CLI renders whole neutral figures, variants and head shapes deterministica
     assert.equal(result.status, 0, result.stderr || result.stdout);
   };
   try {
-    for (const output of ['first', 'second']) for (const part of ['cap', 'sunglasses', 'plain', 'ball:present']) run(part, join(dir, output));
-    const selected = items.filter(item => ['cap', 'sunglasses', 'plain', 'ball:present'].includes(item.part));
+    for (const output of ['first', 'second']) for (const part of ['cap', 'sunglasses', 'plain', 'color:Schneemann', 'ball:present']) run(part, join(dir, output));
+    const selected = items.filter(item => ['cap', 'sunglasses', 'plain', 'color:Schneemann', 'ball:present'].includes(item.part));
     assert.deepEqual(readdirSync(join(dir, 'first')).sort(), selected.map(item => itemImageFilename(item.id)).sort());
     for (const item of selected) {
       const name = itemImageFilename(item.id);
