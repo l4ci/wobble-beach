@@ -106,7 +106,7 @@ export function createGamepad(
 
     let paused = false;
     if (menuOpen) { if (action && host.menuOpen()) host.menuAction?.(action); }
-    else if (action === 'pause' && !host.menuOpen() && PLAYING.includes(host.phase())) { host.pauseGame(); paused = true; }
+    else if (action === 'pause' && !host.menuOpen() && PLAYING.includes(host.phase())) { (host.padPause ?? host.pauseGame)(); paused = true; }
     // The menu owns this entire poll, even when its action starts/resumes play.
     if (menuOpen || host.menuOpen() || paused) { release(0); release(1); }
     else {

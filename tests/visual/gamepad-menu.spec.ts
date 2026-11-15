@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 
-type PadWindow = Window & { menuPad: { axes: number[]; buttons: { pressed: boolean; value: number }[] } };
+type PadWindow = Window & { menuPad: { connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] } };
 async function boot(page: Page) {
   await page.addInitScript(preset => {
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     Object.assign(window, { menuPad: pad });
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+    Object.defineProperty(navigator, 'getGamepads', { value: () => pad.connected ? [pad] : [] });
   }, PRESETS.player);
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-playbig')).toBeVisible();
@@ -83,6 +83,32 @@ test('Start pauses and resumes without held A activating the pause menu @desktop
   await tap(page, 9);
   await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
 });
+
+for (const cause of ['pointer lock loss', 'pad disconnect'] as const) {
+  test(`${cause} keeps pointer pause focus behavior @desktop`, async ({ page }) => {
+    await boot(page);
+    await page.click('#settings-button');
+    await page.locator('#c-devs').getByRole('button', { name: cause === 'pad disconnect' ? /Gamepad/ : /Maus|Mouse/ }).click();
+    await page.click('#m-settings-back');
+    await page.click('[data-quick="bot"]');
+    await page.click('#m-play');
+    await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
+    await page.evaluate(cause => {
+      if (cause === 'pad disconnect') {
+        (window as unknown as PadWindow).menuPad.connected = false;
+      } else {
+        // Exercise the browser's loss handler without depending on native lock
+        // support (WebKit) or an Escape key that would also pause via keyboard.
+        document.dispatchEvent(new Event('pointerlockchange'));
+      }
+    }, cause);
+    await expect(page.locator('#p-resume')).toBeVisible();
+    // kbRefocus is delayed by 30 ms; observe its effect as well as the pause.
+    await page.waitForTimeout(100);
+    await expect(page.locator('#menu')).not.toHaveClass(/\bkb\b/);
+    await expect(page.locator('#p-resume')).not.toBeFocused();
+  });
+}
 
 test('the tournament overlay receives pad focus and activation @desktop', async ({ page }) => {
   await boot(page);

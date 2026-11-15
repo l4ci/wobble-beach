@@ -74,6 +74,16 @@ describe('gamepad adapter', () => {
     t.set([pad(0)]); t.set([pad(0, 0, [9])]);
     expect(t.menuAction.mock.calls).toEqual([['pause']]);
   });
+  it('only Start uses the pad pause callback; disconnect keeps the ordinary pause', () => {
+    const t = setup(), padPause = vi.fn();
+    Object.assign(t.host, { padPause });
+    t.set([pad(0, 0, [9])]);
+    expect(padPause).toHaveBeenCalledTimes(1);
+    expect(t.pauseGame).not.toHaveBeenCalled();
+    t.set([null]);
+    expect(padPause).toHaveBeenCalledTimes(1);
+    expect(t.pauseGame).toHaveBeenCalledTimes(1);
+  });
   it('menu input works even when neither player selected a gamepad', () => {
     const t = setup({ menu: true }); t.host.env.devs = ['wasd', 'arrows'];
     t.set([pad(0, 0, [13])]);

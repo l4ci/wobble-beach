@@ -53,6 +53,8 @@ export interface InputHost {
   menuKey(e: KeyboardEvent): void;      // Tastaturnavigation im Menü
   menuAction?(action: MenuAction): void;
   pauseGame(): void;
+  /** Explicit standard-pad Start press; other pause causes retain their input modality. */
+  padPause?(): void;
   autoPause(): void;                    // Fenster/Tab verliert Fokus: pausiert, falls das Spiel läuft
   /** Purist mode turns the reaction triggers off; read live. Absent = on. */
   reactionsOn?(): boolean;
