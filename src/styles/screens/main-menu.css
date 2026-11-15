@@ -44,6 +44,7 @@
   .sub button.dim,.sub button.locked{opacity:.55;cursor:default}
   .dock{position:absolute;right:16px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px}
   .dock button,.news-icon{width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);background:#fff;color:var(--ink);font-size:22px;cursor:pointer;box-shadow:0 5px 0 var(--ink);transition:transform .1s,box-shadow .1s;display:grid;place-items:center;font-family:inherit}
+  @media (max-width:359px){.dock{gap:6px}.dock button{width:44px;height:44px}}
   .dock button.locked{opacity:.45;box-shadow:0 2px 0 var(--ink);transform:translateY(3px)}
   .dock-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .dock button:active,.news-icon:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
