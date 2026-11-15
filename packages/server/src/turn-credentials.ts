@@ -1,12 +1,12 @@
 import { createHmac } from 'node:crypto';
 import type { IceServerEntry } from '@wobble/shared';
-import { TURN_ADDRESS_WINDOW_MS, TURN_TTL_SECONDS, TURN_ADDRESSES_TOTAL, TURN_USERS_PER_ADDRESS, type TurnConfig } from './config';
+import { TURN_ADDRESS_WINDOW_MS, TURN_TTL_SECONDS, TURN_ADDRESSES_TOTAL, TURN_RELAY_ALLOCATIONS_MAX, TURN_USERS_PER_ADDRESS, type TurnConfig } from './config';
 
 export type TurnRefusal = 'address' | 'global';
 interface Issued { address: string; expiresAt: number }
 
 /** Live coturn usernames survive room/seat deletion: leaving must never refund an allocation budget. */
-export function createTurnCredentials(config: TurnConfig | undefined, now: () => number, onRefused?: (reason: TurnRefusal, count: number) => void) {
+export function createTurnCredentials(config: TurnConfig | undefined, now: () => number, onRefused?: (reason: TurnRefusal, count: number) => void, occupancy?: () => number | undefined) {
   const live = new Map<string, Issued>();
   const issuedAt = new Map<string, number[]>();
   let refusals = 0;
@@ -33,7 +33,9 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
       }
       if (!username) {
         const addressCount = issuedAt.get(address)?.length ?? 0;
-        const reason = addressCount >= TURN_USERS_PER_ADDRESS ? 'address' : !liveAddress(address) && new Set([...live.values()].map(i => i.address)).size >= TURN_ADDRESSES_TOTAL ? 'global' : undefined;
+        // coturn lets allocations refresh past credential expiry, so the ledger undercounts; trust the relay's own count when known.
+        const relayFull = (occupancy?.() ?? 0) >= TURN_RELAY_ALLOCATIONS_MAX;
+        const reason = addressCount >= TURN_USERS_PER_ADDRESS ? 'address' : !liveAddress(address) && (relayFull || new Set([...live.values()].map(i => i.address)).size >= TURN_ADDRESSES_TOTAL) ? 'global' : undefined;
         if (reason) { onRefused?.(reason, ++refusals); return undefined; }
         const expires = Math.floor(time / 1000) + TURN_TTL_SECONDS;
         // coturn strips the numeric timestamp when enforcing user-quota. Keep the
