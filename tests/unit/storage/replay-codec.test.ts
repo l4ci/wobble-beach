@@ -85,6 +85,10 @@ describe('replay codec', () => {
     expect(codec.validateReplayDoc!(JSON.parse(JSON.stringify(doc)))).toBe(true);
     expect(codec.validateReplayDoc!({ ...doc, countries: ['DE'] })).toBe(false);
     expect(codec.validateReplayDoc!({ ...doc, countries: [1, null] })).toBe(false);
+    expect(codec.validateReplayDoc!({ ...doc, countries: ['XX', 'GB'] })).toBe(true);
+    expect(codec.validateReplayDoc!({ ...doc, countries: ['ZZ', null] })).toBe(false);
+    expect(codec.validateReplayDoc!({ ...doc, countries: ['de', null] })).toBe(false);
+    expect(codec.validateReplayDoc!({ ...doc, countries: ['D'.repeat(100_000), null] })).toBe(false);
     const legacy = { ...doc }; delete legacy.countries;
     expect(codec.validateReplayDoc!(legacy)).toBe(true);
     expect(codec.decodeReplay!(doc)).toEqual(codec.decodeReplay!(legacy));

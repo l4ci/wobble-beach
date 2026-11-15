@@ -436,6 +436,24 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
 });
 
 
+it('1095 the replay view passes the recorded countries to the HUD scene; older replays pass none', async () => {
+  const { ReplayPlayer } = await import('../../../src/game/replay-player');
+  const { replayFixture } = await import('../../support/replay-fixture');
+  const { doc } = replayFixture();
+  const countriesOf = async (d: typeof doc): Promise<unknown> => {
+    const player = new ReplayPlayer(); await player.load(d);
+    const app = createAppState({ createFxState, rng: seededRng(1) });
+    app.session.replayPlayer = player;
+    const forbidden = vi.fn();
+    const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => 'm-replay-viewer', input: { poll: forbidden, sample: forbidden, look: { x: 0, y: 0 } }, sinks: {} as EffectSinks, syncTiltUi: forbidden, renderGameOver: forbidden, renderOnlineOverlays: forbidden });
+    return frame.buildScene().countries;
+  };
+  const withCountries = { ...structuredClone(doc), countries: ['DE', null] as [string | null, string | null] };
+  const legacy = structuredClone(doc); delete legacy.countries;
+  expect(await countriesOf(withCountries)).toEqual(['DE', null]);
+  expect(await countriesOf(legacy)).toEqual([null, null]);
+});
+
 it('273 ball uses the displayed rollback server, while contacts and confirmed state cannot override it', () => {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session;
