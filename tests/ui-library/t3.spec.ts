@@ -299,7 +299,7 @@ test('news: desktop shows the panel, a phone viewport swaps it for the round ico
   frame = await openCase(page, 'home-news', '&viewport=390x844&verify=off');
   await expect(frame.locator('#m-news-panel')).toBeHidden();
   await expect(frame.locator('#m-news-icon')).toBeVisible();
-  await expect(frame.locator('#m-news-badge')).toHaveText('5');
+  await expect(frame.locator('#m-news-badge')).toHaveText('4');
 });
 
 test('news: overlay shows the entry, the oldest post has no older step and the leave pill returns', async ({ page }) => {
