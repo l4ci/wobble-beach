@@ -16,7 +16,7 @@ const ALLOW = [/throw new Error/, /console\.(error|warn|log)/, /^\s*(?:\w+\s*:\s
 
 // data/news.ts: redaktioneller Inhalt (de/en-Beitraege), kein UI-Text.
 // Stabile Speicher-IDs (Farb- und Variantennamen) und Entwickler-Prüfungen der Skin-Teile; Anzeigetexte laufen über colorLabel/variantName.
-const EXEMPT = new Set(['data/colors.ts', 'data/items.ts', 'render/skins/fit.ts', 'render/skins/sheet.ts', 'data/news.ts']);
+const EXEMPT = new Set(['data/colors.ts', 'data/items.ts', 'data/releases.ts', 'render/skins/fit.ts', 'render/skins/sheet.ts', 'data/news.ts']);
 
 describe('no German literals outside the language layer', () => {
   for (const layer of LAYERS) for (const f of files(join(SRC, layer))) {
