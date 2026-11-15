@@ -209,7 +209,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     const paid = shopItems().slice(0, 5).map(i => i.id);
     const buyer = createProfile({ name: 'Buyer', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     buyer.inventory = [...FREE_ITEMS, ...paid.slice(0, 4)];
-    S.stats[buyer.id].gold = 100000;
+    S.stats[buyer.id].gold = 100000; S.stats[buyer.id].goldEarned = 100000;
     expect(buyItem(paid[4])).toBe(true);
     await afterToasts();
     const bought = vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && c.ic === '👒' ? [c] : []);
@@ -311,7 +311,7 @@ describe('online statistics count the played rules, not the local settings', () 
         const mine = createProfile({ name: 'Mine', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
         S.mode = 'online'; S.online.side = side;
         S.coopProf = side === 0 ? [mine.id, opponent.id] : [opponent.id, mine.id];
-        Object.assign(S.stats[mine.id], { games: 9, wins: 4, losses: 5, streak: 3, bestStreak: 7, xp: 99, gold: 111, points: 60, seconds: 123 });
+        Object.assign(S.stats[mine.id], { games: 9, wins: 4, losses: 5, streak: 3, bestStreak: 7, xp: 99, gold: 111, goldEarned: 111, points: 60, seconds: 123 });
         await repo.saveStats(mine.id, S.stats[mine.id]);
         await repo.saveStats(opponent.id, S.stats[opponent.id]);
         const before = structuredClone(S.stats[mine.id]);
@@ -362,7 +362,7 @@ describe('online statistics count the played rules, not the local settings', () 
     S.mode = 'online'; S.online.side = side;
     S.custom = { ...CUSTOM_DEFAULT, on: false };
     S.online.rules = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, sets: 3, points: 5 } };
-    Object.assign(S.stats[mine.id], { xp: 99, gold: 111 });
+    Object.assign(S.stats[mine.id], { xp: 99, gold: 111, goldEarned: 111 });
     S.match.score = winner === 0 ? [5, 0] : [0, 5];
     S.match.sets = winner === 0 ? [2, 0] : [0, 2];
     S.match.setScores = winner === 0 ? [[5, 0], [5, 0]] : [[0, 5], [0, 5]];
@@ -416,7 +416,7 @@ describe('online statistics count the played rules, not the local settings', () 
     const mine = createProfile({ name: 'CustomBot', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.mode = 'bot'; S.level = 1; S.turbo = true; S.coopProf = [mine.id, null];
     S.custom = { ...CUSTOM_DEFAULT, on: true, sets: 3, points: 5 };
-    Object.assign(S.stats[mine.id], { xp: 99, gold: 111 });
+    Object.assign(S.stats[mine.id], { xp: 99, gold: 111, goldEarned: 111 });
     S.match.score = [5, 0]; S.match.sets = [2, 0]; S.match.setScores = [[5, 0], [5, 0]];
     S.lastAwards = [null, null];
     recordProfileGame(0, ST);
@@ -550,7 +550,7 @@ describe('profile write protocol (save count and order via the service interface
 
   it('buying a colour spends its price once, owns it and equips it; unowned colours are refused', async () => {
     const p = mk('Fay', 'Blau'); S.mode = 'bot';
-    S.stats[p.id].gold = 100;
+    S.stats[p.id].gold = 100; S.stats[p.id].goldEarned = 100;
     equipItem('color:Gold');
     expect(S.profile!.color).toBe('Blau');
     expect(buyItem('color:Pink')).toBe(true);
@@ -647,7 +647,7 @@ describe('Inventar: Vorschau und Direktkauf (#96)', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   const setup = () => {
     const p = createProfile({ name: 'Ada', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
-    S.stats[p.id].gold = 500;
+    S.stats[p.id].gold = 500; S.stats[p.id].goldEarned = 500;
     return p;
   };
   it('preview schreibt nur die Menüfigur: kein Save, Profil-Skin unverändert', async () => {
@@ -742,7 +742,7 @@ describe('273 ball equipment authority', () => {
   });
 
   it('buys once, equips and reloads with exactly 125 gold spent; failures preserve equipment', async () => {
-    const p = create(); S.stats[p.id].gold = 350;
+    const p = create(); S.stats[p.id].gold = 350; S.stats[p.id].goldEarned = 350;
     expect(buyItem('ball:white')).toBe(true);
     expect(p.ball).toBe('ball:logo');
     profileActions.equip('ball:white');
@@ -761,7 +761,7 @@ describe('273 ball equipment authority', () => {
   });
 
   it('shows purchase and failure feedback from inventory when Shop is hidden', () => {
-    const p = create(); S.stats[p.id].gold = 125;
+    const p = create(); S.stats[p.id].gold = 125; S.stats[p.id].goldEarned = 125;
     vi.mocked(toast).mockClear();
     vi.spyOn(features, 'visibleFeatures').mockReturnValue({ ...features.visibleFeatures(S), shop: false, inventory: true });
     expect(buyItem('ball:white')).toBe(true);
@@ -781,7 +781,7 @@ describe('273 ball equipment authority', () => {
   });
 
   it('switching and deleting profiles preserves each owned equipped ball across reload', async () => {
-    const old = create('Old'); S.stats[old.id].gold = 125;
+    const old = create('Old'); S.stats[old.id].gold = 125; S.stats[old.id].goldEarned = 125;
     buyItem('ball:donut'); profileActions.equip('ball:donut');
     const logo = profileService.newProfile();
     profileService.switchProfile(old.id);
@@ -800,10 +800,10 @@ it.each(['2p', 'tournament'] as const)('273 %s match ball equipment follows reve
   S.mode = 'bot'; S.match.phase = 'menu';
   const create = (name: string, color: 'Blau' | 'Pink') => createProfile({ name, color, inputs: ['wasd'], explicitInputs: false, country: 'DE' });
   const white = create('White', 'Blau');
-  S.stats[white.id].gold = 125;
+  S.stats[white.id].gold = 125; S.stats[white.id].goldEarned = 125;
   buyItem('ball:white'); profileActions.equip('ball:white');
   const swirl = create('Swirl', 'Pink');
-  S.stats[swirl.id].gold = 125;
+  S.stats[swirl.id].gold = 125; S.stats[swirl.id].goldEarned = 125;
   buyItem('ball:swirl'); profileActions.equip('ball:swirl');
   const unrelated = create('Active', 'Blau');
   expect(unrelated.ball).toBe('ball:logo');
@@ -977,7 +977,7 @@ describe('432 standard point cap through the profile service', () => {
     S.mode = mode; S.level = 1; S.turbo = mode === 'online' ? !turbo : turbo;
     S.online.side = 0; S.online.rules = { mode: 'online', turbo, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: false } };
     S.coopProf = [p.id, null]; S.custom = { ...CUSTOM_DEFAULT, on: mode === '2p', points: 50 };
-    Object.assign(S.stats[p.id], { gold: 1234, xp: 500 });
+    Object.assign(S.stats[p.id], { gold: 1234, goldEarned: 1234, xp: 500 });
     S.match.score = [...score]; S.match.sets = [1, 0]; S.match.setScores = [[...score]]; S.inputSeen = [true, true];
     recordProfileGame(0, { ...ST, smashes: [0, 0] });
     expect(await repo.loadStats(p.id)).toMatchObject({ gold: 1234 + gold + lg(500 + xp), xp: 500 + xp });
@@ -1163,7 +1163,7 @@ it('uses the local season calendar for purchases and preserves owned seasonal eq
   const cap = ITEMS.find(i => i.id === 'cap')!, previous = cap.season;
   cap.season = 'winter';
   try {
-    const p = createProfile({ name: 'Season', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' }); S.stats[p.id].gold = 500;
+    const p = createProfile({ name: 'Season', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' }); S.stats[p.id].gold = 500; S.stats[p.id].goldEarned = 500;
     vi.setSystemTime(new Date(2026, 6, 1));
     expect(buyItem('cap')).toBe(false);
     expect(p.inventory).not.toContain('cap');

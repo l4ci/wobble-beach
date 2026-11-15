@@ -127,7 +127,7 @@ describe('bounded replay persistence', () => {
     expect(store.list()).toEqual([]);
     expect([...values.keys()].filter(k => k.startsWith('bv.replay'))).toEqual([]);
     const repo = new KvRepository(kv, () => 'p');
-    const stats = await repo.loadStats('p'); stats.gold = 123; stats.xp = 456;
+    const stats = await repo.loadStats('p'); stats.gold = 123; stats.goldEarned = 123; stats.xp = 456;
     expect(await repo.saveStats('p', stats)).toEqual({ ok: true });
     expect(await repo.loadStats('p')).toMatchObject({ gold: 123, xp: 456 });
   });

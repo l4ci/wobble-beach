@@ -36,8 +36,10 @@ describe('profile codec: Hals/Körper ohne Speichermigration', () => {
     expect(equip(profile, id)).toEqual(old.skin);
     expect(JSON.parse(encodeProfiles(decoded.profiles))).toEqual(original.map(p => ({ ...p, ball: 'ball:logo', ballEquipmentVersion: 2, inventory: ['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', ...p.inventory.filter(id => id !== 'bumps')] }))); // frozen source used Random
     // Keep the captured old save frozen; the new watching counter defaults to zero.
-    expect(JSON.parse(encodeStats(decodeStats(before.stats)))).toEqual({ ...JSON.parse(before.stats), botWatchSeconds: 0 });
-    expect(decodeStats(before.stats).gold).toBe(713);
+    // Stats now clamp gold to lifetime earnings, so the frozen capture is seeded with a matching goldEarned.
+    const stats = JSON.stringify({ ...JSON.parse(before.stats), goldEarned: 713 });
+    expect(JSON.parse(encodeStats(decodeStats(stats)))).toEqual({ ...JSON.parse(stats), botWatchSeconds: 0 });
+    expect(decodeStats(stats).gold).toBe(713);
   });
   it('leitet auch bei Profilen ohne Inventarliste den Besitz aus alten IDs ab', () => {
     for (const old of original) {

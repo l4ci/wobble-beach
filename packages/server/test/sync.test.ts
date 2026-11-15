@@ -80,7 +80,8 @@ describe('sync sanity limits', () => {
   it('limits first pushes absolutely', async () => {
     const { push } = await client();
     expect(await push([stats({ gold: 3_000_000, goldEarned: 3_000_000 })])).toMatchObject({ accepted: [], invalid: ['stats:p1'] });
-    expect((await push([stats({ gold: 150_000, xp: 100_000 })])).accepted).toEqual(['stats:p1']); // legacy gold, no goldEarned
+    expect((await push([stats({ gold: 150_000, goldEarned: 150_000, xp: 100_000 })])).accepted).toEqual(['stats:p1']);
+    expect(await push([stats({ gold: 150_000, xp: 1 }, NOW + 1)])).toMatchObject({ invalid: ['stats:p1'] }); // gold above goldEarned (absent = 0)
   });
   it('measures elapsed time on the server: a tiny first updatedAt buys no allowance', async () => {
     const { push } = await client();

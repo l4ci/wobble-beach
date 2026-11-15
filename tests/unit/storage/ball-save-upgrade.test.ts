@@ -55,7 +55,7 @@ describe('273 ball save upgrade', () => {
     expect(values.get('bv.identities')).toBe(raw);
   });
   it('preserves purchased equipment, ownership and currency through local, sync and account projections', () => {
-    const local = { 'bv.identities': JSON.stringify([current]), 'bv.stats.p': '{"gold":250}' };
+    const local = { 'bv.identities': JSON.stringify([current]), 'bv.stats.p': '{"gold":250,"goldEarned":250}' };
     const docs = toDocs(local, 11);
     const restored = fromDocs(docs);
     const collection = normalizeCollection(docs)!;

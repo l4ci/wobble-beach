@@ -102,14 +102,15 @@ describe('account save growth limits',()=>{
   const f=await fixture();
   const res=await select(f,stats({gold:3_000_000,goldEarned:3_000_000}));
   expect(res.statusCode).toBe(400);expect(res.json()).toEqual({error:'implausible'});
-  expect((await select(f,stats({gold:150_000,xp:100_000}))).statusCode).toBe(200);
+  expect((await select(f,stats({gold:150_000,goldEarned:150_000,xp:100_000}))).statusCode).toBe(200);
   await f.app.close();
  });
- it('adopts an honest legacy save through select without a growth refusal, even over a lower account save',async()=>{
+ it('adopts an honest save through select without a growth refusal, even over a lower account save',async()=>{
   const f=await fixture();
   expect((await select(f,stats({gold:100,goldEarned:100,xp:100}))).statusCode).toBe(200);
-  const again=await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:stats({gold:150_000,xp:1_200_000}),accountRevision:1,deviceRevision:0,choice:'local'}});
+  const again=await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:stats({gold:150_000,goldEarned:150_000,xp:1_200_000}),accountRevision:1,deviceRevision:0,choice:'local'}});
   expect(again.statusCode).toBe(200);
+  expect((await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:stats({gold:5,goldEarned:1}),accountRevision:2,deviceRevision:0,choice:'local'}})).statusCode).toBe(400); // gold above lifetime earnings is refused
   await f.app.close();
  });
  it('limits growth between writes by server time, not by anything the client sends',async()=>{

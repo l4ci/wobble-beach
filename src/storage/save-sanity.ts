@@ -5,10 +5,11 @@ import { levelFor } from '../profile/level';
 
 const DAY_MS = 86_400_000;
 
-/** Clamp decoded stats in place to the plausibility bounds; honest values never change. Gold is never lowered here: pre-counter gold has no `goldEarned` to match, so the server limits gold growth instead (`growthViolations`). */
+/** Clamp decoded stats in place to the plausibility bounds; honest values never change. */
 export function clampStats(st: ProfileStats): void {
   st.xp = Math.min(st.xp, SAVE_XP_MAX);
-  st.gold = Math.min(st.gold, SAVE_GOLD_MAX);
+  // Gold never exceeds lifetime earnings (`goldEarned`, absent = 0): every payout goes through applyAward, which raises both. Maintainer decision: strict, legacy gold from before the counter (2026-11-12) is accepted as lost.
+  st.gold = Math.min(st.gold, SAVE_GOLD_MAX, st.goldEarned ?? 0);
   for (const [k, v] of Object.entries(st)) if (typeof v === 'number' && k !== 'xp' && k !== 'gold' && k !== 'botWatchSeconds' && k !== 'rewardStreak' && k !== 'rewardLevel' && k !== 'goldEarned') (st as unknown as Record<string, number>)[k] = Math.min(v, SAVE_COUNTER_MAX);
   st.botWins = st.botWins.map(n => Math.min(n, SAVE_COUNTER_MAX)) as ProfileStats['botWins'];
   for (const k of Object.keys(st.secret)) st.secret[k] = Math.min(st.secret[k]!, SAVE_COUNTER_MAX);

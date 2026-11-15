@@ -7,9 +7,10 @@ import { newProfileStats } from '../../../src/profile/model';
 const DAY = 86_400_000;
 
 describe('stats clamping (client codec)', () => {
-  it('never lowers gold: a 150k legacy save keeps it with or without goldEarned', () => {
-    expect(decodeStats(JSON.stringify({ gold: 150_000 })).gold).toBe(150_000);
-    expect(decodeStats(JSON.stringify({ gold: 150_000, goldEarned: 40 })).gold).toBe(150_000);
+  it('clamps gold to goldEarned on load; absent goldEarned counts as 0', () => {
+    expect(decodeStats(JSON.stringify({ gold: 9e9, goldEarned: 500 })).gold).toBe(500);
+    expect(decodeStats(JSON.stringify({ gold: 150_000, goldEarned: 40 })).gold).toBe(40);
+    expect(decodeStats(JSON.stringify({ gold: 4000 })).gold).toBe(0);
     expect(decodeStats(JSON.stringify({ gold: 300, goldEarned: 900 })).gold).toBe(300);
   });
   it('bounds gold and goldEarned absolutely', () => {
@@ -27,8 +28,9 @@ describe('statsViolations (strict wire check)', () => {
     expect(statsViolations({ ...newProfileStats(), gold: 100, goldEarned: 500, xp: 1000 })).toEqual([]);
   });
   it('names each broken bound', () => {
-    expect(statsViolations({ ...newProfileStats(), gold: SAVE_GOLD_MAX + 1 })).toEqual(['gold']);
-    expect(statsViolations({ ...newProfileStats(), gold: 150_000, goldEarned: 5 })).toEqual([]);
+    expect(statsViolations({ ...newProfileStats(), gold: 150_000, goldEarned: 5 })).toEqual(['gold']);
+    expect(statsViolations({ ...newProfileStats(), gold: 1 })).toEqual(['gold']); // goldEarned absent = 0
+    expect(statsViolations({ ...newProfileStats(), gold: 5, goldEarned: 5 })).toEqual([]);
     expect(statsViolations({ ...newProfileStats(), xp: SAVE_XP_MAX + 1 })).toEqual(['xp']);
     expect(statsViolations({ ...newProfileStats(), games: SAVE_COUNTER_MAX + 1 })).toEqual(['games']);
     expect(statsViolations({ ...newProfileStats(), rewardStreak: SAVE_REWARD_STREAK_MAX + 1 })).toEqual(['rewardStreak']);

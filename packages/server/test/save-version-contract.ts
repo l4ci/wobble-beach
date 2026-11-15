@@ -6,7 +6,7 @@ import { loadAuthPolicy } from '../src/auth-config';
 import { accountHarness } from './account-saves-contract';
 
 // Frozen pre-273 request projection: numeric equipment, no schema marker or ball ownership.
-const oldCopy:AccountCollection=[{key:'profile:p',body:{id:'p',name:'P',ball:0,inventory:[]},updatedAt:17},{key:'stats:p',body:{gold:350},updatedAt:18}];
+const oldCopy:AccountCollection=[{key:'profile:p',body:{id:'p',name:'P',ball:0,inventory:[]},updatedAt:17},{key:'stats:p',body:{gold:350,goldEarned:350},updatedAt:18}];
 const oldEdited=():AccountCollection=>oldCopy.map(doc=>({...doc,updatedAt:1000,body:doc.key==='profile:p'?{id:'p',name:'Old',ball:2,inventory:[]}:doc.body}));
 const body=(docs:AccountCollection,key:string)=>docs.find(d=>d.key===key)!.body as Record<string,unknown>;
 const readCurrent=(docs:AccountCollection)=>{
@@ -31,7 +31,7 @@ export function saveVersionContract(name:string,make:()=>Promise<Awaited<ReturnT
     expect((await store.accounts.read(proof,device)).device.revision).toBe(1);
     expect((await app.inject({url:'/v3/sync',headers})).json()).toEqual(pull);
     const bought=normalizeCollection(pull.docs)!;
-    Object.assign(body(bought,'profile:p'),{ball:'ball:swirl',inventory:['ball:logo','ball:white','ball:swirl']});body(bought,'stats:p').gold=250;
+    Object.assign(body(bought,'profile:p'),{ball:'ball:swirl',inventory:['ball:logo','ball:white','ball:swirl']});Object.assign(body(bought,'stats:p'),{gold:250,goldEarned:350});
     const push=await app.inject({method:'POST',url:'/v3/sync',headers,payload:{docs:bought.map(d=>({...d,updatedAt:20}))}});expect(push.json().accepted).toHaveLength(2);
     expect((await app.inject({method:'POST',url:'/sync',headers,payload:{docs:oldEdited()}})).statusCode).toBe(426);
     const v2Before=await f.storedState?.();

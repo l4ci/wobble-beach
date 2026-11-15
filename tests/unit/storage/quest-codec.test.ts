@@ -143,13 +143,14 @@ describe('quest codec', () => {
     expect(parseQuestState(s)).toBeNull();
   });
   it('keeps legacy bytes and opaque future or malformed quest payloads without activation or payout', () => {
-    const legacy = encodeStats({ ...newProfileStats(), gold: 17 });
+    const legacy = encodeStats({ ...newProfileStats(), gold: 17, goldEarned: 17 });
     expect(encodeStats(decodeStats(legacy))).toBe(legacy);
     expect(decodeStats(legacy)).not.toHaveProperty('quests');
     for (const quests of [board(), { schemaVersion: 7, future: [1, 2] }, { schemaVersion: 1, broken: true }, null, 'damaged']) {
       const raw = JSON.stringify({
         ...newProfileStats(),
         gold: 17,
+        goldEarned: 17,
         quests
       });
       expect(encodeStats(decodeStats(raw))).toBe(raw);

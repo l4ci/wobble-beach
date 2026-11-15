@@ -85,6 +85,15 @@ Ein angemeldeter, sichtbarer Tab fragt alle 15 Sekunden `GET /api/v3/account/sav
 
 Nach dem Upgrade alle offenen Spieltabs neu laden. Ein veralteter Tab auf derselben Origin kann weiterhin in den gemeinsamen Browserspeicher schreiben; die Cloud-Sperre schützt diesen lokalen Speicher nicht. Der unterstützte Betrieb verwendet nach dem Neuladen den aktuellen Build. Spielstände eines alten Builds auf einem anderen Gerät bleiben getrennt, bis das Konfliktfenster eine Wahl verlangt. Die Wahl ersetzt den gesamten Stand einschließlich Gold und Inventar; sie addiert keine Ballrechte aus mehreren Ständen.
 
+## Plausibilitätsgrenzen für Spielstände
+
+Alle Zahlen stehen in `src/config/save-limits.ts`; die Regeln in `src/storage/save-sanity.ts`. Der Server berechnet keine Belohnungen neu, er begrenzt nur, was ein Spielstand enthalten und wie schnell er wachsen darf.
+
+- **Client-Codec (Laden, Sync-Pull):** schneidet ab, statt zu verwerfen. `gold` übersteigt nie `goldEarned` (fehlt es, gilt 0; Gold aus der Zeit vor dem Zähler vom 2026-11-12 geht damit bewusst verloren). XP, Zähler, Belohnungsserie und `rewardLevel` haben feste Obergrenzen.
+- **Draht (Sync-Push, Kontospeicherung):** `validateCurrentDoc` lehnt Statistiken ab, die der Codec abschneiden würde (`invalid` im Push, `400` bei der Kontospeicherung). Stufengebundene Items über dem Level der XP werden aus dem Inventar entfernt (XP aus dem Stapel oder aus dem gespeicherten Stats-Dokument).
+- **Wachstum:** je Stats-Dokument speichert der Server eine Basislinie in Serverzeit (`docs.growth_base`, `account_collections.growth_base`). Gold und XP dürfen je vergangenem Tag um höchstens 50 000 über die Basislinie steigen (mindestens ein Tag), Gold höchstens um den Zuwachs von `goldEarned`. Die Basislinie rückt erst nach einem Tag vor, viele kleine Pushes bringen keinen neuen Spielraum. Ohne Basislinie gelten absolute Obergrenzen (2 Mio. Gold/XP). Die Prüfung läuft in der Transaktion des Stores und nur für Dokumente, die Last-Write-Wins gewinnen. Die Kontoauswahl `select` mit dem lokalen Stand prüft nur die absoluten Grenzen und setzt die Basislinie neu. Verweigerte Stände melden `invalid` (Sync) oder `400 implausible` (Konto); der Client behält die lokalen Daten.
+- **Zeitstempel:** ein `updatedAt` weiter als fünf Minuten vor der Serverzeit wird beim Sync-Push auf Serverzeit plus fünf Minuten gekürzt.
+
 ## Replay-API
 
 Replays liegen getrennt von der synchronisierten Profilsammlung. Die API speichert den JSON-Inhalt ohne Prüfung des Replay-Formats; die Wiedergabe muss der Client prüfen. Die Replay-Liste zeigt bei aktiver Anmeldung die höchstens 20 neuesten Kontoreplays. Jedes beendete Match wird zuerst auf dem Gerät gespeichert und anschließend hochgeladen. Scheitert der Upload, bleibt das Replay bis zum nächsten Versuch beim Matchende oder Öffnen der Liste erhalten, auch über das normale Geräte-Limit hinaus. Ausstehende Uploads gehören zum Konto, unter dem das Match beendet wurde; ein Kontowechsel lädt sie nicht in das neue Konto hoch.
