@@ -48,7 +48,7 @@ describe('real relay occupancy', () => {
   it('matches the relay full threshold to coturn --total-quota and enables the metrics endpoint', () => {
     const compose = readFileSync(new URL('../../../deploy/docker-compose.yml', import.meta.url), 'utf8').split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n');
     expect(Number(/--total-quota=(\d+)/.exec(compose)?.[1])).toBe(TURN_RELAY_ALLOCATIONS_MAX);
-    expect(compose).toContain('--prometheus');
+    expect(compose).toContain('--prometheus-address=');
     expect(compose).toContain('TURN_METRICS_URL');
   });
 });

@@ -86,7 +86,7 @@ services:
       TRUST_PROXY: "loopback,uniquelocal"
       TURN_URLS: ${TURN_URLS:-}
       TURN_SECRET: ${TURN_SECRET:-}
-      # coturn Prometheus gauge turn_total_allocations (port 9641 on the host, docs/deploy.md). The API refuses new credentials once it reaches --total-quota. Empty = credential ledger only.
+      # coturn Prometheus gauge turn_total_allocations (port 9641 on the Docker bridge gateway only, docs/deploy.md). The API refuses new credentials once it reaches --total-quota. Empty = credential ledger only.
       TURN_METRICS_URL: ${TURN_METRICS_URL:-}
       # Optional accounts. Without SMTP guests and device backups remain available.
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://wobble-beach.gg}
@@ -210,7 +210,8 @@ services:
           --realm=wobble-beach.gg \
           --listening-ip="$$TURN_EXTERNAL_IP" --relay-ip="$$TURN_EXTERNAL_IP" \
           --listening-port=3478 --min-port=49160 --max-port=49999 --no-cli --no-tls --fingerprint \
-          --no-multicast-peers --no-tcp-relay --prometheus \
+          --no-multicast-peers --no-tcp-relay \
+          --prometheus --prometheus-address=${TURN_METRICS_ADDRESS:-172.17.0.1} \
           --denied-peer-ip=0.0.0.0-0.255.255.255 \
           --denied-peer-ip=10.0.0.0-10.255.255.255 \
           --denied-peer-ip=100.64.0.0-100.127.255.255 \

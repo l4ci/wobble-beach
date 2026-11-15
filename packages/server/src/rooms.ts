@@ -74,7 +74,7 @@ interface Room { pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventD
 const MAX_CODE_TRIES = 64;
 
 export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire, reserveMs = 60_000, turn, onTurnRefused }: RoomsOptions): Rooms {
-  const relay = turn?.secret && turn.urls.length && turn.metricsUrl ? createRelayOccupancy({ url: turn.metricsUrl, now: Date.now, fetchText: fetchMetrics, intervalMs: 5_000, staleMs: 20_000 }) : undefined;
+  const relay = turn?.secret && turn.urls.length && turn.metricsUrl ? createRelayOccupancy({ url: turn.metricsUrl, now, fetchText: fetchMetrics, intervalMs: 5_000, staleMs: 20_000 }) : undefined;
   relay?.start();
   const credentials = createTurnCredentials(turn, now, onTurnRefused, relay && (() => relay.read()));
   const rooms = new Map<string, Room>();
