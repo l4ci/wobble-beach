@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wobble Beach · Overlay im Spielgefühl (Beach-Board) · Vorschlag #1110</title>
+<style>
+/* Echte Schriften aus dem Repo (relativ zu docs/design/), keine externen Anfragen */
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../src/styles/fonts/fredoka-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../src/styles/fonts/fredoka-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Luckiest Guy';font-style:normal;font-weight:400;font-display:swap;src:url(../../src/styles/fonts/luckiest-guy-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Luckiest Guy';font-style:normal;font-weight:400;font-display:swap;src:url(../../src/styles/fonts/luckiest-guy-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* =====================================================================
+   TOKENS (Teil I): der neue Look. Die Umsetzungs-Issues kopieren diesen Block.
+   ===================================================================== */
+:root{
+  /* Palette wie im Spiel */
+  --ink:#1d2340; --p:#ff7a1a; --pl:#ffb066; --o:#2f8cff; --o-fill:#2775d6; --sun:#ffd21f;
+  /* Fläche des Boards (Sand) */
+  --board-fill:#f4e2b8;           /* Hauptton */
+  --board-fill-shade:#e9d09a;     /* dunkelste Stelle des Verlaufs */
+  --board-fill-light:#fff7e0;     /* Spur von Tabs, Hover */
+  --board-edge:var(--ink);        /* Kantenfarbe */
+  --board-edge-w:4px;             /* Kantenstärke Board */
+  --board-radius:22px;
+  --board-shadow-y:8px;           /* harter Versatzschatten */
+  --ribbon-fill:var(--o-fill);    /* Band für den Titel */
+  --ribbon-text:var(--sun);       /* Titel: Sonne mit Tinten-Kontur */
+  /* Text auf Sand */
+  --text-body:var(--ink);
+  --text-hint:#5f5237;
+  /* Abstände */
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px;
+  /* Controls */
+  --ctl-h:32px;                   /* Höhe = Zielfläche */
+  --ctl-font:15px;
+  --ctl-edge:3px;
+  --ctl-gap:8px;                  /* fester Abstand zwischen Nachbarn */
+  /* Overlay und Bewegung */
+  --overlay-alpha:.55;            /* Abdunklung der Szene hinter dem Board */
+  --fade-size:22px;               /* Scroll-Fade oben und unten */
+  --motion-panel:200ms;           /* ein Übergang für Öffnen und Schließen */
+}
+@property --fade-t{syntax:'<length>';inherits:false;initial-value:0px}
+@property --fade-b{syntax:'<length>';inherits:false;initial-value:0px}
+
+/* Szene: Tag (Standard) und Nacht */
+:root{--sky-top:#1b4fa8;--sky-bot:#cfeeff;--sea-top:#5db7ff;--sea-bot:#2f8cff;--sand-top:#f6dfa4;--sand-bot:#ecc77f;--sun-op:1;--moon-op:0;--stars-op:0;--cloud:#fff;--cloud-op:.95;--net-mesh:rgba(29,35,64,.5)}
+[data-time=night]{--sky-top:#0b1838;--sky-bot:#5b6495;--sea-top:#27458a;--sea-bot:#14285c;--sand-top:#7a7592;--sand-bot:#4f4c6b;--sun-op:0;--moon-op:1;--stars-op:1;--cloud:#a3abd2;--cloud-op:.3;--net-mesh:rgba(230,235,255,.4)}
+
+/* =====================================================================
+   Seite (Dokument-Look wie die anderen Entwurfsseiten)
+   ===================================================================== */
+*{box-sizing:border-box}
+body{font:15px/1.5 system-ui,sans-serif;margin:0;padding:24px 24px 80px;background:#f6f3ea;color:#222;max-width:1480px}
+h1{font-size:24px;margin:0 0 6px}
+h3.sec{margin:46px 0 10px;font-size:19px;padding-top:16px;border-top:2px solid #e3dfd2}
+.lead{max-width:860px;margin:0 0 8px;color:#333}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#666;margin:0 0 6px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:#eee;color:#555;margin-left:6px;vertical-align:middle}
+.tag.pick{background:#dff5e6;color:#1d6b35}
+.tag.fail{background:#fde2de;color:#9b2a1b}
+.note{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px 16px;font-size:14px;color:#333;max-width:860px;margin:10px 0}
+table.doc{border-collapse:collapse;width:100%;max-width:980px;font-size:13.5px;background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden}
+table.doc td,table.doc th{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+table.doc th{background:#f3f1ea;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#555}
+table.doc td code,.note code,li code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
+.swatch{display:inline-block;width:14px;height:14px;border:1px solid #888;border-radius:3px;vertical-align:-2px;margin-right:6px}
+ol.open li{margin:8px 0;max-width:860px}
+
+/* Rahmen: feste Größe, damit man echte Proportionen sieht */
+.rack{overflow-x:auto;padding:6px 14px 18px}
+.frames{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+.fig{margin:0}
+.fig figcaption{font:600 13px system-ui,sans-serif;margin:0 0 10px;color:#444}
+.fig figcaption b{font-weight:700;color:#111}
+.frame{position:relative;overflow:hidden;container-type:size;border-radius:26px;box-shadow:0 0 0 8px #11152b,0 0 0 10px #4a5070,0 14px 30px rgba(0,0,0,.28);font-family:Fredoka,system-ui,sans-serif;color:var(--text-body);font-size:16px;line-height:normal;-webkit-font-smoothing:antialiased;isolation:isolate}
+.frame *{box-sizing:border-box}
+
+/* Werkzeugleiste (C) */
+.toolbar{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin:18px 0 0;padding:12px 16px;font-family:Fredoka,system-ui,sans-serif;color:var(--text-body);background:var(--board-fill);border:var(--board-edge-w) solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink),0 14px 24px rgba(0,0,0,.2)}
+.toolbar .grp{display:flex;align-items:center;gap:var(--ctl-gap);flex-wrap:wrap}
+.toolbar .tl{font:400 16px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
+.toolbar .val{min-width:44px;font-weight:700;font-variant-numeric:tabular-nums}
+.toolbar .rec{font-size:13px;font-weight:600;color:var(--text-hint)}
+.toolbar .range{flex:0 0 180px}
+
+/* =====================================================================
+   Szene (reines CSS: Himmel, Sonne/Mond, Wolken, Meer, Sand, Netz, Ball)
+   ===================================================================== */
+.scene{position:absolute;inset:0;overflow:hidden;background:linear-gradient(var(--sky-top),var(--sky-bot) 62%);z-index:0}
+.scene i{position:absolute;display:block}
+.scene .stars{left:0;right:0;top:0;height:60%;opacity:var(--stars-op);background:
+  radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1.5px 1.5px at 27% 9%,#fff,transparent),radial-gradient(2px 2px at 41% 26%,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 58% 12%,#fff,transparent),radial-gradient(2px 2px at 73% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 88% 16%,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 7% 42%,#fff,transparent),radial-gradient(1.5px 1.5px at 94% 44%,#fff,transparent),radial-gradient(1.5px 1.5px at 50% 40%,#fff,transparent)}
+.scene .sun{right:10%;top:7%;width:22cqmin;height:22cqmin;border-radius:50%;opacity:var(--sun-op);background:radial-gradient(circle,#fffbe0 0 28%,#ffd21f 30% 52%,rgba(255,200,60,.38) 54% 68%,transparent 70%)}
+.scene .moon{right:14%;top:9%;width:11cqmin;height:11cqmin;border-radius:50%;opacity:var(--moon-op);background:#f3f1d8;box-shadow:inset -2.4cqmin -.8cqmin 0 #d6d3b0}
+.scene .cloud{height:6.5cqmin;width:22cqmin;border-radius:99px;background:var(--cloud);opacity:var(--cloud-op)}
+.scene .cloud::before,.scene .cloud::after{content:"";position:absolute;border-radius:50%;background:inherit}
+.scene .cloud::before{width:8cqmin;height:8cqmin;left:16%;top:-4cqmin}
+.scene .cloud::after{width:6cqmin;height:6cqmin;left:50%;top:-3cqmin}
+.scene .c1{left:6%;top:14%}.scene .c2{left:46%;top:27%;transform:scale(.75)}.scene .c3{left:-4%;top:40%;transform:scale(.6)}
+.scene .sea{left:0;right:0;top:58%;height:13%;background:linear-gradient(var(--sea-top),var(--sea-bot))}
+.scene .sea::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:radial-gradient(circle at 10px 0,#fff 5px,transparent 6px) 0 0/20px 8px repeat-x;opacity:.8}
+.scene .sand{left:-6%;right:-6%;top:66%;bottom:0;border-radius:50% 50% 0 0/14% 14% 0 0;background:
+  radial-gradient(rgba(120,85,30,.22) 1px,transparent 1.6px) 0 0/13px 11px,radial-gradient(rgba(255,255,255,.35) 1px,transparent 1.6px) 6px 4px/17px 15px,linear-gradient(var(--sand-top),var(--sand-bot))}
+.scene .net{left:9%;bottom:6%;width:30cqmin;height:20cqmin;border:3px solid var(--ink);border-bottom:0;border-top:4px solid #fff;background:repeating-linear-gradient(0deg,transparent 0 5px,var(--net-mesh) 5px 6px),repeating-linear-gradient(90deg,transparent 0 5px,var(--net-mesh) 5px 6px)}
+.scene .ball{right:12%;bottom:7%;width:11cqmin;height:11cqmin;border-radius:50%;border:3px solid var(--ink);background:conic-gradient(#fff 0 25%,var(--sun) 0 50%,#fff 0 75%,var(--o) 0)}
+.scrim{position:absolute;inset:0;z-index:1;background:rgba(18,24,52,var(--overlay-alpha))}
+.stage{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:36px 12px 12px}
+.stage.flat{padding:12px}
+
+/* =====================================================================
+   Beach-Board (Teil 1 der Vereinbarung)
+   ===================================================================== */
+.board{position:relative;display:flex;flex-direction:column;width:min(var(--board-w,480px),100%);height:var(--bh,auto);max-height:100%;padding-top:30px;color:var(--text-body);
+  background:radial-gradient(120% 70% at 18% 0,rgba(255,255,255,.4),transparent 55%),
+    radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,radial-gradient(rgba(255,255,255,.4) 1px,transparent 1.6px) 6px 4px/17px 15px,
+    linear-gradient(var(--board-fill),var(--board-fill-shade));
+  border:var(--board-edge-w) solid var(--board-edge);border-radius:var(--board-radius);
+  box-shadow:0 var(--board-shadow-y) 0 var(--board-edge),0 28px 40px rgba(0,0,0,.32);
+  transition:opacity var(--motion-panel) ease,transform var(--motion-panel) cubic-bezier(.3,1.3,.5,1)}
+.board.is-closing{opacity:0;transform:translateY(14px) scale(.96)}
+.ribbon{position:absolute;left:50%;top:0;z-index:2;transform:translate(-50%,-50%);max-width:calc(100% - 76px);height:44px;display:flex;
+  font:400 24px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;white-space:nowrap;
+  color:var(--ribbon-text);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.ribbon::before,.ribbon::after{content:"";position:absolute;z-index:0;top:9px;box-sizing:border-box;width:24px;height:100%;background:#1b5aa8;border:3px solid var(--ink)}
+.ribbon::before{left:-16px;border-radius:8px 0 0 8px}
+.ribbon::after{right:-16px;border-radius:0 8px 8px 0}
+/* Das Band liegt vorn, die dunkleren Enden falten sich dahinter weg. */
+.ribbon span{position:relative;z-index:1;display:block;box-sizing:border-box;min-width:0;height:100%;padding:0 var(--space-4);line-height:38px;overflow:hidden;text-overflow:ellipsis;
+  background:var(--ribbon-fill);border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink)}
+.close{position:absolute;top:-16px;right:-12px;z-index:3;display:grid;place-items:center;width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%;border:var(--ctl-edge) solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.close svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round}
+.close:hover{background:var(--board-fill-light)}
+.close:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.board-tabs{flex:none;padding:var(--space-2) var(--space-4) 6px}
+.board-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-3) var(--space-4) var(--space-2);scrollbar-width:thin;scrollbar-color:rgba(29,35,64,.55) transparent;
+  transition:--fade-t .15s,--fade-b .15s;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-t),#000 calc(100% - var(--fade-b)),transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-t),#000 calc(100% - var(--fade-b)),transparent 100%)}
+.board-body:focus-visible{outline:3px solid var(--ink);outline-offset:-6px;border-radius:12px}
+.board-foot{flex:none;display:flex;flex-wrap:wrap;gap:var(--ctl-gap);justify-content:flex-end;padding:var(--space-3) var(--space-4) var(--space-4);border-top:2px dashed rgba(29,35,64,.28)}
+.board-foot .grow{flex:1 1 100%}
+
+/* Zeilen im Board */
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2) var(--ctl-gap);margin:0 0 var(--space-3)}
+.rl{flex:none;min-width:96px;font:400 16px/1.1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
+.chips{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
+.swhost{margin-left:auto;display:flex}
+.hint{margin:0 0 var(--space-3);color:var(--text-hint);font:600 13px/1.4 Fredoka,system-ui,sans-serif}
+.helptext{margin:-4px 0 var(--space-3);padding:var(--space-2) var(--space-3);border:3px solid var(--ink);border-radius:12px;background:#fff;font:600 13.5px/1.4 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink)}
+.helptext[hidden]{display:none}
+.rangebox{display:flex;align-items:center;gap:var(--ctl-gap);flex:1 1 150px}
+.rv{min-width:30px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* =====================================================================
+   Kompakte Controls (Teil 4): 32 px, Zielfläche = gezeichnete Größe
+   ===================================================================== */
+.btn,.chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ctl-h);padding:0 var(--space-4);margin:0;border-radius:999px;border:var(--ctl-edge) solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;
+  font:700 var(--ctl-font)/1 Fredoka,system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.btn:hover,.chip:hover:not(.on){background:var(--board-fill-light)}
+.btn:active,.chip:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+.btn.primary:hover{background:linear-gradient(#fff4b4,#ffdb44)}
+.btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
+.btn.danger:hover{background:linear-gradient(#dc5240,#d23a26)}
+.chip.on{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.chip.on:hover{background:#2e80e6}
+.btn:disabled{opacity:.45;cursor:default;pointer-events:none}
+:is(.btn,.chip,.close,.helpbtn,.swt,.tab,.tile,.range):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.tabs{display:flex;width:100%;height:var(--ctl-h);border:var(--ctl-edge) solid var(--ink);border-radius:999px;background:var(--board-fill-light);box-shadow:0 3px 0 var(--ink);overflow:hidden}
+.tab{flex:1 1 auto;margin:0;padding:0 var(--space-2);border:0;background:transparent;color:var(--ink);cursor:pointer;font:700 var(--ctl-font)/1 Fredoka,system-ui,sans-serif;white-space:nowrap;transition:background .12s}
+.tab+.tab{border-left:2px solid rgba(29,35,64,.22)}
+.tab:hover{background:rgba(255,210,31,.35)}
+.tab[aria-selected=true]{background:var(--sun)}
+.tab:focus-visible{outline-offset:-5px;background:#fff}
+.swt{position:relative;flex:none;width:64px;height:var(--ctl-h);padding:0;margin:0;border-radius:999px;border:var(--ctl-edge) solid var(--ink);background:var(--board-fill-light);cursor:pointer;color:var(--ink);font:700 13px/1 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);transition:background .15s,transform .08s,box-shadow .08s}
+.swt .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+.swt .knob svg{width:9px;height:9px;opacity:0;fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.swt .txt{position:absolute;right:9px;top:50%;transform:translateY(-50%)}
+.swt[aria-checked=true]{background:var(--o-fill)}
+.swt[aria-checked=true] .knob{transform:translateX(32px)}
+.swt[aria-checked=true] .knob svg{opacity:1}
+.swt[aria-checked=true] .txt{left:9px;right:auto;color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.swt:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.helpbtn{flex:none;width:var(--ctl-h);height:var(--ctl-h);padding:0;margin:0;border-radius:50%;border:var(--ctl-edge) solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:700 16px/1 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.helpbtn:hover{background:var(--board-fill-light)}
+.helpbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.helpbtn[aria-expanded=true]{background:var(--ink);color:#fff}
+.range{--pct:70%;-webkit-appearance:none;appearance:none;flex:1 1 110px;min-width:90px;height:var(--ctl-h);margin:0;background:transparent;cursor:pointer;border-radius:99px}
+.range::-webkit-slider-runnable-track{box-sizing:border-box;height:14px;border:3px solid var(--ink);border-radius:99px;background:linear-gradient(var(--o-fill),var(--o-fill)) 0 0/var(--pct) 100% no-repeat,#fff}
+.range::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:24px;height:24px;margin-top:-5px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.range::-moz-range-track{height:8px;border:3px solid var(--ink);border-radius:99px;background:#fff}
+.range::-moz-range-progress{height:8px;border-radius:99px;background:var(--o-fill)}
+.range::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+
+/* Replay-Liste */
+.rp{display:flex;align-items:center;gap:var(--ctl-gap);padding:var(--space-2) 0;border-bottom:2px dashed rgba(29,35,64,.2)}
+.rp:last-child{border-bottom:0}
+.rp .rt{flex:1 1 auto;min-width:0}
+.rp b{display:block;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp small{display:block;color:var(--text-hint);font-weight:600;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp .btn{flex:none;padding:0 var(--space-3)}
+.nowide .rp .share{display:none}
+.news-item{padding:var(--space-2) 0 var(--space-3);border-bottom:2px dashed rgba(29,35,64,.2)}
+.news-item b{display:block;font-size:15px}
+.news-item small{color:var(--text-hint);font-weight:600;font-size:13px}
+
+/* =====================================================================
+   Spielmenü (Teil 5)
+   ===================================================================== */
+.play{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:stretch;padding:var(--space-3) var(--space-3) var(--space-3)}
+.play-head{display:flex;align-items:center;gap:var(--ctl-gap);min-height:var(--ctl-h)}
+.play-title{flex:1 1 auto;margin:0 var(--ctl-h) 0 0;text-align:center;white-space:nowrap;font:400 28px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .3em rgba(0,0,0,.3)}
+.back{flex:none}
+.back,.tile,.banner{-webkit-tap-highlight-color:transparent}
+.banner{position:relative;display:flex;align-items:center;gap:var(--ctl-gap);margin:var(--space-5) 0 0;padding:var(--space-2) var(--space-3) var(--space-2) var(--space-2);color:var(--ink);
+  background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(var(--pl),var(--p));
+  border:var(--board-edge-w) solid var(--ink);border-radius:20px;box-shadow:0 var(--board-shadow-y) 0 var(--ink),0 18px 26px rgba(0,0,0,.25);transition:transform .1s,box-shadow .1s}
+.banner .badge{position:absolute;top:-14px;left:18px;padding:3px 12px;border-radius:99px;background:var(--ink);color:var(--sun);font:700 12px/1.1 Fredoka,system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase}
+.banner-main{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:var(--space-3);padding:var(--space-1);margin:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit;border-radius:14px}
+.banner-main .ico{flex:none;width:44px;height:44px;padding:5px;border:3px solid var(--ink);border-radius:50%;background:#fff}
+.banner-main .bt{min-width:0;display:flex;flex-direction:column;gap:3px}
+.banner-main b{font:400 20px/1.05 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;text-wrap:balance}
+.banner-main small{font-weight:700;font-size:13.5px;line-height:1.2}
+.banner:has(.banner-main:hover){transform:translateY(-2px);box-shadow:0 calc(var(--board-shadow-y) + 2px) 0 var(--ink),0 22px 28px rgba(0,0,0,.25)}
+.banner:has(.banner-main:active){transform:translateY(4px);box-shadow:0 3px 0 var(--ink)}
+.banner-main:focus-visible{outline:none}
+.banner:has(.banner-main:focus-visible){outline:3px solid #fff;outline-offset:3px;box-shadow:0 var(--board-shadow-y) 0 var(--ink),0 0 0 3px var(--ink)}
+.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-4) var(--space-3);margin-top:var(--space-5)}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);width:calc((100% - 2 * var(--space-3)) / 3);height:96px;padding:var(--space-2);margin:0;
+  background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--board-fill),var(--board-fill-shade));color:var(--ink);cursor:pointer;
+  border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:transform .1s,box-shadow .1s;font:inherit}
+.tile .ico{width:36px;height:36px}
+.tile span{font:400 16px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;text-align:center}
+.tile:hover{transform:translateY(-3px);box-shadow:0 7px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}
+.tile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.land .tile{width:calc((100% - 4 * var(--space-3)) / 5);height:84px}
+.land .play-title{font-size:34px}
+.land .banner{margin-top:var(--space-5)}
+.land .tiles{margin-top:var(--space-5)}
+.back:focus-visible,.tile:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ico{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.toast{position:absolute;left:50%;bottom:var(--space-4);z-index:9;transform:translate(-50%,10px);max-width:calc(100% - 32px);padding:6px var(--space-4);border:3px solid var(--ink);border-radius:99px;background:var(--sun);color:var(--ink);font:700 14px/1.2 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);opacity:0;pointer-events:none;transition:opacity var(--motion-panel),transform var(--motion-panel)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* Popup: gleiches Board, eigene Abdunklung, ein Übergang */
+.pop{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:36px 12px 12px;background:rgba(18,24,52,var(--overlay-alpha));opacity:0;visibility:hidden;transition:opacity var(--motion-panel) ease,visibility 0s linear var(--motion-panel)}
+.pop.open{opacity:1;visibility:visible;transition:opacity var(--motion-panel) ease,visibility 0s}
+.pop .board{--board-w:480px;transform:translateY(14px) scale(.96);transition:transform var(--motion-panel) cubic-bezier(.3,1.3,.5,1)}
+.pop.open .board{transform:none}
+.ev-name{margin:0 0 var(--space-2);font:400 24px/1.05 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
+.ev-text{margin:0 0 var(--space-2);font-weight:600;font-size:14.5px;line-height:1.4}
+.ev-reset{margin:0 0 var(--space-3);color:var(--text-hint);font-weight:600;font-size:13px;line-height:1.4}
+.ev-diff{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2) var(--ctl-gap)}
+
+@container (max-width:500px){.pop .board-foot .btn.primary{flex:1 1 100%}}
+
+/* Reduzierte Bewegung: nur Überblendung, keine Verschiebung */
+@media (prefers-reduced-motion:reduce){
+  .pop .board,.pop.open .board,.board.is-closing{transform:none;transition:none}
+  .toast,.toast.show{transform:translate(-50%,0)}
+  .swt .knob,.btn,.chip,.tile,.banner{transition:none}
+}
+
+/* =====================================================================
+   HEUTE: die weiße Karte, getreu nach base.css und controls.css
+   ===================================================================== */
+.o-card{width:100%;max-height:100%;overflow:auto;overscroll-behavior:contain;background:#fff;color:var(--ink);border:4px solid var(--ink);border-radius:28px;padding:0 24px;font:16px Fredoka,system-ui,sans-serif;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+.o-ptitle{position:sticky;top:0;z-index:1;background:#fff;padding-top:20px;margin:0 0 8px;font:400 44px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:1px;text-align:center;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.o-label{font:400 22px/1.2 'Luckiest Guy',Impact,sans-serif;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:12px 0 6px}
+.o-row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.o-rl{flex:none;font:400 18px/normal 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;color:var(--ink);min-width:110px}
+.o-chips{display:flex;flex-wrap:wrap;gap:6px}
+.o-chip{padding:9px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:16px;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s;line-height:1.2}
+.o-chip:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.o-chip.on{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.o-swhost{display:flex;margin-left:auto}
+.o-swt{position:relative;display:inline-flex;align-items:center;flex:none;box-sizing:content-box;width:74px;height:38px;padding:0;border-radius:999px;border:3px solid var(--ink);background:#f1f3f8;cursor:pointer;font:inherit;font-weight:700;font-size:15px;color:var(--ink);box-shadow:0 4px 0 var(--ink);transition:background .15s,transform .08s,box-shadow .08s}
+.o-swt .o-knob{position:absolute;top:3px;left:3px;width:32px;height:32px;box-sizing:border-box;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+.o-swt .o-knob svg{width:16px;height:16px;opacity:0;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.o-swt .o-txt{position:absolute;right:11px;top:50%;transform:translateY(-50%);letter-spacing:.3px}
+.o-swt[aria-checked=true]{background:var(--o-fill)}
+.o-swt[aria-checked=true] .o-knob{transform:translateX(36px)}
+.o-swt[aria-checked=true] .o-knob svg{opacity:1}
+.o-swt[aria-checked=true] .o-txt{left:11px;right:auto;color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.o-swt:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.o-help{box-sizing:content-box;position:relative;flex:none;width:30px;height:30px;padding:0;border-radius:50%;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:16px;line-height:1;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.o-help:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.o-help[aria-expanded=true]{background:var(--ink);color:#fff}
+.o-btn{font:inherit;font-weight:700;font-size:17px;padding:12px 22px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.o-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.o-btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+.o-tabs{display:flex;gap:8px;justify-content:center;margin:0 0 12px}
+.o-tabs .o-chip{font-size:17px;padding:10px 20px}
+.o-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.o-card>.o-actions{position:sticky;bottom:0;z-index:1;background:#fff;padding-bottom:20px}
+.o-help-text{margin:6px 0;padding:10px 12px;border:3px solid var(--ink);border-radius:12px;font-size:14px;font-weight:600;line-height:1.35;box-shadow:0 4px 0 var(--ink)}
+.o-help-text[hidden]{display:none}
+
+/* Vergleichstabelle (E) */
+.cmp{line-height:normal;display:grid;grid-template-columns:170px minmax(280px,1fr) minmax(280px,1fr);gap:0;max-width:980px;border:1px solid #ddd;border-radius:12px;overflow:hidden;background:#fff;font-family:Fredoka,system-ui,sans-serif;color:var(--ink)}
+.cmp>div{padding:14px 16px;border-bottom:1px solid #eee;display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0}
+.cmp .hd{background:#f3f1ea;font:700 12px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#555;min-height:0;padding:8px 16px}
+.cmp .nm{font:600 13.5px system-ui,sans-serif;color:#333}
+.cmp .c-old{background:#fff}
+.cmp .c-new{background:linear-gradient(var(--board-fill),var(--board-fill-shade))}
+.cmp .ctl-line{display:flex;align-items:center;flex-wrap:wrap}
+.cmp .c-old .ctl-line{gap:10px}
+.cmp .c-new .ctl-line{gap:var(--ctl-gap)}
+.cmp .h{font:600 12px system-ui,sans-serif;color:#555;font-variant-numeric:tabular-nums}
+.cmp .c-new .h{color:var(--text-hint)}
+.cmp .o-tabs{margin:0;justify-content:flex-start}
+
+/* Kontrast und Tokens */
+table.doc td.num{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:nowrap}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.motion-demo{margin-top:12px}
+</style></head>
+<body>
+
+<h1>Overlay im Spielgefühl: das Beach-Board <span class="tag">Vorschlag #1110</span><span class="tag">Entwurf zur Freigabe</span></h1>
+<p class="lead">Heute wirken die Menükarten wie eine Webseite: weiße Karte, flache Abdunklung, harte Schnittkanten beim Scrollen, große Buttons. Dieser Entwurf zeigt die vereinbarte Richtung als Vorschau, bevor etwas gebaut wird. Alle Muster unten sind bedienbar (Maus, Touch, Tastatur). Rahmen haben feste Größen und zeigen echte Proportionen. Nichts auf dieser Seite ist Produktionscode.</p>
+<p class="lead">Kurz zur Richtung: <b>Sand statt Weiß</b>, Titel auf einem <b>Band</b> über der Oberkante, die <b>Strandszene bleibt sichtbar</b> (dunkler, ohne Unschärfe), ein <b>innerer Bereich scrollt</b> und blendet nur dort aus, wo es weitergeht, alle Controls sind <b>32 px</b> hoch, das Spielmenü zeigt das Wochen-Event als <b>Banner</b> und fünf kleine <b>Modus-Kacheln</b>.</p>
+
+<!-- C: Hintergrund und Abdunklung -->
+<div class="toolbar" role="group" aria-label="Hintergrund und Abdunklung für alle Muster">
+  <span class="tl">C · Szene</span>
+  <div class="grp" role="radiogroup" aria-label="Hintergrund">
+    <button type="button" class="chip on" role="radio" aria-checked="true" data-time="day">Tag</button>
+    <button type="button" class="chip" role="radio" aria-checked="false" data-time="night">Nacht</button>
+  </div>
+  <div class="grp">
+    <label class="tl" for="ov-range">Abdunklung</label>
+    <input id="ov-range" class="range" type="range" min="30" max="80" step="5" value="55" aria-describedby="ov-val">
+    <output id="ov-val" class="val">55 %</output>
+    <div class="grp" role="group" aria-label="Voreinstellungen">
+      <button type="button" class="btn" data-ov="40">40 %</button>
+      <button type="button" class="btn" data-ov="55">55 %</button>
+      <button type="button" class="btn" data-ov="70">70 %</button>
+    </div>
+    <span class="rec">Empfehlung: <b>55 %</b> (heute 60 %, flach)</span>
+  </div>
+</div>
+
+<!-- A -->
+<h3 class="sec">A · Vorher / Nachher (390 × 844, gleicher Inhalt: Einstellungen)</h3>
+<p class="lead">Links die Karte von heute, nachgebaut aus <code>base.css</code> und <code>controls.css</code>: weiße Fläche, flache Abdunklung (60 %), der ganze Inhalt auf einer Seite, der Rand schneidet beim Scrollen hart ab. Rechts das Beach-Board: Reiter statt einer langen Seite, Band auf der Kante, X an fester Stelle, Fade statt Schnittkante.</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Heute</b> · 390 × 844</figcaption><div class="frame" id="f-old" style="width:390px;height:844px"></div></figure>
+  <figure class="fig"><figcaption><b>Neu: Beach-Board</b> · 390 × 844</figcaption><div class="frame" id="f-new" style="width:390px;height:844px"></div></figure>
+</div></div>
+
+<!-- B -->
+<h3 class="sec">B · Das Board auf zwei echten Screens und drei Größen</h3>
+<p class="lead">Einstellungen mit Reitern (Allgemein, Eingabe, Anzeige, Ton) und eine lange Liste (Replays, 18 Zeilen). Ein Klick auf das X schließt das Board und öffnet es nach kurzer Pause wieder: so sieht man den 200-ms-Übergang. Hochformat, Querformat und Desktop zeigen dasselbe Board bei verschiedenen Größen.</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Einstellungen</b> · Hochformat 390 × 844</figcaption><div class="frame" id="f-set-p" style="width:390px;height:844px"></div></figure>
+  <figure class="fig"><figcaption><b>Replays (lange Liste)</b> · Hochformat 390 × 844</figcaption><div class="frame" id="f-rep-p" style="width:390px;height:844px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Einstellungen</b> · Querformat 844 × 390</figcaption><div class="frame" id="f-set-l" style="width:844px;height:390px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Replays</b> · Desktop 1280 × 800</figcaption><div class="frame" id="f-rep-d" style="width:1280px;height:800px"></div></figure>
+</div></div>
+
+<!-- D -->
+<h3 class="sec">D · Scroll-Fade: nur dort, wo der Inhalt weitergeht</h3>
+<p class="lead">Das Board selbst scrollt nie, der innere Bereich scrollt. Eine Maske blendet den Rand aus, an dem noch Inhalt wartet. Band und Fuß bleiben stehen. Die vier Muster sind live: scrollen verändert die Maske.</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Oben</b> · Fade nur unten · 300 × 360</figcaption><div class="frame" id="f-fd-top" style="width:300px;height:360px"></div></figure>
+  <figure class="fig"><figcaption><b>Mitte</b> · Fade oben und unten · 300 × 360</figcaption><div class="frame" id="f-fd-mid" style="width:300px;height:360px"></div></figure>
+  <figure class="fig"><figcaption><b>Ende</b> · Fade nur oben · 300 × 360</figcaption><div class="frame" id="f-fd-end" style="width:300px;height:360px"></div></figure>
+  <figure class="fig"><figcaption><b>Passt</b> · kein Fade · 300 × 360</figcaption><div class="frame" id="f-fd-fit" style="width:300px;height:360px"></div></figure>
+</div></div>
+
+<!-- E -->
+<h3 class="sec">E · Kompakte Controls neben den heutigen Maßen</h3>
+<p class="lead">Links die heutigen Controls, rechts die neuen. Die Höhen sind gemessen (Browser), nicht behauptet. Alle Controls reagieren auf Hover, Druck und Umschalten. Beim neuen Satz ist die gezeichnete Größe auch die Zielfläche: es gibt keine unsichtbare Vergrößerung mehr.</p>
+<div class="cmp" id="cmp"></div>
+
+<!-- F -->
+<h3 class="sec">F · Spielmenü: Event-Banner und fünf Kacheln (ohne Scrollen)</h3>
+<p class="lead">Das Wochen-Event ist ein breites Banner, darunter fünf kleine Kacheln mit Symbol und Name, ohne Wobble-Bilder. Ein Tipp auf das Banner öffnet die Details als Popup im gleichen Board-Look. Das Popup schließt mit dem X, mit <kbd>Esc</kbd> und mit einem Tipp daneben. Danach springt der Fokus zurück auf das Banner. Gestartet wird im Popup.</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Spielmenü</b> · Hochformat 390 × 844</figcaption><div class="frame" id="f-play-p" data-play style="width:390px;height:844px"></div></figure>
+  <figure class="fig"><figcaption><b>Spielmenü</b> · Querformat 844 × 390</figcaption><div class="frame land" id="f-play-l" data-play style="width:844px;height:390px"></div></figure>
+</div></div>
+
+<!-- G -->
+<h3 class="sec">G · Kontrastwerte (live berechnet, WCAG-Formel)</h3>
+<p class="lead">Die Werte werden beim Laden aus den Token-Farben berechnet (relative Leuchtdichte nach WCAG 2.x). Grenze für Fließtext 4,5 : 1, für großen Text (ab 24 px, oder 18,66 px fett) 3 : 1. Die dunkelste Stelle des Sand-Verlaufs (<code>--board-fill-shade</code>) ist der Worst Case.</p>
+<table class="doc" id="contrast"><thead><tr><th>Paar</th><th>Vordergrund</th><th>Hintergrund</th><th>Verhältnis</th><th>Grenze</th><th>Ergebnis</th></tr></thead><tbody></tbody></table>
+
+<!-- H -->
+<h3 class="sec">H · Entscheidungen und offene Punkte</h3>
+<ol class="open">
+  <li><b>Abdunklung: 55 %. Entschieden.</b> Heute sind es 60 %, flach. Bei 55 % bleiben Horizont, Meer und Netz erkennbar, und das Sand-Board hebt sich klar ab. Der Regler oben bleibt zum Vergleichen.</li>
+  <li><b>Sandfarbe: <code>#f4e2b8</code>. Entschieden.</b> Dunkelste Stelle <code>#e9d09a</code>. Die Kontrastwerte stehen in G.</li>
+  <li><b>Band-Farbe: Blau. Entschieden.</b> Blau (<code>--o-fill</code>) trägt den gelben Titel mit 3 : 1 oder mehr. Das Band liegt vorn, die dunkleren Enden falten sich dahinter weg.</li>
+  <li><b>Kein „Los“ am Event-Banner. Entschieden.</b> Das Banner hat ein Ziel: Ein Tipp öffnet das Popup. Gestartet wird dort.</li>
+  <li><b>Kosten der 32-px-Ziele. Bekannt und akzeptiert.</b> 32 px liegt über dem WCAG-2.2-Minimum von 24 px (Erfolgskriterium 2.5.8), aber unter den häufig empfohlenen 44 px. Der harte Schatten zählt nicht als Fläche. Fehltipps sind am ehesten dort zu erwarten, wo zwei Buttons nebeneinander sitzen (ein Fuß mit zwei Aktionen, Abstand 8 px). Mögliche Abmilderung: mehr Abstand nur im Fuß, oder nur dort 40 px.</li>
+  <li><b>Kein „Schließen“ im Fuß. Entschieden.</b> Das X an der Ecke schließt jedes Board. Der Fuß trägt nur noch echte Aktionen wie „Alle löschen“. Hat ein Board keine, entfällt der Fuß ganz.</li>
+</ol>
+<p class="note">Annahmen zur Sprache: Texte folgen den deutschen UI-Texten (<code>Puristen-Modus</code>, <code>Punkt-Ton</code>, <code>Sprache</code>, <code>Bot-Schwierigkeit</code>). Die Reiternamen sind „Allgemein, Eingabe, Anzeige, Ton“. Die Einstellungen sind für den Entwurf auf diese vier Reiter verteilt, die echte Verteilung legt das Umsetzungs-Issue fest. Alle Symbole sind Platzhalter im Linienstil.</p>
+
+<!-- I -->
+<h3 class="sec">I · Tokens (Teil I der Umsetzung)</h3>
+<p class="lead">Der Look hängt an diesen Custom Properties am Anfang des Stylesheets. Die Tabelle liest die Werte live aus dem Stylesheet.</p>
+<table class="doc" id="tokens"><thead><tr><th>Token</th><th>Wert</th><th>Verwendung</th></tr></thead><tbody></tbody></table>
+
+<h3 class="sec">Verhalten (Zusammenfassung)</h3>
+<table class="doc">
+<tr><th>Thema</th><th>Regel</th></tr>
+<tr><td>Board</td><td>Sandfläche, Tintenkante <code>--board-edge-w</code>, harter Schatten, Band mit Titel (Luckiest Guy, Sonne, Tinten-Kontur) über der Oberkante, X oben rechts an fester Stelle.</td></tr>
+<tr><td>Szene</td><td>bleibt sichtbar unter <code>rgba(…, var(--overlay-alpha))</code>. Kein <code>backdrop-filter</code>, kein <code>filter: blur</code>.</td></tr>
+<tr><td>Scrollen</td><td>Board scrollt nicht. Nur <code>.board-body</code> scrollt. <code>mask-image</code> mit <code>--fade-t</code> und <code>--fade-b</code>, gesetzt per <code>scroll</code> (wenige Zeilen JS). Band, Reiter und Fuß stehen.</td></tr>
+<tr><td>Controls</td><td>32 px, Zielfläche = Zeichnung, fester Abstand 8 px, Fokusring 3 px Tinte.</td></tr>
+<tr><td>Popup</td><td>X, <kbd>Esc</kbd>, Tipp daneben. Fokus bleibt im Popup (Tab läuft im Kreis), Hintergrund ist <code>inert</code>. Fokus geht zurück zum Auslöser.</td></tr>
+<tr><td>Bewegung</td><td>Ein Übergang, 200 ms (Überblenden plus 14 px Hub und 4 % Skalierung). Mit <code>prefers-reduced-motion: reduce</code> nur Überblenden.</td></tr>
+</table>
+
+<script>
+(function(){
+'use strict';
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+let uid=0; const nid=p=>p+(++uid);
+
+/* ---------- Symbole (Platzhalter, Linienstil, kein Emoji) ---------- */
+const IC={
+ bot:'<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9V5"/><circle cx="16" cy="4.5" r="2" fill="#ff7a1a"/><rect x="6" y="9" width="20" height="16" rx="5" fill="#ffd21f"/><circle cx="12" cy="16" r="2.2" fill="#1d2340" stroke="none"/><circle cx="20" cy="16" r="2.2" fill="#1d2340" stroke="none"/><path d="M12 21h8"/><path d="M3 15v5M29 15v5"/></svg>',
+ bots:'<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 11V7M23 11V7"/><rect x="2.5" y="11" width="13" height="12" rx="4" fill="#ffd21f"/><rect x="16.5" y="11" width="13" height="12" rx="4" fill="#7fb8ff"/><circle cx="7" cy="16.5" r="1.6" fill="#1d2340" stroke="none"/><circle cx="11.5" cy="16.5" r="1.6" fill="#1d2340" stroke="none"/><circle cx="21" cy="16.5" r="1.6" fill="#1d2340" stroke="none"/><circle cx="25.5" cy="16.5" r="1.6" fill="#1d2340" stroke="none"/><path d="M7 20h4.5M21 20h4.5"/><path d="M8 27h16"/></svg>',
+ two:'<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><circle cx="21.5" cy="11" r="4.2" fill="#ffd21f"/><path d="M14 27c0-5 3-8 7.500-8s7.500 3 7.500 8z" fill="#ff7a1a"/><circle cx="10.500" cy="12" r="4.600" fill="#ffb066"/><path d="M2.500 28c0-5.500 3.500-8.500 8-8.500s8 3 8 8.500z" fill="#2f8cff"/></svg>',
+ tour:'<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 4.500h14v8a7 7 0 0 1-14 0z" fill="#ffd21f"/><path d="M9 7.500H4c0 5.500 2 7.500 5 7.500M23 7.500h5c0 5.500-2 7.500-5 7.500"/><path d="M16 19.500v5M10 27.500h12"/></svg>',
+ online:'<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11.500" fill="#8fd0ff"/><ellipse cx="16" cy="16" rx="4.800" ry="11.500"/><path d="M4.500 16h23M6.500 10h19M6.500 22h19"/></svg>',
+ event:'<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M20 4a12 12 0 1 0 8 17 9.500 9.500 0 0 1-8-17z" fill="#ffd21f"/><path d="M25 3l1.100 2.800 2.800 1.100-2.800 1.100L25 10.800l-1.100-2.800-2.800-1.100 2.800-1.100z" fill="#fff"/></svg>',
+ close:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>',
+ check:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500l3.200 3L13 4.500"/></svg>',
+ back:'<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="stroke-width:2.6"><path d="M10 3L5 8l5 5"/></svg>'
+};
+
+/* ---------- Szene in jeden Rahmen ---------- */
+const SCENE='<div class="scene" aria-hidden="true"><i class="stars"></i><i class="sun"></i><i class="moon"></i><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="sea"></i><i class="sand"></i><i class="net"></i><i class="ball"></i></div>';
+$$('.frame').forEach(f=>f.insertAdjacentHTML('afterbegin',SCENE));
+
+/* ---------- Bausteine ---------- */
+const NEW={chips:'chips',chip:'chip',sw:'swt',knob:'knob',txt:'txt',swhost:'swhost',help:'helpbtn',row:'row',rl:'rl',ht:'helptext'};
+const OLD={chips:'o-chips',chip:'o-chip',sw:'o-swt',knob:'o-knob',txt:'o-txt',swhost:'o-swhost',help:'o-help',row:'o-row',rl:'o-rl',ht:'o-help-text'};
+function kit(P){
+  return {
+    row:(label,inner,id)=>`<div class="${P.row}"><span class="${P.rl}"${id?` id="${id}"`:''}>${label}</span>${inner}</div>`,
+    radios:(name,opts,sel)=>`<span class="${P.chips}" role="radiogroup" aria-label="${name}">`+opts.map(o=>`<button type="button" class="${P.chip}${o===sel?' on':''}" role="radio" aria-checked="${o===sel}">${o}</button>`).join('')+'</span>',
+    toggles:(opts,on)=>`<span class="${P.chips}">`+opts.map(o=>`<button type="button" class="${P.chip}${on.includes(o)?' on':''}" aria-pressed="${on.includes(o)}">${o}</button>`).join('')+'</span>',
+    sw:(label,on)=>`<span class="${P.swhost}"><button type="button" class="${P.sw}" role="switch" aria-checked="${on}" aria-label="${label}"><span class="${P.knob}">${IC.check}</span><span class="${P.txt}">${on?'An':'Aus'}</span></button></span>`,
+    help:(id)=>`<button type="button" class="${P.help}" aria-expanded="false" aria-controls="${id}" aria-label="Was macht der Puristen-Modus?">?</button>`,
+    helpText:(id)=>`<p class="${P.ht}" id="${id}" hidden>Blobby-Volley-Gefühl ohne Meta-Spiel: festes Mittagslicht, alle Figuren im Standard-Skin, keine Shop-, Inventar-, Replay- und Erfolge-Buttons, kein Level, keine Toasts und keine Belohnungskarte. Gilt nur auf diesem Gerät.</p>`,
+    range:(label,val)=>`<span class="rangebox"><input class="range" type="range" min="0" max="100" value="${val}" aria-label="${label}" style="--pct:${val}%"><output class="rv">${val}</output></span>`
+  };
+}
+const N=kit(NEW), O=kit(OLD);
+
+/* ---------- Heute: weiße Karte, alles auf einer Seite ---------- */
+function mountOld(frame){
+  const h='puristOld';
+  frame.insertAdjacentHTML('beforeend',`<div class="scrim" style="--overlay-alpha:.6"></div><div class="stage flat"><section class="o-card" aria-label="Einstellungen (heute)">
+    <h2 class="o-ptitle">Einstellungen</h2>
+    <div class="o-label">Eingabe</div>
+    ${O.row('Eingabe',O.radios('Eingabe',['Tastatur','Gamepad','Touch'],'Touch'))}
+    ${O.row('Sprung per Touch',O.radios('Sprung per Touch',['Extra-Taste','Stick nach oben'],'Extra-Taste'))}
+    <div class="o-label">Anzeige</div>
+    ${O.row('Sprache',O.radios('Sprache',['Deutsch','English'],'Deutsch'))}
+    ${O.row('Extras',O.toggles(['Gimmicks','Wolken','Sonne','Meer','Schatten','Partikel','FPS-Anzeige'],['Gimmicks','Wolken','Sonne','Meer','Schatten','Partikel']))}
+    <div class="o-row"><span class="o-rl">Puristen-Modus</span>${O.help(h)}${O.sw('Puristen-Modus',false)}</div>${O.helpText(h)}
+    <div class="o-label">Ton</div>
+    ${O.row('Ton','').replace('</div>',O.sw('Ton',true)+'</div>')}
+    ${O.row('Effekt-Lautstärke',O.range('Effekt-Lautstärke',70))}
+    ${O.row('Punkt-Ton',O.radios('Punkt-Ton',['Pfiff','Glocke','Bu-bup'],'Pfiff'))}
+    ${O.row('Haptik','').replace('</div>',O.sw('Haptik',true)+'</div>')}
+    ${O.row('Feste Steuerung','').replace('</div>',O.sw('Feste Steuerung',false)+'</div>')}
+    ${O.row('Steuerung ausblenden','').replace('</div>',O.sw('Steuerung ausblenden',false)+'</div>')}
+    <div class="o-actions"><button type="button" class="o-btn primary">Schließen</button></div>
+  </section></div>`);
+}
+
+/* ---------- Neu: Board bauen ---------- */
+function board({title,tabs,body,foot,bw,bh,cls=''}){
+  const tid=nid('t');
+  return `<section class="board ${cls}" style="${bw?`--board-w:${bw};`:''}${bh?`--bh:${bh};`:''}" aria-labelledby="${tid}">
+    <div class="ribbon"><span id="${tid}">${title}</span></div>
+    <button type="button" class="close" aria-label="Schließen" title="Schließen (Demo: schließt und öffnet wieder)">${IC.close}</button>
+    ${tabs||''}
+    <div class="board-body" tabindex="0">${body}</div>
+    ${foot?`<div class="board-foot">${foot}</div>`:''}
+  </section>`;
+}
+function mount(frame,html,stageCls=''){
+  frame.insertAdjacentHTML('beforeend',`<div class="scrim"></div><div class="stage ${stageCls}">${html}</div>`);
+}
+
+/* Einstellungen mit Reitern */
+function settingsTabs(frame,opts){
+  const h=nid('hp'), idp=nid('s');
+  const names=['Allgemein','Eingabe','Anzeige','Ton'];
+  const panels=[
+    N.row('Sprache',N.radios('Sprache',['Deutsch','English'],'Deutsch'))+
+    `<div class="row"><span class="rl">Puristen-Modus</span>${N.help(h)}${N.sw('Puristen-Modus',false)}</div>${N.helpText(h)}`+
+    `<p class="hint">Die Sprache gilt sofort. Der Puristen-Modus gilt nur auf diesem Gerät.</p>`,
+    N.row('Eingabe',N.radios('Eingabe',['Tastatur','Gamepad','Touch'],'Touch'))+
+    N.row('Sprung per Touch',N.radios('Sprung per Touch',['Extra-Taste','Stick nach oben'],'Extra-Taste'))+
+    N.row('Feste Steuerung','').replace('</div>',N.sw('Feste Steuerung',false)+'</div>')+
+    N.row('Steuerung ausblenden','').replace('</div>',N.sw('Steuerung ausblenden',false)+'</div>')+
+    N.row('Haptik','').replace('</div>',N.sw('Haptik',true)+'</div>')+
+    `<div class="row"><button type="button" class="btn">Neigung neu kalibrieren</button></div>`,
+    N.row('Extras',N.toggles(['Gimmicks','Wolken','Sonne','Meer','Schatten','Partikel','FPS-Anzeige'],['Gimmicks','Wolken','Sonne','Meer','Schatten','Partikel']))+
+    `<p class="hint">Extras schalten Effekte einzeln ab, wenn das Gerät langsam ist.</p>`,
+    N.row('Ton','').replace('</div>',N.sw('Ton',true)+'</div>')+
+    N.row('Effekt-Lautstärke',N.range('Effekt-Lautstärke',70))+
+    N.row('Punkt-Ton',N.radios('Punkt-Ton',['Pfiff','Glocke','Bu-bup'],'Pfiff'))
+  ];
+  const tabs=`<div class="board-tabs"><div class="tabs" role="tablist" aria-label="Einstellungen">`+names.map((n,i)=>`<button type="button" class="tab" role="tab" id="${idp}-t${i}" aria-controls="${idp}-p${i}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${n}</button>`).join('')+`</div></div>`;
+  const body=panels.map((p,i)=>`<div role="tabpanel" id="${idp}-p${i}" aria-labelledby="${idp}-t${i}"${i?' hidden':''}>${p}</div>`).join('');
+  mount(frame,board({title:'Einstellungen',tabs,body,bw:opts.bw,bh:opts.bh}));
+}
+
+/* Replay-Liste (lang) */
+const REP=[['Finale','Heute, 18:42 · 15:12'],['Halbfinale','Heute, 18:20 · 15:9'],['Viertelfinale','Heute, 17:58 · 15:13'],['Online · Schnellsuche','Gestern, 21:05 · 12:15'],['Gegen Bot · Mittel','Gestern, 20:31 · 15:6'],['2 Spieler','Gestern, 19:12 · 15:14'],['Wochen-Event: Mini','Do., 22:48 · 15:11'],['Online · Raum','Do., 21:10 · 15:7'],['Gegen Bot · Leicht','Mi., 18:03 · 15:2'],['Turnier · Gruppe A','Mi., 17:30 · 15:10'],['Turnier · Gruppe A','Mi., 17:05 · 11:15'],['Online · Schnellsuche','Di., 20:44 · 15:13'],['Gegen Bot · Schwer','Di., 20:01 · 9:15'],['2 Spieler','Mo., 19:27 · 15:12'],['Wochen-Event: Jupiter','Mo., 18:50 · 15:5'],['Online · Raum','So., 16:15 · 15:8'],['Gegen Bot · Mittel','So., 15:40 · 15:10'],['Turnier · Finale','Sa., 14:20 · 15:12']];
+const replayRows=n=>REP.slice(0,n).map(([t,s])=>`<div class="rp"><div class="rt"><b>${t}</b><small>${s}</small></div><button type="button" class="btn">Öffnen</button><button type="button" class="btn share">Teilen</button></div>`).join('');
+const replayFoot='<button type="button" class="btn danger">Alle löschen</button>';
+
+/* ---------- Mounts ---------- */
+mountOld($('#f-old'));
+settingsTabs($('#f-new'),{bw:'100%',bh:'500px'});
+settingsTabs($('#f-set-p'),{bw:'100%',bh:'500px'});
+mount($('#f-rep-p'),board({title:'Replays',body:replayRows(18),foot:replayFoot,bw:'100%',bh:'640px'}));
+settingsTabs($('#f-set-l'),{bw:'560px',bh:'100%'});
+mount($('#f-rep-d'),board({title:'Replays',body:replayRows(18),foot:replayFoot,bw:'720px',bh:'100%'}));
+const fdBoard=n=>board({title:'Replays',body:replayRows(n),bw:'100%',bh:'100%'});
+mount($('#f-fd-top'),fdBoard(14));mount($('#f-fd-mid'),fdBoard(14));mount($('#f-fd-end'),fdBoard(14));mount($('#f-fd-fit'),fdBoard(3));
+$$('#f-fd-top .share,#f-fd-mid .share,#f-fd-end .share,#f-fd-fit .share').forEach(b=>b.remove());
+$$('#f-fd-top .rp .btn,#f-fd-mid .rp .btn,#f-fd-end .rp .btn,#f-fd-fit .rp .btn').forEach(b=>b.textContent='Öffnen');
+$$('#f-fd-top,#f-fd-mid,#f-fd-end,#f-fd-fit').forEach(f=>f.classList.add('nowide'));
+
+/* ---------- Scroll-Fade ---------- */
+const fadeSize=()=>getComputedStyle(document.documentElement).getPropertyValue('--fade-size').trim()||'22px';
+function updateFade(el){
+  const max=el.scrollHeight-el.clientHeight, t=el.scrollTop, s=fadeSize();
+  el.style.setProperty('--fade-t',max>1&&t>1?s:'0px');
+  el.style.setProperty('--fade-b',max>1&&t<max-1?s:'0px');
+}
+const ro=new ResizeObserver(es=>es.forEach(e=>updateFade(e.target)));
+$$('.board-body').forEach(el=>{el.addEventListener('scroll',()=>updateFade(el),{passive:true});ro.observe(el);updateFade(el)});
+function placeFadeDemos(){
+  const mid=$('#f-fd-mid .board-body'), end=$('#f-fd-end .board-body');
+  mid.scrollTop=(mid.scrollHeight-mid.clientHeight)/2; end.scrollTop=end.scrollHeight;
+  $$('.board-body').forEach(updateFade);
+}
+placeFadeDemos();
+
+/* ---------- Generische Bedienung ---------- */
+function syncRadios(g){const r=$$('[role=radio]',g);const sel=r.find(x=>x.getAttribute('aria-checked')==='true')||r[0];r.forEach(x=>x.tabIndex=x===sel?0:-1)}
+function pickRadio(b){
+  const g=b.closest('[role=radiogroup]');
+  $$('[role=radio]',g).forEach(x=>{const on=x===b;x.setAttribute('aria-checked',String(on));x.classList.toggle('on',on)});
+  syncRadios(g);
+}
+$$('[role=radiogroup]').forEach(syncRadios);
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.getAttribute('role')==='radio'&&!b.dataset.time){pickRadio(b);return}
+  if(b.hasAttribute('aria-pressed')){const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(on));b.classList.toggle('on',on);return}
+  if(b.getAttribute('role')==='switch'){
+    const on=b.getAttribute('aria-checked')!=='true';b.setAttribute('aria-checked',String(on));
+    const t=b.querySelector('.txt,.o-txt');if(t)t.textContent=on?'An':'Aus';return}
+  if(b.classList.contains('helpbtn')||b.classList.contains('o-help')){
+    const t=document.getElementById(b.getAttribute('aria-controls'));const open=b.getAttribute('aria-expanded')!=='true';
+    b.setAttribute('aria-expanded',String(open));if(t)t.hidden=!open;
+    const bd=b.closest('.board-body');if(bd)updateFade(bd);return}
+  if(b.classList.contains('close')&&!b.closest('.pop')){
+    const bd=b.closest('.board');bd.classList.add('is-closing');setTimeout(()=>bd.classList.remove('is-closing'),900);return}
+});
+document.addEventListener('input',e=>{
+  const r=e.target;
+  if(r.matches&&r.matches('.range[aria-label]:not(#ov-range)')){r.style.setProperty('--pct',r.value+'%');const o=r.parentElement.querySelector('.rv');if(o)o.textContent=r.value}
+});
+document.addEventListener('keydown',e=>{
+  const b=e.target.closest&&e.target.closest('[role=radio]');
+  if(b&&['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(e.key)){
+    const r=$$('[role=radio]',b.closest('[role=radiogroup]'));const d=(e.key==='ArrowRight'||e.key==='ArrowDown')?1:-1;
+    const n=r[(r.indexOf(b)+d+r.length)%r.length];e.preventDefault();n.focus();n.click();if(n.dataset.time)n.tabIndex=0;return}
+  const t=e.target.closest&&e.target.closest('[role=tab]');
+  if(t){const tabs=$$('[role=tab]',t.parentElement);let i=tabs.indexOf(t);
+    if(e.key==='ArrowRight')i=(i+1)%tabs.length;else if(e.key==='ArrowLeft')i=(i-1+tabs.length)%tabs.length;else if(e.key==='Home')i=0;else if(e.key==='End')i=tabs.length-1;else return;
+    e.preventDefault();selectTab(tabs[i],true)}
+});
+/* Reiter */
+function selectTab(t,focus){
+  const list=t.parentElement;
+  $$('[role=tab]',list).forEach(x=>{const on=x===t;x.setAttribute('aria-selected',String(on));x.tabIndex=on?0:-1;const p=document.getElementById(x.getAttribute('aria-controls'));if(p)p.hidden=!on});
+  if(focus)t.focus();
+  const bd=t.closest('.board')&&t.closest('.board').querySelector('.board-body');if(bd){bd.scrollTop=0;updateFade(bd)}
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(t)selectTab(t,false)});
+
+/* ---------- Vergleichstabelle E ---------- */
+(function(){
+  const rows=[
+   ['Primärer Button',
+     '<button type="button" class="o-btn primary" data-m>Speichern</button>',
+     '<button type="button" class="btn primary" data-m>Speichern</button>'],
+   ['Sekundärer Button',
+     '<button type="button" class="o-btn" data-m>Abbrechen</button>',
+     '<button type="button" class="btn" data-m>Abbrechen</button>'],
+   ['Chip (an / aus)',
+     '<button type="button" class="o-chip on" aria-pressed="true" data-m>Wolken</button><button type="button" class="o-chip" aria-pressed="false" data-m>Sonne</button>',
+     '<button type="button" class="chip on" aria-pressed="true" data-m>Wolken</button><button type="button" class="chip" aria-pressed="false" data-m>Sonne</button>'],
+   ['Tab-Reihe',
+     '<div class="o-tabs" role="tablist" aria-label="Reiter (heute)" data-m>'+['Allgemein','Eingabe','Anzeige'].map((n,i)=>`<button type="button" class="o-chip${i?'':' on'}" role="tab" aria-selected="${i===0}">${n}</button>`).join('')+'</div>',
+     '<div class="tabs" role="tablist" aria-label="Reiter (neu)" data-m style="width:auto">'+['Allgemein','Eingabe','Anzeige'].map((n,i)=>`<button type="button" class="tab" role="tab" aria-selected="${i===0}" tabindex="${i?-1:0}" style="padding:0 var(--space-4)">${n}</button>`).join('')+'</div>'],
+   ['Schalter',
+     '<button type="button" class="o-swt" role="switch" aria-checked="false" aria-label="Haptik (heute)" data-m><span class="o-knob">'+IC.check+'</span><span class="o-txt">Aus</span></button>',
+     '<button type="button" class="swt" role="switch" aria-checked="false" aria-label="Haptik (neu)" data-m><span class="knob">'+IC.check+'</span><span class="txt">Aus</span></button>'],
+   ['Hilfe-Knopf',
+     '<button type="button" class="o-help" aria-label="Hilfe (heute)" data-m>?</button>',
+     '<button type="button" class="helpbtn" aria-label="Hilfe (neu)" data-m>?</button>'],
+   ['Fuß mit zwei Buttons',
+     '<div class="o-actions" style="margin:0;justify-content:flex-start"><button type="button" class="o-btn" data-m data-gap>Zurücksetzen</button><button type="button" class="o-btn primary" data-m>Speichern</button></div>',
+     '<div class="ctl-line" data-foot><button type="button" class="btn" data-m data-gap>Zurücksetzen</button><button type="button" class="btn primary" data-m>Speichern</button></div>']
+  ];
+  const host=$('#cmp');
+  let h='<div class="hd">Element</div><div class="hd">Heute</div><div class="hd">Neu</div>';
+  rows.forEach(r=>{h+=`<div class="nm">${r[0]}</div><div class="c-old"><div class="ctl-line">${r[1]}</div><span class="h"></span></div><div class="c-new"><div class="ctl-line">${r[2]}</div><span class="h"></span></div>`});
+  host.innerHTML=h;
+  host.classList.add('cmp');
+  $$('.c-new',host).forEach(c=>c.classList.add('new'));$$('.c-old',host).forEach(c=>c.classList.add('old'));
+  window.measureCmp=function(){
+    $$('.c-old,.c-new',host).forEach(c=>{
+      const ms=$$('[data-m]',c);const hs=[...new Set(ms.map(m=>Math.round(m.getBoundingClientRect().height*10)/10))];
+      let txt='Höhe: '+hs.join(' / ')+' px';
+      const g=$$('[data-gap]',c)[0];
+      if(g&&g.nextElementSibling){const a=g.getBoundingClientRect(),b=g.nextElementSibling.getBoundingClientRect();txt+=' · Abstand: '+Math.round((b.left-a.right)*10)/10+' px'}
+      c.querySelector('.h').textContent=txt;
+    });
+  };
+  measureCmp();
+})();
+
+/* ---------- Szene steuern (C) ---------- */
+(function(){
+  const root=document.documentElement, rng=$('#ov-range'), out=$('#ov-val');
+  const setOv=v=>{rng.value=v;out.textContent=v+' %';root.style.setProperty('--overlay-alpha',String(v/100));rng.style.setProperty('--pct',((v-30)/50*100)+'%')};
+  rng.addEventListener('input',()=>setOv(+rng.value));
+  $$('[data-ov]').forEach(b=>b.addEventListener('click',()=>setOv(+b.dataset.ov)));
+  $$('[data-time]').forEach(b=>b.addEventListener('click',()=>{root.dataset.time=b.dataset.time;pickRadio(b)}));
+  setOv(55);
+})();
+
+/* ---------- Spielmenü (F) und Event-Popup ---------- */
+function toast(frame,msg){
+  let t=$('.toast',frame);if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');frame.appendChild(t)}
+  t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1800);
+}
+const MODES=[['bot','Vs Bot'],['bots','Bot vs Bot'],['two','2 Spieler'],['tour','Turnier'],['online','Online']];
+let openPop=null;
+function mountPlay(frame){
+  const pid=nid('pop'), tid=nid('ev');
+  const lvl=nid('lv');
+  frame.insertAdjacentHTML('beforeend',`
+  <div class="play screen">
+    <div class="play-head"><button type="button" class="btn back" aria-label="Zurück">${IC.back}Zurück</button><h2 class="play-title">Wie spielst du?</h2></div>
+    <div class="banner">
+      <span class="badge">Wochen-Event</span>
+      <button type="button" class="banner-main" id="${tid}" aria-haspopup="dialog" aria-expanded="false" aria-controls="${pid}">
+        ${IC.event}<span class="bt"><b>Riesenball auf dem Mond</b><small>Noch 2 Tage und 5 Stunden</small></span>
+      </button>
+    </div>
+    <div class="tiles" role="group" aria-label="Spielmodi">${MODES.map(([k,n])=>`<button type="button" class="tile" data-mode="${n}">${IC[k]}<span>${n}</span></button>`).join('')}</div>
+  </div>
+  <div class="pop" id="${pid}" role="dialog" aria-modal="true" aria-labelledby="${tid}-t" inert>
+    <section class="board">
+      <div class="ribbon"><span id="${tid}-t">Wochen-Event</span></div>
+      <button type="button" class="close" aria-label="Schließen" data-pop-close>${IC.close}</button>
+      <div class="board-body" tabindex="0">
+        <h3 class="ev-name">Riesenball auf dem Mond</h3>
+        <p class="ev-text">Schwerkraft: 0,4× · Ballgröße: 1,6× · 1 Satz bis 15 · 2 Punkte Vorsprung · höchstens 3 Kontakte</p>
+        <p class="ev-reset">Wechsel Montag 00:00 UTC: 2026-11-16 00:00 UTC (Ortszeit: 16.11.2026, 01:00 MEZ)</p>
+        <div class="ev-diff"><span class="rl" id="${lvl}">Bot-Schwierigkeit</span><span class="chips" role="radiogroup" aria-labelledby="${lvl}"><button type="button" class="chip" role="radio" aria-checked="false">Leicht</button><button type="button" class="chip on" role="radio" aria-checked="true">Mittel</button><button type="button" class="chip" role="radio" aria-checked="false">Schwer</button></span></div>
+      </div>
+      <div class="board-foot"><button type="button" class="btn primary" data-start="bot">Gegen Bot spielen</button><button type="button" class="btn" data-start="quick">Online suchen</button><button type="button" class="btn" data-start="host">Raum erstellen</button></div>
+    </section>
+  </div>`);
+  const pop=$('#'+pid,frame), opener=$('#'+tid,frame), screen=$('.play',frame);
+  $$('[role=radiogroup]',pop).forEach(syncRadios);
+  const level=()=>$('[role=radio][aria-checked=true]',pop).textContent;
+  function open(){
+    if(openPop)return;
+    screen.inert=true;pop.inert=false;pop.classList.add('open');opener.setAttribute('aria-expanded','true');openPop={pop,opener,screen};
+    $('.close',pop).focus();
+  }
+  function close(){
+    if(!openPop||openPop.pop!==pop)return;
+    pop.classList.remove('open');pop.inert=true;screen.inert=false;opener.setAttribute('aria-expanded','false');openPop=null;opener.focus();
+  }
+  opener.addEventListener('click',open);
+  pop.addEventListener('click',e=>{if(e.target===pop)close()});
+  $('[data-pop-close]',pop).addEventListener('click',close);
+  $$('[data-start]',pop).forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.start;close();toast(frame,k==='bot'?'Start: Gegen Bot · '+level():k==='quick'?'Online-Suche gestartet':'Raum wird erstellt')}));
+  $$('[data-mode]',frame).forEach(b=>b.addEventListener('click',()=>toast(frame,'Modus: '+b.dataset.mode)));
+  $('.back',frame).addEventListener('click',()=>toast(frame,'Zurück (Demo)'));
+  pop.addEventListener('keydown',e=>{
+    if(e.key!=='Tab')return;
+    const f=$$('button,[tabindex="0"]',pop).filter(x=>!x.disabled&&x.tabIndex>=0&&x.offsetParent!==null);
+    if(!f.length)return;const first=f[0],last=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+  });
+  frame._close=close;
+}
+mountPlay($('#f-play-p'));mountPlay($('#f-play-l'));
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&openPop){e.preventDefault();const f=openPop.pop.closest('.frame');f._close()}
+});
+
+/* ---------- Kontrast (G) ---------- */
+(function(){
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const rgb=h=>{h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+  const lin=c=>{c/=255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4)};
+  const L=h=>{const [r,g,b]=rgb(h);return 0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b)};
+  const ratio=(a,b)=>{const x=L(a),y=L(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05)};
+  const T={ink:css('--ink'),sand:css('--board-fill'),shade:css('--board-fill-shade'),hint:css('--text-hint'),ribbon:css('--o-fill'),sun:css('--sun'),body:css('--text-body'),o:css('--o-fill')};
+  const rows=[
+    ['Fließtext auf Sand',T.body,T.sand,4.5,'Text'],
+    ['Fließtext auf dunkelster Sandstelle',T.body,T.shade,4.5,'Text'],
+    ['Hinweistext auf Sand',T.hint,T.sand,4.5,'Text'],
+    ['Hinweistext auf dunkelster Sandstelle',T.hint,T.shade,4.5,'Text'],
+    ['Band-Titel: Sonnen-Füllung auf Band',T.sun,T.ribbon,3,'Groß'],
+    ['Band-Titel: Tinten-Kontur auf Band',T.ink,T.ribbon,3,'Groß'],
+    ['Band-Titel: Tinten-Kontur auf Sonnen-Füllung',T.ink,T.sun,3,'Groß'],
+    ['Reiter aktiv: Tinte auf Sonne',T.ink,T.sun,4.5,'Text'],
+    ['Chip an: Weiß auf Blau',"#ffffff",T.o,4.5,'Text'],
+    ['Banner: Tinte auf Orange (hellster Ton)',T.ink,css('--pl'),4.5,'Text'],
+    ['Banner: Tinte auf Orange (dunkelster Ton)',T.ink,css('--p'),4.5,'Text']
+  ];
+  const tb=$('#contrast tbody');
+  tb.innerHTML=rows.map(([n,f,b,min])=>{const r=ratio(f,b);const ok=r>=min;
+    return `<tr><td>${n}</td><td><span class="swatch" style="background:${f}"></span><code>${f}</code></td><td><span class="swatch" style="background:${b}"></span><code>${b}</code></td><td class="num">${r.toFixed(2)} : 1</td><td>${min===3?'3 : 1 (großer Text)':'4,5 : 1 (Text)'}</td><td><span class="tag ${ok?'pick':'fail'}">${ok?'besteht':'fällt durch'}</span></td></tr>`}).join('');
+  window.__contrast=rows.map(([n,f,b,min])=>({n,ratio:+ratio(f,b).toFixed(2),min}));
+})();
+
+/* ---------- Tokens (I): live aus dem Stylesheet ---------- */
+(function(){
+  const T=[
+   ['--board-fill','Sandfläche (Hauptton)'],['--board-fill-shade','Sand, dunkelste Stelle des Verlaufs und Kontrast-Worst-Case'],['--board-fill-light','Spur der Reiter, Hover-Fläche'],
+   ['--board-edge','Kantenfarbe (Tinte)'],['--board-edge-w','Kantenstärke von Board und Banner'],['--board-radius','Eckenradius des Boards'],['--board-shadow-y','harter Versatzschatten unter dem Board'],
+   ['--ribbon-fill','Band hinter dem Titel'],['--ribbon-text','Titelfarbe (mit Tinten-Kontur 0,1 em)'],
+   ['--text-body','Fließtext auf Sand'],['--text-hint','Hinweistext auf Sand'],
+   ['--space-1','Abstandsstufe 1'],['--space-2','Abstandsstufe 2'],['--space-3','Abstandsstufe 3 (Zeilenabstand)'],['--space-4','Abstandsstufe 4 (Innenabstand Board)'],['--space-5','Abstandsstufe 5'],
+   ['--ctl-h','Höhe aller Controls (Zielfläche)'],['--ctl-font','Schriftgröße der Controls'],['--ctl-edge','Kantenstärke der Controls'],['--ctl-gap','fester Abstand zwischen Nachbarn'],
+   ['--overlay-alpha','Abdunklung der Szene (Standard, im Entwurf per Regler änderbar)'],['--fade-size','Höhe des Scroll-Fades'],['--motion-panel','Dauer des Panel-Übergangs'],
+   ['--ink','Tinte (wie im Spiel)'],['--p','Orange (wie im Spiel)'],['--pl','Hellorange (wie im Spiel)'],['--o','Blau (wie im Spiel)'],['--o-fill','Blau für Flächen (wie im Spiel)'],['--sun','Sonnengelb (wie im Spiel)']
+  ];
+  const cs=getComputedStyle(document.documentElement);
+  /* Spiegelt den Standard aus :root. Der Regler ändert den Live-Wert, die Tabelle zeigt den Standard. */
+  const DEF={'--overlay-alpha':'.55'};
+  $('#tokens tbody').innerHTML=T.map(([n,u])=>{const v=DEF[n]||cs.getPropertyValue(n).trim();const sw=/^#[0-9a-f]{6}$/i.test(v)?`<span class="swatch" style="background:${v}"></span>`:'';
+    return `<tr><td class="tk">${n}</td><td>${sw}<code>${v}</code></td><td>${u}</td></tr>`}).join('');
+})();
+
+selectTab($('#f-set-l [role=tab]:nth-child(2)'),false);
+
+/* Maße nach dem Laden der Schriften neu messen, Fades neu setzen */
+document.fonts.ready.then(()=>{measureCmp();placeFadeDemos()});
+window.addEventListener('resize',()=>measureCmp());
+})();
+</script>
+</body></html>
