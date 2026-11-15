@@ -545,7 +545,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
       if (!localStorage.getItem('bv.identities')) {
         localStorage.setItem('bv.identities', JSON.stringify([profile]));
         localStorage.setItem('bv.activeProfile', profile.id);
-        localStorage.setItem('bv.stats.' + profile.id, JSON.stringify({ gold: 350 }));
+        localStorage.setItem('bv.stats.' + profile.id, JSON.stringify({ gold: 350, goldEarned: 350 }));
       }
     }, { profile: oldProfile() });
     await first.goto('/');
@@ -591,7 +591,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     const bought = (await (await a.request.get(origin + '/api/v3/account/saves', { headers })).json()).account;
     const oldDevice = await b.request.post(origin + '/api/devices');
     const oldSecret = (await oldDevice.json()).secret as string;
-    const old = [{ key: 'profile:upgrade-p', body: oldProfile(2), updatedAt: 99999 }, { key: 'stats:upgrade-p', body: { gold: 350 }, updatedAt: 99999 }];
+    const old = [{ key: 'profile:upgrade-p', body: oldProfile(2), updatedAt: 99999 }, { key: 'stats:upgrade-p', body: { gold: 350, goldEarned: 350 }, updatedAt: 99999 }];
     for (let cycle = 0; cycle < 2; cycle++) {
       for (const [method, path] of oldSavePaths) {
         const reply = await b.request.fetch(origin + '/api' + path, { method,

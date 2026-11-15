@@ -8,7 +8,7 @@ async function boot(page: Page) {
   await page.addInitScript(preset => {
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-    profiles[0].stats.gold = 1000;
+    profiles[0].stats.gold = 1000; profiles[0].stats.goldEarned = 1000;
     profiles[0].ball = 11; // earth, deliberately different from the last server's default
     localStorage.setItem('bv.profiles', JSON.stringify(profiles));
   }, PRESETS.playerGold);

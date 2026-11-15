@@ -40,7 +40,7 @@ export const demoProfile = (inventory: readonly string[] = ['bumps']): Profile =
 export const demoStats = (gold: number): ProfileStats => ({
   games: 42, wins: 25, losses: 17, points: 612, pointsAgainst: 540, touches: 1830, smashes: 96, faults: 21, longestRally: 17,
   botWins: [9, 6, 3], tournaments: 3, tournamentWins: 1, seconds: 5400, bestStreak: 6, streak: 2, botWatchSeconds: 30,
-  shutouts: 2, comebacks: 3, turboWins: 4, bo3Wins: 8, cleanWins: 5, maxSmashGame: 7, secret: {}, gold, xp: 1450,
+  shutouts: 2, comebacks: 3, turboWins: 4, bo3Wins: 8, cleanWins: 5, maxSmashGame: 7, secret: {}, gold, goldEarned: gold, xp: 1450,
 });
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };

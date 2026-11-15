@@ -63,7 +63,7 @@ describe('sync documents', () => {
   });
 
   it('round-trips identities, stats and streak keys without losing saved fields', () => {
-    const stats = { ...newProfileStats(), games: 7, gold: 40, xp: 250, secret: { sun: 2 } };
+    const stats = { ...newProfileStats(), games: 7, gold: 40, goldEarned: 40, xp: 250, secret: { sun: 2 } };
     const local = {
       'bv.identities': JSON.stringify([profile, { ...profile, id: 'q', name: 'Other' }]),
       'bv.stats.p': JSON.stringify(stats),

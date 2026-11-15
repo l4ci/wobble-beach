@@ -1,5 +1,6 @@
 import { newProfileStats } from '../profile/model';
 import type { ProfileStats } from '../config/types';
+import { clampStats } from './save-sanity';
 import { AFK_RECEIPT_CAP, AFK_RECEIPT_MAX_LEN, LINK_JOIN_CAP } from '../profile/stats';
 
 /** Whole number >= 0; anything else (negative, NaN, Infinity, non-numeric) becomes 0. */
@@ -8,7 +9,7 @@ function wholeNonNeg(v: unknown): number { return typeof v === 'number' && Numbe
 const COUNTER_KEYS = ['games', 'wins', 'losses', 'points', 'pointsAgainst', 'touches', 'smashes', 'faults', 'longestRally', 'tournaments', 'tournamentWins', 'seconds', 'bestStreak', 'streak', 'shutouts', 'comebacks', 'turboWins', 'bo3Wins', 'cleanWins', 'maxSmashGame'] as const;
 
 /** Merge stored fields over defaults; clamp economy to whole numbers and watching time to finite seconds >= 0. */
-export function normStats(raw: unknown): ProfileStats {
+export function normStats(raw: unknown, clamp = true): ProfileStats {
   const st = raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.assign(newProfileStats(), raw) : newProfileStats();
   st.gold = wholeNonNeg(st.gold); st.xp = wholeNonNeg(st.xp);
   // Every other counter reaches innerHTML in the stats screen, so a stored string must never survive decoding (#709).
@@ -28,12 +29,14 @@ export function normStats(raw: unknown): ProfileStats {
     const ids = [...new Set(st.afkReceipts.filter((v): v is string => typeof v === 'string' && v.length > 0 && v.length <= AFK_RECEIPT_MAX_LEN))].slice(-AFK_RECEIPT_CAP);
     if (ids.length) st.afkReceipts = ids; else delete st.afkReceipts;
   } else delete st.afkReceipts;
+  // Edited saves: plausibility bounds clamp instead of rejecting, so an honest save is never lost (config/save-limits).
+  if (clamp) clampStats(st);
   return st;
 }
 
 /** Defaults for absent, corrupt or non-object input. */
-export function decodeStats(raw: string | null): ProfileStats {
-  try { return normStats(JSON.parse(raw || 'null')); } catch { return newProfileStats(); }
+export function decodeStats(raw: string | null, clamp = true): ProfileStats {
+  try { return normStats(JSON.parse(raw || 'null'), clamp); } catch { return newProfileStats(); }
 }
 
 export function encodeStats(s: ProfileStats): string { return JSON.stringify(s); }

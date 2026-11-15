@@ -69,7 +69,7 @@ export const PRESETS: Record<string, Record<string, string>> = {
   player: withProfile('bot'),
   metallicGold: {
     ...withProfile('bot', { ...profile, color: 'Gold', skin: { id: 'bumps', parts: ['cap:gold'] },
-      inventory: ['bumps', 'color:Gold', 'color:Gelb', 'cap:gold', 'cap:gelb'], stats: { gold: 1500, xp: 20000 } }),
+      inventory: ['bumps', 'color:Gold', 'color:Gelb', 'cap:gold', 'cap:gelb'], stats: { gold: 1500, goldEarned: 1500, xp: 20000 } }),
     'bv.settings': JSON.stringify({ ...JSON.parse(settings('bot')), botColorChoice: 'Gelb' }),
   },
   playerInventory: withProfile('bot', {
@@ -84,7 +84,7 @@ export const PRESETS: Record<string, Record<string, string>> = {
     inventory: ['bumps', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard'],
   }),
   /** 130 Gold, Sonnenbrille besessen: Shop mit kaufbaren, zu teuren und besessenen Items. */
-  playerGold: withProfile('bot', { ...profile, stats: { gold: 130 } }),
+  playerGold: withProfile('bot', { ...profile, stats: { gold: 130, goldEarned: 130 } }),
   /** Ball-Stil 13 (Donut) fest gewählt: Spiel zeichnet einen der 8 neuen Styles. */
   playerDonut: withProfile('bot', { ...profile, ball: 13 }, 13),
   /** Puristen-Modus an, Profil mit Skin, Gold und XP: nichts davon darf sichtbar sein (#81). */
@@ -95,7 +95,7 @@ export const PRESETS: Record<string, Record<string, string>> = {
   playerAccount: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': accountRoot },
   /** The session ended in an earlier visit: the device keeps only the sign-out mark of the account root. */
   playerSignedOut: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': signedOutRoot },
-  playerPurist: withProfile('bot', { ...profile, stats: { gold: 130, xp: 400 } }, 2, true),
+  playerPurist: withProfile('bot', { ...profile, stats: { gold: 130, goldEarned: 130, xp: 400 } }, 2, true),
   twoPlayers: withProfile('2p'),
   /** Custom game with every rule changed from its default (#458 pause overview). */
   twoPlayersCustom: { ...withProfile('2p'), 'bv.settings': settings('2p').replace('"custom":{"on":false,"speed":1,"sets":1,"points":15,"deuce":true,"gravity":1,"ball":1,"touches":3}', '"custom":{"on":true,"speed":1.5,"sets":3,"points":21,"deuce":false,"gravity":0.55,"ball":1.6,"touches":99}') },

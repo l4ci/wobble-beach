@@ -2260,9 +2260,9 @@ describe('SyncingRepository link-join union', () => {
   it('297 the union keeps the winner\'s reward streak together with its gold and xp', async () => {
     const { repo, inner, transport, env } = setup();
     await inner.saveProfiles([profile('p1')], 'p1');
-    await repo.saveStats('p1', { ...withJoins(1, ['a']), rewardStreak: 2, gold: 40, xp: 200 });
+    await repo.saveStats('p1', { ...withJoins(1, ['a']), rewardStreak: 2, gold: 40, goldEarned: 40, xp: 200 });
     await repo.flush();
-    transport.put({ key: 'stats:p1', body: { ...withJoins(7, ['b']), rewardStreak: 5, gold: 90, xp: 500 }, updatedAt: env.now + 5000 });
+    transport.put({ key: 'stats:p1', body: { ...withJoins(7, ['b']), rewardStreak: 5, gold: 90, goldEarned: 90, xp: 500 }, updatedAt: env.now + 5000 });
     await repo.start();
     expect(await repo.loadStats('p1')).toMatchObject({ rewardStreak: 5, gold: 90, xp: 500, linkJoins: ['a', 'b'] });
   });
@@ -2270,9 +2270,9 @@ describe('SyncingRepository link-join union', () => {
   it('943 the winning stats body takes rewardLevel and gold together; gold is never summed', async () => {
     const { repo, inner, transport, env } = setup();
     await inner.saveProfiles([profile('p1')], 'p1');
-    await repo.saveStats('p1', { ...newProfileStats(), rewardLevel: 3, gold: 100, xp: 400 });
+    await repo.saveStats('p1', { ...newProfileStats(), rewardLevel: 3, gold: 100, goldEarned: 100, xp: 400 });
     await repo.flush();
-    transport.put({ key: 'stats:p1', body: { ...newProfileStats(), rewardLevel: 5, gold: 250, xp: 1700 }, updatedAt: env.now + 5000 });
+    transport.put({ key: 'stats:p1', body: { ...newProfileStats(), rewardLevel: 5, gold: 250, goldEarned: 250, xp: 1700 }, updatedAt: env.now + 5000 });
     await repo.start();
     const merged = await repo.loadStats('p1');
     expect(merged).toMatchObject({ rewardLevel: 5, gold: 250, xp: 1700 });

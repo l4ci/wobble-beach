@@ -23,6 +23,7 @@ it('carries valid, future and malformed quest payloads through stats document tr
     const stats = {
       ...newProfileStats(),
       gold: 40,
+      goldEarned: 40,
       quests
     };
     const local = {
@@ -74,6 +75,7 @@ it('whole-save selection retains either branch gold and receipt together and nev
   const open = {
     ...newProfileStats(),
     gold: 20,
+    goldEarned: 20,
     quests: structuredClone(quests)
   };
   const q = quests.daily.quests[0]!;
@@ -82,7 +84,7 @@ it('whole-save selection retains either branch gold and receipt together and nev
   const credited = {
     ...newProfileStats(),
     gold: 20 + q.gold,
-    goldEarned: q.gold,
+    goldEarned: 20 + q.gold,
     quests
   };
   await guest.saveProfiles([{

@@ -14,7 +14,7 @@ async function boot(page: Page, extra: Record<string, unknown> = {}) {
   await page.addInitScript(({ preset, owned, extra }) => {
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-    profiles[0].stats = { gold: 1000 };
+    profiles[0].stats = { gold: 1000, goldEarned: 1000 };
     profiles[0].inventory = [...(profiles[0].inventory ?? ['bumps']), ...owned];
     Object.assign(profiles[0], extra);
     localStorage.setItem('bv.profiles', JSON.stringify(profiles));

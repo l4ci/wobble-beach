@@ -17,7 +17,7 @@ const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
   skin: { id: 'bumps', parts: [] }, inventory,
 });
 const bodyItems = () => shopItems().filter((item): item is Item => 'slot' in item);
-const withGold = (gold: number) => ({ ...newProfileStats(), gold });
+const withGold = (gold: number) => ({ ...newProfileStats(), gold, goldEarned: gold });
 
 describe('shopItems', () => {
   it.each(['vampirecape', 'overalls', 'tutu'])('sells and equips %s with two distinct color variants', part => {

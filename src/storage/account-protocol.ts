@@ -1,5 +1,5 @@
 import type { AccountCollection, SyncDoc } from '@wobble/shared/protocol';
-import { validateCurrentDoc, validateDoc } from './sync-docs';
+import { gateLevelItems, validateCurrentDoc, validateDoc } from './sync-docs';
 
 /** Reject an invalid/duplicate key rather than silently dropping part of a collection. */
 export function normalizeCollection(value: unknown): AccountCollection | null {
@@ -22,5 +22,5 @@ function collectionWith(value: unknown, validate: typeof validateDoc): AccountCo
     if (!doc || keys.has(doc.key)) return null;
     keys.add(doc.key); out.push(doc);
   }
-  return out.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+  return gateLevelItems(out).sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 }

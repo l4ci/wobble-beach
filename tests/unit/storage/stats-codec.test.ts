@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeStats, encodeStats } from '../../../src/storage/stats-codec';
+import { SAVE_REWARD_STREAK_MAX } from '../../../src/config/save-limits';
 import { newProfileStats } from '../../../src/profile/model';
 
 describe('stats codec', () => {
@@ -24,9 +25,10 @@ describe('stats codec', () => {
   it('gold and xp default to 0 and clamp to integers >= 0', () => {
     expect(decodeStats('{"games":1}')).toMatchObject({ gold: 0, xp: 0 });
     expect(decodeStats('{"gold":-5,"xp":"abc"}')).toMatchObject({ gold: 0, xp: 0 });
-    expect(decodeStats('{"gold":12.7,"xp":null}')).toMatchObject({ gold: 12, xp: 0 });
+    expect(decodeStats('{"gold":12.7,"goldEarned":20,"xp":null}')).toMatchObject({ gold: 12, xp: 0 });
     expect(decodeStats('{"gold":"40","xp":Infinity}'.replace('Infinity', '1e999'))).toMatchObject({ gold: 0, xp: 0 });
-    expect(decodeStats('{"gold":40,"xp":250}')).toMatchObject({ gold: 40, xp: 250 });
+    expect(decodeStats('{"gold":40,"goldEarned":40,"xp":250}')).toMatchObject({ gold: 40, xp: 250 });
+    expect(decodeStats('{"gold":40,"xp":250}')).toMatchObject({ gold: 0, xp: 250 }); // gold never exceeds goldEarned (absent = 0)
   });
   it('link-join fields stay absent until used and are sanitized', () => {
     expect(decodeStats('{"games":1}')).not.toHaveProperty('linkJoins');
@@ -53,8 +55,8 @@ describe('stats codec', () => {
   it('rewardStreak floors fractions, saturates at the safe bound and drops invalid values (297)', () => {
     expect(decodeStats('{"rewardStreak":3.7}')).toMatchObject({ rewardStreak: 3 });
     expect(decodeStats('{"rewardStreak":0}')).toMatchObject({ rewardStreak: 0 });
-    expect(decodeStats('{"rewardStreak":1e300}')).toMatchObject({ rewardStreak: Number.MAX_SAFE_INTEGER });
-    expect(decodeStats(encodeStats({ ...newProfileStats(), rewardStreak: Number.MAX_SAFE_INTEGER }))).toMatchObject({ rewardStreak: Number.MAX_SAFE_INTEGER });
+    expect(decodeStats('{"rewardStreak":1e300}')).toMatchObject({ rewardStreak: SAVE_REWARD_STREAK_MAX });
+    expect(decodeStats(encodeStats({ ...newProfileStats(), rewardStreak: SAVE_REWARD_STREAK_MAX }))).toMatchObject({ rewardStreak: SAVE_REWARD_STREAK_MAX });
     for (const v of [-1, 'x', null, true, [], {}, 1e999]) expect('rewardStreak' in decodeStats(JSON.stringify({ rewardStreak: v })), String(v)).toBe(false);
   });
   it('282 keeps a valid AFK receipt list and drops anything else', () => {

@@ -4,7 +4,7 @@ import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
-import { normalizeCollection } from '@wobble/shared';
+import { newProfileStats, normalizeCollection } from '@wobble/shared';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountSaveLimits } from '../src/account-save-store';
 import { collection } from './account-saves-contract';
 const origin='https://wobble-beach.gg';
@@ -92,4 +92,36 @@ it('223 account routes refuse a different account cookie with an already-bound d
  const other={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken};
  {const response=await f.app.inject({url:'/v3/account/saves',headers:other});expect(response.statusCode).toBe(409);expect(response.json()).toEqual({error:'account-linked'});expect(response.body).not.toContain(f.accountId);}
  await f.app.close();
+});
+
+describe('account save growth limits',()=>{
+ const stats=(o:object)=>[{key:'stats:p1',body:{...newProfileStats(),...o},updatedAt:0}];
+ const put=(f:Awaited<ReturnType<typeof fixture>>,collection:unknown,revision:number)=>f.app.inject({method:'PUT',url:'/v3/account/saves',headers:f.headers,payload:{collection,revision}});
+ const select=(f:Awaited<ReturnType<typeof fixture>>,local:unknown)=>f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local,accountRevision:0,deviceRevision:0,choice:'local'}});
+ it('caps the first write absolutely',async()=>{
+  const f=await fixture();
+  const res=await select(f,stats({gold:3_000_000,goldEarned:3_000_000}));
+  expect(res.statusCode).toBe(400);expect(res.json()).toEqual({error:'implausible'});
+  expect((await select(f,stats({gold:150_000,goldEarned:150_000,xp:100_000}))).statusCode).toBe(200);
+  await f.app.close();
+ });
+ it('adopts an honest save through select without a growth refusal, even over a lower account save',async()=>{
+  const f=await fixture();
+  expect((await select(f,stats({gold:100,goldEarned:100,xp:100}))).statusCode).toBe(200);
+  const again=await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:stats({gold:150_000,goldEarned:150_000,xp:1_200_000}),accountRevision:1,deviceRevision:0,choice:'local'}});
+  expect(again.statusCode).toBe(200);
+  expect((await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:stats({gold:5,goldEarned:1}),accountRevision:2,deviceRevision:0,choice:'local'}})).statusCode).toBe(400); // gold above lifetime earnings is refused
+  await f.app.close();
+ });
+ it('limits growth between writes by server time, not by anything the client sends',async()=>{
+  const f=await fixture();
+  expect((await select(f,stats({gold:100,goldEarned:100,xp:100}))).statusCode).toBe(200);
+  const jump=await put(f,stats({gold:100,goldEarned:100,xp:1_000_000}),1);
+  expect(jump.statusCode).toBe(400);expect(jump.json()).toEqual({error:'implausible'});
+  expect((await put(f,stats({gold:40_100,goldEarned:40_100,xp:40_100}),1)).statusCode).toBe(200);
+  expect((await put(f,stats({gold:90_000,goldEarned:40_100,xp:40_100}),2)).statusCode).toBe(400); // gold without earnings
+  const small=async(xp:number,rev:number)=>(await put(f,stats({gold:40_100,goldEarned:40_100,xp}),rev)).statusCode;
+  expect([await small(45_000,2),await small(50_000,3),await small(95_000,4)]).toEqual([200,200,400]); // the baseline stays fixed inside the day: 100 + 50k at most
+  await f.app.close();
+ });
 });

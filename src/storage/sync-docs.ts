@@ -4,6 +4,7 @@ import { parseStreak } from './streak-codec';
 import { BALL_EQUIPMENT_VERSION } from '../config/balls';
 import { decodeProfiles } from './profile-codec';
 import { decodeStats, encodeStats } from './stats-codec';
+import { dropLockedItems, statsViolations } from './save-sanity';
 import type { SyncDoc } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats } from '../config/types';
 
@@ -39,16 +40,34 @@ export function toDocs(local: Readonly<Record<string, string>>, updatedAt: numbe
       if (body !== null) add({ key: formatDocKey(parsed), body, updatedAt });
     } catch { /* Corrupt local entries are not uploaded as replacement data. */ }
   }
-  return docs;
+  return gateLevelItems(docs);
+}
+
+/** Level-gated items above the level derived from the XP of the sibling `stats:<id>` document are dropped from the profile document. The XP comes from `docs`, else from `knownXp` (profile id → XP, e.g. the stored version); a profile with neither stays untouched. */
+export function gateLevelItems(docs: SyncDoc[], knownXp: ReadonlyMap<string, number> = new Map()): SyncDoc[] {
+  const xp = new Map<string, number>(knownXp);
+  for (const d of docs) {
+    const k = parseDocKey(d.key);
+    if (k?.kind === 'stats' && d.body !== null) xp.set(k.id, (d.body as ProfileStats).xp);
+  }
+  return docs.map(d => {
+    const k = parseDocKey(d.key);
+    if (k?.kind !== 'profile' || d.body === null || !xp.has(k.id)) return d;
+    const body = d.body as SyncedProfile;
+    const inventory = dropLockedItems(body.inventory, xp.get(k.id)!);
+    if (inventory.length === body.inventory.length) return d;
+    // Re-run the profile codec so a worn item that left the inventory is unequipped.
+    const profile = decodeProfiles(JSON.stringify([{ ...body, inventory }]), null, () => '').profiles[0];
+    return profile ? { ...d, body: projectProfile(profile) } : d;
+  });
 }
 
 /** Apply winning documents to a copy of a local snapshot. The caller resolves LWW first. */
 export function fromDocs(docs: readonly SyncDoc[], local: Readonly<Record<string, string>> = {}): Record<string, string> {
   const result = { ...local };
   let profiles: Map<string, Profile> | undefined;
-  for (const candidate of docs) {
-    const doc = validateDoc(candidate);
-    if (!doc) continue;
+  const valid = docs.map(validateDoc).filter((d): d is SyncDoc => d !== null);
+  for (const doc of gateLevelItems(valid)) {
     const parsed = parseDocKey(doc.key);
     if (!parsed) continue;
     if (parsed.kind === 'profile') {
@@ -97,5 +116,16 @@ export function validateDoc(d: SyncDoc): SyncDoc | null {
 /** Current wire writes cannot act as historical entitlement grants. Tombstones and non-profile docs retain their rules. */
 export function validateCurrentDoc(d: SyncDoc): SyncDoc | null {
   if (parseDocKey(d?.key ?? '')?.kind === 'profile' && d.body !== null && (!isRecord(d.body) || d.body.ballEquipmentVersion !== BALL_EQUIPMENT_VERSION)) return null;
-  return validateDoc(d);
+  const v = validateDoc(d);
+  // Wire writes are rejected, not clamped, when stats break a plausibility bound: the honest client already clamped on load.
+  if (v && v.body !== null && parseDocKey(v.key)?.kind === 'stats') {
+    const raw = decodeStatsStrict(d.body);
+    if (raw && statsViolations(raw).length) return null;
+  }
+  return v;
+}
+
+/** Stats as sent, normalised but not clamped; null when not a record. */
+function decodeStatsStrict(body: unknown): ProfileStats | null {
+  return isRecord(body) ? decodeStats(JSON.stringify(body), false) : null;
 }

@@ -1,13 +1,16 @@
 import { customOn, effTarget, targetScore, type GameMode, type RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
-import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
+import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { cosmeticById, itemInSeason } from '../data/items';
 import { LEVEL_GOLD, MILESTONE_ITEMS, MILESTONE_STEP } from '../data/level-rewards';
+import { levelFor, thresholdFor } from './level';
 import { podium } from '../tournament/bracket';
 import type { Tournament } from '../tournament/model';
 import type { ProfileStats } from '../config/types';
 
 /** Gold extra per won set for the effective points target of the played rules. */
+export { levelFor, thresholdFor };
+
 export function setExtraFor(target: number): number { return SET_EXTRA_BY_TARGET[target] ?? SET_EXTRA; }
 
 /** A full match plays to the standard target of its speed (15, Turbo 10) or more; only a shorter custom target is short. */
@@ -100,16 +103,6 @@ export function tournamentAwards(tour: Tournament): Award[] {
 export function applyAward(st: ProfileStats, a: Award): void {
   st.gold += a.gold; st.xp += a.xp;
   if (a.gold > 0) st.goldEarned = (st.goldEarned ?? 0) + a.gold;   // lifetime total: spending lowers `gold`, never this
-}
-
-/** XP, ab denen `level` beginnt. */
-export function thresholdFor(level: number): number { return LEVEL_STEP * (level - 1) ** 2; }
-/** Größtes Level, dessen Schwelle ≤ xp ist. Abgeleitet, nie gespeichert. */
-export function levelFor(xp: number): number {
-  let l = Math.floor(Math.sqrt(Math.max(0, xp) / LEVEL_STEP)) + 1;
-  while (thresholdFor(l + 1) <= xp) l++;
-  while (l > 1 && thresholdFor(l) > xp) l--;
-  return l;
 }
 
 /** Anzeigewerte eines Spiels für das Game-Over-Overlay (Profilseite mit Award). */

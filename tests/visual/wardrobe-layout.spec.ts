@@ -88,7 +88,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.addInitScript(preset => {
       for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
       const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-      profiles[0].stats.gold = 1000;
+      profiles[0].stats.gold = 1000; profiles[0].stats.goldEarned = 1000;
       profiles[0].skin.parts = [];
       localStorage.setItem('bv.profiles', JSON.stringify(profiles));
     }, PRESETS.playerGold);
