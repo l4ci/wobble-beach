@@ -198,7 +198,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   pickSetDaytime(app, deps.rng);
   s.replayRecorder = null;
   if (recorder && deps.replay) try {
-    recorder.start(seed, replayRules, { ...deps.replay.meta(), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], skins: s.skins, faces: s.faces,
+    recorder.start(seed, replayRules, { ...deps.replay.meta(), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: [...s.playerCountries], skins: s.skins, faces: s.faces,
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
       colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: ballStyleIndex(s.ballBySide[0]), ballBySide: [...s.ballBySide] }, s.localRng);
     s.replayRecorder = recorder;

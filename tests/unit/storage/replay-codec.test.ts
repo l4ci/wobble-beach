@@ -77,6 +77,18 @@ describe('replay codec', () => {
     expect(codec.validateReplayDoc!(legacy)).toBe(true);
     expect(codec.decodeReplay!(doc)).toEqual(codec.decodeReplay!(legacy));
   });
+  it('1095 stores the country of both players; an old replay without it still loads', () => {
+    const meta = { ...replayMeta(), countries: ['DE', null] as [string | null, string | null] };
+    const doc = codec.encodeReplay!(replayLog(), meta);
+    meta.countries.reverse();
+    expect(doc.countries).toEqual(['DE', null]);
+    expect(codec.validateReplayDoc!(JSON.parse(JSON.stringify(doc)))).toBe(true);
+    expect(codec.validateReplayDoc!({ ...doc, countries: ['DE'] })).toBe(false);
+    expect(codec.validateReplayDoc!({ ...doc, countries: [1, null] })).toBe(false);
+    const legacy = { ...doc }; delete legacy.countries;
+    expect(codec.validateReplayDoc!(legacy)).toBe(true);
+    expect(codec.decodeReplay!(doc)).toEqual(codec.decodeReplay!(legacy));
+  });
   it('refuses analog values off the sampling grid instead of rounding them', () => {
     const log = replayLog(), [a, b] = log.frames[2];
     expect(() => codec.encodeReplay!({ ...log, frames: [[{ ...a, axis: 0.123456789 }, b]] }, replayMeta())).toThrow();

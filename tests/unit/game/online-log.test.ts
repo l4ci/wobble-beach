@@ -242,6 +242,16 @@ describe('finished online replays (#380)', () => {
     }
   });
 
+  it('1095 carries both handshake countries into the replay doc', () => {
+    const link = fakeLink({ seed: 5, minLatency: 1, maxLatency: 3 });
+    const hs = result(SHORT);
+    const peers = [peer(0, link, hs), peer(1, link, hs)];
+    play(link, peers, ended);
+    const log = logOf(peers[0]!);
+    const withCountries: OnlineLog = { ...log, cosmetics: [{ ...log.cosmetics[0], country: 'DE' }, { ...log.cosmetics[1], country: 'XX' }] };
+    expect(replayFromOnlineLog(withCountries)?.countries).toEqual(['DE', 'XX']);
+  });
+
   it.each(['left', 'abandoned', 'disconnected', 'desync', 'forfeit', 'scoreless', 'simultaneous'] as const)('refuses a %s result', reason => {
     const convert = replayFromOnlineLog;
     const link = fakeLink({ seed: 5 });

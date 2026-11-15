@@ -17,6 +17,8 @@ export interface ReplayDoc {
   initialFrame?: number;
   rules: ReplayRules;
   names: [string, string];
+  /** Country code per side as shown in the match; null = guest or bot. Absent in replays recorded before #1095. */
+  countries?: [string | null, string | null];
   skins: [SkinRef, SkinRef];
   faces: [ReplayFace, ReplayFace];
   colors: [[string, string], [string, string]];
@@ -69,6 +71,7 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
   if (v.tournament !== undefined && (!object(v.tournament) || !string(v.tournament.round) || !v.tournament.round || !natural(v.tournament.matchIndex))) return false;
   if (v.scenery !== undefined && (!object(v.scenery) || !DAYTIMES.includes(v.scenery.daytime as Daytime)
     || !Array.isArray(v.scenery.seasons) || v.scenery.seasons.length > SEASON_IDS.length || !v.scenery.seasons.every(s => SEASON_IDS.includes(s as SeasonId)))) return false;
+  if (v.countries !== undefined && !pair(v.countries, c => c === null || string(c))) return false;
   if (v.ballBySide !== undefined && !pair(v.ballBySide, isBallId)) return false;
   if (v.initialFrame !== undefined && !natural(v.initialFrame)) return false;
   if (!scanBody(v.body as string, v.length as number)) return false;
