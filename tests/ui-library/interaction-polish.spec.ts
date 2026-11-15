@@ -96,4 +96,23 @@ test.describe('interaction polish', () => {
     await expect(cancel).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await page.mouse.up();
   });
+
+  test('shop keeps keyboard focus on the tab or swatch it rebuilt (#1074 review)', async ({ page }) => {
+    const frame = await open(page, 'shop-cat-eye-line');
+    await frame.locator('#shop-cats [data-cat="eyes"]').focus();
+    await page.keyboard.press('Enter');
+    await expect(frame.locator('#shop-cats [data-cat="eyes"]')).toHaveClass(/\bon\b/);
+    await expect(frame.locator('#shop-cats [data-cat="eyes"]')).toBeFocused();
+    await frame.locator('#shop-cats [data-cat="eye-line"]').focus();
+    await page.keyboard.press('Enter');
+    const blue = frame.locator('.inv-sw[data-id="heartglasses:blau"]');
+    await blue.focus();
+    await page.keyboard.press('Enter');
+    await expect(frame.locator('[data-buy="heartglasses:blau"]')).toBeVisible();
+    await expect(frame.locator('.inv-sw[data-id="heartglasses:blau"]')).toBeFocused();
+    await frame.locator('[data-buy="heartglasses:blau"]').focus();
+    await page.keyboard.press('Enter');
+    await expect(frame.locator('[data-buy="heartglasses:blau"]')).toBeFocused();
+  });
 });
+

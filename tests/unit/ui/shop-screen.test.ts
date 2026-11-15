@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { mountShop, type ShopPorts } from '../../../src/ui/screens/shop';
+import { focusCandidates, mountShop, type ShopPorts } from '../../../src/ui/screens/shop';
 import { SHOP_CATEGORIES, featuredShop, shopCategoryItems, shopGroups } from '../../../src/profile/shop';
 import { stubDom } from '../../support/dom-stub';
 
@@ -73,4 +73,11 @@ it('a fully bought part is gone from every view', () => {
   expect(m.d.get('shop-grid').innerHTML).not.toContain('heartglasses');
   m.screen.open();
   expect(m.d.get('shop-grid').innerHTML).not.toContain('heartglasses');
+});
+
+it('focus after a rebuild: the same tab, the same swatch, else the tile\'s buy button, else the active tab', () => {
+  expect(focusCandidates({ cat: 'eyes' }, 'eyes')).toEqual(['#shop-cats [data-cat="eyes"]']);
+  const tile = '#shop-grid .shopitem[data-part="cap"]', tab = '#shop-cats [data-cat="head-top"]';
+  expect(focusCandidates({ part: 'cap', id: 'cap:rot' }, 'head-top')).toEqual([`${tile} .inv-sw[data-id="cap:rot"]:not(:disabled)`, `${tile} [data-buy]:not(:disabled)`, tab]);
+  expect(focusCandidates({ part: 'cap' }, 'head-top')).toEqual([`${tile} [data-buy]:not(:disabled)`, tab]);
 });

@@ -38,6 +38,16 @@ export function shopButton(s: BuyStatus): { label: string; disabled: boolean; le
   return { label: t('screens.shop.buy'), disabled: false };
 }
 
+/** The shop control that had focus before a rebuild: a tab, or a swatch (`id`) or buy button of a part's tile. */
+export type ShopFocus = { cat: string } | { part: string; id?: string };
+/** Selectors to try in order to put focus back after a rebuild; the active tab is the last fallback. */
+export function focusCandidates(f: ShopFocus, activeTab: ShopTab): string[] {
+  const tab = `#shop-cats [data-cat="${activeTab}"]`;
+  if ('cat' in f) return [`#shop-cats [data-cat="${f.cat}"]`];
+  const tile = `#shop-grid .shopitem[data-part="${f.part}"]`;
+  return [...(f.id ? [`${tile} .inv-sw[data-id="${f.id}"]:not(:disabled)`] : []), `${tile} [data-buy]:not(:disabled)`, tab];
+}
+
 export interface ShopHandle extends ScreenHandle { open(tab?: ShopTab): void }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
@@ -75,7 +85,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
       part: group.part, id: i.id, ...('tint' in i && i.tint ? { tint: i.tint } : {}), on: i === item, dim: owned(i), disabled: owned(i),
       label: owned(i) ? `${itemLabel(i.id)}, ${t('screens.shop.owned')}` : itemLabel(i.id),
     })).join('')}</div>` : '';
-    return `<div class="shopitem">${thumbHtml(item)}<b>${esc(itemLabel(item.id))}</b><small>${t('screens.common.gold', { n: item.price })}</small>` +
+    return `<div class="shopitem" data-part="${esc(group.part)}">${thumbHtml(item)}<b>${esc(itemLabel(item.id))}</b><small>${t('screens.common.gold', { n: item.price })}</small>` +
       (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') + swatches +
       `<button data-buy="${esc(item.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button></div>`;
   }
@@ -83,7 +93,16 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const section = (heading: string, groups: readonly ShopGroup[]): string =>
     groups.length ? `<h2 class="shop-sec">${esc(heading)}</h2>${groups.map(tileHtml).join('')}` : '';
 
+  /** Where focus sat before a rebuild, so the same control (or its tile) gets it back (#1074 review). */
+  function focusBefore(): ShopFocus | null {
+    const a = document.activeElement as HTMLElement | null | undefined;
+    if (!a?.dataset) return null;
+    if ($('shop-cats').contains(a) && a.dataset.cat) return { cat: a.dataset.cat };
+    const part = a.closest<HTMLElement>('.shopitem')?.dataset.part;
+    return $('shop-grid').contains(a) && part ? { part, ...(a.dataset.id ? { id: a.dataset.id } : {}) } : null;
+  }
   function render(): void {
+    const focus = focusBefore();
     title();
     const p = s.profile; if (!p) { $('shop-grid').innerHTML = ''; return; }
     $('shop-gold').textContent = String(s.stats[p.id].gold);
@@ -98,6 +117,10 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
         (f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), tiles(f.newest.items)) : '');
     } else $('shop-grid').innerHTML = tiles(shopCategoryItems(tab, seasons(), ctx.catalog)).map(tileHtml).join('');
     paintThumbs();
+    if (focus) for (const sel of focusCandidates(focus, tab)) {
+      const target = el.querySelector<HTMLElement>(sel);
+      if (target) { target.focus({ preventScroll: true }); break; }
+    }
   }
   function paintThumbs(): void {
     const p = s.profile; if (!p) return;
