@@ -383,7 +383,7 @@ table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-sp
 
 <!-- F -->
 <h3 class="sec">F · Spielmenü: Event-Banner und fünf Kacheln (ohne Scrollen)</h3>
-<p class="lead">Das Wochen-Event ist ein breites Banner, darunter fünf kleine Kacheln mit Symbol und Name, ohne Wobble-Bilder. Ein Tipp auf das Banner öffnet die Details als Popup im gleichen Board-Look. Das Popup schließt mit dem X, mit <kbd>Esc</kbd> und mit einem Tipp daneben. Danach springt der Fokus zurück auf das Banner. Der Knopf „Los“ am Banner startet direkt gegen den Bot (Annahme, siehe H).</p>
+<p class="lead">Das Wochen-Event ist ein breites Banner, darunter fünf kleine Kacheln mit Symbol und Name, ohne Wobble-Bilder. Ein Tipp auf das Banner öffnet die Details als Popup im gleichen Board-Look. Das Popup schließt mit dem X, mit <kbd>Esc</kbd> und mit einem Tipp daneben. Danach springt der Fokus zurück auf das Banner. Gestartet wird im Popup.</p>
 <div class="rack"><div class="frames">
   <figure class="fig"><figcaption><b>Spielmenü</b> · Hochformat 390 × 844</figcaption><div class="frame" id="f-play-p" data-play style="width:390px;height:844px"></div></figure>
   <figure class="fig"><figcaption><b>Spielmenü</b> · Querformat 844 × 390</figcaption><div class="frame land" id="f-play-l" data-play style="width:844px;height:390px"></div></figure>
@@ -607,8 +607,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(
 (function(){
   const rows=[
    ['Primärer Button',
-     '<button type="button" class="o-btn primary" data-m>Schließen</button>',
-     '<button type="button" class="btn primary" data-m>Schließen</button>'],
+     '<button type="button" class="o-btn primary" data-m>Speichern</button>',
+     '<button type="button" class="btn primary" data-m>Speichern</button>'],
    ['Sekundärer Button',
      '<button type="button" class="o-btn" data-m>Abbrechen</button>',
      '<button type="button" class="btn" data-m>Abbrechen</button>'],
@@ -625,8 +625,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(
      '<button type="button" class="o-help" aria-label="Hilfe (heute)" data-m>?</button>',
      '<button type="button" class="helpbtn" aria-label="Hilfe (neu)" data-m>?</button>'],
    ['Fuß mit zwei Buttons',
-     '<div class="o-actions" style="margin:0;justify-content:flex-start"><button type="button" class="o-btn" data-m data-gap>Zurücksetzen</button><button type="button" class="o-btn primary" data-m>Schließen</button></div>',
-     '<div class="ctl-line" data-foot><button type="button" class="btn" data-m data-gap>Zurücksetzen</button><button type="button" class="btn primary" data-m>Schließen</button></div>']
+     '<div class="o-actions" style="margin:0;justify-content:flex-start"><button type="button" class="o-btn" data-m data-gap>Zurücksetzen</button><button type="button" class="o-btn primary" data-m>Speichern</button></div>',
+     '<div class="ctl-line" data-foot><button type="button" class="btn" data-m data-gap>Zurücksetzen</button><button type="button" class="btn primary" data-m>Speichern</button></div>']
   ];
   const host=$('#cmp');
   let h='<div class="hd">Element</div><div class="hd">Heute</div><div class="hd">Neu</div>';
@@ -729,8 +729,7 @@ document.addEventListener('keydown',e=>{
   const lin=c=>{c/=255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4)};
   const L=h=>{const [r,g,b]=rgb(h);return 0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b)};
   const ratio=(a,b)=>{const x=L(a),y=L(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05)};
-  const T={ink:css('--ink'),sand:css('--board-fill'),shade:css('--board-fill-shade'),hint:css('--text-hint'),ribbon:'#2775d6',sun:css('--sun'),body:css('--text-body'),o:css('--o-fill')};
-  T.ribbon=css('--o-fill');
+  const T={ink:css('--ink'),sand:css('--board-fill'),shade:css('--board-fill-shade'),hint:css('--text-hint'),ribbon:css('--o-fill'),sun:css('--sun'),body:css('--text-body'),o:css('--o-fill')};
   const rows=[
     ['Fließtext auf Sand',T.body,T.sand,4.5,'Text'],
     ['Fließtext auf dunkelster Sandstelle',T.body,T.shade,4.5,'Text'],
@@ -741,8 +740,8 @@ document.addEventListener('keydown',e=>{
     ['Band-Titel: Tinten-Kontur auf Sonnen-Füllung',T.ink,T.sun,3,'Groß'],
     ['Reiter aktiv: Tinte auf Sonne',T.ink,T.sun,4.5,'Text'],
     ['Chip an: Weiß auf Blau',"#ffffff",T.o,4.5,'Text'],
-    ['Banner: Tinte auf Orange (hellster Ton)',T.ink,'#ffb066',4.5,'Text'],
-    ['Banner: Tinte auf Orange (dunkelster Ton)',T.ink,'#ff7a1a',4.5,'Text']
+    ['Banner: Tinte auf Orange (hellster Ton)',T.ink,css('--pl'),4.5,'Text'],
+    ['Banner: Tinte auf Orange (dunkelster Ton)',T.ink,css('--p'),4.5,'Text']
   ];
   const tb=$('#contrast tbody');
   tb.innerHTML=rows.map(([n,f,b,min])=>{const r=ratio(f,b);const ok=r>=min;
@@ -763,6 +762,7 @@ document.addEventListener('keydown',e=>{
    ['--ink','Tinte (wie im Spiel)'],['--p','Orange (wie im Spiel)'],['--pl','Hellorange (wie im Spiel)'],['--o','Blau (wie im Spiel)'],['--o-fill','Blau für Flächen (wie im Spiel)'],['--sun','Sonnengelb (wie im Spiel)']
   ];
   const cs=getComputedStyle(document.documentElement);
+  /* Spiegelt den Standard aus :root. Der Regler ändert den Live-Wert, die Tabelle zeigt den Standard. */
   const DEF={'--overlay-alpha':'.55'};
   $('#tokens tbody').innerHTML=T.map(([n,u])=>{const v=DEF[n]||cs.getPropertyValue(n).trim();const sw=/^#[0-9a-f]{6}$/i.test(v)?`<span class="swatch" style="background:${v}"></span>`:'';
     return `<tr><td class="tk">${n}</td><td>${sw}<code>${v}</code></td><td>${u}</td></tr>`}).join('');
