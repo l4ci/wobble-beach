@@ -401,8 +401,8 @@ table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-sp
   <li><b>Sandfarbe: <code>#f4e2b8</code>. Entschieden.</b> Dunkelste Stelle <code>#e9d09a</code>. Die Kontrastwerte stehen in G.</li>
   <li><b>Band-Farbe: Blau. Entschieden.</b> Blau (<code>--o-fill</code>) trägt den gelben Titel mit 3 : 1 oder mehr. Das Band liegt vorn, die dunkleren Enden falten sich dahinter weg.</li>
   <li><b>Kein „Los“ am Event-Banner. Entschieden.</b> Das Banner hat ein Ziel: Ein Tipp öffnet das Popup. Gestartet wird dort.</li>
-  <li><b>Kosten der 32-px-Ziele. Bekannt und akzeptiert.</b> 32 px liegt über dem WCAG-2.2-Minimum von 24 px (Erfolgskriterium 2.5.8), aber unter den häufig empfohlenen 44 px. Der harte Schatten zählt nicht als Fläche. Fehltipps sind am ehesten dort zu erwarten, wo zwei Buttons nebeneinander sitzen (Fuß mit „Alle löschen“ und „Schließen“, Abstand 8 px). Mögliche Abmilderung: mehr Abstand nur im Fuß, oder nur dort 40 px.</li>
-  <li><b>X und „Schließen“ im Fuß. Offen.</b> Beide schließen. Mit festem X kann der Fuß-Button bei reinen Einstellungsseiten entfallen. Der Entwurf behält ihn, damit Vorher und Nachher denselben Inhalt haben.</li>
+  <li><b>Kosten der 32-px-Ziele. Bekannt und akzeptiert.</b> 32 px liegt über dem WCAG-2.2-Minimum von 24 px (Erfolgskriterium 2.5.8), aber unter den häufig empfohlenen 44 px. Der harte Schatten zählt nicht als Fläche. Fehltipps sind am ehesten dort zu erwarten, wo zwei Buttons nebeneinander sitzen (ein Fuß mit zwei Aktionen, Abstand 8 px). Mögliche Abmilderung: mehr Abstand nur im Fuß, oder nur dort 40 px.</li>
+  <li><b>Kein „Schließen“ im Fuß. Entschieden.</b> Das X an der Ecke schließt jedes Board. Der Fuß trägt nur noch echte Aktionen wie „Alle löschen“. Hat ein Board keine, entfällt der Fuß ganz.</li>
 </ol>
 <p class="note">Annahmen zur Sprache: Texte folgen den deutschen UI-Texten (<code>Puristen-Modus</code>, <code>Punkt-Ton</code>, <code>Sprache</code>, <code>Bot-Schwierigkeit</code>). Die Reiternamen sind „Allgemein, Eingabe, Anzeige, Ton“. Die Einstellungen sind für den Entwurf auf diese vier Reiter verteilt, die echte Verteilung legt das Umsetzungs-Issue fest. Alle Symbole sind Platzhalter im Linienstil.</p>
 
@@ -521,13 +521,13 @@ function settingsTabs(frame,opts){
   ];
   const tabs=`<div class="board-tabs"><div class="tabs" role="tablist" aria-label="Einstellungen">`+names.map((n,i)=>`<button type="button" class="tab" role="tab" id="${idp}-t${i}" aria-controls="${idp}-p${i}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${n}</button>`).join('')+`</div></div>`;
   const body=panels.map((p,i)=>`<div role="tabpanel" id="${idp}-p${i}" aria-labelledby="${idp}-t${i}"${i?' hidden':''}>${p}</div>`).join('');
-  mount(frame,board({title:'Einstellungen',tabs,body,foot:'<button type="button" class="btn primary">Schließen</button>',bw:opts.bw,bh:opts.bh}));
+  mount(frame,board({title:'Einstellungen',tabs,body,bw:opts.bw,bh:opts.bh}));
 }
 
 /* Replay-Liste (lang) */
 const REP=[['Finale','Heute, 18:42 · 15:12'],['Halbfinale','Heute, 18:20 · 15:9'],['Viertelfinale','Heute, 17:58 · 15:13'],['Online · Schnellsuche','Gestern, 21:05 · 12:15'],['Gegen Bot · Mittel','Gestern, 20:31 · 15:6'],['2 Spieler','Gestern, 19:12 · 15:14'],['Wochen-Event: Mini','Do., 22:48 · 15:11'],['Online · Raum','Do., 21:10 · 15:7'],['Gegen Bot · Leicht','Mi., 18:03 · 15:2'],['Turnier · Gruppe A','Mi., 17:30 · 15:10'],['Turnier · Gruppe A','Mi., 17:05 · 11:15'],['Online · Schnellsuche','Di., 20:44 · 15:13'],['Gegen Bot · Schwer','Di., 20:01 · 9:15'],['2 Spieler','Mo., 19:27 · 15:12'],['Wochen-Event: Jupiter','Mo., 18:50 · 15:5'],['Online · Raum','So., 16:15 · 15:8'],['Gegen Bot · Mittel','So., 15:40 · 15:10'],['Turnier · Finale','Sa., 14:20 · 15:12']];
 const replayRows=n=>REP.slice(0,n).map(([t,s])=>`<div class="rp"><div class="rt"><b>${t}</b><small>${s}</small></div><button type="button" class="btn">Öffnen</button><button type="button" class="btn share">Teilen</button></div>`).join('');
-const replayFoot='<button type="button" class="btn danger">Alle löschen</button><button type="button" class="btn primary">Schließen</button>';
+const replayFoot='<button type="button" class="btn danger">Alle löschen</button>';
 
 /* ---------- Mounts ---------- */
 mountOld($('#f-old'));
@@ -536,7 +536,7 @@ settingsTabs($('#f-set-p'),{bw:'100%',bh:'500px'});
 mount($('#f-rep-p'),board({title:'Replays',body:replayRows(18),foot:replayFoot,bw:'100%',bh:'640px'}));
 settingsTabs($('#f-set-l'),{bw:'560px',bh:'100%'});
 mount($('#f-rep-d'),board({title:'Replays',body:replayRows(18),foot:replayFoot,bw:'720px',bh:'100%'}));
-const fdBoard=n=>board({title:'Replays',body:replayRows(n),foot:'<button type="button" class="btn primary">Schließen</button>',bw:'100%',bh:'100%'});
+const fdBoard=n=>board({title:'Replays',body:replayRows(n),bw:'100%',bh:'100%'});
 mount($('#f-fd-top'),fdBoard(14));mount($('#f-fd-mid'),fdBoard(14));mount($('#f-fd-end'),fdBoard(14));mount($('#f-fd-fit'),fdBoard(3));
 $$('#f-fd-top .share,#f-fd-mid .share,#f-fd-end .share,#f-fd-fit .share').forEach(b=>b.remove());
 $$('#f-fd-top .rp .btn,#f-fd-mid .rp .btn,#f-fd-end .rp .btn,#f-fd-fit .rp .btn').forEach(b=>b.textContent='Öffnen');
