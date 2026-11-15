@@ -167,7 +167,7 @@ ol.open li{margin:8px 0;max-width:860px}
 .chip.on{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
 .chip.on:hover{background:#2e80e6}
 .btn:disabled{opacity:.45;cursor:default;pointer-events:none}
-:is(.btn,.chip,.close,.helpbtn,.swt,.tab,.tile,.range):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+:is(.btn,.chip,.close,.helpbtn,.swt,.tab,.tile,.range,.sw):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .tabs{display:flex;width:100%;height:var(--ctl-h);border:var(--ctl-edge) solid var(--ink);border-radius:999px;background:var(--board-fill-light);box-shadow:0 3px 0 var(--ink);overflow:hidden}
 .tab{flex:1 1 auto;margin:0;padding:0 var(--space-2);border:0;background:transparent;color:var(--ink);cursor:pointer;font:700 var(--ctl-font)/1 Fredoka,system-ui,sans-serif;white-space:nowrap;transition:background .12s}
 .tab+.tab{border-left:2px solid rgba(29,35,64,.22)}
@@ -279,13 +279,38 @@ ol.open li{margin:8px 0;max-width:860px}
 .goldchip .coin{width:22px;height:22px;vertical-align:0}
 
 /* Kategorie-Reihe: Reiter im Chip-Look, scrollt waagerecht, Fade nur dort, wo es weitergeht */
-.cats{display:flex;gap:var(--ctl-gap);overflow-x:auto;overscroll-behavior-x:contain;padding:5px 6px 9px;margin:0 -6px;scrollbar-width:none;scroll-padding-inline:8px;
+.cats,.swrow{display:flex;gap:var(--ctl-gap);overflow-x:auto;overscroll-behavior-x:contain;padding:5px 6px 9px;margin:0 -6px;scrollbar-width:none;scroll-padding-inline:8px;
   -webkit-mask-image:linear-gradient(to right,transparent 0,#000 var(--fade-l,0px),#000 calc(100% - var(--fade-r,0px)),transparent 100%);
   mask-image:linear-gradient(to right,transparent 0,#000 var(--fade-l,0px),#000 calc(100% - var(--fade-r,0px)),transparent 100%)}
-.cats::-webkit-scrollbar{display:none}
+.cats::-webkit-scrollbar,.swrow::-webkit-scrollbar{display:none}
 .cats .chip{flex:0 0 auto}
 .chip .ci{margin-left:-2px}
 .chip:focus-visible{outline-offset:1px}
+
+/* Farbvarianten: ein Teil = eine Kachel. Punkte auf der Kachel zeigen nur an; die Farbwahl (.swrow) steht im Fuß. */
+.dots{display:flex;align-items:center;justify-content:center;gap:4px;height:14px;max-width:100%}
+.dot{flex:none;box-sizing:border-box;width:10px;height:10px;border-radius:50%;border:2px solid var(--ink);background:var(--dc)}
+.dot.off{background:color-mix(in srgb,var(--dc) 30%,#fff);border-color:rgba(29,35,64,.45)}
+.dot.on{outline:2px solid var(--o-fill);outline-offset:1px}
+.dots .more{font:700 11px/1 Fredoka,system-ui,sans-serif;color:var(--text-hint);font-variant-numeric:tabular-nums}
+.swrow{flex:1 1 100%;position:relative;padding:9px 10px 10px;margin:0 -6px}
+.sw{position:relative;flex:none;width:32px;height:32px;margin:0;padding:0;border-radius:50%;border:var(--ctl-edge) solid var(--ink);background:var(--sw);cursor:pointer;box-shadow:0 2px 0 var(--ink)}
+.sw:active{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--o-fill)}
+.sw[aria-disabled=true]{cursor:default}
+.sw[aria-disabled=true]:active{transform:none}
+.sw:focus-visible{outline-offset:4px}
+.sw .sb{position:absolute;right:-7px;bottom:-7px;width:16px;height:16px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--ink);background:var(--sun);color:var(--ink);pointer-events:none}
+.sw .sb.wn{background:var(--o-fill);color:#fff}
+.sw .sb.lk2{background:var(--ink);color:#fff}
+.sw .sb svg{width:9px;height:9px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.sw .sb .lk{width:9px;height:9px;stroke-width:2.2}
+.short .board-foot{row-gap:0;padding-top:var(--space-2);padding-bottom:var(--space-3)}
+.short .swrow{padding:7px 10px 8px}
+.short .buyline{flex-direction:row;align-items:center;flex-wrap:wrap;gap:0 var(--ctl-gap)}
+.short.wide-foot .swrow{flex:1 1 220px}
+.wr-l .board.sheet .board-body{min-height:112px}
+.buyline .sub{font:600 13px/1 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
 
 /* Raster und Kachel (keine Controls im Sinne der 32-px-Regel) */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tile-min),1fr));gap:var(--ctl-gap)}
@@ -470,20 +495,20 @@ table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-sp
 </div></div>
 
 <h3 class="sec">B · Shop</h3>
-<p class="lead">Echte Kategorien (Empfohlen, Farbe, Bälle, Haar, Kopf, Augen, Brille, Mund, Hals, Körper) als scrollende Reiter-Reihe. Das Gold steht groß mit Münze oben. Eine Kachel antippen wählt sie aus; erst dann erscheint ein Fuß mit der echten Aktion „Kaufen“ und dem Preis. Kachel-Zustände: kaufbar, im Besitz (Haken, kein Preis), zu teuer (Preis in Warnfarbe, Knopf zeigt „Noch N Gold“), gewählt (blauer Rand). Kaufen zieht den Preis ab und macht die Kachel zu „Im Besitz“. Ausgangsstand: 180 Gold.</p>
+<p class="lead">Echte Kategorien (Empfohlen, Farbe, Bälle, Haar, Kopf, Augen, Brille, Mund, Hals, Körper) als scrollende Reiter-Reihe. Das Gold steht groß mit Münze oben. Eine Kachel antippen wählt sie aus; erst dann erscheint ein Fuß mit der echten Aktion „Kaufen“ und dem Preis. Ein Teil mit Farbvarianten ist eine Kachel mit Farbpunkten; im Fuß stehen dann Farbfelder, und „Kaufen“ kauft die gewählte Farbe (Haken = schon im Besitz). Kachel-Zustände: kaufbar, im Besitz (Haken, kein Preis), zu teuer (Preis in Warnfarbe, Knopf zeigt „Noch N Gold“), gewählt (blauer Rand). Kaufen zieht den Preis ab und macht die Kachel zu „Im Besitz“. Ausgangsstand: 180 Gold.</p>
 <div class="rack"><div class="frames">
   <figure class="fig"><figcaption><b>Heute</b> · 390 × 844</figcaption><div class="frame" id="f-sh-old" style="width:390px;height:844px"></div></figure>
-  <figure class="fig"><figcaption><b>Neu</b> · Hochformat 390 × 844 (Kachel gewählt)</figcaption><div class="frame" data-neu id="f-sh-p" style="width:390px;height:844px"></div></figure>
+  <figure class="fig"><figcaption><b>Neu</b> · Hochformat 390 × 844 (Kategorie Kopf, Kachel mit Farben gewählt)</figcaption><div class="frame" data-neu id="f-sh-p" style="width:390px;height:844px"></div></figure>
 </div></div>
 <div class="rack"><div class="frames">
-  <figure class="fig"><figcaption><b>Neu</b> · Querformat 844 × 390 (Kategorie Brille)</figcaption><div class="frame" data-neu id="f-sh-l" style="width:844px;height:390px"></div></figure>
+  <figure class="fig"><figcaption><b>Neu</b> · Querformat 844 × 390 (Kategorie Brille, Kachel mit Farben gewählt)</figcaption><div class="frame" data-neu id="f-sh-l" style="width:844px;height:390px"></div></figure>
 </div></div>
 <div class="rack"><div class="frames">
   <figure class="fig"><figcaption><b>Neu</b> · Desktop 1280 × 800 (Kategorie Farbe, zu teure Kachel gewählt)</figcaption><div class="frame" data-neu id="f-sh-d" style="width:1280px;height:800px"></div></figure>
 </div></div>
 
 <h3 class="sec">C · Umkleide: Sheet im neuen Look</h3>
-<p class="lead">Heute ist die Umkleide ein Seitenpanel (Querformat) oder ein Sheet unten (Hochformat), ohne Abdunklung, damit die Figur sichtbar bleibt. Neu bleibt das Prinzip, aber als Board: Sand, Tintenkante, Band, X, kompakte Controls. Die Figur ist eine gezeichnete Platzhalter-Figur am Strand. Eine Kachel antippen zieht an (die Figur ändert sich sofort); eine gesperrte Kachel probiert sie an und zeigt den Fuß mit „Kaufen“ und „Abbrechen“. Ausgangsstand: 180 Gold.</p>
+<p class="lead">Heute ist die Umkleide ein Seitenpanel (Querformat) oder ein Sheet unten (Hochformat), ohne Abdunklung, damit die Figur sichtbar bleibt. Neu bleibt das Prinzip, aber als Board: Sand, Tintenkante, Band, X, kompakte Controls. Die Figur ist eine gezeichnete Platzhalter-Figur am Strand. Eine Kachel antippen zieht an (die Figur ändert sich sofort); eine gesperrte Kachel probiert sie an und zeigt den Fuß mit „Kaufen“ und „Abbrechen“. Ein Teil mit Farbvarianten ist eine Kachel mit Farbpunkten; nach dem Antippen steht die Farbwahl im Fuß: eine Farbe im Besitz zieht sofort an, eine gesperrte wird anprobiert. Ausgangsstand: 180 Gold.</p>
 <div class="rack"><div class="frames">
   <figure class="fig"><figcaption><b>Heute</b> · 390 × 844</figcaption><div class="frame wr wr-p" id="f-wr-old" style="width:390px;height:844px"></div></figure>
   <figure class="fig"><figcaption><b>Neu: Sheet</b> · Hochformat 390 × 844</figcaption><div class="frame wr wr-p" data-neu id="f-wr-p" style="width:390px;height:844px"></div></figure>
@@ -514,6 +539,7 @@ table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-sp
   <li><b>Shop: erst wählen, dann im Fuß kaufen.</b> Der Kaufen-Knopf je Kachel entfällt.</li>
   <li><b>Kategorien als scrollende Chip-Reihe</b> mit Symbol und Fade, in Shop und Umkleide.</li>
   <li><b>Anprobe gesperrter Teile</b> in der Umkleide bleibt, wie heute im Spiel.</li>
+  <li><b>Farbvarianten: ein Teil ist eine Kachel; die Varianten stehen als Punkte auf der Kachel und werden nach dem Auswählen gewählt. Entschieden.</b> Das Spiel macht das heute schon so: Der Shop zeigt je Teil eine Kachel mit Farbreihe (<code>shop.ts</code>, Basis 125 Gold, Farbe 90 Gold nach <code>items.ts</code>), die Umkleide zeigt Hinweispunkte auf der Kachel und die Farben des gewählten Teils in einer Leiste über der Gold-Zeile (<code>inventory.ts</code>, 44-px-Ziele). Der Entwurf zeigt dasselbe Verhalten im neuen Look: kleine Punkte auf der Kachel (nur Anzeige) und 32-px-Farbfelder im Fuß, die Bild, Name und Preis der Kachel aktualisieren.</li>
   <li><b>Dichte passt:</b> drei Kachelspalten auf 390 px, 8 px Abstand, 32-px-Controls.</li>
 </ul>
 <p class="lead">Der ursprüngliche Stand der Punkte, mit allen Annahmen:</p>
@@ -522,7 +548,7 @@ table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-sp
   <li><b>Was der freigegebene Entwurf nicht regelt und was ich annehmen musste:</b>
     <ul>
       <li><b>Kategorien als Reiter-Reihe.</b> Shop und Umkleide haben je neun bis zehn echte Kategorien. Sie passen nicht in die 32-px-Reiterleiste. Ich zeige sie als scrollende Reihe aus Chips mit Symbol und Fade an den Rändern (Reiter-Verhalten per Pfeiltasten). Statistik und Erfolge behalten die echte Zwei-Reiter-Leiste.</li>
-      <li><b>Shop: Auswählen, dann Fuß.</b> Heute hat jede Kachel einen eigenen „Kaufen“-Knopf (und Farbvarianten als Punkte). Hier wählt man die Kachel und kauft im Fuß. So fallen neun Knöpfe im Raster weg. Farbvarianten sind in der Vorschau eigene Kacheln (heute: ein Teil mit Farbpunkten).</li>
+      <li><b>Shop: Auswählen, dann Fuß.</b> Heute hat jede Kachel einen eigenen „Kaufen“-Knopf und eine eigene Farbreihe. Hier wählt man die Kachel und kauft im Fuß. So fallen neun Knöpfe im Raster weg. Die Farben eines Teils stehen als Punkte auf der Kachel und als Farbwahl im Fuß (siehe „Farbvarianten“ oben).</li>
       <li><b>Zu teuer.</b> Die Kachel bleibt wählbar. Der Fuß zeigt den Preis in Warnfarbe und einen gesperrten Knopf mit dem echten Text „Noch N Gold“.</li>
       <li><b>Wählbarkeit.</b> Eine Kachel im Besitz ist nicht wählbar (kein Fuß).</li>
       <li><b>Umkleide: Anprobe.</b> Eine gesperrte Kachel wird an der Figur anprobiert (nie gespeichert), der Fuß bietet „Kaufen“ und „Abbrechen“ (beides echte Texte). Eine Kachel im Besitz zieht sofort an. „Keins“ zieht ein Teil aus.</li>
@@ -629,10 +655,30 @@ function updateFadeX(el){
   el.style.setProperty('--fade-l',max>1&&l>1?s:'0px');
   el.style.setProperty('--fade-r',max>1&&l<max-1?s:'0px');
 }
-const ro=new ResizeObserver(es=>es.forEach(e=>e.target.classList.contains('cats')?updateFadeX(e.target):updateFade(e.target)));
+const ro=new ResizeObserver(es=>es.forEach(e=>(e.target.classList.contains('cats')||e.target.classList.contains('swrow'))?updateFadeX(e.target):updateFade(e.target)));
 function watch(frame){
   $$('.board-body',frame).forEach(el=>{el.addEventListener('scroll',()=>updateFade(el),{passive:true});ro.observe(el);updateFade(el)});
   $$('.cats',frame).forEach(el=>{el.addEventListener('scroll',()=>updateFadeX(el),{passive:true});ro.observe(el);updateFadeX(el)});
+}
+/* Fuß neu setzen: Farbreihe frisch beobachten, Scrollstand und Fokus behalten */
+function setFoot(foot,html){
+  const old=$('.swrow',foot),keep=old?old.scrollLeft:0,af=document.activeElement,key=af&&foot.contains(af)?af.dataset.v:null;
+  $$('.swrow',foot).forEach(r=>ro.unobserve(r));
+  foot.innerHTML=html;
+  $$('.swrow',foot).forEach(r=>{
+    r.scrollLeft=keep;r.addEventListener('scroll',()=>updateFadeX(r),{passive:true});ro.observe(r);
+    const p=$('.sw[aria-pressed=true]',r);if(p)ensureVisible(r,p);updateFadeX(r);
+  });
+  if(key){const n=foot.querySelector(`.sw[data-v="${CSS.escape(key)}"]`);if(n)n.focus({preventScroll:true})}
+}
+/* Pfeiltasten, Pos1 und Ende bewegen den Fokus in der Farbreihe (Tab geht ebenfalls) */
+function swKeys(foot){
+  foot.addEventListener('keydown',e=>{
+    const b=e.target.closest('.sw');if(!b)return;
+    const a=$$('.sw',b.parentNode);let i=a.indexOf(b);
+    if(e.key==='ArrowRight')i=Math.min(i+1,a.length-1);else if(e.key==='ArrowLeft')i=Math.max(i-1,0);else if(e.key==='Home')i=0;else if(e.key==='End')i=a.length-1;else return;
+    e.preventDefault();a[i].focus();
+  });
 }
 function ensureVisible(list,el){
   const l=el.offsetLeft-8,r=el.offsetLeft+el.offsetWidth+8;
@@ -832,7 +878,14 @@ const draw=(slot,id,c)=>{const part=id.split(':')[0];return ((DR[slot]||{})[part
 const CAT={};   /* id -> {slot,name,price,col,season?} */
 const LIST={};  /* slot -> [id] */
 function add(slot,id,name,price,col,extra={}){CAT[id]={id,slot,name,price,col,...extra};(LIST[slot]=LIST[slot]||[]).push(id)}
-const part=(slot,id,name,col,variants=[],price=125)=>{add(slot,id,name,price,col);variants.forEach(([v,vn])=>add(slot,`${id}:${v}`,`${name} (${vn})`,90,T[v]))};
+const GRP={};   /* Basis-id -> [Basis, Variante, ...]: ein Teil ist eine Kachel */
+const grpOf=id=>CAT[id].grp||id,vids=g=>GRP[g]||[g],hasVar=g=>vids(g).length>1;
+const part=(slot,id,name,col,variants=[],price=125)=>{
+  add(slot,id,name,price,col,{grp:id});GRP[id]=[id];
+  variants.forEach(([v,vn])=>{const vid=`${id}:${v}`;add(slot,vid,`${name} · ${vn}`,90,T[v],{grp:id,vn,v:1});GRP[id].push(vid)});
+};
+const BASES=slot=>LIST[slot].filter(id=>!CAT[id].v);
+const fullName=id=>CAT[id].name+(hasVar(grpOf(id))&&!CAT[id].v?' · Standard':'');
 /* Farben (Preise wie COLOR_PRICES) */
 [['Orange',0],['Rot',0],['Blau',0],['Grün',0],['Gelb',0],['Pink',75],['Lila',75],['Türkis',75],['Hellblau',75],['Mint',75],['Rosa',75],['Lavendel',75],['Pfirsich',75],['Koralle',125],['Navy',125],['Beere',125],['Weiß',200],['Schwarz',200],['Gold',1000]].forEach(([n,p])=>add('color','c:'+n,n,p,COLS[n]));
 add('color','c:Schneemann','Schneemann',200,COLS.Schneemann,{season:'Nur im Winter'});
@@ -866,7 +919,7 @@ part('hair','longhair','Langhaar','#ffd21f');
 part('hair','pompadour','Pompadour','#2a2620');
 part('hair','sidepart','Seitenscheitel','#7a4a22');
 /* Kopf */
-part('head-top','cap','Kappe','#e63946',[['gelb','Gelb'],['lila','Lila']]);
+part('head-top','cap','Kappe','#e63946',[['gelb','Gelb'],['lila','Lila'],['blau','Blau'],['grün','Grün'],['rosa','Rosa'],['weiß','Weiß'],['grau','Grau'],['braun','Braun'],['schwarz','Schwarz']]);
 part('head-top','headband','Stirnband','#ffd21f');
 part('head-top','napoleon','Zweispitz','#2f8cff');
 part('head-top','crown','Krone','#ffd21f',[['rosa','Rosa']]);
@@ -927,7 +980,7 @@ part('body','piratebelt','Piratengürtel','#2f8cff');
 part('body','leatherbelt','Ledergürtel','#7a4a22');
 add('body','santaoutfit','Weihnachts'+SH+'mann'+SH+'anzug',125,'#e63946',{season:'Nur im Winter'});
 const FREE=new Set(['c:Orange','c:Rot','c:Blau','c:Grün','c:Gelb','b:logo','roundeyes']);
-const OWNED0=()=>new Set([...FREE,'c:Pink','c:Türkis','b:beach','shorthair','curls','cap','sunglasses','bowtie','swimring','cateyes']);
+const OWNED0=()=>new Set([...FREE,'c:Pink','c:Türkis','b:beach','shorthair','curls','cap','sunglasses','bowtie','swimring','cateyes','cap:gelb','wizard','wizard:rot','shorthair:rot','shorthair:blau']);
 const SLOTS_ORDER=['color','ball','hair','head-top','eyes','eye-line','mouth','neck','body'];
 const CATNAME={featured:'Empfohlen',color:'Farbe',ball:'Bälle',hair:'Haar','head-top':'Kopf',eyes:'Augen','eye-line':'Brille',mouth:'Mund',neck:'Hals',body:'Körper'};
 const SHOPCATS=['featured',...SLOTS_ORDER].map(k=>[k,CATNAME[k]]);
@@ -966,6 +1019,19 @@ function picSvg(id){
   return `<svg class="pic ghost" viewBox="4 -10 112 114" aria-hidden="true">${wobbleG(eq,true)}</svg>`;
 }
 const nonePic='<svg class="pic" viewBox="0 0 40 40" aria-hidden="true"><circle class="wi" cx="20" cy="20" r="14" fill="none" stroke-dasharray="4 4" style="stroke-opacity:.6"/><path class="wi" d="M10 30L30 10" fill="none" style="stroke-opacity:.6"/></svg>';
+/* Punkte auf der Kachel: nur Anzeige (keine Ziele). Gefüllt = im Besitz, blass = fehlt, blauer Ring = getragen oder gewählt. */
+const MAXDOT=4;
+const dotsHtml=(g,own,mark)=>{
+  const a=vids(g);if(a.length<2)return '';
+  const sh=a.slice(0,MAXDOT);if(mark&&a.includes(mark)&&!sh.includes(mark))sh[MAXDOT-1]=mark;
+  const more=a.length-sh.length;
+  return `<span class="dots" aria-hidden="true">${sh.map(id=>`<i class="dot${own(id)?'':' off'}${id===mark?' on':''}" style="--dc:${CAT[id].col}"></i>`).join('')}${more?`<b class="more">+${more}</b>`:''}</span>`;
+};
+/* Farbwahl im Fuß: 32-px-Felder, 8 px Abstand, Name = Farbname. info(id) -> {b: Marke, note: Zusatz zum Namen, dis: gesperrt} */
+const swRow=(g,mark,info)=>`<div class="swrow" role="group" aria-label="Farben: ${esc(CAT[g].name.replace(/\u00ad/g,''))}">${vids(g).map(id=>{
+  const it=CAT[id],x=info(id),b=x.b==='check'?`<span class="sb">${IC.check}</span>`:x.b==='worn'?`<span class="sb wn">${IC.check}</span>`:x.b==='lock'?`<span class="sb lk2">${IC.lock}</span>`:'';
+  return `<button type="button" class="sw" data-v="${esc(id)}" style="--sw:${it.col}" aria-pressed="${id===mark}"${x.dis?' aria-disabled="true"':''} aria-label="${esc(it.vn||'Standard')}${x.note?', '+x.note:''}">${b}</button>`;
+}).join('')}</div>`;
 const price=(n,cls='')=>`<span class="pr ${cls}">${IC.coin}${n}</span>`;
 
 /* =====================================================================
@@ -1010,18 +1076,25 @@ function mountStatsOld(frame){
 /* =====================================================================
    B · Shop
    ===================================================================== */
-const SHOPLIST=slot=>LIST[slot].filter(id=>CAT[id].price>0&&!CAT[id].season);
+const SHOPLIST=slot=>BASES(slot).filter(id=>CAT[id].price>0&&!CAT[id].season);
 const FEATURED_SALE=['c:Schneemann','santahat','elfhat','antlers'];
 const FEATURED_NEW=['b:disco','b:coconut','b:earth'];
 function mountShopNew(frame,{bw,bh,tab='featured',sel=null}){
-  const st={gold:180,owned:OWNED0(),sel,tab};
+  const st={gold:180,owned:OWNED0(),sel:null,pick:{},tab};
   const idp=nid('sh');
   const tabs=`<div class="board-tabs"><div class="goldline"><span class="sr-only">Dein Gold</span>${IC.coin}<b data-gold aria-live="polite">${st.gold}</b><span aria-hidden="true">Dein Gold</span></div>${catRow(SHOPCATS,tab,'Shop-Kategorien')}</div>`;
   mount(frame,board({title:'Shop',tabs,body:`<div role="tabpanel" id="${idp}-p" data-grid></div>`,foot:'',bw,bh}));
   const bd=$('.board-body',frame),foot=$('.board-foot',frame),gridHost=$('[data-grid]',frame);
-  const cell=id=>{
-    const it=CAT[id],own=st.owned.has(id),short=!own&&st.gold<it.price;
-    return `<button type="button" class="cell${own?' owned':''}${short?' short':''}${st.sel===id?' sel':''}" data-id="${esc(id)}" aria-pressed="${st.sel===id}"${own?' aria-disabled="true"':''} aria-label="${esc(it.name.replace(/\u00ad/g,''))}, ${own?'im Besitz':it.price+' Gold'}${short?', zu teuer':''}">${own?`<span class="bdg">${IC.check}</span>`:''}${picSvg(id)}<span class="nm">${esc(it.name)}</span>${it.season?`<span class="sn">${it.season}</span>`:''}${own?'<span class="pr">Im Besitz</span>':price(it.price)}</button>`;
+  if(parseInt(frame.style.height)<=420){frame.classList.add('short');if(parseInt(bw)>=600)frame.classList.add('wide-foot')}   /* niedrige Rahmen: Fuß kompakter */
+  const own=id=>st.owned.has(id),gOwned=g=>vids(g).every(own),free=g=>vids(g).find(id=>!own(id));
+  const choose=g=>{st.sel=g;if(!st.pick[g]||own(st.pick[g]))st.pick[g]=free(g)};
+  const shown=g=>st.sel===g?st.pick[g]:(free(g)||g);
+  /* Eine Kachel je Teil: Bild, Preis und Name der gewählten (sonst der nächsten kaufbaren) Farbe */
+  const cell=g=>{
+    const it=CAT[g],all=gOwned(g),v=shown(g),vi=CAT[v],m=vids(g).length,n=vids(g).filter(own).length,partial=hasVar(g)&&!all&&n>0;
+    const short=!all&&st.gold<vi.price,nm=it.name.replace(/\u00ad/g,'');
+    const lbl=`${nm}${hasVar(g)?`, ${n} von ${m} Farben im Besitz`:''}, ${all?'im Besitz':vi.price+' Gold'}${short?', zu teuer':''}`;
+    return `<button type="button" class="cell${all?' owned':''}${short?' short':''}${st.sel===g?' sel':''}" data-id="${esc(g)}" aria-pressed="${st.sel===g}"${all?' aria-disabled="true"':''} aria-label="${esc(lbl)}">${all?`<span class="bdg">${IC.check}</span>`:''}${picSvg(v)}<span class="nm">${esc(it.name)}</span>${it.season?`<span class="sn">${it.season}</span>`:''}${partial?'<span class="sn">Weitere Farben</span>':''}${dotsHtml(g,own,st.sel===g?v:null)}${all?'<span class="pr">Im Besitz</span>':price(vi.price)}</button>`;
   };
   function render(keepScroll){
     const y=bd.scrollTop;
@@ -1029,26 +1102,32 @@ function mountShopNew(frame,{bw,bh,tab='featured',sel=null}){
     else gridHost.innerHTML=`<div class="grid">${SHOPLIST(st.tab).map(cell).join('')}</div>`;
     $('[data-gold]',frame).textContent=st.gold;
     if(st.sel){
-      const it=CAT[st.sel],short=st.gold<it.price;
+      const g=st.sel,v=st.pick[g],vi=CAT[v],short=st.gold<vi.price;
       foot.hidden=false;
-      foot.innerHTML=`<div class="buyline"><b>${esc(it.name)}</b>${price(it.price,short?'short':'')}</div><button type="button" class="btn primary" data-buy${short?' disabled':''}>${short?`Noch ${it.price-st.gold} Gold`:'Kaufen'}</button>`;
-    }else{foot.hidden=true;foot.innerHTML=''}
+      setFoot(foot,(hasVar(g)?swRow(g,v,id=>own(id)?{b:'check',note:'im Besitz',dis:1}:{note:CAT[id].price+' Gold'}):'')+
+        `<div class="buyline"><b>${esc(fullName(v))}</b>${price(vi.price,short?'short':'')}</div><button type="button" class="btn primary" data-buy${short?' disabled':''}>${short?`Noch ${vi.price-st.gold} Gold`:'Kaufen'}</button>`);
+    }else{foot.hidden=true;setFoot(foot,'')}
     bd.scrollTop=keepScroll?y:0;updateFade(bd);
   }
   tablist($('.cats',frame),(i,t)=>{st.tab=t.dataset.k;st.sel=null;render(false)});
   gridHost.addEventListener('click',e=>{
-    const c=e.target.closest('.cell');if(!c)return;const id=c.dataset.id;
-    if(st.owned.has(id))return;
-    st.sel=st.sel===id?null:id;render(true);
-    const n=$(`.cell[data-id="${CSS.escape(id)}"]`,gridHost);if(n)n.focus({preventScroll:true});
+    const c=e.target.closest('.cell');if(!c)return;const g=c.dataset.id;
+    if(gOwned(g))return;
+    if(st.sel===g)st.sel=null;else choose(g);
+    render(true);
+    const n=$(`.cell[data-id="${CSS.escape(g)}"]`,gridHost);if(n)n.focus({preventScroll:true});
   });
+  swKeys(foot);
   foot.addEventListener('click',e=>{
+    const sw=e.target.closest('.sw');
+    if(sw&&st.sel){const id=sw.dataset.v;if(own(id))return;st.pick[st.sel]=id;render(true);return}
     if(!e.target.closest('[data-buy]')||!st.sel)return;
-    const it=CAT[st.sel];if(st.gold<it.price)return;
-    st.gold-=it.price;st.owned.add(st.sel);const bought=st.sel;st.sel=null;render(true);
+    const v=st.pick[st.sel],it=CAT[v];if(st.gold<it.price)return;
+    st.gold-=it.price;st.owned.add(v);const bought=st.sel;st.sel=null;render(true);
     toast(frame,'Gekauft!');
     const n=$(`.cell[data-id="${CSS.escape(bought)}"]`,gridHost);if(n)n.focus({preventScroll:true});
   });
+  if(sel)choose(sel);
   render(false);watch(frame);
   ensureVisible($('.cats',frame),$('.chip.on',frame));
   frame._shop=st;
@@ -1078,23 +1157,30 @@ function mountShopOld(frame){
 /* =====================================================================
    C · Umkleide
    ===================================================================== */
-const EQ0=()=>({color:'Orange',ball:'b:logo',hair:'shorthair','head-top':'cap',eyes:'roundeyes','eye-line':'none',mouth:'none',neck:'none',body:'none'});
-const WARLIST=slot=>LIST[slot].filter(id=>!CAT[id].season||FREE.has(id));
-/* Gemeinsamer Kern: Zustand, Figur, Raster */
+const EQ0=()=>({color:'Orange',ball:'b:logo',hair:'shorthair','head-top':'cap:gelb',eyes:'roundeyes','eye-line':'none',mouth:'none',neck:'none',body:'none'});
+const WARLIST=slot=>BASES(slot).filter(id=>!CAT[id].season||FREE.has(id));
+/* Gemeinsamer Kern: Zustand, Figur, Raster. open = Teil mit offener Farbwahl, tryon = anprobierte (gesperrte) Farbe */
 function wardrobeCore(frame,{skin,cat='head-top'}){
-  const st={gold:180,owned:OWNED0(),eq:EQ0(),cat,tryon:null};
+  const st={gold:180,owned:OWNED0(),eq:EQ0(),cat,tryon:null,open:null,pick:{}};
   const eqView=()=>{const e={...st.eq};if(st.tryon){const it=CAT[st.tryon];const k=it.slot==='color'?'color':it.slot==='ball'?'ball':it.slot;e[k]=it.slot==='color'?it.id.slice(2):st.tryon}return e};
   const view=()=>{const e=eqView();return {...e,color:e.color.replace(/^c:/,'')}};
   const isEq=(id)=>{const it=CAT[id];const v=it.slot==='color'?'c:'+st.eq.color:st.eq[it.slot];return v===id};
-  return {st,view,isEq};
+  const eqIn=g=>vids(g).find(isEq);
+  const tryIn=g=>st.tryon&&grpOf(st.tryon)===g?st.tryon:null;
+  const mark=g=>tryIn(g)||eqIn(g)||null;
+  /* Farbe, die die Kachel zeigt: anprobiert, getragen, zuletzt gewählt, erste im Besitz, sonst Standard */
+  const shown=g=>tryIn(g)||eqIn(g)||(st.pick[g]&&st.owned.has(st.pick[g])?st.pick[g]:null)||vids(g).find(id=>st.owned.has(id))||g;
+  return {st,view,isEq,eqIn,isEqG:g=>!!eqIn(g),tryIn,mark,shown};
 }
-function wardrobeNewCell(core,id){
-  const {st,isEq}=core;
-  if(id==='none'){const eq=st.eq[st.cat]==='none';return `<button type="button" class="cell${eq?' eq':''}" data-id="none" aria-pressed="${eq}" aria-label="Keins${eq?', getragen':''}">${eq?`<span class="bdg">${IC.check}</span>`:''}${nonePic}<span class="nm">Keins</span><span class="pr">${eq?'Getragen':''}</span></button>`}
-  const it=CAT[id],own=st.owned.has(id),eq=isEq(id),try_=st.tryon===id;
-  return `<button type="button" class="cell${eq?' eq':''}${own?'':' lock'}${try_?' sel':''}" data-id="${esc(id)}" aria-pressed="${eq||try_}" aria-label="${esc(it.name.replace(/\u00ad/g,''))}, ${eq?'getragen':own?'besessen':'gesperrt, '+it.price+' Gold'}">${eq?`<span class="bdg">${IC.check}</span>`:''}${picSvg(id)}${own?'':`<span class="lkb" role="img" aria-label="gesperrt">${IC.lock}</span>`}<span class="nm">${esc(it.name)}</span>${own?`<span class="pr">${eq?'Getragen':''}</span>`:price(it.price)}</button>`;
+function wardrobeNewCell(core,g){
+  const {st,eqIn}=core,own=id=>st.owned.has(id);
+  if(g==='none'){const eq=st.eq[st.cat]==='none';return `<button type="button" class="cell${eq?' eq':''}" data-id="none" aria-pressed="${eq}" aria-label="Keins${eq?', getragen':''}">${eq?`<span class="bdg">${IC.check}</span>`:''}${nonePic}<span class="nm">Keins</span><span class="pr">${eq?'Getragen':''}</span></button>`}
+  const it=CAT[g],v=core.shown(g),vi=CAT[v],worn=!!eqIn(g),lock=!vids(g).some(own),sel=!!core.tryIn(g)||st.open===g;
+  const m=vids(g).length,n=vids(g).filter(own).length,partial=hasVar(g)&&n>0&&n<m;
+  const lbl=`${it.name.replace(/\u00ad/g,'')}, ${worn?'getragen':lock?'gesperrt, '+vi.price+' Gold':'besessen'}${hasVar(g)?`, ${n} von ${m} Farben im Besitz`:''}`;
+  return `<button type="button" class="cell${worn?' eq':''}${lock?' lock':''}${sel?' sel':''}" data-id="${esc(g)}" aria-pressed="${worn||sel}" aria-label="${esc(lbl)}">${worn?`<span class="bdg">${IC.check}</span>`:''}${picSvg(v)}${lock?`<span class="lkb" role="img" aria-label="gesperrt">${IC.lock}</span>`:''}<span class="nm">${esc(it.name)}</span>${dotsHtml(g,own,core.mark(g))}${lock?price(vi.price):`<span class="pr">${worn?'Getragen':partial?`${n} von ${m}`:''}</span>`}</button>`;
 }
-function mountWardrobeNew(frame,{mode,lay}){
+function mountWardrobeNew(frame,{mode,lay,open=null,tryon=null}){
   const core=wardrobeCore(frame,{skin:'new'}),st=core.st;
   const big=lay==='d';
   const catsHtml=catRow(WARCATS,st.cat,'Kategorien der Umkleide');
@@ -1111,25 +1197,37 @@ function mountWardrobeNew(frame,{mode,lay}){
     mount(frame,boardHtml);
   }
   const bd=$('.board-body',frame),foot=$('.board-foot',frame),host=$('[data-grid]',frame),fig=$('[data-fig]',frame),prev=$('[data-prev]',frame);
+  if(parseInt(frame.style.height)<=420)frame.classList.add('short');   /* niedrige Rahmen: Fuß kompakter */
   const paintFig=()=>{const v=core.view();if(fig)fig.innerHTML=figSvg(v);if(prev)prev.innerHTML=figSvg(v)};
   function render(keep){
     const y=bd.scrollTop;
     const ids=(OPTIONAL.has(st.cat)?['none']:[]).concat(WARLIST(st.cat));
     host.innerHTML=`<div class="grid">${ids.map(id=>wardrobeNewCell(core,id)).join('')}</div>`;
     $('[data-gold]',frame).textContent=st.gold;
-    if(st.tryon){
-      const it=CAT[st.tryon],short=st.gold<it.price;
+    const g=st.open;
+    if(g||st.tryon){
       foot.hidden=false;
-      foot.innerHTML=`<div class="buyline"><b>${esc(it.name)}</b>${price(it.price,short?'short':'')}</div><button type="button" class="btn" data-cancel>Abbrechen</button><button type="button" class="btn primary" data-buy${short?' disabled':''}>${short?`Noch ${it.price-st.gold} Gold`:'Kaufen'}</button>`;
-    }else{foot.hidden=true;foot.innerHTML=''}
+      const sw=g&&hasVar(g)?swRow(g,core.mark(g),id=>core.isEq(id)?{b:'worn',note:'getragen'}:st.owned.has(id)?{note:'besessen'}:{b:'lock',note:'gesperrt, '+CAT[id].price+' Gold'}):'';
+      if(st.tryon){
+        const it=CAT[st.tryon],short=st.gold<it.price;
+        setFoot(foot,sw+`<div class="buyline"><b>${esc(fullName(it.id))}</b>${price(it.price,short?'short':'')}</div><button type="button" class="btn" data-cancel>Abbrechen</button><button type="button" class="btn primary" data-buy${short?' disabled':''}>${short?`Noch ${it.price-st.gold} Gold`:'Kaufen'}</button>`);
+      }else setFoot(foot,sw+`<div class="buyline"><b>${esc(fullName(core.mark(g)))}</b><span class="sub">Getragen</span></div>`);
+    }else{foot.hidden=true;setFoot(foot,'')}
     paintFig();bd.scrollTop=keep?y:0;updateFade(bd);
   }
-  tablist($('.cats',frame),(i,t)=>{st.cat=t.dataset.k;st.tryon=null;render(false)});
+  tablist($('.cats',frame),(i,t)=>{st.cat=t.dataset.k;st.tryon=null;st.open=null;render(false)});
   host.addEventListener('click',e=>{
     const c=e.target.closest('.cell');if(!c)return;const id=c.dataset.id;
-    if(id==='none'){st.eq[st.cat]='none';st.tryon=null}
-    else{
-      const it=CAT[id];
+    if(id==='none'){st.eq[st.cat]='none';st.tryon=null;st.open=null}
+    else if(hasVar(id)){
+      /* Ein Teil mit Farben: erstes Antippen zieht die gezeigte Farbe an (oder probiert sie an) und öffnet die Farbwahl, zweites schließt sie */
+      if(st.open===id){st.open=null;st.tryon=null}
+      else{
+        st.tryon=null;st.open=id;const v=core.shown(id);
+        if(st.owned.has(v)){st.eq[CAT[v].slot]=v;st.pick[id]=v}else st.tryon=v;
+      }
+    }else{
+      const it=CAT[id];st.open=null;
       if(st.owned.has(id)){
         if(it.slot==='color')st.eq.color=id.slice(2);else st.eq[it.slot]=id;st.tryon=null;
       }else st.tryon=st.tryon===id?null:id;
@@ -1137,16 +1235,24 @@ function mountWardrobeNew(frame,{mode,lay}){
     render(true);
     const n=$(`.cell[data-id="${CSS.escape(id)}"]`,host);if(n)n.focus({preventScroll:true});
   });
+  swKeys(foot);
   foot.addEventListener('click',e=>{
-    if(e.target.closest('[data-cancel]')){st.tryon=null;render(true);return}
+    const sw=e.target.closest('.sw');
+    if(sw&&st.open){
+      const id=sw.dataset.v;st.pick[st.open]=id;
+      if(st.owned.has(id)){st.eq[CAT[id].slot]=id;st.tryon=null}else st.tryon=id;
+      render(true);return;
+    }
+    if(e.target.closest('[data-cancel]')){st.tryon=null;st.open=null;render(true);return}
     if(e.target.closest('[data-buy]')&&st.tryon){
       const it=CAT[st.tryon];if(st.gold<it.price)return;
       st.gold-=it.price;st.owned.add(it.id);const id=it.id;
-      if(it.slot==='color')st.eq.color=id.slice(2);else st.eq[it.slot]=id;st.tryon=null;render(true);toast(frame,'Gekauft!');
+      if(it.slot==='color')st.eq.color=id.slice(2);else st.eq[it.slot]=id;st.tryon=null;st.open=null;render(true);toast(frame,'Gekauft!');
     }
   });
+  if(open){st.open=open;if(tryon)st.tryon=tryon}
   render(false);watch(frame);frame._wr=st;
-  frame._tryon=id=>{st.tryon=id;render(true)};
+  frame._open=(g,t)=>{st.open=g;st.tryon=t||null;render(true)};
 }
 function mountWardrobeOld(frame){
   const core=wardrobeCore(frame,{}),st=core.st;
@@ -1160,7 +1266,7 @@ function mountWardrobeOld(frame){
     const ids=(OPTIONAL.has(st.cat)?['none']:[]).concat(WARLIST(st.cat));
     host.innerHTML=ids.map(id=>{
       if(id==='none')return `<button type="button" class="ot-inv${st.eq[st.cat]==='none'?' on':''}" data-id="none">${nonePic}<b>Keins</b><small>${st.eq[st.cat]==='none'?'getragen':''}</small></button>`;
-      const it=CAT[id],own=st.owned.has(id),eq=core.isEq(id);
+      const it=CAT[id],own=st.owned.has(id),eq=core.isEqG(id);
       return `<button type="button" class="ot-inv${eq||st.tryon===id?' on':''}${own?'':' locked'}" data-id="${esc(id)}">${picSvg(id)}<b>${esc(it.name)}</b><small>${eq?'getragen':own?'':'gesperrt · '+it.price+' Gold'}</small></button>`}).join('');
     $$('.ot-cat',frame).forEach(b=>{const on=b.dataset.k===st.cat;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
     $('[data-gold]',frame).textContent=st.gold;
@@ -1188,17 +1294,17 @@ mountStatsNew($('#f-st-l'),{bw:'560px',tab:1});
 mountStatsNew($('#f-st-d'),{bw:'820px',tab:1});
 
 mountShopOld($('#f-sh-old'));
-mountShopNew($('#f-sh-p'),{bw:'100%',sel:'santahat'});
-mountShopNew($('#f-sh-l'),{bw:'640px',tab:'eye-line'});
+mountShopNew($('#f-sh-p'),{bw:'100%',tab:'head-top',sel:'cap'});
+mountShopNew($('#f-sh-l'),{bw:'640px',tab:'eye-line',sel:'sunglasses'});
 mountShopNew($('#f-sh-d'),{bw:'820px',tab:'color',sel:'c:Gold'});
 
 mountWardrobeOld($('#f-wr-old'));
-mountWardrobeNew($('#f-wr-p'),{mode:'sheet',lay:'p'});
-mountWardrobeNew($('#f-wr-l'),{mode:'sheet',lay:'l'});
-mountWardrobeNew($('#f-wr-d'),{mode:'sheet',lay:'d'});
-mountWardrobeNew($('#f-wb-p'),{mode:'board',lay:'p'});
-mountWardrobeNew($('#f-wb-l'),{mode:'board',lay:'l'});
-mountWardrobeNew($('#f-wb-d'),{mode:'board',lay:'d'});
+mountWardrobeNew($('#f-wr-p'),{mode:'sheet',lay:'p',open:'cap'});
+mountWardrobeNew($('#f-wr-l'),{mode:'sheet',lay:'l',open:'cap',tryon:'cap:lila'});
+mountWardrobeNew($('#f-wr-d'),{mode:'sheet',lay:'d',open:'cap'});
+mountWardrobeNew($('#f-wb-p'),{mode:'board',lay:'p',open:'cap'});
+mountWardrobeNew($('#f-wb-l'),{mode:'board',lay:'l',open:'cap',tryon:'cap:lila'});
+mountWardrobeNew($('#f-wb-d'),{mode:'board',lay:'d',open:'cap'});
 
 /* ---------- Tabelle E ---------- */
 (function(){
@@ -1216,13 +1322,15 @@ mountWardrobeNew($('#f-wb-d'),{mode:'board',lay:'d'});
    ['--sheet-h','Höhe des Umkleide-Sheets im Hochformat (höchstens)']
   ];
   const extra=[
-   ['.cell (Kachel)','Sandhell, Kante 3 px Tinte, Radius 14, harter Schatten 3 px. Zustände: gewählt oder getragen = blaue Kante, hellblaue Fläche; im Besitz = Haken sonne; gesperrt = Bild gedämpft plus Schloss.','Shop, Umkleide'],
+   ['.cell (Kachel)','Sandhell, Kante 3 px Tinte, Radius 14, harter Schatten 3 px. Zustände: gewählt oder getragen = blaue Kante, hellblaue Fläche; im Besitz = Haken sonne; gesperrt = Bild gedämpft plus Schloss. Ein Teil ist eine Kachel, Farben stehen als Punkte darauf.','Shop, Umkleide'],
    ['.cats (Kategorie-Reihe)','Chips mit 16-px-Linien-Symbol, scrollt waagerecht, Fade links und rechts nur dort, wo es weitergeht, Pfeiltasten wechseln.','Shop, Umkleide'],
    ['.goldline / .goldchip','Münze 28 px und Betrag 30 px (Shop) oder Münze 22 px und Betrag 19 px neben dem Band (Umkleide).','Shop, Umkleide'],
    ['.st (Statistik-Kachel)','Zahl groß, Name klein (Hinweisfarbe), zwei Spalten im Hochformat, Werte wie „1782 : 1405“ über zwei Spalten.','Statistik'],
    ['.achr (Erfolgszeile)','Symbolkreis, Titel mit Stufenpunkten, Name und Fortschritt, Balken; Haken oder Schloss rechts. Gesperrt: gestrichelte Kante, Symbol gedämpft.','Erfolge'],
    ['.board.sheet','Das Board unten angedockt: untere Kante ohne Rand, obere Ecken rund, keine Abdunklung, Figur frei sichtbar.','Umkleide'],
-   ['.buyline (Fuß)','Name und Preis links, Aktion rechts; erscheint nur bei Auswahl oder Anprobe.','Shop, Umkleide'],
+   ['.buyline (Fuß)','Name und Preis links, Aktion rechts; erscheint nur bei Auswahl oder Anprobe. Bei Teilen mit Farben steht die Farbwahl (.swrow) darüber.','Shop, Umkleide'],
+   ['.dots (Varianten-Punkte)','Auf der Kachel eines Teils mit Farben: bis zu vier Punkte à 10 px (Tintenkante), danach „+N“. Gefüllt = im Besitz, blass = fehlt, blauer Ring = getragen oder gewählt. Nur Anzeige, kein Ziel.','Shop, Umkleide'],
+   ['.swrow / .sw (Farbwahl)','Reihe aus Farbfeldern im Fuß: 32 × 32 px, 8 px Abstand, Name = Farbname, Tab und Pfeiltasten, Fokusring wie alle Controls; gewählt = weißer und blauer Ring; Marke am Feld: Haken (im Besitz, Shop), blauer Haken (getragen), Schloss (gesperrt). Passt sie nicht in die Breite, scrollt sie mit demselben Fade wie die Kategorie-Reihe.','Shop, Umkleide'],
    ['.wb-prev','Figur-Vorschau im Board (150 px hoch oder als Spalte), Rahmen wie ein Tile.','Umkleide (Alternative)']
   ];
   const tb=$('#newtok tbody');
