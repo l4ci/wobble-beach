@@ -1,7 +1,7 @@
 import { SAVE_COUNTER_MAX, SAVE_LEGACY_GOLD_ALLOWANCE, SAVE_REWARD_STREAK_MAX, SAVE_XP_MAX, SYNC_GOLD_PER_DAY_MAX, SYNC_XP_PER_DAY_MAX } from '../config/save-limits';
 import type { ProfileStats } from '../config/types';
 import { itemById } from '../data/items';
-import { levelFor } from '../profile/economy';
+import { levelFor } from '../profile/level';
 
 const DAY_MS = 86_400_000;
 
