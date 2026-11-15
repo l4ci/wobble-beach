@@ -175,7 +175,8 @@ test('quests add fixed gold once through real settlement even in Purist @desktop
     const questPath = '/src/app/quests.ts';
     const { S, repo } = await import(hostPath);
     const { quests } = await import(questPath);
-    const { questDefinition } = await import('/src/profile/quest-catalogue.ts');
+    const cataloguePath = '/src/profile/quest-catalogue.ts';
+    const { questDefinition } = await import(cataloguePath);
     const st = S.stats[S.profile.id];
     // One payable participation row; other rows require a second match or Turbo.
     const q = structuredClone(st.quests);
