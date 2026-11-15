@@ -11,7 +11,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.addInitScript(preset => {
           for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
           const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-          profiles[0].stats.gold = 1000;
+          profiles[0].stats.gold = 1000; profiles[0].stats.goldEarned = 1000;
           localStorage.setItem('bv.profiles', JSON.stringify(profiles));
         }, PRESETS.playerGold);
         await page.goto('/dist/index.html');

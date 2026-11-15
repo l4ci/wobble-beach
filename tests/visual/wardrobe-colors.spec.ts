@@ -36,7 +36,7 @@ for (const locale of ['de-DE', 'en-US']) {
           for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
           // The unversioned preset profile migrates on load: five free colours plus its own Blau.
           const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-          profiles[0].stats = { gold };
+          profiles[0].stats = { gold, goldEarned: gold };
           localStorage.setItem('bv.profiles', JSON.stringify(profiles));
           const settings = JSON.parse(localStorage.getItem('bv.settings')!);
           settings.lang = lang;

@@ -6,7 +6,7 @@ for (const locale of ['de-DE', 'en-US']) for (const viewport of ['desktop', 'mob
     await page.addInitScript(({ preset, locale }) => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
       const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-      profiles[0].ball = 'random'; profiles[0].stats = { gold: 50 };
+      profiles[0].ball = 'random'; profiles[0].stats = { gold: 50, goldEarned: 50 };
       localStorage.setItem('bv.profiles', JSON.stringify(profiles));
       const settings = JSON.parse(localStorage.getItem('bv.settings')!);
       settings.lang = locale === 'de-DE' ? 'de' : 'en';
