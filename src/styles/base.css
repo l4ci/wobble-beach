@@ -2,8 +2,7 @@
   body{position:fixed;left:0;top:0;width:100%;transform:translate(0,0);container:app-viewport / inline-size}
   #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
   canvas{position:fixed;inset:0;display:block;touch-action:none}
-  #version{position:fixed;left:0;right:0;text-align:center;bottom:max(18px,calc(env(safe-area-inset-bottom) + 4px));font-size:.75rem;font-weight:600;letter-spacing:.08em;z-index:8;pointer-events:none;font-variant-numeric:tabular-nums;color:#fff;-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill}
-  #menu.hidden ~ #version{display:none}   /* im Spiel steht dort die Hilfezeile */
+  #version{display:none}   /* nur Quelle für die Versionsnummer: sichtbar ist allein die Kopie im Logo der Startseite (menu-brand) */
   #menubtn{position:fixed;top:10px;right:10px;z-index:7;padding:8px 14px;font-family:Fredoka,system-ui,sans-serif;font-weight:700;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:999px;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
   #menubtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   #menubtn.hidden{display:none}

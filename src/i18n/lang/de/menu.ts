@@ -57,7 +57,7 @@ export const deMenu = {
   'menu.news.dateLabel': 'Veröffentlicht am {date}',
   'menu.main.settings': 'Einstellungen',
   'menu.main.inventory': 'Inventar',
-  'menu.main.wardrobe': 'Garderobe',
+  'menu.main.wardrobe': 'Umkleide',
   'menu.main.inventoryLockedTitle': 'Inventar: erst ein Profil anlegen',
   'menu.main.inventoryLockedToast': 'Inventar: erst ein Profil anlegen.',
   'menu.main.replays': 'Replays',

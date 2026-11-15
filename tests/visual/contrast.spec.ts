@@ -56,8 +56,8 @@ test('small labels and muted text reach 4.5:1 on their panels (#834) @desktop', 
 
 test('the version label keeps an ink outline, so it reads on every scene (#834) @desktop', async ({ page }) => {
   await home(page);
-  const c = await colours(page, '#version');
+  const c = await colours(page, '.menu-version');
   // White glyphs against the ink stroke that surrounds each of them, whatever the scene is.
   expect(contrast(parseColor(c.text), parseColor(c.stroke))).toBeGreaterThanOrEqual(4.5);
-  await expect(page.locator('#version')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.menu-version')).toHaveCSS('opacity', '1');
 });

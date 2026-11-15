@@ -50,9 +50,9 @@ export function createMenuBrand(brand: HTMLElement, menu: HTMLElement) {
 }
 
 /**
- * The page-level `#version` label (index.html, text filled in by the build) stays the label for screens without the
- * brand. On the home screen the brand carries its own copy above the logo, so it moves, animates and hides with the
- * logo; CSS hides the page-level label while the brand shows, so only one is ever visible.
+ * The page-level `#version` label (index.html, text filled in by the build) is hidden by CSS and only the source of
+ * the number. The home screen's brand carries the one visible copy above the logo, so it moves, animates and hides
+ * with the logo.
  */
 export function addBrandVersion(doc: Pick<Document, 'createElement'>, version: Element | null, brand: Element | null): void {
   if (!version || !brand) return;
