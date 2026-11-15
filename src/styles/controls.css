@@ -22,7 +22,7 @@
   .swhost{display:flex;margin-left:auto}
   .swt{position:relative;display:inline-flex;align-items:center;flex:none;box-sizing:content-box;width:74px;height:var(--ctl-h);padding:0;border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:var(--card);cursor:pointer;font:inherit;font-weight:700;font-size:var(--ctl-font-sm);color:var(--ink);box-shadow:0 4px 0 var(--ink);transition:background .15s,transform .08s,box-shadow .08s}
   .swt::before{content:"";position:absolute;inset:-6px}
-  .swt .swknob{position:absolute;top:3px;left:3px;width:32px;height:32px;box-sizing:border-box;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+  .swt .swknob{position:absolute;top:3px;left:3px;width:32px;height:32px;box-sizing:border-box;border-radius:50%;background:var(--surface-fill);border:var(--edge-w) solid var(--edge);display:grid;place-items:center;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
   .swt .swknob svg{width:16px;height:16px;opacity:0;transition:opacity .12s}
   .swt .txt{position:absolute;right:11px;top:50%;transform:translateY(-50%);letter-spacing:.3px}
   .swt[aria-checked=true]{background:var(--o-fill)}
@@ -40,7 +40,7 @@
   .sw .chip{width:44px;height:44px;padding:0;border-radius:50%}
   .sw .chip.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ink)}
   .balls .chip{background-size:cover;background-position:center;width:46px;height:46px}
-  .sw .chip.rnd{width:auto;padding:0 10px;border-radius:999px;background:#fff}
+  .sw .chip.rnd{width:auto;padding:0 10px;border-radius:var(--radius-pill);background:var(--surface-fill)}
   .sw .chip.rnd.on{background:var(--o)}
   .chip.off{opacity:.3;pointer-events:none;position:relative;box-shadow:none}
   .chip.off.tip{pointer-events:auto;cursor:help}

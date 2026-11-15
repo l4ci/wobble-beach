@@ -9,7 +9,7 @@
   #menubtn.hidden{display:none}
   /* ===== Menü-Theme: frei über der Szene, Jelly-Look ===== */
   :root{--ink:#1d2340;--p:#ff7a1a;--pl:#ffb066;--o:#2f8cff;--o-fill:#2775d6;--sun:#ffd21f}
-  /* Surface and control tokens (#1111), with the values the rules used before. Names tell the role, not the value.
+  /* Surface and control tokens (#1111), with the values the rules used before.
      --card was never defined; var(--card) was invalid and rendered as transparent. It is defined as that now. */
   :root{--card:transparent;--surface-fill:#fff;--edge:var(--ink);--edge-w:3px;--edge-w-card:4px;--radius-card:28px;--radius-pill:999px;--space-1:3px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--ctl-h:38px;--ctl-h-sm:30px;--ctl-font-sm:15px;--ctl-font:16px;--ctl-font-lg:17px}
   #menu{position:fixed;inset:0;z-index:20;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden;overflow:clip}
@@ -24,5 +24,5 @@
   #menu:has(#m-brand:not([hidden])):has(.cv:not([hidden])) .cardwrap{position:relative;z-index:2}
   #m-brand[inert]{pointer-events:none}
   /* Kopf und Fuß der Karte bleiben stehen, nur der Inhalt dazwischen scrollt (Vertikal-Padding der Karte liegt in Kopf und Fuß; Margins bleiben, damit der Margin-Kollaps und die Pixel unverändert sind. Zusätzliche Deckflächen gegen die Lücken ändern die Rasterung der Karte) */
-  .cardwrap .ptitle{position:sticky;top:0;z-index:1;background:#fff;padding-top:20px}
-  .cardwrap .actions{position:sticky;bottom:0;z-index:1;background:#fff;padding-bottom:20px}
+  .cardwrap .ptitle{position:sticky;top:0;z-index:1;background:var(--surface-fill);padding-top:20px}
+  .cardwrap .actions{position:sticky;bottom:0;z-index:1;background:var(--surface-fill);padding-bottom:20px}
