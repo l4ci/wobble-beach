@@ -21,7 +21,7 @@ describe('PARTS', () => {
   } as unknown as PartFrame;
 
   it('enthält alle Accessoires mit gültigem Anker', () => {
-    expect(Object.keys(PARTS).sort()).toEqual(['bikehelmet', 'bun', 'cap', 'chevron', 'crown', 'curls', 'fumanchu', 'goldchain', 'handlebar', 'headband', 'leatherbelt', 'lei', 'longhair', 'mohawk', 'monocle', 'napoleon', 'nerdglasses', 'overalls', 'pencil', 'pirate', 'piratebelt', 'shorthair', 'sidepart', 'soldierhelmet', 'sunglasses', 'tutu', 'vampirecape', 'walrus', 'wizard', 'pompadour', 'scarf', 'bandana', 'jumpsuit', 'spacesuit', 'biggrin', 'lipstick', 'tongue', 'lollipop', 'fangs', 'whistle', 'bowtie', 'goldmedal', 'swimring', 'stripedswimsuit', 'hawaiishirt', 'lifevest', 'herocape', 'divingmask', 'heartglasses', 'starglasses', 'glasses3d', 'skigoggles'].sort());
+    expect(Object.keys(PARTS).sort()).toEqual(['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'antlers', 'carrotnose', 'bikehelmet', 'bun', 'cap', 'chevron', 'crown', 'curls', 'fumanchu', 'goldchain', 'handlebar', 'headband', 'leatherbelt', 'lei', 'longhair', 'mohawk', 'monocle', 'napoleon', 'nerdglasses', 'overalls', 'pencil', 'pirate', 'piratebelt', 'shorthair', 'sidepart', 'soldierhelmet', 'sunglasses', 'tutu', 'vampirecape', 'walrus', 'wizard', 'pompadour', 'scarf', 'bandana', 'jumpsuit', 'spacesuit', 'biggrin', 'lipstick', 'tongue', 'lollipop', 'fangs', 'whistle', 'bowtie', 'goldmedal', 'swimring', 'stripedswimsuit', 'hawaiishirt', 'lifevest', 'herocape', 'divingmask', 'heartglasses', 'starglasses', 'glasses3d', 'skigoggles'].sort());
     for (const [id, part] of Object.entries(PARTS)) {
       expect(part.id).toBe(id);
       expect(['hair', 'head-top', 'eye-line', 'mouth', 'neck', 'body']).toContain(part.anchor);
