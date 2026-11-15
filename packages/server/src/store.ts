@@ -2,9 +2,9 @@ import type { ReplayStore } from './replay-store';
 import type { AdminStore } from './admin-store';
 import type { AccountDeletionStore } from './deletion-store';
 import type { AccountSaveStore } from './account-save-store';
-import type { DocKey, StoreResult, SyncDoc } from '@wobble/shared';
+import type { DocKey, GrowthBase, StoreResult, SyncDoc } from '@wobble/shared';
 
-export type { DocKey, StoreResult, SyncDoc };
+export type { DocKey, GrowthBase, StoreResult, SyncDoc };
 
 /** Bounds on what one device may keep. Tombstones are documents too. */
 export interface DeviceQuota { maxDocs: number; maxBytes: number }
@@ -18,8 +18,8 @@ export class QuotaError extends Error {
 /** Stored size of a document: key plus body text (a tombstone has no body). */
 export const docBytes = (d: SyncDoc): number => Buffer.byteLength(d.key) + (d.body === null ? 0 : Buffer.byteLength(JSON.stringify(d.body)));
 
-/** A stored document with the server time it was received (null for rows stored before the column existed). */
-export type ReceivedDoc = SyncDoc & { receivedAt: number | null };
+/** Decides one winning doc of a push inside the upsert transaction: returns the growth baseline to store with it (null: no baseline for this doc), or `false` to refuse it. `base` is the stored baseline of the key. */
+export type GrowthGuard = (doc: SyncDoc, base: GrowthBase | null) => GrowthBase | null | false;
 
 export interface DocStore {
   admin: AdminStore;
@@ -32,9 +32,9 @@ export interface DocStore {
   expireUnusedDevices(createdBefore: number): Promise<number>;
   deviceBySecretHash(hash: string): Promise<string | null>;
   /** All or nothing: with `quota`, a push that would leave the device over a bound throws QuotaError and stores nothing. */
-  upsert(deviceId: string, docs: SyncDoc[], quota?: DeviceQuota): Promise<StoreResult>;
+  upsert(deviceId: string, docs: SyncDoc[], quota?: DeviceQuota, guard?: GrowthGuard): Promise<StoreResult>;
   /** The stored documents under `keys` (tombstones included); keys without a document are absent. Not part of the `upsert` transaction. */
-  current(deviceId: string, keys: DocKey[]): Promise<ReceivedDoc[]>;
+  current(deviceId: string, keys: DocKey[]): Promise<SyncDoc[]>;
   since(deviceId: string, cursor: number, limit: number): Promise<{ docs: SyncDoc[]; cursor: number }>;
 }
 

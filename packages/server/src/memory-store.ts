@@ -2,13 +2,13 @@ import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { inWindow } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
-import { AccountSaveError, assertAccountGrowth, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
+import { AccountSaveError, adoptAccountBases, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
 import { wins } from '@wobble/shared';
 import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
-import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type StoreResult, type SyncDoc } from './store';
+import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type GrowthBase, type StoreResult, type SyncDoc } from './store';
 
-interface Row { doc: SyncDoc; seq: number; receivedAt?: number }
+interface Row { doc: SyncDoc; seq: number; base?: GrowthBase }
 
 export function memoryStore(now:()=>number=Date.now): DocStore {
   const deviceCreatedAt=new Map<string,number>();
@@ -19,7 +19,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
   const pendingDeletions=new Map<string,DeletionIntent>();let deletionAuth:MemoryDeletionAuth|undefined;
   const memberships = new Map<string,string>();
   const revisions = new Map<string,number>();
-  const collections = new Map<string,AccountSave>();const writtenAt = new Map<string,number>();
+  const collections = new Map<string,AccountSave>();const growthBases = new Map<string,AccountBases>();
   let sessionIsLive = (_hash:string,_accountId:string,_now:number):boolean => false;
   const clone = <T>(value:T):T => JSON.parse(JSON.stringify(value)) as T;
   const saved = (accountId:string):AccountSave|undefined => {const save=collections.get(accountId);return save?{...save,collection:storedCollection(save.collection)}:undefined;};
@@ -43,7 +43,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
       revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);memberships.delete(id);revisions.delete(id);
     }
     for(const hash of intent.deviceHashes)revokedHashes.add(hash);
-    collections.delete(intent.accountId);writtenAt.delete(intent.accountId);pendingDeletions.delete(intent.accountId);
+    collections.delete(intent.accountId);growthBases.delete(intent.accountId);pendingDeletions.delete(intent.accountId);
   }
   return {
     replays,
@@ -98,18 +98,18 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
         assertRevision(revision,selection.accountRevision);assertRevision(revisions.get(device)??0,selection.deviceRevision);
         const chosen=selection.choice==='local'?selection.local:account?.collection;
         if(!chosen)throw new AccountSaveError('invalid-choice');checkCollectionQuota(chosen,limits);
-        if(selection.choice==='local')assertAccountGrowth(account?{collection:account.collection,writtenAt:writtenAt.get(proof.accountId)??null}:null,chosen,proof.now());
+        const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):growthBases.get(proof.accountId)??{};
         const result={collection:clone(chosen),revision:revision+1};
         // One online save: the guest docs of the joining device are not kept beside the account, whichever save won.
-        collections.set(proof.accountId,result);writtenAt.set(proof.accountId,proof.now());rows.get(device)!.clear();memberships.set(device,proof.accountId);
+        collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);rows.get(device)!.clear();memberships.set(device,proof.accountId);
         return clone(result);
       },
       async write(proof,device,collection,revision,limits) {
         const wait=deletionAuth?.wait();if(wait)await wait;
         authorize(proof,device,true);const account=saved(proof.accountId);
         if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);checkCollectionQuota(collection,limits);
-        assertAccountGrowth({collection:account.collection,writtenAt:writtenAt.get(proof.accountId)??null},collection,proof.now());
-        const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);writtenAt.set(proof.accountId,proof.now());return clone(result);
+        const bases=nextAccountBases(growthBases.get(proof.accountId)??{},collection,proof.now());
+        const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);return clone(result);
       },
     },
     async createDevice(secretHash, maxDevices) {
@@ -133,7 +133,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
       if(revokedHashes.has(hash))throw new CloudDeletedError();const id=devices.get(hash);
       if(id&&pendingDeletions.has(memberships.get(id)??''))throw new CloudUnavailableError();return id??null;
     },
-    async upsert(deviceId, docs, quota): Promise<StoreResult> {
+    async upsert(deviceId, docs, quota, guard): Promise<StoreResult> {
       if(revokedDevices.has(deviceId))throw new CloudDeletedError();
       if(pendingDeletions.has(memberships.get(deviceId)??''))throw new CloudUnavailableError();
       if(memberships.has(deviceId))throw new AccountSaveError('account-linked');
@@ -144,9 +144,11 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
       for (const d of docs) {
         const cur = next.get(d.key);
         if (cur && !wins(d, cur.doc)) { res.rejected.push(storedDoc(cur.doc)); continue; }
+        const base = guard ? guard(d, cur?.base ?? null) : null;
+        if (base === false) continue; // refused by the growth guard: the route reports it
         if (!cur) count++;
         bytes += docBytes(d) - (cur ? docBytes(cur.doc) : 0);
-        next.set(d.key, { doc: d, seq: ++seq, receivedAt: now() });
+        next.set(d.key, { doc: d, seq: ++seq, ...(base ? { base } : {}) });
         res.accepted.push(d.key);
       }
       if (quota && (count > quota.maxDocs || bytes > quota.maxBytes)) throw new QuotaError('device quota exceeded');
@@ -156,7 +158,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
     },
     async current(deviceId, keys) {
       const mine = rows.get(deviceId);
-      return keys.flatMap(k => { const r = mine?.get(k); return r ? [{ ...storedDoc(r.doc), receivedAt: r.receivedAt ?? null }] : []; });
+      return keys.flatMap(k => { const r = mine?.get(k); return r ? [storedDoc(r.doc)] : []; });
     },
     async since(deviceId, cursor, limit) {
       if(revokedDevices.has(deviceId))throw new CloudDeletedError();

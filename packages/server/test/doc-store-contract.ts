@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { contractSuite } from './contract-guard';
-import { QuotaError, type DocStore, type SyncDoc } from '../src/store';
+import { QuotaError, type DocStore, type GrowthBase, type GrowthGuard, type SyncDoc } from '../src/store';
 
 /** Contract every DocStore (memory, Postgres) must pass. */
 export function docStoreContract(name: string, make: () => Promise<DocStore>): void {
@@ -22,9 +22,18 @@ export function docStoreContract(name: string, make: () => Promise<DocStore>): v
     it('current returns stored docs for the asked keys only', async () => {
       await store.upsert(dev, [streak(1, 10), { key: 'streak:3', body: { cur: 2, best: 2 }, updatedAt: 11 }]);
       const got = await store.current(dev, ['streak:2', 'streak:9']);
-      expect(got).toEqual([{ ...streak(1, 10), receivedAt: expect.any(Number) }]);
-      expect(Math.abs(got[0]!.receivedAt! - Date.now())).toBeLessThan(60_000); // server time, not the client's updatedAt
+      expect(got).toEqual([streak(1, 10)]);
       expect(await store.current(dev, [])).toEqual([]);
+    });
+
+    it('applies the growth guard to winning docs only, stores its baseline and hands it back on the next push', async () => {
+      const seen: (GrowthBase | null)[] = [];
+      const guard: GrowthGuard = (d, base) => { seen.push(base); return d.body !== null && (d.body as { cur: number }).cur > 5 ? false : { at: 1, gold: 2, xp: 3, earned: 4 }; };
+      expect((await store.upsert(dev, [streak(1, 10)], undefined, guard)).accepted).toEqual(['streak:2']);
+      expect(await store.upsert(dev, [streak(9, 20)], undefined, guard)).toEqual({ accepted: [], rejected: [] }); // refused: nothing stored
+      expect((await store.upsert(dev, [streak(2, 5)], undefined, guard)).rejected).toEqual([streak(1, 10)]); // loses LWW: guard not asked
+      expect(seen).toEqual([null, { at: 1, gold: 2, xp: 3, earned: 4 }]);
+      expect((await store.since(dev, 0, 10)).docs).toEqual([streak(1, 10)]);
     });
 
     it('accepts new docs and returns them with a strictly increasing cursor', async () => {

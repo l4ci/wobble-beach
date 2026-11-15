@@ -1,9 +1,9 @@
-import { ROUTES, SYNC_FUTURE_SKEW_MS, gateLevelItems, UNKNOWN_DEVICE, decodeStats, growthViolations, validateCurrentDoc, type PushResult } from '@wobble/shared';
+import { ROUTES, SYNC_FUTURE_SKEW_MS, gateLevelItems, UNKNOWN_DEVICE, decodeStats, growthStep, validateCurrentDoc, type PushResult } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import type { Limits } from '../config';
 import { AuthError } from '../http/auth';
-import type { SyncDoc } from '../store';
+import type { GrowthGuard, SyncDoc } from '../store';
 
 const PULL_LIMIT = 500;
 const CURSOR = /^(0|[1-9][0-9]*)$/;
@@ -28,34 +28,22 @@ export function syncRoutes(app: FastifyInstance, { store, signal, auth }: AppDep
       if (v) valid.push(v.updatedAt > horizon ? { ...v, updatedAt: horizon } : v);
       else if (d !== null && typeof d === 'object' && typeof (d as { key?: unknown }).key === 'string') invalid.push((d as { key: string }).key);
     }
-    const grown = await withinGrowth(device, valid);
-    valid = await gateItems(device, grown.kept); invalid.push(...grown.rejected);
+    valid = await gateItems(device, valid);
     // A QuotaError (storage bound reached, nothing of this push stored) and an AccountSaveError reach the error handler.
-    const res = await store.upsert(device, valid, { maxDocs: limits.maxDocsPerDevice, maxBytes: limits.maxBytesPerDevice });
+    // The growth guard runs inside the store's transaction, on winning docs only (a doc that loses last-write-wins is reported as `rejected` there), so concurrent pushes cannot each take the allowance.
+    const at = now();
+    const refused: string[] = [];
+    const guard: GrowthGuard = (d, base) => {
+      if (d.body === null || !d.key.startsWith('stats:')) return null;
+      const next = growthStep(base, decodeStats(JSON.stringify(d.body)), at);
+      if (!next) { refused.push(d.key); return false; }
+      return next;
+    };
+    const res = await store.upsert(device, valid, { maxDocs: limits.maxDocsPerDevice, maxBytes: limits.maxBytesPerDevice }, guard);
+    invalid.push(...refused);
     const out: PushResult = { accepted: res.accepted, rejected: res.rejected, invalid };
     return out;
   });
-
-  /** Rejects a stats document whose gold or XP grew faster than the per-day limits since the stored version, measured in server time (client `updatedAt` is not trusted). Without a stored version the absolute first-push ceilings apply. Read outside the upsert transaction: two concurrent pushes can each pass, so this bounds a push, not a device's total. */
-  async function withinGrowth(device: string, docs: SyncDoc[]): Promise<{ kept: SyncDoc[]; rejected: string[] }> {
-    const stats = docs.filter(d => d.body !== null && d.key.startsWith('stats:'));
-    if (!stats.length) return { kept: docs, rejected: [] };
-    const stored = new Map((await store.current(device, stats.map(d => d.key))).map(d => [d.key, d]));
-    const at = now();
-    const rejected: string[] = [];
-    const kept = docs.filter(d => {
-      if (d.body === null || !d.key.startsWith('stats:')) return true;
-      const prev = stored.get(d.key);
-      const base = prev && prev.body !== null ? prev : null;
-      if (base && d.updatedAt <= base.updatedAt) return true; // loses last-write-wins anyway
-      // A row stored before received_at existed has no server time: the one-day minimum applies.
-      const elapsed = base?.receivedAt != null ? at - base.receivedAt : 0;
-      const ok = !growthViolations(base ? decodeStats(JSON.stringify(base.body)) : null, decodeStats(JSON.stringify(d.body)), elapsed).length;
-      if (!ok) rejected.push(d.key);
-      return ok;
-    });
-    return { kept, rejected };
-  }
 
   /** Drops level-gated items above the level of the profile's XP: from the stats document of the push, else from the stored one. */
   async function gateItems(device: string, docs: SyncDoc[]): Promise<SyncDoc[]> {

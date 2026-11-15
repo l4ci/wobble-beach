@@ -96,6 +96,19 @@ describe('sync sanity limits', () => {
     advance(5 * DAY);
     expect((await push([stats({ xp: 200_000, gold: 40_100, goldEarned: 40_100 }, NOW + 4)])).accepted).toEqual(['stats:p1']);
   });
+  it('checks a doc that ties on updatedAt and wins on the body tie-break', async () => {
+    const { push } = await client();
+    await push([stats({ xp: 100 }, 7)]);
+    expect(await push([stats({ xp: 9_000_000 }, 7)])).toMatchObject({ accepted: [], invalid: ['stats:p1'] });
+  });
+  it('gives many small pushes inside one day no more than the daily allowance', async () => {
+    const { push, advance, pull } = await client();
+    await push([stats({ xp: 0 })]);
+    let accepted = 0;
+    for (let i = 1; i <= 30; i++) { advance(60_000); accepted += (await push([stats({ xp: i * 5_000 }, NOW + i)])).accepted.length; }
+    expect(accepted).toBe(10);
+    expect((await pull())[0]!.body.xp).toBeLessThanOrEqual(50_000);
+  });
   it('drops level-gated items using XP from the batch or from the stored stats document', async () => {
     const { push, pull } = await client();
     await push([profile(['crown:gold']), stats({ xp: 0 })]);

@@ -724,7 +724,7 @@ describe('request deadline state boundary', () => {
       expect(c.kv.get(KEYS.syncToken)).toBe('device');
     } finally { vi.useRealTimers(); }
   });
-  it.each([[403, 'device-bound'], [409, 'pending'], [429, 'rate-limited'], [426, 'error'], [404, 'error'], [500, 'error']] as const)('preserves save HTTP %s as %s', async (code, status) => {
+  it.each([[403, 'device-bound'], [409, 'pending'], [429, 'rate-limited'], [400, 'error'], [426, 'error'], [404, 'error'], [500, 'error']] as const)('preserves save HTTP %s as %s', async (code, status) => {
     const s = server(); const c = await linked(s);
     s.fetch.mockResolvedValueOnce(json({}, code));
     await c.cloud.refresh();

@@ -1,5 +1,5 @@
 import type { AccountCollection, AccountSave, AccountSaveCandidates, AccountSaveKnown, AccountSavePoll, AccountSelection, AccountSaveErrorCode } from '@wobble/shared';
-import { decodeStats, growthViolations } from '@wobble/shared';
+import { decodeStats, growthStep, type GrowthBase } from '@wobble/shared';
 import { QuotaError } from './store';
 export interface AccountProof { accountId: string; sessionHash: string; now(): number }
 export interface AccountSaveLimits { maxDocs: number; maxBytes: number }
@@ -33,14 +33,22 @@ export function loadAccountSaveLimits(env: Readonly<Record<string,string|undefin
   return out;
 }
 
-/** Refuses a collection whose stats documents grew implausibly since the stored one: elapsed time is the server's `now` minus the server write time of the stored collection (null: one-day minimum); without a stored stats document the absolute first-write ceilings apply. Runs inside the write's own transaction. */
-export function assertAccountGrowth(previous: { collection: AccountCollection; writtenAt: number | null } | null, next: AccountCollection, now: number): void {
-  const before = new Map(previous?.collection.map(d => [d.key, d]));
-  const elapsed = previous?.writtenAt != null ? now - previous.writtenAt : 0;
+/** Growth baselines of the stats documents of one stored collection, by document key. */
+export type AccountBases = Record<string, GrowthBase>;
+
+/** Baselines for the collection a write stores, or `implausible` when a stats document grew beyond the limits since its baseline (server time `now`; absolute first-write ceilings without one). Runs inside the write's own transaction. */
+export function nextAccountBases(stored: AccountBases, next: AccountCollection, now: number): AccountBases {
+  const out: AccountBases = {};
   for (const d of next) {
     if (!d.key.startsWith('stats:') || d.body === null) continue;
-    const prev = before.get(d.key);
-    const base = prev && prev.body !== null ? decodeStats(JSON.stringify(prev.body)) : null;
-    if (growthViolations(base, decodeStats(JSON.stringify(d.body)), elapsed).length) throw new AccountSaveError('implausible');
+    const base = growthStep(stored[d.key] ?? null, decodeStats(JSON.stringify(d.body)), now);
+    if (!base) throw new AccountSaveError('implausible');
+    out[d.key] = base;
   }
+  return out;
+}
+
+/** Baselines for a save the user adopts through `select`: only the absolute ceilings apply (an honest legacy save is never refused for what it holds). */
+export function adoptAccountBases(next: AccountCollection, now: number): AccountBases {
+  return nextAccountBases({}, next, now);
 }

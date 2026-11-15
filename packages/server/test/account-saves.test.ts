@@ -105,6 +105,13 @@ describe('account save growth limits',()=>{
   expect((await select(f,stats({gold:150_000,xp:100_000}))).statusCode).toBe(200);
   await f.app.close();
  });
+ it('adopts an honest legacy save through select without a growth refusal, even over a lower account save',async()=>{
+  const f=await fixture();
+  expect((await select(f,stats({gold:100,goldEarned:100,xp:100}))).statusCode).toBe(200);
+  const again=await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:stats({gold:150_000,xp:1_200_000}),accountRevision:1,deviceRevision:0,choice:'local'}});
+  expect(again.statusCode).toBe(200);
+  await f.app.close();
+ });
  it('limits growth between writes by server time, not by anything the client sends',async()=>{
   const f=await fixture();
   expect((await select(f,stats({gold:100,goldEarned:100,xp:100}))).statusCode).toBe(200);
@@ -112,6 +119,8 @@ describe('account save growth limits',()=>{
   expect(jump.statusCode).toBe(400);expect(jump.json()).toEqual({error:'implausible'});
   expect((await put(f,stats({gold:40_100,goldEarned:40_100,xp:40_100}),1)).statusCode).toBe(200);
   expect((await put(f,stats({gold:90_000,goldEarned:40_100,xp:40_100}),2)).statusCode).toBe(400); // gold without earnings
+  const small=async(xp:number,rev:number)=>(await put(f,stats({gold:40_100,goldEarned:40_100,xp}),rev)).statusCode;
+  expect([await small(45_000,2),await small(50_000,3),await small(95_000,4)]).toEqual([200,200,400]); // the baseline stays fixed inside the day: 100 + 50k at most
   await f.app.close();
  });
 });

@@ -32,17 +32,25 @@ export function dropLockedItems(inventory: readonly string[], xp: number): strin
   return inventory.filter(id => { const lv = itemById(id)?.level; return lv === undefined || lv <= level; });
 }
 
-/** Fields of `next` that grew implausibly over `elapsedMs` of server time since `prev` (at least one day counts). Without `prev` the absolute first-push ceilings apply. Gold may rise only as far as `goldEarned` rose. */
-export function growthViolations(prev: ProfileStats | null, next: ProfileStats, elapsedMs: number): string[] {
-  const out: string[] = [];
-  if (!prev) {
-    if (next.gold > SYNC_FIRST_GOLD_MAX) out.push('gold');
-    if (next.xp > SYNC_FIRST_XP_MAX) out.push('xp');
-    return out;
-  }
-  const days = Math.max(1, elapsedMs / DAY_MS);
-  const gold = next.gold - prev.gold;
-  if (gold > SYNC_GOLD_PER_DAY_MAX * days || gold > Math.max(0, (next.goldEarned ?? 0) - (prev.goldEarned ?? 0))) out.push('gold');
-  if (next.xp - prev.xp > SYNC_XP_PER_DAY_MAX * days) out.push('xp');
-  return out;
+/** Server-time baseline a stats document's growth is measured against. It stays fixed while a day has not passed, so many small pushes cannot each earn a fresh allowance. */
+export interface GrowthBase { at: number; gold: number; xp: number; earned: number }
+
+/**
+ * One growth check at server time `now`. Returns the baseline to store when `next` is plausible, else null.
+ * Without a baseline the absolute first-push ceilings apply. Otherwise gold and XP may rise by SYNC_*_PER_DAY_MAX per elapsed day (at least one)
+ * above the baseline, and gold only as far as `goldEarned` rose. The baseline moves to `next` only once a day has passed; before that it can only
+ * ratchet down, so growth over any window stays within the daily limits (plus the one day the window started in).
+ */
+export function growthStep(base: GrowthBase | null, next: ProfileStats, now: number): GrowthBase | null {
+  const earned = next.goldEarned ?? 0;
+  if (!base) return next.gold > SYNC_FIRST_GOLD_MAX || next.xp > SYNC_FIRST_XP_MAX ? null : { at: now, gold: next.gold, xp: next.xp, earned };
+  const elapsed = Math.max(0, now - base.at);
+  const days = Math.max(1, elapsed / DAY_MS);
+  const gold = next.gold - base.gold;
+  if (gold > SYNC_GOLD_PER_DAY_MAX * days || gold > Math.max(0, earned - base.earned) || next.xp - base.xp > SYNC_XP_PER_DAY_MAX * days) return null;
+  if (elapsed >= DAY_MS) return { at: now, gold: next.gold, xp: next.xp, earned };
+  return { at: base.at, gold: Math.min(base.gold, next.gold), xp: Math.min(base.xp, next.xp), earned: Math.min(base.earned, earned) };
 }
+
+/** Baseline for a save the user adopts on purpose (account `select`): only the absolute ceilings apply, so an honest save is never refused for what it holds. */
+export const adoptBase = (next: ProfileStats, now: number): GrowthBase | null => growthStep(null, next, now);
