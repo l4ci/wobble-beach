@@ -232,6 +232,36 @@ const seasonalWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const
   },
 }));
 
+const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] as const).map(state => ({
+  ...invMeta, id: `wardrobe-present-${state}`, title: `Wardrobe · present ball · ${state}`,
+  description: `The shipped present ball in the production wardrobe, with a fixed winter or summer date. ${NOTE}`,
+  states: [`present-${state}`],
+  expectations: state === 'owned'
+    ? [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:present"][aria-pressed="true"]', absent: '#inv-buybar:not([hidden])' }]
+    : [{ state: `present-${state}`, selector: state === 'in-season' ? '#inv-buy-price' : '#inv-buy:disabled', text: () => t('screens.shop.season.winter') }],
+  async mount(fixture) {
+    const [{ mountInventory }, { activeSeasons }, { buy, buyStatus }, { equipBall }, model] = await Promise.all([
+      import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'), import('../../../src/profile/shop'), import('../../../src/profile/inventory'),
+      screenModel(fixture, { profile: true, inventory: ['bumps', 'ball:logo', ...(state === 'owned' ? ['ball:present'] : [])], gold: 500 }),
+    ]);
+    const seasons = activeSeasons(2026, state === 'in-season' ? 12 : 7, 1);
+    const p = model.ctx.session.profile!;
+    const inventory = mountInventory(cardRoot(), { ...model.ctx,
+      query: { ...model.ctx.query, itemSeasons: () => seasons },
+      actions: { ...model.ctx.actions, buyItem(id) {
+        const stats = model.ctx.session.stats[p.id];
+        if (buyStatus(p, stats, id, seasons).kind !== 'buyable') return false;
+        buy(p, stats, id, seasons); fixture.emit({ name: 'profile.buy', value: id }); return true;
+      } },
+      profileActions: { ...model.ctx.profileActions, equip(id) {
+        p.ball = equipBall(p, id); delete p.ballRandom; fixture.emit({ name: 'profile.equip', value: id });
+      } },
+    });
+    model.ctx.router.register(inventory.def, inventory.el); inventory.show();
+    click('#inv-cats [data-cat="ball"]'); click('#inv-grid .inv-main[data-part="ball:present"]');
+  },
+}));
+
 const snowmanWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const).map(state => ({
   ...invMeta, id: `wardrobe-snowman-${state}`, title: `Wardrobe · Snowman · ${state}`,
   description: `The shipped Snowman colour next to plain White, with its own snowflake swatch and the canonical winter purchase label. ${NOTE}`,
@@ -255,4 +285,4 @@ const snowmanWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const)
   },
 }));
 
-export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...seasonalShop, ...seasonalWardrobe, ...snowmanWardrobe];
+export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...seasonalShop, ...seasonalWardrobe, ...presentWardrobe, ...snowmanWardrobe];

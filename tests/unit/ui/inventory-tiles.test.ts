@@ -167,11 +167,12 @@ describe('ball inventory', () => {
     const p = { ...prof(bare, ['bumps', 'ball:logo', 'ball:white']), ball: 'ball:white' as const };
     const before = structuredClone(p);
     const balls = tilesFor('ball', p);
-    expect(balls).toHaveLength(20);
+    expect(balls).toHaveLength(21);
     const white = balls.find(t => t.id === 'ball:white')!;
     expect(white).toMatchObject({ owned: true, worn: true, price: 125 });
     expect(tapTarget(white)).toEqual({ kind: 'equip', id: 'ball:white' });
     expect(tapTarget(balls.find(t => t.id === 'ball:donut')!)).toEqual({ kind: 'locked', id: 'ball:donut', price: 125 });
+    expect(tapTarget(balls.find(t => t.id === 'ball:present')!)).toEqual({ kind: 'locked', id: 'ball:present', price: 125 });
     expect(p).toEqual(before);
   });
   it.each([['de', 'Bälle'], ['en', 'Balls']] as const)('translates category and ball names in %s', (lang, label) => {

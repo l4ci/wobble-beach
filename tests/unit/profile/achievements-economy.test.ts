@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ACH } from '../../../src/data/achievements';
-import { FREE_ITEMS, WARDROBE_PAID_TOTAL, wardrobeOwned } from '../../../src/data/items';
+import { FREE_ITEMS, ITEMS, WARDROBE_PAID_TOTAL, cosmeticById, wardrobeOwned } from '../../../src/data/items';
+import { COLOR_NAMES } from '../../../src/data/colors';
+import { SEASON_IDS } from '../../../src/data/seasons';
 import { achTier, achTiers, unlocksBetween } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import { applyAward } from '../../../src/profile/economy';
@@ -80,6 +82,25 @@ describe('gold earned', () => {
 });
 
 describe('wardrobe collector', () => {
+  it.each(SEASON_IDS)('excludes future %s cosmetics and balls without mutating ownership', season => {
+    const cap = ITEMS.find(item => item.id === 'cap')!, permanent = ITEMS.find(item => item.id === 'headband')!;
+    const ball = BALL_ITEMS.find(item => item.id === 'ball:white')!;
+    const catalog = [{ ...cap, season }, { ...ball, season }, permanent];
+    const inventory = [...FREE_ITEMS, cap.id, ball.id, permanent.id, permanent.id], before = [...inventory];
+    expect(wardrobeOwned(inventory, catalog)).toBe(1);
+    expect(inventory).toEqual(before);
+  });
+  it('ignores seasonal ownership and reaches every tier with permanent items alone', () => {
+    const catalog = [...ITEMS, ...BALL_ITEMS, ...COLOR_NAMES.map(color => cosmeticById(`color:${color}`)!)];
+    const permanent = catalog.filter(item => !FREE_ITEMS.includes(item.id) && !('season' in item && item.season !== undefined)).map(item => item.id);
+    const seasonal = catalog.filter(item => 'season' in item && item.season !== undefined).map(item => item.id);
+    expect(seasonal).toContain('ball:present');
+    expect(wardrobeOwned(seasonal)).toBe(0);
+    expect(wardrobeOwned([...permanent, ...seasonal, ...seasonal])).toBe(permanent.length);
+    expect(WARDROBE_PAID_TOTAL).toBe(permanent.length);
+    expect(def('wardrobe').tiers.every(([threshold]) => threshold <= permanent.length)).toBe(true);
+    expect(achTier(def('wardrobe'), newProfileStats(), wardrobeOwned(permanent))).toBe(4);
+  });
   it('ends at the whole paid catalogue and the earlier tiers are 5 / 15 / 30', () => {
     const tiers = def('wardrobe').tiers.map(([n]) => n);
     expect(tiers.slice(0, 3)).toEqual([5, 15, 30]);

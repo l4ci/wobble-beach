@@ -3,6 +3,8 @@ import type { StatsFrom, StatsHandle, StatsTab } from '../../../src/ui/screens/s
 import { click } from '../acts';
 import { screenModel, type ScreenOptions } from '../screen-fixture';
 import { t } from '../../../src/i18n';
+import { ACH } from '../../../src/data/achievements';
+import { FREE_ITEMS } from '../../../src/data/items';
 
 const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
 const NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
@@ -20,6 +22,13 @@ async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: S
 const reopen = (from: StatsFrom, tab: StatsTab) => (): void => handle!.show(from, tab);
 
 export const stats: LibraryCase[] = [
+  {
+    ...meta, id: 'stats-seasonal-wardrobe', title: 'Stats · seasonal ownership does not count',
+    description: `Four permanent paid items and an owned winter present: wardrobe progress stays at four, below the first tier. ${NOTE}`,
+    states: ['seasonal-excluded'],
+    expectations: [{ state: 'seasonal-excluded', selector: `#pf-ach .ach.locked:nth-child(${ACH.findIndex(ach => ach.id === 'wardrobe') + 1}) small`, text: '4 / 5' }],
+    mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { inventory: [...FREE_ITEMS, 'cap', 'headband', 'ball:white', 'sunglasses', 'ball:present'] }),
+  },
   {
     ...meta, id: 'stats-stats', title: 'Stats · statistics tab', description: `Statistics grid with the tab row and the Close button. ${NOTE}`,
     states: ['stats', 'tabs-visible'], obligations: ['The opener (main-menu trophy, profile stats button) is shown by home-profile and profile-settings.'], expectations: [

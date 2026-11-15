@@ -22,7 +22,7 @@ for (const locale of ['de-DE', 'en-US']) {
         expect(await back.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
         expect(await page.locator('#m-inventory button').first().getAttribute('id')).toBe('inv-back');
         await page.locator('[data-cat="ball"]').click();
-        const tile = page.locator('.inv-tile.locked .inv-main').last();
+        const tile = page.locator('.inv-tile.locked .inv-main:not([data-part="ball:present"])').last(); // the out-of-season present cannot be bought
         const part = await tile.getAttribute('data-part');
         await tile.focus();
         await tile.press('Enter');
@@ -80,7 +80,7 @@ for (const [width, height] of [[393, 851], [844, 390]]) {
     await category.scrollIntoViewIfNeeded();
     await category.tap();
     await expect(category).toHaveAttribute('aria-pressed', 'true');
-    const tile = page.locator('.inv-tile.locked .inv-main').last();
+    const tile = page.locator('.inv-tile.locked .inv-main:not([data-part="ball:present"])').last(); // the out-of-season present cannot be bought
     const part = await tile.getAttribute('data-part');
     await tile.tap();
     const origin = page.locator(`.inv-main[data-part="${part}"]`);

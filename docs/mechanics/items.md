@@ -100,24 +100,27 @@ Schneemann hat eine eigene körnige Schneeoberfläche; Farbeffekte aus zeigt die
 
 Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.
 
-| ID | Renderer-Index | Preis |
-| --- | --- | --- |
-| ball:white | 0 | 125 |
-| ball:swirl | 1 | 125 |
-| ball:beach | 2 | 125 |
-| ball:panels | 3 | 125 |
-| ball:leather | 4 | 125 |
-| ball:sunset | 5 | 125 |
-| ball:football | 6 | 125 |
-| ball:basketball | 7 | 125 |
-| ball:tennis | 8 | 125 |
-| ball:watermelon | 9 | 125 |
-| ball:rainbow | 10 | 125 |
-| ball:earth | 11 | 125 |
-| ball:smiley | 12 | 125 |
-| ball:donut | 13 | 125 |
-| ball:logo | 14 | 0 |
-| ball:coconut | 15 | 125 |
-| ball:pufferfish | 16 | 125 |
-| ball:disco | 17 | 125 |
-| ball:eight | 18 | 125 |
+Die Ballbilder verwenden den Spielrenderer. Einzelbild erzeugen: `pnpm asset:item ball:present` (oder eine andere Ball-ID). Saisonale Bälle werden nur in ihrer Saison verkauft; Besitz und Ausrüstung bleiben ganzjährig erhalten.
+
+| ID | Renderer-Index | Preis | Saison | Bild |
+| --- | --- | --- | --- | --- |
+| ball:white | 0 | 125 | – | ![ball:white](../item-images/ball%253Awhite.png) |
+| ball:swirl | 1 | 125 | – | ![ball:swirl](../item-images/ball%253Aswirl.png) |
+| ball:beach | 2 | 125 | – | ![ball:beach](../item-images/ball%253Abeach.png) |
+| ball:panels | 3 | 125 | – | ![ball:panels](../item-images/ball%253Apanels.png) |
+| ball:leather | 4 | 125 | – | ![ball:leather](../item-images/ball%253Aleather.png) |
+| ball:sunset | 5 | 125 | – | ![ball:sunset](../item-images/ball%253Asunset.png) |
+| ball:football | 6 | 125 | – | ![ball:football](../item-images/ball%253Afootball.png) |
+| ball:basketball | 7 | 125 | – | ![ball:basketball](../item-images/ball%253Abasketball.png) |
+| ball:tennis | 8 | 125 | – | ![ball:tennis](../item-images/ball%253Atennis.png) |
+| ball:watermelon | 9 | 125 | – | ![ball:watermelon](../item-images/ball%253Awatermelon.png) |
+| ball:rainbow | 10 | 125 | – | ![ball:rainbow](../item-images/ball%253Arainbow.png) |
+| ball:earth | 11 | 125 | – | ![ball:earth](../item-images/ball%253Aearth.png) |
+| ball:smiley | 12 | 125 | – | ![ball:smiley](../item-images/ball%253Asmiley.png) |
+| ball:donut | 13 | 125 | – | ![ball:donut](../item-images/ball%253Adonut.png) |
+| ball:logo | 14 | 0 | – | ![ball:logo](../item-images/ball%253Alogo.png) |
+| ball:coconut | 15 | 125 | – | ![ball:coconut](../item-images/ball%253Acoconut.png) |
+| ball:pufferfish | 16 | 125 | – | ![ball:pufferfish](../item-images/ball%253Apufferfish.png) |
+| ball:disco | 17 | 125 | – | ![ball:disco](../item-images/ball%253Adisco.png) |
+| ball:eight | 18 | 125 | – | ![ball:eight](../item-images/ball%253Aeight.png) |
+| ball:present | 19 | 125 | winter | ![ball:present](../item-images/ball%253Apresent.png) |

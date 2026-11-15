@@ -7,7 +7,7 @@ export type BuyStatus = { kind: 'owned' } | { kind: 'season'; season: SeasonId }
 
 /** Alles, was der Shop anbietet: der Katalog ohne die freien Items, nach Slot in `ITEM_SLOT_ORDER` gruppiert (Katalogreihenfolge innerhalb des Slots). */
 export function shopItems(seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): CosmeticItem[] {
-  return [...ITEM_SLOT_ORDER.flatMap((slot) => catalog.filter((i) => i.slot === slot && !FREE_ITEMS.includes(i.id) && i.level === undefined && itemInSeason(i, seasons))), ...BALL_ITEMS.filter(i => !FREE_ITEMS.includes(i.id))];
+  return [...ITEM_SLOT_ORDER.flatMap((slot) => catalog.filter((i) => i.slot === slot && !FREE_ITEMS.includes(i.id) && i.level === undefined && itemInSeason(i, seasons))), ...BALL_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && itemInSeason(i, seasons))];
 }
 
 function itemOrThrow(id: string, catalog?: readonly Item[]): CosmeticItem {

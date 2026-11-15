@@ -4,6 +4,8 @@
 
 36 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
 
+Der Garderoben-Erfolg zählt nur dauerhaft verfügbare Kosmetik ohne Starter-Items. Saisonale oder Event-Items zählen weder zum Besitzfortschritt noch zur höchsten Schwelle; alle Stufen sind ohne saisonale Käufe erreichbar.
+
 | Erfolg | Versteckt | Stufe | Schwelle | Titel |
 | --- | --- | --- | --- | --- |
 | 🏖 Spiele | nein | 1 | 10 | Warmgespielt |
@@ -76,7 +78,7 @@
 | 👒 Besessene Kosmetik | nein | 1 | 5 | Schaufensterbummler |
 |  |  | 2 | 15 | Modebewusst |
 |  |  | 3 | 30 | Begehbarer Kleiderschrank |
-|  |  | 4 | 308 | Garderoben-Sammler |
+|  |  | 4 | 299 | Garderoben-Sammler |
 | 🤝 Freunde, die über deinen Link beigetreten sind | nein | 1 | 5 | Gastgeber |
 | 🔁 Online-Revanche gespielt | nein | 1 | 1 | Noch eine Runde! |
 | 📜 Mit eigenen Regeln gewonnen | nein | 1 | 1 | Regelbieger |
