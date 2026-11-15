@@ -83,3 +83,19 @@ test('Start pauses and resumes without held A activating the pause menu @desktop
   await tap(page, 9);
   await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
 });
+
+test('the tournament overlay receives pad focus and activation @desktop', async ({ page }) => {
+  await boot(page);
+  await page.click('[data-quick="tournament"]');
+  await page.click('#m-tour .slot.add');
+  await page.click('#t-start');
+  await expect(page.locator('#t-go')).toBeVisible();
+  await page.locator('#t-dev-0 button').filter({ hasText: 'WASD' }).click();
+  await page.locator('#t-dev-1 button').filter({ hasText: '← ↑ →' }).click();
+  await expect(page.locator('#t-go')).toBeEnabled();
+  await tap(page, 13);
+  await expect(page.locator('#t-go')).toBeFocused();
+  await expect(page.locator('#t-go')).not.toHaveCSS('outline-style', 'none');
+  await tap(page, 0);
+  await expect(page.locator('#tour')).toHaveClass(/\bhidden\b/);
+});

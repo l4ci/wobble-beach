@@ -13,7 +13,7 @@
 #settings-button[hidden]{display:none}
 #settings-button svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 #settings-button:disabled{opacity:.6;cursor:default;box-shadow:none}
-#app-controls > button:focus-visible,body:has(#menu.kb:not(.hidden)) #app-controls > button:focus{outline:3px solid var(--ink);outline-offset:4px}
+#app-controls > button:focus-visible,body:has(#menu.kb) #app-controls > button:focus{outline:3px solid var(--ink);outline-offset:4px}
 #settings-unavailable{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
 /* Keep narrow quick-search placement from #294; wide banners leave room on both sides. */
 body.settings-online-pause:has(#settings-button:not([hidden])) #online-pause{top:max(14vh,calc(env(safe-area-inset-top) + 68px))}

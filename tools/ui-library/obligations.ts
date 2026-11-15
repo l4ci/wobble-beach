@@ -475,7 +475,7 @@ export const caseDecls: readonly CaseDecl[] = [
   // chrome, online AFK and canvas
   kase('pause-overview', 'bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'),
   kase('pause-actions', 'give-up', 'leave', 'end-game', 'resume', 'settings', 'stats'), kase('pause-online', 'online-leave'),
-  kase('tournament-running', 'title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start'),
+  kase('tournament-running', 'title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start', 'pad-focus'),
   kase('tournament-conflict', 'input-conflict', 'start-disabled'), kase('tournament-finished', 'finished', 'podium', 'stats-box', 'again', 'to-menu'),
   kase('tournament-double', 'losers-bracket', 'grand-final'),
   kase('tilt-hud', 'permission-visible', 'hidden', 'granted-hidden'),
