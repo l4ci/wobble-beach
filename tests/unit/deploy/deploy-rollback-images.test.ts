@@ -21,10 +21,14 @@ case "$1" in
     shift 3
     case "$1" in
       ps) for svc do :; done; printf 'cid-%s\n' "$svc" ;;
-      build) exit 0 ;;
+      build) [ "$DEPLOY_TEST_FAIL_BUILD" != 1 ] ;;
       config) printf 'wobble-beach-api\nwobble-beach-web\n' ;;
       up)
         grep -q '^SIGNAL_BUILD_IDS=${BUILD_ID}$' "$ENV_FILE" || exit 91
+        for svc do :; done
+        if [ "$svc" = "$DEPLOY_TEST_FAIL_UP" ]; then
+          case " $* " in *" --force-recreate "*) ;; *) exit 1 ;; esac
+        fi
         exit 0 ;;
       *) exit 92 ;;
     esac ;;
@@ -32,21 +36,26 @@ case "$1" in
     case "$3" in
       '{{.Config.Image}}') printf 'wobble-beach-%s\n' "\${4#cid-}" ;;
       '{{.Image}}') printf 'sha256:old-%s\n' "\${4#cid-}" ;;
-      *) printf 'healthy\n' ;;
+      *)
+        if [ "\${4#cid-}" = "$DEPLOY_TEST_UNHEALTHY" ]; then printf 'unhealthy\n'; else printf 'healthy\n'; fi ;;
     esac ;;
   image)
+    if [ "$2" = prune ]; then [ "$DEPLOY_TEST_FAIL_PRUNE" != image ]; exit $?; fi
     [ "$2" = inspect ] || exit 93
     if missing "$3"; then printf 'No such image: %s\n' "$3" >&2; exit 1; fi ;;
   tag)
     if missing "$2"; then printf 'No such image: %s\n' "$2" >&2; exit 1; fi
     printf '%s\n' "\${3##*:}" >> "$ROLLBACK_TAGS" ;;
   images) cat "$ROLLBACK_TAGS" ;;
+  builder) [ "$2" = prune ] && [ "$DEPLOY_TEST_FAIL_PRUNE" != builder ] ;;
+  rmi) exit 0 ;;
   run) printf '${BUILD_ID}\n' ;;
   *) exit 94 ;;
 esac
 `;
 
-function setup(missingImages: string) {
+interface DeployScenario { failBuild?: boolean; failUp?: string; unhealthy?: string; failPrune?: string; tags?: string[] }
+function setup(missingImages: string, scenario: DeployScenario = {}) {
   const dir = mkdtempSync(join(tmpdir(), `deploy-rollback${process.env.ROTA_DB_SUFFIX ?? ''}-`));
   dirs.push(dir);
   const repo = join(dir, 'repo');
@@ -68,28 +77,100 @@ function setup(missingImages: string) {
   const dockerLog = join(dir, 'docker.log');
   const rollbackTags = join(dir, 'rollback-tags');
   writeFileSync(dockerLog, '');
-  writeFileSync(rollbackTags, '');
+  writeFileSync(rollbackTags, (scenario.tags ?? []).map(tag => `${tag}\n`).join(''));
   for (const [name, text] of Object.entries({ docker: DOCKER, curl: '#!/bin/sh\nprintf 200\n', flock: '#!/bin/sh\nexit 0\n' })) {
     writeFileSync(join(bin, name), text, { mode: 0o755 });
     chmodSync(join(bin, name), 0o755);
   }
-  const run = (...args: string[]) => {
-    const r = spawnSync('bash', [join(repo, 'deploy/deploy.sh'), ...args], {
+  const bash = (args: string[]) => {
+    const r = spawnSync('bash', args, {
       env: {
         ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: dir, ENV_FILE: envFile,
         ENV_BACKUP_DIR: join(dir, 'backups'), MISSING_IMAGES: missingImages,
         DOCKER_LOG: dockerLog, ROLLBACK_TAGS: rollbackTags, HEALTH_TIMEOUT: '0',
+        KEEP_ROLLBACK: '5', DEPLOY_TEST_FAIL_BUILD: scenario.failBuild ? '1' : '',
+        DEPLOY_TEST_FAIL_UP: scenario.failUp ?? '', DEPLOY_TEST_UNHEALTHY: scenario.unhealthy ?? '',
+        DEPLOY_TEST_FAIL_PRUNE: scenario.failPrune ?? '',
       },
       encoding: 'utf8', timeout: 10_000,
     });
     return { status: r.status, out: r.stdout + r.stderr };
   };
-  return { run, git, env: () => readFileSync(envFile, 'utf8'), calls: () => readFileSync(dockerLog, 'utf8') };
+  const run = (...args: string[]) => bash([join(repo, 'deploy/deploy.sh'), ...args]);
+  const pruneTags = () => bash(['-c', 'source "$1"; prune_rollback_tags wobble-beach-web', 'prune-tags', join(repo, 'deploy/deploy.sh')]);
+  return { run, pruneTags, git, env: () => readFileSync(envFile, 'utf8'), calls: () => readFileSync(dockerLog, 'utf8') };
 }
 
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 describe('deploy with unresolvable running images', () => {
+  it('prunes old build cache and only Wobble dangling images after both health checks', () => {
+    const t = setup('');
+    const r = t.run('--no-pull');
+    expect(r.status, r.out).toBe(0);
+    const calls = t.calls().trim().split('\n');
+    const prunes = calls.filter(call => call.includes(' prune '));
+    console.log('cleanup measurements:', JSON.stringify({ cachePrunes: prunes.filter(call => call.startsWith('builder ')).length,
+      cacheAgeHours: prunes.find(call => call.startsWith('builder '))?.match(/until=(\d+)h/)?.[1] ?? null,
+      imagePrunes: prunes.filter(call => call.startsWith('image ')).length }));
+    expect(prunes).toEqual([
+      'builder prune -f --filter until=168h',
+      'image prune -f --filter label=com.docker.compose.project=wobble-beach',
+    ]);
+    for (const svc of ['api', 'web']) {
+      const health = calls.findIndex(call => call.includes('{{if .State.Health}}') && call.endsWith(`cid-${svc}`));
+      expect(health).toBeGreaterThanOrEqual(0);
+      expect(calls.indexOf('builder prune -f --filter until=168h')).toBeGreaterThan(health);
+    }
+  });
+
+  it.each<DeployScenario>([{ failBuild: true }, { failUp: 'api' }, { failUp: 'web' }, { unhealthy: 'api' }, { unhealthy: 'web' }])(
+    'never prunes on a failed deploy or its automatic rollback: %j', scenario => {
+      const t = setup('', scenario);
+      const r = t.run('--no-pull');
+      expect(r.status, r.out).toBe(1);
+      expect(t.calls()).not.toMatch(/^(builder prune|image prune|rmi) /m);
+      expect(r.out).not.toContain('Deployment fertig');
+      if (!scenario.failBuild) expect(t.calls()).toContain('--force-recreate');
+    },
+  );
+
+  it('never prunes when a failed deploy skips rollback', () => {
+    const t = setup('', { failUp: 'web' });
+    const r = t.run('--no-pull', '--no-rollback');
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toContain('Rollback uebersprungen');
+    expect(t.calls()).not.toMatch(/^(builder prune|image prune|rmi) /m);
+  });
+
+  it('never prunes during an explicit rollback', () => {
+    const t = setup('', { tags: ['rollback-20261101-000000'] });
+    const r = t.run('rollback');
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain('Rollback fertig');
+    expect(t.calls()).not.toMatch(/^(builder prune|image prune|rmi) /m);
+  });
+
+  it.each(['builder', 'image'])('reports %s cleanup failure without rolling back a healthy deploy', failPrune => {
+    const t = setup('', { failPrune });
+    const r = t.run('--no-pull');
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain('WARNUNG:');
+    expect(r.out).toContain('Deployment fertig');
+    expect(t.calls().match(/^(builder|image) prune /gm)).toHaveLength(2);
+    expect(t.calls()).not.toContain('--force-recreate');
+  });
+
+  it('keeps five rollback tags and every manually set tag without deleting current images', () => {
+    const tags = ['latest', 'release-manual', ...Array.from({ length: 7 }, (_, i) => `rollback-2026110${i + 1}-000000`)];
+    const t = setup('', { tags });
+    const r = t.pruneTags();
+    expect(r.status, r.out).toBe(0);
+    const removed = t.calls().trim().split('\n').filter(call => call.startsWith('rmi '));
+    console.log('rollback tags retained:', 7 - removed.length);
+    expect(removed).toEqual(['rmi wobble-beach-web:rollback-20261102-000000', 'rmi wobble-beach-web:rollback-20261101-000000']);
+    expect(7 - removed.length).toBe(5);
+  });
   it('logs once per service and completes build, build-id write and recreate with --no-rollback', () => {
     const t = setup('api web');
     const r = t.run('--no-pull', '--no-rollback');
