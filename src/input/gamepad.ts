@@ -1,5 +1,5 @@
 import { usesSource } from './devices';
-import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type PlayerInput, type ReactionIntents, type SourceInputs } from './types';
+import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type MenuAction, type PlayerInput, type ReactionIntents, type SourceInputs } from './types';
 
 export type PadList = () => ArrayLike<Gamepad | null>;
 export interface PadAdapter {
@@ -16,6 +16,9 @@ const BTN_LEFT = 14, BTN_RIGHT = 15, BTN_UP = 12, BTN_DOWN = 13;   // D-Pad
 /** Y / Dreieck: hält das Reaktionsmenü offen (Standard-Mapping, sonst ungenutzt). */
 export const BTN_REACT = 3;
 const PLAYING = ['countdown', 'serve', 'play', 'point', 'setend'];
+const MENU_BUTTONS = [[9, 'pause'], [1, 'back'], [0, 'confirm'], [BTN_LEFT, 'left'], [BTN_RIGHT, 'right'], [BTN_UP, 'up'], [BTN_DOWN, 'down']] as const;
+const REPEAT_DELAY = 350, REPEAT_INTERVAL = 100;
+type MenuHeld = { held: Set<MenuAction>; repeat: Map<MenuAction, number> };
 
 export function stickAxis(x: number): number {
   const a = Math.abs(x);
@@ -33,6 +36,7 @@ export function createGamepad(
   let order: number[] = [];                               // Pad-Indizes, älteste Verbindung zuerst
   let owner: [number | null, number | null] = [null, null];   // Pad-Index je Seite
   let active = false;
+  const menuHeld = new Map<number, MenuHeld>();
   /** Sides whose menu this pad holds open. */
   const padHeld = [false, false];
   function dropMenu(i: number, cancel: boolean): void {
@@ -43,10 +47,44 @@ export function createGamepad(
 
   function release(i: number): void { dropMenu(i, true); inputs[i].axis = 0; inputs[i].jump = false; inputs[i].jumpPressed = false; }
 
+  function readMenu(live: Map<number, Gamepad>, menuOpen: boolean): MenuAction | undefined {
+    const now = performance.now();
+    let action: MenuAction | undefined;
+    for (const ix of menuHeld.keys()) if (!live.has(ix)) menuHeld.delete(ix);
+    // Observe every physical pad, including pads not selected for play. Save all holds
+    // before dispatch: opening pause must not turn a held jump into a menu confirm.
+    for (const p of live.values()) {
+      if (p.mapping !== 'standard') { menuHeld.delete(p.index); continue; }
+      const held = new Set<MenuAction>();
+      for (const [button, name] of MENU_BUTTONS) if (p.buttons[button]?.pressed) held.add(name);
+      if (!held.has('left') && !held.has('right')) {
+        const x = stickAxis(p.axes[0] ?? 0); if (x) held.add(x < 0 ? 'left' : 'right');
+      }
+      if (!held.has('up') && !held.has('down')) {
+        const y = stickAxis(p.axes[1] ?? 0); if (y) held.add(y < 0 ? 'up' : 'down');
+      }
+      const previous = menuHeld.get(p.index);
+      const repeat = new Map<MenuAction, number>();
+      for (const name of held) {
+        const edge = !previous?.held.has(name);
+        const direction = name !== 'confirm' && name !== 'back' && name !== 'pause';
+        const due = previous?.repeat.get(name);
+        if (menuOpen && direction) {
+          if (edge) repeat.set(name, now + REPEAT_DELAY);
+          else if (due !== undefined) repeat.set(name, now >= due ? now + REPEAT_INTERVAL : due);
+        }
+        if ((menuOpen || name === 'pause') && (edge || (menuOpen && due !== undefined && now >= due))) action ??= name;
+      }
+      menuHeld.set(p.index, { held, repeat });
+    }
+    return action;
+  }
+
   function poll(): void {
     const list = getPads();
     const live = new Map<number, Gamepad>();
     for (let k = 0; k < list.length; k++) { const p = list[k]; if (p) live.set(p.index, p); }
+    const menuOpen = host.menuOpen(), action = readMenu(live, menuOpen);
     const gone = order.filter(ix => !live.has(ix));
     order = order.filter(ix => live.has(ix));
     for (const ix of live.keys()) if (!order.includes(ix)) order.push(ix);
@@ -66,8 +104,12 @@ export function createGamepad(
     owner = next;
     if (lostPad && !host.menuOpen() && PLAYING.includes(host.phase())) host.pauseGame();
 
-    if (host.menuOpen()) { dropMenu(0, true); dropMenu(1, true); }
-    if (!host.menuOpen()) {
+    let paused = false;
+    if (menuOpen) { if (action && host.menuOpen()) host.menuAction?.(action); }
+    else if (action === 'pause' && !host.menuOpen() && PLAYING.includes(host.phase())) { (host.padPause ?? host.pauseGame)(); paused = true; }
+    // The menu owns this entire poll, even when its action starts/resumes play.
+    if (menuOpen || host.menuOpen() || paused) { release(0); release(1); }
+    else {
       for (let i = 0; i < 2; i++) {
         const ix = owner[i]; if (ix === null) continue;
         const p = live.get(ix)!, inp = inputs[i];

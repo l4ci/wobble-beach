@@ -189,7 +189,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const inputs = ruleInputs(s);
   const replayRules = { ...inputs, custom: { ...inputs.custom }, level: effectiveBotLevel(s), ballR: s.ballR, maxTouches: s.maxTouches };
   s.matchIdentity++;
-  s.botWatchRecordedSeconds = 0;
+  s.botWatchRecordedSeconds = 0; s.inputSeen = [false, false];
   assignSkins(app, deps.profileOf);
   for (const i of [0, 1] as const) s.ballBySide[i] = isBot(app, i) ? DEFAULT_BALL : equippedBall(deps.profileOf(i));
   for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; s.playerCountries[i] = p ? p.country : null; }
@@ -255,6 +255,9 @@ export interface TickDeps {
   onEvents?(events: readonly SimEvent[]): void;
   sinks: EffectSinks;
 }
+/** Held movement or jump, a pressed jump or a drag target: neutral frames do not count. Same floor as the online AFK clock (0.1). */
+const hasIntent = (f: InputFrame): boolean => f.left || f.right || f.jump || f.jumpPressed || Math.abs(f.axis) >= 0.1 || f.dragX !== null;
+
 export function tickGame(app: AppState, deps: TickDeps): void {
   const { match, hud } = app.session;
   // Legacy-Reihenfolge: frame++ und Eingaben lesen, dann Deko, dann Physik. stepMatch macht frame++ selbst,
@@ -274,6 +277,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   }
   else if (match.phase !== 'paused') {
     const inputs = deps.controls();
+    for (const i of [0, 1] as const) if (!app.session.inputSeen[i] && hasIntent(inputs[i])) app.session.inputSeen[i] = true;
     const events = stepMatch(match, matchConfig(app), inputs, app.session.localRng ?? deps.rng);
     try { app.session.replayRecorder?.record(inputs, events, match); }
     catch (error) { replayFailed(app.session, error); }

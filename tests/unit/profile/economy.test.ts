@@ -207,8 +207,8 @@ describe('set extra by points target', () => {
   });
   it('custom bot match awards with bot factor', () => {
     const r = { winner: 0 as const, side: 0 as const, sets: [2, 0] as [number, number], setScores: [[5, 2], [5, 3]] as [number, number][], smashes: noSmash, mode: 'bot' as const, target: 15, pointsToWin: 5, botLevel: 2 };
-    // gold: (5 + 5 points + 2 sets * 1 + 10 win) * 1.5 = 33; xp: (10 points * 2 + 40 game + 40 win) * 1.5 = 150
-    expect(awardFor(r)).toMatchObject({ gold: 33, xp: 150, goldPoints: 10, goldSets: 2, goldGame: 10 });
+    // gold: (5 + 5 points + 2 sets * 1 + 10 win) * 1.5 = 33; xp: (10 points * 2 + (40 game + 40 win) * 5/15) * 1.5 = 70 (#1048)
+    expect(awardFor(r)).toMatchObject({ gold: 33, xp: 70, goldPoints: 10, goldSets: 2, goldGame: 10 });
   });
 });
 
@@ -261,5 +261,37 @@ describe('nextMilestone', () => {
   it('past level 20 it is the next tenth level with gold only', () => {
     expect(nextMilestone(20)).toEqual({ level: 30, item: null, gold: 1200 });
     expect(nextMilestone(35)).toEqual({ level: 40, item: null, gold: 1600 });
+  });
+});
+
+describe('awardFor short custom matches (#1048)', () => {
+  const base = { winner: 0 as const, side: 0 as const, sets: [1, 0] as [number, number], smashes: [0, 0] as [number, number], mode: 'bot' as const, botLevel: 1 };
+  it('scales the flat match XP by pointsToWin / 15 below 15 points, leaving point XP and gold alone', () => {
+    // 5 points won 5:0: 10 point-XP + (40 + 40) * 5/15 = 10 + 27 (rounded)
+    const a = awardFor({ ...base, setScores: [[5, 0]], target: 15, pointsToWin: 5 });
+    expect(a.xp).toBe(37);
+    expect(a.gold).toBe(5 + 1 + 10);
+  });
+  it('pays a standard Turbo match (10 of 10) exactly as before', () => {
+    expect(awardFor({ ...base, setScores: [[10, 0]], target: 10, pointsToWin: 10 }).xp).toBe(20 + 80);
+  });
+  it('scales a custom 10-point game that is not Turbo', () => {
+    expect(awardFor({ ...base, setScores: [[10, 0]], target: 15, pointsToWin: 10 }).xp).toBe(20 + Math.round(80 * 10 / 15));
+  });
+  it('afkAward scales the same way', () => {
+    const a = afkAward({ winner: 0, side: 0, sets: [1, 0], setScores: [[5, 0]], score: [0, 0], smashes: [0, 0], target: 15, pointsToWin: 5, setsToWin: 1 });
+    expect(a.xp).toBe(10 + Math.round(80 * 5 / 15));
+  });
+});
+
+describe('gameAwards idle side (#1048)', () => {
+  const r = { winner: 0 as const, sets: [1, 0] as [number, number], setScores: [[15, 3]] as [number, number][], smashes: [0, 0] as [number, number], mode: '2p' as const, target: 15, pointsToWin: 15, botLevel: 1 };
+  it('pays an idle side nothing and leaves the other side alone', () => {
+    const [a, b] = gameAwards(r, [true, true], [false, true]);
+    expect(a).toMatchObject({ gold: 30, xp: 110 });
+    expect(b).toEqual({ gold: 0, xp: 0 });
+  });
+  it('pays both sides without an idle flag', () => {
+    expect(gameAwards(r, [true, true])[1]!.xp).toBeGreaterThan(0);
   });
 });

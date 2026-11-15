@@ -39,7 +39,7 @@ describe('223 account collection controller', () => {
     const settle = async (c: typeof a, base: Award) => {
       const { profiles, activeId } = await c.cloud.repo.loadProfiles(), p = profiles[0];
       const st = await c.cloud.repo.loadStats(p.id);
-      const settled = settleGame(st, { kind: 'game', name: p.name, side: 0, base, result: {
+      const settled = settleGame(st, { kind: 'game', name: p.name, side: 0, base, full: true, result: {
         mode: '2p', level: 1, winner: 0, score: [15, 10], sets: [1, 0], maxDeficit: [0, 0],
         stats: { longest: 0, rally: 0, smashes: [0, 0], faults: [0, 0], touches: [0, 0] },
         playSeconds: 60, turbo: false, setsMode: 1,

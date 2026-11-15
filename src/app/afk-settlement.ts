@@ -4,7 +4,7 @@ import { ruleInputs } from '../game/session';
 import { onlineProfileAt, isLive } from '../game/online-match';
 import { newProfileStats } from '../profile/model';
 import { hasAfkReceipt } from '../profile/stats';
-import { afkAward, awardFor } from '../profile/economy';
+import { afkAward, awardFor, fullMatchOf } from '../profile/economy';
 import { settleGame } from '../profile/settle';
 
 import type { Session } from '../game/state';
@@ -122,7 +122,7 @@ export function createAfkSettlement(deps: AfkSettlementDeps) {
       smashes: match.stats.smashes, target: targetScore(turbo), pointsToWin: effTarget(rules), setsToWin: Math.floor(effSets(rules) / 2) + 1,
     });
     const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + openScore[i]) as [number, number];
-    const { view, unlocks } = settleGame(st, { kind: outcome.kind === 'departure' ? 'departure' : 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id }, { hour: deps.hour(), inventory: p.inventory, seasons: itemSeasons() });
+    const { view, unlocks } = settleGame(st, { kind: outcome.kind === 'departure' ? 'departure' : 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id, full: fullMatchOf(rules) }, { hour: deps.hour(), inventory: p.inventory, seasons: itemSeasons() });
     const publish = (): void => {
       S.lastAwards = side === 0 ? [view, null] : [null, view];
       deps.announceUnlocks(p.id, unlocks);

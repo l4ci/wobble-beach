@@ -17,7 +17,7 @@ import { settleGame } from '../profile/settle';
 import { previewRunningGame } from '../profile/preview';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/item-label';
-import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
+import { applyAward, fullMatchOf, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
@@ -277,6 +277,8 @@ function playedRules(): { turbo: boolean; setsMode: number } {
   return { turbo: !customOn(r) && r.turbo, setsMode: S.mode === 'online' ? effSets(r) : r.setsMode };   // Custom hides the speed row, so a stale Turbo choice never counts, local or online
 }
 
+/** Whether the rules in play reach the standard target of their speed; a shorter custom target is a short match (#1048). */
+function fullMatchPlayed(): boolean { return fullMatchOf(ruleInputs(S)); }
 
 const afkSettlement = createAfkSettlement({
   session: S, repo, hour: () => new Date().getHours(),
@@ -290,7 +292,7 @@ export function recordProfileForfeit(winIdx: number): void {
   abandonQuestMatch();
   const side = S.online.side, p = onlineProfileAt(S, side);
   if (!p || !afkSettlement.claim()) return;
-  const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
+  const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx, full: fullMatchPlayed() }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
   saveStatsOf(p.id);
   announceUnlocks(p.id, unlocks);
 }
@@ -341,11 +343,13 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   if (!afkSettlement.claim()) return;   // a second delivery of the same match pays and counts nothing
   const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: effectiveBotLevel(S), mode: S.mode, houseRules: houseRulesPlayed(), ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
-  const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: effectiveBotLevel(S), target: targetScore(result.turbo), pointsToWin: effTarget(ruleInputs(S)) }, [!!profiles[0], !!profiles[1]]);
+  const target = targetScore(result.turbo), pointsToWin = effTarget(ruleInputs(S)), full = fullMatchPlayed();
+  const idle: [boolean, boolean] = S.mode === '2p' ? [!S.inputSeen[0], !S.inputSeen[1]] : [false, false];   // local two-player: a side that never sent input earns nothing (#1048)
+  const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: effectiveBotLevel(S), target, pointsToWin }, [!!profiles[0], !!profiles[1]], idle);
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], base = awards[i]; if (!p || !base) continue;
-    const settled = settleGame(statsOf(p), { kind: 'game', name: p.name, side: i as 0 | 1, result, base }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
+    const settled = settleGame(statsOf(p), { kind: 'game', name: p.name, side: i as 0 | 1, result, base, full }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
     saveStatsOf(p.id);
     if (settled.view?.levelItems) saveProfile();   // the milestone items are in the inventory now
     announceUnlocks(p.id, settled.unlocks);

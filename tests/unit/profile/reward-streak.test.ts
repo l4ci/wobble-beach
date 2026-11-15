@@ -21,8 +21,8 @@ describe('reward streak (#297)', () => {
     for (const n of [1, 2, 5, 10]) expect(streakAward({ xp: 100, gold: 70 }, n).award.gold).toBeGreaterThan(streakAward({ xp: 100, gold: 50 }, n).award.gold);
   });
   it('only bot and online matches are eligible, Custom included', () => {
-    for (const m of ['bot', 'online'] as const) expect(streakEligible(m)).toBe(true);
-    for (const m of ['2p', 'tournament', 'bots'] as const) expect(streakEligible(m)).toBe(false);
+    for (const m of ['bot', 'online'] as const) expect(streakEligible(m, true)).toBe(true);
+    for (const m of ['2p', 'tournament', 'bots'] as const) expect(streakEligible(m, true)).toBe(false);
   });
   it('a reset of an absent count keeps the field absent', () => {
     const st = newProfileStats(); setRewardStreak(st, 0); expect('rewardStreak' in st).toBe(false);
@@ -34,4 +34,13 @@ it('streak 2 multiplies the full points award after the bot factor', () => {
   const result = { winner: 0 as const, side: 0 as const, sets: [1, 0] as [number, number], setScores: [[15, 10]] as [number, number][], smashes: [0, 0] as [number, number], target: 15, pointsToWin: 15, mode: 'bot' as const, botLevel: 1 };
   expect(streakAward(awardFor(result), 2)).toMatchObject({ award: { gold: 36 }, extraGold: 6 });
   expect(streakAward(awardFor({ ...result, botLevel: 2 }), 2)).toMatchObject({ award: { gold: 54 }, extraGold: 9 });
+});
+
+describe('streak on short matches (#1048)', () => {
+  it('streakEligible needs a full match', () => {
+    expect(streakEligible('bot', true)).toBe(true);
+    expect(streakEligible('bot', false)).toBe(false);
+    expect(streakEligible('online', false)).toBe(false);
+    expect(streakEligible('bot', true)).toBe(true);
+  });
 });

@@ -1,16 +1,18 @@
 import type { ScreenRouter } from './router';
 import { $opt } from './dom';
 import { isScreenId } from '../config/screens';
+import type { MenuAction } from '../input/types';
 
 export interface MenuKeyboard {
   menuKey(e: KeyboardEvent): void;
+  menuAction(action: MenuAction): void;
   kbRefocus(preserveScreen?: string): void;
   /** Last input kind. Pointer input (mouse, touch) never gets automatic focus; everything else does. */
   noteInput(kind: 'pointer' | 'other'): void;
 }
 
 // Esc = eine Ebene zurück, Pfeile = räumlich zum nächsten Element, Enter/Leertaste = aktivieren (nativ bei Buttons)
-export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): MenuKeyboard {
+export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, back: () => void = () => {}): MenuKeyboard {
   // Starts true: before any interaction a screen change (page load, URL) must not move focus or show a ring.
   let pointerInput = true;
   function visibleView(): HTMLElement | null {
@@ -42,13 +44,13 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
       // Native Enter may rerender a control and restore its focus without navigating.
       if (v.id === preserveScreen && items.includes(document.activeElement as HTMLElement)) return;
       const p = primaryOf(v), target = p && items.includes(p) ? p : items[0];
-      target?.focus();
+      if (target) { target.focus(); menuEl.classList.add('kb'); }
     }, 30);
   }
   function menuKey(e: KeyboardEvent): void {
     const v = visibleView(); if (!v) return;
     pointerInput = false;
-    const dirs: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const dirs: Record<string, MenuAction> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
     const items = menuFocusables(v);
     const cur = items.includes(document.activeElement as HTMLElement) ? document.activeElement as HTMLElement : null;
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
@@ -60,8 +62,13 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
       return;
     }
     if (e.code === 'Space') { if (cur) return; e.preventDefault(); return; }   // Leertaste ohne Fokus: nichts (kein Spielstart)
-    const d = dirs[e.code]; if (!d) return;
+    const action = dirs[e.code]; if (!action) return;
     e.preventDefault();
+    menuAction(action);
+  }
+  function moveFocus(v: HTMLElement, d: [number, number]): void {
+    const items = menuFocusables(v);
+    const cur = items.includes(document.activeElement as HTMLElement) ? document.activeElement as HTMLElement : null;
     if (!items.length) return;
     if (!cur) { const p0 = primaryOf(v); (p0 && items.includes(p0) ? p0 : items[0]).focus(); menuEl.classList.add('kb'); return; }
     const cr = cur.getBoundingClientRect(), cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
@@ -79,5 +86,22 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
     }
     if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menuEl.classList.add('kb'); }
   }
-  return { menuKey, kbRefocus, noteInput(kind) { pointerInput = kind === 'pointer'; } };
+  function menuAction(action: MenuAction): void {
+    const v = visibleView(); if (!v) return;
+    pointerInput = false;
+    menuEl.classList.add('kb');
+    if (action === 'back' || action === 'pause') {
+      if (action === 'back' || v.id === 'm-pause') { back(); kbRefocus(); }
+      return;
+    }
+    if (action === 'confirm') {
+      const items = menuFocusables(v);
+      const target = items.includes(document.activeElement as HTMLElement) ? document.activeElement as HTMLElement : primaryOf(v);
+      if (target && items.includes(target)) { target.click(); kbRefocus(v.id); }
+      return;
+    }
+    const dirs: Partial<Record<MenuAction, [number, number]>> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+    const d = dirs[action]; if (d) moveFocus(v, d);
+  }
+  return { menuKey, menuAction, kbRefocus, noteInput(kind) { pointerInput = kind === 'pointer'; if (pointerInput) menuEl.classList.remove('kb'); } };
 }

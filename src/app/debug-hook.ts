@@ -141,7 +141,8 @@ export function createDebugApi(
       const big = [1234, 1234] as [number, number];
       while (nextMatch(session.tour)) recordResult(session.tour, { winIdx: 0, score: [25, 23], sets: [1, 0], setsMode: 1, stats: { longest: 0, rally: 0, touches: big, smashes: big, faults: big } satisfies MatchStats });
     },
-    setScore: s => { session.match.score = [s[0], s[1]]; },
+    // A jumped-to score stands for a match that was played: both sides count as having sent input (the 2p idle rule, #1048).
+    setScore: s => { session.match.score = [s[0], s[1]]; session.inputSeen = [true, true]; },
     showReason: t => showReason(session.hud, t),
     pinDaytime: d => { session.daytimePin = d; if (d) session.daytime = d; },
     pinSeason,

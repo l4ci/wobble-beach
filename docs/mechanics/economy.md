@@ -17,6 +17,10 @@ Online-Spiele im Eigenen Modus vergeben derzeit keine XP und kein Gold, auch im 
 
 Formel: `XP = Punkte · XP je Punkt + Schmetterbälle · XP je Schmetterball + XP je Spiel (+ Siegbonus bei Sieg)`, danach mal Bot-Faktor, gerundet.
 
+Kurze Matches: Spielt ein Eigenes Match auf weniger als 15 Punkte je Satz (Standard-Turbo mit 10 Punkten zählt als volles Match), zahlt es den Spiel- und Siegbonus anteilig: Punktziel / 15, bei 5 Punkten also ein Drittel (13 statt 40 XP je Spiel, 13 statt 40 Siegbonus). Punkt- und Schmetterball-XP bleiben unverändert. Das Gold hängt schon von den Punkten ab und bleibt, wie es ist. Ein kurzes Match verändert die Siegesserie nicht: weder Sieg noch Niederlage.
+
+Lokal zu zweit: Eine Seite, die im ganzen Match keine Eingabe gesendet hat, erhält weder XP noch Gold. Die andere Seite zahlt normal. Die Siegesserie gilt dort ohnehin nicht.
+
 ## Gold
 
 | Quelle | Gold |
@@ -28,7 +32,7 @@ Formel: `XP = Punkte · XP je Punkt + Schmetterbälle · XP je Schmetterball + X
 
 Gold = eigene Punkte (je Satz bis zum Standardziel: 15, Turbo 10) × 1 + 5 je gewonnenem Satz + 10 bei Matchsieg, danach mal Bot-Faktor und gerundet. Auch die verlierende Seite erhält Punkte- und Satzgold. Ein regulärer Best-of-3-Sieg mit 15:0-Sätzen zahlt 50 Gold, ein Best-of-5-Sieg mit 15:0-Sätzen 70 Gold (jeweils vor dem Faktor). Die Ergebnisanzeige zeigt die Teile vor Faktor und Siegesserie sowie die gutgeschriebene Summe auch online.
 
-Die Siegesserie multipliziert bei einem berechtigten Bot- oder Online-Sieg das gesamte Gold nach dem Bot-Faktor, einschließlich Punkte-, Satz- und Matchanteil. Niederlagen erhalten keinen Serienaufschlag und setzen die Siegesserie zurück. Turnierspiele nutzen Faktor 1; Platz 1 erhält zusätzlich den festen Turniersieg-Betrag. Aufgeben vergibt weiterhin keine Belohnung. Bereits gespeichertes Gold bleibt erhalten.
+Die Siegesserie multipliziert bei einem berechtigten Bot- oder Online-Sieg das gesamte Gold nach dem Bot-Faktor, einschließlich Punkte-, Satz- und Matchanteil. Niederlagen erhalten keinen Serienaufschlag und setzen die Siegesserie zurück. Berechtigt sind nur volle Matches mit mindestens 15 Punkten je Satz (Turbo mit 10 zählt als voll). Turnierspiele nutzen Faktor 1; Platz 1 erhält zusätzlich den festen Turniersieg-Betrag. Aufgeben vergibt weiterhin keine Belohnung. Bereits gespeichertes Gold bleibt erhalten.
 
 ## Bot-Faktoren
 

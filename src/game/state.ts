@@ -186,6 +186,8 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
   reactions: Reactions;
   /** Active rally seconds already credited to the bot-match viewer. */
   botWatchRecordedSeconds: number;
+  /** Per side: any input frame with intent since the match began (local play only). A side that never shows one is idle (#1048). */
+  inputSeen: [boolean, boolean];
   localRng: SeededRng | null;
   replayRecorder: ReplayRecorder | null;
   replayPlayer: ReplayPlayer | null;
@@ -243,7 +245,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const session: Session = {
     ...saved,
     weeklyEvent: null, eventBotLevel: null,
-    matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, localRng: null, replayRecorder: null, replayPlayer: null,
+    matchIdentity: 0, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, replayPlayer: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
     playerCountries: [null, null],
