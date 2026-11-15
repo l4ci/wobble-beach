@@ -142,12 +142,13 @@ describe('quest codec', () => {
     v2.target = 8;
     expect(parseQuestState(s)).toEqual(s);
   });
-  it('accepts the old scaled shape only up to its cutoff week', () => {
+  it('still accepts the old scaled shape for a week key after the release', () => {
     const s = board(Date.UTC(2026, 10, 25));
     const [r, v] = [s.weekly.quests[0]!, s.weekly.quests[1]!];
     Object.assign(r, { typeId: 'W04', target: 3, gold: 21, progress: 0, distinct: [], params: {} });
     Object.assign(v, { typeId: 'W05', target: 8, gold: 35, progress: 0, distinct: [], params: {} });
-    expect(parseQuestState(s)).toBeNull();
+    expect(s.weekly.key).toBe('2026-11-23');
+    expect(parseQuestState(s)).toEqual(s);
   });
   it('does not bound a full-week visit quest by days left: its target list and the week window are the only limits', () => {
     const s = board(Date.UTC(2026, 10, 15));

@@ -27,13 +27,12 @@ function params(q: Record<string, unknown>): boolean {
   }
   return Object.keys(p).length === 0;
 }
-/**
- * Last week key (Monday) that may still hold a weekly quest scaled by the days left.
- * Weeks after it must have the full-week shape. Delete the legacy branch (this constant,
- * LEGACY_WEEKLY_GOLD and the `legacy` paths below) once no saved or synced profile can
- * still hold a week at or before this key, e.g. a few weeks after release.
+/*
+ * Weeks assigned before the full-week rules are scaled by the days left. They are accepted for any week
+ * key, because the release date is unknown and a running or archived week must still parse. Drop the
+ * legacy paths (LEGACY_WEEKLY_GOLD and the `legacy` branches) once no save from before this change can
+ * still hold a running or archived week; that needs its own issue after the release.
  */
-const LEGACY_WEEKLY_LAST_KEY = '2026-11-16';
 /** Weekly gold per slot before the full-week rules (scaled by days left). */
 const LEGACY_WEEKLY_GOLD = { R: 30, V: 50 } as const;
 function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: string, profile: { id?: string }, remaining?: number, legacy = false): raw is QuestInstance {
@@ -85,7 +84,7 @@ function period(raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string 
   // Both weekly slots freeze the same first-assignment fraction (legacy weeks) or day count (full weeks).
   const full: [number, boolean] = [7, false];
   const candidates: [number | undefined, boolean][] = kind === 'weekly'
-    ? [full, ...(raw.key as string <= LEGACY_WEEKLY_LAST_KEY ? [1, 2, 3, 4, 5, 6, 7].map(r => [r, true] as [number, boolean]) : [])]
+    ? [full, ...[1, 2, 3, 4, 5, 6, 7].map(r => [r, true] as [number, boolean])]
     : [[undefined, false]];
   return candidates.some(([remaining, legacy]) => slots.every(slot => {
     const values = raw.quests as unknown[];
