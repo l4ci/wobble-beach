@@ -98,6 +98,8 @@ export const TURN_USERS_PER_ADDRESS = 4;
 /** Max distinct addresses (coturn quota identities) holding an unexpired username. coturn allows 2 allocations per identity,
  * so 100 addresses fill its 200 allocations; fewer cannot, however often they renew. */
 export const TURN_ADDRESSES_TOTAL = 100;
+/** coturn --total-quota. The relay is full at this many live allocations, whatever the credential ledger says. */
+export const TURN_RELAY_ALLOCATIONS_MAX = 200;
 /** Issuance budget remains hourly even after short-lived credentials expire. */
 export const TURN_ADDRESS_WINDOW_MS = 60 * 60_000;
 /** Pairing alone must persist this long; a server-relayed signal establishes an early handshake. */
@@ -109,7 +111,7 @@ export const TURN_PAIR_MIN_MS = 10_000;
 export const ICE_REQUESTS_PER_MINUTE_PER_IP = 6;
 export const ICE_RATE_WINDOW = '1 minute';
 
-export interface TurnConfig { urls: readonly string[]; secret: string }
+export interface TurnConfig { urls: readonly string[]; secret: string; /** coturn Prometheus endpoint (`--prometheus`); unset = ledger only. */ metricsUrl?: string }
 
 /** TURN is optional. Partial configuration disables it; a supplied weak secret or malformed enabled URLs fail at startup. */
 export function loadTurnConfig(env: Readonly<Record<string, string | undefined>>): TurnConfig {
@@ -125,7 +127,9 @@ export function loadTurnConfig(env: Readonly<Record<string, string | undefined>>
     try { return new URL(url.replace(/^turns?:/i, 'http://')).port === '0'; }
     catch { return true; }
   })) throw new Error('TURN_URLS must contain 1..4 TURN/TURNS URLs of at most 128 characters');
-  return { urls, secret };
+  const metricsUrl = env.TURN_METRICS_URL?.trim();
+  if (metricsUrl && !/^http:\/\/[^\s/]+(?::\d{1,5})?\/metrics$/.test(metricsUrl)) throw new Error('TURN_METRICS_URL must look like http://host:9641/metrics');
+  return { urls, secret, ...(metricsUrl ? { metricsUrl } : {}) };
 }
 
 /** `PORT` as a TCP port (1–65535), default 3000; anything else is a startup error, not a silent NaN. */

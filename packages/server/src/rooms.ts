@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { EVENT_ADMISSION_GRACE_MS, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
 import { TURN_PAIR_MIN_MS, type TurnConfig } from './config';
 import { createTurnCredentials, type TurnRefusal } from './turn-credentials';
+import { createRelayOccupancy, fetchMetrics } from './turn-occupancy';
 
 /** One end of a connection, as the rooms see it. */
 export interface Member { send(msg: ServerMsg): void; readonly address?: string }
@@ -73,7 +74,9 @@ interface Room { pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventD
 const MAX_CODE_TRIES = 64;
 
 export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire, reserveMs = 60_000, turn, onTurnRefused }: RoomsOptions): Rooms {
-  const credentials = createTurnCredentials(turn, now, onTurnRefused);
+  const relay = turn?.secret && turn.urls.length && turn.metricsUrl ? createRelayOccupancy({ url: turn.metricsUrl, now, fetchText: fetchMetrics, intervalMs: 5_000, staleMs: 20_000 }) : undefined;
+  relay?.start();
+  const credentials = createTurnCredentials(turn, now, onTurnRefused, relay && (() => relay.read()));
   const rooms = new Map<string, Room>();
   const roomOf = new Map<Member, string>();
   /** Build/playlist key -> code of its one room waiting for a partner. */
