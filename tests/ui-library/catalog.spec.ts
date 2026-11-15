@@ -11,7 +11,7 @@ async function openCase(page: Page, id: string, extra = '') {
 
 test('home-pad-navigation uses the production focus ring and pointer dismissal', async ({ page }) => {
   await openCase(page, 'home-pad-navigation');
-  for (const state of ['pad-focus', 'pointer-focus']) {
+  for (const state of ['pad-focus', 'pointer-focus', 'toolbar-pad-focus']) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
   }
 });

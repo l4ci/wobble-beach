@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sample } from '../../../src/input/sample';
 import { createGamepad } from '../../../src/input/gamepad';
 import { newPlayerInput, type InputHost } from '../../../src/input/types';
+
+afterEach(() => vi.useRealTimers());
 
 interface FakePad { index: number; mapping: string; axes: number[]; buttons: { pressed: boolean }[] }
 function pad(index: number, ax = 0, pressed: number[] = []): FakePad {
@@ -33,6 +35,77 @@ describe('gamepad adapter', () => {
     t.set([pad(0, 0, [13])]);
     expect(t.menuAction.mock.calls).toEqual([['down']]);
     expect(t.inputs[0].axis).toBe(0);
+  });
+  it('standard menu buttons fire once per press using buttons 0, 1 and 9', () => {
+    const t = setup({ menu: true });
+    for (const button of [0, 1, 9]) {
+      t.set([pad(0, 0, [button])]);
+      t.set([pad(0, 0, [button])]);
+      t.set([pad(0)]);
+    }
+    console.log('AC-2/AC-3 button 0 confirm, button 1 back, button 9 resume:', t.menuAction.mock.calls);
+    expect(t.menuAction.mock.calls).toEqual([['confirm'], ['back'], ['pause']]);
+  });
+  it.each(['d-pad', 'stick'])('%s repeats menu directions after a delay while held', source => {
+    vi.useFakeTimers();
+    const t = setup({ menu: true });
+    const p = pad(0, 0, source === 'd-pad' ? [13] : []);
+    if (source === 'stick') p.axes[1] = 1;
+    t.set([p]);
+    expect(t.menuAction.mock.calls).toEqual([['down']]);
+    vi.advanceTimersByTime(349); t.g.poll();
+    expect(t.menuAction).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1); t.g.poll();
+    expect(t.menuAction).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(100); t.g.poll();
+    expect(t.menuAction).toHaveBeenCalledTimes(3);
+    t.set([pad(0)]); t.set([p]);
+    expect(t.menuAction).toHaveBeenCalledTimes(4);
+  });
+  it('Start pauses play once and a held A does not confirm when the menu opens', () => {
+    const t = setup();
+    t.set([pad(0, 1, [0, 9])]);
+    console.log('AC-3 button 9 pause calls:', t.pauseGame.mock.calls.length);
+    expect(t.pauseGame).toHaveBeenCalledTimes(1);
+    expect(t.menuAction).not.toHaveBeenCalled();
+    t.host.menuOpen = () => true;
+    t.set([pad(0, 1, [0, 9])]);
+    expect(t.menuAction).not.toHaveBeenCalled();
+    t.set([pad(0)]); t.set([pad(0, 0, [9])]);
+    expect(t.menuAction.mock.calls).toEqual([['pause']]);
+  });
+  it('menu input works even when neither player selected a gamepad', () => {
+    const t = setup({ menu: true }); t.host.env.devs = ['wasd', 'arrows'];
+    t.set([pad(0, 0, [13])]);
+    expect(t.g.has(0)).toBe(false);
+    expect(t.menuAction.mock.calls).toEqual([['down']]);
+  });
+  it('non-standard pads keep play input and never navigate or pause', () => {
+    const t = setup(); const p = { ...pad(0, 1, [0, 9, 13]), mapping: '' };
+    t.set([p]);
+    expect(t.inputs[0]).toMatchObject({ axis: 1, jump: true, jumpPressed: true });
+    expect(t.pauseGame).not.toHaveBeenCalled();
+    t.host.menuOpen = () => true; t.set([pad(0)]); t.set([p]);
+    expect(t.menuAction).not.toHaveBeenCalled();
+  });
+  it('d-pad, stick, A and B keep their play behavior without menu actions', () => {
+    const t = setup(); t.set([pad(0, 0.8, [0, 1, 13])]);
+    expect(t.inputs[0]).toMatchObject({ axis: 1, jump: true, jumpPressed: true });
+    expect(t.menuAction).not.toHaveBeenCalled();
+    expect(t.pauseGame).not.toHaveBeenCalled();
+  });
+  it('disconnect clears menu holds and reconnect can navigate again', () => {
+    const t = setup({ menu: true });
+    t.set([pad(0, 0, [13])]); t.set([]); t.set([pad(0, 0, [13])]);
+    expect(t.menuAction.mock.calls).toEqual([['down'], ['down']]);
+  });
+  it('a held direction or confirm from play waits for release after a menu opens', () => {
+    vi.useFakeTimers();
+    const t = setup(); const p = pad(0, 0, [0, 13]);
+    t.set([p]); t.host.menuOpen = () => true; vi.advanceTimersByTime(1000); t.set([p]);
+    expect(t.menuAction).not.toHaveBeenCalled();
+    t.set([pad(0)]); t.set([pad(0, 0, [0])]);
+    expect(t.menuAction.mock.calls).toEqual([['confirm']]);
   });
   it('stick inside the deadzone yields no movement', () => {
     const t = setup(); t.set([pad(0, 0.1)]);

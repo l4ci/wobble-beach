@@ -58,7 +58,7 @@ export function buildInput(h: InputInputs): InputGroup {
     escape: inputActions.escape,
     menuKey: menu.menuKey,
     menuAction: menu.menuAction,
-    pauseGame: session.pauseGame,
+    pauseGame: () => { menu.noteInput('other'); session.pauseGame(); menu.kbRefocus(); },
     autoPause: inputActions.autoPause,
     gamepadActive: a => h.matchScreens.controlHint.setGamepad(a),
     tiltPermission: state => { if (state === 'granted') app.ui.tiltDenied = false; createTiltPermissionHandler(h.routing.tiltDenied)(state); },

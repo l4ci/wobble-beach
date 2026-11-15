@@ -43,17 +43,22 @@ const homeCases: LibraryCase[] = [
     id: 'home-pad-navigation', title: 'Home · gamepad focus', group: 'Screens',
     description: 'The existing focus ring and spatial navigation on the production home screen.',
     sources: [src('main-menu.ts', 'mountMainMenu'), { file: 'src/ui/keyboard-nav.ts', symbol: 'createMenuKeyboard' }],
-    owners: ['m-step1'], states: ['pad-focus', 'pointer-focus'],
+    owners: ['m-step1'], states: ['pad-focus', 'pointer-focus', 'toolbar-pad-focus'],
     capabilities: 'Production menu actions; the fixture supplies directions without a physical controller.',
     expectations: [
       { state: 'pad-focus', selector: '#menu.kb #m-playbig', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-down')); } },
       { state: 'pointer-focus', selector: '#menu:not(.kb) #m-playbig', act: () => { menuRoot().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } },
+      { state: 'toolbar-pad-focus', selector: '#app-controls #settings-button', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-toolbar')); } },
     ],
     async mount(fixture) {
       const router = await mountHome(fixture, { profile: true });
+      const { mountAppControls } = await import('../../../src/ui/components/app-controls');
+      const model = await screenModel(fixture, { profile: true });
+      mountAppControls(document.body, model.ctx).update({ visible: true });
       const keyboard = createMenuKeyboard(menuRoot(), router);
       menuRoot().addEventListener('fixture-pad-down', () => keyboard.menuAction('down'));
       menuRoot().addEventListener('pointerdown', () => keyboard.noteInput('pointer'));
+      menuRoot().addEventListener('fixture-pad-toolbar', () => { document.getElementById('settings-button')!.focus(); keyboard.menuAction('pause'); });
     },
   },
   home('home-guest', 'Home · guest', 'No active profile: wardrobe tile locked, shop/admin docks hidden, no account state on the profile pill.', {},
