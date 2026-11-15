@@ -48,14 +48,8 @@ function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, r
     const def: QuestDefinition = pick(candidates);
     let targets = def.targets.filter(t => def.id !== 'W01' || t <= remaining);
     if (def.id === 'W02') targets = targets.filter(t => t <= inventory.colors.length);
-    let target = pick(targets);
-    let gold = def.gold;
-    if (kind === 'weekly') {
-      if (!['W01', 'W02', 'W03'].includes(def.id)) {
-        target = Math.max(1, Math.ceil(target * remaining / 7));
-      }
-      gold = Math.max(1, Math.floor(gold * remaining / 7));
-    }
+    const target = pick(targets);
+    const gold = def.gold;
     const params: QuestInstance['params'] = {};
     if (def.id === 'D04') params.botLevel = pick([0, 1, 2]);
     if (def.id === 'D05') params.color = pick(inventory.colors);

@@ -101,7 +101,7 @@ describe('quest codec', () => {
     Object.assign(q, {
       typeId: 'W01',
       target: 3,
-      gold: 21,
+      gold: 100,
       progress: 1,
       distinct: ['2026-11-11'],
       params: {}
@@ -117,6 +117,16 @@ describe('quest codec', () => {
       goalUpdated: true
     });
     expect(parseQuestState(s)).toEqual(s);
+  });
+  it('still reads a week assigned under the old scaled rules, but not a mix of old and new', () => {
+    const s = board(Date.UTC(2026, 10, 11));
+    const [r, v] = s.weekly.quests as [QuestState['weekly']['quests'][number], QuestState['weekly']['quests'][number]];
+    Object.assign(r, { typeId: 'W04', target: 3, gold: 21, progress: 0, distinct: [], params: {} });
+    Object.assign(v, { typeId: 'W05', target: Math.ceil(10 * 5 / 7), gold: 35, progress: 0, distinct: [], params: {} });
+    expect(parseQuestState(s)).toEqual(s);
+    v.gold = 150;
+    v.target = 10;
+    expect(parseQuestState(s)).toBeNull();
   });
   it('rejects noncanonical Custom parameters and mismatched partial-week slot rewards', () => {
     const s = board(Date.UTC(2026, 10, 11)), q = s.daily.quests[1]!;

@@ -22,7 +22,7 @@ const definition = (
   targets,
   metric,
   restriction,
-  gold: ({ A: 5, B: 10, C: 15, R: 30, V: 50 })[slot],
+  gold: ({ A: 5, B: 10, C: 15, R: 100, V: 150 })[slot],
   family: restriction === 'custom' ? 'custom' : 'ordinary',
 });
 

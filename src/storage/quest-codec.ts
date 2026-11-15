@@ -27,7 +27,9 @@ function params(q: Record<string, unknown>): boolean {
   }
   return Object.keys(p).length === 0;
 }
-function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: string, profile: { id?: string }, remaining?: number): raw is QuestInstance {
+/** Weekly gold per slot before the full-week rules (scaled by days left). */
+const LEGACY_WEEKLY_GOLD = { R: 30, V: 50 } as const;
+function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: string, profile: { id?: string }, remaining?: number, legacy = false): raw is QuestInstance {
   if (!record(raw) || typeof raw.typeId !== 'string' || !text(raw.id) || raw.slot !== slot) return false;
   const def = questDefinition(raw.typeId as QuestTypeId);
   if (!def || def.slot !== slot || !raw.typeId.startsWith(kind === 'daily' ? 'D' : 'W')) return false;
@@ -42,10 +44,12 @@ function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: st
   if (kind === 'daily') {
     if (raw.gold !== def.gold || !def.targets.includes(raw.target)) return false;
   } else {
-    if (remaining === undefined || raw.gold !== Math.max(1, Math.floor(def.gold * remaining / 7))) return false;
+    if (remaining === undefined) return false;
+    // Weeks assigned before the full-week rules keep their scaled target and gold; both slots share one mode.
+    if (legacy ? raw.gold !== Math.max(1, Math.floor(LEGACY_WEEKLY_GOLD[slot as 'R' | 'V'] * remaining / 7)) : raw.gold !== def.gold) return false;
     if (raw.goalUpdated) {
       if (![2, 3].includes(raw.target)) return false;
-    } else if (['W01', 'W02', 'W03'].includes(raw.typeId)) {
+    } else if (['W01', 'W02', 'W03'].includes(raw.typeId) || !legacy) {
       if (!def.targets.includes(raw.target) || (raw.typeId === 'W01' && raw.target > remaining)) return false;
     } else if (!def.targets.some(t => Math.max(1, Math.ceil(t * remaining / 7)) === raw.target)) return false;
   }
@@ -68,12 +72,14 @@ function period(raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string 
   if (day === null || (kind === 'weekly' && ((day + 3) % 7 + 7) % 7 !== 0)) return false;
   const slots = kind === 'daily' ? ['A', 'B', 'C'] : ['R', 'V'];
   if (raw.quests.length !== slots.length) return false;
-  // Both weekly slots freeze the same first-assignment fraction; gold identifies its remaining day count.
-  const candidates = kind === 'weekly' ? [1, 2, 3, 4, 5, 6, 7] : [undefined];
-  return candidates.some(remaining => slots.every(slot => {
+  // Both weekly slots freeze the same first-assignment fraction (legacy weeks) or day count (full weeks).
+  const candidates: [number | undefined, boolean][] = kind === 'weekly'
+    ? [1, 2, 3, 4, 5, 6, 7].flatMap(r => [[r, false], [r, true]] as [number, boolean][])
+    : [[undefined, false]];
+  return candidates.some(([remaining, legacy]) => slots.every(slot => {
     const values = raw.quests as unknown[];
     const matches = values.filter(q => record(q) && q.slot === slot);
-    return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, remaining);
+    return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, remaining, legacy);
   }));
 }
 /** Strict playable v1 view. Callers retain the original opaque payload when this returns null. */
