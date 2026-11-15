@@ -1,0 +1,1409 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wobble Beach · Overlay-Entwurf, Teil 2: Erfolge und Statistik, Shop, Umkleide</title>
+<style>
+/* Echte Schriften aus dem Repo (relativ zu docs/design/), keine externen Anfragen */
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../src/styles/fonts/fredoka-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../src/styles/fonts/fredoka-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Luckiest Guy';font-style:normal;font-weight:400;font-display:swap;src:url(../../src/styles/fonts/luckiest-guy-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Luckiest Guy';font-style:normal;font-weight:400;font-display:swap;src:url(../../src/styles/fonts/luckiest-guy-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* =====================================================================
+   TOKENS (Teil I): der neue Look. Die Umsetzungs-Issues kopieren diesen Block.
+   ===================================================================== */
+:root{
+  /* Palette wie im Spiel */
+  --ink:#1d2340; --p:#ff7a1a; --pl:#ffb066; --o:#2f8cff; --o-fill:#2775d6; --sun:#ffd21f;
+  /* Fläche des Boards (Sand) */
+  --board-fill:#f4e2b8;           /* Hauptton */
+  --board-fill-shade:#e9d09a;     /* dunkelste Stelle des Verlaufs */
+  --board-fill-light:#fff7e0;     /* Spur von Tabs, Hover */
+  --board-edge:var(--ink);        /* Kantenfarbe */
+  --board-edge-w:4px;             /* Kantenstärke Board */
+  --board-radius:22px;
+  --board-shadow-y:8px;           /* harter Versatzschatten */
+  --ribbon-fill:var(--o-fill);    /* Band für den Titel */
+  --ribbon-text:var(--sun);       /* Titel: Sonne mit Tinten-Kontur */
+  /* Text auf Sand */
+  --text-body:var(--ink);
+  --text-hint:#5f5237;
+  /* Abstände */
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px;
+  /* Controls */
+  --ctl-h:32px;                   /* Höhe = Zielfläche */
+  --ctl-font:15px;
+  --ctl-edge:3px;
+  --ctl-gap:8px;                  /* fester Abstand zwischen Nachbarn */
+  /* Overlay und Bewegung */
+  --overlay-alpha:.55;            /* Abdunklung der Szene hinter dem Board */
+  --fade-size:22px;               /* Scroll-Fade oben und unten */
+  --motion-panel:200ms;           /* ein Übergang für Öffnen und Schließen */
+}
+@property --fade-t{syntax:'<length>';inherits:false;initial-value:0px}
+@property --fade-b{syntax:'<length>';inherits:false;initial-value:0px}
+
+/* Szene: Tag (Standard) und Nacht */
+:root{--sky-top:#1b4fa8;--sky-bot:#cfeeff;--sea-top:#5db7ff;--sea-bot:#2f8cff;--sand-top:#f6dfa4;--sand-bot:#ecc77f;--sun-op:1;--moon-op:0;--stars-op:0;--cloud:#fff;--cloud-op:.95;--net-mesh:rgba(29,35,64,.5)}
+[data-time=night]{--sky-top:#0b1838;--sky-bot:#5b6495;--sea-top:#27458a;--sea-bot:#14285c;--sand-top:#7a7592;--sand-bot:#4f4c6b;--sun-op:0;--moon-op:1;--stars-op:1;--cloud:#a3abd2;--cloud-op:.3;--net-mesh:rgba(230,235,255,.4)}
+
+/* =====================================================================
+   Seite (Dokument-Look wie die anderen Entwurfsseiten)
+   ===================================================================== */
+*{box-sizing:border-box}
+body{font:15px/1.5 system-ui,sans-serif;margin:0;padding:24px 24px 80px;background:#f6f3ea;color:#222;max-width:1480px}
+h1{font-size:24px;margin:0 0 6px}
+h3.sec{margin:46px 0 10px;font-size:19px;padding-top:16px;border-top:2px solid #e3dfd2}
+.lead{max-width:860px;margin:0 0 8px;color:#333}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#666;margin:0 0 6px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:#eee;color:#555;margin-left:6px;vertical-align:middle}
+.tag.pick{background:#dff5e6;color:#1d6b35}
+.tag.fail{background:#fde2de;color:#9b2a1b}
+.note{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px 16px;font-size:14px;color:#333;max-width:860px;margin:10px 0}
+table.doc{border-collapse:collapse;width:100%;max-width:980px;font-size:13.5px;background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden}
+table.doc td,table.doc th{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+table.doc th{background:#f3f1ea;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#555}
+table.doc td code,.note code,li code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
+.swatch{display:inline-block;width:14px;height:14px;border:1px solid #888;border-radius:3px;vertical-align:-2px;margin-right:6px}
+ol.open li{margin:8px 0;max-width:860px}
+
+/* Rahmen: feste Größe, damit man echte Proportionen sieht */
+.rack{overflow-x:auto;padding:6px 14px 18px}
+.frames{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+.fig{margin:0}
+.fig figcaption{font:600 13px system-ui,sans-serif;margin:0 0 10px;color:#444}
+.fig figcaption b{font-weight:700;color:#111}
+.frame{position:relative;overflow:hidden;container-type:size;border-radius:26px;box-shadow:0 0 0 8px #11152b,0 0 0 10px #4a5070,0 14px 30px rgba(0,0,0,.28);font-family:Fredoka,system-ui,sans-serif;color:var(--text-body);font-size:16px;line-height:normal;-webkit-font-smoothing:antialiased;isolation:isolate}
+.frame *{box-sizing:border-box}
+
+/* Werkzeugleiste (C) */
+.toolbar{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin:18px 0 0;padding:12px 16px;font-family:Fredoka,system-ui,sans-serif;color:var(--text-body);background:var(--board-fill);border:var(--board-edge-w) solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink),0 14px 24px rgba(0,0,0,.2)}
+.toolbar .grp{display:flex;align-items:center;gap:var(--ctl-gap);flex-wrap:wrap}
+.toolbar .tl{font:400 16px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
+.toolbar .val{min-width:44px;font-weight:700;font-variant-numeric:tabular-nums}
+.toolbar .rec{font-size:13px;font-weight:600;color:var(--text-hint)}
+.toolbar .range{flex:0 0 180px}
+
+/* =====================================================================
+   Szene (reines CSS: Himmel, Sonne/Mond, Wolken, Meer, Sand, Netz, Ball)
+   ===================================================================== */
+.scene{position:absolute;inset:0;overflow:hidden;background:linear-gradient(var(--sky-top),var(--sky-bot) 62%);z-index:0}
+.scene i{position:absolute;display:block}
+.scene .stars{left:0;right:0;top:0;height:60%;opacity:var(--stars-op);background:
+  radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1.5px 1.5px at 27% 9%,#fff,transparent),radial-gradient(2px 2px at 41% 26%,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 58% 12%,#fff,transparent),radial-gradient(2px 2px at 73% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 88% 16%,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 7% 42%,#fff,transparent),radial-gradient(1.5px 1.5px at 94% 44%,#fff,transparent),radial-gradient(1.5px 1.5px at 50% 40%,#fff,transparent)}
+.scene .sun{right:10%;top:7%;width:22cqmin;height:22cqmin;border-radius:50%;opacity:var(--sun-op);background:radial-gradient(circle,#fffbe0 0 28%,#ffd21f 30% 52%,rgba(255,200,60,.38) 54% 68%,transparent 70%)}
+.scene .moon{right:14%;top:9%;width:11cqmin;height:11cqmin;border-radius:50%;opacity:var(--moon-op);background:#f3f1d8;box-shadow:inset -2.4cqmin -.8cqmin 0 #d6d3b0}
+.scene .cloud{height:6.5cqmin;width:22cqmin;border-radius:99px;background:var(--cloud);opacity:var(--cloud-op)}
+.scene .cloud::before,.scene .cloud::after{content:"";position:absolute;border-radius:50%;background:inherit}
+.scene .cloud::before{width:8cqmin;height:8cqmin;left:16%;top:-4cqmin}
+.scene .cloud::after{width:6cqmin;height:6cqmin;left:50%;top:-3cqmin}
+.scene .c1{left:6%;top:14%}.scene .c2{left:46%;top:27%;transform:scale(.75)}.scene .c3{left:-4%;top:40%;transform:scale(.6)}
+.scene .sea{left:0;right:0;top:58%;height:13%;background:linear-gradient(var(--sea-top),var(--sea-bot))}
+.scene .sea::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:radial-gradient(circle at 10px 0,#fff 5px,transparent 6px) 0 0/20px 8px repeat-x;opacity:.8}
+.scene .sand{left:-6%;right:-6%;top:66%;bottom:0;border-radius:50% 50% 0 0/14% 14% 0 0;background:
+  radial-gradient(rgba(120,85,30,.22) 1px,transparent 1.6px) 0 0/13px 11px,radial-gradient(rgba(255,255,255,.35) 1px,transparent 1.6px) 6px 4px/17px 15px,linear-gradient(var(--sand-top),var(--sand-bot))}
+.scene .net{left:9%;bottom:6%;width:30cqmin;height:20cqmin;border:3px solid var(--ink);border-bottom:0;border-top:4px solid #fff;background:repeating-linear-gradient(0deg,transparent 0 5px,var(--net-mesh) 5px 6px),repeating-linear-gradient(90deg,transparent 0 5px,var(--net-mesh) 5px 6px)}
+.scene .ball{right:12%;bottom:7%;width:11cqmin;height:11cqmin;border-radius:50%;border:3px solid var(--ink);background:conic-gradient(#fff 0 25%,var(--sun) 0 50%,#fff 0 75%,var(--o) 0)}
+.scrim{position:absolute;inset:0;z-index:1;background:rgba(18,24,52,var(--overlay-alpha))}
+.stage{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:36px 12px 12px}
+.stage.flat{padding:12px}
+
+/* =====================================================================
+   Beach-Board (Teil 1 der Vereinbarung)
+   ===================================================================== */
+.board{position:relative;display:flex;flex-direction:column;width:min(var(--board-w,480px),100%);height:var(--bh,auto);max-height:100%;padding-top:30px;color:var(--text-body);
+  background:radial-gradient(120% 70% at 18% 0,rgba(255,255,255,.4),transparent 55%),
+    radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,radial-gradient(rgba(255,255,255,.4) 1px,transparent 1.6px) 6px 4px/17px 15px,
+    linear-gradient(var(--board-fill),var(--board-fill-shade));
+  border:var(--board-edge-w) solid var(--board-edge);border-radius:var(--board-radius);
+  box-shadow:0 var(--board-shadow-y) 0 var(--board-edge),0 28px 40px rgba(0,0,0,.32);
+  transition:opacity var(--motion-panel) ease,transform var(--motion-panel) cubic-bezier(.3,1.3,.5,1)}
+.board.is-closing{opacity:0;transform:translateY(14px) scale(.96)}
+.ribbon{position:absolute;left:50%;top:0;z-index:2;transform:translate(-50%,-50%);max-width:calc(100% - 76px);height:44px;display:flex;
+  font:400 24px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;white-space:nowrap;
+  color:var(--ribbon-text);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.ribbon::before,.ribbon::after{content:"";position:absolute;z-index:0;top:9px;box-sizing:border-box;width:24px;height:100%;background:#1b5aa8;border:3px solid var(--ink)}
+.ribbon::before{left:-16px;border-radius:8px 0 0 8px}
+.ribbon::after{right:-16px;border-radius:0 8px 8px 0}
+/* Das Band liegt vorn, die dunkleren Enden falten sich dahinter weg. */
+.ribbon span{position:relative;z-index:1;display:block;box-sizing:border-box;min-width:0;height:100%;padding:0 var(--space-4);line-height:38px;overflow:hidden;text-overflow:ellipsis;
+  background:var(--ribbon-fill);border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink)}
+.close{position:absolute;top:-16px;right:-12px;z-index:3;display:grid;place-items:center;width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%;border:var(--ctl-edge) solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.close svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round}
+.close:hover{background:var(--board-fill-light)}
+.close:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.board-tabs{flex:none;padding:var(--space-2) var(--space-4) 6px}
+.board-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-3) var(--space-4) var(--space-2);scrollbar-width:thin;scrollbar-color:rgba(29,35,64,.55) transparent;
+  transition:--fade-t .15s,--fade-b .15s;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-t),#000 calc(100% - var(--fade-b)),transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-t),#000 calc(100% - var(--fade-b)),transparent 100%)}
+.board-body:focus-visible{outline:3px solid var(--ink);outline-offset:-6px;border-radius:12px}
+.board-foot{flex:none;display:flex;flex-wrap:wrap;gap:var(--ctl-gap);justify-content:flex-end;padding:var(--space-3) var(--space-4) var(--space-4);border-top:2px dashed rgba(29,35,64,.28)}
+.board-foot .grow{flex:1 1 100%}
+
+/* Zeilen im Board */
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2) var(--ctl-gap);margin:0 0 var(--space-3)}
+.rl{flex:none;min-width:96px;font:400 16px/1.1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
+.chips{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
+.swhost{margin-left:auto;display:flex}
+.hint{margin:0 0 var(--space-3);color:var(--text-hint);font:600 13px/1.4 Fredoka,system-ui,sans-serif}
+.helptext{margin:-4px 0 var(--space-3);padding:var(--space-2) var(--space-3);border:3px solid var(--ink);border-radius:12px;background:#fff;font:600 13.5px/1.4 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink)}
+.helptext[hidden]{display:none}
+.rangebox{display:flex;align-items:center;gap:var(--ctl-gap);flex:1 1 150px}
+.rv{min-width:30px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* =====================================================================
+   Kompakte Controls (Teil 4): 32 px, Zielfläche = gezeichnete Größe
+   ===================================================================== */
+.btn,.chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ctl-h);padding:0 var(--space-4);margin:0;border-radius:999px;border:var(--ctl-edge) solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;
+  font:700 var(--ctl-font)/1 Fredoka,system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.btn:hover,.chip:hover:not(.on){background:var(--board-fill-light)}
+.btn:active,.chip:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+.btn.primary:hover{background:linear-gradient(#fff4b4,#ffdb44)}
+.btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
+.btn.danger:hover{background:linear-gradient(#dc5240,#d23a26)}
+.chip.on{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.chip.on:hover{background:#2e80e6}
+.btn:disabled{opacity:.45;cursor:default;pointer-events:none}
+:is(.btn,.chip,.close,.helpbtn,.swt,.tab,.tile,.range,.sw):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.tabs{display:flex;width:100%;height:var(--ctl-h);border:var(--ctl-edge) solid var(--ink);border-radius:999px;background:var(--board-fill-light);box-shadow:0 3px 0 var(--ink);overflow:hidden}
+.tab{flex:1 1 auto;margin:0;padding:0 var(--space-2);border:0;background:transparent;color:var(--ink);cursor:pointer;font:700 var(--ctl-font)/1 Fredoka,system-ui,sans-serif;white-space:nowrap;transition:background .12s}
+.tab+.tab{border-left:2px solid rgba(29,35,64,.22)}
+.tab:hover{background:rgba(255,210,31,.35)}
+.tab[aria-selected=true]{background:var(--sun)}
+.tab:focus-visible{outline-offset:-5px;background:#fff}
+.swt{position:relative;flex:none;width:64px;height:var(--ctl-h);padding:0;margin:0;border-radius:999px;border:var(--ctl-edge) solid var(--ink);background:var(--board-fill-light);cursor:pointer;color:var(--ink);font:700 13px/1 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);transition:background .15s,transform .08s,box-shadow .08s}
+.swt .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+.swt .knob svg{width:9px;height:9px;opacity:0;fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.swt .txt{position:absolute;right:9px;top:50%;transform:translateY(-50%)}
+.swt[aria-checked=true]{background:var(--o-fill)}
+.swt[aria-checked=true] .knob{transform:translateX(32px)}
+.swt[aria-checked=true] .knob svg{opacity:1}
+.swt[aria-checked=true] .txt{left:9px;right:auto;color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.swt:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.helpbtn{flex:none;width:var(--ctl-h);height:var(--ctl-h);padding:0;margin:0;border-radius:50%;border:var(--ctl-edge) solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:700 16px/1 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.helpbtn:hover{background:var(--board-fill-light)}
+.helpbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.helpbtn[aria-expanded=true]{background:var(--ink);color:#fff}
+.range{--pct:70%;-webkit-appearance:none;appearance:none;flex:1 1 110px;min-width:90px;height:var(--ctl-h);margin:0;background:transparent;cursor:pointer;border-radius:99px}
+.range::-webkit-slider-runnable-track{box-sizing:border-box;height:14px;border:3px solid var(--ink);border-radius:99px;background:linear-gradient(var(--o-fill),var(--o-fill)) 0 0/var(--pct) 100% no-repeat,#fff}
+.range::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:24px;height:24px;margin-top:-5px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.range::-moz-range-track{height:8px;border:3px solid var(--ink);border-radius:99px;background:#fff}
+.range::-moz-range-progress{height:8px;border-radius:99px;background:var(--o-fill)}
+.range::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+
+/* Replay-Liste */
+.rp{display:flex;align-items:center;gap:var(--ctl-gap);padding:var(--space-2) 0;border-bottom:2px dashed rgba(29,35,64,.2)}
+.rp:last-child{border-bottom:0}
+.rp .rt{flex:1 1 auto;min-width:0}
+.rp b{display:block;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp small{display:block;color:var(--text-hint);font-weight:600;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp .btn{flex:none;padding:0 var(--space-3)}
+.nowide .rp .share{display:none}
+.news-item{padding:var(--space-2) 0 var(--space-3);border-bottom:2px dashed rgba(29,35,64,.2)}
+.news-item b{display:block;font-size:15px}
+.news-item small{color:var(--text-hint);font-weight:600;font-size:13px}
+
+.ico{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.toast{position:absolute;left:50%;bottom:var(--space-4);z-index:9;transform:translate(-50%,10px);max-width:calc(100% - 32px);padding:6px var(--space-4);border:3px solid var(--ink);border-radius:99px;background:var(--sun);color:var(--ink);font:700 14px/1.2 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);opacity:0;pointer-events:none;transition:opacity var(--motion-panel),transform var(--motion-panel)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+/* =====================================================================
+   HEUTE: die weiße Karte, getreu nach base.css und controls.css
+   ===================================================================== */
+.o-card{width:100%;max-height:100%;overflow:auto;overscroll-behavior:contain;background:#fff;color:var(--ink);border:4px solid var(--ink);border-radius:28px;padding:0 24px;font:16px Fredoka,system-ui,sans-serif;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+.o-ptitle{position:sticky;top:0;z-index:1;background:#fff;padding-top:20px;margin:0 0 8px;font:400 44px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:1px;text-align:center;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.o-label{font:400 22px/1.2 'Luckiest Guy',Impact,sans-serif;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:12px 0 6px}
+.o-row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.o-rl{flex:none;font:400 18px/normal 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;color:var(--ink);min-width:110px}
+.o-chips{display:flex;flex-wrap:wrap;gap:6px}
+.o-chip{padding:9px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:16px;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s;line-height:1.2}
+.o-chip:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.o-chip.on{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.o-swhost{display:flex;margin-left:auto}
+.o-swt{position:relative;display:inline-flex;align-items:center;flex:none;box-sizing:content-box;width:74px;height:38px;padding:0;border-radius:999px;border:3px solid var(--ink);background:#f1f3f8;cursor:pointer;font:inherit;font-weight:700;font-size:15px;color:var(--ink);box-shadow:0 4px 0 var(--ink);transition:background .15s,transform .08s,box-shadow .08s}
+.o-swt .o-knob{position:absolute;top:3px;left:3px;width:32px;height:32px;box-sizing:border-box;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+.o-swt .o-knob svg{width:16px;height:16px;opacity:0;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.o-swt .o-txt{position:absolute;right:11px;top:50%;transform:translateY(-50%);letter-spacing:.3px}
+.o-swt[aria-checked=true]{background:var(--o-fill)}
+.o-swt[aria-checked=true] .o-knob{transform:translateX(36px)}
+.o-swt[aria-checked=true] .o-knob svg{opacity:1}
+.o-swt[aria-checked=true] .o-txt{left:11px;right:auto;color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.o-swt:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.o-help{box-sizing:content-box;position:relative;flex:none;width:30px;height:30px;padding:0;border-radius:50%;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:16px;line-height:1;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.o-help:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.o-help[aria-expanded=true]{background:var(--ink);color:#fff}
+.o-btn{font:inherit;font-weight:700;font-size:17px;padding:12px 22px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.o-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.o-btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+.o-tabs{display:flex;gap:8px;justify-content:center;margin:0 0 12px}
+.o-tabs .o-chip{font-size:17px;padding:10px 20px}
+.o-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.o-card>.o-actions{position:sticky;bottom:0;z-index:1;background:#fff;padding-bottom:20px}
+.o-help-text{margin:6px 0;padding:10px 12px;border:3px solid var(--ink);border-radius:12px;font-size:14px;font-weight:600;line-height:1.35;box-shadow:0 4px 0 var(--ink)}
+.o-help-text[hidden]{display:none}
+
+/* =====================================================================
+   NEU, Teil II: Bausteine für Erfolge, Statistik, Shop und Umkleide.
+   Alles darüber ist aus dem ersten Entwurf übernommen (Teil I).
+   ===================================================================== */
+:root{
+  --warn:#a8281d;                 /* Preis, den man sich nicht leisten kann */
+  --tile-min:98px;               /* Mindestbreite einer Kachel im Raster */
+  --tile-pic:56px;                /* Bildfläche einer Kachel */
+  --bar-h:10px;                   /* Fortschrittsbalken */
+  --pip:9px;                      /* Stufenpunkt */
+  --ach-ico:44px;                 /* Symbol eines Erfolgs */
+  --coin-s:14px;                  /* Münze im Preis */
+  --stat-font:24px;               /* Zahl in der Statistik-Kachel */
+  --grp-match:#2468b8;  --grp-match-t:#cfe0f5;   /* Statistik: Matches (Blau) */
+  --grp-play:#b0530a;   --grp-play-t:#f8dcbd;    /* Punkte und Ballwechsel (Orange) */
+  --grp-foe:#6d3fb8;    --grp-foe-t:#dccff2;     /* Gegner und Turniere (Violett) */
+  --grp-time:#0f766e;   --grp-time-t:#c3e6df;    /* Zeit und Gold (Türkis) */
+  --sheet-w:420px;                /* Umkleide als Seitenpanel */
+  --sheet-h:54%;                  /* Umkleide als Sheet im Hochformat */
+}
+[hidden]{display:none!important}
+.board-foot[hidden]{display:none}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.ci{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.coin{width:var(--coin-s);height:var(--coin-s);flex:none;display:inline-block;vertical-align:-2px}
+.lk{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.lk rect{fill:currentColor;stroke:none}
+.sec-h{margin:var(--space-2) 0 var(--space-2);font:400 16px/1.1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
+.sec-h:not(:first-child){margin-top:var(--space-4)}
+
+/* Gold-Anzeige im Shop: Münze und Betrag, groß */
+.goldline{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-2)}
+.goldline .coin{width:28px;height:28px;vertical-align:0}
+.goldline b{font:400 30px/1 'Luckiest Guy',Impact,sans-serif;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.goldline span{font:700 13px/1 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
+.goldchip{position:absolute;left:12px;top:8px;z-index:3;display:flex;align-items:center;gap:5px;font:400 19px/1 'Luckiest Guy',Impact,sans-serif;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.goldchip .coin{width:22px;height:22px;vertical-align:0}
+
+/* Kategorie-Reihe: Reiter im Chip-Look, scrollt waagerecht, Fade nur dort, wo es weitergeht */
+.cats,.swrow{display:flex;gap:var(--ctl-gap);overflow-x:auto;overscroll-behavior-x:contain;padding:5px 6px 9px;margin:0 -6px;scrollbar-width:none;scroll-padding-inline:8px;
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 var(--fade-l,0px),#000 calc(100% - var(--fade-r,0px)),transparent 100%);
+  mask-image:linear-gradient(to right,transparent 0,#000 var(--fade-l,0px),#000 calc(100% - var(--fade-r,0px)),transparent 100%)}
+.cats::-webkit-scrollbar,.swrow::-webkit-scrollbar{display:none}
+.cats .chip{flex:0 0 auto}
+.chip .ci{margin-left:-2px}
+.chip:focus-visible{outline-offset:1px}
+
+/* Farbvarianten: ein Teil = eine Kachel. Punkte auf der Kachel zeigen nur an; die Farbwahl (.swrow) steht im Fuß. */
+.dots{display:flex;align-items:center;justify-content:center;gap:4px;height:14px;max-width:100%}
+.dot{flex:none;box-sizing:border-box;width:10px;height:10px;border-radius:50%;border:2px solid var(--ink);background:var(--dc)}
+.dot.off{background:color-mix(in srgb,var(--dc) 30%,#fff);border-color:rgba(29,35,64,.45)}
+.dot.on{outline:2px solid var(--o-fill);outline-offset:1px}
+.dots .more{font:700 11px/1 Fredoka,system-ui,sans-serif;color:var(--text-hint);font-variant-numeric:tabular-nums}
+.swrow{flex:1 1 100%;position:relative;padding:9px 10px 10px;margin:0 -6px}
+.sw{position:relative;flex:none;width:32px;height:32px;margin:0;padding:0;border-radius:50%;border:var(--ctl-edge) solid var(--ink);background:var(--sw);cursor:pointer;box-shadow:0 2px 0 var(--ink)}
+.sw:active{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--o-fill)}
+.sw[aria-disabled=true]{cursor:default}
+.sw[aria-disabled=true]:active{transform:none}
+.sw:focus-visible{outline-offset:4px}
+.sw .sb{position:absolute;right:-7px;bottom:-7px;width:16px;height:16px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--ink);background:var(--sun);color:var(--ink);pointer-events:none}
+.sw .sb.wn{background:var(--o-fill);color:#fff}
+.sw .sb.lk2{background:var(--ink);color:#fff}
+.sw .sb svg{width:9px;height:9px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.sw .sb .lk{width:9px;height:9px;stroke-width:2.2}
+.short .board-foot{row-gap:0;padding-top:var(--space-2);padding-bottom:var(--space-3)}
+.short .swrow{padding:7px 10px 8px}
+.short .buyline{flex-direction:row;align-items:center;flex-wrap:wrap;gap:0 var(--ctl-gap)}
+.short.wide-foot .swrow{flex:1 1 220px}
+.wr-l .board.sheet .board-body{min-height:112px}
+.buyline .sub{font:600 13px/1 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
+
+/* Raster und Kachel (keine Controls im Sinne der 32-px-Regel) */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tile-min),1fr));gap:var(--ctl-gap)}
+.cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--space-1);min-width:0;padding:var(--space-2) var(--space-1);margin:0;font:inherit;color:var(--ink);cursor:pointer;text-align:center;
+  background:var(--board-fill-light);border:var(--ctl-edge) solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.cell:hover{background:#fff}
+.cell:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.cell .pic{width:var(--tile-pic);height:var(--tile-pic);display:block;flex:none}
+.cell .nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-width:100%;min-height:2.3em;font:600 13px/1.15 Fredoka,system-ui,sans-serif;hyphens:manual;overflow-wrap:break-word}
+.cell .pr{display:inline-flex;align-items:center;gap:4px;min-height:16px;font:700 14px/1 Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.cell .sn{font:700 11.5px/1.1 Fredoka,system-ui,sans-serif;color:#1d5fa8}
+.cell.short .pr,.buyline .pr.short{color:var(--warn)}
+.cell.owned .pr,.cell.eq .pr{color:var(--text-hint);font-weight:600;font-size:13px}
+.cell.sel,.cell.eq{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 3px 0 var(--o-fill)}
+.cell.sel:active,.cell.eq:active{box-shadow:0 1px 0 var(--o-fill)}
+.cell.lock .pic{opacity:.5;filter:grayscale(.7)}
+.cell.lock .nm{color:var(--text-hint)}
+.cell[aria-disabled=true]{cursor:default}
+.cell[aria-disabled=true]:active{transform:none;box-shadow:0 3px 0 var(--ink)}
+.cell .bdg{position:absolute;top:-8px;right:-8px;z-index:1;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--ink);background:var(--sun);color:var(--ink);box-shadow:0 2px 0 var(--ink)}
+.cell.eq .bdg{background:var(--o-fill);color:#fff}
+.bdg svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.cell .lkb{position:absolute;left:50%;top:var(--space-2);margin-left:calc(var(--tile-pic) / 2 - 18px);z-index:1;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--ink);color:#fff}
+.cell .lkb .lk{width:12px;height:12px}
+
+/* Fuß mit echter Aktion: Name, Preis, Kaufen */
+.buyline{flex:1 1 130px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.buyline b{font:700 15px/1.2 Fredoka,system-ui,sans-serif;overflow-wrap:anywhere;hyphens:manual}
+.buyline .pr{display:inline-flex;align-items:center;gap:4px;font:700 14px/1 Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.board-foot{align-items:center}
+
+/* Statistik */
+.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-flow:dense;gap:var(--ctl-gap)}
+.sgs{display:flex;flex-direction:column;gap:var(--space-3)}
+.sg{--g:var(--grp-match);--gt:var(--grp-match-t);min-width:0;overflow:hidden;background:rgba(255,255,255,.28);border:var(--ctl-edge) solid var(--ink);border-left:8px solid var(--g);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
+.sg-h{margin:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-3) 6px 6px;background:var(--gt);border-bottom:var(--ctl-edge) solid var(--ink);font:700 15px/1.2 Fredoka,system-ui,sans-serif;color:var(--ink)}
+.sg-ic,.si{flex:none;display:grid;place-items:center;border:2px solid var(--ink);border-radius:50%;background:var(--g)}
+.sg-ic{width:30px;height:30px}
+.si{width:28px;height:28px}
+.sg-ic svg,.si svg{fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sg-ic svg{width:20px;height:20px}
+.si svg{width:17px;height:17px}
+.sg .statgrid{padding:var(--space-2)}
+.st{min-width:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-2);background:var(--board-fill-light);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink)}
+.st.w{grid-column:span 2}
+.st.hl{background:var(--gt)}
+.st .sv{min-width:0;flex:1 1 auto}
+.st b{display:block;font:400 var(--stat-font)/1.15 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);white-space:nowrap}
+.st.hl b{font-size:calc(var(--stat-font) * 1.25)}
+.st .sl{display:block;hyphens:manual;font:600 12px/1.25 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
+
+/* Erfolge */
+.stages{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-3);font:600 13px/1.3 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
+.stages b{color:var(--ink);font-variant-numeric:tabular-nums}
+.achlist{display:grid;grid-template-columns:1fr;gap:var(--space-3) var(--ctl-gap)}
+@container (min-width:900px){.achlist{grid-template-columns:1fr 1fr}}
+.achr{display:grid;grid-template-columns:var(--ach-ico) minmax(0,1fr) auto;gap:var(--space-3);align-items:start;padding:var(--space-3);background:var(--board-fill-light);border:var(--ctl-edge) solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
+.achr .aic{width:var(--ach-ico);height:var(--ach-ico);display:grid;place-items:center;border:3px solid var(--ink);border-radius:50%;background:#fff}
+.achr .aic svg{width:26px;height:26px}
+.achr b{display:block;font:700 15px/1.2 Fredoka,system-ui,sans-serif}
+.achr small{display:block;margin-top:2px;color:var(--text-hint);font:600 12.5px/1.3 Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.pips{display:inline-flex;gap:3px;margin-left:var(--space-2);vertical-align:1px}
+.pips i{width:var(--pip);height:var(--pip);box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:transparent}
+.pips i.on{background:var(--sun)}
+.pbar{height:var(--bar-h);margin-top:6px;box-sizing:border-box;border:2px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--sun);border-right:2px solid var(--ink);border-radius:99px}
+.pbar i[style*="width:0%"]{border-right:0}
+.achr .mark{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--ink);background:var(--sun);color:var(--ink)}
+.achr .mark svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.achr.locked{background:rgba(255,255,255,.28);border-style:dashed;border-color:rgba(29,35,64,.5);box-shadow:none}
+.achr.locked .aic{opacity:.5;filter:grayscale(1)}
+.achr.locked b{color:var(--text-hint)}
+.achr.locked .mark{background:transparent;border-color:rgba(29,35,64,.5);color:var(--text-hint)}
+.achr.locked .mark .lk{width:12px;height:12px}
+.achr.locked .pbar{border-color:rgba(29,35,64,.5)}
+
+/* Umkleide */
+.wr .wbfig{position:absolute;z-index:2;left:0;top:0;bottom:0;right:var(--sheet-space,0);display:flex;align-items:flex-end;justify-content:center;padding-bottom:var(--wb-pad,14%);pointer-events:none}
+.wbfig svg{width:var(--wb-w,300px);height:auto;overflow:visible;display:block}
+.wr-p{--sheet-space:0px;--wb-w:250px}
+.wr-p .wbfig{bottom:var(--sheet-h);padding-bottom:6%;align-items:flex-end}
+.wr-p .scene .sea{top:20%}.wr-p .scene .sand{top:29%}.wr-p .scene .sun{top:4%}.wr-p .scene .c2{top:15%}.wr-p .scene .c3{top:24%}
+.wr-l{--sheet-space:min(400px,48%);--wb-w:230px;--wb-pad:9%}
+.wr-d{--sheet-space:440px;--wb-w:380px;--wb-pad:11%}
+.stage.dock{padding:0;align-items:flex-end}
+.wr-p .stage.dock{justify-content:center;padding:0 14px}
+.wr-l .stage.dock,.wr-d .stage.dock{justify-content:flex-end;padding:0 18px 0 0}
+.board.sheet{--board-w:100%;max-height:var(--sheet-max,100%);border-bottom-width:0;border-radius:var(--board-radius) var(--board-radius) 0 0;box-shadow:0 -10px 28px rgba(0,0,0,.22)}
+.wr-p .board.sheet{max-height:var(--sheet-h)}
+.wr-l .board.sheet{--board-w:min(400px,48%);max-height:calc(100% - 36px)}
+.wr-d .board.sheet{--board-w:420px;max-height:calc(100% - 36px)}
+.board.sheet .board-body{min-height:180px}
+.board.sheet.is-closing{transform:translateY(40px)}
+.wb-wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.wb-col{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.wb-prev{flex:none;position:relative;height:150px;margin:var(--space-2) var(--space-4) 0;overflow:hidden;border:var(--ctl-edge) solid var(--ink);border-radius:16px;background:linear-gradient(var(--sky-top),var(--sky-bot) 60%,var(--sand-top) 60%,var(--sand-bot))}
+.wb-prev svg{position:absolute;left:50%;bottom:-6px;width:230px;height:auto;transform:translateX(-50%);overflow:visible}
+.split .wb-wrap{flex-direction:row}
+.split .wb-prev{height:auto;width:210px;margin:var(--space-2) 0 var(--space-3) var(--space-4)}
+.split.big .wb-prev{width:270px}
+.split .wb-prev svg{width:190px}
+.split.big .wb-prev svg{width:250px}
+.board.alt .board-body{min-height:150px}
+.wi{stroke:#1d2340;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.wi.ns{stroke:none}
+.wi.faint{stroke-opacity:.4}
+
+/* Heute: weiße Karten, getreu nach profile-credits.css */
+.ot-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ot-stat{background:#f1f3f8;border:3px solid var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--ink);min-width:0}
+.ot-stat b{display:block;font:400 34px/1.2 'Luckiest Guy',Impact,sans-serif;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.ot-stat span{font-size:.75rem;color:#5a6280;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.ot-ach{background:#f1f3f8;border:3px solid var(--ink);border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 4px 0 var(--ink);margin:0 0 10px}
+.ot-ach .ic{flex:none;width:34px;height:34px}
+.ot-ach b{display:block;font-size:16px}
+.ot-ach small{color:#5a6280;font-size:13px;font-weight:600;display:block;margin-top:2px}
+.ot-ach.locked{opacity:.5;filter:grayscale(.8)}
+.ot-ach .bar{height:8px;border-radius:4px;background:#dfe3ec;margin-top:5px;overflow:hidden;border:1px solid var(--ink)}
+.ot-ach .bar i{display:block;height:100%;background:var(--sun)}
+.ot-ach .pips{margin-left:6px}
+.ot-gold{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;font-weight:700;color:#6b7390;text-transform:uppercase;letter-spacing:.08em;font-size:.75rem}
+.ot-gold b{font:400 30px/1 'Luckiest Guy',Impact,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.ot-cats{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;padding:3px 3px 9px;margin-bottom:6px;scrollbar-width:none}
+.ot-cat{flex:0 0 auto;display:flex;align-items:center;gap:6px;min-height:44px;box-sizing:border-box;padding:8px 10px;border-radius:16px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:700 14px Fredoka,system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 0 var(--ink)}
+.ot-cat.on{background:var(--o-fill);color:#fff}
+.ot-cat .ci{width:22px;height:22px;stroke-width:1.6}
+.ot-shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ot-item{background:#f1f3f8;border:3px solid var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--ink);display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.ot-item .pic{width:64px;height:64px}
+.ot-item b{font-size:16px}
+.ot-item small{color:#5a6280;font-size:13px;font-weight:600}
+.ot-item small.sn{color:#1d5fa8}
+.ot-buy{margin-top:6px;font:inherit;font-weight:700;font-size:14px;padding:6px 14px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+.ot-buy:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.ot-buy:disabled{opacity:.5;cursor:default}
+.ot-sheet{position:absolute;z-index:2;left:0;right:0;bottom:0;height:52%;box-sizing:border-box;display:flex;flex-direction:column;padding:0 14px;background:#fff;color:var(--ink);border:4px solid var(--ink);border-bottom-width:0;border-radius:28px 28px 0 0;font:16px Fredoka,system-ui,sans-serif}
+.ot-sheet .ot-cats{margin:14px 0 4px;flex:none}
+.ot-igrid{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:10px;padding:3px 3px 7px}
+.ot-inv{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;margin:0;font:inherit;color:var(--ink);cursor:pointer;border-radius:16px;border:3px solid var(--ink);background:#fff;box-shadow:0 3px 0 var(--ink)}
+.ot-inv.on{border-color:var(--o);background:#e8f2ff;box-shadow:0 3px 0 var(--o)}
+.ot-inv .pic{width:64px;height:64px}
+.ot-inv.locked .pic{opacity:.55}
+.ot-inv b{font-size:13px;line-height:1.15;overflow-wrap:anywhere;hyphens:manual}
+.ot-inv small{font-size:.75rem;font-weight:700;color:#6b7390}
+.ot-bar{flex:none;display:flex;align-items:center;gap:10px;padding:8px 0 12px;font-weight:700}
+.ot-bar .bn{flex:1;min-width:0;font-size:14px}
+.ot-title{position:absolute;z-index:3;left:0;top:70px;width:100%;margin:0;text-align:center;pointer-events:none;font:400 34px/1.2 'Luckiest Guy',Impact,sans-serif;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.ot-back{position:absolute;z-index:3;left:16px;top:16px}
+.ot-goldrow{position:absolute;z-index:3;left:0;right:0;top:122px;display:flex;justify-content:center;align-items:center;gap:6px}
+.ot-goldrow b{font:400 24px/1 'Luckiest Guy',Impact,sans-serif;font-variant-numeric:tabular-nums;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.ot-goldrow .coin{width:28px;height:28px;vertical-align:0}
+.o-card .ot-pad{height:4px}
+
+/* Reduzierte Bewegung: nur Überblenden, keine Verschiebung */
+@media (prefers-reduced-motion:reduce){
+  .board,.board.is-closing,.board.sheet.is-closing{transform:none}
+  .board.is-closing{transition:opacity var(--motion-panel) ease}
+  .btn,.chip,.cell,.toast,.toast.show{transition:none}
+  .toast,.toast.show{transform:translate(-50%,0)}
+}
+
+/* Dokument */
+.cmpnote{max-width:860px}
+table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:nowrap}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <clipPath id="bclip"><circle cx="0" cy="0" r="20"/></clipPath>
+</defs></svg>
+
+<h1>Overlay-Entwurf, Teil 2: Erfolge und Statistik, Shop, Umkleide <span class="tag">Vorschlag #1110</span><span class="tag">Entwurf zur Freigabe</span></h1>
+<p class="lead">Der erste Entwurf hat das Beach-Board freigegeben. Diese Seite zeigt denselben Look auf den drei großen Screens, bevor etwas gebaut wird: <b>Erfolge und Statistik</b>, <b>Shop</b> und <b>Umkleide</b>. Alle Muster sind bedienbar (Maus, Touch, Tastatur). Tokens und Bausteine aus dem ersten Entwurf sind unverändert übernommen. Nichts auf dieser Seite ist Produktionscode.</p>
+<p class="lead">Jeder Screen steht dreimal da: <b>Heute</b> (nachgebaut aus den echten Stilen) neben <b>Neu</b> im Hochformat, dann Querformat und Desktop. Die Umkleide behält ihr Prinzip: Die Figur bleibt sichtbar, während man anzieht. Zusätzlich steht dort eine Alternative als volles Board zum Vergleich.</p>
+
+<div class="toolbar" role="group" aria-label="Hintergrund für alle Muster">
+  <span class="tl">Szene</span>
+  <div class="grp" role="radiogroup" aria-label="Hintergrund">
+    <button type="button" class="chip on" role="radio" aria-checked="true" data-time="day">Tag</button>
+    <button type="button" class="chip" role="radio" aria-checked="false" data-time="night">Nacht</button>
+  </div>
+  <span class="rec">Abdunklung bleibt bei <b>55 %</b> (Umkleide: keine, damit die Figur sichtbar bleibt)</span>
+</div>
+
+<h3 class="sec">A · Erfolge und Statistik</h3>
+<p class="lead">Beide teilen sich einen Screen mit den echten Reitern „Statistik“ und „Erfolge“; der Titel auf dem Band wechselt mit dem Reiter, wie heute. Statistik zeigt die 14 echten Kennzahlen als Kacheln, nach Themen in vier Gruppen sortiert: je Gruppe eine Überschrift mit Symbol, eigener Farbe (getönte Kopfleiste und Farbkante) und einem Symbol an jedem Wert; eine große Kennzahl je Gruppe. Erfolge zeigt die echte Liste (30 Einträge): erreicht (Haken), noch gesperrt (gedämpft, Schloss) und gestufte Erfolge mit Stufenpunkten und Fortschrittsbalken. Die Liste scrollt im Board und blendet nur dort aus, wo es weitergeht. Schließen geht nur über das X.</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Heute</b> · 390 × 844</figcaption><div class="frame" id="f-st-old" style="width:390px;height:844px"></div></figure>
+  <figure class="fig"><figcaption><b>Neu</b> · Hochformat 390 × 844</figcaption><div class="frame" data-neu id="f-st-p" style="width:390px;height:844px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu</b> · Querformat 844 × 390 (Reiter Statistik)</figcaption><div class="frame" data-neu id="f-st-l" style="width:844px;height:390px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu</b> · Desktop 1280 × 800 (Reiter Statistik)</figcaption><div class="frame" data-neu id="f-st-ds" style="width:1280px;height:800px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu</b> · Desktop 1280 × 800 (Reiter Erfolge)</figcaption><div class="frame" data-neu id="f-st-d" style="width:1280px;height:800px"></div></figure>
+</div></div>
+
+<h3 class="sec">B · Shop</h3>
+<p class="lead">Echte Kategorien (Empfohlen, Farbe, Bälle, Haar, Kopf, Augen, Brille, Mund, Hals, Körper) als scrollende Reiter-Reihe. Das Gold steht groß mit Münze oben. Eine Kachel antippen wählt sie aus; erst dann erscheint ein Fuß mit der echten Aktion „Kaufen“ und dem Preis. Ein Teil mit Farbvarianten ist eine Kachel mit Farbpunkten; im Fuß stehen dann Farbfelder, und „Kaufen“ kauft die gewählte Farbe (Haken = schon im Besitz). Kachel-Zustände: kaufbar, im Besitz (Haken, kein Preis), zu teuer (Preis in Warnfarbe, Knopf zeigt „Noch N Gold“), gewählt (blauer Rand). Kaufen zieht den Preis ab und macht die Kachel zu „Im Besitz“. Ausgangsstand: 180 Gold.</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Heute</b> · 390 × 844</figcaption><div class="frame" id="f-sh-old" style="width:390px;height:844px"></div></figure>
+  <figure class="fig"><figcaption><b>Neu</b> · Hochformat 390 × 844 (Kategorie Kopf, Kachel mit Farben gewählt)</figcaption><div class="frame" data-neu id="f-sh-p" style="width:390px;height:844px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu</b> · Querformat 844 × 390 (Kategorie Brille, Kachel mit Farben gewählt)</figcaption><div class="frame" data-neu id="f-sh-l" style="width:844px;height:390px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu</b> · Desktop 1280 × 800 (Kategorie Farbe, zu teure Kachel gewählt)</figcaption><div class="frame" data-neu id="f-sh-d" style="width:1280px;height:800px"></div></figure>
+</div></div>
+
+<h3 class="sec">C · Umkleide: Sheet im neuen Look</h3>
+<p class="lead">Heute ist die Umkleide ein Seitenpanel (Querformat) oder ein Sheet unten (Hochformat), ohne Abdunklung, damit die Figur sichtbar bleibt. Neu bleibt das Prinzip, aber als Board: Sand, Tintenkante, Band, X, kompakte Controls. Die Figur ist eine gezeichnete Platzhalter-Figur am Strand. Eine Kachel antippen zieht an (die Figur ändert sich sofort); eine gesperrte Kachel probiert sie an und zeigt den Fuß mit „Kaufen“ und „Abbrechen“. Ein Teil mit Farbvarianten ist eine Kachel mit Farbpunkten; nach dem Antippen steht die Farbwahl im Fuß: eine Farbe im Besitz zieht sofort an, eine gesperrte wird anprobiert. Ausgangsstand: 180 Gold.</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Heute</b> · 390 × 844</figcaption><div class="frame wr wr-p" id="f-wr-old" style="width:390px;height:844px"></div></figure>
+  <figure class="fig"><figcaption><b>Neu: Sheet</b> · Hochformat 390 × 844</figcaption><div class="frame wr wr-p" data-neu id="f-wr-p" style="width:390px;height:844px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu: Seitenpanel</b> · Querformat 844 × 390</figcaption><div class="frame wr wr-l" data-neu id="f-wr-l" style="width:844px;height:390px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu: Seitenpanel</b> · Desktop 1280 × 800</figcaption><div class="frame wr wr-d" data-neu id="f-wr-d" style="width:1280px;height:800px"></div></figure>
+</div></div>
+
+<h3 class="sec">C2 · Verworfen: Umkleide als volles Board in der Mitte <span class="tag">Verworfen</span></h3>
+<p class="lead">Dasselbe Programm als zentriertes Board wie die anderen Screens, mit kleiner Figur-Vorschau im Board. Die Szene dahinter wird wie bei jedem Board auf 55 % abgedunkelt. Der Vorteil ist ein einheitliches Verhalten, der Nachteil ist, dass die Figur nur klein im Board sichtbar ist. Zum Vergleichen mit C.</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Alternative: Board</b> · Hochformat 390 × 844</figcaption><div class="frame wb" data-neu id="f-wb-p" style="width:390px;height:844px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Alternative: Board</b> · Querformat 844 × 390</figcaption><div class="frame wb" data-neu id="f-wb-l" style="width:844px;height:390px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Alternative: Board</b> · Desktop 1280 × 800</figcaption><div class="frame wb" data-neu id="f-wb-d" style="width:1280px;height:800px"></div></figure>
+</div></div>
+
+<h3 class="sec">D · Entscheidungen und Annahmen</h3>
+<p class="lead"><b>Entschieden:</b></p>
+<ul class="open">
+  <li><b>Umkleide bleibt ein Sheet</b> im neuen Look (C). Die Figur bleibt groß und frei sichtbar, ohne Abdunklung. Das volle Board (C2) ist verworfen und steht nur noch zum Vergleich hier.</li>
+  <li><b>Shop: erst wählen, dann im Fuß kaufen.</b> Der Kaufen-Knopf je Kachel entfällt.</li>
+  <li><b>Kategorien als scrollende Chip-Reihe</b> mit Symbol und Fade, in Shop und Umkleide.</li>
+  <li><b>Anprobe gesperrter Teile</b> in der Umkleide bleibt, wie heute im Spiel.</li>
+  <li><b>Farbvarianten: ein Teil ist eine Kachel; die Varianten stehen als Punkte auf der Kachel und werden nach dem Auswählen gewählt. Entschieden.</b> Das Spiel macht das heute schon so: Der Shop zeigt je Teil eine Kachel mit Farbreihe (<code>shop.ts</code>, Basis 125 Gold, Farbe 90 Gold nach <code>items.ts</code>), die Umkleide zeigt Hinweispunkte auf der Kachel und die Farben des gewählten Teils in einer Leiste über der Gold-Zeile (<code>inventory.ts</code>, 44-px-Ziele). Der Entwurf zeigt dasselbe Verhalten im neuen Look: kleine Punkte auf der Kachel (nur Anzeige) und 32-px-Farbfelder im Fuß, die Bild, Name und Preis der Kachel aktualisieren.</li>
+  <li><b>Statistik: nach Themen gruppiert, jede Gruppe mit eigener Farbe und eigenem Icon; jeder Wert hat ein Icon. Entschieden.</b> Vier Gruppen mit denselben 14 echten Kennzahlen (keine neue): Matches (Spiele, Siege, Niederlagen, Beste Serie, Siegquote), Punkte und Ballwechsel (Punkte, Ballkontakte, Schmetterbälle, Vierfach-Fehler, Längster Ballwechsel), Gegner und Turniere (Bot-Siege, Turniersiege), Zeit und Gold (Spielzeit, Gold).</li>
+  <li><b>Dichte passt:</b> drei Kachelspalten auf 390 px, 8 px Abstand, 32-px-Controls.</li>
+</ul>
+<p class="lead">Der ursprüngliche Stand der Punkte, mit allen Annahmen:</p>
+<ol class="open">
+  <li><b>Umkleide: Sheet im neuen Look oder volles Board? Bitte entscheiden.</b> Das Sheet (C) behält das heutige Prinzip: Die Figur ist groß und frei sichtbar, es gibt keine Abdunklung. Das Board (C2) verhält sich wie jedes andere Overlay, zeigt die Figur aber nur klein. Empfehlung: Sheet, weil „sehen, was man anzieht“ der Kern der Umkleide ist. Das Sheet bricht dafür die Regel „Szene unter 55 % abgedunkelt“ bewusst.</li>
+  <li><b>Was der freigegebene Entwurf nicht regelt und was ich annehmen musste:</b>
+    <ul>
+      <li><b>Kategorien als Reiter-Reihe.</b> Shop und Umkleide haben je neun bis zehn echte Kategorien. Sie passen nicht in die 32-px-Reiterleiste. Ich zeige sie als scrollende Reihe aus Chips mit Symbol und Fade an den Rändern (Reiter-Verhalten per Pfeiltasten). Statistik und Erfolge behalten die echte Zwei-Reiter-Leiste.</li>
+      <li><b>Shop: Auswählen, dann Fuß.</b> Heute hat jede Kachel einen eigenen „Kaufen“-Knopf und eine eigene Farbreihe. Hier wählt man die Kachel und kauft im Fuß. So fallen neun Knöpfe im Raster weg. Die Farben eines Teils stehen als Punkte auf der Kachel und als Farbwahl im Fuß (siehe „Farbvarianten“ oben).</li>
+      <li><b>Zu teuer.</b> Die Kachel bleibt wählbar. Der Fuß zeigt den Preis in Warnfarbe und einen gesperrten Knopf mit dem echten Text „Noch N Gold“.</li>
+      <li><b>Wählbarkeit.</b> Eine Kachel im Besitz ist nicht wählbar (kein Fuß).</li>
+      <li><b>Umkleide: Anprobe.</b> Eine gesperrte Kachel wird an der Figur anprobiert (nie gespeichert), der Fuß bietet „Kaufen“ und „Abbrechen“ (beides echte Texte). Eine Kachel im Besitz zieht sofort an. „Keins“ zieht ein Teil aus.</li>
+      <li><b>Umkleide: Gold.</b> Das Gold steht klein neben dem Band (links), damit die Kopfzeile nicht höher wird.</li>
+      <li><b>Höhe.</b> Boards nehmen die Höhe ihres Inhalts bis zum Rahmen. Beim Reiterwechsel kann sich die Höhe ändern (Statistik ist kürzer als Erfolge). Das Umkleide-Sheet hat eine Mindesthöhe für das Raster (180 px), damit es zwischen Kategorien nicht springt.</li>
+      <li><b>Sheet und Panel liegen unten.</b> Das Hochformat-Sheet und das Seitenpanel docken am unteren Rand an (untere Kante ohne Rand, obere Ecken rund). Das X sitzt an derselben Ecke wie bei jedem Board.</li>
+      <li><b>Zahlenformat.</b> Zahlen in der Statistik und in den Erfolgen sind wie im Spiel unformatiert (kein Tausenderpunkt). „Heute“ zeigt sie auch unformatiert; die langen Werte („1782 : 1405“) laufen dort über die Kachel hinaus, weil der heutige Stil kein Umbrechen vorsieht. Im neuen Raster belegen sie zwei Spalten.</li>
+      <li><b>Zeichnungen.</b> Alle Symbole, Kachelbilder, Bälle und die Figur sind schnelle Linien-Platzhalter. „Heute“ nutzt dieselben Zeichnungen statt der Emoji, die das Spiel jetzt noch verwendet. Die Stufen-Sterne von heute sind in beiden Fassungen durch gezeichnete Punkte ersetzt.</li>
+      <li><b>Umkleide-Start.</b> Die Umkleide startet im Entwurf bei „Kopf“, damit der Hut sichtbar ist (heute: erste Kategorie „Farbe“). Level-gesperrte Teile fehlen im Entwurf.</li>
+    </ul></li>
+  <li><b>Statistik-Gruppen und Farben.</b> Das Spiel zeigt heute keine Online- oder Event-Werte in der Statistik und keine Asse; deshalb gibt es dafür keine Gruppe. Gruppen und Farben sind meine Annahme: Matches Blau (<code>--grp-match</code>), Punkte und Ballwechsel Orange (<code>--grp-play</code>), Gegner und Turniere Violett (<code>--grp-foe</code>), Zeit und Gold Türkis (<code>--grp-time</code>). Farbe sitzt nur auf Kante, Kopfleiste und Symbolkreis; Text bleibt Tinte auf heller Tönung, die Gruppe erkennt man auch ohne Farbe an Symbol und Überschrift. Die Zuordnung von „Bot-Siege“ zu „Gegner und Turniere“ und von „Gold“ zu „Zeit und Gold“ ist ebenfalls Annahme (Gold steht im Spiel nur mit Fortschritt-Modus). Die Symbole sind Platzhalter im Linienstil. Die Erfolgs-Liste bleibt unverändert (weißer Symbolkreis).</li>
+  <li><b>Dichte.</b> Die Raster haben Kacheln ab 98 px Breite (drei Spalten auf 390 px) mit festen 8 px Abstand, die Controls sind 32 px hoch. Bitte beurteilen: Wirken Shop und Umkleide auf dem Handy zu eng? Wo der Entwurf Knöpfe neben Kacheln hat, ist die Fläche zwischen ihnen knapp. Mögliche Abmilderung: zwei statt drei Spalten im Hochformat (größere Bilder), oder 12 px Rasterabstand nur in Shop und Umkleide.</li>
+</ol>
+
+<h3 class="sec">E · Neue Tokens und Bausteine (zusätzlich zum ersten Entwurf)</h3>
+<table class="doc" id="newtok"><thead><tr><th>Name</th><th>Wert</th><th>Verwendung</th></tr></thead><tbody></tbody></table>
+<table class="doc" id="grpcon"><thead><tr><th>Statistik-Gruppe</th><th>Tinte auf Tönung</th><th>Weiß auf Gruppenfarbe</th><th>Tinte auf Sand</th><th>Gruppenfarbe auf Sand</th></tr></thead><tbody></tbody></table>
+<p class="note cmpnote">Alle Farben, Kanten, Abstände, Controls, Band, X, Fade und Bewegung kommen unverändert aus Teil I. Die Kachel-Zustände nutzen nur vorhandene Farben (<code>--o-fill</code> für gewählt und getragen, <code>--sun</code> für Haken, <code>--ink</code> für die Kante).</p>
+
+<script>
+(function(){
+'use strict';
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+let uid=0; const nid=p=>p+(++uid);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SH='\u00ad';
+
+/* ---------- Symbole (Platzhalter im Linienstil, kein Emoji) ---------- */
+const svg=(vb,inner,cls)=>`<svg class="${cls}" viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
+const IC={
+ close:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>',
+ check:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500l3.200 3L13 4.500"/></svg>',
+ lock:'<svg class="lk" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>',
+ coin:'<svg class="coin" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#ffc83d" stroke="#1d2340" stroke-width="3"/><circle cx="16" cy="16" r="7.500" fill="none" stroke="#d9a400" stroke-width="2.500"/><path d="M9 9a10 10 0 0 1 9-3" stroke="#fff3b0" stroke-width="2.500" stroke-linecap="round" fill="none"/></svg>'
+};
+const CI={
+ featured:'<path d="M8 1.800l1.900 4 4.300.5-3.200 3 .9 4.300L8 11.400 4.100 13.600 5 9.300 1.800 6.300l4.300-.5z"/>',
+ color:'<path d="M8 2s5 5 5 8.200A5 5 0 0 1 3 10.200C3 7 8 2 8 2z"/>',
+ ball:'<circle cx="8" cy="8" r="6"/><path d="M2.500 6.500c3 .8 6 .8 11-1M3 11.500c3-1 6-1 10 0M8 2c-1.500 3-1.500 9 0 12"/>',
+ hair:'<path d="M3 12c-1-5 2-9 5-9s6 4 5 9M5.500 12c0-3 1-5 2.500-5s2.500 2 2.500 5"/>',
+ 'head-top':'<path d="M3 11a5 5 0 0 1 10 0z"/><path d="M13 11h2.500"/>',
+ eyes:'<path d="M1.500 8C3.500 4.500 12.500 4.500 14.500 8 12.500 11.500 3.500 11.500 1.500 8z"/><circle cx="8" cy="8" r="2"/>',
+ 'eye-line':'<circle cx="4.500" cy="9" r="2.800"/><circle cx="11.500" cy="9" r="2.800"/><path d="M7.300 8.600h1.400M1.700 8l1-3M14.300 8l-1-3"/>',
+ mouth:'<path d="M2.500 6c2 6 9 6 11 0z"/>',
+ neck:'<path d="M4 3c0 6 8 6 8 0M8 9.500v2"/><circle cx="8" cy="13" r="1.600"/>',
+ body:'<path d="M5.500 2.500L1.800 5l1.700 2.600L5 6.800V14h6V6.800l1.500.8L14.200 5 10.500 2.500C10 3.800 6 3.800 5.500 2.500z"/>'
+};
+const ci=k=>`<svg class="ci" viewBox="0 0 16 16" aria-hidden="true">${CI[k]}</svg>`;
+
+/* Erfolgs-Symbole (32er Raster, Linienstil) */
+const G={
+ ball:'<circle cx="16" cy="16" r="11" fill="#fff"/><path d="M5 13c7 2 15 2 22-1M6 22c7-3 13-3 20 0M16 5c-4 7-4 15 0 22"/>',
+ medal:'<path d="M11 3l5 8 5-8"/><circle cx="16" cy="20" r="8" fill="#ffd21f"/><path d="M16 15v10M12.500 20h7"/>',
+ target:'<circle cx="16" cy="16" r="12" fill="#fff"/><circle cx="16" cy="16" r="7" fill="#ff7a1a"/><circle cx="16" cy="16" r="2.500" fill="#1d2340" stroke="none"/>',
+ hand:'<path d="M9 17V8M13 15V5M17 15V6M21 17V9M9 17c0 7 3 10 8 10s7-4 7-9l-3-3-4 3z" fill="#ffb066"/>',
+ burst:'<path d="M16 2l3 8 8-3-4 8 7 4-8 2 1 8-7-5-7 5 1-8-8-2 7-4-4-8 8 3z" fill="#ffd21f"/>',
+ flame:'<path d="M16 3c2 6 8 9 8 16a8 8 0 0 1-16 0c0-3 2-5 3-7 1 2 2 3 3 3 1-4 1-8 2-12z" fill="#ff7a1a"/><path d="M16 17c2 3 4 4 4 7a4 4 0 0 1-8 0c0-3 3-4 4-7z" fill="#ffd21f"/>',
+ robot:'<path d="M16 9V5"/><circle cx="16" cy="4.500" r="2" fill="#ff7a1a"/><rect x="6" y="9" width="20" height="16" rx="5" fill="#7fb8ff"/><circle cx="12" cy="16" r="2.200" fill="#1d2340" stroke="none"/><circle cx="20" cy="16" r="2.200" fill="#1d2340" stroke="none"/><path d="M12 21h8"/>',
+ shield:'<path d="M16 3l10 3.500v8c0 7-5 11-10 13.500C11 25.500 6 21.500 6 14.500v-8z" fill="#7fb8ff"/><path d="M11 15l4 4 6-7"/>',
+ cycle:'<path d="M26 13A10 10 0 0 0 8 11M6 19a10 10 0 0 0 18 2"/><path d="M26 5v8h-8M6 27v-8h8" fill="none"/>',
+ bolt:'<path d="M18 3L8 18h7l-2 11 11-16h-8z" fill="#ffd21f"/>',
+ trophy:'<path d="M9 4.500h14v8a7 7 0 0 1-14 0z" fill="#ffd21f"/><path d="M9 7.500H4c0 5.500 2 7.500 5 7.500M23 7.500h5c0 5.500-2 7.500-5 7.500"/><path d="M16 19.500v5M10 27.500h12"/>',
+ bubble:'<path d="M5 6h22v15H15l-6 5v-5H5z" fill="#fff"/><path d="M10 12h12M10 16h7"/>',
+ film:'<rect x="4" y="6" width="24" height="20" rx="3" fill="#cfd6e6"/><path d="M9 6v20M23 6v20M4 12h5M4 20h5M23 12h5M23 20h5"/>',
+ globe:'<circle cx="16" cy="16" r="11.500" fill="#8fd0ff"/><ellipse cx="16" cy="16" rx="4.800" ry="11.500"/><path d="M4.500 16h23M6.500 10h19M6.500 22h19"/>',
+ coin:'<circle cx="16" cy="16" r="12" fill="#ffc83d"/><circle cx="16" cy="16" r="7" fill="none" stroke="#d9a400"/><path d="M9 9a10 10 0 0 1 9-3" stroke="#fff3b0" stroke-linecap="round"/>',
+ hat:'<path d="M6 22a10 10 0 0 1 20 0z" fill="#9b5cff"/><path d="M26 22h4M3 22h3"/><path d="M6 26h20"/>',
+ people:'<circle cx="21.500" cy="11" r="4.200" fill="#ffd21f"/><path d="M14 27c0-5 3-8 7.500-8s7.500 3 7.500 8z" fill="#ff7a1a"/><circle cx="10.500" cy="12" r="4.600" fill="#ffb066"/><path d="M2.500 28c0-5.500 3.500-8.500 8-8.500s8 3 8 8.500z" fill="#2f8cff"/>',
+ scroll:'<path d="M7 5h18v19a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#fff7e0"/><path d="M11 11h10M11 16h10M11 21h6"/>',
+ clock:'<circle cx="16" cy="16" r="12" fill="#fff"/><path d="M16 8v8l5 3"/>',
+ tv:'<path d="M11 4l5 5 5-5"/><rect x="4" y="9" width="24" height="17" rx="3" fill="#8fd0ff"/><path d="M9 14v8"/>',
+ sun:'<circle cx="16" cy="16" r="6" fill="#ffd21f"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M25 7l-3 3M10 22l-3 3"/>',
+ moon:'<path d="M20 4a12 12 0 1 0 8 17 9.500 9.500 0 0 1-8-17z" fill="#ffd21f"/>',
+ fish:'<path d="M3 16c5-8 14-8 19 0-5 8-14 8-19 0z" fill="#7fb8ff"/><path d="M22 16l7-6v12z" fill="#ff7a1a"/><circle cx="10" cy="14" r="1.500" fill="#1d2340" stroke="none"/>',
+ star:'<path d="M16 3l3.800 8 8.700 1-6.500 6 1.800 8.600L16 22l-7.800 4.600L10 18 3.500 12l8.700-1z" fill="#ffd21f"/>',
+ question:'<circle cx="16" cy="16" r="12" fill="#e0e5ee"/><path d="M12 13a4 4 0 1 1 6 3.500c-1.500.8-2 1.500-2 3"/><circle cx="16" cy="24" r="1.300" fill="#1d2340" stroke="none"/>'
+};
+const gi=(k,cls='ico')=>svg('0 0 32 32',G[k]||G.star,cls);
+
+/* ---------- Szene ---------- */
+const SCENE='<div class="scene" aria-hidden="true"><i class="stars"></i><i class="sun"></i><i class="moon"></i><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="sea"></i><i class="sand"></i><i class="net"></i><i class="ball"></i></div>';
+$$('.frame').forEach(f=>f.insertAdjacentHTML('afterbegin',SCENE));
+
+/* ---------- Board (aus Teil I, plus optionaler Fuß, der erst bei Bedarf erscheint) ---------- */
+function board({title,tabs,body,foot,bw,bh,cls='',style='',inner}){
+  const tid=nid('t');
+  return `<section class="board ${cls}" style="${bw?`--board-w:${bw};`:''}${bh?`--bh:${bh};`:''}${style}" aria-labelledby="${tid}">
+    <div class="ribbon"><span id="${tid}">${title}</span></div>
+    <button type="button" class="close" aria-label="Schließen" title="Schließen (Demo: schließt und öffnet wieder)">${IC.close}</button>
+    ${inner||`${tabs||''}<div class="board-body" tabindex="0">${body}</div>`}
+    ${foot!==undefined?`<div class="board-foot"${foot?'':' hidden'}>${foot}</div>`:''}
+  </section>`;
+}
+function mount(frame,html,{stage='',scrim=true}={}){
+  frame.insertAdjacentHTML('beforeend',`${scrim?'<div class="scrim"></div>':''}<div class="stage ${stage}">${html}</div>`);
+}
+
+/* ---------- Scroll-Fade (wie Teil I; waagerecht für die Kategorie-Reihe) ---------- */
+function updateFade(el){
+  const max=el.scrollHeight-el.clientHeight,t=el.scrollTop,s='22px';
+  el.style.setProperty('--fade-t',max>1&&t>1?s:'0px');
+  el.style.setProperty('--fade-b',max>1&&t<max-1?s:'0px');
+}
+function updateFadeX(el){
+  const max=el.scrollWidth-el.clientWidth,l=el.scrollLeft,s='22px';
+  el.style.setProperty('--fade-l',max>1&&l>1?s:'0px');
+  el.style.setProperty('--fade-r',max>1&&l<max-1?s:'0px');
+}
+const ro=new ResizeObserver(es=>es.forEach(e=>(e.target.classList.contains('cats')||e.target.classList.contains('swrow'))?updateFadeX(e.target):updateFade(e.target)));
+function watch(frame){
+  $$('.board-body',frame).forEach(el=>{el.addEventListener('scroll',()=>updateFade(el),{passive:true});ro.observe(el);updateFade(el)});
+  $$('.cats',frame).forEach(el=>{el.addEventListener('scroll',()=>updateFadeX(el),{passive:true});ro.observe(el);updateFadeX(el)});
+}
+/* Fuß neu setzen: Farbreihe frisch beobachten, Scrollstand und Fokus behalten */
+function setFoot(foot,html){
+  const old=$('.swrow',foot),keep=old?old.scrollLeft:0,af=document.activeElement,key=af&&foot.contains(af)?af.dataset.v:null;
+  $$('.swrow',foot).forEach(r=>ro.unobserve(r));
+  foot.innerHTML=html;
+  $$('.swrow',foot).forEach(r=>{
+    r.scrollLeft=keep;r.addEventListener('scroll',()=>updateFadeX(r),{passive:true});ro.observe(r);
+    const p=$('.sw[aria-pressed=true]',r);if(p)ensureVisible(r,p);updateFadeX(r);
+  });
+  if(key){const n=foot.querySelector(`.sw[data-v="${CSS.escape(key)}"]`);if(n)n.focus({preventScroll:true})}
+}
+/* Pfeiltasten, Pos1 und Ende bewegen den Fokus in der Farbreihe (Tab geht ebenfalls) */
+function swKeys(foot){
+  foot.addEventListener('keydown',e=>{
+    const b=e.target.closest('.sw');if(!b)return;
+    const a=$$('.sw',b.parentNode);let i=a.indexOf(b);
+    if(e.key==='ArrowRight')i=Math.min(i+1,a.length-1);else if(e.key==='ArrowLeft')i=Math.max(i-1,0);else if(e.key==='Home')i=0;else if(e.key==='End')i=a.length-1;else return;
+    e.preventDefault();a[i].focus();
+  });
+}
+function ensureVisible(list,el){
+  const l=el.offsetLeft-8,r=el.offsetLeft+el.offsetWidth+8;
+  if(l<list.scrollLeft)list.scrollLeft=l;else if(r>list.scrollLeft+list.clientWidth)list.scrollLeft=r-list.clientWidth;
+}
+
+/* ---------- Reiter-Liste (Klick, Pfeile, Pos1/Ende, Roving-Tabindex) ---------- */
+function tablist(list,onSelect){
+  const tabs=$$('[role=tab]',list);
+  const sel=(i,focus)=>{
+    tabs.forEach((t,k)=>{t.setAttribute('aria-selected',String(k===i));t.tabIndex=k===i?0:-1;if(t.classList.contains('chip'))t.classList.toggle('on',k===i)});
+    if(list.classList.contains('cats'))ensureVisible(list,tabs[i]);
+    if(focus)tabs[i].focus({preventScroll:true});
+    onSelect(i,tabs[i]);
+  };
+  list.addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(t)sel(tabs.indexOf(t),false)});
+  list.addEventListener('keydown',e=>{
+    const t=e.target.closest('[role=tab]');if(!t)return;let i=tabs.indexOf(t);
+    if(e.key==='ArrowRight')i=(i+1)%tabs.length;else if(e.key==='ArrowLeft')i=(i-1+tabs.length)%tabs.length;else if(e.key==='Home')i=0;else if(e.key==='End')i=tabs.length-1;else return;
+    e.preventDefault();sel(i,true);
+  });
+  return {sel,tabs};
+}
+const catRow=(cats,active,label)=>`<div class="cats" role="tablist" aria-label="${label}">`+cats.map(([k,n])=>`<button type="button" class="chip${k===active?' on':''}" role="tab" data-k="${k}" aria-selected="${k===active}" tabindex="${k===active?0:-1}">${ci(k)}${n}</button>`).join('')+'</div>';
+
+/* ---------- Szene und globale Bedienung ---------- */
+function toast(frame,msg){
+  let t=$('.toast',frame);if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');frame.appendChild(t)}
+  t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1600);
+}
+function pickRadio(b){
+  const g=b.closest('[role=radiogroup]');
+  $$('[role=radio]',g).forEach(x=>{const on=x===b;x.setAttribute('aria-checked',String(on));x.classList.toggle('on',on);x.tabIndex=on?0:-1});
+}
+$$('[data-time]').forEach(b=>b.addEventListener('click',()=>{document.documentElement.dataset.time=b.dataset.time;pickRadio(b)}));
+document.addEventListener('keydown',e=>{
+  const b=e.target.closest&&e.target.closest('[role=radio]');
+  if(b&&['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(e.key)){
+    const r=$$('[role=radio]',b.closest('[role=radiogroup]'));const d=(e.key==='ArrowRight'||e.key==='ArrowDown')?1:-1;
+    const n=r[(r.indexOf(b)+d+r.length)%r.length];e.preventDefault();n.focus();n.click();
+  }
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.close');if(!b)return;
+  const bd=b.closest('.board');bd.classList.add('is-closing');setTimeout(()=>bd.classList.remove('is-closing'),900);
+});
+
+/* =====================================================================
+   Daten (echte deutsche Texte aus dem Repository, Werte plausibel erfunden)
+   ===================================================================== */
+const fmtTime=sec=>{const m=Math.floor(sec/60),h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
+const STATS=[['Spiele','142'],['Siege','91'],['Niederlagen','51'],['Siegquote','64 %'],['Punkte','1782 : 1405','w'],['Ballkontakte','9318'],['Schmetterbälle','412'],['Vierfach-Fehler','23'],['Längster Ballwechsel','27'],['Beste Serie','8'],['Bot-Siege L·M·S','38·22·9'],['Turniersiege','3/11'],['Spielzeit',fmtTime(51600),'w'],['Gold','180']];
+/* [id, Symbol, Name, Stufen [[Schwelle, Titel]], Wert, Format, versteckt] */
+const ACH=[
+ ['games','ball','Spiele',[[10,'Warmgespielt'],[50,'Stammgast'],[200,'Strandläufer'],[1000,'Sandlegende']],142],
+ ['wins','medal','Siege',[[1,'Erster Sieg'],[20,'Siegertyp'],[100,'Dominator'],[500,'Strandkönig']],91],
+ ['points','target','Punkte',[[100,'Punktesammler'],[1000,'Punktemaschine'],[5000,'Punktelawine']],1782],
+ ['touches','hand','Ballkontakte',[[100,'Fingerspitzengefühl'],[1000,'Tausendsassa'],[10000,'Ballmagnet'],[50000,'Ballflüsterer']],9318],
+ ['smashes','burst','Schmetterbälle',[[25,'Hammerhand'],[100,'Vorschlaghammer'],[500,'Presslufthammer'],[2000,'Thor']],412],
+ ['smashgame','burst','Schmetterbälle in einem Spiel',[[5,'Heißer Tag'],[10,'Gewitter'],[20,'Vulkan']],12],
+ ['rally','ball','Längster Ballwechsel',[[10,'Ausdauernd'],[20,'Marathon'],[30,'Ultramarathon'],[50,'Unendlich']],27],
+ ['streak','flame','Siege in Folge',[[3,'Lauf'],[5,'Heiße Serie'],[10,'Unaufhaltsam'],[20,'Unsterblich']],8],
+ ['bothard','robot','Siege gegen schweren Bot',[[1,'Bot-Bezwinger'],[10,'Bot-Schreck'],[50,'Bot-Flüsterer']],9],
+ ['shutouts','shield','Zu-null-Siege',[[1,'Zu null'],[5,'Mauer'],[25,'Festung']],6],
+ ['comebacks','cycle','Comebacks (5 Punkte aufgeholt)',[[1,'Comeback'],[5,'Stehaufmännchen'],[20,'Nie aufgeben']],2],
+ ['turbo','bolt','Turbo-Siege',[[1,'Turbo-Sieger'],[10,'Blitz'],[50,'Lichtgeschwindigkeit']],0],
+ ['bo3','medal','Best-of-3-Siege',[[1,'Satzkönig'],[10,'Satzkaiser'],[50,'Satzgott']],0],
+ ['clean','shield','Siege ohne Vierfach-Fehler',[[1,'Kühler Kopf'],[25,'Eiskalt'],[100,'Absolute Null']],4],
+ ['tours','trophy','Turniersiege',[[1,'Turniersieger'],[5,'Seriensieger'],[20,'Dynastie']],3],
+ ['reactions','bubble','Gesendete Reaktionen',[[10,'Quasselstrippe'],[100,'Emoji-Fan'],[500,'Rad-Dreher'],[2000,'Sag es mit Emojis']],140],
+ ['replays','film','Angesehene Replays',[[1,'Zurückgespult'],[10,'Zeitlupen-Fan'],[50,'Filmkritiker'],[200,'Director\'s Cut']],0],
+ ['onlinewins','globe','Online-Siege',[[1,'Erstes Online-Blut'],[10,'Netzsurfer'],[50,'Weltweiter Schmetterer'],[200,'Sandkönig des Netzes']],17],
+ ['goldearned','coin','Verdientes Gold',[[500,'Kleingeld'],[5000,'Strandbaron'],[25000,'Sand-Tycoon'],[100000,'Dagobert Sandig']],6420],
+ ['wardrobe','hat','Besessene Kosmetik',[[5,'Schaufensterbummler'],[15,'Modebewusst'],[30,'Begehbarer Kleiderschrank'],[300,'Garderoben-Sammler']],11],
+ ['invites','people','Freunde, die über deinen Link beigetreten sind',[[5,'Gastgeber']],2],
+ ['rematch','cycle','Online-Revanche gespielt',[[1,'Noch eine Runde!']],1],
+ ['houserules','scroll','Mit eigenen Regeln gewonnen',[[1,'Regelbieger']],0],
+ ['newsreader','scroll','Einen Neuigkeiten-Beitrag geöffnet',[[1,'Strandbote-Leser']],1],
+ ['sun','sun','Zehnmal in die Sonne geklickt',[[10,'Sonnenbrand']],10,null,true],
+ ['logoball','ball','Zwölfmal auf den Logo-Ball geklickt',[[1,'Ballkind']],0,null,true],
+ ['fish','fish','Den springenden Fisch angetippt',[[1,'Petri Heil']],1,null,true],
+ ['owl','moon','Zwischen 0 und 5 Uhr gespielt',[[1,'Nachteule']],1,null,true],
+ ['time','clock','Spielzeit',[[3600,'Eine Stunde Sand'],[18000,'Strandurlaub'],[86400,'Ein ganzer Tag']],51600,fmtTime],
+ ['screensaver','tv','Screensaver',[[600,'Zuschauerplatz'],[1800,'Stammzuschauer'],[3600,'Bildschirmschoner']],0,fmtTime]
+];
+const achInfo=a=>{
+  const [id,ic,name,tiers,val,fmt,hidden]=a,f=fmt||(x=>x);
+  const tier=tiers.filter(t=>val>=t[0]).length,maxed=tier>=tiers.length;
+  const next=maxed?tiers[tiers.length-1][0]:tiers[tier][0],prev=tier>0?tiers[tier-1][0]:0;
+  const pct=maxed?100:Math.min(100,Math.round(100*(val-prev)/(next-prev)));
+  const title=tier>0?tiers[tier-1][1]:tiers[0][1];
+  const sub=maxed?`Maximal · ${f(val)}`:`${f(val)} / ${f(next)} → ${tiers[tier][1]}`;
+  return {id,ic,name,tiers,tier,maxed,pct,title,sub,hidden,val};
+};
+const STAGES=(()=>{let got=0,total=0;ACH.forEach(a=>{const i=achInfo(a);total+=i.tiers.length;got+=i.tier});return {got,total}})();
+const pips=(i)=>i.tiers.length>1?`<span class="pips" role="img" aria-label="Stufe ${i.tier} von ${i.tiers.length}">${i.tiers.map((_,k)=>`<i class="${k<i.tier?'on':''}"></i>`).join('')}</span>`:'';
+
+/* ---------- Wobble: gezeichnete Platzhalter-Figur und Teile ---------- */
+const COLS={Orange:'#ff7a1a',Rot:'#e63946',Blau:'#2f8cff','Grün':'#2ecc71',Gelb:'#ffd21f',Pink:'#ff4fa3',Lila:'#9b5cff','Türkis':'#1fc8c8',Hellblau:'#7fd3ff',Mint:'#6ff2c4',Rosa:'#ffa6c9',Orange:'#ff6f59',Lavendel:'#a98bf0',Pfirsich:'#ff9f6b',Navy:'#1d3f8f',Beere:'#8e2a6b','Weiß':'#e8e8e8',Schwarz:'#2a2d3a',Gold:'#d9a400',Schneemann:'#f4f9fc'};
+const T={rot:'#e63946',gelb:'#ffd21f',lila:'#9b5cff',blau:'#2f8cff','grün':'#2ecc71',rosa:'#ff7ab8','weiß':'#f4f4f4',braun:'#7a4a22',grau:'#8e9aa8',schwarz:'#2a2620',silber:'#dce3ec','roségold':'#e8aa96'};
+const P=(d,fill,cls='')=>`<path class="wi ${cls}" d="${d}" fill="${fill}"/>`;
+const E=(cx,cy,rx,ry,fill,cls='')=>`<ellipse class="wi ${cls}" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`;
+const C=(cx,cy,r,fill,cls='')=>`<circle class="wi ${cls}" cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`;
+const L=(d,cls='')=>`<path class="wi ${cls}" d="${d}" fill="none"/>`;
+const NS='ns';
+const DR={
+ 'head-top':{
+  cap:c=>P('M28 46Q60 -2 92 46Z',c)+P('M70 43H103Q108 43 108 47V49H70Z',c),
+  headband:c=>P('M26 44Q60 24 94 44L92 54Q60 34 28 54Z',c),
+  napoleon:c=>P('M16 46Q28 6 60 22Q92 6 104 46Q60 32 16 46Z',c),
+  crown:c=>P('M34 38L36 12 50 26 60 8 70 26 84 12 86 38Z',c==='#f4f4f4'?'#fff3b0':'#ffd21f'),
+  pirate:c=>P('M22 44Q60 -6 98 44Q60 32 22 44Z','#2a2620')+C(60,22,5,'#fff',NS),
+  bikehelmet:c=>P('M26 48Q60 -4 94 48Z',c)+L('M44 14V32M60 8V30M76 14V32'),
+  soldierhelmet:c=>P('M24 46Q26 6 60 6Q94 6 96 46Q60 38 24 46Z',c)+L('M24 46Q60 52 96 46'),
+  wizard:c=>P('M30 40L64 -8 90 40Z',c)+E(60,38,38,7,c),
+  _:c=>P('M28 46Q60 -2 92 46Z',c)
+ },
+ hair:{
+  shorthair:c=>P('M26 52Q24 16 60 16Q96 16 94 52Q80 34 60 36Q40 34 26 52Z',c),
+  sidepart:c=>P('M26 52Q24 16 60 16Q96 16 94 52Q86 38 66 30Q44 36 26 52Z',c),
+  curls:c=>[[34,36],[46,24],[60,20],[74,24],[86,36]].map(([x,y])=>C(x,y,10,c)).join(''),
+  mohawk:c=>P('M48 30L52 4 58 24 62 -2 68 24 72 6 74 30Z',c),
+  longhair:c=>P('M24 56Q20 14 60 14Q100 14 96 56L100 92Q90 96 86 84L84 44Q60 30 36 44L34 84Q30 96 20 92Z',c),
+  bun:c=>C(60,16,11,c)+P('M30 44Q60 14 90 44Q60 28 30 44Z',c),
+  pompadour:c=>P('M30 40Q36 2 70 8Q96 12 92 40Q78 22 56 26Q42 28 30 40Z',c),
+  _:c=>P('M26 52Q24 16 60 16Q96 16 94 52Q80 34 60 36Q40 34 26 52Z',c)
+ },
+ eyes:{
+  roundeyes:()=>C(46,60,9,'#fff')+C(74,60,9,'#fff')+C(48,61,4,'#1d2340',NS)+C(76,61,4,'#1d2340',NS),
+  cateyes:()=>`<ellipse class="wi" cx="46" cy="60" rx="10" ry="7" fill="#fff" transform="rotate(-14 46 60)"/><ellipse class="wi" cx="74" cy="60" rx="10" ry="7" fill="#fff" transform="rotate(14 74 60)"/>`+E(46,60,2.5,6,'#1d2340',NS)+E(74,60,2.5,6,'#1d2340',NS),
+  buttoneyes:c=>C(46,60,9,'#ffd21f')+C(74,60,9,'#ffd21f')+[[43,57],[49,57],[43,63],[49,63],[71,57],[77,57],[71,63],[77,63]].map(([x,y])=>C(x,y,1.3,'#1d2340',NS)).join(''),
+  sleepyeyes:()=>P('M36 58Q46 70 56 58Z','#fff')+P('M64 58Q74 70 84 58Z','#fff')+L('M36 58H56M64 58H84'),
+  cyclops:()=>C(60,58,15,'#fff')+C(62,59,6,'#1d2340',NS),
+  charcoaleyes:()=>C(46,60,8,'#2a2620')+C(74,60,8,'#2a2620')+C(44,57,2,'#fff',NS)+C(72,57,2,'#fff',NS),
+  _:()=>C(46,60,9,'#fff')+C(74,60,9,'#fff')+C(48,61,4,'#1d2340',NS)+C(76,61,4,'#1d2340',NS)
+ },
+ 'eye-line':{
+  sunglasses:c=>P('M31 52H57V62Q57 69 50 69H38Q31 69 31 62Z',c)+P('M63 52H89V62Q89 69 82 69H70Q63 69 63 62Z',c)+L('M57 55H63'),
+  heartglasses:c=>P('M46 69C34 62 33 51 41 50C44 50 46 52 46 54C46 52 48 50 51 50C59 51 58 62 46 69Z',c)+P('M74 69C62 62 61 51 69 50C72 50 74 52 74 54C74 52 76 50 79 50C87 51 86 62 74 69Z',c)+L('M57 56H63'),
+  starglasses:c=>P('M46 49L49 56 56 57 51 62 52 69 46 65 40 69 41 62 36 57 43 56Z',c)+P('M74 49L77 56 84 57 79 62 80 69 74 65 68 69 69 62 64 57 71 56Z',c)+L('M56 58H64'),
+  nerdglasses:c=>`<circle class="wi" cx="46" cy="59" r="11" fill="#fff" fill-opacity=".4" style="stroke:${c};stroke-width:4"/><circle class="wi" cx="74" cy="59" r="11" fill="#fff" fill-opacity=".4" style="stroke:${c};stroke-width:4"/>`+L('M57 57H63'),
+  monocle:c=>`<circle class="wi" cx="74" cy="59" r="12" fill="#fff" fill-opacity=".4" style="stroke:${c};stroke-width:4"/>`+L('M86 62Q96 76 90 96'),
+  divingmask:c=>P('M28 50H92Q96 50 96 56V62Q96 70 88 70H72L64 64H56L48 70H32Q24 70 24 62V56Q24 50 28 50Z',c)+P('M34 54H86V64H34Z','#bfe6ff',NS)+L('M96 50L108 30'),
+  glasses3d:()=>P('M31 52H57V66H31Z','#e63946')+P('M63 52H89V66H63Z','#2f8cff')+L('M57 56H63'),
+  skigoggles:c=>P('M26 50H94Q98 50 98 56V62Q98 70 90 70H30Q22 70 22 62V56Q22 50 26 50Z',c)+P('M31 54H89V66H31Z','#bfe6ff',NS),
+  carrotnose:()=>P('M52 66L86 72 52 78Z','#ff7a1a'),
+  _:c=>P('M31 52H57V66H31Z',c)+P('M63 52H89V66H63Z',c)
+ },
+ mouth:{
+  smile:()=>L('M48 80Q60 90 72 80'),
+  lipstick:c=>P('M46 80Q54 72 60 77Q66 72 74 80Q60 92 46 80Z',c),
+  biggrin:()=>P('M40 77Q60 102 80 77Z','#fff')+L('M60 78V92'),
+  tongue:()=>L('M48 80Q60 90 72 80')+P('M55 84Q60 102 67 84Z','#ff7ab8'),
+  lollipop:c=>L('M70 84L88 106')+C(90,98,10,c)+L('M85 98Q90 92 95 98',NS),
+  fangs:()=>L('M46 80Q60 90 74 80')+P('M52 83L55 92 58 85Z','#fff')+P('M62 85L65 92 68 83Z','#fff'),
+  walrus:c=>P('M36 78Q50 68 60 76Q70 68 84 78Q76 94 60 84Q44 94 36 78Z',c),
+  handlebar:c=>P('M38 80Q50 72 60 78Q70 72 82 80Q92 70 98 76Q94 88 82 84Q70 82 60 84Q50 82 38 84Q26 88 22 76Q28 70 38 80Z',c),
+  pencil:c=>P('M44 76H76V80H44Z',c),
+  chevron:c=>P('M42 80Q50 70 60 76Q70 70 78 80Q70 82 60 80Q50 82 42 80Z',c),
+  fumanchu:c=>P('M40 76Q50 72 60 76Q70 72 80 76L84 104Q76 96 74 84Q60 80 46 84Q44 96 36 104Z',c),
+  santabeard:()=>P('M30 70Q60 110 90 70Q60 92 30 70Z','#fff')+L('M48 82Q60 90 72 82'),
+  _:()=>L('M48 80Q60 90 72 80')
+ },
+ neck:{
+  bowtie:c=>P('M60 98L40 88V108Z',c)+P('M60 98L80 88V108Z',c)+C(60,98,4,c),
+  scarf:c=>P('M24 86Q60 112 96 86L98 98Q60 124 22 98Z',c)+P('M78 104L88 122 74 124Z',c),
+  bandana:c=>P('M26 86Q60 106 94 86L60 118Z',c),
+  goldchain:c=>L('M30 88Q60 118 90 88')+[[34,92],[42,100],[52,106],[60,108],[68,106],[78,100],[86,92]].map(([x,y])=>C(x,y,3,c)).join(''),
+  lei:c=>[[32,90],[40,99],[50,105],[60,107],[70,105],[80,99],[88,90]].map(([x,y],i)=>C(x,y,5,i%2?c:'#ff7ab8')).join(''),
+  goldmedal:()=>L('M40 86L60 106 80 86')+C(60,110,9,'#ffd21f')+L('M56 110H64',NS),
+  whistle:c=>L('M44 88L60 106 76 88')+P('M52 104H72Q78 104 78 110Q78 116 72 116H52Z',c),
+  _:c=>L('M30 88Q60 118 90 88')
+ },
+ body:{
+  swimring:c=>`<ellipse cx="60" cy="96" rx="44" ry="12" fill="none" stroke="#1d2340" stroke-width="19"/><ellipse cx="60" cy="96" rx="44" ry="12" fill="none" stroke="${c}" stroke-width="13"/>`,
+  tutu:c=>P('M20 92Q60 74 100 92L112 114Q60 128 8 114Z',c),
+  herocape:c=>P('M30 52L6 112Q60 128 114 112L90 52Z',c),
+  vampirecape:c=>P('M30 52L6 112Q60 128 114 112L90 52Z','#2a2620')+P('M34 96Q60 108 86 96L84 106Q60 118 36 106Z',c),
+  piratebelt:c=>P('M20 88Q60 104 100 88L100 98Q60 114 20 98Z',c)+P('M54 98H66V108H54Z','#ffd21f'),
+  leatherbelt:c=>P('M20 88Q60 104 100 88L100 98Q60 114 20 98Z',c)+P('M54 98H66V108H54Z','#dce3ec'),
+  overalls:c=>P('M32 80Q60 98 88 80L90 108Q60 118 30 108Z',c)+L('M38 84L42 64M82 84L78 64'),
+  lifevest:c=>P('M24 70Q60 96 96 70L102 98Q60 114 18 98Z',c)+L('M60 82V108'),
+  hawaiishirt:c=>P('M22 72Q60 98 98 72L102 100Q60 116 18 100Z',c)+C(44,92,4,'#fff',NS)+C(66,96,4,'#fff',NS)+C(82,88,3,'#ffd21f',NS),
+  stripedswimsuit:c=>P('M24 74Q60 98 96 74L100 100Q60 116 20 100Z',c)+L('M24 84Q60 106 96 84M22 94Q60 114 98 94'),
+  spacesuit:c=>P('M24 70Q60 96 96 70L102 100Q60 116 18 100Z','#f4f4f4')+C(60,92,6,c)+L('M24 70Q60 96 96 70'),
+  jumpsuit:c=>P('M24 70Q60 96 96 70L102 100Q60 116 18 100Z',c)+L('M60 80V108'),
+  santaoutfit:()=>P('M22 72Q60 98 98 72L102 100Q60 116 18 100Z','#e63946')+P('M20 96Q60 112 100 96L100 104Q60 120 20 104Z','#fff'),
+  elfoutfit:()=>P('M22 72Q60 98 98 72L102 100Q60 116 18 100Z','#2ecc71')+P('M20 96Q60 112 100 96L100 104Q60 120 20 104Z','#ffd21f'),
+  _:c=>P('M24 70Q60 96 96 70L102 100Q60 116 18 100Z',c)
+ }
+};
+/* Teile mit Anteil hinter dem Körper */
+const BACK=new Set(['herocape','vampirecape']);
+const draw=(slot,id,c)=>{const part=id.split(':')[0];return ((DR[slot]||{})[part]||(DR[slot]||{})._||(()=>''))(c)};
+
+/* ---------- Katalog ---------- */
+const CAT={};   /* id -> {slot,name,price,col,season?} */
+const LIST={};  /* slot -> [id] */
+function add(slot,id,name,price,col,extra={}){CAT[id]={id,slot,name,price,col,...extra};(LIST[slot]=LIST[slot]||[]).push(id)}
+const GRP={};   /* Basis-id -> [Basis, Variante, ...]: ein Teil ist eine Kachel */
+const grpOf=id=>CAT[id].grp||id,vids=g=>GRP[g]||[g],hasVar=g=>vids(g).length>1;
+const part=(slot,id,name,col,variants=[],price=125)=>{
+  add(slot,id,name,price,col,{grp:id});GRP[id]=[id];
+  variants.forEach(([v,vn])=>{const vid=`${id}:${v}`;add(slot,vid,`${name} · ${vn}`,90,T[v],{grp:id,vn,v:1});GRP[id].push(vid)});
+};
+const BASES=slot=>LIST[slot].filter(id=>!CAT[id].v);
+const fullName=id=>CAT[id].name+(hasVar(grpOf(id))&&!CAT[id].v?' · Standard':'');
+/* Farben (Preise wie COLOR_PRICES) */
+[['Orange',0],['Rot',0],['Blau',0],['Grün',0],['Gelb',0],['Pink',75],['Lila',75],['Türkis',75],['Hellblau',75],['Mint',75],['Rosa',75],['Lavendel',75],['Pfirsich',75],['Orange',125],['Navy',125],['Beere',125],['Weiß',200],['Schwarz',200],['Gold',1000]].forEach(([n,p])=>add('color','c:'+n,n,p,COLS[n]));
+add('color','c:Schneemann','Schneemann',200,COLS.Schneemann,{season:'Nur im Winter'});
+/* Bälle (Namen wie ball.<n>) */
+const BALLS={
+ logo:['Wobble Beach',0,'<path d="M-30 -4Q0 -26 30 -4V30H-30Z" fill="#2f8cff"/><path d="M-30 8Q0 -12 30 8V14Q0 -6 -30 14Z" fill="#ffd21f"/>','#fff'],
+ swirl:['Swirl',125,'<path d="M-24 -7Q0 -19 24 -7M-24 4Q0 -8 24 4M-24 15Q0 3 24 15" fill="none" stroke="#2f8cff" stroke-width="4"/>','#fff'],
+ beach:['Beach Tricolor',125,'<path d="M0 0L-30 -30H30Z" fill="#ffd21f"/><path d="M0 0L30 -30V30Z" fill="#2f8cff"/><path d="M0 0L-30 30H30Z" fill="#ffd21f"/>','#fff'],
+ panels:['Panel Mix',125,'<path d="M-24 -7H24M-24 7H24M0 -24V24M-12 -22L-12 22M12 -22L12 22" fill="none" stroke="#1d2340" stroke-width="2"/><path d="M-12 -7H12V7H-12Z" fill="#ff7a1a"/>','#fff'],
+ leather:['Retro Leder',125,'<path d="M-24 -6Q0 -14 24 -6M-24 6Q0 14 24 6M-6 -24Q-14 0 -6 24M6 -24Q14 0 6 24" fill="none" stroke="#33200e" stroke-width="2.5"/>','#c9955c'],
+ sunset:['Sunset Bands',125,'<path d="M-30 -12H30V-2H-30Z" fill="#ffb066"/><path d="M-30 -2H30V8H-30Z" fill="#ff4fa3"/><path d="M-30 8H30V18H-30Z" fill="#9b5cff"/>','#ffd21f'],
+ football:['Fußball',125,'<path d="M0 -8L8 -2 5 7H-5L-8 -2Z" fill="#2a2d3a"/><path d="M0 -8V-20M8 -2L19 -6M5 7L12 16M-5 7L-12 16M-8 -2L-19 -6" fill="none" stroke="#2a2d3a" stroke-width="2"/>','#fff'],
+ basketball:['Basketball',125,'<path d="M-24 0H24M0 -24V24M-14 -18Q-4 0 -14 18M14 -18Q4 0 14 18" fill="none" stroke="#2a2620" stroke-width="2.200"/>','#ff7a1a'],
+ tennis:['Tennisball',125,'<path d="M-22 -14Q-6 0 -22 14M22 -14Q6 0 22 14" fill="none" stroke="#fff" stroke-width="3"/>','#d6f23a'],
+ watermelon:['Wassermelone',125,'<path d="M-14 -22Q-6 0 -14 22M0 -24V24M14 -22Q6 0 14 22" fill="none" stroke="#1e7a46" stroke-width="5"/>','#6fd66f'],
+ rainbow:['Regenbogen',125,'<circle r="14" fill="#ffd21f"/><circle r="9" fill="#2ecc71"/><circle r="4.500" fill="#2f8cff"/>','#e63946'],
+ earth:['Planet Erde',125,'<path d="M-14 -12Q-4 -18 0 -8Q-8 0 -14 -4ZM4 2Q14 -2 16 8Q10 18 2 12Z" fill="#2ecc71"/>','#5db7ff'],
+ smiley:['Smiley',125,'<circle cx="-7" cy="-5" r="2.500" fill="#1d2340"/><circle cx="7" cy="-5" r="2.500" fill="#1d2340"/><path d="M-9 4Q0 14 9 4" fill="none" stroke="#1d2340" stroke-width="2.500" stroke-linecap="round"/>','#ffd21f'],
+ donut:['Donut',125,'<circle r="15" fill="#ff7ab8"/><circle r="4.500" fill="#1d2340"/><path d="M-9 -8l3 2M7 -10l1 4M9 4l3 2M-8 8l-3 3M2 11v4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>','#e0a35a'],
+ coconut:['Kokosnuss',125,'<circle cx="-5" cy="-5" r="2.500" fill="#1d2340"/><circle cx="5" cy="-5" r="2.500" fill="#1d2340"/><circle cx="0" cy="3" r="2.500" fill="#1d2340"/>','#7a4a22'],
+ disco:['Discokugel',125,'<path d="M-24 -10H24M-24 2H24M-24 14H24M-14 -24V24M0 -24V24M14 -24V24" fill="none" stroke="#1d2340" stroke-width="1.500" opacity=".5"/><path d="M-12 -14l6 -4 4 6z" fill="#fff"/>','#cfd6e6']
+};
+const ballG=id=>{const [,,pat,base]=BALLS[id];return `<circle class="wi" r="20" fill="${base}"/><g clip-path="url(#bclip)">${pat}</g><circle class="wi" r="20" fill="none"/>`};
+Object.entries(BALLS).forEach(([k,[n,p]])=>add('ball','b:'+k,n,p,null));
+/* Haar */
+part('hair','shorthair','Kurzhaar','#7a4a22',[['rot','Rot'],['blau','Blau']]);
+part('hair','curls','Locken','#2a2620');
+part('hair','mohawk','Irokese','#e63946',[['lila','Lila']]);
+part('hair','bun','Dutt','#7a4a22');
+part('hair','longhair','Langhaar','#ffd21f');
+part('hair','pompadour','Pompadour','#2a2620');
+part('hair','sidepart','Seitenscheitel','#7a4a22');
+/* Kopf */
+part('head-top','cap','Kappe','#e63946',[['gelb','Gelb'],['lila','Lila'],['blau','Blau'],['grün','Grün'],['rosa','Rosa'],['weiß','Weiß'],['grau','Grau'],['braun','Braun'],['schwarz','Schwarz']]);
+part('head-top','headband','Stirnband','#ffd21f');
+part('head-top','napoleon','Zweispitz','#2f8cff');
+part('head-top','crown','Krone','#ffd21f',[['rosa','Rosa']]);
+part('head-top','pirate','Piratenhut','#2a2620');
+part('head-top','bikehelmet','Fahrradhelm','#ffd21f');
+part('head-top','soldierhelmet','Soldatenhelm','#8e9aa8');
+part('head-top','wizard','Zauberhut','#2f8cff',[['rot','Rot']]);
+add('head-top','santahat','Weihnachts'+SH+'mütze',125,'#e63946',{season:'Nur im Winter'});
+add('head-top','elfhat','Elfenmütze',125,'#2ecc71',{season:'Nur im Winter'});
+add('head-top','antlers','Rentier'+SH+'geweih',125,'#7a4a22',{season:'Nur im Winter'});
+/* Augen */
+part('eyes','roundeyes','Kulleraugen','#fff');
+part('eyes','cateyes','Katzenaugen','#fff');
+part('eyes','buttoneyes','Knopfaugen','#ffd21f');
+part('eyes','sleepyeyes','Schlafaugen','#fff');
+part('eyes','cyclops','Zyklopenauge','#fff');
+add('eyes','charcoaleyes','Kohleaugen',125,'#2a2620',{season:'Nur im Winter'});
+/* Brille */
+part('eye-line','sunglasses','Sonnenbrille','#1d2340',[['gelb','Gelb'],['rosa','Rosa']]);
+part('eye-line','nerdglasses','Nerd-Brille','#e63946');
+part('eye-line','monocle','Monokel','#dce3ec');
+part('eye-line','divingmask','Taucherbrille mit Schnorchel','#2f8cff');
+part('eye-line','heartglasses','Herzbrille','#ff7ab8');
+part('eye-line','starglasses','Sternbrille','#ffd21f');
+part('eye-line','glasses3d','3D-Brille','#e63946');
+part('eye-line','skigoggles','Skibrille','#ffd21f');
+add('eye-line','carrotnose','Karotten'+SH+'nase',125,'#ff7a1a',{season:'Nur im Winter'});
+/* Mund */
+part('mouth','lipstick','Lippenstift-Lippen','#e63946');
+part('mouth','biggrin','Breites Grinsen','#fff');
+part('mouth','tongue','Zunge raus','#ff7ab8');
+part('mouth','lollipop','Lolli','#e63946');
+part('mouth','fangs','Vampirzähne','#fff');
+part('mouth','walrus','Walrossbart','#7a4a22');
+part('mouth','handlebar','Zwirbelbart','#2a2620');
+part('mouth','fumanchu','Fu-Manchu','#2a2620');
+add('mouth','santabeard','Weißer Weihnachts'+SH+'bart',125,'#fff',{season:'Nur im Winter'});
+/* Hals */
+part('neck','bowtie','Fliege','#2f8cff');
+part('neck','scarf','Schal','#e63946');
+part('neck','bandana','Halstuch','#ffd21f');
+part('neck','goldchain','Goldkettchen','#ffd21f');
+part('neck','lei','Blumenkette','#e63946');
+part('neck','goldmedal','Goldmedaille','#ffd21f');
+part('neck','whistle','Schiedsrichterpfeife','#e63946');
+/* Körper */
+part('body','swimring','Schwimmring','#e63946');
+part('body','tutu','Ballett-Tutu','#ff7ab8');
+part('body','herocape','Superhelden'+SH+'umhang','#2f8cff');
+part('body','vampirecape','Vampirumhang','#e63946');
+part('body','lifevest','Rettungsweste','#ff7a1a');
+part('body','hawaiishirt','Hawaiihemd','#ffd21f');
+part('body','overalls','Latzhose','#2ecc71');
+part('body','stripedswimsuit','Ringel-Badeanzug','#2f8cff');
+part('body','spacesuit','Raumanzug','#2f8cff');
+part('body','jumpsuit','Rock-’n’-Roll-Overall','#9b5cff');
+part('body','piratebelt','Piratengürtel','#2f8cff');
+part('body','leatherbelt','Ledergürtel','#7a4a22');
+add('body','santaoutfit','Weihnachts'+SH+'mann'+SH+'anzug',125,'#e63946',{season:'Nur im Winter'});
+const FREE=new Set(['c:Orange','c:Rot','c:Blau','c:Grün','c:Gelb','b:logo','roundeyes']);
+const OWNED0=()=>new Set([...FREE,'c:Pink','c:Türkis','b:beach','shorthair','curls','cap','sunglasses','bowtie','swimring','cateyes','cap:gelb','wizard','wizard:rot','shorthair:rot','shorthair:blau']);
+const SLOTS_ORDER=['color','ball','hair','head-top','eyes','eye-line','mouth','neck','body'];
+const CATNAME={featured:'Empfohlen',color:'Farbe',ball:'Bälle',hair:'Haar','head-top':'Kopf',eyes:'Augen','eye-line':'Brille',mouth:'Mund',neck:'Hals',body:'Körper'};
+const SHOPCATS=['featured',...SLOTS_ORDER].map(k=>[k,CATNAME[k]]);
+const WARCATS=SLOTS_ORDER.map(k=>[k,CATNAME[k]]);
+const OPTIONAL=new Set(['hair','head-top','eye-line','mouth','neck','body']);
+
+/* Figur: SVG-Inneres einer Figur mit gegebenem Anzug (Slot -> id oder 'none') */
+function wobbleG(eq,ghost){
+  const col=ghost?'#fff7e0':(COLS[eq.color]||'#ff7a1a');
+  const it=slot=>{const id=eq[slot];return id&&id!=='none'?CAT[id]:null};
+  let s='';
+  const body=it('body'); if(body&&BACK.has(body.id.split(':')[0]))s+=draw('body',body.id,body.col);
+  s+=E(60,68,42,40,col,ghost?'faint':'');
+  if(!ghost)s+=E(44,50,13,8,'rgba(255,255,255,.38)',NS);
+  const eyes=it('eyes');s+=draw('eyes',eyes?eyes.id:'roundeyes',eyes?eyes.col:'#fff');
+  const mouth=it('mouth');s+=mouth?draw('mouth',mouth.id,mouth.col)+(mouth.id.split(':')[0].match(/walrus|handlebar|fumanchu|chevron|pencil|santabeard/)?draw('mouth','smile'):''):draw('mouth','smile');
+  if(body&&!BACK.has(body.id.split(':')[0]))s+=draw('body',body.id,body.col);
+  const gl=it('eye-line');if(gl)s+=draw('eye-line',gl.id,gl.col);
+  const nk=it('neck');if(nk)s+=draw('neck',nk.id,nk.col);
+  const hr=it('hair');if(hr)s+=draw('hair',hr.id,hr.col);
+  const hd=it('head-top');if(hd)s+=draw('head-top',hd.id,hd.col);
+  return s;
+}
+/* Figur am Strand mit Ball */
+function figSvg(eq){
+  const ball=(eq.ball||'b:logo').slice(2);
+  return `<svg viewBox="-14 -10 214 134" role="img" aria-label="Deine Figur"><ellipse cx="60" cy="112" rx="46" ry="7" fill="rgba(29,35,64,.28)"/><g>${wobbleG(eq,false)}</g><ellipse cx="158" cy="112" rx="22" ry="5" fill="rgba(29,35,64,.25)"/><g transform="translate(158 90) scale(1)">${ballG(ball)}</g></svg>`;
+}
+/* Kachelbild */
+function picSvg(id){
+  const it=CAT[id];
+  if(it.slot==='color')return `<svg class="pic" viewBox="0 0 40 40" aria-hidden="true"><circle class="wi" cx="20" cy="20" r="16" fill="${it.col}"/><ellipse class="wi ns" cx="14" cy="13" rx="5.500" ry="3.500" fill="rgba(255,255,255,.45)"/></svg>`;
+  if(it.slot==='ball')return `<svg class="pic" viewBox="-24 -24 48 48" aria-hidden="true">${ballG(id.slice(2))}</svg>`;
+  const base={color:'Orange',ball:'b:logo',hair:'none','head-top':'none',eyes:'roundeyes','eye-line':'none',mouth:'none',neck:'none',body:'none'};
+  const eq={...base,[it.slot]:id};
+  return `<svg class="pic ghost" viewBox="4 -10 112 114" aria-hidden="true">${wobbleG(eq,true)}</svg>`;
+}
+const nonePic='<svg class="pic" viewBox="0 0 40 40" aria-hidden="true"><circle class="wi" cx="20" cy="20" r="14" fill="none" stroke-dasharray="4 4" style="stroke-opacity:.6"/><path class="wi" d="M10 30L30 10" fill="none" style="stroke-opacity:.6"/></svg>';
+/* Punkte auf der Kachel: nur Anzeige (keine Ziele). Gefüllt = im Besitz, blass = fehlt, blauer Ring = getragen oder gewählt. */
+const MAXDOT=4;
+const dotsHtml=(g,own,mark)=>{
+  const a=vids(g);if(a.length<2)return '';
+  const sh=a.slice(0,MAXDOT);if(mark&&a.includes(mark)&&!sh.includes(mark))sh[MAXDOT-1]=mark;
+  const more=a.length-sh.length;
+  return `<span class="dots" aria-hidden="true">${sh.map(id=>`<i class="dot${own(id)?'':' off'}${id===mark?' on':''}" style="--dc:${CAT[id].col}"></i>`).join('')}${more?`<b class="more">+${more}</b>`:''}</span>`;
+};
+/* Farbwahl im Fuß: 32-px-Felder, 8 px Abstand, Name = Farbname. info(id) -> {b: Marke, note: Zusatz zum Namen, dis: gesperrt} */
+const swRow=(g,mark,info)=>`<div class="swrow" role="group" aria-label="Farben: ${esc(CAT[g].name.replace(/\u00ad/g,''))}">${vids(g).map(id=>{
+  const it=CAT[id],x=info(id),b=x.b==='check'?`<span class="sb">${IC.check}</span>`:x.b==='worn'?`<span class="sb wn">${IC.check}</span>`:x.b==='lock'?`<span class="sb lk2">${IC.lock}</span>`:'';
+  return `<button type="button" class="sw" data-v="${esc(id)}" style="--sw:${it.col}" aria-pressed="${id===mark}"${x.dis?' aria-disabled="true"':''} aria-label="${esc(it.vn||'Standard')}${x.note?', '+x.note:''}">${b}</button>`;
+}).join('')}</div>`;
+const price=(n,cls='')=>`<span class="pr ${cls}">${IC.coin}${n}</span>`;
+
+/* =====================================================================
+   A · Erfolge und Statistik
+   ===================================================================== */
+/* Statistik nach Themen: dieselben 14 Kennzahlen, [Gruppe, Symbol, Farbe, [[Name, Symbol, Optionen]]] */
+const SI={
+ net:'<path d="M3 8h18M3 14h18M6 5v16M12 5v16M18 5v16"/>',
+ ball:'<circle cx="12" cy="12" r="8.500"/><path d="M4 10c5 1.500 11 1.500 16-.500M5 17c4-2 10-2 14 0M12 3.500c-3 5-3 12 0 17"/>',
+ shield:'<path d="M12 3l8 3v6c0 5-4 8-8 9.500C8 20 4 17 4 12V6z"/>',
+ glass:'<path d="M7 3h10M7 21h10M8 3v3.500L12 12l-4 5.500V21M16 3v3.500L12 12l4 5.500V21"/>',
+ games:'<rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+ wins:'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4c0 3 1.500 4.500 3 4.500M17 6h3c0 3-1.500 4.500-3 4.500M12 14v4M8 20h8"/>',
+ losses:'<circle cx="12" cy="12" r="9"/><path d="M12 7v9M8 12.500l4 4 4-4"/>',
+ rate:'<path d="M18 5L6 19"/><circle cx="7.500" cy="7.500" r="2.500"/><circle cx="16.500" cy="16.500" r="2.500"/>',
+ streak:'<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2.500 1.500-4 2.500-5.500.8 1.500 1.500 2 2.500 2 .5-2.500.5-5 1-7.500z"/>',
+ points:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.200"/>',
+ touches:'<path d="M8 12V6M11.500 11V4M15 11V5.500M18.500 13V8M8 12c0 6 2.500 8.500 6.500 8.500S19 17 19 13.500l-2.500-2-3 2.500z"/>',
+ smash:'<path d="M13.500 3L6 13.500h5L10 21l8-11h-5.500z"/>',
+ fault:'<path d="M12 4L21 19H3z"/><path d="M12 10v4M12 16.500v.5"/>',
+ rally:'<path d="M4 9h14M14 5l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
+ bot:'<rect x="5" y="8" width="14" height="11" rx="3.500"/><path d="M12 8V4.500M9.500 16.500h5"/><circle cx="9" cy="12.500" r=".8"/><circle cx="15" cy="12.500" r=".8"/>',
+ bracket:'<path d="M3 6h5v4h4M3 18h5v-4h4M12 10v4M12 12h5"/><rect x="17" y="9.500" width="4" height="5" rx="1"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',
+ coin:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/>'
+};
+const sic=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${SI[k]}</svg>`;
+const SGROUPS=[
+ {id:'match',name:'Matches',ic:'net',items:[['Spiele','games'],['Siege','wins'],['Niederlagen','losses'],['Beste Serie','streak'],['Siegquote','rate','w hl']]},
+ {id:'play',name:'Punkte und Ballwechsel',ic:'ball',items:[['Punkte','points','w hl'],['Ballkontakte','touches'],['Schmetterbälle','smash'],['Vierfach-Fehler','fault'],['Längster Ballwechsel','rally']]},
+ {id:'foe',name:'Gegner und Turniere',ic:'shield',items:[['Bot-Siege L·M·S','bot','w'],['Turniersiege','bracket','w hl']]},
+ {id:'time',name:'Zeit und Gold',ic:'glass',items:[['Spielzeit','clock','w hl'],['Gold','coin','w']]}
+];
+const statTile=(name,ic,o)=>{const r=STATS.find(x=>x[0]===name);return `<div class="st${/\bw\b/.test(o||'')?' w':''}${/\bhl\b/.test(o||'')?' hl':''}"><span class="si">${sic(ic)}</span><div class="sv"><b>${esc(r[1])}</b><span class="sl">${esc(name).replace('Schmetterbälle','Schmetter'+SH+'bälle')}</span></div></div>`};
+const statCells=()=>`<div class="sgs">${SGROUPS.map(g=>{const hid=nid('sgh');return `<section class="sg" data-g="${g.id}" style="--g:var(--grp-${g.id});--gt:var(--grp-${g.id}-t)" aria-labelledby="${hid}"><h3 class="sg-h" id="${hid}"><span class="sg-ic">${sic(g.ic)}</span>${esc(g.name)}</h3><div class="statgrid">${g.items.map(([n,i,o])=>statTile(n,i,o)).join('')}</div></section>`}).join('')}</div>`;
+const achRow=(a)=>{
+  const i=achInfo(a);
+  if(i.hidden&&i.tier===0)return `<div class="achr locked"><span class="aic">${gi('question')}</span><div><b>Versteckt oder unentdeckt</b><small>Finde heraus, was es auslöst</small></div><span class="mark" role="img" aria-label="gesperrt">${IC.lock}</span></div>`;
+  const done=i.tier>0;
+  return `<div class="achr${done?'':' locked'}"><span class="aic">${gi(i.ic)}</span><div><b>${esc(i.title)}${pips(i)}</b><small>${esc(i.name)} · ${esc(i.sub)}</small>${i.maxed?'':`<div class="pbar" role="img" aria-label="${i.pct} Prozent zur nächsten Stufe"><i style="width:${i.pct}%"></i></div>`}</div><span class="mark" role="img" aria-label="${done?'erreicht':'gesperrt'}">${done?IC.check:IC.lock}</span></div>`;
+};
+function mountStatsNew(frame,{bw,bh,tab=0}){
+  const idp=nid('st');
+  const tabs=`<div class="board-tabs"><div class="tabs" role="tablist" aria-label="Statistik und Erfolge"><button type="button" class="tab" role="tab" id="${idp}-t0" aria-controls="${idp}-p0" aria-selected="true" tabindex="0">Statistik</button><button type="button" class="tab" role="tab" id="${idp}-t1" aria-controls="${idp}-p1" aria-selected="false" tabindex="-1">Erfolge</button></div></div>`;
+  const body=`<div role="tabpanel" id="${idp}-p0" aria-labelledby="${idp}-t0">${statCells()}</div>
+  <div role="tabpanel" id="${idp}-p1" aria-labelledby="${idp}-t1" hidden><p class="stages"><b>${STAGES.got} / ${STAGES.total} Stufen</b></p><div class="achlist">${ACH.map(achRow).join('')}</div></div>`;
+  mount(frame,board({title:'Statistik',tabs,body,bw,bh}));
+  const bd=$('.board-body',frame),title=$('.ribbon span',frame);
+  const tl=tablist($('.tabs',frame),(i)=>{
+    $$('[role=tabpanel]',frame).forEach((p,k)=>p.hidden=k!==i);
+    title.textContent=i?'Erfolge':'Statistik';bd.scrollTop=0;updateFade(bd);
+  });
+  watch(frame);
+  if(tab)tl.sel(tab,false);
+}
+function mountStatsOld(frame){
+  const tabs=['Statistik','Erfolge'];
+  frame.insertAdjacentHTML('beforeend',`<div class="scrim" style="--overlay-alpha:.6"></div><div class="stage flat"><section class="o-card" aria-label="Statistik (heute)">
+    <h2 class="o-ptitle">Statistik</h2>
+    <div class="o-tabs" role="tablist" aria-label="Statistik und Erfolge (heute)">${tabs.map((n,i)=>`<button type="button" class="o-chip${i?'':' on'}" role="tab" aria-selected="${i===0}" tabindex="${i?-1:0}">${n}</button>`).join('')}</div>
+    <div role="tabpanel" class="ot-stats">${STATS.map(([n,v])=>`<div class="ot-stat"><b>${esc(v)}</b><span>${esc(n)}</span></div>`).join('')}</div>
+    <div role="tabpanel" hidden><div class="o-label">Erfolge <span style="opacity:.6;font-size:16px;-webkit-text-stroke:0;color:#6b7390;font-family:Fredoka;text-shadow:none">${STAGES.got} / ${STAGES.total} Stufen</span></div>${ACH.map(a=>{const i=achInfo(a);
+      if(i.hidden&&i.tier===0)return `<div class="ot-ach locked"><span class="ic">${gi('question')}</span><div style="flex:1"><b>Versteckt oder unentdeckt</b><small>Finde heraus, was es auslöst</small></div></div>`;
+      return `<div class="ot-ach${i.tier>0?'':' locked'}"><span class="ic">${gi(i.ic)}</span><div style="flex:1"><b>${esc(i.title)}${pips(i)}</b><small>${esc(i.name)} · ${esc(i.sub)}</small><div class="bar"><i style="width:${i.pct}%"></i></div></div></div>`}).join('')}</div>
+    <div class="o-actions"><button type="button" class="o-btn primary">Schließen</button></div>
+  </section></div>`);
+  const list=$('[role=tablist]',frame),tl=$$('[role=tab]',list),pn=$$('[role=tabpanel]',frame),ttl=$('.o-ptitle',frame);
+  tl.forEach((t,i)=>t.addEventListener('click',()=>{tl.forEach((x,k)=>{x.classList.toggle('on',k===i);x.setAttribute('aria-selected',String(k===i));x.tabIndex=k===i?0:-1});pn.forEach((p,k)=>p.hidden=k!==i);ttl.textContent=tabs[i];$('.o-card',frame).scrollTop=0}));
+}
+
+/* =====================================================================
+   B · Shop
+   ===================================================================== */
+const SHOPLIST=slot=>BASES(slot).filter(id=>CAT[id].price>0&&!CAT[id].season);
+const FEATURED_SALE=['c:Schneemann','santahat','elfhat','antlers'];
+const FEATURED_NEW=['b:disco','b:coconut','b:earth'];
+function mountShopNew(frame,{bw,bh,tab='featured',sel=null}){
+  const st={gold:180,owned:OWNED0(),sel:null,pick:{},tab};
+  const idp=nid('sh');
+  const tabs=`<div class="board-tabs"><div class="goldline"><span class="sr-only">Dein Gold</span>${IC.coin}<b data-gold aria-live="polite">${st.gold}</b><span aria-hidden="true">Dein Gold</span></div>${catRow(SHOPCATS,tab,'Shop-Kategorien')}</div>`;
+  mount(frame,board({title:'Shop',tabs,body:`<div role="tabpanel" id="${idp}-p" data-grid></div>`,foot:'',bw,bh}));
+  const bd=$('.board-body',frame),foot=$('.board-foot',frame),gridHost=$('[data-grid]',frame);
+  if(parseInt(frame.style.height)<=420){frame.classList.add('short');if(parseInt(bw)>=600)frame.classList.add('wide-foot')}   /* niedrige Rahmen: Fuß kompakter */
+  const own=id=>st.owned.has(id),gOwned=g=>vids(g).every(own),free=g=>vids(g).find(id=>!own(id));
+  const choose=g=>{st.sel=g;if(!st.pick[g]||own(st.pick[g]))st.pick[g]=free(g)};
+  const shown=g=>st.sel===g?st.pick[g]:(free(g)||g);
+  /* Eine Kachel je Teil: Bild, Preis und Name der gewählten (sonst der nächsten kaufbaren) Farbe */
+  const cell=g=>{
+    const it=CAT[g],all=gOwned(g),v=shown(g),vi=CAT[v],m=vids(g).length,n=vids(g).filter(own).length,partial=hasVar(g)&&!all&&n>0;
+    const short=!all&&st.gold<vi.price,nm=it.name.replace(/\u00ad/g,'');
+    const lbl=`${nm}${hasVar(g)?`, ${n} von ${m} Farben im Besitz`:''}, ${all?'im Besitz':vi.price+' Gold'}${short?', zu teuer':''}`;
+    return `<button type="button" class="cell${all?' owned':''}${short?' short':''}${st.sel===g?' sel':''}" data-id="${esc(g)}" aria-pressed="${st.sel===g}"${all?' aria-disabled="true"':''} aria-label="${esc(lbl)}">${all?`<span class="bdg">${IC.check}</span>`:''}${picSvg(v)}<span class="nm">${esc(it.name)}</span>${it.season?`<span class="sn">${it.season}</span>`:''}${partial?'<span class="sn">Weitere Farben</span>':''}${dotsHtml(g,own,st.sel===g?v:null)}${all?'<span class="pr">Im Besitz</span>':price(vi.price)}</button>`;
+  };
+  function render(keepScroll){
+    const y=bd.scrollTop;
+    if(st.tab==='featured')gridHost.innerHTML=`<h2 class="sec-h">Jetzt im Angebot</h2><div class="grid">${FEATURED_SALE.map(cell).join('')}</div><h2 class="sec-h">Neu in Version 0.15</h2><div class="grid">${FEATURED_NEW.map(cell).join('')}</div>`;
+    else gridHost.innerHTML=`<div class="grid">${SHOPLIST(st.tab).map(cell).join('')}</div>`;
+    $('[data-gold]',frame).textContent=st.gold;
+    if(st.sel){
+      const g=st.sel,v=st.pick[g],vi=CAT[v],short=st.gold<vi.price;
+      foot.hidden=false;
+      setFoot(foot,(hasVar(g)?swRow(g,v,id=>own(id)?{b:'check',note:'im Besitz',dis:1}:{note:CAT[id].price+' Gold'}):'')+
+        `<div class="buyline"><b>${esc(fullName(v))}</b>${price(vi.price,short?'short':'')}</div><button type="button" class="btn primary" data-buy${short?' disabled':''}>${short?`Noch ${vi.price-st.gold} Gold`:'Kaufen'}</button>`);
+    }else{foot.hidden=true;setFoot(foot,'')}
+    bd.scrollTop=keepScroll?y:0;updateFade(bd);
+  }
+  tablist($('.cats',frame),(i,t)=>{st.tab=t.dataset.k;st.sel=null;render(false)});
+  gridHost.addEventListener('click',e=>{
+    const c=e.target.closest('.cell');if(!c)return;const g=c.dataset.id;
+    if(gOwned(g))return;
+    if(st.sel===g)st.sel=null;else choose(g);
+    render(true);
+    const n=$(`.cell[data-id="${CSS.escape(g)}"]`,gridHost);if(n)n.focus({preventScroll:true});
+  });
+  swKeys(foot);
+  foot.addEventListener('click',e=>{
+    const sw=e.target.closest('.sw');
+    if(sw&&st.sel){const id=sw.dataset.v;if(own(id))return;st.pick[st.sel]=id;render(true);return}
+    if(!e.target.closest('[data-buy]')||!st.sel)return;
+    const v=st.pick[st.sel],it=CAT[v];if(st.gold<it.price)return;
+    st.gold-=it.price;st.owned.add(v);const bought=st.sel;st.sel=null;render(true);
+    toast(frame,'Gekauft!');
+    const n=$(`.cell[data-id="${CSS.escape(bought)}"]`,gridHost);if(n)n.focus({preventScroll:true});
+  });
+  if(sel)choose(sel);
+  render(false);watch(frame);
+  ensureVisible($('.cats',frame),$('.chip.on',frame));
+  frame._shop=st;
+}
+function mountShopOld(frame){
+  const st={gold:180,owned:OWNED0(),tab:'featured'};
+  frame.insertAdjacentHTML('beforeend',`<div class="scrim" style="--overlay-alpha:.6"></div><div class="stage flat"><section class="o-card" aria-label="Shop (heute)">
+    <h2 class="o-ptitle">Shop</h2>
+    <div class="ot-gold"><span>Dein Gold</span><b data-gold aria-live="polite">${st.gold}</b></div>
+    <div class="ot-cats" role="group" aria-label="Kategorien (heute)">${SHOPCATS.map(([k,n])=>`<button type="button" class="ot-cat${k===st.tab?' on':''}" data-k="${k}" aria-pressed="${k===st.tab}">${ci(k)}${n}</button>`).join('')}</div>
+    <div data-grid></div>
+    <div class="o-actions"><button type="button" class="o-btn primary">Zurück</button></div>
+  </section></div>`);
+  const host=$('[data-grid]',frame),card=$('.o-card',frame);
+  const item=id=>{const it=CAT[id],own=st.owned.has(id),short=!own&&st.gold<it.price;
+    return `<div class="ot-item">${picSvg(id)}<b>${esc(it.name)}</b><small>${it.price} Gold</small>${it.season?`<small class="sn">${it.season}</small>`:''}<button type="button" class="ot-buy" data-buy="${esc(id)}"${own||short?' disabled':''}>${own?'Im Besitz':short?`Noch ${it.price-st.gold} Gold`:'Kaufen'}</button></div>`};
+  function render(){
+    host.innerHTML=st.tab==='featured'?`<div class="o-label">Jetzt im Angebot</div><div class="ot-shopgrid">${FEATURED_SALE.map(item).join('')}</div><div class="o-label">Neu in Version 0.15</div><div class="ot-shopgrid">${FEATURED_NEW.map(item).join('')}</div>`:`<div class="ot-shopgrid">${SHOPLIST(st.tab).map(item).join('')}</div>`;
+    $('[data-gold]',frame).textContent=st.gold;
+    $$('.ot-cat',frame).forEach(b=>{const on=b.dataset.k===st.tab;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
+  }
+  $('.ot-cats',frame).addEventListener('click',e=>{const b=e.target.closest('.ot-cat');if(!b)return;st.tab=b.dataset.k;render();card.scrollTop=0});
+  host.addEventListener('click',e=>{const b=e.target.closest('[data-buy]');if(!b||b.disabled)return;const it=CAT[b.dataset.buy];st.gold-=it.price;st.owned.add(b.dataset.buy);render();toast(frame,'Gekauft!')});
+  render();
+}
+
+/* =====================================================================
+   C · Umkleide
+   ===================================================================== */
+const EQ0=()=>({color:'Orange',ball:'b:logo',hair:'shorthair','head-top':'cap:gelb',eyes:'roundeyes','eye-line':'none',mouth:'none',neck:'none',body:'none'});
+const WARLIST=slot=>BASES(slot).filter(id=>!CAT[id].season||FREE.has(id));
+/* Gemeinsamer Kern: Zustand, Figur, Raster. open = Teil mit offener Farbwahl, tryon = anprobierte (gesperrte) Farbe */
+function wardrobeCore(frame,{skin,cat='head-top'}){
+  const st={gold:180,owned:OWNED0(),eq:EQ0(),cat,tryon:null,open:null,pick:{}};
+  const eqView=()=>{const e={...st.eq};if(st.tryon){const it=CAT[st.tryon];const k=it.slot==='color'?'color':it.slot==='ball'?'ball':it.slot;e[k]=it.slot==='color'?it.id.slice(2):st.tryon}return e};
+  const view=()=>{const e=eqView();return {...e,color:e.color.replace(/^c:/,'')}};
+  const isEq=(id)=>{const it=CAT[id];const v=it.slot==='color'?'c:'+st.eq.color:st.eq[it.slot];return v===id};
+  const eqIn=g=>vids(g).find(isEq);
+  const tryIn=g=>st.tryon&&grpOf(st.tryon)===g?st.tryon:null;
+  const mark=g=>tryIn(g)||eqIn(g)||null;
+  /* Farbe, die die Kachel zeigt: anprobiert, getragen, zuletzt gewählt, erste im Besitz, sonst Standard */
+  const shown=g=>tryIn(g)||eqIn(g)||(st.pick[g]&&st.owned.has(st.pick[g])?st.pick[g]:null)||vids(g).find(id=>st.owned.has(id))||g;
+  return {st,view,isEq,eqIn,isEqG:g=>!!eqIn(g),tryIn,mark,shown};
+}
+function wardrobeNewCell(core,g){
+  const {st,eqIn}=core,own=id=>st.owned.has(id);
+  if(g==='none'){const eq=st.eq[st.cat]==='none';return `<button type="button" class="cell${eq?' eq':''}" data-id="none" aria-pressed="${eq}" aria-label="Keins${eq?', getragen':''}">${eq?`<span class="bdg">${IC.check}</span>`:''}${nonePic}<span class="nm">Keins</span><span class="pr">${eq?'Getragen':''}</span></button>`}
+  const it=CAT[g],v=core.shown(g),vi=CAT[v],worn=!!eqIn(g),lock=!vids(g).some(own),sel=!!core.tryIn(g)||st.open===g;
+  const m=vids(g).length,n=vids(g).filter(own).length,partial=hasVar(g)&&n>0&&n<m;
+  const lbl=`${it.name.replace(/\u00ad/g,'')}, ${worn?'getragen':lock?'gesperrt, '+vi.price+' Gold':'besessen'}${hasVar(g)?`, ${n} von ${m} Farben im Besitz`:''}`;
+  return `<button type="button" class="cell${worn?' eq':''}${lock?' lock':''}${sel?' sel':''}" data-id="${esc(g)}" aria-pressed="${worn||sel}" aria-label="${esc(lbl)}">${worn?`<span class="bdg">${IC.check}</span>`:''}${picSvg(v)}${lock?`<span class="lkb" role="img" aria-label="gesperrt">${IC.lock}</span>`:''}<span class="nm">${esc(it.name)}</span>${dotsHtml(g,own,core.mark(g))}${lock?price(vi.price):`<span class="pr">${worn?'Getragen':partial?`${n} von ${m}`:''}</span>`}</button>`;
+}
+function mountWardrobeNew(frame,{mode,lay,open=null,tryon=null}){
+  const core=wardrobeCore(frame,{skin:'new'}),st=core.st;
+  const big=lay==='d';
+  const catsHtml=catRow(WARCATS,st.cat,'Kategorien der Umkleide');
+  const gold=`<div class="goldchip" aria-live="polite" role="status"><span class="sr-only">Dein Gold</span>${IC.coin}<span data-gold>${st.gold}</span></div>`;
+  let boardHtml;
+  if(mode==='sheet'){
+    boardHtml=board({title:'Umkleide',tabs:`<div class="board-tabs">${catsHtml}</div>`,body:'<div data-grid role="tabpanel"></div>',foot:'',cls:'sheet'}).replace('</div>\n    <button','</div>\n    '+gold+'<button');
+    frame.insertAdjacentHTML('beforeend',`<div class="wbfig" data-fig></div>`);
+    mount(frame,boardHtml,{stage:'dock',scrim:false});
+  }else{
+    const split=lay!=='p';
+    const inner=`<div class="wb-wrap"><div class="wb-prev" data-prev></div><div class="wb-col"><div class="board-tabs">${catsHtml}</div><div class="board-body" tabindex="0"><div data-grid role="tabpanel"></div></div></div></div>`;
+    boardHtml=board({title:'Umkleide',inner,foot:'',cls:'alt'+(split?' split':'')+(big?' big':''),bw:lay==='p'?'100%':lay==='l'?'640px':'820px',bh:undefined}).replace('</div>\n    <button','</div>\n    '+gold+'<button');
+    mount(frame,boardHtml);
+  }
+  const bd=$('.board-body',frame),foot=$('.board-foot',frame),host=$('[data-grid]',frame),fig=$('[data-fig]',frame),prev=$('[data-prev]',frame);
+  if(parseInt(frame.style.height)<=420)frame.classList.add('short');   /* niedrige Rahmen: Fuß kompakter */
+  const paintFig=()=>{const v=core.view();if(fig)fig.innerHTML=figSvg(v);if(prev)prev.innerHTML=figSvg(v)};
+  function render(keep){
+    const y=bd.scrollTop;
+    const ids=(OPTIONAL.has(st.cat)?['none']:[]).concat(WARLIST(st.cat));
+    host.innerHTML=`<div class="grid">${ids.map(id=>wardrobeNewCell(core,id)).join('')}</div>`;
+    $('[data-gold]',frame).textContent=st.gold;
+    const g=st.open;
+    if(g||st.tryon){
+      foot.hidden=false;
+      const sw=g&&hasVar(g)?swRow(g,core.mark(g),id=>core.isEq(id)?{b:'worn',note:'getragen'}:st.owned.has(id)?{note:'besessen'}:{b:'lock',note:'gesperrt, '+CAT[id].price+' Gold'}):'';
+      if(st.tryon){
+        const it=CAT[st.tryon],short=st.gold<it.price;
+        setFoot(foot,sw+`<div class="buyline"><b>${esc(fullName(it.id))}</b>${price(it.price,short?'short':'')}</div><button type="button" class="btn" data-cancel>Abbrechen</button><button type="button" class="btn primary" data-buy${short?' disabled':''}>${short?`Noch ${it.price-st.gold} Gold`:'Kaufen'}</button>`);
+      }else setFoot(foot,sw+`<div class="buyline"><b>${esc(fullName(core.mark(g)))}</b><span class="sub">Getragen</span></div>`);
+    }else{foot.hidden=true;setFoot(foot,'')}
+    paintFig();bd.scrollTop=keep?y:0;updateFade(bd);
+  }
+  tablist($('.cats',frame),(i,t)=>{st.cat=t.dataset.k;st.tryon=null;st.open=null;render(false)});
+  host.addEventListener('click',e=>{
+    const c=e.target.closest('.cell');if(!c)return;const id=c.dataset.id;
+    if(id==='none'){st.eq[st.cat]='none';st.tryon=null;st.open=null}
+    else if(hasVar(id)){
+      /* Ein Teil mit Farben: erstes Antippen zieht die gezeigte Farbe an (oder probiert sie an) und öffnet die Farbwahl, zweites schließt sie */
+      if(st.open===id){st.open=null;st.tryon=null}
+      else{
+        st.tryon=null;st.open=id;const v=core.shown(id);
+        if(st.owned.has(v)){st.eq[CAT[v].slot]=v;st.pick[id]=v}else st.tryon=v;
+      }
+    }else{
+      const it=CAT[id];st.open=null;
+      if(st.owned.has(id)){
+        if(it.slot==='color')st.eq.color=id.slice(2);else st.eq[it.slot]=id;st.tryon=null;
+      }else st.tryon=st.tryon===id?null:id;
+    }
+    render(true);
+    const n=$(`.cell[data-id="${CSS.escape(id)}"]`,host);if(n)n.focus({preventScroll:true});
+  });
+  swKeys(foot);
+  foot.addEventListener('click',e=>{
+    const sw=e.target.closest('.sw');
+    if(sw&&st.open){
+      const id=sw.dataset.v;st.pick[st.open]=id;
+      if(st.owned.has(id)){st.eq[CAT[id].slot]=id;st.tryon=null}else st.tryon=id;
+      render(true);return;
+    }
+    if(e.target.closest('[data-cancel]')){st.tryon=null;st.open=null;render(true);return}
+    if(e.target.closest('[data-buy]')&&st.tryon){
+      const it=CAT[st.tryon];if(st.gold<it.price)return;
+      st.gold-=it.price;st.owned.add(it.id);const id=it.id;
+      if(it.slot==='color')st.eq.color=id.slice(2);else st.eq[it.slot]=id;st.tryon=null;st.open=null;render(true);toast(frame,'Gekauft!');
+    }
+  });
+  if(open){st.open=open;if(tryon)st.tryon=tryon}
+  render(false);watch(frame);frame._wr=st;
+  frame._open=(g,t)=>{st.open=g;st.tryon=t||null;render(true)};
+}
+function mountWardrobeOld(frame){
+  const core=wardrobeCore(frame,{}),st=core.st;
+  frame.insertAdjacentHTML('beforeend',`<div class="wbfig" data-fig></div>
+   <button type="button" class="o-btn ot-back">← Zurück</button><h2 class="ot-title">Umkleide</h2><div class="ot-goldrow">${IC.coin}<b data-gold aria-live="polite">${st.gold}</b></div>
+   <section class="ot-sheet" aria-label="Umkleide (heute)"><div class="ot-cats" role="group" aria-label="Kategorien (heute)">${WARCATS.map(([k,n])=>`<button type="button" class="ot-cat${k===st.cat?' on':''}" data-k="${k}" aria-pressed="${k===st.cat}">${ci(k)}${n}</button>`).join('')}</div>
+   <div class="ot-igrid" data-grid></div>
+   <div class="ot-bar" data-bar hidden></div></section>`);
+  const host=$('[data-grid]',frame),fig=$('[data-fig]',frame),bar=$('[data-bar]',frame);
+  function render(){
+    const ids=(OPTIONAL.has(st.cat)?['none']:[]).concat(WARLIST(st.cat));
+    host.innerHTML=ids.map(id=>{
+      if(id==='none')return `<button type="button" class="ot-inv${st.eq[st.cat]==='none'?' on':''}" data-id="none">${nonePic}<b>Keins</b><small>${st.eq[st.cat]==='none'?'getragen':''}</small></button>`;
+      const it=CAT[id],own=st.owned.has(id),eq=core.isEqG(id);
+      return `<button type="button" class="ot-inv${eq||st.tryon===id?' on':''}${own?'':' locked'}" data-id="${esc(id)}">${picSvg(id)}<b>${esc(it.name)}</b><small>${eq?'getragen':own?'':'gesperrt · '+it.price+' Gold'}</small></button>`}).join('');
+    $$('.ot-cat',frame).forEach(b=>{const on=b.dataset.k===st.cat;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
+    $('[data-gold]',frame).textContent=st.gold;
+    fig.innerHTML=figSvg(core.view());
+    if(st.tryon){const it=CAT[st.tryon];bar.hidden=false;bar.innerHTML=`<span class="bn">${esc(it.name)} · ${it.price} Gold</span><button type="button" class="o-btn primary" data-buy>Kaufen</button><button type="button" class="o-btn" data-cancel>Abbrechen</button>`}else bar.hidden=true;
+  }
+  $('.ot-cats',frame).addEventListener('click',e=>{const b=e.target.closest('.ot-cat');if(!b)return;st.cat=b.dataset.k;st.tryon=null;render();host.scrollTop=0});
+  host.addEventListener('click',e=>{
+    const c=e.target.closest('.ot-inv');if(!c)return;const id=c.dataset.id;
+    if(id==='none'){st.eq[st.cat]='none';st.tryon=null}
+    else{const it=CAT[id];if(st.owned.has(id)){if(it.slot==='color')st.eq.color=id.slice(2);else st.eq[it.slot]=id;st.tryon=null}else st.tryon=id}
+    render();
+  });
+  bar.addEventListener('click',e=>{
+    if(e.target.closest('[data-cancel]')){st.tryon=null;render();return}
+    if(e.target.closest('[data-buy]')&&st.tryon){const it=CAT[st.tryon];if(st.gold<it.price){toast(frame,'Zu wenig Gold');return}st.gold-=it.price;st.owned.add(it.id);if(it.slot==='color')st.eq.color=it.id.slice(2);else st.eq[it.slot]=it.id;st.tryon=null;render();toast(frame,'Gekauft!')}
+  });
+  render();
+}
+
+/* ---------- Mounts ---------- */
+mountStatsOld($('#f-st-old'));
+mountStatsNew($('#f-st-p'),{bw:'100%'});
+mountStatsNew($('#f-st-l'),{bw:'560px'});
+mountStatsNew($('#f-st-ds'),{bw:'820px'});
+mountStatsNew($('#f-st-d'),{bw:'820px',tab:1});
+
+mountShopOld($('#f-sh-old'));
+mountShopNew($('#f-sh-p'),{bw:'100%',tab:'head-top',sel:'cap'});
+mountShopNew($('#f-sh-l'),{bw:'640px',tab:'eye-line',sel:'sunglasses'});
+mountShopNew($('#f-sh-d'),{bw:'820px',tab:'color',sel:'c:Gold'});
+
+mountWardrobeOld($('#f-wr-old'));
+mountWardrobeNew($('#f-wr-p'),{mode:'sheet',lay:'p',open:'cap'});
+mountWardrobeNew($('#f-wr-l'),{mode:'sheet',lay:'l',open:'cap',tryon:'cap:lila'});
+mountWardrobeNew($('#f-wr-d'),{mode:'sheet',lay:'d',open:'cap'});
+mountWardrobeNew($('#f-wb-p'),{mode:'board',lay:'p',open:'cap'});
+mountWardrobeNew($('#f-wb-l'),{mode:'board',lay:'l',open:'cap',tryon:'cap:lila'});
+mountWardrobeNew($('#f-wb-d'),{mode:'board',lay:'d',open:'cap'});
+
+/* ---------- Tabelle E ---------- */
+(function(){
+  const cs=getComputedStyle(document.documentElement);
+  const rows=[
+   ['--tile-min','Mindestbreite einer Kachel im Raster (drei Spalten auf 390 px)'],
+   ['--tile-pic','Bildfläche in der Kachel'],
+   ['--bar-h','Fortschrittsbalken in Erfolgen (Kante 2 px, Füllung Sonne)'],
+   ['--pip','Stufenpunkt neben dem Erfolgstitel (leer oder Sonne)'],
+   ['--ach-ico','Symbolkreis eines Erfolgs (Kante 3 px, Weiß)'],
+   ['--coin-s','Münze im Preis; 22 px im Umkleide-Gold, 28 px in der Gold-Zeile des Shops'],
+   ['--stat-font','Zahl in der Statistik-Kachel (Luckiest Guy, Sonne, Tinten-Kontur)'],
+   ['--grp-match','Statistik-Gruppe Matches: Farbkante und Symbolkreis (Blau; weiß darauf mindestens 4,5 : 1)'],
+   ['--grp-match-t','Kopfleiste und Hervorhebung der Gruppe Matches (Tinte darauf mindestens 4,5 : 1)'],
+   ['--grp-play','Gruppe Punkte und Ballwechsel: Farbkante und Symbolkreis (Orange)'],
+   ['--grp-play-t','Kopfleiste und Hervorhebung der Gruppe Punkte und Ballwechsel'],
+   ['--grp-foe','Gruppe Gegner und Turniere: Farbkante und Symbolkreis (Violett)'],
+   ['--grp-foe-t','Kopfleiste und Hervorhebung der Gruppe Gegner und Turniere'],
+   ['--grp-time','Gruppe Zeit und Gold: Farbkante und Symbolkreis (Türkis)'],
+   ['--grp-time-t','Kopfleiste und Hervorhebung der Gruppe Zeit und Gold'],
+   ['--warn','Preis, den man sich nicht leisten kann (auf Sand mindestens 4,5 : 1)'],
+   ['--sheet-w','Seitenpanel der Umkleide im Querformat und Desktop'],
+   ['--sheet-h','Höhe des Umkleide-Sheets im Hochformat (höchstens)']
+  ];
+  const extra=[
+   ['.cell (Kachel)','Sandhell, Kante 3 px Tinte, Radius 14, harter Schatten 3 px. Zustände: gewählt oder getragen = blaue Kante, hellblaue Fläche; im Besitz = Haken sonne; gesperrt = Bild gedämpft plus Schloss. Ein Teil ist eine Kachel, Farben stehen als Punkte darauf.','Shop, Umkleide'],
+   ['.cats (Kategorie-Reihe)','Chips mit 16-px-Linien-Symbol, scrollt waagerecht, Fade links und rechts nur dort, wo es weitergeht, Pfeiltasten wechseln.','Shop, Umkleide'],
+   ['.goldline / .goldchip','Münze 28 px und Betrag 30 px (Shop) oder Münze 22 px und Betrag 19 px neben dem Band (Umkleide).','Shop, Umkleide'],
+   ['.sg (Statistik-Gruppe)','Rahmen mit 8-px-Farbkante in der Gruppenfarbe, Kopfleiste in der getönten Farbe mit Symbolkreis und Überschrift in Tinte; darunter das Kachelraster (zwei Spalten im Hochformat, mehr in Querformat und Desktop).','Statistik'],
+   ['.st (Statistik-Kachel)','Symbolkreis in der Gruppenfarbe, Zahl groß (Luckiest Guy), Name klein (Hinweisfarbe); die große Kennzahl der Gruppe (.hl) liegt auf der getönten Farbe und ist größer. Werte wie „1782 : 1405“ über zwei Spalten.','Statistik'],
+   ['.achr (Erfolgszeile)','Symbolkreis, Titel mit Stufenpunkten, Name und Fortschritt, Balken; Haken oder Schloss rechts. Gesperrt: gestrichelte Kante, Symbol gedämpft.','Erfolge'],
+   ['.board.sheet','Das Board unten angedockt: untere Kante ohne Rand, obere Ecken rund, keine Abdunklung, Figur frei sichtbar.','Umkleide'],
+   ['.buyline (Fuß)','Name und Preis links, Aktion rechts; erscheint nur bei Auswahl oder Anprobe. Bei Teilen mit Farben steht die Farbwahl (.swrow) darüber.','Shop, Umkleide'],
+   ['.dots (Varianten-Punkte)','Auf der Kachel eines Teils mit Farben: bis zu vier Punkte à 10 px (Tintenkante), danach „+N“. Gefüllt = im Besitz, blass = fehlt, blauer Ring = getragen oder gewählt. Nur Anzeige, kein Ziel.','Shop, Umkleide'],
+   ['.swrow / .sw (Farbwahl)','Reihe aus Farbfeldern im Fuß: 32 × 32 px, 8 px Abstand, Name = Farbname, Tab und Pfeiltasten, Fokusring wie alle Controls; gewählt = weißer und blauer Ring; Marke am Feld: Haken (im Besitz, Shop), blauer Haken (getragen), Schloss (gesperrt). Passt sie nicht in die Breite, scrollt sie mit demselben Fade wie die Kategorie-Reihe.','Shop, Umkleide'],
+   ['.wb-prev','Figur-Vorschau im Board (150 px hoch oder als Spalte), Rahmen wie ein Tile.','Umkleide (Alternative)']
+  ];
+  const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4));return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+  const cr=(a,b)=>{const x=lum(a),y=lum(b);return ((Math.max(x,y)+.05)/(Math.min(x,y)+.05))};
+  $('#grpcon tbody').innerHTML=SGROUPS.map(g=>{const c=cs.getPropertyValue('--grp-'+g.id).trim(),t=cs.getPropertyValue('--grp-'+g.id+'-t').trim(),ink=cs.getPropertyValue('--ink').trim(),sand=cs.getPropertyValue('--board-fill').trim();return `<tr><td class="tk">${g.name}</td><td><span class="swatch" style="background:${t}"></span>${cr(ink,t).toFixed(1)} : 1</td><td><span class="swatch" style="background:${c}"></span>${cr('#ffffff',c).toFixed(1)} : 1</td><td>${cr(ink,sand).toFixed(1)} : 1</td><td>${cr(c,sand).toFixed(1)} : 1</td></tr>`}).join('');
+  const tb=$('#newtok tbody');
+  tb.innerHTML=rows.map(([n,u])=>{const v=cs.getPropertyValue(n).trim();const sw=/^#[0-9a-f]{6}$/i.test(v)?`<span class="swatch" style="background:${v}"></span>`:'';return `<tr><td class="tk">${n}</td><td>${sw}<code>${v}</code></td><td>${u}</td></tr>`}).join('')+
+  extra.map(([n,v,u])=>`<tr><td class="tk">${n}</td><td colspan="2">${v} <i>(${u})</i></td></tr>`).join('');
+})();
+
+window.__ready=true;
+})();
+</script>
+</body></html>
