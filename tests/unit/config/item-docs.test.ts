@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { ITEMS } from '../../../src/data/items';
+import { BALL_ITEMS } from '../../../src/data/balls';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -34,12 +35,15 @@ it('generates base and variant image links in the catalog rows', () => {
     expect(cap).toContain('![cap:rot](../item-images/cap%253Arot.png)');
     const sunglasses = docs.split('\n').find(line => line.startsWith('| sunglasses |'))!;
     expect(sunglasses).toContain('![sunglasses:weiß](../item-images/sunglasses%253Awei%25C3%259F.png)');
+    const present = docs.split('\n').find(line => line.startsWith('| ball:present |'))!;
+    expect(present).toContain('| 125 | winter |');
+    expect(present).toContain('![ball:present](../item-images/ball%253Apresent.png)');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 20000);
 
 function imageFixtures(dir: string) {
   mkdirSync(join(dir, 'docs/item-images'), { recursive: true });
-  for (const item of [...ITEMS, { id: 'color:Schneemann' }]) {
+  for (const item of [...ITEMS, { id: 'color:Schneemann' }, ...BALL_ITEMS]) {
     // Deliberately not valid PNGs: the check promises existence, not pixel freshness.
     writeFileSync(join(dir, 'docs/item-images', `${encodeURIComponent(item.id)}.png`), 'existing image');
   }
@@ -55,12 +59,12 @@ it('checks complete image fixtures without an available browser', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 20000);
 
-it('reports every missing base, variant and head-shape image even with current Markdown', () => {
+it('reports every missing base, variant, head-shape and ball image even with current Markdown', () => {
   const dir = fixture();
   try {
     expect(generate(dir).status).toBe(0);
     imageFixtures(dir);
-    const missing = ['cap', 'sunglasses:weiß', 'plain'];
+    const missing = ['cap', 'sunglasses:weiß', 'plain', 'ball:present'];
     for (const id of missing) rmSync(join(dir, 'docs/item-images', `${encodeURIComponent(id)}.png`));
     const result = generate(dir, '--check');
     expect(result.status, 'missing images must fail the browser-free check').not.toBe(0);

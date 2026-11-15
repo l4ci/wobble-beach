@@ -287,6 +287,29 @@ export const canvasGold: LibraryCase = {
   },
 };
 
+const presentStates = ['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`));
+const canvasPresentBall: LibraryCase = {
+  id: 'canvas-present-ball', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · present ball', group: 'Canvas',
+  description: 'The ball is a round wrapped present with ribbon bands and a bow, drawn by the production renderer at every custom-rule size and four spin angles. Only the bow extends beyond the unchanged collision circle.',
+  sources: [{ file: 'src/render/ball.ts', symbol: 'drawBall' }, { file: 'src/render/ball-styles.ts', symbol: 'BALL_STYLES' }],
+  owners: ['ball'], states: presentStates, capabilities: 'Real ball renderer, fixed ball positions and angles, no simulation.',
+  expectations: presentStates.map(state => ({ state, selector: `canvas[data-present="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBall }, { BALL_STYLES }, { ballById }, { BALL_R0 }, { CUSTOM_CHOICES }] = await Promise.all([
+      import('../../../src/render/ball'), import('../../../src/render/ball-styles'), import('../../../src/data/balls'),
+      import('../../../src/config/constants'), import('../../../src/config/rules'),
+    ]);
+    const grid = sheet('Present · mini / normal / huge · four spin angles');
+    const sizes = { mini: CUSTOM_CHOICES.ball[2], normal: CUSTOM_CHOICES.ball[0], huge: CUSTOM_CHOICES.ball[1] };
+    const style = BALL_STYLES[ballById('ball:present')!.style];
+    for (const [size, factor] of Object.entries(sizes)) for (let turn = 0; turn < 4; turn++) {
+      const { canvas, paint } = figure(grid, 'present', `${size}-${turn}`, 144, 144);
+      drawBall(paint, { x: 72, y: 72, ang: turn * Math.PI / 2, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, BALL_R0 * factor, null, style);
+      drawn(canvas);
+    }
+  },
+};
+
 const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white'] as const;
 export const canvasWinter: LibraryCase = {
   id: 'canvas-winter', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · winter wardrobe', group: 'Canvas',
@@ -362,4 +385,4 @@ export const canvasBeards: LibraryCase = {
   mount: () => mountBeards(BEARD_PARTS, 'Beards · wardrobe, court and large preview'),
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasWinter, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasSantaBeard, canvasBeards];
