@@ -1,4 +1,5 @@
 import type { AccountCollection, AccountSave, AccountSaveCandidates, AccountSaveKnown, AccountSavePoll, AccountSelection, AccountSaveErrorCode } from '@wobble/shared';
+import { decodeStats, growthViolations } from '@wobble/shared';
 import { QuotaError } from './store';
 export interface AccountProof { accountId: string; sessionHash: string; now(): number }
 export interface AccountSaveLimits { maxDocs: number; maxBytes: number }
@@ -30,4 +31,16 @@ export function loadAccountSaveLimits(env: Readonly<Record<string,string|undefin
     if(!Number.isSafeInteger(n)||n<1||n>maxima[key])throw new Error(`${names[key]} must be an integer in 1..${maxima[key]}`);out[key]=n;
   }
   return out;
+}
+
+/** Refuses a collection whose stats documents grew implausibly since the stored one: elapsed time is the server's `now` minus the server write time of the stored collection (null: one-day minimum); without a stored stats document the absolute first-write ceilings apply. Runs inside the write's own transaction. */
+export function assertAccountGrowth(previous: { collection: AccountCollection; writtenAt: number | null } | null, next: AccountCollection, now: number): void {
+  const before = new Map(previous?.collection.map(d => [d.key, d]));
+  const elapsed = previous?.writtenAt != null ? now - previous.writtenAt : 0;
+  for (const d of next) {
+    if (!d.key.startsWith('stats:') || d.body === null) continue;
+    const prev = before.get(d.key);
+    const base = prev && prev.body !== null ? decodeStats(JSON.stringify(prev.body)) : null;
+    if (growthViolations(base, decodeStats(JSON.stringify(d.body)), elapsed).length) throw new AccountSaveError('implausible');
+  }
 }

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { contractSuite } from './contract-guard';
-import { normalizeCollection, type AccountCollection } from '@wobble/shared';
+import { newProfileStats, normalizeCollection, type AccountCollection } from '@wobble/shared';
 import type { DocStore } from '../src/store';
 import type { AuthStore } from '../src/auth-store';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
@@ -29,6 +29,15 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
    expect(await store.accounts.read(proof,device)).toEqual({account:{collection:collection(2),revision:1},device:{collection:[],revision:1,linked:true}});
    expect(store.accounts).not.toHaveProperty('snapshots');expect(store.accounts).not.toHaveProperty('restore');
    await expect(store.upsert(device,collection(3))).rejects.toMatchObject({code:'account-linked'});await expect(store.since(device,0,500)).rejects.toMatchObject({code:'account-linked'});
+  });
+  it('limits stats growth by the server write time and caps the first write',async()=>{
+   const {store,proof,device,advance}=await make();
+   const stats=(o:object):AccountCollection=>[{key:'stats:p1',body:{...newProfileStats(),...o},updatedAt:0}];
+   await expect(store.accounts.select(proof,device,{local:stats({xp:3_000_000}),accountRevision:0,deviceRevision:0,choice:'local'},limits)).rejects.toMatchObject({code:'implausible'});
+   await store.accounts.select(proof,device,{local:stats({xp:100}),accountRevision:0,deviceRevision:0,choice:'local'},limits);
+   await expect(store.accounts.write(proof,device,stats({xp:60_000}),1,limits)).rejects.toMatchObject({code:'implausible'});
+   advance(1000); // a short elapsed time still counts as one day
+   expect(await store.accounts.write(proof,device,stats({xp:40_000}),1,limits)).toMatchObject({revision:2});
   });
   it('936 choosing the account keeps it and deletes the guest docs of the joining device',async()=>{
    const {store,proof,device}=await make();await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);

@@ -2,7 +2,7 @@ import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { inWindow } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
-import { AccountSaveError, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
+import { AccountSaveError, assertAccountGrowth, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
 import { wins } from '@wobble/shared';
 import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
@@ -19,7 +19,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
   const pendingDeletions=new Map<string,DeletionIntent>();let deletionAuth:MemoryDeletionAuth|undefined;
   const memberships = new Map<string,string>();
   const revisions = new Map<string,number>();
-  const collections = new Map<string,AccountSave>();
+  const collections = new Map<string,AccountSave>();const writtenAt = new Map<string,number>();
   let sessionIsLive = (_hash:string,_accountId:string,_now:number):boolean => false;
   const clone = <T>(value:T):T => JSON.parse(JSON.stringify(value)) as T;
   const saved = (accountId:string):AccountSave|undefined => {const save=collections.get(accountId);return save?{...save,collection:storedCollection(save.collection)}:undefined;};
@@ -43,7 +43,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
       revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);memberships.delete(id);revisions.delete(id);
     }
     for(const hash of intent.deviceHashes)revokedHashes.add(hash);
-    collections.delete(intent.accountId);pendingDeletions.delete(intent.accountId);
+    collections.delete(intent.accountId);writtenAt.delete(intent.accountId);pendingDeletions.delete(intent.accountId);
   }
   return {
     replays,
@@ -98,16 +98,18 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
         assertRevision(revision,selection.accountRevision);assertRevision(revisions.get(device)??0,selection.deviceRevision);
         const chosen=selection.choice==='local'?selection.local:account?.collection;
         if(!chosen)throw new AccountSaveError('invalid-choice');checkCollectionQuota(chosen,limits);
+        if(selection.choice==='local')assertAccountGrowth(account?{collection:account.collection,writtenAt:writtenAt.get(proof.accountId)??null}:null,chosen,proof.now());
         const result={collection:clone(chosen),revision:revision+1};
         // One online save: the guest docs of the joining device are not kept beside the account, whichever save won.
-        collections.set(proof.accountId,result);rows.get(device)!.clear();memberships.set(device,proof.accountId);
+        collections.set(proof.accountId,result);writtenAt.set(proof.accountId,proof.now());rows.get(device)!.clear();memberships.set(device,proof.accountId);
         return clone(result);
       },
       async write(proof,device,collection,revision,limits) {
         const wait=deletionAuth?.wait();if(wait)await wait;
         authorize(proof,device,true);const account=saved(proof.accountId);
         if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);checkCollectionQuota(collection,limits);
-        const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);return clone(result);
+        assertAccountGrowth({collection:account.collection,writtenAt:writtenAt.get(proof.accountId)??null},collection,proof.now());
+        const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);writtenAt.set(proof.accountId,proof.now());return clone(result);
       },
     },
     async createDevice(secretHash, maxDevices) {

@@ -16,7 +16,7 @@ export type AccountSavePoll = AccountSaveCandidates | AccountSaveUnchanged;
 export type AccountSaveChoice = 'local' | 'account';
 export interface AccountSelection { local: AccountCollection; accountRevision: number; deviceRevision: number; choice: AccountSaveChoice }
 export interface AccountWrite { collection: AccountCollection; revision: number }
-export type AccountSaveErrorCode = 'conflict' | 'account-linked' | 'device-unlinked' | 'unauthorized' | 'invalid-choice';
+export type AccountSaveErrorCode = 'conflict' | 'account-linked' | 'device-unlinked' | 'unauthorized' | 'invalid-choice' | 'implausible';
 
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 /** Structure only: the client normalizes the documents themselves (`normalizeCollection`) when it takes them over. */

@@ -44,10 +44,10 @@ describe('errorReply', () => {
     log.mockRestore();
   });
   const expected: Record<Surface, Record<Code, [number, string]>> = {
-    device: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [409, 'unauthorized'], 'invalid-choice': [409, 'invalid-choice'] },
-    saves: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [401, 'unauthorized'], 'invalid-choice': [400, 'invalid-choice'] },
-    replays: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [401, 'unauthorized'], 'invalid-choice': [400, 'invalid-choice'] },
-    deletion: { conflict: [400, 'invalid-delete-link'], 'account-linked': [400, 'invalid-delete-link'], 'device-unlinked': [400, 'invalid-delete-link'], unauthorized: [401, 'unauthorized'], 'invalid-choice': [400, 'invalid-delete-link'] },
+    device: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [409, 'unauthorized'], 'invalid-choice': [409, 'invalid-choice'], implausible: [409, 'implausible'] },
+    saves: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [401, 'unauthorized'], 'invalid-choice': [400, 'invalid-choice'], implausible: [400, 'implausible'] },
+    replays: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [401, 'unauthorized'], 'invalid-choice': [400, 'invalid-choice'], implausible: [400, 'implausible'] },
+    deletion: { conflict: [400, 'invalid-delete-link'], 'account-linked': [400, 'invalid-delete-link'], 'device-unlinked': [400, 'invalid-delete-link'], unauthorized: [401, 'unauthorized'], 'invalid-choice': [400, 'invalid-delete-link'], implausible: [400, 'invalid-delete-link'] },
   };
   for (const surface of Object.keys(expected) as Surface[]) {
     it(`reads every AccountSaveError code on the ${surface} surface`, () => {
