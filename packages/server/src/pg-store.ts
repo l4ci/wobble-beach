@@ -115,9 +115,9 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
         if (writes.size) {
           const w = [...writes.values()];
           await client.query(
-            `INSERT INTO docs (device_id, key, body, updated_at)
-             SELECT $1, t.k, t.b, t.u FROM unnest($2::text[], $3::text[], $4::bigint[]) WITH ORDINALITY AS t(k, b, u, o) ORDER BY t.o
-             ON CONFLICT (device_id, key) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at, seq = ${NEXT_SEQ}`,
+            `INSERT INTO docs (device_id, key, body, updated_at, received_at)
+             SELECT $1, t.k, t.b, t.u, (extract(epoch from clock_timestamp()) * 1000)::bigint FROM unnest($2::text[], $3::text[], $4::bigint[]) WITH ORDINALITY AS t(k, b, u, o) ORDER BY t.o
+             ON CONFLICT (device_id, key) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at, received_at = excluded.received_at, seq = ${NEXT_SEQ}`,
             [deviceId, w.map(d => d.key), w.map(d => d.body === null ? null : JSON.stringify(d.body)), w.map(d => d.updatedAt)],
           );
         }
@@ -135,8 +135,8 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
 
     async current(deviceId, keys) {
       if (!keys.length) return [];
-      const r = await pool.query<DocRow>('SELECT key, body, updated_at, seq FROM docs WHERE device_id = $1 AND key = ANY($2::text[])', [deviceId, keys]);
-      return r.rows.map(row => storedDoc(toDoc(row)));
+      const r = await pool.query<DocRow & { received_at: string | null }>('SELECT key, body, updated_at, seq, received_at FROM docs WHERE device_id = $1 AND key = ANY($2::text[])', [deviceId, keys]);
+      return r.rows.map(row => ({ ...storedDoc(toDoc(row)), receivedAt: row.received_at === null ? null : Number(row.received_at) }));
     },
     async since(deviceId, cursor, limit) {
       // One statement: the owner check and the page come from the same snapshot. A device without docs in range yields one row with a null key.

@@ -56,28 +56,51 @@ describe('sync round trip', () => {
 });
 
 describe('sync sanity limits', () => {
-  async function client(now = () => 1_000_000_000_000) {
-    let n = 0;
-    const a = await buildApp({ store: memoryStore(), hashSecret: s => createHash('sha256').update(s).digest('hex'), newSecret: () => `secret-${++n}`, signal: { now } });
+  const NOW = 1_000_000_000_000, DAY = 86_400_000;
+  async function client() {
+    let n = 0, t = NOW;
+    const a = await buildApp({ store: memoryStore(() => t), hashSecret: s => createHash('sha256').update(s).digest('hex'), newSecret: () => `secret-${++n}`, signal: { now: () => t } });
     const { secret } = (await a.inject({ method: 'POST', url: '/devices' })).json<{ secret: string }>();
     const push = async (docs: unknown[]) => (await a.inject({ method: 'POST', url: '/v3/sync', headers: { authorization: `Bearer ${secret}` }, payload: { docs } })).json<{ accepted: string[]; invalid: string[] }>();
-    return { push };
+    const pull = async () => (await a.inject({ method: 'GET', url: '/v3/sync?since=0', headers: { authorization: `Bearer ${secret}` } })).json<{ docs: { key: string; body: any; updatedAt: number }[] }>().docs;
+    return { push, pull, advance: (ms: number) => { t += ms; } };
   }
-  const NOW = 1_000_000_000_000;
-  it('rejects an updatedAt far in the future and accepts one within the skew', async () => {
-    const { push } = await client();
-    expect(await push([{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: NOW + 3_600_000 }])).toMatchObject({ accepted: [], invalid: ['streak:2'] });
-    expect(await push([{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: NOW + 60_000 }])).toMatchObject({ accepted: ['streak:2'], invalid: [] });
+  const stats = (o: object, updatedAt = NOW) => ({ key: 'stats:p1', body: { ...newProfileStats(), ...o }, updatedAt });
+  const profile = (inventory: string[]) => ({ key: 'profile:p1', body: { id: 'p1', name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory }, updatedAt: NOW });
+
+  it('clamps an updatedAt far in the future to server now plus the skew', async () => {
+    const { push, pull } = await client();
+    expect((await push([{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: NOW + 3_600_000 }])).accepted).toEqual(['streak:2']);
+    expect((await pull())[0]!.updatedAt).toBe(NOW + 5 * 60_000);
   });
   it('rejects implausible stats', async () => {
     const { push } = await client();
-    expect(await push([{ key: 'stats:p1', body: { ...newProfileStats(), gold: 1e7, goldEarned: 10 }, updatedAt: NOW }])).toMatchObject({ accepted: [], invalid: ['stats:p1'] });
+    expect(await push([stats({ xp: 1e12 })])).toMatchObject({ accepted: [], invalid: ['stats:p1'] });
   });
-  it('limits gold and XP growth per day against the stored version', async () => {
+  it('limits first pushes absolutely', async () => {
     const { push } = await client();
-    const DAY = 86_400_000;
-    expect((await push([{ key: 'stats:p1', body: { ...newProfileStats(), gold: 100, xp: 100 }, updatedAt: NOW - 2 * DAY }])).accepted).toEqual(['stats:p1']);
-    expect(await push([{ key: 'stats:p1', body: { ...newProfileStats(), gold: 100 + 60_000, xp: 100 }, updatedAt: NOW - DAY }])).toMatchObject({ accepted: [], invalid: ['stats:p1'] });
-    expect((await push([{ key: 'stats:p1', body: { ...newProfileStats(), gold: 100 + 40_000, xp: 100 + 40_000 }, updatedAt: NOW - DAY }])).accepted).toEqual(['stats:p1']);
+    expect(await push([stats({ gold: 3_000_000, goldEarned: 3_000_000 })])).toMatchObject({ accepted: [], invalid: ['stats:p1'] });
+    expect((await push([stats({ gold: 150_000, xp: 100_000 })])).accepted).toEqual(['stats:p1']); // legacy gold, no goldEarned
+  });
+  it('measures elapsed time on the server: a tiny first updatedAt buys no allowance', async () => {
+    const { push } = await client();
+    expect((await push([stats({ xp: 100 }, 1)])).accepted).toEqual(['stats:p1']);
+    expect(await push([stats({ xp: 1_000_000 }, NOW)])).toMatchObject({ accepted: [], invalid: ['stats:p1'] });
+  });
+  it('allows growth in proportion to server time, and gold only as far as goldEarned', async () => {
+    const { push, advance } = await client();
+    await push([stats({ gold: 100, goldEarned: 100, xp: 100 })]);
+    expect(await push([stats({ gold: 40_000, goldEarned: 100, xp: 100 }, NOW + 1)])).toMatchObject({ invalid: ['stats:p1'] }); // gold without earnings
+    expect((await push([stats({ gold: 40_100, goldEarned: 40_100, xp: 40_100 }, NOW + 2)])).accepted).toEqual(['stats:p1']);
+    expect(await push([stats({ xp: 200_000, gold: 40_100, goldEarned: 40_100 }, NOW + 3)])).toMatchObject({ invalid: ['stats:p1'] });
+    advance(5 * DAY);
+    expect((await push([stats({ xp: 200_000, gold: 40_100, goldEarned: 40_100 }, NOW + 4)])).accepted).toEqual(['stats:p1']);
+  });
+  it('drops level-gated items using XP from the batch or from the stored stats document', async () => {
+    const { push, pull } = await client();
+    await push([profile(['crown:gold']), stats({ xp: 0 })]);
+    expect((await pull()).find(d => d.key === 'profile:p1')!.body.inventory).not.toContain('crown:gold');
+    await push([{ ...profile(['crown:gold']), updatedAt: NOW + 10 }]); // stats come from the store
+    expect((await pull()).find(d => d.key === 'profile:p1')!.body.inventory).not.toContain('crown:gold');
   });
 });

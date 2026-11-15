@@ -8,7 +8,7 @@ import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store'
 import type { DeletionIntent } from './deletion-journal';
 import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type StoreResult, type SyncDoc } from './store';
 
-interface Row { doc: SyncDoc; seq: number }
+interface Row { doc: SyncDoc; seq: number; receivedAt?: number }
 
 export function memoryStore(now:()=>number=Date.now): DocStore {
   const deviceCreatedAt=new Map<string,number>();
@@ -144,7 +144,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
         if (cur && !wins(d, cur.doc)) { res.rejected.push(storedDoc(cur.doc)); continue; }
         if (!cur) count++;
         bytes += docBytes(d) - (cur ? docBytes(cur.doc) : 0);
-        next.set(d.key, { doc: d, seq: ++seq });
+        next.set(d.key, { doc: d, seq: ++seq, receivedAt: now() });
         res.accepted.push(d.key);
       }
       if (quota && (count > quota.maxDocs || bytes > quota.maxBytes)) throw new QuotaError('device quota exceeded');
@@ -154,7 +154,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
     },
     async current(deviceId, keys) {
       const mine = rows.get(deviceId);
-      return keys.flatMap(k => { const r = mine?.get(k); return r ? [storedDoc(r.doc)] : []; });
+      return keys.flatMap(k => { const r = mine?.get(k); return r ? [{ ...storedDoc(r.doc), receivedAt: r.receivedAt ?? null }] : []; });
     },
     async since(deviceId, cursor, limit) {
       if(revokedDevices.has(deviceId))throw new CloudDeletedError();

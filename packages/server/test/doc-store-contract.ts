@@ -21,7 +21,9 @@ export function docStoreContract(name: string, make: () => Promise<DocStore>): v
 
     it('current returns stored docs for the asked keys only', async () => {
       await store.upsert(dev, [streak(1, 10), { key: 'streak:3', body: { cur: 2, best: 2 }, updatedAt: 11 }]);
-      expect(await store.current(dev, ['streak:2', 'streak:9'])).toEqual([streak(1, 10)]);
+      const got = await store.current(dev, ['streak:2', 'streak:9']);
+      expect(got).toEqual([{ ...streak(1, 10), receivedAt: expect.any(Number) }]);
+      expect(Math.abs(got[0]!.receivedAt! - Date.now())).toBeLessThan(60_000); // server time, not the client's updatedAt
       expect(await store.current(dev, [])).toEqual([]);
     });
 

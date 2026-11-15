@@ -18,6 +18,9 @@ export class QuotaError extends Error {
 /** Stored size of a document: key plus body text (a tombstone has no body). */
 export const docBytes = (d: SyncDoc): number => Buffer.byteLength(d.key) + (d.body === null ? 0 : Buffer.byteLength(JSON.stringify(d.body)));
 
+/** A stored document with the server time it was received (null for rows stored before the column existed). */
+export type ReceivedDoc = SyncDoc & { receivedAt: number | null };
+
 export interface DocStore {
   admin: AdminStore;
   replays: ReplayStore;
@@ -31,7 +34,7 @@ export interface DocStore {
   /** All or nothing: with `quota`, a push that would leave the device over a bound throws QuotaError and stores nothing. */
   upsert(deviceId: string, docs: SyncDoc[], quota?: DeviceQuota): Promise<StoreResult>;
   /** The stored documents under `keys` (tombstones included); keys without a document are absent. Not part of the `upsert` transaction. */
-  current(deviceId: string, keys: DocKey[]): Promise<SyncDoc[]>;
+  current(deviceId: string, keys: DocKey[]): Promise<ReceivedDoc[]>;
   since(deviceId: string, cursor: number, limit: number): Promise<{ docs: SyncDoc[]; cursor: number }>;
 }
 

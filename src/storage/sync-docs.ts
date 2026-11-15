@@ -43,9 +43,9 @@ export function toDocs(local: Readonly<Record<string, string>>, updatedAt: numbe
   return gateLevelItems(docs);
 }
 
-/** Level-gated items above the level derived from the XP of the sibling `stats:<id>` document are dropped from the profile document. Profiles without a stats document in `docs` stay untouched. */
-export function gateLevelItems(docs: SyncDoc[]): SyncDoc[] {
-  const xp = new Map<string, number>();
+/** Level-gated items above the level derived from the XP of the sibling `stats:<id>` document are dropped from the profile document. The XP comes from `docs`, else from `knownXp` (profile id → XP, e.g. the stored version); a profile with neither stays untouched. */
+export function gateLevelItems(docs: SyncDoc[], knownXp: ReadonlyMap<string, number> = new Map()): SyncDoc[] {
+  const xp = new Map<string, number>(knownXp);
   for (const d of docs) {
     const k = parseDocKey(d.key);
     if (k?.kind === 'stats' && d.body !== null) xp.set(k.id, (d.body as ProfileStats).xp);
