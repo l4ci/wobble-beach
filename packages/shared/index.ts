@@ -10,4 +10,5 @@ export { RECONNECT_MS } from '../../src/config/net';
 export { normalizeCollection, normalizeCurrentCollection } from '../../src/storage/account-protocol';
 
 export * from './src/protocol';
-export { escapeHtml } from './src/text';
+export { escapeHtml } from './src/text';export { growthViolations } from '../../src/storage/save-sanity';
+export { SYNC_FUTURE_SKEW_MS } from '../../src/config/save-limits';

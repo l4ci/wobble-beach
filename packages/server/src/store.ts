@@ -30,6 +30,8 @@ export interface DocStore {
   deviceBySecretHash(hash: string): Promise<string | null>;
   /** All or nothing: with `quota`, a push that would leave the device over a bound throws QuotaError and stores nothing. */
   upsert(deviceId: string, docs: SyncDoc[], quota?: DeviceQuota): Promise<StoreResult>;
+  /** The stored documents under `keys` (tombstones included); keys without a document are absent. Not part of the `upsert` transaction. */
+  current(deviceId: string, keys: DocKey[]): Promise<SyncDoc[]>;
   since(deviceId: string, cursor: number, limit: number): Promise<{ docs: SyncDoc[]; cursor: number }>;
 }
 

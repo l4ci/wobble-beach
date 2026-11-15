@@ -133,6 +133,11 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
       return res;
     },
 
+    async current(deviceId, keys) {
+      if (!keys.length) return [];
+      const r = await pool.query<DocRow>('SELECT key, body, updated_at, seq FROM docs WHERE device_id = $1 AND key = ANY($2::text[])', [deviceId, keys]);
+      return r.rows.map(row => storedDoc(toDoc(row)));
+    },
     async since(deviceId, cursor, limit) {
       // One statement: the owner check and the page come from the same snapshot. A device without docs in range yields one row with a null key.
       const r = await pool.query<DocRow & { account_id: string | null }>(

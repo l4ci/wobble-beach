@@ -54,3 +54,30 @@ describe('sync round trip', () => {
     expect([push.statusCode, push.json()]).toEqual([401, { error: 'unknown-device' }]);
   });
 });
+
+describe('sync sanity limits', () => {
+  async function client(now = () => 1_000_000_000_000) {
+    let n = 0;
+    const a = await buildApp({ store: memoryStore(), hashSecret: s => createHash('sha256').update(s).digest('hex'), newSecret: () => `secret-${++n}`, signal: { now } });
+    const { secret } = (await a.inject({ method: 'POST', url: '/devices' })).json<{ secret: string }>();
+    const push = async (docs: unknown[]) => (await a.inject({ method: 'POST', url: '/v3/sync', headers: { authorization: `Bearer ${secret}` }, payload: { docs } })).json<{ accepted: string[]; invalid: string[] }>();
+    return { push };
+  }
+  const NOW = 1_000_000_000_000;
+  it('rejects an updatedAt far in the future and accepts one within the skew', async () => {
+    const { push } = await client();
+    expect(await push([{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: NOW + 3_600_000 }])).toMatchObject({ accepted: [], invalid: ['streak:2'] });
+    expect(await push([{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: NOW + 60_000 }])).toMatchObject({ accepted: ['streak:2'], invalid: [] });
+  });
+  it('rejects implausible stats', async () => {
+    const { push } = await client();
+    expect(await push([{ key: 'stats:p1', body: { ...newProfileStats(), gold: 1e7, goldEarned: 10 }, updatedAt: NOW }])).toMatchObject({ accepted: [], invalid: ['stats:p1'] });
+  });
+  it('limits gold and XP growth per day against the stored version', async () => {
+    const { push } = await client();
+    const DAY = 86_400_000;
+    expect((await push([{ key: 'stats:p1', body: { ...newProfileStats(), gold: 100, xp: 100 }, updatedAt: NOW - 2 * DAY }])).accepted).toEqual(['stats:p1']);
+    expect(await push([{ key: 'stats:p1', body: { ...newProfileStats(), gold: 100 + 60_000, xp: 100 }, updatedAt: NOW - DAY }])).toMatchObject({ accepted: [], invalid: ['stats:p1'] });
+    expect((await push([{ key: 'stats:p1', body: { ...newProfileStats(), gold: 100 + 40_000, xp: 100 + 40_000 }, updatedAt: NOW - DAY }])).accepted).toEqual(['stats:p1']);
+  });
+});

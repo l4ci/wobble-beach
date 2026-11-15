@@ -19,6 +19,12 @@ export function docStoreContract(name: string, make: () => Promise<DocStore>): v
       expect(await store.deviceBySecretHash('nope')).toBeNull();
     });
 
+    it('current returns stored docs for the asked keys only', async () => {
+      await store.upsert(dev, [streak(1, 10), { key: 'streak:3', body: { cur: 2, best: 2 }, updatedAt: 11 }]);
+      expect(await store.current(dev, ['streak:2', 'streak:9'])).toEqual([streak(1, 10)]);
+      expect(await store.current(dev, [])).toEqual([]);
+    });
+
     it('accepts new docs and returns them with a strictly increasing cursor', async () => {
       const r = await store.upsert(dev, [streak(1, 10), { key: 'streak:3', body: { cur: 1, best: 1 }, updatedAt: 10 }]);
       expect(r).toEqual({ accepted: ['streak:2', 'streak:3'], rejected: [] });

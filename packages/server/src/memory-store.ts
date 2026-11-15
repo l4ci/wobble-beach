@@ -152,6 +152,10 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
       if(res.accepted.length)revisions.set(deviceId,(revisions.get(deviceId)??0)+1);
       return res;
     },
+    async current(deviceId, keys) {
+      const mine = rows.get(deviceId);
+      return keys.flatMap(k => { const r = mine?.get(k); return r ? [storedDoc(r.doc)] : []; });
+    },
     async since(deviceId, cursor, limit) {
       if(revokedDevices.has(deviceId))throw new CloudDeletedError();
       if(pendingDeletions.has(memberships.get(deviceId)??''))throw new CloudUnavailableError();
