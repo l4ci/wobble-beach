@@ -49,7 +49,7 @@ export interface Menu extends MenuKeyboard {
 /** Menü (Start & Pause): Öffnen/Schließen, Esc-Ebene zurück, Tastaturführung, Moduswechsel-Defaults, Chip-Nachlauf. */
 export function createMenu(d: MenuDeps): Menu {
   const { router } = d;
-  const { menuKey, kbRefocus, noteInput } = createMenuKeyboard(menuEl, router);
+  const { menuKey, menuAction, kbRefocus, noteInput } = createMenuKeyboard(menuEl, router);
   menuEl.addEventListener('pointerdown', () => menuEl.classList.remove('kb'));   // Maus/Touch: Fokusring wieder aus
   // Input kind decides whether a screen change moves focus (#832). A click without pointer (detail 0) comes from a keyboard, switch or screen reader.
   document.addEventListener('pointerdown', () => noteInput('pointer'), true);
@@ -98,5 +98,5 @@ export function createMenu(d: MenuDeps): Menu {
     else if (!menuEl.classList.contains('hidden')) menuBack();   // X: Resume from the pause list, one level back from Settings
     else d.pauseGame();
   });
-  return { menuKey, kbRefocus, noteInput, menuOpen, menuBack, openMenu, closeMenu, showMatchSetup, hideButton, tourOpen, syncButton, showContainer, applyModeDefaults, refreshHelp };
+  return { menuKey, menuAction, kbRefocus, noteInput, menuOpen, menuBack, openMenu, closeMenu, showMatchSetup, hideButton, tourOpen, syncButton, showContainer, applyModeDefaults, refreshHelp };
 }

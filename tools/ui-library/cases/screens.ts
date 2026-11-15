@@ -2,6 +2,8 @@ import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '.
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS } from '../../../src/data/news';
+import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
+import type { ScreenRouter } from '../../../src/ui/router';
 
 const U = 'src/ui/screens/';
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
@@ -14,7 +16,7 @@ const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are
 /** Day after the newest post: the unread window (7 days) is measured from here, not from the real clock, so the badge never ages out of the catalog. */
 const NEWS_CLOCK = Date.parse(`${NEWS[NEWS.length - 1].date}T12:00:00Z`) + 86_400_000;
 const newestHeadline = (): string => NEWS[NEWS.length - 1][getLang()].headline;
-async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false): Promise<void> {
+async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false): Promise<ScreenRouter> {
   const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
     import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), screenModel(fixture, options),
   ]);
@@ -25,6 +27,7 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
   const now = Date.now;
   if (newsClock) Date.now = () => NEWS_CLOCK;
   try { menu.render(); } finally { Date.now = now; }
+  return model.ctx.router;
 }
 const home = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], newsClock = false): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
@@ -32,10 +35,27 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
   owners: ['m-step1'], states, expectations,
   obligations: ['The idle-scene backdrop behind the home screen is not part of this frame; the logo is shown by menu-brand.', 'The Konto tab the profile pill leads to is shown by the account-* cases.'],
   capabilities: 'Real main-menu factory and router. Taglines are random in production; the scene backdrop is the frozen noon fixture.',
-  mount: fixture => mountHome(fixture, options, newsClock),
+  mount: async fixture => { await mountHome(fixture, options, newsClock); },
 });
 
 const homeCases: LibraryCase[] = [
+  {
+    id: 'home-pad-navigation', title: 'Home · gamepad focus', group: 'Screens',
+    description: 'The existing focus ring and spatial navigation on the production home screen.',
+    sources: [src('main-menu.ts', 'mountMainMenu'), { file: 'src/ui/keyboard-nav.ts', symbol: 'createMenuKeyboard' }],
+    owners: ['m-step1'], states: ['pad-focus', 'pointer-focus'],
+    capabilities: 'Production menu actions; the fixture supplies directions without a physical controller.',
+    expectations: [
+      { state: 'pad-focus', selector: '#menu.kb #m-playbig', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-down')); } },
+      { state: 'pointer-focus', selector: '#menu:not(.kb) #m-playbig', act: () => { menuRoot().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } },
+    ],
+    async mount(fixture) {
+      const router = await mountHome(fixture, { profile: true });
+      const keyboard = createMenuKeyboard(menuRoot(), router);
+      menuRoot().addEventListener('fixture-pad-down', () => keyboard.menuAction('down'));
+      menuRoot().addEventListener('pointerdown', () => keyboard.noteInput('pointer'));
+    },
+  },
   home('home-guest', 'Home · guest', 'No active profile: wardrobe tile locked, shop/admin docks hidden, no account state on the profile pill.', {},
     ['profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'], [
       { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' }, { state: 'inventory-locked', selector: '#m-wardrobe.locked[aria-disabled="true"]' },

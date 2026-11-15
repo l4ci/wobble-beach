@@ -57,6 +57,7 @@ export function buildInput(h: InputInputs): InputGroup {
     startOrRestart: session.startOrRestart,
     escape: inputActions.escape,
     menuKey: menu.menuKey,
+    menuAction: menu.menuAction,
     pauseGame: session.pauseGame,
     autoPause: inputActions.autoPause,
     gamepadActive: a => h.matchScreens.controlHint.setGamepad(a),

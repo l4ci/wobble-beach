@@ -1,9 +1,11 @@
 import type { ScreenRouter } from './router';
 import { $opt } from './dom';
 import { isScreenId } from '../config/screens';
+import type { MenuAction } from '../input/types';
 
 export interface MenuKeyboard {
   menuKey(e: KeyboardEvent): void;
+  menuAction(action: MenuAction): void;
   kbRefocus(preserveScreen?: string): void;
   /** Last input kind. Pointer input (mouse, touch) never gets automatic focus; everything else does. */
   noteInput(kind: 'pointer' | 'other'): void;
@@ -62,6 +64,11 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
     if (e.code === 'Space') { if (cur) return; e.preventDefault(); return; }   // Leertaste ohne Fokus: nichts (kein Spielstart)
     const d = dirs[e.code]; if (!d) return;
     e.preventDefault();
+    moveFocus(v, d);
+  }
+  function moveFocus(v: HTMLElement, d: [number, number]): void {
+    const items = menuFocusables(v);
+    const cur = items.includes(document.activeElement as HTMLElement) ? document.activeElement as HTMLElement : null;
     if (!items.length) return;
     if (!cur) { const p0 = primaryOf(v); (p0 && items.includes(p0) ? p0 : items[0]).focus(); menuEl.classList.add('kb'); return; }
     const cr = cur.getBoundingClientRect(), cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
@@ -79,5 +86,12 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
     }
     if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menuEl.classList.add('kb'); }
   }
-  return { menuKey, kbRefocus, noteInput(kind) { pointerInput = kind === 'pointer'; } };
+  function menuAction(action: MenuAction): void {
+    const v = visibleView(); if (!v) return;
+    pointerInput = false;
+    menuEl.classList.add('kb');
+    const dirs: Partial<Record<MenuAction, [number, number]>> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+    const d = dirs[action]; if (d) moveFocus(v, d);
+  }
+  return { menuKey, menuAction, kbRefocus, noteInput(kind) { pointerInput = kind === 'pointer'; if (pointerInput) menuEl.classList.remove('kb'); } };
 }

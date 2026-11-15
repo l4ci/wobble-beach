@@ -1,5 +1,5 @@
 import { usesSource } from './devices';
-import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type PlayerInput, type ReactionIntents, type SourceInputs } from './types';
+import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type MenuAction, type PlayerInput, type ReactionIntents, type SourceInputs } from './types';
 
 export type PadList = () => ArrayLike<Gamepad | null>;
 export interface PadAdapter {
@@ -33,6 +33,7 @@ export function createGamepad(
   let order: number[] = [];                               // Pad-Indizes, älteste Verbindung zuerst
   let owner: [number | null, number | null] = [null, null];   // Pad-Index je Seite
   let active = false;
+  const menuHeld = new Map<number, Set<MenuAction>>();
   /** Sides whose menu this pad holds open. */
   const padHeld = [false, false];
   function dropMenu(i: number, cancel: boolean): void {
@@ -47,6 +48,17 @@ export function createGamepad(
     const list = getPads();
     const live = new Map<number, Gamepad>();
     for (let k = 0; k < list.length; k++) { const p = list[k]; if (p) live.set(p.index, p); }
+    for (const ix of menuHeld.keys()) if (!live.has(ix)) menuHeld.delete(ix);
+    for (const p of live.values()) {
+      if (p.mapping !== 'standard') continue;
+      const held = new Set<MenuAction>();
+      for (const [button, action] of [[BTN_LEFT, 'left'], [BTN_RIGHT, 'right'], [BTN_UP, 'up'], [BTN_DOWN, 'down']] as const) {
+        if (p.buttons[button]?.pressed) held.add(action);
+      }
+      const previous = menuHeld.get(p.index);
+      menuHeld.set(p.index, held);
+      if (host.menuOpen()) for (const action of held) if (!previous?.has(action)) host.menuAction?.(action);
+    }
     const gone = order.filter(ix => !live.has(ix));
     order = order.filter(ix => live.has(ix));
     for (const ix of live.keys()) if (!order.includes(ix)) order.push(ix);

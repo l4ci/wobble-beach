@@ -10,6 +10,7 @@ export type PlayerInput = { -readonly [K in keyof InputFrame]: InputFrame[K] };
 export function newPlayerInput(): PlayerInput { return { ...IDLE }; }
 
 export type InputSource = 'wasd' | 'arrows' | 'mouse' | 'gamepad' | 'touch' | 'tilt';
+export type MenuAction = 'left' | 'right' | 'up' | 'down' | 'confirm' | 'back' | 'pause';
 export type SourceInputs = Record<InputSource, [PlayerInput, PlayerInput]>;
 export function newSourceInputs(): SourceInputs {
   return Object.fromEntries(['wasd', 'arrows', 'mouse', 'gamepad', 'touch', 'tilt'].map(source => [source, [newPlayerInput(), newPlayerInput()]])) as SourceInputs;
@@ -50,6 +51,7 @@ export interface InputHost {
   startOrRestart(): void;
   escape(): void;                       // Escape-Taste (Menü: eine Ebene zurück, sonst Pause)
   menuKey(e: KeyboardEvent): void;      // Tastaturnavigation im Menü
+  menuAction?(action: MenuAction): void;
   pauseGame(): void;
   autoPause(): void;                    // Fenster/Tab verliert Fokus: pausiert, falls das Spiel läuft
   /** Purist mode turns the reaction triggers off; read live. Absent = on. */

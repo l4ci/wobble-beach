@@ -379,6 +379,7 @@ const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
  * The catalog compares this mirror with the manifest at load and reports any drift as a gap.
  */
 export const caseDecls: readonly CaseDecl[] = [
+  kase('home-pad-navigation', 'pad-focus', 'pointer-focus'),
   kase('quests-desktop-badge', 'desktop-card', 'badge'),
   ...['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
   kase('quests-home', 'card', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'footer-close', 'closed'),

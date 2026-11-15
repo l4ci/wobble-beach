@@ -3,29 +3,37 @@ import { sample } from '../../../src/input/sample';
 import { createGamepad } from '../../../src/input/gamepad';
 import { newPlayerInput, type InputHost } from '../../../src/input/types';
 
-interface FakePad { index: number; axes: number[]; buttons: { pressed: boolean }[] }
+interface FakePad { index: number; mapping: string; axes: number[]; buttons: { pressed: boolean }[] }
 function pad(index: number, ax = 0, pressed: number[] = []): FakePad {
   const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i) }));
-  return { index, axes: [ax, 0], buttons };
+  return { index, mapping: 'standard', axes: [ax, 0], buttons };
 }
 
 function setup(opts: { bots?: [boolean, boolean]; two?: boolean; phase?: string; menu?: boolean } = {}) {
   let pads: (FakePad | null)[] = [];
   const bots = opts.bots ?? [false, true];
   const pauseGame = vi.fn();
+  const menuAction = vi.fn();
   const host = {
     env: { devs: ['auto', 'auto'], isBot: (i: number) => bots[i], twoHumans: () => opts.two ?? false },
     menuOpen: () => opts.menu ?? false,
     phase: () => opts.phase ?? 'play',
     pauseGame,
+    menuAction,
   } as unknown as InputHost;
   const inputs: [ReturnType<typeof newPlayerInput>, ReturnType<typeof newPlayerInput>] = [newPlayerInput(), newPlayerInput()];
   const onActive = vi.fn();
   const g = createGamepad({ host, inputs }, () => pads as unknown as Gamepad[], onActive);
-  return { g, inputs, host, pauseGame, onActive, set(p: (FakePad | null)[]) { pads = p; g.poll(); } };
+  return { g, inputs, host, pauseGame, menuAction, onActive, set(p: (FakePad | null)[]) { pads = p; g.poll(); } };
 }
 
 describe('gamepad adapter', () => {
+  it('d-pad down in menu emits down', () => {
+    const t = setup({ menu: true });
+    t.set([pad(0, 0, [13])]);
+    expect(t.menuAction.mock.calls).toEqual([['down']]);
+    expect(t.inputs[0].axis).toBe(0);
+  });
   it('stick inside the deadzone yields no movement', () => {
     const t = setup(); t.set([pad(0, 0.1)]);
     expect(t.inputs[0].axis).toBe(0);
