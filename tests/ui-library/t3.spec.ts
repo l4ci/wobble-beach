@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
 import { REGISTRY_CASES, REQUIRED_CASES } from './t3-contract';
 
 const route = '/tools/ui-library/index.html';
@@ -299,7 +300,7 @@ test('news: desktop shows the panel, a phone viewport swaps it for the round ico
   frame = await openCase(page, 'home-news', '&viewport=390x844&verify=off');
   await expect(frame.locator('#m-news-panel')).toBeHidden();
   await expect(frame.locator('#m-news-icon')).toBeVisible();
-  await expect(frame.locator('#m-news-badge')).toHaveText('4');
+  await expect(frame.locator('#m-news-badge')).toHaveText(HOME_NEWS_UNREAD);
 });
 
 test('news: overlay shows the entry, the oldest post has no older step and the leave pill returns', async ({ page }) => {

@@ -2,6 +2,7 @@ import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '.
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS } from '../../../src/data/news';
+import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../news-contract';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
 
@@ -13,8 +14,6 @@ const key = (target: EventTarget, name: string): void => { target.dispatchEvent(
 const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Home
-/** Day after the newest post: the unread window (7 days) is measured from here, not from the real clock, so the badge never ages out of the catalog. */
-const NEWS_CLOCK = Date.parse(`${NEWS[NEWS.length - 1].date}T12:00:00Z`) + 86_400_000;
 const newestHeadline = (): string => NEWS[NEWS.length - 1][getLang()].headline;
 async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false): Promise<ScreenRouter> {
   const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
@@ -82,7 +81,7 @@ const homeCases: LibraryCase[] = [
     ['news-panel', 'news-icon-badge'], [
       { state: 'news-panel', selector: '#m-news-panel #m-news-heading', text: () => t('menu.news.title') },
       { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="v0-15-0"]', text: newestHeadline },
-      { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '4' },
+      { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: HOME_NEWS_UNREAD },
     ], true),
   home('home-news-loading', 'Home · news awaiting identity', 'Both news badges stay hidden while the initial account lookup is unresolved.', { account: 'loading' },
     ['news-loading'], [
