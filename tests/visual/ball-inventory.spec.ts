@@ -17,7 +17,7 @@ for (const locale of ['de-DE', 'en-US']) for (const viewport of ['desktop', 'mob
       const button = page.locator(selector); await button.scrollIntoViewIfNeeded();
       if (viewport === 'mobile') await button.tap(); else await button.click();
     };
-    await expect(page.locator('#m-shop1')).toBeHidden();
+    await expect(page.locator('#m-shop1')).toBeVisible();   // active profile (#1061)
     await act('#m-inv1'); await act('[data-cat="ball"]');
     await expect(page.locator('#inv-grid .inv-main')).toHaveCount(21);   // Random + 20 balls, out-of-season present included (#577, #674, #1056)
     await expect(page.locator('.inv-main[data-part="ball:logo"]')).toHaveAttribute('aria-pressed', 'true');

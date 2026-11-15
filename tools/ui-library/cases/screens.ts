@@ -67,13 +67,14 @@ const homeCases: LibraryCase[] = [
       { state: 'shop-hidden', selector: '#m-shop1[hidden]' }, { state: 'admin-hidden', selector: '#m-admin1[hidden]' },
       { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
     ]),
-  home('home-profile', 'Home · active profile', 'Profile pill with colour and name, wardrobe tile unlocked.', { profile: true },
-    ['profile-active', 'inventory-unlocked'], [
+  home('home-profile', 'Home · active profile', 'Profile pill with colour and name, wardrobe tile unlocked, shop dock shown (#1061).', { profile: true },
+    ['profile-active', 'inventory-unlocked', 'shop-visible'], [
+      { state: 'shop-visible', selector: '#m-shop1:not([hidden])' },
       { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' }, { state: 'inventory-unlocked', selector: '#m-wardrobe[aria-disabled="false"]' },
     ]),
-  home('home-purist', 'Home · Purist', 'Purist hides inventory, replays and achievements docks and suppresses the signed-out account nudge.',
+  home('home-purist', 'Home · Purist', 'Purist hides shop, inventory, replays and achievements docks and suppresses the signed-out account nudge.',
     { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, ['purist-dock-reduced', 'account-nudge-suppressed'], [
-      { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'purist-dock-reduced', selector: '#m-wardrobe[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
+      { state: 'purist-dock-reduced', selector: '#m-shop1[hidden]' }, { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'purist-dock-reduced', selector: '#m-wardrobe[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
     ]),
   home('home-two-player-locked', 'Home · 2p quick start locked', 'Phone-like device (coarse pointer, short side, no gamepad) hides the local two-player quick start; the Play card shows the lock (#547).',
     { phone: true }, ['quick-2p-locked'], [{ state: 'quick-2p-locked', selector: '[data-quick="2p"][hidden]' }]),
@@ -93,7 +94,7 @@ const homeCases: LibraryCase[] = [
       { state: 'news-account-count', selector: '#m-news-badge:not([hidden])', text: '1' },
       { state: 'news-account-count', selector: '#m-news-heading-badge:not([hidden])', text: '1' },
     ], true),
-  home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin. The separate shop dock stays hidden by design (#243).',
+  home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin. The shop dock needs a profile, so it stays hidden here (#1061).',
     { admin: true }, ['admin-visible'], [{ state: 'admin-visible', selector: '#m-admin1:not([hidden])' }]),
   home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
     { account: 'signed-out', nudgeDue: true }, ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'], [

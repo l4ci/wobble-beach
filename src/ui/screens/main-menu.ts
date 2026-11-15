@@ -242,7 +242,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       document.addEventListener('click', onClick, true);
       document.addEventListener('keydown', onKey, true);
     } else if (!nudge.hidden && nudge.textContent !== t('menu.main.accountNudge.saveProgress')) nudge.textContent = t('menu.main.accountNudge.saveProgress');
-    // Der separate Shop bleibt bis zur Überarbeitung verborgen (#243), unabhängig von den Features.
+    // The shop needs a profile to buy for (#1061); Purist hides it like the other docks.
+    $('m-shop1').hidden = !ctx.session.profile || !f.shop;
     for (const [id, on] of [['m-inv1', f.inventory], ['m-wardrobe', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
     renderQuests();
     tooltips.forEach(tip => tip.refresh());

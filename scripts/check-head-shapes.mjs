@@ -85,7 +85,7 @@ try {
       const root = document.getElementById('screens');
       const shop = mountShop(root, ctx), inventory = mountInventory(root, ctx);
       for (const [lang, name] of [['de', 'Stachelig'], ['en', 'Spiky']]) {
-        await loadLang(lang); setLang(lang); shop.open(); inventory.show();
+        await loadLang(lang); setLang(lang); shop.open('hair'); inventory.show();
         document.querySelector('[data-cat="headShape"]').click();
         check(document.querySelector('[data-buy="spiky"]').parentElement.querySelector('b').textContent === name, `shop name ${lang}`);
         const button = document.querySelector('.inv-main[data-part="spiky"]');

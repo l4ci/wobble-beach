@@ -136,9 +136,10 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.reload();
   await shown(page, '#m-onboard');
   const dock = page.locator('#m-step1 .dock');
-  // Keep the four dock icons (including the hidden shop) independent of admin and account access.
+  // Keep the four dock icons independent of admin and account access; the shop dock needs a profile (#1061).
   await expect(dock.locator('button:not(#m-admin1) > svg')).toHaveCount(4);
   const inventory = page.locator('#m-inv1');
+  await expect(page.locator('#m-shop1')).toBeHidden();   // guest: nothing to buy for
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
   await expect(inventory).not.toHaveAttribute('title');
   await expect(inventory).toHaveAttribute('aria-label', 'Inventar');
@@ -149,7 +150,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.click('#ob-go');
   await shown(page, '#m-step1');
   await expect(page.locator('#m-admin1')).toBeHidden();
-  await expect(dock.locator('button:visible > svg')).toHaveCount(3);
+  await expect(page.locator('#m-shop1')).toBeVisible();
+  await expect(dock.locator('button:visible > svg')).toHaveCount(4);
   await expect(inventory).toHaveAttribute('aria-disabled', 'false');
   await expect(page.locator('#m-inv1-reason')).toHaveText('');
   await expectIconTooltip(page, 'm-inv1', 'Inventar');
@@ -158,13 +160,12 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   const names = async (labels: readonly string[]) => {
     for (const [index, id] of ['settings-button', 'm-inv1', 'm-shop1', 'm-replays1', 'm-ach1'].entries()) {
       const button = page.locator(`#${id}`);
-      // The shop stays hidden, but its translated name is ready for its eventual return.
       await expect(button).toHaveAttribute('aria-label', labels[index]!);
-      if (id !== 'm-shop1') await expect(button).toHaveAccessibleName(labels[index]!);
+      await expect(button).toHaveAccessibleName(labels[index]!);
       await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
       await expect(button.locator('svg')).toHaveAttribute('focusable', 'false');
     }
-    await expect(page.locator('#m-shop1')).toBeHidden();
+    await expect(page.locator('#m-shop1')).toBeVisible();
   };
   await names(['Einstellungen', 'Inventar', 'Shop', 'Replays', 'Erfolge']);
   await page.click('#settings-button');
@@ -174,7 +175,7 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await names(['Settings', 'Inventory', 'Shop', 'Replays', 'Achievements']);
   await expectIconTooltip(page, 'm-inv1', 'Inventory');
 
-  // Exercise CSS inheritance on every painted shape, including the hidden shop.
+  // Exercise CSS inheritance on every painted shape, including the shop.
   await dock.locator('button').evaluateAll(buttons => {
     for (const button of buttons) (button as HTMLElement).style.color = 'rgb(189, 55, 71)';
   });
@@ -193,6 +194,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
 
   await inventory.focus();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tab);
+  await expect(page.locator('#m-shop1')).toBeFocused();
   await page.keyboard.press(tab);
   await expect(page.locator('#m-replays1')).toBeFocused();
   await page.keyboard.press(tab);

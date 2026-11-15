@@ -1,10 +1,10 @@
-import { GOLD_CSS } from '../../render/gold';
+import { CATEGORY_TABS, colorBackground, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { ITEMS, colorOfItem, type Item, type ItemSlot } from '../../data/items';
-import { COLORS, PALETTES, HAIR_BASE, colorLabel, paletteFor, type ColorName } from '../../data/colors';
+import { colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 import type { ColorSwatch, InventoryCategory, InventoryLabels, InventoryTileInput, Swatch, Tile } from '../contracts/inventory';
 import { colorSwatches as modelColorSwatches, inventoryPreviewSkin, inventoryView, tapFor, tilesFor as modelTilesFor, variantBarFor } from './inventory-model';
@@ -31,17 +31,7 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
 export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', primary: 'inv-back' };
 
 /** Tabs ohne Items blendet render() aus (leer, wenn ein Slot keine Items hat). */
-export const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
-  { slot: 'color', ic: '🎨' },
-  { slot: 'ball', ic: '🏐' },
-  { slot: 'hair', ic: '💇' },
-  { slot: 'head-top', ic: '🧢' },
-  { slot: 'eyes', ic: '👀' },
-  { slot: 'eye-line', ic: '🕶️' },
-  { slot: 'mouth', ic: '👄' },
-  { slot: 'neck', ic: '🌺' },
-  { slot: 'body', ic: '🥋' },
-];
+export const SLOTS = CATEGORY_TABS;
 
 /** Narrow a `data-` string back to its category or slot, without a cast; undefined when it names neither. */
 const categoryOf = (v: string | undefined): InventoryCategory | undefined => SLOTS.find(c => c.slot === v)?.slot;
@@ -71,8 +61,6 @@ function partLabel(part: string): string {
   return v === key ? part : v;
 }
 
-/** Farbe des Basis-Punkts: die Standardfarbe, die das Teil ohne Variante zeichnet. */
-const BASE_DOT: Record<string, string> = {santahat: '#dc3545', santabeard: '#fff8ee', santaoutfit: '#dc3545', elfhat: '#279655', elfoutfit: '#279655', antlers: '#a77545', charcoaleyes: '#282c31', carrotnose: '#f58a22', lipstick: '#d6213f', biggrin: '#d6213f', tongue: '#ff5a7a', lollipop: '#ff7ab8', fangs: '#ffffff', whistle: '#2a2d3a', bowtie: '#d9475f', goldmedal: '#f4c64e', spacesuit: '#f1f3f7', jumpsuit: '#f6f4ee', roundeyes: '#d9a400', cateyes: '#d9a400', buttoneyes: '#d9a400', sleepyeyes: '#d9a400', cyclops: '#d9a400', sunglasses: '#1b1b22', nerdglasses: '#1b1b22', monocle: '#d9a400', cap: '#2f8cff', headband: '#ff3b6b', napoleon: '#2a2d3a', crown: '#ffc83d', pirate: '#26262e', bikehelmet: '#3ddc84', soldierhelmet: '#6b7a2a', wizard: '#5b3fd0', lei: '#ff9f43', goldchain: '#f4c64e', piratebelt: '#d63a3a', leatherbelt: '#c58b4a', vampirecape: '#6e2449', overalls: '#397ba8', tutu: '#f4a3ca', shorthair: HAIR_BASE.fill, sidepart: HAIR_BASE.fill, curls: HAIR_BASE.fill, mohawk: HAIR_BASE.fill, longhair: HAIR_BASE.fill, bun: HAIR_BASE.fill, pompadour: HAIR_BASE.fill, walrus: HAIR_BASE.fill, handlebar: HAIR_BASE.fill, pencil: HAIR_BASE.fill, chevron: HAIR_BASE.fill, fumanchu: HAIR_BASE.fill, scarf: '#d9475f', bandana: '#2f8cff', swimring: '#f4d03f', stripedswimsuit: '#d94a4a', hawaiishirt: '#2f9bb5', lifevest: '#f08a24', herocape: '#d62f3f', divingmask: '#2f8cff', heartglasses: '#ff4d79', starglasses: '#ffc83d', glasses3d: '#e03a3a', skigoggles: '#e8452c'};
 
 /** Part id of the Random tile in the ball and colour grids. */
 const RANDOM_PART = 'random';
@@ -86,14 +74,6 @@ const inventoryLabels = (): InventoryLabels => ({
 });
 export const tilesFor = (slot: InventoryCategory, p: InventoryTileInput): Tile[] => modelTilesFor(slot, p, inventoryLabels());
 export const colorSwatches = (tiles: readonly Tile[], current: ColorName = 'Orange'): ColorSwatch[] => modelColorSwatches(tiles, current, inventoryLabels());
-
-/** Snowflake remains identifiable on small and dimmed locked swatches, beside plain White. */
-const SNOW_SWATCH_ICON = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M20 4v32M6.14 12l27.72 16M6.14 28l27.72-16M15 8l5 5 5-5M15 32l5-5 5 5M7 18l7-2-2-7M33 22l-7 2 2 7M12 31l2-7-7-2M28 9l-2 7 7 2" fill="none" stroke="#526879" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>');
-const colorBackground = (name: ColorName): string => {
-  if (PALETTES[name].material === 'gold') return GOLD_CSS;
-  if (PALETTES[name].material === 'snow') return `url('data:image/svg+xml,${SNOW_SWATCH_ICON}') center / 72% 72% no-repeat, linear-gradient(145deg, #ffffff, #d1e1e9)`;
-  return COLORS[name][0];
-};
 
 export interface InventoryHandle extends ScreenHandle { show(): void; readonly previewBall: BallId | null; readonly previewColor: ColorName | null }
 
@@ -125,13 +105,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       `<span class="inv-color" style="background:${colorBackground(sw.shown)}"></span>${sw.name === RANDOM_PART ? '<span class="inv-dice" aria-hidden="true">🎲</span>' : ''}${sw.state === 'locked' ? '<span class="inv-lock" aria-hidden="true">🔒</span>' : ''}</button>`;
   }
   const swatchCaption = (text: string): string => `<div class="inv-caption" id="inv-caption" aria-hidden="true">${esc(text)}</div>`;
-  const dotColors = (tile: Tile, w: Swatch): { bg: string; edge: string } => ({ bg: w.tint?.material === 'gold' ? GOLD_CSS : w.tint?.fill ?? BASE_DOT[tile.part] ?? '#ccc', edge: w.tint?.edge ?? '#143f85' });
+  const dotColors = (tile: Tile, w: Swatch) => swatchColors(tile.part, w.tint);
   /** Variant bar (#671): one 44px target per colour of the picked part; locked ones carry lock and price. */
   function variantBarHtml(tile: Tile, variants: Swatch[]): string {
     return variants.map(w => {
-      const { bg, edge } = dotColors(tile, w);
-      return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="--inv-swatch:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}${w.owned ? '' : `, ${w.level !== undefined ? t('screens.inv.levelLocked', { n: w.level }) : t('screens.common.gold', { n: w.price })}`}"></button>` +
-        (w.owned ? '' : `<small aria-hidden="true">🔒 ${w.level !== undefined ? t('screens.inv.levelLocked', { n: w.level }) : w.price}</small>`) + `</span>`;
+      const lock = w.level !== undefined ? t('screens.inv.levelLocked', { n: w.level }) : null;
+      return variantSwatchHtml({ part: tile.part, id: w.id, tint: w.tint, on: w.on, dim: !w.owned,
+        label: `${tile.name} ${variantLabel(w.id)}${w.owned ? '' : `, ${lock ?? t('screens.common.gold', { n: w.price })}`}`,
+        ...(w.owned ? {} : { note: `🔒 ${lock ?? w.price}` }) });
     }).join('');
   }
   function tileHtml(tile: Tile): string {

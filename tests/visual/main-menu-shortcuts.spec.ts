@@ -80,16 +80,20 @@ for (const locale of ['de-DE', 'en-US'] as const) {
   });
 }
 
-test('shop stays hidden through settings and menu returns; inventory buys and equips @desktop @mobile', async ({ page, browserName }) => {
+test('shop dock follows profile and Purist through settings and menu returns; inventory buys and equips @desktop @mobile', async ({ page, browserName }) => {
   const shop = page.locator('#m-shop1');
-  await expect(shop).toBeHidden();
+  await expect(shop).toBeVisible();
   await page.locator('#m-inv1').focus();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tab);
+  await expect(shop).toBeFocused();
   await page.keyboard.press(tab);
   await expect(page.locator('#m-replays1')).toBeFocused();
   await page.keyboard.press(tab);
   await expect(page.locator('#m-ach1')).toBeFocused();
   await page.locator('#m-inv1').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(shop).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#m-replays1')).toBeFocused();
   await page.keyboard.press('ArrowRight');
@@ -105,7 +109,7 @@ test('shop stays hidden through settings and menu returns; inventory buys and eq
   await page.locator('#c-purist .swt').click();
   await page.locator('#c-lang .chip', { hasText: 'English' }).click();
   await page.click('#m-settings-back');
-  await expect(shop).toBeHidden();
+  await expect(shop).toBeVisible();
   await expect(page.locator('#m-inv1')).toBeVisible();
   await expect(page.locator('#m-replays1')).toBeVisible();
 
@@ -134,10 +138,10 @@ test('shop stays hidden through settings and menu returns; inventory buys and eq
   await expect(cap.locator('..')).toHaveClass(/on/);
   await page.click('#inv-back');
   await shown(page, '#m-step1');
-  await expect(shop).toBeHidden();
+  await expect(shop).toBeVisible();
   await page.reload();
   await shown(page, '#m-step1');
-  await expect(shop).toBeHidden();
+  await expect(shop).toBeVisible();
   await page.click('#m-inv1');
   await page.click('[data-cat="head-top"]');
   await expect(cap.locator('..')).toHaveClass(/on/);

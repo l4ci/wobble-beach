@@ -37,8 +37,9 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       const loggedInSuffix = locale === 'de-DE' ? 'angemeldet' : 'logged in';
       const guestLabel = new RegExp(` · ${guestSuffix}$`), loggedInLabel = new RegExp(` · ${loggedInSuffix}$`);
       await expect(page.locator('#m-account1')).toHaveCount(0);
-      await expect(page.locator('#m-step1 .dock button:visible')).toHaveCount(3);
-      await expect(page.locator('#m-inv1 ~ #m-replays1 + #m-ach1')).toHaveCount(1);
+      // A profile shows the shop dock button between wardrobe and replays (#1061).
+      await expect(page.locator('#m-step1 .dock button:visible')).toHaveCount(4);
+      await expect(page.locator('#m-inv1 + #m-shop1 + #m-replays1 + #m-ach1')).toHaveCount(1);
       await expect(button).toBeVisible();
       await expect(button).toHaveAttribute('aria-label', /^.+ · .+ · /);
       await expect(button).toHaveAttribute('aria-label', guestLabel);

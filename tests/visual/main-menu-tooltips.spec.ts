@@ -23,9 +23,10 @@ async function bounds(page: Page, button: Locator) {
 
 test('main icons: immediate hover, keyboard focus, names and viewport bounds @desktop @mobile', async ({ page, browserName }, info) => {
   await boot(page);
-  // Admin/Shop remain hidden in normal use; expose the existing buttons to verify their tooltip wiring only.
+  // Admin stays hidden in normal use; expose it to verify its tooltip wiring only. The shop dock shows with the preset profile (#1061).
+  await expect(page.locator('#m-shop1')).toBeVisible();
   await page.evaluate(() => {
-    for (const id of ['m-admin1', 'm-shop1']) document.getElementById(id)!.hidden = false;
+    document.getElementById('m-admin1')!.hidden = false;
     document.getElementById('m-news-icon')!.style.display = 'grid';
   });
   for (const id of icons) {
