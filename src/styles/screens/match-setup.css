@@ -18,7 +18,7 @@
   .go:disabled{opacity:.5;cursor:default}
   #m-input-conflict{width:min(760px,100%);box-sizing:border-box;margin:12px 0;padding:10px 14px;border:2px solid var(--ink);border-radius:12px;background:rgba(255,255,255,.94);color:var(--ink);font-weight:700;text-align:center}
   #menu :focus{outline:none}
-  #menu.kb :focus,#menu :focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+  #menu.kb :focus,#menu :focus-visible,body:has(#menu.kb) #tour :focus{outline:4px solid var(--sun);outline-offset:3px}
   /* Sun on the dimmed scene, but ink wherever the control sits on a white or tinted surface: sun is 1.45:1 on white (#835). */
   #menu .cv :focus-visible:not(.swt,[role=tab]),#menu.kb .cv :focus:not(.swt,[role=tab]),#menu .slot :focus-visible,#menu.kb .slot :focus{outline:3px solid var(--ink);outline-offset:3px}
   #menu.kb .slot:focus-within{box-shadow:0 6px 0 var(--ink),0 0 0 4px var(--sun)}

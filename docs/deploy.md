@@ -99,6 +99,11 @@ Ablauf von `deploy`:
    Danach liest das Skript die Build-ID des neuen Clients aus dem Web-Image (Datei `/etc/wobble-build-id`, gelesen mit `docker run --rm --entrypoint cat`; sie wird beim Build aus derselben `buildId()` in `vite.config.ts` erzeugt, kein zweiter Hash in der Shell) und schreibt sie als `SIGNAL_BUILD_IDS` in `deploy/.env`. Siehe „Quick-Match-Schutz bei Deployment und Rollback“ unten.
 5. Erstellt erst `api`, dann `web` mit `up -d --no-deps --no-build` neu und wartet je bis zu 120 s (`HEALTH_TIMEOUT`) auf Docker-Status `healthy` plus HTTP-Prüfung: API `GET /nope` antwortet 404 (derselbe Pfad wie der Compose-Healthcheck), Web `GET /` antwortet 200.
 6. Bei Fehlschlag setzt es die neu erstellten Dienste in umgekehrter Reihenfolge auf ihr `rollback-<Zeitstempel>`-Image zurück (`docker tag … :latest`, dann `up -d --no-deps --no-build --force-recreate`) und beendet sich mit Fehler. Vorher stellt es `SIGNAL_BUILD_IDS` auf die Build-ID des alten Web-Images zurück.
+7. Nur nach einem erfolgreichen Deployment begrenzt es die `rollback-*`-Tags wie bisher auf `KEEP_ROLLBACK` (Standard: 5). Danach entfernt `docker builder prune -f --filter until=168h` ungenutzten Build-Cache, der älter als 7 Tage ist. Dieser Cache-Prune gilt hostweit: Auf Eve baut nur Wobble Images.
+
+   `docker image prune -f --filter label=com.docker.compose.project=wobble-beach` entfernt anschließend nur ungetaggte, ungenutzte Images des Compose-Projekts `wobble-beach`; Images anderer Projekte wie woolf bleiben unangetastet.
+
+   Scheitert ein Cleanup-Befehl, erscheint eine Warnung; das gesunde Deployment bleibt bestehen und der andere Cleanup-Befehl wird trotzdem versucht. Fehlgeschlagene Deployments und beide Rollback-Pfade führen keine Bereinigung aus. Es gibt keinen Cronjob oder systemd-Timer dafür.
 
 Grenzen:
 
@@ -107,6 +112,7 @@ Grenzen:
 - Der Rollback tauscht nur Images. Er macht Datenbank-Migrationen und gespeicherte Spielstände nicht rückgängig. Nach einem Datenformatwechsel (siehe oben, Ball-Ausrüstung, `/v3`) nicht auf ein altes API-Image zurück; stattdessen `--no-rollback` nutzen und vorwärts reparieren. Das Löschjournal wird nie angefasst; siehe [Kontobetrieb](account-operations.md).
 - Die Gesundheitsprüfung nutzt die Route, die es heute gibt. Sobald die Health-Route aus #773 auf `main` liegt, die Funktion `service_healthy` in `deploy/deploy.sh` darauf umstellen.
 - Der Rollback hängt von den lokalen Docker-Images ab. `docker image prune -a` löscht auch getaggte Images, die kein Container nutzt; danach gibt es kein Rollback-Image mehr.
+- Die automatische Bereinigung verwendet kein `-a` und behält die aktuellen sowie die aufbewahrten Rollback-Images. Von Hand gesetzte Tags außerhalb von `rollback-*` werden nie automatisch entfernt; sie müssen bei Bedarf von Hand gelöscht werden. Der Projektname im Image-Filter entspricht `name: wobble-beach` in der Compose-Datei.
 
 Beim Deployment von v0.14.0 auf Eve am 2026-11-13 lieferten die laufenden Container Image-IDs, die Docker nach vorherigen Rebuilds nicht mehr als Images auflösen konnte. Das damalige Skript brach beim Rollback-Tagging ab, auch mit `--no-rollback`. Der manuelle Fallback schrieb die Build-ID des neu gebauten Web-Images als `SIGNAL_BUILD_IDS` in `deploy/.env` und erstellte danach zuerst `api`, dann `web` neu (`docker compose -f deploy/docker-compose.yml up -d --no-deps --no-build --force-recreate api`, anschließend derselbe Befehl für `web`). Vor dem jeweils nächsten Schritt die Gesundheit des Dienstes prüfen. Mit dem korrigierten Skript deckt `deploy/deploy.sh --no-pull --no-rollback` diesen Fall ab. Ein Image-Rollback nach destruktiven Migrationen bleibt ausgeschlossen; es gelten die Grenzen oben.
 

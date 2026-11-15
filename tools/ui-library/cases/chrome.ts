@@ -8,6 +8,7 @@ import { click } from '../acts';
 import { specimen } from '../scaffold';
 import { t, type TextKey } from '../../../src/i18n';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 
 /**
  * In-match and global chrome: pause, tournament overlay, game over, tilt HUD, menu button, touch controls,
@@ -133,6 +134,9 @@ async function mountTourCase(fixture: FixtureContext, spec: TourSpec): Promise<v
   const overlay = mountTournamentOverlay(ctx);
   ctx.router.register(overlay.def, overlay.host);
   overlay.show();
+  const keyboard = createMenuKeyboard(document.getElementById('menu')!, ctx.router);
+  overlay.el.addEventListener('fixture-pad-down', () => keyboard.menuAction('down'));
+  overlay.el.addEventListener('pointerdown', () => keyboard.noteInput('pointer'));
   live = { ctx, render: () => overlay.render() };
 }
 const tourMeta = { group: 'Screens', owners: ['tour'], sources: [src(`${U}tournament-overlay.ts`, 'mountTournamentOverlay / renderTournament', '#tour')] } as const;
@@ -140,7 +144,7 @@ const FOUR = ['Ada', 'Bo', 'Cy', 'Di'];
 const tourRunning: LibraryCase = {
   ...tourMeta, id: 'tournament-running', title: 'Tournament overlay · running bracket',
   description: `A four-player single-elimination bracket after the first semi-final, built by the real bracket and run modules: a finished match with winner and loser, the next match with the device chips, a pending final slot, the last result and the eliminated list. ${NOTE}`,
-  states: ['title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start'],
+  states: ['title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start', 'pad-focus'],
   obligations: ['The play loop that records each real result is covered by the tournament unit tests; the overlay is shown with a recorded bracket.'],
   capabilities: 'Real overlay and tournament modules with a seeded bracket; Start emits match.newGame, Abort emits tournament.leave.',
   expectations: [
@@ -154,6 +158,7 @@ const tourRunning: LibraryCase = {
     { state: 'eliminated', selector: '#t-next > .elims:nth-child(2) .elim' },
     { state: 'abort', selector: '#t-abort', role: 'button', text: key('menu.tour.abort') },
     { state: 'start', selector: '#t-go:not(:disabled)', role: 'button', text: key('menu.tour.startGame') },
+    { state: 'pad-focus', selector: '#t-go', focused: true, act: () => { document.getElementById('tour')!.dispatchEvent(new Event('fixture-pad-down')); } },
   ],
   mount: fixture => mountTourCase(fixture, { names: FOUR, played: 1 }),
 };

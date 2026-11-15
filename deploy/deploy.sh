@@ -254,6 +254,10 @@ cmd_deploy() {
     for svc in "${SERVICES[@]}"; do
       [ -n "${prev_name[$svc]:-}" ] && prune_rollback_tags "${prev_name[$svc]}"
     done
+    # Nur Wobble baut auf Eve: alter Build-Cache darf hostweit weg. Images dagegen
+    # auf den Compose-Projektnamen beschraenken; getaggte Images bleiben erhalten.
+    docker builder prune -f --filter until=168h || log "WARNUNG: Build-Cache nicht bereinigt"
+    docker image prune -f --filter label=com.docker.compose.project=wobble-beach || log "WARNUNG: Wobble-Images nicht bereinigt"
     log "Deployment fertig (Tag deploy-$stamp)"
     return 0
   fi
