@@ -257,6 +257,10 @@ ol.open li{margin:8px 0;max-width:860px}
   --ach-ico:44px;                 /* Symbol eines Erfolgs */
   --coin-s:14px;                  /* Münze im Preis */
   --stat-font:24px;               /* Zahl in der Statistik-Kachel */
+  --grp-match:#2468b8;  --grp-match-t:#cfe0f5;   /* Statistik: Matches (Blau) */
+  --grp-play:#b8372a;   --grp-play-t:#f4cfc6;    /* Punkte und Ballwechsel (Koralle) */
+  --grp-foe:#6d3fb8;    --grp-foe-t:#dccff2;     /* Gegner und Turniere (Violett) */
+  --grp-time:#0f766e;   --grp-time-t:#c3e6df;    /* Zeit und Gold (Türkis) */
   --sheet-w:420px;                /* Umkleide als Seitenpanel */
   --sheet-h:54%;                  /* Umkleide als Sheet im Hochformat */
 }
@@ -344,10 +348,23 @@ ol.open li{margin:8px 0;max-width:860px}
 
 /* Statistik */
 .statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-flow:dense;gap:var(--ctl-gap)}
-.st{min-width:0;padding:var(--space-2) var(--space-3);background:var(--board-fill-light);border:var(--ctl-edge) solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
+.sgs{display:flex;flex-direction:column;gap:var(--space-3)}
+.sg{--g:var(--grp-match);--gt:var(--grp-match-t);min-width:0;overflow:hidden;background:rgba(255,255,255,.28);border:var(--ctl-edge) solid var(--ink);border-left:8px solid var(--g);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
+.sg-h{margin:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-3) 6px 6px;background:var(--gt);border-bottom:var(--ctl-edge) solid var(--ink);font:700 15px/1.2 Fredoka,system-ui,sans-serif;color:var(--ink)}
+.sg-ic,.si{flex:none;display:grid;place-items:center;border:2px solid var(--ink);border-radius:50%;background:var(--g)}
+.sg-ic{width:30px;height:30px}
+.si{width:28px;height:28px}
+.sg-ic svg,.si svg{fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sg-ic svg{width:20px;height:20px}
+.si svg{width:17px;height:17px}
+.sg .statgrid{padding:var(--space-2)}
+.st{min-width:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-2);background:var(--board-fill-light);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink)}
 .st.w{grid-column:span 2}
+.st.hl{background:var(--gt)}
+.st .sv{min-width:0;flex:1 1 auto}
 .st b{display:block;font:400 var(--stat-font)/1.15 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);white-space:nowrap}
-.st span{display:block;font:600 12.5px/1.25 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
+.st.hl b{font-size:calc(var(--stat-font) * 1.25)}
+.st .sl{display:block;hyphens:manual;font:600 12px/1.25 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
 
 /* Erfolge */
 .stages{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-3);font:600 13px/1.3 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
@@ -482,13 +499,16 @@ table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-sp
 </div>
 
 <h3 class="sec">A · Erfolge und Statistik</h3>
-<p class="lead">Beide teilen sich einen Screen mit den echten Reitern „Statistik“ und „Erfolge“; der Titel auf dem Band wechselt mit dem Reiter, wie heute. Statistik zeigt die 14 echten Kennzahlen als Kacheln. Erfolge zeigt die echte Liste (30 Einträge): erreicht (Haken), noch gesperrt (gedämpft, Schloss) und gestufte Erfolge mit Stufenpunkten und Fortschrittsbalken. Die Liste scrollt im Board und blendet nur dort aus, wo es weitergeht. Schließen geht nur über das X.</p>
+<p class="lead">Beide teilen sich einen Screen mit den echten Reitern „Statistik“ und „Erfolge“; der Titel auf dem Band wechselt mit dem Reiter, wie heute. Statistik zeigt die 14 echten Kennzahlen als Kacheln, nach Themen in vier Gruppen sortiert: je Gruppe eine Überschrift mit Symbol, eigener Farbe (getönte Kopfleiste und Farbkante) und einem Symbol an jedem Wert; eine große Kennzahl je Gruppe. Erfolge zeigt die echte Liste (30 Einträge): erreicht (Haken), noch gesperrt (gedämpft, Schloss) und gestufte Erfolge mit Stufenpunkten und Fortschrittsbalken. Die Liste scrollt im Board und blendet nur dort aus, wo es weitergeht. Schließen geht nur über das X.</p>
 <div class="rack"><div class="frames">
   <figure class="fig"><figcaption><b>Heute</b> · 390 × 844</figcaption><div class="frame" id="f-st-old" style="width:390px;height:844px"></div></figure>
   <figure class="fig"><figcaption><b>Neu</b> · Hochformat 390 × 844</figcaption><div class="frame" data-neu id="f-st-p" style="width:390px;height:844px"></div></figure>
 </div></div>
 <div class="rack"><div class="frames">
-  <figure class="fig"><figcaption><b>Neu</b> · Querformat 844 × 390 (Reiter Erfolge)</figcaption><div class="frame" data-neu id="f-st-l" style="width:844px;height:390px"></div></figure>
+  <figure class="fig"><figcaption><b>Neu</b> · Querformat 844 × 390 (Reiter Statistik)</figcaption><div class="frame" data-neu id="f-st-l" style="width:844px;height:390px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu</b> · Desktop 1280 × 800 (Reiter Statistik)</figcaption><div class="frame" data-neu id="f-st-ds" style="width:1280px;height:800px"></div></figure>
 </div></div>
 <div class="rack"><div class="frames">
   <figure class="fig"><figcaption><b>Neu</b> · Desktop 1280 × 800 (Reiter Erfolge)</figcaption><div class="frame" data-neu id="f-st-d" style="width:1280px;height:800px"></div></figure>
@@ -540,6 +560,7 @@ table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-sp
   <li><b>Kategorien als scrollende Chip-Reihe</b> mit Symbol und Fade, in Shop und Umkleide.</li>
   <li><b>Anprobe gesperrter Teile</b> in der Umkleide bleibt, wie heute im Spiel.</li>
   <li><b>Farbvarianten: ein Teil ist eine Kachel; die Varianten stehen als Punkte auf der Kachel und werden nach dem Auswählen gewählt. Entschieden.</b> Das Spiel macht das heute schon so: Der Shop zeigt je Teil eine Kachel mit Farbreihe (<code>shop.ts</code>, Basis 125 Gold, Farbe 90 Gold nach <code>items.ts</code>), die Umkleide zeigt Hinweispunkte auf der Kachel und die Farben des gewählten Teils in einer Leiste über der Gold-Zeile (<code>inventory.ts</code>, 44-px-Ziele). Der Entwurf zeigt dasselbe Verhalten im neuen Look: kleine Punkte auf der Kachel (nur Anzeige) und 32-px-Farbfelder im Fuß, die Bild, Name und Preis der Kachel aktualisieren.</li>
+  <li><b>Statistik: nach Themen gruppiert, jede Gruppe mit eigener Farbe und eigenem Icon; jeder Wert hat ein Icon. Entschieden.</b> Vier Gruppen mit denselben 14 echten Kennzahlen (keine neue): Matches (Spiele, Siege, Niederlagen, Beste Serie, Siegquote), Punkte und Ballwechsel (Punkte, Ballkontakte, Schmetterbälle, Vierfach-Fehler, Längster Ballwechsel), Gegner und Turniere (Bot-Siege, Turniersiege), Zeit und Gold (Spielzeit, Gold).</li>
   <li><b>Dichte passt:</b> drei Kachelspalten auf 390 px, 8 px Abstand, 32-px-Controls.</li>
 </ul>
 <p class="lead">Der ursprüngliche Stand der Punkte, mit allen Annahmen:</p>
@@ -559,11 +580,13 @@ table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-sp
       <li><b>Zeichnungen.</b> Alle Symbole, Kachelbilder, Bälle und die Figur sind schnelle Linien-Platzhalter. „Heute“ nutzt dieselben Zeichnungen statt der Emoji, die das Spiel jetzt noch verwendet. Die Stufen-Sterne von heute sind in beiden Fassungen durch gezeichnete Punkte ersetzt.</li>
       <li><b>Umkleide-Start.</b> Die Umkleide startet im Entwurf bei „Kopf“, damit der Hut sichtbar ist (heute: erste Kategorie „Farbe“). Level-gesperrte Teile fehlen im Entwurf.</li>
     </ul></li>
+  <li><b>Statistik-Gruppen und Farben.</b> Das Spiel zeigt heute keine Online- oder Event-Werte in der Statistik und keine Asse; deshalb gibt es dafür keine Gruppe. Gruppen und Farben sind meine Annahme: Matches Blau (<code>--grp-match</code>), Punkte und Ballwechsel Koralle (<code>--grp-play</code>), Gegner und Turniere Violett (<code>--grp-foe</code>), Zeit und Gold Türkis (<code>--grp-time</code>). Farbe sitzt nur auf Kante, Kopfleiste und Symbolkreis; Text bleibt Tinte auf heller Tönung, die Gruppe erkennt man auch ohne Farbe an Symbol und Überschrift. Die Zuordnung von „Bot-Siege“ zu „Gegner und Turniere“ und von „Gold“ zu „Zeit und Gold“ ist ebenfalls Annahme (Gold steht im Spiel nur mit Fortschritt-Modus). Die Symbole sind Platzhalter im Linienstil. Die Erfolgs-Liste bleibt unverändert (weißer Symbolkreis).</li>
   <li><b>Dichte.</b> Die Raster haben Kacheln ab 98 px Breite (drei Spalten auf 390 px) mit festen 8 px Abstand, die Controls sind 32 px hoch. Bitte beurteilen: Wirken Shop und Umkleide auf dem Handy zu eng? Wo der Entwurf Knöpfe neben Kacheln hat, ist die Fläche zwischen ihnen knapp. Mögliche Abmilderung: zwei statt drei Spalten im Hochformat (größere Bilder), oder 12 px Rasterabstand nur in Shop und Umkleide.</li>
 </ol>
 
 <h3 class="sec">E · Neue Tokens und Bausteine (zusätzlich zum ersten Entwurf)</h3>
 <table class="doc" id="newtok"><thead><tr><th>Name</th><th>Wert</th><th>Verwendung</th></tr></thead><tbody></tbody></table>
+<table class="doc" id="grpcon"><thead><tr><th>Statistik-Gruppe</th><th>Tinte auf Tönung</th><th>Weiß auf Gruppenfarbe</th><th>Tinte auf Sand</th><th>Gruppenfarbe auf Sand</th></tr></thead><tbody></tbody></table>
 <p class="note cmpnote">Alle Farben, Kanten, Abstände, Controls, Band, X, Fade und Bewegung kommen unverändert aus Teil I. Die Kachel-Zustände nutzen nur vorhandene Farben (<code>--o-fill</code> für gewählt und getragen, <code>--sun</code> für Haken, <code>--ink</code> für die Kante).</p>
 
 <script>
@@ -1037,7 +1060,36 @@ const price=(n,cls='')=>`<span class="pr ${cls}">${IC.coin}${n}</span>`;
 /* =====================================================================
    A · Erfolge und Statistik
    ===================================================================== */
-const statCells=()=>STATS.map(([n,v,w])=>`<div class="st${w?' w':''}"><b>${esc(v)}</b><span>${esc(n)}</span></div>`).join('');
+/* Statistik nach Themen: dieselben 14 Kennzahlen, [Gruppe, Symbol, Farbe, [[Name, Symbol, Optionen]]] */
+const SI={
+ net:'<path d="M3 8h18M3 14h18M6 5v16M12 5v16M18 5v16"/>',
+ ball:'<circle cx="12" cy="12" r="8.500"/><path d="M4 10c5 1.500 11 1.500 16-.500M5 17c4-2 10-2 14 0M12 3.500c-3 5-3 12 0 17"/>',
+ shield:'<path d="M12 3l8 3v6c0 5-4 8-8 9.500C8 20 4 17 4 12V6z"/>',
+ glass:'<path d="M7 3h10M7 21h10M8 3v3.500L12 12l-4 5.500V21M16 3v3.500L12 12l4 5.500V21"/>',
+ games:'<rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+ wins:'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4c0 3 1.500 4.500 3 4.500M17 6h3c0 3-1.500 4.500-3 4.500M12 14v4M8 20h8"/>',
+ losses:'<circle cx="12" cy="12" r="9"/><path d="M12 7v9M8 12.500l4 4 4-4"/>',
+ rate:'<path d="M18 5L6 19"/><circle cx="7.500" cy="7.500" r="2.500"/><circle cx="16.500" cy="16.500" r="2.500"/>',
+ streak:'<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2.500 1.500-4 2.500-5.500.8 1.500 1.500 2 2.500 2 .5-2.500.5-5 1-7.500z"/>',
+ points:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.200"/>',
+ touches:'<path d="M8 12V6M11.500 11V4M15 11V5.500M18.500 13V8M8 12c0 6 2.500 8.500 6.500 8.500S19 17 19 13.500l-2.500-2-3 2.500z"/>',
+ smash:'<path d="M13.500 3L6 13.500h5L10 21l8-11h-5.500z"/>',
+ fault:'<path d="M12 4L21 19H3z"/><path d="M12 10v4M12 16.500v.5"/>',
+ rally:'<path d="M4 9h14M14 5l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
+ bot:'<rect x="5" y="8" width="14" height="11" rx="3.500"/><path d="M12 8V4.500M9.500 16.500h5"/><circle cx="9" cy="12.500" r=".8"/><circle cx="15" cy="12.500" r=".8"/>',
+ bracket:'<path d="M3 6h5v4h4M3 18h5v-4h4M12 10v4M12 12h5"/><rect x="17" y="9.500" width="4" height="5" rx="1"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',
+ coin:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/>'
+};
+const sic=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${SI[k]}</svg>`;
+const SGROUPS=[
+ {id:'match',name:'Matches',ic:'net',items:[['Spiele','games'],['Siege','wins'],['Niederlagen','losses'],['Beste Serie','streak'],['Siegquote','rate','w hl']]},
+ {id:'play',name:'Punkte und Ballwechsel',ic:'ball',items:[['Punkte','points','w hl'],['Ballkontakte','touches'],['Schmetterbälle','smash'],['Vierfach-Fehler','fault'],['Längster Ballwechsel','rally']]},
+ {id:'foe',name:'Gegner und Turniere',ic:'shield',items:[['Bot-Siege L·M·S','bot','w'],['Turniersiege','bracket','w hl']]},
+ {id:'time',name:'Zeit und Gold',ic:'glass',items:[['Spielzeit','clock','w hl'],['Gold','coin','w']]}
+];
+const statTile=(name,ic,o)=>{const r=STATS.find(x=>x[0]===name);return `<div class="st${/\bw\b/.test(o||'')?' w':''}${/\bhl\b/.test(o||'')?' hl':''}"><span class="si">${sic(ic)}</span><div class="sv"><b>${esc(r[1])}</b><span class="sl">${esc(name).replace('Schmetterbälle','Schmetter'+SH+'bälle')}</span></div></div>`};
+const statCells=()=>`<div class="sgs">${SGROUPS.map(g=>{const hid=nid('sgh');return `<section class="sg" data-g="${g.id}" style="--g:var(--grp-${g.id});--gt:var(--grp-${g.id}-t)" aria-labelledby="${hid}"><h3 class="sg-h" id="${hid}"><span class="sg-ic">${sic(g.ic)}</span>${esc(g.name)}</h3><div class="statgrid">${g.items.map(([n,i,o])=>statTile(n,i,o)).join('')}</div></section>`}).join('')}</div>`;
 const achRow=(a)=>{
   const i=achInfo(a);
   if(i.hidden&&i.tier===0)return `<div class="achr locked"><span class="aic">${gi('question')}</span><div><b>Versteckt oder unentdeckt</b><small>Finde heraus, was es auslöst</small></div><span class="mark" role="img" aria-label="gesperrt">${IC.lock}</span></div>`;
@@ -1047,7 +1099,7 @@ const achRow=(a)=>{
 function mountStatsNew(frame,{bw,bh,tab=0}){
   const idp=nid('st');
   const tabs=`<div class="board-tabs"><div class="tabs" role="tablist" aria-label="Statistik und Erfolge"><button type="button" class="tab" role="tab" id="${idp}-t0" aria-controls="${idp}-p0" aria-selected="true" tabindex="0">Statistik</button><button type="button" class="tab" role="tab" id="${idp}-t1" aria-controls="${idp}-p1" aria-selected="false" tabindex="-1">Erfolge</button></div></div>`;
-  const body=`<div role="tabpanel" id="${idp}-p0" aria-labelledby="${idp}-t0" class="statgrid">${statCells()}</div>
+  const body=`<div role="tabpanel" id="${idp}-p0" aria-labelledby="${idp}-t0">${statCells()}</div>
   <div role="tabpanel" id="${idp}-p1" aria-labelledby="${idp}-t1" hidden><p class="stages"><b>${STAGES.got} / ${STAGES.total} Stufen</b></p><div class="achlist">${ACH.map(achRow).join('')}</div></div>`;
   mount(frame,board({title:'Statistik',tabs,body,bw,bh}));
   const bd=$('.board-body',frame),title=$('.ribbon span',frame);
@@ -1290,7 +1342,8 @@ function mountWardrobeOld(frame){
 /* ---------- Mounts ---------- */
 mountStatsOld($('#f-st-old'));
 mountStatsNew($('#f-st-p'),{bw:'100%'});
-mountStatsNew($('#f-st-l'),{bw:'560px',tab:1});
+mountStatsNew($('#f-st-l'),{bw:'560px'});
+mountStatsNew($('#f-st-ds'),{bw:'820px'});
 mountStatsNew($('#f-st-d'),{bw:'820px',tab:1});
 
 mountShopOld($('#f-sh-old'));
@@ -1317,6 +1370,14 @@ mountWardrobeNew($('#f-wb-d'),{mode:'board',lay:'d',open:'cap'});
    ['--ach-ico','Symbolkreis eines Erfolgs (Kante 3 px, Weiß)'],
    ['--coin-s','Münze im Preis; 22 px im Umkleide-Gold, 28 px in der Gold-Zeile des Shops'],
    ['--stat-font','Zahl in der Statistik-Kachel (Luckiest Guy, Sonne, Tinten-Kontur)'],
+   ['--grp-match','Statistik-Gruppe Matches: Farbkante und Symbolkreis (Blau; weiß darauf mindestens 4,5 : 1)'],
+   ['--grp-match-t','Kopfleiste und Hervorhebung der Gruppe Matches (Tinte darauf mindestens 4,5 : 1)'],
+   ['--grp-play','Gruppe Punkte und Ballwechsel: Farbkante und Symbolkreis (Koralle)'],
+   ['--grp-play-t','Kopfleiste und Hervorhebung der Gruppe Punkte und Ballwechsel'],
+   ['--grp-foe','Gruppe Gegner und Turniere: Farbkante und Symbolkreis (Violett)'],
+   ['--grp-foe-t','Kopfleiste und Hervorhebung der Gruppe Gegner und Turniere'],
+   ['--grp-time','Gruppe Zeit und Gold: Farbkante und Symbolkreis (Türkis)'],
+   ['--grp-time-t','Kopfleiste und Hervorhebung der Gruppe Zeit und Gold'],
    ['--warn','Preis, den man sich nicht leisten kann (auf Sand mindestens 4,5 : 1)'],
    ['--sheet-w','Seitenpanel der Umkleide im Querformat und Desktop'],
    ['--sheet-h','Höhe des Umkleide-Sheets im Hochformat (höchstens)']
@@ -1325,7 +1386,8 @@ mountWardrobeNew($('#f-wb-d'),{mode:'board',lay:'d',open:'cap'});
    ['.cell (Kachel)','Sandhell, Kante 3 px Tinte, Radius 14, harter Schatten 3 px. Zustände: gewählt oder getragen = blaue Kante, hellblaue Fläche; im Besitz = Haken sonne; gesperrt = Bild gedämpft plus Schloss. Ein Teil ist eine Kachel, Farben stehen als Punkte darauf.','Shop, Umkleide'],
    ['.cats (Kategorie-Reihe)','Chips mit 16-px-Linien-Symbol, scrollt waagerecht, Fade links und rechts nur dort, wo es weitergeht, Pfeiltasten wechseln.','Shop, Umkleide'],
    ['.goldline / .goldchip','Münze 28 px und Betrag 30 px (Shop) oder Münze 22 px und Betrag 19 px neben dem Band (Umkleide).','Shop, Umkleide'],
-   ['.st (Statistik-Kachel)','Zahl groß, Name klein (Hinweisfarbe), zwei Spalten im Hochformat, Werte wie „1782 : 1405“ über zwei Spalten.','Statistik'],
+   ['.sg (Statistik-Gruppe)','Rahmen mit 8-px-Farbkante in der Gruppenfarbe, Kopfleiste in der getönten Farbe mit Symbolkreis und Überschrift in Tinte; darunter das Kachelraster (zwei Spalten im Hochformat, mehr in Querformat und Desktop).','Statistik'],
+   ['.st (Statistik-Kachel)','Symbolkreis in der Gruppenfarbe, Zahl groß (Luckiest Guy), Name klein (Hinweisfarbe); die große Kennzahl der Gruppe (.hl) liegt auf der getönten Farbe und ist größer. Werte wie „1782 : 1405“ über zwei Spalten.','Statistik'],
    ['.achr (Erfolgszeile)','Symbolkreis, Titel mit Stufenpunkten, Name und Fortschritt, Balken; Haken oder Schloss rechts. Gesperrt: gestrichelte Kante, Symbol gedämpft.','Erfolge'],
    ['.board.sheet','Das Board unten angedockt: untere Kante ohne Rand, obere Ecken rund, keine Abdunklung, Figur frei sichtbar.','Umkleide'],
    ['.buyline (Fuß)','Name und Preis links, Aktion rechts; erscheint nur bei Auswahl oder Anprobe. Bei Teilen mit Farben steht die Farbwahl (.swrow) darüber.','Shop, Umkleide'],
@@ -1333,6 +1395,9 @@ mountWardrobeNew($('#f-wb-d'),{mode:'board',lay:'d',open:'cap'});
    ['.swrow / .sw (Farbwahl)','Reihe aus Farbfeldern im Fuß: 32 × 32 px, 8 px Abstand, Name = Farbname, Tab und Pfeiltasten, Fokusring wie alle Controls; gewählt = weißer und blauer Ring; Marke am Feld: Haken (im Besitz, Shop), blauer Haken (getragen), Schloss (gesperrt). Passt sie nicht in die Breite, scrollt sie mit demselben Fade wie die Kategorie-Reihe.','Shop, Umkleide'],
    ['.wb-prev','Figur-Vorschau im Board (150 px hoch oder als Spalte), Rahmen wie ein Tile.','Umkleide (Alternative)']
   ];
+  const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4));return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+  const cr=(a,b)=>{const x=lum(a),y=lum(b);return ((Math.max(x,y)+.05)/(Math.min(x,y)+.05))};
+  $('#grpcon tbody').innerHTML=SGROUPS.map(g=>{const c=cs.getPropertyValue('--grp-'+g.id).trim(),t=cs.getPropertyValue('--grp-'+g.id+'-t').trim(),ink=cs.getPropertyValue('--ink').trim(),sand=cs.getPropertyValue('--board-fill').trim();return `<tr><td class="tk">${g.name}</td><td><span class="swatch" style="background:${t}"></span>${cr(ink,t).toFixed(1)} : 1</td><td><span class="swatch" style="background:${c}"></span>${cr('#ffffff',c).toFixed(1)} : 1</td><td>${cr(ink,sand).toFixed(1)} : 1</td><td>${cr(c,sand).toFixed(1)} : 1</td></tr>`}).join('');
   const tb=$('#newtok tbody');
   tb.innerHTML=rows.map(([n,u])=>{const v=cs.getPropertyValue(n).trim();const sw=/^#[0-9a-f]{6}$/i.test(v)?`<span class="swatch" style="background:${v}"></span>`:'';return `<tr><td class="tk">${n}</td><td>${sw}<code>${v}</code></td><td>${u}</td></tr>`}).join('')+
   extra.map(([n,v,u])=>`<tr><td class="tk">${n}</td><td colspan="2">${v} <i>(${u})</i></td></tr>`).join('');
