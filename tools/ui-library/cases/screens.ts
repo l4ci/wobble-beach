@@ -81,8 +81,8 @@ const homeCases: LibraryCase[] = [
   home('home-news', 'Home · news panel and unread icon', 'Latest posts panel (desktop) and the round news icon with its unread badge (phones and short screens, shown by the CSS media query; the viewport check lives in t3.spec). The clock is pinned to the day after the newest post.', {},
     ['news-panel', 'news-icon-badge'], [
       { state: 'news-panel', selector: '#m-news-panel #m-news-heading', text: () => t('menu.news.title') },
-      { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="v0-14-0"]', text: newestHeadline },
-      { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '5' },
+      { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="v0-15-0"]', text: newestHeadline },
+      { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '4' },
     ], true),
   home('home-news-loading', 'Home · news awaiting identity', 'Both news badges stay hidden while the initial account lookup is unresolved.', { account: 'loading' },
     ['news-loading'], [

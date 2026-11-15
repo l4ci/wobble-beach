@@ -460,7 +460,7 @@ export const SCENARIOS: Scenario[] = [
     },
   })),
   { name: 'not-found', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await page.evaluate(() => { location.hash = '#/foo'; }); await expect(page.locator('#m-notfound')).toBeVisible(); await tick(page, 2); } },
-  { name: 'news-overlay', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await click(page, '.news-item[data-news-id="v0-12-0"]'); await click(page, '#m-news-prev'); await click(page, '#m-news-prev'); await tick(page, 2); } },   // the panel lists only the three newest posts; the two oldest are reached by stepping back
+  { name: 'news-overlay', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await click(page, '.news-item[data-news-id="v0-13-0"]'); await click(page, '#m-news-prev'); await click(page, '#m-news-prev'); await click(page, '#m-news-prev'); await tick(page, 2); } },   // the panel lists only the three newest posts; the three oldest are reached by stepping back
   {
     name: 'inventory-balls',
     preset: 'playerDonut',
