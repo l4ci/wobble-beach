@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.15.0 — 2026-11-15
+
+Quests, weekly events, a winter wardrobe, the shop is back, and menus work with a gamepad.
+
+### New
+
+- **Daily and weekly quests.** A quest board sets daily and weekly goals that pay gold.
+- **Weekly events.** Each week brings a special game mode with its own rules, against bots and online.
+- **Winter wardrobe.** A Christmas set, a Snowman set and a wrapped-present ball, on sale in winter. Seasonal items can only be bought in their season.
+- **The shop is back.** It has its own screen with the wardrobe's categories and a Featured view with the newest items and what is in season. Colours are shown like in the wardrobe; what you own is dimmed, and items you own in every colour are hidden.
+- **Gamepad menus.** With a gamepad you can move through all menus, confirm, go back and pause.
+- **Gold** has a metallic shine, and the start screen explains the game and lets you pick a language.
+- **Settings:** the effects volume can be typed in as a number.
+
+### Improved
+
+- **Fairer rewards.** Longer matches pay more, and leaving a running online match counts as a loss.
+- **Wardrobe:** grids fit the screen better, thumbnails scroll, tapping outside the drawer closes it, beards fit side-facing figures, and the monocle sits over the right eye.
+- **Settings** keep their place when you toggle a switch.
+- Online play and cloud saves are more robust.
+
+### Fixed
+
+- The Credits screen has the right background.
+- A pending save choice is kept when you log out.
+
+## Stats
+291 commits, 742 files changed, +18269 −2459 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.14.0...v0.15.0
+
 ## v0.14.0 — 2026-11-13
 
 Level rewards, one online save per account, and a sturdier online game.
