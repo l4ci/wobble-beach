@@ -133,11 +133,17 @@ export function itemInSeason(item: CosmeticItem | undefined, seasons: readonly S
 /** Immer besessen, nie im Shop. */
 export const FREE_ITEMS: readonly string[] = ['bumps', DEFAULT_BALL, ...FREE_COLORS.map(colorItemId)];
 
-/** Paid or level-granted cosmetics (items, balls, colours without the starters): what the wardrobe achievement counts. */
-const WARDROBE_PAID = new Set<string>([...ITEMS.map(i => i.id), ...BALL_ITEMS.map(b => b.id), ...COLOR_ITEMS.map(c => c.id)].filter(id => !FREE_ITEMS.includes(id)));
+/** Permanent paid or level-granted cosmetics; seasonal ownership never advances wardrobe tiers. */
+const wardrobePaid = (catalog: readonly CosmeticItem[]): Set<string> => new Set(catalog
+  .filter(item => !FREE_ITEMS.includes(item.id) && !('season' in item && item.season !== undefined))
+  .map(item => item.id));
+const WARDROBE_PAID = wardrobePaid([...ITEMS, ...BALL_ITEMS, ...COLOR_ITEMS]);
 export const WARDROBE_PAID_TOTAL = WARDROBE_PAID.size;
-/** Distinct paid cosmetics in an inventory; starters and unknown ids do not count. */
-export const wardrobeOwned = (inventory: readonly string[]): number => new Set(inventory.filter(id => WARDROBE_PAID.has(id))).size;
+/** Distinct permanent cosmetics; optional catalog supports isolated fixtures without mutating live metadata. */
+export const wardrobeOwned = (inventory: readonly string[], catalog?: readonly CosmeticItem[]): number => {
+  const counted = catalog ? wardrobePaid(catalog) : WARDROBE_PAID;
+  return new Set(inventory.filter(id => counted.has(id))).size;
+};
 
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 

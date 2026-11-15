@@ -20,7 +20,7 @@ try {
   await Promise.all(LANGS.map(loadLang));
   const [C, D, R, E, A, I, X, B, LR] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts', 'data/level-rewards.ts'].map(load));
   files = build({ C, D, R, E, A, I, X, B, LR });
-  items = [...I.ITEMS, I.cosmeticById('color:Schneemann')];
+  items = [...I.ITEMS, I.cosmeticById('color:Schneemann'), ...B.BALL_ITEMS];
 } finally {
   await server.close();
 }
@@ -128,6 +128,7 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
   out['achievements.md'] = page(
     'Erfolge',
     `${A.ACH.length} Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.`,
+    'Der Garderoben-Erfolg zählt nur dauerhaft verfügbare Kosmetik ohne Starter-Items. Saisonale oder Event-Items zählen weder zum Besitzfortschritt noch zur höchsten Schwelle; alle Stufen sind ohne saisonale Käufe erreichbar.',
     table(['Erfolg', 'Versteckt', 'Stufe', 'Schwelle', 'Titel'], achRows),
   );
 
@@ -153,7 +154,8 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
     table(['ID', 'Preis', 'Saison', 'Bild'], [I.cosmeticById('color:Schneemann')].map(it => [it.id, it.price, it.season, `![${it.id}](${itemImageMarkdownPath(it.id)})`])),
     '## Bälle',
     'Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.',
-    table(['ID', 'Renderer-Index', 'Preis'], B.BALL_ITEMS.map(ball => [ball.id, ball.style, ball.price])),
+    'Die Ballbilder verwenden den Spielrenderer. Einzelbild erzeugen: `pnpm asset:item ball:present` (oder eine andere Ball-ID). Saisonale Bälle werden nur in ihrer Saison verkauft; Besitz und Ausrüstung bleiben ganzjährig erhalten.',
+    table(['ID', 'Renderer-Index', 'Preis', 'Saison', 'Bild'], B.BALL_ITEMS.map(ball => [ball.id, ball.style, ball.price, ball.season ?? '–', `![${ball.id}](${itemImageMarkdownPath(ball.id)})`])),
   );
 
   // --- Bewegung

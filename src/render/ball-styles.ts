@@ -1,8 +1,14 @@
 import { t, type TextKey } from '../i18n';
-export interface BallStyle { /** Anzeigename in der aktiven Sprache (Getter: wechselt mit der Sprache). */ readonly name: string; draw(ctx: CanvasRenderingContext2D, R: number): void }
+export interface BallStyle {
+  /** Anzeigename in der aktiven Sprache (Getter: wechselt mit der Sprache). */ readonly name: string;
+  /** Rotating decoration drawn over the shaded ball; may leave the circle by up to `overlayExtent` ball radii. */
+  readonly overlay?: (ctx: CanvasRenderingContext2D, R: number) => void;
+  readonly overlayExtent?: number;
+  draw(ctx: CanvasRenderingContext2D, R: number): void;
+}
 
 // ---------- Ballmuster (Index wird aus der Ball-Ausrüstung abgeleitet) ----------
-const RAW_STYLES: readonly { draw: BallStyle['draw'] }[] = [
+const RAW_STYLES: readonly Pick<BallStyle, 'draw' | 'overlay' | 'overlayExtent'>[] = [
   { draw: (ctx, R) => {            // weiß, 6 Gruppen à 3 parallele Streifen
       ctx.fillStyle = '#f6f2e8'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = 'rgba(40,40,50,.6)'; ctx.lineWidth = 1.4;
@@ -205,19 +211,40 @@ const RAW_STYLES: readonly { draw: BallStyle['draw'] }[] = [
       ctx.beginPath(); ctx.arc(0, -R * 0.15, R * 0.1, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.arc(0, R * 0.1, R * 0.14, 0, Math.PI * 2); ctx.stroke();
     } },
+  { overlayExtent: 1.1,
+    draw: (ctx, R) => {            // runder Geschenkball: Papier mit Bändern über den Körper
+      const paper = ctx.createLinearGradient(-R, -R, R, R);
+      paper.addColorStop(0, '#f25865'); paper.addColorStop(0.5, '#d83950'); paper.addColorStop(1, '#b72843');
+      ctx.fillStyle = paper; ctx.fillRect(-R, -R, R * 2, R * 2);
+      ctx.fillStyle = '#ffd366';
+      ctx.fillRect(-R * 0.14, -R, R * 0.28, R * 2);
+      ctx.fillRect(-R, -R * 0.14, R * 2, R * 0.28);
+      ctx.fillStyle = '#fff0a4'; ctx.fillRect(-R * 0.1, -R, R * 0.06, R * 2);
+      ctx.fillRect(-R, -R * 0.1, R * 2, R * 0.06);
+    },
+    overlay: (ctx, R) => {         // Schleife oben; Schlaufen ragen knapp über den Kreis
+      ctx.fillStyle = '#ffd366'; ctx.strokeStyle = '#9d591f'; ctx.lineWidth = R * 0.03; ctx.lineJoin = 'round';
+      for (const side of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(0, -R * 0.8);
+        ctx.bezierCurveTo(side * R * 0.5, -R * 0.7, side * R * 0.62, -R * 1.04, side * R * 0.28, -R * 1.0);
+        ctx.quadraticCurveTo(side * R * 0.1, -R * 0.94, 0, -R * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = '#ffe58b'; ctx.beginPath(); ctx.ellipse(0, -R * 0.82, R * 0.13, R * 0.11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } },
 ];
 
-export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ get name() { return t(`ball.${i}` as TextKey); }, draw: b.draw }));
+export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ ...b, get name() { return t(`ball.${i}` as TextKey); } }));
 
 // Kleine Vorschau-Bilder für das Menü: eigenes Offscreen-Canvas, kein globaler ctx
 export function ballThumb(style: BallStyle, size = 64): string {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d')!;
   const h = size / 2, R = h - 4;
-  g.translate(h, h); g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip(); g.rotate(0.4);
+  g.save(); g.translate(h, h); g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip(); g.rotate(0.4);
   style.draw(g, R);
-  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.restore();
   const sh = g.createRadialGradient(h - 10, h - 10, 3, h, h, R); sh.addColorStop(0, 'rgba(255,255,255,.45)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.3)');
   g.fillStyle = sh; g.beginPath(); g.arc(h, h, R, 0, Math.PI * 2); g.fill();
+  if (style.overlay) { g.translate(h, h); g.rotate(0.4); style.overlay(g, R); }
   return c.toDataURL();
 }
