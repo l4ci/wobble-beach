@@ -27,6 +27,13 @@ function params(q: Record<string, unknown>): boolean {
   }
   return Object.keys(p).length === 0;
 }
+/**
+ * Last week key (Monday) that may still hold a weekly quest scaled by the days left.
+ * Weeks after it must have the full-week shape. Delete the legacy branch (this constant,
+ * LEGACY_WEEKLY_GOLD and the `legacy` paths below) once no saved or synced profile can
+ * still hold a week at or before this key, e.g. a few weeks after release.
+ */
+const LEGACY_WEEKLY_LAST_KEY = '2026-11-16';
 /** Weekly gold per slot before the full-week rules (scaled by days left). */
 const LEGACY_WEEKLY_GOLD = { R: 30, V: 50 } as const;
 function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: string, profile: { id?: string }, remaining?: number, legacy = false): raw is QuestInstance {
@@ -50,6 +57,9 @@ function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: st
     if (raw.goalUpdated) {
       if (![2, 3].includes(raw.target)) return false;
     } else if (['W01', 'W02', 'W03'].includes(raw.typeId) || !legacy) {
+      // Full-week shape: `remaining` is fixed to 7 by `period`, so W01 is bounded only by its target list and
+      // a visit window of the whole week. That is safe: the days left at assignment are not stored, a
+      // smaller true value only makes the goal harder to reach, and W01 can never pay more than its gold.
       if (!def.targets.includes(raw.target) || (raw.typeId === 'W01' && raw.target > remaining)) return false;
     } else if (!def.targets.some(t => Math.max(1, Math.ceil(t * remaining / 7)) === raw.target)) return false;
   }
@@ -73,8 +83,9 @@ function period(raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string 
   const slots = kind === 'daily' ? ['A', 'B', 'C'] : ['R', 'V'];
   if (raw.quests.length !== slots.length) return false;
   // Both weekly slots freeze the same first-assignment fraction (legacy weeks) or day count (full weeks).
+  const full: [number, boolean] = [7, false];
   const candidates: [number | undefined, boolean][] = kind === 'weekly'
-    ? [1, 2, 3, 4, 5, 6, 7].flatMap(r => [[r, false], [r, true]] as [number, boolean][])
+    ? [full, ...(raw.key as string <= LEGACY_WEEKLY_LAST_KEY ? [1, 2, 3, 4, 5, 6, 7].map(r => [r, true] as [number, boolean]) : [])]
     : [[undefined, false]];
   return candidates.some(([remaining, legacy]) => slots.every(slot => {
     const values = raw.quests as unknown[];
