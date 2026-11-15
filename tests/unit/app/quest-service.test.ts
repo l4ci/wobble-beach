@@ -502,7 +502,7 @@ it('counts foreground visits but timer refresh never creates another visit or re
   Object.assign(state.weekly.quests[0]!, {
     typeId: 'W01',
     target: 3,
-    gold: 30,
+    gold: 100,
     progress: 0,
     params: {},
     distinct: [],

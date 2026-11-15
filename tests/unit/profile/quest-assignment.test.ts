@@ -18,7 +18,7 @@ it('keeps Custom draws rare across independent profiles without changing the slo
     expect(daily.map(q => q.slot)).toEqual(['A', 'B', 'C']);
     expect(weekly.map(q => q.slot)).toEqual(['R', 'V']);
     expect(daily.reduce((sum, q) => sum + q.gold, 0)).toBe(30);
-    expect(weekly.reduce((sum, q) => sum + q.gold, 0)).toBe(80);
+    expect(weekly.reduce((sum, q) => sum + q.gold, 0)).toBe(250);
     boards.add([...daily, ...weekly].map(q => `${q.typeId}:${q.target}`).join(','));
   }
   // This fixed cohort also pins the current hash-based RNG; changing it requires checking these bounds again.

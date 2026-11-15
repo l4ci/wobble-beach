@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { activateQuests } from '../../../src/profile/quest-model';
 import { captureQuestMatch, settleQuestMatch } from '../../../src/profile/quest-model';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { questDefinition } from '../../../src/profile/quest-catalogue';
 import type { QuestMatchResult } from '../../../src/config/quests';
 const input = {
   profileId: 'alice', now: 1794826800000, zone: 'Europe/Berlin', inventory: { colors: ['Blau'], items: ['bumps'], balls: ['ball:logo'] }
@@ -23,11 +24,12 @@ it('freezes assignments and the first zone on refresh and backward clock changes
   expect(second.zone).toBe(input.zone);
   expect(activateQuests(undefined, input).state).toEqual(first);
 });
-it('scales only newly assigned partial weeks and never rerolls on equipment changes', () => {
+it('keeps full weekly targets and gold in a late week and never rerolls on equipment changes', () => {
   const sun = { ...input, now: Date.parse('2026-11-15T12:00:00Z') };
   const first = activateQuests(undefined, sun).state;
   expect(first.weekly.quests.map(q => q.typeId)).not.toContain('W01');
-  expect(first.weekly.quests.reduce((n, q) => n + q.gold, 0)).toBe(11);
+  expect(first.weekly.quests.map(q => q.gold)).toEqual([100, 150]);
+  for (const q of first.weekly.quests) expect(questDefinition(q.typeId)!.targets).toContain(q.target);
   expect(activateQuests(first, { ...sun, inventory: { colors: ['Blau', 'Rot'], items: ['bumps', 'cap'], balls: ['ball:logo', 'ball:white'] } }).state).toEqual(first);
 });
 const matchInput = {
@@ -57,6 +59,28 @@ it('credits capped fixed gold once and rejects duplicate partial progress', () =
   expect(settleQuestMatch(second.state, next, outcome).gold).toBe(0);
   expect(state.daily.quests[0]!.progress).toBe(0);
 });
+it('keeps an old scaled week as stored through the same week and pays it once, then the next week is full', () => {
+  const sun = { ...input, now: Date.parse('2026-11-15T12:00:00Z') };
+  const state = activateQuests(undefined, sun).state;
+  const [r, v] = state.weekly.quests as [typeof state.weekly.quests[number], typeof state.weekly.quests[number]];
+  Object.assign(r, { typeId: 'W04', target: 1, gold: 4, progress: 0, distinct: [], params: {} });
+  Object.assign(v, { typeId: 'W05', target: 2, gold: 21, progress: 0, distinct: [], params: {} });
+  state.daily.quests = [];
+  const stored = structuredClone(state.weekly);
+  expect(activateQuests(state, { ...sun, now: sun.now + 3600000 }).state.weekly).toEqual(stored);
+  const first = settleQuestMatch(state, captureQuestMatch(state, matchInput), outcome);
+  expect(first.gold).toBe(4);
+  expect(first.state.weekly.quests.map(q => [q.target, q.gold])).toEqual([[1, 4], [2, 21]]);
+  const second = settleQuestMatch(first.state, captureQuestMatch(first.state, { ...matchInput, matchId: 'game-2' }), outcome);
+  expect(second.gold).toBe(21);
+  const third = settleQuestMatch(second.state, captureQuestMatch(second.state, { ...matchInput, matchId: 'game-3' }), outcome);
+  expect(third.gold).toBe(0);
+  expect(third.state.weekly.quests.map(q => [q.target, q.gold])).toEqual([[1, 4], [2, 21]]);
+  const next = activateQuests(third.state, { ...sun, now: Date.parse('2026-11-16T12:00:00Z') }).state.weekly;
+  expect(next.key).toBe('2026-11-16');
+  expect(next.quests.map(q => q.gold)).toEqual([100, 150]);
+  for (const q of next.quests) expect(questDefinition(q.typeId)!.targets).toContain(q.target);
+});
 it('retains only captured old periods and credits their start equipment across reset', () => {
   const state = activateQuests(undefined, { ...input, now: Date.parse('2026-11-14T22:58:00Z') }).state;
   state.daily.quests = [{
@@ -80,7 +104,7 @@ it('has the approved catalogue size and fixed full-week budget', async () => {
   expect(QUEST_CATALOGUE.filter(q => q.id[0] === 'D')).toHaveLength(18);
   expect(QUEST_CATALOGUE.filter(q => q.id[0] === 'W')).toHaveLength(14);
   const monday = activateQuests(undefined, { ...input, now: Date.parse('2026-11-16T12:00:00Z') }).state;
-  expect(monday.weekly.quests.reduce((n, q) => n + q.gold, 0)).toBe(80);
+  expect(monday.weekly.quests.reduce((n, q) => n + q.gold, 0)).toBe(250);
 });
 it('never loses receipts or pays again when a removed cosmetic needs repair', () => {
   const state = activateQuests(undefined, input).state;

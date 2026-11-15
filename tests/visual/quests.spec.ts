@@ -175,6 +175,8 @@ test('quests add fixed gold once through real settlement even in Purist @desktop
     const questPath = '/src/app/quests.ts';
     const { S, repo } = await import(hostPath);
     const { quests } = await import(questPath);
+    const cataloguePath = '/src/profile/quest-catalogue.ts';
+    const { questDefinition } = await import(cataloguePath);
     const st = S.stats[S.profile.id];
     // One payable participation row; other rows require a second match or Turbo.
     const q = structuredClone(st.quests);
@@ -187,10 +189,11 @@ test('quests add fixed gold once through real settlement even in Purist @desktop
     q.weekly.quests = q.weekly.quests.map((old: {
       id: string;
       slot: string;
-      gold: number;
-    }, i: number) => ({
-      id: old.id, slot: old.slot, gold: old.gold, typeId: i === 0 ? 'W03' : 'W05', target: i === 0 ? 3 : 6, progress: 0, distinct: [], params: {},
-    }));
+    }, i: number) => {
+      // Full-week shape: catalogue gold and a catalogue target, so the save codec accepts the pair.
+      const typeId = i === 0 ? 'W03' : 'W05', def = questDefinition(typeId);
+      return { id: old.id, slot: old.slot, gold: def.gold, typeId, target: def.targets[0], progress: 0, distinct: [], params: {} };
+    });
     st.quests = q;
     st.rewardLevel = 999;
     await repo.saveStats(S.profile.id, st);

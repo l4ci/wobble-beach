@@ -101,7 +101,7 @@ describe('quest codec', () => {
     Object.assign(q, {
       typeId: 'W01',
       target: 3,
-      gold: 21,
+      gold: 100,
       progress: 1,
       distinct: ['2026-11-11'],
       params: {}
@@ -118,7 +118,51 @@ describe('quest codec', () => {
     });
     expect(parseQuestState(s)).toEqual(s);
   });
-  it('rejects noncanonical Custom parameters and mismatched partial-week slot rewards', () => {
+  it('still reads a week assigned under the old scaled rules, but not a mix of old and new', () => {
+    const s = board(Date.UTC(2026, 10, 11));
+    const [r, v] = s.weekly.quests as [QuestState['weekly']['quests'][number], QuestState['weekly']['quests'][number]];
+    Object.assign(r, { typeId: 'W04', target: 3, gold: 21, progress: 0, distinct: [], params: {} });
+    Object.assign(v, { typeId: 'W05', target: Math.ceil(10 * 5 / 7), gold: 35, progress: 0, distinct: [], params: {} });
+    expect(parseQuestState(s)).toEqual(s);
+    v.gold = 150;
+    v.target = 10;
+    expect(parseQuestState(s)).toBeNull();
+  });
+  it('rejects a full-gold weekly slot with a lowered target and legacy gold with an unscaled target', () => {
+    const s = board(Date.UTC(2026, 10, 11));
+    const v = s.weekly.quests[1]!;
+    Object.assign(v, { typeId: 'W05', target: 10, gold: 150, progress: 0, distinct: [], params: {} });
+    expect(parseQuestState(s)).toEqual(s);
+    v.target = 1;
+    expect(parseQuestState(s)).toBeNull();
+    const [r, v2] = [s.weekly.quests[0]!, s.weekly.quests[1]!];
+    Object.assign(r, { typeId: 'W04', target: 3, gold: 21, progress: 0, distinct: [], params: {} });
+    Object.assign(v2, { typeId: 'W05', target: 12, gold: 35, progress: 0, distinct: [], params: {} });
+    expect(parseQuestState(s)).toBeNull();
+    v2.target = 8;
+    expect(parseQuestState(s)).toEqual(s);
+  });
+  it('still accepts the old scaled shape for a week key after the release', () => {
+    const s = board(Date.UTC(2026, 10, 25));
+    const [r, v] = [s.weekly.quests[0]!, s.weekly.quests[1]!];
+    Object.assign(r, { typeId: 'W04', target: 3, gold: 21, progress: 0, distinct: [], params: {} });
+    Object.assign(v, { typeId: 'W05', target: 8, gold: 35, progress: 0, distinct: [], params: {} });
+    expect(s.weekly.key).toBe('2026-11-23');
+    expect(parseQuestState(s)).toEqual(s);
+  });
+  it('does not bound a full-week visit quest by days left: its target list and the week window are the only limits', () => {
+    const s = board(Date.UTC(2026, 10, 15));
+    const r = s.weekly.quests[0]!;
+    Object.assign(r, { typeId: 'W01', target: 5, gold: 100, progress: 1, distinct: ['2026-11-15'], params: {} });
+    expect(parseQuestState(s)).toEqual(s);
+    r.target = 6;
+    expect(parseQuestState(s)).toBeNull();
+    r.target = 5;
+    r.progress = 1;
+    r.distinct = ['2026-11-08'];
+    expect(parseQuestState(s)).toBeNull();
+  });
+  it('rejects noncanonical Custom parameters and a weekly slot whose gold does not match its sibling', () => {
     const s = board(Date.UTC(2026, 10, 11)), q = s.daily.quests[1]!;
     Object.assign(q, {
       typeId: 'D13',
