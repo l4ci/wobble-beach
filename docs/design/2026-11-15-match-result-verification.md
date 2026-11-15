@@ -99,3 +99,14 @@ At settlement both peers (or one, with the other confirming the match id) upload
 2. Which shared feature comes first: leaderboard, ranked, or trading?
 3. Do bot matches count for anything shared? If yes, the seed must come from the server too.
 4. Existing gold and XP when a ledger starts: keep the unverified values, or start the ledger at zero?
+
+## 8. Decision (AC-2)
+
+The maintainer answered the questions above on 2026-11-15 (decision comments on #1051, round 17):
+
+1. Option: **(b) as a full server economy.** All gold sources and the shop move to the server. The trusted result under (b) is **(c)**, server re-simulation of the confirmed input log. This goes beyond the recommendation in section 6, which kept (b) to the rating.
+2. First shared feature: the **leaderboard**.
+3. Only online matches count on the leaderboard. Bot matches still pay gold, verified by re-simulation with a server-issued seed.
+4. When the ledger starts, existing gold and XP are kept in full as the opening balance.
+
+The build is #1078.
