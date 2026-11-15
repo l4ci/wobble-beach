@@ -258,7 +258,7 @@ ol.open li{margin:8px 0;max-width:860px}
   --coin-s:14px;                  /* Münze im Preis */
   --stat-font:24px;               /* Zahl in der Statistik-Kachel */
   --grp-match:#2468b8;  --grp-match-t:#cfe0f5;   /* Statistik: Matches (Blau) */
-  --grp-play:#b8372a;   --grp-play-t:#f4cfc6;    /* Punkte und Ballwechsel (Koralle) */
+  --grp-play:#b0530a;   --grp-play-t:#f8dcbd;    /* Punkte und Ballwechsel (Orange) */
   --grp-foe:#6d3fb8;    --grp-foe-t:#dccff2;     /* Gegner und Turniere (Violett) */
   --grp-time:#0f766e;   --grp-time-t:#c3e6df;    /* Zeit und Gold (Türkis) */
   --sheet-w:420px;                /* Umkleide als Seitenpanel */
@@ -580,7 +580,7 @@ table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-sp
       <li><b>Zeichnungen.</b> Alle Symbole, Kachelbilder, Bälle und die Figur sind schnelle Linien-Platzhalter. „Heute“ nutzt dieselben Zeichnungen statt der Emoji, die das Spiel jetzt noch verwendet. Die Stufen-Sterne von heute sind in beiden Fassungen durch gezeichnete Punkte ersetzt.</li>
       <li><b>Umkleide-Start.</b> Die Umkleide startet im Entwurf bei „Kopf“, damit der Hut sichtbar ist (heute: erste Kategorie „Farbe“). Level-gesperrte Teile fehlen im Entwurf.</li>
     </ul></li>
-  <li><b>Statistik-Gruppen und Farben.</b> Das Spiel zeigt heute keine Online- oder Event-Werte in der Statistik und keine Asse; deshalb gibt es dafür keine Gruppe. Gruppen und Farben sind meine Annahme: Matches Blau (<code>--grp-match</code>), Punkte und Ballwechsel Koralle (<code>--grp-play</code>), Gegner und Turniere Violett (<code>--grp-foe</code>), Zeit und Gold Türkis (<code>--grp-time</code>). Farbe sitzt nur auf Kante, Kopfleiste und Symbolkreis; Text bleibt Tinte auf heller Tönung, die Gruppe erkennt man auch ohne Farbe an Symbol und Überschrift. Die Zuordnung von „Bot-Siege“ zu „Gegner und Turniere“ und von „Gold“ zu „Zeit und Gold“ ist ebenfalls Annahme (Gold steht im Spiel nur mit Fortschritt-Modus). Die Symbole sind Platzhalter im Linienstil. Die Erfolgs-Liste bleibt unverändert (weißer Symbolkreis).</li>
+  <li><b>Statistik-Gruppen und Farben.</b> Das Spiel zeigt heute keine Online- oder Event-Werte in der Statistik und keine Asse; deshalb gibt es dafür keine Gruppe. Gruppen und Farben sind meine Annahme: Matches Blau (<code>--grp-match</code>), Punkte und Ballwechsel Orange (<code>--grp-play</code>), Gegner und Turniere Violett (<code>--grp-foe</code>), Zeit und Gold Türkis (<code>--grp-time</code>). Farbe sitzt nur auf Kante, Kopfleiste und Symbolkreis; Text bleibt Tinte auf heller Tönung, die Gruppe erkennt man auch ohne Farbe an Symbol und Überschrift. Die Zuordnung von „Bot-Siege“ zu „Gegner und Turniere“ und von „Gold“ zu „Zeit und Gold“ ist ebenfalls Annahme (Gold steht im Spiel nur mit Fortschritt-Modus). Die Symbole sind Platzhalter im Linienstil. Die Erfolgs-Liste bleibt unverändert (weißer Symbolkreis).</li>
   <li><b>Dichte.</b> Die Raster haben Kacheln ab 98 px Breite (drei Spalten auf 390 px) mit festen 8 px Abstand, die Controls sind 32 px hoch. Bitte beurteilen: Wirken Shop und Umkleide auf dem Handy zu eng? Wo der Entwurf Knöpfe neben Kacheln hat, ist die Fläche zwischen ihnen knapp. Mögliche Abmilderung: zwei statt drei Spalten im Hochformat (größere Bilder), oder 12 px Rasterabstand nur in Shop und Umkleide.</li>
 </ol>
 
@@ -800,7 +800,7 @@ const STAGES=(()=>{let got=0,total=0;ACH.forEach(a=>{const i=achInfo(a);total+=i
 const pips=(i)=>i.tiers.length>1?`<span class="pips" role="img" aria-label="Stufe ${i.tier} von ${i.tiers.length}">${i.tiers.map((_,k)=>`<i class="${k<i.tier?'on':''}"></i>`).join('')}</span>`:'';
 
 /* ---------- Wobble: gezeichnete Platzhalter-Figur und Teile ---------- */
-const COLS={Orange:'#ff7a1a',Rot:'#e63946',Blau:'#2f8cff','Grün':'#2ecc71',Gelb:'#ffd21f',Pink:'#ff4fa3',Lila:'#9b5cff','Türkis':'#1fc8c8',Hellblau:'#7fd3ff',Mint:'#6ff2c4',Rosa:'#ffa6c9',Koralle:'#ff6f59',Lavendel:'#a98bf0',Pfirsich:'#ff9f6b',Navy:'#1d3f8f',Beere:'#8e2a6b','Weiß':'#e8e8e8',Schwarz:'#2a2d3a',Gold:'#d9a400',Schneemann:'#f4f9fc'};
+const COLS={Orange:'#ff7a1a',Rot:'#e63946',Blau:'#2f8cff','Grün':'#2ecc71',Gelb:'#ffd21f',Pink:'#ff4fa3',Lila:'#9b5cff','Türkis':'#1fc8c8',Hellblau:'#7fd3ff',Mint:'#6ff2c4',Rosa:'#ffa6c9',Orange:'#ff6f59',Lavendel:'#a98bf0',Pfirsich:'#ff9f6b',Navy:'#1d3f8f',Beere:'#8e2a6b','Weiß':'#e8e8e8',Schwarz:'#2a2d3a',Gold:'#d9a400',Schneemann:'#f4f9fc'};
 const T={rot:'#e63946',gelb:'#ffd21f',lila:'#9b5cff',blau:'#2f8cff','grün':'#2ecc71',rosa:'#ff7ab8','weiß':'#f4f4f4',braun:'#7a4a22',grau:'#8e9aa8',schwarz:'#2a2620',silber:'#dce3ec','roségold':'#e8aa96'};
 const P=(d,fill,cls='')=>`<path class="wi ${cls}" d="${d}" fill="${fill}"/>`;
 const E=(cx,cy,rx,ry,fill,cls='')=>`<ellipse class="wi ${cls}" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`;
@@ -910,7 +910,7 @@ const part=(slot,id,name,col,variants=[],price=125)=>{
 const BASES=slot=>LIST[slot].filter(id=>!CAT[id].v);
 const fullName=id=>CAT[id].name+(hasVar(grpOf(id))&&!CAT[id].v?' · Standard':'');
 /* Farben (Preise wie COLOR_PRICES) */
-[['Orange',0],['Rot',0],['Blau',0],['Grün',0],['Gelb',0],['Pink',75],['Lila',75],['Türkis',75],['Hellblau',75],['Mint',75],['Rosa',75],['Lavendel',75],['Pfirsich',75],['Koralle',125],['Navy',125],['Beere',125],['Weiß',200],['Schwarz',200],['Gold',1000]].forEach(([n,p])=>add('color','c:'+n,n,p,COLS[n]));
+[['Orange',0],['Rot',0],['Blau',0],['Grün',0],['Gelb',0],['Pink',75],['Lila',75],['Türkis',75],['Hellblau',75],['Mint',75],['Rosa',75],['Lavendel',75],['Pfirsich',75],['Orange',125],['Navy',125],['Beere',125],['Weiß',200],['Schwarz',200],['Gold',1000]].forEach(([n,p])=>add('color','c:'+n,n,p,COLS[n]));
 add('color','c:Schneemann','Schneemann',200,COLS.Schneemann,{season:'Nur im Winter'});
 /* Bälle (Namen wie ball.<n>) */
 const BALLS={
@@ -1372,7 +1372,7 @@ mountWardrobeNew($('#f-wb-d'),{mode:'board',lay:'d',open:'cap'});
    ['--stat-font','Zahl in der Statistik-Kachel (Luckiest Guy, Sonne, Tinten-Kontur)'],
    ['--grp-match','Statistik-Gruppe Matches: Farbkante und Symbolkreis (Blau; weiß darauf mindestens 4,5 : 1)'],
    ['--grp-match-t','Kopfleiste und Hervorhebung der Gruppe Matches (Tinte darauf mindestens 4,5 : 1)'],
-   ['--grp-play','Gruppe Punkte und Ballwechsel: Farbkante und Symbolkreis (Koralle)'],
+   ['--grp-play','Gruppe Punkte und Ballwechsel: Farbkante und Symbolkreis (Orange)'],
    ['--grp-play-t','Kopfleiste und Hervorhebung der Gruppe Punkte und Ballwechsel'],
    ['--grp-foe','Gruppe Gegner und Turniere: Farbkante und Symbolkreis (Violett)'],
    ['--grp-foe-t','Kopfleiste und Hervorhebung der Gruppe Gegner und Turniere'],
