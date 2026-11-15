@@ -1,6 +1,7 @@
 import type { SeasonId } from '../data/seasons';
 import { BALL_ITEMS } from '../data/balls';
-import { FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, cosmeticById, itemInSeason, type Item, type CosmeticItem } from '../data/items';
+import { COLOR_ITEMS, FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, cosmeticById, itemInSeason, type Item, type ItemSlot, type CosmeticItem } from '../data/items';
+import { compareRelease, releaseOf } from '../data/releases';
 import type { Profile, ProfileStats } from '../config/types';
 
 export type BuyStatus = { kind: 'owned' } | { kind: 'season'; season: SeasonId } | { kind: 'level'; level: number } | { kind: 'buyable' } | { kind: 'short'; missing: number };
@@ -35,4 +36,36 @@ export function buy(p: Profile, st: ProfileStats, id: string, seasons: readonly 
   if (status.kind === 'short') throw new Error(`Zu wenig Gold für ${id}: es fehlen ${status.missing}`);
   st.gold -= itemOrThrow(id).price;
   p.inventory.push(id);
+}
+
+/** Shop tabs besides Featured: the wardrobe categories in wardrobe order (head shapes sit under hair). */
+export type ShopCategory = Exclude<ItemSlot, 'headShape'> | 'ball' | 'color';
+export const SHOP_CATEGORIES: readonly ShopCategory[] = ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
+
+const categoryOf = (item: CosmeticItem): ShopCategory => 'kind' in item ? item.kind : item.slot === 'headShape' ? 'hair' : item.slot;
+const seasonal = (item: CosmeticItem): boolean => 'season' in item && item.season !== undefined;
+/** A colour variant of a part (`cap:rot`); Featured shows the part once, its variants stay in the category. */
+const isVariant = (item: CosmeticItem): boolean => 'part' in item && item.id !== item.part;
+
+/** Everything the shop sells today: paid colours, then `shopItems`. */
+function offer(seasons: readonly SeasonId[], catalog: readonly Item[]): CosmeticItem[] {
+  return [...COLOR_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && itemInSeason(i, seasons)), ...shopItems(seasons, catalog)];
+}
+
+/** Items of one shop tab, in catalog order. */
+export function shopCategoryItems(category: ShopCategory, seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): CosmeticItem[] {
+  return offer(seasons, catalog).filter(i => categoryOf(i) === category);
+}
+
+export interface FeaturedShop { onSale: CosmeticItem[]; newest: { release: string; items: CosmeticItem[] } | null }
+
+/**
+ * Featured view (#1061). `onSale`: every seasonal item on sale now. `newest`: the permanent items (one per part) of the
+ * highest release among the permanent items on sale now; seasonal items stay out of it because `onSale` shows them.
+ */
+export function featuredShop(seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): FeaturedShop {
+  const all = offer(seasons, catalog);
+  const permanent = all.filter(i => !seasonal(i) && !isVariant(i));
+  const release = permanent.map(releaseOf).filter((v): v is string => v !== undefined).reduce<string | null>((a, b) => a === null || compareRelease(b, a) > 0 ? b : a, null);
+  return { onSale: all.filter(seasonal), newest: release === null ? null : { release, items: permanent.filter(i => releaseOf(i) === release) } };
 }

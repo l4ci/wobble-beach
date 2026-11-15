@@ -297,9 +297,7 @@ const expectAwardsClearOfButtons = async (page: Page) => {
 };
 
 const openShop = async (page: Page) => {
-  // #243 hides the dock entry until the shop is redesigned. Keep exercising the existing shop
-  // through its real handler without exposing it in the menu or changing its visual coverage.
-  await page.locator('#m-shop1').evaluate(e => (e as HTMLButtonElement).click());
+  await click(page, '#m-shop1');
   await tick(page, 2);
   await expectShown(page, '#m-shop');
 };

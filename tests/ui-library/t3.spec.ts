@@ -65,7 +65,7 @@ test('registry selectors enumerate every live member', async ({ page }) => {
   }
 });
 
-test('home: guest locks the wardrobe tile, a profile unlocks it, 2p lock follows the device', async ({ page }) => {
+test('home: guest locks the wardrobe tile and hides the shop, a profile unlocks both, 2p lock follows the device', async ({ page }) => {
   let frame = await openCase(page, 'home-guest');
   // #m-step1 is a zero-height container in production (its children are positioned), so Playwright reports it hidden.
   await expect(frame.locator('#m-step1')).not.toHaveAttribute('hidden');
@@ -77,17 +77,18 @@ test('home: guest locks the wardrobe tile, a profile unlocks it, 2p lock follows
   frame = await openCase(page, 'home-profile');
   await expect(frame.locator('#m-inv1')).toHaveAttribute('aria-disabled', 'false');
   await expect(frame.locator('#m-inv1')).toBeVisible();
+  await expect(frame.locator('#m-shop1')).toBeVisible();   // the shop needs a profile (#1061)
   frame = await openCase(page, 'home-two-player-locked');
   await expect(frame.locator('[data-quick="2p"]')).toBeHidden();   // locked: the quick button drops out (#547)
   frame = await openCase(page, 'home-admin');
   await expect(frame.locator('#m-admin1')).toBeVisible();
-  // The separate shop dock button is hidden by design in every state (#243).
+  // No profile in this case, so the shop dock stays hidden (#1061).
   await expect(frame.locator('#m-shop1')).toBeHidden();
 });
 
-test('home: Purist hides the inventory, replays and achievements docks and the account nudge', async ({ page }) => {
+test('home: Purist hides the shop, inventory, replays and achievements docks and the account nudge', async ({ page }) => {
   const frame = await openCase(page, 'home-purist');
-  for (const id of ['m-inv1', 'm-replays1', 'm-ach1']) await expect(frame.locator(`#${id}`), id).toBeHidden();
+  for (const id of ['m-shop1', 'm-inv1', 'm-replays1', 'm-ach1']) await expect(frame.locator(`#${id}`), id).toBeHidden();
   await expect(frame.locator('#m-account-nudge')).toBeHidden();
   await expect(frame.locator('#m-playbig')).toBeVisible();
 });
@@ -233,9 +234,16 @@ test('wardrobe: PR484 layout, equip, locked preview with buy bar, focus return a
   await expect(page.locator('#events')).toContainText(/profile\.(buy|equip)/);
 });
 
-test('shop stays catalogued although hidden in navigation', async ({ page }) => {
-  const frame = await openCase(page, 'shop-hidden');
+test('shop: Featured is the default tab and every category tab opens its own offer', async ({ page }) => {
+  let frame = await openCase(page, 'shop-featured-in-season');
   await expect(frame.locator('#m-shop')).toBeVisible();
+  await expect(frame.locator('#shop-cats [data-cat="featured"]')).toHaveClass(/\bon\b/);
+  await expect(frame.locator('#shop-cats [data-cat]')).toHaveCount(10);
+  for (const cat of ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']) {
+    frame = await openCase(page, `shop-cat-${cat}`);
+    await expect(frame.locator(`#shop-cats [data-cat="${cat}"]`), cat).toHaveClass(/\bon\b/);
+    await expect(frame.locator('#shop-grid .shopitem button[data-buy]').first(), cat).toBeVisible();
+  }
 });
 
 test('credits: shared title, native anchors and branded background', async ({ page }) => {

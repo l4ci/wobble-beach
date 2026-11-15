@@ -31,6 +31,14 @@
   .shopitem button{position:relative;transition:transform .08s,box-shadow .08s;margin-top:6px;font:inherit;font-weight:700;font-size:14px;padding:6px 14px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   .shopitem button:disabled{opacity:.5;cursor:default}
   .shopitem.owned{opacity:.7}
+  .shop-cats{display:flex;flex-wrap:wrap;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;padding:3px 3px 9px;margin-bottom:6px;scroll-padding-inline:3px}
+  .shop-cats .inv-cat{flex:0 0 auto;min-width:72px}
+  .shop-sec{grid-column:1/-1;margin:8px 0 0;font-size:1rem;font-weight:800;color:var(--ink);text-transform:uppercase;letter-spacing:.06em}
+  .shop-sec:first-child{margin-top:0}
+  .shopitem canvas.ic,.shopitem img.ic{position:static;display:block;width:64px;height:64px;padding:0;border:0;touch-action:auto}
+  .shopitem .shop-swatch{width:56px;height:56px;padding:0;margin:4px;border-radius:50%;border:3px solid var(--ink);box-sizing:border-box}
+  .shopitem .shop-season{color:#1d5fa8}
+  @media (max-width:599px){.shop-cats{flex-wrap:nowrap}.shop-cats .inv-cat{flex-direction:row;gap:6px;min-width:0;min-height:44px;padding:8px 10px;white-space:nowrap}}
 
   /* ===== Inventar = Umkleide: kein Dim, keine zentrierte Karte; die Menü-Figur auf dem Canvas bleibt sichtbar =====
      Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante). Andere Karten bleiben unberührt. */

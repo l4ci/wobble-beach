@@ -166,7 +166,7 @@ export const obligations: readonly Obligation[] = [
     ['online-lobby', 'online-lobby', 'default'], ['online-pause', 'online-pause-remote', 'menu'],
     ['pause', 'pause-overview', 'bot'], ['profile', 'profile-settings', 'settings'],
     ['replay-viewer', 'replay-viewer', 'paused'], ['replays', 'replays-empty', 'empty'],
-    ['settings', 'settings-default', 'default'], ['shop', 'shop-hidden', 'shop'],
+    ['settings', 'settings-default', 'default'], ['shop', 'shop-featured-in-season', 'featured-tab'],
     ['stats', 'stats-stats', 'stats'], ['tilt-hud', 'tilt-hud', 'permission-visible'],
     ['touch-sticks', 'touch-sticks', 'sticks'], ['tournament-overlay', 'tournament-running', 'title'],
     ['tournament-setup', 'tournament-setup', 'default'], ['types', 'credits', 'default'],
@@ -210,7 +210,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-credits1', 'text link button', ['profile-guest'], ['home-guest']),
   at(`${U}main-menu.ts`, 'control:button#m-admin1', 'dock icon', ['admin-hidden', 'admin-visible'], ['home-guest', 'home-admin']),
   at(`${U}main-menu.ts`, 'control:button#m-inv1', 'dock icon', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
-  at(`${U}main-menu.ts`, 'control:button#m-shop1', 'dock icon', ['shop-hidden'], ['home-guest']),
+  at(`${U}main-menu.ts`, 'control:button#m-shop1', 'dock icon', ['shop-hidden', 'shop-visible', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-ach1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-wardrobe', 'menu tile', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
@@ -303,7 +303,7 @@ export const obligations: readonly Obligation[] = [
   at('src/data/news.ts', 'registry:NEWS.v0-14-0', 'news entry', ['entry-hello-world'], ['news']),
   at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
 
-  // --- Wardrobe and hidden shop ---
+  // --- Wardrobe and shop ---
   at(`${U}inventory.ts`, 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview', 'inside-stays-open', 'outside-closes'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-dismiss']),
   at(`${U}inventory.ts`, 'control:button#inv-back', 'back button', ['back-above-grid'], ['wardrobe-owned']),
   at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable', 'seasonal-in-season', 'seasonal-out-of-season'], ['wardrobe-preview-purchase', 'wardrobe-in-season', 'wardrobe-out-of-season']),
@@ -314,11 +314,12 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball']),
   at(`${U}inventory.ts`, 'control:button.inv-main@3', 'item tile (none)', ['none-tile'], ['wardrobe-owned']),
   at(`${U}inventory.ts`, 'control:button.inv-cat', 'category chip', [...SLOTS, 'ball', 'color'], ['wardrobe-categories']),
-  at(`${U}inventory.ts`, 'registry:SLOTS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
+  at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
   ...(['worn', 'owned', 'locked'] as const).map(state => at(`src/ui/contracts/inventory.ts`, `state:SwatchState.${state}`, 'swatch state', [`swatch-${state}`], ['wardrobe-swatches'])),
-  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['shop'], ['shop-hidden']),
-  at(`${U}shop.ts`, 'control:button#shop-back', 'back button', ['shop'], ['shop-hidden']),
-  at(`${U}shop.ts`, 'control:button', 'shop tile', ['shop'], ['shop-hidden']),
+  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'tab-color'], ['shop-featured-in-season', 'shop-cat-color']),
+  at(`${U}shop.ts`, 'control:button#shop-back', 'back button', ['featured-tab'], ['shop-featured-in-season']),
+  at(`${U}shop.ts`, 'control:button.inv-cat', 'category tab', ['featured-tab', 'tab-color'], ['shop-featured-in-season', 'shop-cat-color']),
+  at(`${U}shop.ts`, 'control:button', 'shop tile', ['on-sale', 'season-label', 'new-release', 'winter-absent'], ['shop-featured-in-season', 'shop-featured-out-of-season']),
 
   // --- Registries: one state per member in the registry case ---
   at('src/data/colors.ts', 'state:Palette.material.gold', 'body material', ['Gold', 'Gold-purist'], ['canvas-gold']),
@@ -333,6 +334,8 @@ export const obligations: readonly Obligation[] = [
   ...['bumps', 'plain', 'spiky'].map(id => at('src/data/items.ts', `registry:ITEMS.${id}`, 'item', [id], ['registry-items'])),
   ...([[5, 'headband:gold'], [10, 'cap:gold'], [15, 'wizard:gold'], [20, 'crown:gold']] as const).map(([lvl, id]) => at('src/data/level-rewards.ts', `registry:MILESTONE_ITEMS.${lvl}`, 'item', [id], ['registry-items'])),
   at('src/data/items.ts', 'registry:ITEMS.*computed', 'item producer', ['computed-producers'], ['registry-items']),
+  // The release table only feeds the Featured "New in version" section (#1061).
+  at('src/data/releases.ts', 'registry:RELEASES.*computed', 'release table', ['new-release'], ['shop-featured-in-season', 'shop-featured-out-of-season']),
   at('src/data/items.ts', 'registry:FREE_ITEMS.bumps', 'item', ['bumps'], ['registry-items']),
   at('src/data/items.ts', 'registry:FREE_ITEMS.*computed', 'item producer', ['computed-producers'], ['registry-items']),
   // Hair tint variants shared by hair and moustache items (colors.ts): shown as registry-items tint states.
@@ -411,7 +414,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
   // home
   kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'),
-  kase('home-profile', 'profile-active', 'inventory-unlocked'),
+  kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-visible'),
   kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed'),
   kase('home-two-player-locked', 'quick-2p-locked'), kase('home-admin', 'admin-visible'),
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
@@ -446,7 +449,9 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-swatches', 'swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'),
   kase('wardrobe-in-season', 'seasonal-in-season'), kase('wardrobe-out-of-season', 'seasonal-out-of-season'),
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
-  kase('shop-hidden', 'shop'), kase('shop-in-season', 'in-season'), kase('shop-out-of-season', 'out-of-season'),
+  kase('shop-featured-in-season', 'featured-tab', 'on-sale', 'season-label', 'new-release'),
+  kase('shop-featured-out-of-season', 'featured-tab', 'new-release', 'winter-absent'),
+  ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].flatMap(cat => [kase(`shop-cat-${cat}`, `tab-${cat}`, `offer-${cat}`), kase(`shop-cat-${cat}-out-of-season`, `tab-${cat}`, `offer-${cat}`)]),
   // account, admin, replays, online
   kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'),
   kase('account-sign-out-refused', 'save-choice-pending'),

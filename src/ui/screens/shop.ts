@@ -1,85 +1,31 @@
 import { ballById } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
+import { drawItemThumb } from '../../render/skins/thumbnail';
+import { paletteFor } from '../../data/colors';
 import type { SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc, replay } from '../dom';
-import { buyStatus, shopItems, type BuyStatus } from '../../profile/shop';
-import { cosmeticById, type Item } from '../../data/items';
+import { SHOP_CATEGORIES, buyStatus, featuredShop, shopCategoryItems, type BuyStatus, type ShopCategory } from '../../profile/shop';
+import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
+import { CATEGORY_TABS, colorBackground } from '../cosmetic-tiles';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, textKey } from '../../i18n';
 import { itemLabel, variantName } from '../item-label';
 
 const HTML = `<div id="m-shop" class="cv" hidden>
-      <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="shop-gold">0</b></div>
+      <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="shop-gold" aria-live="polite">0</b></div>
+      <div class="shop-cats" id="shop-cats"></div>
       <div class="shopgrid" id="shop-grid"></div>
       <div class="actions"><button id="shop-back" class="primary" data-i18n="screens.common.back"></button></div>
     </div>`;
 
 export const SHOP_DEF: ScreenDef = { id: 'm-shop', group: 'menu', primary: 'shop-back' };
 
-const PART_ICON: Record<string, string> = {
-  santahat: '🎅', santabeard: '🎅', santaoutfit: '🎅', elfhat: '🧝', elfoutfit: '🧝', antlers: '🦌', charcoaleyes: '⛄', carrotnose: '🥕',
-  plain: '🥚',
-  spiky: '🌵',
-  sunglasses: '🕶️',
-  nerdglasses: '🤓',
-  monocle: '🧐',
-  divingmask: '🤿',
-  heartglasses: '😍',
-  starglasses: '🤩',
-  glasses3d: '🎬',
-  skigoggles: '🎿',
-  roundeyes: '👀',
-  cateyes: '🐈',
-  buttoneyes: '🔘',
-  sleepyeyes: '😴',
-  cyclops: '🧿',
-  cap: '🧢',
-  headband: '🎀',
-  napoleon: '🎩',
-  crown: '👑',
-  pirate: '🏴‍☠️',
-  bikehelmet: '🚴',
-  soldierhelmet: '🪖',
-  wizard: '🧙',
-  lei: '🌺',
-  goldchain: '📿',
-  piratebelt: '🏴‍☠️',
-  tutu: '🩰',
-  spacesuit: '🧑‍🚀',
-  jumpsuit: '🕺',
-  overalls: '👖',
-  vampirecape: '🧛',
-  swimring: '🛟',
-  stripedswimsuit: '🩱',
-  hawaiishirt: '👕',
-  lifevest: '🦺',
-  herocape: '🦸',
-  leatherbelt: '🥋',
-  shorthair: '💇',
-  sidepart: '💇',
-  curls: '👩‍🦱',
-  mohawk: '🦚',
-  longhair: '👩‍🦰',
-  bun: '👩',
-  pompadour: '🤵',
-  walrus: '🦭',
-  handlebar: '🥸',
-  pencil: '🎬',
-  chevron: '👨',
-  fumanchu: '🧔',
-  scarf: '🧣',
-  bandana: '🏴',
-  lipstick: '💄',
-  biggrin: '😁',
-  tongue: '😛',
-  lollipop: '🍭',
-  fangs: '🧛',
-  whistle: '📯',
-  bowtie: '🎀',
-  goldmedal: '🥇',
-};
+/** Default tab: newest release and the seasonal offer (#1061). */
+export const FEATURED = 'featured';
+export type ShopTab = typeof FEATURED | ShopCategory;
+const tabOf = (v: string | undefined): ShopTab | undefined => v === FEATURED ? FEATURED : SHOP_CATEGORIES.find(c => c === v);
 
 export { itemLabel, variantName };
 
@@ -92,11 +38,11 @@ export function shopButton(s: BuyStatus): { label: string; disabled: boolean; le
   return { label: t('screens.shop.buy'), disabled: false };
 }
 
-export interface ShopHandle extends ScreenHandle { open(): void }
+export interface ShopHandle extends ScreenHandle { open(tab?: ShopTab): void }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ShopPorts {
-  query?: Pick<SessionQuery, 'itemSeasons'>;
+  query?: Partial<Pick<SessionQuery, 'itemSeasons' | 'blobColor'>>;
   /** Optional catalog context for library samples; production uses ITEMS. */
   catalog?: readonly Item[];
   router: Pick<ScreenRouter, 'show'>;
@@ -104,35 +50,66 @@ export interface ShopPorts {
   session: Pick<SessionView, 'profile' | 'stats'>;
 }
 
+/** Shop: Featured first, then the wardrobe categories; buying goes through the shared `buyItem` action. */
 export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const el = insertCard(root, SHOP_DEF.id, HTML);
   const s = ctx.session;
+  let tab: ShopTab = FEATURED;   // Screen-lokaler Zustand
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.shop'); }
+  const seasons = () => ctx.query?.itemSeasons?.() ?? [];
+
+  function thumbHtml(item: CosmeticItem): string {
+    const ball = ballById(item.id), color = colorOfItem(item.id);
+    if (color) return `<span class="ic shop-swatch" style="background:${colorBackground(color)}"></span>`;
+    if (ball) return `<img class="ic" width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">`;
+    return `<canvas class="ic" width="64" height="64" data-thumb="${esc(item.id)}"></canvas>`;
+  }
+  function tileHtml(item: CosmeticItem): string {
+    const p = s.profile!, st = s.stats[p.id];
+    const status = buyStatus(p, st, item.id, seasons(), ctx.catalog), b = shopButton(status);
+    const season = 'season' in item ? item.season : undefined;
+    return `<div class="shopitem${status.kind === 'owned' ? ' owned' : ''}">${thumbHtml(item)}<b>${esc(itemLabel(item.id))}</b><small>${t('screens.common.gold', { n: item.price })}</small>` +
+      (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') +
+      `<button data-buy="${esc(item.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button></div>`;
+  }
+  const section = (heading: string, items: readonly CosmeticItem[]): string =>
+    items.length ? `<h2 class="shop-sec">${esc(heading)}</h2>${items.map(tileHtml).join('')}` : '';
+
   function render(): void {
     title();
-    const p = s.profile; if (!p) return;
-    const st = s.stats[p.id];
-    $('shop-gold').textContent = String(st.gold);
-    const seasons = ctx.query?.itemSeasons?.() ?? [];
-    $('shop-grid').innerHTML = shopItems(seasons, ctx.catalog).map(item => {
-      const status = buyStatus(p, st, item.id, seasons, ctx.catalog), b = shopButton(status);
-      const ball = ballById(item.id);
-      const body = 'slot' in item ? item : null;
-      const season = 'season' in item ? item.season : undefined;
-      const ic = ball ? `<img width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">` : PART_ICON[body!.part] ?? '❓';
-      const tint = body?.tint ? ` style="background:${body.tint.fill};border-color:${body.tint.edge}"` : '';
-      return `<div class="shopitem${status.kind === 'owned' ? ' owned' : ''}"><span class="ic"${tint}>${ic}</span><b>${esc(itemLabel(item.id))}</b><small>${t('screens.common.gold', { n: item.price })}</small>` +
-        (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') +
-        `<button data-buy="${esc(item.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button></div>`;
+    const p = s.profile; if (!p) { $('shop-grid').innerHTML = ''; return; }
+    $('shop-gold').textContent = String(s.stats[p.id].gold);
+    const cats = $('shop-cats');
+    cats.innerHTML = [{ slot: FEATURED, ic: '⭐' }, ...CATEGORY_TABS].map(c => {
+      const label = c.slot === FEATURED ? t('screens.shop.featured') : t(textKey(`screens.inv.cat.${c.slot}`));
+      return `<button class="inv-cat${c.slot === tab ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === tab}"><span class="ic">${c.ic}</span>${esc(label)}</button>`;
     }).join('');
+    if (tab === FEATURED) {
+      const f = featuredShop(seasons(), ctx.catalog);
+      $('shop-grid').innerHTML = section(t('screens.shop.onSale'), f.onSale) +
+        (f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), f.newest.items) : '');
+    } else $('shop-grid').innerHTML = shopCategoryItems(tab, seasons(), ctx.catalog).map(tileHtml).join('');
+    paintThumbs();
   }
+  function paintThumbs(): void {
+    const p = s.profile; if (!p) return;
+    const pal = paletteFor(ctx.query?.blobColor?.(0) ?? ''), dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    for (const cv of $('shop-grid').querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
+      cv.width = cv.height = Math.round(64 * dpr);
+      const c = cv.getContext('2d'); if (c) drawItemThumb(c, cv.width, cv.dataset.thumb!, pal);
+    }
+  }
+  $('shop-cats').addEventListener('click', e => {
+    const next = tabOf(closestTarget(e, 'button[data-cat]')?.dataset.cat); if (!next) return;
+    tab = next; render(); $('shop-grid').scrollTop = 0;
+  });
   $('shop-grid').addEventListener('click', e => {
     const id = closestTarget(e, 'button[data-buy]')?.dataset.buy;
     if (!id || !cosmeticById(id)) return;
     ctx.actions.buyItem(id); render();
   });
   $('shop-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
-  function open(): void { ctx.router.show('m-shop'); render(); }
+  function open(next: ShopTab = FEATURED): void { tab = next; ctx.router.show('m-shop'); render(); $('shop-grid').scrollTop = 0; }
   applyI18n(el);
   return { el, def: SHOP_DEF, render, open };
 }
