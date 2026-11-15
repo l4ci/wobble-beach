@@ -120,14 +120,15 @@ ol.open li{margin:8px 0;max-width:860px}
   box-shadow:0 var(--board-shadow-y) 0 var(--board-edge),0 28px 40px rgba(0,0,0,.32);
   transition:opacity var(--motion-panel) ease,transform var(--motion-panel) cubic-bezier(.3,1.3,.5,1)}
 .board.is-closing{opacity:0;transform:translateY(14px) scale(.96)}
-.ribbon{position:absolute;left:50%;top:0;z-index:2;transform:translate(-50%,-50%);max-width:calc(100% - 76px);height:44px;padding:0 var(--space-4);display:flex;align-items:center;
-  background:var(--ribbon-fill);border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink);
+.ribbon{position:absolute;left:50%;top:0;z-index:2;transform:translate(-50%,-50%);max-width:calc(100% - 76px);height:44px;display:flex;
   font:400 24px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;white-space:nowrap;
   color:var(--ribbon-text);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
-.ribbon::before,.ribbon::after{content:"";position:absolute;z-index:-1;top:9px;width:24px;height:100%;background:#1b5aa8;border:3px solid var(--ink)}
+.ribbon::before,.ribbon::after{content:"";position:absolute;z-index:0;top:9px;box-sizing:border-box;width:24px;height:100%;background:#1b5aa8;border:3px solid var(--ink)}
 .ribbon::before{left:-16px;border-radius:8px 0 0 8px}
 .ribbon::after{right:-16px;border-radius:0 8px 8px 0}
-.ribbon span{overflow:hidden;text-overflow:ellipsis}
+/* Das Band liegt vorn, die dunkleren Enden falten sich dahinter weg. */
+.ribbon span{position:relative;z-index:1;display:block;box-sizing:border-box;min-width:0;height:100%;padding:0 var(--space-4);line-height:38px;overflow:hidden;text-overflow:ellipsis;
+  background:var(--ribbon-fill);border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink)}
 .close{position:absolute;top:-16px;right:-12px;z-index:3;display:grid;place-items:center;width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%;border:var(--ctl-edge) solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
 .close svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round}
 .close:hover{background:var(--board-fill-light)}
@@ -394,14 +395,14 @@ table.doc td.tk{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-sp
 <table class="doc" id="contrast"><thead><tr><th>Paar</th><th>Vordergrund</th><th>Hintergrund</th><th>Verhältnis</th><th>Grenze</th><th>Ergebnis</th></tr></thead><tbody></tbody></table>
 
 <!-- H -->
-<h3 class="sec">H · Offene Punkte (hier zu entscheiden)</h3>
+<h3 class="sec">H · Entscheidungen und offene Punkte</h3>
 <ol class="open">
-  <li><b>Abdunklung (Standard).</b> Empfehlung: <b>55 %</b>. Heute sind es 60 %, flach. Bei 55 % bleiben Horizont, Meer und Netz erkennbar, und das Sand-Board hebt sich noch klar ab. Unter 40 % konkurriert die Szene mit dem Text am Rand, über 70 % ist sie kaum noch zu erkennen. Bitte mit dem Regler oben bei Tag und Nacht prüfen.</li>
-  <li><b>Sandfarbe.</b> Vorschlag <code>#f4e2b8</code> (dunkelste Stelle <code>#e9d09a</code>). Heller (näher an Weiß) bringt mehr Kontrast, wirkt aber wieder wie eine Webseite. Dunkler wirkt strandiger, kostet Kontrast bei Hinweistexten. Die Kontrastwerte in G zeigen den Spielraum.</li>
-  <li><b>Kosten der 32-px-Ziele.</b> 32 px liegt über dem WCAG-2.2-Minimum von 24 px (Erfolgskriterium 2.5.8), aber unter den häufig empfohlenen 44 px. Der harte Schatten zählt nicht als Fläche. Fehltipps sind am ehesten dort zu erwarten, wo zwei Buttons nebeneinander sitzen (Fuß mit „Alle löschen“ und „Schließen“, Abstand 8 px). Mögliche Abmilderung: mehr Abstand nur im Fuß, oder nur dort 40 px.</li>
-  <li><b>Band-Farbe.</b> Blau (<code>--o-fill</code>) trägt den gelben Titel mit 3 : 1 oder mehr. Orange wäre näher am Banner, der gelbe Titel verlöre dort fast allen Kontrast.</li>
-  <li><b>X und „Schließen“ im Fuß.</b> Beide schließen. Mit festem X kann der Fuß-Button bei reinen Einstellungsseiten entfallen. Der Entwurf behält ihn, damit Vorher und Nachher denselben Inhalt haben.</li>
-  <li><b>„Los“ am Event-Banner.</b> Annahme: startet sofort gegen den Bot mit der zuletzt gewählten Stufe. Alternative: öffnet nur das Popup.</li>
+  <li><b>Abdunklung: 55 %. Entschieden.</b> Heute sind es 60 %, flach. Bei 55 % bleiben Horizont, Meer und Netz erkennbar, und das Sand-Board hebt sich klar ab. Der Regler oben bleibt zum Vergleichen.</li>
+  <li><b>Sandfarbe: <code>#f4e2b8</code>. Entschieden.</b> Dunkelste Stelle <code>#e9d09a</code>. Die Kontrastwerte stehen in G.</li>
+  <li><b>Band-Farbe: Blau. Entschieden.</b> Blau (<code>--o-fill</code>) trägt den gelben Titel mit 3 : 1 oder mehr. Das Band liegt vorn, die dunkleren Enden falten sich dahinter weg.</li>
+  <li><b>Kein „Los“ am Event-Banner. Entschieden.</b> Das Banner hat ein Ziel: Ein Tipp öffnet das Popup. Gestartet wird dort.</li>
+  <li><b>Kosten der 32-px-Ziele. Bekannt und akzeptiert.</b> 32 px liegt über dem WCAG-2.2-Minimum von 24 px (Erfolgskriterium 2.5.8), aber unter den häufig empfohlenen 44 px. Der harte Schatten zählt nicht als Fläche. Fehltipps sind am ehesten dort zu erwarten, wo zwei Buttons nebeneinander sitzen (Fuß mit „Alle löschen“ und „Schließen“, Abstand 8 px). Mögliche Abmilderung: mehr Abstand nur im Fuß, oder nur dort 40 px.</li>
+  <li><b>X und „Schließen“ im Fuß. Offen.</b> Beide schließen. Mit festem X kann der Fuß-Button bei reinen Einstellungsseiten entfallen. Der Entwurf behält ihn, damit Vorher und Nachher denselben Inhalt haben.</li>
 </ol>
 <p class="note">Annahmen zur Sprache: Texte folgen den deutschen UI-Texten (<code>Puristen-Modus</code>, <code>Punkt-Ton</code>, <code>Sprache</code>, <code>Bot-Schwierigkeit</code>). Die Reiternamen sind „Allgemein, Eingabe, Anzeige, Ton“. Die Einstellungen sind für den Entwurf auf diese vier Reiter verteilt, die echte Verteilung legt das Umsetzungs-Issue fest. Alle Symbole sind Platzhalter im Linienstil.</p>
 
@@ -673,7 +674,6 @@ function mountPlay(frame){
       <button type="button" class="banner-main" id="${tid}" aria-haspopup="dialog" aria-expanded="false" aria-controls="${pid}">
         ${IC.event}<span class="bt"><b>Riesenball auf dem Mond</b><small>Noch 2 Tage und 5 Stunden</small></span>
       </button>
-      <button type="button" class="btn primary go" data-go>Los</button>
     </div>
     <div class="tiles" role="group" aria-label="Spielmodi">${MODES.map(([k,n])=>`<button type="button" class="tile" data-mode="${n}">${IC[k]}<span>${n}</span></button>`).join('')}</div>
   </div>
@@ -706,7 +706,6 @@ function mountPlay(frame){
   pop.addEventListener('click',e=>{if(e.target===pop)close()});
   $('[data-pop-close]',pop).addEventListener('click',close);
   $$('[data-start]',pop).forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.start;close();toast(frame,k==='bot'?'Start: Gegen Bot · '+level():k==='quick'?'Online-Suche gestartet':'Raum wird erstellt')}));
-  $('[data-go]',frame).addEventListener('click',()=>toast(frame,'Start: Gegen Bot · '+level()));
   $$('[data-mode]',frame).forEach(b=>b.addEventListener('click',()=>toast(frame,'Modus: '+b.dataset.mode)));
   $('.back',frame).addEventListener('click',()=>toast(frame,'Zurück (Demo)'));
   pop.addEventListener('keydown',e=>{
