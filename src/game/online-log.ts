@@ -10,6 +10,7 @@ import type { Cosmetics } from '../net/protocol';
 import { COLORS } from '../data/colors';
 import { onlineColors } from './online-match';
 import { ReplayRecorder } from './replay-recorder';
+import { countryCode } from '../data/countries';
 import type { ReplayDoc } from '../storage/replay-codec';
 import type { MatchState, Side } from '../sim/types';
 import type { AppState, OnlineEnd } from './state';
@@ -74,7 +75,7 @@ export function replayFromOnlineLog(log: OnlineLog, meta = { id: `online-${log.b
   const rng = seededRng(log.seed), cfg = configFromRules(log.rules, log.names);
   const match = newMatchState(colors, log.names), recorder = new ReplayRecorder();
   match.frame = log.initialFrame ?? 0;
-  recorder.start(log.seed, log.rules, { ...meta, build: log.build, names: log.names, countries: [log.cosmetics[0].country, log.cosmetics[1].country],
+  recorder.start(log.seed, log.rules, { ...meta, build: log.build, names: log.names, countries: [countryCode(log.cosmetics[0].country, 'XX'), countryCode(log.cosmetics[1].country, 'XX')],
     initialFrame: match.frame, skins: log.cosmetics.map(c => c.skin) as ReplayDoc['skins'],
     faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: ballStyleIndex(log.ballBySide[0]), ballBySide: [...log.ballBySide],
     ...(log.daytime !== undefined && log.seasons !== undefined ? { scenery: { daytime: log.daytime, seasons: [...log.seasons] } } : {}) }, rng);

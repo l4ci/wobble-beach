@@ -16,7 +16,7 @@ import type { InputFrame, MatchStats, Side } from '../../../src/sim/types';
 import { createOnlineService } from '../../../src/app/online-service';
 import { ReplayService } from '../../../src/app/replay-service';
 import { ReplayStore } from '../../../src/storage/replay-store';
-import { decodeReplay, encodeReplay, type ReplayDoc } from '../../../src/storage/replay-codec';
+import { decodeReplay, encodeReplay, validateReplayDoc, type ReplayDoc } from '../../../src/storage/replay-codec';
 import { fakeLink, type FakeLink } from '../net/fake-channel';
 
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
@@ -250,6 +250,10 @@ describe('finished online replays (#380)', () => {
     const log = logOf(peers[0]!);
     const withCountries: OnlineLog = { ...log, cosmetics: [{ ...log.cosmetics[0], country: 'DE' }, { ...log.cosmetics[1], country: 'XX' }] };
     expect(replayFromOnlineLog(withCountries)?.countries).toEqual(['DE', 'XX']);
+    const unknown: OnlineLog = { ...log, cosmetics: [{ ...log.cosmetics[0], country: 'ZZ' }, { ...log.cosmetics[1], country: 'DE' }] };
+    const doc = replayFromOnlineLog(unknown);
+    expect(doc?.countries).toEqual(['XX', 'DE']);
+    expect(validateReplayDoc(JSON.parse(JSON.stringify(doc)))).toBe(true);
   });
 
   it.each(['left', 'abandoned', 'disconnected', 'desync', 'forfeit', 'scoreless', 'simultaneous'] as const)('refuses a %s result', reason => {

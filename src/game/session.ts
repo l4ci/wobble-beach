@@ -11,6 +11,7 @@ import { newMatchState, resetPositions as simResetPositions, restartMatch, stepM
 import { seededRng, type Rng } from '../sim/rng';
 import { restoreMatch, snapshotMatch } from '../sim/snapshot';
 import { ReplayRecorder } from './replay-recorder';
+import { countryCode } from '../data/countries';
 import type { ReplayDoc } from '../storage/replay-codec';
 import type { Profile } from '../config/types';
 import type { PauseReason } from '../net/protocol';
@@ -198,7 +199,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   pickSetDaytime(app, deps.rng);
   s.replayRecorder = null;
   if (recorder && deps.replay) try {
-    recorder.start(seed, replayRules, { ...deps.replay.meta(), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: [...s.playerCountries], skins: s.skins, faces: s.faces,
+    recorder.start(seed, replayRules, { ...deps.replay.meta(), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
       colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: ballStyleIndex(s.ballBySide[0]), ballBySide: [...s.ballBySide] }, s.localRng);
     s.replayRecorder = recorder;
