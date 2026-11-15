@@ -1,0 +1,127 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+
+type PadWindow = Window & { menuPad: { connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] } };
+async function boot(page: Page) {
+  await page.addInitScript(preset => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    Object.assign(window, { menuPad: pad });
+    Object.defineProperty(navigator, 'getGamepads', { value: () => pad.connected ? [pad] : [] });
+  }, PRESETS.player);
+  await page.goto('/dist/index.html');
+  await expect(page.locator('#m-playbig')).toBeVisible();
+}
+async function setPad(page: Page, buttons: number[], axes = [0, 0]) {
+  await page.evaluate(({ buttons, axes }) => {
+    const pad = (window as unknown as PadWindow).menuPad;
+    pad.axes = axes;
+    pad.buttons.forEach((b, i) => { b.pressed = buttons.includes(i); b.value = b.pressed ? 1 : 0; });
+    return new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  }, { buttons, axes });
+}
+async function tap(page: Page, button: number) { await setPad(page, [button]); await setPad(page, []); }
+
+test('B in settings returns to the main menu @desktop', async ({ page }) => {
+  await boot(page);
+  await page.click('#settings-button');
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await tap(page, 1);
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-playbig')).toBeVisible();
+  await expect(page.locator('#settings-button')).toBeFocused();
+  await expect(page.locator('#settings-button')).toHaveCSS('outline-style', 'solid');
+});
+
+test('pad directions match arrows and pointer input hides the focus ring @desktop', async ({ page }) => {
+  await boot(page);
+  for (const [code, button] of [['ArrowDown', 13], ['ArrowUp', 12], ['ArrowLeft', 14], ['ArrowRight', 15]] as const) {
+    await page.locator('#m-playbig').focus();
+    await page.keyboard.press(code);
+    const expected = await page.evaluate(() => document.activeElement?.id);
+    await page.locator('#m-playbig').focus();
+    await tap(page, button);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe(expected);
+  }
+  await expect(page.locator('#menu')).toHaveClass(/\bkb\b/);
+  await page.click('#settings-button');
+  await expect(page.locator('#menu')).not.toHaveClass(/\bkb\b/);
+  await tap(page, 1);
+  await page.locator('#m-playbig').focus();
+  await setPad(page, [], [0, 1]);
+  await expect(page.locator('#menu')).toHaveClass(/\bkb\b/);
+  await expect(page.locator('#m-playbig')).not.toBeFocused();
+  await setPad(page, []);
+});
+
+test('A activates the focus once while held @desktop', async ({ page }) => {
+  await boot(page);
+  await page.locator('#m-playbig').focus();
+  await setPad(page, [0]);
+  await expect(page.locator('#m-sub')).toBeVisible();
+  await expect(page.locator('#m-sub :focus')).toHaveCount(1);
+  await setPad(page, [0]);
+  await expect(page.locator('#m-sub')).toBeVisible();
+  await expect(page.locator('#m-step2')).toBeHidden();
+  await setPad(page, []);
+});
+
+test('Start pauses and resumes without held A activating the pause menu @desktop', async ({ page }) => {
+  await boot(page);
+  await page.click('[data-quick="bot"]');
+  await page.click('#m-play');
+  await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
+  await setPad(page, [0, 9]);
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#p-resume')).toBeVisible();
+  await expect(page.locator('#p-resume')).toBeFocused();
+  await expect(page.locator('#menu')).toHaveClass(/\bkb\b/);
+  await setPad(page, [0, 9]);
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#p-resume')).toBeVisible();
+  await setPad(page, []);
+  await tap(page, 9);
+  await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
+});
+
+for (const cause of ['pointer lock loss', 'pad disconnect'] as const) {
+  test(`${cause} keeps pointer pause focus behavior @desktop`, async ({ page }) => {
+    await boot(page);
+    await page.click('#settings-button');
+    await page.locator('#c-devs').getByRole('button', { name: cause === 'pad disconnect' ? /Gamepad/ : /Maus|Mouse/ }).click();
+    await page.click('#m-settings-back');
+    await page.click('[data-quick="bot"]');
+    await page.click('#m-play');
+    await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
+    await page.evaluate(cause => {
+      if (cause === 'pad disconnect') {
+        (window as unknown as PadWindow).menuPad.connected = false;
+      } else {
+        // Exercise the browser's loss handler without depending on native lock
+        // support (WebKit) or an Escape key that would also pause via keyboard.
+        document.dispatchEvent(new Event('pointerlockchange'));
+      }
+    }, cause);
+    await expect(page.locator('#p-resume')).toBeVisible();
+    // kbRefocus is delayed by 30 ms; observe its effect as well as the pause.
+    await page.waitForTimeout(100);
+    await expect(page.locator('#menu')).not.toHaveClass(/\bkb\b/);
+    await expect(page.locator('#p-resume')).not.toBeFocused();
+  });
+}
+
+test('the tournament overlay receives pad focus and activation @desktop', async ({ page }) => {
+  await boot(page);
+  await page.click('[data-quick="tournament"]');
+  await page.click('#m-tour .slot.add');
+  await page.click('#t-start');
+  await expect(page.locator('#t-go')).toBeVisible();
+  await page.locator('#t-dev-0 button').filter({ hasText: 'WASD' }).click();
+  await page.locator('#t-dev-1 button').filter({ hasText: '← ↑ →' }).click();
+  await expect(page.locator('#t-go')).toBeEnabled();
+  await tap(page, 13);
+  await expect(page.locator('#t-go')).toBeFocused();
+  await expect(page.locator('#t-go')).not.toHaveCSS('outline-style', 'none');
+  await tap(page, 0);
+  await expect(page.locator('#tour')).toHaveClass(/\bhidden\b/);
+});

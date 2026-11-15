@@ -9,7 +9,7 @@ import { clearInput, mkSide, newPlayerInput, newReactionIntent, newSourceInputs,
 
 import type { PlayerInput, ReactionIntents } from './types';
 
-export type { InputApi, InputHost, PlayerInput } from './types';
+export type { InputApi, InputHost, PlayerInput, MenuAction } from './types';
 
 // Registriert alle Listener in der Reihenfolge der Legacy-App (Tastatur vor Zeiger)
 export function attachInput(rawHost: InputHost): InputApi {

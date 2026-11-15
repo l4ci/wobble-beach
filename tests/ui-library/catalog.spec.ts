@@ -9,6 +9,20 @@ async function openCase(page: Page, id: string, extra = '') {
   return preview(page);
 }
 
+test('home-pad-navigation uses the production focus ring and pointer dismissal', async ({ page }) => {
+  await openCase(page, 'home-pad-navigation');
+  for (const state of ['pad-focus', 'pointer-focus', 'toolbar-pad-focus']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+  }
+});
+
+test('tournament pad focus uses the existing menu ring outside the menu container', async ({ page }) => {
+  const frame = await openCase(page, 'tournament-running');
+  await expect(page.locator('#expectations li[data-state="pad-focus"]')).toHaveAttribute('data-status', 'pass');
+  await expect(frame.locator('#t-go')).toBeFocused();
+  await expect(frame.locator('#t-go')).toHaveCSS('outline-width', '4px');
+});
+
 test('catalog shell keeps case buttons and keyboard focus through selection and preview controls', async ({ page }) => {
   await openCase(page, 'foundation-buttons');
   const buttons = page.locator('#case-list button');

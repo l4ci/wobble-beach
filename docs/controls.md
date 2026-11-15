@@ -10,6 +10,12 @@ Im lokalen Zweispielermodus verwendet jede Person genau eine Eingabe. Eine gült
 
 Zwei Touch-Hälften können gemeinsam verwendet werden; zwei Gamepad-Zuordnungen benötigen zwei angeschlossene Controller. Ein verbundener Controller bleibt seiner Person zugeordnet, wenn der andere ausfällt. Fehlt eine gewählte Eingabe, bleibt der Start gesperrt, bis das Gerät wieder verfügbar ist oder eine passende Alternative gewählt wird. Der Hinweis steht direkt bei den Eingabefeldern. Im Turnier werden Kollisionen weiterhin vor dem jeweiligen Match manuell aufgelöst.
 
+## Gamepad im Menü
+
+Mit einem vom Browser als Standard-Gamepad erkannten Controller führen Steuerkreuz und linker Stick durch die Menüs wie die Pfeiltasten. Gedrückthalten wiederholt die Richtung. A bestätigt die fokussierte Auswahl, B geht wie Esc eine Ebene zurück. Start pausiert ein laufendes Match und setzt es aus dem Pausenmenü fort.
+
+Dabei erscheint der vorhandene Fokusring; Maus- oder Touch-Eingabe blendet ihn wieder aus. Die Menübedienung funktioniert auch, wenn für das Match eine andere Eingabe gewählt ist. Controller ohne Standard-Mapping behalten ihre bisherige Spielsteuerung.
+
 ## Touch-Steuerung
 
 Im Einzelspiel mit „Stick nach oben“ startet der Stick an jeder Stelle des Bildschirms, auch bei festen Bedienelementen. Nur das Hochziehen des Sticks löst einen Sprung aus; Tippen und weitere Finger springen nicht. Die feste Anzeige bleibt an ihrem Anker, die schwebende erscheint am Berührpunkt. Loslassen und erneutes Hochziehen funktionieren wie bisher.

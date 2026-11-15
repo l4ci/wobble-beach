@@ -20,9 +20,20 @@ function setup() {
   const router = new ScreenRouter(); router.register({ id: 'm-step1', group: 'menu', primary: 'primary' }, { hidden: false });
   let keyboardMode = false;
   const menuState = { hidden: false };
-  const menu = { classList: { contains: (c: string) => c === 'hidden' ? menuState.hidden : keyboardMode, add() { keyboardMode = true; } } } as unknown as HTMLElement;
-  return { menuState, primary, tile, gear, view, router, nodes, keyboard: createMenuKeyboard(menu, router) };
+  const menu = { classList: { contains: (c: string) => c === 'hidden' ? menuState.hidden : keyboardMode, add() { keyboardMode = true; }, remove() { keyboardMode = false; } } } as unknown as HTMLElement;
+  return { menuState, menu, primary, tile, gear, view, router, nodes, keyboard: createMenuKeyboard(menu, router) };
 }
+
+it('pad directions share spatial navigation and show the ring until pointer input', () => {
+  const t = setup();
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(t.primary);
+  expect(t.menu.classList.contains('kb')).toBe(true);
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(t.tile);
+  t.keyboard.noteInput('pointer');
+  expect(t.menu.classList.contains('kb')).toBe(false);
+});
 
 it.each(['Enter', 'Space'])('keeps native %s activation on the shared gear', code => {
   vi.useFakeTimers();   // Enter on a button schedules the refocus timer; afterEach clears it
