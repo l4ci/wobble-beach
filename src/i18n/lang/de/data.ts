@@ -101,7 +101,7 @@ export const deData = {
   'ach.wardrobe.t0': 'Schaufensterbummler',
   'ach.wardrobe.t1': 'Modebewusst',
   'ach.wardrobe.t2': 'Begehbarer Kleiderschrank',
-  'ach.wardrobe.t3': 'Garderoben-Sammler',
+  'ach.wardrobe.t3': 'Umkleide-Sammler',
   'ach.invites.name': 'Freunde, die über deinen Link beigetreten sind',
   'ach.invites.t0': 'Gastgeber',
   'ach.rematch.name': 'Online-Revanche gespielt',
