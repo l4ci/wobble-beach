@@ -1,0 +1,1503 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wobble Beach · Startbildschirm und News im Spielgefühl (Beach-Board) · Entwurf Teil III</title>
+<style>
+/* Echte Schriften aus dem Repo (relativ zu docs/design/), keine externen Anfragen */
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../src/styles/fonts/fredoka-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:500 700;font-display:swap;src:url(../../src/styles/fonts/fredoka-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Luckiest Guy';font-style:normal;font-weight:400;font-display:swap;src:url(../../src/styles/fonts/luckiest-guy-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Luckiest Guy';font-style:normal;font-weight:400;font-display:swap;src:url(../../src/styles/fonts/luckiest-guy-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* =====================================================================
+   TOKENS (Teil I): der neue Look, unverändert aus dem ersten Entwurf übernommen.
+   ===================================================================== */
+:root{
+  /* Palette wie im Spiel */
+  --ink:#1d2340; --p:#ff7a1a; --pl:#ffb066; --o:#2f8cff; --o-fill:#2775d6; --sun:#ffd21f;
+  /* Fläche des Boards (Sand) */
+  --board-fill:#f4e2b8;           /* Hauptton */
+  --board-fill-shade:#e9d09a;     /* dunkelste Stelle des Verlaufs */
+  --board-fill-light:#fff7e0;     /* Spur von Tabs, Hover */
+  --board-edge:var(--ink);        /* Kantenfarbe */
+  --board-edge-w:4px;             /* Kantenstärke Board */
+  --board-radius:22px;
+  --board-shadow-y:8px;           /* harter Versatzschatten */
+  --ribbon-fill:var(--o-fill);    /* Band für den Titel */
+  --ribbon-text:var(--sun);       /* Titel: Sonne mit Tinten-Kontur */
+  /* Text auf Sand */
+  --text-body:var(--ink);
+  --text-hint:#5f5237;
+  /* Abstände */
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px;
+  /* Controls */
+  --ctl-h:32px;                   /* Höhe = Zielfläche */
+  --ctl-font:15px;
+  --ctl-edge:3px;
+  --ctl-gap:8px;                  /* fester Abstand zwischen Nachbarn */
+  /* Overlay und Bewegung */
+  --overlay-alpha:.55;            /* Abdunklung der Szene hinter dem Board */
+  --fade-size:22px;               /* Scroll-Fade oben und unten */
+  --motion-panel:200ms;           /* ein Übergang für Öffnen und Schließen */
+}
+@property --fade-t{syntax:'<length>';inherits:false;initial-value:0px}
+@property --fade-b{syntax:'<length>';inherits:false;initial-value:0px}
+
+/* Szene: Tag (Standard) und Nacht */
+:root{--sky-top:#1b4fa8;--sky-bot:#cfeeff;--sea-top:#5db7ff;--sea-bot:#2f8cff;--sand-top:#f6dfa4;--sand-bot:#ecc77f;--sun-op:1;--moon-op:0;--stars-op:0;--cloud:#fff;--cloud-op:.95;--net-mesh:rgba(29,35,64,.5)}
+[data-time=night]{--sky-top:#0b1838;--sky-bot:#5b6495;--sea-top:#27458a;--sea-bot:#14285c;--sand-top:#7a7592;--sand-bot:#4f4c6b;--sun-op:0;--moon-op:1;--stars-op:1;--cloud:#a3abd2;--cloud-op:.3;--net-mesh:rgba(230,235,255,.4)}
+
+/* =====================================================================
+   Seite, Rahmen, Szene, Board, Controls: unverändert aus Teil I
+   ===================================================================== */
+*{box-sizing:border-box}
+body{font:15px/1.5 system-ui,sans-serif;margin:0;padding:24px 24px 80px;background:#f6f3ea;color:#222;max-width:1480px}
+h1{font-size:24px;margin:0 0 6px}
+h3.sec{margin:46px 0 10px;font-size:19px;padding-top:16px;border-top:2px solid #e3dfd2}
+.lead{max-width:860px;margin:0 0 8px;color:#333}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#666;margin:0 0 6px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:#eee;color:#555;margin-left:6px;vertical-align:middle}
+.tag.pick{background:#dff5e6;color:#1d6b35}
+.tag.fail{background:#fde2de;color:#9b2a1b}
+.note{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px 16px;font-size:14px;color:#333;max-width:860px;margin:10px 0}
+table.doc{border-collapse:collapse;width:100%;max-width:980px;font-size:13.5px;background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden}
+table.doc td,table.doc th{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+table.doc th{background:#f3f1ea;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#555}
+table.doc td code,.note code,li code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
+.swatch{display:inline-block;width:14px;height:14px;border:1px solid #888;border-radius:3px;vertical-align:-2px;margin-right:6px}
+ol.open li{margin:8px 0;max-width:860px}
+
+/* Rahmen: feste Größe, damit man echte Proportionen sieht */
+.rack{overflow-x:auto;padding:6px 14px 18px}
+.frames{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+.fig{margin:0}
+.fig figcaption{font:600 13px system-ui,sans-serif;margin:0 0 10px;color:#444}
+.fig figcaption b{font-weight:700;color:#111}
+.frame{position:relative;overflow:hidden;container-type:size;border-radius:26px;box-shadow:0 0 0 8px #11152b,0 0 0 10px #4a5070,0 14px 30px rgba(0,0,0,.28);font-family:Fredoka,system-ui,sans-serif;color:var(--text-body);font-size:16px;line-height:normal;-webkit-font-smoothing:antialiased;isolation:isolate}
+.frame *{box-sizing:border-box}
+
+/* Werkzeugleiste (C) */
+.toolbar{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin:18px 0 0;padding:12px 16px;font-family:Fredoka,system-ui,sans-serif;color:var(--text-body);background:var(--board-fill);border:var(--board-edge-w) solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink),0 14px 24px rgba(0,0,0,.2)}
+.toolbar .grp{display:flex;align-items:center;gap:var(--ctl-gap);flex-wrap:wrap}
+.toolbar .tl{font:400 16px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
+.toolbar .val{min-width:44px;font-weight:700;font-variant-numeric:tabular-nums}
+.toolbar .rec{font-size:13px;font-weight:600;color:var(--text-hint)}
+.toolbar .range{flex:0 0 180px}
+
+/* =====================================================================
+   Szene (reines CSS: Himmel, Sonne/Mond, Wolken, Meer, Sand, Netz, Ball)
+   ===================================================================== */
+.scene{position:absolute;inset:0;overflow:hidden;background:linear-gradient(var(--sky-top),var(--sky-bot) 62%);z-index:0}
+.scene i{position:absolute;display:block}
+.scene .stars{left:0;right:0;top:0;height:60%;opacity:var(--stars-op);background:
+  radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1.5px 1.5px at 27% 9%,#fff,transparent),radial-gradient(2px 2px at 41% 26%,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 58% 12%,#fff,transparent),radial-gradient(2px 2px at 73% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 88% 16%,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 7% 42%,#fff,transparent),radial-gradient(1.5px 1.5px at 94% 44%,#fff,transparent),radial-gradient(1.5px 1.5px at 50% 40%,#fff,transparent)}
+.scene .sun{right:10%;top:7%;width:22cqmin;height:22cqmin;border-radius:50%;opacity:var(--sun-op);background:radial-gradient(circle,#fffbe0 0 28%,#ffd21f 30% 52%,rgba(255,200,60,.38) 54% 68%,transparent 70%)}
+.scene .moon{right:14%;top:9%;width:11cqmin;height:11cqmin;border-radius:50%;opacity:var(--moon-op);background:#f3f1d8;box-shadow:inset -2.4cqmin -.8cqmin 0 #d6d3b0}
+.scene .cloud{height:6.5cqmin;width:22cqmin;border-radius:99px;background:var(--cloud);opacity:var(--cloud-op)}
+.scene .cloud::before,.scene .cloud::after{content:"";position:absolute;border-radius:50%;background:inherit}
+.scene .cloud::before{width:8cqmin;height:8cqmin;left:16%;top:-4cqmin}
+.scene .cloud::after{width:6cqmin;height:6cqmin;left:50%;top:-3cqmin}
+.scene .c1{left:6%;top:14%}.scene .c2{left:46%;top:27%;transform:scale(.75)}.scene .c3{left:-4%;top:40%;transform:scale(.6)}
+.scene .sea{left:0;right:0;top:58%;height:13%;background:linear-gradient(var(--sea-top),var(--sea-bot))}
+.scene .sea::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:radial-gradient(circle at 10px 0,#fff 5px,transparent 6px) 0 0/20px 8px repeat-x;opacity:.8}
+.scene .sand{left:-6%;right:-6%;top:66%;bottom:0;border-radius:50% 50% 0 0/14% 14% 0 0;background:
+  radial-gradient(rgba(120,85,30,.22) 1px,transparent 1.6px) 0 0/13px 11px,radial-gradient(rgba(255,255,255,.35) 1px,transparent 1.6px) 6px 4px/17px 15px,linear-gradient(var(--sand-top),var(--sand-bot))}
+.scene .net{left:9%;bottom:6%;width:30cqmin;height:20cqmin;border:3px solid var(--ink);border-bottom:0;border-top:4px solid #fff;background:repeating-linear-gradient(0deg,transparent 0 5px,var(--net-mesh) 5px 6px),repeating-linear-gradient(90deg,transparent 0 5px,var(--net-mesh) 5px 6px)}
+.scene .ball{right:12%;bottom:7%;width:11cqmin;height:11cqmin;border-radius:50%;border:3px solid var(--ink);background:conic-gradient(#fff 0 25%,var(--sun) 0 50%,#fff 0 75%,var(--o) 0)}
+.scrim{position:absolute;inset:0;z-index:1;background:rgba(18,24,52,var(--overlay-alpha))}
+.stage{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:36px 12px 12px}
+.stage.flat{padding:12px}
+
+.board{position:relative;display:flex;flex-direction:column;width:min(var(--board-w,480px),100%);height:var(--bh,auto);max-height:100%;padding-top:30px;color:var(--text-body);
+  background:radial-gradient(120% 70% at 18% 0,rgba(255,255,255,.4),transparent 55%),
+    radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,radial-gradient(rgba(255,255,255,.4) 1px,transparent 1.6px) 6px 4px/17px 15px,
+    linear-gradient(var(--board-fill),var(--board-fill-shade));
+  border:var(--board-edge-w) solid var(--board-edge);border-radius:var(--board-radius);
+  box-shadow:0 var(--board-shadow-y) 0 var(--board-edge),0 28px 40px rgba(0,0,0,.32);
+  transition:opacity var(--motion-panel) ease,transform var(--motion-panel) cubic-bezier(.3,1.3,.5,1)}
+.board.is-closing{opacity:0;transform:translateY(14px) scale(.96)}
+.ribbon{position:absolute;left:50%;top:0;z-index:2;transform:translate(-50%,-50%);max-width:calc(100% - 76px);height:44px;display:flex;
+  font:400 24px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;white-space:nowrap;
+  color:var(--ribbon-text);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.ribbon::before,.ribbon::after{content:"";position:absolute;z-index:0;top:9px;box-sizing:border-box;width:24px;height:100%;background:#1b5aa8;border:3px solid var(--ink)}
+.ribbon::before{left:-16px;border-radius:8px 0 0 8px}
+.ribbon::after{right:-16px;border-radius:0 8px 8px 0}
+/* Das Band liegt vorn, die dunkleren Enden falten sich dahinter weg. */
+.ribbon span{position:relative;z-index:1;display:block;box-sizing:border-box;min-width:0;height:100%;padding:0 var(--space-4);line-height:38px;overflow:hidden;text-overflow:ellipsis;
+  background:var(--ribbon-fill);border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink)}
+.close{position:absolute;top:-16px;right:-12px;z-index:3;display:grid;place-items:center;width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%;border:var(--ctl-edge) solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.close svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round}
+.close:hover{background:var(--board-fill-light)}
+.close:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.board-tabs{flex:none;padding:var(--space-2) var(--space-4) 6px}
+.board-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-3) var(--space-4) var(--space-2);scrollbar-width:thin;scrollbar-color:rgba(29,35,64,.55) transparent;
+  transition:--fade-t .15s,--fade-b .15s;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-t),#000 calc(100% - var(--fade-b)),transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-t),#000 calc(100% - var(--fade-b)),transparent 100%)}
+.board-body:focus-visible{outline:3px solid var(--ink);outline-offset:-6px;border-radius:12px}
+.board-foot{flex:none;display:flex;flex-wrap:wrap;gap:var(--ctl-gap);justify-content:flex-end;padding:var(--space-3) var(--space-4) var(--space-4);border-top:2px dashed rgba(29,35,64,.28)}
+.board-foot .grow{flex:1 1 100%}
+
+/* Zeilen im Board */
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2) var(--ctl-gap);margin:0 0 var(--space-3)}
+.rl{flex:none;min-width:96px;font:400 16px/1.1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
+.chips{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
+.swhost{margin-left:auto;display:flex}
+.hint{margin:0 0 var(--space-3);color:var(--text-hint);font:600 13px/1.4 Fredoka,system-ui,sans-serif}
+.helptext{margin:-4px 0 var(--space-3);padding:var(--space-2) var(--space-3);border:3px solid var(--ink);border-radius:12px;background:#fff;font:600 13.5px/1.4 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink)}
+.helptext[hidden]{display:none}
+.rangebox{display:flex;align-items:center;gap:var(--ctl-gap);flex:1 1 150px}
+.rv{min-width:30px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* =====================================================================
+   Kompakte Controls (Teil 4): 32 px, Zielfläche = gezeichnete Größe
+   ===================================================================== */
+.btn,.chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ctl-h);padding:0 var(--space-4);margin:0;border-radius:999px;border:var(--ctl-edge) solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;
+  font:700 var(--ctl-font)/1 Fredoka,system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.btn:hover,.chip:hover:not(.on){background:var(--board-fill-light)}
+.btn:active,.chip:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+.btn.primary:hover{background:linear-gradient(#fff4b4,#ffdb44)}
+.btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
+.btn.danger:hover{background:linear-gradient(#dc5240,#d23a26)}
+.chip.on{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.chip.on:hover{background:#2e80e6}
+.btn:disabled{opacity:.45;cursor:default;pointer-events:none}
+:is(.btn,.chip,.close,.helpbtn,.swt,.tab,.tile,.range):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.tabs{display:flex;width:100%;height:var(--ctl-h);border:var(--ctl-edge) solid var(--ink);border-radius:999px;background:var(--board-fill-light);box-shadow:0 3px 0 var(--ink);overflow:hidden}
+.tab{flex:1 1 auto;margin:0;padding:0 var(--space-2);border:0;background:transparent;color:var(--ink);cursor:pointer;font:700 var(--ctl-font)/1 Fredoka,system-ui,sans-serif;white-space:nowrap;transition:background .12s}
+.tab+.tab{border-left:2px solid rgba(29,35,64,.22)}
+.tab:hover{background:rgba(255,210,31,.35)}
+.tab[aria-selected=true]{background:var(--sun)}
+.tab:focus-visible{outline-offset:-5px;background:#fff}
+.swt{position:relative;flex:none;width:64px;height:var(--ctl-h);padding:0;margin:0;border-radius:999px;border:var(--ctl-edge) solid var(--ink);background:var(--board-fill-light);cursor:pointer;color:var(--ink);font:700 13px/1 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);transition:background .15s,transform .08s,box-shadow .08s}
+.swt .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+.swt .knob svg{width:9px;height:9px;opacity:0;fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.swt .txt{position:absolute;right:9px;top:50%;transform:translateY(-50%)}
+.swt[aria-checked=true]{background:var(--o-fill)}
+.swt[aria-checked=true] .knob{transform:translateX(32px)}
+.swt[aria-checked=true] .knob svg{opacity:1}
+.swt[aria-checked=true] .txt{left:9px;right:auto;color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.swt:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.helpbtn{flex:none;width:var(--ctl-h);height:var(--ctl-h);padding:0;margin:0;border-radius:50%;border:var(--ctl-edge) solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:700 16px/1 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.helpbtn:hover{background:var(--board-fill-light)}
+.helpbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.helpbtn[aria-expanded=true]{background:var(--ink);color:#fff}
+.range{--pct:70%;-webkit-appearance:none;appearance:none;flex:1 1 110px;min-width:90px;height:var(--ctl-h);margin:0;background:transparent;cursor:pointer;border-radius:99px}
+.range::-webkit-slider-runnable-track{box-sizing:border-box;height:14px;border:3px solid var(--ink);border-radius:99px;background:linear-gradient(var(--o-fill),var(--o-fill)) 0 0/var(--pct) 100% no-repeat,#fff}
+.range::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:24px;height:24px;margin-top:-5px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.range::-moz-range-track{height:8px;border:3px solid var(--ink);border-radius:99px;background:#fff}
+.range::-moz-range-progress{height:8px;border-radius:99px;background:var(--o-fill)}
+.range::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+
+
+.ico{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+.toast{position:absolute;left:50%;bottom:var(--space-4);z-index:9;transform:translate(-50%,10px);max-width:calc(100% - 32px);padding:6px var(--space-4);border:3px solid var(--ink);border-radius:99px;background:var(--sun);color:var(--ink);font:700 14px/1.2 Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);opacity:0;pointer-events:none;transition:opacity var(--motion-panel),transform var(--motion-panel)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+.pop{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:36px 12px 12px;background:rgba(18,24,52,var(--overlay-alpha));opacity:0;visibility:hidden;transition:opacity var(--motion-panel) ease,visibility 0s linear var(--motion-panel)}
+.pop.open{opacity:1;visibility:visible;transition:opacity var(--motion-panel) ease,visibility 0s}
+.pop .board{--board-w:480px;transform:translateY(14px) scale(.96);transition:transform var(--motion-panel) cubic-bezier(.3,1.3,.5,1)}
+.pop.open .board{transform:none}
+
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* Heute: weiße Karte und Button, getreu nach base.css und controls.css (aus Teil I) */
+.o-card{width:100%;max-height:100%;overflow:auto;overscroll-behavior:contain;background:#fff;color:var(--ink);border:4px solid var(--ink);border-radius:28px;padding:0 24px;font:16px Fredoka,system-ui,sans-serif;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+.o-btn{font:inherit;font-weight:700;font-size:17px;padding:12px 22px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.o-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.o-btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+
+
+/* =====================================================================
+   TEIL III: Startbildschirm und News. Alles darüber ist aus Teil I und II übernommen.
+   ===================================================================== */
+:root{
+  --warn:#a8281d;                 /* aus Teil II */
+  --bar-h:10px; --coin-s:14px;    /* aus Teil II */
+  --gold-text:#795000;            /* Goldbetrag auf Sand (5,6 : 1) */
+  --badge-fill:#d4352a;           /* Zähler-Marke, weiße Zahl (6,6 : 1) */
+  --ok-fill:#35c780;              /* Häkchen-Marke "alles erledigt" */
+  --scene-ctl-fill:linear-gradient(var(--board-fill-light),var(--board-fill)); /* Controls direkt auf der Szene */
+  --badge-s:20px;                 /* Zähler- und Häkchen-Marke */
+  --label-font:17px;
+  --dock-s:48px;                  /* Dock-Knopf: Ausnahme von 32 px (heute 54 px) */              /* Szenen-Beschriftung ("News") */
+}
+[hidden]{display:none!important}
+.frame .ico{width:24px;height:24px}
+.note.tight{margin:6px 0}
+.pair{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+
+/* ---------- Szene des Startbildschirms: Pfosten, Wobble, Ball ---------- */
+.home-frame .scene .net,.home-frame .scene .ball{display:none}
+.scene .pole{left:50%;margin-left:-7px;width:14px;top:50%;bottom:17%;border:2px solid var(--ink);border-bottom:0;
+  background:linear-gradient(transparent 0 38%,var(--ink) 38% 41%,transparent 41% 74%,var(--ink) 74% 77%,transparent 77%),linear-gradient(90deg,#8b93a8,#eef1f8 45%,#8b93a8)}
+.scene .pole::after{content:"";position:absolute;left:50%;bottom:-8px;width:46px;height:12px;margin-left:-23px;border-radius:50%;background:var(--ink)}
+.scene .post{top:47%;bottom:17%;width:6px;border:2px solid var(--ink);border-bottom:0;background:#6d7383}
+.scene .post.l{left:8.3%}.scene .post.r{left:91.5%}
+.scene .post.l::before{content:"";position:absolute;left:100%;top:-2px;width:26px;height:16px;background:#e63946;clip-path:polygon(0 0,100% 50%,0 100%)}
+.scene svg.hw{position:absolute;left:25.8cqw;bottom:16cqh;width:7.4cqw;height:auto;overflow:visible}
+.scene svg.hb{position:absolute;left:27.2cqw;bottom:2.4cqh;width:6.4cqw;height:auto;overflow:visible}
+.wi{stroke:#1d2340;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.wi.ns{stroke:none}
+.coin{width:var(--coin-s);height:var(--coin-s);flex:none;display:inline-block;vertical-align:-2px}
+.pbar{height:var(--bar-h);margin-top:6px;box-sizing:border-box;border:2px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--sun);border-right:2px solid var(--ink);border-radius:99px}
+
+/* ---------- Layout wie main-menu.css (vw/vh werden zu cqw/cqh des Rahmens) ---------- */
+.home{position:absolute;inset:0;z-index:2;font-family:Fredoka,system-ui,sans-serif;color:var(--ink)}
+.home>*,.home>.ibtn{position:absolute}
+.menu-brand{left:5cqw;top:5cqh;transform:rotate(-4deg);font-size:clamp(34px,7cqw,80px);font-family:"Luckiest Guy",Impact,sans-serif;line-height:.92;letter-spacing:.01em;white-space:nowrap;width:max-content;max-width:40cqw}
+.menu-brand .logo{position:relative;font-size:inherit}
+.menu-brand .menu-version{position:absolute;left:0;bottom:100%;display:block;width:max-content;margin:0 0 .5em;font:700 clamp(12px,1.1cqw,15px)/1 Fredoka,sans-serif;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:#fff;-webkit-text-stroke:.3em var(--ink);paint-order:stroke fill;transform:rotate(-3deg);transform-origin:left bottom;pointer-events:none}
+.menu-subtitle{font:600 clamp(15px,1.6cqw,19px)/1.3 Fredoka,sans-serif;color:var(--ink);margin:20px 0 0;white-space:normal;text-wrap:balance;max-width:42ch;text-align:center;min-height:2.6em}
+.logo .w{display:block}
+.logo .L{position:relative;display:inline-block;color:var(--ink);-webkit-text-stroke:.2em var(--ink);paint-order:stroke fill;transform:rotate(var(--r));
+  filter:drop-shadow(0 .045em 0 var(--ink)) drop-shadow(0 .045em 0 var(--ink)) drop-shadow(0 .04em 0 var(--ink)) drop-shadow(0 .12em .1em rgba(0,0,0,.3));
+  animation:logo-wob 3.6s ease-in-out var(--d) infinite}
+.logo .L::after{content:attr(data-t);position:absolute;left:0;top:0;-webkit-text-stroke:0;color:transparent;background:var(--fill);-webkit-background-clip:text;background-clip:text}
+.logo .w1{--fill:linear-gradient(#fff6a8 0 28%,var(--sun) 48%,#ff9a1a 100%)}
+.logo .w2{--fill:linear-gradient(#fff 0 55%,#d6ecff 100%)}
+.logo-ball{position:relative;z-index:2;display:inline-block;width:1.23em;height:1.23em;vertical-align:-.32em;margin:0 -.155em;animation:logo-bob 2.8s ease-in-out infinite}
+.logo-ball .spin,.logo-ball svg{display:block;width:100%;height:100%;overflow:visible}
+.logo-ball .core{animation:logo-spin 15s linear infinite}
+.logo-ball::before{content:"";position:absolute;inset:2.5%;z-index:-1;border-radius:50%;background:var(--ink);filter:drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .12em .1em rgba(0,0,0,.3))}
+.logo-ball .top{position:absolute;inset:0}
+@keyframes logo-wob{0%,100%{transform:rotate(var(--r)) translateY(0)}50%{transform:rotate(calc(var(--r) * -1)) translateY(-4%)}}
+@keyframes logo-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8%)}}
+@keyframes logo-spin{to{transform:rotate(360deg)}}
+
+.h-stack{right:5cqw;top:50%;transform:translateY(-52%) rotate(-4deg);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.h-pillwrap{position:relative;display:flex;align-items:center;gap:var(--ctl-gap);margin:0 6px 28px 0}
+/* Das große Wort bleibt wie heute (main-menu.css .play) */
+.h-play{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(54px,11cqw,124px);line-height:.85;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .25em rgba(0,0,0,.35);cursor:pointer;background:none;border:0;padding:0;margin:0;letter-spacing:2px;transition:transform .12s cubic-bezier(.3,1.6,.6,1)}
+.h-play:hover{transform:scale(1.04) rotate(1deg)}
+.h-play:active{transform:scale(.96) translateY(6px);text-shadow:0 2px 0 var(--ink)}
+.h-link{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(26px,4.5cqw,48px);line-height:.9;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .25em rgba(0,0,0,.35);cursor:pointer;background:none;border:0;margin:0;padding:4px 0;letter-spacing:1px;transition:transform .12s cubic-bezier(.3,1.6,.6,1)}
+.h-link:hover{transform:scale(1.04) rotate(1deg)}
+.h-link:active{transform:scale(.96) translateY(3px);text-shadow:0 2px 0 var(--ink)}
+.h-play:focus-visible,.h-link:focus-visible{outline:3px solid #fff;outline-offset:6px}
+.look-new .h-link{margin-top:6px}
+.h-sub{display:flex;gap:var(--ctl-gap);flex-wrap:wrap;justify-content:flex-end}
+.credlink{left:16px;bottom:14px;font:600 .75rem/1 Fredoka,sans-serif;color:var(--ink);opacity:.5;background:none;border:0;padding:4px 2px;cursor:pointer;letter-spacing:.08em}
+.credlink:hover{opacity:.9;text-decoration:underline}
+.credlink:focus-visible{opacity:1;outline:3px solid var(--ink);outline-offset:2px}
+.dock{right:16px;bottom:16px;display:flex;gap:var(--ctl-gap)}
+.look-new .dock .ibtn{width:var(--dock-s);height:var(--dock-s)}
+.look-new .dock .ibtn>svg{width:22px;height:22px}
+.look-new .dock .ibadge{top:-8px;right:-8px}
+.gear{right:12px;top:12px}
+.ibtn.news-icon{display:none;left:12px;top:12px;z-index:2}
+
+/* ---------- Neue Bausteine auf der Szene ---------- */
+/* Runder Icon-Button, 32 px: Dock, Zahnrad, News, Quest-Symbol */
+.ibtn{position:relative;display:grid;place-items:center;flex:none;width:var(--ctl-h);height:var(--ctl-h);padding:0;margin:0;border-radius:50%;border:var(--ctl-edge) solid var(--ink);background:var(--scene-ctl-fill);color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.ibtn:hover{background:#fff}
+.ibtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.ibtn>svg{display:block;width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ibadge{position:absolute;top:-9px;right:-9px;z-index:1;box-sizing:border-box;min-width:var(--badge-s);height:var(--badge-s);padding:0 5px;border:2px solid var(--ink);border-radius:calc(var(--badge-s) / 2);background:var(--badge-fill);color:#fff;font:700 12px/16px Fredoka,sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
+.ibadge.ok{display:grid;place-items:center;padding:0;width:var(--badge-s);background:var(--ok-fill)}
+.ibadge.ok svg{width:11px;height:11px;fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.ibtn[data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%);z-index:5;padding:5px 10px;border-radius:99px;background:var(--ink);color:#fff;font:600 12.5px/1 Fredoka,sans-serif;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
+.ibtn.below[data-tip]::after{bottom:auto;top:calc(100% + 12px)}
+.ibtn.edge-r[data-tip]::after{left:auto;right:0;transform:none}
+.ibtn.edge-l[data-tip]::after{left:0;transform:none}
+.ibtn[data-tip]:hover::after,.ibtn[data-tip]:focus-visible::after{opacity:1}
+:is(.ibtn,.qbtn,.pchip,.ncard,.tabs .tab):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+:is(.ibtn,.qbtn,.pchip):focus-visible{box-shadow:0 0 0 2px #fff,0 3px 0 var(--ink)}
+.ncard:focus-visible{box-shadow:0 0 0 2px #fff,0 4px 0 var(--ink)}
+
+/* Profil-Chip: Farbpunkt, Name, gezeichnete Flagge, Level */
+.pchip{display:inline-flex;align-items:center;gap:8px;height:var(--ctl-h);max-width:min(360px,calc(100cqw - 104px));padding:0 10px 0 7px;margin:0;border-radius:999px;border:var(--ctl-edge) solid var(--ink);background:var(--scene-ctl-fill);color:var(--ink);cursor:pointer;font:700 var(--ctl-font)/1 Fredoka,sans-serif;white-space:nowrap;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.pchip:hover{background:#fff}
+.pchip:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.pchip .dot{width:16px;height:16px;border-radius:50%;background:var(--o);border:2px solid var(--ink);flex:none}
+.pchip .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pchip .flag{width:18px;height:13px;flex:none;display:block}
+.pchip .lv{position:relative;width:24px;height:24px;flex:none;display:grid;place-items:center}
+.pchip .lv svg{position:absolute;inset:0;width:24px;height:24px;transform:rotate(-90deg)}
+.pchip .lv b{width:16px;height:16px;border-radius:50%;background:var(--ink);color:#fff;font:700 11px/16px Fredoka,sans-serif;text-align:center;font-variant-numeric:tabular-nums}
+
+/* Schnellstart: drei Pillen mit gezeichnetem Modus-Symbol */
+.qbtn{display:inline-flex;align-items:center;gap:6px;height:var(--ctl-h);max-width:100%;padding:0 14px 0 7px;margin:0;border-radius:999px;border:var(--ctl-edge) solid var(--ink);background:var(--scene-ctl-fill);color:var(--ink);cursor:pointer;font:700 var(--ctl-font)/1 Fredoka,sans-serif;white-space:nowrap;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.qbtn .ico{width:20px;height:20px;flex:none;stroke-width:2.6}
+.qbtn:hover{background:#fff}
+.qbtn.event{background:linear-gradient(var(--pl),var(--p))}
+.qbtn.event:hover{background:linear-gradient(#ffc58a,#ff8a36)}
+.qbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+
+/* News-Panel unten links */
+.h-news{left:5cqw;bottom:52px;width:min(250px,19cqw);display:flex;flex-direction:column;gap:8px}
+.scene-label{position:relative;width:fit-content;margin:0 0 2px 4px;font:400 var(--label-font)/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.scene-label .ibadge{top:-12px;right:auto;left:calc(100% + 6px);-webkit-text-stroke:0;text-shadow:none;letter-spacing:0}
+.h-news ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ncard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:8px 12px 9px;margin:0;text-align:left;font:inherit;color:var(--ink);cursor:pointer;
+  background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--board-fill),var(--board-fill-shade));
+  border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:transform .1s,box-shadow .1s}
+.ncard time{font-size:12px;font-weight:600;color:var(--text-hint);letter-spacing:.04em}
+.ncard b{font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ncard span{font-size:13px;line-height:1.3;font-weight:500;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.ncard:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--ink),0 14px 20px rgba(0,0,0,.2)}
+.ncard:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+
+/* Quest-Zeilen auf dem Sand: eine Zeile pro Quest (Teil III), Sand-Karte ohne Band */
+.sandcard{background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--board-fill),var(--board-fill-shade));border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);color:var(--ink)}
+.qstrip{padding:8px 12px 6px}
+.home .qstrip{left:calc(50cqw - 200px);bottom:24px;width:460px;z-index:1}
+.qs-head{display:flex;align-items:center;gap:var(--ctl-gap);margin:0 0 4px}
+.qs-title{margin:0;font:400 18px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
+.qs-badge{position:static;flex:none;display:grid;place-items:center}
+.qs-badge.ok{padding:0}
+.qs-head .qs-tabs{width:190px;margin-left:auto;flex:none}
+.qs-list{list-style:none;margin:0;padding:0}
+.qs-row{display:flex;align-items:center;gap:8px;height:36px;border-top:2px dashed rgba(29,35,64,.2)}
+.qs-row:first-child{border-top:0}
+.qs-ico{flex:none;width:24px;height:24px;display:grid;place-items:center}
+.qs-ico svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.qs-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 15px/1.2 Fredoka,sans-serif}
+.qs-prog{flex:none;width:78px;display:flex;flex-direction:column;gap:3px;font:700 12.5px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums;text-align:right;position:relative}
+.qs-bar{display:block;height:6px;border:1.5px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}
+.qs-bar u{display:block;height:100%;background:var(--sun);border-radius:99px}
+.qs-prog.ok .qs-bar u{background:var(--ok-fill)}
+.qs-chk{display:none;position:absolute;left:0;top:-3px;width:16px;height:16px;padding:2px;border:2px solid var(--ink);border-radius:50%;background:var(--ok-fill);fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;box-sizing:border-box}
+.qs-prog.ok .qs-chk,.forced-done .qs-chk{display:block}
+.qs-prog .pd{display:none}
+.forced-done .qs-prog .pt{display:none}.forced-done .qs-prog .pd{display:inline}
+.forced-done .qs-bar u{width:100%!important;background:var(--ok-fill)}
+.forced-done .qs-name{opacity:.6}
+.qs-gold{flex:none;display:inline-flex;align-items:center;gap:3px;min-width:46px;justify-content:flex-end;font:700 13px/1 Fredoka,sans-serif;color:var(--gold-text)}
+.qs-row.done .qs-name{opacity:.6}
+
+/* ---------- Medien-Regeln des echten Layouts, als Container-Abfragen ---------- */
+@container (max-width:1279px) or (max-height:699px){.home .qstrip{display:none}}
+@container (max-width:700px){
+  .menu-brand{top:max(7cqh,24px);left:12px;right:12px;text-align:center;font-size:clamp(48px,15cqw,80px);width:auto;max-width:none;padding:0 12px}
+  .menu-brand .menu-subtitle{max-width:28ch;margin:20px auto 0}
+  .menu-brand .menu-version{right:0;margin-left:auto;margin-right:auto;transform-origin:center}
+  .h-stack{right:auto;left:50%;top:auto;bottom:18cqh;transform:translateX(-50%) rotate(-4deg);align-items:center;width:calc(100% - 40px)}
+  .h-sub{justify-content:center}
+  .scene .post{display:none}
+  .scene svg.hw{left:11cqw;bottom:9cqh;width:19cqw}
+  .scene svg.hb{left:30cqw;bottom:5cqh;width:12cqw}
+}
+@container (max-width:700px) or (max-height:500px){
+  .h-news{display:none}
+  .ibtn.news-icon{display:grid}
+}
+@container (min-width:701px) and (max-height:500px){
+  .menu-brand{left:max(5cqw,64px)}
+}
+/* Querformat: Menüeinträge kleiner als im Hochformat */
+@container (max-height:500px){
+  .h-play{font-size:50px}
+  .h-link{font-size:24px;padding:2px 0}
+  .h-pillwrap{margin-bottom:18px}
+  .qbtn{font-size:13px;padding:0 11px 0 6px;gap:5px}
+  .qbtn .ico{width:18px;height:18px}
+  .h-sub{gap:6px}
+  .h-stack{gap:6px}
+  .scene svg.hw{left:19cqw;bottom:17cqh;width:8.5cqw}
+  .scene svg.hb{left:30cqw;bottom:6cqh;width:6cqw}
+}
+
+/* ---------- News-Overlay (Beach-Board im Popup) ---------- */
+.pop .board.news{--board-w:var(--nw,640px);--bh:min(var(--nh,600px),100%)}
+.pop .board-foot.split{justify-content:space-between}
+.pop .board-foot.split .btn{gap:6px}
+.pop .board-foot .btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.news-date{margin:0 0 4px;color:var(--text-hint);font:600 13px/1.3 Fredoka,sans-serif;letter-spacing:.04em}
+.news-h{margin:0 0 var(--space-3);font:400 25px/1.08 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;text-wrap:balance}
+.news-h:focus{outline:none}
+.news-text{font:500 15.5px/1.5 Fredoka,system-ui,sans-serif;overflow-wrap:anywhere}
+.news-text p,.news-text ul{margin:0 0 var(--space-3)}
+.news-text ul{padding-left:1.3em}
+.news-text li{margin:0 0 3px}
+.news-text h3{margin:var(--space-4) 0 var(--space-1);font:400 17px/1.1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
+.news-text a{color:#0b4f9e;font-weight:700}
+
+/* ---------- Heute: weiße Oberflächen, getreu nach main-menu.css und quests.css ---------- */
+.look-old .ibtn{width:54px;height:54px;background:#fff;box-shadow:0 5px 0 var(--ink)}
+.look-old .ibtn>svg{width:24px;height:24px}
+.look-old .ibtn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.look-old .ibtn.gear,.look-old .ibtn.qicon{width:46px;height:46px}
+.look-old .ibtn.qicon{background:#fffdf5;box-shadow:0 4px 0 var(--ink)}
+.look-old .ibtn.news-icon{width:44px;height:44px;left:8px;top:8px}
+.look-old .gear{right:12px;top:10px}
+.look-old .dock{gap:10px}
+.look-old .ibadge{top:-8px;right:-8px;min-width:22px;height:22px;border-radius:11px;background:#ff4b3a;font-size:13px;line-height:18px}
+.look-old .ibtn[data-tip]::after{display:none}
+.look-old .h-pillwrap{gap:12px}
+.look-old .pchip{height:auto;padding:9px 18px 9px 12px;gap:9px;font-size:17px;background:#fff;box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25)}
+.look-old .pchip .dot{width:18px;height:18px}
+.look-old .pchip .lv{width:34px;height:34px}.look-old .pchip .lv svg{width:34px;height:34px}
+.look-old .pchip .lv b{width:24px;height:24px;line-height:24px;font-size:13px}
+.look-old .h-sub{gap:6px}
+.look-old .qbtn{height:auto;min-height:44px;padding:8px 14px;gap:6px;border:0;border-radius:4px;background:var(--ink);color:#fff;box-shadow:none;transform:skewX(-8deg);font-size:clamp(14px,2cqw,19px);transition:background .12s,transform .12s,color .12s}
+.look-old .qbtn>*{transform:skewX(8deg)}
+.look-old .qbtn .ico{stroke:#fff;width:22px;height:22px;stroke-width:2}
+.look-old .qbtn:hover{background:#fff;color:var(--ink);transform:skewX(-8deg) translateY(-2px)}
+.look-old .qbtn:hover .ico{stroke:var(--ink)}
+.look-old .qbtn.event{background:var(--ink)}
+.look-old .scene-label{font:700 13px/1 Fredoka,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);-webkit-text-stroke:0;paint-order:normal;text-shadow:none;margin:0 0 0 4px}
+.look-old .scene-label .ibadge{top:-14px;left:100%;margin-left:2px}
+.look-old .h-news{bottom:52px}
+.look-old .h-news ul{gap:8px}
+.look-old .ncard{background:#fff;box-shadow:0 4px 0 var(--ink)}
+.look-old .ncard time{color:#6b7390}
+.look-old .ncard:hover{box-shadow:0 4px 0 var(--ink)}
+.look-old .menu-subtitle{color:var(--ink)}
+.oq{left:calc(50cqw - 228px);top:32px;box-sizing:border-box;width:280px;max-height:calc(100cqh - 64px);padding:14px;color:var(--ink);background:#fffdf5;border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);font:500 15px/1.35 Fredoka,sans-serif;text-align:left;overflow:hidden}
+@container (max-width:1279px) or (max-height:699px){.oq{display:none}}
+.oq h2{font:700 21px/1.15 Fredoka,sans-serif;margin:0 0 10px}.oq h2 span{font-size:15px;font-weight:500}
+.tabrow{display:flex;gap:0;width:max-content;max-width:100%;margin:0 auto 12px;padding:3px;border:3px solid var(--ink);border-radius:999px;background:#fff;box-shadow:0 4px 0 var(--ink)}
+.tabrow [role=tab]{position:relative;min-height:38px;padding:8px 20px;border:0;border-radius:999px;background:transparent;color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:17px}
+.tabrow [role=tab][aria-selected=true]{padding:5px 17px;border:3px solid var(--ink);background:#fff;box-shadow:inset 0 -3px 0 var(--sun)}
+.oq .qlist .qrow{padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid #1d234029}
+.oq .qlist .qrow:last-child{border-bottom:0;padding-bottom:0;margin-bottom:0}
+.oq .qgoal strong{font-size:15px}.oq .qgold{font-size:13px;color:#795000}
+.oq .qrestr{font:500 12.5px/1.35 Fredoka,sans-serif;color:#1d2340}
+.oq .qprog{font:500 13px/1 Fredoka,sans-serif;margin-top:8px}
+.oq .pbar{height:8px;border:0;background:#e3e6ee;margin-top:6px}
+.oq .pbar i{border:0;background:#2f8cff}
+.oq .foot{margin:10px 0 0;font:500 13px/1.3 Fredoka,sans-serif}
+.old-pop{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(29,35,64,.6)}
+.o-card .o-article{padding:20px 0 8px}
+.o-card .o-ndate{margin:0 0 6px;font:600 13px/1.3 Fredoka,sans-serif;color:#6b7390;letter-spacing:.06em}
+.o-card .o-article h2{margin:0 0 10px;font:400 34px/1.05 'Luckiest Guy',Impact,sans-serif;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);text-wrap:balance}
+.o-card .o-nbody{font-size:16px;line-height:1.55;overflow-wrap:anywhere}
+.o-card .o-nbody p,.o-card .o-nbody ul{margin:0 0 10px}.o-card .o-nbody ul{padding-left:1.3em}
+.o-card .o-nbody h3{margin:14px 0 4px;font:700 13px/1.2 Fredoka,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#6b7390}
+.o-card .o-nav{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px}
+.o-card .o-nav .l{margin-right:auto;display:flex;gap:10px}
+.o-card .o-step{display:inline-flex;align-items:center;justify-content:center;gap:.35em;min-width:44px;min-height:44px;padding:0 12px;font-size:22px;line-height:1}
+.o-card>.o-nav{position:sticky;bottom:0;z-index:1;background:#fff;padding-bottom:20px}
+
+/* ---------- Nacht: dunkler Himmel, helle Schrift direkt auf der Szene ---------- */
+[data-time=night] .menu-subtitle{color:#e8ecff}
+[data-time=night] .credlink{color:#e8ecff;opacity:.7}
+[data-time=night] .look-old .scene-label{color:#e8ecff}
+
+/* ---------- Seiten-Hilfen ---------- */
+.dem{position:relative;display:grid;place-items:center;gap:20px}
+.dem .big{transform:scale(3);transform-origin:center;margin:30px}
+.tipgrid{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start}
+.cap2{font:600 13px system-ui,sans-serif;color:#444;margin:6px 0 0;text-align:center}
+.cmp3{border-collapse:collapse;width:100%;max-width:980px;font-size:13.5px;background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden}
+
+@media (prefers-reduced-motion:reduce){
+  .pop .board,.pop.open .board,.board.is-closing{transform:none;transition:none}
+  .toast,.toast.show{transform:translate(-50%,0)}
+  .btn,.chip,.ibtn,.qbtn,.pchip,.ncard,.h-play,.h-link{transition:none}
+  .logo .L,.logo-ball,.logo-ball .core{animation:none}
+}
+
+.vtag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;vertical-align:middle;border:1.5px solid currentColor}
+.vtag.ok{color:#14532d;background:#dcfce7}.vtag.no{color:#555;background:#eee}
+
+/* =====================================================================
+   TEIL IV: drei neue Startbildschirm-Konzepte (V1 Lobby, V2 Strandwelt, V3 Tafel)
+   Feste Rahmen: data-size = p (390 x 844), l (844 x 390), d (1280 x 800)
+   ===================================================================== */
+.cv .layer{position:absolute;inset:0;z-index:2}
+.cv .layer>*{position:absolute}
+.cv .scene .net,.cv .scene .ball{display:none}
+.cv .scene .cloud{animation:cdrift 22s ease-in-out infinite alternate}
+@keyframes cdrift{to{translate:16px 0}}
+.h-tb{position:static!important;margin:14px 0}
+.cv .top{left:12px;right:12px;top:12px;height:32px;display:flex;align-items:center;gap:8px;z-index:4}
+.cv .top .sp{flex:1}
+.cv[data-size=d] .top{left:24px;right:24px;top:20px}
+.cv .logo-w{line-height:.92;pointer-events:none;z-index:1;white-space:nowrap}
+.cv .logo-w .logo{display:inline-block;transform:rotate(-3deg)}
+
+/* gemeinsame Controls dieser Konzepte */
+.gchip{display:inline-flex;align-items:center;gap:6px;height:var(--ctl-h);padding:0 12px 0 8px;border-radius:999px;border:var(--ctl-edge) solid var(--ink);background:var(--scene-ctl-fill);box-shadow:0 3px 0 var(--ink);font:700 var(--ctl-font)/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.gchip .coin{width:18px;height:18px;vertical-align:0}
+.credpill{display:inline-flex;align-items:center;height:var(--ctl-h);padding:0 12px;margin:0;border-radius:999px;border:var(--ctl-edge) solid var(--ink);background:var(--scene-ctl-fill);color:var(--ink);cursor:pointer;font:700 13px/1 Fredoka,sans-serif;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.credpill:hover{background:#fff}
+.credpill:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+:is(.credpill,.banner,.vt,.ticker,.nv,.vplay,.obj,.note,.go):focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #fff,0 3px 0 var(--ink)}
+.wobwrap{pointer-events:none}
+.wobwrap svg{display:block;width:100%;height:auto;overflow:visible}
+.wobwrap .wbody{transform-box:fill-box;transform-origin:50% 100%;animation:wob-idle 2.8s ease-in-out infinite}
+@keyframes wob-idle{0%,100%{transform:scale(1,1)}50%{transform:scale(1.025,.965)}}
+.cv svg.bl{pointer-events:none;overflow:visible;height:auto}
+.banner{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px 0 8px;margin:0;border-radius:999px;border:var(--ctl-edge) solid var(--ink);background:linear-gradient(var(--pl),var(--p));color:var(--ink);cursor:pointer;text-align:left;font:inherit;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+.banner:hover{background:linear-gradient(#ffc58a,#ff8a36)}
+.banner:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.banner .bi .ico{display:block;width:30px;height:30px}
+.banner .bt{display:flex;flex-direction:column;gap:3px;line-height:1.05;min-width:0}
+.banner .bt b{font:700 15px/1.1 Fredoka,sans-serif;white-space:nowrap}
+.banner .bt small{font:600 12.5px/1.1 Fredoka,sans-serif;white-space:nowrap}
+
+/* ---------- V1 Lobby ---------- */
+.v1 .logo-w{left:0;right:0;text-align:center}
+.v1 .rail{display:flex;flex-direction:column;gap:8px;z-index:3}
+.v1 .credpill.c1{z-index:3}
+.v1 .wobwrap{left:50%;width:var(--ww);margin-left:calc(var(--ww) / -2)}
+.v1 .qarea{left:12px;right:12px;display:flex;align-items:center;justify-content:center;gap:8px;z-index:3}
+.v1 .nav{left:0;right:0;bottom:0;height:var(--nh);display:grid;grid-template-columns:1fr 1fr var(--gw) 1fr 1fr;align-items:center;padding:0 4px;z-index:3;
+  background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--board-fill),var(--board-fill-shade));border-top:4px solid var(--ink)}
+.nv{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:calc(var(--nh) - 14px);min-width:0;margin:0 2px;padding:0;border:0;border-radius:14px;background:transparent;color:var(--ink);cursor:pointer;font:700 12.5px/1 Fredoka,sans-serif;transition:background .12s,transform .08s}
+.nv .vi{position:relative;display:block;width:26px;height:26px}
+.nv .vi>svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nv .ibadge{top:-8px;right:-14px}
+.nv:hover{background:rgba(255,255,255,.5)}
+.nv:active{transform:translateY(2px)}
+.nv:focus-visible{outline-offset:-3px;box-shadow:none;background:#fff}
+.go{position:absolute;left:50%;bottom:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:112px;height:78px;margin:0;padding:0;border-radius:38px;border:4px solid var(--ink);background:linear-gradient(#fff09a,var(--sun));color:var(--ink);cursor:pointer;
+  font:400 22px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:1px;text-shadow:0 2px 0 rgba(255,255,255,.7);box-shadow:0 6px 0 var(--ink),0 14px 18px rgba(0,0,0,.25);transform:translateX(-50%);transition:transform .12s cubic-bezier(.3,1.6,.6,1),box-shadow .12s,background .12s}
+.go .gi{display:block;animation:go-bob 1.8s ease-in-out infinite}
+.go .gi svg{display:block;width:22px;height:22px}
+@keyframes go-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px) scale(1.08)}}
+.go:hover{background:linear-gradient(#fff4b4,#ffdb44);transform:translateX(-50%) translateY(-3px)}
+.go:active{transform:translateX(-50%) translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.go:focus-visible{outline-offset:3px;box-shadow:0 0 0 3px #fff,0 6px 0 var(--ink)}
+/* P */
+.v1[data-size=p]{--nh:72px;--gw:128px;--ww:300px}
+.v1[data-size=p] .logo-w{top:60px;font-size:46px}
+.v1[data-size=p] .rail{right:12px;top:60px}
+.v1[data-size=p] .credpill.c1{left:12px;top:60px}
+.v1[data-size=p] .wobwrap{top:326px}
+.v1[data-size=p] svg.bl{left:296px;top:548px;width:70px}
+.v1[data-size=p] .qarea{display:grid;grid-template-columns:auto auto;justify-content:center;gap:12px 8px;top:652px}
+.v1[data-size=p] .qarea .banner{grid-column:1/-1;grid-row:1;justify-self:stretch}
+/* L */
+.v1[data-size=l]{--nh:56px;--gw:112px;--ww:164px}
+.v1[data-size=l] .scene .sea{top:44%}.v1[data-size=l] .scene .sand{top:50%}
+.v1[data-size=l] .logo-w{top:4px;font-size:23px}
+.v1[data-size=l] .rail{right:12px;top:52px}
+.v1[data-size=l] .credpill.c1{left:12px;top:52px}
+.v1[data-size=l] .wobwrap{top:96px}
+.v1[data-size=l] svg.bl{left:496px;top:214px;width:46px}
+.v1[data-size=l] .qarea{top:266px}
+.v1[data-size=l] .banner{height:40px}
+.v1[data-size=l] .banner .bt small{font-size:12px}
+.v1[data-size=l] .nv{font-size:12px;gap:3px;height:42px}
+.v1[data-size=l] .nv .vi{width:21px;height:21px}
+.v1[data-size=l] .go{width:104px;height:62px;font-size:20px;border-radius:32px;bottom:10px}
+.v1[data-size=l] .go .gi svg{width:18px;height:18px}
+/* D */
+.v1[data-size=d]{--nh:80px;--gw:172px;--ww:400px}
+.v1[data-size=d] .logo-w{top:6px;font-size:52px}
+.v1[data-size=d] .rail{right:24px;top:70px}
+.v1[data-size=d] .credpill.c1{left:24px;top:70px}
+.v1[data-size=d] .wobwrap{top:212px}
+.v1[data-size=d] svg.bl{left:810px;top:506px;width:96px}
+.v1[data-size=d] .qarea{top:616px}
+.v1[data-size=d] .banner{height:48px}
+.v1[data-size=d] .nav{left:50%;width:800px;margin-left:-400px;right:auto;bottom:24px;border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink),0 22px 30px rgba(0,0,0,.3)}
+.v1[data-size=d] .nv{font-size:14px;gap:5px;height:66px}
+.v1[data-size=d] .nv .vi{width:30px;height:30px}
+.v1[data-size=d] .go{width:152px;height:94px;font-size:28px;border-radius:44px;bottom:12px}
+.v1[data-size=d] .go .gi svg{width:26px;height:26px}
+
+/* ---------- V2 Strandwelt ---------- */
+.v2 .logo-w{left:0;right:0;text-align:center}
+.obj{position:absolute;display:flex;flex-direction:column;align-items:center;padding:0;margin:0;border:0;border-radius:16px;background:none;color:var(--ink);cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}
+.obj .oa{display:block;width:var(--w);height:auto;overflow:visible;transition:transform .14s cubic-bezier(.3,1.6,.5,1)}
+.obj:hover .oa,.obj:focus-visible .oa{transform:translateY(-5px) scale(1.05)}
+.obj:active .oa{transform:translateY(1px) scale(.97)}
+.sign{position:relative;z-index:1;margin-top:-10px;padding:3px 10px 4px;border:3px solid var(--ink);border-radius:10px;background:linear-gradient(var(--board-fill-light),var(--board-fill));box-shadow:0 3px 0 var(--ink);font:700 14px/1.1 Fredoka,sans-serif;white-space:nowrap;color:var(--ink);transition:background .12s,transform .12s}
+.sign.two{display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center;white-space:normal;max-width:190px;text-wrap:balance}
+.sign.two b{font:700 13.5px/1.1 Fredoka,sans-serif}
+.sign.two small{font:600 12px/1.1 Fredoka,sans-serif}
+.sign.ev{background:linear-gradient(var(--pl),var(--p))}
+.obj:hover .sign,.obj:focus-visible .sign{background:linear-gradient(#fff4b4,var(--sun));transform:translateY(-2px)}
+.lit{fill:#8fd0ff}
+[data-time=night] .lit{fill:#ffe27a}
+.o-court .word{order:-1;margin-bottom:-4px;font:400 var(--cw,48px)/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:2px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .25em rgba(0,0,0,.35);transition:transform .12s cubic-bezier(.3,1.6,.6,1)}
+.o-court:hover .word,.o-court:focus-visible .word{transform:scale(1.06) rotate(-1deg)}
+.o-court .oa{width:var(--w)}
+.obj-board{width:var(--w)}
+.obj-board .oa{width:100%}
+.note{position:absolute;top:9%;width:38%;height:46%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;margin:0;padding:4px 2px 2px;border:2.5px solid var(--ink);border-radius:5px;background:#fff9e6;color:var(--ink);cursor:pointer;font:700 12.5px/1 Fredoka,sans-serif;box-shadow:0 3px 0 rgba(29,35,64,.45);transition:transform .12s cubic-bezier(.3,1.6,.5,1),background .12s}
+.note.q{left:8%;transform:rotate(-3deg)}.note.n{left:54%;transform:rotate(2.5deg)}
+.note::before{content:"";position:absolute;top:-7px;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:#e63946;border:2px solid var(--ink)}
+.note>svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.note:hover,.note:focus-visible{transform:rotate(0) translateY(-3px);background:#fff}
+.note .ibadge{top:-10px;right:-9px}
+.v2 .chips2{left:0;right:0;display:flex;justify-content:center;gap:8px;z-index:3}
+.v2 .wobwrap{width:var(--ww)}
+.v2 .credpill.c2{z-index:3}
+/* D */
+.v2[data-size=d] .scene .sea{top:40%;height:10%}.v2[data-size=d] .scene .sand{top:48%}
+.v2[data-size=d] .logo-w{left:40px;right:auto;top:64px;font-size:68px;text-align:left}
+.v2[data-size=d] .o-moon{--w:150px;left:570px;bottom:488px}
+.v2[data-size=d] .o-cabin{--w:132px;left:84px;bottom:268px}
+.v2[data-size=d] .o-kiosk{--w:172px;left:256px;bottom:268px}
+.v2[data-size=d] .o-board{--w:210px;left:860px;bottom:262px}
+.v2[data-size=d] .o-podium{--w:160px;left:1080px;bottom:268px}
+.v2[data-size=d] .o-deck{--w:156px;left:140px;bottom:90px}
+.v2[data-size=d] .o-court{--w:380px;--cw:62px;left:450px;bottom:88px}
+.v2[data-size=d] .chips2{bottom:50px}
+.v2[data-size=d]{--ww:150px}
+.v2[data-size=d] .wobwrap{left:900px;bottom:90px}
+.v2[data-size=d] .credpill.c2{left:24px;bottom:20px}
+/* P */
+.v2[data-size=p] .scene .sea{top:38%;height:7%}.v2[data-size=p] .scene .sand{top:43%}
+.v2[data-size=p] .scene .sun{right:6%;top:70px;width:17cqmin;height:17cqmin}
+.v2[data-size=p] .logo-w{top:58px;font-size:46px}
+.v2[data-size=p] .o-moon{--w:96px;left:22px;bottom:524px}
+.v2[data-size=p] .o-cabin{--w:84px;left:14px;bottom:306px}
+.v2[data-size=p] .o-kiosk{--w:96px;left:125px;bottom:306px}
+.v2[data-size=p] .o-board{--w:132px;left:248px;bottom:318px}
+.v2[data-size=p] .o-podium{--w:90px;left:290px;bottom:166px}
+.v2[data-size=p] .o-deck{--w:88px;left:12px;bottom:166px}
+.v2[data-size=p] .o-court{--w:172px;--cw:38px;left:109px;bottom:154px}
+.v2[data-size=p] .chips2{bottom:110px}
+.v2[data-size=p]{--ww:96px}
+.v2[data-size=p] .wobwrap{left:147px;bottom:14px}
+.v2[data-size=p] .credpill.c2{left:12px;bottom:14px}
+/* L */
+.v2[data-size=l] .scene .sea{top:28%;height:12%}.v2[data-size=l] .scene .sand{top:36%}
+.v2[data-size=l] .logo-w{top:4px;font-size:23px}
+.v2[data-size=l] .sign{font-size:12.5px;padding:2px 7px 3px;border-width:2.5px;margin-top:-8px}
+.v2[data-size=l] .sign.two b{font-size:12px}.v2[data-size=l] .sign.two small{font-size:11.5px}
+.v2[data-size=l] .o-moon{--w:66px;left:520px;bottom:236px}
+.v2[data-size=l] .o-cabin{--w:70px;left:18px;bottom:58px}
+.v2[data-size=l] .o-kiosk{--w:88px;left:112px;bottom:58px}
+.v2[data-size=l] .o-court{--w:170px;--cw:30px;left:337px;bottom:58px}
+.v2[data-size=l] .o-board{--w:126px;left:524px;bottom:56px}
+.v2[data-size=l] .o-podium{--w:80px;left:672px;bottom:58px}
+.v2[data-size=l] .o-deck{--w:80px;left:758px;bottom:58px}
+.v2[data-size=l] .chips2{bottom:14px}
+.v2[data-size=l] .note{font-size:11.5px}
+.v2[data-size=l]{--ww:64px}
+.v2[data-size=l] .wobwrap{left:236px;bottom:62px}
+.v2[data-size=l] .credpill.c2{left:12px;bottom:12px}
+
+/* ---------- V3 Tafel ---------- */
+.v3 .logo-w{left:12px}
+.v3 .wobwrap{z-index:1;width:var(--ww)}
+.v3 .layer>section,.v3 .layer>.tiles4,.v3 .layer>.ticker{z-index:2}
+.v3-play{--bh:auto}
+.v3-play .pb{display:flex;flex-direction:column;gap:var(--vgap,12px);padding:var(--space-3) var(--space-4) var(--space-4)}
+.v3-play .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vplay{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;height:var(--ph,84px);margin:0;padding:0;border-radius:999px;border:4px solid var(--ink);background:linear-gradient(#fff09a,var(--sun));color:var(--ink);cursor:pointer;font:400 var(--pf,56px)/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:2px;text-shadow:0 3px 0 rgba(255,255,255,.7);box-shadow:0 6px 0 var(--ink);transition:transform .12s cubic-bezier(.3,1.6,.6,1),box-shadow .12s,background .12s}
+.vplay>svg{width:.62em;height:.62em;flex:none}
+.vplay:hover{background:linear-gradient(#fff4b4,#ffdb44);transform:translateY(-2px)}
+.vplay:active{transform:translateY(4px);box-shadow:0 2px 0 var(--ink)}
+.vt{display:flex;align-items:center;gap:10px;min-width:0;margin:0;padding:0 12px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;transition:transform .1s,box-shadow .1s,background .12s}
+.vt:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--ink),0 14px 20px rgba(0,0,0,.2);background:linear-gradient(var(--board-fill-light),var(--board-fill))}
+.vt:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.vt .vi{position:relative;flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+.vt .vi>svg{display:block;width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vt .vi>svg.ico{width:26px;height:26px;stroke-width:2.4}
+.vt .vi .ibadge{top:-9px;right:-11px}
+.vt .tn{min-width:0;display:flex;flex-direction:column;gap:2px}
+.vt b{display:block;font:700 16px/1.15 Fredoka,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vt small{display:block;font:600 12.5px/1.2 Fredoka,sans-serif;color:var(--text-hint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vt.col{flex-direction:column;justify-content:center;gap:6px;padding:0 4px;text-align:center}
+.vt.col b{font-size:14px}
+.vt.row{height:var(--th,76px)}
+.v3-event .evc{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 8px}
+.evc .moonart{flex:none;width:var(--ms,64px)}
+.evc .moonart .oa{display:block;width:100%;height:auto}
+.evc .et{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.evc .tag2{padding:3px 8px;border-radius:99px;border:2px solid var(--ink);background:linear-gradient(var(--pl),var(--p));font:700 11px/1 Fredoka,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.evc .et b{font:700 16px/1.15 Fredoka,sans-serif}
+.evc .cd{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 7px;border-radius:99px;background:var(--ink);color:#fff;font:700 12.5px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.evc .cd svg{width:13px;height:13px;fill:none;stroke:var(--sun);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.evc .btn{flex:none}
+.ticker{display:flex;align-items:center;gap:10px;margin:0;padding:0 12px;height:var(--tkh,44px);text-align:left;font:inherit;color:var(--ink);cursor:pointer;transition:transform .1s,box-shadow .1s}
+.ticker:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--ink),0 14px 20px rgba(0,0,0,.2)}
+.ticker:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.ticker .tl{flex:none;font:400 17px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
+.ticker .ibadge{position:static;flex:none;display:grid;place-items:center;margin-left:-4px}
+.ticker .tt{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:600 14.5px/1.2 Fredoka,sans-serif}
+.ticker .tk{display:inline;animation:tk-in .35s ease}
+@keyframes tk-in{from{opacity:0}to{opacity:1}}
+.ticker time{margin-right:8px;color:var(--text-hint);font-size:12.5px;letter-spacing:.04em}
+.ticker .chev{flex:none;width:16px;height:16px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.tiles4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.v3 .qstrip{--qr:34px}
+.v3 .qs-row{height:var(--qr)}
+/* P */
+.v3[data-size=p]{--ww:96px}
+.v3[data-size=p] .logo-w{top:50px;font-size:36px}
+.v3[data-size=p] .wobwrap{left:274px;top:62px}
+.v3[data-size=p] .v3-play{left:12px;top:148px;--board-w:366px;--ph:60px;--pf:42px;--th:60px}
+.v3[data-size=p] .v3-play .pb{padding:10px 14px 14px}
+.v3[data-size=p] .vt small{display:none}
+.v3[data-size=p] .v3-event{left:12px;top:364px;width:366px}
+.v3[data-size=p] .ticker{left:12px;top:462px;width:366px;--tkh:38px}
+.v3[data-size=p] .v3-q{left:12px;top:512px;width:366px}
+.v3[data-size=p] .qs-name{font-size:14px}
+.v3[data-size=p] .tiles4{left:12px;top:680px;width:366px;height:82px}
+.v3[data-size=p] .credpill.c3{left:12px;bottom:12px}
+/* L */
+.v3[data-size=l]{--ww:92px}
+.v3[data-size=l] .logo-w{left:12px;top:6px;font-size:20px}
+.v3[data-size=l] .top{left:104px}
+.v3[data-size=l] .wobwrap{left:636px;top:296px}
+.v3[data-size=l] .v3-play{left:12px;top:66px;--board-w:408px;--ph:50px;--pf:34px;--th:48px;--vgap:8px;padding-top:22px}
+.v3[data-size=l] .v3-play .ribbon{height:34px;font-size:18px}
+.v3[data-size=l] .v3-play .ribbon span{line-height:28px;padding:0 12px}
+.v3[data-size=l] .v3-play .ribbon::before,.v3[data-size=l] .v3-play .ribbon::after{top:7px;width:20px}
+.v3[data-size=l] .v3-play .pb{padding:6px 12px 12px}
+.v3[data-size=l] .vplay{border-width:3px;box-shadow:0 5px 0 var(--ink)}
+.v3[data-size=l] .vt small{display:none}
+.v3[data-size=l] .vt .vi{width:32px;height:32px}
+.v3[data-size=l] .vt .vi>svg{width:20px;height:20px}
+.v3[data-size=l] .vt .vi>svg.ico{width:22px;height:22px}
+.v3[data-size=l] .v3-event{left:12px;top:238px;width:408px}
+.v3[data-size=l] .v3-event{--ms:52px}
+.v3[data-size=l] .evc .et b{font-size:14.5px}
+.v3[data-size=l] .ticker{left:12px;top:324px;width:408px;--tkh:38px}
+.v3[data-size=l] .v3-q{left:432px;top:52px;width:400px;--qr:30px;padding:6px 12px 4px}
+.v3[data-size=l] .qs-title{font-size:16px}
+.v3[data-size=l] .qs-name{font-size:13.5px}
+.v3[data-size=l] .tiles4{left:432px;top:206px;width:400px;height:72px}
+.v3[data-size=l] .vt.col{gap:4px}
+.v3[data-size=l] .vt.col b{font-size:13px}
+.v3[data-size=l] .credpill.c3{right:12px;bottom:10px}
+/* D */
+.v3[data-size=d]{--ww:250px}
+.v3[data-size=d] .logo-w{left:40px;top:22px;font-size:54px}
+.v3[data-size=d] .wobwrap{left:948px;top:500px}
+.v3[data-size=d] .v3-play{left:40px;top:168px;--board-w:560px;--ph:84px;--pf:58px;--th:80px;height:262px}
+.v3[data-size=d] .v3-play .pb{padding:16px 20px 20px;gap:14px}
+.v3[data-size=d] .v3-event{left:620px;top:168px;width:300px;height:262px}
+.v3[data-size=d] .v3-event .evc{flex-direction:column;justify-content:center;height:100%;gap:8px;padding:12px 16px;text-align:center}
+.v3[data-size=d] .evc .moonart{--ms:104px;width:104px}
+.v3[data-size=d] .evc .et{align-items:center}
+.v3[data-size=d] .evc .et b{font-size:20px}
+.v3[data-size=d] .evc .btn{width:100%}
+.v3[data-size=d] .ticker{left:40px;top:446px;width:880px;--tkh:46px}
+.v3[data-size=d] .v3-q{left:40px;top:506px;width:880px;--qr:36px}
+.v3[data-size=d] .tiles4{left:40px;top:686px;width:880px;height:88px}
+.v3[data-size=d] .vt.col{flex-direction:row;justify-content:flex-start;gap:12px;padding:0 16px}
+.v3[data-size=d] .vt.col .tn b{font-size:17px}
+.v3[data-size=d] .top{left:auto;right:24px}
+.v3[data-size=d] .credpill.c3{right:24px;bottom:14px}
+
+@media (prefers-reduced-motion:reduce){
+  .cv .scene .cloud,.wobwrap .wbody,.go .gi,.ticker .tk{animation:none}
+  .obj .oa,.obj .sign,.note,.o-court .word,.vt,.vplay,.go,.banner,.nv,.ticker,.credpill{transition:none}
+}
+h4.vh{margin:36px 0 8px;font-size:17px}
+ul.vnotes{margin:0 0 12px;padding-left:20px;max-width:900px}
+ul.vnotes li{margin:5px 0}
+ol.open.decided li{margin:10px 0}
+table#cmp td:first-child{font-weight:700;width:190px}
+.v1[data-size=p] .scene .sun{right:auto;left:14%;top:150px;width:17cqmin;height:17cqmin}
+.v1[data-size=d] .scene .net{display:block;left:5%;bottom:21%;width:26cqmin;height:17cqmin}
+.v3[data-size=p] .scene .sun{right:auto;left:196px;top:56px;width:14cqmin;height:14cqmin}
+.v2 .scene .moon{display:none}
+.v1[data-size=p] .scene .moon{right:auto;left:16%;top:150px;width:9cqmin;height:9cqmin}
+
+</style></head>
+<body>
+
+<h1>Startbildschirm und News im Spielgefühl <span class="tag">Entwurf zur Freigabe</span><span class="tag">Teil III</span></h1>
+<p class="lead">Die Menü-Overlays sind im Beach-Board-Look freigegeben (Teil I und II). Der Startbildschirm ist aber keine Karte: Er ist die lebendige Strandszene mit Bedienelementen darüber. Seine weißen Flächen (News-Karten, Quest-Karte, Profil-Chip, runde Knöpfe) würden neben den neuen Sand-Boards wie ein anderes Spiel wirken. Diese Seite zeigt den Startbildschirm und die News im gleichen Look, <b>bevor etwas gebaut wird</b>. Sie ist die Grundlage für die Entscheidung Go oder No-Go.</p>
+<p class="lead">Was gleich bleibt: die Anordnung (Logo oben links, Quest-Zeilen auf dem Sand in der Mitte unten, großes Wort <b>SPIELEN</b> rechts, News unten links, Dock unten rechts), das Logo und das große Wort. Was sich ändert: alle Flächen. <b>Sand statt Weiß</b>, Tintenkante, harter Schatten, Luckiest Guy und Fredoka, Sonnengelb als Akzent. Alle Muster sind bedienbar (Maus, Touch, Tastatur). Nichts auf dieser Seite ist Produktionscode.</p>
+
+<div class="toolbar" role="group" aria-label="Tag oder Nacht für alle Muster">
+  <span class="tl">Szene</span>
+  <div class="grp" role="radiogroup" aria-label="Hintergrund">
+    <button type="button" class="chip on" role="radio" aria-checked="true" data-time="day">Tag</button>
+    <button type="button" class="chip" role="radio" aria-checked="false" data-time="night">Nacht</button>
+  </div>
+  <span class="rec">Abdunklung hinter dem News-Overlay: <b>55 %</b>, ohne Unschärfe (wie Teil I)</span>
+</div>
+
+<!-- A -->
+<h3 class="sec" id="a">A · Startbildschirm Desktop (1280 × 800)</h3>
+<p class="lead"><b>Überholt:</b> Das Layout in diesem Teil ist durch V1 (Teil H) ersetzt. Gültig bleibt es nur für die Flächen und Bausteine: News-Karten, Quest-Zeilen, Chips, Dock-Größe und News-Overlay.</p>
+<p class="lead"><b>Heute</b> ist aus den echten CSS-Werten und dem Referenzbild nachgebaut, mit gezeichneten Symbolen statt Emoji. <b>Neu</b> hat dieselbe Anordnung: News-Panel unten links (Beschriftung „News“ mit Ungelesen-Zähler, drei Karten mit Datum, Titel und zwei Zeilen Auszug), Quest-Zeilen auf dem Sand, <b>eine Zeile pro Quest</b> (Symbol, Name, Fortschritt wie „12 / 20“ mit dünnem Balken, Gold; Reiter „Heute / Diese Woche“ schalten um), Profil-Chip, Quest-Symbol mit Zähler, drei Schnellstart-Knöpfe, „Umkleide“, das Dock mit vier Symbolen, das Zahnrad und die Version über dem Logo. Ein Klick auf eine News-Karte öffnet das Overlay (siehe E).</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Heute</b> · Desktop 1280 × 800</figcaption><div class="frame" id="f-a-old" style="width:1280px;height:800px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu</b> · Desktop 1280 × 800</figcaption><div class="frame" id="f-a-new" style="width:1280px;height:800px"></div></figure>
+</div></div>
+
+<!-- B -->
+<h3 class="sec" id="b">B · Startbildschirm Handy hochkant (390 × 844)</h3>
+<p class="lead"><b>Überholt:</b> Das Layout in diesem Teil ist durch V1 (Teil H) ersetzt. Gültig bleibt es nur für die Flächen und Bausteine: News-Karten, Quest-Zeilen, Chips, Dock-Größe und News-Overlay.</p>
+<p class="lead">Das echte Verhalten bleibt erhalten: Bis 700 px Breite entfällt das News-Panel, ein rundes News-Symbol mit Ungelesen-Zähler sitzt oben links. Die <b>Quest-Zeilen sind hier ausgeblendet</b> (sie erscheinen nur ab 1280 × 700); das Quest-Symbol neben dem Profil-Chip öffnet die volle Liste, auch auf dem Desktop. Das Zahnrad sitzt oben rechts. Die Schnellstart-Knöpfe umbrechen auf zwei Zeilen, weil „Riesenball auf dem Mond“ lang ist.</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Heute</b> · Handy 390 × 844</figcaption><div class="frame" id="f-b-old" style="width:390px;height:844px"></div></figure>
+  <figure class="fig"><figcaption><b>Neu</b> · Handy 390 × 844</figcaption><div class="frame" id="f-b-new" style="width:390px;height:844px"></div></figure>
+</div></div>
+
+<!-- C -->
+<h3 class="sec" id="c">C · Startbildschirm Handy quer (844 × 390)</h3>
+<p class="lead"><b>Überholt:</b> Das Layout in diesem Teil ist durch V1 (Teil H) ersetzt. Gültig bleibt es nur für die Flächen und Bausteine: News-Karten, Quest-Zeilen, Chips, Dock-Größe und News-Overlay.</p>
+<p class="lead">Alles passt ohne Scrollen. Die Menüeinträge sind kleiner als hochkant: SPIELEN 50 statt 54 px, „Umkleide“ 24 statt 28 px, Schnellstart-Schrift 13 statt 15 px mit engerem Innenabstand. Die Höhe der Knöpfe bleibt 32 px. Das News-Symbol ersetzt das Panel (Höhe bis 500 px), das Logo rückt nach rechts, damit das Symbol Platz hat. Die Quest-Zeilen sind wie hochkant ausgeblendet. Der Pfosten bleibt in der Szene.</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu</b> · Handy quer 844 × 390</figcaption><div class="frame" id="f-c-new" style="width:844px;height:390px"></div></figure>
+</div></div>
+
+<!-- D -->
+<h3 class="sec" id="d">D · Das Quest-Symbol in beiden Zuständen</h3>
+<p class="lead">Solange Quests offen sind, zeigt das Symbol die Zahl der offenen Quests (täglich und wöchentlich, wie heute). Sind alle erledigt, steht an derselben Stelle ein kleines Häkchen. Beide Muster sind dreifach vergrößert, daneben die echte Größe (32 px).</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Offen</b> · Zahl 4</figcaption><div class="frame" id="f-d-open" style="width:300px;height:170px"></div><p class="cap2">Zahl der offenen Quests</p></figure>
+  <figure class="fig"><figcaption><b>Alles erledigt</b> · Häkchen</figcaption><div class="frame" id="f-d-done" style="width:300px;height:170px"></div><p class="cap2">Häkchen an derselben Stelle</p></figure>
+</div></div>
+
+<!-- E -->
+<h3 class="sec" id="e">E · News-Overlay</h3>
+<p class="lead">Ein Klick auf eine News-Karte (Desktop) oder auf das News-Symbol (Handy) öffnet den Beitrag als Beach-Board über dem Startbildschirm, mit 55 % Abdunklung. Das Band trägt den Titel „News“, das X sitzt an der Ecke. Im Fuß stehen nur die echten Aktionen: <b>Älter</b> und <b>Neuer</b>. Bei Bedarf scrollt der Text im Board und blendet nur dort aus, wo er weitergeht. Das Board hat eine <b>feste Höhe</b> (600 px, im kleinen Rahmen so hoch wie der Platz erlaubt). Der Text scrollt darin; beim Blättern springt nichts. Es schließt mit dem X, mit <kbd>Esc</kbd> und mit einem Tipp daneben; danach springt der Fokus zurück auf die Karte oder das Symbol. Der älteste Beitrag deaktiviert „Älter“, der neueste „Neuer“. Geöffnete Beiträge zählen den Ungelesen-Zähler herunter. Ein Übergang, 200 ms; mit <code>prefers-reduced-motion</code> nur Überblenden.</p>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu</b> · Handy 390 × 844 (offen)</figcaption><div class="frame" id="f-e-p" style="width:390px;height:844px"></div></figure>
+  <figure class="fig"><figcaption><b>Heute</b> · Handy 390 × 844 (offen)</figcaption><div class="frame" id="f-e-old" style="width:390px;height:844px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu</b> · Handy quer 844 × 390 (offen)</figcaption><div class="frame" id="f-e-l" style="width:844px;height:390px"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>Neu</b> · Desktop 1280 × 800 (offen)</figcaption><div class="frame" id="f-e-d" style="width:1280px;height:800px"></div></figure>
+</div></div>
+
+<!-- F -->
+<h3 class="sec" id="f">F · Entschieden und offen</h3>
+<p class="label">Entschieden (Betreiber), in die Muster oben eingearbeitet</p>
+<ol class="open decided">
+  <li><b>Quests auf dem Desktop: eine Zeile pro Quest.</b> Symbol, Name, Fortschritt („12 / 20“) mit dünnem Balken, Goldbetrag. Der Schalter „Heute / Diese Woche“ bleibt. Die Zeilen sitzen als flache Sand-Karte (460 px breit, etwa 170 px hoch) unten in der Mitte auf dem Sand. Himmel und Horizont bleiben frei. Der Einschränkungstext („Nicht Custom · regulär beenden“) entfällt hier; die volle Liste hinter dem Quest-Symbol zeigt ihn weiter.</li>
+  <li><b>Dock: nur wenig kleiner als heute.</b> Heute 54 px Durchmesser, 10 px Abstand, 246 px Breite für vier. Neu 48 px (−11 %), 8 px Abstand, 216 px Breite, Symbol 22 px. Das ist eine ausdrückliche Ausnahme von der 32-px-Regel; <code>verify.mjs</code> nimmt das Dock von der 32-px-Prüfung aus und prüft stattdessen 48 px. Gilt auch auf dem Handy.</li>
+  <li><b>News-Overlay: feste Höhe.</b> Das Board ist 600 px hoch (im kleinen Rahmen so hoch wie der Platz erlaubt). Der Text scrollt im Board mit dem bestehenden Fade. Beim Blättern mit „Älter / Neuer“ bleibt die Höhe bei allen sechs Beiträgen gleich.</li>
+  <li><b>Layout: V1 „Lobby“.</b> Der Betreiber wollte das Layout neu denken; aus den drei Konzepten in Teil H ist V1 gewählt, V2 und V3 sind verworfen. Entschieden.</li>
+  <li><b>Größe der übrigen runden Knöpfe: 32 px.</b> Zahnrad, News-Symbol und Quest-Symbol oben bleiben bei 32 px. Nur das Dock (untere Leiste) ist größer. Entschieden.</li>
+  <li><b>Der Pfosten hinter dem Menü bleibt</b> auf dem Handy hochkant (und auf dem Desktop). Er ist Teil der Szene und trägt kein Menü mehr.</li>
+</ol>
+<p class="label" style="margin-top:22px">Offen (Teil III)</p>
+<ol class="open">
+  <li><b>Annahmen, die ich treffen musste:</b>
+    <ul>
+      <li>Der Quest-Inhalt ist Beispielinhalt. Texte und Goldbeträge der drei täglichen Quests stammen aus dem Referenzbild beziehungsweise den deutschen UI-Texten; Fortschritt, Wochen-Quests und deren Beträge (Spiele beenden +30 Gold, Punkte sammeln +40 Gold) habe ich gewählt. Die Einschränkungszeile der Wochen-Quests ist geraten.</li>
+      <li>Das Dock behält die vier heutigen Einträge (Inventar, Shop, Replays, Erfolge). „Umkleide“ und „Inventar“ öffnen weiterhin dieselbe Ansicht.</li>
+      <li>Das Zahnrad gehört nicht zum Hauptmenü-Code; Position oben rechts (12 px Abstand) und Größe 32 px sind aus dem Referenzbild abgeleitet.</li>
+      <li>Das Ungelesen-Zählen geht von sechs ungelesenen Beiträgen aus (alle sechs sind jünger als 7 Tage zum Datum der Seite). Der Quest-Zähler ist 4 (eine Quest ist gutgeschrieben).</li>
+      <li>Die Flagge ist ein gezeichneter Platzhalter (Deutschland); die echte Flagge kommt aus dem Profil.</li>
+      <li>Der Schnellstart-Knopf des Wochen-Events ist orange wie das Event-Banner aus Teil I, die anderen beiden sind Sand. Die Befüllung aus dem Spielverlauf ist hier statisch: „Gegen Bot“, Wochen-Event, „Online“.</li>
+      <li>Auf dem Handy hat der Stapel die Breite des Rahmens minus 40 px (echt: schmaler als Inhalt). Ohne diese Grenze würden die Schnellstart-Knöpfe einzeln umbrechen.</li>
+      <li>Die Fokusringe der Szenen-Knöpfe sind Tinte mit weißem Abstand, damit sie auf Himmel, Sand und Nacht sichtbar bleiben. Die Szenen-Beschriftung „News“ ist wie ein Titel gesetzt (Luckiest Guy, Sonne mit Tinten-Kontur), nicht wie heute klein in Großbuchstaben.</li>
+      <li>Der Tooltip der runden Knöpfe (Name bei Hover und Fokus) ist als einfache Blase gezeichnet. Die echte Komponente bleibt, wie sie ist.</li>
+    </ul></li>
+</ol>
+
+<!-- G -->
+<h3 class="sec" id="g">G · Neue Tokens und Bausteine (zusätzlich zu Teil I und II)</h3>
+<p class="lead">Teil I und II bleiben unverändert (Tokens, Board, Band, X, Fade, Controls, Reiter, Popup, Balken, Münze). Neu sind nur diese Werte und Bausteine. Die Token-Werte liest die Tabelle live aus dem Stylesheet.</p>
+<table class="doc" id="tokens"><thead><tr><th>Token</th><th>Wert</th><th>Verwendung</th></tr></thead><tbody></tbody></table>
+<p class="lead" style="margin-top:18px"></p>
+<table class="doc"><thead><tr><th>Baustein</th><th>Maße und Werte</th><th>Verwendung</th></tr></thead><tbody>
+<tr><td class="tk">.ibtn</td><td>rund, 32 × 32 px, Kante 3 px, Schatten 0 3px 0, Füllung <code>--scene-ctl-fill</code>, Symbol 18 px</td><td>Zahnrad, News-Symbol, Quest-Symbol (Zielfläche = gezeichnete Größe)</td></tr>
+<tr><td class="tk">.dock .ibtn</td><td><b>Ausnahme von 32 px:</b> rund, <code>--dock-s</code> = 48 × 48 px (heute 54 px), Abstand 8 px (heute 10 px), Symbol 22 px; Dock 216 px breit statt 246 px</td><td>Dock mit vier Einträgen, auch auf dem Handy</td></tr>
+<tr><td class="tk">.ibadge</td><td>20 px, Kante 2 px, Ecke −9 px, Fläche <code>--badge-fill</code>, weiße Zahl 12 px; <code>.ok</code>: grün mit Tinten-Häkchen</td><td>Ungelesen-Zähler, offene Quests, „alles erledigt“</td></tr>
+<tr><td class="tk">.pchip</td><td>32 px hoch, Pille, Farbpunkt 16 px, Name, Flagge 18 × 13 px, Level-Ring 24 px</td><td>Profil-Chip auf der Szene</td></tr>
+<tr><td class="tk">.qbtn</td><td>32 px hoch, Pille, Symbol 20 px, Schrift 15 px (quer 13 px); <code>.event</code> orange wie das Banner</td><td>drei Schnellstart-Knöpfe</td></tr>
+<tr><td class="tk">.ncard</td><td>Sand-Kachel wie <code>.tile</code>, Kante 3 px, Radius 16 px, Schatten 0 4px 0; Datum 12 px, Titel 15 px, Auszug 13 px (zwei Zeilen)</td><td>News-Karte auf dem Startbildschirm</td></tr>
+<tr><td class="tk">.scene-label</td><td>Luckiest Guy 17 px, Sonne mit Tinten-Kontur 0,1 em</td><td>Beschriftung „News“ direkt auf der Szene</td></tr>
+<tr><td class="tk">.qstrip</td><td>Sand-Karte (<code>.sandcard</code>, Kante 3 px, Radius 16 px), 460 px breit, Kopf mit Titel, Zähler und Reiter 32 px; eine Zeile 36 px: Symbol 24 px, Name 15 px, Fortschritt 12,5 px mit Balken 6 px, Gold 13 px</td><td>Quest-Zeilen auf dem Sand (Desktop ab 1280 × 700) und im Konzept V3</td></tr>
+<tr><td class="tk">.pole, .post</td><td>Pfosten 14 px (Mitte), Seitenpfosten 6 px, Tintenkante 2 px</td><td>Malerei der Szene; der Pfosten bleibt (Handy und Desktop)</td></tr>
+<tr><td class="tk">.board.news</td><td>Board 640 px breit (Handy 100 %), feste Höhe 600 px (<code>--nh</code>, gedeckelt auf den Platz), Datum 13 px, Titel Luckiest Guy 25 px, Text Fredoka 15,5 px, Fuß <code>space-between</code></td><td>News-Overlay mit „Älter“ und „Neuer“ im Fuß</td></tr>
+<tr><td class="tk">.h-play, .h-link</td><td>unverändert wie heute (SPIELEN, Umkleide), Fokusring weiß</td><td>große Wörter</td></tr>
+</tbody></table>
+<h3 class="sec" style="margin-top:30px">Kontrastwerte der neuen Paare (live berechnet)</h3>
+<table class="doc" id="contrast"><thead><tr><th>Paar</th><th>Vordergrund</th><th>Hintergrund</th><th>Verhältnis</th><th>Grenze</th><th>Ergebnis</th></tr></thead><tbody></tbody></table>
+
+<!-- H -->
+<h3 class="sec" id="h">H · Neue Startbildschirme: drei Konzepte von Grund auf</h3>
+<p class="lead">Neue Flächen auf dem alten Layout reichen dem Betreiber nicht. Hier stehen deshalb drei Konzepte, die Aufbau und Rangfolge neu setzen. Alle drei tragen <b>alle Funktionen von heute</b>: Spielen (Hauptfunktion), die drei Schnellstarts (Gegen Bot, Wochen-Event „Riesenball auf dem Mond“, Online), Umkleide, Shop, Replays, Erfolge und Statistik, Quests mit Zähler (oder Häkchen), News mit Ungelesen-Zähler, Profil (Name, Flagge, Level), Goldstand, Einstellungen, Credits und den eigenen Wobble in der Strandszene. Die Versionsnummer steht in keinem der Konzepte. Jedes Konzept hat Hochformat (390 × 844), Querformat (844 × 390) und Desktop (1280 × 800) bei Tag, dazu einen Rahmen bei Nacht. Alles ist bedienbar (Hover, Fokus, Zähler); die Einträge öffnen nichts, sie zeigen nur eine Meldung.</p>
+<div class="toolbar h-tb h-state" role="group" aria-label="Zustand der Zähler in den Konzepten">
+  <span class="tl">Zähler</span>
+  <div class="grp" role="radiogroup" aria-label="Quests"><button type="button" class="chip on" role="radio" aria-checked="true" data-k="q" data-v="open">Quests: 4 offen</button><button type="button" class="chip" role="radio" aria-checked="false" data-k="q" data-v="done">Quests: alles erledigt</button></div>
+  <div class="grp" role="radiogroup" aria-label="News"><button type="button" class="chip on" role="radio" aria-checked="true" data-k="n" data-v="unread">News: 6 ungelesen</button><button type="button" class="chip" role="radio" aria-checked="false" data-k="n" data-v="read">News: alles gelesen</button></div>
+  <span class="rec">Wirkt auf alle Konzepte gleichzeitig (Zähler, Häkchen, Quest-Zeilen)</span>
+</div>
+
+<!-- V1 -->
+<h4 class="vh" id="h1">V1 · „Lobby“: der Wobble ist der Held <span class="vtag ok">Gewählt</span></h4>
+<ul class="vnotes">
+  <li><b>Idee:</b> Der eigene Wobble steht groß in der Mitte des Strands. Oben nur eine dünne Leiste (Profil links, Gold und Zahnrad rechts), unten eine feste Leiste mit fünf Einträgen und dem großen, erhöhten <b>SPIELEN</b> in der Mitte. Das Event ist ein flaches Banner über der Leiste, Gegen Bot und Online sind Chips daneben. News und Replays sitzen hinter kleinen Symbolen.</li>
+  <li><b>Besser:</b> SPIELEN liegt unter dem Daumen, immer am gleichen Ort, auf jeder Größe. Der Wobble bekommt die Bühne (3 bis 4 mal größer als heute). Ein bekanntes Muster: wer eine Tab-Leiste kennt, findet alles.</li>
+  <li><b>Kostet:</b> Eine neue Leisten-Komponente und eine zweite Reihe (Banner und Chips) knapp über der Leiste; hochkant ist sie eng, Fehltipps zwischen Chip und Leiste sind möglich. News und Replays sind nur Symbole und leichter zu übersehen. Ein sechster Leisteneintrag passt nicht ohne Überlauf.</li>
+  <li><b>Tastatur und Gamepad:</b> Die Leiste ist eine Reihe mit Links/Rechts, SPIELEN in der Mitte ist der Startfokus; Banner und Chips sind eine Ebene darüber (Hoch/Runter).</li>
+</ul>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>V1</b> · Handy hochkant 390 × 844 (Tag)</figcaption><div class="frame cv v1" id="f-v1-p" data-concept="v1" data-size="p" style="width:390px;height:844px" role="region" aria-label="V1 Lobby, Handy hochkant, Tag"></div></figure>
+  <figure class="fig"><figcaption><b>V1</b> · Handy quer 844 × 390 (Tag)</figcaption><div class="frame cv v1" id="f-v1-l" data-concept="v1" data-size="l" style="width:844px;height:390px" role="region" aria-label="V1 Lobby, Handy quer, Tag"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>V1</b> · Desktop 1280 × 800 (Tag)</figcaption><div class="frame cv v1" id="f-v1-d" data-concept="v1" data-size="d" style="width:1280px;height:800px" role="region" aria-label="V1 Lobby, Desktop, Tag"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>V1</b> · Handy hochkant 390 × 844 (Nacht)</figcaption><div class="frame cv v1" id="f-v1-n" data-concept="v1" data-size="p" data-time="night" style="width:390px;height:844px" role="region" aria-label="V1 Lobby, Handy hochkant, Nacht"></div></figure>
+</div></div>
+
+<!-- V2 -->
+<h4 class="vh" id="h2">V2 · „Strandwelt“: die Szene ist das Menü <span class="vtag no">Verworfen</span></h4>
+<ul class="vnotes">
+  <li><b>Idee:</b> Gemalte Objekte sind die Einträge. Das Netz mit dem großen Wort SPIELEN (darunter die Chips Gegen Bot und Online), die Umkleidekabine, der Kiosk (Shop), die Anschlagtafel mit zwei Zetteln (Quests, News), das Siegerpodest (Erfolge), der Liegestuhl mit Bildschirm (Replays) und der Mond mit dem Riesenball am Himmel (Event). Jedes Objekt ist ein Knopf mit Namensschild.</li>
+  <li><b>Besser:</b> Das Menü ist Spielwelt, kein Formular; das stärkste Markengefühl. Neue Einträge sind neue Objekte, und Jahreszeiten oder Events können die Szene verändern, ohne dass sich die Bedienung ändert.</li>
+  <li><b>Kostet:</b> Der höchste Aufwand: Zeichnung je Objekt, ein Layout je Größe, Tag und Nacht. Im Querformat stehen sieben Objekte in einer Reihe, die Schilder sind dort nur 12,5 px groß. Je mehr Einträge, desto voller der Strand. Der Wobble ist hier klein.</li>
+  <li><b>Tastatur und Gamepad:</b> Es braucht eine eigene Fokusführung (räumlich oder in Leserichtung). Alle Objekte zeigen einen klaren Fokusring. Die Tab-Reihenfolge folgt der Leserichtung (Mond, Umkleide, Kiosk, Tafel, Podest, Liegestuhl, Netz); eine räumliche Pfeil-Navigation müsste erst gebaut werden.</li>
+</ul>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>V2</b> · Handy hochkant 390 × 844 (Tag)</figcaption><div class="frame cv v2" id="f-v2-p" data-concept="v2" data-size="p" style="width:390px;height:844px" role="region" aria-label="V2 Strandwelt, Handy hochkant, Tag"></div></figure>
+  <figure class="fig"><figcaption><b>V2</b> · Handy quer 844 × 390 (Tag)</figcaption><div class="frame cv v2" id="f-v2-l" data-concept="v2" data-size="l" style="width:844px;height:390px" role="region" aria-label="V2 Strandwelt, Handy quer, Tag"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>V2</b> · Desktop 1280 × 800 (Tag)</figcaption><div class="frame cv v2" id="f-v2-d" data-concept="v2" data-size="d" style="width:1280px;height:800px" role="region" aria-label="V2 Strandwelt, Desktop, Tag"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>V2</b> · Desktop 1280 × 800 (Nacht, Fenster leuchten)</figcaption><div class="frame cv v2" id="f-v2-n" data-concept="v2" data-size="d" data-time="night" style="width:1280px;height:800px" role="region" aria-label="V2 Strandwelt, Desktop, Nacht"></div></figure>
+</div></div>
+
+<!-- V3 -->
+<h4 class="vh" id="h3">V3 · „Tafel“: ein Dashboard aus Beach-Boards <span class="vtag no">Verworfen</span></h4>
+<ul class="vnotes">
+  <li><b>Idee:</b> Alles liegt auf Boards. Ein großes Spielen-Board mit dem Wort SPIELEN und den Kacheln Gegen Bot und Online, daneben das Event-Board mit Countdown (es trägt den dritten Schnellstart), darunter die Quest-Zeilen, eine News-Zeile und vier kleine Kacheln (Umkleide, Shop, Replays, Erfolge). Der Wobble schaut seitlich herein.</li>
+  <li><b>Besser:</b> Man sieht Inhalte statt nur Symbole: Fortschritt der Quests, Countdown, News-Titel, ohne zu tippen. Am nächsten am heutigen Aufbau und am billigsten zu bauen (Board, Reiter und Quest-Zeilen gibt es schon). Neue Einträge sind eine Kachel oder Zeile mehr.</li>
+  <li><b>Kostet:</b> Wenig Strand: Hochkant verdecken die Boards fast die ganze Szene, quer bleibt ein Streifen, und der Wobble ist klein. Es wirkt mehr nach App-Startseite als nach Spiel. Quer ist es am dichtesten (Schrift bis 13 px, Heading 18 px).</li>
+  <li><b>Tastatur und Gamepad:</b> Das Raster ist die berechenbarste Fokusführung der drei Konzepte: Hoch/Runter zwischen Boards, Links/Rechts in der Reihe.</li>
+</ul>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>V3</b> · Handy hochkant 390 × 844 (Tag)</figcaption><div class="frame cv v3" id="f-v3-p" data-concept="v3" data-size="p" style="width:390px;height:844px" role="region" aria-label="V3 Tafel, Handy hochkant, Tag"></div></figure>
+  <figure class="fig"><figcaption><b>V3</b> · Handy quer 844 × 390 (Tag)</figcaption><div class="frame cv v3" id="f-v3-l" data-concept="v3" data-size="l" style="width:844px;height:390px" role="region" aria-label="V3 Tafel, Handy quer, Tag"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>V3</b> · Desktop 1280 × 800 (Tag)</figcaption><div class="frame cv v3" id="f-v3-d" data-concept="v3" data-size="d" style="width:1280px;height:800px" role="region" aria-label="V3 Tafel, Desktop, Tag"></div></figure>
+</div></div>
+<div class="rack"><div class="frames">
+  <figure class="fig"><figcaption><b>V3</b> · Handy quer 844 × 390 (Nacht)</figcaption><div class="frame cv v3" id="f-v3-n" data-concept="v3" data-size="l" data-time="night" style="width:844px;height:390px" role="region" aria-label="V3 Tafel, Handy quer, Nacht"></div></figure>
+</div></div>
+
+<h4 class="vh" id="hv">Vergleich und Empfehlung</h4>
+<table class="doc" id="cmp"><thead><tr><th>Kriterium</th><th>V1 Lobby</th><th>V2 Strandwelt</th><th>V3 Tafel</th></tr></thead><tbody>
+<tr><td>Reichweite der Hauptfunktion mit dem Daumen</td><td>sehr gut: SPIELEN mittig unten, erhöht, auf jeder Größe am gleichen Ort</td><td>gut hochkant (Netz unten in der Mitte), quer und am Desktop mittig; hängt am Wort und am Netz</td><td>mittel: SPIELEN liegt hochkant im oberen Drittel, der Daumen muss hoch</td></tr>
+<tr><td>Einträge ohne Tippen sichtbar</td><td>alle 14, News und Replays nur als Symbol</td><td>alle 14, jeder als beschriftetes Objekt (Zahnrad als Symbol)</td><td>alle 14 plus Inhalte: 3 Quests, News-Titel, Countdown</td></tr>
+<tr><td>Platz für Szene und Wobble</td><td>groß: Wobble 160 bis 380 px hoch (quer 160 px, hochkant 285 px)</td><td>die ganze Szene, aber der Wobble ist nur Dekor (65 bis 150 px)</td><td>klein: Boards decken fast alles; Wobble 90 bis 250 px</td></tr>
+<tr><td>Querformat</td><td>gut: Wobble schrumpft, Leiste bleibt 56 px</td><td>knapp: sieben Objekte in einer Reihe, Schilder 12,5 px</td><td>dicht: zwei Spalten, Schrift bis 13 px, kaum Strand</td></tr>
+<tr><td>Aufwand</td><td>mittel: Leiste, Banner, großer Wobble-Auftritt</td><td>hoch: sieben gezeichnete Objekte, je Größe ein Layout, Tag und Nacht</td><td>niedrig bis mittel: Boards, Reiter und Quest-Zeilen existieren</td></tr>
+<tr><td>Risiko</td><td>Fehltipps zwischen Chips und Leiste; News und Replays werden übersehen</td><td>Zeichenaufwand, Fokusführung, volle Szene bei neuen Einträgen</td><td>wirkt wie eine App; Überladung; Szene fast verdeckt</td></tr>
+</tbody></table>
+<div class="note"><b>Entschieden: V1 „Lobby“ wird gebaut.</b> V2 „Strandwelt“ und V3 „Tafel“ sind verworfen und bleiben nur zur Dokumentation auf der Seite. Der Grund für V1: Der Wobble ist die Identität des Spiels, und V1 gibt ihm die Bühne, ohne die Bedienung zu verschlechtern. SPIELEN liegt unter dem Daumen, der Aufwand ist mittel, und die Leiste verkraftet Wachstum bis fünf Einträge.</div>
+
+<h4 class="vh" id="hd">Entschieden (Teil H)</h4>
+<ol class="open decided">
+  <li><b>Welches Konzept?</b> V1 „Lobby“. V2 und V3 sind verworfen. Entschieden.</li>
+  <li><b>Größe der Symbole oben (Zahnrad, News, Quests):</b> bleibt bei 32 px. Nur die Einträge der unteren Leiste (Dock) sind größer. Entschieden.</li>
+  <li><b>Was V1 daraus folgt:</b> News und Replays sind 32-px-Symbole oben rechts. Die einzeilige Quest-Liste liegt hinter dem Eintrag „Quests“ der unteren Leiste. Offen für den Bau: Form dieser Liste dort (Sand-Karte über der Leiste oder Popup) und ob der Zähler am Eintrag bleibt.</li>
+</ol>
+
+<h4 class="vh" id="ho">Noch offen (Teil H)</h4>
+<ol class="open">
+  <li><b>Wohin zieht die Versionsnummer?</b> Sie steht in keinem Konzept. Vorschlag: Einstellungen oder Credits.</li>
+  <li><b>V1: sind fünf Leisteneinträge die richtigen?</b> Gezeigt: Umkleide, Shop, SPIELEN, Quests, Erfolge. Replays und News sitzen als 32-px-Symbole an der Seite. Alternative: Replays unter Erfolge (Statistik) legen und News in die Leiste holen.</li>
+  <li><b>Event als Banner (V1), als Mond-Objekt (V2) oder als Board mit Countdown (V3)?</b> Das ist die sichtbarste Frage zur Rolle der Wochen-Events.</li>
+  <li><b>Annahmen:</b> Beispielwerte sind Gold 245, Level 1, Event-Restzeit „noch 2 T 5 Std“, ein neuer Erfolg, 6 ungelesene News, 4 offene Quests. Die News-Zeile zeigt den Titel ohne „Version x.y.z:“, damit keine Versionsnummer auftaucht. In V3 ist das Event-Board der dritte Schnellstart; das Spielen-Board trägt nur zwei Kacheln. In V2 ist der Wobble Dekor und kein Knopf. Die Konzepte gibt es nur in den drei festen Rahmengrößen; Zwischengrößen sind nicht gezeigt.</li>
+</ol>
+<h3 class="sec" style="margin-top:30px">Neue Bausteine in Teil H</h3>
+<table class="doc"><thead><tr><th>Baustein</th><th>Maße und Werte</th><th>Verwendung</th></tr></thead><tbody>
+<tr><td class="tk">.nav, .nv, .go</td><td>Leiste 72 px hoch (quer 56, Desktop schwebend 80), Eintrag Symbol 26 px und Schrift 12,5 px; <code>.go</code> 112 × 78 px, 20 px über der Leiste</td><td>V1 Lobby: Hauptleiste mit erhöhtem SPIELEN</td></tr>
+<tr><td class="tk">.banner</td><td>44 px hoch (quer 40, Desktop 48), Orange wie das Event-Banner, Name 15 px und Restzeit 12,5 px</td><td>V1: Wochen-Event über der Leiste</td></tr>
+<tr><td class="tk">.obj, .sign, .note</td><td>Objekt-Knopf mit Kunst 66 bis 176 px breit; Schild Sand mit Tintenkante 3 px, Schrift 12,5 bis 14 px; Zettel 40 % der Tafelbreite; Fokus: Tinte 3 px mit weißem Abstand</td><td>V2: bemalte Einträge der Strandwelt</td></tr>
+<tr><td class="tk">.vt, .vplay, .ticker</td><td>Kachel Sand-Karte 76 px hoch (Reihe) oder 72 bis 88 px (Spalte); <code>.vplay</code> 84 px (hochkant 60, quer 50); News-Zeile 44 px (kompakt 38 px)</td><td>V3: Spielen-Board, Kacheln, News-Zeile</td></tr>
+<tr><td class="tk">.gchip, .credpill</td><td>32 px hoch, Pille, Kante 3 px; Gold-Zahl 15 px; „Credits“ 13 px</td><td>Goldstand (nur Anzeige) und Credits-Link in allen Konzepten</td></tr>
+</tbody></table>
+
+
+<script>
+(function(){
+'use strict';
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+let uid=0; const nid=p=>p+(++uid);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- Inhalt: echte Beiträge (src/data/news.ts, deutsch), älteste zuerst ---------- */
+const NEWS=[{"id":"hello-world","date":"2026-11-09","headline":"Hallo Welt, hallo Strand","extract":"Wobble Beach ist ein Beachvolleyball-Spiel mit wabbeligen Blobs, direkt im Browser. Hier steht, was es ist und warum es es gibt.","body":"Willkommen am Strand!\n\n**Wobble Beach** ist ein Beachvolleyball-Spiel mit wabbeligen Blobs: zwei Blobs, ein Netz, ein Ball und ziemlich viel Wackeln. Es läuft direkt im Browser, ohne Download und ohne Anmeldung.\n\n## Warum es das gibt\n\nWeil ein guter Ballwechsel keine große Technik braucht. Das Spiel ist eine Verbeugung vor [Arcade Volleyball](https://dos.zone/arcade-volleyball-1987/) (DOS, 1987) und vor dem Klassiker Blobby Volley. Wobble Beach ist ein unabhängiges Projekt: Es verwendet weder Code noch Grafiken, Sounds oder Namen der Originale.\n\n## Was drinsteckt\n\n- Gegen einen Bot, einen Freund am selben Gerät, im Turnier oder online spielen\n- Den eigenen Blob in der Umkleide einkleiden: Hüte, Frisuren, Brillen und mehr\n- Ein Profil mit Statistiken und Erfolgen\n\nNeuigkeiten und Änderungen erscheinen ab jetzt hier. Viel Spaß, und bis gleich im Sand!"},{"id":"v0-11-0","date":"2026-11-09","headline":"Version 0.11.0: Neue Looks und Neuigkeiten","extract":"Zehn neue Kleidungsstücke, Zufallsauswahl für Ball und Farbe und ein News-Panel auf dem Startbildschirm.","body":"## Neu\n\n- Zehn neue Kleidungsstücke, darunter Nerd-Brille, Monokel, Schal, Raumanzug und Pompadour-Frisur\n- Zufällige Farbe und zufälliger Ball: Die Garderobe hat jeweils eine Zufalls-Kachel\n- Dieses News-Panel auf dem Startbildschirm\n- Flüssigere Bewegung von Ball und Blobs, auch auf 120-Hz-Bildschirmen\n- Jede Spielerin und jeder Spieler wählt genau ein Eingabegerät\n- Die Pause zeigt jede geänderte Regel\n\n## Verbessert\n\n- Kompaktere Belohnungskarte nach dem Spiel\n- Der Ball behält sein Aussehen bis zum nächsten Aufschlag\n- Ein vereinbarter Online-Aufgabe-Sieg zählt jetzt für die Siegesserie\n\n## Behoben\n\n- Mehrere kleine Fehler bei Turnier-Farben, Gold nach Turbo-Matches und fehlgeschlagenem Löschen eines Kontos\n- Sicherheit, Performance und Server-Optimierungen."},{"id":"v0-12-0","date":"2026-11-10","headline":"Version 0.12.0: Taucherbrille, Discokugel und acht neue Farben","extract":"Sechzehn neue Kleidungsstücke, vier Bälle, acht Farben und eine kompakte Farbauswahl in der Garderobe.","body":"## Neu\n\n- Sechzehn neue Kleidungsstücke, darunter Taucherbrille, Lolli, Trillerpfeife, Schwimmring und Heldenumhang\n- Vier neue Bälle: Kokosnuss, Kugelfisch, Discokugel und die schwarze Acht\n- Acht neue Farben, jetzt als Farbverlauf sortiert\n- Farbvarianten wählst du in einer Leiste unten in der Garderobe\n- Ein Ladebildschirm und eine lustige Seite für Adressen, die es nicht gibt\n- Mehr Sprüche unter dem Logo\n\n## Verbessert\n\n- Kopfform und Frisur sind eine gemeinsame Wahl in der Garderobe\n- Ohne verbundenes Gamepad erklärt der Gamepad-Knopf beim Klick, was fehlt\n- Die News öffnen oben, und Schließen führt in einem Schritt zurück\n\n## Behoben\n\n- Eine gekaufte Farbe färbt den Blob wieder sofort ein\n- Kleine Darstellungsfehler bei Schaltern und im Menü\n- Sicherheit, Performance und Server-Optimierungen."},{"id":"v0-13-0","date":"2026-11-11","headline":"Version 0.13.0: Emojis, lebhafte Bots und Statistik in der Pause","extract":"Reagiere im Match mit Emojis, sieh dir Statistik und Erfolge in der Pause an und melde dich mit einem Code aus der Mail an.","body":"## Neu\n\n- Emoji-Reaktionen im Match, über ein Ringmenü\n- Bots wackeln, hüpfen und reagieren auf Punkte\n- Statistik und Erfolge öffnest du jetzt auch aus dem Pausenmenü\n- Ein Startbildschirm für neue Spieler\n- Die Anmelde-Mail enthält einen 6-stelligen Code\n- Eigener Regler für die Lautstärke der Effekte\n\n## Verbessert\n\n- Fällt ein Mitspieler im Online-Match aus, bleibt sein Platz 60 Sekunden für ihn frei\n- Schriften laden schneller\n\n## Behoben\n\n- Eine Niederlage im Doppel-K.-o. zählt nur noch einmal\n- Fehler bei Spielständen, Anmeldung und Wiederholungen\n- Sicherheit, Performance und Server-Optimierungen."},{"id":"v0-14-0","date":"2026-11-13","headline":"Version 0.14.0: Gold für Level-ups, ein Online-Spielstand und zehn neue Erfolge","extract":"Level-ups bringen jetzt Gold, Level 5, 10, 15 und 20 schalten Gold-Kosmetik frei, und jeder Account hat einen Online-Spielstand.","body":"## Neu\n\n- Jedes Level-up bringt Gold; Level 5, 10, 15 und 20 schalten Stirnband, Kappe, Zauberhut und Krone in Gold frei\n- Das Profil zeigt deine nächste Belohnung\n- Ein Online-Spielstand pro Account: Haben Gerät und Account unterschiedlichen Fortschritt, wählst du, welchen du behältst\n- Zehn neue Erfolge, darunter Online-Siege, Garderoben-Sammler und ein versteckter\n- Die Version steht über dem Logo, und die Menü-Icons zeigen ihren Namen bei Hover und Fokus\n- Neuigkeiten zählen angemeldet die neuen Beiträge seit deinem letzten Besuch\n- Die Einstellungen erklären, wie du das Reaktionsrad öffnest\n- Vollere Trefferklänge, eine Gummiwand, ein Netz aus Maschen und kürzere Pfiffe\n- Der Bildschirm nach der Runde zeigt deine Siegesserie\n\n## Behoben\n\n- Garderoben-Sammler zählt jetzt auch Level-Belohnungen\n- Sicherheit, Performance und Server-Optimierungen."},{"id":"v0-15-0","date":"2026-11-15","headline":"Version 0.15.0: Quests, Wochen-Events, Winter-Garderobe und der Shop ist zurück","extract":"Tägliche und wöchentliche Quests, ein Event pro Woche, Wintersachen im Shop und Menüs, die du mit dem Gamepad bedienst.","body":"## Neu\n\n- Tägliche und wöchentliche Quests bringen Gold\n- Jede Woche ein Event mit eigenen Regeln, gegen Bots und online\n- Winter-Garderobe: Weihnachts-Set, Schneemann-Set und ein Geschenk-Ball, nur im Winter zu kaufen\n- Der Shop ist zurück: mit den Kategorien der Garderobe und einer Startseite mit Neuem und Saisonalem\n- Menüs lassen sich mit dem Gamepad bedienen\n- Gold glänzt jetzt metallisch, und der Start erklärt das Spiel und lässt dich die Sprache wählen\n\n## Verbessert\n\n- Längere Matches bringen mehr, und wer ein laufendes Online-Match verlässt, verliert es\n- Die Garderobe passt besser auf den Bildschirm, und Bärte und Monokel sitzen richtig\n- Die Einstellungen behalten ihre Position, wenn du einen Schalter umlegst\n\n## Behoben\n\n- Die Credits haben den richtigen Hintergrund\n- Sicherheit, Performance und Server-Optimierungen."}];
+const POSTS=[...NEWS].reverse();           // neueste zuerst
+const fmtDate=d=>new Date(d+'T00:00:00Z').toLocaleDateString('de',{dateStyle:'medium',timeZone:'UTC'});
+function inline(s){
+  let t=esc(s);
+  t=t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  return t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+}
+function md(src){
+  const out=[];let list=null,para=[];
+  const fp=()=>{if(para.length)out.push('<p>'+inline(para.join(' '))+'</p>');para=[]};
+  const fl=()=>{if(list)out.push('<ul>'+list.map(i=>'<li>'+inline(i)+'</li>').join('')+'</ul>');list=null};
+  for(const raw of src.split('\n')){
+    const l=raw.trim(),h=/^(#{1,3})\s+(.*)$/.exec(l),it=/^[-*]\s+(.*)$/.exec(l);
+    if(!l){fp();fl()}
+    else if(h){fp();fl();out.push('<h3>'+inline(h[2])+'</h3>')}
+    else if(it){fp();(list=list||[]).push(it[1])}
+    else{fl();para.push(l)}
+  }
+  fp();fl();return out.join('');
+}
+
+/* ---------- Symbole (Linienstil, kein Emoji) ---------- */
+const sv=(inner,extra='')=>`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"${extra}>${inner}</svg>`;
+const IC={
+ bot:'<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9V5"/><circle cx="16" cy="4.5" r="2" fill="#ff7a1a"/><rect x="6" y="9" width="20" height="16" rx="5" fill="#ffd21f"/><circle cx="12" cy="16" r="2.2" fill="#1d2340" stroke="none"/><circle cx="20" cy="16" r="2.2" fill="#1d2340" stroke="none"/><path d="M12 21h8"/><path d="M3 15v5M29 15v5"/></svg>',
+ two:'<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><circle cx="21.5" cy="11" r="4.2" fill="#ffd21f"/><path d="M14 27c0-5 3-8 7.500-8s7.500 3 7.500 8z" fill="#ff7a1a"/><circle cx="10.500" cy="12" r="4.600" fill="#ffb066"/><path d="M2.500 28c0-5.500 3.500-8.500 8-8.500s8 3 8 8.500z" fill="#2f8cff"/></svg>',
+ tour:'<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 4.500h14v8a7 7 0 0 1-14 0z" fill="#ffd21f"/><path d="M9 7.500H4c0 5.500 2 7.500 5 7.500M23 7.500h5c0 5.500-2 7.500-5 7.500"/><path d="M16 19.500v5M10 27.500h12"/></svg>',
+ online:'<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11.500" fill="#8fd0ff"/><ellipse cx="16" cy="16" rx="4.800" ry="11.500"/><path d="M4.500 16h23M6.500 10h19M6.500 22h19"/></svg>',
+ event:'<svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M20 4a12 12 0 1 0 8 17 9.500 9.500 0 0 1-8-17z" fill="#ffd21f"/><path d="M25 3l1.100 2.800 2.800 1.100-2.800 1.100L25 10.800l-1.100-2.800-2.800-1.100 2.800-1.100z" fill="#fff"/></svg>',
+ close:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>',
+ okchk:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500l3.200 3L13 4.500"/></svg>',
+ older:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>',
+ newer:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>',
+ gear:sv('<circle cx="12" cy="12" r="9" stroke-width="3" stroke-dasharray="3.2 3.46"/><circle cx="12" cy="12" r="6.5" fill="#ffd21f"/><circle cx="12" cy="12" r="2.4" fill="#fff"/>'),
+ list:sv('<path d="M9 5h11M9 12h11M9 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/>'),
+ news:sv('<path d="M4 5h13v14H6a2 2 0 0 1-2-2z" fill="#ffd21f"/><path d="M17 9h3v8a2 2 0 0 1-2 2h-1"/><path d="M7.500 9h6M7.500 13h6"/>'),
+ pack:sv('<path d="M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z" fill="#ff7a1a"/><path d="M8.500 6.500V5a3.500 3.500 0 0 1 7 0v1.500"/><path d="M9 14h6"/>'),
+ bag:sv('<path d="M5 7h14l1 14H4z" fill="#2ecc71"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>'),
+ film:sv('<rect x="3" y="3" width="18" height="18" rx="3" fill="#2f8cff"/><path d="M10 8l6 4-6 4z" fill="#fff"/>'),
+ trophy:sv('<path d="M7 3h10v6a5 5 0 0 1-10 0z" fill="#ffd21f"/><path d="M7 5H4c0 3 1 4 3 4M17 5h3c0 3-1 4-3 4M12 14v4M8 21h8"/>'),
+ coin:'<svg class="coin" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#ffc83d" stroke="#1d2340" stroke-width="3"/><circle cx="16" cy="16" r="7.500" fill="none" stroke="#d9a400" stroke-width="2.500"/><path d="M9 9a10 10 0 0 1 9-3" fill="none" stroke="#fff3b0" stroke-width="2.500" stroke-linecap="round"/></svg>',
+ flag:'<svg class="flag" viewBox="0 0 18 13" aria-hidden="true"><rect x="1" y="1" width="16" height="3.700" fill="#2a2620"/><rect x="1" y="4.700" width="16" height="3.700" fill="#e63946"/><rect x="1" y="8.400" width="16" height="3.700" fill="#ffd21f"/><rect x=".75" y=".75" width="16.500" height="11.500" rx="2" fill="none" stroke="#1d2340" stroke-width="1.500"/></svg>',
+ ring:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="rgba(29,35,64,.2)" stroke-width="3"/><circle cx="12" cy="12" r="10" fill="none" stroke="#ffd21f" stroke-width="3" stroke-linecap="round" stroke-dasharray="22 62.800"/></svg>'
+};
+
+/* ---------- Szene ---------- */
+const SCENE='<div class="scene" aria-hidden="true"><i class="stars"></i><i class="sun"></i><i class="moon"></i><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="sea"></i><i class="sand"></i><i class="net"></i><i class="ball"></i></div>';
+$$('.frame').forEach(f=>f.insertAdjacentHTML('afterbegin',SCENE));
+function wobbleSvg(){
+  return '<svg class="hw" viewBox="-4 -2 128 122" aria-hidden="true"><ellipse cx="60" cy="112" rx="46" ry="7" fill="rgba(29,35,64,.28)"/>'+
+  '<ellipse class="wi" cx="60" cy="68" rx="42" ry="40" fill="#2f8cff"/><ellipse class="wi ns" cx="44" cy="50" rx="13" ry="8" fill="rgba(255,255,255,.38)"/>'+
+  '<path class="wi" d="M31 52H57V62Q57 69 50 69H38Q31 69 31 62Z" fill="#1d2340"/><path class="wi" d="M63 52H89V62Q89 69 82 69H70Q63 69 63 62Z" fill="#1d2340"/><path class="wi" d="M57 55H63" fill="none"/>'+
+  '<path class="wi" d="M48 80Q60 90 72 80" fill="none"/></svg>';
+}
+function ballSvg(id){
+  return `<svg class="hb" viewBox="-24 -24 48 48" aria-hidden="true"><defs><clipPath id="${id}"><circle cx="0" cy="0" r="20"/></clipPath></defs><ellipse cx="0" cy="22" rx="18" ry="3.500" fill="rgba(29,35,64,.25)"/><circle class="wi" r="20" fill="#fff"/><g clip-path="url(#${id})"><path d="M-30 -4Q0 -26 30 -4V30H-30Z" fill="#2f8cff"/><path d="M-30 8Q0 -12 30 8V14Q0 -6 -30 14Z" fill="#ffd21f"/></g><circle class="wi" r="20" fill="none"/></svg>`;
+}
+function homeScene(frame){
+  frame.classList.add('home-frame');
+  $('.scene',frame).insertAdjacentHTML('beforeend','<i class="post l"></i><i class="post r"></i><i class="pole"></i>'+wobbleSvg()+ballSvg(nid('bc')));
+}
+
+/* ---------- Logo (aus components/logo.ts) ---------- */
+const tilt=i=>Math.round(((i*37)%11-5)*0.7*10)/10;
+function ballHtml(p){
+  return `<span class="logo-ball" aria-hidden="true"><span class="spin"><svg class="core" viewBox="0 0 100 100" focusable="false"><defs><clipPath id="${p}-clip"><circle cx="50" cy="50" r="44"/></clipPath><radialGradient id="${p}-shine" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="50" cy="50" r="44" fill="#fff"/><g clip-path="url(#${p}-clip)"><path d="M50 6 Q36 46 2 62 L0 0Z" fill="#ffd21f"/><path d="M14 30Q50 25 86 28Q64.9 44.9 62.6 74.0Q48.9 38.1 14 30Z" fill="#2f8cff"/><path d="M86 28 Q60 50 62 96 L100 100 100 0Z" fill="#ffd21f"/><g fill="none" stroke="#1d2340" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M50 6 Q36 46 6 62"/><path d="M14 30Q44.9 38.1 62.6 74.0"/><path d="M86 28 Q60 50 62 93"/><path d="M14 30Q50 25 86 28"/></g></g></svg><svg class="top" viewBox="0 0 100 100" focusable="false"><circle cx="50" cy="50" r="44" fill="url(#${p}-shine)"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1d2340" stroke-width="7"/></svg></span></span>`;
+}
+function logoWord(text,cls,ball){
+  return `<span class="w ${cls}" aria-hidden="true">`+[...text].map((ch,i)=>ch==='●'?ball:`<span class="L" data-t="${ch}" style="--r:${tilt(i)}deg;--d:${(i*-0.3).toFixed(1)}s">${ch}</span>`).join('')+'</span>';
+}
+const logo=p=>`<div class="logo" role="img" aria-label="Wobble Beach">${logoWord('W●BBLE','w1',ballHtml(p))}${logoWord('BEACH','w2','')}</div>`;
+
+/* ---------- Quests (Beispielinhalt) ---------- */
+const QUESTS={
+ daily:[
+  {g:'Punkte erzielen',gold:5,r:'Nicht Custom · regulär beenden',p:12,t:20},
+  {g:'Mit Sonnenbrille spielen',gold:10,r:'Alle gespielten Modi · regulär beenden · Custom: mindestens 15 Punkte/Satz',p:0,t:1},
+  {g:'Schmetterbälle schlagen',gold:15,r:'Nicht Custom · regulär beenden',p:8,t:8,done:true}],
+ weekly:[
+  {g:'Spiele beenden',gold:30,r:'Alle gespielten Modi · regulär beenden · Custom: mindestens 15 Punkte/Satz',p:4,t:10},
+  {g:'Punkte sammeln',gold:40,r:'Nicht Custom · regulär beenden',p:120,t:300}]
+};
+const FOOT={daily:'Neue Tages-Quests um 00:00',weekly:'Neue Wochen-Quests am Montag um 00:00'};
+const openQuests=()=>[...QUESTS.daily,...QUESTS.weekly].filter(q=>q.p<q.t).length;
+const qrow=q=>`<li class="qrow"><div class="qgoal"><strong>${esc(q.g)}</strong><b class="qgold">${IC.coin}+${q.gold} Gold</b></div><p class="qrestr">${esc(q.r)}</p><div class="qprog">${q.done?`<span class="okline">+${q.gold} Gold gutgeschrieben</span>`:`<span>${q.p} / ${q.t}</span>`}</div><div class="pbar" role="img" aria-label="${Math.round(q.p/q.t*100)} Prozent"><i style="width:${Math.round(q.p/q.t*100)}%"></i></div></li>`;
+const qlist=k=>`<ul class="qlist">${QUESTS[k].map(qrow).join('')}</ul><p class="hint">${FOOT[k]}</p>`;
+const QSUM=`Quests, heute 1 von 3, Woche 0 von 2 · ${openQuests()} offene Quests`;
+
+
+/* ---------- Quest-Zeilen: eine Zeile pro Quest (Teil III, Entscheidung: kein Board auf dem Pfosten) ---------- */
+const QICON={
+ 'Punkte erzielen':'<circle cx="12" cy="12" r="9" fill="#fff"/><path d="M3.500 10Q12 4 20.500 10M5 17Q12 11 19 17"/>',
+ 'Mit Sonnenbrille spielen':'<rect x="2.500" y="8.500" width="8.500" height="6.500" rx="2.500" fill="#1d2340"/><rect x="13" y="8.500" width="8.500" height="6.500" rx="2.500" fill="#1d2340"/><path d="M11 11h2"/>',
+ 'Schmetterbälle schlagen':'<path d="M13.500 2L5 13.500h6L10 22l9-12h-6z" fill="#ffd21f"/>',
+ 'Spiele beenden':'<path d="M5 21V4"/><path d="M5 5h13l-3.500 4 3.500 4H5z" fill="#e63946"/>',
+ 'Punkte sammeln':'<path d="M12 3l2.700 5.600 6.100.8-4.500 4.200 1.100 6-5.400-3-5.400 3 1.100-6L3.200 9.400l6.100-.8z" fill="#ffd21f"/>'
+};
+const qsRow=q=>{const pc=Math.min(100,Math.round(q.p/q.t*100));
+  return `<li class="qs-row${q.done?' done':''}" data-p="${q.p}" data-t="${q.t}"><span class="qs-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${QICON[q.g]||''}</svg></span><span class="qs-name">${esc(q.g)}</span><span class="qs-prog${q.done?' ok':''}"><svg class="qs-chk" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500l3.200 3L13 4.500"/></svg><b class="pt">${q.p} / ${q.t}</b><b class="pd">${q.t} / ${q.t}</b><i class="qs-bar" aria-hidden="true"><u style="width:${pc}%"></u></i></span><span class="qs-gold">${IC.coin}+${q.gold}</span></li>`};
+function qstripHtml(p,{badge=true,cls=''}={}){
+  return `<section class="sandcard qstrip ${cls}" aria-labelledby="${p}-qh" data-fn="quests"><div class="qs-head"><h2 class="qs-title" id="${p}-qh">Quests</h2>${badge?'<span class="ibadge qs-badge" data-b="quests" role="img"></span>':''}
+    <div class="tabs qs-tabs" role="tablist" aria-label="Quests"><button type="button" class="tab" role="tab" id="${p}-td" aria-controls="${p}-pd" aria-selected="true" tabindex="0">Heute</button><button type="button" class="tab" role="tab" id="${p}-tw" aria-controls="${p}-pw" aria-selected="false" tabindex="-1">Diese Woche</button></div></div>
+    <div role="tabpanel" id="${p}-pd" aria-labelledby="${p}-td"><ul class="qs-list">${QUESTS.daily.map(qsRow).join('')}</ul></div><div role="tabpanel" id="${p}-pw" aria-labelledby="${p}-tw" hidden><ul class="qs-list">${QUESTS.weekly.map(qsRow).join('')}</ul></div></section>`;
+}
+
+/* ---------- Startbildschirm ---------- */
+const MODES=[['bot','Gegen Bot',''],['event','Riesenball auf dem Mond',' event'],['online','Online','']];
+const MODES_OLD=[['bot','Gegen Bot',''],['two','2 Spieler',''],['tour','Turnier',''],['online','Online','']];
+const DOCK=[['pack','Inventar'],['bag','Shop'],['film','Replays'],['trophy','Erfolge']];
+const TAGLINE='am Controller liegt’s nicht';
+let unreadInit=6;
+
+function cardsHtml(){
+  return POSTS.slice(0,3).map(e=>`<li><button type="button" class="ncard" data-news-id="${e.id}"><time datetime="${e.date}">${fmtDate(e.date)}</time><b>${esc(e.headline)}</b><span>${esc(e.extract)}</span></button></li>`).join('');
+}
+function homeHtml(look,p){
+  const old=look==='old';
+  const modes=(old?MODES_OLD:MODES).map(([k,n,c])=>`<button type="button" class="qbtn${c}" data-toast="Start: ${esc(n)} (Demo)">${IC[k]}<span>${esc(n)}</span></button>`).join('');
+  const dock=DOCK.map(([k,n],i)=>`<button type="button" class="ibtn${i===3?' edge-r':''}" aria-label="${n}" data-tip="${n}" data-toast="${n} (Demo)">${IC[k]}</button>`).join('');
+  const qc=old?
+   `<section class="oq" aria-label="Quests"><h2>Quests <span>· Volker</span></h2>
+     <div class="tabrow" role="tablist" aria-label="Quests (heute)"><button type="button" role="tab" id="${p}-od" aria-controls="${p}-opd" aria-selected="true" tabindex="0">Heute</button><button type="button" role="tab" id="${p}-ow" aria-controls="${p}-opw" aria-selected="false" tabindex="-1">Diese Woche</button></div>
+     <div role="tabpanel" id="${p}-opd" aria-labelledby="${p}-od">${qlist('daily')}</div><div role="tabpanel" id="${p}-opw" aria-labelledby="${p}-ow" hidden>${qlist('weekly')}</div></section>`:
+   qstripHtml(p,{badge:false});
+  return `<div class="home">
+    <div class="menu-brand"><span class="menu-version">v0.15.0</span>${logo(p+'lg')}<p class="menu-subtitle">${TAGLINE}</p></div>
+    <button type="button" class="ibtn gear below edge-r" aria-label="Einstellungen" data-tip="Einstellungen" data-toast="Einstellungen (Demo)">${IC.gear}</button>
+    <button type="button" class="ibtn news-icon below edge-l" data-news-open data-tip="News" aria-label="News, ${unreadInit} ungelesen">${IC.news}<span class="ibadge" data-unread>${unreadInit}</span></button>
+    ${qc}
+    <div class="h-stack">
+      <div class="h-pillwrap">
+        <button type="button" class="pchip" aria-label="Profil: Volker, Level 1" data-toast="Profil (Demo)"><i class="dot"></i><span class="nm">Volker</span>${IC.flag}<span class="lv">${IC.ring}<b>1</b></span></button>
+        <button type="button" class="ibtn qicon" aria-label="${QSUM}" data-tip="Quests" data-toast="Quest-Liste (Demo)">${IC.list}<span class="ibadge">${openQuests()}</span></button>
+      </div>
+      <button type="button" class="h-play" data-toast="Spielmenü (Demo)">SPIELEN</button>
+      <div class="h-sub" role="group" aria-label="Schnellstart">${modes}</div>
+      <button type="button" class="h-link" data-toast="${old?'Garderobe':'Umkleide'} (Demo)">${old?'Garderobe':'Umkleide'}</button>
+    </div>
+    <button type="button" class="credlink" data-toast="Credits (Demo)">Credits</button>
+    <div class="dock" role="group" aria-label="Menü">${dock}</div>
+    <section class="h-news" aria-labelledby="${p}-nh"><h2 class="scene-label" id="${p}-nh" style="margin-top:0;margin-bottom:2px">News<span class="ibadge" data-unread aria-hidden="true">${unreadInit}</span></h2><ul>${cardsHtml()}</ul></section>
+  </div>`;
+}
+
+/* ---------- Scroll-Fade (aus Teil I) ---------- */
+const fadeSize=()=>getComputedStyle(document.documentElement).getPropertyValue('--fade-size').trim()||'22px';
+function updateFade(el){
+  const max=el.scrollHeight-el.clientHeight,t=el.scrollTop,s=fadeSize();
+  el.style.setProperty('--fade-t',max>1&&t>1?s:'0px');
+  el.style.setProperty('--fade-b',max>1&&t<max-1?s:'0px');
+}
+const ro=new ResizeObserver(es=>es.forEach(e=>updateFade(e.target)));
+function watchFade(el){el.addEventListener('scroll',()=>updateFade(el),{passive:true});ro.observe(el);updateFade(el)}
+
+/* ---------- Toast ---------- */
+function toast(frame,msg){
+  let t=$('.toast',frame);if(!t){t=document.createElement('div');t.className='toast';t.setAttribute('role','status');frame.appendChild(t)}
+  t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1600);
+}
+
+/* ---------- Home einhängen ---------- */
+function mountHome(frame,{look,news=false,open=false,startIdx=0}){
+  const p=nid('h');
+  homeScene(frame);
+  frame.classList.add(look==='old'?'look-old':'look-new');
+  if(look==='new')frame.dataset.neu='';
+  frame.insertAdjacentHTML('beforeend',homeHtml(look,p));
+  const home=$('.home',frame);
+  const read=new Set();
+  const unread=()=>POSTS.length-read.size;
+  function paintUnread(){
+    const n=unread();
+    $$('[data-unread]',frame).forEach(b=>{b.textContent=String(n);b.hidden=n===0});
+    const ic=$('.news-icon',frame);if(ic)ic.setAttribute('aria-label',n?`News, ${n} ungelesen`:'News');
+  }
+  frame.addEventListener('click',e=>{
+    const t=e.target.closest('[data-toast]');if(t&&!e.target.closest('.pop'))toast(frame,t.dataset.toast);
+  });
+  if(look==='new'&&news)mountNewsPop(frame,home,read,paintUnread,{open,startIdx});
+  if(look==='old'&&news)mountOldPop(frame,home);
+  else if(look==='old'){/* Heute ohne Overlay */}
+  frame._home=home;
+  return home;
+}
+
+/* ---------- News-Overlay (neu) ---------- */
+function mountNewsPop(frame,home,read,paintUnread,{open,startIdx}){
+  const pid=nid('pop'),tid=nid('nt');
+  frame.insertAdjacentHTML('beforeend',`<div class="pop" id="${pid}" role="dialog" aria-modal="true" aria-labelledby="${tid}" inert style="--nw:640px">
+    <section class="board news">
+      <div class="ribbon"><span id="${tid}">News</span></div>
+      <button type="button" class="close" aria-label="Schließen" data-pop-close>${IC.close}</button>
+      <div class="board-body" tabindex="0"><article aria-label="News-Artikel"><p class="news-date"><time></time></p><h3 class="news-h" tabindex="-1"></h3><div class="news-text"></div></article></div>
+      <div class="board-foot split"><button type="button" class="btn" data-step="older" aria-label="Älter">${IC.older}Älter</button><button type="button" class="btn" data-step="newer" aria-label="Neuer">Neuer${IC.newer}</button></div>
+    </section></div>`);
+  const pop=$('#'+pid,frame),body=$('.board-body',pop),head=$('.news-h',pop),older=$('[data-step=older]',pop),newer=$('[data-step=newer]',pop);
+  let idx=startIdx,opener=null;
+  watchFade(body);
+  function show(i,focusHead){
+    idx=i;const e=POSTS[i];
+    $('time',pop).textContent=fmtDate(e.date);$('time',pop).setAttribute('datetime',e.date);
+    head.textContent=e.headline;$('.news-text',pop).innerHTML=md(e.body);
+    older.disabled=i>=POSTS.length-1;newer.disabled=i<=0;
+    body.scrollTop=0;updateFade(body);
+    read.add(e.id);paintUnread();
+    if(focusHead)head.focus();
+  }
+  function openPop(from,i){
+    opener=from||opener;
+    show(i??idx);
+    home.inert=true;pop.inert=false;pop.classList.add('open');frame._popOpen=true;
+    if(from)$('.close',pop).focus();
+  }
+  function closePop(){
+    if(!pop.classList.contains('open'))return;
+    pop.classList.remove('open');pop.inert=true;home.inert=false;frame._popOpen=false;
+    (opener&&opener.offsetParent?opener:visibleOpener()).focus();
+  }
+  const visibleOpener=()=>$$('[data-news-open],.ncard',home).find(x=>x.offsetParent!==null)||home;
+  frame._closePop=closePop;
+  home.addEventListener('click',e=>{
+    const card=e.target.closest('.ncard');
+    if(card){openPop(card,POSTS.findIndex(x=>x.id===card.dataset.newsId));return}
+    const ic=e.target.closest('[data-news-open]');
+    if(ic)openPop(ic,0);
+  });
+  pop.addEventListener('click',e=>{if(e.target===pop)closePop()});
+  $('[data-pop-close]',pop).addEventListener('click',closePop);
+  $$('[data-step]',pop).forEach(b=>b.addEventListener('click',()=>{
+    const to=b.dataset.step==='older'?idx+1:idx-1;
+    if(to<0||to>=POSTS.length)return;
+    show(to,false);
+    if(b.disabled||document.activeElement===document.body)head.focus();
+  }));
+  pop.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePop();return}
+    if(e.key!=='Tab')return;
+    const f=$$('button,[tabindex="0"]',pop).filter(x=>!x.disabled&&x.tabIndex>=0&&x.offsetParent!==null);
+    if(!f.length)return;const first=f[0],last=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+  });
+  if(open){show(startIdx);home.inert=true;pop.inert=false;pop.classList.add('open');frame._popOpen=true;opener=visibleOpener()}
+  else show(startIdx);
+  if(!open){/* Zähler nur durch echtes Öffnen senken */read.clear();paintUnread()}
+}
+
+/* ---------- News-Overlay (heute, weiße Karte) ---------- */
+function mountOldPop(frame,home){
+  const e=POSTS[0];
+  frame.insertAdjacentHTML('beforeend',`<div class="old-pop"><section class="o-card" aria-label="News (heute)"><div class="o-article"><p class="o-ndate"><time datetime="${e.date}">${fmtDate(e.date)}</time></p><h2>${esc(e.headline)}</h2><div class="o-nbody">${md(e.body)}</div></div>
+    <div class="o-nav"><span class="l"><button type="button" class="o-btn o-step" aria-label="Älter">&#8592;</button></span><button type="button" class="o-btn primary" data-old-close>Schließen</button></div></section></div>`);
+  const pop=$('.old-pop',frame);
+  $('[data-old-close]',pop).addEventListener('click',()=>{pop.hidden=true;home.inert=false;const o=$('.news-icon,.ncard',home);});
+  $$('[data-news-open],.ncard',home).forEach(b=>b.addEventListener('click',()=>{pop.hidden=false}));
+}
+
+/* ---------- Mounts ---------- */
+mountHome($('#f-a-old'),{look:'old',news:true});$('#f-a-old .old-pop').hidden=true;
+mountHome($('#f-a-new'),{look:'new',news:true});
+mountHome($('#f-b-old'),{look:'old',news:true});$('#f-b-old .old-pop').hidden=true;
+mountHome($('#f-b-new'),{look:'new',news:true});
+mountHome($('#f-c-new'),{look:'new',news:true});
+mountHome($('#f-e-p'),{look:'new',news:true,open:true,startIdx:0});
+mountHome($('#f-e-old'),{look:'old',news:true});
+mountHome($('#f-e-l'),{look:'new',news:true,open:true,startIdx:1});
+mountHome($('#f-e-d'),{look:'new',news:true,open:true,startIdx:2});
+['f-a-new','f-b-new','f-c-new','f-e-p','f-e-l','f-e-d'].forEach(id=>{$('#'+id).dataset.home=''});
+['f-e-p','f-e-l','f-e-d'].forEach(id=>{$('#'+id).dataset.eopen=''});
+
+/* D: Quest-Symbol groß */
+function mountDemo(id,done){
+  const f=$('#'+id);
+  f.insertAdjacentHTML('beforeend',`<div class="stage flat" style="z-index:2;gap:56px"><div class="dem"><div class="big"><button type="button" class="ibtn qicon" aria-label="${done?'Quests, alles erledigt':QSUM}">${IC.list}${done?`<span class="ibadge ok" role="img" aria-label="alles erledigt">${IC.okchk}</span>`:`<span class="ibadge">${openQuests()}</span>`}</button></div></div><div class="dem"><button type="button" class="ibtn qicon" aria-label="${done?'Quests, alles erledigt (echte Größe)':'Quests, offene Quests (echte Größe)'}">${IC.list}${done?`<span class="ibadge ok" role="img" aria-label="alles erledigt">${IC.okchk}</span>`:`<span class="ibadge">${openQuests()}</span>`}</button></div></div>`);
+}
+mountDemo('f-d-open',false);mountDemo('f-d-done',true);
+
+/* ---------- Reiter ---------- */
+function selectTab(t,focus){
+  const list=t.parentElement;
+  $$('[role=tab]',list).forEach(x=>{const on=x===t;x.setAttribute('aria-selected',String(on));x.tabIndex=on?0:-1;const pn=document.getElementById(x.getAttribute('aria-controls'));if(pn)pn.hidden=!on});
+  if(focus)t.focus();
+  const bd=t.closest('.board')&&t.closest('.board').querySelector('.board-body');if(bd){bd.scrollTop=0;updateFade(bd)}
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(t)selectTab(t,false)});
+
+/* ---------- Tag / Nacht, Tastatur ---------- */
+function syncRadios(g){const r=$$('[role=radio]',g);const sel=r.find(x=>x.getAttribute('aria-checked')==='true')||r[0];r.forEach(x=>x.tabIndex=x===sel?0:-1)}
+function pickRadio(b){
+  const g=b.closest('[role=radiogroup]');
+  $$('[role=radio]',g).forEach(x=>{const on=x===b;x.setAttribute('aria-checked',String(on));x.classList.toggle('on',on)});
+  syncRadios(g);
+}
+$$('[role=radiogroup]').forEach(syncRadios);
+$$('[data-time]').forEach(b=>b.addEventListener('click',()=>{document.documentElement.dataset.time=b.dataset.time;pickRadio(b)}));
+document.addEventListener('keydown',e=>{
+  const b=e.target.closest&&e.target.closest('[role=radio]');
+  if(b&&['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(e.key)){
+    const r=$$('[role=radio]',b.closest('[role=radiogroup]'));const d=(e.key==='ArrowRight'||e.key==='ArrowDown')?1:-1;
+    const n=r[(r.indexOf(b)+d+r.length)%r.length];e.preventDefault();n.focus();n.click();n.tabIndex=0;return}
+  const t=e.target.closest&&e.target.closest('[role=tab]');
+  if(t){const tabs=$$('[role=tab]',t.parentElement);let i=tabs.indexOf(t);
+    if(e.key==='ArrowRight')i=(i+1)%tabs.length;else if(e.key==='ArrowLeft')i=(i-1+tabs.length)%tabs.length;else if(e.key==='Home')i=0;else if(e.key==='End')i=tabs.length-1;else return;
+    e.preventDefault();selectTab(tabs[i],true)}
+  if(e.key==='Escape'){
+    const f=e.target.closest&&e.target.closest('.frame');
+    if(f&&f._popOpen){e.preventDefault();f._closePop()}
+  }
+});
+
+/* ---------- Kontrast und Tokens ---------- */
+(function(){
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const rgb=h=>{h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+  const lin=c=>{c/=255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4)};
+  const L=h=>{const [r,g,b]=rgb(h);return 0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b)};
+  const ratio=(a,b)=>{const x=L(a),y=L(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05)};
+  const T={sand:css('--board-fill'),shade:css('--board-fill-shade'),gold:css('--gold-text'),badge:css('--badge-fill'),ok:css('--ok-fill'),ink:css('--ink'),hint:css('--text-hint'),pl:css('--pl'),p:css('--p')};
+  const rows=[
+   ['Zähler-Marke: Weiß auf Rot','#ffffff',T.badge,4.5],
+   ['Goldbetrag auf Sand','#795000',T.sand,4.5],
+   ['Goldbetrag auf dunkelster Sandstelle','#795000',T.shade,4.5],
+   ['Datum der News-Karte (Hinweisfarbe) auf Sand','#5f5237',T.sand,4.5],
+   ['Datum der News-Karte auf dunkelster Sandstelle','#5f5237',T.shade,4.5],
+   ['Häkchen: Tinte auf Grün',T.ink,T.ok,3],
+   ['Schnellstart Wochen-Event: Tinte auf Orange (dunkelster Ton)',T.ink,T.p,4.5]
+  ];
+  $('#contrast tbody').innerHTML=rows.map(([n,f,b,min])=>{const r=ratio(f,b);const ok=r>=min;
+    return `<tr><td>${n}</td><td><span class="swatch" style="background:${f}"></span><code>${f}</code></td><td><span class="swatch" style="background:${b}"></span><code>${b}</code></td><td class="num">${r.toFixed(2)} : 1</td><td>${min===3?'3 : 1 (Symbol)':'4,5 : 1 (Text)'}</td><td><span class="tag ${ok?'pick':'fail'}">${ok?'besteht':'fällt durch'}</span></td></tr>`}).join('');
+  window.__contrast=rows.map(([n,f,b,min])=>({n,ratio:+ratio(f,b).toFixed(2),min}));
+  const TK=[['--scene-ctl-fill','Füllung der Controls direkt auf der Szene (Sand-Verlauf, heller als das Board)'],['--badge-fill','Zähler-Marke (Ungelesen, offene Quests); weiße Zahl'],['--ok-fill','Häkchen-Marke „alles erledigt“'],['--gold-text','Goldbetrag in der Quest-Zeile auf Sand'],['--badge-s','Größe der Zähler- und Häkchen-Marke'],['--label-font','Schriftgröße der Szenen-Beschriftung „News“'],['--dock-s','Dock-Knopf (Ausnahme von 32 px, heute 54 px): 48 px, Abstand 8 px, Symbol 22 px'],['--warn','aus Teil II (hier ungenutzt, bleibt für Preise)'],['--bar-h','aus Teil II: Fortschrittsbalken der Quest-Zeile'],['--coin-s','aus Teil II: Münze beim Goldbetrag']];
+  $('#tokens tbody').innerHTML=TK.map(([n,u])=>{const v=css(n);const sw=/^#[0-9a-f]{6}$/i.test(v)?`<span class="swatch" style="background:${v}"></span>`:'';
+    return `<tr><td class="tk">${n}</td><td>${sw}<code>${esc(v)}</code></td><td>${u}</td></tr>`}).join('');
+})();
+
+/* ---------- Teil IV: drei neue Startbildschirm-Konzepte ---------- */
+(function concepts(){
+const GOLD=245;
+const INK='stroke="#1d2340" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+const HEADLINE=POSTS[0].headline.replace(/^Version [\d.]+:\s*/,'');
+const NEWS3=POSTS.slice(0,3).map(e=>({d:fmtDate(e.date),h:e.headline.replace(/^Version [\d.]+:\s*/,'')}));
+
+/* --- Symbole (24er Raster, Linienstil) --- */
+const VI={
+ play:'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4.500l13 7.500-13 7.500z" fill="#1d2340" stroke-width="1.5"/></svg>',
+ shirt:'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.500 3L3 6l2 5 3-1v11h8V10l3 1 2-5-5.500-3q-1.500 2.500-3.500 2.500T8.500 3z" fill="#2f8cff"/></svg>',
+ chev:'<svg class="chev" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3l5 5-5 5"/></svg>',
+ clock:'<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6"/><path d="M8 4.500V8l2.500 1.500"/></svg>'
+};
+/* --- Wobble und Ball (gleiche Figur wie auf dem heutigen Startbildschirm) --- */
+function wobSvg(){
+  return '<svg viewBox="-4 -2 128 122" aria-hidden="true" focusable="false"><ellipse cx="60" cy="112" rx="46" ry="7" fill="rgba(29,35,64,.28)"/><g class="wbody">'+
+  '<ellipse class="wi" cx="60" cy="68" rx="42" ry="40" fill="#2f8cff"/><ellipse class="wi ns" cx="44" cy="50" rx="13" ry="8" fill="rgba(255,255,255,.38)"/>'+
+  '<path class="wi" d="M31 52H57V62Q57 69 50 69H38Q31 69 31 62Z" fill="#1d2340"/><path class="wi" d="M63 52H89V62Q89 69 82 69H70Q63 69 63 62Z" fill="#1d2340"/><path class="wi" d="M57 55H63" fill="none"/>'+
+  '<ellipse cx="34" cy="78" rx="7" ry="4.500" fill="#ff8fb0" opacity=".75"/><ellipse cx="86" cy="78" rx="7" ry="4.500" fill="#ff8fb0" opacity=".75"/><path class="wi" d="M48 80Q60 90 72 80" fill="none"/></g></svg>';
+}
+const wobbler=(cls='')=>`<div class="wobwrap ${cls}" role="img" aria-label="Dein Wobble" data-fn="wobble">${wobSvg()}</div>`;
+const ballEl=cls=>ballSvg(nid('vb')).replace('class="hb"',`class="bl ${cls}"`);
+
+/* --- Mondball (Event), mehrfach genutzt --- */
+const moonArt=()=>`<svg class="oa" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><g ${INK}><circle cx="58" cy="66" r="46" fill="#f3f1d8"/><g stroke="none" fill="#d6d3b0"><circle cx="38" cy="58" r="9"/><circle cx="66" cy="88" r="7"/><circle cx="76" cy="62" r="5"/><circle cx="44" cy="86" r="4"/></g>
+ <circle cx="92" cy="28" r="19" fill="#fff"/><g stroke="none"><path d="M76 20Q92 10 108 22L106 29Q92 19 77 28z" fill="#2f8cff"/><path d="M74 34Q92 24 110 36L108 42Q92 32 75 40z" fill="#ffd21f"/></g><circle cx="92" cy="28" r="19" fill="none"/></g>
+ <path d="M14 22l1.600 4.400L20 28l-4.400 1.600L14 34l-1.600-4.400L8 28l4.400-1.600z" fill="#fff"/></svg>`;
+
+/* --- Objekte der Strandwelt (V2) --- */
+const ART={
+ cabin:()=>`<svg class="oa" viewBox="0 0 100 120" aria-hidden="true" focusable="false"><ellipse cx="50" cy="114" rx="44" ry="5" fill="rgba(29,35,64,.25)"/><g ${INK}><rect x="14" y="40" width="72" height="72" fill="#fff"/><g stroke="none" fill="#2f8cff"><rect x="14" y="40" width="12" height="72"/><rect x="38" y="40" width="12" height="72"/><rect x="62" y="40" width="12" height="72"/></g><rect x="14" y="40" width="72" height="72" fill="none"/><path d="M5 42L50 10l45 32z" fill="#e63946"/><rect x="38" y="66" width="24" height="46" rx="3" fill="#ffb066"/><circle cx="56" cy="92" r="2.400" fill="#1d2340" stroke="none"/><rect class="lit" x="43" y="72" width="14" height="9" rx="2" fill="#8fd0ff" stroke-width="2"/><path d="M50 10V1" fill="none"/><path d="M50 1l13 4.500L50 10z" fill="#ffd21f"/></g></svg>`,
+ kiosk:()=>{let st='',sc='';for(let i=0;i<6;i++){const x=4+i*18.667,f=i%2?'#fff':'#ff7a1a';st+=`<rect x="${x}" y="20" width="18.700" height="24" fill="${f}" stroke="none"/>`;sc+=`<circle cx="${(x+9.333).toFixed(2)}" cy="44" r="9.333" fill="${f}"/>`}
+  return `<svg class="oa" viewBox="0 0 120 110" aria-hidden="true" focusable="false"><ellipse cx="60" cy="104" rx="54" ry="5" fill="rgba(29,35,64,.25)"/><g ${INK}><rect x="12" y="44" width="96" height="60" fill="#ffd9a0"/><rect class="lit" x="22" y="58" width="76" height="26" rx="3" fill="#8fd0ff"/><rect x="16" y="82" width="88" height="9" rx="2" fill="#b9824a"/><circle cx="90" cy="76" r="5.500" fill="#ffc83d" stroke-width="2"/>${sc}${st}<path d="M4 20H116M4 20V44M116 20V44" fill="none"/></g></svg>`},
+ board:()=>`<svg class="oa" viewBox="0 0 140 130" aria-hidden="true" focusable="false"><ellipse cx="70" cy="125" rx="54" ry="5" fill="rgba(29,35,64,.25)"/><g ${INK}><rect x="26" y="66" width="12" height="56" fill="#b9824a"/><rect x="102" y="66" width="12" height="56" fill="#b9824a"/><rect x="6" y="4" width="128" height="74" rx="9" fill="#d9a566"/><rect x="13" y="11" width="114" height="60" rx="5" fill="#ecc98f" stroke-width="2"/></g></svg>`,
+ podium:()=>`<svg class="oa" viewBox="0 0 120 110" aria-hidden="true" focusable="false"><ellipse cx="60" cy="105" rx="56" ry="5" fill="rgba(29,35,64,.25)"/><g ${INK}><rect x="6" y="64" width="36" height="42" fill="#cfd8e8"/><rect x="42" y="46" width="36" height="60" fill="#ffd21f"/><rect x="78" y="78" width="36" height="28" fill="#e0a060"/>
+ <path d="M48 6h24v14a12 12 0 0 1-24 0z" fill="#ffd21f"/><path d="M48 9H40c0 8 3 11 8 11M72 9h8c0 8-3 11-8 11" fill="none"/><path d="M60 32v8" fill="none"/><rect x="50" y="38" width="20" height="8" rx="2" fill="#ffc83d"/></g>
+ <g font-family="'Luckiest Guy',Impact,sans-serif" font-size="17" fill="#1d2340" text-anchor="middle"><text x="24" y="92">2</text><text x="60" y="80">1</text><text x="96" y="100">3</text></g></svg>`,
+ deck:()=>{const A0=[16,30],A1=[38,84],B0=[40,24],B1=[62,78],P=t=>[A0[0]+(A1[0]-A0[0])*t,A0[1]+(A1[1]-A0[1])*t],Q=t=>[B0[0]+(B1[0]-B0[0])*t,B0[1]+(B1[1]-B0[1])*t];let s='';
+  for(let i=0;i<4;i++){const t0=i/4,t1=(i+1)/4,p0=P(t0),q0=Q(t0),q1=Q(t1),p1=P(t1);s+=`<path d="M${p0} L${q0} L${q1} L${p1}z" fill="${i%2?'#fff':'#2f8cff'}" stroke-width="2"/>`}
+  return `<svg class="oa" viewBox="0 0 120 110" aria-hidden="true" focusable="false"><ellipse cx="60" cy="105" rx="54" ry="5" fill="rgba(29,35,64,.25)"/><g ${INK}><path d="M30 84L20 104M52 80L62 104M24 72L56 66" fill="none"/>${s}<rect x="80" y="76" width="6" height="26" fill="#6d7383"/><rect x="70" y="100" width="28" height="5" rx="2" fill="#6d7383"/><rect x="68" y="34" width="46" height="36" rx="6" fill="#1d2340"/><rect class="lit" x="73" y="39" width="36" height="26" rx="3" fill="#2f8cff" stroke-width="0"/><path d="M87 46l12 6-12 6z" fill="#fff" stroke-width="1.500"/></g></svg>`},
+ court:()=>{let l='';for(let x=34;x<=166;x+=8)l+=`M${x} 24V54`;for(let y=30;y<=52;y+=6)l+=`M30 ${y}H170`;
+  return `<svg class="oa" viewBox="0 0 200 110" aria-hidden="true" focusable="false"><ellipse cx="100" cy="102" rx="92" ry="6" fill="rgba(29,35,64,.2)"/><g ${INK}><path d="M16 100L184 100L168 58L32 58Z" fill="#f8e7bd"/><path d="M42 66H158L170 94H30Z" fill="none" stroke="#fff"/><rect x="24" y="14" width="6" height="66" fill="#8b93a8"/><rect x="170" y="14" width="6" height="66" fill="#8b93a8"/><rect x="30" y="22" width="140" height="34" fill="rgba(255,255,255,.28)" stroke="none"/><path d="${l}" stroke-width="1" stroke="rgba(29,35,64,.45)" fill="none"/><rect x="28" y="18" width="144" height="8" fill="#fff"/><rect x="28" y="54" width="144" height="4" fill="#1d2340"/><circle cx="144" cy="88" r="9" fill="#fff"/><path d="M135.500 85Q144 80 152.500 85M135.500 91Q144 86 152.500 91" stroke-width="2" fill="none" stroke="#2f8cff"/></g></svg>`}
+};
+const sign=(t,c='')=>`<span class="sign${c}">${t}</span>`;
+const obj=(cls,fn,art,sg,aria='')=>`<button type="button" class="obj ${cls}" data-fn="${fn}"${aria?` aria-label="${aria}"`:''} data-toast="${(aria||fn).replace(/,.*/,'')} (Demo)">${art}${sg}</button>`;
+
+/* --- gemeinsame Bausteine --- */
+const pchip=()=>`<button type="button" class="pchip" data-fn="profile" aria-label="Profil: Volker, Level 1" data-toast="Profil (Demo)"><i class="dot"></i><span class="nm">Volker</span>${IC.flag}<span class="lv">${IC.ring}<b>1</b></span></button>`;
+const gchip=()=>`<span class="gchip" data-fn="gold" role="img" aria-label="Gold: ${GOLD}">${IC.coin}<b>${GOLD}</b></span>`;
+const gear=()=>`<button type="button" class="ibtn below edge-r" data-fn="settings" aria-label="Einstellungen" data-tip="Einstellungen" data-toast="Einstellungen (Demo)">${IC.gear}</button>`;
+const credits=cls=>`<button type="button" class="credpill ${cls||''}" data-fn="credits" data-toast="Credits (Demo)">Credits</button>`;
+const newsIcon=()=>`<button type="button" class="ibtn below edge-r" data-fn="news" data-name="News" aria-label="News" data-tip="News" data-toast="News (Demo)">${IC.news}<span class="ibadge" data-b="news"></span></button>`;
+const replaysIcon=()=>`<button type="button" class="ibtn below edge-r" data-fn="replays" aria-label="Replays" data-tip="Replays" data-toast="Replays (Demo)">${IC.film}</button>`;
+const qb=(k,n,fn)=>`<button type="button" class="qbtn" data-fn="${fn}" data-toast="Start: ${n} (Demo)">${IC[k]}<span>${n}</span></button>`;
+const evName='Riesenball auf dem Mond',evAria='Riesenball auf dem Mond, Wochen-Event, noch 2 Tage 5 Stunden';
+const logoW=p=>`<div class="logo-w">${logo(p)}</div>`;
+const top=()=>`<div class="top">${pchip()}<span class="sp"></span>${gchip()}${gear()}</div>`;
+
+/* --- V1 Lobby --- */
+function v1(f){
+  const p=nid('v1');
+  const nv=(fn,name,ic,badge)=>`<button type="button" class="nv" data-fn="${fn}" data-name="${name}"${fn==='achievements'?' aria-label="Erfolge, 1 neu"':''}${fn==='quests'?'':''} data-toast="${name} (Demo)"><span class="vi">${ic}${badge}</span><span class="nl">${name}</span></button>`;
+  f.insertAdjacentHTML('beforeend',`<div class="layer">
+    ${top()}${logoW(p+'l')}${credits('c1')}
+    <div class="rail">${newsIcon()}${replaysIcon()}</div>
+    ${wobbler()}${ballEl('v1b')}
+    <div class="qarea">${qb('bot','Gegen Bot','bot')}<button type="button" class="banner" data-fn="event" aria-label="${evAria}" data-toast="Start: ${evName} (Demo)"><span class="bi">${IC.event}</span><span class="bt"><b>${evName}</b><small>Wochen-Event · noch 2 T 5 Std</small></span></button>${qb('online','Online','online')}</div>
+    <nav class="nav" aria-label="Hauptmenü">
+      ${nv('wardrobe','Umkleide',VI.shirt,'')}${nv('shop','Shop',IC.bag,'')}<span class="gslot"></span>${nv('quests','Quests',IC.list,'<span class="ibadge" data-b="quests"></span>')}${nv('achievements','Erfolge',IC.trophy,'<span class="ibadge" aria-hidden="true">1</span>')}
+      <button type="button" class="go" data-fn="play" data-toast="Spielmenü (Demo)"><span class="gi">${VI.play}</span><span>SPIELEN</span></button>
+    </nav></div>`);
+}
+
+/* --- V2 Strandwelt --- */
+function v2(f){
+  const p=nid('v2');
+  const note=(c,fn,name,ic,badge)=>`<button type="button" class="note ${c}" data-fn="${fn}" data-name="${name}" data-toast="${name} (Demo)">${ic}<span>${name}</span>${badge}</button>`;
+  f.insertAdjacentHTML('beforeend',`<div class="layer">
+    ${top()}${logoW(p+'l')}
+    <button type="button" class="obj o-moon" data-fn="event" aria-label="${evAria}" data-toast="Start: ${evName} (Demo)">${moonArt()}<span class="sign ev two"><b>${evName}</b><small>noch 2 T 5 Std</small></span></button>
+    ${obj('o-cabin','wardrobe',ART.cabin(),sign('Umkleide'),'Umkleide')}
+    ${obj('o-kiosk','shop',ART.kiosk(),sign('Shop'),'Shop')}
+    <div class="obj-board o-board">${ART.board()}${note('q','quests','Quests',IC.list,'<span class="ibadge" data-b="quests"></span>')}${note('n','news','News',IC.news,'<span class="ibadge" data-b="news"></span>')}</div>
+    ${obj('o-podium','achievements',ART.podium(),sign('Erfolge'),'Erfolge, 1 neu')}
+    ${obj('o-deck','replays',ART.deck(),sign('Replays'),'Replays')}
+    <button type="button" class="obj o-court" data-fn="play" data-toast="Spielmenü (Demo)"><span class="word">SPIELEN</span>${ART.court()}</button>
+    <div class="chips2">${qb('bot','Gegen Bot','bot')}${qb('online','Online','online')}</div>
+    ${wobbler()}${credits('c2')}</div>`);
+}
+
+/* --- V3 Tafel --- */
+function v3(f){
+  const p=nid('v3');
+  const tile=(fn,name,ic,badge='',cls='col')=>`<button type="button" class="vt sandcard ${cls}" data-fn="${fn}" data-name="${name}"${fn==='achievements'?' aria-label="Erfolge, 1 neu"':''} data-toast="${name} (Demo)"><span class="vi">${ic}${badge}</span><span class="tn"><b>${name}</b></span></button>`;
+  const mode=(k,n,sub,fn)=>`<button type="button" class="vt sandcard row" data-fn="${fn}" data-toast="Start: ${n} (Demo)"><span class="vi">${IC[k]}</span><span class="tn"><b>${n}</b><small>${sub}</small></span></button>`;
+  f.insertAdjacentHTML('beforeend',`<div class="layer">
+    ${wobbler()}
+    ${top()}${logoW(p+'l')}
+    <section class="board v3-play" aria-labelledby="${p}-pt"><div class="ribbon"><span id="${p}-pt">Los geht’s</span></div>
+      <div class="pb"><button type="button" class="vplay" data-fn="play" data-toast="Spielmenü (Demo)">${VI.play}<span>SPIELEN</span></button>
+      <div class="modes">${mode('bot','Gegen Bot','Üben gegen die KI','bot')}${mode('online','Online','Gegen andere spielen','online')}</div></div></section>
+    <section class="sandcard v3-event" aria-labelledby="${p}-et"><div class="evc"><div class="moonart">${moonArt()}</div>
+      <div class="et"><span class="tag2">Wochen-Event</span><b id="${p}-et">${evName}</b><span class="cd">${VI.clock}noch 2 T 5 Std</span></div>
+      <button type="button" class="btn primary" data-fn="event" aria-label="${evAria}" data-toast="Start: ${evName} (Demo)">Mitspielen</button></div></section>
+    <button type="button" class="sandcard ticker" data-fn="news" data-name="News" aria-label="News" aria-describedby="${p}-tt" data-toast="News (Demo)"><span class="tl">News</span><span class="ibadge" data-b="news" aria-hidden="true"></span><span class="tt" id="${p}-tt"><span class="tk"><time>${NEWS3[0].d}</time>${esc(NEWS3[0].h)}</span></span>${VI.chev}</button>
+    ${qstripHtml(p+'q',{cls:'v3-q'})}
+    <div class="tiles4">${tile('wardrobe','Umkleide',VI.shirt)}${tile('shop','Shop',IC.bag)}${tile('replays','Replays',IC.film)}${tile('achievements','Erfolge',IC.trophy,'<span class="ibadge" aria-hidden="true">1</span>')}</div>
+    ${credits('c3')}</div>`);
+  // Ticker: Überschriften wechseln alle 4 s (aus bei reduzierter Bewegung)
+  const tk=f.querySelector('.ticker .tt');let i=0;
+  const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+  setInterval(()=>{if(mq.matches)return;i=(i+1)%NEWS3.length;tk.innerHTML=`<span class="tk"><time>${NEWS3[i].d}</time>${esc(NEWS3[i].h)}</span>`},4000);
+}
+
+/* --- Einhängen --- */
+const MAP={v1,v2,v3};
+const frames=$$('.cv');
+frames.forEach(f=>{
+  MAP[f.dataset.concept](f);
+  f.addEventListener('click',e=>{const t=e.target.closest('[data-toast]');if(t)toast(f,t.dataset.toast)});
+});
+
+/* --- Zustände der Zähler (Quests offen/erledigt, News ungelesen/gelesen) --- */
+const st={q:'open',n:'unread'};
+const CHK='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500l3.200 3L13 4.500"/></svg>';
+function paint(){
+  const qn=st.q==='open'?openQuests():0,nn=st.n==='unread'?6:0;
+  $$('.cv [data-b=quests]').forEach(b=>{
+    const done=qn===0;b.className='ibadge'+(done?' ok':'')+(b.classList.contains('qs-badge')?' qs-badge':'');
+    b.innerHTML=done?CHK:String(qn);b.hidden=false;
+    const lab=done?'alles erledigt':`${qn} offen`;
+    const o=b.closest('button[data-fn]');
+    if(o)o.setAttribute('aria-label',`${o.dataset.name}, ${lab}`);else b.setAttribute('aria-label',lab);
+  });
+  $$('.cv [data-b=news]').forEach(b=>{
+    b.textContent=String(nn);b.hidden=nn===0;
+    const o=b.closest('button[data-fn]');if(o)o.setAttribute('aria-label',nn?`${o.dataset.name}, ${nn} ungelesen`:o.dataset.name);
+  });
+  $$('.cv .qs-row').forEach(r=>r.classList.toggle('forced-done',qn===0));
+}
+$$('.h-state [role=radio]').forEach(b=>b.addEventListener('click',()=>{st[b.dataset.k]=b.dataset.v;pickRadio(b);paint()}));
+$$('.h-state [role=radiogroup]').forEach(syncRadios);
+paint();
+})();
+
+window.__ready=true;
+})();
+
+</script>
+</body></html>
