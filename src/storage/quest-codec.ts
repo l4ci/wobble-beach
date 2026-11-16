@@ -28,14 +28,13 @@ function params(q: Record<string, unknown>): boolean {
   return Object.keys(p).length === 0;
 }
 /*
- * Weeks assigned before the full-week rules are scaled by the days left. They are accepted for any week
- * key, because the release date is unknown and a running or archived week must still parse. Drop the
- * legacy paths (LEGACY_WEEKLY_GOLD and the `legacy` branches) once no save from before this change can
- * still hold a running or archived week; that needs its own issue after the release.
+ * Weeks assigned before the full-week rules scaled gold and target by the days left (`scaled` is that
+ * count). The shape is recognised only so that such a week can be dropped; it is never playable. The old
+ * code clamped gold and target to at least 1, which never bound: the smallest catalogue target is 4 and the
+ * smallest old gold 30, so gold is at least 4 and a target at least 1 for every count.
  */
-/** Weekly gold per slot before the full-week rules (scaled by days left). */
-const LEGACY_WEEKLY_GOLD = { R: 30, V: 50 } as const;
-function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: string, profile: { id?: string }, remaining?: number, legacy = false): raw is QuestInstance {
+const SCALED_WEEKLY_GOLD = { R: 30, V: 50 } as const;
+function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: string, profile: { id?: string }, scaled?: number): raw is QuestInstance {
   if (!record(raw) || typeof raw.typeId !== 'string' || !text(raw.id) || raw.slot !== slot) return false;
   const def = questDefinition(raw.typeId as QuestTypeId);
   if (!def || def.slot !== slot || !raw.typeId.startsWith(kind === 'daily' ? 'D' : 'W')) return false;
@@ -49,23 +48,25 @@ function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: st
   if (raw.goalUpdated && !['D08', 'W04'].includes(raw.typeId)) return false;
   if (kind === 'daily') {
     if (raw.gold !== def.gold || !def.targets.includes(raw.target)) return false;
-  } else {
-    if (remaining === undefined) return false;
-    // Weeks assigned before the full-week rules keep their scaled target and gold; both slots share one mode.
-    if (legacy ? raw.gold !== Math.max(1, Math.floor(LEGACY_WEEKLY_GOLD[slot as 'R' | 'V'] * remaining / 7)) : raw.gold !== def.gold) return false;
+  } else if (scaled !== undefined) {
+    if (raw.gold !== Math.floor(SCALED_WEEKLY_GOLD[slot as 'R' | 'V'] * scaled / 7)) return false;
     if (raw.goalUpdated) {
       if (![2, 3].includes(raw.target)) return false;
-    } else if (['W01', 'W02', 'W03'].includes(raw.typeId) || !legacy) {
-      // Full-week shape: `remaining` is fixed to 7 by `period`, so W01 is bounded only by its target list and
-      // a visit window of the whole week. That is safe: the days left at assignment are not stored, a
-      // smaller true value only makes the goal harder to reach, and W01 can never pay more than its gold.
-      if (!def.targets.includes(raw.target) || (raw.typeId === 'W01' && raw.target > remaining)) return false;
-    } else if (!def.targets.some(t => Math.max(1, Math.ceil(t * remaining / 7)) === raw.target)) return false;
+    } else if (['W01', 'W02', 'W03'].includes(raw.typeId)) {
+      if (!def.targets.includes(raw.target) || (raw.typeId === 'W01' && raw.target > scaled)) return false;
+    } else if (!def.targets.some(t => Math.ceil(t * scaled / 7) === raw.target)) return false;
+  } else {
+    if (raw.gold !== def.gold) return false;
+    if (raw.goalUpdated) {
+      if (![2, 3].includes(raw.target)) return false;
+    } else if (!def.targets.includes(raw.target)) return false;
+    // Weekly quests carry the full-week target and gold, so W01 is bounded only by its target list and a visit
+    // window of the whole week: the days left at assignment are not stored, and W01 can never pay more than its gold.
   }
   if (!Array.isArray(raw.distinct) || raw.distinct.length > raw.target || !raw.distinct.every(text) || new Set(raw.distinct).size !== raw.distinct.length) return false;
   if (raw.typeId === 'W01') {
     const monday = date(key)!;
-    if (raw.distinct.length > 7 || raw.distinct.some(v => { const d = date(v); return d === null || d < monday + 7 - remaining! || d > monday + 6; })) return false;
+    if (raw.distinct.length > 7 || raw.distinct.some(v => { const d = date(v); return d === null || d < monday + 7 - (scaled ?? 7) || d > monday + 6; })) return false;
     if (raw.progress !== raw.distinct.length) return false;
   } else if (raw.typeId === 'W02' || raw.typeId === 'W03') {
     if (raw.progress !== raw.distinct.length || (raw.typeId === 'W03' && raw.distinct.some(v => !['0', '1', '2'].includes(v)))) return false;
@@ -75,36 +76,52 @@ function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: st
   } else if (raw.distinct.length) return false;
   return raw.progress === raw.target ? raw.receipt === `quest:${raw.id}` : raw.receipt === undefined;
 }
-function period(raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string }): raw is QuestPeriod {
+/** Frame of a period: kind, catalogue version, a quest list and a valid key (a Monday for a weekly one). */
+function frame(raw: unknown, kind: QuestPeriod['kind']): raw is Record<string, unknown> & { quests: unknown[] } {
   if (!record(raw) || raw.kind !== kind || raw.catalogueVersion !== 1 || !Array.isArray(raw.quests)) return false;
   const day = date(raw.key);
-  if (day === null || (kind === 'weekly' && ((day + 3) % 7 + 7) % 7 !== 0)) return false;
-  const slots = kind === 'daily' ? ['A', 'B', 'C'] : ['R', 'V'];
-  if (raw.quests.length !== slots.length) return false;
-  // Both weekly slots freeze the same first-assignment fraction (legacy weeks) or day count (full weeks).
-  const full: [number, boolean] = [7, false];
-  const candidates: [number | undefined, boolean][] = kind === 'weekly'
-    ? [full, ...[1, 2, 3, 4, 5, 6, 7].map(r => [r, true] as [number, boolean])]
-    : [[undefined, false]];
-  return candidates.some(([remaining, legacy]) => slots.every(slot => {
-    const values = raw.quests as unknown[];
-    const matches = values.filter(q => record(q) && q.slot === slot);
-    return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, remaining, legacy);
-  }));
+  return day !== null && (kind === 'daily' || ((day + 3) % 7 + 7) % 7 === 0);
 }
-/** Strict playable v1 view. Callers retain the original opaque payload when this returns null. */
+/** Every slot holds exactly one row that passes `instance`; `scaled` selects the old scaled weekly rules. */
+function rows(raw: Record<string, unknown> & { quests: unknown[] }, kind: QuestPeriod['kind'], profile: { id?: string }, scaled?: number): boolean {
+  const slots = kind === 'daily' ? ['A', 'B', 'C'] : ['R', 'V'];
+  return raw.quests.length === slots.length && slots.every(slot => {
+    const matches = raw.quests.filter(q => record(q) && q.slot === slot);
+    return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, scaled);
+  });
+}
+const period = (raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string }): raw is QuestPeriod => frame(raw, kind) && rows(raw, kind, profile);
+/** True when both weekly rows follow the old scaled formula for one shared count of days left. */
+const scaledWeek = (raw: unknown, profile: { id?: string }): boolean => frame(raw, 'weekly') && [1, 2, 3, 4, 5, 6, 7].some(r => rows(raw, 'weekly', profile, r));
+/**
+ * Strict playable v1 view. Callers retain the original opaque payload when this returns null.
+ * A weekly set in the old scaled shape (also an archived one) is dropped, not rejected: one old weekly row
+ * must not reject a whole save. The stored Monday key stays and the quest list is emptied, so the next
+ * activation draws a fresh full week for that same week and the key never moves backward. Any other invalid
+ * weekly set rejects the save as before. An empty weekly list is accepted so the returned state re-parses.
+ */
 export function parseQuestState(raw: unknown): QuestState | null {
   if (!record(raw) || raw.schemaVersion !== 1 || !integer(raw.settlementSequence) || typeof raw.zone !== 'string' || /^[+-]/.test(raw.zone)) return null;
   try { new Intl.DateTimeFormat('en-US', { timeZone: raw.zone }); } catch { return null; }
   const profile: { id?: string } = {};
-  if (!period(raw.daily, 'daily', profile) || !period(raw.weekly, 'weekly', profile) || !Array.isArray(raw.archived) || raw.archived.length > 2) return null;
-  const today = date(raw.daily.key)!, monday = date(raw.weekly.key)!;
+  if (!period(raw.daily, 'daily', profile) || !Array.isArray(raw.archived) || raw.archived.length > 2) return null;
+  const weekly = raw.weekly, valid = period(weekly, 'weekly', profile);
+  const empty = !valid && frame(weekly, 'weekly') && weekly.quests.length === 0;
+  const dropped = !valid && !empty && scaledWeek(weekly, profile);
+  if (!valid && !empty && !dropped) return null;
+  const weeklyKey = (weekly as QuestPeriod).key;
+  const today = date(raw.daily.key)!, monday = date(weeklyKey)!;
   if (today < monday || today > monday + 6) return null;
   const kinds = new Set<string>();
+  const keep: unknown[] = [];
   for (const old of raw.archived) {
-    if (!record(old) || (old.kind !== 'daily' && old.kind !== 'weekly') || kinds.has(old.kind) || !period(old, old.kind, profile)) return null;
+    if (!record(old) || (old.kind !== 'daily' && old.kind !== 'weekly') || kinds.has(old.kind)) return null;
+    const valid = period(old, old.kind, profile), scaledOld = !valid && old.kind === 'weekly' && scaledWeek(old, profile);
+    if (!valid && !scaledOld) return null;
     kinds.add(old.kind);
-    if (old.key >= (old.kind === 'daily' ? raw.daily.key : raw.weekly.key)) return null;
+    if ((old.key as string) >= (old.kind === 'daily' ? raw.daily.key : weeklyKey)) return null;
+    if (!scaledOld) keep.push(old);
   }
-  return raw as unknown as QuestState;
+  if (!dropped && keep.length === raw.archived.length) return raw as unknown as QuestState;
+  return { ...raw, weekly: dropped ? { ...(weekly as QuestPeriod), quests: [] } : weekly, archived: keep } as unknown as QuestState;
 }
