@@ -2,7 +2,7 @@ import { createOnlineService, signalUrlFor } from '../online-service';
 import { saveFile } from '../download';
 import { inviteToken, recordLinkJoin, secret, recordLocalDeparture, profileAt } from '../profile-service';
 import { S, app } from '../host';
-import { startQuestMatch, abandonQuestMatch } from '../quests';
+import { startQuestMatch } from '../quests';
 import * as G from '../../game/session';
 import { clearWeeklyEvent, selectWeeklyEvent } from '../../game/weekly-event';
 import { mathRng } from '../../sim/rng';
@@ -81,5 +81,5 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
 
 function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online'>): UiContext['actions']['online'] {
   const svc = () => h.online.service ??= createOnlineService_(h);
-  return { endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => { abandonQuestMatch(); svc().leave(); }, currentEvent: () => svc().currentEvent(), eventNow: () => h.online.service?.eventNow() ?? Date.now() };
+  return { endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), currentEvent: () => svc().currentEvent(), eventNow: () => h.online.service?.eventNow() ?? Date.now() };
 }

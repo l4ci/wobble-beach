@@ -8,7 +8,7 @@ import { createUrlNavigation } from '../navigation/url-navigation';
 import { createFxRng, randomFxSeed } from '../fx-rng';
 import { late } from '../late';
 import { reportSave } from '../persistence';
-import { startQuestMatch, abandonQuestMatch, refreshQuests } from '../quests';
+import { startQuestMatch, refreshQuests } from '../quests';
 import {
   profileAt, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileOnlineResult, trackOnlineStreak, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor,
 } from '../profile-service';
@@ -75,7 +75,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const matchAdmissionSlot = late<() => boolean>('match admission');
   const session = createSessionFacade({
     app, deps: () => deps, navigation: () => navigation, game: G,
-    rerollAfterQuit: () => { abandonQuestMatch(); rerollAfterQuit(); }, afterMainMenu: refreshMenuBlobColor,
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor,
     matchStarted: mode => { startQuestMatch(profileAt); h.visits.visits.matchStart(mode); },
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
   });

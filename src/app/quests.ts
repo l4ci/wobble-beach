@@ -1,5 +1,6 @@
 import type { Profile } from '../config/types';
 import type { MatchStats, Side } from '../sim/types';
+import { isLive } from '../game/online-match';
 import { S, repo } from './host';
 import { reportSave } from './persistence';
 import { createQuestService } from './quest-service';
@@ -58,6 +59,7 @@ export function activateQuestProfile(): void {
 }
 
 export function refreshQuests(intentional = false): void {
+  observeQuestMatch();
   if (!initialized || !foreground()) {
     return;
   }
@@ -80,12 +82,16 @@ export function settleQuestMatch(winner: Side, stats: MatchStats): void {
   }
 }
 
-export function abandonQuestMatch(): void {
-  if (initialized) {
+/** Called every frame and before each refresh: the quest module itself decides when a match counts as abandoned. */
+export function observeQuestMatch(): void {
+  if (initialized && !matchLive()) {
     quests.abandon();
   }
 }
-/** Call before removing/replacing stats; later activation must wait until the account write fence returns. */
+/** A match is live while it runs or is paused; the menu, the bracket and a finished game are not. Online, the link decides. */
+function matchLive(): boolean {
+  return S.mode === 'online' ? isLive(S.online.phase) : !['menu', 'tourney', 'over'].includes(S.match.phase);
+}/** Call before removing/replacing stats; later activation must wait until the account write fence returns. */
 export function replaceQuestCollection(): void {
   if (initialized) {
     quests.replace();

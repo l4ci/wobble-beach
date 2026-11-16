@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 const api = vi.hoisted(() => ({
   activate: vi.fn(async () => { }),
@@ -114,4 +114,57 @@ it('passes concrete start snapshots and copied full-set terminal evidence to the
     winner: 0,
     smashes: [3, 4]
   }));
+});
+describe('abandon rule at the quest module seam', () => {
+  async function liveMatch() {
+    const f = await fixture();
+    await f.binding.initializeQuests();
+    f.S.mode = 'bot';
+    f.S.match.phase = 'play';
+    f.binding.startQuestMatch(() => f.S.profile);
+    vi.clearAllMocks();
+    return f;
+  }
+  it('keeps a running or paused match', async () => {
+    const { binding, S } = await liveMatch();
+    for (const phase of ['countdown', 'serve', 'play', 'point', 'setend', 'paused'] as const) {
+      S.match.phase = phase;
+      binding.observeQuestMatch();
+      binding.refreshQuests(true);
+    }
+    expect(api.abandon).not.toHaveBeenCalled();
+  });
+  it.each(['menu', 'tourney', 'over'] as const)('abandons when a local match falls to %s (menu, quit, reroll, spectator end)', async phase => {
+    const { binding, S } = await liveMatch();
+    S.match.phase = phase;
+    binding.observeQuestMatch();
+    expect(api.abandon).toHaveBeenCalledOnce();
+  });
+  it('abandons before the intentional refresh that follows a return to the menu', async () => {
+    const { binding, S } = await liveMatch();
+    S.match.phase = 'menu';
+    binding.refreshQuests(true);
+    expect(api.abandon).toHaveBeenCalledOnce();
+    expect(api.abandon.mock.invocationCallOrder[0]).toBeLessThan(api.activate.mock.invocationCallOrder[0]!);
+  });
+  it.each(['playing', 'paused-local', 'paused-remote', 'reconnecting'] as const)('keeps an online match while the link is %s', async phase => {
+    const { binding, S } = await liveMatch();
+    S.mode = 'online';
+    S.online.phase = phase;
+    binding.observeQuestMatch();
+    expect(api.abandon).not.toHaveBeenCalled();
+  });
+  it.each(['ended', 'idle'] as const)('abandons an online match whose link is %s (result without settlement, leave)', async phase => {
+    const { binding, S } = await liveMatch();
+    S.mode = 'online';
+    S.online.phase = phase;
+    binding.observeQuestMatch();
+    expect(api.abandon).toHaveBeenCalledOnce();
+  });
+  it('does nothing before bootstrap', async () => {
+    const { binding, S } = await fixture();
+    S.match.phase = 'menu';
+    binding.observeQuestMatch();
+    expect(api.abandon).not.toHaveBeenCalled();
+  });
 });

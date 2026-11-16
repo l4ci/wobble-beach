@@ -30,7 +30,7 @@ vi.mock('../../../src/app/host', async () => {
     twoHumans: () => S.mode === '2p' || S.mode === 'tournament',
   };
 });
-vi.mock('../../../src/app/quests', () => ({ activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), abandonQuestMatch: vi.fn() }));
+vi.mock('../../../src/app/quests', () => ({ activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn() }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
 vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
@@ -40,7 +40,7 @@ vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof impo
 import { app, repo, S, tour, applyColors } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
 import { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
-import { activateQuestProfile, settleQuestMatch, abandonQuestMatch } from '../../../src/app/quests';
+import { activateQuestProfile, settleQuestMatch } from '../../../src/app/quests';
 import * as profileService from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
@@ -1113,7 +1113,7 @@ describe('quest profile lifecycle bindings', () => {
   beforeEach(() => {
     S.profiles = []; S.profile = null; S.stats = {}; S.mode = 'bot'; S.level = 1;
     S.custom = { ...CUSTOM_DEFAULT }; S.turbo = false; S.setsMode = 1; S.replayPlayer = null;
-    vi.mocked(activateQuestProfile).mockClear(); vi.mocked(settleQuestMatch).mockClear(); vi.mocked(abandonQuestMatch).mockClear();
+    vi.mocked(activateQuestProfile).mockClear(); vi.mocked(settleQuestMatch).mockClear();
   });
   const make = (name: string) => createProfile({ name, color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
   it('activates created/switched profiles and removes only deleted profile stats', () => {
@@ -1132,12 +1132,11 @@ describe('quest profile lifecycle bindings', () => {
     recordProfileGame(0, ST); recordProfileGame(0, ST);
     expect(settleQuestMatch).toHaveBeenCalledOnce();
   });
-  it('abandons spectator and online forfeit captures without normal quest settlement', () => {
+  it('settles no quest for spectator and online forfeit results', () => {
     make('P'); S.mode = 'bots'; recordProfileGame(0, ST);
-    expect(abandonQuestMatch).toHaveBeenCalledOnce(); expect(settleQuestMatch).not.toHaveBeenCalled();
     S.mode = 'online'; S.online.side = 0; S.matchIdentity++;
     profileService.recordProfileForfeit(1);
-    expect(abandonQuestMatch).toHaveBeenCalledTimes(2); expect(settleQuestMatch).not.toHaveBeenCalled();
+    expect(settleQuestMatch).not.toHaveBeenCalled();
   });
 });
 
