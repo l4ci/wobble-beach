@@ -28,10 +28,9 @@ function params(q: Record<string, unknown>): boolean {
   return Object.keys(p).length === 0;
 }
 /*
- * Weeks assigned before the full-week rules are scaled by the days left. They are accepted for any week
- * key, because the release date is unknown and a running or archived week must still parse. Drop the
- * legacy paths (LEGACY_WEEKLY_GOLD and the `legacy` branches) once no save from before this change can
- * still hold a running or archived week; that needs its own issue after the release.
+ * Weeks assigned before the full-week rules are scaled by the days left. They are no longer playable:
+ * parseQuestState recognises them only to drop them, so that one old weekly row does not reject a whole
+ * save. A weekly period that is neither full-week nor exactly this shape stays invalid.
  */
 /** Weekly gold per slot before the full-week rules (scaled by days left). */
 const LEGACY_WEEKLY_GOLD = { R: 30, V: 50 } as const;
@@ -75,7 +74,7 @@ function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: st
   } else if (raw.distinct.length) return false;
   return raw.progress === raw.target ? raw.receipt === `quest:${raw.id}` : raw.receipt === undefined;
 }
-function period(raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string }): raw is QuestPeriod {
+function period(raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string }, scaled = false): raw is QuestPeriod {
   if (!record(raw) || raw.kind !== kind || raw.catalogueVersion !== 1 || !Array.isArray(raw.quests)) return false;
   const day = date(raw.key);
   if (day === null || (kind === 'weekly' && ((day + 3) % 7 + 7) % 7 !== 0)) return false;
@@ -84,7 +83,7 @@ function period(raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string 
   // Both weekly slots freeze the same first-assignment fraction (legacy weeks) or day count (full weeks).
   const full: [number, boolean] = [7, false];
   const candidates: [number | undefined, boolean][] = kind === 'weekly'
-    ? [full, ...[1, 2, 3, 4, 5, 6, 7].map(r => [r, true] as [number, boolean])]
+    ? scaled ? [1, 2, 3, 4, 5, 6, 7].map(r => [r, true] as [number, boolean]) : [full]
     : [[undefined, false]];
   return candidates.some(([remaining, legacy]) => slots.every(slot => {
     const values = raw.quests as unknown[];
@@ -92,19 +91,33 @@ function period(raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string 
     return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, remaining, legacy);
   }));
 }
-/** Strict playable v1 view. Callers retain the original opaque payload when this returns null. */
+/** Replaces a dropped weekly period. Year 1 starts on a Monday and precedes every real week, so the next activation always draws a fresh week. */
+const DROPPED_WEEK = '0001-01-01';
+/**
+ * Strict playable v1 view. Callers retain the original opaque payload when this returns null.
+ * A weekly period in the old scaled shape (also an archived one) is dropped, not rejected: the running
+ * week is replaced at the next activation and nothing else in the save changes.
+ */
 export function parseQuestState(raw: unknown): QuestState | null {
   if (!record(raw) || raw.schemaVersion !== 1 || !integer(raw.settlementSequence) || typeof raw.zone !== 'string' || /^[+-]/.test(raw.zone)) return null;
   try { new Intl.DateTimeFormat('en-US', { timeZone: raw.zone }); } catch { return null; }
   const profile: { id?: string } = {};
-  if (!period(raw.daily, 'daily', profile) || !period(raw.weekly, 'weekly', profile) || !Array.isArray(raw.archived) || raw.archived.length > 2) return null;
-  const today = date(raw.daily.key)!, monday = date(raw.weekly.key)!;
+  if (!period(raw.daily, 'daily', profile) || !Array.isArray(raw.archived) || raw.archived.length > 2) return null;
+  const droppedWeekly = !period(raw.weekly, 'weekly', profile) && period(raw.weekly, 'weekly', profile, true);
+  if (!droppedWeekly && !period(raw.weekly, 'weekly', profile)) return null;
+  const today = date(raw.daily.key)!, monday = date((raw.weekly as QuestPeriod).key)!;
   if (today < monday || today > monday + 6) return null;
   const kinds = new Set<string>();
+  const keep: unknown[] = [];
   for (const old of raw.archived) {
-    if (!record(old) || (old.kind !== 'daily' && old.kind !== 'weekly') || kinds.has(old.kind) || !period(old, old.kind, profile)) return null;
+    if (!record(old) || (old.kind !== 'daily' && old.kind !== 'weekly') || kinds.has(old.kind)) return null;
+    const scaled = old.kind === 'weekly' && !period(old, old.kind, profile) && period(old, old.kind, profile, true);
+    if (!scaled && !period(old, old.kind, profile)) return null;
     kinds.add(old.kind);
-    if (old.key >= (old.kind === 'daily' ? raw.daily.key : raw.weekly.key)) return null;
+    if (old.key >= (old.kind === 'daily' ? raw.daily.key : (raw.weekly as QuestPeriod).key)) return null;
+    if (!scaled) keep.push(old);
   }
-  return raw as unknown as QuestState;
+  if (!droppedWeekly && keep.length === raw.archived.length) return raw as unknown as QuestState;
+  const weekly = droppedWeekly ? { kind: 'weekly', key: DROPPED_WEEK, catalogueVersion: 1, quests: [] } : raw.weekly;
+  return { ...raw, weekly, archived: keep } as unknown as QuestState;
 }
