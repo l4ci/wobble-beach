@@ -13,10 +13,11 @@ import { toast } from '../components/toast';
 import { describeLock } from '../components/lock-reason';
 import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
+import { modeIcon, type ModeIconId } from '../components/mode-icons';
 import { insertScreen, type ScreenHandle } from './types';
 
 /** Decorative art: button names remain the translated title and subtitle. */
-const picture = (emoji: string) => `<div class="pic" aria-hidden="true"><canvas width="384" height="296"></canvas><span class="mode-emoji">${emoji}</span></div>`;
+const picture = (icon: ModeIconId) => `<div class="pic" aria-hidden="true"><canvas width="384" height="296"></canvas><span class="mode-art">${modeIcon(icon)}</span></div>`;
 
 const HTML = `<div id="m-sub" hidden>
     <button class="back btn" id="m-sub-back" data-i18n="menu.back"></button>
@@ -26,15 +27,15 @@ const HTML = `<div id="m-sub" hidden>
     </div>
     <div class="cards">
       <div class="group"><div class="label" data-i18n="menu.mode.single"></div><div class="gcards">
-        <button class="modebtn" data-mode="bot">${picture('🤖')}<div class="txt"><b data-i18n="menu.mode.bot"></b><small data-i18n="menu.mode.botSub"></small></div></button>
-        <button class="modebtn" data-mode="bots">${picture('🤖')}<div class="txt"><b data-i18n="menu.mode.bots"></b><small data-i18n="menu.mode.botsSub"></small></div></button>
+        <button class="modebtn" data-mode="bot">${picture('bot')}<div class="txt"><b data-i18n="menu.mode.bot"></b><small data-i18n="menu.mode.botSub"></small></div></button>
+        <button class="modebtn" data-mode="bots">${picture('bots')}<div class="txt"><b data-i18n="menu.mode.bots"></b><small data-i18n="menu.mode.botsSub"></small></div></button>
       </div></div>
       <div class="group"><div class="label" data-i18n="menu.mode.local"></div><div class="gcards">
-        <button class="modebtn" data-mode="2p">${picture('👥')}<div class="txt"><b data-i18n="menu.mode.2p"></b><small data-i18n="menu.mode.2pSub"></small></div></button>
-        <button class="modebtn" data-mode="tournament">${picture('🏆')}<div class="txt"><b data-i18n="menu.mode.tour"></b><small data-i18n="menu.mode.tourSub"></small></div></button>
+        <button class="modebtn" data-mode="2p">${picture('2p')}<div class="txt"><b data-i18n="menu.mode.2p"></b><small data-i18n="menu.mode.2pSub"></small></div></button>
+        <button class="modebtn" data-mode="tournament">${picture('tournament')}<div class="txt"><b data-i18n="menu.mode.tour"></b><small data-i18n="menu.mode.tourSub"></small></div></button>
       </div></div>
       <div class="group"><div class="label" data-i18n="menu.mode.online"></div><div class="gcards">
-        <button class="modebtn" data-mode="online">${picture('🌐')}<div class="txt"><b data-i18n="menu.mode.onlineMatch"></b><small data-i18n="menu.mode.onlineSub"></small></div></button>
+        <button class="modebtn" data-mode="online">${picture('online')}<div class="txt"><b data-i18n="menu.mode.onlineMatch"></b><small data-i18n="menu.mode.onlineSub"></small></div></button>
       </div></div>
     </div>
     <span class="sr-only" id="m-sub-2p-reason"></span>
