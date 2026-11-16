@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PRESETS } from './presets';
+import { boot as bootGame, fireFallback, holdFallback, settle } from './panel-boot';
+import { PANEL_CLOSE_FALLBACK_MS } from '../../src/ui/panel-close';
 import { finishAnimations } from './scenarios';
 
 // #1116: the real panel plays its own 200 ms close, with animations ON here (the harness switches them off for pixel scenarios).
@@ -9,11 +10,7 @@ import { finishAnimations } from './scenarios';
 test.use({ locale: 'en-US' });
 
 async function boot(page: Page) {
-  await page.clock.setFixedTime(new Date('2026-11-16T12:00:00Z'));
-  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
-  await page.goto('/dist/index.html?wbdebug=1');
-  await page.evaluate(() => document.fonts.ready);
-  await finishAnimations(page);
+  await bootGame(page);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);   // it has no box of its own
 }
 const press = (page: Page, id: string) => page.evaluate(i => document.getElementById(i)!.click(), id);
@@ -118,6 +115,7 @@ test('a card opened during a close opens clean on its settled box @desktop @mobi
   await press(page, 'm-news-icon');
   await shown(page, 'm-news');
   await finishAnimations(page);
+  await holdFallback(page);
   // One task from the close to the new card, with the closing animations paused at 100 ms: no timer decides the window.
   const mid = await page.evaluate(async () => {
     const wait = (done: () => boolean) => new Promise<void>(resolve => { const check = (): void => { if (done()) resolve(); else requestAnimationFrame(check); }; check(); });
@@ -224,6 +222,7 @@ test('a change that opens no card leaves a running close playing @desktop @mobil
   await press(page, 'm-credits1');
   await shown(page, 'm-credits');
   await finishAnimations(page);
+  await holdFallback(page);
   // In one task: close, pause the out animation, then open the play screen (a router change that shows no card).
   const result = await page.evaluate(() => new Promise<{ before: boolean; after: boolean; step: boolean }>(resolve => {
     const panel = document.getElementById('cardwrap')!;
@@ -234,8 +233,12 @@ test('a change that opens no card leaves a running close playing @desktop @mobil
         for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; }
         const before = panel.classList.contains('is-closing');
         document.getElementById('m-playbig')!.click();
-        // The play button may go through the history; two frames later the screen has changed.
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve({ before, after: panel.classList.contains('is-closing'), step: !document.getElementById('m-sub')!.hidden })));
+        // The play button may go through the history: wait for the screen change, however many frames it takes.
+        const check = (): void => {
+          if (document.getElementById('m-sub')!.hidden) { requestAnimationFrame(check); return; }
+          resolve({ before, after: panel.classList.contains('is-closing'), step: true });
+        };
+        check();
       });
     }).observe(panel, { attributes: true, attributeFilter: ['class'] });
     document.getElementById('m-credits-back')!.click();
@@ -245,6 +248,110 @@ test('a change that opens no card leaves a running close playing @desktop @mobil
   expect(result.after, 'a change that shows no card does not end the close').toBe(true);
   await finishAnimations(page);
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 2000 });
+});
+
+test('the fallback timer ends a close whose animation never ends @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await press(page, 'm-credits1');
+  await shown(page, 'm-credits');
+  await finishAnimations(page);
+  await holdFallback(page);
+  await page.evaluate(() => {
+    document.getElementById('m-credits-back')!.click();
+    for (const a of document.getAnimations()) a.pause();   // the animation neither runs on nor ends
+  });
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(1);
+  expect(await fireFallback(page), 'the close armed its fallback').toBe(1);
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);
+});
+
+test('the close fallback outlasts the panel token', async ({ page }) => {
+  await boot(page);
+  const token = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--motion-panel').trim());
+  expect(token).toMatch(/^\d+ms$/);
+  expect(PANEL_CLOSE_FALLBACK_MS, 'the fallback may not cut the animation short').toBeGreaterThan(parseFloat(token));
+});
+
+test('a card that opens in the frame before a close does not lend the close the size of the card before @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  const read = (id: string) => page.evaluate(i => { const panel = document.getElementById('cardwrap')!; return { w: panel.offsetWidth, h: panel.offsetHeight, id: i }; }, id);
+  await press(page, 'm-credits1');
+  await settle(page, 'm-credits');
+  const credits = await read('m-credits');
+  await press(page, 'm-credits-back');
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 3000 });
+  await press(page, 'settings-button');
+  await settle(page, 'm-settings');
+  const settings = await read('m-settings');
+  await press(page, 'm-settings-back');
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 3000 });
+  await press(page, 'm-credits1');
+  await settle(page, 'm-credits');
+  await press(page, 'm-credits-back');
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 3000 });
+  expect(Math.hypot(credits.w - settings.w, credits.h - settings.h), 'the two cards differ in size').toBeGreaterThan(5);
+  // Settings closes in the first frame after it opened: the resize observer has not seen it, and the kept size is still Credits'.
+  const closing = await page.evaluate(() => new Promise<{ w: number; h: number }>(resolve => {
+    const panel = document.getElementById('cardwrap')!;
+    new MutationObserver((_r, observer) => {
+      if (!panel.classList.contains('is-closing')) return;
+      observer.disconnect();
+      requestAnimationFrame(() => resolve({ w: parseFloat(panel.style.width), h: parseFloat(panel.style.height) }));
+    }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    document.getElementById('settings-button')!.click();
+    // The next frame callback runs before the resize observers of that frame: Settings is open and unmeasured when it closes.
+    requestAnimationFrame(() => document.getElementById('m-settings-back')!.click());
+  }));
+  expect(Math.abs(closing.h - settings.h), `closing height ${closing.h}, Settings ${settings.h}, Credits ${credits.h}`).toBeLessThan(1.5);
+  expect(Math.abs(closing.w - settings.w)).toBeLessThan(1.5);
+});
+
+test('the wardrobe closes without a panel close @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => { location.hash = '#/inventory'; });
+  await settle(page, 'm-inventory');
+  await page.evaluate(() => {
+    const w = window as unknown as { __marks: number };
+    w.__marks = 0;
+    new MutationObserver(() => { w.__marks++; }).observe(document.getElementById('cardwrap')!, { attributes: true, attributeFilter: ['class'] });
+  });
+  await page.goBack();
+  await expect(page.locator('#m-inventory')).toBeHidden();
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  expect(await page.evaluate(() => (window as unknown as { __marks: number }).__marks), 'the panel class never changed').toBe(0);
+  await expect(page.locator('#cardwrap')).not.toHaveClass(/is-closing/);
+});
+
+// The dim of a card that opens during a close starts from the level the closing dim reached; a link to another card must not restart it.
+test('a link from card to card keeps the carried dim level @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await press(page, 'm-shop1');
+  await shown(page, 'm-shop');
+  await finishAnimations(page);
+  await holdFallback(page);
+  const result = await page.evaluate(async () => {
+    const wait = (done: () => boolean) => new Promise<void>(resolve => { const check = (): void => { if (done()) resolve(); else requestAnimationFrame(check); }; check(); });
+    const panel = document.getElementById('cardwrap')!, menu = document.getElementById('menu')!;
+    const level = (): number => {   // home-backed screens dim by a scrim, the others by the menu background
+      const scrim = getComputedStyle(menu, '::before');
+      return scrim.content !== 'none' ? Number(scrim.opacity) : Number(getComputedStyle(menu).backgroundColor.match(/[\d.]+/g)![3] ?? 1) / 0.55;
+    };
+    const pauseAt100 = (): void => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; } };
+    document.getElementById('shop-back')!.click();
+    await wait(() => panel.classList.contains('is-closing'));
+    pauseAt100();
+    location.hash = '#/profile';   // a card opens during the close
+    await wait(() => !document.getElementById('m-profile')!.hidden);
+    pauseAt100();
+    const carried = { level: level(), prop: menu.style.getPropertyValue('--dim-level') };
+    document.getElementById('pf-stats-open')!.click();   // card to card
+    await wait(() => !document.getElementById('m-stats')!.hidden);
+    return { carried, after: { level: level(), prop: menu.style.getPropertyValue('--dim-level') } };
+  });
+  expect(result.carried.prop, 'the dim carries the level of the closing dim').not.toBe('');
+  expect(result.carried.level, 'the carried dim is part way').toBeGreaterThan(0.05);
+  expect(result.after.prop, 'the link keeps the carried level').toBe(result.carried.prop);
+  expect(Math.abs(result.after.level - result.carried.level), 'the dim does not restart').toBeLessThan(0.02);
 });
 
 test('the closing class leaves the panel after the transition @desktop', async ({ page }) => {

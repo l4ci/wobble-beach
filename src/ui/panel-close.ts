@@ -8,8 +8,7 @@ export const PANEL_CLOSE_FALLBACK_MS = 600;
 
 let endClose: (() => void) | null = null;
 let seenTitle = '';
-let watching: MutationObserver | null = null;
-/** Size of the panel while a card was open: width, height. The position is read at the start of each change, because the observer does not see a panel that only moves. */
+let watching: { panel: HTMLElement; title: HTMLElement; observers: [MutationObserver, ResizeObserver] } | null = null;
 let lastSize: readonly [number, number] | null = null;
 /** Ends the dim-level carry-over of the last card opened during a close. */
 let endDimCarry: (() => void) | null = null;
@@ -21,12 +20,16 @@ const openCard = (panel: HTMLElement | null): HTMLElement | null => panel?.query
  * start of a change is already wrong; this one is only updated while a card is open (the observer runs after the task that hid the card).
  */
 function watchTitle(panel: HTMLElement, title: HTMLElement): void {
-  if (watching) return;
+  if (watching?.panel === panel && watching.title === title) return;
+  watching?.observers.forEach(observer => observer.disconnect());
   seenTitle = title.textContent ?? '';
-  watching = new MutationObserver(() => { if (openCard(panel)) seenTitle = title.textContent ?? ''; });
-  watching.observe(title, { childList: true, characterData: true, subtree: true });
+  lastSize = null;
+  const titles = new MutationObserver(() => { if (openCard(panel)) seenTitle = title.textContent ?? ''; });
+  titles.observe(title, { childList: true, characterData: true, subtree: true });
   // A leave() that writes the home title before the router call already changes the ribbon, hence the size; the last size measured while a card was open stays right.
-  new ResizeObserver(() => { if (openCard(panel) && panel.offsetWidth > 0) lastSize = [panel.offsetWidth, panel.offsetHeight]; }).observe(panel);
+  const sizes = new ResizeObserver(() => { if (openCard(panel) && panel.offsetWidth > 0) lastSize = [panel.offsetWidth, panel.offsetHeight]; });
+  sizes.observe(panel);
+  watching = { panel, title, observers: [titles, sizes] };
 }
 
 /** How far the dim has faded in (0 to 1): the home-backed scrim by its opacity, the plain dim by the alpha of the menu background. */
@@ -58,12 +61,17 @@ export function withPanelClose(change: () => void): void {
   const display = card ? getComputedStyle(card).display : '';
   const dimKind = (panel?.dataset.dim as 'brand' | 'plain' | undefined) ?? (menu?.querySelector('#m-brand:not([hidden])') ? 'brand' : 'plain');
   const level = menu && (card || endClose) ? dimLevel(menu, dimKind) : 1;
-  endDimCarry?.();
   change();
+  // A change that leaves a card open keeps a running carry-over: a link from card to card must not restart the dim that is still fading in.
+  if (!openCard(panel)) endDimCarry?.();
   if (!panel || !menu) return;
   if (openCard(panel)) {
-    if (endClose) {   // a card opens during a close: its dim starts from the level the closing dim reached, so it does not flash off and on
-      endClose();
+    const opened = endClose !== null;
+    endClose?.();
+    // The observer has not seen this card yet; a close in this frame must not use the size of the card before. Read after the close let go of its box.
+    lastSize = panel.offsetWidth > 0 ? [panel.offsetWidth, panel.offsetHeight] : null;
+    if (opened) {   // a card opens during a close: its dim starts from the level the closing dim reached, so it does not flash off and on
+      endDimCarry?.();
       menu.style.setProperty('--dim-level', String(level));
       const carryOver = (e: AnimationEvent): void => { if (e.target === menu && e.animationName.startsWith('dim-')) done(); };
       const done = (): void => { menu.removeEventListener('animationend', carryOver); menu.style.removeProperty('--dim-level'); if (endDimCarry === done) endDimCarry = null; };
