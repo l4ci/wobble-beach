@@ -157,3 +157,10 @@ test('no card state in the library fails its runtime expectations', async ({ pag
     await expect(page.locator('#expectations li[data-status="pass"]').first(), `${id} verified something`).toBeVisible();
   }
 });
+
+test('the danger link in the profile footer has 4.5:1 on both sand stops', async ({ page }) => {
+  const frame = await open(page, 'profile-settings', '1280x800');
+  const color = await frame.locator('.cv:not([hidden]) > .actions .dz').first().evaluate(el => getComputedStyle(el).color);
+  expect(contrast(color, '#f4e2b8'), 'on the light stop').toBeGreaterThanOrEqual(4.5);
+  expect(contrast(color, '#e9d09a'), 'on the shaded footer').toBeGreaterThanOrEqual(4.5);
+});

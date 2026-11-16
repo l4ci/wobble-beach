@@ -12,7 +12,7 @@
      --card was never defined; var(--card) was invalid and rendered as transparent. It is defined as that now. */
   :root{--card:transparent;--surface-fill:#fff;--edge:var(--ink);--edge-w:3px;--edge-w-card:4px;--radius-card:28px;--radius-pill:999px;--space-1:3px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--ctl-h:38px;--ctl-h-sm:30px;--ctl-font-sm:15px;--ctl-font:16px;--ctl-font-lg:17px}
   /* Panel tokens (#1112): the beach board every card screen sits on, from docs/design/2026-11-15-overlay-game-feel.html. */
-  :root{--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55)}
+  :root{--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55);--danger-text:#a82615}
   #menu{position:fixed;inset:0;z-index:20;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden;overflow:clip}
   #menu.hidden{display:none}
   /* The ribbon overlaps the panel's top edge, so the card area keeps 36px of room above it (12px elsewhere). */

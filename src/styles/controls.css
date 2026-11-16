@@ -64,7 +64,7 @@
   .actions button:disabled{opacity:.45;cursor:default}
   .actions .left{margin-right:auto;display:flex;gap:10px;flex-wrap:wrap}
   /* Danger link: red text link that expands to a box; the box takes the whole row while open. */
-  .actions .dz{box-sizing:border-box;min-height:44px;padding:6px 2px;border:0;border-radius:6px;background:none;box-shadow:none;color:#c9331f;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px;cursor:pointer}
+  .actions .dz{box-sizing:border-box;min-height:44px;padding:6px 2px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--danger-text);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px;cursor:pointer}
   #pf-statsgrp{margin-right:0}
   .actions:has(.dzbox:not([hidden])) #pf-statsgrp{margin-right:auto}
   .actions .dz:active{transform:none;box-shadow:none}
