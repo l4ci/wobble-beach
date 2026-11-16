@@ -12,7 +12,7 @@ function setup(extra: Record<string, unknown> = {}) {
   const nodes = new Map<string, ReturnType<typeof node>>();
   function node() {
     const listeners = new Map<string, () => void>();
-    return { classList: { toggle() {}, add() {} }, hidden: true, textContent: '', style: {}, disabled: false,
+    return { classList: { toggle() {}, add() {} }, hidden: true, textContent: '', style: { setProperty() {} }, disabled: false,
       addEventListener: (k: string, f: () => void) => listeners.set(k, f), click: () => listeners.get('click')?.(),
       querySelectorAll: () => [], querySelector: () => null,
       insertAdjacentHTML: (_p: string, html: string) => { for (const m of html.matchAll(/id="([^"]+)"/g)) nodes.set(m[1], node()); },

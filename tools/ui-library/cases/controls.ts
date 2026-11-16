@@ -107,6 +107,43 @@ export const controls: LibraryCase[] = [
     },
   },
   {
+    id: 'controls-compact', group: 'Controls', presentation: 'atom', owners: ['m-settings', 'm-profile'], cellHeight: 360,
+    title: 'Compact controls · every control 32px, 8px gaps (#1114)',
+    description: 'Button, primary, danger, disabled, chip, tab row, switch, help button, range, swatch, ball chip, number input and a long German label, drawn by the production factories and controls.css. Each is 32px high; the painted box is the touch target.',
+    sources: [{ file: 'src/ui/components/chips.ts', symbol: 'chips', selector: '.chip' }, { file: 'src/ui/components/toggle-switch.ts', symbol: 'toggleSwitch', selector: '.swt' }, { file: 'src/ui/components/tab-row.ts', symbol: 'tabRow', selector: '.tabrow' }],
+    states: ['buttons', 'chips', 'tabs', 'switch', 'help-button', 'range-number', 'swatches', 'long-label'],
+    capabilities: 'Native browser keyboard and pointer.',
+    expectations: [
+      { state: 'buttons', selector: '[data-state="buttons"] .btn.primary' }, { state: 'buttons', selector: '[data-state="buttons"] .btn.danger' }, { state: 'buttons', selector: '[data-state="buttons"] .btn:disabled' },
+      { state: 'chips', selector: '[data-state="chips"] .chip.on' }, { state: 'tabs', selector: '[data-state="tabs"] .tabrow [role="tab"][aria-selected="true"]', role: 'tab' },
+      { state: 'switch', selector: '[data-state="switch"] .swt[aria-checked="true"]', role: 'switch' }, { state: 'help-button', selector: '[data-state="help-button"] .helpbtn' },
+      { state: 'range-number', selector: '[data-state="range-number"] input[type="range"]' }, { state: 'range-number', selector: '[data-state="range-number"] input[type="number"]' },
+      { state: 'swatches', selector: '[data-state="swatches"] .sw .chip' }, { state: 'swatches', selector: '[data-state="swatches"] .balls .chip' },
+      { state: 'long-label', selector: '[data-state="long-label"] .btn', text: 'Einstellungen' },
+    ],
+    async mount({ card }) {
+      const [{ chips }, { toggleSwitch }, { tabRow }, { mountRangeNumber }] = await Promise.all([
+        import('../../../src/ui/components/chips'), import('../../../src/ui/components/toggle-switch'), import('../../../src/ui/components/tab-row'), import('../../../src/ui/components/range-number'),
+      ]);
+      const root = specimen(card, 'Compact controls');
+      const cell = (state: string, build: (host: HTMLElement) => void): void => {
+        const wrap = document.createElement('div'); wrap.dataset.state = state;
+        const label = document.createElement('div'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340', margin: '10px 0 4px' });
+        const host = document.createElement('div'); host.className = 'row';
+        wrap.append(label, host); root.append(wrap); build(host);
+      };
+      const markup = (host: HTMLElement, html: string): void => { host.innerHTML = html; };
+      cell('buttons', host => markup(host, '<button class="btn" type="button">Button</button><button class="btn primary" type="button">Primary</button><button class="btn danger" type="button">Danger</button><button class="btn" type="button" disabled>Disabled</button>'));
+      cell('chips', host => { const group = document.createElement('div'); group.className = 'chips'; host.append(group); chips(group, [{ value: 1, label: 'Eins' }, { value: 2, label: 'Zwei' }, { value: 3, label: 'Drei' }], 2, () => {}); });
+      cell('tabs', host => { const row = document.createElement('div'); host.append(row); tabRow(row, [{ id: 'a', label: 'Profil' }, { id: 'b', label: 'Konto' }], 'a', () => {}); });
+      cell('switch', host => { for (const on of [true, false]) { const slot = document.createElement('span'); host.append(slot); toggleSwitch(slot, on, () => {}); } });
+      cell('help-button', host => markup(host, '<button class="helpbtn" type="button" aria-label="Hilfe">?</button>'));
+      cell('range-number', host => { host.classList.add('range-number'); const control = mountRangeNumber(host, { sliderId: 'compact-range', labelId: 'compact-range-label', min: 0, max: 10, fallback: 7, onInput: () => {} }); control.render(7, 'Lautstärke'); });
+      cell('swatches', host => markup(host, '<div class="chips sw"><button class="chip" type="button" aria-label="Farbe" style="background:#e5483a"></button><button class="chip on" type="button" aria-label="Farbe 2" style="background:#1d6fe0"></button></div><div class="chips balls"><button class="chip" type="button" aria-label="Ball"></button></div>'));
+      cell('long-label', host => markup(host, '<button class="btn" type="button">Einstellungen zurücksetzen und neu laden</button>'));
+    },
+  },
+  {
     id: 'tab-row', group: 'Controls', presentation: 'atom', owners: ['m-profile', 'm-stats'], cellHeight: 120,
     title: 'Tab row · first / second active / focus / English / three tabs',
     description: 'Real tabRow() segment pills from the production factory and controls.css. Clicking or using the arrow keys switches the selection through the production handlers.',
