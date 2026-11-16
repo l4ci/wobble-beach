@@ -32,6 +32,9 @@ const settle = async (page: Page, id: string) => {
   await expect(page.locator(`#${id}`)).toHaveJSProperty('hidden', false);
   await finishAnimations(page);
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));   // a frame passes between opening and closing, as for a player
+  // A card that loads (admin statistics) changes height until its content has arrived: read the box once two reads agree.
+  let previous = -1;
+  await expect.poll(async () => { const now = await page.evaluate(() => document.getElementById('cardwrap')!.offsetHeight); const same = now === previous; previous = now; return same; }, { message: `${id} keeps changing height` }).toBe(true);
 };
 interface Panel { ribbon: string; pad: string; title: string; height: number }
 const snapshot = (page: Page) => page.evaluate((): Panel => {
@@ -108,7 +111,8 @@ test('a link from one card to another keeps the panel open @desktop @mobile', as
   await page.evaluate(() => { location.hash = '#/profile'; });
   await settle(page, 'm-profile');
   await watch(page);
-  await page.evaluate(() => document.getElementById('pf-stats-open')!.click());
+  // Real clicks: WebKit skips history entries made without a user gesture, so a scripted click can make Back a no-op there.
+  await page.locator('#pf-stats-open').click();
   await settle(page, 'm-stats');
   // Positive signal after the change: the panel is open, not closing, and shows the new card.
   const linked = await page.evaluate(() => ({ closing: document.getElementById('cardwrap')!.classList.contains('is-closing'), open: [...document.querySelectorAll('.cv:not([hidden])')].map(card => card.id) }));
@@ -117,10 +121,10 @@ test('a link from one card to another keeps the panel open @desktop @mobile', as
   expect(await closed(page), 'the watcher recorded no close').toEqual([]);
   console.log('EXIT m-profile via link to m-stats: panel stays open, no close');
   // Control, same setup: the watcher does record a real close when the cards give way to the home screen.
-  await page.evaluate(() => document.getElementById('st-back')!.click());
+  await page.locator('#st-back').click();
   await settle(page, 'm-profile');
   expect(await closed(page), 'stats back to profile is card to card as well').toEqual([]);
-  await page.evaluate(() => document.getElementById('pf-back')!.click());
+  await page.locator('#pf-back').click();
   await expect.poll(async () => (await closed(page)).length, { timeout: 8000, message: 'the watcher sees a real close' }).toBe(1);
 });
 
