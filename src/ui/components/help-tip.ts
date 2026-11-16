@@ -73,6 +73,20 @@ export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: Te
 }
 
 /**
+ * Wie `mountHelpTip`, aber mit fertigem Text für `label` und Markup (bereits maskiert) als Panel-Inhalt, z. B. Symbolzeilen in der Quest-Hilfe.
+ * `panelAfter` hängt das Panel hinter ein Geschwisterelement außerhalb von `host`, damit es im Fluss einer scrollenden Karte steht statt sie zu überragen.
+ */
+export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html: string; panelAfter?: HTMLElement }): void {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'helpbtn'; btn.textContent = '?';
+  const panel = makePanel(); panel.innerHTML = opts.html;
+  btn.setAttribute('aria-label', opts.label); btn.setAttribute('aria-describedby', panel.id); btn.setAttribute('aria-expanded', 'false');
+  host.append(btn);
+  if (opts.panelAfter) opts.panelAfter.after(panel); else host.append(panel);
+  bindTip(btn, panel, n => host.contains(n) || panel.contains(n), true);
+}
+
+/**
  * Dasselbe Tooltip für einen nicht wählbaren Chip: Klick, Tipp oder Enter öffnet das Panel statt zu wählen.
  * Vor den Wähl-Handlern des Chips registrieren: der Tooltip-Handler hält sie ab. Das Panel hängt beim ersten Öffnen hinter dem Chip
  * und sitzt direkt am Chip (über ihm, sonst darunter), mit Pfeil auf den Chip und innerhalb des Viewports.

@@ -22,3 +22,11 @@ export const MODE_ICON_IDS = Object.keys(MODE_ICON_PATHS) as readonly ModeIconId
 export function modeIcon(id: ModeIconId, className = ''): string {
   return `<svg class="mode-icon${className ? ` ${className}` : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${MODE_ICON_PATHS[id]}</svg>`;
 }
+
+/** Slash for "does not count here" (variant B1): red line with an edge in the surface colour, `--halo` (sand by default). */
+const SLASH = '<svg class="mode-slash" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mode-slash-edge" d="M3.5 20.5 20.5 3.5"/><path class="mode-slash-line" d="M3.5 20.5 20.5 3.5"/></svg>';
+
+/** The icon with the red diagonal slash. Decorative like `modeIcon`: the text beside it says what is excluded. */
+export function modeIconCrossed(id: ModeIconId, className = ''): string {
+  return `<span class="mode-cross${className ? ` ${className}` : ''}" aria-hidden="true">${modeIcon(id)}${SLASH}</span>`;
+}

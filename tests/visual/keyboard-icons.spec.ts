@@ -81,7 +81,7 @@ for (const width of [1280, 390, 320]) for (const locale of ['de-DE', 'en-US']) t
     });
     expect(geo.near).toBeLessThan(24); expect(geo.overlapX).toBe(true); expect(geo.inside).toBe(true);
     // Opening another tip (the Purist "?") closes this one.
-    await page.locator('.helpbtn').click();
+    await page.locator('.helpbtn[data-i18n-aria-label="screens.settings.puristQuestion"]').click();
     await expect(tip).toBeHidden();
     await pad.click({ force: true });
     await expect(tip).toBeVisible();

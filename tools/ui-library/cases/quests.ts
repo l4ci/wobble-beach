@@ -3,7 +3,7 @@ import type { FixtureContext, LibraryCase } from '../types';
 import { screenModel, demoProfile } from '../screen-fixture';
 import { click } from '../acts';
 import { questDefinition } from '../../../src/profile/quest-catalogue';
-import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../quest-contract';
+import { QUEST_MATRIX, QUEST_EXTRA_STATES, QUEST_HELP_KINDS } from '../quest-contract';
 
 const sources = [{ file: 'src/ui/components/quests.ts', symbol: 'mountQuestPanel / mountQuestList' }, { file: 'src/ui/screens/quests.ts', symbol: 'mountQuests / QUESTS_DEF' }];
 
@@ -25,7 +25,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   const profileStates = new Map<string, QuestState>([['p-ada', state]]);
   for (const p of [state.daily, state.weekly]) {
     for (const q of p.quests) {
-      q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['complete-pending', 'credited', 'home-no-badge', 'home-pending'].includes(phase) ? q.target : 0;
+      q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['complete-pending', 'credited', 'home-no-badge', 'home-pending', 'help-completed'].includes(phase) ? q.target : 0;
       if (q.progress === q.target) {
         q.receipt = `quest:${q.id}`;
       }
@@ -39,6 +39,16 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   }
   state.daily.quests[1].params = { rule: 'gravity', value: 1.4 };
   state.weekly.quests[0].params = { rule: 'gravity', value: 1.4 };
+  if (phase.startsWith('help-')) {
+    // One row per help case: a standard quest, a bot quest, a Custom-rules quest and a credited quest.
+    const kind = phase.slice(5) as typeof QUEST_HELP_KINDS[number];
+    const row: QuestInstance = kind === 'bot' ? { ...instance('p-ada', 'D04', 'A', 1, 5), params: { botLevel: 1 } }
+      : kind === 'custom' ? { ...instance('p-ada', 'D13', 'B', 2, 10), params: { rule: 'gravity', value: 1.4 } }
+        : kind === 'completed' ? instance('p-ada', 'D01', 'A', 1, 5) : instance('p-ada', 'D09', 'C', 2, 15);
+    row.progress = kind === 'completed' ? row.target : 1;
+    if (kind === 'completed') row.receipt = `quest:${row.id}`;
+    state.daily.quests = [row];
+  }
   if (phase === 'goal-updated') {
     Object.assign(state.daily.quests[1], { typeId: 'D08', goalUpdated: true, params: {}, progress: 1 });
   }
@@ -166,9 +176,25 @@ export const questCases: LibraryCase[] = [
           } }]
         : phase === 'participants' ? [{ state: phase, selector: '#quest-profile option[value="p-bo"]' }]
           : phase === 'reset-archived' ? [{ state: phase, selector: '#m-quests-screen .quest-previous' }]
-            : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-restriction' }]
+            : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-help .helpbtn' }]
               : phase === 'goal-updated' ? [{ state: phase, selector: '#m-quests-screen .quest-updated' }]
                 : [{ state: phase, selector: `#m-quests-screen [data-quest-state="${phase}"]` }],
     mount: fixture => mount(fixture, 'daily', phase, true),
   })),
+  ...QUEST_HELP_KINDS.map((kind): LibraryCase => {
+    const panel = '[data-quest-row] .helppanel';
+    const openPanel = (): void => { const button = document.querySelector<HTMLButtonElement>('[data-quest-row] .helpbtn'); if (button?.getAttribute('aria-expanded') !== 'true') button?.click(); };
+    // The crossed modes and the Custom line differ per kind; each kind's open state names what its rules draw.
+    const drawn = { standard: `${panel}:not([hidden]) .hp-list li:nth-child(2) .mode-cross`, bot: `${panel}:not([hidden]) .hp-list li:nth-child(4) .mode-cross`, custom: `${panel}:not([hidden]) .hp-cust .mode-icon`, completed: `${panel}:not([hidden]) .hp-list li:nth-child(2) .mode-cross` }[kind];
+    return {
+      id: `quests-help-${kind}`, title: `Quests · help text · ${kind}`, group: 'Controls', presentation: 'atom', cellHeight: 420, sources, owners: ['quests'],
+      description: `Quest row with its help button, closed and open, for a ${kind} quest. The help tip is the shared mountRichHelpTip; the crossed modes come from questModeRules.`,
+      states: ['closed', 'open'], obligations: ['Fixture state proves presentation; the rule derivation is pinned by the quest-modes unit test.'], capabilities: NOTE,
+      expectations: [
+        { state: 'closed', selector: `${panel}[hidden]`, also: '[data-quest-row] .helpbtn[aria-expanded="false"]' },
+        { state: 'open', selector: drawn, also: '[data-quest-row] .helpbtn[aria-expanded="true"]', act: openPanel },
+      ],
+      mount: fixture => mount(fixture, 'daily', `help-${kind}`, false),
+    };
+  }),
 ];
