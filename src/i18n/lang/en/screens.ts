@@ -287,7 +287,9 @@ export const enScreens = {
   // ----- credits -----
   'screens.credits.tagline': 'A beach volleyball game with wobbly blobs.',
   'screens.credits.tributeTitle': 'Homage',
-  'screens.credits.tribute': `Inspired by <a href="https://dos.zone/arcade-volleyball-1987/" target="_blank" rel="noopener"><b>Arcade Volleyball</b></a> (DOS, 1987, Rhett Anderson, COMPUTE!'s Gazette). The gameplay is also a tip of the hat to the classic <b>Blobby Volley</b> (Daniel Skoraszewsky, 2000) and its sequel <b>Blobby Volley 2</b> (Daniel Knobe, Jonathan Sieber et al., GPL). Wobble Beach is an independent project: it uses no code, graphics, sounds or names from the originals and is not affiliated with their developers.`,
+  'screens.credits.tribute': `Inspired by <b>Arcade Volleyball</b>{arcade} (DOS, 1987, Rhett Anderson, COMPUTE!'s Gazette). The gameplay is also a tip of the hat to the classic <b>Blobby Volley</b> (Daniel Skoraszewsky, 2000) and its sequel <b>Blobby Volley 2</b>{blobby} (Daniel Knobe, Jonathan Sieber et al., GPL). Wobble Beach is an independent project: it uses no code, graphics, sounds or names from the originals and is not affiliated with their developers.`,
+  'screens.credits.linkArcade': 'Arcade Volleyball on dos.zone (opens in a new tab)',
+  'screens.credits.linkBlobby': 'Blobby Volley 2 website, blobbyvolley.de (opens in a new tab)',
   'screens.credits.devTitle': 'Development',
   'screens.credits.dev': `Built by <a href="https://volkerotto.net" target="_blank" rel="noopener">Volker</a> with the help of <a href="https://github.com/l4ci/rota" target="_blank" rel="noopener">rota</a> and AI.`,
 
