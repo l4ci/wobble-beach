@@ -47,7 +47,7 @@ test.describe('interaction polish', () => {
   test('compact controls: every control is 32px high and neighbours keep an 8px gap (#1114)', async ({ page }) => {
     const frame = await open(page, 'controls-compact');
     const rows = await frame.locator('#library-specimen').evaluate(root => [...root.querySelectorAll('[data-state]')].map(cell => {
-      const controls = [...cell.querySelectorAll('.btn, .chip, .helpbtn, .swt, input')];
+      const controls = [...cell.querySelectorAll('.btn, .chip, .helpbtn, .pclose, .swt, input')];
       const tabrow = cell.querySelector('.tabrow');
       const boxes = [...controls, ...(tabrow ? [tabrow] : [])].map(el => { const r = el.getBoundingClientRect(); return { cls: el.className || `${el.tagName} ${(el as HTMLInputElement).type ?? ''}`, h: r.height, x: r.x, w: r.width, scrollW: (el as HTMLElement).scrollWidth, clientW: (el as HTMLElement).clientWidth }; });
       return { state: (cell as HTMLElement).dataset.state, boxes };

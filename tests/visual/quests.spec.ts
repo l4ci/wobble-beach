@@ -46,6 +46,16 @@ async function boot(page: Page, purist = false) {
 async function stored(page: Page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}'));
 }
+/** Layout size, the scale of the nearest scaled ancestor (the home stack) and the painted size. */
+async function questEntrySize(opener: import('@playwright/test').Locator) {
+  return opener.evaluate(el => {
+    let stage = 1;
+    for (let n = el.parentElement; n; n = n.parentElement) { const m = new DOMMatrix(getComputedStyle(n).transform === 'none' ? undefined : getComputedStyle(n).transform); if (Math.abs(m.a - 1) > 1e-3) { stage = m.a; break; } }
+    const r = el.getBoundingClientRect();
+    return { layout: [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight], stage, painted: [r.width, r.height] };
+  });
+}
+
 async function expectProfileQuestEntry(page: Page): Promise<void> {
   const opener = page.locator('#m-quests');
   await expect(opener).toBeVisible();
@@ -57,9 +67,11 @@ async function expectProfileQuestEntry(page: Page): Promise<void> {
   const badge = page.locator('#m-quests-badge');
   const badgeText = await badge.count() ? await badge.textContent() : null;
   console.log(`QUEST ENTRY ${JSON.stringify({ viewport: page.viewportSize(), icon, profile, open: count, badge: badgeText })}`);
-  // Layout size: the menu stack is scaled, so the painted box is slightly larger.
-  const layout = await opener.evaluate(el => ({ width: (el as HTMLElement).offsetWidth, height: (el as HTMLElement).offsetHeight }));
-  expect(layout).toEqual({ width: 32, height: 32 });
+  const size = await questEntrySize(opener);
+  expect(size.layout).toEqual([32, 32]);
+  // The home stack is scaled to the viewport (a named stage in control-size.spec.ts): the painted box is 32 times that scale.
+  expect(size.painted[0]).toBeCloseTo(32 * size.stage, 1);
+  expect(size.painted[1]).toBeCloseTo(32 * size.stage, 1);
   await expect(opener).toHaveAccessibleName(new RegExp(`quest.*${count}`, 'i'));
   await expect(badge).toHaveText(String(count));
   const gap = Math.max(profile.x - icon.x - icon.width, icon.x - profile.x - profile.width);
@@ -124,7 +136,7 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   await expect(opener).toHaveAccessibleName(/quest/i);
   await expectProfileQuestEntry(page);
   const b = (await opener.boundingBox())!;
-  expect(await opener.evaluate(el => [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight])).toEqual([32, 32]);
+  expect((await questEntrySize(opener)).layout).toEqual([32, 32]);
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width).toBeLessThanOrEqual(320);
   for (const selector of ['#settings-button', '#m-news-icon', '#m-brand .logo .L', '#m-brand .logo-ball', '#m-playbig']) {

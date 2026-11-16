@@ -401,7 +401,7 @@ export const caseDecls: readonly CaseDecl[] = [
   // foundations, controls and Settings
   kase('chips-basic', 'normal', 'selected', 'native-disabled', 'keyboard'), kase('chips-locked', 'locked', 'selected'),
   kase('chips-colors', 'color', 'random', 'native-disabled'),
-  kase('controls-compact', 'buttons', 'chips', 'tabs', 'switch', 'help-button', 'range-number', 'swatches', 'long-label'),
+  kase('controls-compact', 'buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label'),
   kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed'),

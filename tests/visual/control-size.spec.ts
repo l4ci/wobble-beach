@@ -5,57 +5,108 @@ import { SCENARIOS, finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
 
 /**
- * #1114: every menu control is 32px high and the painted box is the touch target. The walk opens
- * every visual scenario, measures each visible control and checks that no two controls overlap.
- * A later screen that brings a 44px rule or an overlap back fails here, naming the selector.
+ * #1114: every menu control is 32px high, the painted box is the touch target, neighbours in a row
+ * keep the `--ctl-gap`, and no label is cut. The walk opens every visual scenario and measures EVERY
+ * visible button, tab, switch, link, input and select against an explicit exempt list. A new screen with
+ * a 44px rule, an overlap or a cut label fails here and names the element.
+ *
+ * Projects: chromium desktop and chromium mobile only. The CSS box model is the same in WebKit, and the
+ * scenarios already run on four projects in compare.spec.ts, so two projects prove the same thing for
+ * half of the ~730 tests (the other two projects are skipped below).
  */
 export const CONTROL_HEIGHT = 32;
-/** Controls that keep their own size on purpose. */
-export const EXEMPT_SELECTORS = [
-  '.stickbox', '.jumpbtn',        // match touch controls: sized by touch.css
-  '.dock button',                 // home dock, replaced by the Lobby home (#1126)
-  '.weekly-event button',          // the event card is one multi-line button, a card and not a control
-  '.ot-cat',                      // achievement category tiles are tiles, not controls (44px)
-  '.inv-vbar .inv-sw',            // the variant bar keeps its larger swatches (layout, not control size)
-] as const;
-/** What counts as a control for the walk: the shared classes plus the header buttons. */
-export const CONTROL_SELECTORS = [
-  '.btn', '.chip', '.swt', '.helpbtn', '.pclose', '.tabrow', '.actions button',
-  '.sub button', '#settings-button', '#menubtn', 'input[type=range]', 'input[type=number]',
-  '#online-quick-bar button', '.osurl button', '.osurl input', '#op-end', '.shopitem [data-buy]', '.inv-buybar button',
-  '#m-quests', '.news-icon', '.news-step', '.replay-buttons button', '#quest-profile',
-  '.inv-sw:not(.inv-vbar .inv-sw)',
-] as const;
+export const CTL_GAP = 8;
 
-const DETERMINISM = join(import.meta.dirname, 'determinism.js');
+/** Every control kind. A tab row counts as one control; its tabs are measured through it. */
+const CONTROLS = 'button, [role=tab], [role=switch], a[role=button], input:not([type=hidden]), select, textarea, .tabrow';
 
-interface Measured { selector: string; height: number; x: number; y: number; w: number }
+/** Controls that keep their own size on purpose. Every entry needs its reason. */
+export const EXEMPT: readonly { selector: string; reason: string }[] = [
+  { selector: '.stickbox, .jumpbtn, .reactbtn, .reaction-slot, #tilthud button, #tiltperm', reason: 'match touch overlay, sized by touch.css and reactions.css (AC-8)' },
+  { selector: '.dock button', reason: 'home dock, replaced by the Lobby home (#1126)' },
+  { selector: '.ot-cat', reason: 'achievement category tiles are tiles, not controls: 44px (decision D1)' },
+  { selector: '#weekly-event-toggle', reason: 'the event card is one multi-line button, a card and not a control' },
+  { selector: '.tabrow [role=tab]', reason: 'measured through the .tabrow that holds them' },
+  { selector: '.modebtn, .inv-tile, .inv-main, .shopitem, .news-item, #m-playbig, .logo', reason: 'card, tile and display-type buttons: layout, not menu controls' },
+  { selector: '.go, .plist button, .slot.add', reason: 'display-type call-to-action and pause-list buttons (Luckiest Guy, 24 to 38px): not drawn in the mockup, maintainer decision pending' },
+];
 
-async function measure(page: Page): Promise<{ boxes: Measured[]; overlaps: string[] }> {
-  return page.evaluate(({ controls, exempt, height }) => {
+/** Ancestors that scale or rotate the screen. A control under one is measured by layout size; the stage is named here. */
+export const TRANSFORMED_STAGES: readonly { selector: string; reason: string }[] = [
+  { selector: '#m-step1, .pfpill-wrap, #m-main, .stack', reason: 'the home stack is tilted and scaled to the viewport' },
+];
+
+/** Scenarios that truly show no menu control (a bare canvas). */
+export const NO_CONTROL_SCENARIOS = new Set<string>([]);
+
+interface Box { label: string; kind: string; paintedHeight: number; x: number; y: number; w: number; h: number; cut: boolean; staged: string | null }
+
+async function settle(page: Page): Promise<void> {
+  await finishAnimations(page);
+  // #1116: a closing panel stays in the DOM for its close animation, an opening one animates the same time.
+  await page.waitForFunction(() => !document.querySelector('#cardwrap.is-closing') && !document.getAnimations().some(a => a.effect?.getComputedTiming().endTime !== Infinity && a.playState === 'running'));
+}
+
+async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }> {
+  return page.evaluate(({ controls, exempt, stages }) => {
+    const label = (el: Element): string => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : ''}${el.parentElement?.id ? ' in #' + el.parentElement.id : (el.parentElement?.className ? ' in .' + String(el.parentElement.className).trim().split(/\s+/)[0] : '')} "${(el.textContent ?? '').trim().slice(0, 24)}"`;
     const visible = (el: Element): boolean => {
       const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
       return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('[hidden]');
     };
-    const label = (el: Element): string => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : ''}${el.parentElement?.id ? ' in #' + el.parentElement.id : (el.parentElement?.className ? ' in .' + String(el.parentElement.className).trim().split(/\s+/)[0] : '')}`;
-    /** Hidden behind an overlay: the centre of the control hits something else. */
+    const flat = (t: string): boolean => { const m = new DOMMatrix(t === 'none' ? undefined : t); return Math.abs(m.a - 1) < 1e-3 && Math.abs(m.d - 1) < 1e-3 && Math.abs(m.b) < 1e-3 && Math.abs(m.c) < 1e-3; };
+    const stagedBy = (el: Element): string | null => {
+      for (let n = el.parentElement; n; n = n.parentElement) if (!flat(getComputedStyle(n).transform)) return stages.find(s => n!.matches(s)) ?? `UNNAMED ${n.tagName.toLowerCase()}${n.id ? '#' + n.id : ''}.${String(n.className)}`;
+      return null;
+    };
     const covered = (el: Element): boolean => { const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!hit && hit !== el && !el.contains(hit); };
-    const all = [...document.querySelectorAll(controls.join(','))].filter(el => visible(el) && !covered(el) && !el.matches(exempt.join(',')) && !el.closest(exempt.join(',')));
-    const boxes = all.map(el => { const r = el.getBoundingClientRect(); return { selector: label(el), height: (el as HTMLElement).offsetHeight || r.height, x: r.x, y: r.y, w: r.width, el }; });
-    const overlaps: string[] = [];
-    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i]!, b = boxes[j]!;
-      if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
-      const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), dy = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
-      if (dx > 0.5 && dy > 0.5) overlaps.push(`${a.selector} x ${b.selector}`);
+    /** A label is cut when a visible text node reaches past the control's own box. */
+    const textOverflows = (el: Element): boolean => {
+      const box = el.getBoundingClientRect(), walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!n.textContent?.trim() || !visible(n.parentElement!)) continue;
+        const range = document.createRange(); range.selectNodeContents(n);
+        const r = range.getBoundingClientRect();
+        if (r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1)) return true;
+      }
+      return false;
+    };
+    const skipped: string[] = [];
+    const boxes: Box[] = [];
+    for (const el of document.querySelectorAll(controls)) {
+      if (!visible(el)) continue;
+      if (exempt.some(s => el.matches(s))) continue;
+      if (covered(el)) { skipped.push(`covered: ${label(el)}`); continue; }
+      const r = el.getBoundingClientRect(), own = new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+      const staged = stagedBy(el), html = el as HTMLElement;
+      // A skewed control (the home sub buttons) keeps its layout width for gap checks.
+      const w = Math.abs(own.c) > 1e-3 ? html.offsetWidth : r.width, x = Math.abs(own.c) > 1e-3 ? r.x + (r.width - w) / 2 : r.x;
+      const textual = !el.matches('input, select, textarea, .tabrow');
+      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), paintedHeight: staged ? html.offsetHeight : r.height, x, y: r.y, w, h: r.height, cut: textual && textOverflows(el), staged });
     }
-    void height;
-    return { boxes: boxes.map(({ el: _el, ...rest }) => rest), overlaps };
-  }, { controls: [...CONTROL_SELECTORS], exempt: [...EXEMPT_SELECTORS], height: CONTROL_HEIGHT });
+    return { boxes, skipped };
+  }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), stages: TRANSFORMED_STAGES.map(s => s.selector) });
+}
+
+function problems(boxes: Box[]): { wrong: string[]; overlaps: string[]; tight: string[]; cut: string[]; unnamed: string[] } {
+  const wrong = boxes.filter(b => Math.abs(b.paintedHeight - CONTROL_HEIGHT) > 0.5).map(b => `${b.label} is ${b.paintedHeight}px`);
+  const unnamed = boxes.filter(b => b.staged?.startsWith('UNNAMED')).map(b => `${b.label} sits under ${b.staged}`);
+  const overlaps: string[] = [], tight: string[] = [];
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i]!, b = boxes[j]!;
+    const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    if (dx > 0.5 && dy > 0.5) { overlaps.push(`${a.label} x ${b.label}`); continue; }
+    // Neighbours in one row: share most of their height and sit closer than the gap token.
+    const sameRow = dy > 0.5 * Math.min(a.h, b.h);
+    const gap = Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w);
+    if (sameRow && gap >= -0.5 && gap < CTL_GAP - 0.5) tight.push(`${a.label} ${gap.toFixed(1)}px from ${b.label}`);
+  }
+  return { wrong, overlaps, tight, cut: boxes.filter(b => b.cut).map(b => b.label), unnamed };
 }
 
 for (const s of SCENARIOS) {
-  test(`${s.name}: controls are ${CONTROL_HEIGHT}px high and never overlap @${s.viewport}`, async ({ browser }, info) => {
+  test(`${s.name}: controls are ${CONTROL_HEIGHT}px high, ${CTL_GAP}px apart and uncut @${s.viewport}`, async ({ browser }, info) => {
+    test.skip(info.project.name.startsWith('webkit'), 'layout is engine independent; chromium desktop and mobile prove it');
     const { baseURL, viewport, userAgent, isMobile, hasTouch } = info.project.use;
     const context = await browser.newContext({ baseURL, viewport, userAgent, isMobile, hasTouch, deviceScaleFactor: 1, timezoneId: 'UTC', locale: s.locale ?? 'de-DE' });
     try {
@@ -65,19 +116,29 @@ for (const s of SCENARIOS) {
       await s.routes?.(context);
       const page = await context.newPage();
       await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
-      await page.addInitScript({ path: DETERMINISM });
+      await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
       await page.goto(`${s.cloud ? '/dist-cloud/index.html' : '/dist/index.html'}?wbdebug=1${(s.query ?? '').replace(/^\?/, '&')}`);
       await waitForBuildBoot(page, info.timeout);
       await page.evaluate(d => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
       await page.evaluate(season => window.__wbDebug!.pinSeason(season), s.season ?? null);
       await page.evaluate(() => window.__tick(5));
       await s.run(page);
-      await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
-      await finishAnimations(page);
-      const { boxes, overlaps } = await measure(page);
-      const wrong = boxes.filter(b => Math.abs(b.height - CONTROL_HEIGHT) > 0.5).map(b => `${b.selector} is ${b.height}px`);
-      expect(wrong, `${s.name}: controls not ${CONTROL_HEIGHT}px`).toEqual([]);
-      expect(overlaps, `${s.name}: overlapping controls`).toEqual([]);
+      await settle(page);
+      const { boxes, skipped } = await measure(page);
+      if (skipped.length) info.annotations.push({ type: 'covered controls not measured', description: skipped.join('; ') });
+      if (!NO_CONTROL_SCENARIOS.has(s.name)) expect(boxes.length, `${s.name}: no control was measured`).toBeGreaterThan(0);
+      const found = problems(boxes);
+      expect(found.unnamed, `${s.name}: a transformed stage that is not named in TRANSFORMED_STAGES`).toEqual([]);
+      expect(found.wrong, `${s.name}: controls not ${CONTROL_HEIGHT}px`).toEqual([]);
+      expect(found.overlaps, `${s.name}: overlapping controls`).toEqual([]);
+      expect(found.tight, `${s.name}: neighbours closer than ${CTL_GAP}px`).toEqual([]);
+      expect(found.cut, `${s.name}: labels cut at ${viewport?.width}px`).toEqual([]);
+      // The same screen on the narrowest phone: no label may be cut there either.
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.waitForTimeout(100);
+      await settle(page);
+      const narrow = await measure(page);
+      expect(problems(narrow.boxes).cut, `${s.name}: labels cut at 320px`).toEqual([]);
     } finally {
       await context.close();
     }

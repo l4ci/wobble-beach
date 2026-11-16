@@ -48,7 +48,7 @@ test('focused mode cards retain their shape and interrupt hover transitions @des
   }
 });
 
-test('inventory swatches have separate 44px targets and taps reach their edges @desktop @mobile', async ({ page }, info) => {
+test('inventory swatches have separate 32px targets and taps reach their edges @desktop @mobile', async ({ page }, info) => {
   await page.click('#m-inv1');
   await page.click('[data-cat="head-top"]');
   // Head-top variants live in the bottom variant bar (#671): pick the first part that has hint dots.
@@ -61,7 +61,7 @@ test('inventory swatches have separate 44px targets and taps reach their edges @
   }));
   expect(boxes.length).toBeGreaterThan(1);
   for (const [i, box] of boxes.entries()) {
-    expect.soft(box.width).toBeGreaterThanOrEqual(44); expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect.soft(box.width).toBe(32); expect.soft(box.height).toBe(32);
     for (const other of boxes.slice(i + 1)) {
       expect(box.x + box.width <= other.x || other.x + other.width <= box.x ||
         box.y + box.height <= other.y || other.y + other.height <= box.y).toBe(true);

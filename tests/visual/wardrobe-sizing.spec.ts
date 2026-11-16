@@ -103,7 +103,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
   }
   for (const s of samples) {
     expect(s.colors.minTarget).toBeGreaterThanOrEqual(32);
-    expect(s.bar.target).toBeGreaterThanOrEqual(44);
+    expect(s.bar.target).toBe(32);
     expect(s.colors.overflow).toBe(false);
     expect(s.items.fits).toBe(true);
     expect(s.items.resolution).toBeGreaterThanOrEqual(s.items.thumb);

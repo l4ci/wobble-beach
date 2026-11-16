@@ -10,14 +10,14 @@
   :root{--ink:#1d2340;--p:#ff7a1a;--pl:#ffb066;--o:#2f8cff;--o-fill:#2775d6;--sun:#ffd21f}
   /* Surface and control tokens (#1111), with the values the rules used before.
      --card was never defined; var(--card) was invalid and rendered as transparent. It is defined as that now. */
-  :root{--card:transparent;--surface-fill:#fff;--edge:var(--ink);--edge-w:3px;--edge-w-card:4px;--radius-card:28px;--radius-pill:999px;--space-1:3px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--ctl-h:32px;--ctl-gap:8px;--ctl-edge:3px;--ctl-font:15px}
+  :root{--card:transparent;--surface-fill:#fff;--edge:var(--ink);--edge-w:3px;--edge-w-card:4px;--radius-card:28px;--radius-pill:999px;--space-1:3px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--ctl-h:32px;--ctl-gap:8px;--ctl-font:15px}
   /* Panel tokens (#1112): the beach board every card screen sits on, from docs/design/2026-11-15-overlay-game-feel.html. */
   :root{--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55);--danger-text:#a82615;--motion-panel:200ms}
   #menu{position:fixed;inset:0;z-index:20;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden;overflow:clip}
   #menu.hidden{display:none}
   /* The ribbon overlaps the panel's top edge, so the card area keeps 36px of room above it (12px elsewhere). */
   #menu:has(.cv:not([hidden])){background:rgba(var(--overlay-rgb),var(--overlay-alpha));overflow:hidden;overflow:clip;display:flex;align-items:center;justify-content:center;--panel-top:36px;padding:var(--panel-top) 12px 12px;animation:dim-in var(--motion-panel) ease}
-  /* While the shared app controls (menu button, 44px at 12px) are on screen the close X must clear them, else the controls cover it. */
+  /* While the shared app controls (menu button, 32px at 12px) are on screen the close X must clear them, else the controls cover it. */
   body:not(.settings-online-pause):has(#app-controls #menubtn:not(.hidden)) #menu:has(.cv:not([hidden])){--panel-top:72px}
   /* #cardwrap is the frame: it stays overflow:visible so the ribbon and the close X can overlap its edge. The visible .cv card scrolls inside it. */
   .cardwrap{display:none;position:relative;flex-direction:column;box-sizing:border-box;width:min(720px,100%);max-height:min(calc(var(--app-height,100vh) * .96),calc(var(--app-height,100dvh) - var(--panel-top,36px) - 12px));color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);padding:30px 0 0;font-size:16px;box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32)}

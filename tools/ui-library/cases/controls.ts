@@ -111,12 +111,12 @@ export const controls: LibraryCase[] = [
     title: 'Compact controls · every control 32px, 8px gaps (#1114)',
     description: 'Button, primary, danger, disabled, chip, tab row, switch, help button, range, swatch, ball chip, number input and a long German label, drawn by the production factories and controls.css. Each is 32px high; the painted box is the touch target.',
     sources: [{ file: 'src/ui/components/chips.ts', symbol: 'chips', selector: '.chip' }, { file: 'src/ui/components/toggle-switch.ts', symbol: 'toggleSwitch', selector: '.swt' }, { file: 'src/ui/components/tab-row.ts', symbol: 'tabRow', selector: '.tabrow' }],
-    states: ['buttons', 'chips', 'tabs', 'switch', 'help-button', 'range-number', 'swatches', 'long-label'],
+    states: ['buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label'],
     capabilities: 'Native browser keyboard and pointer.',
     expectations: [
       { state: 'buttons', selector: '[data-state="buttons"] .btn.primary' }, { state: 'buttons', selector: '[data-state="buttons"] .btn.danger' }, { state: 'buttons', selector: '[data-state="buttons"] .btn:disabled' },
       { state: 'chips', selector: '[data-state="chips"] .chip.on' }, { state: 'tabs', selector: '[data-state="tabs"] .tabrow [role="tab"][aria-selected="true"]', role: 'tab' },
-      { state: 'switch', selector: '[data-state="switch"] .swt[aria-checked="true"]', role: 'switch' }, { state: 'help-button', selector: '[data-state="help-button"] .helpbtn' },
+      { state: 'switch', selector: '[data-state="switch"] .swt[aria-checked="true"]', role: 'switch' }, { state: 'help-button', selector: '[data-state="help-button"] .helpbtn' }, { state: 'close-x', selector: '[data-state="close-x"] .pclose' },
       { state: 'range-number', selector: '[data-state="range-number"] input[type="range"]' }, { state: 'range-number', selector: '[data-state="range-number"] input[type="number"]' },
       { state: 'swatches', selector: '[data-state="swatches"] .sw .chip' }, { state: 'swatches', selector: '[data-state="swatches"] .balls .chip' },
       { state: 'long-label', selector: '[data-state="long-label"] .btn', text: 'Einstellungen' },
@@ -138,6 +138,7 @@ export const controls: LibraryCase[] = [
       cell('tabs', host => { const row = document.createElement('div'); host.append(row); tabRow(row, [{ id: 'a', label: 'Profil' }, { id: 'b', label: 'Konto' }], 'a', () => {}); });
       cell('switch', host => { for (const on of [true, false]) { const slot = document.createElement('span'); host.append(slot); toggleSwitch(slot, on, () => {}); } });
       cell('help-button', host => markup(host, '<button class="helpbtn" type="button" aria-label="Hilfe">?</button>'));
+      cell('close-x', host => markup(host, '<button class="pclose" type="button" aria-label="Schließen" style="position:static">Schließen</button>'));
       cell('range-number', host => { host.classList.add('range-number'); const control = mountRangeNumber(host, { sliderId: 'compact-range', labelId: 'compact-range-label', min: 0, max: 10, fallback: 7, onInput: () => {} }); control.render(7, 'Lautstärke'); });
       cell('swatches', host => markup(host, '<div class="chips sw"><button class="chip" type="button" aria-label="Farbe" style="background:#e5483a"></button><button class="chip on" type="button" aria-label="Farbe 2" style="background:#1d6fe0"></button></div><div class="chips balls"><button class="chip" type="button" aria-label="Ball"></button></div>'));
       cell('long-label', host => markup(host, '<button class="btn" type="button">Einstellungen zurücksetzen und neu laden</button>'));
