@@ -10,8 +10,6 @@
 const SCROLL_FADE_SELECTOR = '.cardwrap > .cv:not(#m-inventory), .inv-cats, .inv-grid';
 /** The card's own sticky footer stays opaque; the bottom fade ends above it. */
 const FOOTER_SELECTOR = ':scope > .actions, :scope > .ob-body > .actions';
-/** The closing card is cloned for its exit animation (#1151); the clone must not be bound. */
-const GHOST_SELECTOR = '.panel-ghost';
 type Edge = 't' | 'b' | 'l' | 'r';
 const EDGES: readonly Edge[] = ['t', 'b', 'l', 'r'];
 
@@ -91,7 +89,6 @@ export function installScrollFade(root: HTMLElement): () => void {
   const refresh = () => {
     if (root.getClientRects().length === 0) return;   // the menu is hidden: nothing to place
     for (const el of root.querySelectorAll<HTMLElement>(SCROLL_FADE_SELECTOR)) {
-      if (el.closest(GHOST_SELECTOR)) continue;
       if (!bound.has(el)) { bound.add(el); resize.observe(el); }
       placeScrollFade(el);
     }
