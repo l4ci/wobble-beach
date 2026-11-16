@@ -52,6 +52,8 @@ async function mount(): Promise<void> {
   await selected.mount({ locale, card, emit });
   applyI18n(document);
   await document.fonts.ready;
+  // The panel's 200 ms open (#1116) jumps to its end state, so geometry is read from the settled box; "Open again" in the transition case replays it live.
+  for (const panel of document.querySelectorAll('.cardwrap')) for (const a of panel.getAnimations()) a.finish();
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   const facts = `${innerWidth}×${innerHeight} CSS px · DPR ${devicePixelRatio} · actual fine=${matchMedia('(any-pointer:fine)').matches}, coarse=${matchMedia('(any-pointer:coarse)').matches}, hover=${matchMedia('(any-hover:hover)').matches} · locale=${locale}`;
   const accessibility = Array.from(document.querySelectorAll('[role=tooltip], [role=status], [id^=match-status-], [aria-label], [aria-describedby]'))

@@ -12,7 +12,7 @@
      --card was never defined; var(--card) was invalid and rendered as transparent. It is defined as that now. */
   :root{--card:transparent;--surface-fill:#fff;--edge:var(--ink);--edge-w:3px;--edge-w-card:4px;--radius-card:28px;--radius-pill:999px;--space-1:3px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--ctl-h:38px;--ctl-h-sm:30px;--ctl-font-sm:15px;--ctl-font:16px;--ctl-font-lg:17px}
   /* Panel tokens (#1112): the beach board every card screen sits on, from docs/design/2026-11-15-overlay-game-feel.html. */
-  :root{--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55);--danger-text:#a82615}
+  :root{--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55);--danger-text:#a82615;--motion-panel:200ms}
   #menu{position:fixed;inset:0;z-index:20;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden;overflow:clip}
   #menu.hidden{display:none}
   /* The ribbon overlaps the panel's top edge, so the card area keeps 36px of room above it (12px elsewhere). */
@@ -22,6 +22,18 @@
   /* #cardwrap is the frame: it stays overflow:visible so the ribbon and the close X can overlap its edge. The visible .cv card scrolls inside it. */
   .cardwrap{display:none;position:relative;flex-direction:column;box-sizing:border-box;width:min(720px,100%);max-height:min(calc(var(--app-height,100vh) * .96),calc(var(--app-height,100dvh) - var(--panel-top,36px) - 12px));color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);padding:30px 0 0;font-size:16px;box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32)}
   .cardwrap.wide{width:min(980px,100%)}
+  /* One open and close transition for panels (#1116, docs/design/2026-11-15-overlay-game-feel.html): fade plus a 14px lift and 4% scale in 200ms.
+     Opening runs when the panel is displayed; between two card screens it stays displayed and does not replay. Closing plays on a ghost (see withPanelClose in ui/dom.ts), so the screen behind takes input at once. The wardrobe side panel keeps its own layout and skips both. */
+  .cardwrap{animation:panel-fade var(--motion-panel) ease backwards,panel-lift var(--motion-panel) cubic-bezier(.3,1.3,.5,1) backwards}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap{animation:none}
+  .panel-ghost{position:fixed;z-index:21;box-sizing:border-box;max-height:none;display:flex;flex-direction:column;pointer-events:none;font-family:Fredoka,system-ui,sans-serif;
+    opacity:0;   /* Invisible without its animation (the visual harness switches animations off), so a ghost never lingers in a capture. */
+    animation:panel-fade-out var(--motion-panel) ease,panel-drop var(--motion-panel) cubic-bezier(.3,1.3,.5,1)}
+  #menu.hidden ~ .panel-ghost{display:none}   /* The menu closes entirely (a match or replay starts): nothing fades over the scene. */
+  @keyframes panel-fade{from{opacity:0}}
+  @keyframes panel-lift{from{translate:0 14px;scale:.96}}
+  @keyframes panel-fade-out{from{opacity:1}}
+  @keyframes panel-drop{to{translate:0 14px;scale:.96}}
   #menu:has(.cv:not([hidden])) .cardwrap{display:flex}
   .cardwrap:has(> .ptitle > #m-title:empty){padding-top:0}
   /* Home-backed cards (#454): the logo stays behind the dim. #menu's own background would cover its children, so the scrim becomes a layer between logo and card. */

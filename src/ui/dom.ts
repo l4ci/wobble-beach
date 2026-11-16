@@ -22,3 +22,27 @@ export function replay(el: HTMLElement, returning = false): void {
 
 /** Drops the short return animation set by `replay(el, true)`; the next plain show starts the normal one. */
 export function clearQuickReturn(id: string): void { document.getElementById(id)?.classList.remove('fly-quick'); }
+
+/**
+ * Runs a screen change; when it closes the open card panel, a ghost copy of the panel fades and drops out (`.panel-ghost`, #1116).
+ * The ghost ignores pointer input and assistive tech, so the screen behind it takes input at once. The wardrobe side panel does not close this way.
+ */
+export function withPanelClose(change: () => void): void {
+  const panel = document.getElementById('cardwrap');
+  const open = (): boolean => panel?.querySelector('.cv:not([hidden])') != null;
+  const wardrobe = panel?.querySelector('#m-inventory:not([hidden])') != null;
+  const rect = panel && open() && !wardrobe ? panel.getBoundingClientRect() : null;
+  const ghost = rect && rect.width > 0 ? panel!.cloneNode(true) as HTMLElement : null;
+  change();
+  if (!ghost || !rect || open()) return;
+  // Ids go, so lookups and strict locators still find one element; rules keyed to a screen id do not style the copy for its 200 ms.
+  for (const el of [ghost, ...ghost.querySelectorAll<HTMLElement>('[id]')]) el.removeAttribute('id');
+  ghost.classList.add('panel-ghost');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+  document.body.appendChild(ghost);
+  const drop = (): void => ghost.remove();
+  ghost.addEventListener('animationend', drop, { once: true });
+  setTimeout(drop, 600);
+}

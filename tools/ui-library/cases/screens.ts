@@ -397,4 +397,31 @@ const panelNoTitleCase: LibraryCase = {
   expectations: [{ state: 'no-title', selector: '#m-title:empty' }, { state: 'no-title', selector: '.cv:not([hidden]) > .pclose', role: 'button' }],
 };
 
-export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase];
+// ---------------------------------------------------------------- Panel transition (#1116)
+// One 200 ms open and close transition (cross-fade, 14 px lift, 4% scale; fade only with reduced motion). It runs on the production panel and router hook.
+const panelTransitionCase: LibraryCase = {
+  ...notFoundCase, id: 'panel-transition', title: 'Panel · open and close transition',
+  description: `The panel fades in with a 14 px lift and 4% scale in 200 ms (--motion-panel). The frame loads with the panel settled. The corner X closes it with the same transition and "Open again" replays the opening; the screen behind takes input at once. With prefers-reduced-motion: reduce the panel only cross-fades (switch it in the browser's rendering settings). ${FIXTURE_NOTE}`,
+  states: ['open', 'closing'], obligations: ['The closing state is reached by the close X; the frame shows it for 200 ms and then the empty scene.'],
+  expectations: [{ state: 'open', selector: '#cardwrap > .ptitle #m-title', text: '404' }, { state: 'closing', selector: '.cv:not([hidden]) > .pclose', role: 'button' }, { state: 'closing', selector: '#lib-panel-reopen', role: 'button' }],
+  async mount(fixture) {
+    const [{ mountNotFound }, { withPanelClose }, model] = await Promise.all([import('../../../src/ui/screens/not-found'), import('../../../src/ui/dom'), screenModel(fixture, {})]);
+    const notFound = mountNotFound(cardRoot(), model.ctx);
+    model.ctx.router.register(notFound.def, notFound.el);
+    // The card's way back goes home; an empty stand-in screen takes the place of the home screen here.
+    const home = document.createElement('div');
+    home.id = 'm-step1'; home.hidden = true;
+    document.body.appendChild(home);
+    model.ctx.router.register({ id: 'm-step1', group: 'menu' }, home);
+    model.ctx.router.transition = withPanelClose;
+    model.ctx.router.show('m-notfound');
+    notFound.render();
+    const again = document.createElement('button');
+    again.id = 'lib-panel-reopen'; again.type = 'button'; again.textContent = 'Open again';
+    again.style.cssText = 'position:fixed;left:8px;top:8px;z-index:30';
+    again.addEventListener('click', () => { model.ctx.router.show('m-notfound'); notFound.render(); });
+    document.body.appendChild(again);
+  },
+};
+
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase, panelTransitionCase];
