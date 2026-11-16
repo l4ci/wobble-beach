@@ -433,7 +433,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('stats-seasonal-wardrobe', 'seasonal-excluded'),
   kase('stats-origin', 'from-menu', 'from-profile', 'from-pause'),
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
-  kase('credits', 'default'), kase('not-found', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('news-steps', 'default'), kase('panel-short', 'short-body'), kase('panel-long', 'long-body'), kase('panel-no-title', 'no-title'), kase('panel-transition', 'open', 'opening', 'closing', 'reduced-motion'), kase('home-news', 'news-panel', 'news-icon-badge'),
+  kase('credits', 'default'), kase('not-found', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('news-steps', 'default'), kase('panel-short', 'short-body'), kase('panel-outside-tap', 'open', 'drag-from-board', 'outside-tap'), kase('panel-long', 'long-body'), kase('panel-no-title', 'no-title'), kase('panel-transition', 'open', 'opening', 'closing', 'reduced-motion'), kase('home-news', 'news-panel', 'news-icon-badge'),
   kase('home-news-loading', 'news-loading'), kase('home-news-account', 'news-account-count'),
   kase('wardrobe-owned', 'owned', 'equipped', 'back-above-grid', 'none-tile'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),

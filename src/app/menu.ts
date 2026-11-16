@@ -1,7 +1,7 @@
 import { $, replay } from '../ui/dom';
 import { t } from '../i18n';
 import { menuEl, menuBtn, deviceEnv, localInputCapabilities } from '../ui/device';
-import { menuBack as uiMenuBack, redrawAfterChipPick } from '../ui/menu-nav';
+import { bindOutsideTap, menuBack as uiMenuBack, redrawAfterChipPick } from '../ui/menu-nav';
 import { applyModeDefaults as uiApplyModeDefaults, renderControlHelp } from '../ui/mode-defaults';
 import type { ScreenRouter } from '../ui/router';
 import { createMenuKeyboard, type MenuKeyboard } from '../ui/keyboard-nav';
@@ -58,6 +58,7 @@ export function createMenu(d: MenuDeps): Menu {
   const tourOpen = (): boolean => !$('tour').classList.contains('hidden');
   function menuOpen(): boolean { return !menuEl.classList.contains('hidden') || tourOpen(); }
   const menuBack = (): void => uiMenuBack({ router, tourDone: () => tour.stage === 'done', resumeGame: d.resumeGame });
+  bindOutsideTap(menuEl, { router, tourDone: () => tour.stage === 'done', tourOpen: () => tourOpen() });
   // Nach jedem Chip-Klick (nach onPick): speichern und die passende Ansicht neu zeichnen
   configureChips({ afterPick(el) { void saveSettings(); redrawAfterChipPick(d.screens(), el); } });
   function syncButton(): void {

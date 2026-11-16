@@ -59,6 +59,7 @@ Compare `wardrobe-owned` and `wardrobe-colors` with the phone (390×844), tablet
 
 - **Card panel (#1112).** Every card screen sits on the shared beach-board panel: sand board, blue ribbon title on the top edge, a close X at the corner and a body that scrolls inside the panel (`#cardwrap` is the frame, the visible `.cv` card scrolls). The X is the screen's own Back button, drawn by `closeButton()`. `panel-short`, `panel-long` and `panel-no-title` show the panel with a short body (404), a long body (Credits; pick the 844×400 viewport to see it scroll) and an empty title (News, no ribbon). `tests/ui-library/panel.spec.ts` reads the computed styles and geometry. The wardrobe keeps its own side panel and has no X.
 - **Panel transition (#1116).** `panel-transition` shows the one 200 ms open and close (fade, 14 px lift, 4% scale; fade only with reduced motion). Frames load with `.cardwrap` animations finished so geometry is read settled; the X closes on a ghost copy (`withPanelClose`, `.panel-ghost`) and "Open again" replays the opening.
+- **Outside tap (#1142).** `panel-outside-tap` binds the production `bindOutsideTap`: a press and click on the dim overlay (not the board) sends the same Back click as the X, so the history step and unsaved-change handling stay the X's. A drag that starts in the board does not close it. Onboarding, the home menu, a running tournament and the news overlay (#1127) have no outside-tap step.
 
 ## Account, admin, replay and online cases
 
