@@ -16,7 +16,7 @@ test('settings opened from a pause leave the close X clear of the menu button @d
   await page.click('#p-settings');
   await expect(page.locator('#m-settings')).toBeVisible();
   // The panel opens with a 200 ms lift and scale (#1116); read the settled box.
-  await page.evaluate(() => Promise.all(document.getElementById('cardwrap')!.getAnimations().map(a => a.finished)));
+  await page.evaluate(() => Promise.allSettled(document.getElementById('cardwrap')!.getAnimations().map(a => a.finished)));
   const facts = await page.evaluate(() => {
     const x = document.getElementById('m-settings-back')!.getBoundingClientRect(), menu = document.getElementById('menubtn')!.getBoundingClientRect();
     const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
