@@ -32,7 +32,7 @@ export const deQuests = {
   "quests.help.D06": "Trage {name} und beende {n} {n|Spiel|Spiele} regulär.",
   "quests.help.D07": "Spiele mit {name} und beende {n} {n|Spiel|Spiele} regulär.",
   "quests.help.D08": "Spiele {n} {n|Spiel|Spiele} mit Turbo und beende {n|es|sie} regulär.",
-  "quests.help.wins": "Gewinne {n} {n|Spiel|Spiele}. Es zählt nur ein regulär beendetes Spiel.",
+  "quests.help.wins": "Gewinne {n} {n|Spiel|Spiele}. Es zählen nur regulär beendete Spiele.",
   "quests.help.sets": "Gewinne {n} Sätze. Es zählen nur regulär beendete Spiele.",
   "quests.help.smashes": "Schlage {n} Schmetterbälle. Es zählen nur regulär beendete Spiele.",
   "quests.help.D12": "Stelle die Satzzahl auf Best-of-3 und beende das Spiel regulär.",
