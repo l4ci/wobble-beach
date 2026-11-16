@@ -61,4 +61,21 @@ describe('ScreenRouter', () => {
     expect(r.primaryOf('m-step1')).toBe('a-go');
     expect(r.primaryOf('m-sub')).toBeNull();
   });
+
+  it('runs show, hide and hideAll inside the transition wrapper, which sees the state before the change', () => {
+    const { r, el } = build();
+    const seen: string[] = [];
+    r.transition = change => { seen.push(`before:${r.visible()}`); change(); seen.push(`after:${r.visible()}`); };
+    r.show('m-sub');
+    r.hide('m-sub');
+    el.a.hidden = false;
+    r.hideAll();
+    expect(seen).toEqual(['before:null', 'after:m-sub', 'before:m-sub', 'after:null', 'before:m-step1', 'after:null']);
+  });
+
+  it('changes screens without a wrapper', () => {
+    const { r, el } = build();
+    r.show('m-sub');
+    expect(el.b.hidden).toBe(false);
+  });
 });

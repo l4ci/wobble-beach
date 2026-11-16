@@ -150,7 +150,7 @@ for (const viewport of ['1280x800', '844x390']) {
 }
 
 test('no card state in the library fails its runtime expectations', async ({ page }) => {
-  for (const id of [...CARD_CASES.map(([, c]) => c), 'quests-pause', 'panel-short', 'panel-long', 'panel-no-title', 'panel-outside-tap', 'stats-origin', 'settings-paused-participants']) {
+  for (const id of [...CARD_CASES.map(([, c]) => c), 'quests-pause', 'panel-short', 'panel-long', 'panel-no-title', 'panel-outside-tap', 'panel-transition', 'stats-origin', 'settings-paused-participants']) {
     await page.goto(`/tools/ui-library/index.html?case=${id}`);
     await expect(page.locator('#preview-state')).toHaveText('Rendered');
     await expect(page.locator('#expectations li[data-status="fail"]'), `${id} has a failing expectation`).toHaveCount(0);
