@@ -5,6 +5,7 @@ import { NEWS } from '../../../src/data/news';
 import { HOME_NEWS_UNREAD, NEWEST_NEWS_ID, NEWS_CLOCK } from '../news-contract';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
+import { click, wait } from '../acts';
 
 const U = 'src/ui/screens/';
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
@@ -399,12 +400,21 @@ const panelNoTitleCase: LibraryCase = {
 };
 
 // ---------------------------------------------------------------- Panel transition (#1116)
-// One 200 ms open and close transition (cross-fade, 14 px lift, 4% scale; fade only with reduced motion). It runs on the production panel and router hook.
+// One 200 ms open and close (cross-fade, 14 px lift, 4% scale; fade only with reduced motion). It runs on the production panel and router hook.
+// States run in this order in one frame: `open` is the settled panel, `opening` closes and reopens it and reads the live animation,
+// `closing` clicks the X and reads the closing copy, `reduced-motion` records the browser mode like foundation-motion.
+const closeX = '.cv:not([hidden]) > .pclose';
 const panelTransitionCase: LibraryCase = {
   ...notFoundCase, id: 'panel-transition', title: 'Panel · open and close transition',
-  description: `The panel fades in with a 14 px lift and 4% scale in 200 ms (--motion-panel). The frame loads with the panel settled. The corner X closes it with the same transition and "Open again" replays the opening; the screen behind takes input at once. With prefers-reduced-motion: reduce the panel only cross-fades (switch it in the browser's rendering settings). ${FIXTURE_NOTE}`,
-  states: ['open', 'closing'], obligations: ['The closing state is reached by the close X; the frame shows it for 200 ms and then the empty scene.'],
-  expectations: [{ state: 'open', selector: '#cardwrap > .ptitle #m-title', text: '404' }, { state: 'closing', selector: '.cv:not([hidden]) > .pclose', role: 'button' }, { state: 'closing', selector: '#lib-panel-reopen', role: 'button' }],
+  description: `The panel fades in with a 14 px lift and 4% scale in 200 ms (--motion-panel). The frame loads with the panel settled. The corner X closes it with the same transition and "Open again" replays the opening; the screen behind takes input at once. With prefers-reduced-motion: reduce the panel only cross-fades (switch it in the browser's rendering settings; the frame records the active mode). ${FIXTURE_NOTE}`,
+  states: ['open', 'opening', 'closing', 'reduced-motion'], obligations: ['The opening, closing and reduced-motion states are reached by acts in one frame (close, reopen, close); read them in the catalog list rather than as separate frames.'],
+  expectations: [
+    { state: 'open', selector: '#cardwrap > .ptitle #m-title', text: '404' },
+    { state: 'open', selector: closeX, role: 'button' },
+    { state: 'opening', selector: '#cardwrap[data-panel-motion="opening"]', act: async () => { click(closeX); await wait(300); click('#lib-panel-reopen'); await wait(60); } },
+    { state: 'closing', selector: '.panel-ghost[aria-hidden="true"]', absent: '.cv:not([hidden])', act: async () => { await wait(300); click(closeX); } },
+    { state: 'reduced-motion', selector: 'html[data-motion]', attribute: ['data-motion', matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'animated'], act: async () => { await wait(300); } },
+  ],
   async mount(fixture) {
     const [{ mountNotFound }, { withPanelClose }, model] = await Promise.all([import('../../../src/ui/screens/not-found'), import('../../../src/ui/dom'), screenModel(fixture, {})]);
     const notFound = mountNotFound(cardRoot(), model.ctx);
@@ -417,9 +427,12 @@ const panelTransitionCase: LibraryCase = {
     model.ctx.router.transition = withPanelClose;
     model.ctx.router.show('m-notfound');
     notFound.render();
+    document.documentElement.dataset.motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'animated';
+    // The marker states what the browser started: the panel's own fade or lift, not a child animation.
+    document.addEventListener('animationstart', e => { if (e.target instanceof HTMLElement && e.target.id === 'cardwrap' && /^panel-(fade|lift)$/.test(e.animationName)) e.target.dataset.panelMotion = 'opening'; });
     const again = document.createElement('button');
     again.id = 'lib-panel-reopen'; again.type = 'button'; again.textContent = 'Open again';
-    again.style.cssText = 'position:fixed;left:8px;top:8px;z-index:30';
+    again.style.cssText = 'position:fixed;left:8px;top:8px;z-index:40';
     again.addEventListener('click', () => { model.ctx.router.show('m-notfound'); notFound.render(); });
     document.body.appendChild(again);
   },

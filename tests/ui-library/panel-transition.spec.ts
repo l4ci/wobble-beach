@@ -48,8 +48,20 @@ test('with reduced motion the panel only fades', async ({ page }) => {
 test('the transition case reports every declared state as pass with verification on', async ({ page }) => {
   await page.goto('/tools/ui-library/index.html?case=panel-transition&viewport=1280x800');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  for (const state of ['open', 'closing']) {
+  for (const state of ['open', 'opening', 'closing', 'reduced-motion']) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`), state).toHaveAttribute('data-status', 'pass');
   }
   await expect(page.locator('#diagnostics')).toHaveText('');
+});
+
+test('the closing state fails when the copy is missing', async ({ page }) => {
+  // Without the router hook nothing closes on a copy, so the `closing` expectation has to fail rather than pass on an open panel.
+  await page.route('**/src/ui/dom.ts*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace('export function withPanelClose(change) {', 'export function withPanelClose(change) { change(); return;') });
+  });
+  await page.goto('/tools/ui-library/index.html?case=panel-transition&viewport=1280x800');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await expect(page.locator('#expectations li[data-state="closing"]')).toHaveAttribute('data-status', 'fail');
+  await expect(page.locator('#expectations li[data-state="open"]')).toHaveAttribute('data-status', 'pass');
 });

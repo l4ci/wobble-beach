@@ -26,10 +26,9 @@
      Opening runs when the panel is displayed; between two card screens it stays displayed and does not replay. Closing plays on a ghost (see withPanelClose in ui/dom.ts), so the screen behind takes input at once. The wardrobe side panel keeps its own layout and skips both. */
   .cardwrap{animation:panel-fade var(--motion-panel) ease backwards,panel-lift var(--motion-panel) cubic-bezier(.3,1.3,.5,1) backwards}
   #menu:has(#m-inventory:not([hidden])) .cardwrap{animation:none}
-  .panel-ghost{position:fixed;z-index:21;box-sizing:border-box;max-height:none;display:flex;flex-direction:column;pointer-events:none;font-family:Fredoka,system-ui,sans-serif;
+  .panel-ghost{position:fixed;z-index:30;box-sizing:border-box;max-height:none;display:flex;flex-direction:column;pointer-events:none;font-family:Fredoka,system-ui,sans-serif;
     opacity:0;   /* Invisible without its animation (the visual harness switches animations off), so a ghost never lingers in a capture. */
     animation:panel-fade-out var(--motion-panel) ease,panel-drop var(--motion-panel) cubic-bezier(.3,1.3,.5,1)}
-  #menu.hidden ~ .panel-ghost{display:none}   /* The menu closes entirely (a match or replay starts): nothing fades over the scene. */
   @keyframes panel-fade{from{opacity:0}}
   @keyframes panel-lift{from{translate:0 14px;scale:.96}}
   @keyframes panel-fade-out{from{opacity:1}}
