@@ -1,6 +1,6 @@
 /**
  * Line icons for the game modes, drawn in the stroke of the dock icons (24 px grid, `currentColor`,
- * no fills). One module for the mode cards, the UI library and later the quick play buttons and quests.
+ * no fills). One module for the mode cards, the weekly event card, the quick play buttons and the UI library; quests follow.
  * Source: docs/design/2026-11-16-mode-icons-quest-help.html, section "Gewählt" (G1, G6).
  */
 export type ModeIconId = 'bot' | 'bots' | '2p' | 'tournament' | 'online' | 'weekly' | 'custom';
