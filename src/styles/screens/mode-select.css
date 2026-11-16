@@ -16,7 +16,7 @@
   .modebtn:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}
   .modebtn .pic{height:56%;background:linear-gradient(#4fa3e8,#cfeeff 70%,#f4d58a 70%);position:relative;flex:none}
   .modebtn .pic canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
-  .modebtn .mode-emoji{position:absolute;left:50%;top:18%;transform:translateX(-50%);font-size:clamp(30px,5vw,40px);line-height:1;pointer-events:none}
+  .modebtn .mode-art{position:absolute;color:var(--ink);left:50%;top:18%;transform:translateX(-50%);font-size:clamp(30px,5vw,40px);line-height:1;pointer-events:none}
   .modebtn .txt{padding:10px 12px}
   .modebtn b{display:block;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(18px,2.6vw,24px);letter-spacing:.5px}
   .modebtn small{color:#5a6280;font-weight:600;font-size:.75rem}
@@ -56,6 +56,8 @@
   .weekly-event button:disabled{opacity:.6;cursor:default}
   .weekly-event button:focus-visible,.weekly-event input:focus-visible{outline:3px solid #164fa0;outline-offset:3px}
   #weekly-event-toggle{display:grid;width:100%;text-align:left;border:0;background:transparent;gap:6px}
+  #weekly-event-toggle .event-head{display:flex;align-items:center;gap:8px}
+  #weekly-event-toggle .mode-icon{font-size:24px;color:var(--ink)}
   #weekly-event-toggle strong{font-family:"Luckiest Guy",Impact,sans-serif;font-size:1.5rem}
   .weekly-event fieldset{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:12px 0}
   .weekly-event legend{font-weight:700;margin-bottom:8px}

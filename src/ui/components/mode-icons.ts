@@ -1,0 +1,24 @@
+/**
+ * Line icons for the game modes, drawn in the stroke of the dock icons (24 px grid, `currentColor`,
+ * no fills). One module for the mode cards, the weekly event card, the quick play buttons and the UI library; quests follow.
+ * Source: docs/design/2026-11-16-mode-icons-quest-help.html, section "Gewählt" (G1, G6).
+ */
+export type ModeIconId = 'bot' | 'bots' | '2p' | 'tournament' | 'online' | 'weekly' | 'custom';
+
+/** SVG inner markup per icon. `custom` is the Custom rules marker (mirrored wrench), not a mode. */
+export const MODE_ICON_PATHS: Readonly<Record<ModeIconId, string>> = {
+  bot: '<rect x="5" y="9" width="14" height="11" rx="3.5"/><path d="M12 9V5M12 4h.01M9.5 14h.01M14.5 14h.01M9.5 17h5"/>',
+  bots: '<path d="M8 3l4 5 4-5"/><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M8 20v1.5M16 20v1.5"/>',
+  '2p': '<circle cx="8" cy="8" r="3.2"/><path d="M2.5 20v-1a5.5 5.5 0 0 1 11 0v1M16 5.2a3 3 0 0 1 0 5.6M18.5 14a5 5 0 0 1 3 4.5v1.5"/>',
+  tournament: '<rect x="3" y="5" width="6" height="4" rx="1"/><rect x="3" y="15" width="6" height="4" rx="1"/><rect x="15" y="10" width="6" height="4" rx="1"/><path d="M9 7h3v10H9M12 12h3"/>',
+  online: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  weekly: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m12 12.5 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
+  custom: '<g transform="translate(24 0) scale(-1 1)"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></g>',
+};
+
+export const MODE_ICON_IDS = Object.keys(MODE_ICON_PATHS) as readonly ModeIconId[];
+
+/** Decorative SVG (`aria-hidden`); the label next to it names the mode. Size comes from CSS (`.mode-icon`, 1em by default). */
+export function modeIcon(id: ModeIconId, className = ''): string {
+  return `<svg class="mode-icon${className ? ` ${className}` : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${MODE_ICON_PATHS[id]}</svg>`;
+}
