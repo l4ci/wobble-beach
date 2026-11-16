@@ -1,6 +1,49 @@
 import { expect, test } from '@playwright/test';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../../tools/ui-library/quest-contract';
 
+for (const kind of ['standard', 'bot', 'custom', 'completed']) {
+  test(`quest help ${kind}: closed and open states verify with verification on`, async ({ page }) => {
+    await page.goto(`/tools/ui-library/index.html?case=quests-help-${kind}`);
+    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    for (const state of ['closed', 'open']) await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    await expect(page.locator('#diagnostics')).toHaveText('');
+  });
+}
+
+test('quest help is the shared help tip: hover, tap, Enter and Escape; completed quests keep the button', async ({ page }) => {
+  await openQuest(page, 'quests-help-completed', '&verify=off');
+  const frame = page.frameLocator('iframe[aria-label$="· closed"]');
+  const button = frame.locator('[data-quest-row] .helpbtn'), panel = frame.locator('[data-quest-row] .helppanel');
+  await expect(frame.locator('[data-quest-row]')).toHaveAttribute('data-quest-status', 'credited');
+  await expect(panel).toBeHidden();
+  await button.hover();
+  await expect(panel).toBeVisible();
+  await page.mouse.move(2, 2);
+  await expect(panel).toBeHidden();
+  await button.click();
+  await page.mouse.move(2, 2);
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toBeVisible();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(frame.locator('[data-quest-row] .quest-restriction')).toHaveCount(0);
+});
+
+test('quest help draws 20px crossed icons for the modes where the quest does not count', async ({ page }) => {
+  await openQuest(page, 'quests-help-bot', '&verify=off');
+  const frame = page.frameLocator('iframe[aria-label$="· closed"]');
+  await frame.locator('[data-quest-row] .helpbtn').click();
+  const icons = frame.locator('[data-quest-row] .helppanel .hp-list .mode-cross');
+  await expect(icons).toHaveCount(4);
+  const box = await icons.first().boundingBox();
+  expect(Math.round(box!.width)).toBe(20);
+  await expect(frame.locator('[data-quest-row] .helppanel .hp-list li')).toHaveText(['2 Spieler', 'Turnier', 'Online', 'Bot vs Bot']);
+  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('15 Punkten pro Satz');
+});
+
 test('quest entry is reachable in the phone home composition', async ({ page }) => {
   await page.goto('/tools/ui-library/index.html?case=home-profile&verify=off&viewport=390x844');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
@@ -217,7 +260,7 @@ test('quest empty states focus their close X', async ({ page }) => {
 
 for (const locale of ['de', 'en']) {
   for (const viewport of ['320x568', '390x844', '1280x800']) {
-    test(`quest long restrictions fit ${locale} ${viewport} with reduced motion`, async ({ page }) => {
+    test(`quest help text fits ${locale} ${viewport} with reduced motion`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       const frame = await openQuest(page, 'quests-custom-long', `&verify=off&locale=${locale}&viewport=${viewport}`);
       const dialog = frame.locator('#m-quests-screen');
@@ -225,10 +268,11 @@ for (const locale of ['de', 'en']) {
       const geometry = await dialog.evaluate(el => ({ width: el.getBoundingClientRect().width, viewport: innerWidth, scroll: el.scrollWidth, client: el.clientWidth }));
       expect(geometry.width).toBeLessThanOrEqual(geometry.viewport);
       expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1);
-      for (const row of await frame.locator('[data-quest-row]:nth-child(2) .quest-restriction').all()) {
-        await expect(row).toContainText(locale === 'de' ? '15 Punkte' : '15 points');
-        expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      }
+      await frame.locator('[data-quest-row]:nth-child(2) .helpbtn').click();
+      const panel = frame.locator('[data-quest-row]:nth-child(2) .helppanel');
+      await expect(panel).toBeVisible();
+      await expect(panel.locator('.hp-cust')).toContainText(locale === 'de' ? '15 Punkte' : '15 points');
+      expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
       await expect(frame.locator('#quest-close')).toBeInViewport();
     });
   }
