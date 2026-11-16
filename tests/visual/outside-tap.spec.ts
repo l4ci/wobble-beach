@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { collectErrors } from './errors';
+import { waitForBuildBoot } from './wait-for-state';
+import { openReplayFixture } from './replay-viewer-helpers';
 
 async function boot(page: Page, preset?: Record<string, string>) {
   if (preset) await page.addInitScript(p => { for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); }, preset);
@@ -50,4 +53,18 @@ test('a screen with unsaved changes behaves as its X: the profile saves the edit
   await outside(page);
   await screenShown(page, 'm-step1');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.name)).toBe('Outside Tap');
+});
+
+// Not @mobile on purpose: Playwright's touch emulation sends no pointerdown/click pair that differs from the mouse path here,
+// and the gesture rule (press and click both on the overlay) is the same code for both.
+test('a tap on the scene during a replay does nothing: the menu is visible but no card is open @desktop', async ({ page }, info) => {
+  const errors = collectErrors(page);
+  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
+  await openReplayFixture(page);
+  await screenShown(page, 'm-replay-viewer');
+  await page.mouse.click(640, 100);
+  await screenShown(page, 'm-replay-viewer');
+  expect(errors).toEqual([]);
 });

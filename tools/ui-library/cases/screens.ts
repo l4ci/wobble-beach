@@ -410,7 +410,7 @@ const panelOutsideTapCase: LibraryCase = {
   async mount(fixture) {
     await creditsCase.mount(fixture);
     const { bindOutsideTap } = await import('../../../src/ui/menu-nav');
-    bindOutsideTap(menuRoot(), { router: { visible: () => (document.querySelector('.cv:not([hidden])')?.id ?? null) as ScreenId | null }, tourDone: () => false, resumeGame: () => {} });
+    bindOutsideTap(menuRoot(), { router: { visible: () => (document.querySelector('.cv:not([hidden])')?.id ?? null) as ScreenId | null }, tourDone: () => false, tourOpen: () => false });
   },
 };
 /** Presses on `from`, then clicks the overlay: the click a drag from the board to the outside produces. */

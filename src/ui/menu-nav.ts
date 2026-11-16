@@ -45,9 +45,14 @@ export function redrawAfterChipPick(screens: ChipScreens, el: { closest(sel: str
   if (owner !== 'tour') screens[owner].render();
 }
 
-/** Was ein Tipp auf das Overlay tut: dasselbe wie das X der Ansicht. Onboarding, Hauptmenü und das laufende Turnier haben keinen Schritt; Neuigkeiten regelt #1127. */
-export function outsideTapStep(id: ScreenId | null, tourDone: boolean): BackStep {
-  return id === 'm-news' ? null : backStep(id, tourDone);
+/**
+ * Was ein Tipp auf das Overlay tut: dasselbe wie das X der Ansicht. Kein Schritt für Onboarding, Hauptmenü und laufendes Turnier (kein X),
+ * Neuigkeiten (#1127), die Umkleide (eigene Außen-Tipp-Logik mit Loslass-Prüfung) und die Pause (ihr Hintergrund fängt jeden Tipp).
+ */
+export function outsideTapStep(id: ScreenId | null, tourDone: boolean): { click: string } | null {
+  if (id === 'm-news' || id === 'm-inventory' || id === 'm-pause') return null;
+  const step = backStep(id, tourDone);
+  return step === 'resume' ? null : step;
 }
 
 export interface OutsideTap {
@@ -68,15 +73,17 @@ export function createOutsideTap(isOverlay: (target: unknown) => boolean): Outsi
   };
 }
 
-/** Tipp oder Klick auf das Overlay außerhalb des Panels führt den Schritt des X aus (gleicher Klick, gleicher History-Schritt). */
-export function bindOutsideTap(menu: HTMLElement, d: { router: Pick<ScreenRouter, 'visible'>; tourDone(): boolean; resumeGame(): void }): void {
+/**
+ * Tipp oder Klick auf das Overlay außerhalb des Panels führt den Schritt des X aus (gleicher Klick, gleicher History-Schritt).
+ * Nur solange eine Karte offen ist: Replay-Wiedergabe und Pause lassen das Menü sichtbar, aber ohne Karte (`.cv`); das Turnier-Overlay hat Vorrang.
+ */
+export function bindOutsideTap(menu: HTMLElement, d: { router: Pick<ScreenRouter, 'visible'>; tourDone(): boolean; tourOpen(): boolean }): void {
   const gesture = createOutsideTap(target => target === menu);
   menu.addEventListener('pointerdown', e => gesture.down(e.target));
   menu.addEventListener('pointercancel', () => gesture.cancel());
   menu.addEventListener('click', e => {
-    if (!gesture.click(e.target)) return;
+    if (!gesture.click(e.target) || d.tourOpen() || !menu.querySelector('.cv:not([hidden])')) return;
     const step = outsideTapStep(d.router.visible(), d.tourDone());
-    if (step === 'resume') d.resumeGame();
-    else if (step) $(step.click).click();
+    if (step) $(step.click).click();
   });
 }

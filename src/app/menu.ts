@@ -58,7 +58,7 @@ export function createMenu(d: MenuDeps): Menu {
   const tourOpen = (): boolean => !$('tour').classList.contains('hidden');
   function menuOpen(): boolean { return !menuEl.classList.contains('hidden') || tourOpen(); }
   const menuBack = (): void => uiMenuBack({ router, tourDone: () => tour.stage === 'done', resumeGame: d.resumeGame });
-  bindOutsideTap(menuEl, { router, tourDone: () => tour.stage === 'done', resumeGame: d.resumeGame });
+  bindOutsideTap(menuEl, { router, tourDone: () => tour.stage === 'done', tourOpen: () => tourOpen() });
   // Nach jedem Chip-Klick (nach onPick): speichern und die passende Ansicht neu zeichnen
   configureChips({ afterPick(el) { void saveSettings(); redrawAfterChipPick(d.screens(), el); } });
   function syncButton(): void {

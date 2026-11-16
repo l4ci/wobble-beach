@@ -36,13 +36,14 @@ describe('outsideTapStep: Tipp auf das Overlay = X der Ansicht (#1142)', () => {
   it('führt den Schritt des X aus', () => {
     expect(outsideTapStep('m-settings', false)).toEqual({ click: 'm-settings-back' });
     expect(outsideTapStep('m-profile', false)).toEqual({ click: 'pf-back' });
-    expect(outsideTapStep('m-pause', false)).toBe('resume');
   });
   it('Onboarding, Hauptmenü, laufendes Turnier und keine Ansicht: nichts', () => {
     for (const id of (['m-onboard', 'm-step1', null] as const)) expect(outsideTapStep(id, true)).toBeNull();
     expect(outsideTapStep('tour', false)).toBeNull();
   });
-  it('Neuigkeiten gehören zu #1127 und schließen hier nicht', () => expect(outsideTapStep('m-news', false)).toBeNull());
+  it('Neuigkeiten (#1127), Umkleide (eigene Logik) und Pause (Hintergrund fängt den Tipp) schließen hier nicht', () => {
+    for (const id of (['m-news', 'm-inventory', 'm-pause'] as const)) expect(outsideTapStep(id, false)).toBeNull();
+  });
 });
 
 describe('createOutsideTap: nur ein Tipp, der außerhalb beginnt und endet (#1142)', () => {
