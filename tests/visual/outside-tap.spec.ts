@@ -15,7 +15,15 @@ const screenShown = (page: Page, id: string) => expect(page.locator(`#${id}`)).t
 
 test('a tap on the overlay closes a panel like its X, with the history step and focus on the opener @desktop', async ({ page }) => {
   await boot(page, PRESETS.player);
-  await page.locator('#settings-button').focus();
+  // Boot can still rebuild the toolbar and drop a focus set too early (seen in WebKit: Enter then hit the body).
+  // Wait for the menu, then retry focus() until it sticks over a short settle window.
+  await page.locator('#m-playbig').waitFor();
+  const cog = page.locator('#settings-button');
+  await expect(async () => {
+    await cog.focus();
+    await page.waitForTimeout(150);
+    await expect(cog).toBeFocused();
+  }).toPass();
   await page.keyboard.press('Enter');
   await screenShown(page, 'm-settings');
   await outside(page);
