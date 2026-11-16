@@ -92,9 +92,10 @@ export function activateQuests(previous: QuestState | undefined, input: QuestAct
     if (daily?.quests.some(q => retained.has(q.id))) archived.push(daily);
     daily = period('daily', calendar.day, input, calendar.remainingDates);
   }
-  if (!weekly || weekly.key < calendar.week) {
+  // An empty weekly list (a dropped old week) is redrawn under its stored key; the key never moves backward.
+  if (!weekly || weekly.key < calendar.week || !weekly.quests.length) {
     if (weekly?.quests.some(q => retained.has(q.id))) archived.push(weekly);
-    weekly = period('weekly', calendar.week, input, calendar.remainingDates, daily);
+    weekly = period('weekly', weekly && weekly.key > calendar.week ? weekly.key : calendar.week, input, calendar.remainingDates, daily);
   }
   const state: QuestState = {
     schemaVersion: 1,

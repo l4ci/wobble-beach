@@ -277,6 +277,23 @@ describe('quest runtime persistence', () => {
     expect(f.service.view('p').state?.daily.quests[0]?.progress).toBe(9);
     expect(f.stats.p!.gold).toBe(100);
   });
+  it('drops an old scaled weekly set on load, redraws full weeks and keeps the rest of the save', async () => {
+    const f = fixture();
+    const old = board();
+    Object.assign(old.weekly.quests[0]!, { typeId: 'W04', target: 3, gold: 21, progress: 1, distinct: [], params: {}, receipt: undefined });
+    Object.assign(old.weekly.quests[1]!, { typeId: 'W05', target: 8, gold: 35, progress: 0, distinct: [], params: {}, receipt: undefined });
+    old.daily.quests[0]!.progress = 7;
+    f.stats.p!.quests = JSON.parse(JSON.stringify(old));
+    await f.service.activate('p');
+    const saved = f.persisted.p!;
+    expect(saved.gold).toBe(100);
+    const state = saved.quests as QuestState;
+    expect(state.daily).toEqual(old.daily);
+    expect(state.weekly.key).toBe('2026-11-09');
+    expect(state.weekly.quests.map(q => q.gold)).toEqual([100, 150]);
+    expect(state.weekly.quests.every(q => q.progress === 0 && q.receipt === undefined)).toBe(true);
+    expect(f.service.view('p').status).toBe('saved');
+  });
   it('preserves unsupported payloads and does not initialize over them', async () => {
     const f = fixture();
     const future = { schemaVersion: 999, untouched: ['opaque'] };

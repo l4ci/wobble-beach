@@ -18,8 +18,6 @@ export function board(now = Date.UTC(2026, 10, 9), profileId = 'p'): QuestState 
   }).state;
 }
 const clone = (s: QuestState) => structuredClone(s);
-/** A weekly set that is not a valid full week is replaced, so the parse keeps the save but empties the week. */
-const droppedWeek = (s: QuestState): boolean => parseQuestState(s)?.weekly.quests.length === 0;
 describe('quest codec', () => {
   it('accepts generated boards across all weekdays, targets and catalogue candidates', () => {
     const ids = new Set<string>();
@@ -110,7 +108,7 @@ describe('quest codec', () => {
     });
     expect(parseQuestState(s)).toEqual(s);
     q.distinct = ['2026-11-11', '2026-11-11'];
-    expect(droppedWeek(s)).toBe(true);
+    expect(parseQuestState(s)).toBeNull();
     Object.assign(q, {
       typeId: 'W04',
       target: 3,
@@ -136,7 +134,9 @@ describe('quest codec', () => {
     expect(parsed.settlementSequence).toBe(4);
     expect(parsed.zone).toBe(s.zone);
     expect(parsed.weekly.quests).toEqual([]);
-    expect(parsed.weekly.key < s.weekly.key).toBe(true);
+    expect(parsed.weekly.key).toBe(s.weekly.key);
+    // The returned state passes its own re-parse.
+    expect(parseQuestState(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
     // Activation draws the fresh full-week quests at the stored week and pays the full gold.
     const fresh = activateQuests(parsed, { profileId: 'p', now: Date.UTC(2026, 10, 11), zone: 'Europe/Berlin', intentional: false, inventory: { colors: [], items: [], balls: [] } }).state;
     expect(fresh.weekly.key).toBe('2026-11-09');
@@ -151,18 +151,29 @@ describe('quest codec', () => {
     const t = board(Date.UTC(2026, 10, 25));
     const old = board(Date.UTC(2026, 10, 11));
     scaledWeek(old);
-    t.archived = [old.weekly];
-    expect(parseQuestState(t)!.archived).toEqual([]);
+    const day = board(Date.UTC(2026, 10, 24)).daily;
+    t.archived = [old.weekly, day];
+    expect(parseQuestState(t)!.archived).toEqual([day]);
   });
-  it('drops any weekly set that is not a valid full week, but rejects a broken weekly frame', () => {
-    const s = board(Date.UTC(2026, 10, 11));
-    scaledWeek(s, true);
-    expect(parseQuestState(s)!.weekly.quests).toEqual([]);
-    for (const mutate of [(t: QuestState) => { t.weekly.key = '2026-11-10'; }, (t: QuestState) => { t.weekly.kind = 'daily' as 'weekly'; }, (t: QuestState) => { t.weekly.catalogueVersion = 2 as 1; }, (t: QuestState) => { t.weekly.quests = 'x' as never; }]) {
-      const t = board(Date.UTC(2026, 10, 11));
-      scaledWeek(t);
+  it('rejects every invalid weekly set that is not exactly the old scaled shape', () => {
+    const base = () => { const t = board(Date.UTC(2026, 10, 11)); scaledWeek(t); return t; };
+    const mutations: [string, (t: QuestState) => void][] = [
+      ['mixed old and full rows', t => { scaledWeek(t, true); }],
+      ['wrong gold', t => { t.weekly.quests[0]!.gold = 9000; }],
+      ['lowered target', t => { t.weekly.quests[1]!.target = 1; }],
+      ['duplicate distinct', t => { Object.assign(t.weekly.quests[0]!, { typeId: 'W02', target: 3, gold: 21, progress: 2, distinct: ['Rot', 'Rot'] }); }],
+      ['wrong owner', t => { t.weekly.quests[0]!.id = t.weekly.quests[0]!.id.replace('p:', 'other:'); }],
+      ['unknown typeId', t => { t.weekly.quests[0]!.typeId = 'W99'; }],
+      ['two rows with different days left', t => { Object.assign(t.weekly.quests[1]!, { target: 5, gold: 50 }); }],
+      ['bad key', t => { t.weekly.key = '2026-11-10'; }],
+      ['bad kind', t => { t.weekly.kind = 'daily' as 'weekly'; }],
+      ['bad catalogue version', t => { t.weekly.catalogueVersion = 2 as 1; }],
+    ];
+    expect(parseQuestState(base())).not.toBeNull();
+    for (const [name, mutate] of mutations) {
+      const t = base();
       mutate(t);
-      expect(parseQuestState(t)).toBeNull();
+      expect(parseQuestState(t), name).toBeNull();
     }
   });
   it('rejects a full-week weekly slot with a lowered target', () => {
@@ -171,7 +182,7 @@ describe('quest codec', () => {
     Object.assign(v, { typeId: 'W05', target: 10, gold: 150, progress: 0, distinct: [], params: {} });
     expect(parseQuestState(s)).toEqual(s);
     v.target = 1;
-    expect(droppedWeek(s)).toBe(true);
+    expect(parseQuestState(s)).toBeNull();
   });
   it('does not bound a full-week visit quest by days left: its target list and the week window are the only limits', () => {
     const s = board(Date.UTC(2026, 10, 15));
@@ -179,11 +190,11 @@ describe('quest codec', () => {
     Object.assign(r, { typeId: 'W01', target: 5, gold: 100, progress: 1, distinct: ['2026-11-15'], params: {} });
     expect(parseQuestState(s)).toEqual(s);
     r.target = 6;
-    expect(droppedWeek(s)).toBe(true);
+    expect(parseQuestState(s)).toBeNull();
     r.target = 5;
     r.progress = 1;
     r.distinct = ['2026-11-08'];
-    expect(droppedWeek(s)).toBe(true);
+    expect(parseQuestState(s)).toBeNull();
   });
   it('rejects noncanonical Custom parameters and a weekly slot whose gold does not match its sibling', () => {
     const s = board(Date.UTC(2026, 10, 11)), q = s.daily.quests[1]!;
@@ -200,7 +211,7 @@ describe('quest codec', () => {
     expect(parseQuestState(s)).toBeNull();
     delete q.params.botLevel;
     s.weekly.quests[1]!.gold = 50;
-    expect(droppedWeek(s)).toBe(true);
+    expect(parseQuestState(s)).toBeNull();
   });
   it('retains only one older archived period per kind', () => {
     const s = board();
