@@ -51,6 +51,11 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     if (kind === 'completed') row.receipt = `quest:${row.id}`;
     state.daily.quests = [row];
   }
+  if (phase === 'normal-names') {
+    // The three everyday daily quests with the longest regular names.
+    state.daily.quests = [instance('p-ada', 'D02', 'A', 20, 5), { ...instance('p-ada', 'D06', 'B', 1, 10), params: { item: 'sunglasses' } }, instance('p-ada', 'D11', 'C', 8, 15)];
+    state.daily.quests[0].progress = 9;
+  }
   if (phase === 'goal-updated') {
     Object.assign(state.daily.quests[1], { typeId: 'D08', goalUpdated: true, params: {}, progress: 1 });
   }
@@ -192,6 +197,7 @@ export const questCases: LibraryCase[] = [
         : phase === 'participants' ? [{ state: phase, selector: '#quest-profile option[value="p-bo"]' }]
           : phase === 'reset-archived' ? [{ state: phase, selector: '#m-quests-screen .quest-previous' }]
             : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-help .helpbtn' }]
+              : phase === 'normal-names' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-name' }]
               : phase === 'goal-updated' ? [{ state: phase, selector: '#m-quests-screen .quest-updated' }]
                 : [{ state: phase, selector: `#m-quests-screen [data-quest-state="${phase}"]` }],
     mount: fixture => mount(fixture, 'daily', phase, true),

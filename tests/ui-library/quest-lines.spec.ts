@@ -56,7 +56,7 @@ for (const viewport of ['390x844', '320x568']) {
     });
   }
   test(`phone ${viewport}: the names of normal quests are not cut`, async ({ page }) => {
-    const facts = await measure(await open(page, 'quests-daily-in-progress-mobile', viewport));
+    const facts = await measure(await open(page, 'quests-normal-names', viewport));
     expect(facts.map(f => f.text)).toEqual(['Punkte erzielen', 'Mit Sonnenbrille spielen', 'Schmetterbälle schlagen']);
     for (const f of facts) expect(f.clipped, f.text).toBe(false);
   });
