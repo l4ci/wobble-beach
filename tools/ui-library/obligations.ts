@@ -19,6 +19,8 @@ export const FREE_COLOR_NAMES: readonly string[] = ['Rot', 'Blau', 'Grün', 'Gel
 export const DEVICES: readonly string[] = ['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt'];
 
 
+/** Mirrors QUEST_ICONS in src/ui/components/quest-icons.ts; the case `quests-icons` declares one state per name. */
+const QUEST_ICON_NAMES = ['matches', 'points', 'touches', 'wins', 'sets', 'smashes', 'dates', 'colors', 'levels', 'fallback'] as const;
 const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'weekly', 'custom'] as const;
 const U = 'src/ui/screens/', C = 'src/ui/components/';
 const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
@@ -146,6 +148,8 @@ export const obligations: readonly Obligation[] = [
   at(`${U}pause.ts`, 'control:button#p-quests', 'quest pause entry', ['entry', 'open', 'closed'], ['quests-pause']),
 
   at(`${C}quests.ts`, 'ui-module', 'quest list and inline panel', ['open', 'in-progress', 'complete-pending', 'credited', 'period-tabs', 'corner-close'], ['quests-daily-open-desktop', 'quests-daily-in-progress-desktop', 'quests-daily-complete-pending-desktop', 'quests-daily-credited-desktop', 'quests-pause']),
+  at(`${C}quest-icons.ts`, 'ui-module', 'quest icons by goal unit', [...QUEST_ICON_NAMES], ['quests-icons']),
+  ...members(`${C}quest-icons.ts`, ['registry:QUEST_ICONS.*'], QUEST_ICON_NAMES, 'quest icon drawing', 'quests-icons'),
   at(`${C}quests.ts`, 'control:button[data-quest-retry=save]', 'quest save retry', ['error-retry'], ['quests-error-retry']),
   at(`${U}quests.ts`, 'ui-module', 'quest screen card', ['open', 'period-tabs', 'corner-close'], ['quests-daily-open-mobile', 'quests-pause']),
   at(`${U}quests.ts`, 'screen:m-quests-screen', 'quest screen card', ['open'], ['quests-daily-open-mobile', 'quests-pause']),
@@ -388,6 +392,7 @@ export const caseDecls: readonly CaseDecl[] = [
   ...QUEST_HELP_KINDS.map(kind => kase(`quests-help-${kind}`, 'closed', 'open')),
   kase('quests-desktop-badge', 'desktop-card', 'badge'),
   ...['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
+  kase('quests-icons', ...QUEST_ICON_NAMES),
   kase('quests-home', 'card', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
   ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated'].map(state => kase(`quests-${state}`, state)),

@@ -17,3 +17,21 @@
 @media(min-width:701px) and (max-height:500px){.pfpill-wrap:has(#m-quests:not([hidden])){margin-right:18px}}
 #quest-participants:not(:empty){margin-bottom:12px}.quest-profile-label{display:block;font-size:13px;margin-bottom:4px}
 #quest-profile{box-sizing:border-box;width:100%;min-height:44px;padding:8px;border:2px solid var(--ink);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+/* One line per quest in the popup: icon, name, progress with a thin bar, gold, help button. */
+.quest-lines{gap:0}
+.quest-line{display:flex;align-items:center;gap:8px;min-height:40px;padding:0;border-bottom:0;border-top:2px dashed #1d234033}
+.quest-line:first-child{border-top:0}
+.quest-line:last-child{padding-bottom:0}
+.quest-line .quest-ico{flex:none;width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.quest-ico .qi-white{fill:#fff}.quest-ico .qi-sun{fill:var(--sun)}.quest-ico .qi-red{fill:#e63946}.quest-ico .qi-ink{fill:var(--ink);stroke:none}
+.quest-line .quest-name{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:1.2}
+.quest-prog{position:relative;flex:none;width:72px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;text-align:right}
+.quest-prog .quest-progress{height:6px;border:1.5px solid var(--ink);border-radius:99px;background:#fff;box-sizing:border-box}
+.quest-prog .quest-progress>span{background:var(--sun)}
+.quest-line[data-quest-status=credited] .quest-progress>span,.quest-line[data-quest-status=complete-pending] .quest-progress>span{background:#287d51}
+.quest-line[data-quest-status=credited] .quest-name,.quest-line[data-quest-status=credited] .quest-ico{opacity:.6}
+.quest-check{position:absolute;left:0;top:-3px;width:16px;height:16px;padding:2px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:#7bd88f;fill:none;stroke:var(--ink);stroke-width:3.400;stroke-linecap:round;stroke-linejoin:round}
+.quest-line .quest-gold{flex:none;min-width:52px;text-align:right}
+.quest-line .quest-updated{flex:1 0 100%;margin:0 0 6px}
+.quest-line{flex-wrap:wrap}
+.quest-line .quest-help{margin-left:-2px}

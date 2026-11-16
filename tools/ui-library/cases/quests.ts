@@ -2,6 +2,7 @@ import type { QuestInstance, QuestState } from '../../../src/config/quests';
 import type { FixtureContext, LibraryCase } from '../types';
 import { screenModel, demoProfile } from '../screen-fixture';
 import { click } from '../acts';
+import { QUEST_ICONS } from '../../../src/ui/components/quest-icons';
 import { questDefinition } from '../../../src/profile/quest-catalogue';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES, QUEST_HELP_KINDS } from '../quest-contract';
 
@@ -150,7 +151,21 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   }
 }
 
+/** Every quest icon with the quest types that use it, so the drawings and the mapping are reviewed together. */
+async function mountIcons(fixture: FixtureContext): Promise<void> {
+  const [{ QUEST_ICONS, questIconName }, { QUEST_CATALOGUE }] = await Promise.all([import('../../../src/ui/components/quest-icons'), import('../../../src/profile/quest-catalogue')]);
+  const root = document.createElement('section');
+  root.className = 'cv';
+  const rows = Object.entries(QUEST_ICONS).map(([name, inner]) => {
+    const types = QUEST_CATALOGUE.filter(d => questIconName(d.id) === name).map(d => d.id).join(', ') || 'fallback for unknown types';
+    return `<li class="quest-line" data-icon-name="${name}"><svg class="quest-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${inner}</svg><strong class="quest-name">${name}</strong><span>${types}</span></li>`;
+  });
+  root.innerHTML = `<ul class="quest-list quest-lines">${rows.join('')}</ul>`;
+  fixture.card.append(root);
+}
+
 export const questCases: LibraryCase[] = [
+  { id: 'quests-icons', title: 'Quests · icons by goal unit', group: 'Controls', presentation: 'atom', cellHeight: 520, sources: [...sources, { file: 'src/ui/components/quest-icons.ts', symbol: 'QUEST_ICONS / questIcon' }], owners: ['quests'], description: 'All quest icons beside their goal unit and the quest types that map to each. Decoration only: hidden from screen readers.', states: [...Object.keys(QUEST_ICONS)], capabilities: NOTE, expectations: Object.keys(QUEST_ICONS).map(name => ({ state: name, selector: `[data-icon-name="${name}"] svg.quest-ico[aria-hidden="true"]` })), mount: fixture => mountIcons(fixture) },
   { id: 'quests-desktop-badge', title: 'Quests · desktop card and profile badge', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, states: ['desktop-card', 'badge'], capabilities: NOTE, expectations: [{ state: 'desktop-card', selector: '#m-quest-card:not([hidden]) [data-quest-row]' }, { state: 'badge', selector: '#m-quests-badge:not([hidden])', text: '3' }], mount: fixture => mount(fixture, 'daily', 'home-badge', false, 'home') },
 
   ...['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map((state): LibraryCase => ({
@@ -165,7 +180,7 @@ export const questCases: LibraryCase[] = [
   ...QUEST_MATRIX.map(({ id, period, phase, size }): LibraryCase => ({
     id, title: `Quests · ${period} · ${phase} · ${size}`, group: size === 'desktop' ? 'Controls' : 'Screens', presentation: size === 'desktop' ? 'atom' : 'composition', cellHeight: 520, sources, owners: size === 'desktop' ? ['quests'] : ['m-quests-screen'],
     description: NOTE, states: [phase], obligations: ['Fixture state proves presentation; application settlement and persistence are tested separately.'], capabilities: NOTE,
-    expectations: [{ state: phase, selector: `[data-quest-period="${period}"] [data-quest-row][data-quest-status="${phase}"]` }],
+    expectations: [{ state: phase, selector: `[data-quest-period="${period}"] [data-quest-row][data-quest-status="${phase}"]`, ...(size === 'mobile' ? { also: phase === 'credited' ? '.quest-line[data-quest-status="credited"] svg.quest-check[aria-hidden="true"]' : '.quest-line svg.quest-ico[aria-hidden="true"]' } : {}) }],
     mount: fixture => mount(fixture, period, phase, size === 'mobile'),
   })),
   ...QUEST_EXTRA_STATES.map((phase): LibraryCase => ({
