@@ -5,6 +5,8 @@
  * the live registries so a new colour/item/ball/country/achievement cannot be omitted.
  */
 export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
+  // #1113: the scrolling panel body at the top, in the middle and at the end (scroll-fade.ts)
+  'panel-fade': ['fade-top', 'fade-mid', 'fade-end'],
   'home-guest': ['profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'],
   'home-profile': ['profile-active', 'inventory-unlocked', 'shop-visible'],
   // features.ts: Purist hides inventory, replays and achievements docks and suppresses the account nudge
