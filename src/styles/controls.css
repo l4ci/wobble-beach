@@ -58,7 +58,8 @@
   .cardwrap .pclose{position:absolute;top:-16px;right:-12px;z-index:3;display:grid;place-items:center;box-sizing:border-box;width:32px;height:32px;margin:0;padding:0;border-radius:50%;border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);font-size:0;line-height:0;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
   .cardwrap .pclose::before,.cardwrap .pclose::after{content:"";grid-area:1/1;width:14px;height:3.2px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
   .cardwrap .pclose::after{transform:rotate(-45deg)}
-  .cardwrap .pclose:hover{background:#fff7e0}
+  .cardwrap .pclose:hover{background:var(--panel-light)}
+  #menu .cardwrap .pclose:focus-visible,#menu.kb .cardwrap .pclose:focus{outline:3px solid var(--ink);outline-offset:2px}
   .cardwrap .pclose:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .actions button:disabled{opacity:.45;cursor:default}
   .actions .left{margin-right:auto;display:flex;gap:10px;flex-wrap:wrap}
@@ -88,11 +89,11 @@
   .kstatus .kdot{width:12px;height:12px;flex:none;border-radius:50%;border:2px solid var(--ink);background:#c7cbd6}
   .kstatus .kdot.ok{background:#35c780}.kstatus .kdot.info{background:var(--o)}.kstatus .kdot.warn{background:var(--sun)}.kstatus .kdot.error{background:#e5483a}
   .kstatus .kt{flex:1;min-width:160px}
-  .kstatus small{display:block;color:#6b7390;font-size:13px;font-weight:600}
+  .kstatus small{display:block;color:var(--text-hint);font-size:13px;font-weight:600}
   #pf-account .link{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
   #pf-account .link:disabled{opacity:.45;cursor:default}
   #pf-account #account-identity{margin:0;font-weight:600}
-  #pf-account .mute{color:#6b7390;font-size:14px;font-weight:600}
+  #pf-account .mute{color:var(--text-hint);font-size:14px;font-weight:600}
   .chip.rm{position:relative}
   .chip.rm::after{content:"";position:absolute;inset:-4px 0}
   .pfchip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#f1f3f8;border:3px solid var(--ink);font-size:16px;font-weight:700}

@@ -18,7 +18,7 @@ const HTML = `<div id="m-stats" class="cv" hidden>
         <div id="pf-stats" class="statgrid"></div>
       </div>
       <div class="sect" data-sec="ach" id="st-pane-ach" hidden>
-        <div class="label"><span data-i18n="screens.profile.tabAch"></span> <span id="pf-achcount" style="opacity:.6;font-size:16px;-webkit-text-stroke:0;color:#6b7390;font-family:Fredoka"></span></div>
+        <div class="label"><span data-i18n="screens.profile.tabAch"></span> <span id="pf-achcount" style="font-size:16px;-webkit-text-stroke:0;color:var(--text-hint);font-family:Fredoka"></span></div>
         <div id="pf-ach" class="achgrid"></div>
       </div>
       ${closeButton('st-back', 'screens.common.close')}

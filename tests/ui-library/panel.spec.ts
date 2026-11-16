@@ -1,7 +1,10 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { screenMeta } from '../../src/config/screens';
 
 // The shared card frame (#1112): the beach-board panel, its ribbon title and the inner scroll.
 // Values come from the approved mockup docs/design/2026-11-15-overlay-game-feel.html.
+// Runs in the ui-library config's chromium project only: it reads computed styles and layout from the library frame, which the
+// other engines do not add information to (pixel parity across engines is the compare scenarios' job).
 async function open(page: Page, id: string, viewport: string): Promise<FrameLocator> {
   await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&viewport=${viewport}`);
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
@@ -9,12 +12,13 @@ async function open(page: Page, id: string, viewport: string): Promise<FrameLoca
 }
 
 const luminance = (rgb: string): number => {
-  const [r, g, b] = (rgb.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+  const channels = rgb.startsWith('#') ? [1, 3, 5].map(i => parseInt(rgb.slice(i, i + 2), 16)) : (rgb.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  const [r, g, b] = channels.map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 };
 const contrast = (a: string, b: string): number => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi! + 0.05) / (lo! + 0.05); };
 
-for (const viewport of ['1280x800', '320x568']) {
+for (const viewport of ['1280x800', '844x390', '320x568']) {
   test(`the credits card is the sand board with a ribbon title at ${viewport}`, async ({ page }) => {
     const frame = await open(page, 'credits', viewport);
     const facts = await frame.locator('#cardwrap').evaluate(card => {
@@ -26,7 +30,7 @@ for (const viewport of ['1280x800', '320x568']) {
         overflowY: css.overflowY, backgroundImage: css.backgroundImage, edge: css.borderTopWidth, radius: css.borderTopLeftRadius,
         overlay: dim.backgroundColor, blur: [dim.backdropFilter, css.backdropFilter, dim.filter], ribbonAbove: ribbon.top < panel.top, ribbonInside: ribbon.left >= panel.left && ribbon.right <= panel.right,
         panelTop: panel.top, panelBottom: panel.bottom, viewport: innerHeight,
-        titleColor: getComputedStyle(h1).color, ribbonFill: getComputedStyle(h1).backgroundColor, bodyColor: getComputedStyle(document.querySelector('#m-credits p')!).color,
+        titleColor: getComputedStyle(h1).color, ribbonFill: getComputedStyle(h1).backgroundColor, bodyColor: getComputedStyle(document.querySelector('#m-credits p:not(.big)')!).color,
       };
     });
     expect(facts.overflowY, '#cardwrap is the frame, not the scroller').toBe('visible');
@@ -69,10 +73,13 @@ test('a card with an empty title shows no ribbon', async ({ page }) => {
 });
 
 // Close X (#1112): every card screen shows its own Back button as the X at the panel corner.
-const CARD_CASES: Array<[string, string]> = [
+const CARD_CASES: Array<[string, string]> = [   // [screen, library case]
   ['stats', 'stats-stats'], ['settings', 'settings-default'], ['shop', 'shop-featured-in-season'], ['replays', 'replays-list'], ['credits', 'credits'],
   ['quests', 'quests-loading'], ['news', 'news'], ['profile', 'profile-settings'], ['admin', 'admin-status'], ['not-found', 'not-found'],
 ];
+const SCREEN_OF: Record<string, Parameters<typeof screenMeta>[0]> = {
+  stats: 'm-stats', settings: 'm-settings', shop: 'm-shop', replays: 'm-replays', credits: 'm-credits', quests: 'm-quests-screen', news: 'm-news', profile: 'm-profile', admin: 'm-admin', 'not-found': 'm-notfound',
+};
 for (const [name, id] of CARD_CASES) {
   test(`${name}: the X sits at the panel corner, has a name and is the only close control`, async ({ page }) => {
     const frame = await open(page, id, '1280x800');
@@ -86,6 +93,7 @@ for (const [name, id] of CARD_CASES) {
     });
     expect(facts, `.pclose in ${id}`).not.toBeNull();
     expect(facts!.name.length, 'accessible name').toBeGreaterThan(0);
+    expect(facts!.id, 'the X is the screen\'s own registered back button').toBe(screenMeta(SCREEN_OF[name]!).backButton);
     expect([facts!.dx, facts!.dy], 'same offset from the panel corner').toEqual([-8, -12]);
     expect(facts!.size).toEqual([32, 32]);
     expect(facts!.hit, 'the X is on top and not clipped by the scrolling card').toBe(true);
@@ -112,4 +120,40 @@ test('onboarding has no X and the wardrobe keeps its own frame', async ({ page }
   const card = wardrobe.locator('#cardwrap');
   await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(card).toHaveCSS('border-top-left-radius', '28px');
+});
+
+// Secondary text sits directly on the sand: it must meet 4.5:1 on both stops of the board gradient (mockup --text-hint).
+const HINTS: Array<[string, string]> = [['credits', '#m-credits h3'], ['news', '#m-news-date'], ['shop-featured-in-season', '.shopgold'], ['stats-achievements', '#pf-achcount']];
+for (const [id, selector] of HINTS) {
+  test(`${id}: hint text ${selector} has 4.5:1 on both sand stops`, async ({ page }) => {
+    const frame = await open(page, id, '1280x800');
+    const color = await frame.locator(selector).first().evaluate(el => getComputedStyle(el).color);
+    expect(contrast(color, '#f4e2b8'), 'on the light stop').toBeGreaterThanOrEqual(4.5);
+    expect(contrast(color, '#e9d09a'), 'on the shaded stop').toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+for (const viewport of ['1280x800', '844x390']) {
+  test(`the sticky footer keeps the panel fill while the card scrolls, and nested rows stay in the flow at ${viewport}`, async ({ page }) => {
+    const frame = await open(page, 'profile-settings', viewport);
+    const facts = await frame.locator('.cv:not([hidden])').evaluate(async cv => {
+      cv.scrollTop = Math.floor(cv.scrollHeight / 2); await new Promise(requestAnimationFrame);
+      const footer = cv.querySelector<HTMLElement>(':scope > .actions')!, css = getComputedStyle(footer);
+      const nested = [...cv.querySelectorAll<HTMLElement>('.actions')].filter(a => a !== footer).map(a => getComputedStyle(a).position);
+      return { bg: css.backgroundColor, position: css.position, atBottom: Math.round(footer.getBoundingClientRect().bottom - cv.getBoundingClientRect().bottom), nested };
+    });
+    expect(facts.position).toBe('sticky');
+    expect(facts.bg).toBe('rgb(233, 208, 154)');
+    expect(facts.atBottom).toBeLessThanOrEqual(0);
+    expect(facts.nested.every(p => p !== 'sticky')).toBe(true);
+  });
+}
+
+test('no card state in the library fails its runtime expectations', async ({ page }) => {
+  for (const id of [...CARD_CASES.map(([, c]) => c), 'quests-pause', 'panel-short', 'panel-long', 'panel-no-title', 'stats-origin', 'settings-paused-participants']) {
+    await page.goto(`/tools/ui-library/index.html?case=${id}`);
+    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await expect(page.locator('#expectations li[data-status="fail"]'), `${id} has a failing expectation`).toHaveCount(0);
+    await expect(page.locator('#expectations li[data-status="pass"]').first(), `${id} verified something`).toBeVisible();
+  }
 });

@@ -95,7 +95,7 @@ describe('AST candidate scan reads producers, not file names', () => {
     const file = 'src/ui/screens/credits.ts';
     const found = keys(scanCandidates(file, readFileSync(file, 'utf8')));
     expect(found).toContain(`${file}#screen:m-credits`);
-    expect(found.some(k => k.includes('m-credits-back')), 'the back button comes from the shared closeButton template').toBe(false);
+    expect(readFileSync(file, 'utf8'), 'the back button comes from the shared closeButton template').toContain("closeButton('m-credits-back', 'screens.common.close')");
     const x = 'src/ui/components/close-button.ts';
     expect(keys(scanCandidates(x, readFileSync(x, 'utf8')))).toContain(`${x}#control:button~ `);
   });

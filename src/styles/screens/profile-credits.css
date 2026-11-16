@@ -1,5 +1,5 @@
   .credits{font-size:16px;line-height:1.55;color:var(--ink)}
-  .credits h3{margin:12px 0 4px;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:#6b7390}
+  .credits h3{margin:12px 0 4px;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:var(--text-hint)}
   .credits .big{font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .ptitle:has(> #m-title:empty){display:none}
   .pfhead{display:flex;align-items:center;gap:14px;background:#fff;border:3px solid var(--ink);border-radius:40px;padding:12px 16px;box-shadow:0 4px 0 var(--ink);width:100%;box-sizing:border-box;margin:16px 0 12px;position:sticky;top:0;z-index:1}   /* bleibt beim Scrollen stehen wie vorher der Titel (#55) */
@@ -7,7 +7,7 @@
   .pfhead .name{font-size:19px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .xpbar{height:10px;border-radius:5px;background:#dfe3ec;overflow:hidden;border:1px solid var(--ink)}
   .xpbar i{display:block;height:100%;background:var(--p)}
-  .xpline{font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:#6b7390}
+  .xpline{font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:var(--text-hint)}
   .xpline b{color:var(--ink)}
   .statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
   .stat{background:#f1f3f8;border:3px solid var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--ink)}
@@ -20,7 +20,7 @@
   .ach.locked{opacity:.5;filter:grayscale(.8)}
   .ach .bar{height:8px;border-radius:4px;background:#dfe3ec;margin-top:5px;overflow:hidden;border:1px solid var(--ink)}
   .ach .bar i{display:block;height:100%;background:var(--sun)}
-  .shopgold{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;font-weight:700;color:#6b7390;text-transform:uppercase;letter-spacing:.08em;font-size:.75rem}
+  .shopgold{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;font-weight:700;color:var(--text-hint);text-transform:uppercase;letter-spacing:.08em;font-size:.75rem}
   .shopgold b{font-family:"Luckiest Guy",Impact,sans-serif;font-variant-numeric:tabular-nums;font-size:30px;letter-spacing:0;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
   .shopitem{background:#f1f3f8;border:3px solid var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--ink);display:flex;flex-direction:column;align-items:flex-start;gap:4px}
@@ -44,14 +44,14 @@
   /* ===== Inventar = Umkleide: kein Dim, keine zentrierte Karte; die Menü-Figur auf dem Canvas bleibt sichtbar =====
      Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante). Andere Karten bleiben unberührt. */
   #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:0;pointer-events:none}
-  #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;max-height:none;box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:28px 0 0 0;background:var(--surface-fill);padding:0 var(--space-6);box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;max-height:none;box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--surface-fill);padding:0 var(--space-6);box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
   /* The wardrobe keeps its own side panel and sheet (#1112): no board fill, ribbon or inner scroll card. */
   #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{position:sticky;left:auto;top:0;z-index:1;transform:none;max-width:none;height:auto;display:block;margin:0 0 8px;padding-top:20px;background:var(--surface-fill);font-size:44px;letter-spacing:1px;white-space:normal}
   #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle::before,#menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle::after{display:none}
   #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle > h1{display:block;height:auto;padding:0;overflow:visible;line-height:normal;background:none;border:0;border-radius:0;box-shadow:none;white-space:normal}
   @media (orientation:portrait){
     #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch;padding:0}
-    #menu:has(#m-inventory:not([hidden])) .cardwrap{flex:0 0 52%;height:52%;width:100%;border-radius:28px 28px 0 0;border-bottom-width:0}
+    #menu:has(#m-inventory:not([hidden])) .cardwrap{flex:0 0 52%;height:52%;width:100%;border-radius:var(--radius-card) var(--radius-card) 0 0;border-bottom-width:0}
   }
 
   /* Umkleide: Kategorien links (Hochformat: Reihe oben), Drei-Spalten-Raster mit Kacheln */
@@ -188,12 +188,12 @@
   .inv-scaled .inv-swatch .inv-lock{font-size:clamp(13px,calc(var(--inv-cell) * .25),24px)}
   /* News overlay (#509): article, then one bottom row: older/newer at the left, yellow Close at the right. */
   .news-article{padding:20px 0 8px}
-  .news-date{margin:0 0 6px;font-size:13px;font-weight:600;color:#6b7390;letter-spacing:.06em}
+  .news-date{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--text-hint);letter-spacing:.06em}
   .news-article h2{margin:0 0 10px;font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;font-size:34px;line-height:1.05;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);text-wrap:balance}
   .news-article h2:focus{outline:none}
   .news-body,.ob-body :is(p,small){font-size:16px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
   .news-body p,.news-body ul,.news-body ol{margin:0 0 10px}
-  .news-body h3,.news-body h4{margin:14px 0 4px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#6b7390}
+  .news-body h3,.news-body h4{margin:14px 0 4px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-hint)}
   .news-body ul,.news-body ol{padding-left:1.3em}
   .news-body a{color:#0b63c5;font-weight:600}
   .news-nav{align-items:center;flex-wrap:nowrap;container-type:inline-size}
@@ -215,8 +215,8 @@
   .ob-explanation{margin:0 0 16px;font-size:17px;line-height:1.45;text-align:center;text-wrap:pretty}
   .ob-language{justify-content:center}
   .cardwrap .ob-choices{position:static;flex-direction:column;align-items:stretch;justify-content:center}
-  .ob-note{opacity:.6;margin:8px 0 0}
-  .ob-login-explanation{opacity:.6;margin:0 0 8px}
+  .ob-note{color:var(--text-hint);margin:8px 0 0}
+  .ob-login-explanation{color:var(--text-hint);margin:0 0 8px}
   #ob-login-status:empty{display:none}
   .notfound h3{margin:8px 0 4px;font-size:22px}
 

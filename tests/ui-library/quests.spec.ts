@@ -129,9 +129,12 @@ for (const viewport of ['320x568', '1280x800']) {
       const geometry = await close.evaluate(el => {
         const button = el.getBoundingClientRect();
         const panel = el.closest('.cardwrap')!.getBoundingClientRect();
-        return { buttonRight: button.right, panelRight: panel.right, buttonTop: button.top };
+        return { buttonRight: button.right, panelRight: panel.right, buttonTop: button.top, panelTop: panel.top, size: [button.width, button.height] };
       });
-      expect(Math.abs(geometry.panelRight - geometry.buttonRight)).toBeLessThan(30);
+      // The X overlaps the panel corner: 8px past the right edge, 12px above the top edge, 32px square.
+      expect(geometry.panelRight - geometry.buttonRight).toBe(-8);
+      expect(geometry.buttonTop - geometry.panelTop).toBe(-12);
+      expect(geometry.size).toEqual([32, 32]);
       // The X belongs to the panel corner, so it stays reachable while the card content scrolls.
       expect(await close.evaluate(el => getComputedStyle(el).position)).toBe('absolute');
       await close.click();

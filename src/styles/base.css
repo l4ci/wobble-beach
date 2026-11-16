@@ -12,7 +12,7 @@
      --card was never defined; var(--card) was invalid and rendered as transparent. It is defined as that now. */
   :root{--card:transparent;--surface-fill:#fff;--edge:var(--ink);--edge-w:3px;--edge-w-card:4px;--radius-card:28px;--radius-pill:999px;--space-1:3px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--ctl-h:38px;--ctl-h-sm:30px;--ctl-font-sm:15px;--ctl-font:16px;--ctl-font-lg:17px}
   /* Panel tokens (#1112): the beach board every card screen sits on, from docs/design/2026-11-15-overlay-game-feel.html. */
-  :root{--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52}
+  :root{--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55)}
   #menu{position:fixed;inset:0;z-index:20;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden;overflow:clip}
   #menu.hidden{display:none}
   /* The ribbon overlaps the panel's top edge, so the card area keeps 36px of room above it (12px elsewhere). */
@@ -30,5 +30,6 @@
   #menu:has(#m-brand:not([hidden])):has(.cv:not([hidden])) .cardwrap{position:relative;z-index:2}
   #m-brand[inert]{pointer-events:none}
   /* Der Titel ist das Band auf der Oberkante; der Inhalt (.cv) scrollt im Panel, sein Fuß bleibt unten stehen. .cv ist nicht positioniert und clippt darum das Schließen-X (.pclose) nicht: dessen Bezugsrahmen ist #cardwrap. */
-  .cardwrap > .cv:not(#m-inventory){flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-6) 0;border-radius:0 0 calc(var(--panel-radius) - var(--edge-w-card)) calc(var(--panel-radius) - var(--edge-w-card));scrollbar-width:thin;scrollbar-color:rgba(29,35,64,.55) transparent}
-  .cardwrap .actions{position:sticky;bottom:0;z-index:1;background:var(--panel-shade);padding-bottom:var(--space-5);border-top:2px dashed rgba(29,35,64,.28)}
+  .cardwrap > .cv:not(#m-inventory){flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-6) 0;border-radius:0 0 calc(var(--panel-radius) - var(--edge-w-card)) calc(var(--panel-radius) - var(--edge-w-card));scrollbar-width:thin;scrollbar-color:var(--panel-scroll) transparent}
+  /* Only the card's own footer row sticks (a card, or an onboarding view, directly holds it); nested .actions rows such as the account deletion stay in the flow. */
+  .cardwrap > .cv > .actions,.cardwrap > .cv > .ob-body > .actions{position:sticky;bottom:0;z-index:1;background:var(--panel-shade);padding-bottom:var(--space-5);border-top:2px dashed var(--panel-line)}

@@ -51,8 +51,9 @@ test('runtime verification rejects a loading case that renders ready, wrong role
     const role = verifyExpectations(host, [{ state: 'selected', selector: '.chip.on', role: 'tab' }]);
     const text = verifyExpectations(host, [{ state: 'selected', selector: '.chip.on', text: 'Stop' }]);
     const attr = verifyExpectations(host, [{ state: 'selected', selector: '.chip.on', attribute: ['aria-pressed', 'true'] }]);
+    const missing = verifyExpectations(host, [{ state: 'gone', selector: '#quest-close.primary' }]);
     const good = verifyExpectations(host, [{ state: 'ready', selector: '.ready .chip.on', role: 'button', text: 'Go', absent: '[aria-busy="true"]' }]);
-    return { loading, role, text, attr, good };
+    return { loading, role, text, attr, missing, good };
   }, '/tools/ui-library/verify.ts');
   expect(result.loading).toHaveLength(1);
   expect(result.loading[0]).toContain('loading');
@@ -60,6 +61,8 @@ test('runtime verification rejects a loading case that renders ready, wrong role
   expect(result.role[0]).toContain('role');
   expect(result.text).toHaveLength(1);
   expect(result.attr).toHaveLength(1);
+  expect(result.missing, 'a selector that matches nothing fails the state').toHaveLength(1);
+  expect(result.missing[0]).toContain('nothing matches');
   expect(result.good).toEqual([]);
 });
 

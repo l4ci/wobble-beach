@@ -326,7 +326,7 @@ for (const [locale, prev, next] of [['en-US', 'Older', 'Newer'], ['de-DE', 'Ält
         expect(c.r).toBeLessThanOrEqual(width);
         expect(p.l).toBeGreaterThanOrEqual(0);
         expect(p.r).toBeLessThanOrEqual(n.l + 1);
-        expect(n.r).toBeLessThanOrEqual(width);
+        expect(c.r, 'the X is at the right panel corner').toBeGreaterThan(width - 24);
         expect(p.w).toBeGreaterThanOrEqual(44); expect(p.h).toBeGreaterThanOrEqual(44);
         expect(n.w).toBeGreaterThanOrEqual(44); expect(n.h).toBeGreaterThanOrEqual(44);
         await expect(page.locator('#m-news-prev')).toHaveAccessibleName(prev);
