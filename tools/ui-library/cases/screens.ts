@@ -2,7 +2,7 @@ import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '.
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS } from '../../../src/data/news';
-import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../news-contract';
+import { HOME_NEWS_UNREAD, NEWEST_NEWS_ID, NEWS_CLOCK } from '../news-contract';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
 
@@ -80,7 +80,7 @@ const homeCases: LibraryCase[] = [
   home('home-news', 'Home · news panel and unread icon', 'Latest posts panel (desktop) and the round news icon with its unread badge (phones and short screens, shown by the CSS media query; the viewport check lives in t3.spec). The clock is pinned to the day after the newest post.', {},
     ['news-panel', 'news-icon-badge'], [
       { state: 'news-panel', selector: '#m-news-panel #m-news-heading', text: () => t('menu.news.title') },
-      { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="v0-15-0"]', text: newestHeadline },
+      { state: 'news-panel', selector: `#m-news-list .news-item[data-news-id="${NEWEST_NEWS_ID}"]`, text: newestHeadline },
       { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: HOME_NEWS_UNREAD },
     ], true),
   home('home-news-loading', 'Home · news awaiting identity', 'Both news badges stay hidden while the initial account lookup is unresolved.', { account: 'loading' },
