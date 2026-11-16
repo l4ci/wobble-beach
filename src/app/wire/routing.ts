@@ -12,6 +12,7 @@ import { visibleFeatures } from '../../profile/features';
 import { view } from '../../render/view';
 import { ScreenRouter } from '../../ui/router';
 import { $, clearQuickReturn } from '../../ui/dom';
+import { withPanelClose } from '../../ui/panel-close';
 import { toast } from '../../ui/components/toast';
 import type { ScreenId } from '../../config/screens';
 import type { createMenuBrand } from '../../ui/components/menu-brand';
@@ -54,6 +55,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const router = new ScreenRouter();
   const callbacks = { ...h, updateSettingsUiSlot, menuBrandSlot, replayLinksSlot };
   router.onShow = id => onShow(callbacks, id);
+  router.transition = withPanelClose;
   const menuSceneLayout = createMenuSceneLayout(canvas, () => { if (router.visible() === 'm-inventory') wardrobe.reorient(); });
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
   const scene = createSceneInteraction({ view, fx, fxState, rng: h.match.fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => h.menu.menu.menuOpen(), secret,

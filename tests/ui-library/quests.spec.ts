@@ -169,6 +169,8 @@ for (const viewport of ['320x568', '1280x800']) {
       await expect(week).toBeFocused();
       await week.press('ArrowLeft');
       await expect(today).toBeFocused();
+      // The panel opens with a 200 ms lift and scale (#1116); measure the settled box.
+      await frame.locator('#cardwrap').evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)));
       const geometry = await close.evaluate(el => {
         const button = el.getBoundingClientRect();
         const panel = el.closest('.cardwrap')!.getBoundingClientRect();

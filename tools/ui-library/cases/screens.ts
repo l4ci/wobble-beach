@@ -5,6 +5,7 @@ import { NEWS } from '../../../src/data/news';
 import { HOME_NEWS_UNREAD, NEWEST_NEWS_ID, NEWS_CLOCK } from '../news-contract';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
+import { click, wait, until } from '../acts';
 import type { ScreenId } from '../../../src/config/screens';
 
 const U = 'src/ui/screens/';
@@ -399,6 +400,49 @@ const panelNoTitleCase: LibraryCase = {
   expectations: [{ state: 'no-title', selector: '#m-title:empty' }, { state: 'no-title', selector: '.cv:not([hidden]) > .pclose', role: 'button' }],
 };
 
+// ---------------------------------------------------------------- Panel transition (#1116)
+// One 200 ms open and close (cross-fade, 14 px lift, 4% scale; fade only with reduced motion). It runs on the production panel and router hook.
+// States run in this order in one frame: `open` is the settled panel, `opening` closes and reopens it and reads the live animation,
+// `closing` clicks the X and reads the closing panel, `dim-in` and `dim-out` reopen and close again and read the dim animation, `reduced-motion` only labels the browser mode like foundation-motion; the behaviour is proved by the emulated-media test in tests/ui-library/panel-transition.spec.ts.
+const closeX = '.cv:not([hidden]) > .pclose';
+const panelTransitionCase: LibraryCase = {
+  ...notFoundCase, id: 'panel-transition', title: 'Panel · open and close transition',
+  description: `The panel fades in with a 14 px lift and 4% scale in 200 ms (--motion-panel). The frame loads with the panel settled. The corner X closes it with the same transition on the real panel and "Open again" replays the opening; the screen behind takes input at once. With prefers-reduced-motion: reduce the panel only cross-fades (switch it in the browser's rendering settings; the frame records the active mode). ${FIXTURE_NOTE}`,
+  states: ['open', 'opening', 'closing', 'dim-in', 'dim-out', 'reduced-motion'], obligations: ['The opening, closing and reduced-motion states are reached by acts in one frame (close, reopen, close); read them in the catalog list rather than as separate frames.'],
+  expectations: [
+    { state: 'open', selector: '#cardwrap > .ptitle #m-title', text: '404' },
+    { state: 'open', selector: closeX, role: 'button' },
+    { state: 'opening', selector: '#cardwrap[data-panel-motion="opening"]', act: async () => { click(closeX); await wait(300); delete document.getElementById('cardwrap')!.dataset.panelMotion; click('#lib-panel-reopen'); await until('#cardwrap[data-panel-motion="opening"]'); } },
+    { state: 'closing', selector: '#cardwrap.is-closing[aria-hidden="true"]', absent: '.cv:not([hidden])', act: async () => { await wait(300); click(closeX); } },
+    // The dim behind the panel fades with it (decision on #1116): the marker names the dim animation the browser started.
+    { state: 'dim-in', selector: 'html[data-panel-dim="dim-in"]', act: async () => { await wait(300); delete document.documentElement.dataset.panelDim; click('#lib-panel-reopen'); await until('html[data-panel-dim="dim-in"]'); } },
+    { state: 'dim-out', selector: 'html[data-panel-dim="dim-out"]', act: async () => { await wait(300); delete document.documentElement.dataset.panelDim; click(closeX); await until('html[data-panel-dim="dim-out"]'); } },
+    { state: 'reduced-motion', selector: 'html[data-motion]', attribute: ['data-motion', matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'animated'], act: async () => { await wait(300); } },
+  ],
+  async mount(fixture) {
+    const [{ mountNotFound }, { withPanelClose }, model] = await Promise.all([import('../../../src/ui/screens/not-found'), import('../../../src/ui/panel-close'), screenModel(fixture, {})]);
+    const notFound = mountNotFound(cardRoot(), model.ctx);
+    model.ctx.router.register(notFound.def, notFound.el);
+    // The card's way back goes home; an empty stand-in screen takes the place of the home screen here.
+    const home = document.createElement('div');
+    home.id = 'm-step1'; home.hidden = true;
+    document.body.appendChild(home);
+    model.ctx.router.register({ id: 'm-step1', group: 'menu' }, home);
+    model.ctx.router.transition = withPanelClose;
+    model.ctx.router.show('m-notfound');
+    notFound.render();
+    document.documentElement.dataset.motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'animated';
+    // The marker states what the browser started: the panel's own fade or lift, not a child animation.
+    document.addEventListener('animationstart', e => { if (/^dim-(in|out)(-op)?$/.test(e.animationName)) document.documentElement.dataset.panelDim = e.animationName.replace('-op', ''); });
+    document.addEventListener('animationstart', e => { if (e.target instanceof HTMLElement && e.target.id === 'cardwrap' && /^panel-(fade|lift)$/.test(e.animationName)) e.target.dataset.panelMotion = 'opening'; });
+    const again = document.createElement('button');
+    again.id = 'lib-panel-reopen'; again.type = 'button'; again.textContent = 'Open again';
+    again.style.cssText = 'position:fixed;left:8px;top:8px;z-index:40';
+    again.addEventListener('click', () => { model.ctx.router.show('m-notfound'); notFound.render(); });
+    document.body.appendChild(again);
+  },
+};
+
 // #1113: a scrolling body fades where content continues. The panel is capped so the long body overflows at every viewport.
 const scrollCv = (where: 'top' | 'mid' | 'end') => async () => {
   const cv = document.querySelector<HTMLElement>('.cardwrap > .cv:not([hidden])')!;
@@ -439,4 +483,4 @@ function tapOverlay(from: string): void {
   menuRoot().click();
 }
 
-export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase, panelFadeCase, panelOutsideTapCase];
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase, panelFadeCase, panelOutsideTapCase, panelTransitionCase];

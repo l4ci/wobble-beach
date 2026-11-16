@@ -163,6 +163,8 @@ async function resolveConflict(page: Page, keep: 'local' | 'other'): Promise<voi
 async function account(page: Page): Promise<void> {
   // After a load or reload the app restores the open card from history a few ms after the load event. Judge the state again on each attempt instead of once, so a card that appears between the check and the click is taken as it is.
   await expect(async () => {
+    // A panel that was just closed stays in the DOM for its 200 ms close animation and still reads as visible (#1116).
+    await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);
     if (await page.locator('#pf-account').isVisible()) return;
     if (!(await page.locator('#pf-tab-account').isVisible())) await page.locator('#m-profile1').click({ timeout: 2000 });
     await page.locator('#pf-tab-account').click({ timeout: 2000 });
@@ -317,6 +319,7 @@ async function confirmLinkToPopup(page: Page, link: string): Promise<void> {
 }
 /** Opens the profile on its Profile tab; the overlay may remember the Account tab. */
 async function openProfileTab(page: Page): Promise<void> {
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);   // a closing panel still reads as visible (#1116)
   if (!(await page.locator('#pf-tab-settings').isVisible())) await page.locator('#m-profile1').click();
   await page.locator('#pf-tab-settings').click();
 }
