@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QUEST_CATALOGUE, QUEST_MODIFIERS } from '../../../src/profile/quest-catalogue';
-import { questIncrement } from '../../../src/profile/quest-progress';
+import { questEligible, questIncrement } from '../../../src/profile/quest-progress';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { QuestInstance, QuestMatchCapture, QuestMatchResult } from '../../../src/config/quests';
 const capture: QuestMatchCapture = {
@@ -49,5 +49,47 @@ describe('per-row counting contract', () => {
     };
     expect(questIncrement(q, capture, result)).toBe(42);
     expect(questIncrement({ ...q, typeId: 'D10' }, capture, result)).toBe(2);
+  });
+});
+
+describe('questEligible', () => {
+  const q = (typeId: QuestInstance['typeId'], params: QuestInstance['params'] = {}): QuestInstance => ({ id: 'q', typeId, slot: 'A', target: 5, gold: 5, progress: 0, distinct: [], params });
+  const inMode = (mode: QuestMatchCapture['rules']['mode'], custom: Partial<typeof CUSTOM_DEFAULT> = {}): QuestMatchCapture => ({ ...capture, rules: { ...capture.rules, mode, custom: { ...CUSTOM_DEFAULT, ...custom } } });
+
+  it('a standard quest counts in every mode but Bot vs Bot, and not with Custom rules on', () => {
+    for (const mode of ['bot', '2p', 'tournament', 'online'] as const) expect(questEligible(q('D01'), inMode(mode))).toBe(true);
+    expect(questEligible(q('D01'), inMode('bots'))).toBe(false);
+    expect(questEligible(q('D01'), inMode('2p', { on: true, points: 21 }))).toBe(false);
+  });
+
+  it('a bot quest counts only against a bot, from 15 points with Custom rules, and D04 checks the level', () => {
+    expect(questEligible(q('W04'), inMode('bot'))).toBe(true);
+    for (const mode of ['2p', 'tournament', 'online', 'bots'] as const) expect(questEligible(q('W04'), inMode(mode))).toBe(false);
+    expect(questEligible(q('W04'), inMode('bot', { on: true, points: 10 }))).toBe(false);
+    expect(questEligible(q('W04'), inMode('bot', { on: true, points: 15 }))).toBe(true);
+    expect(questEligible(q('D04', { botLevel: 1 }), inMode('bot'))).toBe(true);
+    expect(questEligible(q('D04', { botLevel: 2 }), inMode('bot'))).toBe(false);
+  });
+
+  it('D08 needs Turbo, D12 needs Best-of-3 and a custom quest needs its modifier', () => {
+    expect(questEligible(q('D08'), { ...capture, rules: { ...capture.rules, turbo: false } })).toBe(false);
+    expect(questEligible(q('D12'), { ...capture, rules: { ...capture.rules, setsMode: 1 } })).toBe(false);
+    const jupiter = q('D13', { rule: 'gravity', value: 1.4 });
+    expect(questEligible(jupiter, inMode('2p', { on: true, points: 15, gravity: 1.4 }))).toBe(true);
+    expect(questEligible(jupiter, inMode('2p', { on: true, points: 15 }))).toBe(false);
+    expect(questEligible(jupiter, inMode('tournament', { on: true, points: 15, gravity: 1.4 }))).toBe(false);
+  });
+
+  it('the visit quest counts in no game, and an unknown type never counts', () => {
+    expect(questEligible(q('W01'), inMode('bot'))).toBe(false);
+    expect(questEligible(q('X99' as QuestInstance['typeId']), inMode('bot'))).toBe(false);
+  });
+
+  it('ignores how the match ended: a replay or an abnormal end is eligible but increments nothing', () => {
+    const quest = q('D01');
+    expect(questEligible(quest, capture)).toBe(true);
+    expect(questIncrement(quest, capture, result)).toBe(1);
+    expect(questIncrement(quest, capture, { ...result, replay: true })).toBe(0);
+    for (const endKind of ['afk', 'forfeit', 'abandoned'] as const) expect(questIncrement(quest, capture, { ...result, endKind })).toBe(0);
   });
 });
