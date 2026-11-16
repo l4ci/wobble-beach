@@ -27,7 +27,7 @@ export const enQuests = {
   "quests.help.D01": "Finish one match normally.",
   "quests.help.points": "Score {n} points. Only matches that end normally count.",
   "quests.help.touches": "Touch the ball {n} times. Only matches that end normally count.",
-  "quests.help.D04": "Play one match against a {name} bot and finish it normally. A different level does not count.",
+  "quests.help.D04": "Play one match against a bot of level {name} and finish it normally. A different level does not count.",
   "quests.help.D05": "Play in {name} and finish {n} {n|match|matches} normally. Other colours do not count.",
   "quests.help.item": "Play with {name} and finish {n} {n|match|matches} normally.",
   "quests.help.D08": "Play {n} {n|match|matches} with Turbo and finish {n|it|them} normally.",
