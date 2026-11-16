@@ -6,6 +6,7 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { ProfileStats } from '../../../src/config/types';
 import type { QuestCaptureInput, QuestMatchResult, QuestState } from '../../../src/config/quests';
 import type { SaveResult } from '../../../src/storage/repository';
+import { withOldWeek } from '../storage/old-weekly';
 const inventory = {
   colors: ['Blau', 'Rot', 'Grün'],
   items: ['bumps'],
@@ -276,6 +277,21 @@ describe('quest runtime persistence', () => {
     await f.service.settle({ ...result, setScores: [[15, 9]] });
     expect(f.service.view('p').state?.daily.quests[0]?.progress).toBe(9);
     expect(f.stats.p!.gold).toBe(100);
+  });
+  it('drops an old scaled weekly set on load, redraws full weeks and keeps the rest of the save', async () => {
+    const f = fixture();
+    const old = withOldWeek(board(), 5);
+    old.daily.quests[0]!.progress = 7;
+    f.stats.p!.quests = JSON.parse(JSON.stringify(old));
+    await f.service.activate('p');
+    const saved = f.persisted.p!;
+    expect(saved.gold).toBe(100);
+    const state = saved.quests as QuestState;
+    expect(state.daily).toEqual(old.daily);
+    expect(state.weekly.key).toBe('2026-11-09');
+    expect(state.weekly.quests.map(q => q.gold)).toEqual([100, 150]);
+    expect(state.weekly.quests.every(q => q.progress === 0 && q.receipt === undefined)).toBe(true);
+    expect(f.service.view('p').status).toBe('saved');
   });
   it('preserves unsupported payloads and does not initialize over them', async () => {
     const f = fixture();

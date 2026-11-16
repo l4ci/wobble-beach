@@ -18,7 +18,8 @@ import { resetCamera } from './camera';
 import { handleSimEvents } from './effects-bridge';
 import { resetFaces } from './faces';
 import { showZoom } from './hud-state';
-import { applyCustomRules, matchConfig, resetMatchHud } from './session';
+import { applyCustomRules, isLive, matchConfig, resetMatchHud } from './match-rules';
+export { isLive } from './match-rules';
 import { assignOnlineSkins } from './skins';
 import { visibleFeatures } from '../profile/features';
 import { createPauseControl } from './online-control';
@@ -28,7 +29,7 @@ import { afkEndView, createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcom
 import { t } from '../i18n';
 import type { OnlineView } from '../config/online-view';
 import type { ScoredAfk, ScoredDeparture } from './online-terminal';
-import type { AppState, OnlineEnd, OnlinePhase, Session } from './state';
+import type { AppState, OnlineEnd, Session } from './state';
 import type { TickDeps } from './session';
 
 /** Ticks between two checksum checkpoints; with the 2–4 tick delay a forged frame is flagged well inside 60 ticks. */
@@ -87,9 +88,6 @@ export interface OnlineStart {
 
 /** This side has paused (menu or lost focus): the single definition of "the player is paused". Settings and routing add their own conditions on top (e.g. a locked control, the match phase). */
 export const isPaused = (o: Pick<Session['online'], 'pauseLocal'>): boolean => o.pauseLocal !== null;
-
-/** A match is on: playing, or held by a pause or a lost link. */
-export const isLive = (p: OnlinePhase): boolean => p !== 'idle' && p !== 'ended';
 
 const END_MESSAGES: Partial<Record<OnlineEnd, () => string>> = {
   afk: () => t('online.msg.afkNone'),
