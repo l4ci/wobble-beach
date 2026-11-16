@@ -223,8 +223,8 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   // Legacy-Reihenfolge: frame++ und Eingaben lesen, dann Deko, dann Physik. stepMatch macht frame++ selbst,
   // die Deko läuft vorher und bekommt deshalb schon die neue Framenummer.
   deps.updateDecor(match.frame + 1);
-  tickHud(hud);
-  if (match.phase !== 'paused') tickFaces(app.session.faces);   // Gesichter stehen in der Pause still
+  // HUD-Texte (Zoom-Wabbeln, Meldungen) und Gesichter stehen in der Pause still
+  if (match.phase !== 'paused') { tickHud(hud); tickFaces(app.session.faces); }
   if (app.session.mode === 'online') {
     deps.sinks.trackOnlineStreak?.();
     app.session.replayRecorder = null; app.session.localRng = null;
