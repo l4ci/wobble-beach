@@ -2,6 +2,7 @@ import type { Profile } from '../../config/types';
 import type { QuestPorts } from '../components/quests';
 import type { ScreenDef, ScreenRouter } from '../router';
 import type { ScreenHandle } from './types';
+import { closeButton } from '../components/close-button';
 import { insertCard } from './types';
 import { mountQuestList } from '../components/quests';
 import { toast } from '../components/toast';
@@ -11,9 +12,7 @@ import { t } from '../../i18n';
 const HTML = `<div id="m-quests-screen" class="cv" hidden>
       <div id="quest-participants"></div>
       <div id="quest-content"></div>
-      <div class="actions">
-        <button id="quest-close" class="primary" data-i18n="screens.common.close"></button>
-      </div>
+      ${closeButton('quest-close', 'screens.common.close')}
     </div>`;
 
 export const QUESTS_DEF: ScreenDef = { id: 'm-quests-screen', group: 'menu', primary: 'quest-close' };
@@ -26,7 +25,7 @@ export interface QuestsHandle extends ScreenHandle {
 }
 export interface QuestsPorts extends QuestPorts { router: Pick<ScreenRouter, 'show'> }
 
-/** The same card/title/footer topology as Stats. Opening this view keeps its existing menu or pause route. */
+/** The same card/title/close-X topology as Stats. Opening this view keeps its existing menu or pause route. */
 export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: QuestsFrom) => void): QuestsHandle {
   const el = insertCard(root, QUESTS_DEF.id, HTML);
   const participants = $('quest-participants');

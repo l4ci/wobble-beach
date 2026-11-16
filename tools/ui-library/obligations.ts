@@ -73,9 +73,10 @@ function account4(): Obligation[] {
     at(M, 'screen:m-admin', 'admin screen', ['idle', 'loading', 'ready', 'error', 'denied'], ['admin-status', 'admin-tracking']),
     at(M, 'control:button#admin-refresh', 'button', ['ready', 'loading', 'denied'], ['admin-status']),
     at(M, 'control:button#admin-accounts-next', 'next account page', ['ready', 'last-page', 'loading', 'denied'], ['admin-accounts']),
-    at(M, 'control:button#admin-back', 'back button', ['ready'], ['admin-status']),
+  // The close X is one shared template; each card screen's case shows it (#1112). The wardrobe keeps its own back button.
+  at(`${C}close-button.ts`, 'ui-module', 'close X module', ['default'], ['credits']),
+  at(`${C}close-button.ts`, 'control:button~ ', 'close X', ['default', 'paused-participants', 'from-menu', 'from-profile', 'from-pause'], ['credits', 'settings-default', 'settings-paused-participants', 'stats-origin']),
     at(R, 'screen:m-replays', 'replays screen', ['empty', 'playable'], ['replays-empty', 'replays-list']),
-    at(R, 'control:button#m-replays-back', 'back button', ['empty'], ['replays-empty']),
     at(R, 'control:button.btn', 'replay open button', ['playable', 'ok', 'checksum', 'invalid'], ['replays-list', 'replays-verdict']),
     at(R, 'control:button.btn@2', 'replay share button', ['ok', 'checksum', 'invalid', 'clipboard-denied', 'too-large', 'try-later'], ['replays-verdict', 'replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']),
     at(R, 'control:button.btn@3', 'replay delete button', ['delete-armed', 'delete-cancelled'], ['replays-list']),
@@ -140,13 +141,12 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'desktop-card', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-no-badge', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-desktop-badge', 'quests-home-long-name', 'quests-home-nudge']),
   at(`${U}pause.ts`, 'control:button#p-quests', 'quest pause entry', ['entry', 'open', 'closed'], ['quests-pause']),
 
-  at(`${C}quests.ts`, 'ui-module', 'quest list and inline panel', ['open', 'in-progress', 'complete-pending', 'credited', 'period-tabs', 'footer-close'], ['quests-daily-open-desktop', 'quests-daily-in-progress-desktop', 'quests-daily-complete-pending-desktop', 'quests-daily-credited-desktop', 'quests-pause']),
+  at(`${C}quests.ts`, 'ui-module', 'quest list and inline panel', ['open', 'in-progress', 'complete-pending', 'credited', 'period-tabs', 'corner-close'], ['quests-daily-open-desktop', 'quests-daily-in-progress-desktop', 'quests-daily-complete-pending-desktop', 'quests-daily-credited-desktop', 'quests-pause']),
   at(`${C}quests.ts`, 'control:button[data-quest-retry=save]', 'quest save retry', ['error-retry'], ['quests-error-retry']),
-  at(`${U}quests.ts`, 'ui-module', 'quest screen card', ['open', 'period-tabs', 'footer-close'], ['quests-daily-open-mobile', 'quests-pause']),
+  at(`${U}quests.ts`, 'ui-module', 'quest screen card', ['open', 'period-tabs', 'corner-close'], ['quests-daily-open-mobile', 'quests-pause']),
   at(`${U}quests.ts`, 'screen:m-quests-screen', 'quest screen card', ['open'], ['quests-daily-open-mobile', 'quests-pause']),
   at(`${U}quests.ts`, 'state:QuestsFrom.menu', 'quest menu origin', ['open'], ['quests-daily-open-mobile']),
   at(`${U}quests.ts`, 'state:QuestsFrom.pause', 'quest pause origin', ['open', 'closed'], ['quests-pause']),
-  at(`${U}quests.ts`, 'control:button#quest-close', 'quest screen close', ['footer-close'], ['quests-pause']),
   at(`${U}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
 
   ...['ui-module', 'control:button#weekly-event-toggle', 'control:input', 'control:input@2', 'control:input@3', 'control:button#weekly-event-bot', 'control:button#weekly-event-quick', 'control:button#weekly-event-host', 'control:button#weekly-event-retry'].map(id => at(`${C}weekly-event-entry.ts`, id, 'weekly event admission', ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'], ['weekly-event-supported', 'weekly-event-unsupported', 'weekly-event-probing', 'weekly-event-error', 'weekly-event-compound', 'weekly-event-boundary', 'weekly-event-no-profile', 'weekly-event-purist', 'weekly-event-mismatch'])),
@@ -273,27 +273,22 @@ export const obligations: readonly Obligation[] = [
   at(`${U}profile.ts`, 'control:button#pf-rnd', 'random-name button', ['settings'], ['profile-settings']),
   at(`${U}profile.ts`, 'control:select#pf-country', 'country select', ['settings'], ['profile-settings']),
   at(`${U}profile.ts`, 'control:button#pf-stats-open', 'link button', ['stats-button', 'stats-button-without-achievements'], ['profile-settings', 'profile-purist']),
-  at(`${U}profile.ts`, 'control:button#pf-back', 'primary button', ['settings'], ['profile-settings']),
 
   // --- Settings ---
   at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default'], ['settings-default']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
-  at(`${U}settings.ts`, 'control:button#m-settings-back', 'back button', ['default', 'paused-participants'], ['settings-default', 'settings-paused-participants']),
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
 
   // --- Credits ---
   at(`${U}credits.ts`, 'screen:m-credits', 'credits screen', ['default'], ['credits']),
-  at(`${U}credits.ts`, 'control:button#m-credits-back', 'back button', ['default'], ['credits']),
 
   // --- 404 ---
   at(`${U}not-found.ts`, 'screen:m-notfound', '404 screen', ['default'], ['not-found']),
-  at(`${U}not-found.ts`, 'control:button#m-notfound-back', 'back button', ['default'], ['not-found']),
 
   // --- News (menu panel, icon, overlay) ---
   at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['news-icon-badge', 'news-loading', 'news-account-count'], ['home-news', 'home-news-loading', 'home-news-account']),
   at(`${U}main-menu.ts`, 'control:button.news-item', 'news list item', ['news-panel'], ['home-news']),
   at(`${U}news.ts`, 'screen:m-news', 'news screen', ['default'], ['news']),
-  at(`${U}news.ts`, 'control:button#m-news-back', 'back button', ['default'], ['news']),
   at(`${U}news.ts`, 'control:button#m-news-prev', 'button', ['prev-disabled', 'default'], ['news', 'news-steps']),
   at(`${U}news.ts`, 'control:button#m-news-next', 'button', ['next-disabled', 'default'], ['news', 'news-steps']),
   at('src/data/news.ts', 'registry:NEWS.hello-world', 'news entry', ['entry-hello-world'], ['news']),
@@ -318,7 +313,6 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
   ...(['worn', 'owned', 'locked'] as const).map(state => at(`src/ui/contracts/inventory.ts`, `state:SwatchState.${state}`, 'swatch state', [`swatch-${state}`], ['wardrobe-swatches'])),
   at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'tab-color'], ['shop-featured-in-season', 'shop-cat-color']),
-  at(`${U}shop.ts`, 'control:button#shop-back', 'back button', ['featured-tab'], ['shop-featured-in-season']),
   at(`${U}shop.ts`, 'control:button.inv-cat', 'category tab', ['featured-tab', 'tab-color'], ['shop-featured-in-season', 'shop-cat-color']),
   at(`${U}shop.ts`, 'control:button', 'shop tile', ['on-sale', 'season-label', 'new-release', 'winter-absent', 'variants-dimmed', 'fully-owned-absent'], ['shop-featured-in-season', 'shop-featured-out-of-season', 'shop-cat-eye-line']),
 
@@ -351,7 +345,6 @@ export const obligations: readonly Obligation[] = [
   exclusion('src/ui/components/logo.ts#registry:SPIN.friction', 'Logo spin physics constant (damping); changes motion speed only, no distinct visual state.'),
   // --- Phase A: reconciliation with the Konto tab, the stats screen and the danger link ---
   at(`${U}stats.ts`, 'screen:m-stats', 'stats screen', ['stats', 'achievements'], ['stats-stats', 'stats-achievements']),
-  at(`${U}stats.ts`, 'control:button#st-back', 'primary button', ['from-menu', 'from-profile', 'from-pause'], ['stats-origin']),
   at(`${U}stats.ts`, 'state:StatsTab.stats', 'stats tab', ['stats'], ['stats-stats']),
   at(`${U}stats.ts`, 'state:StatsTab.ach', 'stats tab', ['achievements'], ['stats-achievements']),
   at(`${U}stats.ts`, 'state:StatsFrom.menu', 'stats origin', ['from-menu'], ['stats-origin']),
@@ -386,7 +379,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus'),
   kase('quests-desktop-badge', 'desktop-card', 'badge'),
   ...['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
-  kase('quests-home', 'card', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'footer-close', 'closed'),
+  kase('quests-home', 'card', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
   ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated'].map(state => kase(`quests-${state}`, state)),
 
@@ -437,7 +430,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('stats-seasonal-wardrobe', 'seasonal-excluded'),
   kase('stats-origin', 'from-menu', 'from-profile', 'from-pause'),
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
-  kase('credits', 'default'), kase('not-found', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('news-steps', 'default'), kase('home-news', 'news-panel', 'news-icon-badge'),
+  kase('credits', 'default'), kase('not-found', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('news-steps', 'default'), kase('panel-short', 'short-body'), kase('panel-long', 'long-body'), kase('panel-no-title', 'no-title'), kase('home-news', 'news-panel', 'news-icon-badge'),
   kase('home-news-loading', 'news-loading'), kase('home-news-account', 'news-account-count'),
   kase('wardrobe-owned', 'owned', 'equipped', 'back-above-grid', 'none-tile'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),

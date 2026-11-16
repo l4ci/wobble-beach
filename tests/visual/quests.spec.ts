@@ -91,7 +91,7 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await expect(page.locator('#m-title')).toHaveText('Quests');
   expect(page.url()).toBe(menuUrl);
   await page.locator('#m-quests-screen [data-tab="daily"]').focus();
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');   // the close X sits at the panel corner, above the tabs
   await expect(page.locator('#quest-close')).toBeFocused();
   await page.locator('#quest-close').click();
   await expect(page.locator('#m-quests')).toBeFocused();

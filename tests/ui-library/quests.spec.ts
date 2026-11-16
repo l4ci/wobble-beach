@@ -47,8 +47,7 @@ async function popupAtoms(frame: import('@playwright/test').FrameLocator, select
       tabs: styles(root.querySelector('[role=tablist]')!, surface),
       selected: styles(root.querySelector('[role=tab][aria-selected=true]')!, [...surface, ...type]),
       other: styles(root.querySelector('[role=tab][aria-selected=false]')!, [...surface, ...type]),
-      actions: styles(root.querySelector('.actions')!, surface),
-      close: styles(root.querySelector('.actions .primary')!, [...surface, ...type]),
+      close: styles(root.querySelector('.pclose')!, [...surface, ...type]),
     };
   });
 }
@@ -104,13 +103,13 @@ for (const viewport of ['390x844', '1280x800']) {
 
 for (const viewport of ['320x568', '1280x800']) {
   for (const origin of ['home', 'pause']) {
-    test(`quest popup uses shared tabs and a footer close from ${origin} at ${viewport}`, async ({ page }) => {
+    test(`quest popup uses shared tabs and the corner close from ${origin} at ${viewport}`, async ({ page }) => {
       const frame = await openQuest(page, `quests-${origin}`, `&verify=off&locale=en&viewport=${viewport}`);
       const opener = frame.locator(origin === 'home' ? '#m-quests' : '#p-quests');
       await opener.click();
       const dialog = frame.locator('#m-quests-screen');
       await expect(dialog.locator('header button')).toHaveCount(0);
-      const close = dialog.locator('.actions > #quest-close.primary');
+      const close = dialog.locator('> #quest-close.pclose');
       await expect(close).toHaveText('Close');
       await expect(close).toBeInViewport();
       const tabs = dialog.getByRole('tablist');
@@ -130,11 +129,14 @@ for (const viewport of ['320x568', '1280x800']) {
       const geometry = await close.evaluate(el => {
         const button = el.getBoundingClientRect();
         const panel = el.closest('.cardwrap')!.getBoundingClientRect();
-        return { buttonRight: button.right, panelRight: panel.right, buttonTop: button.top };
+        return { buttonRight: button.right, panelRight: panel.right, buttonTop: button.top, panelTop: panel.top, size: [button.width, button.height] };
       });
-      expect(geometry.panelRight - geometry.buttonRight).toBeLessThan(30);
-      // The shared card footer stays reachable while the card content scrolls.
-      expect(await close.evaluate(el => getComputedStyle(el.parentElement!).position)).toBe('sticky');
+      // The X overlaps the panel corner: 8px past the right edge, 12px above the top edge, 32px square.
+      expect(geometry.panelRight - geometry.buttonRight).toBe(-8);
+      expect(geometry.buttonTop - geometry.panelTop).toBe(-12);
+      expect(geometry.size).toEqual([32, 32]);
+      // The X belongs to the panel corner, so it stays reachable while the card content scrolls.
+      expect(await close.evaluate(el => getComputedStyle(el).position)).toBe('absolute');
       await close.click();
       await expect(dialog).toBeHidden();
       await expect(opener).toBeFocused();
@@ -203,10 +205,10 @@ test('quest card preserves tabs, participant choice, screen-card focus and retry
   await expect(frame.locator('#m-quests-screen [data-quest-row]')).toHaveCount(3);
 });
 
-test('quest empty states focus their footer close', async ({ page }) => {
+test('quest empty states focus their close X', async ({ page }) => {
   for (const state of ['loading', 'unsupported', 'no-profile']) {
     const frame = await openQuest(page, `quests-${state}`, '&verify=off&viewport=320x568');
-    await expect(frame.locator('#m-quests-screen .actions #quest-close')).toBeFocused();
+    await expect(frame.locator('#m-quests-screen > #quest-close')).toBeFocused();
     await expect(frame.locator('#quest-close')).toBeInViewport();
   }
 });

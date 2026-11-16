@@ -46,7 +46,7 @@ test('logo stays behind the scrim without replaying while home-backed cards open
     // the logo is covered: nothing in #m-brand receives the hit-test at its centre (the scrim is pointer-events:none, so #menu or the card does)
     expect(stack.underIsLogo).toBe(false);
     expect(stack.underIsMenuOrCard).toBe(true);
-    expect(stack.scrim).toMatchObject({ pos: 'absolute', pe: 'none', bg: 'rgba(29, 35, 64, 0.6)' });
+    expect(stack.scrim).toMatchObject({ pos: 'absolute', pe: 'none', bg: 'rgba(18, 24, 52, 0.55)' });
     expect(stack.scrim.content).not.toBe('none');
     expect(stack.scrim.blur || 'none').toBe('none');
     await page.click(close);

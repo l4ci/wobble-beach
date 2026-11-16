@@ -91,11 +91,13 @@ describe('AST candidate scan reads producers, not file names', () => {
     const text = `// <button id="ghost"></button>\nconst x = 'plain text, a < b';\nconst y = 'a <button id="held"></button>';\nconst T = \`<button id="real"></button>\`;`;
     expect(keys(scanCandidates(SCREEN, text)).sort()).toEqual([`${SCREEN}#control:button#held`, `${SCREEN}#control:button#real`]);
   });
-  it('scans the real credits screen: its screen id and back button', () => {
+  it('scans the real credits screen: its screen id and the shared close X', () => {
     const file = 'src/ui/screens/credits.ts';
     const found = keys(scanCandidates(file, readFileSync(file, 'utf8')));
     expect(found).toContain(`${file}#screen:m-credits`);
-    expect(found).toContain(`${file}#control:button#m-credits-back`);
+    expect(readFileSync(file, 'utf8'), 'the back button comes from the shared closeButton template').toContain("closeButton('m-credits-back', 'screens.common.close')");
+    const x = 'src/ui/components/close-button.ts';
+    expect(keys(scanCandidates(x, readFileSync(x, 'utf8')))).toContain(`${x}#control:button~ `);
   });
 });
 

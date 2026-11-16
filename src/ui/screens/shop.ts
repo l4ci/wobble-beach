@@ -8,6 +8,7 @@ import { $, closestTarget, esc, replay } from '../dom';
 import { SHOP_CATEGORIES, buyStatus, featuredShop, shopCategoryItems, shopGroups, type BuyStatus, type ShopCategory, type ShopGroup } from '../../profile/shop';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
 import { CATEGORY_TABS, colorBackground, variantSwatchHtml } from '../cosmetic-tiles';
+import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, textKey } from '../../i18n';
@@ -17,7 +18,7 @@ const HTML = `<div id="m-shop" class="cv" hidden>
       <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="shop-gold" aria-live="polite">0</b></div>
       <div class="shop-cats" id="shop-cats"></div>
       <div class="shopgrid" id="shop-grid"></div>
-      <div class="actions"><button id="shop-back" class="primary" data-i18n="screens.common.back"></button></div>
+      ${closeButton('shop-back', 'screens.common.back')}
     </div>`;
 
 export const SHOP_DEF: ScreenDef = { id: 'm-shop', group: 'menu', primary: 'shop-back' };

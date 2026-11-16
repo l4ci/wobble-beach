@@ -1,6 +1,7 @@
 import type { SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, replay } from '../dom';
+import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
@@ -14,7 +15,7 @@ const HTML = `<div id="m-credits" class="cv" hidden>
         <h3 data-i18n="screens.credits.devTitle"></h3>
         <p data-i18n-html="screens.credits.dev"></p>
       </div>
-      <div class="actions"><button id="m-credits-back" class="primary" data-i18n="screens.common.close"></button></div>
+      ${closeButton('m-credits-back', 'screens.common.close')}
     </div>`;
 
 export const CREDITS_DEF: ScreenDef = { id: 'm-credits', group: 'menu', primary: 'm-credits-back' };

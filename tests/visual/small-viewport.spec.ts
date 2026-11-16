@@ -44,10 +44,10 @@ test.describe('overlays on a small viewport @desktop', () => {
     // bottom of the credits text scrolls into reach
     await reachable(page, '#m-credits h3:last-of-type');
     // still visible after scrolling to the end
-    await page.locator('#cardwrap').evaluate(e => { e.scrollTop = e.scrollHeight; });
+    await page.locator('#cardwrap > .cv:not([hidden])').evaluate(e => { e.scrollTop = e.scrollHeight; });
     await visible(page, '#m-title');
     await visible(page, '#m-credits-back');
-    await page.locator('#cardwrap').evaluate(e => { e.scrollTop = 0; });
+    await page.locator('#cardwrap > .cv:not([hidden])').evaluate(e => { e.scrollTop = 0; });
     await visible(page, '#m-title');
     expect(errors, errors.join('\n')).toEqual([]);
   });

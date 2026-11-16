@@ -1,6 +1,7 @@
 import { VISIT_MODES, type AdminStats, type VisitMode } from '@wobble/shared';
 import type { AdminUi } from '../contracts/admin';
 import type { ScreenDef, ScreenRouter } from '../router';
+import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
@@ -20,8 +21,8 @@ const HTML = `<div id="m-admin" class="cv" hidden>
   </section>
   <div class="actions">
     <button id="admin-refresh" data-i18n="admin.refresh"></button>
-    <button id="admin-back" class="primary" data-i18n="screens.common.close"></button>
   </div>
+  ${closeButton('admin-back', 'screens.common.close')}
 </div>`;
 export const ADMIN_DEF: ScreenDef = { id: 'm-admin', group: 'menu', primary: 'admin-back' };
 

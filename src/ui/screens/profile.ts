@@ -13,6 +13,7 @@ import { toast } from '../components/toast';
 import { setupConfirm, resetConfirmIdle, dangerLink } from '../components/confirm';
 import { flagOf } from '../components/slot';
 import { levelRing } from '../components/level-ring';
+import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { mountAccountTab, type AccountPorts } from './account';
 import { applyI18n } from '../i18n-dom';
@@ -30,8 +31,8 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
       <div class="actions">
         <span class="left" id="pf-statsgrp"><button id="pf-stats-open"></button></span>
         <span class="left" id="pf-delgrp">${dangerLink('pf-del', 'screens.profile.delete', 'screens.profile.deleteText', 'screens.profile.deleteGo')}</span>
-        <button id="pf-back" class="primary" data-i18n="screens.common.close"></button>
       </div>
+      ${closeButton('pf-back', 'screens.common.close')}
     </div>`;
 
 /** Kopfzeile des Profils: Ring, Name, Fortschrittsbalken und Rest bis zum nächsten Level. */

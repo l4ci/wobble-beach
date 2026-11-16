@@ -5,6 +5,7 @@ import { wardrobeOwned } from '../../data/items';
 import { achTier, recentFirst } from '../../profile/achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { $, esc } from '../dom';
+import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { tabRow } from '../components/tab-row';
@@ -17,12 +18,10 @@ const HTML = `<div id="m-stats" class="cv" hidden>
         <div id="pf-stats" class="statgrid"></div>
       </div>
       <div class="sect" data-sec="ach" id="st-pane-ach" hidden>
-        <div class="label"><span data-i18n="screens.profile.tabAch"></span> <span id="pf-achcount" style="opacity:.6;font-size:16px;-webkit-text-stroke:0;color:#6b7390;font-family:Fredoka"></span></div>
+        <div class="label"><span data-i18n="screens.profile.tabAch"></span> <span id="pf-achcount" style="font-size:16px;-webkit-text-stroke:0;color:var(--text-hint);font-family:Fredoka"></span></div>
         <div id="pf-ach" class="achgrid"></div>
       </div>
-      <div class="actions">
-        <button id="st-back" class="primary" data-i18n="screens.common.close"></button>
-      </div>
+      ${closeButton('st-back', 'screens.common.close')}
     </div>`;
 
 export const STATS_DEF: ScreenDef = { id: 'm-stats', group: 'menu', primary: 'st-back' };

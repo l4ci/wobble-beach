@@ -18,6 +18,7 @@ import { chips } from '../components/chips';
 import { renderReactionHint } from '../components/reaction-hint';
 import { visibleFeatures } from '../../profile/features';
 import { toggleSwitch } from '../components/toggle-switch';
+import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, langName, t, textKey } from '../../i18n';
@@ -59,9 +60,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row" id="r-tf"><span class="rl" id="l-tf" data-i18n="screens.settings.touchFixed"></span><span class="swhost" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" id="l-ta" data-i18n="screens.settings.touchAutoHide"></span><span class="swhost" id="c-ta"></span></div>
       </div>
-      <div class="actions">
-        <button id="m-settings-back" class="primary" data-i18n="screens.common.close"></button>
-      </div>
+      ${closeButton('m-settings-back', 'screens.common.close')}
     </div>`;
 
 export const SETTINGS_DEF: ScreenDef = { id: 'm-settings', group: 'menu', primary: 'm-settings-back' };
