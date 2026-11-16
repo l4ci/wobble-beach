@@ -7,7 +7,7 @@
 // The play screen never scrolls and is not covered: only the selectors below are bound.
 
 /** The scrolling areas of the menu: the card body of the shared panel and the wardrobe's category list and grid. */
-export const SCROLL_FADE_SELECTOR = '.cardwrap > .cv:not(#m-inventory), .inv-cats, .inv-grid';
+const SCROLL_FADE_SELECTOR = '.cardwrap > .cv:not(#m-inventory), .inv-cats, .inv-grid';
 /** The card's own sticky footer stays opaque; the bottom fade ends above it. */
 const FOOTER_SELECTOR = ':scope > .actions, :scope > .ob-body > .actions';
 /** The closing card is cloned for its exit animation (#1151); the clone must not be bound. */
@@ -39,13 +39,13 @@ function overlaysOf(el: HTMLElement): Record<Edge, HTMLElement> | null {
   return set;
 }
 
-export function removeScrollFadeEdges(el: HTMLElement): void {
+function removeScrollFadeEdges(el: HTMLElement): void {
   const set = overlays.get(el);
   if (set) { for (const e of EDGES) set[e].remove(); overlays.delete(el); }
 }
 
 /** Which edges show, and which overlays are on. Cheap: reads scroll metrics only. */
-export function updateScrollFadeEdges(el: HTMLElement): void {
+function updateScrollFadeEdges(el: HTMLElement): void {
   const v = fadeEdges(el.scrollTop, el.scrollHeight, el.clientHeight), h = fadeEdges(el.scrollLeft, el.scrollWidth, el.clientWidth);
   const on: Record<Edge, boolean> = { t: v.start, b: v.end, l: h.start, r: h.end };
   const value = EDGES.filter(e => on[e]).join(' ');
@@ -57,29 +57,30 @@ export function updateScrollFadeEdges(el: HTMLElement): void {
 }
 
 /** Places the overlays on the area's edges. Runs when the area is resized or its screen changes, not on scroll. */
-export function placeScrollFade(el: HTMLElement): void {
+function placeScrollFade(el: HTMLElement): void {
+  if (el.offsetParent === null) { updateScrollFadeEdges(el); return; }   // hidden screen
   const set = overlaysOf(el);
-  const parent = el.parentElement;
-  if (!set || !parent) return;
-  if (el.offsetParent !== null) {
-    const footer = el.querySelector<HTMLElement>(FOOTER_SELECTOR);
-    const foot = footer ? footer.offsetHeight : 0;
-    const left = el.offsetLeft, top = el.offsetTop, width = el.clientWidth, height = el.clientHeight;
-    const right = parent.clientWidth - (left + width), bottom = parent.clientHeight - (top + height - foot);
-    const px = (n: number) => `${n}px`;
-    Object.assign(set.t.style, { left: px(left), top: px(top), width: px(width) });
-    Object.assign(set.b.style, { left: px(left), bottom: px(bottom), width: px(width) });
-    Object.assign(set.l.style, { left: px(left), top: px(top), height: px(height) });
-    Object.assign(set.r.style, { right: px(right), top: px(top), height: px(height) });
-    // An overlay that reaches the panel's rounded inner corner follows the curve, else its square corner covers the border.
-    const css = getComputedStyle(parent);
-    const inner = (corner: string, side: string) => Math.max(0, parseFloat(css.getPropertyValue(`border-${corner}-radius`)) - parseFloat(css.getPropertyValue(`border-${side}-width`)) || 0);
-    const flushTop = top === 0, flushBottom = foot === 0 && bottom === 0, flushLeft = left === 0, flushRight = right === 0;
-    const radius = (flush: boolean, corner: string, side: string) => (flush ? `${inner(corner, side)}px` : '0');
-    set.t.style.borderRadius = `${radius(flushTop && flushLeft, 'top-left', 'left')} ${radius(flushTop && flushRight, 'top-right', 'right')} 0 0`;
-    set.b.style.borderRadius = `0 0 ${radius(flushBottom && flushRight, 'bottom-right', 'right')} ${radius(flushBottom && flushLeft, 'bottom-left', 'left')}`;
-    if (el.style.getPropertyValue('--fade-foot') !== px(foot)) el.style.setProperty('--fade-foot', px(foot));
-  }
+  // The overlays are absolutely positioned, so their containing block is the area's offsetParent (the panel frame for the card body,
+  // also for the wardrobe lists whose own parent is not positioned). All four edges are measured against that one box.
+  const box = el.offsetParent;
+  if (!set || !(box instanceof HTMLElement)) return;
+  const footer = el.querySelector<HTMLElement>(FOOTER_SELECTOR);
+  const foot = footer ? footer.offsetHeight : 0;
+  const left = el.offsetLeft, top = el.offsetTop, width = el.clientWidth, height = el.clientHeight;
+  const right = box.clientWidth - (left + width), bottom = box.clientHeight - (top + height - foot);
+  const px = (n: number) => `${n}px`;
+  Object.assign(set.t.style, { left: px(left), top: px(top), width: px(width) });
+  Object.assign(set.b.style, { left: px(left), bottom: px(bottom), width: px(width) });
+  Object.assign(set.l.style, { left: px(left), top: px(top), height: px(height) });
+  Object.assign(set.r.style, { right: px(right), top: px(top), height: px(height) });
+  // An overlay that reaches the panel's rounded inner corner follows the curve, else its square corner covers the border.
+  const css = getComputedStyle(box);
+  const inner = (corner: string, side: string) => Math.max(0, parseFloat(css.getPropertyValue(`border-${corner}-radius`)) - parseFloat(css.getPropertyValue(`border-${side}-width`)) || 0);
+  const flushTop = top === 0, flushBottom = foot === 0 && bottom === 0, flushLeft = left === 0, flushRight = right === 0;
+  const radius = (flush: boolean, corner: string, side: string) => (flush ? `${inner(corner, side)}px` : '0');
+  set.t.style.borderRadius = `${radius(flushTop && flushLeft, 'top-left', 'left')} ${radius(flushTop && flushRight, 'top-right', 'right')} 0 0`;
+  set.b.style.borderRadius = `0 0 ${radius(flushBottom && flushRight, 'bottom-right', 'right')} ${radius(flushBottom && flushLeft, 'bottom-left', 'left')}`;
+  if (el.style.getPropertyValue('--fade-foot') !== px(foot)) el.style.setProperty('--fade-foot', px(foot));
   updateScrollFadeEdges(el);
 }
 

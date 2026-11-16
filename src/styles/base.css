@@ -35,6 +35,7 @@
   :root{--fade-size:22px;--fade-duration:.15s}
   .scroll-fade-edge{position:absolute;z-index:1;pointer-events:none;opacity:0;transition:opacity var(--fade-duration)}
   .scroll-fade-edge[data-on]{opacity:1}
+  @media (prefers-reduced-motion:reduce){.scroll-fade-edge{transition:none}}
   .scroll-fade-edge[data-edge="t"],.scroll-fade-edge[data-edge="b"]{height:var(--fade-size)}
   .scroll-fade-edge[data-edge="l"],.scroll-fade-edge[data-edge="r"]{width:var(--fade-size)}
   .scroll-fade-edge[data-edge="t"]{background:linear-gradient(var(--fade-top-color,var(--panel-fill)),transparent)}

@@ -17,10 +17,28 @@ const opacities = (area: Locator) => area.evaluate(el => {
   for (const edge of ['t', 'b', 'l', 'r']) { out.push(getComputedStyle(node as HTMLElement).opacity); if ((node as HTMLElement).dataset.edge !== edge) return `unexpected sibling for ${edge}`; node = node!.nextElementSibling; }
   return out.join(' ');
 });
-/** Polls until the 0.15s change has settled on the expected overlays: `t b l r` as 0 or 1. */
+/** Where each shown overlay lies against its area's box: the list is empty when every one sits on its own edge (±1px). */
+const misplaced = (area: Locator) => area.evaluate(el => {
+  const a = el.getBoundingClientRect(), left = a.left + el.clientLeft, top = a.top + el.clientTop, right = left + el.clientWidth;
+  const foot = parseFloat(getComputedStyle(el).getPropertyValue('--fade-foot')) || 0, bottom = top + el.clientHeight - foot;
+  const out: string[] = []; let node = el.nextElementSibling as HTMLElement;
+  for (const edge of ['t', 'b', 'l', 'r']) {
+    if (node.dataset.edge !== edge) return [`unexpected sibling for ${edge}`];
+    if (node.hasAttribute('data-on')) {
+      const r = node.getBoundingClientRect();
+      const want = { t: [left, top, right, top + r.height], b: [left, bottom - r.height, right, bottom], l: [left, top, left + r.width, top + el.clientHeight], r: [right - r.width, top, right, top + el.clientHeight] }[edge]!;
+      const got = [r.left, r.top, r.right, r.bottom];
+      if (got.some((v, i) => Math.abs(v - want[i]!) > 1)) out.push(`${edge}: ${got.map(Math.round)} not ${want.map(Math.round)}`);
+    }
+    node = node.nextElementSibling as HTMLElement;
+  }
+  return out;
+});
+/** Polls until the 0.15s change has settled on the expected overlays (`t b l r` as 0 or 1), and every shown one lies on its edge. */
 const expectFade = async (area: Locator, attr: string, shown: string) => {
   await expect.poll(() => area.getAttribute('data-fade')).toBe(attr);
   await expect.poll(() => opacities(area)).toBe(shown);
+  expect(await misplaced(area), 'overlays lie on the edges of their area').toEqual([]);
 };
 const scrollTo = (area: Locator, axis: 'top' | 'left', where: 'start' | 'mid' | 'end') => area.evaluate((el, [a, w]) => {
   const max = a === 'top' ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
@@ -128,6 +146,17 @@ test('the close X stays visible and on top with the bottom fade on', async ({ pa
   expect(facts.opacity).toBe('1');
 });
 
+test('the close X stays reachable with the top fade on too', async ({ page }) => {
+  const body = (await open(page, 'panel-fade', '1280x800', false)).locator(BODY);
+  await scrollTo(body, 'top', 'mid');
+  await expectFade(body, 't b', '1 1 0 0');
+  const hit = await body.evaluate(cv => {
+    const x = cv.querySelector<HTMLElement>('.pclose')!, box = x.getBoundingClientRect();
+    return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === x;
+  });
+  expect(hit).toBe(true);
+});
+
 test('the overlays sit under the ribbon and the close X', async ({ page }) => {
   const body = (await open(page, 'panel-fade', '1280x800', false)).locator(BODY);
   const z = await body.evaluate(cv => {
@@ -138,16 +167,27 @@ test('the overlays sit under the ribbon and the close X', async ({ page }) => {
   expect(z.edge).toBeLessThan(z.x);
 });
 
-test('the bottom overlay follows the panel corner where it has no footer', async ({ page }) => {
-  const body = (await open(page, 'panel-fade', '1280x800', false)).locator(BODY);
+test('overlays that reach the panel corner follow its curve, derived from the panel tokens', async ({ page }) => {
+  const frame = await open(page, 'panel-fade', '1280x800', false);
+  const body = frame.locator(BODY);
   await expectFade(body, 'b', '0 1 0 0');
-  const radius = await body.evaluate(cv => {
-    const edge = cv.nextElementSibling!.nextElementSibling as HTMLElement, css = getComputedStyle(edge);
-    return { bl: css.borderBottomLeftRadius, br: css.borderBottomRightRadius, tl: css.borderTopLeftRadius };
+  const radii = () => body.evaluate(cv => {
+    const frameCss = getComputedStyle(cv.parentElement!);
+    const inner = parseFloat(frameCss.borderBottomLeftRadius) - parseFloat(frameCss.borderLeftWidth);
+    const css = (edge: string) => getComputedStyle(cv.nextElementSibling!.parentElement!.querySelector(`.scroll-fade-edge[data-edge="${edge}"]`)!);
+    const b = css('b'), t = css('t');
+    return { inner, bl: parseFloat(b.borderBottomLeftRadius), br: parseFloat(b.borderBottomRightRadius), tl: parseFloat(t.borderTopLeftRadius), tr: parseFloat(t.borderTopRightRadius) };
   });
-  expect(radius.bl).toBe('18px');   // panel radius 22 minus the 4px edge
-  expect(radius.br).toBe('18px');
-  expect(radius.tl).toBe('0px');
+  const withTitle = await radii();
+  expect(withTitle.inner, 'the panel curve is rounder than nothing').toBeGreaterThan(0);
+  expect([withTitle.bl, withTitle.br]).toEqual([withTitle.inner, withTitle.inner]);
+  expect([withTitle.tl, withTitle.tr], 'under the ribbon the top overlay is square').toEqual([0, 0]);
+  // Without a title the body starts at the panel's top edge, so the top overlay curves too.
+  await frame.locator('#m-title').evaluate(h => { h.textContent = ''; });
+  await scrollTo(body, 'top', 'mid');
+  await expectFade(body, 't b', '1 1 0 0');
+  await expect.poll(async () => (await radii()).tl).toBe(withTitle.inner);
+  expect((await radii()).tr).toBe(withTitle.inner);
 });
 
 test('a scrolling area added after boot is bound', async ({ page }) => {

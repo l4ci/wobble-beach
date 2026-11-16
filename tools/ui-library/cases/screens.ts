@@ -5,6 +5,7 @@ import { NEWS } from '../../../src/data/news';
 import { HOME_NEWS_UNREAD, NEWEST_NEWS_ID, NEWS_CLOCK } from '../news-contract';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
+import type { ScreenId } from '../../../src/config/screens';
 
 const U = 'src/ui/screens/';
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
@@ -418,4 +419,24 @@ const panelFadeCase: LibraryCase = {
   },
 };
 
-export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase, panelFadeCase];
+const panelOutsideTapCase: LibraryCase = {
+  ...creditsCase, id: 'panel-outside-tap', title: 'Panel · outside tap', description: `A tap on the dim overlay outside the board closes the panel like its X; a drag that starts inside the board does not (#1142). The production binding sends the same Back click as the X. ${panelNote}`,
+  states: ['open', 'drag-from-board', 'outside-tap'], obligations: [],
+  expectations: [
+    { state: 'open', selector: '#m-credits:not([hidden])' },
+    { state: 'drag-from-board', selector: '#m-credits:not([hidden])', act: () => tapOverlay('#cardwrap') },
+    { state: 'outside-tap', selector: '#m-step1:not([hidden])', absent: '#m-credits:not([hidden])', act: () => tapOverlay('#menu') },
+  ],
+  async mount(fixture) {
+    await creditsCase.mount(fixture);
+    const { bindOutsideTap } = await import('../../../src/ui/menu-nav');
+    bindOutsideTap(menuRoot(), { router: { visible: () => (document.querySelector('.cv:not([hidden])')?.id ?? null) as ScreenId | null }, tourDone: () => false, tourOpen: () => false });
+  },
+};
+/** Presses on `from`, then clicks the overlay: the click a drag from the board to the outside produces. */
+function tapOverlay(from: string): void {
+  document.querySelector(from)!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  menuRoot().click();
+}
+
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase, panelFadeCase, panelOutsideTapCase];
