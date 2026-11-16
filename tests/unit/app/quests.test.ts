@@ -161,6 +161,18 @@ describe('abandon rule at the quest module seam', () => {
     binding.observeQuestMatch();
     expect(api.abandon).toHaveBeenCalledOnce();
   });
+  it('keeps a bot match played on after an online leave and settles it at game over', async () => {
+    const { binding, S } = await liveMatch();
+    S.mode = 'online';
+    S.online.phase = 'idle';
+    S.mode = 'bot';   // leaving restores the previous mode, so the local phase decides
+    S.match.phase = 'play';
+    binding.observeQuestMatch();
+    expect(api.abandon).not.toHaveBeenCalled();
+    S.match.phase = 'over';
+    binding.settleQuestMatch(0, S.match.stats);
+    expect(api.settle).toHaveBeenCalledOnce();
+  });
   it('does nothing before bootstrap', async () => {
     const { binding, S } = await fixture();
     S.match.phase = 'menu';

@@ -91,7 +91,8 @@ export function observeQuestMatch(): void {
 /** A match is live while it runs or is paused; the menu, the bracket and a finished game are not. Online, the link decides. */
 function matchLive(): boolean {
   return S.mode === 'online' ? isLive(S.online.phase) : !['menu', 'tourney', 'over'].includes(S.match.phase);
-}/** Call before removing/replacing stats; later activation must wait until the account write fence returns. */
+}
+/** Call before removing/replacing stats; later activation must wait until the account write fence returns. */
 export function replaceQuestCollection(): void {
   if (initialized) {
     quests.replace();

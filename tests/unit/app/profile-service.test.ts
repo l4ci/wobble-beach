@@ -1132,7 +1132,7 @@ describe('quest profile lifecycle bindings', () => {
     recordProfileGame(0, ST); recordProfileGame(0, ST);
     expect(settleQuestMatch).toHaveBeenCalledOnce();
   });
-  it('settles no quest for spectator and online forfeit results', () => {
+  it('pins the no-settlement rule: spectator and online forfeit results settle no quest', () => {
     make('P'); S.mode = 'bots'; recordProfileGame(0, ST);
     S.mode = 'online'; S.online.side = 0; S.matchIdentity++;
     profileService.recordProfileForfeit(1);
