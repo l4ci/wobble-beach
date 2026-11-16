@@ -62,11 +62,12 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await page.click('#pf-del');
   await expect(page.locator('#pf-del-box')).toHaveAttribute('role', 'group');
   await expect(page.locator('#pf-del-cancel')).toBeFocused();
-  for (const id of ['#pf-del-cancel', '#pf-del-go']) expect((await page.locator(id).boundingBox())!.height, `${id} height is 32`).toBe(32);
+  // Layout height: the card still scales slightly while it opens.
+  for (const id of ['#pf-del-cancel', '#pf-del-go']) expect(await page.locator(id).evaluate(el => (el as HTMLElement).offsetHeight), `${id} height is 32`).toBe(32);
   await page.click('#pf-del-cancel');
   await expect(page.locator('#pf-del')).toBeVisible();
   await expect(page.locator('#pf-del')).toBeFocused();
-  expect((await page.locator('#pf-del').boundingBox())!.height, '#pf-del height is 32').toBe(32);
+  expect(await page.locator('#pf-del').evaluate(el => (el as HTMLElement).offsetHeight), '#pf-del height is 32').toBe(32);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!))).toHaveLength(1);
   await confirmDeletion(page);
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);

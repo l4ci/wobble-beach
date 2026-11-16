@@ -58,7 +58,7 @@ test('colour, variant and category drags scroll without picking @mobile', async 
   // 32px swatches fit a 600px phone; a short phone keeps the colour grid scrolling.
   await page.setViewportSize({ width: 390, height: 440 });
   const grid = page.locator('#inv-grid');
-  expect(await grid.evaluate(el => el.scrollHeight > el.clientHeight), 'the swatch fixture must overflow').toBe(true);
+  await expect.poll(() => grid.evaluate(el => el.scrollHeight > el.clientHeight), { message: 'the swatch fixture must overflow' }).toBe(true);
   let before = await selection(page);
   await drag(page, page.locator('.inv-swatch').nth(7), 0, -90);
   await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
