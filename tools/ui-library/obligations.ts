@@ -19,6 +19,7 @@ export const FREE_COLOR_NAMES: readonly string[] = ['Rot', 'Blau', 'Grün', 'Gel
 export const DEVICES: readonly string[] = ['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt'];
 
 
+const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'weekly', 'custom'] as const;
 const U = 'src/ui/screens/', C = 'src/ui/components/';
 const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
 /** One reviewed occurrence: candidate id (relative to its file) -> family -> required states -> cases that show them. */
@@ -180,7 +181,7 @@ export const obligations: readonly Obligation[] = [
     ['icon-tooltip', 'icon-tooltip', 'hover'],
     ['input-selection', 'setup-local-two', 'input-free'], ['level-ring', 'level-ring', 'partial'],
     ['lock-reason', 'home-two-player-locked', 'quick-2p-locked'], ['login-code', 'account-code', 'code-field'],
-    ['logo', 'menu-brand', 'home'], ['match-status', 'canvas-hud', 'accessibility-description'],
+    ['logo', 'menu-brand', 'home'], ['mode-icons', 'foundation-mode-icons', 'bot'], ['match-status', 'canvas-hud', 'accessibility-description'],
     ['menu-brand', 'menu-brand', 'home'], ['navigation-leave', 'navigation-leave', 'open'],
     ['reaction-hint', 'settings-default', 'default'], ['slot', 'setup-local-two', 'slots'],
     ['range-number', 'foundation-range-number', 'volume'],
@@ -191,6 +192,8 @@ export const obligations: readonly Obligation[] = [
   exclusion(`${C}sole-profile-save.ts#ui-module`, 'Account-save selection coordinator with no markup, styles or rendered output; its callers own the account/onboarding views.'),
   exclusion(`${C}reaction-wheel.ts#ui-module`, 'Existing catalog limitation: the radial reaction menu is positioned on the live match canvas and covered by reaction-wheel visual scenarios, as its control obligation below records.'),
   // --- foundations and controls ---
+  ...same(`${C}mode-icons.ts`, 'ModeIconId', MODE_ICON_NAMES, 'mode icon', 'foundation-mode-icons'),
+  ...members(`${C}mode-icons.ts`, ['registry:MODE_ICON_PATHS.*'], MODE_ICON_NAMES, 'mode icon path', 'foundation-mode-icons'),
   at(chip, 'control:create:button@chips', 'selection chip', ['normal', 'selected', 'native-disabled'], ['chips-basic']),
   at(chip, 'control:create:button@mkChip', 'button chip', ['normal'], ['chips-basic']),
   at(`${C}toggle-switch.ts`, 'control:create:button@toggleSwitch', 'toggle switch', ['off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'], ['toggle-switch']),
@@ -400,7 +403,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
   kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),
   kase('foundation-buttons', 'primary', 'chip', 'native-disabled', 'aria-disabled'), kase('foundation-tabs', 'tab-on', 'tab-off'),
-  kase('foundation-icons', 'settings-cog', 'emoji-icon'), kase('foundation-fields', 'text-field', 'range-field', 'disabled-field'),
+  kase('foundation-icons', 'settings-cog', 'emoji-icon'), kase('foundation-mode-icons', 'bot', 'bots', '2p', 'tournament', 'online', 'weekly', 'custom'), kase('foundation-fields', 'text-field', 'range-field', 'disabled-field'),
   kase('foundation-range-number', 'volume', 'tilt', 'locale-en'),
   kase('foundation-selection', 'selected', 'unselected', 'locked-group'), kase('foundation-layout', 'row', 'actions-bar', 'wrapping-row'),
   kase('foundation-motion', 'animated', 'reduced-motion'), kase('feedback-toast', 'text-toast', 'achievement-toast'),

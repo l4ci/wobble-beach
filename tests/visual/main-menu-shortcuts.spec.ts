@@ -46,7 +46,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
     test('online shortcut opens the same lobby by click, tap and keyboard @desktop @mobile', async ({ page, browserName }, info) => {
       const online = page.locator('#m-step1 [data-i18n="menu.main.online"]').locator('..');
       await expect(online).not.toHaveClass(/dim/);
-      await expect(online).toHaveText('🌐 Online');
+      await expect(online).toHaveText('Online');
       await online.click();
       await shown(page, '#m-online');
       await expect(page.locator('#ol-speed .chip')).toHaveCount(2);
