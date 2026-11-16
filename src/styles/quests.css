@@ -1,7 +1,7 @@
 .quest-panel{box-sizing:border-box;color:var(--ink);background:#fffdf5;border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);font:500 15px/1.35 Fredoka,sans-serif;text-align:left}
 .quest-panel{padding:14px;width:280px;max-width:100%}
 .quest-panel h2{font-size:21px;margin:0 0 10px;line-height:1.15}.quest-panel h2 span{font-size:15px;font-weight:500}
-.quest-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.quest-row{position:relative;min-width:0;padding-bottom:12px;border-bottom:1px solid #1d234029}.quest-row:last-child{border-bottom:0;padding-bottom:0}.quest-goal{display:flex;align-items:center;gap:8px}.quest-goal strong{flex:1 1 0;min-width:0}.quest-goal strong{font-size:15px;line-height:1.2;overflow-wrap:anywhere}.quest-gold{font-size:13px;color:var(--gold-text);white-space:nowrap}.quest-help{flex:none;display:inline-flex}.quest-row .helppanel p{margin:0}.quest-row .helppanel .hp-h{margin-top:8px;font-weight:700}.quest-row .helppanel .hp-list{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}.quest-row .helppanel .hp-list li{display:flex;align-items:center;gap:8px}.quest-row .helppanel .hp-cust{display:flex;align-items:flex-start;gap:8px;margin-top:8px;color:#4e546b}.quest-row .helppanel .mode-cross,.quest-row .helppanel .mode-icon{font-size:20px;--halo:#fff}.quest-row .helppanel .hp-cust .mode-icon{flex:none;margin-top:1px}.quest-row .helppanel .mode-icon{vertical-align:middle}.quest-progress-label{margin-top:7px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:12px;font-variant-numeric:tabular-nums;margin-bottom:4px}.quest-credit{font-weight:600;color:#19643c}.quest-pending{color:#795000}.quest-progress{height:7px;overflow:hidden;border-radius:5px;background:#e1e4eb}.quest-progress>span{display:block;height:100%;background:#287d51}.quest-footer{margin-top:12px;color:#4e546b;font-size:11px}.quest-footer p{margin:5px 0 0}.quest-updated{font-size:12px;background:#fff1c6;border-radius:6px;padding:7px;margin:8px 0 0}.quest-error{padding:10px;margin-bottom:12px;border:2px solid #9e3c2f;border-radius:10px}.quest-error p{margin:0 0 8px}
+.quest-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.quest-row{position:relative;min-width:0;padding-bottom:12px;border-bottom:1px solid #1d234029}.quest-row:last-child{border-bottom:0;padding-bottom:0}.quest-goal{display:flex;align-items:center;gap:8px}.quest-goal strong{flex:1 1 0;min-width:0}.quest-goal strong{font-size:15px;line-height:1.2;overflow-wrap:anywhere}.quest-gold{font-size:13px;color:var(--gold-text);white-space:nowrap}.quest-help{flex:none;display:inline-flex}.quest-row .helppanel p{margin:0}.quest-row .helppanel .hp-h{margin-top:8px;font-weight:700}.quest-row .helppanel .hp-list{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}.quest-row .helppanel .hp-list li{display:flex;align-items:center;gap:8px}.quest-row .helppanel .hp-cust{display:flex;align-items:flex-start;gap:8px;margin-top:8px;color:#4e546b}.quest-row .helppanel .mode-cross,.quest-row .helppanel .mode-icon{font-size:20px;--halo:#fff}.quest-row .helppanel .hp-cust .mode-icon{flex:none;margin-top:1px}.quest-row .helppanel .mode-icon{vertical-align:middle}.quest-progress-label{margin-top:7px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:12px;font-variant-numeric:tabular-nums;margin-bottom:4px}.quest-credit{font-weight:600;color:#19643c}.quest-pending{color:var(--gold-text)}.quest-progress{height:7px;overflow:hidden;border-radius:5px;background:#e1e4eb}.quest-progress>span{display:block;height:100%;background:#287d51}.quest-footer{margin-top:12px;color:#4e546b;font-size:11px}.quest-footer p{margin:5px 0 0}.quest-updated{font-size:12px;background:#fff1c6;border-radius:6px;padding:7px;margin:8px 0 0}.quest-error{padding:10px;margin-bottom:12px;border:2px solid #9e3c2f;border-radius:10px}.quest-error p{margin:0 0 8px}
 #m-quests:focus-visible{outline:3px solid var(--o);outline-offset:3px}
 #m-quest-card{position:absolute;left:calc(50% - 228px);top:32px;max-height:calc(100vh - 64px);overflow:auto}
 .pfpill-wrap:has(#m-quests:not([hidden])){align-items:center;gap:12px;max-width:calc(100vw - 32px)}
@@ -18,11 +18,11 @@
 #quest-participants:not(:empty){margin-bottom:12px}.quest-profile-label{display:block;font-size:13px;margin-bottom:4px}
 #quest-profile{box-sizing:border-box;width:100%;min-height:44px;padding:8px;border:2px solid var(--ink);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
 /* One line per quest in the popup (values of the mockup docs/design/2026-11-15-overlay-home.html, .qs-*): icon, name, progress with a thin bar, gold, help button. */
-:root{--ok-fill:#35c780;--gold-text:#795000;--quest-rule:rgba(29,35,64,.2);--quest-red:#e63946}
+:root{--quest-rule:rgba(29,35,64,.2);--quest-red:#e63946}
 .quest-lines{gap:0}
-.quest-line{padding:0;border-bottom:0;border-top:2px dashed var(--quest-rule)}
-.quest-line:first-child{border-top:0}
-.quest-main{display:flex;align-items:center;gap:8px;height:36px}
+.quest-line{padding:0;border-bottom:0}
+.quest-main{box-sizing:border-box;display:flex;align-items:center;gap:8px;height:36px;border-top:2px dashed var(--quest-rule)}
+.quest-line:first-child .quest-main{border-top:0}
 .quest-ico{flex:none;width:24px;height:24px;display:grid;place-items:center}
 .quest-ico svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .quest-ico .qi-white{fill:#fff}.quest-ico .qi-sun{fill:var(--sun)}.quest-ico .qi-red{fill:var(--quest-red)}.quest-ico .qi-ink{fill:var(--ink);stroke:none}
@@ -36,3 +36,15 @@
 .quest-line .quest-gold{flex:none;display:inline-flex;align-items:center;gap:3px;min-width:46px;justify-content:flex-end;font:700 13px/1 Fredoka,sans-serif;color:var(--gold-text)}
 .quest-coin{width:14px;height:14px;flex:none}
 .quest-line .quest-updated{margin:0 0 6px}
+/* Phones: the progress moves under the name (bar from the name's left edge, numbers at its right end), so the name keeps more room. Same 700px rule as the other phone layouts. */
+@media(max-width:700px){
+.quest-line .quest-main{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;column-gap:8px;row-gap:3px;height:auto;min-height:36px;padding:5px 0 7px}
+.quest-main .quest-ico{grid-area:1/1}
+.quest-main .quest-name{grid-area:1/2}
+.quest-main .quest-gold{grid-area:1/3}
+.quest-main .quest-help{grid-area:1/4}
+.quest-main .quest-prog{grid-area:2/2/3/5;width:auto;flex-direction:row;align-items:center;gap:8px}
+.quest-prog .quest-check{position:static;order:1}
+.quest-prog .quest-progress{order:2;flex:1 1 auto}
+.quest-prog .quest-count{order:3;min-width:3.4em;text-align:right}
+}

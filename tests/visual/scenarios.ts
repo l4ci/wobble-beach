@@ -257,7 +257,7 @@ const openQuests = (plan: { daily: QuestShape[]; weekly: QuestShape[] }, tab: 'd
     for (const period of ['daily', 'weekly'] as const) {
       stats.quests[period].quests.forEach((q: { id: string; target: number; progress: number; receipt?: string }, i: number) => {
         const how = shape[period][i] ?? 'open';
-        q.progress = how === 'open' ? 0 : how === 'partly' ? Math.floor((q.target - 1) / 2) : q.target;
+        q.progress = how === 'open' ? 0 : how === 'partly' ? (q.target > 1 ? Math.floor(q.target / 2) : 0) : q.target;
         if (how === 'credited') q.receipt = `quest:${q.id}`; else delete q.receipt;
       });
     }
@@ -413,7 +413,7 @@ export const SCENARIOS: Scenario[] = [
     const suffix = viewport === 'mobile' ? '-mobile' : '';
     return [
       { name: `quests-daily${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['partly', 'open', 'open'], weekly: [] }) },
-      { name: `quests-daily-credited${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['credited', 'partly', 'open'], weekly: [] }) },
+      { name: `quests-daily-credited${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['credited', 'open', 'partly'], weekly: [] }) },
       { name: `quests-weekly${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: [], weekly: ['partly', 'credited'] }, 'weekly') },
     ];
   }),
