@@ -30,6 +30,19 @@ function counts(q: QuestInstance, mode: GameMode, custom: 'off' | 'low' | 'ok'):
   return questIncrement(q, match, result) !== 0;
 }
 
+const STANDARD = { crossed: ['bots'], custom: 'crossed' } as const;
+const GUARDED = { crossed: ['bots'], custom: 'min-points' } as const;
+const BOT = { crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points' } as const;
+const CUSTOM = { crossed: ['tournament', 'bots'], custom: 'required' } as const;
+/** Written out per quest on purpose: the expectation must not be computed the way quest-modes.ts computes it. */
+const EXPECTED: Record<string, { crossed: readonly string[]; custom: string }> = {
+  D01: STANDARD, D02: STANDARD, D03: STANDARD, D04: BOT, D05: GUARDED, D06: GUARDED, D07: GUARDED, D08: STANDARD,
+  D09: STANDARD, D10: STANDARD, D11: STANDARD, D12: STANDARD,
+  D13: CUSTOM, D14: CUSTOM, D15: CUSTOM, D16: CUSTOM, D17: CUSTOM, D18: CUSTOM,
+  W02: GUARDED, W03: BOT, W04: BOT, W05: STANDARD, W06: STANDARD, W07: STANDARD, W08: STANDARD,
+  W09: CUSTOM, W10: CUSTOM, W11: CUSTOM, W12: CUSTOM, W13: CUSTOM, W14: CUSTOM,
+};
+
 describe('quest help rules follow the progress rules', () => {
   it.each(QUEST_CATALOGUE.filter(d => d.id !== 'W01'))('$id crosses exactly the modes where no match counts', def => {
     const q = instance(def.id);
@@ -37,12 +50,19 @@ describe('quest help rules follow the progress rules', () => {
     expect(questModeRules(q).crossed).toEqual(crossed);
   });
 
-  it.each(QUEST_CATALOGUE.filter(d => d.id !== 'W01'))('$id describes its Custom rules behaviour as the progress rules apply it', def => {
-    const q = instance(def.id);
-    const any = (custom: 'off' | 'low' | 'ok') => (['bot', '2p', 'online'] as const).some(mode => counts(q, mode, custom));
-    const off = any('off'), low = any('low'), ok = any('ok');
-    const expected = off && !ok ? 'crossed' : off && ok && !low ? 'min-points' : !off && ok ? 'required' : 'none';
-    expect(questModeRules(q).custom).toBe(expected);
+  it.each(Object.entries(EXPECTED))('%s has the rules the maintainer approved', (id, expected) => {
+    expect(questModeRules(instance(id as QuestInstance['typeId']))).toEqual(expected);
+  });
+
+  it('describes its Custom rules behaviour as the progress rules apply it', () => {
+    for (const def of QUEST_CATALOGUE.filter(d => d.id !== 'W01')) {
+      const q = instance(def.id);
+      const any = (custom: 'off' | 'low' | 'ok') => (['bot', '2p', 'online'] as const).some(mode => counts(q, mode, custom));
+      const kind = questModeRules(q).custom;
+      // Each kind is a claim about real matches, checked through questIncrement.
+      expect(kind === 'crossed' ? [any('off'), any('ok')] : kind === 'min-points' ? [any('off'), any('low'), any('ok')] : [any('off'), any('ok')])
+        .toEqual(kind === 'crossed' ? [true, false] : kind === 'min-points' ? [true, false, true] : [false, true]);
+    }
   });
 
   it('W01 counts in no game and lists nothing', () => {
@@ -52,9 +72,11 @@ describe('quest help rules follow the progress rules', () => {
   });
 
   it('pins the known rule differences', () => {
-    expect(questModeRules(instance('D09'))).toEqual({ crossed: ['bots'], custom: 'crossed' });
-    expect(questModeRules(instance('D05'))).toEqual({ crossed: ['bots'], custom: 'min-points' });
+    // Bot quests count with Custom rules from 15 points, D04 checks the bot level, D08 needs Turbo, D12 needs Best-of-3.
     expect(questModeRules(instance('D04'))).toEqual({ crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points' });
-    expect(questModeRules(instance('D13')).custom).toBe('required');
+    expect(questModeRules(instance('D08'))).toEqual({ crossed: ['bots'], custom: 'crossed' });
+    expect(questModeRules(instance('D12'))).toEqual({ crossed: ['bots'], custom: 'crossed' });
+    expect(questModeRules(instance('W09'))).toEqual({ crossed: ['tournament', 'bots'], custom: 'required' });
+    expect(Object.keys(EXPECTED)).toHaveLength(QUEST_CATALOGUE.length - 1);
   });
 });

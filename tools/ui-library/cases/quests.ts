@@ -185,7 +185,7 @@ export const questCases: LibraryCase[] = [
     const panel = '[data-quest-row] .helppanel';
     const openPanel = (): void => { const button = document.querySelector<HTMLButtonElement>('[data-quest-row] .helpbtn'); if (button?.getAttribute('aria-expanded') !== 'true') button?.click(); };
     // The crossed modes and the Custom line differ per kind; each kind's open state names what its rules draw.
-    const drawn = { standard: `${panel}:not([hidden]) .hp-list li:nth-child(2) .mode-cross`, bot: `${panel}:not([hidden]) .hp-list li:nth-child(4) .mode-cross`, custom: `${panel}:not([hidden]) .hp-cust .mode-icon`, completed: `${panel}:not([hidden]) .hp-list li:nth-child(2) .mode-cross` }[kind];
+    const drawn = { standard: `${panel}:not([hidden]) .hp-list li[data-mode="custom"] .mode-cross`, bot: `${panel}:not([hidden]) .hp-list li[data-mode="online"] .mode-cross`, custom: `${panel}:not([hidden]) .hp-cust .mode-icon`, completed: `${panel}:not([hidden]) .hp-list li[data-mode="bots"] .mode-cross` }[kind];
     return {
       id: `quests-help-${kind}`, title: `Quests · help text · ${kind}`, group: 'Controls', presentation: 'atom', cellHeight: 420, sources, owners: ['quests'],
       description: `Quest row with its help button, closed and open, for a ${kind} quest. The tooltip is the shared mountRichHelpTip; the crossed modes come from questModeRules.`,
