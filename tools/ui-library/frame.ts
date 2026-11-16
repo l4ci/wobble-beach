@@ -20,6 +20,8 @@ isolateFixture(emit);
 
 async function mount(): Promise<void> {
   const card = mountScaffold();
+  const { installScrollFade } = await import('../../src/ui/components/scroll-fade');
+  installScrollFade(document.getElementById('menu')!);
   if (whiteSheet) installSheet();
   document.getElementById('menubtn')?.addEventListener('click', () => emit({ name: 'fixture.menu-request' }));
   const [{ loadLang, setLang }, { applyI18n }, { findCase }] = await Promise.all([

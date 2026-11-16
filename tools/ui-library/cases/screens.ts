@@ -443,6 +443,26 @@ const panelTransitionCase: LibraryCase = {
   },
 };
 
+// #1113: a scrolling body fades where content continues. The panel is capped so the long body overflows at every viewport.
+const scrollCv = (where: 'top' | 'mid' | 'end') => async () => {
+  const cv = document.querySelector<HTMLElement>('.cardwrap > .cv:not([hidden])')!;
+  cv.scrollTop = where === 'top' ? 0 : where === 'end' ? cv.scrollHeight : (cv.scrollHeight - cv.clientHeight) / 2;
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));   // the scroll event is async
+};
+const panelFadeCase: LibraryCase = {
+  ...creditsCase, id: 'panel-fade', title: 'Panel · scroll fade', description: `The Credits body in a panel capped at 320px: at the top it fades only at the bottom, in the middle at both edges, at the end only at the top (22px fade, 0.15s). A body that fits shows no fade (panel-short). ${panelNote}`,
+  states: ['fade-top', 'fade-mid', 'fade-end'], obligations: [],
+  expectations: [
+    { state: 'fade-top', selector: '.cardwrap > .cv[data-fade="b"]' },
+    { state: 'fade-mid', selector: '.cardwrap > .cv[data-fade="t b"]', act: scrollCv('mid') },
+    { state: 'fade-end', selector: '.cardwrap > .cv[data-fade="t"]', act: scrollCv('end') },
+  ],
+  async mount(fixture) {
+    await creditsCase.mount(fixture);
+    document.getElementById('cardwrap')!.style.maxHeight = '320px';
+  },
+};
+
 const panelOutsideTapCase: LibraryCase = {
   ...creditsCase, id: 'panel-outside-tap', title: 'Panel · outside tap', description: `A tap on the dim overlay outside the board closes the panel like its X; a drag that starts inside the board does not (#1142). The production binding sends the same Back click as the X. ${panelNote}`,
   states: ['open', 'drag-from-board', 'outside-tap'], obligations: [],
@@ -463,4 +483,4 @@ function tapOverlay(from: string): void {
   menuRoot().click();
 }
 
-export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase, panelOutsideTapCase, panelTransitionCase];
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase, panelFadeCase, panelOutsideTapCase, panelTransitionCase];
