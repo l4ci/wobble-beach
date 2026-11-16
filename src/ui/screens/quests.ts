@@ -55,9 +55,10 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
   function close(): void {
     if (!active || el.hidden) return;
     const returnFrom = from, returnOrigin = origin;
-    el.hidden = true;
+    // The router hides the card, so the panel still sees it open when the change starts and can play the close (#1116).
     leave();
     back(returnFrom);
+    el.hidden = true;
     if (returnOrigin?.isConnected) returnOrigin.focus();
   }
   function render(): void {
