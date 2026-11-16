@@ -14,6 +14,7 @@ export const CONTROL_HEIGHT = 32;
 export const EXEMPT_SELECTORS = [
   '.stickbox', '.jumpbtn',        // match touch controls: sized by touch.css
   '.dock button',                 // home dock, replaced by the Lobby home (#1126)
+  '.weekly-event button',          // the event card is one multi-line button, a card and not a control
   '.ot-cat',                      // achievement category tiles are tiles, not controls (44px)
   '.inv-vbar .inv-sw',            // the variant bar keeps its larger swatches (layout, not control size)
 ] as const;
@@ -22,7 +23,7 @@ export const CONTROL_SELECTORS = [
   '.btn', '.chip', '.swt', '.helpbtn', '.pclose', '.tabrow', '.actions button',
   '.sub button', '#settings-button', '#menubtn', 'input[type=range]', 'input[type=number]',
   '#online-quick-bar button', '.osurl button', '.osurl input', '#op-end', '.shopitem [data-buy]', '.inv-buybar button',
-  '#m-quests', '.news-icon', '.news-step', '.replay-buttons button', '.weekly-event button', '#quest-profile',
+  '#m-quests', '.news-icon', '.news-step', '.replay-buttons button', '#quest-profile',
   '.inv-sw:not(.inv-vbar .inv-sw)',
 ] as const;
 

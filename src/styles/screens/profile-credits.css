@@ -27,7 +27,7 @@
   .shopitem .ic{font-size:30px;line-height:1;padding:4px 8px;border-radius:12px;border:2px solid transparent}
   .shopitem small{color:#5a6280;font-size:13px;font-weight:600}
   .shopitem [data-buy]:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-  .shopitem [data-buy]{position:relative;transition:transform .08s,box-shadow .08s;margin-top:6px;box-sizing:border-box;height:var(--ctl-h);font:inherit;font-weight:700;font-size:14px;padding:0 14px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .shopitem [data-buy]{position:relative;transition:transform .08s,box-shadow .08s;margin-top:6px;box-sizing:border-box;min-height:var(--ctl-h);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit;font-weight:700;font-size:14px;padding:0 10px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   .shopitem [data-buy]:disabled{opacity:.5;cursor:default}
   .shop-vars{display:flex;flex-wrap:wrap;gap:0;margin:0 -12px}
   .shop-vars .inv-sw:disabled{cursor:default}
@@ -131,7 +131,7 @@
   .inv-buybar[hidden]{display:none}
   .inv-buybar .bn{min-width:0;overflow-wrap:anywhere}
   .inv-buybar .bp{color:#6b7390;font-size:14px}
-  .inv-buybar button{box-sizing:border-box;height:var(--ctl-h);transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .inv-buybar button{box-sizing:border-box;min-height:var(--ctl-h);transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   .inv-buybar button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
   .inv-buybar button:disabled{opacity:.55;cursor:default}
 

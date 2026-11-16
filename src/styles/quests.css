@@ -16,4 +16,4 @@
 /* The rotated short-landscape row reserves room for the badge beside Settings. */
 @media(min-width:701px) and (max-height:500px){.pfpill-wrap:has(#m-quests:not([hidden])){margin-right:18px}}
 #quest-participants:not(:empty){margin-bottom:12px}.quest-profile-label{display:block;font-size:13px;margin-bottom:4px}
-#quest-profile{box-sizing:border-box;width:100%;height:var(--ctl-h);padding:0 8px;border:2px solid var(--ink);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+#quest-profile{box-sizing:border-box;width:100%;min-height:var(--ctl-h);padding:0 8px;border:2px solid var(--ink);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}

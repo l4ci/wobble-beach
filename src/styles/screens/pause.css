@@ -92,7 +92,7 @@
 #navigation-leave h2 { margin: 0 0 12px; font-size: 24px; }
 #navigation-leave p { margin: 0 0 24px; line-height: 1.5; }
 .navigation-leave-actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
-.navigation-leave-actions button { height: var(--ctl-h); }
+.navigation-leave-actions button { min-height: var(--ctl-h); }
 
 #save-conflict {
   max-width: min(560px, calc(100vw - 32px));
@@ -112,4 +112,4 @@
 .sc-card .sc-place { margin: 0 0 6px; }
 .sc-card .sc-sum { margin: 0 0 12px; font-size: 14px; overflow-wrap: anywhere; }
 .sc-actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
-#save-conflict button { height: var(--ctl-h); }
+#save-conflict button { min-height: var(--ctl-h); }
