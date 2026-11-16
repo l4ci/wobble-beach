@@ -5,6 +5,7 @@ import { menuBack as uiMenuBack, redrawAfterChipPick } from '../ui/menu-nav';
 import { applyModeDefaults as uiApplyModeDefaults, renderControlHelp } from '../ui/mode-defaults';
 import type { ScreenRouter } from '../ui/router';
 import { createMenuKeyboard, type MenuKeyboard } from '../ui/keyboard-nav';
+import { installScrollFade } from '../ui/components/scroll-fade';
 import { configureChips } from '../ui/components/chips';
 import type { ScreenHandle } from '../ui/screens/types';
 import { app, S, devs, tour, match, twoHumans, applyColors } from './host';
@@ -50,6 +51,7 @@ export interface Menu extends MenuKeyboard {
 export function createMenu(d: MenuDeps): Menu {
   const { router } = d;
   const { menuKey, menuAction, kbRefocus, noteInput } = createMenuKeyboard(menuEl, router, () => menuBack());
+  installScrollFade(menuEl);
   menuEl.addEventListener('pointerdown', () => menuEl.classList.remove('kb'));   // Maus/Touch: Fokusring wieder aus
   // Input kind decides whether a screen change moves focus (#832). A click without pointer (detail 0) comes from a keyboard, switch or screen reader.
   document.addEventListener('pointerdown', () => noteInput('pointer'), true);

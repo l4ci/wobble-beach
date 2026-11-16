@@ -397,4 +397,24 @@ const panelNoTitleCase: LibraryCase = {
   expectations: [{ state: 'no-title', selector: '#m-title:empty' }, { state: 'no-title', selector: '.cv:not([hidden]) > .pclose', role: 'button' }],
 };
 
-export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase];
+// #1113: a scrolling body fades where content continues. The panel is capped so the long body overflows at every viewport.
+const scrollCv = (where: 'top' | 'mid' | 'end') => async () => {
+  const cv = document.querySelector<HTMLElement>('.cardwrap > .cv:not([hidden])')!;
+  cv.scrollTop = where === 'top' ? 0 : where === 'end' ? cv.scrollHeight : (cv.scrollHeight - cv.clientHeight) / 2;
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));   // the scroll event is async
+};
+const panelFadeCase: LibraryCase = {
+  ...creditsCase, id: 'panel-fade', title: 'Panel · scroll fade', description: `The Credits body in a panel capped at 320px: at the top it fades only at the bottom, in the middle at both edges, at the end only at the top (22px mask, 0.15s). A body that fits shows no fade (panel-short). ${panelNote}`,
+  states: ['fade-top', 'fade-mid', 'fade-end'], obligations: [],
+  expectations: [
+    { state: 'fade-top', selector: '.cardwrap > .cv[data-fade="b"]' },
+    { state: 'fade-mid', selector: '.cardwrap > .cv[data-fade="t b"]', act: scrollCv('mid') },
+    { state: 'fade-end', selector: '.cardwrap > .cv[data-fade="t"]', act: scrollCv('end') },
+  ],
+  async mount(fixture) {
+    await creditsCase.mount(fixture);
+    document.getElementById('cardwrap')!.style.maxHeight = '320px';
+  },
+};
+
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase, panelFadeCase];
