@@ -140,6 +140,8 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   await expect(dialog.getByRole('progressbar')).toHaveCount(3);
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('quests-sheet-mobile.png') });
+  // The pointer rests where the opener was; a help button under it would open its tip, and Escape closes that first.
+  await page.mouse.move(0, 0);
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await expect(opener).toBeFocused();
