@@ -9,12 +9,12 @@ const sources = [{ file: 'src/ui/components/quests.ts', symbol: 'mountQuestPanel
 
 const NOTE = 'Production quest component with local view/action ports. No activation, storage, clock or reward service is constructed.';
 
-/** Weekly rows take their gold from the quest catalogue, so the fixture follows the game's rewards. */
-const weekly = (profile: string, typeId: QuestInstance['typeId'], slot: QuestInstance['slot'], target: number): QuestInstance => instance(profile, typeId, slot, target, questDefinition(typeId)!.gold);
+/** Weekly rows take gold and target from the quest catalogue, so the fixture follows the game's rewards. */
+const weekly = (profile: string, typeId: QuestInstance['typeId'], slot: QuestInstance['slot']): QuestInstance => { const def = questDefinition(typeId)!; return instance(profile, typeId, slot, def.targets[0]!, def.gold); };
 const instance = (profile: string, typeId: QuestInstance['typeId'], slot: QuestInstance['slot'], target: number, gold: number): QuestInstance => ({ id: `${profile}:${typeId}:${slot}`, typeId, slot, target, gold, progress: 0, distinct: [], params: {} });
 
 function board(profile: string): QuestState {
-  return { schemaVersion: 1, settlementSequence: 0, zone: 'Pacific/Auckland', daily: { key: '2026-11-14', kind: 'daily', catalogueVersion: 1, quests: [instance(profile, 'D02', 'A', 15, 5), instance(profile, 'D13', 'B', 2, 10), instance(profile, 'D10', 'C', 3, 15)] }, weekly: { key: '2026-11-09', kind: 'weekly', catalogueVersion: 1, quests: [weekly(profile, 'W09', 'R', 6), weekly(profile, 'W07', 'V', 175)] }, archived: [] };
+  return { schemaVersion: 1, settlementSequence: 0, zone: 'Pacific/Auckland', daily: { key: '2026-11-14', kind: 'daily', catalogueVersion: 1, quests: [instance(profile, 'D02', 'A', 15, 5), instance(profile, 'D13', 'B', 2, 10), instance(profile, 'D10', 'C', 3, 15)] }, weekly: { key: '2026-11-09', kind: 'weekly', catalogueVersion: 1, quests: [weekly(profile, 'W09', 'R'), weekly(profile, 'W07', 'V')] }, archived: [] };
 }
 
 async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase: string, mobile: boolean, screen?: 'home' | 'pause'): Promise<void> {
