@@ -149,7 +149,7 @@ test('native mobile card scrolling stays inside the app @mobile', async ({ page,
   test.skip(browserName !== 'chromium', 'Native swipe injection uses Chromium CDP; WebKit card bounds and input are covered separately.');
   await page.setViewportSize({ width: 390, height: 500 });
   await boot(page, false);
-  const card = page.locator('#cardwrap');
+  const card = page.locator('#cardwrap > .cv:not([hidden])');   // the card scrolls inside the panel
   expect(await card.evaluate(e => e.scrollHeight > e.clientHeight)).toBe(true);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 340, y: 375 }] });

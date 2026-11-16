@@ -65,7 +65,7 @@ for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#admin-tracking')).toContainText(lang === 'de' ? '60 Sekunden' : '60 seconds');
     await expect(page.locator('#admin-tracking')).toContainText(lang === 'de' ? 'Untergrenzen' : 'lower bounds');
     await page.screenshot({ path: info.outputPath(`admin-tracking-${lang}.png`) });
-    await page.locator('#cardwrap').evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await page.locator('#cardwrap > .cv:not([hidden])').evaluate(el => { el.scrollTop = el.scrollHeight; });
     await insideViewport(page, '#admin-back'); await insideViewport(page, '#m-title');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`admin-${lang}.png`) });

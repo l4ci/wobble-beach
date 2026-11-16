@@ -1,0 +1,115 @@
+import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+
+// The shared card frame (#1112): the beach-board panel, its ribbon title and the inner scroll.
+// Values come from the approved mockup docs/design/2026-11-15-overlay-game-feel.html.
+async function open(page: Page, id: string, viewport: string): Promise<FrameLocator> {
+  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&viewport=${viewport}`);
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  return page.frameLocator('iframe[title="Production UI preview"]');
+}
+
+const luminance = (rgb: string): number => {
+  const [r, g, b] = (rgb.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+};
+const contrast = (a: string, b: string): number => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi! + 0.05) / (lo! + 0.05); };
+
+for (const viewport of ['1280x800', '320x568']) {
+  test(`the credits card is the sand board with a ribbon title at ${viewport}`, async ({ page }) => {
+    const frame = await open(page, 'credits', viewport);
+    const facts = await frame.locator('#cardwrap').evaluate(card => {
+      const css = getComputedStyle(card), menu = document.getElementById('menu')!;
+      const dim = getComputedStyle(menu, '::before').content !== 'none' ? getComputedStyle(menu, '::before') : getComputedStyle(menu);
+      const title = document.querySelector<HTMLElement>('.ptitle')!, h1 = document.getElementById('m-title')!;
+      const panel = card.getBoundingClientRect(), ribbon = title.getBoundingClientRect();
+      return {
+        overflowY: css.overflowY, backgroundImage: css.backgroundImage, edge: css.borderTopWidth, radius: css.borderTopLeftRadius,
+        overlay: dim.backgroundColor, blur: [dim.backdropFilter, css.backdropFilter, dim.filter], ribbonAbove: ribbon.top < panel.top, ribbonInside: ribbon.left >= panel.left && ribbon.right <= panel.right,
+        panelTop: panel.top, panelBottom: panel.bottom, viewport: innerHeight,
+        titleColor: getComputedStyle(h1).color, ribbonFill: getComputedStyle(h1).backgroundColor, bodyColor: getComputedStyle(document.querySelector('#m-credits p')!).color,
+      };
+    });
+    expect(facts.overflowY, '#cardwrap is the frame, not the scroller').toBe('visible');
+    expect(facts.backgroundImage).toContain('rgb(244, 226, 184)');
+    expect(facts.edge).toBe('4px');
+    expect(facts.radius).toBe('22px');
+    expect(facts.overlay).toBe('rgba(18, 24, 52, 0.55)');
+    for (const f of facts.blur) expect(f === 'none' || f === '' || f === undefined).toBe(true);
+    expect(facts.ribbonAbove, 'the ribbon overlaps the top edge').toBe(true);
+    expect(facts.ribbonInside).toBe(true);
+    expect(facts.panelTop, 'room for the ribbon above the panel').toBeGreaterThanOrEqual(22);
+    expect(facts.panelBottom).toBeLessThanOrEqual(facts.viewport);
+    expect(contrast(facts.titleColor, facts.ribbonFill), 'title on ribbon').toBeGreaterThanOrEqual(3);
+    expect(contrast(facts.bodyColor, '#f4e2b8'), 'body on sand').toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+test('the card body scrolls inside the panel while the ribbon stays put', async ({ page }) => {
+  const frame = await open(page, 'credits', '844x400');
+  const result = await frame.locator('.cv:not([hidden])').evaluate(async cv => {
+    const ribbon = document.querySelector('.ptitle')!.getBoundingClientRect();
+    const before = { top: ribbon.top, left: ribbon.left };
+    const css = getComputedStyle(cv);
+    const scrolls = cv.scrollHeight > cv.clientHeight;
+    cv.scrollTop = cv.scrollHeight;
+    await new Promise(requestAnimationFrame);
+    const after = document.querySelector('.ptitle')!.getBoundingClientRect();
+    return { overflowY: css.overflowY, scrolls, scrolled: cv.scrollTop > 0, moved: after.top !== before.top || after.left !== before.left };
+  });
+  expect(result.overflowY).toBe('auto');
+  expect(result.scrolls, 'a short viewport makes the body overflow').toBe(true);
+  expect(result.scrolled).toBe(true);
+  expect(result.moved).toBe(false);
+});
+
+test('a card with an empty title shows no ribbon', async ({ page }) => {
+  const frame = await open(page, 'news', '1280x800');
+  await expect(frame.locator('#m-title')).toHaveText('');
+  await expect(frame.locator('.ptitle')).toBeHidden();
+});
+
+// Close X (#1112): every card screen shows its own Back button as the X at the panel corner.
+const CARD_CASES: Array<[string, string]> = [
+  ['stats', 'stats-stats'], ['settings', 'settings-default'], ['shop', 'shop-featured-in-season'], ['replays', 'replays-list'], ['credits', 'credits'],
+  ['quests', 'quests-loading'], ['news', 'news'], ['profile', 'profile-settings'], ['admin', 'admin-status'], ['not-found', 'not-found'],
+];
+for (const [name, id] of CARD_CASES) {
+  test(`${name}: the X sits at the panel corner, has a name and is the only close control`, async ({ page }) => {
+    const frame = await open(page, id, '1280x800');
+    const facts = await frame.locator('#cardwrap').evaluate(card => {
+      const x = card.querySelector<HTMLElement>('.cv:not([hidden]) .pclose');
+      if (!x) return null;
+      const panel = card.getBoundingClientRect(), box = x.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      const footerCloses = [...card.querySelectorAll('.cv:not([hidden]) .actions')].map(a => a.querySelector('#' + CSS.escape(x.id)) !== null || a.querySelectorAll('button').length === 0);
+      return { id: x.id, name: (x.textContent ?? '').trim(), dx: Math.round(panel.right - box.right), dy: Math.round(box.top - panel.top), size: [Math.round(box.width), Math.round(box.height)], hit: hit === x, footerCloses, back: x.matches('.cv > .pclose') };
+    });
+    expect(facts, `.pclose in ${id}`).not.toBeNull();
+    expect(facts!.name.length, 'accessible name').toBeGreaterThan(0);
+    expect([facts!.dx, facts!.dy], 'same offset from the panel corner').toEqual([-8, -12]);
+    expect(facts!.size).toEqual([32, 32]);
+    expect(facts!.hit, 'the X is on top and not clipped by the scrolling card').toBe(true);
+    expect(facts!.back, 'a direct child of the card, outside .actions').toBe(true);
+    expect(facts!.footerCloses.some(Boolean), 'no footer holds only the close button').toBe(false);
+  });
+}
+
+test('the X stays at the corner while the card body scrolls', async ({ page }) => {
+  const frame = await open(page, 'credits', '844x400');
+  const moved = await frame.locator('.cv:not([hidden])').evaluate(async cv => {
+    const x = cv.querySelector('.pclose')!, before = x.getBoundingClientRect().top;
+    cv.scrollTop = cv.scrollHeight; await new Promise(requestAnimationFrame);
+    return x.getBoundingClientRect().top !== before;
+  });
+  expect(moved).toBe(false);
+});
+
+test('onboarding has no X and the wardrobe keeps its own frame', async ({ page }) => {
+  const onboarding = await open(page, 'onboarding', '1280x800');
+  await expect(onboarding.locator('.pclose')).toHaveCount(0);
+  const wardrobe = await open(page, 'wardrobe-owned', '1280x800');
+  await expect(wardrobe.locator('.pclose')).toHaveCount(0);
+  const card = wardrobe.locator('#cardwrap');
+  await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(card).toHaveCSS('border-top-left-radius', '28px');
+});

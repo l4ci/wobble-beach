@@ -8,7 +8,7 @@ function mount() {
   const d = stubDom();
   vi.stubGlobal('document', { ...(document as object), activeElement: null, getElementById: d.get });
   const scrollTo = vi.fn();
-  (d.get('m-news') as unknown as { closest: (sel: string) => unknown }).closest = sel => (sel === '.cardwrap' ? { scrollTo } : null);
+  (d.get('m-news') as unknown as { scrollTo: typeof scrollTo }).scrollTo = scrollTo;
   const show = vi.fn(), saveSettings = vi.fn(), render = vi.fn(), secret = vi.fn(), newsRead: string[] = [];
   const session = { newsRead, profile: { id: 'p1' }, stats: {} } as unknown as NewsPorts['session'];
   const ctx: NewsPorts = { router: { show }, actions: { saveSettings, secret }, screens: { mainMenu: { render } as never }, session };

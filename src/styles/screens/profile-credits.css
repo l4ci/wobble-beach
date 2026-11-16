@@ -44,7 +44,11 @@
   /* ===== Inventar = Umkleide: kein Dim, keine zentrierte Karte; die Menü-Figur auf dem Canvas bleibt sichtbar =====
      Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante). Andere Karten bleiben unberührt. */
   #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:0;pointer-events:none}
-  #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;max-height:none;box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:28px 0 0 0}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;max-height:none;box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:28px 0 0 0;background:var(--surface-fill);padding:0 var(--space-6);box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+  /* The wardrobe keeps its own side panel and sheet (#1112): no board fill, ribbon or inner scroll card. */
+  #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{position:sticky;left:auto;top:0;z-index:1;transform:none;max-width:none;height:auto;display:block;margin:0 0 8px;padding-top:20px;background:var(--surface-fill);font-size:44px;letter-spacing:1px;white-space:normal}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle::before,#menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle::after{display:none}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle > h1{display:block;height:auto;padding:0;overflow:visible;line-height:normal;background:none;border:0;border-radius:0;box-shadow:none;white-space:normal}
   @media (orientation:portrait){
     #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch;padding:0}
     #menu:has(#m-inventory:not([hidden])) .cardwrap{flex:0 0 52%;height:52%;width:100%;border-radius:28px 28px 0 0;border-bottom-width:0}

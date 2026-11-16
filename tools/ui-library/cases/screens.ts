@@ -378,4 +378,23 @@ const newsStepsCase: LibraryCase = {
   },
 };
 
-export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase];
+// ---------------------------------------------------------------- Panel frame (#1112)
+// The shared card panel with a short body, a long body and no title. Each case mounts a real production screen; only the expectations differ.
+const panelNote = 'The panel is the shared card frame: sand board, ribbon title on the top edge, close X at the corner, body scrolling inside. Pick the short landscape viewport (844×400) to see the long body scroll.';
+const panelShortCase: LibraryCase = {
+  ...notFoundCase, id: 'panel-short', title: 'Panel · short body', description: `The 404 card: a short body makes the panel as high as its content. ${panelNote}`,
+  states: ['short-body'], obligations: [],
+  expectations: [{ state: 'short-body', selector: '#cardwrap > .ptitle #m-title', text: '404' }, { state: 'short-body', selector: '.cv:not([hidden]) > .pclose', role: 'button' }],
+};
+const panelLongCase: LibraryCase = {
+  ...creditsCase, id: 'panel-long', title: 'Panel · long body', description: `The Credits card: its body scrolls inside the panel while ribbon and X stay put at short viewports. ${panelNote}`,
+  states: ['long-body'], obligations: [],
+  expectations: [{ state: 'long-body', selector: '#cardwrap > .ptitle #m-title', text: () => t('screens.title.credits') }, { state: 'long-body', selector: '.cv:not([hidden]) > .pclose', role: 'button' }],
+};
+const panelNoTitleCase: LibraryCase = {
+  ...newsCase, id: 'panel-no-title', title: 'Panel · no title', description: `The News card has an empty title, so the panel shows no ribbon. ${panelNote}`,
+  states: ['no-title'], obligations: [],
+  expectations: [{ state: 'no-title', selector: '#m-title:empty' }, { state: 'no-title', selector: '.cv:not([hidden]) > .pclose', role: 'button' }],
+};
+
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase];

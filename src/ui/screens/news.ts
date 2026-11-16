@@ -1,6 +1,7 @@
 import type { ScreenRegistry, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, replay } from '../dom';
+import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t } from '../../i18n';
@@ -19,8 +20,8 @@ const HTML = `<div id="m-news" class="cv" hidden data-i18n-aria-label="menu.news
           <button id="m-news-prev" class="news-step" data-i18n-aria-label="menu.news.prev"><span aria-hidden="true">←</span><span class="news-label" data-i18n="menu.news.prev"></span></button>
           <button id="m-news-next" class="news-step" data-i18n-aria-label="menu.news.next"><span class="news-label" data-i18n="menu.news.next"></span><span aria-hidden="true">→</span></button>
         </span>
-        <button id="m-news-back" class="primary" data-i18n="screens.common.close"></button>
       </div>
+      ${closeButton('m-news-back', 'screens.common.close')}
     </div>`;
 
 export const NEWS_DEF: ScreenDef = { id: 'm-news', group: 'menu', primary: 'm-news-back' };
@@ -70,7 +71,7 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
   }
   function show(entryId: string): void {
     id = entryId; markRead(entryId); render();
-    el.closest('.cardwrap')?.scrollTo?.(0, 0);   // the card scrolls, not the page: always start at the headline
+    el.scrollTo?.(0, 0);   // the card (.cv) scrolls inside the panel, not the page: always start at the headline
   }
   function open(entryId?: string): boolean {
     const target = entryId ?? newestFirst(NEWS)[0]?.id;

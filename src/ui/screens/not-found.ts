@@ -1,5 +1,6 @@
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, replay } from '../dom';
+import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { ballHtml, bindLogoSpin } from '../components/logo';
@@ -13,7 +14,7 @@ const HTML = `<div id="m-notfound" class="cv" hidden>
         <h3 data-i18n="screens.notFound.title"></h3>
         <p data-i18n="screens.notFound.text"></p>
       </div>
-      <div class="actions"><button id="m-notfound-back" class="primary" data-i18n="screens.notFound.back"></button></div>
+      ${closeButton('m-notfound-back', 'screens.notFound.back')}
     </div>`;
 
 export const NOT_FOUND_DEF: ScreenDef = { id: 'm-notfound', group: 'menu', primary: 'm-notfound-back' };

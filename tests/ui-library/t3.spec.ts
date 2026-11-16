@@ -319,18 +319,19 @@ test('news: footer keeps the Newer label on desktop and shrinks to a named 44 px
   frame = await openCase(page, 'news', '&viewport=390x844&locale=en&verify=off');
   await expect(frame.locator('#m-news-next .news-label')).toBeHidden();
   await expect(frame.locator('#m-news-next')).toHaveAccessibleName('Newer');
-  const [next, back] = await Promise.all(['#m-news-next', '#m-news-back'].map(s => frame.locator(s).boundingBox()));
+  const next = await frame.locator('#m-news-next').boundingBox();
   expect(next!.width).toBeGreaterThanOrEqual(44); expect(next!.height).toBeGreaterThanOrEqual(44);
-  expect(Math.abs(next!.y - back!.y)).toBeLessThan(2);   // one row
+  await expect(frame.locator('#m-news-back')).toBeVisible();   // the close X sits at the panel corner, not in the row
 });
 
-test('news: news-steps case shows Older, Newer and Close in one row at desktop and phone width (#1053)', async ({ page }) => {
+test('news: news-steps case shows Older and Newer in one row, Close at the corner, at desktop and phone width (#1053)', async ({ page }) => {
   for (const viewport of ['', '&viewport=390x844']) {
     const frame = await openCase(page, 'news-steps', `${viewport}&locale=en&verify=off`);
     await expect(frame.locator('#m-news-prev')).toBeVisible();
     await expect(frame.locator('#m-news-next')).toBeVisible();
-    const [p, n, c] = await Promise.all(['#m-news-prev', '#m-news-next', '#m-news-back'].map(s => frame.locator(s).boundingBox()));
-    expect(Math.abs(p!.y - n!.y)).toBeLessThan(2); expect(Math.abs(p!.y - c!.y)).toBeLessThan(2);
+    const [p, n] = await Promise.all(['#m-news-prev', '#m-news-next'].map(s => frame.locator(s).boundingBox()));
+    expect(Math.abs(p!.y - n!.y)).toBeLessThan(2);
+    await expect(frame.locator('#m-news-back')).toBeVisible();
   }
 });
 

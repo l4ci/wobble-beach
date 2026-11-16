@@ -244,7 +244,7 @@ test.describe('overlay layout and scroll', () => {
     window.__wbDebug!.addNews!({ id: 'long-a', date: '2026-11-15', de: text('Long A'), en: text('Long A') });
     window.__wbDebug!.addNews!({ id: 'long-b', date: '2026-11-16', de: text('Long B'), en: text('Long B') });
   });
-  const scrollTop = (page: Page) => page.locator('#menu .cardwrap').evaluate(el => el.scrollTop);
+  const scrollTop = (page: Page) => page.locator('#menu .cardwrap > .cv:not([hidden])').evaluate(el => el.scrollTop);
   const box = (page: Page, sel: string) => page.locator(sel).evaluate(el => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
 
   test('opening and paging show the post scrolled to the top @desktop', async ({ page }) => {
@@ -254,26 +254,24 @@ test.describe('overlay layout and scroll', () => {
     await page.locator('.news-item').filter({ hasText: 'Long B' }).click();
     await expect(page.locator('#m-news-headline')).toHaveText('Long B');
     expect(await scrollTop(page)).toBe(0);
-    await page.locator('#menu .cardwrap').evaluate(el => { el.scrollTop = 600; });
+    await page.locator('#menu .cardwrap > .cv:not([hidden])').evaluate(el => { el.scrollTop = 600; });
     expect(await scrollTop(page)).toBeGreaterThan(0);
     await page.click('#m-news-prev');
     await expect(page.locator('#m-news-headline')).toHaveText('Long A');
     expect(await scrollTop(page)).toBe(0);
   });
 
-  test('bottom row: prev and next at the left, yellow Close at the right @desktop', async ({ page }) => {
+  test('bottom row: prev and next at the left, the close X at the panel corner @desktop', async ({ page }) => {
     await boot(page);
     await addPosts(page);
     await page.locator('.news-item').filter({ hasText: 'Second post' }).click();
-    await expect(page.locator('#m-news-back')).toHaveClass(/primary/);
+    await expect(page.locator('#m-news-back')).toHaveClass(/pclose/);
     await expect(page.locator('#m-news-next')).not.toHaveClass(/primary/);
     const [prev, next, close, card] = await Promise.all([box(page, '#m-news-prev'), box(page, '#m-news-next'), box(page, '#m-news-back'), box(page, '#m-news')]);
     expect(prev.r).toBeLessThanOrEqual(next.l + 1);
     expect(Math.abs(prev.t - next.t)).toBeLessThan(2);
-    expect(Math.abs(prev.t - close.t)).toBeLessThan(2);
-    expect(next.r).toBeLessThan(close.l);
-    expect(prev.l - card.l).toBeLessThan(card.r - close.r + 40);
-    expect(close.t).toBeGreaterThan((await box(page, '#m-news-article')).b - 1);   // below the article, not a top pill
+    expect(close.b, 'the X sits on the top edge, above the row').toBeLessThan(prev.t);
+    expect(close.r, 'the X sits at the right corner').toBeGreaterThan(card.r - 20);
   });
 
   test('only available directions are shown @desktop', async ({ page }) => {
@@ -324,11 +322,11 @@ for (const [locale, prev, next] of [['en-US', 'Older', 'Newer'], ['de-DE', 'Ält
         await open(page, width);
         const [p, n, c] = await Promise.all(['#m-news-prev', '#m-news-next', '#m-news-back'].map(s => rect(page, s)));
         expect(Math.abs(p.t - n.t), 'prev/next share a row').toBeLessThan(2);
-        expect(Math.abs(p.t - c.t), 'close shares the row').toBeLessThan(2);
+        expect(c.t + c.h, 'close X at the panel corner, above the row').toBeLessThan(p.t);
         expect(c.r).toBeLessThanOrEqual(width);
         expect(p.l).toBeGreaterThanOrEqual(0);
         expect(p.r).toBeLessThanOrEqual(n.l + 1);
-        expect(n.r).toBeLessThan(c.l);
+        expect(n.r).toBeLessThanOrEqual(width);
         expect(p.w).toBeGreaterThanOrEqual(44); expect(p.h).toBeGreaterThanOrEqual(44);
         expect(n.w).toBeGreaterThanOrEqual(44); expect(n.h).toBeGreaterThanOrEqual(44);
         await expect(page.locator('#m-news-prev')).toHaveAccessibleName(prev);

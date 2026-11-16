@@ -11,17 +11,24 @@
   /* Surface and control tokens (#1111), with the values the rules used before.
      --card was never defined; var(--card) was invalid and rendered as transparent. It is defined as that now. */
   :root{--card:transparent;--surface-fill:#fff;--edge:var(--ink);--edge-w:3px;--edge-w-card:4px;--radius-card:28px;--radius-pill:999px;--space-1:3px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--ctl-h:38px;--ctl-h-sm:30px;--ctl-font-sm:15px;--ctl-font:16px;--ctl-font-lg:17px}
+  /* Panel tokens (#1112): the beach board every card screen sits on, from docs/design/2026-11-15-overlay-game-feel.html. */
+  :root{--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52}
   #menu{position:fixed;inset:0;z-index:20;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden;overflow:clip}
   #menu.hidden{display:none}
-  #menu:has(.cv:not([hidden])){background:rgba(29,35,64,.6);overflow:hidden;overflow:clip;display:flex;align-items:center;justify-content:center;padding:12px}
-  .cardwrap{display:none;width:min(720px,100%);max-height:min(calc(var(--app-height,100vh) * .96),calc(var(--app-height,100dvh) - 24px));overflow:auto;overscroll-behavior:contain;background:var(--surface-fill);color:var(--ink);border:var(--edge-w-card) solid var(--edge);border-radius:var(--radius-card);padding:0 var(--space-6);font-size:16px;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+  /* The ribbon overlaps the panel's top edge, so the card area keeps 36px of room above it (12px elsewhere). */
+  #menu:has(.cv:not([hidden])){background:rgba(var(--overlay-rgb),var(--overlay-alpha));overflow:hidden;overflow:clip;display:flex;align-items:center;justify-content:center;--panel-top:36px;padding:var(--panel-top) 12px 12px}
+  /* While the shared app controls (menu button, 44px at 12px) are on screen the close X must clear them, else the controls cover it. */
+  body:not(.settings-online-pause):has(#app-controls #menubtn:not(.hidden)) #menu:has(.cv:not([hidden])){--panel-top:72px}
+  /* #cardwrap is the frame: it stays overflow:visible so the ribbon and the close X can overlap its edge. The visible .cv card scrolls inside it. */
+  .cardwrap{display:none;position:relative;flex-direction:column;box-sizing:border-box;width:min(720px,100%);max-height:min(calc(var(--app-height,100vh) * .96),calc(var(--app-height,100dvh) - var(--panel-top,36px) - 12px));color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);padding:30px 0 0;font-size:16px;box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32)}
   .cardwrap.wide{width:min(980px,100%)}
-  #menu:has(.cv:not([hidden])) .cardwrap{display:block}
+  #menu:has(.cv:not([hidden])) .cardwrap{display:flex}
+  .cardwrap:has(> .ptitle > #m-title:empty){padding-top:0}
   /* Home-backed cards (#454): the logo stays behind the dim. #menu's own background would cover its children, so the scrim becomes a layer between logo and card. */
   #menu:has(#m-brand:not([hidden])):has(.cv:not([hidden])){background:none}
-  #menu:has(#m-brand:not([hidden])):has(.cv:not([hidden]))::before{content:"";position:absolute;inset:0;z-index:1;background:rgba(29,35,64,.6);pointer-events:none}
+  #menu:has(#m-brand:not([hidden])):has(.cv:not([hidden]))::before{content:"";position:absolute;inset:0;z-index:1;background:rgba(var(--overlay-rgb),var(--overlay-alpha));pointer-events:none}
   #menu:has(#m-brand:not([hidden])):has(.cv:not([hidden])) .cardwrap{position:relative;z-index:2}
   #m-brand[inert]{pointer-events:none}
-  /* Kopf und Fuß der Karte bleiben stehen, nur der Inhalt dazwischen scrollt (Vertikal-Padding der Karte liegt in Kopf und Fuß; Margins bleiben, damit der Margin-Kollaps und die Pixel unverändert sind. Zusätzliche Deckflächen gegen die Lücken ändern die Rasterung der Karte) */
-  .cardwrap .ptitle{position:sticky;top:0;z-index:1;background:var(--surface-fill);padding-top:20px}
-  .cardwrap .actions{position:sticky;bottom:0;z-index:1;background:var(--surface-fill);padding-bottom:20px}
+  /* Der Titel ist das Band auf der Oberkante; der Inhalt (.cv) scrollt im Panel, sein Fuß bleibt unten stehen. .cv ist nicht positioniert und clippt darum das Schließen-X (.pclose) nicht: dessen Bezugsrahmen ist #cardwrap. */
+  .cardwrap > .cv:not(#m-inventory){flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-6) 0;border-radius:0 0 calc(var(--panel-radius) - var(--edge-w-card)) calc(var(--panel-radius) - var(--edge-w-card));scrollbar-width:thin;scrollbar-color:rgba(29,35,64,.55) transparent}
+  .cardwrap .actions{position:sticky;bottom:0;z-index:1;background:var(--panel-shade);padding-bottom:var(--space-5);border-top:2px dashed rgba(29,35,64,.28)}
