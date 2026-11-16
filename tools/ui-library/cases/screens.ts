@@ -405,7 +405,7 @@ const scrollCv = (where: 'top' | 'mid' | 'end') => async () => {
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));   // the scroll event is async
 };
 const panelFadeCase: LibraryCase = {
-  ...creditsCase, id: 'panel-fade', title: 'Panel · scroll fade', description: `The Credits body in a panel capped at 320px: at the top it fades only at the bottom, in the middle at both edges, at the end only at the top (22px mask, 0.15s). A body that fits shows no fade (panel-short). ${panelNote}`,
+  ...creditsCase, id: 'panel-fade', title: 'Panel · scroll fade', description: `The Credits body in a panel capped at 320px: at the top it fades only at the bottom, in the middle at both edges, at the end only at the top (22px fade, 0.15s). A body that fits shows no fade (panel-short). ${panelNote}`,
   states: ['fade-top', 'fade-mid', 'fade-end'], obligations: [],
   expectations: [
     { state: 'fade-top', selector: '.cardwrap > .cv[data-fade="b"]' },

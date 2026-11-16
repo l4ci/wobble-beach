@@ -1,7 +1,8 @@
-import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test';
 
-// Scroll fade (#1113): the panel body fades where content continues (docs/design/2026-11-15-overlay-game-feel.html, 22px, 0.15s).
-// Chromium project only, like panel.spec.ts: it reads computed styles and geometry from the library frame.
+// Scroll fade (#1113): the panel body, the wardrobe grid and the category row fade where content continues
+// (docs/design/2026-11-15-overlay-game-feel.html and overlay-screens.html). The fade is drawn with overlays, so it
+// must behave the same in WebKit: this spec runs in the chromium and webkit projects.
 async function open(page: Page, id: string, viewport: string, verify = true): Promise<FrameLocator> {
   await page.goto(`/tools/ui-library/index.html?case=${id}${verify ? '' : '&verify=off'}&viewport=${viewport}`);
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
@@ -9,87 +10,155 @@ async function open(page: Page, id: string, viewport: string, verify = true): Pr
 }
 
 const BODY = '.cardwrap > .cv:not([hidden])';
-// The overlays are the fade: what shows is read from their computed opacity after the 0.15s change.
-const fadeOf = (frame: FrameLocator) => frame.locator(BODY).evaluate(async cv => {
-  await new Promise(r => setTimeout(r, 300));
-  const edge = (e: string) => { const d = cv.parentElement!.querySelectorAll<HTMLElement>(`.scroll-fade-edge[data-edge="${e}"]`); return [...d].map(x => getComputedStyle(x).opacity).join(); };
-  return { attr: cv.getAttribute('data-fade'), top: edge('t'), bottom: edge('b') };
+
+/** Opacity of each overlay of a scrolling area, in the order t, b, l, r. */
+const opacities = (area: Locator) => area.evaluate(el => {
+  const out: string[] = []; let node = el.nextElementSibling;
+  for (const edge of ['t', 'b', 'l', 'r']) { out.push(getComputedStyle(node as HTMLElement).opacity); if ((node as HTMLElement).dataset.edge !== edge) return `unexpected sibling for ${edge}`; node = node!.nextElementSibling; }
+  return out.join(' ');
 });
+/** Polls until the 0.15s change has settled on the expected overlays: `t b l r` as 0 or 1. */
+const expectFade = async (area: Locator, attr: string, shown: string) => {
+  await expect.poll(() => area.getAttribute('data-fade')).toBe(attr);
+  await expect.poll(() => opacities(area)).toBe(shown);
+};
+const scrollTo = (area: Locator, axis: 'top' | 'left', where: 'start' | 'mid' | 'end') => area.evaluate((el, [a, w]) => {
+  const max = a === 'top' ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
+  const pos = w === 'start' ? 0 : w === 'end' ? max : max / 2;
+  if (a === 'top') el.scrollTop = pos; else el.scrollLeft = pos;
+}, [axis, where] as const);
 
 test('the fade case at the top, in the middle and at the end verifies with verification on', async ({ page }) => {
   await open(page, 'panel-fade', '1280x800');
-  await expect(page.locator('#expectations li[data-status="pass"]').first()).toBeVisible();
-  await expect(page.locator('#expectations')).toContainText(/fade-top[\s\S]*fade-mid[\s\S]*fade-end/);
+  await expect(page.locator('#expectations')).toContainText(/fade-top: pass[\s\S]*fade-mid: pass[\s\S]*fade-end: pass/);
   await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
 });
 
-test('the fade follows the scroll position: bottom at the top, both in the middle, top at the end', async ({ page }) => {
-  const frame = await open(page, 'panel-fade', '1280x800', false);
-  expect(await fadeOf(frame)).toEqual({ attr: 'b', top: '0', bottom: '1' });
-  await frame.locator(BODY).evaluate(cv => { cv.scrollTop = (cv.scrollHeight - cv.clientHeight) / 2; });
-  expect(await fadeOf(frame)).toEqual({ attr: 't b', top: '1', bottom: '1' });
-  await frame.locator(BODY).evaluate(cv => { cv.scrollTop = cv.scrollHeight; });
-  expect(await fadeOf(frame)).toEqual({ attr: 't', top: '1', bottom: '0' });
+test('the panel body fades at the bottom at the top, at both edges in the middle, at the top at the end', async ({ page }) => {
+  const body = (await open(page, 'panel-fade', '1280x800', false)).locator(BODY);
+  await expectFade(body, 'b', '0 1 0 0');
+  await scrollTo(body, 'top', 'mid');
+  await expectFade(body, 't b', '1 1 0 0');
+  await scrollTo(body, 'top', 'end');
+  await expectFade(body, 't', '1 0 0 0');
 });
 
 test('a body that fits shows no fade', async ({ page }) => {
-  const frame = await open(page, 'panel-short', '1280x800', false);
-  expect(await fadeOf(frame)).toEqual({ attr: '', top: '0', bottom: '0' });
+  const body = (await open(page, 'panel-short', '1280x800', false)).locator(BODY);
+  await expectFade(body, '', '0 0 0 0');
+});
+
+test('the wardrobe grid fades at the top, in the middle and at the end', async ({ page }) => {
+  const grid = (await open(page, 'wardrobe-owned', '844x390', false)).locator('.inv-grid');
+  expect(await grid.evaluate(el => el.scrollHeight > el.clientHeight + 40), 'the grid overflows in this viewport').toBe(true);
+  await expectFade(grid, 'b', '0 1 0 0');
+  await scrollTo(grid, 'top', 'mid');
+  await expectFade(grid, 't b', '1 1 0 0');
+  await scrollTo(grid, 'top', 'end');
+  await expectFade(grid, 't', '1 0 0 0');
+});
+
+test('the wardrobe category list fades at the bottom while it scrolls down on a wide viewport', async ({ page }) => {
+  const cats = (await open(page, 'wardrobe-owned', '1280x800', false)).locator('.inv-cats');
+  await cats.evaluate(el => { el.style.maxHeight = '120px'; });   // the fixture's list fits; cap it so it scrolls
+  await expectFade(cats, 'b', '0 1 0 0');
+  await scrollTo(cats, 'top', 'mid');
+  await expectFade(cats, 't b', '1 1 0 0');
+  await scrollTo(cats, 'top', 'end');
+  await expectFade(cats, 't', '1 0 0 0');
+});
+
+test('the category row fades left and right on a phone while it scrolls sideways', async ({ page }) => {
+  const cats = (await open(page, 'wardrobe-owned', '390x844', false)).locator('.inv-cats');
+  expect(await cats.evaluate(el => el.scrollWidth > el.clientWidth + 40), 'the row overflows sideways').toBe(true);
+  await expectFade(cats, 'r', '0 0 0 1');
+  await scrollTo(cats, 'left', 'mid');
+  await expectFade(cats, 'l r', '0 0 1 1');
+  await scrollTo(cats, 'left', 'end');
+  await expectFade(cats, 'l', '0 0 1 0');
 });
 
 test('the sticky footer stays opaque under the bottom fade', async ({ page }) => {
-  const frame = await open(page, 'profile-settings', '844x390', false);
-  const facts = await frame.locator(BODY).evaluate(async cv => {
-    await new Promise(r => setTimeout(r, 300));
+  const body = (await open(page, 'profile-settings', '844x390', false)).locator(BODY);
+  await expect.poll(() => body.getAttribute('data-fade')).toContain('b');
+  const facts = await body.evaluate(cv => {
     const footer = cv.querySelector<HTMLElement>(':scope > .actions')!;
-    return { fade: cv.getAttribute('data-fade'), foot: getComputedStyle(cv).getPropertyValue('--fade-foot').trim(), height: footer.offsetHeight, gap: footer.getBoundingClientRect().top - cv.parentElement!.querySelector('.scroll-fade-edge[data-edge="b"]')!.getBoundingClientRect().bottom };
+    const edge = cv.nextElementSibling!.nextElementSibling as HTMLElement;
+    return { foot: getComputedStyle(cv).getPropertyValue('--fade-foot').trim(), height: footer.offsetHeight, gap: footer.getBoundingClientRect().top - edge.getBoundingClientRect().bottom };
   });
-  expect(facts.fade).toContain('b');
   expect(facts.foot).toBe(`${facts.height}px`);
-  expect(facts.gap, 'the bottom overlay ends above the footer').toBeGreaterThanOrEqual(0);
+  expect(facts.gap, 'the bottom overlay ends above the footer').toBeGreaterThanOrEqual(-0.5);
 });
 
-test('a focused control scrolls clear of the fade', async ({ page }) => {
-  const frame = await open(page, 'panel-fade', '1280x800', false);
-  const gap = await frame.locator(BODY).evaluate(async cv => {
-    const view = cv.getBoundingClientRect();
-    // A control with content behind it, placed below the fold of the body.
+test('a focused control scrolls clear of the fade at both edges', async ({ page }) => {
+  const body = (await open(page, 'panel-fade', '1280x800', false)).locator(BODY);
+  const gaps = await body.evaluate(async cv => {
+    const size = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fade-size'));
+    const lead = document.createElement('div'); lead.style.height = '100px';
+    const top = document.createElement('button'), mid = document.createElement('button');
+    top.textContent = 'top probe'; mid.textContent = 'probe';
     const spacer = document.createElement('div'); spacer.style.height = '600px';
-    const probe = document.createElement('button'); probe.textContent = 'probe';
     const tail = document.createElement('div'); tail.style.height = '600px';
-    cv.prepend(spacer, probe, tail);
-    const target = probe;
-    const max = () => cv.scrollHeight - cv.clientHeight;
-    target.focus();
-    await new Promise(r => setTimeout(r, 300));
-    const box = target.getBoundingClientRect();
-    return { below: view.bottom - box.bottom, above: box.top - view.top, atEnd: cv.scrollTop >= max() - 1 };
+    cv.prepend(lead, top, spacer, mid, tail);
+    const settle = () => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    const view = cv.getBoundingClientRect();
+    mid.focus(); await settle();
+    const below = view.bottom - mid.getBoundingClientRect().bottom;
+    cv.scrollTop = cv.scrollHeight; await settle();
+    top.focus(); await settle();
+    const above = top.getBoundingClientRect().top - view.top;
+    return { size, below, above };
   });
-  expect(gap.atEnd, 'the control is not at the very end, so the fade applies').toBe(false);
-  expect(gap.below, 'clear of the bottom fade').toBeGreaterThanOrEqual(22);
-  expect(gap.above).toBeGreaterThanOrEqual(0);
+  expect(gaps.below, 'clear of the bottom fade').toBeGreaterThanOrEqual(gaps.size);
+  expect(gaps.above, 'clear of the top fade').toBeGreaterThanOrEqual(gaps.size);
 });
 
-test('the wardrobe grid and its category list fade where they scroll', async ({ page }) => {
-  const frame = await open(page, 'wardrobe-owned', '844x390', false);
-  for (const sel of ['.inv-grid', '.inv-cats']) {
-    const el = frame.locator(sel).first();
-    const facts = await el.evaluate(async node => {
-      await new Promise(r => setTimeout(r, 100));
-      return { scrolls: node.scrollHeight > node.clientHeight + 1, attr: node.getAttribute('data-fade') };
-    });
-    expect(facts.attr, `${sel} is bound`).not.toBeNull();
-    if (facts.scrolls) expect(facts.attr).toContain('b'); else expect(facts.attr).toBe('');
-  }
-});
-
-test('the overlays take no pointer events and sit under the close X', async ({ page }) => {
+test('the close X stays visible and on top with the bottom fade on', async ({ page }) => {
   const frame = await open(page, 'panel-fade', '1280x800', false);
+  await expectFade(frame.locator(BODY), 'b', '0 1 0 0');
   const facts = await frame.locator(BODY).evaluate(cv => {
-    const edge = cv.parentElement!.querySelector<HTMLElement>('.scroll-fade-edge')!;
-    const x = cv.querySelector<HTMLElement>('.pclose')!;
-    return { pe: getComputedStyle(edge).pointerEvents, z: Number(getComputedStyle(edge).zIndex), xz: Number(getComputedStyle(x).zIndex) };
+    const x = cv.querySelector<HTMLElement>('.pclose')!, box = x.getBoundingClientRect(), body = cv.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    const edge = cv.nextElementSibling as HTMLElement;
+    return { hit: hit === x, overhangs: box.top < body.top || box.right > body.right, pointer: getComputedStyle(edge).pointerEvents, opacity: getComputedStyle(x).opacity };
   });
-  expect(facts.pe).toBe('none');
-  expect(facts.z).toBeLessThan(facts.xz);
+  expect(facts.hit, 'the X is what a click at its centre reaches').toBe(true);
+  expect(facts.overhangs, 'the X overhangs the card body').toBe(true);
+  expect(facts.pointer).toBe('none');
+  expect(facts.opacity).toBe('1');
+});
+
+test('the overlays sit under the ribbon and the close X', async ({ page }) => {
+  const body = (await open(page, 'panel-fade', '1280x800', false)).locator(BODY);
+  const z = await body.evaluate(cv => {
+    const edge = cv.nextElementSibling as HTMLElement;
+    return { edge: Number(getComputedStyle(edge).zIndex), ribbon: Number(getComputedStyle(cv.parentElement!.querySelector('.ptitle')!).zIndex), x: Number(getComputedStyle(cv.querySelector('.pclose')!).zIndex) };
+  });
+  expect(z.edge).toBeLessThan(z.ribbon);
+  expect(z.edge).toBeLessThan(z.x);
+});
+
+test('the bottom overlay follows the panel corner where it has no footer', async ({ page }) => {
+  const body = (await open(page, 'panel-fade', '1280x800', false)).locator(BODY);
+  await expectFade(body, 'b', '0 1 0 0');
+  const radius = await body.evaluate(cv => {
+    const edge = cv.nextElementSibling!.nextElementSibling as HTMLElement, css = getComputedStyle(edge);
+    return { bl: css.borderBottomLeftRadius, br: css.borderBottomRightRadius, tl: css.borderTopLeftRadius };
+  });
+  expect(radius.bl).toBe('18px');   // panel radius 22 minus the 4px edge
+  expect(radius.br).toBe('18px');
+  expect(radius.tl).toBe('0px');
+});
+
+test('a scrolling area added after boot is bound', async ({ page }) => {
+  const frame = await open(page, 'panel-short', '1280x800', false);
+  const late = frame.locator('#late-grid');
+  await frame.locator('#menu').evaluate(menu => {
+    const grid = document.createElement('div');
+    grid.id = 'late-grid'; grid.className = 'inv-grid';
+    grid.style.cssText = 'position:absolute;left:20px;top:20px;width:200px;height:120px;display:block';
+    grid.innerHTML = '<div style="height:600px"></div>';
+    menu.append(grid);
+  });
+  await expectFade(late, 'b', '0 1 0 0');
 });

@@ -1,80 +1,107 @@
-// Scroll fade (#1113): at an edge of a scrolling area where content continues, a 22px overlay fades from the panel colour
+// Scroll fade (#1113): at an edge of a scrolling area where content continues, an overlay fades from the panel colour
 // to transparent. The overlays are drawn, not masked: a mask clips the panel's close X, which overhangs the card body,
-// and WebKit ignores `mask-clip: no-clip`. Each scrolling area gets two absolutely positioned, pointer-less siblings
-// (`.scroll-fade-edge`); `data-fade` ("t", "b", "t b" or "") on the area records which edges show.
+// and WebKit ignores `mask-clip: no-clip`. Each scrolling area gets four absolutely positioned, pointer-less siblings
+// (`.scroll-fade-edge`, one per edge, in the order t b l r right behind the area); `data-fade` ("t", "b", "l", "r", space separated, or "") on the area records which show.
+// Size, colour and timing live in CSS (`--fade-size`, `--fade-duration`). On scroll only the edges are toggled; geometry
+// is placed when the area is resized or its screen changes.
 // The play screen never scrolls and is not covered: only the selectors below are bound.
 
 /** The scrolling areas of the menu: the card body of the shared panel and the wardrobe's category list and grid. */
 export const SCROLL_FADE_SELECTOR = '.cardwrap > .cv:not(#m-inventory), .inv-cats, .inv-grid';
 /** The card's own sticky footer stays opaque; the bottom fade ends above it. */
 const FOOTER_SELECTOR = ':scope > .actions, :scope > .ob-body > .actions';
+/** The closing card is cloned for its exit animation (#1151); the clone must not be bound. */
+const GHOST_SELECTOR = '.panel-ghost';
+type Edge = 't' | 'b' | 'l' | 'r';
+const EDGES: readonly Edge[] = ['t', 'b', 'l', 'r'];
 
 /** Sub-pixel scroll positions count as the edge. */
-const SLACK = 1;
+export const SCROLL_FADE_SLACK = 1;
 
-/** Which edges of `el` have more content behind them. Pure, so it is unit-testable. */
-export function fadeEdges(scrollTop: number, scrollHeight: number, clientHeight: number): { top: boolean; bottom: boolean } {
-  const max = scrollHeight - clientHeight;
-  return { top: max > SLACK && scrollTop > SLACK, bottom: max > SLACK && scrollTop < max - SLACK };
+/** Whether content continues before and after the viewport along one axis. Pure, so it is unit-testable. */
+export function fadeEdges(scrollPos: number, scrollSize: number, clientSize: number): { start: boolean; end: boolean } {
+  const max = scrollSize - clientSize;
+  return { start: max > SCROLL_FADE_SLACK && scrollPos > SCROLL_FADE_SLACK, end: max > SCROLL_FADE_SLACK && scrollPos < max - SCROLL_FADE_SLACK };
 }
 
-interface Edges { t: HTMLElement; b: HTMLElement }
-const edges = new WeakMap<HTMLElement, Edges>();
+const overlays = new WeakMap<HTMLElement, Record<Edge, HTMLElement>>();
 
-function edgesOf(el: HTMLElement): Edges | null {
+function overlaysOf(el: HTMLElement): Record<Edge, HTMLElement> | null {
   const parent = el.parentElement;
   if (!parent) return null;
-  let pair = edges.get(el);
-  if (!pair) {
-    const make = (edge: 't' | 'b') => { const d = document.createElement('div'); d.className = 'scroll-fade-edge'; d.dataset.edge = edge; d.setAttribute('aria-hidden', 'true'); return d; };
-    pair = { t: make('t'), b: make('b') };
-    edges.set(el, pair);
+  let set = overlays.get(el);
+  if (!set) {
+    const make = (edge: Edge) => { const d = document.createElement('div'); d.className = 'scroll-fade-edge'; d.dataset.edge = edge; d.setAttribute('aria-hidden', 'true'); return d; };
+    set = { t: make('t'), b: make('b'), l: make('l'), r: make('r') };
+    overlays.set(el, set);
   }
-  if (pair.t.parentElement !== parent) parent.append(pair.t, pair.b);
-  return pair;
+  if (set.t.previousElementSibling !== el) el.after(...EDGES.map(e => set[e]));   // right behind the area, so each area owns its four
+  return set;
 }
 
 export function removeScrollFadeEdges(el: HTMLElement): void {
-  const pair = edges.get(el);
-  if (pair) { pair.t.remove(); pair.b.remove(); edges.delete(el); }
+  const set = overlays.get(el);
+  if (set) { for (const e of EDGES) set[e].remove(); overlays.delete(el); }
 }
 
-export function updateScrollFade(el: HTMLElement): void {
-  const { top, bottom } = fadeEdges(el.scrollTop, el.scrollHeight, el.clientHeight);
-  const value = [top ? 't' : '', bottom ? 'b' : ''].filter(Boolean).join(' ');
+/** Which edges show, and which overlays are on. Cheap: reads scroll metrics only. */
+export function updateScrollFadeEdges(el: HTMLElement): void {
+  const v = fadeEdges(el.scrollTop, el.scrollHeight, el.clientHeight), h = fadeEdges(el.scrollLeft, el.scrollWidth, el.clientWidth);
+  const on: Record<Edge, boolean> = { t: v.start, b: v.end, l: h.start, r: h.end };
+  const value = EDGES.filter(e => on[e]).join(' ');
   if (el.dataset.fade !== value) el.dataset.fade = value;
-  const pair = edgesOf(el);
-  if (!pair) return;
+  const set = overlays.get(el);
+  if (!set) return;
   const shown = el.offsetParent !== null;   // a hidden screen shows no fade
-  const footer = el.querySelector<HTMLElement>(FOOTER_SELECTOR);
-  const foot = footer ? footer.offsetHeight : 0;
-  const size = parseFloat(getComputedStyle(el).getPropertyValue('--fade-size')) || 22;
-  const place = (d: HTMLElement, y: number) => {
-    d.style.left = `${el.offsetLeft}px`; d.style.top = `${y}px`; d.style.width = `${el.clientWidth}px`; d.style.height = `${size}px`;
-  };
-  if (shown) { place(pair.t, el.offsetTop); place(pair.b, el.offsetTop + el.clientHeight - foot - size); }
-  pair.t.toggleAttribute('data-on', shown && top);
-  pair.b.toggleAttribute('data-on', shown && bottom);
-  if (el.style.getPropertyValue('--fade-foot') !== `${foot}px`) el.style.setProperty('--fade-foot', `${foot}px`);
+  for (const e of EDGES) set[e].toggleAttribute('data-on', shown && on[e]);
+}
+
+/** Places the overlays on the area's edges. Runs when the area is resized or its screen changes, not on scroll. */
+export function placeScrollFade(el: HTMLElement): void {
+  const set = overlaysOf(el);
+  const parent = el.parentElement;
+  if (!set || !parent) return;
+  if (el.offsetParent !== null) {
+    const footer = el.querySelector<HTMLElement>(FOOTER_SELECTOR);
+    const foot = footer ? footer.offsetHeight : 0;
+    const left = el.offsetLeft, top = el.offsetTop, width = el.clientWidth, height = el.clientHeight;
+    const right = parent.clientWidth - (left + width), bottom = parent.clientHeight - (top + height - foot);
+    const px = (n: number) => `${n}px`;
+    Object.assign(set.t.style, { left: px(left), top: px(top), width: px(width) });
+    Object.assign(set.b.style, { left: px(left), bottom: px(bottom), width: px(width) });
+    Object.assign(set.l.style, { left: px(left), top: px(top), height: px(height) });
+    Object.assign(set.r.style, { right: px(right), top: px(top), height: px(height) });
+    // An overlay that reaches the panel's rounded inner corner follows the curve, else its square corner covers the border.
+    const css = getComputedStyle(parent);
+    const inner = (corner: string, side: string) => Math.max(0, parseFloat(css.getPropertyValue(`border-${corner}-radius`)) - parseFloat(css.getPropertyValue(`border-${side}-width`)) || 0);
+    const flushTop = top === 0, flushBottom = foot === 0 && bottom === 0, flushLeft = left === 0, flushRight = right === 0;
+    const radius = (flush: boolean, corner: string, side: string) => (flush ? `${inner(corner, side)}px` : '0');
+    set.t.style.borderRadius = `${radius(flushTop && flushLeft, 'top-left', 'left')} ${radius(flushTop && flushRight, 'top-right', 'right')} 0 0`;
+    set.b.style.borderRadius = `0 0 ${radius(flushBottom && flushRight, 'bottom-right', 'right')} ${radius(flushBottom && flushLeft, 'bottom-left', 'left')}`;
+    if (el.style.getPropertyValue('--fade-foot') !== px(foot)) el.style.setProperty('--fade-foot', px(foot));
+  }
+  updateScrollFadeEdges(el);
 }
 
 /** Keeps every scrolling area under `root` faded where content continues, including areas a screen renders later. Returns a disposer. */
 export function installScrollFade(root: HTMLElement): () => void {
   const bound = new Set<HTMLElement>();
-  const resize = new ResizeObserver(entries => entries.forEach(e => updateScrollFade(e.target as HTMLElement)));
+  const resize = new ResizeObserver(entries => entries.forEach(e => { if (bound.has(e.target as HTMLElement)) placeScrollFade(e.target as HTMLElement); }));
   const refresh = () => {
+    if (root.getClientRects().length === 0) return;   // the menu is hidden: nothing to place
     for (const el of root.querySelectorAll<HTMLElement>(SCROLL_FADE_SELECTOR)) {
+      if (el.closest(GHOST_SELECTOR)) continue;
       if (!bound.has(el)) { bound.add(el); resize.observe(el); }
-      updateScrollFade(el);
+      placeScrollFade(el);
     }
     for (const el of bound) if (!el.isConnected) { bound.delete(el); resize.unobserve(el); removeScrollFadeEdges(el); }
   };
   let queued = 0;
   const schedule = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; refresh(); }); };
   // `scroll` does not bubble, but it can be captured at the root.
-  const onScroll = (e: Event) => { if (e.target instanceof HTMLElement && bound.has(e.target)) updateScrollFade(e.target); };
+  const onScroll = (e: Event) => { if (e.target instanceof HTMLElement && bound.has(e.target)) updateScrollFadeEdges(e.target); };
   root.addEventListener('scroll', onScroll, true);
-  // A screen change or a re-render alters the content height without a scroll event.
+  // A screen change or a re-render alters the content size without a scroll event.
   const mutations = new MutationObserver(schedule);
   mutations.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
   refresh();
