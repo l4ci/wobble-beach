@@ -68,7 +68,8 @@ const homeCases: LibraryCase[] = [
       { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
     ]),
   home('home-profile', 'Home · active profile', 'Profile pill with colour and name, wardrobe tile unlocked, shop dock shown (#1061).', { profile: true },
-    ['profile-active', 'inventory-unlocked', 'shop-visible'], [
+    ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons'], [
+      ...['bot', '2p', 'tournament', 'online'].map(mode => ({ state: 'quick-icons', selector: `.sub [data-quick="${mode}"] > svg.mode-icon[aria-hidden="true"] :is(path, rect, circle)` })),
       { state: 'shop-visible', selector: '#m-shop1:not([hidden])' },
       { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' }, { state: 'inventory-unlocked', selector: '#m-wardrobe[aria-disabled="false"]' },
     ]),

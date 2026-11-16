@@ -3,26 +3,29 @@ import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
 const modes = [
-  ['bot', '🤖', 2], ['bots', '🤖', 2], ['2p', '👥', 2],
-  ['tournament', '🏆', 4], ['online', '🌐', 2],
+  ['bot', 2], ['bots', 2], ['2p', 2],
+  ['tournament', 4], ['online', 2],
 ] as const;
 
 for (const locale of ['de-DE', 'en-US']) {
   test.describe(locale, () => {
     test.use({ locale });
-    test('mode cards paint real players and one decorative emoji; cards still open setup @desktop @mobile', async ({ page }, info) => {
+    test('mode cards paint real players and one decorative line icon; cards still open setup @desktop @mobile', async ({ page }, info) => {
       await page.addInitScript(preset => {
         for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
       }, PRESETS.player);
       await page.goto('/dist/index.html');
       await page.click('#m-playbig');
       await finishAnimations(page);
-      console.log('mode-card overlays:', await page.locator('.modebtn .mode-emoji').count());
-      await expect(page.locator('.modebtn .mode-emoji')).toHaveCount(5);
-      for (const [mode, emoji, players] of modes) {
+      console.log('mode-card overlays:', await page.locator('.modebtn .mode-art').count());
+      await expect(page.locator('.modebtn .mode-art')).toHaveCount(5);
+      const drawn = new Set<string>();
+      for (const [mode, players] of modes) {
         const card = page.locator(`.modebtn[data-mode="${mode}"]`);
         await expect(card.locator('.blob')).toHaveCount(0);
-        await expect(card.locator('.mode-emoji')).toHaveText(emoji);
+        await expect(card.locator('.mode-art svg.mode-icon')).toHaveCount(1);
+        await expect(card.locator('.mode-art')).toHaveText('');
+        drawn.add(await card.locator('.mode-art svg').innerHTML());
         await expect(card.locator('.pic')).toHaveAttribute('aria-hidden', 'true');
         // Each player's region contains a painted body, a shade and dark facial details.
         // Sampling the actual canvas catches blank canvases and CSS-only replacements.
@@ -50,7 +53,7 @@ for (const locale of ['de-DE', 'en-US']) {
           expect(body.colors).toBeGreaterThan(4);
         }
         await card.scrollIntoViewIfNeeded();
-        const overlay = await card.locator('.mode-emoji').boundingBox();
+        const overlay = await card.locator('.mode-art').boundingBox();
         const picture = await card.locator('.pic').boundingBox();
         expect(overlay!.x).toBeGreaterThanOrEqual(picture!.x);
         expect(overlay!.x + overlay!.width).toBeLessThanOrEqual(picture!.x + picture!.width);
@@ -65,6 +68,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.click(mode === 'online' ? '#ol-back' : mode === 'tournament' ? '#t-back' : '#m-back');
         await finishAnimations(page);
       }
+      expect(drawn.size, 'every mode card has its own icon').toBe(modes.length);
     });
   });
 }

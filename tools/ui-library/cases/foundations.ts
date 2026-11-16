@@ -1,5 +1,6 @@
 import type { FixtureContext, LibraryCase, SourceRef } from '../types';
 import { specimen } from '../scaffold';
+import { MODE_ICON_IDS, modeIcon } from '../../../src/ui/components/mode-icons';
 
 const style = (file: string, selector: string): SourceRef => ({ file: `src/styles/${file}`, symbol: 'production stylesheet', selector });
 const creditsSource: SourceRef = { file: 'src/ui/screens/credits.ts', symbol: 'mountCredits', selector: '.credits' };
@@ -123,6 +124,28 @@ export const foundations: LibraryCase[] = [
       const root = specimen(fixture.card, 'Icons');
       mountAppControls(document.body, settingsFixture(fixture, 'default').ctx).update({ visible: true });
       html(root, '<div class="row"><span class="ic">🏆</span><span class="ic">🎲</span></div>');
+    },
+  }),
+  foundation('mode-icons', {
+    title: 'Mode icons · six modes and the Custom rules marker at 48, 24, 20 and 16 px',
+    description: 'The production line icons of the game modes (the mode cards use them): Vs Bot, Bot vs Bot, 2 Players, Tournament, Online, weekly event and the Custom rules marker, on sand and on white.',
+    sources: [{ file: 'src/ui/components/mode-icons.ts', symbol: 'modeIcon', selector: '.mode-icon' }, style('mode-icons.css', '.mode-icon')],
+    states: [...MODE_ICON_IDS],
+    capabilities: 'Production factory; DOM only. Size follows font-size, colour follows currentColor.',
+    obligations: ['The mode cards show the five mode icons in the play-screen mode-select case; the weekly event icon is on the weekly event card (weekly-event cases) and the quick play buttons show their mode icons (home-profile case); only the Custom rules icon has no screen yet and appears here only.'],
+    expectations: MODE_ICON_IDS.map(id => ({ state: id, selector: `#library-specimen [data-mode-icon="${id}"] .mode-icon :is(path, rect, circle)` })),
+    async mount({ card }) {
+      const root = specimen(card, 'Mode icons');
+      for (const bg of ['#f4e2b8', '#ffffff']) {
+        const row = document.createElement('div');
+        row.style.cssText = `display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:10px;color:#1d2340;background:${bg}`;
+        for (const id of MODE_ICON_IDS) {
+          const cell = document.createElement('span'); cell.dataset.modeIcon = id; cell.style.cssText = 'display:inline-flex;align-items:center;gap:6px';
+          cell.innerHTML = [48, 24, 20, 16].map(px => `<span style="font-size:${px}px;line-height:1">${modeIcon(id)}</span>`).join('');
+          row.append(cell);
+        }
+        root.append(row);
+      }
     },
   }),
   foundation('fields', {
