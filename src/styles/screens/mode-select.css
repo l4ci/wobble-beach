@@ -56,6 +56,8 @@
   .weekly-event button:disabled{opacity:.6;cursor:default}
   .weekly-event button:focus-visible,.weekly-event input:focus-visible{outline:3px solid #164fa0;outline-offset:3px}
   #weekly-event-toggle{display:grid;width:100%;text-align:left;border:0;background:transparent;gap:6px}
+  #weekly-event-toggle .event-head{display:flex;align-items:center;gap:8px}
+  #weekly-event-toggle .mode-icon{font-size:24px;color:var(--ink)}
   #weekly-event-toggle strong{font-family:"Luckiest Guy",Impact,sans-serif;font-size:1.5rem}
   .weekly-event fieldset{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:12px 0}
   .weekly-event legend{font-weight:700;margin-bottom:8px}

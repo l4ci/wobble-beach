@@ -28,6 +28,15 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(page.locator('#m-credits .big')).toHaveText('Wobble Beach');
     });
 
+    test('each quick play button carries one decorative mode icon and keeps its label as the name @desktop @mobile', async ({ page }) => {
+      for (const mode of ['bot', '2p', 'tournament', 'online']) {
+        const button = page.locator(`#m-step1 [data-quick="${mode}"]`);
+        await expect(button.locator('svg.mode-icon')).toHaveCount(1);
+        await expect(button.locator('svg.mode-icon')).toHaveAttribute('aria-hidden', 'true');
+        expect((await button.innerText()).trim()).not.toBe('');
+      }
+    });
+
     test('wardrobe is a play-style text link below PLAY, clear of the dock @desktop @mobile', async ({ page }) => {
       const link = page.locator('#m-wardrobe');
       await expect(link).toBeVisible();

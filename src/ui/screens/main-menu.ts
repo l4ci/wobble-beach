@@ -1,4 +1,5 @@
 import { mountQuestPanel, questSummary, questOpenCount } from '../components/quests';
+import { modeIcon } from '../components/mode-icons';
 import { mountIconTooltip } from '../components/icon-tooltip';
 import type { AccountUi } from '../contracts/account';
 import type { AdminUi } from '../contracts/admin';
@@ -43,10 +44,10 @@ const HTML = `<div id="m-brand" hidden>
       </div>
       <button class="play fly" id="m-playbig" data-i18n="menu.main.play"></button>
       <div class="sub fly d1">
-        <button data-quick="bot"><span data-i18n="menu.main.quickBot"></span></button>
-        <button data-quick="2p"><span data-i18n="menu.main.quick2p"></span></button>
-        <button data-quick="tournament"><span data-i18n="menu.main.quickTour"></span></button>
-        <button data-quick="online"><span data-i18n="menu.main.online"></span></button>
+        <button data-quick="bot">${modeIcon('bot')}<span data-i18n="menu.main.quickBot"></span></button>
+        <button data-quick="2p">${modeIcon('2p')}<span data-i18n="menu.main.quick2p"></span></button>
+        <button data-quick="tournament">${modeIcon('tournament')}<span data-i18n="menu.main.quickTour"></span></button>
+        <button data-quick="online">${modeIcon('online')}<span data-i18n="menu.main.online"></span></button>
       </div>
       <button class="play-link fly d1" id="m-wardrobe" data-i18n="menu.main.wardrobe"></button>
     </div>

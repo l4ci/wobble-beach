@@ -133,7 +133,7 @@ export const foundations: LibraryCase[] = [
     states: [...MODE_ICON_IDS],
     capabilities: 'Production factory; DOM only. Size follows font-size, colour follows currentColor.',
     obligations: ['The mode cards show the five mode icons in the play-screen mode-select case; the weekly event and Custom rules icons have no screen yet and appear here only.'],
-    expectations: MODE_ICON_IDS.map(id => ({ state: id, selector: `#library-specimen [data-mode-icon="${id}"] .mode-icon` })),
+    expectations: MODE_ICON_IDS.map(id => ({ state: id, selector: `#library-specimen [data-mode-icon="${id}"] .mode-icon :is(path, rect, circle)` })),
     async mount({ card }) {
       const root = specimen(card, 'Mode icons');
       for (const bg of ['#f4e2b8', '#ffffff']) {

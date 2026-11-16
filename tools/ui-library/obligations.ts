@@ -412,7 +412,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
   // home
   kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'),
-  kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-visible'),
+  kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons'),
   kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed'),
   kase('home-two-player-locked', 'quick-2p-locked'), kase('home-admin', 'admin-visible'),
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),

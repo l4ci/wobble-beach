@@ -66,7 +66,7 @@ test('runtime verification rejects a loading case that renders ready, wrong role
   expect(result.good).toEqual([]);
 });
 
-const foundations = ['headings', 'text', 'links', 'buttons', 'tabs', 'icons', 'fields', 'selection', 'layout', 'motion'] as const;
+const foundations = ['headings', 'text', 'links', 'buttons', 'tabs', 'icons', 'mode-icons', 'fields', 'selection', 'layout', 'motion'] as const;
 
 test('every foundation family case is browsable, source-linked and lists its mapped variants', async ({ page }) => {
   await page.goto(`${route}?case=foundation-headings`);
@@ -132,6 +132,14 @@ test('foundation tabs and fields use production controls', async ({ page }) => {
   await expect(frame.locator('input[type="range"]').first()).toBeVisible();
   await expect(frame.locator('input:not([type]), input[type="text"]').first()).toBeVisible();
   await expect(frame.locator('input:disabled').first()).toBeDisabled();
+});
+
+test('foundation mode icons verify every state with drawn content', async ({ page }) => {
+  await openCase(page, 'foundation-mode-icons');
+  const results = page.locator('#expectations li');
+  await expect(results).toHaveCount(7);
+  await expect(page.locator('#expectations li[data-status="pass"]')).toHaveCount(7);
+  await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
 });
 
 test('foundation motion case honours reduced motion and exposes both modes', async ({ page }) => {
