@@ -1,12 +1,10 @@
 import type { QuestInstance, QuestState } from '../../config/quests';
 import type { SessionQuery, SessionView } from '../context';
 import type { QuestUi } from '../contracts/quests';
-import { questDefinition } from '../../profile/quest-catalogue';
-import { botDifficultyName } from '../../profile/bot-label';
-import { colorLabel, type ColorName } from '../../data/colors';
 import { onLangChange, t, textKey } from '../../i18n';
 import { esc } from '../dom';
-import { itemLabel } from '../item-label';
+import { mountRichHelpTip } from './help-tip';
+import { questHelpHtml, questParamName } from './quest-help';
 import { tabRow } from './tab-row';
 
 export interface QuestPorts {
@@ -19,22 +17,12 @@ type Period = 'daily' | 'weekly';
 let panelSequence = 0;
 
 function goal(q: QuestInstance): string {
-  const p = q.params;
-  const name = p.color ? colorLabel(p.color as ColorName) : p.item ? itemLabel(p.item) : p.ball ? itemLabel(p.ball) : p.botLevel !== undefined ? botDifficultyName(p.botLevel) : '';
-  return t(textKey(`quests.goal.${q.typeId}`), { name });
-}
-function restriction(q: QuestInstance): string {
-  if (q.typeId === 'D04' || q.typeId === 'W03' || q.typeId === 'W04') return t('quests.bot');
-  if (q.typeId === 'D08') return t('quests.turbo');
-  if (q.typeId === 'D12') return t('quests.bo3');
-  const kind = questDefinition(q.typeId)?.restriction ?? 'standard';
-  const modifier = q.params.rule === 'gravity' ? q.params.value === 1.4 ? 'jupiter' : 'moon' : q.params.rule === 'ball' ? q.params.value === .7 ? 'small' : 'huge' : q.params.rule === 'speed' ? 'speed' : 'touches';
-  return kind === 'custom' ? t('quests.custom', { modifier: t(`quests.modifier.${modifier}`) }) : t(`quests.${kind}`);
+  return t(textKey(`quests.goal.${q.typeId}`), { name: questParamName(q) });
 }
 function row(q: QuestInstance, pending: readonly string[]): string {
   const phase = q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : q.progress > 0 ? 'in-progress' : 'open';
   const label = goal(q);
-  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row"><div class="quest-goal"><strong>${esc(label)}</strong><b class="quest-gold">${esc(t('quests.gold', { n: q.gold }))}</b></div><p class="quest-restriction">${esc(restriction(q))}</p><div class="quest-progress-label"><span>${q.progress} / ${q.target}</span>${phase === 'credited' ? `<span class="quest-credit">✓ ${esc(t('quests.credited', { n: q.gold }))}</span>` : phase === 'complete-pending' ? `<span class="quest-pending">${esc(t('quests.pending'))}</span>` : ''}</div><div class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
+  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row"><div class="quest-goal"><strong>${esc(label)}</strong><b class="quest-gold">${esc(t('quests.gold', { n: q.gold }))}</b><span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div><div class="quest-progress-label"><span>${q.progress} / ${q.target}</span>${phase === 'credited' ? `<span class="quest-credit">✓ ${esc(t('quests.credited', { n: q.gold }))}</span>` : phase === 'complete-pending' ? `<span class="quest-pending">${esc(t('quests.pending'))}</span>` : ''}</div><div class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
 }
 function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boolean, scope: string): string {
   if (!id) return `<p data-quest-state="no-profile">${esc(t('quests.noProfile'))}</p>`;
@@ -60,6 +48,14 @@ function paint(root: HTMLElement, html: string, period: Period, onTab: (period: 
   if (changed) {
     root.innerHTML = html;
     markup.set(root, html);
+  }
+  if (changed) {
+    // The help text sits in a template so the row markup stays one comparable string; the tip is the shared help tip.
+    for (const host of root.querySelectorAll<HTMLElement>('[data-quest-help]')) {
+      const html = host.querySelector('template')?.innerHTML ?? '';
+      host.replaceChildren();
+      mountRichHelpTip(host, { label: host.dataset.label ?? '', html });
+    }
   }
   const tabs = root.querySelector<HTMLElement>('[data-quest-tabs]');
   if (tabs) {

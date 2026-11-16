@@ -1,2 +1,8 @@
 /* Mode line icons (src/ui/components/mode-icons.ts): size by font-size, colour by `color`. */
 .mode-icon{display:inline-block;flex:none;width:1em;height:1em;vertical-align:-.125em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* Crossed icon (B1): the wrapper sets the size by font-size; the edge takes the surface colour from --halo. */
+.mode-cross{position:relative;display:inline-block;flex:none;width:1em;height:1em;vertical-align:middle}
+.mode-cross>svg{position:absolute;inset:0;width:100%;height:100%}
+.mode-slash{overflow:visible;fill:none;stroke-linecap:round}
+.mode-slash-edge{stroke:var(--halo,var(--panel-fill));stroke-width:6}
+.mode-slash-line{stroke:var(--danger-text);stroke-width:2.8}

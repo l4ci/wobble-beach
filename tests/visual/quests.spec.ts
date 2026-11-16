@@ -140,6 +140,8 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   await expect(dialog.getByRole('progressbar')).toHaveCount(3);
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('quests-sheet-mobile.png') });
+  // The pointer rests where the opener was; a help button under it would open its tip, and Escape closes that first.
+  await page.mouse.move(0, 0);
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await expect(opener).toBeFocused();
@@ -164,6 +166,23 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
     const path = '/src/app/host.ts';
     return (await import(path)).S.match.phase;
   })).toBe('paused');
+});
+
+test('Escape with the pointer on a help button closes the help first, then the sheet @mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await boot(page);
+  await page.locator('#m-quests').click();
+  const dialog = page.locator('#m-quests-screen');
+  await expect(dialog).toBeVisible();
+  const help = dialog.locator('.helpbtn').first();
+  await help.hover();
+  const panel = dialog.locator('.helppanel').first();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
 });
 
 test('quests add fixed gold once through real settlement even in Purist @desktop @mobile', async ({ page }) => {

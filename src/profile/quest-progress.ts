@@ -2,44 +2,56 @@ import { customOn } from '../config/rules';
 import type { QuestInstance, QuestMatchCapture, QuestMatchResult } from '../config/quests';
 import { questDefinition } from './quest-catalogue';
 
-/** Each row owns its eligibility; there is deliberately no global Custom policy. */
-export function questIncrement(q: QuestInstance, match: QuestMatchCapture, result: QuestMatchResult): number | string {
+/**
+ * Whether a match of this shape can count for the quest at all, before the end kind and the metric are read.
+ * Each row owns its eligibility; there is deliberately no global Custom policy. The help texts derive the
+ * modes a quest does not count in from this function (see quest-modes.ts), so every rule lives here only.
+ */
+export function questEligible(q: QuestInstance, match: QuestMatchCapture): boolean {
   const def = questDefinition(q.typeId);
-  if (!def || def.restriction === 'visit' || result.endKind !== 'normal' || result.replay || match.rules.mode === 'bots') {
-    return 0;
+  if (!def || def.restriction === 'visit' || match.rules.mode === 'bots') {
+    return false;
   }
   const custom = customOn(match.rules);
   const bot = match.rules.mode === 'bot';
   const id = q.typeId;
   if (def.restriction === 'standard' && custom) {
-    return 0;
+    return false;
   }
   if ((def.restriction === 'guarded' || def.restriction === 'custom') && custom && match.rules.custom.points < 15) {
-    return 0;
+    return false;
   }
   if (def.restriction === 'custom'
     && (!custom || !q.params.rule || match.rules.custom[q.params.rule] !== q.params.value)) {
-    return 0;
+    return false;
   }
   if ((id === 'D04' || id === 'W03' || id === 'W04') && !bot) {
-    return 0;
+    return false;
   }
   if (id === 'D04' && match.botLevel !== q.params.botLevel) {
-    return 0;
+    return false;
   }
   if (id === 'D05' && match.loadout.color !== q.params.color) {
-    return 0;
+    return false;
   }
   if (id === 'D06' && (!q.params.item || !match.loadout.items.includes(q.params.item))) {
-    return 0;
+    return false;
   }
   if (id === 'D07' && match.loadout.ball !== q.params.ball) {
-    return 0;
+    return false;
   }
   if (id === 'D08' && !match.rules.turbo) {
-    return 0;
+    return false;
   }
   if (id === 'D12' && match.rules.setsMode !== 3) {
+    return false;
+  }
+  return true;
+}
+
+export function questIncrement(q: QuestInstance, match: QuestMatchCapture, result: QuestMatchResult): number | string {
+  const def = questDefinition(q.typeId);
+  if (!def || result.endKind !== 'normal' || result.replay || !questEligible(q, match)) {
     return 0;
   }
   const side = match.side;
