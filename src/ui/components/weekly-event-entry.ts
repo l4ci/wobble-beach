@@ -1,5 +1,6 @@
 import { sameEventPlaylist, weeklyEventAt, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { getLang, t, textKey } from '../../i18n';
+import { modeIcon } from './mode-icons';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
 
 /** Human units, never a second-by-second live announcement. */
@@ -12,7 +13,7 @@ export function eventRemaining(endsAt: number, now: number): string {
 /** Shared by the mode screen and catalog. Call render on foreground/boundary; dispose on unmount. */
 export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEventPorts) {
   const el = document.createElement('section'); el.className = 'weekly-event';
-  el.innerHTML = `<button type="button" id="weekly-event-toggle" aria-expanded="false" aria-controls="weekly-event-details"><span data-event-label></span><strong data-event-name></strong><span data-event-summary></span><span data-event-countdown></span></button>
+  el.innerHTML = `<button type="button" id="weekly-event-toggle" aria-expanded="false" aria-controls="weekly-event-details"><span class="event-head">${modeIcon('weekly')}<span data-event-label></span></span><strong data-event-name></strong><span data-event-summary></span><span data-event-countdown></span></button>
     <div id="weekly-event-details" hidden><p data-event-rules></p><p data-event-reset></p>
     <fieldset><legend data-event-difficulty></legend><label><input type="radio" name="event-level" value="0"> <span data-level="0"></span></label><label><input type="radio" name="event-level" value="1" checked> <span data-level="1"></span></label><label><input type="radio" name="event-level" value="2"> <span data-level="2"></span></label></fieldset>
     <div class="event-actions"><button type="button" id="weekly-event-bot"></button><button type="button" id="weekly-event-quick" disabled></button><button type="button" id="weekly-event-host" disabled></button></div>

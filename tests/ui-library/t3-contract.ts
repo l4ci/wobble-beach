@@ -6,7 +6,7 @@
  */
 export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'home-guest': ['profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'],
-  'home-profile': ['profile-active', 'inventory-unlocked', 'shop-visible'],
+  'home-profile': ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons'],
   // features.ts: Purist hides inventory, replays and achievements docks and suppresses the account nudge
   'home-purist': ['purist-dock-reduced', 'account-nudge-suppressed'],
   'home-two-player-locked': ['quick-2p-locked'],

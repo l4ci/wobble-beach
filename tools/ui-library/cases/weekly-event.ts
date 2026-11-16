@@ -12,6 +12,7 @@ export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing
   obligations: ['Running-match and online lifecycle status belong to integration fixtures; this case proves event admission controls only.'],
   expectations: [
     { state, selector: '.weekly-event', absent: '.weekly-event .quest' },
+    { state, selector: '#weekly-event-toggle .event-head .mode-icon[aria-hidden="true"] :is(path, rect, circle)' },
     { state, selector: '#weekly-event-toggle[aria-expanded="true"]' },
     { state, selector: '[data-event-rules]', text: () => t('event.format') },
     { state, selector: ['unsupported', 'error', 'probing', 'mismatch'].includes(state) ? '#weekly-event-quick:disabled' : '#weekly-event-quick:enabled' },
