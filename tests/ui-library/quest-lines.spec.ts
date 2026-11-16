@@ -9,7 +9,7 @@ async function open(page: Page, id: string, viewport: string) {
   return page.frameLocator('iframe[title="Production UI preview"]');
 }
 
-type Facts = { line: number; spread: number; outside: boolean; clipped: boolean; ellipsis: string; text: string; hidden: string | null; under: boolean; barLeft: number; nameLeft: number; countRight: number; progRight: number };
+type Facts = { need: number; have: number; line: number; spread: number; outside: boolean; clipped: boolean; ellipsis: string; text: string; hidden: string | null; under: boolean; barLeft: number; nameLeft: number; countRight: number; progRight: number };
 const measure = (frame: ReturnType<Page['frameLocator']>): Promise<Facts[]> => frame.locator('.quest-line').evaluateAll(rows => rows.map(row => {
   const q = <T extends HTMLElement>(s: string) => row.querySelector<T>(s)!, main = q('.quest-main'), name = q('.quest-name'), prog = q('.quest-prog'), bar = q('.quest-progress'), count = q('.quest-count');
   const box = main.getBoundingClientRect(), n = name.getBoundingClientRect(), p = prog.getBoundingClientRect();
@@ -17,7 +17,7 @@ const measure = (frame: ReturnType<Page['frameLocator']>): Promise<Facts[]> => f
   const first = [...main.children].filter(c => c !== prog).map(c => c.getBoundingClientRect());
   const centres = [...first, ...(p.top < n.bottom - 1 ? [p] : [])].map(r => r.top + r.height / 2);
   return {
-    line: row.getBoundingClientRect().height, spread: Math.max(...centres) - Math.min(...centres),
+    need: name.scrollWidth, have: name.clientWidth, line: row.getBoundingClientRect().height, spread: Math.max(...centres) - Math.min(...centres),
     outside: [...main.children].some(c => { const r = c.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1; }),
     clipped: name.scrollWidth > name.clientWidth, ellipsis: getComputedStyle(name).textOverflow, text: name.textContent ?? '', hidden: q('.quest-ico').getAttribute('aria-hidden'),
     under: p.top >= n.bottom - 1, barLeft: bar.getBoundingClientRect().left, nameLeft: n.left, countRight: count.getBoundingClientRect().right, progRight: p.right,
@@ -55,10 +55,25 @@ for (const viewport of ['390x844', '320x568']) {
       }
     });
   }
-  test(`phone ${viewport}: the names of normal quests are not cut`, async ({ page }) => {
-    const facts = await measure(await open(page, 'quests-normal-names', viewport));
+  test(`phone ${viewport}: the names of normal quests at the viewport width`, async ({ page }) => {
+    const frame = await open(page, 'quests-normal-names', viewport);
+    const facts = await measure(frame);
     expect(facts.map(f => f.text)).toEqual(['Punkte erzielen', 'Mit Sonnenbrille spielen', 'Schmetterbälle schlagen']);
-    for (const f of facts) expect(f.clipped, f.text).toBe(false);
+    if (viewport === '390x844') {
+      // The issue promises the fit at 390px.
+      for (const f of facts) expect(f.clipped, `${f.text}: needs ${f.need}px, has ${f.have}px`).toBe(false);
+      return;
+    }
+    // At 320px the two longest names shorten with an ellipsis (issue acceptance line 6); "Punkte erzielen" is the positive control.
+    expect(facts[0]!.clipped, 'Punkte erzielen fits').toBe(false);
+    for (const f of facts) {
+      expect(f.outside, f.text).toBe(false);
+      expect(f.ellipsis).toBe('ellipsis');
+    }
+    expect(facts.filter(f => f.clipped).length).toBeGreaterThan(0);
+    // A cut name stays complete for assistive technology: the text node and the title both hold it.
+    const titles = await frame.locator('.quest-name').evaluateAll(els => els.map(el => [el.textContent, el.getAttribute('title')]));
+    for (const [text, title] of titles) expect(title).toBe(text);
   });
 }
 
