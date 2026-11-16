@@ -43,15 +43,18 @@ const watch = (page: Page) => page.evaluate(() => {
   const w = window as unknown as { __closed: unknown[] };
   w.__closed = [];
   const panel = document.getElementById('cardwrap')!;
-  new MutationObserver(() => {
-    if (!panel.classList.contains('is-closing')) return;
-    requestAnimationFrame(() => w.__closed.push({
+  new MutationObserver(records => {
+    // A close that starts and ends in one task (no animation) leaves the class off again; the old values still show it happened.
+    const hadMark = (r: MutationRecord): boolean => (r.oldValue ?? '').includes('is-closing');
+    if (!panel.classList.contains('is-closing') && !(records.some(hadMark) && records.some(r => !hadMark(r)))) return;
+    const quick = !panel.classList.contains('is-closing');
+    requestAnimationFrame(() => w.__closed.push({ quick,
       ribbon: getComputedStyle(panel.querySelector('.ptitle')!).display, pad: getComputedStyle(panel).paddingTop, title: document.getElementById('m-title')!.textContent ?? '', height: panel.offsetHeight,
       inert: panel.inert, open: document.querySelectorAll('.cv:not([hidden])').length,
     }));
-  }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+  }).observe(panel, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 });
-const closed = (page: Page) => page.evaluate(() => (window as unknown as { __closed: (Panel & { inert: boolean; open: number })[] }).__closed);
+const closed = (page: Page) => page.evaluate(() => (window as unknown as { __closed: (Panel & { inert: boolean; open: number; quick: boolean })[] }).__closed);
 
 interface Card { id: string; open: (page: Page) => Promise<void>; boot?: (page: Page) => Promise<void>; x?: string; preset?: Record<string, string>; outside?: boolean; home?: string }
 const byHash = (hash: string) => (page: Page) => page.evaluate(h => { location.hash = h; }, hash);
@@ -93,6 +96,7 @@ for (const card of CARDS) {
       expect(during.pad, 'padding-top').toBe(before.pad);
       expect(during.title, 'title').toBe(before.title);
       expect(Math.abs(during.height - before.height), `box height ${before.height} -> ${during.height}`).toBeLessThan(1.5);
+      expect(during.quick, 'the close runs an animation').toBe(false);
       expect(during.inert).toBe(true);
       expect(during.open).toBe(0);
     });

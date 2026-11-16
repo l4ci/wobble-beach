@@ -195,22 +195,28 @@ test('with reduced motion the dim still fades in and out while the panel only cr
   expect(opening.all, 'the dim fades in with reduced motion').toContain('dim-in-op');
   await shown(page, 'm-credits');
   await finishAnimations(page);
-  // Read at a fixed time (the pseudo-element animation is not listed in every engine): the scrim is part way out at 100 ms.
-  const closing = await page.evaluate(() => new Promise<{ panel: string[]; level: number }>(resolve => {
+  // Pause at a fixed time where the engine lists the pseudo-element animation (chromium); WebKit does not, so the scrim level is sampled frame by frame
+  // over the 200 ms fade and some frame has to lie part way out.
+  const closing = await page.evaluate(() => new Promise<{ panel: string[]; levels: number[] }>(resolve => {
     const panel = document.getElementById('cardwrap')!;
     new MutationObserver((_r, observer) => {
       if (!panel.classList.contains('is-closing')) return;
       observer.disconnect();
       requestAnimationFrame(() => {
         for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; }
-        resolve({ panel: panel.getAnimations().map(a => (a as CSSAnimation).animationName), level: Number(getComputedStyle(document.getElementById('menu')!, '::before').opacity) });
+        const names = panel.getAnimations().map(a => (a as CSSAnimation).animationName);
+        const levels: number[] = [];
+        const sample = (): void => {
+          levels.push(Number(getComputedStyle(document.getElementById('menu')!, '::before').opacity));
+          if (levels.length < 12 && !levels.some(level => level > 0.05 && level < 0.99)) requestAnimationFrame(sample); else resolve({ panel: names, levels });
+        };
+        sample();
       });
     }).observe(panel, { attributes: true, attributeFilter: ['class'] });
     document.getElementById('m-credits-back')!.click();
   }));
   expect(closing.panel, 'the panel only fades out').toEqual(['panel-fade-out']);
-  expect(closing.level, 'the dim is part way out at 100 ms with reduced motion').toBeGreaterThan(0.05);
-  expect(closing.level).toBeLessThan(0.99);
+  expect(closing.levels.some(level => level > 0.05 && level < 0.99), `the dim is part way out with reduced motion (levels ${closing.levels.join(', ')})`).toBe(true);
 });
 
 test('a change that opens no card leaves a running close playing @desktop @mobile', async ({ page }) => {
