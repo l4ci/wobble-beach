@@ -102,7 +102,9 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Navigation
 - Networking
 - Storage & Sync
-- Testing
+- Testing: Running the suites
+- Testing: Browser spec traps
+- Testing: Fixtures & catalog cases
 
 <!-- rota-knowledge-end -->
 
