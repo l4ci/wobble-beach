@@ -72,18 +72,30 @@ export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: Te
   bindTip(btn, panel, n => host.contains(n), true);
 }
 
+/** Nächster Vorfahr, der seinen Inhalt beschneidet oder scrollt (sonst null): dort endet der sichtbare Platz eines absolut gesetzten Panels. */
+function clipAncestor(el: HTMLElement): HTMLElement | null {
+  for (let n = el.parentElement; n; n = n.parentElement) if (getComputedStyle(n).overflowY !== 'visible') return n;
+  return null;
+}
+
 /**
  * Wie `mountHelpTip`, aber mit fertigem Text für `label` und Markup (bereits maskiert) als Panel-Inhalt, z. B. Symbolzeilen in der Quest-Hilfe.
- * `panelAfter` hängt das Panel hinter ein Geschwisterelement außerhalb von `host`, damit es im Fluss einer scrollenden Karte steht statt sie zu überragen.
+ * Das Panel kippt nach oben, wenn es unten Fenster oder scrollende Karte überragt und oben Platz ist.
  */
-export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html: string; panelAfter?: HTMLElement }): void {
+export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html: string }): void {
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'helpbtn'; btn.textContent = '?';
   const panel = makePanel(); panel.innerHTML = opts.html;
   btn.setAttribute('aria-label', opts.label); btn.setAttribute('aria-describedby', panel.id); btn.setAttribute('aria-expanded', 'false');
-  host.append(btn);
-  if (opts.panelAfter) opts.panelAfter.after(panel); else host.append(panel);
-  bindTip(btn, panel, n => host.contains(n) || panel.contains(n), true);
+  host.append(btn, panel);
+  const place = () => {
+    panel.classList.remove('up');
+    const r = panel.getBoundingClientRect(), clip = clipAncestor(panel)?.getBoundingClientRect();
+    const floor = Math.min(window.innerHeight, clip?.bottom ?? Infinity), ceiling = Math.max(0, clip?.top ?? 0);
+    const rowTop = (panel.offsetParent ?? panel).getBoundingClientRect().top;
+    if (r.bottom > floor && rowTop - r.height - 6 >= ceiling) panel.classList.add('up');
+  };
+  bindTip(btn, panel, n => host.contains(n), true, undefined, place);
 }
 
 /**

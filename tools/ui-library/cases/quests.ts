@@ -188,7 +188,7 @@ export const questCases: LibraryCase[] = [
     const drawn = { standard: `${panel}:not([hidden]) .hp-list li:nth-child(2) .mode-cross`, bot: `${panel}:not([hidden]) .hp-list li:nth-child(4) .mode-cross`, custom: `${panel}:not([hidden]) .hp-cust .mode-icon`, completed: `${panel}:not([hidden]) .hp-list li:nth-child(2) .mode-cross` }[kind];
     return {
       id: `quests-help-${kind}`, title: `Quests · help text · ${kind}`, group: 'Controls', presentation: 'atom', cellHeight: 420, sources, owners: ['quests'],
-      description: `Quest row with its help button, closed and open, for a ${kind} quest. The help tip is the shared mountRichHelpTip; the crossed modes come from questModeRules.`,
+      description: `Quest row with its help button, closed and open, for a ${kind} quest. The tooltip is the shared mountRichHelpTip; the crossed modes come from questModeRules.`,
       states: ['closed', 'open'], obligations: ['Fixture state proves presentation; the rule derivation is pinned by the quest-modes unit test.'], capabilities: NOTE,
       expectations: [
         { state: 'closed', selector: `${panel}[hidden]`, also: '[data-quest-row] .helpbtn[aria-expanded="false"]' },

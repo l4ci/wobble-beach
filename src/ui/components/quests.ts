@@ -54,7 +54,7 @@ function paint(root: HTMLElement, html: string, period: Period, onTab: (period: 
     for (const host of root.querySelectorAll<HTMLElement>('[data-quest-help]')) {
       const html = host.querySelector('template')?.innerHTML ?? '';
       host.replaceChildren();
-      mountRichHelpTip(host, { label: host.dataset.label ?? '', html, panelAfter: host.closest<HTMLElement>('.quest-goal') ?? undefined });
+      mountRichHelpTip(host, { label: host.dataset.label ?? '', html });
     }
   }
   const tabs = root.querySelector<HTMLElement>('[data-quest-tabs]');
