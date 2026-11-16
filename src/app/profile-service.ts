@@ -39,7 +39,7 @@ import type { ColorName } from '../data/colors';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
 import { evidenceOf } from '../game/online-terminal';
 import { createAfkSettlement } from './afk-settlement';
-import { activateQuestProfile, settleQuestMatch, abandonQuestMatch } from './quests';
+import { activateQuestProfile, settleQuestMatch } from './quests';
 
 // ---------- Profil, Statistiken, Erfolge ----------
 // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
@@ -289,7 +289,6 @@ const afkSettlement = createAfkSettlement({
 /** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
 export function recordProfileForfeit(winIdx: number): void {
   if (S.mode !== 'online' || (winIdx !== 0 && winIdx !== 1)) return;
-  abandonQuestMatch();
   const side = S.online.side, p = onlineProfileAt(S, side);
   if (!p || !afkSettlement.claim()) return;
   const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx, full: fullMatchPlayed() }, { hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
@@ -298,7 +297,7 @@ export function recordProfileForfeit(winIdx: number): void {
 }
 
 /** Records scored AFK and departure results through the shared settlement/retry service. */
-export const recordProfileOnlineResult: typeof afkSettlement.record = outcome => { abandonQuestMatch(); return afkSettlement.record(outcome); };
+export const recordProfileOnlineResult: typeof afkSettlement.record = outcome => afkSettlement.record(outcome);
 
 export const trackOnlineStreak = () => { void afkSettlement.track(); };
 /** Persist the local loss before leaving restores the previous mode and clears the match. */
@@ -335,7 +334,6 @@ export function runningStats(profileId: string): ProfileStats | null {
 
 export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   if (S.mode === 'bots') {
-    abandonQuestMatch();
     recordBotWatchTime();
     S.lastAwards = [null, null];
     return;
