@@ -58,23 +58,27 @@ test('the transition case reports every declared state as pass with verification
 });
 
 test('the closing and opening states fail when the transition is missing', async ({ page }) => {
+  test.setTimeout(60_000);
   // Without the router hook nothing closes with an animation; without the panel animation nothing opens with one.
   await page.route('**/src/ui/panel-close.ts*', async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace('export function withPanelClose(change) {', 'export function withPanelClose(change) { change(); return;') });
   });
   await page.goto('/tools/ui-library/index.html?case=panel-transition&viewport=1280x800');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  // A missing transition makes each act wait out its 5 s signal timeout, so the frame renders late.
+  await expect(page.locator('#preview-state')).toHaveText('Rendered', { timeout: 25_000 });
   await expect(page.locator('#expectations li[data-state="closing"]')).toHaveAttribute('data-status', 'fail');
   await expect(page.locator('#expectations li[data-state="open"]')).toHaveAttribute('data-status', 'pass');
 });
 
 test('the opening state fails when the panel does not animate', async ({ page }) => {
+  test.setTimeout(60_000);
   await page.route(/\.css(\?|$)/, async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace(/\.cardwrap\s*\{\s*animation:\s*panel-fade[^}]*\}/, '.cardwrap{}') });
   });
   await page.goto('/tools/ui-library/index.html?case=panel-transition&viewport=1280x800');
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  // A missing transition makes each act wait out its 5 s signal timeout, so the frame renders late.
+  await expect(page.locator('#preview-state')).toHaveText('Rendered', { timeout: 25_000 });
   await expect(page.locator('#expectations li[data-state="opening"]')).toHaveAttribute('data-status', 'fail');
 });
