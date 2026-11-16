@@ -37,7 +37,7 @@
   .play-link:active{transform:scale(.96) translateY(3px);text-shadow:0 2px 0 var(--ink)}
   .play-link.locked{opacity:.55;cursor:default}
   .sub{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-  .sub button{min-height:44px;font-family:Fredoka;font-weight:700;font-size:clamp(14px,2vw,19px);color:#fff;background:var(--ink);border:0;padding:8px 14px;border-radius:4px;cursor:pointer;transform:skewX(-8deg);transition:background .12s,transform .12s,color .12s}
+  .sub button{box-sizing:border-box;height:var(--ctl-h);font-family:Fredoka;font-weight:700;font-size:clamp(14px,2vw,19px);color:#fff;background:var(--ink);border:0;padding:0 14px;border-radius:4px;cursor:pointer;transform:skewX(-8deg);transition:background .12s,transform .12s,color .12s}
   .sub button span{display:inline-block;transform:skewX(8deg)}
   .sub button .mode-icon{font-size:1.15em;margin-right:.3em;transform:skewX(8deg)}
   @media (hover:hover){.sub button:hover{background:#fff;color:var(--ink);transform:skewX(-8deg) translateY(-2px)}}
@@ -60,7 +60,6 @@
   .lvring.lg{width:56px;height:56px}.lvring.lg b{width:40px;height:40px;font-size:17px}
   .pfpill:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
   .pfpill i{width:18px;height:18px;border-radius:50%;background:var(--p);border:2px solid var(--ink);flex:none}
-  .credlink::after{content:"";position:absolute;inset:-11px -4px}
   .credlink{position:absolute;left:16px;bottom:max(14px,env(safe-area-inset-bottom));font:inherit;font-weight:600;font-size:.75rem;color:var(--ink);opacity:.45;background:none;border:0;padding:4px 2px;cursor:pointer;letter-spacing:.08em}
   @media (hover:hover){.credlink:hover{opacity:.8;text-decoration:underline}}
   .back{position:absolute;left:16px;top:16px;z-index:2}

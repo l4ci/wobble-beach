@@ -102,7 +102,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     })).toEqual({ sized: true, sharp: true, painted: true });
   }
   for (const s of samples) {
-    expect(s.colors.minTarget).toBeGreaterThanOrEqual(44);
+    expect(s.colors.minTarget).toBeGreaterThanOrEqual(32);
     expect(s.bar.target).toBeGreaterThanOrEqual(44);
     expect(s.colors.overflow).toBe(false);
     expect(s.items.fits).toBe(true);
@@ -112,7 +112,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
       expect(s.items.dot).toBe(9);
       expect(s.bar.paint).toBe(32);
     } else {
-      expect(s.colors.side).toBeGreaterThan(44);
+      expect(s.colors.side).toBeGreaterThan(32);
       expect(s.colors.occupied).toBeGreaterThan(0.75);
       expect(s.items.thumb).toBeGreaterThan(64);
       expect(s.items.thumb).toBeLessThanOrEqual(128);

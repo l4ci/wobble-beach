@@ -27,8 +27,7 @@
   .shopitem .ic{font-size:30px;line-height:1;padding:4px 8px;border-radius:12px;border:2px solid transparent}
   .shopitem small{color:#5a6280;font-size:13px;font-weight:600}
   .shopitem [data-buy]:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-  .shopitem [data-buy]::after{content:"";position:absolute;inset:-8px 0}
-  .shopitem [data-buy]{position:relative;transition:transform .08s,box-shadow .08s;margin-top:6px;font:inherit;font-weight:700;font-size:14px;padding:6px 14px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .shopitem [data-buy]{position:relative;transition:transform .08s,box-shadow .08s;margin-top:6px;box-sizing:border-box;height:var(--ctl-h);font:inherit;font-weight:700;font-size:14px;padding:0 14px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   .shopitem [data-buy]:disabled{opacity:.5;cursor:default}
   .shop-vars{display:flex;flex-wrap:wrap;gap:0;margin:0 -12px}
   .shop-vars .inv-sw:disabled{cursor:default}
@@ -80,9 +79,9 @@
   .inv-lock{font-size:.75rem;font-weight:700;color:#6b7390}
   .inv-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
   /* Keep the whole rectangular target clickable; only the painted swatch is round. */
-  .inv-sw{position:relative;flex:none;box-sizing:border-box;width:44px;height:44px;padding:12px;background:transparent!important;border-radius:0;border:0;cursor:pointer}
+  .inv-sw{position:relative;flex:none;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:6px;background:transparent!important;border-radius:0;border:0;cursor:pointer}
   .inv-sw::before{content:"";position:absolute;inset:0;box-sizing:border-box;padding:inherit;background:var(--inv-swatch);background-clip:content-box;border-radius:50%;pointer-events:none}
-  .inv-sw::after{content:"";position:absolute;inset:12px;border:2px solid;border-color:inherit;border-radius:50%;pointer-events:none}
+  .inv-sw::after{content:"";position:absolute;inset:6px;border:2px solid;border-color:inherit;border-radius:50%;pointer-events:none}
   .inv-sw.dim{opacity:.35}
   /* Variant bar (#671): tiles show only hint dots; the chosen part's colours sit in a fixed bar above the gold row. */
   .inv-dots.hint{gap:3px;flex-wrap:nowrap;height:10px;margin-top:1px}
@@ -107,18 +106,17 @@
   .inv-vbar .inv-sw:focus-visible::before{outline:3px solid var(--ink);outline-offset:-4px}
   .inv-sw.on::after{box-shadow:0 0 0 3px var(--sun)}
   /* Colour category (#565): compact swatch grid, name and price only in the caption row. */
-  .inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,44px);justify-content:space-between;gap:4px;align-content:start}
+  .inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,var(--ctl-h));justify-content:space-between;gap:var(--ctl-gap);align-content:start}
   .inv-caption{grid-column:1/-1;min-height:1.4em;font-weight:700;font-size:14px;text-align:center;color:var(--ink)}
-  @media (pointer:fine){.inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,38px);justify-content:start;gap:8px 6px}}
-  .inv-swatches .inv-swatch{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;min-width:38px;min-height:38px;padding:4px;border-radius:50%;position:relative}
+  @media (pointer:fine){.inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,var(--ctl-h));justify-content:start;gap:var(--ctl-gap)}}
+  .inv-swatches .inv-swatch{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;min-width:var(--ctl-h);min-height:var(--ctl-h);padding:4px;border-radius:50%;position:relative}
   .inv-swatches .inv-color{width:100%;height:100%}
   .inv-swatch.owned .inv-color{border-width:2px}
   .inv-swatch.worn{box-shadow:0 0 0 3px var(--o)}
   .inv-swatch.worn .inv-color{border-color:var(--o)}
   .inv-swatch.locked .inv-color{opacity:.45}
   .inv-swatch .inv-lock{position:absolute;right:-2px;bottom:-2px;font-size:13px;line-height:1;color:var(--ink)}
-  @media (pointer:coarse){.inv-swatches .inv-swatch{min-width:44px;min-height:44px}}
-  .inv-dice{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:28px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 0 #fff)}
+    .inv-dice{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:28px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 0 #fff)}
   .inv-swatches .inv-dice{top:50%;transform:translate(-50%,-50%);font-size:22px}
   .inv-swatch:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   @media (orientation:portrait){
@@ -133,7 +131,7 @@
   .inv-buybar[hidden]{display:none}
   .inv-buybar .bn{min-width:0;overflow-wrap:anywhere}
   .inv-buybar .bp{color:#6b7390;font-size:14px}
-  .inv-buybar button{min-height:44px;transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:7px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .inv-buybar button{box-sizing:border-box;height:var(--ctl-h);transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   .inv-buybar button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
   .inv-buybar button:disabled{opacity:.55;cursor:default}
 
@@ -182,7 +180,7 @@
   .inv-scaled .inv-vbar .inv-sw{width:calc(52px * var(--inv-scale,1));height:calc(52px * var(--inv-scale,1));padding:calc(10px * var(--inv-scale,1))}
   .inv-scaled .inv-vbar .inv-sw::after{inset:calc(10px * var(--inv-scale,1))}
   .inv-scaled .inv-grid.inv-swatches{gap:10px;justify-content:stretch}
-  .inv-scaled .inv-swatches .inv-swatch{width:var(--inv-cell);height:var(--inv-cell);min-width:44px;min-height:44px;justify-self:center}
+  .inv-scaled .inv-swatches .inv-swatch{width:var(--inv-cell);height:var(--inv-cell);min-width:var(--ctl-h);min-height:var(--ctl-h);justify-self:center}
   .inv-scaled .inv-tile .inv-dice{font-size:calc(28px * var(--inv-scale,1));top:calc(14px * var(--inv-scale,1))}
   .inv-scaled .inv-swatches .inv-dice{font-size:calc(var(--inv-cell) * .5)}
   .inv-scaled .inv-swatch .inv-lock{font-size:clamp(13px,calc(var(--inv-cell) * .25),24px)}
@@ -201,7 +199,7 @@
   .news-step{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap}
   /* Too narrow for "← Älter  Neuer →  Schließen" in one row: the steps keep only their arrow, still a 44 px target. */
   @container (max-width:390px){
-    .news-step{justify-content:center;min-width:44px;min-height:44px;padding-inline:12px;font-size:22px;line-height:1}
+    .news-step{justify-content:center;min-width:var(--ctl-h);min-height:var(--ctl-h);padding-inline:12px;font-size:22px;line-height:1}
     .news-step .news-label{display:none}
   }
   .news-nav button[hidden]{display:none}

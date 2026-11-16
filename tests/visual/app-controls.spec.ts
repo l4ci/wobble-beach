@@ -14,8 +14,8 @@ async function boot(page: Page, preset = PRESETS.player) {
 async function gearBounds(page: Page) {
   const box = await page.locator('#settings-button').boundingBox();
   expect(box).not.toBeNull();
-  expect(box!.width).toBeGreaterThanOrEqual(44);
-  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.width).toBe(32);
+  expect(box!.height).toBe(32);
   return box!;
 }
 
@@ -91,8 +91,9 @@ test('shared settings reserves the corner beside setup and pause titles in short
   await page.click('#m-play');
   // In a match the toolbar is the single menu button; the cog moved into the pause list.
   await expect(page.locator('#settings-button')).toBeHidden();
-  const menu = (await page.locator('#menubtn').boundingBox())!;
-  expect(menu.width).toBeGreaterThanOrEqual(44); expect(menu.height).toBeGreaterThanOrEqual(44);
+  // Layout size: the short-landscape stage is scaled, so the painted box differs from the CSS size.
+  const menu = await page.locator('#menubtn').evaluate(el => ({ width: (el as HTMLElement).offsetWidth, height: (el as HTMLElement).offsetHeight }));
+  expect(menu.width).toBe(32); expect(menu.height).toBe(32);
   await page.click('#menubtn'); await finishAnimations(page);
   await titleClear(page, '#m-pause .pausehead');
 });

@@ -55,6 +55,8 @@ for (const surface of ['canvas', 'b', '.inv-dot']) {
 
 test('colour, variant and category drags scroll without picking @mobile', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright only exposes native touch-move input through Chromium CDP.');
+  // 32px swatches fit a 600px phone; a short phone keeps the colour grid scrolling.
+  await page.setViewportSize({ width: 390, height: 440 });
   const grid = page.locator('#inv-grid');
   expect(await grid.evaluate(el => el.scrollHeight > el.clientHeight), 'the swatch fixture must overflow').toBe(true);
   let before = await selection(page);

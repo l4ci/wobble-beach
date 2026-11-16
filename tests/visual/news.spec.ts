@@ -318,7 +318,7 @@ for (const [locale, prev, next] of [['en-US', 'Older', 'Newer'], ['de-DE', 'Ält
     });
 
     for (const width of [320, 360, 393, 430]) {
-      test(`${width} px: one row, arrows only, named, 44 px targets @mobile`, async ({ page }) => {
+      test(`${width} px: one row, arrows only, named, 32 px targets @mobile`, async ({ page }) => {
         await open(page, width);
         const [p, n, c] = await Promise.all(['#m-news-prev', '#m-news-next', '#m-news-back'].map(s => rect(page, s)));
         expect(Math.abs(p.t - n.t), 'prev/next share a row').toBeLessThan(2);
@@ -327,8 +327,8 @@ for (const [locale, prev, next] of [['en-US', 'Older', 'Newer'], ['de-DE', 'Ält
         expect(p.l).toBeGreaterThanOrEqual(0);
         expect(p.r).toBeLessThanOrEqual(n.l + 1);
         expect(c.r, 'the X is at the right panel corner').toBeGreaterThan(width - 24);
-        expect(p.w).toBeGreaterThanOrEqual(44); expect(p.h).toBeGreaterThanOrEqual(44);
-        expect(n.w).toBeGreaterThanOrEqual(44); expect(n.h).toBeGreaterThanOrEqual(44);
+        expect(p.w).toBeGreaterThanOrEqual(32); expect(p.h).toBe(32);
+        expect(n.w).toBeGreaterThanOrEqual(32); expect(n.h).toBe(32);
         await expect(page.locator('#m-news-prev')).toHaveAccessibleName(prev);
         await expect(page.locator('#m-news-next')).toHaveAccessibleName(next);
         await expect(page.locator('#m-news-prev .news-label')).toBeHidden();

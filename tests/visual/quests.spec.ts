@@ -57,8 +57,9 @@ async function expectProfileQuestEntry(page: Page): Promise<void> {
   const badge = page.locator('#m-quests-badge');
   const badgeText = await badge.count() ? await badge.textContent() : null;
   console.log(`QUEST ENTRY ${JSON.stringify({ viewport: page.viewportSize(), icon, profile, open: count, badge: badgeText })}`);
-  expect(icon.width).toBeGreaterThanOrEqual(44);
-  expect(icon.height).toBeGreaterThanOrEqual(44);
+  // Layout size: the menu stack is scaled, so the painted box is slightly larger.
+  const layout = await opener.evaluate(el => ({ width: (el as HTMLElement).offsetWidth, height: (el as HTMLElement).offsetHeight }));
+  expect(layout).toEqual({ width: 32, height: 32 });
   await expect(opener).toHaveAccessibleName(new RegExp(`quest.*${count}`, 'i'));
   await expect(badge).toHaveText(String(count));
   const gap = Math.max(profile.x - icon.x - icon.width, icon.x - profile.x - profile.width);
@@ -123,8 +124,7 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   await expect(opener).toHaveAccessibleName(/quest/i);
   await expectProfileQuestEntry(page);
   const b = (await opener.boundingBox())!;
-  expect(b.width).toBeGreaterThanOrEqual(44);
-  expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(await opener.evaluate(el => [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight])).toEqual([32, 32]);
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width).toBeLessThanOrEqual(320);
   for (const selector of ['#settings-button', '#m-news-icon', '#m-brand .logo .L', '#m-brand .logo-ball', '#m-playbig']) {

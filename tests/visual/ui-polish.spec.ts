@@ -97,7 +97,7 @@ test('variant bar keeps its position and an action button for owned and locked c
   expect(await geometry()).toEqual(owned);
 });
 
-test('touch controls meet 44px and nested surfaces follow their contents @desktop @mobile', async ({ page }) => {
+test('menu controls are 32px and nested surfaces follow their contents @desktop @mobile', async ({ page }) => {
   await page.click('#m-profile1');
   const profile = await page.locator('.pfhead').evaluate(el => {
     const s = getComputedStyle(el), ring = el.querySelector('.lvring')!;
@@ -106,7 +106,7 @@ test('touch controls meet 44px and nested surfaces follow their contents @deskto
   expect.soft(profile.radius).toBe(profile.inner + profile.padding);
   await page.click('#pf-back');
   const quick = await page.locator('.sub button:visible').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
-  for (const height of quick) expect.soft(height).toBeGreaterThanOrEqual(44);
+  for (const height of quick) expect.soft(height).toBe(32);
   await page.click('#m-inv1');
   await page.click('[data-cat="body"]');
   await page.click('.inv-main[data-part="vampirecape"]');
@@ -120,7 +120,7 @@ test('touch controls meet 44px and nested surfaces follow their contents @deskto
   expect(buyButtons.length).toBeGreaterThan(0);
   // The purchase row is a docked footer; its controls retain pill shapes.
   for (const button of buyButtons) {
-    expect.soft(button.height).toBeGreaterThanOrEqual(44);
+    expect.soft(button.height).toBe(32);
     expect.soft(button.radius).toBeGreaterThanOrEqual(button.height / 2);
   }
 });

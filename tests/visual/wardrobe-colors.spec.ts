@@ -73,7 +73,7 @@ for (const locale of ['de-DE', 'en-US']) {
         const perRow = new Map<number, number>();
         for (const b of boxes) perRow.set(b.top, (perRow.get(b.top) ?? 0) + 1);
         expect(Math.max(...perRow.values())).toBeGreaterThanOrEqual(mobile ? 5 : 4);
-        for (const b of boxes) { expect(b.w).toBeGreaterThanOrEqual(mobile ? 44 : 38); expect(b.h).toBeGreaterThanOrEqual(mobile ? 44 : 38); expect(b.label).toMatch(/\S, \S/); expect(b.bottom).toBeLessThanOrEqual(height); }
+        for (const b of boxes) { expect(b.w).toBeGreaterThanOrEqual(32); expect(b.h).toBeGreaterThanOrEqual(32); expect(b.label).toMatch(/\S, \S/); expect(b.bottom).toBeLessThanOrEqual(height); }
         expect(await page.locator('#inv-grid').evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth)).toBe(true);
         // Name and price show for the focused swatch only.
         await tile(page, 'Pink').focus();

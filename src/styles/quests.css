@@ -7,7 +7,7 @@
 .pfpill-wrap:has(#m-quests:not([hidden])){align-items:center;gap:12px;max-width:calc(100vw - 32px)}
 .pfpill-wrap:has(#m-quests:not([hidden])) .pfpill{min-width:0;max-width:min(360px,calc(100vw - 104px))}
 .pfpill-wrap:has(#m-quests:not([hidden])) .account-nudge-live{right:58px}
-#m-quests{position:relative;display:flex;flex:none;box-sizing:border-box;width:46px;height:46px;min-width:46px;min-height:46px;align-items:center;justify-content:center;padding:0;border:3px solid var(--ink);border-radius:50%;background:#fffdf5;color:var(--ink);box-shadow:0 4px 0 var(--ink);font:700 14px Fredoka,sans-serif;cursor:pointer}
+#m-quests{position:relative;display:flex;flex:none;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);min-width:var(--ctl-h);min-height:var(--ctl-h);align-items:center;justify-content:center;padding:0;border:3px solid var(--ink);border-radius:50%;background:#fffdf5;color:var(--ink);box-shadow:0 4px 0 var(--ink);font:700 14px Fredoka,sans-serif;cursor:pointer}
 #m-quests .quest-trigger-label{display:none}
 #m-quests-badge{position:absolute;right:-7px;top:-7px;box-sizing:border-box;min-width:22px;height:22px;padding:0 5px;border:2px solid var(--ink);border-radius:11px;background:#ff4b3a;color:#fff;font:700 13px/18px Fredoka,sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
 #m-quests[hidden],#m-quests-badge[hidden],#m-quest-card[hidden]{display:none}
@@ -16,4 +16,4 @@
 /* The rotated short-landscape row reserves room for the badge beside Settings. */
 @media(min-width:701px) and (max-height:500px){.pfpill-wrap:has(#m-quests:not([hidden])){margin-right:18px}}
 #quest-participants:not(:empty){margin-bottom:12px}.quest-profile-label{display:block;font-size:13px;margin-bottom:4px}
-#quest-profile{box-sizing:border-box;width:100%;min-height:44px;padding:8px;border:2px solid var(--ink);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+#quest-profile{box-sizing:border-box;width:100%;height:var(--ctl-h);padding:0 8px;border:2px solid var(--ink);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
