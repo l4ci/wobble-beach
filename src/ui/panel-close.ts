@@ -7,45 +7,101 @@
 export const PANEL_CLOSE_FALLBACK_MS = 600;
 
 let endClose: (() => void) | null = null;
+let seenTitle = '';
+let watching: MutationObserver | null = null;
+/** Layout box of the panel while a card was open: left, top, width, height. */
+let lastBox: readonly [number, number, number, number] | null = null;
 
-/** Runs a screen change; when it closes the open card panel, the real panel plays the close. A close still running ends first, so a new card opens clean. */
+const openCard = (panel: HTMLElement | null): HTMLElement | null => panel?.querySelector<HTMLElement>('.cv:not([hidden])') ?? null;
+
+/**
+ * The ribbon title the player last saw while a card was open. A `leave()` writes the home title before the router call, so the value at the
+ * start of a change is already wrong; this one is only updated while a card is open (the observer runs after the task that hid the card).
+ */
+function watchTitle(panel: HTMLElement, title: HTMLElement): void {
+  if (watching) return;
+  seenTitle = title.textContent ?? '';
+  watching = new MutationObserver(() => { if (openCard(panel)) seenTitle = title.textContent ?? ''; });
+  watching.observe(title, { childList: true, characterData: true, subtree: true });
+  // A leave() that writes the home title before the router call already changes the ribbon, hence the box; the last box measured while a card was open stays right.
+  new ResizeObserver(() => { if (openCard(panel) && panel.offsetWidth > 0) lastBox = [panel.offsetLeft, panel.offsetTop, panel.offsetWidth, panel.offsetHeight]; }).observe(panel);
+}
+
+/**
+ * Runs a screen change; when it closes the open card panel, the real panel plays the close. A close still running ends only when the change
+ * leaves a card open, so the new card opens clean; a change that opens no card leaves it playing.
+ */
+/** How far the dim has faded in (0 to 1): the home-backed scrim by its opacity, the plain dim by the alpha of the menu background. */
+function dimLevel(menu: HTMLElement, kind: 'brand' | 'plain'): number {
+  if (kind === 'brand') {
+    const scrim = getComputedStyle(menu, '::before');
+    return scrim.content === 'none' ? 0 : Number(scrim.opacity);
+  }
+  const style = getComputedStyle(menu), alpha = Number(style.getPropertyValue('--overlay-alpha')) || 1;
+  const channels = style.backgroundColor.match(/[\d.]+/g);
+  return channels && channels.length > 3 ? Number(channels[3]) / alpha : style.backgroundColor === 'rgba(0, 0, 0, 0)' ? 0 : 1;
+}
+
 export function withPanelClose(change: () => void): void {
-  endClose?.();
-  const panel = document.getElementById('cardwrap'), menu = document.getElementById('menu');
-  const card = panel?.querySelector<HTMLElement>('.cv:not([hidden])') ?? null;
-  const rect = panel && card && card.id !== 'm-inventory' ? panel.getBoundingClientRect() : null;   // the wardrobe side panel does not close this way
+  const panel = document.getElementById('cardwrap'), menu = document.getElementById('menu'), title = document.getElementById('m-title');
+  if (panel && title) watchTitle(panel, title);
+  const card = openCard(panel);
+  // The layout box ignores the opening's scale; the out animation starts from whatever the opening has reached.
+  const box = panel && card && card.id !== 'm-inventory' ? lastBox ?? [panel.offsetLeft, panel.offsetTop, panel.offsetWidth, panel.offsetHeight] as const : null;
+  const now = panel ? getComputedStyle(panel) : null;
+  const from = now && { opacity: now.opacity, translate: now.translate, scale: now.scale };
   const display = card ? getComputedStyle(card).display : '';
-  const title = document.getElementById('m-title'), titleBefore = title?.textContent ?? '';
+  const dimKind = (panel?.dataset.dim as 'brand' | 'plain' | undefined) ?? (menu?.querySelector('#m-brand:not([hidden])') ? 'brand' : 'plain');
+  const level = menu && (card || endClose) ? dimLevel(menu, dimKind) : 1;
   change();
-  if (!panel || !card || !rect || rect.width === 0 || !menu || menu.classList.contains('hidden') || panel.querySelector('.cv:not([hidden])')) return;
+  if (!panel || !menu) return;
+  if (openCard(panel)) {
+    if (endClose) {   // a card opens during a close: its dim starts from the level the closing dim reached, so it does not flash off and on
+      endClose();
+      menu.style.setProperty('--dim-level', String(level));
+      menu.addEventListener('animationend', e => { if (e.target === menu && e.animationName.startsWith('dim-')) menu.style.removeProperty('--dim-level'); }, { once: true });
+    }
+    if (title) seenTitle = title.textContent ?? '';
+    return;
+  }
+  if (!card || !box || !from || box[2] === 0 || menu.classList.contains('hidden')) return;
+  endClose?.();
   // The change hid the card; keep it and the panel shown where they were, without input.
   card.style.setProperty('display', display, 'important');
-  Object.assign(panel.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+  Object.assign(panel.style, { left: `${box[0]}px`, top: `${box[1]}px`, width: `${box[2]}px`, height: `${box[3]}px` });
+  panel.style.setProperty('--close-opacity', from.opacity);
+  panel.style.setProperty('--close-translate', from.translate);
+  panel.style.setProperty('--close-scale', from.scale);
+  menu.style.setProperty('--dim-level', String(level));
+  panel.dataset.dim = dimKind;
   panel.classList.add('is-closing');
   panel.inert = true;
   panel.setAttribute('aria-hidden', 'true');
-  // Back handlers reset the shared ribbon title right after the change; the closing panel keeps the one the player saw and the last wanted one returns at the end.
+  // The change (or a leave() before it) may have written another ribbon title; the closing panel shows the one the player saw.
+  const kept = seenTitle;
   let wanted = title?.textContent ?? '';
   const keepTitle = new MutationObserver(() => {
     wanted = title!.textContent ?? '';
     keepTitle.disconnect();
-    title!.textContent = titleBefore;
+    title!.textContent = kept;
     keepTitle.observe(title!, { childList: true, characterData: true, subtree: true });
   });
   if (title) {
-    if (wanted !== titleBefore) title.textContent = titleBefore;
+    if (wanted !== kept) title.textContent = kept;
     keepTitle.observe(title, { childList: true, characterData: true, subtree: true });
   }
   let timer = 0;
   const end = (): void => {
     clearTimeout(timer);
     keepTitle.disconnect();
-    if (title && title.textContent === titleBefore) title.textContent = wanted;
+    if (title && title.textContent === kept) title.textContent = wanted;
     panel.removeEventListener('animationend', onEnd);
     panel.classList.remove('is-closing');
+    delete panel.dataset.dim;
+    menu.style.removeProperty('--dim-level');
     panel.inert = false;
     panel.removeAttribute('aria-hidden');
-    for (const property of ['left', 'top', 'width', 'height']) panel.style.removeProperty(property);
+    for (const property of ['left', 'top', 'width', 'height', '--close-opacity', '--close-translate', '--close-scale']) panel.style.removeProperty(property);
     card.style.removeProperty('display');
     if (endClose === end) endClose = null;
   };

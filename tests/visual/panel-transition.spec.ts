@@ -100,7 +100,7 @@ test('a scrolled card keeps its scroll position while it closes @desktop @mobile
 
 test('the shop thumbnails keep their pixels while the shop closes @desktop @mobile', async ({ page }) => {
   await boot(page);
-  await page.evaluate(() => { const shop = document.getElementById('m-shop1')!; shop.hidden = false; shop.click(); });
+  await press(page, 'm-shop1');   // the dock icon shows for a profile
   await shown(page, 'm-shop');
   await expect(page.locator('#shop-grid canvas[data-thumb]').first()).toBeAttached();
   await finishAnimations(page);
@@ -110,7 +110,7 @@ test('the shop thumbnails keep their pixels while the shop closes @desktop @mobi
   });
   expect(before, 'the thumbnail is painted').toBeGreaterThan(0);
   const closing = await closeAndRead(page, 'shop-back');
-  expect(closing.ink, 'the same canvas, so the same pixels').toBe(before);
+  expect(closing.ink, 'the canvas was neither copied nor redrawn: its pixels are unchanged while closing').toBe(before);
 });
 
 test('a card opened during a close opens clean on its settled box @desktop @mobile', async ({ page }) => {
@@ -118,19 +118,76 @@ test('a card opened during a close opens clean on its settled box @desktop @mobi
   await press(page, 'm-news-icon');
   await shown(page, 'm-news');
   await finishAnimations(page);
-  await closeAndRead(page, 'm-news-back');
-  // The close is still running: open Settings (a card on the home screen) now.
+  // One task from the close to the new card, with the closing animations paused at 100 ms: no timer decides the window.
   const mid = await page.evaluate(async () => {
-    document.getElementById('settings-button')!.click();
-    await new Promise<void>(resolve => { const check = (): void => { if (document.getElementById('m-settings')!.hidden) requestAnimationFrame(check); else resolve(); }; check(); });
+    const wait = (done: () => boolean) => new Promise<void>(resolve => { const check = (): void => { if (done()) resolve(); else requestAnimationFrame(check); }; check(); });
     const panel = document.getElementById('cardwrap')!;
-    return { closing: panel.classList.contains('is-closing'), box: [panel.offsetLeft, panel.offsetTop, panel.offsetWidth, panel.offsetHeight], animating: panel.getAnimations().length };
+    document.getElementById('m-news-back')!.click();
+    await wait(() => panel.classList.contains('is-closing'));
+    for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; }
+    const markBefore = panel.classList.contains('is-closing');
+    document.getElementById('settings-button')!.click();
+    await wait(() => !document.getElementById('m-settings')!.hidden);
+    return { markBefore, markAfter: panel.classList.contains('is-closing'), box: [panel.offsetLeft, panel.offsetTop, panel.offsetWidth, panel.offsetHeight], animating: panel.getAnimations().length };
   });
-  expect(mid.closing, 'the close ends when a card opens').toBe(false);
+  expect(mid.markBefore, 'the close is running when Settings opens').toBe(true);
+  expect(mid.markAfter, 'the close ends when a card opens').toBe(false);
   expect(mid.animating, 'the new card opens with its own transition').toBeGreaterThan(0);
   await finishAnimations(page);
   const settled = await page.evaluate(() => { const panel = document.getElementById('cardwrap')!; return [panel.offsetLeft, panel.offsetTop, panel.offsetWidth, panel.offsetHeight]; });
   expect(mid.box, 'layout box while opening equals the settled box').toEqual(settled);
+});
+
+// The dim behind the panel fades with it (decision on #1116): in over the opening, out over the close, also with reduced motion.
+const dimNow = (page: Page, kind: 'brand' | 'plain') => page.evaluate(k => {
+  const menu = document.getElementById('menu')!;
+  if (k === 'brand') return Number(getComputedStyle(menu, '::before').opacity);
+  return Number(getComputedStyle(menu).backgroundColor.match(/[\d.]+/g)![3] ?? 1) / 0.55;
+}, kind);
+
+for (const [name, open, shownId, back, kind] of [['home-backed (Credits)', 'm-credits1', 'm-credits', 'm-credits-back', 'brand'], ['plain (Shop)', 'm-shop1', 'm-shop', 'shop-back', 'plain']] as const) {
+  test(`the dim of a ${name} card fades in and out at a fixed time @desktop @mobile`, async ({ page }) => {
+    await boot(page);
+    await page.evaluate(id => { document.getElementById(id)!.click(); for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; } }, open);
+    await shown(page, shownId);
+    const opening = await dimNow(page, kind);
+    expect(opening, 'the dim is part way in at 100 ms of the opening').toBeGreaterThan(0.05);
+    expect(opening).toBeLessThan(0.99);
+    await finishAnimations(page);
+    expect(await dimNow(page, kind), 'the dim is fully in once the opening is done').toBeGreaterThan(0.99);
+    // Close: pause the out animation in the task where the mark appears.
+    await page.evaluate(id => new Promise<void>(resolve => {
+      const panel = document.getElementById('cardwrap')!;
+      new MutationObserver((_r, observer) => { if (!panel.classList.contains('is-closing')) return; observer.disconnect(); requestAnimationFrame(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; } resolve(); }); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+      document.getElementById(id)!.click();
+    }), back);
+    const closing = await dimNow(page, kind);
+    expect(closing, 'the dim is part way out at 100 ms of the close').toBeGreaterThan(0.05);
+    expect(closing).toBeLessThan(0.99);
+    // The fading dim takes no input: the home screen behind answers, and a tap on the dim starts no second close or history step.
+    const behind = await page.evaluate(() => {
+      const play = document.getElementById('m-playbig')!.getBoundingClientRect();
+      const hit = document.elementFromPoint(play.left + play.width / 2, play.top + play.height / 2);
+      return { onPlay: !!hit?.closest('#m-playbig'), entries: history.length, hash: location.hash };
+    });
+    expect(behind.onPlay, 'the play button behind the dim receives the pointer').toBe(true);
+    await page.mouse.click(4, 4);
+    const after = await page.evaluate(() => ({ entries: history.length, hash: location.hash, closing: document.getElementById('cardwrap')!.classList.contains('is-closing') }));
+    expect(after.entries).toBe(behind.entries);
+    expect(after.hash).toBe(behind.hash);
+    expect(after.closing, 'the one close is still the only close').toBe(true);
+  });
+}
+
+test('with reduced motion the dim still fades while the panel only cross-fades @desktop @mobile', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await boot(page);
+  const names = await page.evaluate(() => {
+    document.getElementById('m-credits1')!.click();
+    return { panel: document.getElementById('cardwrap')!.getAnimations().map(a => (a as CSSAnimation).animationName), all: document.getAnimations().map(a => (a as CSSAnimation).animationName) };
+  });
+  expect(names.panel).toEqual(['panel-fade']);
+  expect(names.all, 'the dim animation runs with reduced motion').toContain('dim-in-op');
 });
 
 test('the closing class leaves the panel after the transition @desktop', async ({ page }) => {

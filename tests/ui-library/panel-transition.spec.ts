@@ -44,12 +44,14 @@ test('with reduced motion the panel only fades', async ({ page }) => {
   expect((await names(frame, '#cardwrap')).names).toEqual(['panel-fade-out']);
   await frame.locator('#lib-panel-reopen').click();
   expect((await names(frame, '#cardwrap')).names).toEqual(['panel-fade']);
+  // The dim keeps fading with reduced motion.
+  expect(await frame.locator('body').evaluate(() => document.getAnimations().map(a => (a as CSSAnimation).animationName))).toContain('dim-in');
 });
 
 test('the transition case reports every declared state as pass with verification on', async ({ page }) => {
   await page.goto('/tools/ui-library/index.html?case=panel-transition&viewport=1280x800');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  for (const state of ['open', 'opening', 'closing', 'reduced-motion']) {
+  for (const state of ['open', 'opening', 'closing', 'dim-in', 'dim-out', 'reduced-motion']) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`), state).toHaveAttribute('data-status', 'pass');
   }
   await expect(page.locator('#diagnostics')).toHaveText('');
