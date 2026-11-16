@@ -4,6 +4,7 @@ import { finishAnimations } from './scenarios';
 
 // #1116: every card closes on the real panel (`.cardwrap.is-closing`), by every way out, with the ribbon and padding the player last saw.
 // Animations are ON. The result of each walk is printed as `EXIT card via path: ...` for the PR body.
+// Runs in all four projects (chromium and webkit, desktop and mobile): Back goes through the history, which differs per engine.
 test.use({ locale: 'en-US' });
 
 async function boot(page: Page, preset: Record<string, string> = PRESETS.player) {
@@ -11,6 +12,20 @@ async function boot(page: Page, preset: Record<string, string> = PRESETS.player)
   await page.addInitScript(p => { for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); }, preset);
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => document.fonts.ready);
+  await finishAnimations(page);
+}
+/** The admin card needs the cloud build and an admin session; its statistics fail on purpose, the card itself still opens. */
+async function bootAdmin(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-11-16T12:00:00Z'));
+  await page.addInitScript(p => { for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); }, PRESETS.player);
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/account') return route.fulfill({ json: { accountId: 'server-account', isAdmin: true, email: 'p@example.com', csrfToken: 'csrf' } });
+    if (path.startsWith('/api/admin/')) return route.fulfill({ status: 500, json: {} });
+    return route.fulfill({ status: 200, json: {} });
+  });
+  await page.goto('/dist-cloud/index.html');
+  await page.locator('#boot-loading').waitFor({ state: 'detached' });
   await finishAnimations(page);
 }
 const settle = async (page: Page, id: string) => {
@@ -32,13 +47,13 @@ const watch = (page: Page) => page.evaluate(() => {
     if (!panel.classList.contains('is-closing')) return;
     requestAnimationFrame(() => w.__closed.push({
       ribbon: getComputedStyle(panel.querySelector('.ptitle')!).display, pad: getComputedStyle(panel).paddingTop, title: document.getElementById('m-title')!.textContent ?? '', height: panel.offsetHeight,
-      dbg: `${panel.getAttribute('style')} | ${getComputedStyle(panel).boxSizing} ${getComputedStyle(panel).height} ${getComputedStyle(panel).borderTopWidth}`, inert: panel.inert, open: document.querySelectorAll('.cv:not([hidden])').length,
+      inert: panel.inert, open: document.querySelectorAll('.cv:not([hidden])').length,
     }));
   }).observe(panel, { attributes: true, attributeFilter: ['class'] });
 });
-const closed = (page: Page) => page.evaluate(() => (window as unknown as { __closed: (Panel & { inert: boolean; open: number; dbg: string })[] }).__closed);
+const closed = (page: Page) => page.evaluate(() => (window as unknown as { __closed: (Panel & { inert: boolean; open: number })[] }).__closed);
 
-interface Card { id: string; open: (page: Page) => Promise<void>; x?: string; preset?: Record<string, string>; outside?: boolean; home?: string }
+interface Card { id: string; open: (page: Page) => Promise<void>; boot?: (page: Page) => Promise<void>; x?: string; preset?: Record<string, string>; outside?: boolean; home?: string }
 const byHash = (hash: string) => (page: Page) => page.evaluate(h => { location.hash = h; }, hash);
 const byClick = (selector: string) => (page: Page) => page.evaluate(s => document.querySelector<HTMLElement>(s)!.click(), selector);
 const CARDS: Card[] = [
@@ -50,15 +65,16 @@ const CARDS: Card[] = [
   { id: 'm-credits', open: byHash('#/credits'), x: 'm-credits-back', outside: true },
   { id: 'm-replays', open: byHash('#/replays'), x: 'm-replays-back', outside: true },
   { id: 'm-news', open: byClick('#m-news-icon'), x: 'm-news-back' },
+  { id: 'm-admin', open: byHash('#/admin'), x: 'admin-back', outside: true, boot: bootAdmin },
   { id: 'm-notfound', open: byHash('#/zzz'), x: 'm-notfound-back', outside: true },
 ];
 const PATHS = ['x', 'escape', 'outside', 'browser-back'] as const;
 
 for (const card of CARDS) {
   for (const path of PATHS) {
-    if ((path === 'outside' && !card.outside) || (path === 'browser-back' && ['m-quests-screen', 'm-shop', 'm-news'].includes(card.id))) continue;   // no history entry / no outside tap
+    if ((path === 'outside' && !card.outside) || (path === 'browser-back' && ['m-quests-screen', 'm-shop'].includes(card.id))) continue;   // no history entry / no outside tap
     test(`${card.id} closes on the panel by ${path} @desktop @mobile`, async ({ page }) => {
-      await boot(page);
+      await (card.boot ?? boot)(page);
       await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
       await card.open(page);
       await settle(page, card.id);
@@ -76,7 +92,7 @@ for (const card of CARDS) {
       expect(during.ribbon, 'ribbon').toBe(before.ribbon);
       expect(during.pad, 'padding-top').toBe(before.pad);
       expect(during.title, 'title').toBe(before.title);
-      expect(Math.abs(during.height - before.height), `box height ${before.height} -> ${during.height} ${during.dbg}`).toBeLessThan(1.5);
+      expect(Math.abs(during.height - before.height), `box height ${before.height} -> ${during.height}`).toBeLessThan(1.5);
       expect(during.inert).toBe(true);
       expect(during.open).toBe(0);
     });
@@ -89,10 +105,19 @@ test('a link from one card to another keeps the panel open @desktop @mobile', as
   await settle(page, 'm-profile');
   await watch(page);
   await page.evaluate(() => document.getElementById('pf-stats-open')!.click());
-  await expect(page.locator('#m-stats')).toHaveJSProperty('hidden', false);
-  await page.waitForTimeout(500);
-  expect(await closed(page), 'card to card does not close the panel').toEqual([]);
+  await settle(page, 'm-stats');
+  // Positive signal after the change: the panel is open, not closing, and shows the new card.
+  const linked = await page.evaluate(() => ({ closing: document.getElementById('cardwrap')!.classList.contains('is-closing'), open: [...document.querySelectorAll('.cv:not([hidden])')].map(card => card.id) }));
+  expect(linked.closing, 'card to card does not mark the panel closing').toBe(false);
+  expect(linked.open).toEqual(['m-stats']);
+  expect(await closed(page), 'the watcher recorded no close').toEqual([]);
   console.log('EXIT m-profile via link to m-stats: panel stays open, no close');
+  // Control, same setup: the watcher does record a real close when the cards give way to the home screen.
+  await page.evaluate(() => document.getElementById('st-back')!.click());
+  await settle(page, 'm-profile');
+  expect(await closed(page), 'stats back to profile is card to card as well').toEqual([]);
+  await page.evaluate(() => document.getElementById('pf-back')!.click());
+  await expect.poll(async () => (await closed(page)).length, { timeout: 8000, message: 'the watcher sees a real close' }).toBe(1);
 });
 
 test('onboarding closes on the panel when the profile is made @desktop @mobile', async ({ page }) => {

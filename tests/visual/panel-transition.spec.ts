@@ -155,39 +155,90 @@ for (const [name, open, shownId, back, kind] of [['home-backed (Credits)', 'm-cr
     expect(opening).toBeLessThan(0.99);
     await finishAnimations(page);
     expect(await dimNow(page, kind), 'the dim is fully in once the opening is done').toBeGreaterThan(0.99);
-    // Close: pause the out animation in the task where the mark appears.
-    await page.evaluate(id => new Promise<void>(resolve => {
-      const panel = document.getElementById('cardwrap')!;
-      new MutationObserver((_r, observer) => { if (!panel.classList.contains('is-closing')) return; observer.disconnect(); requestAnimationFrame(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; } resolve(); }); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    // Close: one task from the click to the reads, with the out animations paused where the mark appears, so no timer decides the result.
+    const closing = await page.evaluate(({ id, k }) => new Promise<{ level: number; onPlay: boolean; entries: number; hash: string; entriesAfter: number; hashAfter: string; stillClosing: boolean }>(resolve => {
+      const panel = document.getElementById('cardwrap')!, menu = document.getElementById('menu')!;
+      const level = (): number => k === 'brand' ? Number(getComputedStyle(menu, '::before').opacity) : Number(getComputedStyle(menu).backgroundColor.match(/[\d.]+/g)![3] ?? 1) / 0.55;
+      new MutationObserver((_r, observer) => {
+        if (!panel.classList.contains('is-closing')) return;
+        observer.disconnect();
+        requestAnimationFrame(() => {
+          for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; }
+          const play = document.getElementById('m-playbig')!.getBoundingClientRect();
+          const hit = document.elementFromPoint(play.left + play.width / 2, play.top + play.height / 2);
+          const before = { level: level(), onPlay: !!hit?.closest('#m-playbig'), entries: history.length, hash: location.hash };
+          // A tap on the fading dim, the way #1142 reads it (press and click on the overlay): no second close, no history step.
+          menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+          menu.click();
+          resolve({ ...before, entriesAfter: history.length, hashAfter: location.hash, stillClosing: panel.classList.contains('is-closing') });
+        });
+      }).observe(panel, { attributes: true, attributeFilter: ['class'] });
       document.getElementById(id)!.click();
-    }), back);
-    const closing = await dimNow(page, kind);
-    expect(closing, 'the dim is part way out at 100 ms of the close').toBeGreaterThan(0.05);
-    expect(closing).toBeLessThan(0.99);
-    // The fading dim takes no input: the home screen behind answers, and a tap on the dim starts no second close or history step.
-    const behind = await page.evaluate(() => {
-      const play = document.getElementById('m-playbig')!.getBoundingClientRect();
-      const hit = document.elementFromPoint(play.left + play.width / 2, play.top + play.height / 2);
-      return { onPlay: !!hit?.closest('#m-playbig'), entries: history.length, hash: location.hash };
-    });
-    expect(behind.onPlay, 'the play button behind the dim receives the pointer').toBe(true);
-    await page.mouse.click(4, 4);
-    const after = await page.evaluate(() => ({ entries: history.length, hash: location.hash, closing: document.getElementById('cardwrap')!.classList.contains('is-closing') }));
-    expect(after.entries).toBe(behind.entries);
-    expect(after.hash).toBe(behind.hash);
-    expect(after.closing, 'the one close is still the only close').toBe(true);
+    }), { id: back, k: kind });
+    expect(closing.level, 'the dim is part way out at 100 ms of the close').toBeGreaterThan(0.05);
+    expect(closing.level).toBeLessThan(0.99);
+    expect(closing.onPlay, 'the play button behind the dim receives the pointer').toBe(true);
+    expect(closing.entriesAfter).toBe(closing.entries);
+    expect(closing.hashAfter).toBe(closing.hash);
+    expect(closing.stillClosing, 'the one close is still the only close').toBe(true);
   });
 }
 
-test('with reduced motion the dim still fades while the panel only cross-fades @desktop @mobile', async ({ page }) => {
+test('with reduced motion the dim still fades in and out while the panel only cross-fades @desktop @mobile', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await boot(page);
-  const names = await page.evaluate(() => {
+  const opening = await page.evaluate(() => {
     document.getElementById('m-credits1')!.click();
     return { panel: document.getElementById('cardwrap')!.getAnimations().map(a => (a as CSSAnimation).animationName), all: document.getAnimations().map(a => (a as CSSAnimation).animationName) };
   });
-  expect(names.panel).toEqual(['panel-fade']);
-  expect(names.all, 'the dim animation runs with reduced motion').toContain('dim-in-op');
+  expect(opening.panel).toEqual(['panel-fade']);
+  expect(opening.all, 'the dim fades in with reduced motion').toContain('dim-in-op');
+  await shown(page, 'm-credits');
+  await finishAnimations(page);
+  // Read at a fixed time (the pseudo-element animation is not listed in every engine): the scrim is part way out at 100 ms.
+  const closing = await page.evaluate(() => new Promise<{ panel: string[]; level: number }>(resolve => {
+    const panel = document.getElementById('cardwrap')!;
+    new MutationObserver((_r, observer) => {
+      if (!panel.classList.contains('is-closing')) return;
+      observer.disconnect();
+      requestAnimationFrame(() => {
+        for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; }
+        resolve({ panel: panel.getAnimations().map(a => (a as CSSAnimation).animationName), level: Number(getComputedStyle(document.getElementById('menu')!, '::before').opacity) });
+      });
+    }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    document.getElementById('m-credits-back')!.click();
+  }));
+  expect(closing.panel, 'the panel only fades out').toEqual(['panel-fade-out']);
+  expect(closing.level, 'the dim is part way out at 100 ms with reduced motion').toBeGreaterThan(0.05);
+  expect(closing.level).toBeLessThan(0.99);
+});
+
+test('a change that opens no card leaves a running close playing @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await press(page, 'm-credits1');
+  await shown(page, 'm-credits');
+  await finishAnimations(page);
+  // In one task: close, pause the out animation, then open the play screen (a router change that shows no card).
+  const result = await page.evaluate(() => new Promise<{ before: boolean; after: boolean; step: boolean }>(resolve => {
+    const panel = document.getElementById('cardwrap')!;
+    new MutationObserver((_r, observer) => {
+      if (!panel.classList.contains('is-closing')) return;
+      observer.disconnect();
+      requestAnimationFrame(() => {
+        for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; }
+        const before = panel.classList.contains('is-closing');
+        document.getElementById('m-playbig')!.click();
+        // The play button may go through the history; two frames later the screen has changed.
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve({ before, after: panel.classList.contains('is-closing'), step: !document.getElementById('m-sub')!.hidden })));
+      });
+    }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    document.getElementById('m-credits-back')!.click();
+  }));
+  expect(result.before, 'the close is running').toBe(true);
+  expect(result.step, 'the play screen opened').toBe(true);
+  expect(result.after, 'a change that shows no card does not end the close').toBe(true);
+  await finishAnimations(page);
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 2000 });
 });
 
 test('the closing class leaves the panel after the transition @desktop', async ({ page }) => {
