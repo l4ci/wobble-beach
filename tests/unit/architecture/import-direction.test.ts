@@ -134,6 +134,34 @@ describe('import direction', () => {
   });
 });
 
+describe('game has no runtime import cycle', () => {
+  /** Runtime import graph of one directory: edges to sibling modules, type-only imports left out. */
+  const graph = (texts: Record<string, string>): Map<string, string[]> => new Map(Object.entries(texts).map(([f, text]) => [f,
+    imports(text).filter(i => !i.typeOnly && i.spec.startsWith('./')).map(i => i.spec.slice(2).replace(/\.ts$/, '') + '.ts').filter(d => d in texts)]));
+  /** One cycle as a path `a -> b -> a`, or null. */
+  const findCycle = (g: Map<string, string[]>): string[] | null => {
+    const state = new Map<string, 1 | 2>();
+    const walk = (n: string, path: string[]): string[] | null => {
+      if (state.get(n) === 2) return null;
+      if (state.get(n) === 1) return [...path.slice(path.indexOf(n)), n];
+      state.set(n, 1);
+      for (const d of g.get(n) ?? []) { const c = walk(d, [...path, n]); if (c) return c; }
+      state.set(n, 2);
+      return null;
+    };
+    for (const n of g.keys()) { const c = walk(n, []); if (c) return c; }
+    return null;
+  };
+  it('the check finds a cycle and ignores a type-only edge', () => {
+    expect(findCycle(graph({ 'a.ts': "import { x } from './b';", 'b.ts': "import { y } from './a';" }))).toEqual(['a.ts', 'b.ts', 'a.ts']);
+    expect(findCycle(graph({ 'a.ts': "import { x } from './b';", 'b.ts': "import type { Y } from './a';" }))).toBeNull();
+  });
+  it('src/game modules form no runtime cycle', () => {
+    const texts = Object.fromEntries(files(join(SRC, 'game')).map(f => [relative(join(SRC, 'game'), f).replaceAll('\\', '/'), readFileSync(f, 'utf8')]));
+    expect(findCycle(graph(texts))).toBeNull();
+  });
+});
+
 describe('layer order', () => {
   /**
    * The order that already holds: a layer imports only layers of a lower or equal rank. Equal ranks may import each other.

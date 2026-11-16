@@ -1,7 +1,6 @@
 import { DEFAULT_BALL, equippedBall, ballStyleIndex } from '../data/balls';
 import type { BotIdentity } from '../profile/bot-identity';
 import { inputConflict, type InputEnvironment } from '../profile/player-slots';
-import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
 import { COLORS, fallbackColor, type ColorName } from '../data/colors';
 import { pickDaytime, type Daytime } from '../data/daytime';
@@ -15,19 +14,20 @@ import { countryCode } from '../data/countries';
 import type { ReplayDoc } from '../storage/replay-codec';
 import type { Profile } from '../config/types';
 import type { PauseReason } from '../net/protocol';
-import type { InputFrame, MatchConfig, MatchStats, Side } from '../sim/types';
+import type { InputFrame, MatchStats, Side } from '../sim/types';
 import { ownedColors } from '../profile/colors';
 import { matchParams } from '../tournament/run';
 import type { SimEvent } from '../sim/events';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
 import { t } from '../i18n';
-import { clearMessage, clearReason, clearZoom, showZoom, tickHud, syncSetAnnouncement } from './hud-state';
+import { clearReason, clearZoom, showZoom, tickHud, syncSetAnnouncement } from './hud-state';
 import { resetCamera } from './camera';
-import { isLive, onlineMatch } from './online-match';
+import { onlineMatch } from './online-match';
+import { applyCustomRules, isBot, isLive, matchConfig, nameOf, resetMatchHud, ruleInputs, twoHumans } from './match-rules';
+export { applyCustomRules, bothNamed, customRulesOn, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, resetMatchHud, ruleInputs, speedFactor, twoHumans } from './match-rules';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
-import { eventRuleInputs } from '../config/weekly-event';
 import { clearWeeklyEvent, effectiveBotLevel } from './weekly-event';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
@@ -65,35 +65,6 @@ export type GameOverDeps = Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRec
 /** Leaving a match for the main menu. */
 export type MenuExitDeps = Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime'>;
 
-// ---------- Regeln: dünne Wrapper um config/rules.ts; Eingaben kommen aus der Session ----------
-/** Online: the handshake rules, never the local settings (they survive the match untouched). */
-export function ruleInputs(s: Session): R.RuleInputs {
-  if (s.mode === 'online') return s.online.rules;
-  if (s.mode === 'bot' && s.weeklyEvent) return eventRuleInputs(s.weeklyEvent, 'bot');
-  return { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode };
-}
-export function customRulesOn(app: AppState): boolean { return R.customOn(ruleInputs(app.session)); }
-/** Effective custom rules, null while the standard rules apply. */
-export function effCustom(app: AppState): R.CustomRules | null { const r = ruleInputs(app.session); return R.customOn(r) ? r.custom : null; }
-export function speedFactor(app: AppState): number { return R.speedFactor(ruleInputs(app.session)); }
-export function effTarget(app: AppState): number { return R.effTarget(ruleInputs(app.session)); }
-export function effSets(app: AppState): number { return R.effSets(ruleInputs(app.session)); }
-function effDeuce(app: AppState): boolean { return R.effDeuce(ruleInputs(app.session)); }
-function gravK(app: AppState): number { return R.gravK(ruleInputs(app.session)); }
-export function applyCustomRules(app: AppState): void { const s = app.session; s.ballR = R.effBallR(ruleInputs(s)); s.maxTouches = R.effMaxTouches(ruleInputs(s)); }
-
-/** Two local players at one device. Online there is one: the other side is across the net (HUD names: `bothNamed`). */
-export function twoHumans(app: AppState): boolean { const m = app.session.mode; return m === '2p' || m === 'tournament'; }
-/** Both sides are people (HUD labels show two human names). */
-export function bothNamed(app: AppState): boolean { return twoHumans(app) || app.session.mode === 'online'; }
-export function isBot(app: AppState, idx: number): boolean { const m = app.session.mode; return m === 'bots' || (m === 'bot' && idx === 1); }
-export function nameOf(app: AppState, i: number): string {
-  const { mode, tour, playerNames, online } = app.session;
-  if (mode === 'online') return online.cosmetics[i].name;
-  if (isBot(app, i) && app.session.botIdentities[i]) return app.session.botIdentities[i]!.name;
-  return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT');
-}
-
 /** Deliberate setup entry only; rendering and Settings/Profile return paths never call this. */
 export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity): void {
   const s = app.session;
@@ -105,12 +76,6 @@ export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity
   s.botsPrepared = true;
 }
 
-// Eingaben der Simulation für diesen Tick (effektive Regeln live, BALL_R/MAX_TOUCHES aus applyCustomRules)
-export function matchConfig(app: AppState): MatchConfig {
-  const s = app.session;
-  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : effectiveBotLevel(s), setBreakTicks: R.setBreakTicks(ruleInputs(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
-    ballR: s.ballR, maxTouches: s.maxTouches, isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)] };
-}
 export function resetPositions(app: AppState, rng: Rng): void { simResetPositions(app.session.match, matchConfig(app), rng); }
 
 // Aufgelöste Farben (bei "Zufall" wird nur bei Spielstart neu gewürfelt, nie dieselbe Farbe für beide)
@@ -141,12 +106,6 @@ export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
     const pool = keys.filter(k => k !== resolvedColor[0]); resolvedColor[1] = pool[Math.floor(rng.next() * pool.length)];
   }
   for (let i = 0; i < 2; i++) { const c = COLORS[resolvedColor[i] as ColorName]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
-}
-
-/** Gemeinsamer Match-Reset (newGame, onMatchRestarted): Regeln, Nachricht, Konfetti. */
-export function resetMatchHud(app: AppState): void {
-  const s = app.session;
-  applyCustomRules(app); clearMessage(s.hud); s.fxState.confetti.length = 0;
 }
 
 /** Satzstart: neue Tageszeit (oder der Test-Pin); bleibt bis zum Satzende fest. */

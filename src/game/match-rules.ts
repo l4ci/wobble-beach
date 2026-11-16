@@ -1,0 +1,53 @@
+import { DIFF } from '../config/difficulty';
+import * as R from '../config/rules';
+import type { MatchConfig } from '../sim/types';
+import { eventRuleInputs } from '../config/weekly-event';
+import { clearMessage } from './hud-state';
+import type { AppState, OnlinePhase, Session } from './state';
+import { effectiveBotLevel } from './weekly-event';
+
+// Leaf of game/: the rule inputs and match config both session and online-match read. Imports neither of them.
+
+// ---------- Regeln: dünne Wrapper um config/rules.ts; Eingaben kommen aus der Session ----------
+/** Online: the handshake rules, never the local settings (they survive the match untouched). */
+export function ruleInputs(s: Session): R.RuleInputs {
+  if (s.mode === 'online') return s.online.rules;
+  if (s.mode === 'bot' && s.weeklyEvent) return eventRuleInputs(s.weeklyEvent, 'bot');
+  return { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode };
+}
+export function customRulesOn(app: AppState): boolean { return R.customOn(ruleInputs(app.session)); }
+/** Effective custom rules, null while the standard rules apply. */
+export function effCustom(app: AppState): R.CustomRules | null { const r = ruleInputs(app.session); return R.customOn(r) ? r.custom : null; }
+export function speedFactor(app: AppState): number { return R.speedFactor(ruleInputs(app.session)); }
+export function effTarget(app: AppState): number { return R.effTarget(ruleInputs(app.session)); }
+export function effSets(app: AppState): number { return R.effSets(ruleInputs(app.session)); }
+function effDeuce(app: AppState): boolean { return R.effDeuce(ruleInputs(app.session)); }
+function gravK(app: AppState): number { return R.gravK(ruleInputs(app.session)); }
+export function applyCustomRules(app: AppState): void { const s = app.session; s.ballR = R.effBallR(ruleInputs(s)); s.maxTouches = R.effMaxTouches(ruleInputs(s)); }
+
+/** Two local players at one device. Online there is one: the other side is across the net (HUD names: `bothNamed`). */
+export function twoHumans(app: AppState): boolean { const m = app.session.mode; return m === '2p' || m === 'tournament'; }
+/** Both sides are people (HUD labels show two human names). */
+export function bothNamed(app: AppState): boolean { return twoHumans(app) || app.session.mode === 'online'; }
+export function isBot(app: AppState, idx: number): boolean { const m = app.session.mode; return m === 'bots' || (m === 'bot' && idx === 1); }
+export function nameOf(app: AppState, i: number): string {
+  const { mode, tour, playerNames, online } = app.session;
+  if (mode === 'online') return online.cosmetics[i].name;
+  if (isBot(app, i) && app.session.botIdentities[i]) return app.session.botIdentities[i]!.name;
+  return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT');
+}
+
+// Eingaben der Simulation für diesen Tick (effektive Regeln live, BALL_R/MAX_TOUCHES aus applyCustomRules)
+export function matchConfig(app: AppState): MatchConfig {
+  const s = app.session;
+  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : effectiveBotLevel(s), setBreakTicks: R.setBreakTicks(ruleInputs(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
+    ballR: s.ballR, maxTouches: s.maxTouches, isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)] };
+}
+/** Gemeinsamer Match-Reset (newGame, onMatchRestarted): Regeln, Nachricht, Konfetti. */
+export function resetMatchHud(app: AppState): void {
+  const s = app.session;
+  applyCustomRules(app); clearMessage(s.hud); s.fxState.confetti.length = 0;
+}
+
+/** A match is on: playing, or held by a pause or a lost link. */
+export const isLive = (p: OnlinePhase): boolean => p !== 'idle' && p !== 'ended';
