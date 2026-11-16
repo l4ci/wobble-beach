@@ -6,6 +6,7 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { ProfileStats } from '../../../src/config/types';
 import type { QuestCaptureInput, QuestMatchResult, QuestState } from '../../../src/config/quests';
 import type { SaveResult } from '../../../src/storage/repository';
+import { withOldWeek } from '../storage/old-weekly';
 const inventory = {
   colors: ['Blau', 'Rot', 'Grün'],
   items: ['bumps'],
@@ -279,9 +280,7 @@ describe('quest runtime persistence', () => {
   });
   it('drops an old scaled weekly set on load, redraws full weeks and keeps the rest of the save', async () => {
     const f = fixture();
-    const old = board();
-    Object.assign(old.weekly.quests[0]!, { typeId: 'W04', target: 3, gold: 21, progress: 1, distinct: [], params: {}, receipt: undefined });
-    Object.assign(old.weekly.quests[1]!, { typeId: 'W05', target: 8, gold: 35, progress: 0, distinct: [], params: {}, receipt: undefined });
+    const old = withOldWeek(board(), 5);
     old.daily.quests[0]!.progress = 7;
     f.stats.p!.quests = JSON.parse(JSON.stringify(old));
     await f.service.activate('p');
