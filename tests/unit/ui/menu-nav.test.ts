@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backStep, chipOwner } from '../../../src/ui/menu-nav';
+import { backStep, chipOwner, createOutsideTap, outsideTapStep } from '../../../src/ui/menu-nav';
 import type { ScreenId } from '../../../src/config/screens';
 
 describe('backStep: Esc = eine Ebene zurück (#162 AC-2)', () => {
@@ -30,4 +30,28 @@ describe('chipOwner: welche Ansicht zeichnet nach einem Chip-Klick neu', () => {
   });
   it('alles andere ist die Spielvorbereitung', () => expect(chipOwner({ closest: () => null })).toBe('matchSetup'));
   it('#tour hat Vorrang', () => expect(chipOwner({ closest: () => ({}) })).toBe('tour'));
+});
+
+describe('outsideTapStep: Tipp auf das Overlay = X der Ansicht (#1142)', () => {
+  it('führt den Schritt des X aus', () => {
+    expect(outsideTapStep('m-settings', false)).toEqual({ click: 'm-settings-back' });
+    expect(outsideTapStep('m-profile', false)).toEqual({ click: 'pf-back' });
+    expect(outsideTapStep('m-pause', false)).toBe('resume');
+  });
+  it('Onboarding, Hauptmenü, laufendes Turnier und keine Ansicht: nichts', () => {
+    for (const id of (['m-onboard', 'm-step1', null] as const)) expect(outsideTapStep(id, true)).toBeNull();
+    expect(outsideTapStep('tour', false)).toBeNull();
+  });
+  it('Neuigkeiten gehören zu #1127 und schließen hier nicht', () => expect(outsideTapStep('m-news', false)).toBeNull());
+});
+
+describe('createOutsideTap: nur ein Tipp, der außerhalb beginnt und endet (#1142)', () => {
+  const overlay = {}, board = {};
+  const tap = () => createOutsideTap(t => t === overlay);
+  it('Druck und Klick auf dem Overlay schließen', () => { const g = tap(); g.down(overlay); expect(g.click(overlay)).toBe(true); });
+  it('ein Zug vom Panel nach außen schließt nicht', () => { const g = tap(); g.down(board); expect(g.click(overlay)).toBe(false); });
+  it('ein Klick ohne Druck (Tastatur, Screenreader) schließt nicht', () => expect(tap().click(overlay)).toBe(false));
+  it('ein Klick auf dem Panel schließt nicht', () => { const g = tap(); g.down(overlay); expect(g.click(board)).toBe(false); });
+  it('der Druck gilt nur für einen Klick', () => { const g = tap(); g.down(overlay); g.click(overlay); expect(g.click(overlay)).toBe(false); });
+  it('cancel verwirft den Druck', () => { const g = tap(); g.down(overlay); g.cancel(); expect(g.click(overlay)).toBe(false); });
 });

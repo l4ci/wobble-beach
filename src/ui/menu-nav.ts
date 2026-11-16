@@ -44,3 +44,39 @@ export function redrawAfterChipPick(screens: ChipScreens, el: { closest(sel: str
   const owner = chipOwner(el);
   if (owner !== 'tour') screens[owner].render();
 }
+
+/** Was ein Tipp auf das Overlay tut: dasselbe wie das X der Ansicht. Onboarding, Hauptmenü und das laufende Turnier haben keinen Schritt; Neuigkeiten regelt #1127. */
+export function outsideTapStep(id: ScreenId | null, tourDone: boolean): BackStep {
+  return id === 'm-news' ? null : backStep(id, tourDone);
+}
+
+export interface OutsideTap {
+  /** Zeigerdruck merken. */
+  down(target: unknown): void;
+  /** Wahr nur, wenn Druck und Klick beide auf dem Overlay lagen; der Druck gilt nur einmal. */
+  click(target: unknown): boolean;
+  cancel(): void;
+}
+
+/** Ein Zug, der im Panel beginnt und außerhalb endet, erzeugt einen Klick auf dem Overlay; nur der Druck verrät den Ursprung. */
+export function createOutsideTap(isOverlay: (target: unknown) => boolean): OutsideTap {
+  let pressed = false;
+  return {
+    down(target) { pressed = isOverlay(target); },
+    click(target) { const hit = pressed && isOverlay(target); pressed = false; return hit; },
+    cancel() { pressed = false; },
+  };
+}
+
+/** Tipp oder Klick auf das Overlay außerhalb des Panels führt den Schritt des X aus (gleicher Klick, gleicher History-Schritt). */
+export function bindOutsideTap(menu: HTMLElement, d: { router: Pick<ScreenRouter, 'visible'>; tourDone(): boolean; resumeGame(): void }): void {
+  const gesture = createOutsideTap(target => target === menu);
+  menu.addEventListener('pointerdown', e => gesture.down(e.target));
+  menu.addEventListener('pointercancel', () => gesture.cancel());
+  menu.addEventListener('click', e => {
+    if (!gesture.click(e.target)) return;
+    const step = outsideTapStep(d.router.visible(), d.tourDone());
+    if (step === 'resume') d.resumeGame();
+    else if (step) $(step.click).click();
+  });
+}

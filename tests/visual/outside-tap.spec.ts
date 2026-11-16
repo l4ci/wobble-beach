@@ -1,0 +1,53 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+
+async function boot(page: Page, preset?: Record<string, string>) {
+  if (preset) await page.addInitScript(p => { for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); }, preset);
+  // Real clock: focus moves run on timers that the determinism harness would freeze.
+  await page.goto('/dist/index.html');
+}
+/** A point on the dim overlay, outside the board: the top-left corner. */
+const outside = (page: Page) => page.mouse.click(4, 4);
+const screenShown = (page: Page, id: string) => expect(page.locator(`#${id}`)).toHaveJSProperty('hidden', false);
+
+test('a tap on the overlay closes a panel like its X, with the history step and focus on the opener @desktop', async ({ page }) => {
+  await boot(page, PRESETS.player);
+  await page.locator('#settings-button').focus();
+  await page.keyboard.press('Enter');
+  await screenShown(page, 'm-settings');
+  await outside(page);
+  await screenShown(page, 'm-step1');
+  expect(new URL(page.url()).hash).toBe('');
+  await expect(page.locator('#settings-button')).toBeFocused();
+  await page.goForward();   // the X's history step: the panel is one entry above home, so forward reopens it
+  await screenShown(page, 'm-settings');
+});
+
+test('a drag that starts inside the board and ends outside does not close it @desktop', async ({ page }) => {
+  await boot(page, PRESETS.player);
+  await page.click('#settings-button');
+  await screenShown(page, 'm-settings');
+  const box = (await page.locator('#cardwrap').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(4, 4);
+  await page.mouse.up();
+  await screenShown(page, 'm-settings');
+});
+
+test('onboarding cannot be dismissed by an outside tap @desktop', async ({ page }) => {
+  await boot(page);
+  await screenShown(page, 'm-onboard');
+  await outside(page);
+  await screenShown(page, 'm-onboard');
+});
+
+test('a screen with unsaved changes behaves as its X: the profile saves the edit and closes @desktop', async ({ page }) => {
+  await boot(page, PRESETS.player);
+  await page.click('#m-profile1');
+  await screenShown(page, 'm-profile');
+  await page.fill('#pf-name', 'Outside Tap');
+  await outside(page);
+  await screenShown(page, 'm-step1');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.name)).toBe('Outside Tap');
+});
