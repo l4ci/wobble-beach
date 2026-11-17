@@ -162,7 +162,11 @@ for (const [name, open, shownId, back, kind] of [['home-backed (Credits)', 'm-cr
       new MutationObserver((_r, observer) => {
         if (!panel.classList.contains('is-closing')) return;
         observer.disconnect();
-        requestAnimationFrame(() => {
+        // WebKit lists the scrim's pseudo-element animation only after the first style update following the mark, which can come after the
+        // first frame callback: wait until the dim animation exists, or the pause misses it and the dim reads 1.
+        const dim = k === 'brand' ? 'dim-out-op' : 'dim-out';
+        const pause = (): void => {
+          if (!document.getAnimations().some(a => (a as CSSAnimation).animationName === dim)) { requestAnimationFrame(pause); return; }
           for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; }
           const play = document.getElementById('m-playbig')!.getBoundingClientRect();
           const hit = document.elementFromPoint(play.left + play.width / 2, play.top + play.height / 2);
@@ -171,7 +175,8 @@ for (const [name, open, shownId, back, kind] of [['home-backed (Credits)', 'm-cr
           menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
           menu.click();
           resolve({ ...before, entriesAfter: history.length, hashAfter: location.hash, stillClosing: panel.classList.contains('is-closing') });
-        });
+        };
+        requestAnimationFrame(pause);
       }).observe(panel, { attributes: true, attributeFilter: ['class'] });
       document.getElementById(id)!.click();
     }), { id: back, k: kind });
