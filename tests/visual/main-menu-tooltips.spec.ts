@@ -69,6 +69,9 @@ test('main tooltips: translated locked text and cleanup on navigation @desktop @
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await page.locator('#c-lang .chip', { hasText: 'English' }).click();
   await page.locator('#m-settings-back').click();
+  // The mouse stays where Back was, which is where the Settings icon is on the main screen. The engine sends that icon a `pointerenter` a few
+  // milliseconds after the screen returns, and it would replace the Inventory tooltip when it lands after the focus below.
+  await page.mouse.move(0, 0);
   await page.locator('#m-inv1').focus();
   await expect(page.getByRole('tooltip')).toHaveText('Inventory');
   await page.locator('#m-inv1').press('Enter');
