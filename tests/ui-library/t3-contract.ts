@@ -40,6 +40,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
     'stat-games', 'stat-wins', 'stat-losses', 'stat-streak', 'stat-winRate', 'stat-points', 'stat-touches', 'stat-smashes', 'stat-faults', 'stat-rally', 'stat-botWins', 'stat-tournaments', 'stat-time', 'stat-gold',
     'group-match', 'group-play', 'group-foe', 'group-time', 'groups'],
   'stats-achievements': ['achievements', 'tab-switch'],
+  'stats-achievement-rows': ['row-locked', 'row-in-progress', 'row-done'],
   'stats-purist': ['no-achievements-tab', 'ach-request-falls-back'],
   'stats-origin': ['from-menu', 'from-profile', 'from-pause'],
   'feedback-danger-link': ['link', 'box-open', 'final-ready', 'cancelled'],

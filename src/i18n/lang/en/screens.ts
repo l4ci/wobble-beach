@@ -168,6 +168,10 @@ export const enScreens = {
   'screens.ach.hiddenTitle': 'Hidden or undiscovered',
   'screens.ach.hiddenSub': 'Find out what unlocks it',
   'screens.ach.secretUnlocked': 'Secret achievement unlocked',
+  'screens.ach.tierOf': 'Tier {n} of {total}',
+  'screens.ach.progress': '{pct} percent to the next tier',
+  'screens.ach.markDone': 'reached',
+  'screens.ach.markLocked': 'locked',
 
   // ----- shop, wardrobe -----
   'screens.shop.season.newYear': 'New Year only',

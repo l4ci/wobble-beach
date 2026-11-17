@@ -8,6 +8,7 @@ import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
+import { achievementRow } from '../components/achievement-row';
 import { tabRow } from '../components/tab-row';
 import { t } from '../../i18n';
 import { statGroupsHtml } from '../components/stat-groups';
@@ -19,7 +20,7 @@ const HTML = `<div id="m-stats" class="cv" hidden>
       </div>
       <div class="sect" data-sec="ach" id="st-pane-ach" hidden>
         <div class="label"><span data-i18n="screens.profile.tabAch"></span> <span id="pf-achcount" style="font-size:16px;-webkit-text-stroke:0;color:var(--text-hint);font-family:Fredoka"></span></div>
-        <div id="pf-ach" class="achgrid"></div>
+        <div id="pf-ach" class="achlist"></div>
       </div>
       ${closeButton('st-back', 'screens.common.close')}
     </div>`;
@@ -79,17 +80,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     $('pf-achcount').textContent = t('screens.profile.stages', { got, total });
     // Only the pause origin moves recent unlocks up; menu and profile keep the catalogue order.
     const ordered = statsFrom === 'pause' && ctx.recentUnlocks ? recentFirst(ACH, ctx.recentUnlocks.ids(profile.id), st, owned) : ACH;
-    $('pf-ach').innerHTML = ordered.map(ac => {
-      const tier = achTier(ac, st, owned), v = ac.val(st, owned), maxed = tier >= ac.tiers.length;
-      const nextN = maxed ? ac.tiers[ac.tiers.length - 1][0] : ac.tiers[tier][0], prevN = tier > 0 ? ac.tiers[tier - 1][0] : 0;
-      const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));
-      const f = ac.fmt || ((x: number) => x);
-      const title = tier > 0 ? ac.tiers[tier - 1][1] : ac.tiers[0][1];
-      const sub = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)} → ${ac.tiers[tier][1]}`;
-      const stars = ac.tiers.map((_, k) => k < tier ? '★' : '☆').join('');
-      if (ac.hidden && tier === 0) return `<div class="ach locked"><span class="ic">❓</span><div style="flex:1"><b>${t('screens.ach.hiddenTitle')}</b><small>${t('screens.ach.hiddenSub')}</small></div></div>`;
-      return `<div class="ach ${tier > 0 ? '' : 'locked'}"><span class="ic">${ac.ic}</span><div style="flex:1"><b>${title} <span style="opacity:.6;font-weight:400;font-size:11px">${stars}</span></b><small>${ac.name} · ${sub}</small><div class="bar"><i style="width:${pct}%"></i></div></div></div>`;
-    }).join('');
+    $('pf-ach').innerHTML = ordered.map(ac => achievementRow(ac, st, owned)).join('');
     renderTitle();
   }
   function setTab(next: StatsTab): void {
