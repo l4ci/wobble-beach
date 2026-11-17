@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { boot as bootGame, fireFallback, holdFallback, settle } from './panel-boot';
+import { boot as bootGame, fireFallback, holdFallback, holdResizeObservers, releaseResizeObservers, settle } from './panel-boot';
 import { PANEL_CLOSE_FALLBACK_MS } from '../../src/ui/panel-close';
 import { finishAnimations } from './scenarios';
 
@@ -202,6 +202,7 @@ test('with reduced motion the dim still fades in and out while the panel only cr
   await finishAnimations(page);
   // Pause at a fixed time where the engine lists the pseudo-element animation (chromium); WebKit does not, so the scrim level is sampled frame by frame
   // over the 200 ms fade and some frame has to lie part way out.
+  await page.evaluate(() => { (window as unknown as { __roHeld: boolean }).__roHeld = true; });   // from here the observers have seen Credits and not Settings
   const closing = await page.evaluate(() => new Promise<{ panel: string[]; levels: number[] }>(resolve => {
     const panel = document.getElementById('cardwrap')!;
     new MutationObserver((_r, observer) => {
@@ -281,6 +282,7 @@ test('the close fallback outlasts the panel token @desktop @mobile', async ({ pa
 });
 
 test('a card that opens in the frame before a close does not lend the close the size of the card before @desktop @mobile', async ({ page }) => {
+  await holdResizeObservers(page);
   await boot(page);
   const read = (id: string) => page.evaluate(i => { const panel = document.getElementById('cardwrap')!; return { w: panel.offsetWidth, h: panel.offsetHeight, id: i }; }, id);
   await press(page, 'm-credits1');
@@ -298,7 +300,8 @@ test('a card that opens in the frame before a close does not lend the close the 
   await press(page, 'm-credits-back');
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 3000 });
   expect(Math.hypot(credits.w - settings.w, credits.h - settings.h), 'the two cards differ in size').toBeGreaterThan(5);
-  // Settings closes in the first frame after it opened: the resize observer has not seen it, and the kept size is still Credits'.
+  // Settings closes before its size was measured: the resize observer has not seen it, and the kept size is still Credits'.
+  await page.evaluate(() => { (window as unknown as { __roHeld: boolean }).__roHeld = true; });   // from here the observers have seen Credits and not Settings
   const closing = await page.evaluate(() => new Promise<{ w: number; h: number }>(resolve => {
     const panel = document.getElementById('cardwrap')!;
     new MutationObserver((_r, observer) => {
@@ -307,9 +310,12 @@ test('a card that opens in the frame before a close does not lend the close the 
       requestAnimationFrame(() => resolve({ w: parseFloat(panel.style.width), h: parseFloat(panel.style.height) }));
     }).observe(panel, { attributes: true, attributeFilter: ['class'] });
     document.getElementById('settings-button')!.click();
-    // The next frame callback runs before the resize observers of that frame: Settings is open and unmeasured when it closes.
-    requestAnimationFrame(() => document.getElementById('m-settings-back')!.click());
+    // Back goes through the history, so it can only follow once Settings has opened: a frame may fall in between, and its resize observers would
+    // measure Settings. They are held (see holdResizeObservers), so the kept size is still Credits' whenever the close runs.
+    const closeOnceOpen = (): void => { if (document.getElementById('m-settings')!.hidden) requestAnimationFrame(closeOnceOpen); else document.getElementById('m-settings-back')!.click(); };
+    requestAnimationFrame(closeOnceOpen);
   }));
+  await releaseResizeObservers(page);
   expect(Math.abs(closing.h - settings.h), `closing height ${closing.h}, Settings ${settings.h}, Credits ${credits.h}`).toBeLessThan(1.5);
   expect(Math.abs(closing.w - settings.w)).toBeLessThan(1.5);
 });
