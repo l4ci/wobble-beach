@@ -82,7 +82,7 @@ function account4(): Obligation[] {
   // The close X is one shared template; each card screen's case shows it (#1112). The wardrobe keeps its own back button.
   at(`${C}close-button.ts`, 'ui-module', 'close X module', ['default'], ['credits']),
   at(`${C}scroll-fade.ts`, 'ui-module', 'scroll fade', ['fade-top', 'fade-mid', 'fade-end'], ['panel-fade']),
-  at(`${C}close-button.ts`, 'control:button~ ', 'close X', ['default', 'paused-participants', 'from-menu', 'from-profile', 'from-pause'], ['credits', 'settings-default', 'settings-paused-participants', 'stats-origin']),
+  at(`${C}close-button.ts`, 'control:button~ ', 'close X', ['default', 'paused-participants', 'tilt-permission', 'from-menu', 'from-profile', 'from-pause'], ['credits', 'settings-default', 'settings-paused-participants', 'settings-tilt-permission', 'stats-origin']),
     at(R, 'screen:m-replays', 'replays screen', ['empty', 'playable'], ['replays-empty', 'replays-list']),
     at(R, 'control:button.btn', 'replay open button', ['playable', 'ok', 'checksum', 'invalid'], ['replays-list', 'replays-verdict']),
     at(R, 'control:button.btn@2', 'replay share button', ['ok', 'checksum', 'invalid', 'clipboard-denied', 'too-large', 'try-later'], ['replays-verdict', 'replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']),
@@ -145,7 +145,7 @@ const exclusion = (key: string, reason: string): Obligation => ({ key, states: [
  * `unmapped-candidate` gap; new sources extend this list, nothing is bulk-excluded.
  */
 export const obligations: readonly Obligation[] = [
-  at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'desktop-card', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-no-badge', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-desktop-badge', 'quests-home-long-name', 'quests-home-nudge']),
+  at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'desktop-card', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-all-done', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-desktop-badge', 'quests-home-long-name', 'quests-home-nudge']),
   at(`${U}pause.ts`, 'control:button#p-quests', 'quest pause entry', ['entry', 'open', 'closed'], ['quests-pause']),
 
   at(`${C}quests.ts`, 'ui-module', 'quest list and inline panel', ['open', 'in-progress', 'complete-pending', 'credited', 'period-tabs', 'corner-close'], ['quests-daily-open-desktop', 'quests-daily-in-progress-desktop', 'quests-daily-complete-pending-desktop', 'quests-daily-credited-desktop', 'quests-pause']),
@@ -392,7 +392,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus'),
   ...QUEST_HELP_KINDS.map(kind => kase(`quests-help-${kind}`, 'closed', 'open')),
   kase('quests-desktop-badge', 'desktop-card', 'badge'),
-  ...['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
+  ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
   kase('quests-icons', ...QUEST_ICON_NAMES),
   kase('quests-home', 'card', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
@@ -406,6 +406,7 @@ export const caseDecls: readonly CaseDecl[] = [
   // foundations, controls and Settings
   kase('chips-basic', 'normal', 'selected', 'native-disabled', 'keyboard'), kase('chips-locked', 'locked', 'selected'),
   kase('chips-colors', 'color', 'random', 'native-disabled'),
+  kase('controls-compact', 'buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'),
   kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed'),

@@ -201,7 +201,8 @@ for (const lang of ['en', 'de'] as const) test.describe(`375×667 ${lang}`, () =
     for (let i = 0; i < items.length; i++) {
       expect(items[i]!.bottom, items[i]!.sel).toBeLessThanOrEqual(vh);
       if (!/^#m-(profile1|playbig)$|button$/.test(items[i]!.sel)) continue;
-      expect(items[i]!.h, items[i]!.sel).toBeGreaterThanOrEqual(44);
+      // The home dock keeps 44px until the Lobby home (#1126) replaces it; the sub buttons are 32px controls.
+      expect(items[i]!.h, items[i]!.sel).toBeGreaterThanOrEqual(/\.sub button$|^#m-profile1$/.test(items[i]!.sel) ? 32 : 44);
     }
     const clear = (a: typeof items[number], b: typeof items[number]) =>
       a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;

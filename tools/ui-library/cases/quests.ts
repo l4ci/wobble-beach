@@ -27,7 +27,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   const profileStates = new Map<string, QuestState>([['p-ada', state]]);
   for (const p of [state.daily, state.weekly]) {
     for (const q of p.quests) {
-      q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['complete-pending', 'credited', 'home-no-badge', 'home-pending', 'help-completed'].includes(phase) ? q.target : 0;
+      q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['complete-pending', 'credited', 'home-all-done', 'home-pending', 'help-completed'].includes(phase) ? q.target : 0;
       if (q.progress === q.target) {
         q.receipt = `quest:${q.id}`;
       }
@@ -173,10 +173,10 @@ export const questCases: LibraryCase[] = [
   { id: 'quests-icons', title: 'Quests · icons by goal unit', group: 'Controls', presentation: 'atom', cellHeight: 520, sources: [...sources, { file: 'src/ui/components/quest-icons.ts', symbol: 'QUEST_ICONS / questIcon' }], owners: ['quests'], description: 'One real quest row per goal unit, so each icon shows with its quest type, plus the fallback icon. Decoration only: hidden from screen readers.', states: [...Object.keys(QUEST_ICONS)], capabilities: NOTE, expectations: Object.keys(QUEST_ICONS).map(name => ({ state: name, selector: `.quest-ico[data-quest-icon="${name}"][aria-hidden="true"] svg` })), mount: fixture => mountIcons(fixture) },
   { id: 'quests-desktop-badge', title: 'Quests · desktop card and profile badge', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, states: ['desktop-card', 'badge'], capabilities: NOTE, expectations: [{ state: 'desktop-card', selector: '#m-quest-card:not([hidden]) [data-quest-row]' }, { state: 'badge', selector: '#m-quests-badge:not([hidden])', text: '3' }], mount: fixture => mount(fixture, 'daily', 'home-badge', false, 'home') },
 
-  ...['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map((state): LibraryCase => ({
+  ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map((state): LibraryCase => ({
     id: `quests-home-${state}`, title: `Quests · profile entry · ${state}`, group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'],
     description: NOTE, states: [state], capabilities: NOTE,
-    expectations: [{ state, selector: '#m-quests-badge', ...(state === 'badge' ? { text: '3' } : ['long-name', 'nudge'].includes(state) ? { text: '5' } : { attribute: ['hidden', ''] as const }) }],
+    expectations: [{ state, selector: ['all-done', 'pending'].includes(state) ? '#m-quests-badge svg.quest-check' : '#m-quests-badge', ...(state === 'badge' ? { text: '3' } : ['all-done', 'pending'].includes(state) ? {} : ['long-name', 'nudge'].includes(state) ? { text: '5' } : { attribute: ['hidden', ''] as const }) }],
     mount: fixture => mount(fixture, 'daily', `home-${state}`, false, 'home'),
   })),
 

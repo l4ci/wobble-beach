@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { accountJson } from './panel-boot';
 import type { AdminStats } from '../../packages/shared';
 
 // Chromium and WebKit, desktop and mobile: translated aggregate states and scroll/overflow behavior.
@@ -28,7 +29,7 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
     const path = new URL(route.request().url()).pathname; hits.push(path);
     if (path === '/api/account/logout') { admin = null; await route.fulfill({ status: 204 }); return; }
     if (path === '/api/account') {
-      await route.fulfill({ status: admin === null ? 401 : 200, json: admin === null ? {} : { accountId: 'server-account', isAdmin: admin, email: 'p@example.com', csrfToken: 'csrf' } }); return;
+      await route.fulfill({ status: admin === null ? 401 : 200, json: admin === null ? {} : accountJson(admin) }); return;
     }
     if (path === '/api/admin/accounts') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { asOf: stats.asOf, accounts: [{ accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: stats.asOf }, { accountId: '00000000-0000-4000-8000-000000000002', lastOnlineAt: null }], nextCursor: new URL(route.request().url()).searchParams.has('cursor') ? null : 'next-page' } : {} }); return; }
     if (path === '/api/admin/stats') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { ...stats, ...(trackingUnavailable ? { tracking: { coverage: 'unavailable' } } : {}) } : {} }); return; }

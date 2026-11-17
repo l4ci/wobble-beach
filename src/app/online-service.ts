@@ -103,7 +103,8 @@ const LEAVE_GRACE_MS = 300;
 interface OnlineAttemptState {
   playlistChecked: boolean;
   rematchToken: number;
-  hs: HandshakeHost | HandshakeGuest | null;
+  /** The running handshake, tagged by role so the host side is reached without a cast. */
+  hs: { role: 'host'; shake: HandshakeHost } | { role: 'guest'; shake: HandshakeGuest } | null;
   link: PeerLink | null;
   /** The link is open; false from its close until a reconnect found a new one. */
   linkAlive: boolean;
@@ -180,7 +181,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const attempts = createAttempts<OnlineAttemptState>({
     fresh: () => ({ playlistChecked: false, rematchToken: 0, hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, report: null }),
     release(r) {
-      r.hs?.close(); r.hs = null;
+      r.hs?.shake.close(); r.hs = null;
       closeSignal();
       r.link?.close(); r.link = null; r.linkAlive = false; match.setLink(false);
       r.inbox?.dispose(); r.inbox = null;
@@ -308,7 +309,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     g.run(r => {
       r.report = null;
       // The handshake is over; its listener would swallow the hello of the next one.
-      r.hs?.close(); r.hs = null;
+      r.hs?.shake.close(); r.hs = null;
       r.inbox?.clear();
     });
     match.conn.rematchAsked(false);
@@ -330,7 +331,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** The host's finished handshake and its link, when the match can begin now. */
   const startable = (g: OnlineAttempt): { result: HandshakeResult; link: PeerLink; host: HandshakeHost } | null =>
-    g.run(r => (r.ready && r.link && r.hs ? { result: r.ready, link: r.link, host: r.hs as HandshakeHost } : null)) ?? null;
+    g.run(r => (r.ready && r.link && r.hs?.role === 'host' ? { result: r.ready, link: r.link, host: r.hs.shake } : null)) ?? null;
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: OnlineAttempt): Promise<PeerLink> {
     g.run(r => { r.report = { started: d.now(), role, stage: 'transport', finished: false }; });
     return withCertificate(g, (iceServers, certificate) => {
@@ -360,7 +361,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       match.conn.connecting(); d.changed();
       if (!g.isCurrent()) return undefined;   // superseded by a screen update: the release already closed `l`, store nothing on the old state
       const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer(), playlist: roomEvent ?? undefined });
-      r.hs = host;
+      r.hs = { role: 'host', shake: host };
       return host;
     });
     if (!host) { l.close(); return; }
@@ -391,7 +392,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       r.inbox = bufferHello(l.channel);
       const guest = guestHandshake({ channel: r.inbox.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink),
         expectPlaylist: roomEvent ?? undefined, ...(roomEvent ? { expectRules: eventRuleInputs(roomEvent, 'online') } : quick.searching ? { expectRules: QUICK_RULES } : {}) });
-      r.hs = guest;
+      r.hs = { role: 'guest', shake: guest };
       return guest;
     });
     if (!guest) { l.close(); return; }
@@ -548,7 +549,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       clearTimeout(eventExpiryTimer);
       eventExpiryTimer = setTimeout(() => {
         if (!g.isCurrent() || g.run(r => r.rematchToken) !== token || o.phase !== 'ended') return;
-        g.run(r => { r.rematchToken++; r.hs?.close(); r.hs = null; });
+        g.run(r => { r.rematchToken++; r.hs?.shake.close(); r.hs = null; });
         match.conn.rematchAsked(false); d.changed();
       }, Math.max(0, expected.endsAt - events.now()));
       void events.current().then(async current => {
@@ -597,7 +598,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     g.run(r => {
       if (c.role === 'host') {
         const host = hostHandshake({ channel: l.channel, build: d.build(), rules: event ? eventRuleInputs(event, 'online') : o.rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer(), playlist: event });
-        r.hs = host;
+        r.hs = { role: 'host', shake: host };
         // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
         void host.result.then(result => {
           if (!current()) return;
@@ -606,7 +607,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         }, e => { if (current()) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
       } else {
         const guest = guestHandshake({ channel: r.inbox?.channel ?? l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), expectRules: event ? eventRuleInputs(event, 'online') : o.rules, expectPlaylist: event });
-        r.hs = guest;
+        r.hs = { role: 'guest', shake: guest };
         void guest.preview.catch(e => { if (current()) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
         void guest.started.then(result => { if (current()) { begin(g, result, 1, l); d.rematchStarted?.(); } }, () => {});
       }
