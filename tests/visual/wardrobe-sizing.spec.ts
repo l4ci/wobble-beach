@@ -30,8 +30,8 @@ for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366]
         return { x, y, width: r.width, height: r.height,
           hit: document.elementFromPoint(r.x + x, r.y + y)?.closest('.inv-sw')?.getAttribute('data-id') ?? null };
       }, [horizontal, vertical]);
-      expect(point.width).toBeGreaterThanOrEqual(44);
-      expect(point.height).toBeGreaterThanOrEqual(44);
+      expect(point.width).toBeGreaterThanOrEqual(32);
+      expect(point.height).toBeGreaterThanOrEqual(32);
       expect(point.hit, `${width}x${height} target ${id} at ${horizontal},${vertical}`).toBe(id);
       await target.tap({ position: { x: point.x, y: point.y } });
       await expect(target, `${width}x${height} target ${id} at ${horizontal},${vertical}`).toHaveAttribute('aria-pressed', 'true');
@@ -102,8 +102,8 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     })).toEqual({ sized: true, sharp: true, painted: true });
   }
   for (const s of samples) {
-    expect(s.colors.minTarget).toBeGreaterThanOrEqual(44);
-    expect(s.bar.target).toBeGreaterThanOrEqual(44);
+    expect(s.colors.minTarget).toBeGreaterThanOrEqual(32);
+    expect(s.bar.target).toBe(32);
     expect(s.colors.overflow).toBe(false);
     expect(s.items.fits).toBe(true);
     expect(s.items.resolution).toBeGreaterThanOrEqual(s.items.thumb);
@@ -112,13 +112,13 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
       expect(s.items.dot).toBe(9);
       expect(s.bar.paint).toBe(32);
     } else {
-      expect(s.colors.side).toBeGreaterThan(44);
+      expect(s.colors.side).toBeGreaterThan(32);
       expect(s.colors.occupied).toBeGreaterThan(0.75);
       expect(s.items.thumb).toBeGreaterThan(64);
       expect(s.items.thumb).toBeLessThanOrEqual(128);
       expect(s.items.label).toBeGreaterThan(13);
       expect(s.items.dot).toBeGreaterThan(9);
-      expect(s.bar.paint).toBeGreaterThan(32);
+      expect(s.bar.paint).toBe(32);
     }
   }
 });

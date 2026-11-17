@@ -2,7 +2,9 @@ import type { QuestInstance, QuestState } from '../../../src/config/quests';
 import type { FixtureContext, LibraryCase } from '../types';
 import { screenModel, demoProfile } from '../screen-fixture';
 import { click } from '../acts';
-import { questDefinition } from '../../../src/profile/quest-catalogue';
+import { QUEST_ICONS, renderQuestIcon } from '../../../src/ui/components/quest-icons';
+import { questLineRow } from '../../../src/ui/components/quests';
+import { QUEST_CATALOGUE, questDefinition } from '../../../src/profile/quest-catalogue';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES, QUEST_HELP_KINDS } from '../quest-contract';
 
 const sources = [{ file: 'src/ui/components/quests.ts', symbol: 'mountQuestPanel / mountQuestList' }, { file: 'src/ui/screens/quests.ts', symbol: 'mountQuests / QUESTS_DEF' }];
@@ -25,7 +27,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   const profileStates = new Map<string, QuestState>([['p-ada', state]]);
   for (const p of [state.daily, state.weekly]) {
     for (const q of p.quests) {
-      q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['complete-pending', 'credited', 'home-no-badge', 'home-pending', 'help-completed'].includes(phase) ? q.target : 0;
+      q.progress = phase === 'in-progress' ? Math.max(1, Math.floor(q.target / 2)) : ['complete-pending', 'credited', 'home-all-done', 'home-pending', 'help-completed'].includes(phase) ? q.target : 0;
       if (q.progress === q.target) {
         q.receipt = `quest:${q.id}`;
       }
@@ -48,6 +50,11 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     row.progress = kind === 'completed' ? row.target : 1;
     if (kind === 'completed') row.receipt = `quest:${row.id}`;
     state.daily.quests = [row];
+  }
+  if (phase === 'normal-names') {
+    // The three everyday daily quests with the longest regular names.
+    state.daily.quests = [instance('p-ada', 'D02', 'A', 20, 5), { ...instance('p-ada', 'D06', 'B', 1, 10), params: { item: 'sunglasses' } }, instance('p-ada', 'D11', 'C', 8, 15)];
+    state.daily.quests[0].progress = 9;
   }
   if (phase === 'goal-updated') {
     Object.assign(state.daily.quests[1], { typeId: 'D08', goalUpdated: true, params: {}, progress: 1 });
@@ -150,13 +157,26 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   }
 }
 
+/** Every quest icon: real quest rows (production questLineRow), one quest type per goal unit, and the fallback by name. */
+async function mountIcons(fixture: FixtureContext): Promise<void> {
+  const root = document.createElement('section');
+  root.className = 'cv';
+  const rows = Object.keys(QUEST_ICONS).filter(name => name !== 'fallback').map(name => {
+    const def = QUEST_CATALOGUE.find(d => d.metric === name)!;
+    return questLineRow(instance('p-ada', def.id, def.slot, def.targets[0]!, def.gold), []);
+  });
+  root.innerHTML = `<ul class="quest-list quest-lines">${rows.join('')}</ul><div class="quest-main" data-fallback-icon>${renderQuestIcon('fallback')}<strong class="quest-name">fallback</strong></div>`;
+  fixture.card.append(root);
+}
+
 export const questCases: LibraryCase[] = [
+  { id: 'quests-icons', title: 'Quests · icons by goal unit', group: 'Controls', presentation: 'atom', cellHeight: 520, sources: [...sources, { file: 'src/ui/components/quest-icons.ts', symbol: 'QUEST_ICONS / questIcon' }], owners: ['quests'], description: 'One real quest row per goal unit, so each icon shows with its quest type, plus the fallback icon. Decoration only: hidden from screen readers.', states: [...Object.keys(QUEST_ICONS)], capabilities: NOTE, expectations: Object.keys(QUEST_ICONS).map(name => ({ state: name, selector: `.quest-ico[data-quest-icon="${name}"][aria-hidden="true"] svg` })), mount: fixture => mountIcons(fixture) },
   { id: 'quests-desktop-badge', title: 'Quests · desktop card and profile badge', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, states: ['desktop-card', 'badge'], capabilities: NOTE, expectations: [{ state: 'desktop-card', selector: '#m-quest-card:not([hidden]) [data-quest-row]' }, { state: 'badge', selector: '#m-quests-badge:not([hidden])', text: '3' }], mount: fixture => mount(fixture, 'daily', 'home-badge', false, 'home') },
 
-  ...['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map((state): LibraryCase => ({
+  ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map((state): LibraryCase => ({
     id: `quests-home-${state}`, title: `Quests · profile entry · ${state}`, group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'],
     description: NOTE, states: [state], capabilities: NOTE,
-    expectations: [{ state, selector: '#m-quests-badge', ...(state === 'badge' ? { text: '3' } : ['long-name', 'nudge'].includes(state) ? { text: '5' } : { attribute: ['hidden', ''] as const }) }],
+    expectations: [{ state, selector: ['all-done', 'pending'].includes(state) ? '#m-quests-badge svg.quest-check' : '#m-quests-badge', ...(state === 'badge' ? { text: '3' } : ['all-done', 'pending'].includes(state) ? {} : ['long-name', 'nudge'].includes(state) ? { text: '5' } : { attribute: ['hidden', ''] as const }) }],
     mount: fixture => mount(fixture, 'daily', `home-${state}`, false, 'home'),
   })),
 
@@ -164,8 +184,8 @@ export const questCases: LibraryCase[] = [
   { id: 'quests-pause', title: 'Quests · pause opener and focus return', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/pause.ts', symbol: 'mountPause' }], owners: ['m-pause'], description: NOTE, states: ['entry', 'open', 'period-tabs', 'corner-close', 'closed'], capabilities: NOTE, expectations: [{ state: 'entry', selector: '#p-quests:not([hidden])' }, { state: 'open', selector: '#m-quests-screen:not([hidden]) .quest-durable', act: () => click('#p-quests') }, { state: 'period-tabs', selector: '#m-quests-screen .tabrow[role=tablist]' }, { state: 'corner-close', selector: '#m-quests-screen > #quest-close.pclose' }, { state: 'closed', selector: '#p-quests', focused: true, absent: '#m-quests-screen:not([hidden])', act: () => click('#quest-close') }], mount: fixture => mount(fixture, 'daily', 'in-progress', true, 'pause') },
   ...QUEST_MATRIX.map(({ id, period, phase, size }): LibraryCase => ({
     id, title: `Quests · ${period} · ${phase} · ${size}`, group: size === 'desktop' ? 'Controls' : 'Screens', presentation: size === 'desktop' ? 'atom' : 'composition', cellHeight: 520, sources, owners: size === 'desktop' ? ['quests'] : ['m-quests-screen'],
-    description: NOTE, states: [phase], obligations: ['Fixture state proves presentation; application settlement and persistence are tested separately.'], capabilities: NOTE,
-    expectations: [{ state: phase, selector: `[data-quest-period="${period}"] [data-quest-row][data-quest-status="${phase}"]` }],
+    description: NOTE, states: [phase], obligations: ['Fixture state proves presentation; application settlement and persistence are tested separately.', 'Layout follows the selected viewport: one 36px line on desktop, progress under the name at 700px and below (390×844 shows the phone layout; quest-lines.spec.ts measures both).'], capabilities: NOTE,
+    expectations: [{ state: phase, selector: `[data-quest-period="${period}"] [data-quest-row][data-quest-status="${phase}"]`, ...(size === 'mobile' ? { also: phase === 'credited' ? '.quest-line[data-quest-status="credited"] svg.quest-check[aria-hidden="true"]' : '.quest-line .quest-ico[aria-hidden="true"] svg' } : {}) }],
     mount: fixture => mount(fixture, period, phase, size === 'mobile'),
   })),
   ...QUEST_EXTRA_STATES.map((phase): LibraryCase => ({
@@ -177,6 +197,7 @@ export const questCases: LibraryCase[] = [
         : phase === 'participants' ? [{ state: phase, selector: '#quest-profile option[value="p-bo"]' }]
           : phase === 'reset-archived' ? [{ state: phase, selector: '#m-quests-screen .quest-previous' }]
             : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-help .helpbtn' }]
+              : phase === 'normal-names' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-name' }]
               : phase === 'goal-updated' ? [{ state: phase, selector: '#m-quests-screen .quest-updated' }]
                 : [{ state: phase, selector: `#m-quests-screen [data-quest-state="${phase}"]` }],
     mount: fixture => mount(fixture, 'daily', phase, true),

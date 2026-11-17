@@ -7,6 +7,8 @@
 export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   // #1113: the scrolling panel body at the top, in the middle and at the end (scroll-fade.ts)
   'panel-fade': ['fade-top', 'fade-mid', 'fade-end'],
+  // #1114: every control at 32px; the walk in interaction-polish.spec.ts measures them
+  'controls-compact': ['buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'],
   'home-guest': ['profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'],
   'home-profile': ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons'],
   // features.ts: Purist hides inventory, replays and achievements docks and suppresses the account nudge
@@ -18,6 +20,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'home-account-signed-in': ['account-signed-in'],
   'mode-select': ['bot', 'bots', '2p', 'tournament', 'online'],
   'mode-select-two-player-locked': ['2p-locked'],
+  'quests-icons': ['matches', 'points', 'touches', 'wins', 'sets', 'smashes', 'dates', 'colors', 'levels', 'fallback'],
   'quests-help-standard': ['closed', 'open'], 'quests-help-bot': ['closed', 'open'], 'quests-help-custom': ['closed', 'open'], 'quests-help-completed': ['closed', 'open'],
   'mode-select-gold': ['all-cards'], 'mode-select-gold-purist': ['all-cards'],
   'setup-bot': ['bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'],

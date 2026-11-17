@@ -1,15 +1,16 @@
 /* #294 makes body the visible-viewport containing block, including after rotation. */
 #app-controls{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:22;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
-#app-controls > button{box-sizing:border-box;min-width:44px;min-height:44px;pointer-events:auto;cursor:pointer;animation:none;transition:none}
-#app-controls #menubtn{position:static;transform:none;transition:none}
+#app-controls > button{box-sizing:border-box;min-width:var(--ctl-h);min-height:var(--ctl-h);pointer-events:auto;cursor:pointer;animation:none;transition:none}
+#app-controls #menubtn{position:static;transform:none;transition:none;box-sizing:border-box;height:var(--ctl-h)}
+#app-controls #menubtn:not(.in-match){padding:0 14px}
 /* Menu button states: text outside a match, burger in a match, X while the pause overlay is open. State switches by class, never by rewriting the pressed text node (WebKit drops that click). */
 #menubtn .mb-burger,#menubtn .mb-x{display:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#menubtn.in-match:not(.hidden){display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%}
+#menubtn.in-match:not(.hidden){display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%}
 #menubtn.in-match .mb-text{display:none}
 #menubtn.in-match .mb-burger{display:block}
 #menubtn.in-match.is-close .mb-burger{display:none}
 #menubtn.in-match.is-close .mb-x{display:block}
-#settings-button{display:grid;place-items:center;width:44px;height:44px;padding:7px;border:3px solid var(--ink);border-radius:50%;color:var(--ink);background:#fff;box-shadow:0 4px 0 var(--ink)}
+#settings-button{display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:1px;border:3px solid var(--ink);border-radius:50%;color:var(--ink);background:#fff;box-shadow:0 4px 0 var(--ink)}
 #settings-button[hidden]{display:none}
 #settings-button svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 #settings-button:disabled{opacity:.6;cursor:default;box-shadow:none}

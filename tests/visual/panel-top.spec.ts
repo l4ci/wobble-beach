@@ -3,6 +3,8 @@ import { PRESETS } from './presets';
 
 test.use({ locale: 'de-DE' });
 
+// Both projects run: the 72px rule matters most on a phone, where a tall panel fills the screen. On desktop a short centred panel
+// clears the top room even if the rule regressed, so the desktop run only guards the opening path, not the rule.
 // #1112: the panel's close X sits 12px above the panel. While the shared app controls (menu button) are on screen the
 // panel keeps 72px of top room, so the X clears them and stays clickable.
 test('settings opened from a pause leave the close X clear of the menu button @desktop @mobile', async ({ page }) => {
