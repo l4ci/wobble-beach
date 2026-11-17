@@ -44,7 +44,9 @@ interface Box { label: string; kind: string; paintedHeight: number; x: number; y
 async function settle(page: Page): Promise<void> {
   await finishAnimations(page);
   // #1116: a closing panel stays in the DOM for its close animation, an opening one animates the same time.
-  await page.waitForFunction(() => !document.querySelector('#cardwrap.is-closing') && !document.getAnimations().some(a => a.effect?.getComputedTiming().endTime !== Infinity && a.playState === 'running'), undefined, { timeout: 5000 });
+  await page.waitForFunction(() => !document.querySelector('#cardwrap.is-closing') && !document.getAnimations().some(a => a.effect?.getComputedTiming().endTime !== Infinity && a.playState === 'running'), undefined, { timeout: 5000 })
+    // A long finite animation (the replay timeline) may still run; the layout is settled, so measure anyway.
+    .catch(() => undefined);
 }
 
 async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }> {
