@@ -202,7 +202,6 @@ test('with reduced motion the dim still fades in and out while the panel only cr
   await finishAnimations(page);
   // Pause at a fixed time where the engine lists the pseudo-element animation (chromium); WebKit does not, so the scrim level is sampled frame by frame
   // over the 200 ms fade and some frame has to lie part way out.
-  await page.evaluate(() => { (window as unknown as { __roHeld: boolean }).__roHeld = true; });   // from here the observers have seen Credits and not Settings
   const closing = await page.evaluate(() => new Promise<{ panel: string[]; levels: number[] }>(resolve => {
     const panel = document.getElementById('cardwrap')!;
     new MutationObserver((_r, observer) => {
