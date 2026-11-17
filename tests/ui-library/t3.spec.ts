@@ -334,7 +334,7 @@ test('news: overlay shows the entry, the oldest post has no older step and the l
   await expect(frame.locator('#m-news-back')).toBeVisible();
 });
 
-test('news: footer keeps the Newer label on desktop and shrinks to a named 44 px arrow on a phone (#1053)', async ({ page }) => {
+test('news: footer keeps the Newer label on desktop and shrinks to a named 32 px arrow on a phone (#1053)', async ({ page }) => {
   let frame = await openCase(page, 'news', '&locale=en&verify=off');
   await expect(frame.locator('#m-news-pos')).toHaveCount(0);
   await expect(frame.locator('#m-news-next .news-label')).toBeVisible();
@@ -343,7 +343,7 @@ test('news: footer keeps the Newer label on desktop and shrinks to a named 44 px
   await expect(frame.locator('#m-news-next .news-label')).toBeHidden();
   await expect(frame.locator('#m-news-next')).toHaveAccessibleName('Newer');
   const next = await frame.locator('#m-news-next').boundingBox();
-  expect(next!.width).toBeGreaterThanOrEqual(44); expect(next!.height).toBeGreaterThanOrEqual(44);
+  expect(next!.width).toBeGreaterThanOrEqual(32); expect(next!.height).toBe(32);
   await expect(frame.locator('#m-news-back')).toBeVisible();   // the close X sits at the panel corner, not in the row
 });
 
@@ -382,8 +382,8 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
       await expect(frame.locator('#inv-grid')).toBeVisible();
       expect(await frame.locator('html').evaluate(() => `${innerWidth}x${innerHeight}`)).toBe(viewport);
       const side = await frame.locator(id === 'wardrobe-owned' ? '#inv-grid canvas' : '#inv-grid .inv-swatch').first().evaluate(node => node.getBoundingClientRect().width);
-      if (viewport === '390x844') expect(side).toBe(id === 'wardrobe-owned' ? 64 : 38);
-      else expect(side).toBeGreaterThan(id === 'wardrobe-owned' ? 64 : 44);
+      if (viewport === '390x844') expect(side).toBe(id === 'wardrobe-owned' ? 64 : 32);
+      else expect(side).toBeGreaterThan(id === 'wardrobe-owned' ? 64 : 32);
     }
   });
 }
@@ -419,8 +419,10 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
         const metrics = await page.locator(root).evaluate(el => {
           const visible = (e: Element) => e.getClientRects().length > 0;
           const headings = [...document.querySelectorAll('h1')].filter(visible).map(e => ({ id: e.id, text: e.textContent, size: getComputedStyle(e).fontSize, color: getComputedStyle(e).color }));
-          const text = [...el.querySelectorAll<HTMLElement>('*')].filter(e => visible(e) && !e.matches('.rl, option') && [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()));
-          return { headings, text: text.map(e => ({ tag: e.tagName, text: e.textContent, size: getComputedStyle(e).fontSize })),
+          const text = [...el.querySelectorAll<HTMLElement>('*')].filter(e => visible(e) && !e.matches('.rl, option') && !e.closest('button, .chip, .btn') && [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()));
+          // Control text follows --ctl-font (15px); it only has to stay at or above the 13px floor (#1114).
+          const control = [...el.querySelectorAll<HTMLElement>('button, .chip, .btn')].filter(visible).map(e => ({ text: e.textContent, size: getComputedStyle(e).fontSize }));
+          return { headings, control, text: text.map(e => ({ tag: e.tagName, text: e.textContent, size: getComputedStyle(e).fontSize })),
             body: [...el.querySelectorAll('p, small')].filter(visible).map(e => ({ size: getComputedStyle(e).fontSize, line: getComputedStyle(e).lineHeight })) };
         });
         expect.soft(metrics.headings).toHaveLength(1);
@@ -429,6 +431,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
         await expect.soft(page.locator('#m-onboard')).toHaveAccessibleName(metrics.headings[0]?.text ?? 'missing heading');
         await expect.soft(page.locator('#m-title')).toBeHidden({ timeout: 100 });
         for (const body of metrics.body) expect.soft(body).toEqual(news);
+        for (const control of metrics.control) expect.soft(parseFloat(control.size), control.text ?? 'control').toBeGreaterThanOrEqual(13);
         for (const text of metrics.text) expect.soft(parseFloat(text.size), text.text ?? text.tag).toBeGreaterThanOrEqual(parseFloat(news.size));
         if (view === 'profile') await page.click('#ob-back');
         if (view === 'mail') await page.click('#ob-login-back');

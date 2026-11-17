@@ -1,4 +1,5 @@
 import { DIFF } from '../config/difficulty';
+import { guestCloudHeld } from './account-root';
 import { KEYS } from './keys';
 import { docKey, localKeyOf, parseDocKey } from './doc-keys';
 import { decodeStreak } from './streak-codec';
@@ -29,8 +30,6 @@ export interface SyncTransport {
 }
 /** Time and timers come from the host; `storage/` stays free of Date and setTimeout. */
 export interface SyncEnv {
-  /** Shared ownership fence, checked under the storage lock before adopting a guest response. */
-  canAdopt?(): boolean;
   clock(): number; schedule(ms: number, fn: () => void): void;
   /**
    * Runs one read-modify-write of the shared store while no other page does (a browser-wide lock). Every transaction of
@@ -607,7 +606,7 @@ export class SyncingRepository implements LockableSaveRepository {
    * the push carries the union to every device. Stamp and hash proofs are the ordinary save path's.
    */
   private async saveUnion(server: SyncDoc, body: ProfileStats): Promise<boolean> {
-    if (this.flow.suspended || this.env.canAdopt?.() === false) return false;
+    if (this.flow.suspended || guestCloudHeld(this.meta)) return false;
     this.lastT = Math.max(this.lastT, server.updatedAt); // bump() then lands after the version it merges
     const parsed = parseDocKey(server.key);
     if (parsed?.kind !== 'stats') return false;
@@ -625,7 +624,7 @@ export class SyncingRepository implements LockableSaveRepository {
    * document is not marked. Without a proven version of the current body the stamp is marked `presync` instead.
    */
   private async adopt(doc: SyncDoc, local: Local): Promise<boolean> {
-    if (this.flow.suspended || this.env.canAdopt?.() === false) return false;
+    if (this.flow.suspended || guestCloudHeld(this.meta)) return false;
     const current = local.raw;
     if (current === 'error') return false;
     const parsed = parseDocKey(doc.key);

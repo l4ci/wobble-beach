@@ -1057,9 +1057,8 @@ test.describe('online duel in the app', () => {
               return [...document.querySelectorAll<HTMLButtonElement>('#online-quick-bar button')]
                 .filter(button => !button.hidden).map(button => {
                   const r = button.getBoundingClientRect();
-                  // The ::after pseudo-element extends the real touch target above and below the button.
-                  const after = getComputedStyle(button, '::after');
-                  const top = r.top + parseFloat(after.top), bottom = r.bottom - parseFloat(after.bottom);
+                  // The drawn 32px box is the touch target.
+                  const top = r.top, bottom = r.bottom;
                   const overlap = Math.max(0, Math.min(r.right, menu.right) - Math.max(r.left, menu.left))
                     * Math.max(0, Math.min(bottom, menu.bottom) - Math.max(top, menu.top));
                   const hit = (x: number, y: number) => button.contains(document.elementFromPoint(x, y));
@@ -1109,8 +1108,8 @@ test.describe('online duel in the app', () => {
             const menu = document.querySelector('#menubtn')!.getBoundingClientRect();
             return [...document.querySelectorAll<HTMLButtonElement>('#online-quick-bar button')]
               .filter(b => !b.hidden).map(b => {
-                const r = b.getBoundingClientRect(), after = getComputedStyle(b, '::after');
-                const top = r.top + parseFloat(after.top), bottom = r.bottom - parseFloat(after.bottom);
+                const r = b.getBoundingClientRect();
+                const top = r.top, bottom = r.bottom;
                 return { id: b.id, left: r.left, right: r.right,
                   overlap: Math.max(0, Math.min(r.right, menu.right) - Math.max(r.left, menu.left))
                     * Math.max(0, Math.min(bottom, menu.bottom) - Math.max(top, menu.top)),

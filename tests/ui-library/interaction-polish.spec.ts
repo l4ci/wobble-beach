@@ -9,8 +9,8 @@ async function open(page: Page, id: string) {
 test.describe('interaction polish', () => {
   test.use({ hasTouch: true });
 
-  test('small controls keep their painted size and expose a 44px square touch target', async ({ page }) => {
-    for (const [id, selector, size] of [['help-tip', '.helpbtn', 30], ['tournament-setup', '.chip.rm', null]] as const) {
+  test('small controls paint 32px high and the touch target equals the painted box (#1114)', async ({ page }) => {
+    for (const [id, selector, size] of [['help-tip', '.helpbtn', 32], ['tournament-setup', '.chip.rm', null]] as const) {
       const frame = await open(page, id);
       const control = frame.locator(selector).first();
       await expect(control).toBeVisible();
@@ -28,19 +28,66 @@ test.describe('interaction polish', () => {
           if (hits(cx, cy + offset + .5)) height++;
         }
         return { width: r.width, height: r.height, hitWidth: width, hitHeight: height,
-          corners: [-21.5, 21.5].every(x => [-21.5, 21.5].every(y => hits(cx + x, cy + y))) };
+          };
       });
       console.log(`${selector}: ${JSON.stringify(measured)}`);
       if (size !== null) { expect(measured.width).toBe(size); expect(measured.height).toBe(size); }
-      expect(measured.hitWidth).toBeGreaterThanOrEqual(44);
-      expect(measured.hitHeight).toBeGreaterThanOrEqual(44);
-      expect(measured.corners).toBe(true);
+      else expect(measured.height).toBe(32);
+      // No pseudo-element extension: the hit box is the painted box (1px of slack for rounding).
+      expect(Math.abs(measured.hitWidth - measured.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(measured.hitHeight - measured.height)).toBeLessThanOrEqual(1);
       const before = await frame.locator(selector).count();
       const box = (await control.boundingBox())!;
-      await page.touchscreen.tap(box.x + box.width / 2 - 21.5, box.y + box.height / 2 - 21.5);
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
       if (id === 'help-tip') await expect(control).toHaveAttribute('aria-expanded', 'true');
       else await expect(frame.locator(selector)).toHaveCount(before - 1);
     }
+  });
+
+  test('compact controls: every control is 32px high and neighbours keep an 8px gap (#1114)', async ({ page }) => {
+    const frame = await open(page, 'controls-compact');
+    const rows = await frame.locator('#library-specimen').evaluate(root => [...root.querySelectorAll('[data-state]')].map(cell => {
+      const controls = [...cell.querySelectorAll('.btn, .chip, .helpbtn, .pclose, .swt, input, select')];
+      const tabrow = cell.querySelector('.tabrow');
+      const boxes = [...controls, ...(tabrow ? [tabrow] : [])].map(el => { const r = el.getBoundingClientRect(); return { cls: el.className || `${el.tagName} ${(el as HTMLInputElement).type ?? ''}`, h: r.height, x: r.x, w: r.width, scrollW: (el as HTMLElement).scrollWidth, clientW: (el as HTMLElement).clientWidth }; });
+      return { state: (cell as HTMLElement).dataset.state, boxes };
+    }));
+    for (const row of rows) {
+      for (const box of row.boxes) expect(box.h, `${row.state} ${box.cls}`).toBe(32);
+      const sorted = [...row.boxes].sort((a, b) => a.x - b.x);
+      for (let i = 1; i < sorted.length; i++) expect(sorted[i]!.x - (sorted[i - 1]!.x + sorted[i - 1]!.w), `${row.state} gap`).toBeGreaterThanOrEqual(7.5);
+    }
+    // The box is border + padding + widest label, nothing from the system theme. A native select adds an inner
+    // start padding and an arrow area, and on macOS the start padding changes with the connected display.
+    // Only the selects that size to their content; select-long and select-320 have a set width.
+    const fits = await frame.locator('#library-specimen select:not([style*="width"])').evaluateAll(els => els.map(el => {
+      const sel = el as HTMLSelectElement, cs = getComputedStyle(sel), probe = document.createElement('span');
+      probe.style.cssText = `position:absolute;white-space:pre;font:${cs.font};letter-spacing:${cs.letterSpacing}`;
+      document.body.append(probe);
+      const label = Math.max(...[...sel.options].map(o => { probe.textContent = o.text; return probe.getBoundingClientRect().width; }));
+      probe.remove();
+      const edge = ['borderLeftWidth', 'borderRightWidth', 'paddingLeft', 'paddingRight'].reduce((s, p) => s + parseFloat(cs[p as 'paddingLeft']), 0);
+      return { w: sel.getBoundingClientRect().width, expected: edge + label };
+    }));
+    expect(fits).toHaveLength(2);
+    for (const f of fits) expect(Math.abs(f.w - f.expected), JSON.stringify(f)).toBeLessThanOrEqual(1);
+    // Selects draw their own arrow: no system appearance, text never runs under the chevron.
+    const selects = await frame.locator('#library-specimen select').evaluateAll(els => els.map(el => {
+      const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      return { appearance: cs.getPropertyValue('appearance'), image: cs.backgroundImage.startsWith('url('), padRight: parseFloat(cs.paddingRight), font: parseFloat(cs.fontSize), h: r.height, w: r.width };
+    }));
+    expect(selects).toHaveLength(4);
+    for (const sel of selects) {
+      expect(sel.appearance).toBe('none');
+      expect(sel.image).toBe(true);
+      expect(sel.padRight).toBeGreaterThanOrEqual(32);
+      expect(sel.font).toBeGreaterThanOrEqual(13);
+      expect(sel.h).toBe(32);
+    }
+    expect(selects[3]!.w).toBeLessThanOrEqual(320);
+    // The long German label wraps or stays inside its button, never past it.
+    const long = rows.find(r => r.state === 'long-label')!.boxes[0]!;
+    expect(long.scrollW).toBeLessThanOrEqual(long.clientW + 1);
   });
 
   test('changing balances, awards and settings readouts use tabular figures', async ({ page }) => {

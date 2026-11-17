@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 
+/** A panel that opens or closes animates for 200 ms (#1116); a size read during that time is wrong. */
+const settled = (page: Page) => page.waitForFunction(() => !document.querySelector('#cardwrap.is-closing') && !document.getAnimations().some(a => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity));
+
 test.use({ locale: 'en-US' });
 
 async function boot(page: Page, preset = PRESETS.player, cloud = false): Promise<void> {
@@ -62,11 +65,14 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await page.click('#pf-del');
   await expect(page.locator('#pf-del-box')).toHaveAttribute('role', 'group');
   await expect(page.locator('#pf-del-cancel')).toBeFocused();
-  for (const id of ['#pf-del-cancel', '#pf-del-go']) expect((await page.locator(id).boundingBox())!.height, `${id} height >= 44`).toBeGreaterThanOrEqual(44);
+  // The card scales while it opens (#1116): measure the painted box once the animation has ended.
+  await settled(page);
+  for (const id of ['#pf-del-cancel', '#pf-del-go']) expect((await page.locator(id).boundingBox())!.height, `${id} height is 32`).toBe(32);
   await page.click('#pf-del-cancel');
   await expect(page.locator('#pf-del')).toBeVisible();
   await expect(page.locator('#pf-del')).toBeFocused();
-  expect((await page.locator('#pf-del').boundingBox())!.height, '#pf-del height >= 44').toBeGreaterThanOrEqual(44);
+  await settled(page);
+  expect((await page.locator('#pf-del').boundingBox())!.height, '#pf-del height is 32').toBe(32);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!))).toHaveLength(1);
   await confirmDeletion(page);
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);

@@ -85,8 +85,8 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
       for (const id of ['menubtn', 'settings-button']) {
         const control = await page.locator(`#${id}`).boundingBox();
         if (!control) continue;
-        expect(control.width).toBeGreaterThanOrEqual(44);
-        expect(control.height).toBeGreaterThanOrEqual(44);
+        expect(control.width).toBeGreaterThanOrEqual(32);
+        expect(control.height).toBeGreaterThanOrEqual(32);
         for (const d of paints.diamonds) {
           expect(d.right < control.x || d.x > control.x + control.width || d.bottom < control.y || d.y > control.y + control.height,
             `${label}: diamond ${JSON.stringify(d)} overlaps ${id} ${JSON.stringify(control)}`).toBe(true);

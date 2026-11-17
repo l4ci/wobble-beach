@@ -173,7 +173,7 @@ test('header flow: visible content follows the complete title at every height @d
             expect(geometry.event!.visibleArea).toBeGreaterThan(0);
             expect(geometry.event!.toggleVisibleArea).toBeGreaterThan(0);
             expect(geometry.event!.toggleFullyVisible).toBe(true);
-            expect(geometry.event!.toggleHeight).toBeGreaterThanOrEqual(44);
+            expect(geometry.event!.toggleHeight).toBeGreaterThanOrEqual(32);
             expect(geometry.event!.toggleHit).toBe(true);
           }
           const last = page.locator(screen.root).locator(screen.last);

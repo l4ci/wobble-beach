@@ -342,6 +342,22 @@ describe('223 deleted device cloud stays disabled', () => {
   });
 });
 
+describe('1134 a deletion answer for a scope that has since changed', () => {
+  it('does not disable the cloud of the scope that replaced the one the request left with', async () => {
+    const kv = memKv({ 'bv.sync.token': 'old' }); const inner = page(kv); await inner.saveProfiles([profile('p')], 'p');
+    let answer!: (value: Response) => void;
+    const f = vi.fn<typeof fetch>().mockImplementation(() => new Promise(done => { answer = done; }));
+    const cloud = setupCloud(inner, deps({ kv, fetch: f }));
+    const running = cloud.start();
+    for (let i = 0; i < 20 && !answer; i++) await settle();
+    kv.set('bv.accounts.v1', JSON.stringify({ version: 1, scope: null, epoch: 1, holdGuest: false, guestLinked: false, accounts: {} }));
+    answer(json(410, { error: 'cloud-deleted' }));
+    await running;
+    expect(JSON.parse(kv.get('bv.accounts.v1')!)).toMatchObject({ epoch: 1, holdGuest: false });
+    expect(JSON.parse(kv.get('bv.accounts.v1')!).disabled).not.toBe(true);
+  });
+});
+
 describe('880 a device the server expired because it never synced', () => {
   const localKeys = (kv: ReturnType<typeof memKv>) => Object.fromEntries([...kv.data].filter(([k]) => /^bv\.(identities|activeProfile|stats\.|streak\.)/.test(k)));
 
