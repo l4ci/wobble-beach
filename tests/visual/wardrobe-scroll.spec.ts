@@ -55,8 +55,10 @@ for (const surface of ['canvas', 'b', '.inv-dot']) {
 
 test('colour, variant and category drags scroll without picking @mobile', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright only exposes native touch-move input through Chromium CDP.');
+  // 32px swatches fit a 600px phone; a short phone keeps the colour grid scrolling.
+  await page.setViewportSize({ width: 390, height: 440 });
   const grid = page.locator('#inv-grid');
-  expect(await grid.evaluate(el => el.scrollHeight > el.clientHeight), 'the swatch fixture must overflow').toBe(true);
+  await expect.poll(() => grid.evaluate(el => el.scrollHeight > el.clientHeight), { message: 'the swatch fixture must overflow' }).toBe(true);
   let before = await selection(page);
   await drag(page, page.locator('.inv-swatch').nth(7), 0, -90);
   await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
@@ -65,7 +67,9 @@ test('colour, variant and category drags scroll without picking @mobile', async 
   await page.locator('[data-cat="hair"]').tap();
   await page.locator('.inv-main[data-part="shorthair"]').tap();
   before = await selection(page);
-  expect(await page.locator('#inv-vbar').evaluate(el => el.scrollWidth > el.clientWidth), 'the variant fixture must overflow').toBe(true);
+  // Seven 32px swatches fit any phone bar, so narrow the bar to make it scroll.
+  await page.locator('#inv-vbar').evaluate(el => { el.style.maxWidth = '200px'; });
+  await expect.poll(() => page.locator('#inv-vbar').evaluate(el => el.scrollWidth > el.clientWidth), { message: 'the variant fixture must overflow' }).toBe(true);
   const barStart = await page.locator('#inv-vbar').evaluate(el => el.scrollLeft);
   await drag(page, page.locator('#inv-vbar .inv-sw').nth(3), -120, 0);
   await expect.poll(() => page.locator('#inv-vbar').evaluate(el => el.scrollLeft)).toBeGreaterThan(barStart);

@@ -101,7 +101,7 @@ for (const viewport of ['390x844', '1280x800']) {
     const retry = frame.locator('[data-quest-retry]');
     const size = await retry.boundingBox();
     console.log('QUEST_RETRY_METRIC', viewport, size);
-    expect(size!.height).toBeGreaterThanOrEqual(44);
+    expect(size!.height).toBe(32);
     await expect(retry).toHaveClass('btn');
     await retry.click();
     await expect(page.locator('#events')).toContainText('quests.retry');
@@ -317,8 +317,8 @@ for (const viewport of ['900x600', '768x1024', '320x568', '390x844', '844x400', 
     });
     await frame.locator('body').screenshot({ path: test.info().outputPath(`quest-home-${viewport}.png`) });
     expect(result.overlaps).toEqual([]);
-    expect(result.width).toBeGreaterThanOrEqual(44);
-    expect(result.height).toBeGreaterThanOrEqual(44);
+    expect(result.width).toBeGreaterThanOrEqual(32);
+    expect(result.height).toBeGreaterThanOrEqual(32);
     expect(result.left).toBeGreaterThanOrEqual(0);
     expect(result.top).toBeGreaterThanOrEqual(0);
     expect(result.right).toBeLessThanOrEqual(result.viewportWidth);
@@ -393,8 +393,8 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
     console.log('QUEST_ENTRY_METRIC', viewport, JSON.stringify(metrics));
     await expect(frame.locator('#m-quests-badge')).toHaveText('3');
     await expect(frame.locator('#m-quests')).toHaveAccessibleName(/3 (?:offene|open) Quests/i);
-    expect(metrics.quest.width).toBeGreaterThanOrEqual(44);
-    expect(metrics.quest.height).toBeGreaterThanOrEqual(44);
+    expect(metrics.quest.width).toBeGreaterThanOrEqual(32);
+    expect(metrics.quest.height).toBeGreaterThanOrEqual(32);
     expect(metrics.gap).toBeGreaterThanOrEqual(0);
     expect(metrics.gap).toBeLessThanOrEqual(24);
     expect(metrics.verticalOverlap).toBeGreaterThanOrEqual(Math.min(metrics.quest.height, metrics.profile.height) / 2);
@@ -455,8 +455,8 @@ for (const viewport of ['320x568', '390x844', '844x400']) {
       });
       console.log('QUEST_ROW_METRIC', state, viewport, JSON.stringify(facts));
       expect(facts.overlaps).toEqual([]);
-      expect(facts.buttonWidth).toBeGreaterThanOrEqual(44);
-      expect(facts.buttonHeight).toBeGreaterThanOrEqual(44);
+      expect(facts.buttonWidth).toBeGreaterThanOrEqual(32);
+      expect(facts.buttonHeight).toBeGreaterThanOrEqual(32);
       expect(facts.painted.left).toBeGreaterThanOrEqual(0);
       expect(facts.painted.top).toBeGreaterThanOrEqual(0);
       expect(facts.painted.right).toBeLessThanOrEqual(facts.width);

@@ -9,10 +9,10 @@
 #replay-thumb { position:absolute;top:14px;width:14px;height:14px;transform:translateX(-50%);background:var(--sun);border:2px solid var(--ink);border-radius:50% }
 .replay-mark { position:absolute;top:0;transform:translateX(-50%);font-size:.75rem;line-height:16px;text-shadow:0 1px 0 var(--ink) }
 .replay-buttons { display:flex;align-items:center;gap:8px }
-.replay-buttons button { min-height:44px;min-width:44px;padding:6px 12px;font-size:16px;white-space:nowrap;touch-action:manipulation }
+.replay-buttons button { box-sizing:border-box;height:var(--ctl-h);min-width:var(--ctl-h);padding:0 12px;font-size:16px;white-space:nowrap;touch-action:manipulation }
 #replay-toggle { flex:1 }
 #replay-loading { margin:8px 0 0;text-align:center }
-@media(max-width:420px) { .replay-controls { padding:8px 10px }.replay-buttons { gap:6px }.replay-buttons button { padding:6px 8px;font-size:14px } }
+@media(max-width:420px) { .replay-controls { padding:8px 10px }.replay-buttons { gap:var(--ctl-gap) }.replay-buttons button { padding:0 8px;font-size:14px } }
 
 #replay-toggle { background:linear-gradient(#fff09a,var(--sun)) }
 .replay-buttons button:disabled { opacity:.45;cursor:default }

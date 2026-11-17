@@ -21,6 +21,11 @@ export function mountRangeNumber(root: HTMLElement, options: {
   slider.type = 'range'; slider.id = options.sliderId;
   const number = document.createElement('input');
   number.type = 'number'; number.id = options.sliderId + '-number';
+  /** Fill share of the track, read by the slider's track rule in controls.css. */
+  const paint = (): void => {
+    const span = Number(slider.max) - Number(slider.min);
+    slider.style.setProperty('--pct', `${span > 0 ? ((Number(slider.value) - Number(slider.min)) / span) * 100 : 0}%`);
+  };
   for (const control of [slider, number]) {
     control.min = String(options.min); control.max = String(options.max); control.step = '1';
     control.setAttribute('aria-labelledby', label.id);
@@ -30,7 +35,7 @@ export function mountRangeNumber(root: HTMLElement, options: {
       // Reassigning .value on input would discard that text and interrupt typing.
       if (!commit && (control.value.trim() === '' || !Number.isFinite(Number(control.value)))) return;
       const value = normalizeRangeNumber(control.value, options.min, options.max, options.fallback);
-      slider.value = String(value);
+      slider.value = String(value); paint();
       if (commit) number.value = String(value);
       options.onInput(value);
     };
@@ -45,6 +50,6 @@ export function mountRangeNumber(root: HTMLElement, options: {
   root.replaceChildren(label, controls);
   return { render(value, text) {
     label.textContent = text;
-    slider.value = number.value = String(value);
+    slider.value = number.value = String(value); paint();
   } };
 }
