@@ -4,6 +4,7 @@ import type { Daytime } from '../../src/data/daytime';
 import type { SeasonId } from '../../src/data/seasons';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
 import { PRESETS, kontoDocs } from './presets';
+import { waitForBuildBoot } from './wait-for-state';
 
 declare global {
   interface Window {
@@ -245,6 +246,32 @@ const openStats = async (page: Page, tab: 'stats' | 'ach') => {
   await tick(page, 2);
   if (tab !== 'stats') { await click(page, `#st-tabs button[data-tab="${tab}"]`); await tick(page, 2); }
 };
+/**
+ * The quest popup with a chosen board. The app activates a fresh board at boot; this rewrites its progress in storage and reloads,
+ * so the popup renders the real quest rows. `state` per quest: open, partly (below the target; a one-step quest stays at 0) or credited (target reached and paid).
+ */
+type QuestShape = 'open' | 'partly' | 'credited';
+const openQuests = (plan: { daily: QuestShape[]; weekly: QuestShape[] }, tab: 'daily' | 'weekly' = 'daily') => async (page: Page) => {
+  await page.evaluate((shape) => {
+    const key = 'bv.stats.prof0001', stats = JSON.parse(localStorage.getItem(key)!);
+    for (const period of ['daily', 'weekly'] as const) {
+      stats.quests[period].quests.forEach((q: { id: string; target: number; progress: number; receipt?: string }, i: number) => {
+        const how = shape[period][i] ?? 'open';
+        q.progress = how === 'open' ? 0 : how === 'partly' ? (q.target > 1 ? Math.floor(q.target / 2) : 0) : q.target;
+        if (how === 'credited') q.receipt = `quest:${q.id}`; else delete q.receipt;
+      });
+    }
+    localStorage.setItem(key, JSON.stringify(stats));
+  }, plan);
+  await page.reload();
+  await waitForBuildBoot(page, 30_000);
+  await page.evaluate(() => window.__wbDebug!.pinDaytime('noon'));
+  await tick(page, 5);
+  await click(page, '#m-quests');
+  await tick(page, 2);
+  await expect(page.locator('#m-quests-screen .quest-line')).not.toHaveCount(0);
+  if (tab === 'weekly') { await click(page, '#m-quests-screen [role=tab]:not([aria-selected=true])'); await tick(page, 2); }
+};
 /** Compact landscape and portrait phone sizes of the header scenarios, applied after opening the overlay. */
 const resizeTo = async (page: Page, layout: 'compact' | 'portrait') => {
   await page.setViewportSize(layout === 'compact' ? { width: 844, height: 390 } : { width: 390, height: 844 });
@@ -381,6 +408,15 @@ export const SCENARIOS: Scenario[] = [
     await page.evaluate(() => document.querySelector('#c-purist .swt')!.classList.add('focus'));
   } },
   { name: 'settings-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async (page) => { await click(page, '#settings-button'); await tick(page, 2); } },
+  // The quest popup (#1128): one line per quest; open and partly done, with a credited quest, and the weekly tab.
+  ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => {
+    const suffix = viewport === 'mobile' ? '-mobile' : '';
+    return [
+      { name: `quests-daily${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['partly', 'open', 'open'], weekly: [] }) },
+      { name: `quests-daily-credited${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['credited', 'open', 'partly'], weekly: [] }) },
+      { name: `quests-weekly${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: [], weekly: ['partly', 'credited'] }, 'weekly') },
+    ];
+  }),
   { name: 'stats-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openStats(page, 'ach') },
   { ...setup('setup-bot-en', 'bot'), compare: 'ref', locale: 'en-US' },
   { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: async page => {
