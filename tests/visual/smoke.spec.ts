@@ -224,7 +224,7 @@ test.describe('language', () => {
       }));
     }));
     try {
-      await page.locator('.chip', { hasText: 'Deutsch' }).click();
+      await pickLang(page, 'Deutsch');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       await page.evaluate(() => (window as unknown as { releaseLanguageLock: () => void }).releaseLanguageLock());
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
@@ -248,7 +248,7 @@ test.describe('language', () => {
     await shown(page, '#m-step1');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
-    await page.locator('.chip', { hasText: 'Deutsch' }).click();
+    await pickLang(page, 'Deutsch');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await expect(page).toHaveTitle(/Beach-Volleyball im Browser/);
     await expect(page.locator('#m-title')).toHaveText('Einstellungen');
@@ -323,7 +323,7 @@ test.describe('language switch reaches hidden screens', () => {
     await expect(page.locator('#p-main')).toHaveText('Aufgeben');
     await page.click('#p-settings');
     await shown(page, '#m-settings');
-    await page.locator('.chip', { hasText: 'English' }).click();
+    await pickLang(page, 'English');
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');
     await expect(page.locator('#p-main')).toHaveText('Give up');
@@ -339,7 +339,7 @@ test.describe('language switch reaches hidden screens', () => {
     await expectIconTooltip(page, 'm-inv1', 'Inventar');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
-    await page.locator('.chip', { hasText: 'English' }).click();
+    await pickLang(page, 'English');
     await page.click('#m-settings-back');
     await shown(page, '#m-step1');
     await expectIconTooltip(page, 'm-inv1', 'Inventory');
