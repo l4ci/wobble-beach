@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { pickLang } from './settings-lang';
 
 test.use({ locale: 'en-US' });
 
@@ -130,7 +131,7 @@ for (const [random, en, de] of [
     const playBefore = await settledBox(page, '#m-playbig');
     // A setting update rerenders the main menu, while a language change reapplies DOM i18n.
     await page.click('#settings-button');
-    await page.locator('#c-lang').getByRole('button', { name: 'Deutsch', exact: true }).click();
+    await pickLang(page, 'Deutsch');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await page.click('#m-settings-back');
     await settle(page);
@@ -138,7 +139,7 @@ for (const [random, en, de] of [
     await readable(page, '#m-main-tagline');
     await homeCopyClear(page);
     await page.click('#settings-button');
-    await page.locator('#c-lang').getByRole('button', { name: 'English', exact: true }).click();
+    await pickLang(page, 'English');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await page.click('#m-settings-back');
     await settle(page);
@@ -162,7 +163,7 @@ for (const [random, en, de] of [
     await settle(page);
     await expect(tagline).toHaveText(en);
     await page.click('#settings-button');
-    await page.locator('#c-lang').getByRole('button', { name: 'Deutsch', exact: true }).click();
+    await pickLang(page, 'Deutsch');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await page.click('#m-settings-back');
     await page.click('#m-playbig');

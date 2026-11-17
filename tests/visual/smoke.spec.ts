@@ -3,6 +3,7 @@ import { diffPng } from './compare';
 import { collectErrors } from './errors';
 import { de } from '../../src/i18n/lang/de';
 import { en } from '../../src/i18n/lang/en';
+import { pickLang } from './settings-lang';
 
 // Smoke flow on the production build with the real clock (no determinism script).
 // Fails on any uncaught page error or console error.
@@ -169,7 +170,7 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   };
   await names(['Einstellungen', 'Inventar', 'Shop', 'Replays', 'Erfolge']);
   await page.click('#settings-button');
-  await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+  await pickLang(page, 'English');
   await page.click('#m-settings-back');
   await shown(page, '#m-step1');
   await names(['Settings', 'Inventory', 'Shop', 'Replays', 'Achievements']);
@@ -301,7 +302,7 @@ test.describe('language switch reaches hidden screens', () => {
     await shown(page, '#m-pause');
     await expect(page.locator('#p-main')).toHaveText('Spiel beenden');
     await page.click('#p-settings');
-    await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+    await pickLang(page, 'English');
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');
     await expect(page.locator('#p-main')).toHaveText('End game');
@@ -578,9 +579,9 @@ for (const available of [true, false]) {
     if (available) {
       await tiltNumber(page).fill('8');
       await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).tiltSensitivity)).toBe(8);
-      await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+      await pickLang(page, 'English');
       await expect(tiltSlider(page, 'Tilt sensitivity')).toHaveValue('8');
-      await page.locator('#c-lang .chip', { hasText: 'Deutsch' }).click();
+      await pickLang(page, 'Deutsch');
     }
     await page.click('#m-settings-back');
     // Creating and switching profiles must preserve the shared device preference.

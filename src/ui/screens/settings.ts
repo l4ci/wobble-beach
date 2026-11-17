@@ -15,6 +15,7 @@ import { MAX_VOLUME } from '../../config/constants';
 import { $ } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
 import { chips } from '../components/chips';
+import { dropdown } from '../components/dropdown';
 import { renderReactionHint } from '../components/reaction-hint';
 import { visibleFeatures } from '../../profile/features';
 import { toggleSwitch } from '../components/toggle-switch';
@@ -47,7 +48,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       </div>
       <div class="sect">
         <div class="label" data-i18n="screens.settings.display"></div>
-        <div class="row"><span class="rl" data-i18n="screens.settings.language"></span><span class="chips" id="c-lang"></span></div>
+        <div class="row"><span class="rl" id="l-lang" data-i18n="screens.settings.language"></span><span class="ddhost" id="c-lang"></span></div>
         <div class="row"><span class="rl" data-i18n="screens.settings.extras"></span><span class="chips" id="c-fx"></span></div>
         <div class="row tipped"><span class="rl" id="l-purist" data-i18n="screens.settings.purist"></span><span id="h-purist"></span><span class="swhost" id="c-purist"></span></div>
       </div>
@@ -55,7 +56,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="label" data-i18n="screens.settings.sound"></div>
         <div class="row"><span class="rl" id="l-sound" data-i18n="screens.settings.sound"></span><span class="swhost" id="c-sound"></span></div>
         <div class="row volume-row" id="settings-volume-row"></div>
-        <div class="row"><span class="rl" data-i18n="screens.settings.pointSound"></span><span class="chips" id="c-point-sound"></span></div>
+        <div class="row"><span class="rl" id="l-point-sound" data-i18n="screens.settings.pointSound"></span><span class="ddhost" id="c-point-sound"></span></div>
         <div class="row" id="r-vib"><span class="rl" id="l-vib" data-i18n="screens.settings.haptics"></span><span class="swhost" id="c-vib"></span></div>
         <div class="row" id="r-tf"><span class="rl" id="l-tf" data-i18n="screens.settings.touchFixed"></span><span class="swhost" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" id="l-ta" data-i18n="screens.settings.touchAutoHide"></span><span class="swhost" id="c-ta"></span></div>
@@ -129,7 +130,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     renderBackLabel();
     if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
-    chips($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => { void a.setLanguage(l).then(changed => { if (changed) a.secret('polyglot'); }); });   // the onboarding choice calls setLanguage too, but never counts
+    dropdown($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => { void a.setLanguage(l).then(changed => { if (changed) a.secret('polyglot'); }); }, { labelledBy: 'l-lang' });   // the onboarding choice calls setLanguage too, but never counts
     // During a paused two-human match, edit the active slots rather than the global profile.
     const participants = settingsFrom?.kind === 'pause' && ctx.query.twoHumans();
     $('s-input').style.display = '';
@@ -167,11 +168,11 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     toggleSwitch($('c-purist'), s.purist, v => a.setPurist(v), { labelledBy: 'l-purist' });
     toggleSwitch($('c-sound'), !audio.muted, v => audio.muted = !v, { labelledBy: 'l-sound' });   // An = nicht stumm
     volume.render(audio.volume, t('screens.settings.volume'));
-    chips<PointSoundStyle>($('c-point-sound'), [
+    dropdown<PointSoundStyle>($('c-point-sound'), [
       { value: 'whistle', label: t('screens.settings.pointSound.whistle') },
       { value: 'bell', label: t('screens.settings.pointSound.bell') },
       { value: 'bubup', label: t('screens.settings.pointSound.bubup') },
-    ], s.pointSound, v => { s.pointSound = v; a.saveSettings(); gameSounds.pointSound(v); });   // Tippen spielt die Vorschau einmal
+    ], s.pointSound, v => { s.pointSound = v; a.saveSettings(); gameSounds.pointSound(v); }, { labelledBy: 'l-point-sound' });   // Tippen spielt die Vorschau einmal
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann
     toggleSwitch($('c-vib'), s.vibration, v => s.vibration = v, { labelledBy: 'l-vib' });
     $('r-tj').style.display = ctx.hasCoarse && inputs.includes('touch') ? '' : 'none';   // nur auf Geräten mit Touch und nur bei gewähltem Touch
