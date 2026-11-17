@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AccountCollection } from '../../../packages/shared/src/protocol';
 import { client, collection, json, server } from './support/account-server';
 import { KEYS } from '../../../src/storage/keys';
-import { ACCOUNT_STORE_KEY } from '../../../src/storage/account-repository';
+import { ACCOUNT_STORE_KEY } from '../../../src/storage/account-root';
 import { newProfileStats } from '../../../src/profile/model';
 import { settleGame } from '../../../src/profile/settle';
 import type { Award } from '../../../src/profile/economy';

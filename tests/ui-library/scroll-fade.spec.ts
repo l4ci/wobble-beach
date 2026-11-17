@@ -98,6 +98,8 @@ test('the category row fades left and right on a phone while it scrolls sideways
 
 test('the sticky footer stays opaque under the bottom fade', async ({ page }) => {
   const body = (await open(page, 'profile-settings', '844x390', false)).locator(BODY);
+  // The 32px controls (#1114) fit this screen without scrolling, so add the height the test needs to scroll.
+  await body.evaluate(cv => { const pad = document.createElement('div'); pad.style.height = '300px'; cv.prepend(pad); });
   await expect.poll(() => body.getAttribute('data-fade')).toContain('b');
   const facts = await body.evaluate(cv => {
     const footer = cv.querySelector<HTMLElement>(':scope > .actions')!;

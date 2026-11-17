@@ -1,6 +1,6 @@
 import { ROUTES, knownQuery, type AccountSave, type AccountSaveCandidates } from '@wobble/shared/protocol';
-import { AccountRepository, collectionsEqual, resolveSaves } from '../storage/account-repository';
-import type { LocalCapture } from '../storage/account-repository';
+import { AccountRepository, resolveSaves } from '../storage/account-repository';
+import { collectionsEqual, type LocalCapture } from '../storage/account-root';
 import { normalizeCollection } from '../storage/account-protocol';
 import type { KeyValueStore } from '../storage/kv-repository';
 import { KEYS } from '../storage/keys';
