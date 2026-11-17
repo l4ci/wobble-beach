@@ -1,4 +1,5 @@
 import { mountQuestPanel, questSummary, questOpenCount } from '../components/quests';
+import { QUEST_CHECK } from '../components/quest-icons';
 import { modeIcon } from '../components/mode-icons';
 import { mountIconTooltip } from '../components/icon-tooltip';
 import type { AccountUi } from '../contracts/account';
@@ -116,9 +117,9 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       questPanel.render();
       const view = ctx.session.profile ? ctx.quests?.view(ctx.session.profile.id) : undefined;
       const open = questOpenCount(view?.state ?? null);
-      const summary = open === null ? t('quests.title') : `${questSummary(view?.state ?? null, view?.pendingReceiptIds ?? [])} · ${t('quests.openCount', { n: open })}`;
+      const summary = open === null ? t('quests.title') : `${questSummary(view?.state ?? null, view?.pendingReceiptIds ?? [])} · ${open === 0 ? t('quests.allDone') : t('quests.openCount', { n: open })}`;
       trigger.setAttribute('aria-label', summary);
-      const html = `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5h11M9 12h11M9 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/></svg><span class="quest-trigger-label">${esc(summary)}</span><span id="m-quests-badge" aria-hidden="true"${open ? '' : ' hidden'}>${open || ''}</span>`;
+      const html = `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5h11M9 12h11M9 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/></svg><span class="quest-trigger-label">${esc(summary)}</span><span id="m-quests-badge" aria-hidden="true"${open === null ? ' hidden' : open === 0 ? ' class="done"' : ''}>${open === 0 ? QUEST_CHECK : open}</span>`;
       if (questTriggerHtml !== html) {
         trigger.innerHTML = html;
         questTriggerHtml = html;
