@@ -7,6 +7,7 @@ const MODE = 'Quest modifier name inserted as {modifier} into other quest senten
 export const ctxQuests = {
   'quests.title': 'Heading of the Quests screen/panel (daily and weekly goals that pay gold). "Quest" may stay as a loanword. Keep under 16 characters.',
   'quests.openCount': 'Badge or tab count of unfinished quests. {n} is a number; plural {n|Quest|Quests} picks singular for 1, plural otherwise. Keep under 22 characters.',
+  'quests.allDone': 'Takes the place of quests.openCount in the summary of the home quest button (accessible name and label text, after the progress and a "·") when no quest is open; the button then shows a check badge. Short statement, keep under 22 characters.',
   'quests.daily': 'Tab label: quests that reset every day ("today"). Keep under 14 characters.',
   'quests.weekly': 'Tab label: quests that reset every week ("this week"). Keep under 16 characters.',
   'quests.profile': 'Label of the profile selector in the quests panel (which player profile the quests belong to). Keep under 16 characters.',
