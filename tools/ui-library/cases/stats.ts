@@ -6,10 +6,14 @@ import { t } from '../../../src/i18n';
 import type { ProfileStats } from '../../../src/config/types';
 import { ACH } from '../../../src/data/achievements';
 import { FREE_ITEMS } from '../../../src/data/items';
+import { STAT_GROUP_ICON, STAT_ICON, STAT_ICON_PATHS, STAT_IDS, type StatGroupId } from '../../../src/ui/components/stat-icons';
+
+const GROUP_IDS = Object.keys(STAT_GROUP_ICON) as StatGroupId[];
+const ICON_IDS = Object.keys(STAT_ICON_PATHS) as (keyof typeof STAT_ICON_PATHS)[];
 
 const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
 const NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
-const statsSources = [src('stats.ts', 'mountStats / STATS_DEF', '#m-stats'), { file: 'src/data/achievements.ts', symbol: 'ACH' }];
+const statsSources = [src('stats.ts', 'mountStats / STATS_DEF', '#m-stats'), { file: 'src/ui/components/stat-groups.ts', symbol: 'statGroupsHtml', selector: '.sg' }, { file: 'src/ui/components/stat-icons.ts', symbol: 'statIcon', selector: '.stat-icon' }, { file: 'src/styles/screens/stat-groups.css', symbol: '.sg / .stat', selector: '.sg' }, { file: 'src/data/achievements.ts', symbol: 'ACH' }];
 const meta = { group: 'Screens', owners: ['m-stats'], sources: statsSources, capabilities: 'Real stats factory; stats and achievements derive from the fixture profile (42 games, mixed tiers).' } as const;
 
 /** The mounted handle, so a state act can reopen the screen from the other origin. */
@@ -47,6 +51,16 @@ export const stats: LibraryCase[] = [
       { state: 'stats', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])' },
       { state: 'tabs-visible', selector: '#st-tabs:not([hidden]) button[data-tab="stats"][aria-selected=true]' },
       { state: 'tabs-visible', selector: '#st-tabs #st-tab-ach[aria-selected=false]' },
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats'),
+  },
+  {
+    ...meta, id: 'stats-icons', title: 'Stats · four subject groups, every value with its icon',
+    description: `Matches (blue), points and rallies (orange), opponents and tournaments (violet), time and gold (green): heading, drawn icon and colour edge per group, one drawn icon per value, one wide headline value per group. Two columns on the phone, four on desktop: pick the portrait (390 wide), landscape and desktop viewport presets. ${NOTE}`,
+    states: [...ICON_IDS.map(id => `icon-${id}`), ...STAT_IDS.map(id => `stat-${id}`), ...GROUP_IDS.map(id => `group-${id}`), 'groups'], obligations: [], expectations: [
+      { state: 'groups', selector: '#pf-stats .sg h3 .sg-ic .stat-icon' },
+      ...ICON_IDS.map(id => ({ state: `icon-${id}`, selector: `#pf-stats [data-icon="${id}"] :is(path, rect, circle)` })),
+      ...STAT_IDS.map(id => ({ state: `stat-${id}`, selector: `#pf-stats .stat[data-stat="${id}"] .si [data-icon="${STAT_ICON[id]}"]` })),
+      ...GROUP_IDS.map(id => ({ state: `group-${id}`, selector: `#pf-stats .sg[data-g="${id}"] h3 .sg-ic .stat-icon[data-icon="${STAT_GROUP_ICON[id]}"]` })),
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats'),
   },
   {

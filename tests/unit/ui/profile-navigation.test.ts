@@ -156,7 +156,7 @@ describe('stats screen in purist mode', () => {
     s.stats.show('menu', 'ach');
     expect(s.stats.tab()).toBe('stats');
     expect(tabsOf(s.get('st-tabs')).ids).toEqual(['stats']);
-    expect(s.get('pf-stats').innerHTML).not.toContain('Gold');
+    expect(s.get('pf-stats').innerHTML).not.toContain('data-stat="gold"');
     expect(s.get('m-title').textContent).toBe('Statistik');
   });
   it('shows the gold stat and switches the title with the chip outside purist mode', () => {
@@ -164,7 +164,7 @@ describe('stats screen in purist mode', () => {
     s.stats.show('menu', 'ach');
     expect(s.get('m-title').textContent).toBe('Erfolge');
     expect(tabsOf(s.get('st-tabs'))).toEqual({ ids: ['stats', 'ach'], active: 'ach' });
-    expect(s.get('pf-stats').innerHTML).toContain('Gold');
+    expect(s.get('pf-stats').innerHTML).toContain('data-stat="gold"');
     s.stats.setTab('stats');
     expect(s.get('m-title').textContent).toBe('Statistik');
   });
