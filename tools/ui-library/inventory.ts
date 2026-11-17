@@ -78,6 +78,7 @@ export const discoveredFiles = [
   "src/ui/components/device-options.ts",
   "src/ui/components/help-tip.ts",
   "src/ui/components/input-selection.ts",
+  "src/ui/components/link-icon.ts",
   "src/ui/components/level-ring.ts",
   "src/ui/components/logo.ts",
   "src/ui/components/match-status.ts",

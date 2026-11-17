@@ -226,3 +226,5 @@
   @media (max-width:700px) and (max-height:500px){
     #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])) .cardwrap{max-height:calc(var(--app-height,100dvh) - 24px)}
   }
+  .credits .link-icon{display:inline-block;margin-left:.25em;color:inherit;vertical-align:-.1em;line-height:0}
+  .credits .link-icon svg{width:.9em;height:.9em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

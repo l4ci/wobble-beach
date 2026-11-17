@@ -299,11 +299,13 @@ const onboardingCase: LibraryCase = {
 // ---------------------------------------------------------------- Credits
 const creditsCase: LibraryCase = {
   id: 'credits', title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title, external anchors and branded background (navigation is denied by the frame). ${FIXTURE_NOTE}`,
-  sources: [src('credits.ts', 'mountCredits', '#m-credits'), src('main-menu.ts', 'mountMainMenu', '#m-brand'),
+  sources: [src('credits.ts', 'mountCredits', '#m-credits'), { file: 'src/ui/components/link-icon.ts', symbol: 'linkIcon' }, src('main-menu.ts', 'mountMainMenu', '#m-brand'),
     { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }], owners: ['m-credits'], states: ['default'], obligations: ['This case opens Credits from home; pause and direct-entry brand behavior is covered by the menu-brand unit tests.'],
   capabilities: 'Real credits and main-menu factories with the production brand controller.',
   expectations: [
     { state: 'default', selector: '#m-credits a[href]', role: 'link' },
+    { state: 'default', selector: '#m-credits a.link-icon[href="https://dos.zone/arcade-volleyball-1987/"]', role: 'link', attribute: ['target', '_blank'] },
+    { state: 'default', selector: '#m-credits a.link-icon[href="https://blobbyvolley.de/"]', role: 'link', attribute: ['rel', 'noopener noreferrer'] },
     { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.close') },
     { state: 'default', selector: '#m-brand:not([hidden])[inert] .logo', attribute: ['aria-label', 'Wobble Beach'] },
     { state: 'default', selector: '#m-brand .menu-version' },

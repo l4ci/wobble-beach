@@ -294,6 +294,8 @@ export const obligations: readonly Obligation[] = [
 
   // --- Credits ---
   at(`${U}credits.ts`, 'screen:m-credits', 'credits screen', ['default'], ['credits']),
+  at(`${C}link-icon.ts`, 'ui-module', 'link icon module', ['default'], ['credits']),
+  at(`${C}link-icon.ts`, 'control:a.link-icon', 'credits link icon', ['default'], ['credits']),
 
   // --- 404 ---
   at(`${U}not-found.ts`, 'screen:m-notfound', '404 screen', ['default'], ['not-found']),

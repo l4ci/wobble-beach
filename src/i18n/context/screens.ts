@@ -303,7 +303,9 @@ export const ctxScreens = {
   // ----- credits -----
   'screens.credits.tagline': 'Tagline under the game name on the credits screen. One sentence, max ~60 characters. "Blobs" are the wobbly round characters.',
   'screens.credits.tributeTitle': 'Heading of the credits section that honours the games that inspired this one. One word, max ~16 characters.',
-  'screens.credits.tribute': 'Paragraph in the credits with HTML: a link and bold game titles, names and years. Keep all tags and attributes unchanged, do not translate game titles or names, translate only the prose. States that this is independent and uses no code, art, sounds or names of the originals. Max ~520 characters.',
+  'screens.credits.tribute': 'Paragraph in the credits with HTML: bold game titles, names and years. The placeholders {arcade} and {blobby} are replaced by small link icons placed right after the game title; keep both exactly and in that place. Keep all tags unchanged, do not translate game titles or names, translate only the prose. States that this is independent and uses no code, art, sounds or names of the originals. Max ~520 characters.',
+  'screens.credits.linkArcade': 'Accessible name (aria label and tooltip, not visible text) of a small link icon after "Arcade Volleyball" in the credits; the icon opens dos.zone in a new tab. Keep the site name and the new-tab hint, max ~60 characters.',
+  'screens.credits.linkBlobby': 'Accessible name (aria label and tooltip, not visible text) of a small link icon after "Blobby Volley 2" in the credits; the icon opens blobbyvolley.de in a new tab. Keep the site name and the new-tab hint, max ~70 characters.',
   'screens.credits.devTitle': 'Heading of the credits section about the developer. One word, max ~16 characters.',
   'screens.credits.dev': 'Credits line with HTML links: made by Volker with the tool rota and AI. Keep the tags, the names "Volker" and "rota" untranslated. Max ~100 characters.',
 

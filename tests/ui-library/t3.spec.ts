@@ -250,6 +250,15 @@ test('shop: Featured is the default tab and every category tab opens its own off
 test('credits: shared title, native anchors and branded background', async ({ page }) => {
   const frame = await openCase(page, 'credits');
   await expect(frame.locator('#m-credits a[href]').first()).toBeVisible();
+  for (const [href, label] of [['https://dos.zone/arcade-volleyball-1987/', /Arcade Volleyball/], ['https://blobbyvolley.de/', /Blobby Volley 2/]] as const) {
+    const link = frame.locator(`#m-credits a.link-icon[href="${href}"]`);
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(link).toHaveAccessibleName(label);
+    await expect(link.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+  }
+  await expect(frame.locator('#m-credits-tribute a:not(.link-icon)')).toHaveCount(0);
   await expect(frame.locator('#m-brand')).toHaveJSProperty('hidden', false);
   await expect(frame.locator('#m-brand')).toHaveJSProperty('inert', true);
   await expect(frame.locator('#m-brand .menu-version')).toBeVisible();
