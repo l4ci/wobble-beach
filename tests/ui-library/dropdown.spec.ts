@@ -85,11 +85,29 @@ test('the long list stays inside a phone in landscape and scrolls', async ({ pag
   expect(r.left).toBeGreaterThanOrEqual(0); expect(r.right).toBeLessThanOrEqual(r.vw);
   expect(r.scrolls).toBe(true);
   await b.press('End');
-  await expect(frame.locator('[data-state="long-list"] [role="option"]:last-child')).toBeInViewport();
+  // Measured against the preview frame's own viewport: the frame can reach below the outer page, and toBeInViewport uses the outer one.
+  await expect.poll(() => frame.locator('[data-state="long-list"] [role="option"]:last-child').evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })).toBe(true);
 });
 
 test('every declared state verifies with verification on', async ({ page }) => {
   await open(page, '1280x800', true);
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   await expect(page.locator('[data-status="pass"]')).toHaveCount(6);
+});
+
+test('the closed control is 32px high and draws the select chevron from the shared property', async ({ page }) => {
+  const frame = await open(page);
+  const b = btn(frame, 'closed');
+  const box = await b.boundingBox();
+  expect(box?.height).toBe(32);
+  const { caret, shared, size } = await b.evaluate(el => {
+    const probe = document.createElement('i'); probe.style.backgroundImage = 'var(--select-chevron)'; document.body.append(probe);
+    const shared = getComputedStyle(probe).backgroundImage; probe.remove();
+    const c = el.querySelector('.dd-caret') as HTMLElement;
+    return { caret: getComputedStyle(c).backgroundImage, shared, size: getComputedStyle(c).backgroundSize };
+  });
+  expect(shared).toContain('data:image/svg+xml');
+  expect(caret).toBe(shared);
+  expect(size).toBe('12px 8px');
+  expect(await b.evaluate(el => getComputedStyle(el).fontSize)).toBe('15px');
 });

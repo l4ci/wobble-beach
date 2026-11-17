@@ -3,7 +3,6 @@ import { runAfterPick } from './chips';
 export interface DropdownOption<T> { value: T; label: string; disabled?: boolean }
 export interface DropdownOptions { labelledBy?: string; ariaLabel?: string; disabled?: boolean }
 
-const CARET = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg>';
 const MARGIN = 8;
 let uid = 0;
 let closeOpen: (() => void) | null = null;
@@ -42,7 +41,7 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   if (opts.labelledBy) b.setAttribute('aria-labelledby', `${opts.labelledBy} ${id}-val`);
   else if (opts.ariaLabel) b.setAttribute('aria-label', opts.ariaLabel);
   const val = document.createElement('span'); val.className = 'dd-val'; val.id = `${id}-val`;
-  const caret = document.createElement('span'); caret.className = 'dd-caret'; caret.innerHTML = CARET;
+  const caret = document.createElement('span'); caret.className = 'dd-caret'; caret.setAttribute('aria-hidden', 'true');
   b.append(val, caret);
   const list = document.createElement('ul'); list.className = 'dd-list'; list.id = `${id}-list`; list.setAttribute('role', 'listbox'); list.hidden = true; list.tabIndex = -1;
   if (opts.labelledBy) list.setAttribute('aria-labelledby', opts.labelledBy); else if (opts.ariaLabel) list.setAttribute('aria-label', opts.ariaLabel);

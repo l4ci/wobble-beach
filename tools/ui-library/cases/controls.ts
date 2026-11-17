@@ -110,8 +110,8 @@ export const controls: LibraryCase[] = [
   },
   {
     id: 'dropdown', group: 'Controls', presentation: 'atom', atomLayout: 'single-sheet', owners: ['m-settings'],
-    title: 'Dropdown · closed / open / selected / disabled / long list / long label',
-    description: 'Real dropdown() from the production factory and controls.css, one per state. The open states are driven through the production click handler; Enter, Space, arrows, Home, End, typing, Escape and Tab run through the production key handler.',
+    title: 'Dropdown · 32px closed / open / selected / disabled / long list / long label',
+    description: 'Real dropdown() from the production factory and controls.css, one per state. The closed control is 32px high (--ctl-h) and draws the select chevron (--select-chevron). The open states are driven through the production click handler; Enter, Space, arrows, Home, End, typing, Escape and Tab run through the production key handler.',
     sources: [{ file: 'src/ui/components/dropdown.ts', symbol: 'dropdown', selector: '.dd-btn' }],
     states: ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label'],
     capabilities: 'Native button focus and pointer; select-only combobox (role="combobox", aria-expanded, aria-activedescendant) with a role="listbox" popup that is fixed to the viewport and scrolls in the room left.',
