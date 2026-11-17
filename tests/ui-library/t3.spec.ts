@@ -385,24 +385,15 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
 }
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 }]) {
-  test(`onboarding inner views use their own h1 and news typography at ${viewport.width}px (#933)`, async ({ page }) => {
+  test(`onboarding inner views use their own h1 and a 16px body at ${viewport.width}px (#933)`, async ({ page }) => {
     await page.setViewportSize(viewport);
     // Open the canonical composition directly so the viewport belongs to the screen, not catalog chrome.
     await page.goto('/tools/ui-library/frame.html?case=onboarding&verify=off');
     await expect(page.locator('#ob-new')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
-    const news = await page.evaluate(() => {
-      // The News post has its own body size since #1127 (15.5px, from the design); the onboarding body stays at the 16px / 1.55 it always shared with the old News text.
-      const wrap = document.createElement('div'), body = document.createElement('p');
-      wrap.className = 'ob-body';
-      wrap.append(body);
-      document.body.append(wrap);
-      const style = getComputedStyle(body);
-      const result = { size: style.fontSize, line: style.lineHeight };
-      wrap.remove();
-      return result;
-    });
+    // Pinned literals: the onboarding body is 16px with a 1.55 line (24.8px). The News post has its own 15.5px body since #1127.
+    const news = { size: '16px', line: '24.8px' };
     for (const lang of ['de', 'en']) {
       await page.locator('#ob-start-lang').selectOption(lang);
       for (const view of ['profile', 'login', 'mail'] as const) {
