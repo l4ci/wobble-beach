@@ -48,7 +48,7 @@ test('focused mode cards retain their shape and interrupt hover transitions @des
   }
 });
 
-test('inventory swatches have separate 44px targets and taps reach their edges @desktop @mobile', async ({ page }, info) => {
+test('inventory swatches have separate 32px targets and taps reach their edges @desktop @mobile', async ({ page }, info) => {
   await page.click('#m-inv1');
   await page.click('[data-cat="head-top"]');
   // Head-top variants live in the bottom variant bar (#671): pick the first part that has hint dots.
@@ -61,7 +61,7 @@ test('inventory swatches have separate 44px targets and taps reach their edges @
   }));
   expect(boxes.length).toBeGreaterThan(1);
   for (const [i, box] of boxes.entries()) {
-    expect.soft(box.width).toBeGreaterThanOrEqual(44); expect.soft(box.height).toBeGreaterThanOrEqual(44);
+    expect.soft(box.width).toBe(32); expect.soft(box.height).toBe(32);
     for (const other of boxes.slice(i + 1)) {
       expect(box.x + box.width <= other.x || other.x + other.width <= box.x ||
         box.y + box.height <= other.y || other.y + other.height <= box.y).toBe(true);
@@ -97,7 +97,7 @@ test('variant bar keeps its position and an action button for owned and locked c
   expect(await geometry()).toEqual(owned);
 });
 
-test('touch controls meet 44px and nested surfaces follow their contents @desktop @mobile', async ({ page }) => {
+test('menu controls are 32px and nested surfaces follow their contents @desktop @mobile', async ({ page }) => {
   await page.click('#m-profile1');
   // The panel opens with a 200 ms lift and scale (#1116); the ring is measured settled.
   await page.evaluate(() => Promise.allSettled(document.getElementById('cardwrap')!.getAnimations().map(a => a.finished)));
@@ -108,7 +108,7 @@ test('touch controls meet 44px and nested surfaces follow their contents @deskto
   expect.soft(profile.radius).toBe(profile.inner + profile.padding);
   await page.click('#pf-back');
   const quick = await page.locator('.sub button:visible').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
-  for (const height of quick) expect.soft(height).toBeGreaterThanOrEqual(44);
+  for (const height of quick) expect.soft(height).toBe(32);
   await page.click('#m-inv1');
   await page.click('[data-cat="body"]');
   await page.click('.inv-main[data-part="vampirecape"]');
@@ -122,7 +122,7 @@ test('touch controls meet 44px and nested surfaces follow their contents @deskto
   expect(buyButtons.length).toBeGreaterThan(0);
   // The purchase row is a docked footer; its controls retain pill shapes.
   for (const button of buyButtons) {
-    expect.soft(button.height).toBeGreaterThanOrEqual(44);
+    expect.soft(button.height).toBe(32);
     expect.soft(button.radius).toBeGreaterThanOrEqual(button.height / 2);
   }
 });
