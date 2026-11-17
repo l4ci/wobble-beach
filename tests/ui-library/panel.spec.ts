@@ -67,7 +67,7 @@ test('the card body scrolls inside the panel while the ribbon stays put', async 
 });
 
 test('a card with an empty title shows no ribbon', async ({ page }) => {
-  const frame = await open(page, 'news', '1280x800');
+  const frame = await open(page, 'panel-no-title', '1280x800');
   await expect(frame.locator('#m-title')).toHaveText('');
   await expect(frame.locator('.ptitle')).toBeHidden();
 });

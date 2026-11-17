@@ -335,12 +335,41 @@ test('news: desktop shows the panel, a phone viewport swaps it for the round ico
   await expect(frame.locator('#m-news-badge')).toHaveText(HOME_NEWS_UNREAD);
 });
 
-test('news: overlay shows the entry, the oldest post has no older step and the leave pill returns', async ({ page }) => {
+test('news: overlay shows the entry, the oldest post has Older disabled and the X returns', async ({ page }) => {
   const frame = await openCase(page, 'news', '&verify=off');
   await expect(frame.locator('#m-news-headline')).not.toBeEmpty();
-  await expect(frame.locator('#m-news-prev')).toBeHidden();
-  await expect(frame.locator('#m-news-next')).toBeVisible();   // the newer real post exists
+  await expect(frame.locator('#m-news-prev')).toBeDisabled();
+  await expect(frame.locator('#m-news-next')).toBeEnabled();   // the newer real post exists
   await expect(frame.locator('#m-news-back')).toBeVisible();
+  await expect(frame.locator('#m-news .actions button')).toHaveCount(2);   // no Close button in the footer
+  // The Older/Newer arrows are the mockup SVGs: 14px, 2.8px round stroke, 6px gap to the label.
+  for (const id of ['m-news-prev', 'm-news-next']) {
+    const arrow = frame.locator(`#${id} svg.news-arrow`);
+    await expect(arrow).toHaveCSS('width', '14px');
+    await expect(arrow).toHaveCSS('height', '14px');
+    await expect(arrow).toHaveCSS('stroke-width', '2.8px');
+    await expect(arrow).toHaveCSS('stroke-linecap', 'round');
+    await expect(arrow).toHaveCSS('stroke-linejoin', 'round');
+    await expect(frame.locator(`#${id}`)).toHaveCSS('column-gap', '6px');
+  }
+});
+
+test('news: the newest post has Newer disabled and Older enabled', async ({ page }) => {
+  const frame = await openCase(page, 'news-newest', '&verify=off');
+  await expect(frame.locator('#m-news-next')).toBeDisabled();
+  await expect(frame.locator('#m-news-prev')).toBeEnabled();
+});
+
+test('news: long and short posts show the same board height; the long one scrolls inside it', async ({ page }) => {
+  const heights: number[] = [];
+  for (const id of ['news-long', 'news-short', 'news-steps']) {
+    const frame = await openCase(page, id, '&verify=off');
+    await frame.locator('#m-news').waitFor();
+    await frame.locator('#cardwrap').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));   // no size read during the open animation
+    heights.push(await frame.locator('#cardwrap').evaluate(el => el.getBoundingClientRect().height));
+    if (id === 'news-long') expect(await frame.locator('#m-news').evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  }
+  expect(new Set(heights).size, `board heights ${heights.join(', ')}`).toBe(1);
 });
 
 test('news: footer keeps the Newer label on desktop and shrinks to a named 32 px arrow on a phone (#1053)', async ({ page }) => {
@@ -398,22 +427,15 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
 }
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 }]) {
-  test(`onboarding inner views use their own h1 and news typography at ${viewport.width}px (#933)`, async ({ page }) => {
+  test(`onboarding inner views use their own h1 and a 16px body at ${viewport.width}px (#933)`, async ({ page }) => {
     await page.setViewportSize(viewport);
     // Open the canonical composition directly so the viewport belongs to the screen, not catalog chrome.
     await page.goto('/tools/ui-library/frame.html?case=onboarding&verify=off');
     await expect(page.locator('#ob-new')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
-    const news = await page.evaluate(() => {
-      const body = document.createElement('p');
-      body.className = 'news-body';
-      document.body.append(body);
-      const style = getComputedStyle(body);
-      const result = { size: style.fontSize, line: style.lineHeight };
-      body.remove();
-      return result;
-    });
+    // Pinned literals: the onboarding body is 16px with a 1.55 line (24.8px). The News post has its own 15.5px body since #1127.
+    const news = { size: '16px', line: '24.8px' };
     for (const lang of ['de', 'en']) {
       await page.locator('#ob-start-lang').selectOption(lang);
       for (const view of ['profile', 'login', 'mail'] as const) {

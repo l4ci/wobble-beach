@@ -47,10 +47,10 @@ export function redrawAfterChipPick(screens: ChipScreens, el: { closest(sel: str
 
 /**
  * Was ein Tipp auf das Overlay tut: dasselbe wie das X der Ansicht. Kein Schritt für Onboarding, Hauptmenü und laufendes Turnier (kein X),
- * Neuigkeiten (#1127), die Umkleide (eigene Außen-Tipp-Logik mit Loslass-Prüfung) und die Pause (ihr Hintergrund fängt jeden Tipp).
+ * die Umkleide (eigene Außen-Tipp-Logik mit Loslass-Prüfung) und die Pause (ihr Hintergrund fängt jeden Tipp).
  */
 export function outsideTapStep(id: ScreenId | null, tourDone: boolean): { click: string } | null {
-  if (id === 'm-news' || id === 'm-inventory' || id === 'm-pause') return null;
+  if (id === 'm-inventory' || id === 'm-pause') return null;
   const step = backStep(id, tourDone);
   return step === 'resume' ? null : step;
 }

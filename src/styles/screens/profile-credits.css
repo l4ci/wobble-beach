@@ -190,25 +190,27 @@
   .inv-scaled .inv-tile .inv-dice{font-size:calc(28px * var(--inv-scale,1));top:calc(14px * var(--inv-scale,1))}
   .inv-scaled .inv-swatches .inv-dice{font-size:calc(var(--inv-cell) * .5)}
   .inv-scaled .inv-swatch .inv-lock{font-size:clamp(13px,calc(var(--inv-cell) * .25),24px)}
-  /* News overlay (#509): article, then one bottom row: older/newer at the left, yellow Close at the right. */
-  .news-article{padding:20px 0 8px}
-  .news-date{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--text-hint);letter-spacing:.06em}
-  .news-article h2{margin:0 0 10px;font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;font-size:34px;line-height:1.05;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);text-wrap:balance}
+  /* News overlay (#1127): the beach board at a fixed height (the design's .board.news: 640 px wide, 600 px high, capped to the room). The post scrolls inside it; Older at the left and Newer at the right of the footer. */
+  #menu:has(#m-news:not([hidden])) .cardwrap{width:min(640px,100%);height:600px}
+  .news-article{padding:var(--space-4) 0 var(--space-2)}
+  .news-date{margin:0 0 4px;font:600 13px/1.3 Fredoka,sans-serif;letter-spacing:.04em;color:var(--text-hint)}
+  .news-article h2{margin:0 0 var(--space-3);font:400 25px/1.08 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;color:var(--ink);text-wrap:balance}
   .news-article h2:focus{outline:none}
-  .news-body,.ob-body :is(p,small){font-size:16px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
-  .news-body p,.news-body ul,.news-body ol{margin:0 0 10px}
-  .news-body h3,.news-body h4{margin:14px 0 4px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-hint)}
+  .ob-body :is(p,small){font-size:16px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
+  .news-body{font:500 15.5px/1.5 Fredoka,system-ui,sans-serif;color:var(--ink);overflow-wrap:anywhere}
+  .news-body p,.news-body ul,.news-body ol{margin:0 0 var(--space-3)}
+  .news-body li{margin:0 0 3px}
+  .news-body h3,.news-body h4{margin:var(--space-4) 0 var(--space-1);font:400 17px/1.1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;text-transform:none;color:var(--ink)}
   .news-body ul,.news-body ol{padding-left:1.3em}
-  .news-body a{color:#0b63c5;font-weight:600}
-  .news-nav{align-items:center;flex-wrap:nowrap;container-type:inline-size}
-  .news-nav .left{align-items:center;flex-wrap:nowrap}
-  .news-step{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap}
-  /* Too narrow for "← Älter  Neuer →  Schließen" in one row: the steps keep only their arrow, still a 44 px target. */
+  .news-body a{color:#0b4f9e;font-weight:700}
+  .news-nav{align-items:center;flex-wrap:nowrap;justify-content:space-between;container-type:inline-size}
+  .news-step{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .news-arrow{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+  /* Narrow phones (#1053): the steps keep only their arrow, still a 32 px control (--ctl-h). */
   @container (max-width:390px){
-    .news-step{justify-content:center;min-width:var(--ctl-h);min-height:var(--ctl-h);padding-inline:12px;font-size:22px;line-height:1}
+    .news-step{justify-content:center;min-width:var(--ctl-h);min-height:var(--ctl-h);padding-inline:12px}
     .news-step .news-label{display:none}
   }
-  .news-nav button[hidden]{display:none}
   /* 404: the 0 is the logo ball (.logo-ball in main-menu.css), sized by the font size of .nf-code. */
   .notfound{text-align:center;color:var(--ink);padding:8px 0}
   .notfound .nf-code{margin:0;font-family:"Luckiest Guy",Impact,sans-serif;font-size:72px;line-height:1.1;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
