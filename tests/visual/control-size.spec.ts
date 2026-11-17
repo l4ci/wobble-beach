@@ -31,9 +31,9 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.go, .plist button, .slot.add', reason: 'display-type call-to-action and pause-list buttons (Luckiest Guy, 24 to 38px): not drawn in the mockup, maintainer decision pending' },
 ];
 
-/** Ancestors that scale or rotate the screen. A control under one is measured by layout size; the stage is named here. */
+/** Ancestors that scale or rotate the screen. They are laid flat before measuring and their scale is annotated; any other transformed ancestor fails the walk. */
 export const TRANSFORMED_STAGES: readonly { selector: string; reason: string }[] = [
-  { selector: '#m-step1, .pfpill-wrap, #m-main, .stack', reason: 'the home stack is tilted and scaled to the viewport' },
+  { selector: '.stack, .pfpill-wrap', reason: 'the home stack is tilted and scaled to the viewport; laid flat for the walk, its scale is listed in the annotations' },
 ];
 
 /** Scenarios that truly show no menu control (a bare canvas). */
@@ -44,7 +44,7 @@ interface Box { label: string; kind: string; paintedHeight: number; x: number; y
 async function settle(page: Page): Promise<void> {
   await finishAnimations(page);
   // #1116: a closing panel stays in the DOM for its close animation, an opening one animates the same time.
-  await page.waitForFunction(() => !document.querySelector('#cardwrap.is-closing') && !document.getAnimations().some(a => a.effect?.getComputedTiming().endTime !== Infinity && a.playState === 'running'));
+  await page.waitForFunction(() => !document.querySelector('#cardwrap.is-closing') && !document.getAnimations().some(a => a.effect?.getComputedTiming().endTime !== Infinity && a.playState === 'running'), undefined, { timeout: 5000 });
 }
 
 async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }> {
@@ -55,9 +55,16 @@ async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }>
       return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('[hidden]');
     };
     const flat = (t: string): boolean => { const m = new DOMMatrix(t === 'none' ? undefined : t); return Math.abs(m.a - 1) < 1e-3 && Math.abs(m.d - 1) < 1e-3 && Math.abs(m.b) < 1e-3 && Math.abs(m.c) < 1e-3; };
+    // Named stages (the tilted, scaled home stack) are laid flat before measuring, so a painted box is the layout box.
+    const stageScales: string[] = [];
+    for (const stage of document.querySelectorAll<HTMLElement>(stages.join(','))) {
+      const m = new DOMMatrix(getComputedStyle(stage).transform === 'none' ? undefined : getComputedStyle(stage).transform);
+      if (!flat(getComputedStyle(stage).transform)) stageScales.push(`${stage.tagName.toLowerCase()}${stage.id ? '#' + stage.id : ''} scale ${m.a.toFixed(3)}`);
+      stage.style.setProperty('transform', 'none', 'important'); stage.style.setProperty('transition', 'none', 'important'); stage.style.setProperty('animation', 'none', 'important');
+    }
     const stagedBy = (el: Element): string | null => {
-      for (let n = el.parentElement; n; n = n.parentElement) if (!flat(getComputedStyle(n).transform)) return stages.find(s => n!.matches(s)) ?? `UNNAMED ${n.tagName.toLowerCase()}${n.id ? '#' + n.id : ''}.${String(n.className)}`;
-      return null;
+      for (let n = el.parentElement; n; n = n.parentElement) if (!flat(getComputedStyle(n).transform)) return `UNNAMED ${n.tagName.toLowerCase()}${n.id ? '#' + n.id : ''}.${String(n.className)}`;
+      return stageScales.length ? 'named' : null;
     };
     const covered = (el: Element): boolean => { const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!hit && hit !== el && !el.contains(hit); };
     /** A label is cut when a visible text node reaches past the control's own box. */
@@ -78,13 +85,13 @@ async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }>
       if (exempt.some(s => el.matches(s))) continue;
       if (covered(el)) { skipped.push(`covered: ${label(el)}`); continue; }
       const r = el.getBoundingClientRect(), own = new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
-      const staged = stagedBy(el), html = el as HTMLElement;
+      const staged = stagedBy(el);
       // A skewed control (the home sub buttons) keeps its layout width for gap checks.
-      const w = Math.abs(own.c) > 1e-3 ? html.offsetWidth : r.width, x = Math.abs(own.c) > 1e-3 ? r.x + (r.width - w) / 2 : r.x;
+      const w = Math.abs(own.c) > 1e-3 ? (el as HTMLElement).offsetWidth : r.width, x = Math.abs(own.c) > 1e-3 ? r.x + (r.width - w) / 2 : r.x;
       const textual = !el.matches('input, select, textarea, .tabrow');
-      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), paintedHeight: staged ? html.offsetHeight : r.height, x, y: r.y, w, h: r.height, cut: textual && textOverflows(el), staged });
+      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), paintedHeight: r.height, x, y: r.y, w, h: r.height, cut: textual && textOverflows(el), staged });
     }
-    return { boxes, skipped };
+    return { boxes, skipped: [...skipped, ...stageScales.map(x => `stage laid flat: ${x}`)] };
   }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), stages: TRANSFORMED_STAGES.map(s => s.selector) });
 }
 

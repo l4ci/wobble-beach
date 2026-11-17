@@ -35,7 +35,7 @@
   @media (max-width:700px) and (max-height:700px){
     .menu-brand{top:max(24px,calc(env(safe-area-inset-top) + 12px))}
     .menu-brand .menu-subtitle{margin-top:12px}
-    .stack{width:calc(100% - 32px);bottom:14vh;gap:6px}
+    .stack{width:calc(100% - 32px);bottom:14vh;gap:var(--ctl-gap)}
   }
   /* News (#509): phones and short landscape screens swap the panel for the round icon in the top-left corner. */
   @media (max-width:700px),(max-height:500px){

@@ -11,7 +11,7 @@
   .slot .pfchip{font-size:17px;padding:9px 14px;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .slot .prow{margin:0}
   .slot .prow input{max-width:none;font:inherit;font-weight:700;font-size:16px;padding:9px 12px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);min-width:0}
-  .slot .chips{gap:6px}
+  .slot .chips{gap:var(--ctl-gap)}
   .slot .rm{align-self:flex-end;opacity:.7;margin-top:2px}
   .slot.add{justify-content:center;align-items:center;background:rgba(255,255,255,.45);border-style:dashed;cursor:pointer;font-family:"Luckiest Guy",Impact,sans-serif;font-size:26px;color:var(--ink);min-height:120px;flex:0 1 180px}
   @media (hover:hover){.slot.add:hover{background:rgba(255,255,255,.7)}}

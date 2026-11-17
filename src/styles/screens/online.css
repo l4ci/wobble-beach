@@ -3,7 +3,7 @@
   :is(#m-online,#m-online-status) > .olwrap{position:relative;inset:auto;min-height:0;align-content:flex-start}
   .olcard{background:rgba(255,255,255,.92);border:4px solid var(--ink);border-radius:20px;box-shadow:0 8px 0 var(--ink),0 20px 36px rgba(0,0,0,.3);padding:16px 18px;width:min(440px,92vw);display:flex;flex-direction:column;gap:10px;color:var(--ink);box-sizing:border-box;min-width:0}
   .olcard .row[hidden]{display:none}
-  #ol-rules{display:flex;flex-wrap:wrap;gap:6px}
+  #ol-rules{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
   .olcard>.label{align-self:flex-start}
   .olcard .go{position:static;transform:none;align-self:center;margin-top:6px}
   .olcard .go[hidden]{display:none}
@@ -15,7 +15,7 @@
   .oscode{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(44px,11vw,72px);letter-spacing:.25em;text-align:center;user-select:all}
   .osplayers{text-align:center;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(22px,5vw,30px)}
   .osplayers small{font-size:.6em;color:#5a6280}
-  .osrules{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  .osrules{display:flex;gap:var(--ctl-gap);flex-wrap:wrap;justify-content:center}
   .osrules[hidden],.osplayers[hidden],.oscode[hidden],.oslink[hidden]{display:none}
   .pill{border:3px solid var(--ink);border-radius:999px;padding:3px 12px;font-weight:700;background:#fff}
   .oslink{text-align:center;font-weight:700;color:#2b7a3d}
