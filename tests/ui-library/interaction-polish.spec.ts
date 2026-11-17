@@ -47,7 +47,7 @@ test.describe('interaction polish', () => {
   test('compact controls: every control is 32px high and neighbours keep an 8px gap (#1114)', async ({ page }) => {
     const frame = await open(page, 'controls-compact');
     const rows = await frame.locator('#library-specimen').evaluate(root => [...root.querySelectorAll('[data-state]')].map(cell => {
-      const controls = [...cell.querySelectorAll('.btn, .chip, .helpbtn, .pclose, .swt, input')];
+      const controls = [...cell.querySelectorAll('.btn, .chip, .helpbtn, .pclose, .swt, input, select')];
       const tabrow = cell.querySelector('.tabrow');
       const boxes = [...controls, ...(tabrow ? [tabrow] : [])].map(el => { const r = el.getBoundingClientRect(); return { cls: el.className || `${el.tagName} ${(el as HTMLInputElement).type ?? ''}`, h: r.height, x: r.x, w: r.width, scrollW: (el as HTMLElement).scrollWidth, clientW: (el as HTMLElement).clientWidth }; });
       return { state: (cell as HTMLElement).dataset.state, boxes };
@@ -57,6 +57,20 @@ test.describe('interaction polish', () => {
       const sorted = [...row.boxes].sort((a, b) => a.x - b.x);
       for (let i = 1; i < sorted.length; i++) expect(sorted[i]!.x - (sorted[i - 1]!.x + sorted[i - 1]!.w), `${row.state} gap`).toBeGreaterThanOrEqual(7.5);
     }
+    // Selects draw their own arrow: no system appearance, text never runs under the chevron.
+    const selects = await frame.locator('#library-specimen select').evaluateAll(els => els.map(el => {
+      const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      return { appearance: cs.getPropertyValue('appearance'), image: cs.backgroundImage.startsWith('url('), padRight: parseFloat(cs.paddingRight), font: parseFloat(cs.fontSize), h: r.height, w: r.width };
+    }));
+    expect(selects).toHaveLength(4);
+    for (const sel of selects) {
+      expect(sel.appearance).toBe('none');
+      expect(sel.image).toBe(true);
+      expect(sel.padRight).toBeGreaterThanOrEqual(32);
+      expect(sel.font).toBeGreaterThanOrEqual(13);
+      expect(sel.h).toBe(32);
+    }
+    expect(selects[3]!.w).toBeLessThanOrEqual(320);
     // The long German label wraps or stays inside its button, never past it.
     const long = rows.find(r => r.state === 'long-label')!.boxes[0]!;
     expect(long.scrollW).toBeLessThanOrEqual(long.clientW + 1);

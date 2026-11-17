@@ -72,7 +72,10 @@
   .dzbox p{margin:0 0 10px;font-size:14px;font-weight:600;color:#5a2a22}
   .dzbox .row{display:flex;gap:var(--ctl-gap);flex-wrap:wrap}
   .dzbox .row button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-  #menu select{box-sizing:border-box;height:var(--ctl-h);font:inherit;font-weight:600;font-size:var(--ctl-font);color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:999px;padding:0 10px 0 14px}
+  /* The arrow is drawn here, so the control looks the same whatever the system draws (#1114). */
+  :is(#menu select,#quest-profile){-webkit-appearance:none;appearance:none;background-color:#fff;background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.25 1.5 6 6.25 10.75 1.5' fill='none' stroke='%231d2340' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");text-overflow:ellipsis}
+  :is(#menu select,#quest-profile):is(:focus-visible,.focus){outline:3px solid var(--ink);outline-offset:2px}
+  #menu select{box-sizing:border-box;height:var(--ctl-h);font:inherit;font-weight:600;font-size:var(--ctl-font);color:var(--ink);border:3px solid var(--ink);border-radius:999px;padding:0 32px 0 14px}
   #menu input{box-sizing:border-box;height:var(--ctl-h);font:inherit;font-weight:600;font-size:var(--ctl-font);color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:999px;padding:0 14px}
   .prow{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
   .prow input{flex:1 1 120px;max-width:260px;min-width:100px}

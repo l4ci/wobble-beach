@@ -8,7 +8,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   // #1113: the scrolling panel body at the top, in the middle and at the end (scroll-fade.ts)
   'panel-fade': ['fade-top', 'fade-mid', 'fade-end'],
   // #1114: every control at 32px; the walk in interaction-polish.spec.ts measures them
-  'controls-compact': ['buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label'],
+  'controls-compact': ['buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'],
   'home-guest': ['profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'],
   'home-profile': ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons'],
   // features.ts: Purist hides inventory, replays and achievements docks and suppresses the account nudge

@@ -111,7 +111,7 @@ export const controls: LibraryCase[] = [
     title: 'Compact controls · every control 32px, 8px gaps (#1114)',
     description: 'Button, primary, danger, disabled, chip, tab row, switch, help button, range, swatch, ball chip, number input and a long German label, drawn by the production factories and controls.css. Each is 32px high; the painted box is the touch target.',
     sources: [{ file: 'src/ui/components/chips.ts', symbol: 'chips', selector: '.chip' }, { file: 'src/ui/components/toggle-switch.ts', symbol: 'toggleSwitch', selector: '.swt' }, { file: 'src/ui/components/tab-row.ts', symbol: 'tabRow', selector: '.tabrow' }],
-    states: ['buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label'],
+    states: ['buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'],
     capabilities: 'Native browser keyboard and pointer.',
     expectations: [
       { state: 'buttons', selector: '[data-state="buttons"] .btn.primary' }, { state: 'buttons', selector: '[data-state="buttons"] .btn.danger' }, { state: 'buttons', selector: '[data-state="buttons"] .btn:disabled' },
@@ -120,6 +120,8 @@ export const controls: LibraryCase[] = [
       { state: 'range-number', selector: '[data-state="range-number"] input[type="range"]' }, { state: 'range-number', selector: '[data-state="range-number"] input[type="number"]' },
       { state: 'swatches', selector: '[data-state="swatches"] .sw .chip' }, { state: 'swatches', selector: '[data-state="swatches"] .balls .chip' },
       { state: 'long-label', selector: '[data-state="long-label"] .btn', text: 'Einstellungen' },
+      { state: 'select', selector: '[data-state="select"] select' }, { state: 'select-focus', selector: '[data-state="select-focus"] select.focus' },
+      { state: 'select-long', selector: '[data-state="select-long"] select' }, { state: 'select-320', selector: '[data-state="select-320"] select' },
     ],
     async mount({ card }) {
       const [{ chips }, { toggleSwitch }, { tabRow }, { mountRangeNumber }] = await Promise.all([
@@ -142,6 +144,17 @@ export const controls: LibraryCase[] = [
       cell('range-number', host => { host.classList.add('range-number'); const control = mountRangeNumber(host, { sliderId: 'compact-range', labelId: 'compact-range-label', min: 0, max: 10, fallback: 7, onInput: () => {} }); control.render(7, 'Lautstärke'); });
       cell('swatches', host => markup(host, '<div class="chips sw"><button class="chip" type="button" aria-label="Farbe" style="background:#e5483a"></button><button class="chip on" type="button" aria-label="Farbe 2" style="background:#1d6fe0"></button></div><div class="chips balls"><button class="chip" type="button" aria-label="Ball"></button></div>'));
       cell('long-label', host => markup(host, '<button class="btn" type="button">Einstellungen zurücksetzen und neu laden</button>'));
+      // Select: the arrow is drawn by controls.css, so the box is the same in every browser. Focus uses the real :focus-visible ring.
+      const select = (host: HTMLElement, labels: string[], selected = 0, width = ''): HTMLSelectElement => {
+        const el = document.createElement('select'); el.setAttribute('aria-label', 'Auswahl');
+        if (width) el.style.width = width;
+        labels.forEach((text, i) => { const o = document.createElement('option'); o.textContent = text; o.selected = i === selected; el.append(o); });
+        host.append(el); return el;
+      };
+      cell('select', host => { select(host, ['Deutschland', 'Österreich']); });
+      cell('select-focus', host => { const el = select(host, ['Deutschland', 'Österreich']); el.classList.add('focus'); queueMicrotask(() => el.focus({ focusVisible: true } as FocusOptions)); });
+      cell('select-long', host => { select(host, ['Vereinigtes Königreich Großbritannien und Nordirland', 'Deutschland'], 0, '100%'); });
+      cell('select-320', host => { const box = document.createElement('div'); box.style.width = '320px'; host.append(box); select(box, ['Demokratische Republik Kongo', 'Deutschland'], 0, '100%'); });
     },
   },
   {
