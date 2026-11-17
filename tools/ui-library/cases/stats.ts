@@ -3,6 +3,7 @@ import type { StatsFrom, StatsHandle, StatsTab } from '../../../src/ui/screens/s
 import { click } from '../acts';
 import { screenModel, type ScreenOptions } from '../screen-fixture';
 import { t } from '../../../src/i18n';
+import type { ProfileStats } from '../../../src/config/types';
 import { ACH } from '../../../src/data/achievements';
 import { FREE_ITEMS } from '../../../src/data/items';
 
@@ -13,8 +14,10 @@ const meta = { group: 'Screens', owners: ['m-stats'], sources: statsSources, cap
 
 /** The mounted handle, so a state act can reopen the screen from the other origin. */
 let handle: StatsHandle | null = null;
-async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}): Promise<void> {
+async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void): Promise<void> {
   const [{ mountStats }, model] = await Promise.all([import('../../../src/ui/screens/stats'), screenModel(fixture, { profile: true, ...options })]);
+  const profile = model.ctx.session.profile;
+  if (shape && profile) shape(model.ctx.session.stats[profile.id]);
   handle = mountStats(document.getElementById('cardwrap')!, model.ctx, origin => fixture.emit({ name: 'stats.back', value: origin }));
   model.ctx.router.register(handle.def, handle.el);
   handle.show(from, tab);
@@ -26,8 +29,17 @@ export const stats: LibraryCase[] = [
     ...meta, id: 'stats-seasonal-wardrobe', title: 'Stats · seasonal ownership does not count',
     description: `Four permanent paid items and an owned winter present: wardrobe progress stays at four, below the first tier. ${NOTE}`,
     states: ['seasonal-excluded'],
-    expectations: [{ state: 'seasonal-excluded', selector: `#pf-ach .ach.locked:nth-child(${ACH.findIndex(ach => ach.id === 'wardrobe') + 1}) small`, text: '4 / 5' }],
+    expectations: [{ state: 'seasonal-excluded', selector: `#pf-ach .achr.locked:nth-child(${ACH.findIndex(ach => ach.id === 'wardrobe') + 1}) small`, text: '4 / 5' }],
     mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { inventory: [...FREE_ITEMS, 'cap', 'headband', 'ball:white', 'sunglasses', 'ball:present'] }),
+  },
+  {
+    ...meta, id: 'stats-achievement-rows', title: 'Stats · achievement rows', description: `The three row states of the achievements tab: locked (dashed, lock mark), in progress (tier dots, bar, check mark) and done (all tiers, no bar, check mark). A reached row carries a check and a label, not colour alone. ${NOTE}`,
+    states: ['row-locked', 'row-in-progress', 'row-done'], obligations: ['The tab chip and the surrounding panel are shown by stats-achievements.'], expectations: [
+      { state: 'row-locked', selector: '#pf-ach .achr.locked[data-ach="replays"] .mark svg.lk', absent: '#pf-ach .achr.locked[data-ach="replays"] .pips i.on' },
+      { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pbar' },
+      { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pips i.on' },
+      { state: 'row-done', selector: '#pf-ach .achr:not(.locked)[data-ach="games"] .mark[aria-label]', absent: '#pf-ach .achr[data-ach="games"] .pbar' },
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', {}, stats => { stats.games = 5000; }),
   },
   {
     ...meta, id: 'stats-stats', title: 'Stats · statistics tab', description: `Statistics grid with the tab row and the Close button. ${NOTE}`,
@@ -40,7 +52,7 @@ export const stats: LibraryCase[] = [
   {
     ...meta, id: 'stats-achievements', title: 'Stats · achievements tab', description: `Achievement grid with tiers and locked entries, reached by the tab chip. ${NOTE}`,
     states: ['achievements', 'tab-switch'], obligations: ['Every achievement definition itself is catalogued by registry-achievements.'], expectations: [
-      { state: 'achievements', selector: '#m-stats .sect[data-sec="ach"]:not([hidden]) #pf-ach .ach', absent: '#m-stats .sect[data-sec="stats"]:not([hidden])' },
+      { state: 'achievements', selector: '#m-stats .sect[data-sec="ach"]:not([hidden]) #pf-ach .achr', absent: '#m-stats .sect[data-sec="stats"]:not([hidden])' },
       { state: 'achievements', selector: '#st-tab-ach[aria-selected=true]' },
       { state: 'tab-switch', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])', act: () => click('#st-tabs button[data-tab="stats"]') },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach'),

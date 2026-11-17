@@ -102,13 +102,13 @@ export const registry: LibraryCase[] = [
     sources: [{ file: 'src/data/achievements.ts', symbol: 'ACH' }, { file: 'src/ui/screens/profile.ts', symbol: 'renderProfile', selector: '#pf-ach' }],
     states: [...ACHIEVEMENTS], obligations: ['Tiers, locked, hidden and progress states render in profile-achievements from stats.'], capabilities: 'Live ACH registry.', expectations: ACHIEVEMENTS.map(member),
     async mount({ card }) {
-      const { ACH } = await import('../../../src/data/achievements');
+      const [{ ACH }, { achievementGlyph, ACH_QUESTION }] = await Promise.all([import('../../../src/data/achievements'), import('../../../src/ui/components/achievement-icons')]);
       const root = specimen(card, 'ACH');
-      const grid = document.createElement('div'); grid.className = 'achgrid'; root.append(grid);
+      const grid = document.createElement('div'); grid.className = 'achlist'; root.append(grid);
       for (const ac of ACH) {
-        const cell = document.createElement('div'); cell.className = ac.hidden ? 'ach locked' : 'ach';
-        const icon = document.createElement('span'); icon.className = 'ic'; icon.textContent = ac.ic;
-        const label = document.createElement('b'); label.textContent = ac.name;
+        const cell = document.createElement('div'); cell.className = ac.hidden ? 'achr locked' : 'achr';
+        const icon = document.createElement('span'); icon.className = 'aic'; icon.innerHTML = ac.hidden ? ACH_QUESTION : achievementGlyph(ac.id);
+        const label = document.createElement('div'); label.className = 'ach-txt'; const name = document.createElement('b'); name.textContent = ac.name; label.append(name);
         cell.append(icon, label); tag(cell, ac.id); grid.append(cell);
       }
     },

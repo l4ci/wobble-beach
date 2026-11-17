@@ -272,6 +272,29 @@ test('stats: tabs switch sections, Purist drops the achievements tab, Close repo
   await expect(frame.locator('#pf-stats')).toBeVisible();
 });
 
+for (const viewport of ['390x844', '844x390', '1280x800']) {
+  test(`achievement rows keep icon, text and mark apart, also with long text, at ${viewport} (#1143)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1600 });
+    const frame = await openCase(page, 'stats-achievement-rows', `&viewport=${viewport}&verify=off`);
+    await expect(frame.locator('#pf-ach .achr').first()).toBeVisible();
+    // A long unbroken title and name must wrap inside the text column, never push the mark out of the row.
+    await frame.locator('#pf-ach .achr:not(.locked) .ach-txt b').first().evaluate(el => { el.prepend('Unaufhaltsamerwahnsinnigerlangertitel'.repeat(3)); });
+    await frame.locator('#pf-ach .achr:not(.locked) .ach-txt small').first().evaluate(el => { el.textContent = 'Siegesserienmeisterschaftsnamemitsehrvielenbuchstaben '.repeat(3); });
+    const bad = await frame.locator('#pf-ach .achr').evaluateAll(rows => rows.flatMap(row => {
+      const r = row.getBoundingClientRect(), box = (sel: string) => row.querySelector(sel)!.getBoundingClientRect();
+      const ico = box('.aic'), txt = box('.ach-txt'), mark = box('.mark');
+      const id = (row as HTMLElement).dataset.ach;
+      const issues: string[] = [];
+      if (ico.right > txt.left + 0.5) issues.push(`${id}: icon overlaps text`);
+      if (txt.right > mark.left + 0.5) issues.push(`${id}: text overlaps mark`);
+      if ((row.querySelector('.ach-txt') as HTMLElement).scrollWidth > Math.ceil(txt.width)) issues.push(`${id}: text overflows its column`);
+      if (mark.right > r.right || txt.bottom > r.bottom + 0.5) issues.push(`${id}: content leaves the row`);
+      return issues;
+    }));
+    expect(bad).toEqual([]);
+  });
+}
+
 test('wardrobe: the colour category shows five free colours, the Random swatch and a lock on every other swatch', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-colors', '&verify=off');
   await expect(frame.locator('#inv-grid .inv-swatch:not(.locked)')).toHaveCount(6);   // Random + five free colours

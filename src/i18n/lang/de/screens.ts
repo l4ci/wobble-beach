@@ -162,6 +162,10 @@ export const deScreens = {
   'screens.ach.hiddenTitle': 'Versteckt oder unentdeckt',
   'screens.ach.hiddenSub': 'Finde heraus, was es auslöst',
   'screens.ach.secretUnlocked': 'Geheimer Erfolg freigeschaltet',
+  'screens.ach.tierOf': 'Stufe {n} von {total}',
+  'screens.ach.progress': '{pct} Prozent zur nächsten Stufe',
+  'screens.ach.markDone': 'erreicht',
+  'screens.ach.markLocked': 'gesperrt',
 
   // ----- Shop, Umkleide -----
   'screens.shop.season.newYear': 'Nur zu Neujahr',

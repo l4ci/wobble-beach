@@ -563,7 +563,7 @@ test('present ball sheet shows every rule size and spin angle', async ({ page })
 
 test('owning the present does not unlock the wardrobe achievement', async ({ page }) => {
   const frame = await openCase(page, 'stats-seasonal-wardrobe', '&view=whole');
-  const wardrobe = frame.locator('#pf-ach .ach').filter({ hasText: 'Besessene Kosmetik' });
+  const wardrobe = frame.locator('#pf-ach .achr').filter({ hasText: 'Besessene Kosmetik' });
   await expect(wardrobe).toHaveClass(/locked/);
   await expect(wardrobe.locator('small')).toContainText('4 / 5');
 });

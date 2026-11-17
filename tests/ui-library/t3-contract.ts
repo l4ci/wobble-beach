@@ -35,6 +35,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'profile-delete-confirm': ['idle', 'armed', 'ready', 'cancelled'],
   'stats-stats': ['stats', 'tabs-visible'],
   'stats-achievements': ['achievements', 'tab-switch'],
+  'stats-achievement-rows': ['row-locked', 'row-in-progress', 'row-done'],
   'stats-purist': ['no-achievements-tab', 'ach-request-falls-back'],
   'stats-origin': ['from-menu', 'from-profile', 'from-pause'],
   'feedback-danger-link': ['link', 'box-open', 'final-ready', 'cancelled'],
