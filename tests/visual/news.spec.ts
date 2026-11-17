@@ -20,6 +20,7 @@ async function boot(page: Page, hash = '') {
   }, PRESETS.player);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${BUILD}${hash}`);
+  await page.locator('#boot-loading').waitFor({ state: 'detached' });   // boot is async: it routes to the start screen after the screens are mounted, which would close a news card opened before
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);
 }
