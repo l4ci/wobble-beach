@@ -359,11 +359,12 @@ test.describe('fixed board height', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
     await page.goto(BUILD);   // the real clock: focus moves run on timers that the pinned clock would freeze
-    await page.locator('.news-item').first().waitFor();
+    await page.locator('#boot-loading').waitFor({ state: 'detached' });   // the boot routes to the start screen and would close the overlay
     const card = page.locator('.news-item').first();
     await card.focus();
     await card.click();
     await settled(page);
+    await expect(page.locator('#m-news')).toBeVisible();
     await page.mouse.click(4, 4);
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     await expect(page.locator('.news-item').first()).toBeFocused();
