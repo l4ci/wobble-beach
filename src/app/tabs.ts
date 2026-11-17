@@ -1,4 +1,4 @@
-import { ACCOUNT_STORE_KEY } from '../storage/account-repository';
+import { ACCOUNT_STORE_KEY } from '../storage/account-root';
 import { KEYS } from '../storage/keys';
 import type { TabCoordinator } from './cloud';
 
