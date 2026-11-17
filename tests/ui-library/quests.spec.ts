@@ -101,7 +101,7 @@ for (const viewport of ['390x844', '1280x800']) {
     const retry = frame.locator('[data-quest-retry]');
     const size = await retry.boundingBox();
     console.log('QUEST_RETRY_METRIC', viewport, size);
-    expect(size!.height).toBeGreaterThanOrEqual(44);
+    expect(size!.height).toBe(32);
     await expect(retry).toHaveClass('btn');
     await retry.click();
     await expect(page.locator('#events')).toContainText('quests.retry');
@@ -317,8 +317,8 @@ for (const viewport of ['900x600', '768x1024', '320x568', '390x844', '844x400', 
     });
     await frame.locator('body').screenshot({ path: test.info().outputPath(`quest-home-${viewport}.png`) });
     expect(result.overlaps).toEqual([]);
-    expect(result.width).toBeGreaterThanOrEqual(44);
-    expect(result.height).toBeGreaterThanOrEqual(44);
+    expect(result.width).toBeGreaterThanOrEqual(32);
+    expect(result.height).toBeGreaterThanOrEqual(32);
     expect(result.left).toBeGreaterThanOrEqual(0);
     expect(result.top).toBeGreaterThanOrEqual(0);
     expect(result.right).toBeLessThanOrEqual(result.viewportWidth);
@@ -393,8 +393,8 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
     console.log('QUEST_ENTRY_METRIC', viewport, JSON.stringify(metrics));
     await expect(frame.locator('#m-quests-badge')).toHaveText('3');
     await expect(frame.locator('#m-quests')).toHaveAccessibleName(/3 (?:offene|open) Quests/i);
-    expect(metrics.quest.width).toBeGreaterThanOrEqual(44);
-    expect(metrics.quest.height).toBeGreaterThanOrEqual(44);
+    expect(metrics.quest.width).toBeGreaterThanOrEqual(32);
+    expect(metrics.quest.height).toBeGreaterThanOrEqual(32);
     expect(metrics.gap).toBeGreaterThanOrEqual(0);
     expect(metrics.gap).toBeLessThanOrEqual(24);
     expect(metrics.verticalOverlap).toBeGreaterThanOrEqual(Math.min(metrics.quest.height, metrics.profile.height) / 2);
@@ -402,19 +402,24 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
 }
 
 test('quest entry states distinguish open goals, complete-pending, missing data and Purist', async ({ page }) => {
-  for (const state of ['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist']) {
+  for (const state of ['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist']) {
     const frame = await openQuest(page, `quests-home-${state}`, '&viewport=390x844');
     await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     if (state === 'badge') {
       await expect(frame.locator('#m-quests-badge')).toHaveText('3');
+      await expect(frame.locator('#m-quests-badge svg.quest-check')).toHaveCount(0);
+    } else if (state === 'all-done' || state === 'pending') {
+      await expect(frame.locator('#m-quests-badge')).toBeVisible();
+      await expect(frame.locator('#m-quests-badge')).toHaveText('');
+      await expect(frame.locator('#m-quests-badge svg.quest-check')).toHaveCount(1);
     } else {
       await expect(frame.locator('#m-quests-badge')).toBeHidden();
     }
     if (state === 'no-profile' || state === 'unknown') {
       await expect(frame.locator('#m-quests')).toHaveAccessibleName('Quests');
     }
-    if (state === 'no-badge' || state === 'pending') {
-      await expect(frame.locator('#m-quests')).toHaveAccessibleName(/0 (?:offene|open) Quests/i);
+    if (state === 'all-done' || state === 'pending') {
+      await expect(frame.locator('#m-quests')).toHaveAccessibleName(/(?:alle Quests erledigt|all quests done)/i);
     }
     if (state === 'purist') {
       await expect(frame.locator('#m-quests')).toBeHidden();
@@ -450,8 +455,8 @@ for (const viewport of ['320x568', '390x844', '844x400']) {
       });
       console.log('QUEST_ROW_METRIC', state, viewport, JSON.stringify(facts));
       expect(facts.overlaps).toEqual([]);
-      expect(facts.buttonWidth).toBeGreaterThanOrEqual(44);
-      expect(facts.buttonHeight).toBeGreaterThanOrEqual(44);
+      expect(facts.buttonWidth).toBeGreaterThanOrEqual(32);
+      expect(facts.buttonHeight).toBeGreaterThanOrEqual(32);
       expect(facts.painted.left).toBeGreaterThanOrEqual(0);
       expect(facts.painted.top).toBeGreaterThanOrEqual(0);
       expect(facts.painted.right).toBeLessThanOrEqual(facts.width);

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AccountRepository, ACCOUNT_STORE_KEY, readAccountRoot, resolveSaves } from '../../../src/storage/account-repository';
+import { AccountRepository, resolveSaves } from '../../../src/storage/account-repository';
+import { ACCOUNT_STORE_KEY, readAccountRoot } from '../../../src/storage/account-root';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { KEYS } from '../../../src/storage/keys';
 import { defaultSettings } from '../../../src/storage/settings-codec';

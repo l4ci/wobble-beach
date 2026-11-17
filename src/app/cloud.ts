@@ -1,4 +1,4 @@
-import { guestCloudHeld, markCloudDisabled, readAccountRoot } from '../storage/account-repository';
+import { accountPosition, disableCloudAt, guestCloudHeld } from '../storage/account-root';
 import { KEYS } from '../storage/keys';
 import type { KeyValueStore, KvRepository } from '../storage/kv-repository';
 import type { LockableSaveRepository } from '../storage/repository';
@@ -41,11 +41,11 @@ export function setupCloud(local: KvRepository, deps: CloudDeps | null): Cloud {
   const paused = (): boolean => created?.suspended === true || guestCloudHeld(kv);
   const guardedFetch: typeof fetch = (...args) => {
     if (paused()) return Promise.reject(new Error('guest cloud paused'));
-    const requestScope = readAccountRoot(kv);
+    const requestedAt = accountPosition(kv);
     return deps.fetch(...args).then(async response => {
       if (response.status === 410) {
         repo.suspend();
-        await tabs.exclusive(async () => { const current = readAccountRoot(kv); if (current.scope === requestScope.scope && current.epoch === requestScope.epoch) markCloudDisabled(kv); });
+        await tabs.exclusive(async () => { disableCloudAt(kv, requestedAt); });
         return response;
       }
       if (paused()) throw new Error('guest cloud paused');
@@ -53,7 +53,7 @@ export function setupCloud(local: KvRepository, deps: CloudDeps | null): Cloud {
     });
   };
   const transport = fetchTransport(origin, createTokenSource(origin, kv, guardedFetch), guardedFetch);
-  const repo = created = new SyncingRepository(local, kv, transport, { clock: deps.clock, schedule: deps.schedule, exclusive: tabs.exclusive, canAdopt: () => !guestCloudHeld(kv) }, s => { if (s.kind === 'failing') deps.onFailing(); });
+  const repo = created = new SyncingRepository(local, kv, transport, { clock: deps.clock, schedule: deps.schedule, exclusive: tabs.exclusive }, s => { if (s.kind === 'failing') deps.onFailing(); });
   repo.pause();
   tabs.onForeignWrite(() => { void repo.refresh(); });
   const takeOver = async (): Promise<void> => {
