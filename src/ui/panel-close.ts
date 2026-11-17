@@ -68,8 +68,8 @@ export function withPanelClose(change: () => void): void {
   if (openCard(panel)) {
     const opened = endClose !== null;
     endClose?.();
-    // The observer has not seen this card yet; a close in this frame must not use the size of the card before. Read after the close let go of its box.
-    lastSize = panel.offsetWidth > 0 ? [panel.offsetWidth, panel.offsetHeight] : null;
+    // The size kept for the card before is not this card's; until the observer has measured this one, a close reads the live box.
+    lastSize = null;
     if (opened) {   // a card opens during a close: its dim starts from the level the closing dim reached, so it does not flash off and on
       endDimCarry?.();
       menu.style.setProperty('--dim-level', String(level));

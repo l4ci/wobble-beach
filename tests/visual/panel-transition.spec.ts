@@ -146,6 +146,7 @@ const dimNow = (page: Page, kind: 'brand' | 'plain') => page.evaluate(k => {
 for (const [name, open, shownId, back, kind] of [['home-backed (Credits)', 'm-credits1', 'm-credits', 'm-credits-back', 'brand'], ['plain (Shop)', 'm-shop1', 'm-shop', 'shop-back', 'plain']] as const) {
   test(`the dim of a ${name} card fades in and out at a fixed time @desktop @mobile`, async ({ page }) => {
     await boot(page);
+    await holdFallback(page);   // the close is paused at 100 ms: no real timer may end it first
     await page.evaluate(id => { document.getElementById(id)!.click(); for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; } }, open);
     await shown(page, shownId);
     const opening = await dimNow(page, kind);
@@ -185,6 +186,7 @@ for (const [name, open, shownId, back, kind] of [['home-backed (Credits)', 'm-cr
 test('with reduced motion the dim still fades in and out while the panel only cross-fades @desktop @mobile', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await boot(page);
+  await holdFallback(page);   // the close is paused at 100 ms: no real timer may end it first
   const opening = await page.evaluate(() => {
     document.getElementById('m-credits1')!.click();
     return { panel: document.getElementById('cardwrap')!.getAnimations().map(a => (a as CSSAnimation).animationName), all: document.getAnimations().map(a => (a as CSSAnimation).animationName) };
@@ -265,11 +267,12 @@ test('the fallback timer ends a close whose animation never ends @desktop @mobil
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);
 });
 
-test('the close fallback outlasts the panel token', async ({ page }) => {
+test('the close fallback outlasts the panel token @desktop @mobile', async ({ page }) => {
   await boot(page);
   const token = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--motion-panel').trim());
-  expect(token).toMatch(/^\d+ms$/);
-  expect(PANEL_CLOSE_FALLBACK_MS, 'the fallback may not cut the animation short').toBeGreaterThan(parseFloat(token));
+  expect(token).toMatch(/^[\d.]+m?s$/);   // the engine may serialise 200ms as .2s
+  const ms = token.endsWith('ms') ? parseFloat(token) : parseFloat(token) * 1000;
+  expect(PANEL_CLOSE_FALLBACK_MS, 'the fallback may not cut the animation short').toBeGreaterThan(ms);
 });
 
 test('a card that opens in the frame before a close does not lend the close the size of the card before @desktop @mobile', async ({ page }) => {
