@@ -181,7 +181,7 @@ export const ctxScreens = {
   'screens.stat.time': STAT + ' Total play time.',
   'screens.stat.gold': STAT + ' Total in-game gold earned (currency, not the metal).',
   'screens.ach.tierOf': 'Aria label (not visible) of the tier dots on an achievement row; screen readers announce the current tier. {n} is the reached tier, {total} the number of tiers, both whole numbers. Max ~24 characters.',
-  'screens.ach.progress': 'Aria label (not visible) of the progress bar on an achievement row, toward the next tier. {pct} is a whole number from 0 to 99; the percent sign is part of the word "Prozent"/"percent". Max ~40 characters.',
+  'screens.ach.progress': 'Aria label (not visible) of the progress bar on an achievement row, toward the next tier. {pct} is a whole number from 0 to 99; the word "percent" is spelled out, no % sign. Max ~40 characters.',
   'screens.ach.markDone': 'Aria label (not visible) of the check icon at the end of an achievement row that is reached. One word, lower case, max ~16 characters.',
   'screens.ach.markLocked': 'Aria label (not visible) of the lock icon at the end of an achievement row that is not reached yet. One word, lower case, max ~16 characters.',
   'screens.ach.maxed': 'Caption of a maxed-out achievement: highest tier reached; {value} is the final count or value. Max ~24 characters.',
