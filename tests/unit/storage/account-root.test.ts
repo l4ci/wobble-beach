@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AccountRepository, ACCOUNT_STORE_KEY, guestCloudHeld, markCloudDisabled, readAccountRoot } from '../../../src/storage/account-repository';
+import { AccountRepository } from '../../../src/storage/account-repository';
+import { ACCOUNT_STORE_KEY, accountPosition, disableCloudAt, guestCloudHeld, markCloudDisabled, readAccountRoot } from '../../../src/storage/account-root';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 
@@ -73,5 +74,19 @@ describe('1134 holding the guest save', () => {
   });
   it('rejects when the root is unreadable, so the caller can report a local error', async () => {
     await expect(repo(memKv('{broken')).hold()).rejects.toThrow();
+  });
+});
+
+describe('1134 disabling for the scope a request left with', () => {
+  it('disables while scope and epoch are unchanged', () => {
+    const f = memKv(root({ epoch: 4 })); const at = accountPosition(f.kv);
+    expect(at).toEqual({ scope: null, epoch: 4 });
+    expect(disableCloudAt(f.kv, at)).toBe(true); expect(readAccountRoot(f.kv).disabled).toBe(true);
+  });
+  it('leaves the root alone once the epoch or scope moved on', () => {
+    const f = memKv(root({ epoch: 4 }));
+    expect(disableCloudAt(f.kv, { scope: null, epoch: 3 })).toBe(false);
+    expect(disableCloudAt(f.kv, { scope: 'a', epoch: 4 })).toBe(false);
+    expect(f.writes).toHaveLength(0);
   });
 });
