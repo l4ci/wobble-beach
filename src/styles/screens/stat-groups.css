@@ -17,8 +17,9 @@
   .stat{min-width:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-2);background:var(--panel-light);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink)}
   .stat.w{grid-column:span 2}
   .stat.hl{background:var(--gt)}
-  .stat .sv{min-width:0;flex:1 1 auto}
-  .stat b{display:block;font:400 var(--stat-font)/1.15 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);white-space:nowrap}
-  .stat.hl b{font-size:calc(var(--stat-font) * 1.25)}
+  /* The value shrinks with its length so six digits or a points pair stay inside the tile: --n is the character count, .6em a digit of the display face with its outline. */
+  .stat .sv{min-width:0;flex:1 1 0;container-type:inline-size}
+  .stat b{--fs:var(--stat-font);display:block;font:400 min(var(--fs),calc(100cqw / (var(--n,1) * .6)))/1.15 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);white-space:nowrap}
+  .stat.hl b{--fs:calc(var(--stat-font) * 1.25)}
   .stat .sl{display:block;hyphens:manual;overflow-wrap:anywhere;font:600 12px/1.25 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
   @media (min-width:700px){.sg .statgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}

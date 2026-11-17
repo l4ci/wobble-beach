@@ -50,7 +50,8 @@ export function statGroupsHtml(st: ProfileStats, opts: { gold: boolean }): strin
   return GROUPS.map(g => {
     const tiles = g.tiles.filter(x => x.id !== 'gold' || opts.gold).map(x => {
       const cls = `stat${x.wide ? ' w' : ''}${x.wide === 'headline' ? ' hl' : ''}`;
-      return `<div class="${cls}" data-stat="${x.id}"><span class="si">${statIcon(STAT_ICON[x.id])}</span><div class="sv"><b>${esc(valueOf(x.id, st))}</b><span class="sl">${softHyphen(t(LABEL[x.id]))}</span></div></div>`;
+      const value = String(valueOf(x.id, st));
+      return `<div class="${cls}" data-stat="${x.id}"><span class="si">${statIcon(STAT_ICON[x.id])}</span><div class="sv"><b style="--n:${value.length}">${esc(value)}</b><span class="sl">${softHyphen(t(LABEL[x.id]))}</span></div></div>`;
     }).join('');
     return `<section class="sg" data-g="${g.id}" aria-labelledby="sgh-${g.id}"><h3 class="sg-h" id="sgh-${g.id}"><span class="sg-ic">${statIcon(STAT_GROUP_ICON[g.id])}</span>${t(g.title)}</h3><div class="statgrid">${tiles}</div></section>`;
   }).join('');
