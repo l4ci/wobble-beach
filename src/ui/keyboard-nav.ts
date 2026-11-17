@@ -2,6 +2,7 @@ import type { ScreenRouter } from './router';
 import { $opt } from './dom';
 import { isScreenId } from '../config/screens';
 import type { MenuAction } from '../input/types';
+import { dropdownAction } from './components/dropdown';
 
 export interface MenuKeyboard {
   menuKey(e: KeyboardEvent): void;
@@ -88,6 +89,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
   }
   function menuAction(action: MenuAction): void {
     const v = visibleView(); if (!v) return;
+    if (dropdownAction(action)) return;   // an open dropdown list takes the action first
     pointerInput = false;
     menuEl.classList.add('kb');
     if (action === 'back' || action === 'pause') {

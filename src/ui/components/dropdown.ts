@@ -7,12 +7,28 @@ const CARET = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke
 const MARGIN = 8;
 let uid = 0;
 let closeOpen: (() => void) | null = null;
+let openControl: { move(to: 'next' | 'prev'): void; pick(): void; close(): void } | null = null;
+
+export type DropdownAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'pause';
+/**
+ * Menu actions (keyboard map and gamepad) while a list is open: up and down move the highlight, confirm
+ * picks, back and pause close the list, left and right do nothing. Returns false when no list is open,
+ * so the menu navigation takes the action as usual.
+ */
+export function dropdownAction(action: DropdownAction): boolean {
+  const c = openControl; if (!c) return false;
+  if (action === 'up') c.move('prev'); else if (action === 'down') c.move('next');
+  else if (action === 'confirm') c.pick(); else if (action === 'back' || action === 'pause') c.close();
+  return true;
+}
 
 /**
  * One select-only combobox (WAI-ARIA: role="combobox" button + role="listbox" popup) for a setting with
  * too many values for chips. The host is rebuilt on every call. Keyboard: Enter, Space, ArrowDown and
  * ArrowUp open; arrows, Home, End and typing a letter move; Enter or Space picks; Escape and Tab close
- * (Escape does not reach the menu's own Escape handler); focus stays on the button. The list is fixed
+ * (the keys the dropdown handles never reach the menu navigation, and `dropdownAction` takes the menu's
+ * gamepad actions while a list is open); focus stays on the button. An open list closes by itself when
+ * its screen is hidden, its panel starts closing, it is detached, the page scrolls or focus leaves. The list is fixed
  * to the viewport, opens below or above the button, and scrolls when the space is short. A pick calls
  * `onPick` and then runs the chips' after-pick hook (save settings, redraw the view).
  */
@@ -48,6 +64,7 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   if (opts.disabled) { b.disabled = true; return b; }
 
   let active = -1, typed = '', typedAt = 0;
+  const anchor = { top: 0, left: 0 };
   const isOpen = (): boolean => !list.hidden;
   const enabled = (i: number): boolean => i >= 0 && i < options.length && !options[i].disabled;
   const step = (from: number, dir: 1 | -1): number => { for (let i = from + dir; i >= 0 && i < options.length; i += dir) if (enabled(i)) return i; return from; };
@@ -59,16 +76,36 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   /** Fixes the list to the viewport under (or, when short of room, over) the button; it scrolls inside the free space. */
   const place = (): void => {
     const r = b.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
+    anchor.top = r.top; anchor.left = r.left;
     const below = vh - r.bottom - MARGIN, above = r.top - MARGIN;
     const up = below < Math.min(list.scrollHeight, 220) && above > below;
     const room = Math.max(96, up ? above : below);
     const width = Math.min(Math.max(r.width, 160), vw - 2 * MARGIN);
     const left = Math.max(MARGIN, Math.min(r.left, vw - MARGIN - width));
-    Object.assign(list.style, { left: `${left}px`, width: `${width}px`, maxHeight: `${room}px`, top: up ? '' : `${r.bottom + 4}px`, bottom: up ? `${vh - r.top + 4}px` : '' });
+    Object.assign(list.style, { left: `${left}px`, width: `${width}px`, maxHeight: `${room}px`, top: '0px' });
+    const top = up ? r.top - 4 - list.offsetHeight : r.bottom + 4;
+    list.style.top = `${top}px`;
+    // A transformed ancestor (the panel's open and close animation) makes fixed coordinates relative to its box and scales them: close the gap.
+    let x = left, y = top;
+    for (let pass = 0; pass < 2; pass++) {
+      const g = list.getBoundingClientRect();
+      if (Math.abs(g.left - left) <= .5 && Math.abs(g.top - top) <= .5) break;
+      const k = g.width / (list.offsetWidth || 1) || 1;
+      x += (left - g.left) / k; y += (top - g.top) / k;
+      Object.assign(list.style, { left: `${x}px`, top: `${y}px` });
+    }
     list.classList.toggle('up', up);
   };
   const onOutside = (e: Event): void => { if (!wrap.contains(e.target as Node)) close(false); };
   const onMove = (): void => { if (isOpen()) place(); };
+  // A scroll that moved the button closes the list; one that arrives after the list was placed (the browser scrolled the control into view first) does not.
+  const onScroll = (e: Event): void => {
+    if (list.contains(e.target as Node)) return;
+    const r = b.getBoundingClientRect();
+    if (Math.abs(r.top - anchor.top) > 1 || Math.abs(r.left - anchor.left) > 1) close(false);
+  };
+  const watch = new MutationObserver(() => { if (!wrap.isConnected || wrap.closest('[hidden],[inert],.is-closing')) close(false); });
+  const move = (to: 'next' | 'prev'): void => setActive(step(active, to === 'next' ? 1 : -1));
   function open(): void {
     if (isOpen()) return;
     closeOpen?.();
@@ -76,16 +113,19 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
     place();
     setActive(enabled(selected) ? selected : step(-1, 1));
     document.addEventListener('pointerdown', onOutside, true);
-    window.addEventListener('resize', onMove); document.addEventListener('scroll', onMove, true);
+    window.addEventListener('resize', onMove); document.addEventListener('scroll', onScroll, true); document.addEventListener('animationend', onMove, true);
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'inert', 'class'] });
     closeOpen = () => close(false);
+    openControl = { move, pick: () => { if (enabled(active)) pick(active); else close(true); }, close: () => close(true) };
   }
   function close(refocus: boolean): void {
     if (!isOpen()) return;
     list.hidden = true; b.setAttribute('aria-expanded', 'false'); wrap.classList.remove('open'); setActive(-1);
     document.removeEventListener('pointerdown', onOutside, true);
-    window.removeEventListener('resize', onMove); document.removeEventListener('scroll', onMove, true);
-    if (closeOpen) closeOpen = null;
-    if (refocus) b.focus();
+    window.removeEventListener('resize', onMove); document.removeEventListener('scroll', onScroll, true); document.removeEventListener('animationend', onMove, true);
+    watch.disconnect();
+    closeOpen = null; openControl = null;
+    if (refocus && b.isConnected) b.focus();
   }
   function pick(i: number): void {
     close(true);
@@ -97,18 +137,21 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   b.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const k = e.key;
+    const own = (): void => { e.preventDefault(); e.stopPropagation(); };   // the menu navigation must not see keys the dropdown handles
     if (!isOpen()) {
-      if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Enter' || k === ' ') { e.preventDefault(); open(); }
+      if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Enter' || k === ' ') { own(); open(); }
       return;
     }
-    if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
-    else if (k === 'Tab') close(false);
-    else if (k === 'ArrowDown') { e.preventDefault(); setActive(step(active, 1)); }
-    else if (k === 'ArrowUp') { e.preventDefault(); setActive(step(active, -1)); }
-    else if (k === 'Home') { e.preventDefault(); setActive(step(-1, 1)); }
-    else if (k === 'End') { e.preventDefault(); setActive(step(options.length, -1)); }
-    else if (k === 'Enter' || k === ' ') { e.preventDefault(); if (enabled(active)) pick(active); else close(true); }
+    if (k === 'Tab') { close(false); return; }
+    if (k === 'Escape') { own(); close(true); }
+    else if (k === 'ArrowDown') { own(); move('next'); }
+    else if (k === 'ArrowUp') { own(); move('prev'); }
+    else if (k === 'ArrowLeft' || k === 'ArrowRight') own();
+    else if (k === 'Home') { own(); setActive(step(-1, 1)); }
+    else if (k === 'End') { own(); setActive(step(options.length, -1)); }
+    else if (k === 'Enter' || k === ' ') { own(); if (enabled(active)) pick(active); else close(true); }
     else if (k.length === 1) {
+      own();
       const now = Date.now(); typed = now - typedAt > 700 ? k.toLowerCase() : typed + k.toLowerCase(); typedAt = now;
       const from = typed.length === 1 ? active : active - 1;
       for (let n = 1; n <= options.length; n++) {
