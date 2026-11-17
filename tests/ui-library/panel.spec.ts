@@ -133,19 +133,33 @@ for (const [id, selector] of HINTS) {
   });
 }
 
-for (const viewport of ['1280x800', '844x390']) {
+for (const viewport of ['844x390', '320x568']) {   // the profile card fits at 1280x800 and 900x600, so the footer would never have to stick there
   test(`the sticky footer keeps the panel fill while the card scrolls, and nested rows stay in the flow at ${viewport}`, async ({ page }) => {
     const frame = await open(page, 'profile-settings', viewport);
     const facts = await frame.locator('.cv:not([hidden])').evaluate(async cv => {
+      const overflow = cv.scrollHeight - cv.clientHeight;   // a card that fits would pass with a static footer
       cv.scrollTop = Math.floor(cv.scrollHeight / 2); await new Promise(requestAnimationFrame);
       const footer = cv.querySelector<HTMLElement>(':scope > .actions')!, css = getComputedStyle(footer);
       const nested = [...cv.querySelectorAll<HTMLElement>('.actions')].filter(a => a !== footer).map(a => getComputedStyle(a).position);
-      return { bg: css.backgroundColor, position: css.position, atBottom: Math.round(footer.getBoundingClientRect().bottom - cv.getBoundingClientRect().bottom), nested };
+      return { overflow, scrolled: cv.scrollTop, bg: css.backgroundColor, position: css.position, atBottom: Math.round(footer.getBoundingClientRect().bottom - cv.getBoundingClientRect().bottom), nested };
     });
+    expect(facts.overflow, 'the card overflows, so the footer has something to stay above').toBeGreaterThan(0);
+    expect(facts.scrolled, 'the card scrolled').toBeGreaterThan(0);
     expect(facts.position).toBe('sticky');
     expect(facts.bg).toBe('rgb(233, 208, 154)');
     expect(facts.atBottom).toBeLessThanOrEqual(0);
     expect(facts.nested.every(p => p !== 'sticky')).toBe(true);
+  });
+}
+
+// The #menu .cv focus rule in match-setup.css has the same specificity as the X's own ring and loads later, so it used to win with 3px.
+for (const [name, id] of CARD_CASES.filter(([n]) => ['credits', 'settings', 'news'].includes(n))) {
+  test(`${name}: the focused close X keeps the 2px ring offset`, async ({ page }) => {
+    const frame = await open(page, id, '1280x800');
+    const x = frame.locator('#cardwrap .cv:not([hidden]) .pclose');
+    await x.focus();
+    const ring = await x.evaluate(el => { const css = getComputedStyle(el); return { matches: el.matches(':focus-visible'), width: css.outlineWidth, offset: css.outlineOffset }; });
+    expect(ring).toEqual({ matches: true, width: '3px', offset: '2px' });
   });
 }
 
