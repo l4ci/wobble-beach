@@ -1,6 +1,7 @@
 export const deQuests = {
   "quests.title": "Quests",
   "quests.openCount": "{n} offene {n|Quest|Quests}",
+  "quests.allDone": "Alle Quests erledigt",
   "quests.daily": "Heute",
   "quests.weekly": "Diese Woche",
   "quests.profile": "Profil",

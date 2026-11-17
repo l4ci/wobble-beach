@@ -402,19 +402,24 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
 }
 
 test('quest entry states distinguish open goals, complete-pending, missing data and Purist', async ({ page }) => {
-  for (const state of ['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist']) {
+  for (const state of ['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist']) {
     const frame = await openQuest(page, `quests-home-${state}`, '&viewport=390x844');
     await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     if (state === 'badge') {
       await expect(frame.locator('#m-quests-badge')).toHaveText('3');
+      await expect(frame.locator('#m-quests-badge svg.quest-check')).toHaveCount(0);
+    } else if (state === 'all-done' || state === 'pending') {
+      await expect(frame.locator('#m-quests-badge')).toBeVisible();
+      await expect(frame.locator('#m-quests-badge')).toHaveText('');
+      await expect(frame.locator('#m-quests-badge svg.quest-check')).toHaveCount(1);
     } else {
       await expect(frame.locator('#m-quests-badge')).toBeHidden();
     }
     if (state === 'no-profile' || state === 'unknown') {
       await expect(frame.locator('#m-quests')).toHaveAccessibleName('Quests');
     }
-    if (state === 'no-badge' || state === 'pending') {
-      await expect(frame.locator('#m-quests')).toHaveAccessibleName(/0 (?:offene|open) Quests/i);
+    if (state === 'all-done' || state === 'pending') {
+      await expect(frame.locator('#m-quests')).toHaveAccessibleName(/(?:alle Quests erledigt|all quests done)/i);
     }
     if (state === 'purist') {
       await expect(frame.locator('#m-quests')).toBeHidden();

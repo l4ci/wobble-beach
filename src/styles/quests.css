@@ -10,6 +10,8 @@
 #m-quests{position:relative;display:flex;flex:none;box-sizing:border-box;width:46px;height:46px;min-width:46px;min-height:46px;align-items:center;justify-content:center;padding:0;border:3px solid var(--ink);border-radius:50%;background:#fffdf5;color:var(--ink);box-shadow:0 4px 0 var(--ink);font:700 14px Fredoka,sans-serif;cursor:pointer}
 #m-quests .quest-trigger-label{display:none}
 #m-quests-badge{position:absolute;right:-7px;top:-7px;box-sizing:border-box;min-width:22px;height:22px;padding:0 5px;border:2px solid var(--ink);border-radius:11px;background:#ff4b3a;color:#fff;font:700 13px/18px Fredoka,sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
+#m-quests-badge.done{display:flex;align-items:center;justify-content:center;padding:0;background:var(--ok-fill)}
+#m-quests-badge.done .quest-check{position:static;width:14px;height:14px;padding:0;border:0;border-radius:0;background:none}
 #m-quests[hidden],#m-quests-badge[hidden],#m-quest-card[hidden]{display:none}
 @media(max-width:1279px),(max-height:699px){#m-quest-card{display:none}}
 @media(max-width:700px){.pfpill-wrap:has(#m-quests:not([hidden])) .account-nudge-live{right:auto;left:50%}}
