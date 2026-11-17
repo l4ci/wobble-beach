@@ -24,7 +24,7 @@ const LABEL: Readonly<Record<StatId, TextKey>> = {
 };
 
 /** Break the long German compound at a syllable on narrow tiles (`.sl` hyphenates manually). */
-const softHyphen = (label: string): string => label.replace('Schmetterbälle', 'Schmetter\u00ADbälle');
+const softHyphen = (label: string): string => label.replace('Schmetterb\u00E4lle', 'Schmetter\u00ADb\u00E4lle');
 
 function valueOf(id: StatId, st: ProfileStats): string | number {
   switch (id) {
