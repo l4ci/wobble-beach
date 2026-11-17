@@ -1,21 +1,21 @@
 import type { SessionQuery, SessionView, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
-import { ACH, fmtTime } from '../../data/achievements';
+import { ACH } from '../../data/achievements';
 import { wardrobeOwned } from '../../data/items';
 import { achTier, recentFirst } from '../../profile/achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
-import { $, esc } from '../dom';
+import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { tabRow } from '../components/tab-row';
 import { t } from '../../i18n';
-import type { TextKey } from '../../i18n';
+import { statGroupsHtml } from '../components/stat-groups';
 
 const HTML = `<div id="m-stats" class="cv" hidden>
       <div id="st-tabs"></div>
       <div class="sect" data-sec="stats" id="st-pane-stats">
-        <div id="pf-stats" class="statgrid"></div>
+        <div id="pf-stats" class="sgs"></div>
       </div>
       <div class="sect" data-sec="ach" id="st-pane-ach" hidden>
         <div class="label"><span data-i18n="screens.profile.tabAch"></span> <span id="pf-achcount" style="font-size:16px;-webkit-text-stroke:0;color:var(--text-hint);font-family:Fredoka"></span></div>
@@ -72,13 +72,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     const profile = s.profile;
     if (!profile) return;
     const st = (statsFrom === 'pause' ? ctx.statsPreview?.running(profile.id) : null) ?? s.stats[profile.id];
-    const q = st.games ? Math.round(100 * st.wins / st.games) : 0;
-    const cell = (v: string | number, k: TextKey) => `<div class="stat"><b>${esc(v)}</b><span>${t(k)}</span></div>`;
-    $('pf-stats').innerHTML = cell(st.games, 'screens.stat.games') + cell(st.wins, 'screens.stat.wins') + cell(st.losses, 'screens.stat.losses') + cell(q + ' %', 'screens.stat.winRate') +
-      cell(`${st.points} : ${st.pointsAgainst}`, 'screens.stat.points') + cell(st.touches, 'screens.stat.touches') + cell(st.smashes, 'screens.stat.smashes') + cell(st.faults, 'screens.stat.faults') +
-      cell(st.longestRally, 'screens.stat.rally') + cell(st.bestStreak, 'screens.stat.streak') + cell(`${st.botWins[0]}·${st.botWins[1]}·${st.botWins[2]}`, 'screens.stat.botWins') +
-      cell(`${st.tournamentWins}/${st.tournaments}`, 'screens.stat.tournaments') + cell(fmtTime(st.seconds), 'screens.stat.time') +
-      (ctx.query.features.progression ? cell(st.gold, 'screens.stat.gold') : '');
+    $('pf-stats').innerHTML = statGroupsHtml(st, { gold: ctx.query.features.progression });
     renderTabs();
     const owned = wardrobeOwned(profile.inventory);
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st, owned), 0);
