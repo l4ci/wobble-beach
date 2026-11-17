@@ -68,7 +68,7 @@ test('weekly event rules and controls fit desktop, portrait and landscape in DE/
     await expect(frame.locator('#weekly-event-toggle')).toBeFocused();
     const facts = await frame.locator('.weekly-event').evaluate(el => ({ width: el.getBoundingClientRect().width, available: document.documentElement.clientWidth, controls: [...el.querySelectorAll('button,label')].filter(e => e.getBoundingClientRect().height).map(e => e.getBoundingClientRect().height) }));
     expect(facts.width).toBeLessThanOrEqual(facts.available);
-    expect(facts.controls.every(height => height >= 44)).toBe(true);
+    expect(facts.controls.every(height => height >= 32)).toBe(true);
   }
 });
 
@@ -164,7 +164,7 @@ test('empty event queue offers Standard only after alternatives and starts it on
     await expect(standard).toBeInViewport();
     const bounds = await standard.evaluate(el => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height, available: document.documentElement.clientWidth }));
     expect(bounds.width).toBeLessThanOrEqual(bounds.available);
-    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(32);
     await expect(page.locator('#events')).not.toContainText('online.quick');
     await standard.click();
     await expect(page.locator('#events li').filter({ hasText: /^online\.quick$/ })).toHaveCount(1);

@@ -1,41 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PRESETS } from './presets';
-import { finishAnimations } from './scenarios';
+import { boot, bootAdmin, settle } from './panel-boot';
 
 // #1116: every card closes on the real panel (`.cardwrap.is-closing`), by every way out, with the ribbon and padding the player last saw.
 // Animations are ON. The result of each walk is printed as `EXIT card via path: ...` for the PR body.
 // Runs in all four projects (chromium and webkit, desktop and mobile): Back goes through the history, which differs per engine.
 test.use({ locale: 'en-US' });
 
-async function boot(page: Page, preset: Record<string, string> = PRESETS.player) {
-  await page.clock.setFixedTime(new Date('2026-11-16T12:00:00Z'));
-  await page.addInitScript(p => { for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); }, preset);
-  await page.goto('/dist/index.html?wbdebug=1');
-  await page.evaluate(() => document.fonts.ready);
-  await finishAnimations(page);
-}
-/** The admin card needs the cloud build and an admin session; its statistics fail on purpose, the card itself still opens. */
-async function bootAdmin(page: Page) {
-  await page.clock.setFixedTime(new Date('2026-11-16T12:00:00Z'));
-  await page.addInitScript(p => { for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); }, PRESETS.player);
-  await page.route('**/api/**', route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === '/api/account') return route.fulfill({ json: { accountId: 'server-account', isAdmin: true, email: 'p@example.com', csrfToken: 'csrf' } });
-    if (path.startsWith('/api/admin/')) return route.fulfill({ status: 500, json: {} });
-    return route.fulfill({ status: 200, json: {} });
-  });
-  await page.goto('/dist-cloud/index.html');
-  await page.locator('#boot-loading').waitFor({ state: 'detached' });
-  await finishAnimations(page);
-}
-const settle = async (page: Page, id: string) => {
-  await expect(page.locator(`#${id}`)).toHaveJSProperty('hidden', false);
-  await finishAnimations(page);
-  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));   // a frame passes between opening and closing, as for a player
-  // A card that loads (admin statistics) changes height until its content has arrived: read the box once two reads agree.
-  let previous = -1;
-  await expect.poll(async () => { const now = await page.evaluate(() => document.getElementById('cardwrap')!.offsetHeight); const same = now === previous; previous = now; return same; }, { message: `${id} keeps changing height` }).toBe(true);
-};
 interface Panel { ribbon: string; pad: string; title: string; height: number }
 const snapshot = (page: Page) => page.evaluate((): Panel => {
   const panel = document.getElementById('cardwrap')!;
