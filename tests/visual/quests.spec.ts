@@ -46,13 +46,14 @@ async function boot(page: Page, purist = false) {
 async function stored(page: Page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}'));
 }
-/** Layout size, the scale of the nearest scaled ancestor (the home stack) and the painted size. */
+/** Layout size, how much the nearest tilted or scaled ancestor (the home stack) widens a square, and the painted size. */
 async function questEntrySize(opener: import('@playwright/test').Locator) {
   return opener.evaluate(el => {
-    let stage = 1;
-    for (let n = el.parentElement; n; n = n.parentElement) { const m = new DOMMatrix(getComputedStyle(n).transform === 'none' ? undefined : getComputedStyle(n).transform); if (Math.abs(m.a - 1) > 1e-3) { stage = m.a; break; } }
+    // The home stack is tilted and scaled to the viewport (a named stage in control-size.spec.ts): a 32px square paints a bounding box of 32 * (|a| + |b|).
+    let spread = 1;
+    for (let n = el.parentElement; n; n = n.parentElement) { const m = new DOMMatrix(getComputedStyle(n).transform === 'none' ? undefined : getComputedStyle(n).transform); if (Math.abs(m.a - 1) > 1e-3 || Math.abs(m.b) > 1e-3) { spread = Math.abs(m.a) + Math.abs(m.b); break; } }
     const r = el.getBoundingClientRect();
-    return { layout: [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight], stage, painted: [r.width, r.height] };
+    return { layout: [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight], stage: spread, painted: [r.width, r.height] };
   });
 }
 

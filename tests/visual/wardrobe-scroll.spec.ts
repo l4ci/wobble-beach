@@ -67,7 +67,9 @@ test('colour, variant and category drags scroll without picking @mobile', async 
   await page.locator('[data-cat="hair"]').tap();
   await page.locator('.inv-main[data-part="shorthair"]').tap();
   before = await selection(page);
-  expect(await page.locator('#inv-vbar').evaluate(el => el.scrollWidth > el.clientWidth), 'the variant fixture must overflow').toBe(true);
+  // Seven 32px swatches fit any phone bar, so narrow the bar to make it scroll.
+  await page.locator('#inv-vbar').evaluate(el => { el.style.maxWidth = '200px'; });
+  await expect.poll(() => page.locator('#inv-vbar').evaluate(el => el.scrollWidth > el.clientWidth), { message: 'the variant fixture must overflow' }).toBe(true);
   const barStart = await page.locator('#inv-vbar').evaluate(el => el.scrollLeft);
   await drag(page, page.locator('#inv-vbar .inv-sw').nth(3), -120, 0);
   await expect.poll(() => page.locator('#inv-vbar').evaluate(el => el.scrollLeft)).toBeGreaterThan(barStart);
