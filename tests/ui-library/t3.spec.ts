@@ -310,6 +310,16 @@ test('news: overlay shows the entry, the oldest post has Older disabled and the 
   await expect(frame.locator('#m-news-next')).toBeEnabled();   // the newer real post exists
   await expect(frame.locator('#m-news-back')).toBeVisible();
   await expect(frame.locator('#m-news .actions button')).toHaveCount(2);   // no Close button in the footer
+  // The Older/Newer arrows are the mockup SVGs: 14px, 2.8px round stroke, 6px gap to the label.
+  for (const id of ['m-news-prev', 'm-news-next']) {
+    const arrow = frame.locator(`#${id} svg.news-arrow`);
+    await expect(arrow).toHaveCSS('width', '14px');
+    await expect(arrow).toHaveCSS('height', '14px');
+    await expect(arrow).toHaveCSS('stroke-width', '2.8px');
+    await expect(arrow).toHaveCSS('stroke-linecap', 'round');
+    await expect(arrow).toHaveCSS('stroke-linejoin', 'round');
+    await expect(frame.locator(`#${id}`)).toHaveCSS('column-gap', '6px');
+  }
 });
 
 test('news: the newest post has Newer disabled and Older enabled', async ({ page }) => {

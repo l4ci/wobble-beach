@@ -16,8 +16,8 @@ const HTML = `<div id="m-news" class="cv" hidden data-i18n-aria-label="menu.news
         <div id="m-news-body" class="news-body"></div>
       </article>
       <div class="actions news-nav">
-        <button id="m-news-prev" class="news-step" data-i18n-aria-label="menu.news.prev"><span aria-hidden="true">←</span><span class="news-label" data-i18n="menu.news.prev"></span></button>
-        <button id="m-news-next" class="news-step" data-i18n-aria-label="menu.news.next"><span class="news-label" data-i18n="menu.news.next"></span><span aria-hidden="true">→</span></button>
+        <button id="m-news-prev" class="news-step" data-i18n-aria-label="menu.news.prev"><svg class="news-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10 3L5 8l5 5"/></svg><span class="news-label" data-i18n="menu.news.prev"></span></button>
+        <button id="m-news-next" class="news-step" data-i18n-aria-label="menu.news.next"><span class="news-label" data-i18n="menu.news.next"></span><svg class="news-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3l5 5-5 5"/></svg></button>
       </div>
       ${closeButton('m-news-back', 'screens.common.close')}
     </div>`;

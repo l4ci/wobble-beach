@@ -200,10 +200,11 @@
   .news-body ul,.news-body ol{padding-left:1.3em}
   .news-body a{color:#0b4f9e;font-weight:700}
   .news-nav{align-items:center;flex-wrap:nowrap;justify-content:space-between;container-type:inline-size}
-  .news-step{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap}
+  .news-step{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .news-arrow{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
   /* Narrow phones (#1053): the steps keep only their arrow, still a 44 px target. */
   @container (max-width:390px){
-    .news-step{justify-content:center;min-width:44px;min-height:44px;padding-inline:12px;font-size:22px;line-height:1}
+    .news-step{justify-content:center;min-width:44px;min-height:44px;padding-inline:12px}
     .news-step .news-label{display:none}
   }
   /* 404: the 0 is the logo ball (.logo-ball in main-menu.css), sized by the font size of .nf-code. */

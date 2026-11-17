@@ -291,8 +291,14 @@ for (const [locale, prev, next] of [['en-US', 'Older', 'Newer'], ['de-DE', 'Ält
     test(`wide: text labels with arrows, no position text @desktop`, async ({ page }) => {
       await open(page, 1280);
       await expect(page.locator('#m-news-pos')).toHaveCount(0);
-      await expect(page.locator('#m-news-prev')).toHaveText(new RegExp(`^←\\s*${prev}$`));
-      await expect(page.locator('#m-news-next')).toHaveText(new RegExp(`^${next}\\s*→$`));
+      await expect(page.locator('#m-news-prev')).toHaveText(prev);
+      await expect(page.locator('#m-news-next')).toHaveText(next);
+      for (const id of ['#m-news-prev', '#m-news-next']) {   // mockup SVG arrows: 14px, 2.8px round stroke, 6px gap
+        const arrow = page.locator(`${id} svg.news-arrow`);
+        await expect(arrow).toHaveCSS('width', '14px');
+        await expect(arrow).toHaveCSS('stroke-width', '2.8px');
+        await expect(page.locator(id)).toHaveCSS('column-gap', '6px');
+      }
     });
 
     for (const width of [320, 360, 393, 430]) {
