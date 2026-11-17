@@ -57,6 +57,20 @@ test.describe('interaction polish', () => {
       const sorted = [...row.boxes].sort((a, b) => a.x - b.x);
       for (let i = 1; i < sorted.length; i++) expect(sorted[i]!.x - (sorted[i - 1]!.x + sorted[i - 1]!.w), `${row.state} gap`).toBeGreaterThanOrEqual(7.5);
     }
+    // The box is border + padding + widest label, nothing from the system theme. A native select adds an inner
+    // start padding and an arrow area, and on macOS the start padding changes with the connected display.
+    // Only the selects that size to their content; select-long and select-320 have a set width.
+    const fits = await frame.locator('#library-specimen select:not([style*="width"])').evaluateAll(els => els.map(el => {
+      const sel = el as HTMLSelectElement, cs = getComputedStyle(sel), probe = document.createElement('span');
+      probe.style.cssText = `position:absolute;white-space:pre;font:${cs.font};letter-spacing:${cs.letterSpacing}`;
+      document.body.append(probe);
+      const label = Math.max(...[...sel.options].map(o => { probe.textContent = o.text; return probe.getBoundingClientRect().width; }));
+      probe.remove();
+      const edge = ['borderLeftWidth', 'borderRightWidth', 'paddingLeft', 'paddingRight'].reduce((s, p) => s + parseFloat(cs[p as 'paddingLeft']), 0);
+      return { w: sel.getBoundingClientRect().width, expected: edge + label };
+    }));
+    expect(fits).toHaveLength(2);
+    for (const f of fits) expect(Math.abs(f.w - f.expected), JSON.stringify(f)).toBeLessThanOrEqual(1);
     // Selects draw their own arrow: no system appearance, text never runs under the chevron.
     const selects = await frame.locator('#library-specimen select').evaluateAll(els => els.map(el => {
       const cs = getComputedStyle(el), r = el.getBoundingClientRect();
