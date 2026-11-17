@@ -118,7 +118,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
       expect(s.items.thumb).toBeLessThanOrEqual(128);
       expect(s.items.label).toBeGreaterThan(13);
       expect(s.items.dot).toBeGreaterThan(9);
-      expect(s.bar.paint).toBeGreaterThanOrEqual(32);
+      expect(s.bar.paint).toBe(32);
     }
   }
 });
