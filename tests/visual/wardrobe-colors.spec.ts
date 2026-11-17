@@ -73,7 +73,10 @@ for (const locale of ['de-DE', 'en-US']) {
         const perRow = new Map<number, number>();
         for (const b of boxes) perRow.set(b.top, (perRow.get(b.top) ?? 0) + 1);
         expect(Math.max(...perRow.values())).toBeGreaterThanOrEqual(mobile ? 5 : 4);
-        for (const b of boxes) { expect(b.w).toBeGreaterThanOrEqual(mobile ? 44 : 38); expect(b.h).toBeGreaterThanOrEqual(mobile ? 44 : 38); expect(b.label).toMatch(/\S, \S/); expect(b.bottom).toBeLessThanOrEqual(height); }
+        for (const b of boxes) { expect(b.w).toBeGreaterThanOrEqual(32); expect(b.h).toBeGreaterThanOrEqual(32); expect(b.label).toMatch(/\S, \S/); expect(b.bottom).toBeLessThanOrEqual(height); }
+        // The painted circle fills the 32px box: the lock and the worn ring are drawn around it, not out of it (#1114).
+        const circles = await page.locator('#inv-grid .inv-main').evaluateAll(els => els.map(el => { const c = el.querySelector('.inv-color')!.getBoundingClientRect(), r = el.getBoundingClientRect(); return { circle: c.width, box: r.width }; }));
+        for (const c of circles) { expect(c.circle).toBeGreaterThanOrEqual(32); expect(c.circle).toBeCloseTo(c.box, 0); }
         expect(await page.locator('#inv-grid').evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth)).toBe(true);
         // Name and price show for the focused swatch only.
         await tile(page, 'Pink').focus();
