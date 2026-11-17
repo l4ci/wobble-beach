@@ -3,6 +3,8 @@ import { mountSettings } from '../../../src/ui/screens/settings';
 import { configureChips } from '../../../src/ui/components/chips';
 import type { UiContext } from '../../../src/ui/context';
 
+vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown() {} }));
+
 afterEach(() => { vi.unstubAllGlobals(); configureChips({ afterPick: () => {} }); });
 
 function dom() {

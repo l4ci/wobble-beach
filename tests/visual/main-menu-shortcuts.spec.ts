@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { pickLang } from './settings-lang';
 
 const BUILD = '/dist/index.html';
 const shown = (page: Page, selector: string) => expect(page.locator(selector)).toHaveJSProperty('hidden', false);
@@ -116,7 +117,7 @@ test('shop dock follows profile and Purist through settings and menu returns; in
   await expect(page.locator('#m-replays1')).toBeHidden();
   await page.click('#settings-button');
   await page.locator('#c-purist .swt').click();
-  await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+  await pickLang(page, 'English');
   await page.click('#m-settings-back');
   await expect(shop).toBeVisible();
   await expect(page.locator('#m-inv1')).toBeVisible();

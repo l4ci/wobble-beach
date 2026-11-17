@@ -3,6 +3,7 @@ import { PRESETS } from './presets';
 import { openReplayFixture } from './replay-viewer-helpers';
 import { replayFixture } from '../support/replay-fixture';
 import { finishAnimations, SCENARIOS } from './scenarios';
+import { pickLang } from './settings-lang';
 
 async function boot(page: Page, hash = '', lang = 'de') {
   await page.addInitScript(preset => {
@@ -37,12 +38,12 @@ test('URL navigation tracer: localized entries retain destination when selecting
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   // index.html entry paths stay stable through selector changes and reload.
-  await page.locator('#c-lang .chip', { hasText: 'Deutsch' }).click();
+  await pickLang(page, 'Deutsch');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await expect(page).toHaveURL(/\/dist\/en\/index.html#\/settings$/);
   await page.goto('/dist/en/#/settings');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await page.locator('#c-lang .chip', { hasText: 'Deutsch' }).click();
+  await pickLang(page, 'Deutsch');
   await expect(page).toHaveURL(/\/dist\/de\/#\/settings$/);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
@@ -57,7 +58,7 @@ for (const initial of ['en', 'de']) {
     await page.goto(`/dist/${initial}/`);
     await page.click('#m-playbig');
     await page.click('#settings-button');
-    await page.locator('#c-lang .chip', { hasText: label }).click();
+    await pickLang(page, label);
     await expect(page).toHaveURL(new RegExp(`/dist/${selected}/#/settings$`));
     const length = await page.evaluate(() => history.length);
     for (const [action, route, screen] of [
@@ -98,7 +99,7 @@ for (const initial of ['en', 'de']) {
     await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
     const before = await page.evaluate(() => ({ identity: history.state.wbNav.identity, world: window.__wbDebug!.online.world() }));
     await page.click('#p-settings');
-    await page.locator('#c-lang .chip', { hasText: label }).click();
+    await pickLang(page, label);
     await expect(page.locator('html')).toHaveAttribute('lang', selected);
     await page.click('#m-settings-back');
     await expect(page).toHaveURL(new RegExp(`/dist/${selected}/\\?wbdebug=1#/match/bot/pause$`));

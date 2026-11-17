@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { pickLang } from './settings-lang';
 
 test.use({ locale: 'de-DE' });
 
@@ -67,7 +68,7 @@ test('main tooltips: translated locked text and cleanup on navigation @desktop @
   await boot(page);
   await page.locator('#settings-button').click();
   await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+  await pickLang(page, 'English');
   await page.locator('#m-settings-back').click();
   // The mouse stays where Back was, which is where the Settings icon is on the main screen. The engine sends that icon a `pointerenter` a few
   // milliseconds after the screen returns, and it would replace the Inventory tooltip when it lands after the focus below.

@@ -4,6 +4,8 @@ import type { UiContext } from '../../../src/ui/context';
 
 const chipCalls: { options: { value: unknown }[]; onPick: (v: string) => void }[] = [];
 vi.mock('../../../src/ui/components/chips', () => ({ chips: (_el: unknown, options: { value: unknown }[], _v: unknown, onPick: (v: string) => void) => { chipCalls.push({ options, onPick }); } }));
+const dropdownCalls: { options: { value: unknown }[]; onPick: (v: string) => void }[] = [];
+vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown: (_el: unknown, options: { value: unknown }[], _v: unknown, onPick: (v: string) => void) => { dropdownCalls.push({ options, onPick }); } }));
 vi.mock('../../../src/ui/components/input-selection', () => ({ inputSelectionChips() {} }));
 vi.mock('../../../src/ui/components/tilt-sensitivity', () => ({ mountTiltSensitivity: () => ({ render() {} }) }));
 afterEach(() => vi.unstubAllGlobals());
@@ -37,8 +39,8 @@ it('Settings Back returns the captured token through the semantic command', () =
   expect(actions.returnFromSettings).toHaveBeenCalledExactlyOnceWith(token);
 });
 
-describe('language chips (#940)', () => {
-  const pickLang = (lang: string) => { chipCalls.filter(c => c.options.some(o => o.value === 'de')).at(-1)!.onPick(lang); };
+describe('language dropdown (#940)', () => {
+  const pickLang = (lang: string) => { dropdownCalls.filter(c => c.options.some(o => o.value === 'de')).at(-1)!.onPick(lang); };
   it('bump the polyglot counter when the language changed', async () => {
     const { actions, settings } = setup({ setLanguage: vi.fn().mockResolvedValue(true) });
     settings.show({ kind: 'screen', screen: 'm-online', profileIdentity: null } as never);

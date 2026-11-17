@@ -41,7 +41,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await page.reload();
   await expect(page.locator('#m-profile1')).toContainText('Final name');
   await page.click('#settings-button');
-  await expect(page.locator('#c-lang .on')).toHaveText('English');
+  await expect(page.locator('#c-lang .dd-val')).toHaveText('English');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0])).toMatchObject({ name: 'Final name', color: 'Gelb', country: 'GB' });
   expect(await page.locator('#c-devs button:not([disabled]):not([aria-disabled="true"])').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')))).toEqual(choices);
 });

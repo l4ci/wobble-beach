@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { waitForBuildBoot } from './wait-for-state';
+import { pickLang } from './settings-lang';
 
 test.use({ locale: 'de-DE' });
 
@@ -40,7 +41,7 @@ test('Purist toggles pinned night to menu noon during a paused match @desktop @m
   expect(await sky(page)).toEqual(menuNoon);
   await page.click('#h-purist .helpbtn');
   await expect(page.locator('#h-purist .helppanel')).toContainText('Mittagslicht');
-  await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+  await pickLang(page, 'English');
   await expect(page.locator('#h-purist .helppanel')).toContainText('noon');
   await page.click('#m-settings-back');
   await page.click('#p-resume');
