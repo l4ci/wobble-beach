@@ -303,12 +303,31 @@ test('news: desktop shows the panel, a phone viewport swaps it for the round ico
   await expect(frame.locator('#m-news-badge')).toHaveText(HOME_NEWS_UNREAD);
 });
 
-test('news: overlay shows the entry, the oldest post has no older step and the leave pill returns', async ({ page }) => {
+test('news: overlay shows the entry, the oldest post has Older disabled and the X returns', async ({ page }) => {
   const frame = await openCase(page, 'news', '&verify=off');
   await expect(frame.locator('#m-news-headline')).not.toBeEmpty();
-  await expect(frame.locator('#m-news-prev')).toBeHidden();
-  await expect(frame.locator('#m-news-next')).toBeVisible();   // the newer real post exists
+  await expect(frame.locator('#m-news-prev')).toBeDisabled();
+  await expect(frame.locator('#m-news-next')).toBeEnabled();   // the newer real post exists
   await expect(frame.locator('#m-news-back')).toBeVisible();
+  await expect(frame.locator('#m-news .actions button')).toHaveCount(2);   // no Close button in the footer
+});
+
+test('news: the newest post has Newer disabled and Older enabled', async ({ page }) => {
+  const frame = await openCase(page, 'news-newest', '&verify=off');
+  await expect(frame.locator('#m-news-next')).toBeDisabled();
+  await expect(frame.locator('#m-news-prev')).toBeEnabled();
+});
+
+test('news: long and short posts show the same board height; the long one scrolls inside it', async ({ page }) => {
+  const heights: number[] = [];
+  for (const id of ['news-long', 'news-short', 'news-steps']) {
+    const frame = await openCase(page, id, '&verify=off');
+    await frame.locator('#m-news').waitFor();
+    await frame.locator('#cardwrap').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));   // no size read during the open animation
+    heights.push(await frame.locator('#cardwrap').evaluate(el => el.getBoundingClientRect().height));
+    if (id === 'news-long') expect(await frame.locator('#m-news').evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  }
+  expect(new Set(heights).size, `board heights ${heights.join(', ')}`).toBe(1);
 });
 
 test('news: footer keeps the Newer label on desktop and shrinks to a named 44 px arrow on a phone (#1053)', async ({ page }) => {
@@ -374,12 +393,14 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
     await page.evaluate(() => document.fonts.ready);
     await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
     const news = await page.evaluate(() => {
-      const body = document.createElement('p');
-      body.className = 'news-body';
-      document.body.append(body);
+      // The News post has its own body size since #1127 (15.5px, from the design); the onboarding body stays at the 16px / 1.55 it always shared with the old News text.
+      const wrap = document.createElement('div'), body = document.createElement('p');
+      wrap.className = 'ob-body';
+      wrap.append(body);
+      document.body.append(wrap);
       const style = getComputedStyle(body);
       const result = { size: style.fontSize, line: style.lineHeight };
-      body.remove();
+      wrap.remove();
       return result;
     });
     for (const lang of ['de', 'en']) {

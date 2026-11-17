@@ -34,6 +34,7 @@ describe('chipOwner: welche Ansicht zeichnet nach einem Chip-Klick neu', () => {
 
 describe('outsideTapStep: Tipp auf das Overlay = X der Ansicht (#1142)', () => {
   it('führt den Schritt des X aus', () => {
+    expect(outsideTapStep('m-news', false)).toEqual({ click: 'm-news-back' });
     expect(outsideTapStep('m-settings', false)).toEqual({ click: 'm-settings-back' });
     expect(outsideTapStep('m-profile', false)).toEqual({ click: 'pf-back' });
   });
@@ -42,7 +43,7 @@ describe('outsideTapStep: Tipp auf das Overlay = X der Ansicht (#1142)', () => {
     expect(outsideTapStep('tour', false)).toBeNull();
   });
   it('Neuigkeiten (#1127), Umkleide (eigene Logik) und Pause (Hintergrund fängt den Tipp) schließen hier nicht', () => {
-    for (const id of (['m-news', 'm-inventory', 'm-pause'] as const)) expect(outsideTapStep(id, false)).toBeNull();
+    for (const id of (['m-inventory', 'm-pause'] as const)) expect(outsideTapStep(id, false)).toBeNull();
   });
 });
 
