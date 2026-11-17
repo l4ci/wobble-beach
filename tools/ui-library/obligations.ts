@@ -145,7 +145,7 @@ const exclusion = (key: string, reason: string): Obligation => ({ key, states: [
  * `unmapped-candidate` gap; new sources extend this list, nothing is bulk-excluded.
  */
 export const obligations: readonly Obligation[] = [
-  at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'desktop-card', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-no-badge', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-desktop-badge', 'quests-home-long-name', 'quests-home-nudge']),
+  at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'desktop-card', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-all-done', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-desktop-badge', 'quests-home-long-name', 'quests-home-nudge']),
   at(`${U}pause.ts`, 'control:button#p-quests', 'quest pause entry', ['entry', 'open', 'closed'], ['quests-pause']),
 
   at(`${C}quests.ts`, 'ui-module', 'quest list and inline panel', ['open', 'in-progress', 'complete-pending', 'credited', 'period-tabs', 'corner-close'], ['quests-daily-open-desktop', 'quests-daily-in-progress-desktop', 'quests-daily-complete-pending-desktop', 'quests-daily-credited-desktop', 'quests-pause']),
@@ -392,7 +392,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus'),
   ...QUEST_HELP_KINDS.map(kind => kase(`quests-help-${kind}`, 'closed', 'open')),
   kase('quests-desktop-badge', 'desktop-card', 'badge'),
-  ...['badge', 'no-badge', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
+  ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
   kase('quests-icons', ...QUEST_ICON_NAMES),
   kase('quests-home', 'card', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
