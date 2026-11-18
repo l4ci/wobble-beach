@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, milestoneItemsUpTo, nextMilestone, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
+import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, milestoneItemsUpTo, nextMilestone, thresholdFor, tournamentAward } from '../../../src/profile/economy';
+import { tournamentAwards } from '../../../src/profile/tournament-awards';
 import { itemById } from '../../../src/data/items';
 import { seededRng } from '../../../src/sim/rng';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';

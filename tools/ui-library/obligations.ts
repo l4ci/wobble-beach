@@ -236,7 +236,7 @@ export const obligations: readonly Obligation[] = [
   at(`${C}app-controls.ts`, 'control:button#settings-button', 'icon button', ['default'], ['settings-default']),
 
   // --- Home (main-menu.ts) ---
-  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked']),
   at(`${U}main-menu.ts`, 'control:button#m-profile1', 'profile pill', ['profile-guest', 'profile-active', 'account-hidden', 'account-signed-out', 'account-signed-in'], [...HOME, 'home-account-signed-out', 'home-account-signed-in']),
   at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest'], ['home-guest']),
   ...['bot', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
@@ -408,7 +408,7 @@ const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
  */
 export const caseDecls: readonly CaseDecl[] = [
   kase('icon-set', ...ICON_SHEET_STATES),
-  kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus'),
+  kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most'),
   ...QUEST_HELP_KINDS.map(kind => kase(`quests-help-${kind}`, 'closed', 'open')),
   ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
   kase('quests-icons', ...QUEST_ICON_NAMES), kase('quests-saving-marks', 'clock', 'hourglass', 'dots'),
@@ -445,6 +445,9 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
   // home
   kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'),
+  kase('home-history-empty', 'history-empty'),
+  kase('home-history-full', 'history-full'),
+  kase('home-history-locked', 'history-locked'),
   kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip'),
   kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed'),
   kase('home-event', 'event-chip'),
@@ -532,6 +535,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('online-end-afk', 'scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'),
   kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse'),
   kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),
+  kase('canvas-beach', 'shells', 'clam-closed', 'clam-opening', 'clam-open', 'clam-pearl', 'clam-closing', 'starfish-resting', 'starfish-turning', 'starfish-settled', 'gimmicks-off'),
   kase('canvas-seasons', 'newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'),
   kase('canvas-monocle', ...['default', 'roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops'].flatMap(eyes => [0, 1].map(idx => `${eyes}-${idx}`))),
   kase('canvas-beards', 'beard-thumbnail', 'beard-court', 'beard-large'),

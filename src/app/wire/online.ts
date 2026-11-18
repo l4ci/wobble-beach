@@ -2,6 +2,8 @@ import { createOnlineService, signalUrlFor } from '../online-service';
 import { saveFile } from '../download';
 import { inviteToken, recordLinkJoin, secret, recordLocalDeparture, profileAt } from '../profile-service';
 import { S, app } from '../host';
+import { recordStartedPlay } from '../play-history';
+import { savePlayHistory } from '../persistence';
 import { startQuestMatch } from '../quests';
 import * as G from '../../game/session';
 import { clearWeeklyEvent, selectWeeklyEvent } from '../../game/weekly-event';
@@ -52,6 +54,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     signalUrl: debug.signalUrl || signalUrlFor(location),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
+      recordStartedPlay(S, savePlayHistory);
       startQuestMatch(profileAt);
       h.visits.visits.matchStart('online');   // once per handshake: a rematch opens a new match as well
       const fixture = debug.fixture();

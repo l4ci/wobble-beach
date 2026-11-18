@@ -16,8 +16,15 @@ const SIZES = [
 /** Every control of the home, in reading order. */
 const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '#m-credits1', '[data-quick="bot"]', '#m-event', '[data-quick="online"]', '#m-inv1', '#m-shop1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
 
-async function openHome(page: Page, width: number, height: number): Promise<void> {
-  await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.playerGold);
+async function openHome(page: Page, width: number, height: number, history: boolean | 'reverse' = false): Promise<void> {
+  await page.addInitScript(({ preset, history }) => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    if (history) {
+      const st = JSON.parse(localStorage.getItem('bv.settings')!);
+      Object.assign(st, history === 'reverse' ? { lastPlayedMode: 'online', playCounts: { bot: 12, online: 3 } } : { lastPlayedMode: 'tournament', playCounts: { tournament: 5, '2p': 12, online: 3, bots: 2, bot: 1, event: 8 } });
+      localStorage.setItem('bv.settings', JSON.stringify(st));
+    }
+  }, { preset: PRESETS.playerGold, history });
   await page.setViewportSize({ width, height });
   await page.goto('/dist/index.html?wbdebug=1');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
@@ -108,4 +115,54 @@ test('home: Tab reaches every entry and the focus ring shows @desktop', async ({
     await page.keyboard.press(tab);
   }
   for (const id of ['m-profile1', 'm-news-icon', 'm-replays1', 'bot', 'm-event', 'online', 'm-inv1', 'm-shop1', 'm-playbig', 'm-quests', 'm-ach1']) { expect(seen.has(id), id).toBe(true); expect(outlines.get(id), `${id} focus ring`).not.toBe('none'); }
+});
+
+
+for (const { name, width, height } of SIZES) {
+  test(`home history fits ${name}: three chips, bounded heights and no overlap @desktop`, async ({ page }) => {
+    await openHome(page, width, height, true);
+    await expect(page.locator('.home-quick [data-quick]')).toHaveCount(2);
+    const selectors = ['[data-quick="tournament"]', '#m-event', '[data-quick="2p"]'];
+    await expect(page.locator('.home-quick button')).toHaveCount(3);
+    const boxes = [];
+    for (const selector of selectors) {
+      const b = (await page.locator(selector).boundingBox())!;
+      expect(b.height).toBeGreaterThanOrEqual(height <= 450 ? 36 : 40);
+      expect(b.height).toBeLessThanOrEqual(56);
+      expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width);
+      expect(b.y).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeLessThanOrEqual(height);
+      boxes.push(b);
+    }
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      expect(a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1).toBe(false);
+    }
+    const nav = (await page.locator('.home-nav').boundingBox())!;
+    expect(Math.max(...boxes.map(b => b.y + b.height))).toBeLessThanOrEqual(nav.y);
+  });
+}
+
+
+test('home history: Tab follows last, event, most played @desktop', async ({ page, browserName }) => {
+  await openHome(page, 844, 390, true);
+  await page.locator('[data-quick="tournament"]').focus();
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tab);
+  await expect(page.locator('#m-event')).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(page.locator('[data-quick="2p"]')).toBeFocused();
+});
+
+
+test('home reversed history: Online, event, Bot share visual and Tab order @desktop', async ({ page, browserName }) => {
+  await openHome(page, 844, 390, 'reverse');
+  const selectors = ['[data-quick="online"]', '#m-event', '[data-quick="bot"]'];
+  const boxes = await Promise.all(selectors.map(selector => page.locator(selector).boundingBox()));
+  expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);
+  expect(boxes[1]!.x + boxes[1]!.width).toBeLessThanOrEqual(boxes[2]!.x);
+  await page.locator(selectors[0]).focus();
+  for (const selector of selectors.slice(1)) {
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    await expect(page.locator(selector)).toBeFocused();
+  }
 });

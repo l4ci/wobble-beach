@@ -7,7 +7,8 @@ import { createGameOverHandler } from '../match-end';
 import { createUrlNavigation } from '../navigation/url-navigation';
 import { createFxRng, randomFxSeed } from '../fx-rng';
 import { late } from '../late';
-import { reportSave } from '../persistence';
+import { recordStartedPlay } from '../play-history';
+import { reportSave, savePlayHistory } from '../persistence';
 import { startQuestMatch, refreshQuests } from '../quests';
 import {
   profileAt, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileOnlineResult, trackOnlineStreak, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor,
@@ -76,7 +77,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const session = createSessionFacade({
     app, deps: () => deps, navigation: () => navigation, game: G,
     rerollAfterQuit, afterMainMenu: refreshMenuBlobColor,
-    matchStarted: mode => { startQuestMatch(profileAt); h.visits.visits.matchStart(mode); },
+    matchStarted: mode => { recordStartedPlay(S, savePlayHistory); startQuestMatch(profileAt); h.visits.visits.matchStart(mode); },
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
   });
   const debug = createDebugSession(location.search);
@@ -124,7 +125,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
     onOnlineAfk: outcome => { void recordProfileOnlineResult(outcome); releasePointerLock(); },
     onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock, matchEnded: mode => h.visits.visits.matchEnd(mode) }),
     onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
-    onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) startQuestMatch(profileAt); },
+    onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) { recordStartedPlay(S, savePlayHistory); startQuestMatch(profileAt); } },
     onTournamentDue: () => h.session.showTournament(),
   };
 }

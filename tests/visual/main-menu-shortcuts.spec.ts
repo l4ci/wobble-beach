@@ -181,3 +181,28 @@ test('2-player and tournament stay reachable through Spielen @desktop @mobile', 
     await expect(page.locator('#m-slots')).toBeVisible();
   }
 });
+
+
+test('history chips route through the mode action and only actual starts persist history @desktop @mobile', async ({ page }) => {
+  await page.evaluate(() => {
+    const st = JSON.parse(localStorage.getItem('bv.settings')!);
+    Object.assign(st, { lastPlayedMode: 'tournament', playCounts: { tournament: 3, bots: 7, bot: 1, online: 2, '2p': 0, event: 0 } });
+    localStorage.setItem('bv.settings', JSON.stringify(st));
+  });
+  await page.reload(); await shown(page, '#m-step1');
+  await expect(page.locator('.home-quick [data-quick]')).toHaveCount(2);
+  await expect(page.locator('.home-quick [data-quick="tournament"]')).toBeVisible();
+  await page.locator('[data-quick="bots"]').click();
+  await shown(page, '#m-step2');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts.bots)).toBe(7);
+  await page.locator('#m-play').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts.bots)).toBe(8);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).lastPlayedMode)).toBe('bots');
+  await page.goto(BUILD); await shown(page, '#m-step1');
+  await expect(page.locator('.home-quick [data-quick]')).toHaveCount(2);
+  await expect(page.locator('[data-quick="bots"]')).toBeVisible();
+  await expect(page.locator('[data-quick="tournament"]')).toBeVisible();
+  await page.locator('#m-event').click();
+  await shown(page, '#m-sub');
+  await expect(page.locator('#weekly-event-details')).toBeVisible();
+});

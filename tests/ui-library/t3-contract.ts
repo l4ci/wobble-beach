@@ -10,6 +10,9 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   // #1114: every control at 32px; the walk in interaction-polish.spec.ts measures them
   'controls-compact': ['buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'],
   'home-guest': ['profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'],
+  'home-history-empty': ['history-empty'],
+  'home-history-full': ['history-full'],
+  'home-history-locked': ['history-locked'],
   'home-profile': ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip'],
   'home-event': ['event-chip'],
   // features.ts: Purist hides inventory, replays and achievements docks and suppresses the account nudge

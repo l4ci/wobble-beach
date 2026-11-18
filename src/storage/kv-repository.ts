@@ -6,6 +6,7 @@ import { decodeStats, encodeStats } from './stats-codec';
 import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from './settings-codec';
 import { KEYS } from './keys';
 import type { LockableSaveRepository, SaveResult } from './repository';
+import { PLAY_HISTORY_MODES } from '../config/types';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 /** Minimal string store; implementations may throw (quota, privacy mode). */
@@ -102,6 +103,8 @@ export class KvRepository implements LockableSaveRepository {
       // The read list and the nudge cooldown only grow, so merge them instead of last-writer-wins.
       const merged = prior === null ? s : {
         ...s, inputPreferences: prior.inputPreferences,
+        playCounts: Object.fromEntries(PLAY_HISTORY_MODES.map(mode => [mode, Math.max(prior.playCounts[mode], s.playCounts[mode])])) as Settings['playCounts'],
+        lastPlayedMode: PLAY_HISTORY_MODES.some(mode => s.playCounts[mode] < prior.playCounts[mode]) ? prior.lastPlayedMode : s.lastPlayedMode,
         newsRead: [...prior.newsRead, ...s.newsRead.filter(id => !prior.newsRead.includes(id))],
         accountNudgeLastShown: Math.max(prior.accountNudgeLastShown, s.accountNudgeLastShown),
       };

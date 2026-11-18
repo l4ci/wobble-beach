@@ -1,5 +1,6 @@
 import { seededRng, type Rng } from '../../sim/rng';
 import { consumeScenery, peekScenery, resolveSceneryType, type SceneryEntry } from '../scenery-plan';
+import { createShells } from '../shells';
 import { retain, type FxState } from '../state';
 import type { Gimmick, GimmickDef, GimmickEnv, GimmickLayer, GimmickType, SpawnBase } from './types';
 
@@ -65,6 +66,7 @@ const STALE_TICKS = 60;
 export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv, tick?: number): void {
   const { fx, view } = env;
   if (!fx.gimmicks) { st.gimmicks.length = 0; return; }
+  if (st.shells?.seed !== st.scenery.seed) st.shells = { seed: st.scenery.seed, items: createShells(seededRng(st.scenery.seed ^ 0x5e11), view) };
   if (!fx.sea) retain(st.gimmicks, g => !needsSea(g.type));
   const src = st.scenery;
   const now = tick ?? ++src.tick;

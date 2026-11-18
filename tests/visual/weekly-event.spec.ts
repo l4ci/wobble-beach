@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { decodeSettings, defaultSettings } from '../../src/storage/settings-codec';
 
 async function boot(page: Page) {
   await page.clock.setFixedTime(new Date('2026-11-15T23:59:59Z'));
@@ -26,7 +27,10 @@ for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses
   await page.click('#weekly-event-bot');
   await expect(page).toHaveURL(/#\/match\/bot$/);
   await expect.poll(() => page.evaluate(() => window.__wbDebug?.online.world().phase)).toMatch(/countdown|serve|play/);
-  expect(await page.evaluate(() => localStorage.getItem('bv.settings'))).toBe(settings);
+  const before = decodeSettings(settings, defaultSettings());
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!))).toEqual({
+    ...before, playCounts: { ...before.playCounts, event: 1 }, lastPlayedMode: 'event',
+  });
   await page.click('#menubtn');
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
   await page.clock.setFixedTime(new Date('2026-11-16T00:00:00Z'));

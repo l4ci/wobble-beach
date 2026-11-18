@@ -3,7 +3,9 @@ import { audio } from '../audio/context';
 import type { SaveResult } from '../storage/repository';
 import { toast } from '../ui/components/toast';
 import { t } from '../i18n';
-import { repo, app, S, tour } from './host';
+import { persistStartedPlay } from './play-history';
+import type { PlayHistoryMode } from '../config/types';
+import { repo, deviceRepo, app, S, tour } from './host';
 
 // ---------- Persistenz (SaveRepository) ----------
 const TOAST_GAP_MS = 10_000;
@@ -29,3 +31,7 @@ export function saveSettings(): Promise<SaveResult> {
   reportSave(saved);
   return saved;
 }
+
+
+/** Match history changes only device history, independent of account scope and live setup defaults. */
+export function savePlayHistory(mode: PlayHistoryMode): void { reportSave(persistStartedPlay(deviceRepo, mode)); }
