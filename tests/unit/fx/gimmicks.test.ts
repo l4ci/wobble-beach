@@ -6,6 +6,8 @@ import { resetScenery, sceneryDraws, sceneryPlan } from '../../../src/fx/scenery
 import { queueDraw } from './scenery-helpers';
 import { seededRng, sequenceRng } from '../../../src/sim/rng';
 
+import { SPAWN_POOL } from '../../../src/fx/gimmicks/table';
+
 const flags = { gimmicks: true, sea: true, particles: true };
 const view = { x0: 0, x1: 800, y0: 0 };
 
@@ -94,8 +96,8 @@ describe('gimmicks', () => {
 describe('night gimmicks', () => {
   const night = { fx: flags, view, night: true };
   const day = { fx: flags, view };
-  /** Index into SPAWN_POOL (21 entries) as an rng draw: gulls 0, swallows 1, heron 2, turtle 15 (sail has weight 2). */
-  const pick = (i: number) => (i + 0.5) / 21;
+  /** Index into SPAWN_POOL (original entries first) as an rng draw: gulls 0, swallows 1, heron 2, turtle 15 (sail has weight 2). */
+  const pick = (i: number) => (i + 0.5) / SPAWN_POOL.length;
   const spawnAt = (i: number, env: typeof night | typeof day) => {
     const st = createFxState();
     spawnGimmick(st, sequenceRng([pick(i), 0.5, 0.5, 0.5, 0.5, 0.5]), env);
@@ -137,7 +139,7 @@ describe('night gimmicks', () => {
 describe('seasonal gimmicks', () => {
   it('swaps the castle draw for Halloween pumpkins without extra rng draws', () => {
     const st = createFxState();
-    const rng = sequenceRng([19.5 / 21, 0.2, 0.3, 0.4, 0.5]);
+    const rng = sequenceRng([19.5 / SPAWN_POOL.length, 0.2, 0.3, 0.4, 0.5]);
     const env = { fx: flags, view, seasons: ['halloween'] as const };
     spawnGimmick(st, rng, env);
     expect(st.gimmicks.map(g => g.type)).toEqual(['pumpkins']);
@@ -150,13 +152,13 @@ describe('seasonal spawn invariants', () => {
   const seasonal: GimmickEnv = { fx: flags, view, seasons: ['halloween'] };
   const spawn = (index: number, env: GimmickEnv) => {
     const st = createFxState();
-    const rng = sequenceRng([(index + 0.5) / 21, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]);
+    const rng = sequenceRng([(index + 0.5) / SPAWN_POOL.length, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]);
     spawnGimmick(st, rng, env);
     return { gimmicks: st.gimmicks, count: rng.count };
   };
-  it('preserves all 21 pool draws and rng consumption with absent or empty seasons', () => {
-    const expected = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal'];
-    for (const night of [false, true]) for (let i = 0; i < 21; i++) {
+  it('preserves every pool draw and rng consumption with absent or empty seasons', () => {
+    const expected = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal', 'jellyfish'];
+    for (const night of [false, true]) for (let i = 0; i < SPAWN_POOL.length; i++) {
       const absent = spawn(i, { fx: flags, view, night });
       const empty = spawn(i, { fx: flags, view, night, seasons: [] });
       expect(empty).toEqual(absent);
@@ -184,7 +186,7 @@ describe('seasonal spawn invariants', () => {
   it('rejects duplicate pumpkins before consuming spawn-field rng', () => {
     const st = createFxState();
     spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), seasonal, 'pumpkins');
-    const rng = sequenceRng([19.5 / 21]);
+    const rng = sequenceRng([19.5 / SPAWN_POOL.length]);
     spawnGimmick(st, rng, seasonal);
     expect(st.gimmicks).toHaveLength(1);
     expect(rng.count).toBe(1);
@@ -228,11 +230,11 @@ describe('seasonal spawn invariants', () => {
   });
 });
 
-// Pool indices stay tied to the unchanged 21-entry legacy pool.
+// Original pool indices stay stable when new types are appended.
 describe('seasonal sky vignettes', () => {
   const spawn = (index: number, env: Partial<GimmickEnv>) => {
     const st = createFxState();
-    spawnGimmick(st, sequenceRng([(index + 0.5) / 21, 0.2, 0.3, 0.4, 0.5, 0.6]), { fx: flags, view, ...env });
+    spawnGimmick(st, sequenceRng([(index + 0.5) / SPAWN_POOL.length, 0.2, 0.3, 0.4, 0.5, 0.6]), { fx: flags, view, ...env });
     return st.gimmicks[0]!;
   };
   it('selects each sky vignette only in its season', () => {
@@ -296,7 +298,7 @@ describe('seasonal sand swaps', () => {
   it('replaces crab, turtle and seal and reuses bats for the Halloween heron', () => {
     for (const [index, season, expected] of [[14, 'newYear', 'partyCrab'], [15, 'easter', 'bunny'], [20, 'winter', 'snowman'], [2, 'halloween', 'bats']] as const) {
       const st = createFxState();
-      spawnGimmick(st, sequenceRng([(index + 0.5) / 21, 0.2, 0.3, 0.4, 0.5, 0.6]), { fx: flags, view, seasons: [season] });
+      spawnGimmick(st, sequenceRng([(index + 0.5) / SPAWN_POOL.length, 0.2, 0.3, 0.4, 0.5, 0.6]), { fx: flags, view, seasons: [season] });
       expect(st.gimmicks[0]!.type).toBe(expected);
     }
   });
@@ -312,7 +314,7 @@ describe('complete festive calendar spawn bounds', () => {
     expect(bases).toHaveLength(10);
     for (const [index, night] of [[5, false], [14, false], [0, false], [16, false], [15, false], [0, true], [19, false], [2, false], [3, false], [20, false]] as const) {
       const st = createFxState(), forced = createFxState();
-      const naturalRng = sequenceRng([(index + 0.5) / 21, ...new Array(10).fill(0.4)]);
+      const naturalRng = sequenceRng([(index + 0.5) / SPAWN_POOL.length, ...new Array(10).fill(0.4)]);
       const forcedRng = sequenceRng(new Array(10).fill(0.4));
       spawnGimmick(st, naturalRng, { ...env, night });
       spawnGimmick(forced, forcedRng, env, st.gimmicks[0]!.type);
@@ -322,7 +324,7 @@ describe('complete festive calendar spawn bounds', () => {
   });
   it('honors night swaps before Easter and Halloween season swaps', () => {
     const st = createFxState();
-    spawnGimmick(st, sequenceRng([15.5 / 21, 0.2, 0.3, 0.4]), { ...env, night: true });
+    spawnGimmick(st, sequenceRng([15.5 / SPAWN_POOL.length, 0.2, 0.3, 0.4]), { ...env, night: true });
     expect(st.gimmicks[0]!.type).toBe('hedgehog');
   });
   it('keeps the cap, uniqueness and the 14–28 second cadence while the plan runs', () => {

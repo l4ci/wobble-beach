@@ -580,3 +580,12 @@ test('crab contact sheet verifies every colour and reaction state', async ({ pag
     await expect(frame.locator(`canvas[data-crab="${state}"]`)).toBeVisible();
   }
 });
+
+
+test('jellyfish contact sheet verifies day and night', async ({ page }) => {
+  const frame = await openCase(page, 'canvas-jellyfish', '&view=whole');
+  for (const state of ['day', 'night']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    await expect(frame.locator(`canvas[data-jellyfish="${state}"]`)).toBeVisible();
+  }
+});

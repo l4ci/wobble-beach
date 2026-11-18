@@ -721,6 +721,17 @@ export const SCENARIOS: Scenario[] = [
       }, scared);
     },
   }))),
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => (['noon', 'night'] as const).map((daytime): Scenario => ({
+    name: `canvas-play-jellyfish-${daytime}-${viewport}`, preset: 'twoPlayersGimmicks', viewport, compare: 'ref', daytime,
+    run: async page => {
+      await startMatch(page, '2p'); await tick(page, 100);
+      await page.evaluate(night => {
+        const api = window.__wbDebug!, view = api.sceneView();
+        api.setGimmicks([{ type: 'jellyfish', x: (view.x0 + view.x1) / 2 + 45, y: 451, dir: 1, t: 120, v: .12, night, done: false }]);
+        document.getElementById('ctrlhint')?.remove(); api.paintScene();
+      }, daytime === 'night');
+    },
+  }))),
   // Nacht-Gimmicks (Issue #167): Fledermäuse am Himmel, Igel am Sand
   {
     name: 'canvas-play-night-gimmicks', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', daytime: 'night',

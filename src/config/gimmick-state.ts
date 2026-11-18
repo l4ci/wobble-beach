@@ -11,6 +11,7 @@ export type CruiseFields = { v: number; sinking?: { elapsed: number } };
 export type DolphinFields = { v: number; jumps: number };
 export type FirefliesFields = Record<never, never>;
 export type FireworksFields = Record<never, never>;
+export type JellyfishFields = { v: number; night: boolean };
 export type FishFields = Record<never, never>;
 export type GullsFields = { v: number; n: number };
 export type HeartBirdsFields = { v: number };
@@ -53,6 +54,7 @@ interface GimmickFields {
   row: RowFields;
   cruise: CruiseFields;
   fish: FishFields;
+  jellyfish: JellyfishFields;
   worm: WormFields;
   crab: CrabFields;
   turtle: TurtleFields;

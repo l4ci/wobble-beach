@@ -175,6 +175,29 @@ export const canvasCrabs: LibraryCase = {
   },
 };
 
+export const canvasJellyfish: LibraryCase = {
+  id: 'canvas-jellyfish', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · jellyfish by day and night', group: 'Canvas',
+  description: 'The production jellyfish renderer at beach scale and 3× detail, in both lighting states and two bob phases.',
+  sources: [{ file: 'src/render/gimmicks/jellyfish.ts', symbol: 'drawJellyfish' }],
+  owners: ['backdrop'], states: ['day', 'night'],
+  capabilities: 'Canonical sea renderer with fixed spawn state and age; no simulation.',
+  expectations: ['day', 'night'].map(state => ({ state, selector: `canvas[data-jellyfish="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const { drawSeaGimmicks } = await import('../../../src/render/gimmicks');
+    const grid = sheet('Jellyfish · beach scale and 3× detail');
+    for (const night of [false, true]) {
+      const { canvas, paint } = figure(grid, 'jellyfish', night ? 'night' : 'day', 240, 150);
+      paint.fillStyle = night ? '#153355' : '#4e9bc1'; paint.fillRect(0, 0, 240, 150);
+      for (const [x, scale, t] of [[35, 1, 120], [150, 3, 150]]) {
+        paint.save(); paint.translate(x, 70); paint.scale(scale, scale);
+        drawSeaGimmicks(paint, [{ type: 'jellyfish', x: 0, y: 0, dir: 1, t, v: .12, night, done: false }], false);
+        paint.restore();
+      }
+      drawn(canvas);
+    }
+  },
+};
+
 const SEASON_IDS: readonly SeasonId[] = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'];
 export const canvasSeasons: LibraryCase = {
   id: 'canvas-seasons', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every festive season decoration', group: 'Canvas',
@@ -410,4 +433,4 @@ export const canvasBeards: LibraryCase = {
   mount: () => mountBeards(BEARD_PARTS, 'Beards · wardrobe, court and large preview'),
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasCrabs, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasSantaBeard, canvasBeards];
