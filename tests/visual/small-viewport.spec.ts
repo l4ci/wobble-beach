@@ -57,10 +57,10 @@ test.describe('overlays on a small viewport @desktop', () => {
     await page.click('#m-profile1');
     await page.click('#pf-stats-open');
     await page.click('#st-tabs button[data-tab="ach"]');
-    await reachable(page, '#pf-ach .ach');
+    await reachable(page, '#pf-ach .achr');
     await visible(page, '#m-title');
     await visible(page, '#st-back');
-    await page.locator('#pf-ach .ach').last().scrollIntoViewIfNeeded();
+    await page.locator('#pf-ach .achr').last().scrollIntoViewIfNeeded();
     await visible(page, '#st-back');
   });
 

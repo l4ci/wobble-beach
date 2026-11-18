@@ -40,7 +40,7 @@ const CARDS: Card[] = [
   { id: 'm-shop', open: byClick('#m-shop1'), x: 'shop-back', outside: true },
   { id: 'm-credits', open: byHash('#/credits'), x: 'm-credits-back', outside: true },
   { id: 'm-replays', open: byHash('#/replays'), x: 'm-replays-back', outside: true },
-  { id: 'm-news', open: byClick('#m-news-icon'), x: 'm-news-back' },
+  { id: 'm-news', open: byClick('#m-news-icon'), x: 'm-news-back', outside: true },
   { id: 'm-admin', open: byHash('#/admin'), x: 'admin-back', outside: true, boot: bootAdmin },
   { id: 'm-notfound', open: byHash('#/zzz'), x: 'm-notfound-back', outside: true },
 ];

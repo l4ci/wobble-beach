@@ -42,8 +42,8 @@ test('small labels and muted text reach 4.5:1 on their panels (#834) @desktop', 
   await home(page);
   await page.click('#settings-button');
   await page.evaluate(() => document.getElementById('cardwrap')!.insertAdjacentHTML('beforeend',
-    '<div id="probe"><div class="stat"><span>Label</span></div><div class="ach"><small>Hint</small></div><div class="shopitem"><small>Price</small></div><div class="slot"><div class="sl">Input</div></div></div>'));
-  for (const selector of ['#probe .stat span', '#probe .ach small', '#probe .shopitem small']) {
+    '<div id="probe"><div class="achr"><small>Hint</small></div><div class="shopitem"><small>Price</small></div><div class="slot"><div class="sl">Input</div></div></div>'));
+  for (const selector of ['#probe .achr small', '#probe .shopitem small']) {
     const c = await colours(page, selector);
     const panel = await colours(page, selector.split(' ')[1].replace(/^/, '#probe '));
     expect(contrast(parseColor(c.text), parseColor(panel.backgrounds[0])), selector).toBeGreaterThanOrEqual(4.5);

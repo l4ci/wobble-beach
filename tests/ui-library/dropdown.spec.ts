@@ -1,0 +1,113 @@
+import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+
+// Dropdown (#1092): select-only combobox with a listbox popup. Keyboard, focus return, picks and the open list
+// staying inside a phone in landscape (about 360px high).
+async function open(page: Page, viewport = '1280x800', verify = false): Promise<FrameLocator> {
+  await page.goto(`/tools/ui-library/index.html?case=dropdown${verify ? '' : '&verify=off'}&viewport=${viewport}`);
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  return page.frameLocator('iframe[title="Production UI preview"]');
+}
+const btn = (frame: FrameLocator, state: string) => frame.locator(`[data-state="${state}"] .dd-btn`);
+
+test('Enter opens, arrows move, Enter picks and focus stays on the control', async ({ page }) => {
+  const frame = await open(page);
+  const b = btn(frame, 'closed');
+  await b.focus();
+  await expect(b).toHaveAttribute('aria-expanded', 'false');
+  await b.press('Enter');
+  await expect(b).toHaveAttribute('aria-expanded', 'true');
+  const list = frame.locator('[data-state="closed"] .dd-list');
+  await expect(list).toBeVisible();
+  await expect(b).toHaveAttribute('aria-activedescendant', /-o0$/);
+  await b.press('ArrowDown'); await b.press('ArrowDown');
+  await expect(b).toHaveAttribute('aria-activedescendant', /-o2$/);
+  await b.press('Home'); await expect(b).toHaveAttribute('aria-activedescendant', /-o0$/);
+  await b.press('End'); await expect(b).toHaveAttribute('aria-activedescendant', /-o2$/);
+  await b.press('Enter');
+  await expect(b).toHaveAttribute('aria-expanded', 'false');
+  await expect(b.locator('.dd-val')).toHaveText('Français');
+  await expect(b).toBeFocused();
+});
+
+test('Space opens, a letter jumps, Escape closes without picking and returns focus', async ({ page }) => {
+  const frame = await open(page);
+  const b = btn(frame, 'closed');
+  await b.focus(); await b.press('Space');
+  await expect(b).toHaveAttribute('aria-expanded', 'true');
+  await b.press('e');
+  await expect(b).toHaveAttribute('aria-activedescendant', /-o1$/);
+  await b.press('Escape');
+  await expect(b).toHaveAttribute('aria-expanded', 'false');
+  await expect(b.locator('.dd-val')).toHaveText('Deutsch');
+  await expect(b).toBeFocused();
+});
+
+test('name and value reach assistive technology; disabled never opens', async ({ page }) => {
+  const frame = await open(page);
+  await expect(btn(frame, 'closed')).toHaveAttribute('role', 'combobox');
+  await expect(btn(frame, 'closed')).toHaveAttribute('aria-haspopup', 'listbox');
+  await expect(frame.getByRole('combobox', { name: /closed/ })).toBeVisible();
+  await btn(frame, 'closed').click();
+  await expect(frame.locator('[data-state="closed"] [role="option"][aria-selected="true"]')).toHaveText('Deutsch');
+  await expect(frame.locator('[data-state="closed"] [role="listbox"]')).toHaveAttribute('aria-label', 'closed');
+  await expect(btn(frame, 'disabled')).toBeDisabled();
+});
+
+test('a click picks, an outside click closes', async ({ page }) => {
+  const frame = await open(page);
+  const b = btn(frame, 'closed');
+  await b.click();
+  await frame.locator('[data-state="closed"] [role="option"]', { hasText: 'English' }).click();
+  await expect(b.locator('.dd-val')).toHaveText('English');
+  await expect(b).toHaveAttribute('aria-expanded', 'false');
+  await b.click();
+  await expect(b).toHaveAttribute('aria-expanded', 'true');
+  await frame.locator('[data-state="disabled"] > span').click();
+  await expect(b).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('a long label is cut inside the control', async ({ page }) => {
+  const frame = await open(page);
+  const b = btn(frame, 'long-label');
+  const fits = await b.evaluate(el => { const v = el.querySelector('.dd-val') as HTMLElement; return v.scrollWidth > v.clientWidth && el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().width <= 260; });
+  expect(fits).toBe(true);
+});
+
+test('the long list stays inside a phone in landscape and scrolls', async ({ page }) => {
+  const frame = await open(page, '640x360');
+  const b = btn(frame, 'long-list');
+  await b.scrollIntoViewIfNeeded();
+  await b.click();
+  const list = frame.locator('[data-state="long-list"] .dd-list');
+  await expect(list).toBeVisible();
+  const r = await list.evaluate(el => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, vh: innerHeight, vw: innerWidth, scrolls: el.scrollHeight > el.clientHeight }; });
+  expect(r.top).toBeGreaterThanOrEqual(0); expect(r.bottom).toBeLessThanOrEqual(r.vh);
+  expect(r.left).toBeGreaterThanOrEqual(0); expect(r.right).toBeLessThanOrEqual(r.vw);
+  expect(r.scrolls).toBe(true);
+  await b.press('End');
+  // Measured against the preview frame's own viewport: the frame can reach below the outer page, and toBeInViewport uses the outer one.
+  await expect.poll(() => frame.locator('[data-state="long-list"] [role="option"]:last-child').evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })).toBe(true);
+});
+
+test('every declared state verifies with verification on', async ({ page }) => {
+  await open(page, '1280x800', true);
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await expect(page.locator('[data-status="pass"]')).toHaveCount(6);
+});
+
+test('the closed control is 32px high and draws the select chevron from the shared property', async ({ page }) => {
+  const frame = await open(page);
+  const b = btn(frame, 'closed');
+  const box = await b.boundingBox();
+  expect(box?.height).toBe(32);
+  const { caret, shared, size } = await b.evaluate(el => {
+    const probe = document.createElement('i'); probe.style.backgroundImage = 'var(--select-chevron)'; document.body.append(probe);
+    const shared = getComputedStyle(probe).backgroundImage; probe.remove();
+    const c = el.querySelector('.dd-caret') as HTMLElement;
+    return { caret: getComputedStyle(c).backgroundImage, shared, size: getComputedStyle(c).backgroundSize };
+  });
+  expect(shared).toContain('data:image/svg+xml');
+  expect(caret).toBe(shared);
+  expect(size).toBe('12px 8px');
+  expect(await b.evaluate(el => getComputedStyle(el).fontSize)).toBe('15px');
+});

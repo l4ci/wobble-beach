@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountProfile } from '../../../src/ui/screens/profile';
 import { mountStats } from '../../../src/ui/screens/stats';
-import { ACH } from '../../../src/data/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import type { UiContext } from '../../../src/ui/context';
 import { toast } from '../../../src/ui/components/toast';
@@ -157,7 +156,7 @@ describe('stats screen in purist mode', () => {
     s.stats.show('menu', 'ach');
     expect(s.stats.tab()).toBe('stats');
     expect(tabsOf(s.get('st-tabs')).ids).toEqual(['stats']);
-    expect(s.get('pf-stats').innerHTML).not.toContain('Gold');
+    expect(s.get('pf-stats').innerHTML).not.toContain('data-stat="gold"');
     expect(s.get('m-title').textContent).toBe('Statistik');
   });
   it('shows the gold stat and switches the title with the chip outside purist mode', () => {
@@ -165,7 +164,7 @@ describe('stats screen in purist mode', () => {
     s.stats.show('menu', 'ach');
     expect(s.get('m-title').textContent).toBe('Erfolge');
     expect(tabsOf(s.get('st-tabs'))).toEqual({ ids: ['stats', 'ach'], active: 'ach' });
-    expect(s.get('pf-stats').innerHTML).toContain('Gold');
+    expect(s.get('pf-stats').innerHTML).toContain('data-stat="gold"');
     s.stats.setTab('stats');
     expect(s.get('m-title').textContent).toBe('Statistik');
   });
@@ -199,7 +198,7 @@ describe('stats screen close', () => {
 });
 
 describe('achievement order by origin', () => {
-  const icons = (html: string) => [...html.matchAll(/<span class="ic">(.*?)<\/span>/gu)].map(m => m[1]);
+  const icons = (html: string) => [...html.matchAll(/data-ach="(\w+)"/gu)].map(m => m[1]);
   it('moves recent unlocks first only from the pause list', () => {
     const s = setup();
     s.stats.show('menu', 'ach');
@@ -208,8 +207,7 @@ describe('achievement order by origin', () => {
     expect(icons(s.get('pf-ach').innerHTML)).toEqual(fixed);
     s.stats.show('pause', 'ach');
     const moved = icons(s.get('pf-ach').innerHTML);
-    const winsIcon = ACH.find(a => a.id === 'wins')!.ic;
-    expect(moved[0]).toBe(winsIcon);
+    expect(moved[0]).toBe('wins');
     expect([...moved].sort()).toEqual([...fixed].sort());
     s.stats.show('menu', 'ach');
     expect(icons(s.get('pf-ach').innerHTML)).toEqual(fixed);

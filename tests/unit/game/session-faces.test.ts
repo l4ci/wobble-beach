@@ -2,6 +2,7 @@ import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { tickGame, toMainMenu, type TickDeps } from '../../../src/game/session';
+import { showZoom } from '../../../src/game/hud-state';
 import { setFace } from '../../../src/game/faces';
 import { defaultSkinRef } from '../../../src/config/skin';
 import type { Profile } from '../../../src/config/types';
@@ -25,6 +26,20 @@ describe('tickGame faces', () => {
     app.session.match.phase = 'play';
     tickGame(app, deps);
     expect(app.session.faces[0].framesLeft).toBe(19);
+  });
+});
+
+describe('tickGame hud', () => {
+  it('holds the zoom text while paused, advances it otherwise', () => {
+    const { app, deps } = setup();
+    showZoom(app.session.hud, '3', '#fff');
+    app.session.match.phase = 'paused';
+    tickGame(app, deps);
+    tickGame(app, deps);
+    expect(app.session.hud.zoomFx?.t).toBe(0);
+    app.session.match.phase = 'play';
+    tickGame(app, deps);
+    expect(app.session.hud.zoomFx?.t).toBe(1);
   });
 });
 

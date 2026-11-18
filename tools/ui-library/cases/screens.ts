@@ -1,8 +1,8 @@
 import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
 import { getLang, t } from '../../../src/i18n';
-import { NEWS } from '../../../src/data/news';
-import { HOME_NEWS_UNREAD, NEWEST_NEWS_ID, NEWS_CLOCK } from '../news-contract';
+import { NEWS, type NewsEntry } from '../../../src/data/news';
+import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWEST_NEWS_ID, NEWS_CLOCK, OLDEST_NEWS } from '../news-contract';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
 import { click, wait, until } from '../acts';
@@ -16,7 +16,7 @@ const key = (target: EventTarget, name: string): void => { target.dispatchEvent(
 const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Home
-const newestHeadline = (): string => NEWS[NEWS.length - 1][getLang()].headline;
+const newestHeadline = (): string => NEWEST_NEWS[getLang()].headline;
 async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false): Promise<ScreenRouter> {
   const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
     import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), screenModel(fixture, options),
@@ -299,11 +299,13 @@ const onboardingCase: LibraryCase = {
 // ---------------------------------------------------------------- Credits
 const creditsCase: LibraryCase = {
   id: 'credits', title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title, external anchors and branded background (navigation is denied by the frame). ${FIXTURE_NOTE}`,
-  sources: [src('credits.ts', 'mountCredits', '#m-credits'), src('main-menu.ts', 'mountMainMenu', '#m-brand'),
+  sources: [src('credits.ts', 'mountCredits', '#m-credits'), { file: 'src/ui/components/link-icon.ts', symbol: 'linkIcon' }, src('main-menu.ts', 'mountMainMenu', '#m-brand'),
     { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }], owners: ['m-credits'], states: ['default'], obligations: ['This case opens Credits from home; pause and direct-entry brand behavior is covered by the menu-brand unit tests.'],
   capabilities: 'Real credits and main-menu factories with the production brand controller.',
   expectations: [
     { state: 'default', selector: '#m-credits a[href]', role: 'link' },
+    { state: 'default', selector: '#m-credits a.link-icon[href="https://dos.zone/arcade-volleyball-1987/"]', role: 'link', attribute: ['target', '_blank'] },
+    { state: 'default', selector: '#m-credits a.link-icon[href="https://blobbyvolley.de/"]', role: 'link', attribute: ['rel', 'noopener noreferrer'] },
     { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.close') },
     { state: 'default', selector: '#m-brand:not([hidden])[inert] .logo', attribute: ['aria-label', 'Wobble Beach'] },
     { state: 'default', selector: '#m-brand .menu-version' },
@@ -340,46 +342,63 @@ const notFoundCase: LibraryCase = {
 };
 
 // ---------------------------------------------------------------- News
-const newsCase: LibraryCase = {
-  id: 'news', title: 'News · article overlay', group: 'Screens', description: `The real News overlay on the oldest post, with its leave pill, Markdown body and older/newer row. ${FIXTURE_NOTE}`,
-  sources: [src('news.ts', 'mountNews', '#m-news')], owners: ['m-news'], states: ['default', 'entry-hello-world', 'prev-disabled', 'next-disabled'],
-  obligations: ['The catalog opens the oldest of four posts: the older step is hidden and the newer step is shown (the state names prev-disabled and next-disabled are historic). Stepping is covered by unit tests of the data helpers, not shown here.'],
-  capabilities: 'Real news factory.',
-  expectations: [
-    { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
-    { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
-    { state: 'default', selector: '#m-news-next[aria-label]', text: () => t('menu.news.next') },
-    { state: 'entry-hello-world', selector: '#m-news-headline', text: () => NEWS[0][getLang()].headline },
-    { state: 'entry-hello-world', selector: '#m-news-date[datetime="2026-11-09"]' },
-    { state: 'prev-disabled', selector: '#m-news-prev[hidden] .news-label', text: () => t('menu.news.prev') },
-    { state: 'next-disabled', selector: '#m-news-next:not([hidden]) .news-label', text: () => t('menu.news.next') },
-  ],
-  async mount(fixture) {
-    const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);
-    model.ctx.session.newsRead.push(...NEWS.map(e => e.id));   // already read: opening would otherwise re-render the home badge through a port this frame does not mount
-    const news = mountNews(cardRoot(), model.ctx);
-    model.ctx.router.register(news.def, news.el);
-    news.open('hello-world');
-  },
+/** One News overlay on a chosen post. The board has one height for every post, so the cases differ only in the post and in which footer button is disabled. */
+function newsPostCase(id: string, title: string, description: string, post: () => NewsEntry, states: string[], expectations: StateExpectation[], obligations: string[] = []): LibraryCase {
+  return {
+    id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
+    sources: [src('news.ts', 'mountNews', '#m-news')], owners: ['m-news'], states, obligations,
+    capabilities: 'Real news factory.',
+    expectations: [
+      { state: states[0], selector: '#m-news-back.pclose', role: 'button' },
+      { state: states[0], selector: '#cardwrap > .ptitle #m-title', text: () => t('menu.news.title') },
+      { state: states[0], selector: '.news-nav #m-news-prev', role: 'button' },
+      { state: states[0], selector: '.news-nav #m-news-next', role: 'button' },
+      ...expectations,
+    ],
+    async mount(fixture) {
+      const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);
+      const entry = post();
+      if (!NEWS.includes(entry)) (NEWS as NewsEntry[]).push(entry);   // a synthetic post of this frame only; each case runs in its own page
+      model.ctx.session.newsRead.push(...NEWS.map(e => e.id));   // already read: opening would otherwise re-render the home badge through a port this frame does not mount
+      const news = mountNews(cardRoot(), model.ctx);
+      model.ctx.router.register(news.def, news.el);
+      news.open(entry.id);
+    },
+  };
+}
+const SYNTHETIC_DATE = '2026-01-01';   // older than every real post, so it never changes which post is newest
+const synthetic = (id: string, body: string): NewsEntry => {
+  const text = { headline: `Synthetic post ${id}`, extract: 'Synthetic.', body };
+  return { id, date: SYNTHETIC_DATE, de: text, en: text };
 };
 
-// A middle post: the full Older + Newer + Close row, shown at desktop and phone width through the viewport control (#1053).
-const newsStepsCase: LibraryCase = {
-  ...newsCase, id: 'news-steps', title: 'News · both steps', description: `The real News overlay on a middle post: Older, Newer and Close in one row. Phone widths show the steps as arrows only. ${FIXTURE_NOTE}`,
-  states: ['default'], obligations: ['Select a phone viewport to see the arrow-only steps; stepping is covered by unit tests of the data helpers.'],
-  expectations: [
-    { state: 'default', selector: '#m-news-prev:not([hidden])', role: 'button' },
-    { state: 'default', selector: '#m-news-next:not([hidden])', role: 'button' },
-    { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
-  ],
-  async mount(fixture) {
-    const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);
-    model.ctx.session.newsRead.push(...NEWS.map(e => e.id));
-    const news = mountNews(cardRoot(), model.ctx);
-    model.ctx.router.register(news.def, news.el);
-    news.open('v0-12-0');
-  },
-};
+const newsCase = newsPostCase('news', 'News · oldest post', 'The real News overlay on the oldest post: Older is disabled, Newer is enabled, there is no Close button in the footer.',
+  () => OLDEST_NEWS, ['default', 'oldest-post', 'prev-disabled'], [
+    { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
+    { state: 'oldest-post', selector: '#m-news-headline', text: () => OLDEST_NEWS[getLang()].headline },
+    { state: 'oldest-post', selector: `#m-news-date[datetime="${OLDEST_NEWS.date}"]` },
+    { state: 'prev-disabled', selector: '#m-news-prev:disabled .news-label', text: () => t('menu.news.prev') },
+  ], ['Stepping is covered by the data helper tests and by tests/visual/news.spec.ts, not shown here.']);
+const newsNewestCase = newsPostCase('news-newest', 'News · newest post', 'The real News overlay on the newest post: Newer is disabled, Older is enabled.',
+  () => NEWEST_NEWS, ['newest-post', 'next-disabled'], [
+    { state: 'newest-post', selector: '#m-news-headline', text: () => NEWEST_NEWS[getLang()].headline },
+    { state: 'next-disabled', selector: '#m-news-next:disabled .news-label', text: () => t('menu.news.next') },
+    { state: 'next-disabled', selector: '#m-news-prev:not(:disabled) .news-label', text: () => t('menu.news.prev') },
+  ]);
+// A middle post: both steps enabled, at desktop and phone width through the viewport control.
+const newsStepsCase = newsPostCase('news-steps', 'News · both steps', 'The real News overlay on a middle post: Older and Newer are both enabled.',
+  () => MIDDLE_NEWS, ['default'], [
+    { state: 'default', selector: '#m-news-prev:not(:disabled)', role: 'button' },
+    { state: 'default', selector: '#m-news-next:not(:disabled)', role: 'button' },
+  ]);
+const newsLongCase = newsPostCase('news-long', 'News · long post', 'A post longer than the board: the board keeps its height, the post scrolls inside it and the fade shows where it continues.',
+  () => synthetic('library-long', Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} of a long post.`).join('\n\n')), ['long-post'], [
+    { state: 'long-post', selector: '.cardwrap > .cv[data-fade~="b"]' },
+  ]);
+const newsShortCase = newsPostCase('news-short', 'News · short post', 'A one-line post: the board still has the same height as for a long post.',
+  () => synthetic('library-short', 'One line.'), ['short-post'], [
+    { state: 'short-post', selector: '#m-news-body', text: 'One line.' },
+  ]);
 
 // ---------------------------------------------------------------- Panel frame (#1112)
 // The shared card panel with a short body, a long body and no title. Each case mounts a real production screen; only the expectations differ.
@@ -395,7 +414,8 @@ const panelLongCase: LibraryCase = {
   expectations: [{ state: 'long-body', selector: '#cardwrap > .ptitle #m-title', text: () => t('screens.title.credits') }, { state: 'long-body', selector: '.cv:not([hidden]) > .pclose', role: 'button' }],
 };
 const panelNoTitleCase: LibraryCase = {
-  ...newsCase, id: 'panel-no-title', title: 'Panel · no title', description: `The News card has an empty title, so the panel shows no ribbon. ${panelNote}`,
+  ...newsCase, id: 'panel-no-title', title: 'Panel · no title', description: `A card with an empty title (the News card, title cleared) shows no ribbon. ${panelNote}`,
+  async mount(fixture) { await newsCase.mount(fixture); document.getElementById('m-title')!.textContent = ''; },
   states: ['no-title'], obligations: [],
   expectations: [{ state: 'no-title', selector: '#m-title:empty' }, { state: 'no-title', selector: '.cv:not([hidden]) > .pclose', role: 'button' }],
 };
@@ -483,4 +503,4 @@ function tapOverlay(from: string): void {
   menuRoot().click();
 }
 
-export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsStepsCase, panelShortCase, panelLongCase, panelNoTitleCase, panelFadeCase, panelOutsideTapCase, panelTransitionCase];
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase, newsNewestCase, newsStepsCase, newsLongCase, newsShortCase, panelShortCase, panelLongCase, panelNoTitleCase, panelFadeCase, panelOutsideTapCase, panelTransitionCase];

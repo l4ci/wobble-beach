@@ -21,6 +21,9 @@ export const DEVICES: readonly string[] = ['mouse', 'wasd', 'arrows', 'gamepad',
 
 /** Mirrors QUEST_ICONS in src/ui/components/quest-icons.ts; the case `quests-icons` declares one state per name. */
 const QUEST_ICON_NAMES = ['matches', 'points', 'touches', 'wins', 'sets', 'smashes', 'dates', 'colors', 'levels', 'fallback'] as const;
+const STAT_ICON_NAMES = ['net', 'ball', 'shield', 'glass', 'games', 'wins', 'losses', 'rate', 'streak', 'points', 'touches', 'smash', 'fault', 'rally', 'bot', 'bracket', 'clock', 'coin'] as const;
+const STAT_NAMES = ['games', 'wins', 'losses', 'streak', 'winRate', 'points', 'touches', 'smashes', 'faults', 'rally', 'botWins', 'tournaments', 'time', 'gold'] as const;
+const STAT_GROUP_NAMES = ['match', 'play', 'foe', 'time'] as const;
 const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'weekly', 'custom'] as const;
 const U = 'src/ui/screens/', C = 'src/ui/components/';
 const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
@@ -185,7 +188,7 @@ export const obligations: readonly Obligation[] = [
     ['chips', 'chips-basic', 'normal'], ['color-options', 'chips-colors', 'color'],
     ['collection-summary', 'save-conflict', 'selection'], ['save-conflict', 'save-conflict', 'selection'],
     ['confirm', 'feedback-confirm', 'idle'], ['custom-rule-rows', 'pause-overview', 'custom-rules'],
-    ['device-options', 'settings-default', 'default'], ['help-tip', 'help-tip', 'closed'],
+    ['device-options', 'settings-default', 'default'], ['dropdown', 'dropdown', 'closed'], ['help-tip', 'help-tip', 'closed'],
     ['icon-tooltip', 'icon-tooltip', 'hover'],
     ['input-selection', 'setup-local-two', 'input-free'], ['level-ring', 'level-ring', 'partial'],
     ['lock-reason', 'home-two-player-locked', 'quick-2p-locked'], ['login-code', 'account-code', 'code-field'],
@@ -199,12 +202,23 @@ export const obligations: readonly Obligation[] = [
   ] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   exclusion(`${C}sole-profile-save.ts#ui-module`, 'Account-save selection coordinator with no markup, styles or rendered output; its callers own the account/onboarding views.'),
   exclusion(`${C}reaction-wheel.ts#ui-module`, 'Existing catalog limitation: the radial reaction menu is positioned on the live match canvas and covered by reaction-wheel visual scenarios, as its control obligation below records.'),
+  // --- stats groups and icons (#1129) ---
+  at(`${C}stat-groups.ts`, 'ui-module', 'component module', ['groups'], ['stats-icons']),
+  at(`${C}stat-icons.ts`, 'ui-module', 'component module', ['icon-net'], ['stats-icons']),
+  ...STAT_ICON_NAMES.map(n => at(`${C}stat-icons.ts`, `state:StatIconId.${n}`, 'stat icon', [`icon-${n}`], ['stats-icons'])),
+  ...STAT_ICON_NAMES.map(n => at(`${C}stat-icons.ts`, `registry:STAT_ICON_PATHS.${n}`, 'stat icon path', [`icon-${n}`], ['stats-icons'])),
+  ...STAT_NAMES.map(n => at(`${C}stat-icons.ts`, `registry:STAT_IDS.${n}`, 'stat id', [`stat-${n}`], ['stats-icons'])),
+  ...STAT_NAMES.map(n => at(`${C}stat-icons.ts`, `registry:STAT_ICON.${n}`, 'stat icon', [`stat-${n}`], ['stats-icons'])),
+  ...STAT_GROUP_NAMES.flatMap(n => [at(`${C}stat-icons.ts`, `state:StatGroupId.${n}`, 'stat group', [`group-${n}`], ['stats-icons']), at(`${C}stat-icons.ts`, `registry:STAT_GROUP_ICON.${n}`, 'stat group icon', [`group-${n}`], ['stats-icons'])]),
   // --- foundations and controls ---
   ...same(`${C}mode-icons.ts`, 'ModeIconId', MODE_ICON_NAMES, 'mode icon', 'foundation-mode-icons'),
   ...members(`${C}mode-icons.ts`, ['registry:MODE_ICON_PATHS.*'], MODE_ICON_NAMES, 'mode icon path', 'foundation-mode-icons'),
   at(chip, 'control:create:button@chips', 'selection chip', ['normal', 'selected', 'native-disabled'], ['chips-basic']),
   at(chip, 'control:create:button@mkChip', 'button chip', ['normal'], ['chips-basic']),
   at(`${C}toggle-switch.ts`, 'control:create:button@toggleSwitch', 'toggle switch', ['off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'], ['toggle-switch']),
+  at(`${C}dropdown.ts`, 'control:create:button@dropdown', 'dropdown', ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label'], ['dropdown']),
+  // Menu and pad actions act on the open list: the open state shows the list they drive.
+  ...(['up', 'down', 'left', 'right', 'confirm', 'back', 'pause'] as const).map(action => at(`${C}dropdown.ts`, `state:DropdownAction.${action}`, 'open-list menu action', ['open'], ['dropdown'])),
   at(`${C}tab-row.ts`, 'control:create:button@tabRow', 'tab', ['first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'], ['tab-row']),
   at(tip, 'control:create:button@mountHelpTip', 'help-tip', ['closed', 'hover', 'sticky', 'escape'], ['help-tip']),
   at(tip, 'control:create:button@mountRichHelpTip', 'quest help button', ['closed', 'open'], [...QUEST_HELP_CASES]),
@@ -294,6 +308,8 @@ export const obligations: readonly Obligation[] = [
 
   // --- Credits ---
   at(`${U}credits.ts`, 'screen:m-credits', 'credits screen', ['default'], ['credits']),
+  at(`${C}link-icon.ts`, 'ui-module', 'link icon module', ['default'], ['credits']),
+  at(`${C}link-icon.ts`, 'control:a.link-icon', 'credits link icon', ['default'], ['credits']),
 
   // --- 404 ---
   at(`${U}not-found.ts`, 'screen:m-notfound', '404 screen', ['default'], ['not-found']),
@@ -301,15 +317,15 @@ export const obligations: readonly Obligation[] = [
   // --- News (menu panel, icon, overlay) ---
   at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['news-icon-badge', 'news-loading', 'news-account-count'], ['home-news', 'home-news-loading', 'home-news-account']),
   at(`${U}main-menu.ts`, 'control:button.news-item', 'news list item', ['news-panel'], ['home-news']),
-  at(`${U}news.ts`, 'screen:m-news', 'news screen', ['default'], ['news']),
+  at(`${U}news.ts`, 'screen:m-news', 'news screen', ['default', 'newest-post', 'long-post', 'short-post'], ['news', 'news-newest', 'news-long', 'news-short']),
   at(`${U}news.ts`, 'control:button#m-news-prev', 'button', ['prev-disabled', 'default'], ['news', 'news-steps']),
-  at(`${U}news.ts`, 'control:button#m-news-next', 'button', ['next-disabled', 'default'], ['news', 'news-steps']),
-  at('src/data/news.ts', 'registry:NEWS.hello-world', 'news entry', ['entry-hello-world'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-11-0', 'news entry', ['entry-hello-world'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-12-0', 'news entry', ['entry-hello-world'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-13-0', 'news entry', ['entry-hello-world'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-14-0', 'news entry', ['entry-hello-world'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.v0-15-0', 'news entry', ['entry-hello-world'], ['news']),
+  at(`${U}news.ts`, 'control:button#m-news-next', 'button', ['next-disabled', 'default'], ['news', 'news-newest', 'news-steps']),
+  at('src/data/news.ts', 'registry:NEWS.hello-world', 'news entry', ['oldest-post'], ['news']),
+  at('src/data/news.ts', 'registry:NEWS.v0-11-0', 'news entry', ['oldest-post'], ['news']),
+  at('src/data/news.ts', 'registry:NEWS.v0-12-0', 'news entry', ['oldest-post'], ['news']),
+  at('src/data/news.ts', 'registry:NEWS.v0-13-0', 'news entry', ['oldest-post'], ['news']),
+  at('src/data/news.ts', 'registry:NEWS.v0-14-0', 'news entry', ['oldest-post'], ['news']),
+  at('src/data/news.ts', 'registry:NEWS.v0-15-0', 'news entry', ['oldest-post'], ['news']),
   at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
 
   // --- Wardrobe and shop ---
@@ -358,6 +374,8 @@ export const obligations: readonly Obligation[] = [
   exclusion('src/ui/components/logo.ts#registry:SPIN.friction', 'Logo spin physics constant (damping); changes motion speed only, no distinct visual state.'),
   // --- Phase A: reconciliation with the Konto tab, the stats screen and the danger link ---
   at(`${U}stats.ts`, 'screen:m-stats', 'stats screen', ['stats', 'achievements'], ['stats-stats', 'stats-achievements']),
+  at(`${C}achievement-row.ts`, 'ui-module', 'achievement row', ['row-locked', 'row-in-progress', 'row-done'], ['stats-achievement-rows']),
+  at(`${C}achievement-icons.ts`, 'ui-module', 'achievement glyphs', ['achievements'], ['stats-achievements']),
   at(`${U}stats.ts`, 'state:StatsTab.stats', 'stats tab', ['stats'], ['stats-stats']),
   at(`${U}stats.ts`, 'state:StatsTab.ach', 'stats tab', ['achievements'], ['stats-achievements']),
   at(`${U}stats.ts`, 'state:StatsFrom.menu', 'stats origin', ['from-menu'], ['stats-origin']),
@@ -408,6 +426,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('chips-colors', 'color', 'random', 'native-disabled'),
   kase('controls-compact', 'buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'),
   kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
+  kase('dropdown', 'closed', 'open', 'selected', 'disabled', 'long-list', 'long-label'),
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
@@ -442,11 +461,11 @@ export const caseDecls: readonly CaseDecl[] = [
   // profile, credits, wardrobe, shop
     kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'stats-button', 'next-milestone'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
   kase('profile-purist', 'no-level-head', 'stats-button-without-achievements'),
-  kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
+  kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-icons', ...STAT_ICON_NAMES.map(n => `icon-${n}`), ...STAT_NAMES.map(n => `stat-${n}`), ...STAT_GROUP_NAMES.map(n => `group-${n}`), 'groups'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-achievement-rows', 'row-locked', 'row-in-progress', 'row-done'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
   kase('stats-seasonal-wardrobe', 'seasonal-excluded'),
   kase('stats-origin', 'from-menu', 'from-profile', 'from-pause'),
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
-  kase('credits', 'default'), kase('not-found', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('news-steps', 'default'), kase('panel-short', 'short-body'), kase('panel-outside-tap', 'open', 'drag-from-board', 'outside-tap'), kase('panel-long', 'long-body'), kase('panel-no-title', 'no-title'), kase('panel-fade', 'fade-top', 'fade-mid', 'fade-end'), kase('panel-transition', 'open', 'opening', 'closing', 'dim-in', 'dim-out', 'reduced-motion'), kase('home-news', 'news-panel', 'news-icon-badge'),
+  kase('credits', 'default'), kase('not-found', 'default'), kase('news', 'default', 'oldest-post', 'prev-disabled'), kase('news-newest', 'newest-post', 'next-disabled'), kase('news-steps', 'default'), kase('news-long', 'long-post'), kase('news-short', 'short-post'), kase('panel-short', 'short-body'), kase('panel-outside-tap', 'open', 'drag-from-board', 'outside-tap'), kase('panel-long', 'long-body'), kase('panel-no-title', 'no-title'), kase('panel-fade', 'fade-top', 'fade-mid', 'fade-end'), kase('panel-transition', 'open', 'opening', 'closing', 'dim-in', 'dim-out', 'reduced-motion'), kase('home-news', 'news-panel', 'news-icon-badge'),
   kase('home-news-loading', 'news-loading'), kase('home-news-account', 'news-account-count'),
   kase('wardrobe-owned', 'owned', 'equipped', 'back-above-grid', 'none-tile'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),

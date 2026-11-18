@@ -1,0 +1,25 @@
+/* Stats grouped by subject (#1129). Values from docs/design/2026-11-15-overlay-screens.html, section A and tokens --grp-*.
+   Own block: sets no sizes for buttons, chips, tabs or inputs. Colour sits on the edge, the header band and the icon chips only. */
+  :root{--grp-match:#2468b8;--grp-match-t:#cfe0f5;--grp-play:#b0530a;--grp-play-t:#f8dcbd;--grp-foe:#6d3fb8;--grp-foe-t:#dccff2;--grp-time:#0f766e;--grp-time-t:#c3e6df;--stat-font:24px}
+  .sgs{display:flex;flex-direction:column;gap:var(--space-3)}
+  .sg{--g:var(--grp-match);--gt:var(--grp-match-t);min-width:0;overflow:hidden;background:rgba(255,255,255,.28);border:3px solid var(--ink);border-left:8px solid var(--g);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
+  .sg[data-g="play"]{--g:var(--grp-play);--gt:var(--grp-play-t)}
+  .sg[data-g="foe"]{--g:var(--grp-foe);--gt:var(--grp-foe-t)}
+  .sg[data-g="time"]{--g:var(--grp-time);--gt:var(--grp-time-t)}
+  .sg-h{margin:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-3) 6px 6px;background:var(--gt);border-bottom:3px solid var(--ink);font:700 15px/1.2 Fredoka,system-ui,sans-serif;color:var(--ink)}
+  .sg-ic,.stat .si{flex:none;display:grid;place-items:center;border:2px solid var(--ink);border-radius:50%;background:var(--g);color:#fff}
+  .sg-ic{width:30px;height:30px}
+  .stat .si{width:28px;height:28px}
+  .stat-icon{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .sg-ic .stat-icon{width:20px;height:20px}
+  .stat .si .stat-icon{width:17px;height:17px}
+  .sg .statgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:dense;gap:var(--space-2);padding:var(--space-2)}
+  .stat{min-width:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-2);background:var(--panel-light);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink)}
+  .stat.w{grid-column:span 2}
+  .stat.hl{background:var(--gt)}
+  /* The value shrinks with its length so six digits or a points pair stay inside the tile: --n is the character count, .6em a digit of the display face with its outline. */
+  .stat .sv{min-width:0;flex:1 1 0;container-type:inline-size}
+  .stat b{--fs:var(--stat-font);display:block;font:400 min(var(--fs),calc(100cqw / (var(--n,1) * .6)))/1.15 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);white-space:nowrap}
+  .stat.hl b{--fs:calc(var(--stat-font) * 1.25)}
+  .stat .sl{display:block;hyphens:manual;overflow-wrap:anywhere;font:600 12px/1.25 Fredoka,system-ui,sans-serif;color:var(--text-hint)}
+  @media (min-width:700px){.sg .statgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { NEWEST_NEWS } from '../../tools/ui-library/news-contract';
 
 type Visit = { previousVisit?: string } | null;
 const badges = ['#m-news-badge', '#m-news-heading-badge'];
@@ -47,7 +48,7 @@ test('account news waits for the session, excludes older posts on a fresh device
   if (await page.locator('#m-news-icon').isVisible()) await page.click('#m-news-icon');
   else await page.locator('.news-item').first().click();
   await expectCount(page, 0);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual(['v0-15-0']);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([NEWEST_NEWS.id]);   // the newest post comes from the news data
   await page.reload();
   await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
   await expectCount(page, 0);

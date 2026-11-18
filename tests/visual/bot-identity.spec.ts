@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
+import { pickLang } from './settings-lang';
 
 test.use({ locale: 'de-DE' });
 
@@ -82,7 +83,7 @@ for (const mode of ['bot', 'bots'] as const) {
       expect(bot.skin).toEqual({ id: 'bumps', parts: [] });
       expect(bot.storedSkin).toEqual(initial.find(b => b.name === bot.name)!.storedSkin);
     }
-    await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+    await pickLang(page, 'English');
     await page.locator('#c-purist .swt').click();
     expect(await looks()).toEqual(initial);
     await page.click('#m-settings-back');
