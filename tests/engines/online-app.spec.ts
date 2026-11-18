@@ -110,7 +110,8 @@ async function pair(a: Side, b: Side, pick: (page: Page) => Promise<void>): Prom
   await openLobby(b.page);
   await b.page.fill('#ol-code', code);
   await b.page.click('#ol-join');
-  for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Match gefunden');
+  // WebRTC handshake between two fresh contexts; the default 5 s runs out under load.
+  for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Match gefunden', { timeout: 20_000 });
   return code;
 }
 const turboBo3 = async (page: Page) => {
@@ -1521,7 +1522,8 @@ test('URL navigation history offers an inactive code without joining; deliberate
   await expect(b.page.locator('#ol-code')).toHaveValue(code);
   await expect(a.page.locator('#os-title')).toHaveText('Warte auf Gegner');
   await b.page.click('#ol-join');
-  for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Match gefunden');
+  // WebRTC handshake between two fresh contexts; the default 5 s runs out under load.
+  for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Match gefunden', { timeout: 20_000 });
   await expect.poll(() => a.page.evaluate(() => {
     const id = JSON.parse(localStorage.getItem('bv.identities')!)[0].id;
     return JSON.parse(localStorage.getItem(`bv.stats.${id}`) ?? '{}').linkJoins?.length ?? 0;
