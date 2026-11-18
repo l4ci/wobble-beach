@@ -5,7 +5,7 @@ import { playwrightPorts } from '../support/playwright-ports';
 const { port: PORT, workers } = playwrightPorts('ui-library');
 
 export default defineConfig({
-  testDir: '.', testMatch: ['weekly-event.spec.ts', 'catalog.spec.ts', 'coverage.spec.ts', 't3.spec.ts', 'wardrobe-sheet.spec.ts', 't4.spec.ts', 't5.spec.ts', 'presentation.spec.ts', 'sounds.spec.ts', 'interaction-polish.spec.ts', 'quests.spec.ts', 'panel.spec.ts', 'panel-transition.spec.ts', 'scroll-fade.spec.ts', 'quest-lines.spec.ts', 'dropdown.spec.ts', 'shop.spec.ts'], workers, timeout: 30_000,
+  testDir: '.', testMatch: ['icon-set.spec.ts', 'weekly-event.spec.ts', 'catalog.spec.ts', 'coverage.spec.ts', 't3.spec.ts', 'wardrobe-sheet.spec.ts', 't4.spec.ts', 't5.spec.ts', 'presentation.spec.ts', 'sounds.spec.ts', 'interaction-polish.spec.ts', 'quests.spec.ts', 'panel.spec.ts', 'panel-transition.spec.ts', 'scroll-fade.spec.ts', 'quest-lines.spec.ts', 'dropdown.spec.ts', 'shop.spec.ts'], workers, timeout: 30_000,
   outputDir: '../visual/__out__/ui-library/results', reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1600, height: 1100 }, deviceScaleFactor: 1 },
   webServer: {
@@ -17,6 +17,6 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: ['--mute-audio'] } } },
     // The fade is drawn with overlays so it renders the same in WebKit (a mask clips the close X there).
-    { name: 'webkit', testMatch: ['scroll-fade.spec.ts'], use: { browserName: 'webkit' } },
+    { name: 'webkit', testMatch: ['icon-set.spec.ts', 'scroll-fade.spec.ts'], use: { browserName: 'webkit' } },
   ],
 });

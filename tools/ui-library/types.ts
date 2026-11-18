@@ -28,6 +28,8 @@ export interface LibraryCase {
    * white frame for an atom whose states are members of one enumerated set or one drawing sheet.
    */
   atomLayout?: 'per-state' | 'single-sheet';
+  /** Grow an opted-in atom single sheet to its full content height; the selected viewport still sets its width. */
+  fitContent?: boolean;
   /** Initial CSS height of a state frame (default 160); frames grow to their content. Fixed-position specimens need room. */
   cellHeight?: number;
   /** Contextual limits of this case (what the fixture shows and what it does not prove); shown, never faked. */
