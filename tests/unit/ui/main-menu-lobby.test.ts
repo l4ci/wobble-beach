@@ -23,14 +23,27 @@ function dom() {
   vi.stubGlobal('document', { addEventListener() {}, getElementById: get, querySelector: () => null });
   return { get, html: () => html, root: node() as unknown as HTMLElement };
 }
-function mount(profile: object | null = { id: 'p' }, quests?: UiContext['quests']) {
+function mount(profile: object | null = { id: 'p' }, quests?: UiContext['quests'], quickButtons = false) {
   const d = dom();
+  let quickWrites = 0;
+  if (quickButtons) {
+    const buttons = ['quick-last', 'quick-most'].map(id => {
+      const button = d.get(id);
+      let stored = '';
+      Object.defineProperty(button, 'innerHTML', {
+        get: () => stored.replace(/<(path|rect|circle)([^>]*?)\/>/g, '<$1$2></$1>'),
+        set: (value: string) => { stored = value; quickWrites++; },
+      });
+      return button;
+    });
+    Object.defineProperty(d.get('m-step1'), 'querySelectorAll', { value: (selector: string) => selector === '.home-quick [data-quick]' ? buttons : [] });
+  }
   const showQuests = vi.fn(), openShop = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
   const ctx = { admin: undefined, router: { show: vi.fn() }, session: { profile, stats: { p: { gold: 245 } } },
     query: { features: { inventory: true, replays: true, achievements: true, quests: true, shop: true } },
     quests, actions: { showQuests, openShop, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
   const handle = mountMainMenu(d.root, ctx);
-  return { d, handle, showQuests, openShop };
+  return { d, handle, showQuests, openShop, quickWrites: () => quickWrites };
 }
 /** The markup of one container element: everything from its opening tag to the matching close. */
 function section(html: string, open: string): string {
@@ -86,4 +99,13 @@ describe('1126 Lobby home', () => {
     expect(m.d.get('m-quests').innerHTML).toContain('class="quest-check"');
     expect(m.d.get('m-quests').innerHTML).not.toContain('class="quest-saving"');
   });
+});
+
+
+it('keeps quick-chip children during an unchanged rerender even when the browser normalizes SVG markup', () => {
+  const m = mount(undefined, undefined, true);
+  const writes = m.quickWrites();
+  expect(writes).toBe(2);
+  m.handle.render();
+  expect(m.quickWrites()).toBe(writes);
 });

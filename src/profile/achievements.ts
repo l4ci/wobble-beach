@@ -24,7 +24,7 @@ export function unlocksBetween(before: Record<string, number>, st: ProfileStats,
   for (const a of ACH) {
     const reached = achTier(a, st, wardrobe), had = Number(before[a.id]) || 0;
     for (let tier = had; tier < reached; tier++) {
-      const [threshold, title] = a.tiers[tier];
+      const [threshold, title] = a.tiers[tier]!;   // tier < reached <= tiers.length
       const who = withName ? name + ' · ' : '';
       const sub = who + (a.hidden ? t('screens.ach.secretUnlocked') : `${a.name} · ${a.fmt ? a.fmt(threshold) : threshold}`);
       out.push({ id: a.id, tier: tier + 1, title, icon: a.ic, sub });
