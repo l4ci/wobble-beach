@@ -56,9 +56,11 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'wardrobe-preview-purchase': ['locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'],
   'wardrobe-colors': ['free:Orange', 'price:Pink', 'price:Gold'],
   'wardrobe-categories': ['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'],
-  'shop-featured-in-season': ['featured-tab', 'on-sale', 'season-label', 'new-release', 'variants-dimmed', 'fully-owned-absent'],
-  'shop-featured-out-of-season': ['featured-tab', 'new-release', 'winter-absent', 'variants-dimmed', 'fully-owned-absent'],
-  'shop-cat-eye-line': ['tab-eye-line', 'offer-eye-line', 'variants-dimmed', 'fully-owned-absent'],
+  'shop-featured-in-season': ['featured-tab', 'on-sale', 'season-label', 'new-release', 'variants-bought', 'fully-owned-absent'],
+  'shop-featured-out-of-season': ['featured-tab', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent'],
+  'shop-cat-eye-line': ['tab-eye-line', 'offer-eye-line', 'variants-bought', 'fully-owned-absent'],
+  'shop-selected': ['selected-tile', 'footer-buy'], 'shop-too-expensive': ['too-expensive'],
+  'shop-variants-bought': ['variants-bought', 'colour-choice'], 'shop-empty': ['all-bought'],
 };
 /** Registry case id -> the live registry whose every member must be a declared state of that case. */
 export const REGISTRY_CASES = ['registry-colors', 'registry-balls', 'registry-items', 'registry-countries', 'registry-achievements', 'registry-devices'] as const;

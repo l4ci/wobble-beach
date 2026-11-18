@@ -196,7 +196,7 @@ export const obligations: readonly Obligation[] = [
     ['menu-brand', 'menu-brand', 'home'], ['navigation-leave', 'navigation-leave', 'open'],
     ['reaction-hint', 'settings-default', 'default'], ['slot', 'setup-local-two', 'slots'],
     ['range-number', 'foundation-range-number', 'volume'],
-    ['spinner', 'feedback-spinner', 'boot-screen'], ['tab-row', 'tab-row', 'first-active'],
+    ['spinner', 'feedback-spinner', 'boot-screen'], ['tab-row', 'tab-row', 'first-active'], ['chip-row', 'chip-row', 'first-active'],
     ['tilt-sensitivity', 'settings-tilt-permission', 'tilt-permission'], ['toast', 'feedback-toast', 'text-toast'],
     ['toggle-switch', 'toggle-switch', 'off'],
   ] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
@@ -332,7 +332,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button#inv-back', 'back button', ['back-above-grid'], ['wardrobe-owned']),
   at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable', 'seasonal-in-season', 'seasonal-out-of-season'], ['wardrobe-preview-purchase', 'wardrobe-in-season', 'wardrobe-out-of-season']),
   at(`${U}inventory.ts`, 'control:button#inv-no', 'buy bar button', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
-  at('src/ui/cosmetic-tiles.ts', 'control:button.inv-sw', 'variant swatch (wardrobe bar, shop group)', ['bar-worn', 'bar-owned', 'bar-locked', 'variants-dimmed'], ['wardrobe-variant-bar', 'shop-cat-eye-line']),
+  at('src/ui/cosmetic-tiles.ts', 'control:button.inv-sw', 'variant swatch (wardrobe bar, shop group)', ['bar-worn', 'bar-owned', 'bar-locked', 'colour-choice'], ['wardrobe-variant-bar', 'shop-variants-bought']),
   // The scanner numbers same-class buttons in source order: bare = colour swatch, @2 = item tile (incl. the Random ball tile), @3 = the none tile.
   at(`${U}inventory.ts`, 'control:button.inv-main', 'colour swatch', ['swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'], ['wardrobe-swatches']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball']),
@@ -340,9 +340,9 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button.inv-cat', 'category chip', [...SLOTS, 'ball', 'color'], ['wardrobe-categories']),
   at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
   ...(['worn', 'owned', 'locked'] as const).map(state => at(`src/ui/contracts/inventory.ts`, `state:SwatchState.${state}`, 'swatch state', [`swatch-${state}`], ['wardrobe-swatches'])),
-  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'tab-color'], ['shop-featured-in-season', 'shop-cat-color']),
-  at(`${U}shop.ts`, 'control:button.inv-cat', 'category tab', ['featured-tab', 'tab-color'], ['shop-featured-in-season', 'shop-cat-color']),
-  at(`${U}shop.ts`, 'control:button', 'shop tile', ['on-sale', 'season-label', 'new-release', 'winter-absent', 'variants-dimmed', 'fully-owned-absent'], ['shop-featured-in-season', 'shop-featured-out-of-season', 'shop-cat-eye-line']),
+  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'tab-color', 'all-bought'], ['shop-featured-in-season', 'shop-cat-color', 'shop-empty']),
+  at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['on-sale', 'season-label', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent', 'selected-tile'], ['shop-featured-in-season', 'shop-featured-out-of-season', 'shop-cat-eye-line', 'shop-selected']),
+  at(`${U}shop.ts`, 'control:button#shop-buy', 'buy button in the footer', ['footer-buy', 'too-expensive', 'colour-choice'], ['shop-selected', 'shop-too-expensive', 'shop-variants-bought']),
 
   // --- Registries: one state per member in the registry case ---
   at('src/data/colors.ts', 'state:Palette.material.gold', 'body material', ['Gold', 'Gold-purist'], ['canvas-gold']),
@@ -427,6 +427,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
   kase('dropdown', 'closed', 'open', 'selected', 'disabled', 'long-list', 'long-label'),
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
+  kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
   kase('settings-default', 'default'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'),
@@ -477,10 +478,12 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-swatches', 'swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'),
   kase('wardrobe-in-season', 'seasonal-in-season'), kase('wardrobe-out-of-season', 'seasonal-out-of-season'),
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
-  kase('shop-featured-in-season', 'featured-tab', 'on-sale', 'season-label', 'new-release', 'variants-dimmed', 'fully-owned-absent'),
-  kase('shop-featured-out-of-season', 'featured-tab', 'new-release', 'winter-absent', 'variants-dimmed', 'fully-owned-absent'),
+  kase('shop-featured-in-season', 'featured-tab', 'on-sale', 'season-label', 'new-release', 'variants-bought', 'fully-owned-absent'),
+  kase('shop-featured-out-of-season', 'featured-tab', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent'),
+  kase('shop-selected', 'selected-tile', 'footer-buy'), kase('shop-too-expensive', 'too-expensive'),
+  kase('shop-variants-bought', 'variants-bought', 'colour-choice'), kase('shop-empty', 'all-bought'),
   ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].flatMap(cat => {
-    const own = cat === 'eye-line' ? ['variants-dimmed', 'fully-owned-absent'] : [];
+    const own = cat === 'eye-line' ? ['variants-bought', 'fully-owned-absent'] : [];
     return [kase(`shop-cat-${cat}`, `tab-${cat}`, `offer-${cat}`, ...own), kase(`shop-cat-${cat}-out-of-season`, `tab-${cat}`, `offer-${cat}`, ...own)];
   }),
   // account, admin, replays, online
