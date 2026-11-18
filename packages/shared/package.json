@@ -8,6 +8,7 @@
   "types": "index.ts",
   "exports": {
     ".": "./index.ts",
+    "./match": "./match.ts",
     "./protocol": "./src/protocol/index.ts",
     "./text": "./src/text.ts"
   }
