@@ -485,7 +485,7 @@ test.describe('menu motion', () => {
     expect(await firstFly(page, '#m-step1')).toEqual({ duration: '0.25s', delay: '0s' });
   });
   test('a return to mode select shortens the cards, a first open does not @desktop', async ({ page }) => {
-    const card = () => page.locator('#m-sub .group:nth-child(3) .modebtn').first().evaluate(e => {
+    const card = () => page.locator('#m-sub .modebtn[data-mode="online"]').evaluate(e => {
       const c = getComputedStyle(e); return { duration: c.animationDuration, delay: c.animationDelay };
     });
     await startMenu(page);

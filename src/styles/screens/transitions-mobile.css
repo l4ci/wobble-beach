@@ -22,9 +22,6 @@
     /* Portrait: the bubble centres on the pill and may cover the tagline, never the stack rows or the dock (#523). */
     .account-nudge-live{right:auto;left:50%;transform:translateX(-50%)}
     #m-account-nudge::after{right:auto;left:calc(50% + 40px)}
-    .cards{top:max(22vh,184px);gap:8px;align-items:flex-start}
-    .modebtn{width:44vw;aspect-ratio:4/5}
-    .group .gcards{gap:8px}
     .plist{right:auto;left:50%;transform:translateX(-50%);align-items:center}
     .pausehead{right:auto;left:50%;transform:translateX(-50%) rotate(-4deg)}
     .pausebg{background:rgba(29,35,64,.55)}
