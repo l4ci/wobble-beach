@@ -68,4 +68,5 @@ describe('debug session in a build without the test hook', () => {
 it('pins cosmetic scenery only in a debug build session', () => {
   expect(createDebugSession('?wbdebug=1')).toHaveProperty('scenerySeed', 279);
   expect(createDebugSession('')).toHaveProperty('scenerySeed', undefined);
+  expect(createDebugSession('?wbdebug=1', false, false)).toHaveProperty('scenerySeed', undefined);
 });
