@@ -209,15 +209,17 @@ for (const s of SCENARIOS) {
 test('dismissible notices retain button targets, readable copy and stack gaps @desktop @mobile', async ({ page }, info) => {
   const port = playwrightPorts('visual', process.env, info.config.workers).workerPort(info.parallelIndex);
   const server = await createServer({ cacheDir: join(import.meta.dirname, '__out__', `control-popup-vite-${process.env.ROTA_DB_SUFFIX ?? 'test'}-${info.parallelIndex}`),
-    server: { host: '127.0.0.1', port, strictPort: true, hmr: false } });
+    server: { host: '127.0.0.1', port, strictPort: true, hmr: false }, define: { __WB_DEBUG_HOOK__: 'true' } });
   try {
     await server.listen();
     await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, PRESETS.player);
     await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(`http://127.0.0.1:${port}/?wbdebug=1`);
+    await waitForBuildBoot(page, info.timeout);
+    // The harness freezes the 250ms boot fade timer too: advance it before waiting for removal.
+    await page.evaluate(() => window.__tick(20));
     await page.locator('#boot-loading').waitFor({ state: 'detached' });
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-    await page.evaluate(() => window.__tick(5));
     await page.evaluate(() => document.fonts.ready);
     for (const singleField of [false, true]) {
       await page.evaluate(async ({ path, singleField }) => {
