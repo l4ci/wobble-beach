@@ -328,7 +328,7 @@ Gemessen am 2026-11-18 (14:36 bis 14:44 UTC) auf Eve (Hetzner CX23, 2 vCPU, 3,8 
 | `--user-quota` | 2 Allokationen je Adress-Identität | `deploy/docker-compose.yml` |
 | `--max-bps` / `--bps-capacity` | 80000 B/s je Richtung und Allokation / 16000000 B/s gesamt | `deploy/docker-compose.yml` |
 | coturn-Container | 256 MB RAM, 128 Prozesse; 840 Relay-Ports | `deploy/docker-compose.yml` |
-| Host | 2 vCPU, 3,8 GB RAM; Uplink im Gast nicht sichtbar (virtio) | `nproc`, `free`, Ticket #1079 |
+| Host | 2 vCPU, 3,8 GB RAM, 38-GB-SSD (23 GB belegt, 63 Prozent, 2026-11-15); Uplink im Gast nicht sichtbar (virtio), Wert unbekannt; 20 TB Verkehr im Monat inklusive | `nproc`, `free`, `df` auf Eve; Maintainer in Ticket #1079 |
 
 **Messung eines relayed Matches.** Vor dem Lauf hielt coturn keine Allokation (`turn_total_allocations` fehlte) und hatte seit dem Containerstart vor zwei Tagen nur 4 Pakete verarbeitet: es lief kein echtes Relay-Match. Die Messung nutzt zwei headless Chromium-Clients auf einem Entwicklerrechner. Sie laufen mit dem echten Client-Code (`connectSignaling`, `connectPeer`) gegen `wss://wobble-beach.gg/api/signal` und erzwingen nur in diesen Testclients `iceTransportPolicy: 'relay'` und nur `transport=udp` (so bleibt ein Match bei 2 Allokationen, der Quote einer Adresse). Beide Seiten wählten `relay`. Danach senden beide Clients 180 Sekunden lang je 100 DataChannel-Nachrichten pro Sekunde mit 60 Byte Füllung (synthetischer Spielverkehr; die gemessene Paketrate eines echten Matches liegt bei etwa 99 Paketen/s je Richtung, siehe oben). Eve wurde nur gelesen: eine SSH-Sitzung las alle 4 Sekunden `/proc/stat`, `/proc/<coturn-pid>/stat` und `status`, `MemAvailable`, `/healthz` und die Prometheus-Zähler auf `172.17.0.1:9641`. Die coturn-Verkehrszähler erscheinen erst, wenn die Allokation endet; Bytes je Match sind deshalb die Differenz vor und nach dem Lauf.
 
@@ -351,9 +351,9 @@ Ein Vorlauf von 25 Sekunden ergab 5 Prozent eines Kerns, also dieselbe Größeno
 | Ressource | Verbrauch je Match | Grenze | Matches bis zur Grenze |
 | --- | --- | --- | --- |
 | Host-CPU (coturn) | 0,065 Kerne | 1,4 Kerne | **rund 21 (42 Allokationen)**; bindet zuerst |
-| Bandbreite | 73 kB/s ein plus aus | `--bps-capacity` 16 MB/s; die Reservierung von `--max-bps` begrenzt auf 100 Matches | 100 |
+| Bandbreite (Uplink unbekannt) | 73 kB/s ein plus aus | `--bps-capacity` 16 MB/s; die Reservierung von `--max-bps` begrenzt auf 100 Matches | 100 |
 | coturn-RAM | unter 0,1 MB | 256 MB | über 1000 |
-| Verkehr im Monat | 263 MB je Match-Stunde | laut Hetzner-Dokumentation 20 TB im Monat inklusive (hier nicht geprüft) | über 70000 Match-Stunden |
+| Verkehr im Monat (ausgehend) | 131 MB je Match-Stunde | 20 TB inklusive (Maintainer) | rund 150000 Match-Stunden; 21 Matches rund um die Uhr wären etwa 2 TB im Monat |
 
 `--total-quota=200` (100 Matches) liegt damit rund fünfmal über dem, was die CPU von Eve trägt: bei 100 Matches wären es 6,5 Kerne bei 2 vorhandenen. Das Limit schützt den Host also nicht; er würde vorher überlastet, und mit ihm Wobble-API und die anderen Projekte auf Eve. Heute ist das folgenlos, weil das Relay praktisch nicht genutzt wird.
 
