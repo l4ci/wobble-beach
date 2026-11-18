@@ -42,6 +42,7 @@ export const enMenu = {
   'menu.main.accountNudge.saveProgress': 'Keep your progress: create an account!',
   'menu.main.profile': 'Profile',
   'menu.main.play': 'PLAY',
+  'menu.main.nav': 'Main menu',
   'menu.main.quickBot': 'Vs Bot',
   'menu.main.quick2p': '2 Players',
   'menu.main.quickTour': 'Tournament',

@@ -190,10 +190,15 @@ describe('menuSceneClick (#577)', () => {
     s.menuSceneClick(10 + 100 * 2, 20 + 350 * 2);
     expect(rerollPicks).toHaveBeenCalledExactlyOnceWith(['ball']);
   });
-  it('rerolls the colour when blob 0 is hit', () => {
+  it('rerolls the colour when blob 0 is hit, where the home shows it: in the middle of the field (#1126)', () => {
+    const { s, rerollPicks } = mkMenu({ ball: { x: 100, y: 350 } });
+    s.menuSceneClick(400, 400 - 31);
+    expect(rerollPicks).toHaveBeenCalledExactlyOnceWith(['color']);
+  });
+  it('does not hit the sim position of blob 0 while the home draws it in the middle', () => {
     const { s, rerollPicks } = mkMenu({ ball: { x: 100, y: 350 } });
     s.menuSceneClick(300, 400 - 31);
-    expect(rerollPicks).toHaveBeenCalledExactlyOnceWith(['color']);
+    expect(rerollPicks).not.toHaveBeenCalled();
   });
   it('does nothing on empty sand or when the menu shows no ball', () => {
     const a = mkMenu({ ball: { x: 100, y: 350 } }); a.s.menuSceneClick(700, 100);

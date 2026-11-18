@@ -136,56 +136,59 @@ test('local setup starts valid, disables occupied choices and preserves solo pre
   await expect(page.locator('#c-devs').getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true'); // the solo preference stays WASD
 });
 
-test('dock icon set inherits CSS color and keeps translated action names and states @desktop @mobile', async ({ page, browserName }) => {
+test('home icon set inherits CSS color and keeps translated action names and states @desktop @mobile', async ({ page, browserName }) => {
   await page.goto(BUILD);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await shown(page, '#m-onboard');
-  const dock = page.locator('#m-step1 .dock');
-  // Keep the four dock icons independent of admin and account access; the shop dock needs a profile (#1061).
-  await expect(dock.locator('button:not(#m-admin1) > svg')).toHaveCount(4);
+  const home = page.locator('#m-step1');
+  // The Lobby home (#1126): icons in the bottom bar and the top-right rail; the bar entries show their label, the rail icons rely on a tooltip.
+  // The shop entry needs a profile (#1061), so a guest sees Umkleide, Spielen, Quests and Erfolge in the bar.
+  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(4);
   const inventory = page.locator('#m-inv1');
   await expect(page.locator('#m-shop1')).toBeHidden();   // guest: nothing to buy for
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
-  await expect(inventory).not.toHaveAttribute('title');
-  await expect(inventory).toHaveAttribute('aria-label', 'Inventar');
+  await expect(inventory).toContainText('Umkleide');   // the menu is still hidden behind onboarding, so the name is read below
   await expect(inventory).toHaveAttribute('aria-describedby', 'm-inv1-reason');
   await expect(page.locator('#m-inv1-reason')).toHaveText('Inventar: erst ein Profil anlegen');
-  await expect(inventory).toHaveCSS('opacity', '0.45');
+  await expect(inventory).toHaveCSS('opacity', '0.5');
   await page.click('#ob-new'); await page.fill('#ob-name', 'Icons');
   await page.click('#ob-go');
   await shown(page, '#m-step1');
-  await expect(page.locator('#m-admin1')).toBeHidden();
+  await expect(page.locator('#m-admin1')).toHaveCount(0);   // the admin entry moved to Settings
   await expect(page.locator('#m-shop1')).toBeVisible();
-  await expect(dock.locator('button:visible > svg')).toHaveCount(4);
+  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(5);
   await expect(inventory).toHaveAttribute('aria-disabled', 'false');
   await expect(page.locator('#m-inv1-reason')).toHaveText('');
-  await expectIconTooltip(page, 'm-inv1', 'Inventar');
   await expect(inventory).toHaveCSS('opacity', '1');
+  await expectIconTooltip(page, 'm-replays1', 'Replays');
+  await expect(page.locator('#m-news-icon')).toHaveAccessibleName(/^News/);   // the name adds the unread count, so the tooltip text differs from it
 
   const names = async (labels: readonly string[]) => {
     for (const [index, id] of ['settings-button', 'm-inv1', 'm-shop1', 'm-replays1', 'm-ach1'].entries()) {
       const button = page.locator(`#${id}`);
-      await expect(button).toHaveAttribute('aria-label', labels[index]!);
       await expect(button).toHaveAccessibleName(labels[index]!);
+      // Icon-only buttons carry the name as aria-label; bar entries take it from their visible label.
+      if (['settings-button', 'm-replays1'].includes(id)) await expect(button).toHaveAttribute('aria-label', labels[index]!);
       await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
       await expect(button.locator('svg')).toHaveAttribute('focusable', 'false');
     }
     await expect(page.locator('#m-shop1')).toBeVisible();
   };
-  await names(['Einstellungen', 'Inventar', 'Shop', 'Replays', 'Erfolge']);
+  await names(['Einstellungen', 'Umkleide', 'Shop', 'Replays', 'Erfolge']);
   await page.click('#settings-button');
   await pickLang(page, 'English');
   await page.click('#m-settings-back');
   await shown(page, '#m-step1');
-  await names(['Settings', 'Inventory', 'Shop', 'Replays', 'Achievements']);
-  await expectIconTooltip(page, 'm-inv1', 'Inventory');
+  await names(['Settings', 'Wardrobe', 'Shop', 'Replays', 'Achievements']);
+  await expectIconTooltip(page, 'm-replays1', 'Replays');
 
   // Exercise CSS inheritance on every painted shape, including the shop.
-  await dock.locator('button').evaluateAll(buttons => {
+  const icons = home.locator('nav.home-nav button, .home-rail button');
+  await icons.evaluateAll(buttons => {
     for (const button of buttons) (button as HTMLElement).style.color = 'rgb(189, 55, 71)';
   });
-  const shapes = await dock.locator('svg path, svg circle, svg rect').evaluateAll(elements => elements.map(element => {
+  const shapes = await icons.locator('svg path, svg circle, svg rect').evaluateAll(elements => elements.map(element => {
     const css = getComputedStyle(element);
     return { palette: element.classList.contains('ic-fill'), stroke: css.stroke, fill: css.fill };
   }));
@@ -198,14 +201,17 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   }
   expect(shapes.some(shape => shape.palette)).toBe(true);
 
-  await inventory.focus();
+  // Tab order is DOM order: news, replays, credits at the top; Umkleide, Shop, Spielen, Erfolge in the bar.
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.locator('#m-news-icon').focus();
+  for (const next of ['#m-replays1', '#m-credits1']) {
+    await page.keyboard.press(tab);
+    await expect(page.locator(next)).toBeFocused();
+  }
+  await inventory.focus();
   await page.keyboard.press(tab);
   await expect(page.locator('#m-shop1')).toBeFocused();
-  await page.keyboard.press(tab);
-  await expect(page.locator('#m-replays1')).toBeFocused();
-  await page.keyboard.press(tab);
-  await expect(page.locator('#m-ach1')).toBeFocused();
+  await page.locator('#m-ach1').focus();
   await page.keyboard.press('Enter');
   await shown(page, '#m-stats');
 });
@@ -341,13 +347,13 @@ test.describe('language switch reaches hidden screens', () => {
     await page.click('#ob-new'); await page.fill('#ob-name', 'Tip');
     await page.click('#ob-go');
     await shown(page, '#m-step1');
-    await expectIconTooltip(page, 'm-inv1', 'Inventar');
+    await expectIconTooltip(page, 'm-replays1', 'Replays');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
     await pickLang(page, 'English');
     await page.click('#m-settings-back');
     await shown(page, '#m-step1');
-    await expectIconTooltip(page, 'm-inv1', 'Inventory');
+    await expectIconTooltip(page, 'm-replays1', 'Replays');
   });
 });
 

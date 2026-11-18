@@ -120,11 +120,18 @@ describe('Verdrahtungs-Helfer', () => {
     expect(calls).toEqual([]);
   });
   it('resize richtet die Umkleide nur bei offenem Inventar neu aus', () => {
-    const resizeCanvas = vi.fn(), reorientWardrobe = vi.fn();
-    createResizeHandler({ resizeCanvas, visibleScreen: () => 'm-inventory', reorientWardrobe })();
-    createResizeHandler({ resizeCanvas, visibleScreen: () => null, reorientWardrobe })();
+    const resizeCanvas = vi.fn(), reorientWardrobe = vi.fn(), reorientHome = vi.fn();
+    createResizeHandler({ resizeCanvas, visibleScreen: () => 'm-inventory', reorientWardrobe, reorientHome })();
+    createResizeHandler({ resizeCanvas, visibleScreen: () => null, reorientWardrobe, reorientHome })();
     expect(resizeCanvas).toHaveBeenCalledTimes(2);
     expect(reorientWardrobe).toHaveBeenCalledTimes(1);
+    expect(reorientHome).not.toHaveBeenCalled();
+  });
+  it('resize fits the large home wobble again only while the home screen is open (#1126)', () => {
+    const resizeCanvas = vi.fn(), reorientWardrobe = vi.fn(), reorientHome = vi.fn();
+    createResizeHandler({ resizeCanvas, visibleScreen: () => 'm-step1', reorientWardrobe, reorientHome })();
+    expect(reorientHome).toHaveBeenCalledTimes(1);
+    expect(reorientWardrobe).not.toHaveBeenCalled();
   });
   it('tiltPermission reagiert nur auf denied', () => {
     const f = vi.fn(), h = createTiltPermissionHandler(f);

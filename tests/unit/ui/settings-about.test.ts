@@ -1,0 +1,48 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { mountSettings } from '../../../src/ui/screens/settings';
+import type { UiContext } from '../../../src/ui/context';
+
+vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
+vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown() {} }));
+vi.mock('../../../src/ui/components/input-selection', () => ({ inputSelectionChips() {} }));
+vi.mock('../../../src/ui/components/tilt-sensitivity', () => ({ mountTiltSensitivity: () => ({ render() {} }) }));
+afterEach(() => vi.unstubAllGlobals());
+
+/** #1126: the admin entry and the version number moved from the home screen into the settings. */
+function setup(allowed: boolean) {
+  const nodes = new Map<string, ReturnType<typeof node>>();
+  function node() {
+    const listeners = new Map<string, () => void>();
+    return { classList: { toggle() {}, add() {} }, hidden: true, textContent: '', style: { setProperty() {} }, disabled: false,
+      addEventListener: (k: string, f: () => void) => listeners.set(k, f), click: () => listeners.get('click')?.(),
+      querySelectorAll: () => [], querySelector: () => null,
+      insertAdjacentHTML: (_p: string, html: string) => { for (const m of html.matchAll(/id="([^"]+)"/g)) nodes.set(m[1], node()); },
+      append() {}, appendChild() {}, replaceChildren() {}, setAttribute() {}, focus() {},
+    };
+  }
+  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
+  vi.stubGlobal('document', { getElementById: get, createElement: node, activeElement: null });
+  vi.stubGlobal('navigator', {});
+  get('version').textContent = 'v1.2.3';
+  const open = vi.fn();
+  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null }, query: { phase: 'menu', inputSelection: () => [] },
+    actions: { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn() }, admin: { view: { allowed }, open },
+    screens: { matchSetup: { render() {} } } } as unknown as UiContext;
+  const settings = mountSettings(node() as unknown as HTMLElement, ctx);
+  settings.show({ kind: 'screen', screen: 'm-step1', profileIdentity: null } as never);
+  return { get, open };
+}
+
+it('shows the version number in the settings', () => {
+  expect(setup(false).get('settings-version').textContent).toBe('v1.2.3');
+});
+it('hides the admin entry for non-admins and does not open the admin screen', () => {
+  const { get, open } = setup(false);
+  expect(get('r-admin').hidden).toBe(true);
+  get('settings-admin').click(); expect(open).not.toHaveBeenCalled();
+});
+it('shows the admin entry for admins and opens the admin screen', () => {
+  const { get, open } = setup(true);
+  expect(get('r-admin').hidden).toBe(false);
+  get('settings-admin').click(); expect(open).toHaveBeenCalledOnce();
+});

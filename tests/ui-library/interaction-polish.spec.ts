@@ -108,7 +108,7 @@ test.describe('interaction polish', () => {
         expect(names.length).toBeGreaterThan(0);
         expect(names.every(name => name === 'none')).toBe(reducedMotion === 'reduce');
       }
-      for (const selector of ['.play', '.play-link', '.dock button']) {
+      for (const selector of ['.home-go', '.home-nav-side > button', '.home-quick button', '.home-icon']) {
         const times = await frame.locator(selector).evaluateAll(els => els.map(el => getComputedStyle(el).transitionDuration));
         expect(times.length).toBeGreaterThan(0);
         expect(times.every(time => time === '0s')).toBe(reducedMotion === 'reduce');

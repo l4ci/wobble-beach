@@ -16,9 +16,13 @@ export function restingMenuBall(x: number, ground = GROUND): MenuBallPlacement {
 }
 
 /** Static home prop: choose the nearest free sand patch using settled CSS-pixel bounds. */
-export function homeBallPlacement(width: number, height: number, blobX: number, obstacles: readonly Rect[]): MenuBallPlacement {
-  const s = Math.min(width / W, height / H), ox = (width - W * s) / 2, oy = (height - H * s) / 2;
-  const radius = BALL_R0 * s, gap = 8;
+/** In the zoomed Lobby view the prop is drawn smaller than the world scale, so it fits beside the large wobble (#1126). */
+export const HOME_BALL_SCALE = 0.7;
+
+export function homeBallPlacement(width: number, height: number, blobX: number, obstacles: readonly Rect[], camera?: { s: number; ox: number; oy: number }): MenuBallPlacement {
+  // The Lobby home zooms the camera onto the wobble (#1126): the prop then stands in that view, at its scale.
+  const s = camera?.s ?? Math.min(width / W, height / H), ox = camera?.ox ?? (width - W * s) / 2, oy = camera?.oy ?? (height - H * s) / 2;
+  const k = camera ? HOME_BALL_SCALE : 1, radius = BALL_R0 * s * k, gap = 8;
   const preferredX = ox + (blobX - 94) * s, ground = oy + GROUND * s;
   const preferredY = ground - radius;
   const figure = { left: ox + (blobX - 54) * s, right: ox + (blobX + 54) * s,
@@ -35,5 +39,9 @@ export function homeBallPlacement(width: number, height: number, blobX: number, 
     p.x >= radius + gap && p.x <= width - radius - gap && p.y >= preferredY && p.y <= height - radius - gap && clear(p.x, p.y));
   candidates.sort((a, b) => (a.x - preferredX) ** 2 + (a.y - preferredY) ** 2 - ((b.x - preferredX) ** 2 + (b.y - preferredY) ** 2));
   const p = candidates[0] ?? { x: preferredX, y: preferredY };
-  return { ...restingMenuBall((p.x - ox) / s, (p.y + radius - oy) / s), transform: { s, ox, oy } };
+  const placed = restingMenuBall((p.x - ox) / s, (p.y + radius - oy) / s);
+  if (!camera) return { ...placed, transform: { s, ox, oy } };
+  // The prop keeps its world coordinates but is drawn at k times the view scale, centred where the placement put it.
+  const s2 = s * k;
+  return { ...placed, transform: { s: s2, ox: p.x - placed.ball.x * s2, oy: p.y - placed.ball.y * s2 } };
 }

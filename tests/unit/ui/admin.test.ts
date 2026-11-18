@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { afterEach, vi } from 'vitest';
 import { mountAdmin, adminFigures } from '../../../src/ui/screens/admin';
-import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { setLang } from '../../../src/i18n';
 import { backStep } from '../../../src/ui/menu-nav';
 import type { UiContext } from '../../../src/ui/context';
@@ -29,18 +28,14 @@ function context(view: Omit<AdminView, 'accounts' | 'accountsStatus'> & Partial<
   return { ctx, refresh, open, show };
 }
 describe('224 admin screen', () => {
-  it('hides the dock entry and rejects direct opening for non-admins', () => {
+  it('rejects direct opening for non-admins', () => {
     const d = dom(), c = context({ allowed: false, stats: null, status: 'denied' });
-    mountMainMenu(d.root, c.ctx); expect(d.get('m-admin1').hidden).toBe(true);
-    d.get('m-admin1').fire('click'); expect(c.open).not.toHaveBeenCalled();
     const screen = mountAdmin(d.root, c.ctx, () => {}); screen.show();
     expect(c.show).not.toHaveBeenCalled(); expect(c.refresh).not.toHaveBeenCalled();
     expect(d.get('admin-figures').innerHTML).toBe('');
   });
-  it('opens through the dock and offers refresh and keyboard back', () => {
+  it('opens and offers refresh and keyboard back', () => {
     const d = dom(), c = context({ allowed: true, stats, status: 'ready' }), back = vi.fn();
-    mountMainMenu(d.root, c.ctx); expect(d.get('m-admin1').hidden).toBe(false);
-    d.get('m-admin1').fire('click'); expect(c.open).toHaveBeenCalledOnce();
     const screen = mountAdmin(d.root, c.ctx, back); screen.show(); expect(c.show).toHaveBeenCalledWith('m-admin'); expect(c.refresh).toHaveBeenCalledOnce();
     d.get('admin-refresh').fire('click'); expect(c.refresh).toHaveBeenCalledTimes(2);
     d.get('admin-back').fire('click'); expect(back).toHaveBeenCalledOnce();

@@ -46,40 +46,22 @@ async function boot(page: Page, purist = false) {
 async function stored(page: Page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}'));
 }
-/** Layout size, how much the nearest tilted or scaled ancestor (the home stack) widens a square, and the painted size. */
-async function questEntrySize(opener: import('@playwright/test').Locator) {
-  return opener.evaluate(el => {
-    // The home stack is tilted and scaled to the viewport (a named stage in control-size.spec.ts): a 32px square paints a bounding box of 32 * (|a| + |b|).
-    let spread = 1;
-    for (let n = el.parentElement; n; n = n.parentElement) { const m = new DOMMatrix(getComputedStyle(n).transform === 'none' ? undefined : getComputedStyle(n).transform); if (Math.abs(m.a - 1) > 1e-3 || Math.abs(m.b) > 1e-3) { spread = Math.abs(m.a) + Math.abs(m.b); break; } }
-    const r = el.getBoundingClientRect();
-    return { layout: [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight], stage: spread, painted: [r.width, r.height] };
-  });
-}
-
+/** The quest entry is a labelled bottom-bar button with an open-count badge since the Lobby home (#1126). */
 async function expectProfileQuestEntry(page: Page): Promise<void> {
   const opener = page.locator('#m-quests');
   await expect(opener).toBeVisible();
-  const icon = (await opener.boundingBox())!;
-  const profile = (await page.locator('#m-profile1').boundingBox())!;
+  await expect(page.locator('.home-nav #m-quests')).toHaveCount(1);
   const state = (await stored(page)).quests;
   const count = [...state.daily.quests, ...state.weekly.quests]
     .filter((quest: { progress: number; target: number }) => quest.progress < quest.target).length;
   const badge = page.locator('#m-quests-badge');
-  const badgeText = await badge.count() ? await badge.textContent() : null;
-  console.log(`QUEST ENTRY ${JSON.stringify({ viewport: page.viewportSize(), icon, profile, open: count, badge: badgeText })}`);
-  const size = await questEntrySize(opener);
-  expect(size.layout).toEqual([32, 32]);
-  // The home stack is scaled to the viewport (a named stage in control-size.spec.ts): the painted box is 32 times that scale.
-  expect(size.painted[0]).toBeCloseTo(32 * size.stage, 1);
-  expect(size.painted[1]).toBeCloseTo(32 * size.stage, 1);
   await expect(opener).toHaveAccessibleName(new RegExp(`quest.*${count}`, 'i'));
   await expect(badge).toHaveText(String(count));
-  const gap = Math.max(profile.x - icon.x - icon.width, icon.x - profile.x - profile.width);
-  expect(gap).toBeGreaterThanOrEqual(0);
-  expect(gap).toBeLessThanOrEqual(24);
-  const overlap = Math.min(icon.y + icon.height, profile.y + profile.height) - Math.max(icon.y, profile.y);
-  expect(overlap).toBeGreaterThanOrEqual(Math.min(icon.height, profile.height) / 2);
+  await expect(opener.locator('.nav-label')).toHaveText('Quests');
+  const b = (await opener.boundingBox())!, viewport = page.viewportSize()!;
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(viewport.width);
+  expect(b.y + b.height).toBeLessThanOrEqual(viewport.height);
 }
 
 async function startBot(page: Page) {
@@ -94,10 +76,7 @@ async function startBot(page: Page) {
 // These run against the real app and repository. The library separately covers the complete presentation matrix.
 test('quests persist their board and desktop progress across reload @desktop', async ({ page }, info) => {
   await boot(page);
-  const card = page.locator('#m-quest-card');
-  await expect(card).toBeVisible();
-  await expect(card.locator('[data-quest-row]')).toHaveCount(3);
-  await expect(card.getByRole('progressbar')).toHaveCount(3);
+  await expect(page.locator('#m-quest-card')).toHaveCount(0);   // the home quest card is gone (#1126)
   await expectProfileQuestEntry(page);
   const menuUrl = page.url();
   await page.locator('#m-quests').click();
@@ -109,16 +88,13 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await expect(page.locator('#quest-close')).toBeFocused();
   await page.locator('#quest-close').click();
   await expect(page.locator('#m-quests')).toBeFocused();
-  await expect(card).toBeVisible();
   await page.screenshot({ path: info.outputPath('quests-home-desktop.png') });
   const before = (await stored(page)).quests;
   expect(before.daily.quests).toHaveLength(3);
   expect(before.weekly.quests).toHaveLength(2);
-  await card.locator('[data-tab="weekly"]').click();
-  await expect(card.locator('[data-quest-row]')).toHaveCount(2);
   await page.reload();
   await finishAnimations(page);
-  await expect(card).toBeVisible();
+  await expect(page.locator('#m-quests')).toBeVisible();
   expect((await stored(page)).quests).toEqual(before);
   await page.locator('#m-quests').click();
   await page.evaluate(() => { location.hash = '/play'; });
@@ -137,10 +113,9 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   await expect(opener).toHaveAccessibleName(/quest/i);
   await expectProfileQuestEntry(page);
   const b = (await opener.boundingBox())!;
-  expect((await questEntrySize(opener)).layout).toEqual([32, 32]);
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width).toBeLessThanOrEqual(320);
-  for (const selector of ['#settings-button', '#m-news-icon', '#m-brand .logo .L', '#m-brand .logo-ball', '#m-playbig']) {
+  for (const selector of ['#settings-button', '#m-news-icon', '#m-replays1', '#m-profile1', '#m-playbig', '#m-inv1', '#m-ach1']) {
     for (const part of await page.locator(selector).all()) {
       const other = (await part.boundingBox())!;
       expect(b.x + b.width <= other.x || other.x + other.width <= b.x || b.y + b.height <= other.y || other.y + other.height <= b.y, `quest entry must clear ${selector}`).toBe(true);
@@ -201,7 +176,7 @@ test('Escape with the pointer on a help button closes the help first, then the s
 test('quests add fixed gold once through real settlement even in Purist @desktop @mobile', async ({ page }) => {
   await boot(page, true);
   await expect(page.locator('#m-quests')).not.toBeVisible();
-  await expect(page.locator('#m-quest-card')).not.toBeVisible();
+  await expect(page.locator('#m-quest-card')).toHaveCount(0);
   await page.evaluate(async () => {
     const hostPath = '/src/app/host.ts';
     const questPath = '/src/app/quests.ts';
@@ -278,7 +253,7 @@ test('quests compact desktop entry leaves menu controls usable @desktop', async 
     expect(b.y).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(width);
     expect(b.y + b.height).toBeLessThanOrEqual(height);
-    for (const selector of ['#settings-button', '#m-news-panel', '#m-playbig', '#m-profile1', '#m-step1 .sub button', '#m-wardrobe', '#m-brand .logo .L', '#m-brand .logo-ball']) {
+    for (const selector of ['#settings-button', '#m-news-icon', '#m-replays1', '#m-playbig', '#m-profile1', '#m-inv1', '#m-ach1', '.home-quick button']) {
       for (const part of await page.locator(selector).all()) {
         const other = (await part.boundingBox())!;
         expect(b.x + b.width <= other.x || other.x + other.width <= b.x || b.y + b.height <= other.y || other.y + other.height <= b.y, `${width}x${height}: quest summary clears ${selector}`).toBe(true);

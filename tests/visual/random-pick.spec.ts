@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { GROUND } from '../../src/config/constants';
-import { homeBallPlacement } from '../../src/render/menu-ball';
+import { HOME_BLOB_X } from '../../src/game/camera';
+import { homeLayout } from './home-scene';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
 
-/** Browser projects: tagged @desktop, so it runs on the desktop and webkit projects (1280x800). The home-ball placement maths is copied from menu-ball.spec.ts (inline there, not exported). Random ball and colour (#577): wardrobe tiles, reroll clicks, persistence and the main-menu reroll targets. */
+/** Browser projects: tagged @desktop, so it runs on the desktop and webkit projects (1280x800). The home-ball placement is mirrored in home-scene.ts. Random ball and colour (#577): wardrobe tiles, reroll clicks, persistence and the main-menu reroll targets. */
 const OWNED = ['ball:white', 'ball:donut', 'ball:disco', 'color:Pink', 'color:Gold'];
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]);
 
@@ -29,19 +30,12 @@ async function boot(page: Page, extra: Record<string, unknown> = {}) {
 
 /** Canvas position of the resting menu ball, computed with the same placement rules the app uses. */
 async function menuBallPoint(page: Page) {
-  const layout = await page.evaluate(() => ({
-    width: innerWidth, height: innerHeight,
-    obstacles: ['.menu-brand', '.stack', '.dock', '.credlink', '.news-panel', '.news-icon'].flatMap(selector => {
-      const b = document.querySelector(selector === '.menu-brand' ? '#m-brand .menu-brand' : `#m-step1 ${selector}`)!.getBoundingClientRect();
-      return b.width > 0 && b.height > 0 ? [{ left: b.left, top: b.top, right: b.right, bottom: b.bottom }] : [];
-    }),
-  }));
-  const prop = homeBallPlacement(layout.width, layout.height, 200, layout.obstacles), v = prop.transform!;
+  const prop = (await homeLayout(page)).placement, v = prop.transform!;
   return { x: prop.ball.x * v.s + v.ox, y: prop.ball.y * v.s + v.oy };
 }
 async function blobPoint(page: Page) {
-  // Blob 0 stands at x=200 on the ground in the free menu (menu-ball.spec uses the same anchor).
-  return page.evaluate(ground => { const v = window.__wbDebug!.sceneView(); return { x: 200 * v.s + v.ox, y: (ground - 31) * v.s + v.oy }; }, GROUND);
+  // The home shows blob 0 in the middle of the field (HOME_BLOB_X), drawn through the home camera.
+  return page.evaluate(({ ground, x }) => { const v = window.__wbDebug!.sceneView(); return { x: x * v.s + v.ox, y: (ground - 31) * v.s + v.oy }; }, { ground: GROUND, x: HOME_BLOB_X });
 }
 /** Clicks the free scene, not a control. The page handles the click through the document pointerdown listener. */
 const clickScene = async (page: Page, p: { x: number; y: number }) => { await page.mouse.click(p.x, p.y); await page.evaluate(() => window.__tick(2)); };

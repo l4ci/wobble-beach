@@ -59,7 +59,7 @@ async function openQuest(page: import('@playwright/test').Page, id: string, extr
 }
 
 for (const viewport of ['320x568', '1280x800']) {
-  test(`quest entry preserves profile-to-nudge keyboard flow at ${viewport}`, async ({ page }) => {
+  test(`quest entry keeps the profile-to-nudge keyboard flow at ${viewport}`, async ({ page }) => {
     const frame = await openQuest(page, 'quests-home-nudge', `&verify=off&viewport=${viewport}`);
     const pill = frame.locator('#m-profile1'), nudge = frame.locator('#m-account-nudge');
     await expect(nudge).toBeVisible();
@@ -70,7 +70,7 @@ for (const viewport of ['320x568', '1280x800']) {
     await expect(nudge).toBeHidden();
     await expect(pill).toBeFocused();
     await pill.press('Tab');
-    await expect(frame.locator('#m-quests')).toBeFocused();
+    await expect(frame.locator('#m-news-icon')).toBeFocused();   // the next stop is the top-right rail; the Quests entry lives in the bottom bar (#1126)
   });
 }
 
@@ -299,13 +299,13 @@ test('quest card keeps live focus and participant selection; Purist closes it an
 
 for (const viewport of ['900x600', '768x1024', '320x568', '390x844', '844x400', '1280x800']) {
   test(`quest home surface clears existing controls at ${viewport}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1400 });   // the bottom bar of a 1024px tall frame must lie inside the page
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const frame = await openQuest(page, 'quests-home', `&verify=off&viewport=${viewport}`);
-    const full = viewport === '1280x800';
-    await expect(frame.locator(full ? '#m-quest-card' : '#m-quests')).toBeVisible();
-    const result = await frame.locator(full ? '#m-quest-card' : '#m-quests').evaluate(el => {
+    await expect(frame.locator('#m-quests')).toBeVisible();
+    const result = await frame.locator('#m-quests').evaluate(el => {
       const rect = el.getBoundingClientRect();
-      const candidates = [...document.querySelectorAll('#m-playbig,#m-profile1,.sub button,#m-wardrobe,.news-panel,.news-icon,#settings-button,.logo .L,.logo-ball,.menu-version')];
+      const candidates = [...document.querySelectorAll('#m-playbig,#m-profile1,.home-quick button,#m-inv1,#m-ach1,.home-icon,#settings-button,.logo .L,.logo-ball')];
       const overlaps = candidates.filter(other => {
         if (getComputedStyle(other).display === 'none') {
           return false;
@@ -323,10 +323,8 @@ for (const viewport of ['900x600', '768x1024', '320x568', '390x844', '844x400', 
     expect(result.top).toBeGreaterThanOrEqual(0);
     expect(result.right).toBeLessThanOrEqual(result.viewportWidth);
     expect(result.bottom).toBeLessThanOrEqual(result.viewportHeight);
-    if (!full) {
-      await frame.locator('#m-quests').click();
-      await expect(frame.locator('#m-quests-screen')).toBeVisible();
-    }
+    await frame.locator('#m-quests').click();
+    await expect(frame.locator('#m-quests-screen')).toBeVisible();
     await frame.locator('body').screenshot({ path: test.info().outputPath(`quest-sheet-from-home-${viewport}.png`) });
   });
 }
@@ -361,7 +359,6 @@ test('quest notifications require a durable event, deduplicate it, and disappear
   await fresh.locator('body').evaluate(() => document.dispatchEvent(new Event('quest-fixture-purist')));
   await expect(fresh.locator('#toast')).not.toHaveClass(/\bshow\b/);
   await expect(fresh.locator('#m-quests')).toBeHidden();
-  await expect(fresh.locator('#m-quest-card')).toBeHidden();
 });
 
 for (const locale of ['de', 'en']) {
@@ -375,29 +372,28 @@ for (const locale of ['de', 'en']) {
 }
 
 for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
-  test(`quest profile-adjacent metric ${viewport}`, async ({ page }) => {
+  test(`quest bottom-bar entry metric ${viewport}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const frame = await openQuest(page, 'quests-home-badge', `&verify=off&viewport=${viewport}`);
     const metrics = await frame.locator('#m-quests').evaluate(el => {
       const quest = el.getBoundingClientRect();
-      const profile = document.getElementById('m-profile1')!.getBoundingClientRect();
+      const go = document.getElementById('m-playbig')!.getBoundingClientRect();
       const badge = document.getElementById('m-quests-badge');
       return {
         quest: { x: quest.x, y: quest.y, width: quest.width, height: quest.height },
-        profile: { x: profile.x, y: profile.y, width: profile.width, height: profile.height },
-        gap: quest.left - profile.right,
-        verticalOverlap: Math.max(0, Math.min(quest.bottom, profile.bottom) - Math.max(quest.top, profile.top)),
+        gap: quest.left - go.right,
+        viewportBottom: innerHeight, questBottom: quest.bottom,
         badgeCount: badge && !badge.hidden ? Number(badge.textContent) : null,
       };
     });
     console.log('QUEST_ENTRY_METRIC', viewport, JSON.stringify(metrics));
     await expect(frame.locator('#m-quests-badge')).toHaveText('3');
     await expect(frame.locator('#m-quests')).toHaveAccessibleName(/3 (?:offene|open) Quests/i);
-    expect(metrics.quest.width).toBeGreaterThanOrEqual(32);
-    expect(metrics.quest.height).toBeGreaterThanOrEqual(32);
-    expect(metrics.gap).toBeGreaterThanOrEqual(0);
+    expect(metrics.quest.width).toBeGreaterThanOrEqual(44);
+    expect(metrics.quest.height).toBeGreaterThanOrEqual(44);
+    expect(metrics.gap).toBeGreaterThanOrEqual(0);   // right of the raised Spielen, never under it
     expect(metrics.gap).toBeLessThanOrEqual(24);
-    expect(metrics.verticalOverlap).toBeGreaterThanOrEqual(Math.min(metrics.quest.height, metrics.profile.height) / 2);
+    expect(metrics.questBottom).toBeLessThanOrEqual(metrics.viewportBottom);
   });
 }
 
@@ -427,10 +423,8 @@ test('quest entry states distinguish open goals, complete-pending, missing data 
       await expect(frame.locator('#m-quests')).toBeVisible();
     }
   }
-  const desktop = await openQuest(page, 'quests-desktop-badge', '&viewport=1280x800');
-  for (const state of ['desktop-card', 'badge']) {
-    await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-  }
+  const desktop = await openQuest(page, 'quests-home-badge', '&viewport=1280x800');
+  await expect(page.locator('#expectations [data-state="badge"]')).toHaveAttribute('data-status', 'pass');
   await desktop.locator('#m-quests').click();
   await expect(desktop.locator('#m-quests-screen')).toBeVisible();
 });
@@ -446,7 +440,7 @@ for (const viewport of ['320x568', '390x844', '844x400']) {
         const button = el.getBoundingClientRect();
         const badge = document.getElementById('m-quests-badge')!.getBoundingClientRect();
         const painted = { left: Math.min(button.left, badge.left), top: Math.min(button.top, badge.top), right: Math.max(button.right, badge.right), bottom: Math.max(button.bottom, badge.bottom) };
-        const obstacles = [...document.querySelectorAll('#m-playbig,#m-profile1,.sub button,#m-wardrobe,.logo .L,.logo-ball,.menu-version,#settings-button,#m-account-nudge')];
+        const obstacles = [...document.querySelectorAll('#m-playbig,#m-profile1,.home-quick button,#m-inv1,#m-ach1,.home-icon,.logo .L,.logo-ball,#settings-button,#m-account-nudge')];
         const overlaps = obstacles.filter(other => {
           const box = other.getBoundingClientRect();
           return box.width > 0 && box.height > 0 && painted.left < box.right && painted.right > box.left && painted.top < box.bottom && painted.bottom > box.top;

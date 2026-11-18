@@ -148,7 +148,7 @@ const exclusion = (key: string, reason: string): Obligation => ({ key, states: [
  * `unmapped-candidate` gap; new sources extend this list, nothing is bulk-excluded.
  */
 export const obligations: readonly Obligation[] = [
-  at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'desktop-card', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-all-done', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-desktop-badge', 'quests-home-long-name', 'quests-home-nudge']),
+  at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-all-done', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-home-long-name', 'quests-home-nudge']),
   at(`${U}pause.ts`, 'control:button#p-quests', 'quest pause entry', ['entry', 'open', 'closed'], ['quests-pause']),
 
   at(`${C}quests.ts`, 'ui-module', 'quest list and inline panel', ['open', 'in-progress', 'complete-pending', 'credited', 'period-tabs', 'corner-close'], ['quests-daily-open-desktop', 'quests-daily-in-progress-desktop', 'quests-daily-complete-pending-desktop', 'quests-daily-credited-desktop', 'quests-pause']),
@@ -191,7 +191,7 @@ export const obligations: readonly Obligation[] = [
     ['device-options', 'settings-default', 'default'], ['dropdown', 'dropdown', 'closed'], ['help-tip', 'help-tip', 'closed'],
     ['icon-tooltip', 'icon-tooltip', 'hover'],
     ['input-selection', 'setup-local-two', 'input-free'], ['level-ring', 'level-ring', 'partial'],
-    ['lock-reason', 'home-two-player-locked', 'quick-2p-locked'], ['login-code', 'account-code', 'code-field'],
+    ['lock-reason', 'mode-select-two-player-locked', '2p-locked'], ['login-code', 'account-code', 'code-field'],
     ['logo', 'menu-brand', 'home'], ['mode-icons', 'foundation-mode-icons', 'bot'], ['match-status', 'canvas-hud', 'accessibility-description'],
     ['menu-brand', 'menu-brand', 'home'], ['navigation-leave', 'navigation-leave', 'open'],
     ['reaction-hint', 'settings-default', 'default'], ['slot', 'setup-local-two', 'slots'],
@@ -232,15 +232,13 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-profile1', 'profile pill', ['profile-guest', 'profile-active', 'account-hidden', 'account-signed-out', 'account-signed-in'], [...HOME, 'home-account-signed-out', 'home-account-signed-in']),
   at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest'], ['home-guest']),
-  ...['bot', 'tournament', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
-  at(`${U}main-menu.ts`, 'control:button[data-quick=2p]', 'quick start', ['profile-guest', 'quick-2p-locked'], ['home-guest', 'home-two-player-locked']),
+  ...['bot', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
+  at(`${U}main-menu.ts`, 'control:button#m-event', 'event chip', ['event-chip'], ['home-event']),
   at(`${U}main-menu.ts`, 'control:button#m-credits1', 'text link button', ['profile-guest'], ['home-guest']),
-  at(`${U}main-menu.ts`, 'control:button#m-admin1', 'dock icon', ['admin-hidden', 'admin-visible'], ['home-guest', 'home-admin']),
   at(`${U}main-menu.ts`, 'control:button#m-inv1', 'dock icon', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-shop1', 'dock icon', ['shop-hidden', 'shop-visible', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-ach1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
-  at(`${U}main-menu.ts`, 'control:button#m-wardrobe', 'menu tile', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
   // One tagline is drawn at random per visit; each is a text variant of the brand's home state.
   ...['lan', 'free', 'again', 'gg', 'set', 'ball', 'wind', 'lag', 'controller', 'skill', 'sport', 'grass', 'sunscreen', 'sand', 'boss', 'abs']
     .map(k => at(`${U}main-menu.ts`, `registry:MAIN_TAGLINES.menu.main.tagline.${k}`, 'home tagline', ['home'], ['menu-brand'])),
@@ -302,6 +300,7 @@ export const obligations: readonly Obligation[] = [
 
   // --- Settings ---
   at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default'], ['settings-default']),
+  at(`${U}settings.ts`, 'control:button#settings-admin', 'button', ['admin'], ['settings-admin']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
 
@@ -315,7 +314,6 @@ export const obligations: readonly Obligation[] = [
 
   // --- News (menu panel, icon, overlay) ---
   at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['news-icon-badge', 'news-loading', 'news-account-count'], ['home-news', 'home-news-loading', 'home-news-account']),
-  at(`${U}main-menu.ts`, 'control:button.news-item', 'news list item', ['news-panel'], ['home-news']),
   at(`${U}news.ts`, 'screen:m-news', 'news screen', ['default', 'newest-post', 'long-post', 'short-post'], ['news', 'news-newest', 'news-long', 'news-short']),
   at(`${U}news.ts`, 'control:button#m-news-prev', 'button', ['prev-disabled', 'default'], ['news', 'news-steps']),
   at(`${U}news.ts`, 'control:button#m-news-next', 'button', ['next-disabled', 'default'], ['news', 'news-newest', 'news-steps']),
@@ -404,10 +402,9 @@ const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
 export const caseDecls: readonly CaseDecl[] = [
   kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus'),
   ...QUEST_HELP_KINDS.map(kind => kase(`quests-help-${kind}`, 'closed', 'open')),
-  kase('quests-desktop-badge', 'desktop-card', 'badge'),
   ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
   kase('quests-icons', ...QUEST_ICON_NAMES),
-  kase('quests-home', 'card', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
+  kase('quests-home', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
   ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated', 'normal-names'].map(state => kase(`quests-${state}`, state)),
 
@@ -426,7 +423,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'),
+  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
   kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),
@@ -439,10 +436,10 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('feedback-confirm', 'idle', 'armed-countdown', 'confirm-ready'),
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
   // home
-  kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'),
-  kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons'),
+  kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'),
+  kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip'),
   kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed'),
-  kase('home-two-player-locked', 'quick-2p-locked'), kase('home-admin', 'admin-visible'),
+  kase('home-event', 'event-chip'),
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
   kase('home-account-signed-in', 'account-signed-in'),
   // mode select and setup
@@ -460,7 +457,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('stats-seasonal-wardrobe', 'seasonal-excluded'),
   kase('stats-origin', 'from-menu', 'from-profile', 'from-pause'),
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
-  kase('credits', 'default'), kase('not-found', 'default'), kase('news', 'default', 'oldest-post', 'prev-disabled'), kase('news-newest', 'newest-post', 'next-disabled'), kase('news-steps', 'default'), kase('news-long', 'long-post'), kase('news-short', 'short-post'), kase('panel-short', 'short-body'), kase('panel-outside-tap', 'open', 'drag-from-board', 'outside-tap'), kase('panel-long', 'long-body'), kase('panel-no-title', 'no-title'), kase('panel-fade', 'fade-top', 'fade-mid', 'fade-end'), kase('panel-transition', 'open', 'opening', 'closing', 'dim-in', 'dim-out', 'reduced-motion'), kase('home-news', 'news-panel', 'news-icon-badge'),
+  kase('credits', 'default'), kase('not-found', 'default'), kase('news', 'default', 'oldest-post', 'prev-disabled'), kase('news-newest', 'newest-post', 'next-disabled'), kase('news-steps', 'default'), kase('news-long', 'long-post'), kase('news-short', 'short-post'), kase('panel-short', 'short-body'), kase('panel-outside-tap', 'open', 'drag-from-board', 'outside-tap'), kase('panel-long', 'long-body'), kase('panel-no-title', 'no-title'), kase('panel-fade', 'fade-top', 'fade-mid', 'fade-end'), kase('panel-transition', 'open', 'opening', 'closing', 'dim-in', 'dim-out', 'reduced-motion'), kase('home-news', 'news-icon-badge'),
   kase('home-news-loading', 'news-loading'), kase('home-news-account', 'news-account-count'),
   kase('wardrobe-owned', 'owned', 'equipped', 'close-x', 'none-tile'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),

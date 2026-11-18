@@ -1,0 +1,68 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mountMainMenu } from '../../../src/ui/screens/main-menu';
+import type { UiContext } from '../../../src/ui/context';
+
+vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
+afterEach(() => vi.unstubAllGlobals());
+
+/** Same fake DOM as the wardrobe tests: ids found in inserted HTML become nodes. */
+function dom() {
+  const nodes = new Map<string, ReturnType<typeof node>>();
+  let html = '';
+  function node() {
+    const listeners = new Map<string, () => void>();
+    const classes = new Set<string>();
+    return { hidden: true, disabled: false, textContent: '', innerHTML: '', style: { display: '' }, title: '', dataset: {},
+      classes, classList: { toggle: (c: string, on?: boolean) => { if (on) classes.add(c); else classes.delete(c); } },
+      setAttribute() {}, removeAttribute() {},
+      addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string) => listeners.get(event)?.(),
+      querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: (_p: string, h: string) => { html += h; for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
+  }
+  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
+  vi.stubGlobal('document', { addEventListener() {}, getElementById: get, querySelector: () => null });
+  return { get, html: () => html, root: node() as unknown as HTMLElement };
+}
+function mount(profile: object | null = { id: 'p' }) {
+  const d = dom();
+  const showQuests = vi.fn(), openShop = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
+  const ctx = { admin: undefined, router: { show: vi.fn() }, session: { profile, stats: { p: { gold: 245 } } },
+    query: { features: { inventory: true, replays: true, achievements: true, quests: true, shop: true } },
+    actions: { showQuests, openShop, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
+  const handle = mountMainMenu(d.root, ctx);
+  return { d, handle, showQuests, openShop };
+}
+/** The markup of one container element: everything from its opening tag to the matching close. */
+function section(html: string, open: string): string {
+  const start = html.indexOf(open);
+  expect(start, `${open} present`).toBeGreaterThanOrEqual(0);
+  return html.slice(start, html.indexOf('</nav>', start));
+}
+
+describe('1126 Lobby home', () => {
+  it('puts the five bottom-bar entries in order with Spielen in the centre', () => {
+    const html = mount().d.html();
+    const nav = section(html, '<nav class="home-nav');
+    const order = ['m-inv1', 'm-shop1', 'm-playbig', 'm-quests', 'm-ach1'].map(id => nav.indexOf(`id="${id}"`));
+    expect(order.every(i => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+  it('shows exactly the three quick-play chips of the mockup: bot, the event, online', () => {
+    const html = mount().d.html();
+    expect([...html.matchAll(/data-quick="([^"]+)"/g)].map(m => m[1])).toEqual(['bot', 'online']);
+    expect(html).toContain('id="m-event"');
+  });
+  it('drops the old home furniture: admin dock, wardrobe link, desktop news panel and quest card', () => {
+    const html = mount().d.html();
+    for (const id of ['m-admin1', 'm-wardrobe', 'm-news-panel', 'm-quest-card']) expect(html).not.toContain(`id="${id}"`);
+  });
+  it('keeps news and replays as top icons and shows the gold balance', () => {
+    const m = mount();
+    const top = m.d.html().slice(m.d.html().indexOf('class="home-top"'), m.d.html().indexOf('<nav class="home-nav'));
+    expect(top).toContain('id="m-news-icon"'); expect(top).toContain('id="m-replays1"'); expect(top).toContain('id="m-gold"');
+    expect(m.d.get('m-gold-n').textContent).toBe('245');
+  });
+  it('opens the quest list from the Quests entry', () => {
+    const m = mount(); m.d.get('m-quests').fire('click');
+    expect(m.showQuests).toHaveBeenCalledWith('menu', expect.anything());
+  });
+});

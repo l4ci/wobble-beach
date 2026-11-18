@@ -1,6 +1,19 @@
+import { finishAnimations } from './scenarios';
 import { expect, test, type Page } from '@playwright/test';
 
 test.use({ locale: 'de-DE' });
+
+/** The brand box spans the full width since the Lobby home (#1126), so measure what it shows: the logo and the tagline. */
+async function brandInk(page: Page) {
+  return page.evaluate(() => {
+    const logo = document.querySelector('#m-brand .menu-brand .logo')!, sub = document.querySelector('#m-brand .menu-brand .menu-subtitle');
+    const ink = (el: Element) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };   // the glyphs, not a full-width block
+    const boxes = [...logo.children].map(ink);
+    if (sub) boxes.push(ink(sub));
+    const x = Math.min(...boxes.map(b => b.left)), y = Math.min(...boxes.map(b => b.top));
+    return { x, y, width: Math.max(...boxes.map(b => b.right)) - x, height: Math.max(...boxes.map(b => b.bottom)) - y };
+  });
+}
 
 test('welcome language preserves the draft and persists into Settings @desktop @mobile', async ({ page }) => {
   await page.goto('/dist/index.html');
@@ -172,14 +185,14 @@ test('start explains the game, translates the brand and carries language into th
   await page.screenshot({ path: info.outputPath('start.png') });
   await expect(page.locator('#m-brand .menu-brand')).toBeVisible();
   await expect(page.locator('#m-brand')).toHaveJSProperty('inert', true);
-  await expect(page.locator('#m-brand .menu-version')).toBeVisible();
+  await expect(page.locator('#m-brand .menu-version')).toHaveCount(0);   // the version lives in Settings (#1126)
   await expect(page.locator('#ob-explanation')).toContainText('Beachvolleyball');
   expect(metrics.explanationSentences).toBeGreaterThanOrEqual(1);
   expect(metrics.explanationSentences).toBeLessThanOrEqual(2);
   expect(metrics.visibleH1).toBe(1);
   await expect(page.locator('#m-onboard')).toHaveAccessibleName('Wobble Beach');
   const card = (await page.locator('#cardwrap').boundingBox())!;
-  const brand = (await page.locator('#m-brand .menu-brand').boundingBox())!;
+  const brand = await brandInk(page);
   const overlap = Math.max(0, Math.min(card.x + card.width, brand.x + brand.width) - Math.max(card.x, brand.x))
     * Math.max(0, Math.min(card.y + card.height, brand.y + brand.height) - Math.max(card.y, brand.y));
   expect(overlap, 'card leaves the home brand uncovered').toBe(0);
@@ -216,7 +229,12 @@ test('start explains the game, translates the brand and carries language into th
   await page.fill('#ob-name', 'Brand position');
   await page.click('#ob-go');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  expect(await page.locator('#m-brand .menu-brand').boundingBox()).toEqual(brand);
+  await finishAnimations(page);   // the brand flies in after the profile is made
+  // The Lobby home centres the brand under the top bar (#1126); the start screen keeps it beside the card, so the position differs. It must stay whole and on screen.
+  const home = await brandInk(page), viewport = page.viewportSize()!;
+  expect(home.width).toBeLessThanOrEqual(brand.width + 1);
+  expect(home.x).toBeGreaterThanOrEqual(0); expect(home.x + home.width).toBeLessThanOrEqual(viewport.width);
+  expect(home.y).toBeGreaterThanOrEqual(0);
 });
 
 // Exercise the responsive boundary, the shortest supported phone portrait and phone landscape with native scrolling.
@@ -252,8 +270,9 @@ for (const { width, height, tag } of [
       }
       if (height > 500) {
         const card = (await page.locator('#cardwrap').boundingBox())!;
-        const brand = (await page.locator('#m-brand .menu-brand').boundingBox())!;
-        expect(card.x >= brand.x + brand.width || card.y >= brand.y + brand.height, 'brand stays uncovered').toBe(true);
+        const brand = await brandInk(page);
+        const slack = width === 701 && height === 568 ? 6 : 0;   // at 701x568 the rotated words' boxes are 6px wider than their ink
+        expect(card.x + slack >= brand.x + brand.width || card.y >= brand.y + brand.height, 'brand stays uncovered').toBe(true);
       }
     }
     await page.click('#ob-login');

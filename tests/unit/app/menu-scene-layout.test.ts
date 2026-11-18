@@ -79,3 +79,28 @@ describe('wardrobe viewport (#1122)', () => {
     expect(layout.wardrobe().scene).toEqual({ left: 8, top: 8, right: 481 - 8, bottom: 390 - 8 });
   });
 });
+
+describe('menu scene layout home stage', () => {
+  /** A DOM stub whose quick row has the given rect; every other element is empty. */
+  const stubDom = (quick: { top: number; bottom: number }) => {
+    const el = (r: { left: number; top: number; right: number; bottom: number }) => ({ getBoundingClientRect: () => r, getAnimations: () => [] });
+    const empty = el({ left: 0, top: 0, right: 0, bottom: 0 });
+    vi.stubGlobal('document', { querySelector: (s: string) => s === '#m-step1 .home-quick' ? el({ left: 0, top: quick.top, right: 800, bottom: quick.bottom }) : empty });
+  };
+
+  it('does not keep a stage read while the home is hidden (a wardrobe return starts the camera first)', () => {
+    const layout = createMenuSceneLayout(() => canvas, () => {});
+    stubDom({ top: 0, bottom: 0 });
+    expect(layout.home().stage.bottom, 'hidden: fallback of 70% of the canvas').toBe(600 * 0.7);
+    stubDom({ top: 500, bottom: 540 });
+    expect(layout.home().stage.bottom, 'visible: just above the quick row').toBe(500 - 8);
+  });
+
+  it('keeps the stage once the quick row has a box', () => {
+    const layout = createMenuSceneLayout(() => canvas, () => {});
+    stubDom({ top: 500, bottom: 540 });
+    const first = layout.home();
+    stubDom({ top: 300, bottom: 340 });
+    expect(layout.home()).toBe(first);
+  });
+});

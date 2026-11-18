@@ -1,7 +1,7 @@
 import { openReplayFixture, openReplayListFixture } from './replay-viewer-helpers';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
-import { NEWS, newestFirst } from '../../src/data/news';
+import { NEWS } from '../../src/data/news';
 import type { SeasonId } from '../../src/data/seasons';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
 import { PRESETS, kontoDocs } from './presets';
@@ -195,13 +195,13 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
   { name: 'save-conflict', preset: 'playerConflict', api: 'conflict', run: async (page) => {
     await expect(page.locator('#save-conflict[open]')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
-    await tick(page, 1);
+    await tick(page, 30);   // the home camera's 350ms tween must be over, or the poles stand wherever the tween was caught
   } },
   { name: 'save-conflict-confirm', preset: 'playerConflict', api: 'conflict', run: async (page) => {
     await click(page, '#save-conflict [data-keep="other"]');
     await expect(page.locator('#save-conflict [data-act="confirm"]')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
-    await tick(page, 1);
+    await tick(page, 30);   // see save-conflict
   } },
   { name: 'device', preset: 'player', api: 'device', run: openKonto(/noch nicht mit dem Konto verbunden/) },
   // The session ended earlier: every account call answers 401 and the line asks for a new login.
@@ -497,7 +497,7 @@ export const SCENARIOS: Scenario[] = [
     },
   })),
   { name: 'not-found', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await page.evaluate(() => { location.hash = '#/foo'; }); await expect(page.locator('#m-notfound')).toBeVisible(); await tick(page, 2); } },
-  { name: 'news-overlay', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await click(page, `.news-item[data-news-id="${newestFirst(NEWS)[0].id}"]`); for (let i = 1; i < NEWS.length; i++) await click(page, '#m-news-prev'); await tick(page, 2); } },   // the first panel card is the newest post; the older posts are reached by stepping back to the oldest
+  { name: 'news-overlay', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await click(page, '#m-news-icon'); for (let i = 1; i < NEWS.length; i++) await click(page, '#m-news-prev'); await tick(page, 2); } },   // the first panel card is the newest post; the older posts are reached by stepping back to the oldest
   {
     name: 'inventory-balls',
     preset: 'playerDonut',

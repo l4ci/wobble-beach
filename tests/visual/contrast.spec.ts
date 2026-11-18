@@ -54,10 +54,14 @@ test('small labels and muted text reach 4.5:1 on their panels (#834) @desktop', 
   expect(contrast(parseColor(label.text), parseColor(slot.backgrounds[0], WHITE)), 'slot label on white').toBeGreaterThanOrEqual(4.5);
 });
 
-test('the version label keeps an ink outline, so it reads on every scene (#834) @desktop', async ({ page }) => {
+test('the version in Settings reads on the panel it sits on (#834) @desktop', async ({ page }) => {
   await home(page);
-  const c = await colours(page, '.menu-version');
-  // White glyphs against the ink stroke that surrounds each of them, whatever the scene is.
-  expect(contrast(parseColor(c.text), parseColor(c.stroke))).toBeGreaterThanOrEqual(4.5);
-  await expect(page.locator('.menu-version')).toHaveCSS('opacity', '1');
+  // The home has no version sticker any more (#1126): the version is a row of the Settings About section.
+  await expect(page.locator('.menu-version')).toHaveCount(0);
+  await page.click('#settings-button');
+  await expect(page.locator('#settings-version')).toBeVisible();
+  const c = await colours(page, '#settings-version');
+  const panel = await colours(page, '#cardwrap');   // the sand panel: ink text against each stop of its gradient
+  for (const bg of panel.backgrounds) expect(contrast(parseColor(c.text), parseColor(bg)), `version on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  await expect(page.locator('#settings-version')).toHaveCSS('opacity', '1');
 });

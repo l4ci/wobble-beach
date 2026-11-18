@@ -40,6 +40,7 @@ export const deMenu = {
   'menu.main.accountNudge.saveProgress': 'Bewahre deinen Fortschritt: Erstelle ein Konto!',
   'menu.main.profile': 'Profil',
   'menu.main.play': 'SPIELEN',
+  'menu.main.nav': 'Hauptmenü',
   'menu.main.quickBot': 'Gegen Bot',
   'menu.main.quick2p': '2 Spieler',
   'menu.main.quickTour': 'Turnier',

@@ -3,7 +3,7 @@ import type { LibraryCase, StateExpectation } from '../types';
 /** One state per tab after General (the default state): the tab, and a control only that tab holds. */
 const TAB_STATES = [['tab-input', 'input', '#c-devs'], ['tab-display', 'display', '#c-fx'], ['tab-sound', 'sound', '.volume-row']] as const;
 
-export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants'] as const).map(variant => ({
+export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin'] as const).map(variant => ({
   id: `settings-${variant}`, title: `Settings · ${variant}`, group: 'Screens',
   description: 'Production view + fixture ports. Real Settings template, handlers and router; changes stay in this frame. Inspect the existing title, row labels, action button, inputs, keyboard icons and settings cog in their owning composition.',
   sources: [
@@ -16,9 +16,11 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
   expectations: variant === 'default' ? [
     { state: variant, selector: '#m-settings #settings-tab-general[aria-selected=true]', role: 'tab' },
     { state: variant, selector: '#m-settings #s-general:not([hidden]) #c-purist button', absent: '#s-input:not([hidden])' },
+    { state: variant, selector: '#m-settings #s-general #settings-version:not(:empty)' }, { state: variant, selector: '#m-settings #s-general #r-admin[hidden]' },
     ...TAB_STATES.map(([state, tab]): StateExpectation => ({ state, selector: `#m-settings #settings-tab-${tab}[aria-selected=true]`, role: 'tab', act: () => (document.getElementById(`settings-tab-${tab}`) as HTMLButtonElement).click() })),
     ...TAB_STATES.map(([state, tab, probe]): StateExpectation => ({ state, selector: `#m-settings #s-${tab}:not([hidden]) ${probe}`, absent: '#s-general:not([hidden])' })),
-  ] : [variant === 'tilt-permission' ? { state: variant, selector: '#s-input:not([hidden]) #settings-tilt-calibrate:disabled' }
+  ] : [variant === 'admin' ? { state: variant, selector: '#s-general:not([hidden]) #r-admin:not([hidden]) #settings-admin' }
+    : variant === 'tilt-permission' ? { state: variant, selector: '#s-input:not([hidden]) #settings-tilt-calibrate:disabled' }
     : { state: variant, selector: '#s-input:not([hidden]) #settings-player-inputs' }],
   capabilities: variant === 'tilt-permission'
     ? 'Fixture: coarse pointer + tilt available, permission not ready. Hardware sensors are not exercised.'
@@ -28,6 +30,7 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
       import('../../../src/ui/screens/settings'), import('../../../src/ui/components/app-controls'), import('../fixtures'), import('../../../src/ui/components/chips'),
     ]);
     const model = settingsFixture(fixture, variant);
+    // The settings read the page-level version label (index.html); the library page carries one too.
     if (variant === 'paused-participants') {
       const { mountPause } = await import('../../../src/ui/screens/pause');
       const pause = mountPause(document.getElementById('menu')!, model.ctx);

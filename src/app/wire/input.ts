@@ -30,7 +30,7 @@ export interface InputGroup {
 interface InputInputs {
   match: Pick<MatchGroup, 'session' | 'seasons' | 'reducedMotion' | 'debug' | 'fxRng' | 'fxSeed' | 'sinks'>;
   menu: Pick<MenuGroup, 'menu'>;
-  routing: Pick<RoutingGroup, 'tiltDenied' | 'scene' | 'router' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe'>;
+  routing: Pick<RoutingGroup, 'tiltDenied' | 'scene' | 'router' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus'>;
   profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'onboarding' | 'inventory'>;
   matchScreens: Pick<MatchScreens, 'controlHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'tiltHud'>;
@@ -89,7 +89,7 @@ export function buildInput(h: InputInputs): InputGroup {
   pickRef.pick = reactionUi.pick;
   const frame = createFrameLoop({ ...h, inputApi, settingsUi }, reactionUi);
   attachZoomLock(menuEl, document.querySelector<HTMLMetaElement>('meta[name=viewport]'));
-  attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.routing.menuSceneLayout.invalidate(); }, visibleScreen: () => h.routing.router.visible(), reorientWardrobe: h.routing.wardrobe.reorient }));
+  attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.routing.menuSceneLayout.invalidate(); }, visibleScreen: () => h.routing.router.visible(), reorientWardrobe: h.routing.wardrobe.reorient, reorientHome: h.routing.homeCamera.reorient }));
   return { inputApi, settingsUi, frame };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCameraState, resetCamera, retargetWardrobe, setCameraTarget, stepCamera, wardrobeTarget, type Camera } from '../../../src/game/camera';
+import { cameraTransform, createCameraState, homeTarget, resetCamera, retargetWardrobe, setCameraTarget, stepCamera, wardrobeTarget, type Camera } from '../../../src/game/camera';
 
 const A: Camera = { x: 200, y: 407, zoom: 1, ax: 0.3, ay: 0.7 };
 const B: Camera = { x: 200, y: 407, zoom: 3, ax: 0.27, ay: 0.4 };
@@ -98,4 +98,31 @@ it.each([[1280, 800], [844, 390], [393, 851], [320, 568]])('451 fits the cosmeti
   expect(right).toBeLessThanOrEqual(scene.right - 8 + 1e-8);
   expect(top).toBeGreaterThanOrEqual(scene.top + 8 - 1e-8);
   expect(bottom).toBeLessThanOrEqual(scene.bottom - 8 + 1e-8);
+});
+
+describe('homeTarget (#1126): the large wobble of the Lobby home', () => {
+  /** Stage values of the mockup docs/design/2026-11-15-overlay-home.html, section H, concept V1. */
+  const sizes = [
+    { name: 'portrait 390x844', width: 390, height: 844, stage: { left: 0, top: 230, right: 390, bottom: 640 }, tall: [200, 293] },
+    { name: 'landscape 844x390', width: 844, height: 390, stage: { left: 0, top: 80, right: 844, bottom: 270 }, tall: [110, 196] },
+    { name: 'desktop 1280x800', width: 1280, height: 800, stage: { left: 0, top: 200, right: 1280, bottom: 600 }, tall: [150, 401] },
+    { name: 'narrow 320x568', width: 320, height: 568, stage: { left: 0, top: 170, right: 320, bottom: 400 }, tall: [80, 160] },
+  ];
+  for (const { name, width, height, stage, tall } of sizes) {
+    it(`${name}: the figure is large and stays inside the stage`, () => {
+      const cam = homeTarget(200, { width, height, stage });
+      const { s, ox, oy } = cameraTransform(width, height, cam);
+      const top = oy + (500 - 158) * s, bottom = oy + (500 + 12) * s, left = ox + (200 - 54) * s, right = ox + (200 + 54) * s;
+      expect(top).toBeGreaterThanOrEqual(stage.top); expect(bottom).toBeLessThanOrEqual(stage.bottom);
+      expect(left).toBeGreaterThanOrEqual(0); expect(right).toBeLessThanOrEqual(width);
+      expect(110 * s).toBeGreaterThanOrEqual(tall[0]); expect(110 * s).toBeLessThanOrEqual(tall[1]);   // the visible body of the wobble
+    });
+  }
+  it('never zooms out below the natural view', () => {
+    expect(homeTarget(200, { width: 390, height: 844, stage: { left: 0, top: 0, right: 390, bottom: 40 } }).zoom).toBe(1);
+  });
+  it('centres the figure on the stage', () => {
+    const cam = homeTarget(260, { width: 400, height: 800, stage: { left: 0, top: 200, right: 400, bottom: 600 } });
+    expect(cam.ax).toBe(0.5); expect(cam.ay).toBe(0.5); expect(cam.x).toBe(260);
+  });
 });
