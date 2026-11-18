@@ -140,7 +140,7 @@ test('bottom bar follows profile and Purist through settings and menu returns; i
   // The variant bar stays open after the purchase and its action row now reads Owned (#671).
   await expect(page.locator('#inv-buy')).toBeDisabled();
   await expect(page.locator('#inv-no')).toBeHidden();
-  await expect(page.locator('#inv-gold')).toHaveText('5');
+  await expect(page.locator('#inv-gold')).toHaveText('70');
   await expect(cap.locator('..')).toHaveClass(/on/);
   await expect(cap.locator('..')).not.toHaveClass(/locked/);
   await cap.click(); // unequip
@@ -156,7 +156,7 @@ test('bottom bar follows profile and Purist through settings and menu returns; i
   await page.click('#m-inv1');
   await page.click('[data-chip="head-top"]');
   await expect(cap.locator('..')).toHaveClass(/on/);
-  await expect(page.locator('#inv-gold')).toHaveText('5');
+  await expect(page.locator('#inv-gold')).toHaveText('70');
 });
 
 test('Bot quick shortcut still opens its setup screen @desktop @mobile', async ({ page }) => {

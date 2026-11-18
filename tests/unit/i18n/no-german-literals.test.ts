@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { cosmeticById } from '../../../src/data/items';
 
 // Sichtbare Texte kommen aus src/i18n. Heuristik: kein Umlaut/ß und keine typischen deutschen Wörter in String-Literalen.
 const SRC = join(process.cwd(), 'src');
@@ -22,7 +23,10 @@ describe('no German literals outside the language layer', () => {
   for (const layer of LAYERS) for (const f of files(join(SRC, layer))) {
     const rel = relative(SRC, f).replaceAll('\\', '/');
     it.skipIf(EXEMPT.has(rel))(rel, () => {
-      const lines = stripComments(readFileSync(f, 'utf8')).split('\n').filter(l => !ALLOW.some(a => a.test(l)));
+      const lines = stripComments(readFileSync(f, 'utf8')).split('\n').filter(l => !ALLOW.some(a => a.test(l)))
+        // Rarity mappings use existing save IDs as object keys, never as visible text. Keep scanning all values.
+        .map(l => rel === 'data/rarity.ts' ? l.replace(/(['"])([^'"]+)\1(\s*:)/g,
+          (literal: string, _quote: string, id: string, colon: string) => cosmeticById(id) ? `''${colon}` : literal) : l);
       const bad = lines.filter(l => /[äöüÄÖÜß]/.test(l.replace(/(['"`])(?:(?!\1).)*\1/g, m => m)) && /['"`][^'"`]*[äöüÄÖÜß]/.test(l) || WORDS.test(l));
       expect(bad.map(l => l.trim().slice(0, 120))).toEqual([]);
     });
