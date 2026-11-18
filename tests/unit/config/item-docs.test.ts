@@ -36,7 +36,7 @@ it('generates base and variant image links in the catalog rows', () => {
     const sunglasses = docs.split('\n').find(line => line.startsWith('| sunglasses |'))!;
     expect(sunglasses).toContain('![sunglasses:weiß](../item-images/sunglasses%253Awei%25C3%259F.png)');
     const present = docs.split('\n').find(line => line.startsWith('| ball:present |'))!;
-    expect(present).toContain('| 125 | winter |');
+    expect(present).toContain('| 110 | Muschel | winter |');
     expect(present).toContain('![ball:present](../item-images/ball%253Apresent.png)');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 20000);
