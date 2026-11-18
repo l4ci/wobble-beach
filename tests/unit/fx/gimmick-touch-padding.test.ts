@@ -25,3 +25,15 @@ it.each(['clam', 'starfish', 'octopus'] as const)('%s accepts a five-CSS-pixel t
     expect(g).toMatchObject(type === 'clam' ? { opening: 1 } : type === 'starfish' ? { turn: 1 } : { sink: 0 });
   }
 });
+
+it('extends the octopus touch halo below its waterline base', () => {
+  for (const viewScale of [.5, 1]) {
+    const st = createFxState();
+    const g: Gimmick = { ...base, type: 'octopus', y: 460 };
+    st.gimmicks.push(g);
+    sceneFx(st, seededRng(4), { ...env, viewScale, pointerType: 'mouse' }, g.x, g.y + 5 / viewScale, false);
+    expect(g).not.toHaveProperty('sink');
+    sceneFx(st, seededRng(4), { ...env, viewScale, pointerType: 'touch' }, g.x, g.y + 5 / viewScale, false);
+    expect(g).toHaveProperty('sink', 0);
+  }
+});

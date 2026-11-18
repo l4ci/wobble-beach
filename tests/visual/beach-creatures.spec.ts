@@ -70,7 +70,7 @@ test('small creature touch halos stay in CSS pixels on a phone @mobile', async (
           : { ...base, type, y: 460 };
       api.setGimmicks([g]);
       const radius = type === 'clam' ? 24 : type === 'starfish' ? 25 : 9;
-      return { x: v.ox + (g.x + radius) * v.s + 5, y: v.oy + (g.y - (type === 'clam' ? 6 : 0)) * v.s,
+      return { x: v.ox + (g.x + radius) * v.s + 5, y: v.oy + (g.y - (type === 'clam' ? 6 : 0)) * v.s + (type === 'octopus' ? 1 : 0),
         type, scale: v.s, bodyRadiusCss: radius * v.s, mouseRadiusCss: radius * v.s + 3, touchRadiusCss: radius * v.s + 6 };
     }, type);
     const viewport = page.viewportSize()!;

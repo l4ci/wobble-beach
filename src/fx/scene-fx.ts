@@ -61,7 +61,7 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
     if (g.type === 'octopus' && fx.sea) {
       const { curve, up } = octopusGeometry(g);
       const nearest = nearestCurvePoint(curve, { x: wx, y: wy }, scale);
-      if (up > .1 && wy <= g.y && nearest.distance <= 9 - nearest.u * 6 + gimmickPadding) {
+      if (up > .1 && wy <= g.y + gimmickPadding && nearest.distance <= 9 - nearest.u * 6 + gimmickPadding) {
         if (g.sink === undefined) {
           g.sink = 0;
           spawnSplash(st, rng, fx.particles, g.x, g.y);
