@@ -173,6 +173,9 @@ window.addEventListener('message', event => {
     if (cell === cellsOfRender[0]) element('frame-facts').textContent = message.facts;
     // Atom cells grow to their content; fixed-position specimens keep the minimum height.
     if (cell.state) cell.frame.height = String(Math.min(Math.max(message.height + 2, Number(cell.frame.height)), 900));
+    else if (selected.presentation === 'atom' && selected.atomLayout === 'single-sheet' && selected.fitContent) {
+      cell.frame.height = String(Math.max(message.height + 2, Number(cell.frame.height)));
+    }
     for (const text of message.accessibility) addItem(element('accessibility'), cell.state ? `[${cell.state}] ${text}` : text);
     if (!cellsOfRender.every(item => item.done) || cellsOfRender.some(item => item.failed)) return;
     element('preview-state').textContent = 'Rendered';
