@@ -25,6 +25,9 @@ const STAT_ICON_NAMES = ['net', 'ball', 'shield', 'glass', 'games', 'wins', 'los
 const STAT_NAMES = ['games', 'wins', 'losses', 'streak', 'winRate', 'points', 'touches', 'smashes', 'faults', 'rally', 'botWins', 'tournaments', 'time', 'gold'] as const;
 const STAT_GROUP_NAMES = ['match', 'play', 'foe', 'time'] as const;
 const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'weekly', 'custom'] as const;
+export const ICON_SHEET_SURFACES = ['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day', 'night'].flatMap(surface => [16, 24].map(size => `flags-${surface}-${size}`)));
+export const ICON_GLYPH_GROUPS = { device: ['gamepad', 'mouse', 'keyboard', 'touch', 'tilt'], rule: ['custom', 'turtle', 'bolt', 'rocket', 'moon', 'planet', 'basketball', 'bubbles'], cosmetic: ['palette', 'ball', 'hair', 'cap', 'eyes', 'glasses', 'mouth', 'lei', 'body'], mark: ['lock', 'dice', 'person', 'bot', 'star', 'speech', 'fire', 'warning', 'shopping', 'left', 'right'], reaction: ['thumbs', 'laugh', 'handshake', 'sad', 'wave', 'target'], flag: COUNTRIES } as const;
+export const ICON_SHEET_STATES = [...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
 const U = 'src/ui/screens/', C = 'src/ui/components/';
 const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
 /** Mirrors QUEST_HELP_KINDS in quest-contract.ts (Node scripts cannot import it); the case ids are `quests-help-<kind>`. */
@@ -148,6 +151,9 @@ const exclusion = (key: string, reason: string): Obligation => ({ key, states: [
  * `unmapped-candidate` gap; new sources extend this list, nothing is bulk-excluded.
  */
 export const obligations: readonly Obligation[] = [
+  ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => at(`${C}${group}-glyphs.ts`, `registry:glyphs.${name}`, 'icon proposal drawing', [`${group}:${name}`], ['icon-set']))),
+  ...Object.entries(ICON_GLYPH_GROUPS).map(([group, names]) => at(`${C}${group}-glyphs.ts`, 'ui-module', 'icon contact sheet proposal', names.map(name => `${group}:${name}`), ['icon-set'])),
+  at(`${C}glyph-drawing.ts`, 'ui-module', 'comic glyph SVG wrapper', ICON_SHEET_SURFACES.filter(state => !state.startsWith('flags-')), ['icon-set']),
   at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-all-done', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-home-long-name', 'quests-home-nudge']),
   at(`${U}pause.ts`, 'control:button#p-quests', 'quest pause entry', ['entry', 'open', 'closed'], ['quests-pause']),
 
@@ -402,6 +408,7 @@ const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
  * The catalog compares this mirror with the manifest at load and reports any drift as a gap.
  */
 export const caseDecls: readonly CaseDecl[] = [
+  kase('icon-set', ...ICON_SHEET_STATES),
   kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most'),
   ...QUEST_HELP_KINDS.map(kind => kase(`quests-help-${kind}`, 'closed', 'open')),
   ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
