@@ -144,6 +144,9 @@ for (const [random, en, de] of [
     await page.click('#m-settings-back');
     await settle(page);
     await expect(tagline).toHaveText(en);
+    // The pointer stays where Back was. The shorter tabbed Settings card puts Back over Play, and
+    // `.play:hover` scales it. Park the pointer so the box is the resting one again.
+    await page.mouse.move(0, 0);
     expect(await settledBox(page, '#m-playbig')).toEqual(playBefore);
     await page.click('#m-playbig');
     await settle(page);
