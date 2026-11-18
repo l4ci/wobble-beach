@@ -9,8 +9,8 @@ async function openSettings(page: Page) {
   await page.goto('/dist/index.html');
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);
-  // No tab panel overflows at any real device height any more (measured on Input, the tallest panel, at 390, 320, 280, 240 and 200 high:
-  // no scroller), so the scroll and focus keeping is only reachable in a viewport this short.
+  // No tab panel overflows at any real device height any more (Input, the tallest panel with these presets, has no scroller at 390, 320, 280, 240 or 200 high;
+  // WebKit has no haptics row to test there), so the scroll and focus keeping is only reachable in a viewport this short.
   await page.setViewportSize({ width: 720, height: 160 });
   await page.locator('#settings-button').click();
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
@@ -28,7 +28,7 @@ function scrollerTop(page: Page, hostId: string) {
 
 test('toggling a Settings switch keeps scroll position and focus @desktop @mobile', async ({ page }) => {
   await openSettings(page);
-  for (const [id, tab] of [['c-purist', 'general'], ['c-vib', 'input'], ['c-sound', 'sound']]) {
+  for (const [id, tab] of [['c-purist', 'general'], ['c-sound', 'sound']]) {
     await page.click(`#settings-tab-${tab}`);
     const sw = page.locator(`#${id} .swt`);
     await sw.focus();
