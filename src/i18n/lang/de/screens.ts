@@ -198,9 +198,7 @@ export const deScreens = {
   'screens.inv.no': 'Abbrechen',
   'screens.inv.none': 'Keins',
   'screens.inv.default': 'Standard',
-  'screens.inv.state.worn': 'getragen',
-  'screens.inv.state.owned': 'besessen',
-  'screens.inv.state.locked': 'gesperrt',
+  'screens.inv.categories': 'Kategorien',
   'screens.inv.cat.hair': 'Haar',
   'screens.inv.cat.head-top': 'Kopf',
   'screens.inv.cat.eyes': 'Augen',
@@ -316,7 +314,7 @@ export const deScreens = {
   'screens.go.levelUpGold': 'Level-Up! +{n} Gold',
   'screens.go.levelGold': '+{n} Gold für dein Level',
   'screens.go.levelItem': 'Neu: {name}',
-  'screens.inv.levelLocked': 'Level {n}',
+  'screens.inv.levelLocked': 'Stufe {n}',
 
   // ----- Meldungen -----
   'screens.msg.tiltDenied': 'Neigung nicht erlaubt – es gilt Touch',

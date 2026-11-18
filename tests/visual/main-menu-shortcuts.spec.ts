@@ -126,7 +126,7 @@ test('shop dock follows profile and Purist through settings and menu returns; in
   await page.click('#m-inv1');
   await shown(page, '#m-inventory');
   await expect(page.locator('#inv-gold')).toHaveText('130');
-  await page.click('[data-cat="head-top"]');
+  await page.click('[data-chip="head-top"]');
   const cap = page.locator('.inv-main[data-part="cap"]');
   await cap.click();
   await expect(page.locator('#inv-buybar')).toBeVisible();
@@ -153,7 +153,7 @@ test('shop dock follows profile and Purist through settings and menu returns; in
   await shown(page, '#m-step1');
   await expect(shop).toBeVisible();
   await page.click('#m-inv1');
-  await page.click('[data-cat="head-top"]');
+  await page.click('[data-chip="head-top"]');
   await expect(cap.locator('..')).toHaveClass(/on/);
   await expect(page.locator('#inv-gold')).toHaveText('5');
 });

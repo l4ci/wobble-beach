@@ -50,7 +50,7 @@ test('focused mode cards retain their shape and interrupt hover transitions @des
 
 test('inventory swatches have separate 32px targets and taps reach their edges @desktop @mobile', async ({ page }, info) => {
   await page.click('#m-inv1');
-  await page.click('[data-cat="head-top"]');
+  await page.click('[data-chip="head-top"]');
   // Head-top variants live in the bottom variant bar (#671): pick the first part that has hint dots.
   await page.locator('.inv-tile').filter({ has: page.locator('.inv-dots.hint') }).first().locator('.inv-main').click();
   const dots = page.locator('#inv-vbar');
@@ -78,7 +78,7 @@ test('inventory swatches have separate 32px targets and taps reach their edges @
 
 test('variant bar keeps its position and an action button for owned and locked colours @desktop @mobile', async ({ page }) => {
   await page.click('#m-inv1');
-  await page.click('[data-cat="head-top"]');
+  await page.click('[data-chip="head-top"]');
   await page.locator('.inv-tile').filter({ has: page.locator('.inv-dots.hint') }).first().locator('.inv-main').click();
   const geometry = () => page.evaluate(() => {
     const box = (id: string) => { const r = document.getElementById(id)!.getBoundingClientRect(); return { y: Math.round(r.y), height: Math.round(r.height) }; };
@@ -110,7 +110,7 @@ test('menu controls are 32px and nested surfaces follow their contents @desktop 
   const quick = await page.locator('.sub button:visible').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
   for (const height of quick) expect.soft(height).toBe(32);
   await page.click('#m-inv1');
-  await page.click('[data-cat="body"]');
+  await page.click('[data-chip="body"]');
   await page.click('.inv-main[data-part="vampirecape"]');
   await expect(page.locator('.inv-buybar')).toBeVisible();
   const buyButtons = await page.locator('.inv-buybar').evaluate(el =>

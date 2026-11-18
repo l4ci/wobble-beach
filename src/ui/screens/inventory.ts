@@ -6,26 +6,29 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { ITEMS, colorOfItem, type Item, type ItemSlot } from '../../data/items';
 import { colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
-import type { ColorSwatch, InventoryCategory, InventoryLabels, InventoryTileInput, Swatch, Tile } from '../contracts/inventory';
-import { colorSwatches as modelColorSwatches, inventoryPreviewSkin, inventoryView, tapFor, tilesFor as modelTilesFor, variantBarFor } from './inventory-model';
+import type { InventoryCategory, InventoryLabels, InventoryTileInput, Swatch, Tile } from '../contracts/inventory';
+import { inventoryPreviewSkin, inventoryView, tapFor, tilesFor as modelTilesFor, variantBarFor } from './inventory-model';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, closestTarget, esc, replay } from '../dom';
 import { shopButton } from './shop';
 import { itemLabel, variantName } from '../item-label';
+import { closeButton } from '../components/close-button';
+import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, textKey } from '../../i18n';
 
 const HTML = `<div id="m-inventory" class="cv" hidden>
-      <button id="inv-back" class="back btn" data-i18n="screens.inv.back"></button>
-      <h1 class="inv-title" id="inv-title" data-i18n="screens.title.wardrobe"></h1>
       <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="inv-gold" aria-live="polite">0</b></div>
       <div class="inv-body">
-        <div class="inv-cats" id="inv-cats"></div>
-        <div class="inv-grid" id="inv-grid"></div>
+        <div class="chip-row inv-cats" id="inv-cats" data-i18n-aria-label="screens.inv.categories"></div>
+        <div class="inv-grid" id="inv-grid" role="tabpanel"></div>
       </div>
-      <div class="inv-vbar" id="inv-vbar" hidden></div>
-      <div class="inv-buybar" id="inv-buybar" hidden><span class="bn" id="inv-buy-name"></span><span class="bp" id="inv-buy-price"></span><button id="inv-buy" class="primary"></button><button id="inv-no" data-i18n="screens.inv.no"></button></div>
+      <div class="inv-foot">
+        <div class="inv-vbar" id="inv-vbar" hidden></div>
+        <div class="inv-buybar" id="inv-buybar" hidden><span class="bn" id="inv-buy-name"></span><span class="bp" id="inv-buy-price"></span><button id="inv-buy" class="primary"></button><button id="inv-no" data-i18n="screens.inv.no"></button></div>
+      </div>
+      ${closeButton('inv-back', 'screens.inv.back')}
     </div>`;
 
 export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', primary: 'inv-back' };
@@ -65,15 +68,14 @@ function partLabel(part: string): string {
 /** Part id of the Random tile in the ball and colour grids. */
 const RANDOM_PART = 'random';
 
-export type { BuyBar, ColorSwatch, InventoryCategory, Swatch, SwatchState, TapTarget, Tile } from '../contracts/inventory';
+export type { BuyBar, InventoryCategory, Swatch, TapTarget, Tile } from '../contracts/inventory';
 export { buyBarFor, tapFor, tapTarget, variantBarFor } from './inventory-model';
 
 const inventoryLabels = (): InventoryLabels => ({
   random: t('screens.common.random'), item: itemLabel, part: partLabel, color: colorLabel,
-  gold: n => t('screens.common.gold', { n }), state: state => t(textKey(`screens.inv.state.${state}`)),
+  gold: n => t('screens.common.gold', { n }),
 });
 export const tilesFor = (slot: InventoryCategory, p: InventoryTileInput): Tile[] => modelTilesFor(slot, p, inventoryLabels());
-export const colorSwatches = (tiles: readonly Tile[], current: ColorName = 'Orange'): ColorSwatch[] => modelColorSwatches(tiles, current, inventoryLabels());
 
 export interface InventoryHandle extends ScreenHandle { show(): void; readonly previewBall: BallId | null; readonly previewColor: ColorName | null }
 
@@ -100,11 +102,6 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const previewSkin = (skin: SkinRef): SkinRef => inventoryPreviewSkin(skin, preview);
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.wardrobe'); }
   const variantLabel = (id: string): string => { const v = id.split(':')[1]; return v ? variantName(v) : t('screens.inv.default'); };
-  function swatchHtml(sw: ColorSwatch): string {
-    return `<button class="inv-main inv-swatch ${sw.state}" data-part="${esc(sw.name)}" data-caption="${esc(sw.caption)}" aria-pressed="${sw.state === 'worn'}" aria-label="${esc(sw.label)}">` +
-      `<span class="inv-color" style="background:${colorBackground(sw.shown)}"></span>${sw.name === RANDOM_PART ? '<span class="inv-dice" aria-hidden="true">🎲</span>' : ''}${sw.state === 'locked' ? '<span class="inv-lock" aria-hidden="true">🔒</span>' : ''}</button>`;
-  }
-  const swatchCaption = (text: string): string => `<div class="inv-caption" id="inv-caption" aria-hidden="true">${esc(text)}</div>`;
   const dotColors = (tile: Tile, w: Swatch) => swatchColors(tile.part, w.tint);
   /** Variant bar (#671): one 44px target per colour of the picked part; locked ones carry lock and price. */
   function variantBarHtml(tile: Tile, variants: Swatch[]): string {
@@ -129,7 +126,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const thumbHtml = dice + (color ? `<span class="inv-color" style="background:${colorBackground(color)}"></span>` : ball ? `<img width="64" height="64" alt="" data-ball-thumb="${ball.id}" src="${ballThumb(BALL_STYLES[ball.style])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`);
     return `<div class="inv-tile${tile.worn ? ' on' : ''}${picked === tile.part && barred ? ' picked' : ''}${tile.owned ? '' : ' locked'}">` +
       `<button class="inv-main" data-part="${esc(tile.part)}"${ball || color ? ` aria-pressed="${tile.worn}"` : ''}>${thumbHtml}` +
-      `<b>${esc(tile.name)}</b>${tile.owned ? '' : `<span class="inv-lock">🔒 ${tile.price}</span>`}</button>` +
+      `<b>${esc(tile.name)}</b>${tile.owned ? '' : `<span class="inv-lock">🔒 ${tile.price}</span>`}${tile.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
       (dots ? `<div class="inv-dots${barred ? ' hint' : ''}"${barred ? ' aria-hidden="true"' : ''}>${dots}</div>` : '') + `</div>`;
   }
   let previewOrigin: { part?: string; id?: string; none?: string } | null = null;
@@ -163,17 +160,15 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       $('inv-no').style.visibility = barView.cancelVisible ? '' : 'hidden';
     }
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
-    const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cat : undefined;
+    const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined;
     const visible = new Set(visibleCategories());
-    cats.innerHTML = SLOTS.filter(c => visible.has(c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(textKey(`screens.inv.cat.${c.slot}`))}</button>`).join('');
-    if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-cat="${focusedCat}"]`)?.focus({ preventScroll: true });
+    cats.innerHTML = chipRowHtml(SLOTS.filter(c => visible.has(c.slot)).map((c): ChipSpec => ({ id: c.slot, icon: c.ic, label: t(textKey(`screens.inv.cat.${c.slot}`)) })), cat, 'inv-grid');
+    $('inv-grid').setAttribute('aria-labelledby', chipId('inv-grid', cat));
+    if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-chip="${focusedCat}"]`)?.focus({ preventScroll: true });
     cats.scrollLeft = scrollLeft;
     const none = view.none ?
-      `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b></button></div>` : '';
-    $('inv-grid').classList.toggle('inv-swatches', view.colors);
-    if (view.colors) {
-      $('inv-grid').innerHTML = swatchCaption(view.caption) + view.swatches.map(swatchHtml).join('');
-    } else $('inv-grid').innerHTML = none + view.tiles.map(tileHtml).join('');
+      `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
+    $('inv-grid').innerHTML = none + view.tiles.map(tileHtml).join('');
     $('inv-grid').scrollTop = gridScroll;
     $('inv-vbar').hidden = !(barTile && variants);
     $('inv-vbar').innerHTML = barTile && variants ? variantBarHtml(barTile, variants) : '';
@@ -190,15 +185,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       const css = getComputedStyle(grid), portrait = matchMedia('(orientation:portrait)').matches;
       const width = grid.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
       let height = grid.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
-      const colors = cat === 'color', gap = colors ? 10 : 12;
-      if (colors) height -= $('inv-caption').offsetHeight + gap;
+      const gap = 12;
       // Opening variants must not feed their growing height back into their own scale.
-      else height += $('inv-vbar').offsetHeight + $('inv-buybar').offsetHeight;
-      const { columns, size } = fitCells(grid.querySelectorAll(colors ? '.inv-swatch' : '.inv-tile').length,
-        width, height, colors ? 44 : 64, colors ? (portrait ? 128 : 160) : (portrait ? 112 : 128), gap, colors ? 0 : 22, colors ? 0 : 72);
+      height += $('inv-vbar').offsetHeight + $('inv-buybar').offsetHeight;
+      const { columns, size } = fitCells(grid.querySelectorAll('.inv-tile').length,
+        width, height, 64, portrait ? 112 : 128, gap, 22, 72);
       el.style.setProperty('--inv-columns', String(columns));
-      el.style.setProperty(colors ? '--inv-cell' : '--inv-thumb', `${size}px`);
-      if (!colors) el.style.setProperty('--inv-scale', String(size / 64));
+      el.style.setProperty('--inv-thumb', `${size}px`);
+      el.style.setProperty('--inv-scale', String(size / 64));
     }
     const pal = paletteFor(ctx.query.blobColor(0)), dpr = Math.min(2, devicePixelRatio || 1);
     for (const cv of $('inv-grid').querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
@@ -218,23 +212,16 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   function show(): void {
     cat = visibleCategories()[0]; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
     sizeGrid();
-    $('inv-cats').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    revealActiveChip($('inv-cats'));
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
   }
-  $('inv-cats').addEventListener('click', e => {
-    const next = categoryOf(closestTarget(e, 'button[data-cat]')?.dataset.cat); if (!next) return;
+  bindChipRow($('inv-cats'), id => {
+    const next = categoryOf(id); if (!next) return;
     dropPreview(); picked = null; cat = next; render();
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true, cat === 'body' ? 'body' : 'head');
   });
-  /** Hover, Fokus und Tipp zeigen Name (und Preis) der Farbe in der Zeile über dem Raster. */
-  const showCaption = (e: Event): void => {
-    const sw = closestTarget(e, '.inv-swatch'), cap = document.getElementById('inv-caption');
-    if (sw && cap) cap.textContent = sw.dataset.caption ?? '';
-  };
-  $('inv-grid').addEventListener('mouseover', showCaption);
-  $('inv-grid').addEventListener('focusin', showCaption);
   const onPick = (e: Event): void => {
     const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
     const none = itemSlotOf(b.dataset.none);

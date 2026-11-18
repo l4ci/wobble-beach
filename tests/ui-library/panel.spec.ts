@@ -112,11 +112,11 @@ test('the X stays at the corner while the card body scrolls', async ({ page }) =
   expect(moved).toBe(false);
 });
 
-test('onboarding has no X and the wardrobe keeps its own frame', async ({ page }) => {
+test('onboarding has no X; the wardrobe sheet has the X and keeps its own frame', async ({ page }) => {
   const onboarding = await open(page, 'onboarding', '1280x800');
   await expect(onboarding.locator('.pclose')).toHaveCount(0);
   const wardrobe = await open(page, 'wardrobe-owned', '1280x800');
-  await expect(wardrobe.locator('.pclose')).toHaveCount(0);
+  await expect(wardrobe.locator('.pclose')).toHaveCount(1);
   const card = wardrobe.locator('#cardwrap');
   await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(card).toHaveCSS('border-top-left-radius', '28px');

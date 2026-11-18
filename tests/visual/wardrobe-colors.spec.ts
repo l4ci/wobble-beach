@@ -49,39 +49,29 @@ for (const locale of ['de-DE', 'en-US']) {
         const button = page.locator(selector); await button.scrollIntoViewIfNeeded();
         if (mobile) await button.tap(); else await button.click();
       };
-      const openColours = async (page: Page) => { await act(page, '#m-inv1'); await act(page, '[data-cat="color"]'); };
+      const openColours = async (page: Page) => { await act(page, '#m-inv1'); await act(page, '[data-chip="color"]'); };
       const tile = (page: Page, name: string) => page.locator(`.inv-main[data-part="${name}"]`);
 
-      test(`${width}x${height} colour category: 31 swatches, no scrolling ${tag}`, async ({ page }) => {
+      test(`${width}x${height} colour category: 31 tiles with Zufall first, the grid scrolls ${tag}`, async ({ page }) => {
         await open(page, 130);
         await act(page, '#m-inv1');
-        await expect(page.locator('.inv-cat')).toHaveCount(9);
+        await expect(page.locator('#inv-cats .chip')).toHaveCount(9);
         const cats = page.locator('#inv-cats');
         expect(await cats.evaluate(el => el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto')).toBe(true);
-        for (const cat of await page.locator('.inv-cat').all()) {
-          expect(await cat.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-        }
-        await act(page, '[data-cat="color"]');
+        await act(page, '[data-chip="color"]');
         await expect(page.locator('#inv-grid .inv-main')).toHaveCount(31);   // Random + 30 colours, including Snowman (#1045)
         await expect(page.locator('#inv-grid .inv-color')).toHaveCount(31);
         await expect(page.locator('#inv-grid .inv-lock')).toHaveCount(25);
+        await expect(page.locator('#inv-grid .inv-main').first()).toHaveAttribute('data-part', 'random');
+        await expect(page.locator('#inv-grid .inv-main').first().locator('b')).toHaveText(locale === 'de-DE' ? 'Zufall' : 'Random');
         await expect(tile(page, 'Blau')).toHaveAttribute('aria-pressed', 'true');
         await expect(tile(page, 'Rot')).toHaveAttribute('aria-pressed', 'false');
-        // Compact swatch grid (#565): no per-swatch label, whole palette visible without scrolling.
-        await expect(page.locator('#inv-grid .inv-main b')).toHaveCount(0);
-        const boxes = await page.locator('#inv-grid .inv-main').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: r.bottom, w: r.width, h: r.height, label: el.getAttribute('aria-label') }; }));
-        const perRow = new Map<number, number>();
-        for (const b of boxes) perRow.set(b.top, (perRow.get(b.top) ?? 0) + 1);
-        expect(Math.max(...perRow.values())).toBeGreaterThanOrEqual(mobile ? 5 : 4);
-        for (const b of boxes) { expect(b.w).toBeGreaterThanOrEqual(32); expect(b.h).toBeGreaterThanOrEqual(32); expect(b.label).toMatch(/\S, \S/); expect(b.bottom).toBeLessThanOrEqual(height); }
-        // The painted circle fills the 32px box: the lock and the worn ring are drawn around it, not out of it (#1114).
-        const circles = await page.locator('#inv-grid .inv-main').evaluateAll(els => els.map(el => { const c = el.querySelector('.inv-color')!.getBoundingClientRect(), r = el.getBoundingClientRect(); return { circle: c.width, box: r.width }; }));
-        for (const c of circles) { expect(c.circle).toBeGreaterThanOrEqual(32); expect(c.circle).toBeCloseTo(c.box, 0); }
-        expect(await page.locator('#inv-grid').evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth)).toBe(true);
-        // Name and price show for the focused swatch only.
-        await tile(page, 'Pink').focus();
-        await expect(page.locator('#inv-caption')).toContainText('Pink');
-        await expect(page.locator('#inv-caption')).toContainText('75');
+        // Tiles like every other category (#1122): each carries its name, a 44px target and a painted disc.
+        await expect(page.locator('#inv-grid .inv-main b')).toHaveCount(31);
+        const boxes = await page.locator('#inv-grid .inv-main').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height, disc: el.querySelector('.inv-color')!.getBoundingClientRect().width }; }));
+        for (const b of boxes) { expect(b.w).toBeGreaterThanOrEqual(44); expect(b.h).toBeGreaterThanOrEqual(44); expect(b.disc).toBeGreaterThanOrEqual(44); }
+        // The grid keeps its height and scrolls inside; it never overflows sideways.
+        expect(await page.locator('#inv-grid').evaluate(el => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(true);
       });
 
       test(`${width}x${height} owned colour equips immediately and survives reload ${tag}`, async ({ page }) => {
@@ -124,7 +114,7 @@ for (const locale of ['de-DE', 'en-US']) {
         // Leaving the category also drops the preview.
         await act(page, '.inv-main[data-part="Pink"]');
         await expect.poll(() => canvasHasColor(page, PINK)).toBe(true);
-        await act(page, '[data-cat="hair"]');
+        await act(page, '[data-chip="hair"]');
         await expect(page.locator('#inv-buybar')).toBeHidden();
         await expect.poll(() => canvasHasColor(page, BLUE)).toBe(true);
         expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
@@ -143,7 +133,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.reload();
         // The reload restores the open wardrobe from the URL, so only the category needs selecting.
         await expect(page.locator('#m-inventory')).toBeVisible();
-        await act(page, '[data-cat="color"]');
+        await act(page, '[data-chip="color"]');
         await expect(page.locator('#inv-gold')).toHaveText('0');
         await expect(tile(page, 'Pink')).toHaveAttribute('aria-pressed', 'true');
         await expect(tile(page, 'Pink').locator('.inv-lock')).toHaveCount(0);

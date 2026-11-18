@@ -17,11 +17,13 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.goto('/dist/index.html');
         await page.click('#m-inv1');
         const back = page.locator('#inv-back');
-        await expect.poll(async () => Math.round((await back.boundingBox())!.x)).toBe(16);
-        expect(Math.round((await back.boundingBox())!.y)).toBe(16);
-        expect(await back.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
-        expect(await page.locator('#m-inventory button').first().getAttribute('id')).toBe('inv-back');
-        await page.locator('[data-cat="ball"]').click();
+        // #1122: the back action is the shared close X on the panel's top right corner, a 32px target.
+        await expect(back).toBeInViewport({ ratio: 1 });
+        const x = (await back.boundingBox())!, panel = (await page.locator('#cardwrap').boundingBox())!;
+        expect(Math.round(x.width)).toBe(32);
+        expect(x.x + x.width).toBeGreaterThan(panel.x + panel.width - 24);
+        expect(x.y).toBeLessThan(panel.y + 16);
+        await page.locator('[data-chip="ball"]').click();
         const tile = page.locator('.inv-tile.locked .inv-main:not([data-part="ball:present"])').last(); // the out-of-season present cannot be bought
         const part = await tile.getAttribute('data-part');
         await tile.focus();
@@ -29,6 +31,8 @@ for (const locale of ['de-DE', 'en-US']) {
         const initiator = page.locator(`.inv-main[data-part="${part}"]`);
         await expect(initiator).toBeFocused();
         await expect(page.locator('#inv-buybar')).toBeVisible();
+        // Below the grid minimum (#1122) the sheet scrolls: measure at its end, where the sticky bar sits under the grid.
+        await page.evaluate(() => { const sheet = document.querySelector('#m-inventory')!; sheet.scrollTop = sheet.scrollHeight; });
         const bounds = await page.evaluate(() => {
           const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON();
           return { bar: rect('#inv-buybar'), grid: rect('#inv-grid'), cats: rect('#inv-cats'), panel: rect('#cardwrap') };
@@ -48,8 +52,8 @@ for (const locale of ['de-DE', 'en-US']) {
           const inside = tile.top >= grid.top - 1 && tile.bottom <= grid.bottom + 1;
           return inside ? 'inside' : `tile ${tile.top}..${tile.bottom} outside grid ${grid.top}..${grid.bottom}`;
         }, part)).toBe('inside');
-        const order = await page.locator('#m-inventory button').evaluateAll(buttons => buttons.map(button => button.id).filter(Boolean));
-        expect(order).toEqual(['inv-back', 'inv-buy', 'inv-no']);
+        const order = await page.locator('#m-inventory button').evaluateAll(buttons => buttons.map(button => button.id).filter(id => id && !id.includes('-chip-')));   // the chips are one tab stop of their own
+        expect(order).toEqual(['inv-buy', 'inv-no', 'inv-back']);
         await page.locator('#inv-no').focus();
         await page.locator('#inv-no').press('Enter');
         await expect(page.locator('#inv-buybar')).toBeHidden();
@@ -76,10 +80,10 @@ for (const [width, height] of [[393, 851], [844, 390]]) {
     }, PRESETS.playerGold);
     await page.goto('/dist/index.html');
     await page.locator('#m-inv1').tap();
-    const category = page.locator('[data-cat="ball"]');
+    const category = page.locator('[data-chip="ball"]');
     await category.scrollIntoViewIfNeeded();
     await category.tap();
-    await expect(category).toHaveAttribute('aria-pressed', 'true');
+    await expect(category).toHaveAttribute('aria-selected', 'true');
     const tile = page.locator('.inv-tile.locked .inv-main:not([data-part="ball:present"])').last(); // the out-of-season present cannot be bought
     const part = await tile.getAttribute('data-part');
     await tile.tap();
@@ -104,7 +108,7 @@ test('arrow navigation keeps tile focus after Enter and No @desktop', async ({ p
   }, PRESETS.playerGold);
   await page.goto('/dist/index.html');
   await page.locator('#m-inv1').click();
-  await page.locator('[data-cat="ball"]').click();
+  await page.locator('[data-chip="ball"]').click();
   const part = await page.locator('.inv-tile.locked .inv-main').first().getAttribute('data-part');
   const tile = page.locator(`.inv-main[data-part="${part}"]`);
   await tile.focus();

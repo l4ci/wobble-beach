@@ -49,7 +49,7 @@ const clickScene = async (page: Page, p: { x: number; y: number }) => { await pa
 test.describe('wardrobe Random tiles @desktop', () => {
   test('Random ball: equip, reroll while worn, persist, a concrete ball turns it off', async ({ page }) => {
     await boot(page);
-    await page.click('#m-inv1'); await page.click('[data-cat="ball"]');
+    await page.click('#m-inv1'); await page.click('[data-chip="ball"]');
     const random = page.locator('.inv-main[data-part="random"]');
     await expect(page.locator('#inv-grid .inv-main').first()).toHaveAttribute('data-part', 'random');
     await expect(random).toHaveAttribute('aria-pressed', 'false');
@@ -66,7 +66,7 @@ test.describe('wardrobe Random tiles @desktop', () => {
     await page.reload();
     // The reload restores the open wardrobe from the URL, so only the category needs selecting.
     await expect(page.locator('#m-inventory')).toBeVisible();
-    await page.click('[data-cat="ball"]');
+    await page.click('[data-chip="ball"]');
     await expect(page.locator('.inv-main[data-part="random"]')).toHaveAttribute('aria-pressed', 'true');
     await page.click('.inv-main[data-part="ball:white"]');
     await expect.poll(async () => (await stored(page)).ballRandom).toBeUndefined();
@@ -76,9 +76,9 @@ test.describe('wardrobe Random tiles @desktop', () => {
 
   test('Random colour: equip, reroll, only owned colours, a concrete colour turns it off', async ({ page }) => {
     await boot(page);
-    await page.click('#m-inv1'); await page.click('[data-cat="color"]');
+    await page.click('#m-inv1'); await page.click('[data-chip="color"]');
     const random = page.locator('.inv-main[data-part="random"]');
-    await expect(random).toHaveAttribute('aria-label', /Zufall|Random/);
+    await expect(random).toContainText(/Zufall|Random/);   // a tile now names itself by its text (#1122)
     await random.click();
     await expect(random).toHaveAttribute('aria-pressed', 'true');
     const ownedColors = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange', 'Pink', 'Gold'];

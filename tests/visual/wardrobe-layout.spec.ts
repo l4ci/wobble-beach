@@ -4,7 +4,7 @@ import { PRESETS } from './presets';
 for (const locale of ['de-DE', 'en-US']) {
   test.describe(locale, () => {
     test.use({ locale });
-    for (const [width, height, mobile, rows] of [[1280, 800, false, 9], [1024, 768, false, 9], [1024, 1366, false, 1], [393, 851, true, 1], [320, 568, true, 1], [844, 390, true, 1]] as const) {
+    for (const [width, height] of [[1280, 800], [1024, 768], [1024, 1366], [393, 851], [320, 568], [844, 390]] as const) {
       test(`wardrobe layout ${width}x${height} @desktop`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -15,42 +15,39 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.click('#m-inv1');
         const layout = await page.evaluate(() => {
           const box = (e: Element) => e.getBoundingClientRect();
-          const cats = [...document.querySelectorAll('.inv-cat')];
-          const sky = document.querySelector('#inv-title')!;
-          const title = box(getComputedStyle(sky).display === 'none' ? document.querySelector('#m-title')! : sky);
-          const card = box(document.querySelector('#cardwrap')!);
-          return { rows: new Set(cats.map(c => Math.round(box(c).top))).size,
-            count: cats.length, titleOutside: title.right <= card.left || title.bottom <= card.top,
-            titleTop: title.top, titleBottom: title.bottom,
-            goldTop: box(document.querySelector('#inv-gold')!).top, goldRight: box(document.querySelector('#inv-gold')!).right,
-            bodyTop: box(document.querySelector('.inv-body')!).top,
-            bodyBottom: box(document.querySelector('.inv-body')!).bottom };
+          const cats = [...document.querySelectorAll('#inv-cats .chip')];
+          const ribbon = box(document.querySelector('.cardwrap > .ptitle')!), card = box(document.querySelector('#cardwrap')!);
+          const gold = box(document.querySelector('#m-inventory > .shopgold')!), grid = box(document.querySelector('#inv-grid')!);
+          return { rows: new Set(cats.map(c => Math.round(box(c).top))).size, count: cats.length,
+            ribbonTop: ribbon.top, ribbonBottom: ribbon.bottom, ribbonX: ribbon.left, ribbonRight: ribbon.right, cardLeft: card.left, cardRight: card.right, cardTop: card.top,
+            goldTop: gold.top, goldLeft: gold.left, goldRight: gold.right, goldBottom: gold.bottom, gridHeight: grid.height,
+            overflowX: document.querySelector('#m-inventory')!.scrollWidth > document.querySelector('#m-inventory')!.clientWidth };
         });
-        console.log(`category rows ${locale} ${width}x${height}: ${layout.rows}; categories: ${layout.count}`);
-        expect(layout.rows).toBe(rows);
+        // #1122: one scrolling chip row at every width, the ribbon on the panel edge, the gold small beside it.
+        expect(layout.rows).toBe(1);
         expect(layout.count).toBe(9);
-        await expect(page.locator(mobile ? '#inv-title' : '#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
-        expect(layout.titleOutside).toBe(mobile);
-        expect(layout.titleTop).toBeGreaterThanOrEqual(0);
-        expect(layout.titleBottom).toBeLessThan(height);
+        await expect(page.locator('#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
+        expect(layout.ribbonTop).toBeGreaterThanOrEqual(0);
+        expect(layout.ribbonX).toBeGreaterThanOrEqual(layout.cardLeft);
+        expect(layout.ribbonRight).toBeLessThanOrEqual(layout.cardRight + 1);
+        expect(layout.overflowX).toBe(false);
         await expect(page.locator('#inv-gold')).toHaveText('130');
-        // #671: the balance is shown once, top right, in every layout.
-        expect(layout.goldTop).toBeLessThanOrEqual(layout.bodyTop);
-        if (width > height) expect(layout.goldRight).toBeLessThanOrEqual(width * 0.57 + 1); // beside the side panel
-        else expect(layout.goldRight).toBeGreaterThan(width - 40);
         await expect(page.locator('#inv-gold')).toHaveCount(1);
+        expect(layout.goldLeft).toBeGreaterThanOrEqual(layout.cardLeft);
+        // The balance sits left of the ribbon, or below it on a card too narrow for both (320px).
+        expect(layout.goldRight <= layout.ribbonX + 1 || layout.goldTop >= layout.ribbonBottom - 1).toBe(true);
+        expect(layout.gridHeight).toBeGreaterThanOrEqual(180);
         await expect(page.getByText(/Saved instantly|Wird sofort gespeichert/)).toHaveCount(0);
-        for (const category of await page.locator('.inv-cat').all()) {
+        for (const category of await page.locator('#inv-cats .chip').all()) {
           await category.click();
           await expect(category).toHaveClass(/on/);
         }
         const back = page.locator('#inv-back');
         await expect(back).toBeInViewport({ ratio: 1 });
         await page.click('#inv-back');
-        await expect(page.locator('#inv-title')).toBeHidden();
         await expect(page.locator('#m-playbig')).toBeVisible();
         await page.click('#m-inv1');
-        const active = await page.locator('.inv-cat.on').evaluate(e => {
+        const active = await page.locator('#inv-cats .chip.on').evaluate(e => {
           const a = e.getBoundingClientRect(), row = e.parentElement!.getBoundingClientRect();
           return a.left >= row.left && a.right <= row.right;
         });
@@ -75,9 +72,9 @@ async function itemBounds(page: Page, color = [110, 36, 73]) {
     }
     const dpr = canvas.width / innerWidth;
     const panel = document.querySelector('#cardwrap')!.getBoundingClientRect();
-    const title = document.querySelector('#inv-title')!.getBoundingClientRect();
+    const ribbon = document.querySelector('.cardwrap > .ptitle')!.getBoundingClientRect();
     return { x0: x0 / dpr, x1: x1 / dpr, y0: y0 / dpr, y1: y1 / dpr,
-      panelX: panel.left, panelY: panel.top, titleBottom: title.bottom,
+      panelX: panel.left, panelY: panel.top, ribbonTop: ribbon.top,
       width: innerWidth, height: innerHeight };
   }, color);
 }
@@ -99,7 +96,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.addStyleTag({ content: '*, *::before, *::after { animation:none !important; transition:none !important; }' });
     await page.click('#m-inv1');
     await page.evaluate(() => window.__tick(25));
-    await page.click('[data-cat="body"]');
+    await page.click('[data-chip="body"]');
     await page.evaluate(() => window.__tick(25));
     await page.click('.inv-main[data-part="vampirecape"]');
     await page.evaluate(() => window.__tick(2));
@@ -112,8 +109,9 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
         return b.x1 - b.x0;
       }, { message: 'cape is painted at useful size' }).toBeGreaterThan(40);
       expect(b.x0).toBeGreaterThan(0);
-      expect(b.y0).toBeGreaterThan(b.titleBottom);
-      expect(b.y1).toBeLessThan(b.height > b.width ? b.panelY - 8 : b.height - 16);
+      expect(b.y0).toBeGreaterThan(0);
+      // The ribbon sits on the sheet's top edge, so a portrait figure must clear the ribbon, not only the sheet.
+      expect(b.y1).toBeLessThan(b.height > b.width ? b.ribbonTop - 8 : b.height - 16);
       expect(b.x1).toBeLessThan(b.height > b.width ? b.width - 8 : b.panelX - 8);
       await expect(page.locator('#inv-back')).toBeInViewport({ ratio: 1 });
       return b;
@@ -137,12 +135,12 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
       return c.left >= tile.left && c.right <= tile.right;
     }));
     expect(thumbnailFits, 'item thumbnails stay inside their tiles after rotation').toBe(true);
-    await page.click('[data-cat="head-top"]');
+    await page.click('[data-chip="head-top"]');
     await page.evaluate(() => window.__tick(25));
     const head = await itemBounds(page);
     expect(Math.abs(head.y0 - rotated.y0), 'categories retain full-scene framing').toBeLessThan(8);
     expect(Math.abs(head.y1 - rotated.y1)).toBeLessThan(8);
-    await page.click('[data-cat="body"]');
+    await page.click('[data-chip="body"]');
     await page.evaluate(() => window.__tick(25));
     await assertClear();
     await page.keyboard.press('Escape');
@@ -153,7 +151,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
 }
 
 for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]]) {
-  test(`sky title clears tall headwear ${width}x${height} @desktop`, async ({ page }) => {
+  test(`tall headwear stays in the free scene ${width}x${height} @desktop`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(preset => {
@@ -167,9 +165,10 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.evaluate(() => window.__tick(25));
     const hat = await itemBounds(page, [91, 63, 208]);
     expect(hat.x1 - hat.x0).toBeGreaterThan(30);
-    if (width === 1280) {
-      await expect(page.locator('#inv-title')).toBeHidden();
-      await expect(page.locator('#m-title')).toBeVisible();
-    } else expect(hat.y0).toBeGreaterThan(hat.titleBottom + 8);
+    // #1122: the title is the panel's ribbon now; the hat only has to stay on screen and clear the panel and its ribbon.
+    await expect(page.locator('#m-title')).toBeVisible();
+    expect(hat.y0).toBeGreaterThan(0);
+    expect(hat.y1).toBeLessThan(hat.height > hat.width ? hat.ribbonTop - 8 : hat.height);
+    if (hat.height <= hat.width) expect(hat.x1).toBeLessThan(hat.panelX - 8);
   });
 }

@@ -149,7 +149,7 @@ test('catalog shell controls meet 40px and changing readouts use tabular figures
 
 test('wardrobe outside tap closes while drawer controls keep it open', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-dismiss', '&view=whole&verify=off');
-  await frame.locator('#inv-cats [data-cat="ball"]').click();
+  await frame.locator('#inv-cats [data-chip="ball"]').click();
   await expect(frame.locator('#m-inventory')).toBeVisible();
   await frame.locator('#c').click({ position: { x: 10, y: 160 } });
   await expect(frame.locator('#m-inventory')).toBeHidden();
