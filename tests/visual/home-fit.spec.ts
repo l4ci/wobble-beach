@@ -64,8 +64,26 @@ for (const { name, width, height } of SIZES) {
       const b = (await page.locator(id).boundingBox())!;
       expect([b.width, b.height], id).toEqual([32, 32]);
     }
+    // The quick-play chips are pills of at least 40px, 36px on a phone in landscape (the 32px control rule exempts them, see control-size.spec.ts) and stay below 56px.
+    for (const id of ['[data-quick="bot"]', '#m-event', '[data-quick="online"]']) {
+      const b = (await page.locator(id).boundingBox())!;
+      expect(b.height, `${id} height`).toBeGreaterThanOrEqual(height <= 450 ? 36 : 40);   // phones in landscape get the smaller chips (#1096)
+      expect(b.height, `${id} height`).toBeLessThanOrEqual(56);
+    }
     const go = (await page.locator('#m-playbig').boundingBox())!;
     expect(Math.abs(go.x + go.width / 2 - width / 2), 'Spielen centre').toBeLessThanOrEqual(1);
+  });
+
+  test(`home ${name}: the quest entry stays clear of the brand @desktop`, async ({ page }) => {
+    await openHome(page, width, height);
+    const quest = (await page.locator('#m-quests').boundingBox())!;
+    const brand = await page.evaluate(() => {   // the glyphs of the logo words and the tagline, not their full-width blocks
+      const ink = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+      const boxes = [...document.querySelectorAll('#m-brand .menu-brand .logo > *, #m-brand .menu-brand .menu-subtitle')].map(ink);
+      return { left: Math.min(...boxes.map(b => b.left)), right: Math.max(...boxes.map(b => b.right)), top: Math.min(...boxes.map(b => b.top)), bottom: Math.max(...boxes.map(b => b.bottom)) };
+    });
+    const apart = quest.x >= brand.right || quest.x + quest.width <= brand.left || quest.y >= brand.bottom || quest.y + quest.height <= brand.top;
+    expect(apart, JSON.stringify({ quest, brand })).toBe(true);
   });
 }
 
@@ -82,12 +100,12 @@ test('home: a hidden entry closes up and Spielen stays centred; the wobble canva
 test('home: Tab reaches every entry and the focus ring shows @desktop', async ({ page, browserName }) => {
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';   // WebKit tabs to buttons only with Alt
   await openHome(page, 844, 390);
-  const seen = new Set<string>();
+  const seen = new Set<string>(), outlines = new Map<string, string>();
   await page.keyboard.press(tab);
   for (let i = 0; i < 30; i++) {
     const info = await page.evaluate(() => { const el = document.activeElement as HTMLElement | null; return el ? { id: el.id || el.dataset.quick || '', outline: getComputedStyle(el).outlineStyle } : null; });
-    if (info?.id) { seen.add(info.id); }
+    if (info?.id) { seen.add(info.id); outlines.set(info.id, info.outline); }
     await page.keyboard.press(tab);
   }
-  for (const id of ['m-profile1', 'm-news-icon', 'm-replays1', 'bot', 'm-event', 'online', 'm-inv1', 'm-shop1', 'm-playbig', 'm-quests', 'm-ach1']) expect(seen.has(id), id).toBe(true);
+  for (const id of ['m-profile1', 'm-news-icon', 'm-replays1', 'bot', 'm-event', 'online', 'm-inv1', 'm-shop1', 'm-playbig', 'm-quests', 'm-ach1']) { expect(seen.has(id), id).toBe(true); expect(outlines.get(id), `${id} focus ring`).not.toBe('none'); }
 });

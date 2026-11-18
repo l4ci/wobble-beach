@@ -77,11 +77,14 @@ test('the brand shows the logo and tagline and no copy of the version is visible
   const g = await page.evaluate(() => {
     const box = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
     return { visible: [...document.querySelectorAll('#version, .menu-version')].filter(e => e.getClientRects().length).length, sticker: document.querySelectorAll('.menu-version').length,
-      logo: box('.menu-brand .logo'), sub: box('.menu-brand .menu-subtitle'), text: document.querySelector('.menu-brand .menu-subtitle')!.textContent!.trim() };
+      logo: box('.menu-brand .logo'), sub: box('.menu-brand .menu-subtitle'), text: document.querySelector('.menu-brand .menu-subtitle')!.textContent!.trim(), vw: innerWidth };
   });
   expect(g.visible).toBe(0);
   expect(g.sticker).toBe(0);
   expect(g.logo.w).toBeGreaterThan(0);
   expect(g.text.length).toBeGreaterThan(0);
   expect(g.sub.t, 'the tagline sits below the logo').toBeGreaterThanOrEqual(g.logo.t);
+  // The Lobby centres the brand under the top bar on both layouts (it used to sit at the logo's left edge on desktop).
+  expect(Math.abs((g.logo.l + g.logo.r) / 2 - g.vw / 2), 'logo centred').toBeLessThan(24);
+  expect(Math.abs((g.sub.l + g.sub.r) / 2 - g.vw / 2), 'tagline centred').toBeLessThan(24);
 });

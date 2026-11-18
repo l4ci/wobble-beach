@@ -88,6 +88,9 @@ test('224 denied entry, error retry, and revoked role clear the open screen @des
   state.revoke(); await page.click('#admin-refresh'); await expect(page.locator('#admin-status')).toContainText('signed-in admins only');
   await expect(page.locator('#admin-figures')).toBeEmpty(); await expect(page.locator('#admin-asof')).toBeEmpty();
   await expect(page.locator('#admin-refresh')).toBeDisabled();
+  // The entry is gone from Settings once the role is lost.
+  await page.click('#admin-back'); await expect(page.locator('#m-settings')).toBeVisible();
+  await expect(page.locator('#r-admin')).toHaveJSProperty('hidden', true);
   expect(state.errors).toEqual([]);
 });
 // Separate pages keep one role's pending device requests and page errors out of the next role's navigation.
@@ -112,6 +115,7 @@ test('224 loading response cannot restore aggregates after logout @desktop @mobi
   await expect(page.locator('#account-logout')).toBeEnabled(); await page.click('#account-logout');
   await expect(page.locator('#account-logout')).toHaveJSProperty('hidden', true);
   const response = page.waitForResponse('**/api/admin/stats'); release(); await response;
+  await page.click('#pf-back'); await openSettings(page); await expect(page.locator('#r-admin')).toHaveJSProperty('hidden', true);   // the entry stays hidden after logout
   await page.evaluate(() => { document.getElementById('m-admin')!.hidden = false; });
   await expect(page.locator('#admin-figures')).toBeEmpty(); await expect(page.locator('#admin-asof')).toBeEmpty();
   expect(state.errors).toEqual([]);

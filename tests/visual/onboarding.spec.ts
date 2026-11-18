@@ -271,8 +271,8 @@ for (const { width, height, tag } of [
       if (height > 500) {
         const card = (await page.locator('#cardwrap').boundingBox())!;
         const brand = await brandInk(page);
-        expect(card.x + 6 >= brand.x + brand.width || card.y >= brand.y + brand.height, 'brand stays uncovered')   // 6px: the rotated words' boxes are wider than their ink
-        .toBe(true);
+        const slack = width === 701 && height === 568 ? 6 : 0;   // at 701x568 the rotated words' boxes are 6px wider than their ink
+        expect(card.x + slack >= brand.x + brand.width || card.y >= brand.y + brand.height, 'brand stays uncovered').toBe(true);
       }
     }
     await page.click('#ob-login');

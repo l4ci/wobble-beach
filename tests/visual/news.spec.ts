@@ -13,6 +13,16 @@ const ENTRY = OLDEST_POST.id, MIDDLE = MIDDLE_POST.id;
 const NEWEST_HEADLINE = NEWEST_POST.en.headline, ENTRY_HEADLINE = OLDEST_POST.en.headline;
 const UNREAD = Number(HOME_NEWS_UNREAD);   // guests count the posts of the last 7 days, measured from the pinned clock
 
+/** True when the element's box does not touch the brand's glyphs (logo words and tagline text); the brand's own blocks are wider than their ink. */
+async function brandClear(page: Page, selector: string): Promise<boolean> {
+  return page.evaluate(sel => {
+    const ink = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+    const boxes = [...document.querySelectorAll('#m-brand .menu-brand .logo > *, #m-brand .menu-brand .menu-subtitle')].map(ink);
+    const e = document.querySelector(sel)!.getBoundingClientRect();
+    return boxes.every(b => e.right <= b.left || e.left >= b.right || e.bottom <= b.top || e.top >= b.bottom);
+  }, selector);
+}
+
 async function boot(page: Page, hash = '') {
   await page.clock.setFixedTime(new Date(NEWS_CLOCK));
   await page.addInitScript(preset => {
@@ -63,6 +73,7 @@ test.describe('news icon on the home', () => {
     await expect(page.locator('#m-news-headline')).toHaveText('Second post');
     await page.click('#m-news-prev');
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);
+    await expect(page.locator('#m-news-date')).toHaveText('Nov 15, 2026');   // the date of that post
     await page.click('#m-news-back');
     const overlaps = await page.evaluate(() => {
       const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
@@ -169,6 +180,8 @@ test.describe('phone icon and unread badge', () => {
     await expect(icon).toHaveAttribute('aria-label', `News, ${UNREAD} unread`);
     const i = await icon.evaluate(el => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, w: window.innerWidth }; });
     expect(i.t).toBeLessThan(80); expect(i.r).toBeLessThanOrEqual(i.w);   // top-right rail, inside the viewport
+    expect(i.l, 'the icon hugs the right edge').toBeGreaterThan(i.w - 64);
+    expect(await brandClear(page, '#m-news-icon'), 'the icon stays clear of the brand').toBe(true);
     await icon.click();
     await expect(page.locator('#m-news')).toBeVisible();
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);   // the icon opens the newest post
@@ -202,6 +215,7 @@ test('compact landscape keeps the icon on screen next to the replays icon @deskt
   const [i, r] = await page.evaluate(() => ['m-news-icon', 'm-replays1'].map(id => { const b = document.getElementById(id)!.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }));
   expect(i.l).toBeGreaterThanOrEqual(0); expect(i.r).toBeLessThanOrEqual(844); expect(i.t).toBeGreaterThanOrEqual(0);
   expect(i.r <= r.l + 1 || i.b <= r.t + 1 || r.r <= i.l + 1 || r.b <= i.t + 1, JSON.stringify({ i, r })).toBe(true);   // the two rail icons do not overlap
+  expect(await brandClear(page, '#m-news-icon'), 'the icon stays clear of the brand').toBe(true);
 });
 
 test.describe('overlay layout and scroll', () => {
