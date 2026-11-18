@@ -119,6 +119,8 @@ export interface MainMenuPorts {
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
+  // Compare source markup with source markup: the browser serializes SVG paths differently in innerHTML.
+  const quickHtml: string[] = [];
   let questTriggerHtml = '';
   /** The Quests entry: a count of open quests, or a check once all are done (#1099); the list opens from the entry (#1128). */
   function renderQuests(): void {
@@ -219,7 +221,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       const mode = i === 0 ? last : most;
       const html = `${modeIcon(mode)}<span data-i18n="${names[mode]}">${esc(t(names[mode]))}</span>`;
       button.dataset.quick = mode;
-      if (button.innerHTML !== html) button.innerHTML = html;
+      if (quickHtml[i] !== html) { button.innerHTML = html; quickHtml[i] = html; }
       const { locked, reason } = mode === '2p' ? twoPlayerLock(ctx.deviceEnv()) : { locked: false, reason: null };
       button.classList.toggle('locked', locked);
       button.setAttribute('aria-disabled', String(locked));
