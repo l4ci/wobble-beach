@@ -23,6 +23,11 @@ describe('quick play history', () => {
     expect(quickPlayModes(history('event', { event: 20 }))).toEqual(['bot', 'event', 'online']);
     expect(quickPlayModes(history('2p', { event: 20, bots: 3, '2p': 1 }))).toEqual(['2p', 'event', 'bots']);
   });
+  it('reserves an ordinary most-played mode when the last play was the event', () => {
+    expect(quickPlayModes(history('event', { event: 1, bot: 20, online: 10 }))).toEqual(['online', 'event', 'bot']);
+    expect(quickPlayModes(history('event', { event: 1, bot: 20 }))).toEqual(['online', 'event', 'bot']);
+    expect(quickPlayModes(history('event', { event: 1, tournament: 20, bots: 10 }))).toEqual(['bots', 'event', 'tournament']);
+  });
   it('breaks count ties by the canonical fallback order without mutating history', () => {
     const st = history('tournament', { bots: 3, '2p': 3, bot: 3, online: 3, tournament: 1 });
     const before = structuredClone(st);
