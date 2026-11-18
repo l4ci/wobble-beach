@@ -40,7 +40,7 @@ for (const s of screens) {
       if (!s.mode) expect(r.contentBottom, at).toBeLessThanOrEqual(height + 1);
       if (height === 360) {
         expect(r.font, at).toBeLessThanOrEqual(34);
-        expect(r.titleBottom, `${at} header share`).toBeLessThan(0.5);
+        expect(r.titleBottom, `${at} header share`).toBeLessThan(0.45);
       } else {
         expect(r.font, `${at} tall screens keep their size`).toBe(s.phone);
       }
