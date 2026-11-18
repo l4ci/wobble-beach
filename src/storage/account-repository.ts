@@ -9,7 +9,7 @@ import { fromDocs, toDocs, projectProfile } from './sync-docs';
 import { decodeProfiles } from './profile-codec';
 import { DIFF } from '../config/difficulty';
 import { KEYS } from './keys';
-import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, clone, invalidate, liveProfileIds, resolveTabConflict, collectionsEqual, holdGuestCloud, isGuestKey, markCloudDisabled, readAccountRoot, type AccountEnvelope, type AccountRoot, type LocalCapture } from './account-root';
+import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, clone, invalidate, liveProfileIds, resolveTabConflict, collectionsEqual, holdGuestCloud, isGuestKey, markCloudDisabled, readAccountRoot, type AccountEnvelope, type AccountPosition, type AccountRoot, type LocalCapture } from './account-root';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 const freshPreferences = (): InputPreferences => ({ version: 2, choices: {}, recovery: {}, deleted: [] });
@@ -233,7 +233,7 @@ export class AccountRepository implements SaveRepository {
   async acknowledgePush(collection: AccountCollection, revision: number, _generation: number): Promise<boolean> {
     return this.transition(() => acknowledgePush(this.d.kv, this.at(), collection, revision), false);
   }
-  private at(): { scope: string | null; epoch: number } { return { scope: this.scope, epoch: this.epoch }; }
+  private at(): AccountPosition { return { scope: this.scope, epoch: this.epoch }; }
   /** Runs a scope transition of `account-root` under the lock; one that bumped the epoch fences this repository's writes. */
   private async transition(run: () => boolean, movesEpoch: boolean): Promise<boolean> {
     try { return await this.d.exclusive(async () => {
