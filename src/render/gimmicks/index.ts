@@ -3,6 +3,8 @@ import type { Gimmick, GimmickLayer, GimmickOf } from '../../fx/gimmicks/types';
 import type { Rng } from '../../sim/rng';
 import { drawBats } from './bats';
 import { drawBunny } from './bunny';
+import { drawClam } from './clam';
+import { drawStarfish } from './starfish';
 import { drawCastle } from './castle';
 import { drawOctopus } from './octopus';
 import { drawJellyfish } from './jellyfish';
@@ -84,6 +86,8 @@ const SAND: Draws<'sand', SandEnv> = {
   snowman: drawSnowman,
   pumpkins: drawPumpkins,
   castle: drawCastle,
+  clam: drawClam,
+  starfish: drawStarfish,
   seal: drawSeal,
   worm: drawWorm,
 };
@@ -108,6 +112,7 @@ export function drawSeaGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
 }
 /** The sand draws save and restore themselves. */
 export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], env: SandEnv): void {
+  if (env.enabled === false) return;
   for (const g of gimmicks) {
     if (!inLayer(g, 'sand')) continue;
     drawOf(SAND, g)(ctx, g, env);

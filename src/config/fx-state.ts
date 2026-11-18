@@ -1,4 +1,4 @@
-import type { Gimmick, GimmickType } from './gimmick-state';
+import type { Gimmick, GimmickType, ShellDecoration } from './gimmick-state';
 
 export interface Particle {
   x: number; y: number; vx: number; vy: number; life: number; color: string;
@@ -19,6 +19,8 @@ export interface FxState {
   flagFlapT: [number, number];
   sunFlash: number;
   gimmicks: Gimmick[];
+  /** Still foreground decoration from its own scenery-derived fx stream. */
+  shells?: { seed: number; items: ShellDecoration[] };
   /** Cursor into the seeded scenery plan: when the next gimmick enters. */
   scenery: ScenerySource;
 }

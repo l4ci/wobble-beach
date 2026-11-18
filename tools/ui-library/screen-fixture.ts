@@ -1,7 +1,7 @@
 import type { AccountUi } from '../../src/ui/contracts/account';
 import type { UiContext } from '../../src/ui/context';
 import type { GameMode } from '../../src/config/rules';
-import type { Device, Profile, ProfileStats } from '../../src/config/types';
+import type { Device, Profile, ProfileStats, Settings } from '../../src/config/types';
 import type { ColorName } from '../../src/data/colors';
 import { defaultSkinRef } from '../../src/config/skin';
 import { DEFAULT_BALL } from '../../src/data/balls';
@@ -12,6 +12,7 @@ import type { FixtureContext } from './types';
 
 export interface ScreenOptions {
   profile?: boolean;
+  playHistory?: Pick<Settings, 'playCounts' | 'lastPlayedMode'>;
   purist?: boolean;
   mode?: GameMode;
   /** Paused match menu instead of the start menu. */
@@ -62,7 +63,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   Object.assign(session, {
     profile, profiles: profile ? [profile] : [], stats: profile ? { [profile.id]: demoStats(options.gold ?? 120) } : {},
     purist: !!options.purist, mode: options.mode ?? 'bot', devs: options.devs ?? ['wasd', 'arrows'], playerNames: options.names ?? ['Ada', 'Bo'],
-    coopProf: [null, null], newsRead: [],
+    coopProf: [null, null], newsRead: [], ...options.playHistory,
   });
   if (options.skinParts && profile) profile.skin = { id: 'bumps', parts: [...options.skinParts] } as Profile['skin'];
   if (options.custom) session.custom = { ...session.custom, on: true };

@@ -4,8 +4,6 @@ import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PE
 import { cosmeticById, itemInSeason } from '../data/items';
 import { LEVEL_GOLD, MILESTONE_ITEMS, MILESTONE_STEP } from '../data/level-rewards';
 import { levelFor, thresholdFor } from './level';
-import { podium } from '../tournament/bracket';
-import type { Tournament } from '../tournament/model';
 import type { ProfileStats } from '../config/types';
 
 /** Gold extra per won set for the effective points target of the played rules. */
@@ -93,12 +91,6 @@ export function gameAwards(r: Omit<GameResult, 'side'>, hasProfile: readonly [bo
 }
 
 export function tournamentAward(place: number): Award { return place === 1 ? { gold: GOLD_TOURNAMENT_WIN, xp: 0 } : { ...NONE }; }
-
-/** Gutschrift je Turnierteilnehmer (Index = `tour.players`); nichts, solange das Turnier läuft. */
-export function tournamentAwards(tour: Tournament): Award[] {
-  const first = tour.stage === 'done' ? podium(tour).first : null;
-  return tour.players.map((_, i) => tournamentAward(first === i ? 1 : 0));
-}
 
 export function applyAward(st: ProfileStats, a: Award): void {
   st.gold += a.gold; st.xp += a.xp;

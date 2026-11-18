@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import type { UiContext } from '../../../src/ui/context';
+import type { QuestState } from '../../../src/config/quests';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
@@ -22,14 +23,27 @@ function dom() {
   vi.stubGlobal('document', { addEventListener() {}, getElementById: get, querySelector: () => null });
   return { get, html: () => html, root: node() as unknown as HTMLElement };
 }
-function mount(profile: object | null = { id: 'p' }) {
+function mount(profile: object | null = { id: 'p' }, quests?: UiContext['quests'], quickButtons = false) {
   const d = dom();
+  let quickWrites = 0;
+  if (quickButtons) {
+    const buttons = ['quick-last', 'quick-most'].map(id => {
+      const button = d.get(id);
+      let stored = '';
+      Object.defineProperty(button, 'innerHTML', {
+        get: () => stored.replace(/<(path|rect|circle)([^>]*?)\/>/g, '<$1$2></$1>'),
+        set: (value: string) => { stored = value; quickWrites++; },
+      });
+      return button;
+    });
+    Object.defineProperty(d.get('m-step1'), 'querySelectorAll', { value: (selector: string) => selector === '.home-quick [data-quick]' ? buttons : [] });
+  }
   const showQuests = vi.fn(), openShop = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
   const ctx = { admin: undefined, router: { show: vi.fn() }, session: { profile, stats: { p: { gold: 245 } } },
     query: { features: { inventory: true, replays: true, achievements: true, quests: true, shop: true } },
-    actions: { showQuests, openShop, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
+    quests, actions: { showQuests, openShop, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
   const handle = mountMainMenu(d.root, ctx);
-  return { d, handle, showQuests, openShop };
+  return { d, handle, showQuests, openShop, quickWrites: () => quickWrites };
 }
 /** The markup of one container element: everything from its opening tag to the matching close. */
 function section(html: string, open: string): string {
@@ -65,4 +79,33 @@ describe('1126 Lobby home', () => {
     const m = mount(); m.d.get('m-quests').fire('click');
     expect(m.showQuests).toHaveBeenCalledWith('menu', expect.anything());
   });
+  it('keeps the badge saving until every receipt is credited and updates on subscription', () => {
+    const state: QuestState = {
+      schemaVersion: 1, settlementSequence: 0, zone: 'UTC', archived: [],
+      daily: { key: '2026-11-18', kind: 'daily', catalogueVersion: 1, quests: [{ id: 'q', typeId: 'D02', slot: 'A', progress: 10, target: 10, gold: 5, distinct: [], params: {}, receipt: 'quest:q' }] },
+      weekly: { key: '2026-11-16', kind: 'weekly', catalogueVersion: 1, quests: [] },
+    };
+    let pending = ['quest:q'];
+    let update = () => {};
+    const m = mount({ id: 'p' }, {
+      view: () => ({ state, status: 'saved', pendingReceiptIds: pending }),
+      subscribe: listener => { update = () => listener(); return () => {}; },
+      refresh: async () => {}, retry: async () => {},
+    });
+    expect(m.d.get('m-quests').innerHTML).toContain('class="quest-saving"');
+    expect(m.d.get('m-quests').innerHTML).not.toContain('class="quest-check"');
+    pending = [];
+    update();
+    expect(m.d.get('m-quests').innerHTML).toContain('class="quest-check"');
+    expect(m.d.get('m-quests').innerHTML).not.toContain('class="quest-saving"');
+  });
+});
+
+
+it('keeps quick-chip children during an unchanged rerender even when the browser normalizes SVG markup', () => {
+  const m = mount(undefined, undefined, true);
+  const writes = m.quickWrites();
+  expect(writes).toBe(2);
+  m.handle.render();
+  expect(m.quickWrites()).toBe(writes);
 });

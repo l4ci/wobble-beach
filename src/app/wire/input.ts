@@ -102,7 +102,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     // Bot reactions draw from their own cosmetic stream, never the sim's or the effects'. The debug harness keeps them off so reference scenes stay fixed.
     botReactionRand: h.match.debug.on ? undefined : (rng => () => rng.next())(createFxRng()),
     hudObstruction: h.matchScreens.appControls.bounds, hudSize: readHudSize,
-    fxRng: h.match.fxRng, scenerySeed: sceneryFrom(h.match.fxSeed),   // local and tournament matches keep their own scenery, from the random fx seed
+    fxRng: h.match.fxRng, scenerySeed: sceneryFrom(h.match.debug.scenerySeed ?? h.match.fxSeed),   // local and tournament matches keep their own scenery, from the random fx seed
     renderMatchStatus: () => h.menuScreens.matchStatus.render(),
     renderReplayViewer: () => { if (!h.profileScreens.replayViewer.el.hidden) h.profileScreens.replayViewer.render(); },
     onboardingColor: () => h.profileScreens.onboarding.previewColor, menuColorPreview: () => h.profileScreens.inventory.previewColor,

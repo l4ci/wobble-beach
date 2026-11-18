@@ -169,7 +169,7 @@ export function createFrame(d: FrameDeps) {
         hud: player.hud, hudSize: d.hudSize?.() ?? 'full',
         // Aufzeichnungen tragen kein Level; das Land steht ab #1095 im Dokument, ältere zeigen die neutrale Flagge (#283).
         names: doc.names, levels: [null, null], countries: doc.countries ?? [null, null], showLevel: false, replay: true, streak: { cur: 0, best: 0 },
-        decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds, glitter, sandTex },
+        decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, shells: fxState.shells, clouds, glitter, sandTex },
       };
     }
     const level = effectiveBotLevel(S);
@@ -187,7 +187,7 @@ export function createFrame(d: FrameDeps) {
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())],
       hud, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
       names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[level],
-      decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds, glitter, sandTex },
+      decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, shells: fxState.shells, clouds, glitter, sandTex },
     };
   }
   return {

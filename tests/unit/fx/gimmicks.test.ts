@@ -1,12 +1,12 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type Gimmick, type GimmickEnv, SEASON_SWAP, reactToLanding, spawnGimmick, updateGimmicks } from '../../../src/fx/gimmicks';
+import { SPAWN_POOL } from '../../../src/fx/gimmicks/table';
 import { createFxState } from '../../../src/fx/state';
 import { resetScenery, sceneryDraws, sceneryPlan } from '../../../src/fx/scenery-plan';
 import { queueDraw } from './scenery-helpers';
 import { seededRng, sequenceRng } from '../../../src/sim/rng';
 
-import { SPAWN_POOL } from '../../../src/fx/gimmicks/table';
 
 const flags = { gimmicks: true, sea: true, particles: true };
 const view = { x0: 0, x1: 800, y0: 0 };
@@ -115,7 +115,7 @@ describe('night gimmicks', () => {
     if (g.type !== 'hedgehog') throw new Error('expected a hedgehog');
     expect(g.v).toBeGreaterThanOrEqual(0.22); expect(g.v).toBeLessThanOrEqual(0.32);
   });
-  it('keeps the daytime pick identical to legacy', () => {
+  it('keeps the legacy pool prefix in its original order', () => {
     expect(spawnAt(0, day)).toEqual(['gulls']);
     expect(spawnAt(1, day)).toEqual(['swallows']);
     expect(spawnAt(2, day)).toEqual(['heron']);
@@ -157,7 +157,7 @@ describe('seasonal spawn invariants', () => {
     return { gimmicks: st.gimmicks, count: rng.count };
   };
   it('preserves every pool draw and rng consumption with absent or empty seasons', () => {
-    const expected = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal', 'jellyfish', 'octopus'];
+    const expected = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal', 'clam', 'starfish', 'jellyfish', 'octopus'];
     for (const night of [false, true]) for (let i = 0; i < SPAWN_POOL.length; i++) {
       const absent = spawn(i, { fx: flags, view, night });
       const empty = spawn(i, { fx: flags, view, night, seasons: [] });

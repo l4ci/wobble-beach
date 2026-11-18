@@ -44,24 +44,44 @@ const homeCases: LibraryCase[] = [
     id: 'home-pad-navigation', title: 'Home · gamepad focus', group: 'Screens',
     description: 'The existing focus ring and spatial navigation on the production home screen.',
     sources: [src('main-menu.ts', 'mountMainMenu'), { file: 'src/ui/keyboard-nav.ts', symbol: 'createMenuKeyboard' }],
-    owners: ['m-step1'], states: ['pad-focus', 'pointer-focus', 'toolbar-pad-focus'],
+    owners: ['m-step1'], states: ['pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most'],
     capabilities: 'Production menu actions; the fixture supplies directions without a physical controller.',
     expectations: [
       { state: 'pad-focus', selector: '#menu.kb #m-playbig', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-down')); } },
       { state: 'pointer-focus', selector: '#menu:not(.kb) #m-playbig', act: () => { menuRoot().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } },
+      { state: 'pad-history-event', selector: '#m-event', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-history-event')); } },
+      { state: 'pad-history-most', selector: '.home-quick [data-quick="2p"]', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-history-most')); } },
       { state: 'toolbar-pad-focus', selector: '#app-controls #settings-button', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-toolbar')); } },
     ],
     async mount(fixture) {
-      const router = await mountHome(fixture, { profile: true });
+      const router = await mountHome(fixture, { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 0, online: 0, '2p': 4, tournament: 2, bots: 0, event: 0 } } });
       const { mountAppControls } = await import('../../../src/ui/components/app-controls');
       const model = await screenModel(fixture, { profile: true });
       mountAppControls(document.body, model.ctx).update({ visible: true });
       const keyboard = createMenuKeyboard(menuRoot(), router);
+      menuRoot().addEventListener('fixture-pad-history-event', () => { menuRoot().querySelector<HTMLElement>('[data-quick="tournament"]')!.focus(); keyboard.menuAction('right'); });
+      menuRoot().addEventListener('fixture-pad-history-most', () => { document.getElementById('m-event')!.focus(); keyboard.menuAction('right'); });
       menuRoot().addEventListener('fixture-pad-down', () => keyboard.menuAction('down'));
       menuRoot().addEventListener('pointerdown', () => keyboard.noteInput('pointer'));
       menuRoot().addEventListener('fixture-pad-toolbar', () => { document.getElementById('settings-button')!.focus(); keyboard.menuAction('pause'); });
     },
   },
+  home('home-history-empty', 'Home · empty play history', 'Old device settings retain Bot, event, Online.',
+    { profile: true, weeklyEvent: true }, ['history-empty'], [
+      { state: 'history-empty', selector: '.home-quick [data-quick="bot"]' },
+      { state: 'history-empty', selector: '.home-quick [data-quick="online"]' },
+      { state: 'history-empty', selector: '#m-event:not([hidden])' },
+    ]),
+  home('home-history-full', 'Home · full play history', 'Last played Tournament and most played 2 Players flank the current event.',
+    { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 3, online: 4, '2p': 12, tournament: 5, bots: 2, event: 8 } } }, ['history-full'], [
+      { state: 'history-full', selector: '.home-quick [data-quick="tournament"]' },
+      { state: 'history-full', selector: '.home-quick [data-quick="2p"]' },
+      { state: 'history-full', selector: '#m-event:not([hidden])' },
+    ]),
+  home('home-history-locked', 'Home · locked history mode', '2 Players remains visible in history on a phone and explains its lock.',
+    { profile: true, weeklyEvent: true, phone: true, playHistory: { lastPlayedMode: '2p', playCounts: { bot: 0, online: 2, '2p': 3, tournament: 0, bots: 0, event: 0 } } }, ['history-locked'], [
+      { state: 'history-locked', selector: '.home-quick [data-quick="2p"].locked[aria-disabled="true"][title]:not([title=""])' },
+    ]),
   home('home-guest', 'Home · guest', 'No active profile: wardrobe entry locked, shop entry and gold chip hidden, no account state on the profile pill. The bottom bar closes around Spielen.', {},
     ['profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'], [
       { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' },

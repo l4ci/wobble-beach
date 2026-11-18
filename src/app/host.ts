@@ -45,6 +45,8 @@ export const accountCloud = apiOrigin && tabs ? createAccountCloud({
   onCollectionChanged: reason => collectionHandler(reason),
 }) : null;
 document.addEventListener('visibilitychange', () => { if (!document.hidden) accountCloud?.resume(); });
+/** Device settings bypass the account collection; history must never enter profile sync. */
+export const deviceRepo = guestCloud.repo;
 export const repo = accountCloud?.repo ?? guestCloud.repo;
 export const replayService = new ReplayService(new ReplayStore(localStorageKv()));
 /** Started after local play is ready and the initial identity query has settled. */

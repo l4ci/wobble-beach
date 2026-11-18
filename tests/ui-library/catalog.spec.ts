@@ -11,7 +11,7 @@ async function openCase(page: Page, id: string, extra = '') {
 
 test('home-pad-navigation uses the production focus ring and pointer dismissal', async ({ page }) => {
   await openCase(page, 'home-pad-navigation');
-  for (const state of ['pad-focus', 'pointer-focus', 'toolbar-pad-focus']) {
+  for (const state of ['pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most']) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
   }
 });
@@ -606,4 +606,21 @@ test('octopus contact sheet verifies emergence, wave and both retreats', async (
   const paints = await frame.locator('canvas[data-octopus]').evaluateAll(nodes => nodes.map(node => (node as HTMLCanvasElement).toDataURL()));
   expect(new Set(paints).size).toBe(paints.length);
   await frame.locator('#canvas-specimens').screenshot({ path: info.outputPath('octopus-sheet.png') });
+});
+
+test('achievement glyph library shows all 36 drawings including the six proposals', async ({ page }) => {
+  const frame = await openCase(page, 'registry-achievements', '&verify=on&view=whole');
+  await expect(frame.locator('.achr .ach-glyph')).toHaveCount(36);
+  await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+  const drawings = await frame.locator('.achr .ach-glyph').evaluateAll(els => els.slice(0, 8).map(el => ({
+    viewBox: el.getAttribute('viewBox'), stroke: getComputedStyle(el).strokeWidth, fill: getComputedStyle(el).fill, html: el.innerHTML,
+  })));
+  expect(drawings).toHaveLength(8);
+  for (const drawing of drawings) {
+    expect(drawing.viewBox).toBe('0 0 32 32');
+    expect(drawing.stroke).toBe('2.2px');
+    expect(drawing.fill).toBe('none');
+  }
+  expect(new Set(drawings.slice(0, 6).map(d => d.html)).size).toBe(6);
+  await frame.locator('.achlist').screenshot({ path: test.info().outputPath('achievement-glyph-proposals.png') });
 });

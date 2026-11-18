@@ -3,6 +3,7 @@
 `pnpm test:engines` baut die Sim wie für die Produktion und spielt sie in chromium und webkit ab:
 
 - `determinism.spec.ts`: Golden-Input-Logs, Prüfsumme gleich dem Node-Replay.
+- `conformance.spec.ts`: die Konformitäts-Fixtures der kanonischen Match-Grenze (#1078, `tests/fixtures/conformance/matches.json`): Endzustand, Prüfsumme, Belohnungen und Abrechnung gleich Node und der Aufnahme. Eine Fixture einer anderen `CANONICAL_VERSION` schlägt fehl. Neu aufnehmen: `UPDATE_CONFORMANCE=1 pnpm exec vitest run tests/unit/profile/canonical-match.test.ts`; unter unveränderter Version verweigert die Aufnahme ein geändertes Ergebnis.
 - `lockstep.spec.ts`: zwei Runner im selben Dokument über zwei `BroadcastChannel`-Objekte gleichen Namens (Delay 3, 1000 Ticks, ein Tick alle 1/60 s). Die Prüfsummen müssen dem Node-Replay gleichen, die Wartezeit pro Tick darf den Delay nicht überschreiten.
 - `webrtc.spec.ts` (nur chromium): Seite A (`__wbNetHost`) und Seite B (`__wbNetJoin`) in zwei Browser-Kontexten über einen echten Signaling-Server und einen DataChannel, 1000 Ticks, Delay 3. Scheitert die lokale Verbindung an mDNS, hilft für diese Spec `--disable-features=WebRtcHideLocalIpsWithMdns`.
 
