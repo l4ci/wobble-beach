@@ -167,3 +167,17 @@ test('gold sheet pairs every surface with Yellow at phone and desktop scale', as
     expect(await fingerprint(frame, `canvas[data-gold="Gold${suffix}"]`)).not.toEqual(await fingerprint(frame, `canvas[data-gold="Gelb${suffix}"]`));
   }
 });
+
+test('beach sheet verifies the shell shapes and every clam and starfish reaction state using production renderers', async ({ page }) => {
+  await openCase(page, 'canvas-beach');
+  for (const state of ['shells', 'clam-closed', 'clam-opening', 'clam-open', 'clam-pearl', 'clam-closing', 'starfish-resting', 'starfish-turning', 'starfish-settled', 'gimmicks-off']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+  }
+  const frame = preview(page), prints = new Set<number>();
+  for (const state of ['shells', 'clam-closed', 'clam-opening', 'clam-open', 'clam-pearl', 'clam-closing', 'starfish-resting', 'starfish-turning', 'starfish-settled', 'gimmicks-off']) {
+    prints.add((await fingerprint(frame, `canvas[data-beach="${state}"]`)).hash);
+  }
+  expect(prints.size).toBe(10);
+  await page.screenshot({ path: test.info().outputPath('beach-sheet.png'), fullPage: true });
+  await expect(page.locator('#diagnostics')).toHaveText('');
+});

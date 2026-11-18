@@ -28,6 +28,8 @@ export function createDebugSession(search: string, dev: boolean = import.meta.en
     on,
     /** A fixed seed keeps cosmetic visual fixtures reproducible without drawing from mathRng. */
     botSeed: on ? 279 : undefined,
+    /** Crypto-based runtime scenery needs a separate pin from the harness Math.random. */
+    scenerySeed: on ? 279 : undefined,
     /** Test hook for the visual scenarios: publishes the API as `window.__wbDebug`; installs nothing outside debug mode. */
     install(debugApi: DebugApi, target: Window): void { if (on) target.__wbDebug = api = debugApi; },
     /** Adds members that exist only after `install` (once their screens are mounted); no-op while not installed. */
