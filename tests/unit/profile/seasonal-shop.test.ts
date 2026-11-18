@@ -19,7 +19,7 @@ it('offers and sells a winter item only during the existing winter window', () =
     const p = profile(), st = { ...newProfileStats(), gold: 500 };
     if (winter) {
       buy(p, st, 'cap', seasons);
-      expect(st.gold).toBe(375);
+      expect(st.gold).toBe(440);
       expect(p.inventory).toContain('cap');
     } else {
       expect(buyStatus(p, st, 'cap', seasons)).toEqual({ kind: 'season', season: 'winter' });

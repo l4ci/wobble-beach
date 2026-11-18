@@ -1,3 +1,5 @@
+import { RARITIES, rarityOf, type Rarity } from '../data/rarity';
+import { t, textKey } from '../i18n';
 import { GOLD_CSS } from '../render/gold';
 import { COLORS, HAIR_BASE, PALETTES, type ColorName } from '../data/colors';
 import type { Tint } from '../data/items';
@@ -40,4 +42,35 @@ export function variantSwatchHtml(w: VariantSwatch): string {
   const { bg, edge } = swatchColors(w.part, w.tint);
   return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.dim ? ' dim' : ''}" data-part="${esc(w.part)}" data-id="${esc(w.id)}" style="--inv-swatch:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(w.label)}"${w.disabled ? ' disabled' : ''}></button>` +
     (w.note ? `<small aria-hidden="true">${esc(w.note)}</small>` : '') + `</span>`;
+}
+
+/** The four approved beach icons; the tier name remains available to assistive technology. */
+const RARITY_ICONS: Record<Rarity, string> = {
+  pebble: '<svg class="ri" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 10.4C1.6 7.6 4.5 5.6 8 5.6s6.4 2 6.2 4.8c-.1 1.8-2.800 2.800-6.200 2.800s-6.100-1-6.200-2.800z" fill="var(--rarity-edge)" stroke="#1d2340" stroke-width="1.500" stroke-linejoin="round"/><path d="M4.600 8.500h2.200" stroke="#1d2340" stroke-width="1.200" stroke-linecap="round" opacity=".55"/><circle cx="10.600" cy="9.900" r=".8" fill="#1d2340" opacity=".55"/></svg>',
+  shell: '<svg class="ri" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.600c-3.500 0-5.800 2.700-5.800 6 0 1 .5 1.600 1.400 1.600h8.800c.9 0 1.400-.6 1.400-1.600 0-3.300-2.300-6-5.800-6z" fill="var(--rarity-edge)" stroke="#1d2340" stroke-width="1.500" stroke-linejoin="round"/><path d="M8 10V4.300M5.300 10l-.8-4.600M10.700 10l.8-4.600" stroke="#1d2340" stroke-width="1.100" stroke-linecap="round"/><path d="M6.200 10.200l-.7 3.100h5l-.7-3.100" fill="var(--rarity-edge)" stroke="#1d2340" stroke-width="1.400" stroke-linejoin="round"/></svg>',
+  starfish: '<svg class="ri" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8.00,1.70 9.82,6.09 14.56,6.47 10.95,9.56 12.06,14.18 8.00,11.70 3.94,14.18 5.05,9.56 1.44,6.47 6.18,6.09" fill="var(--rarity-edge)" stroke="#1d2340" stroke-width="1.500" stroke-linejoin="round"/><circle cx="8" cy="8.600" r=".8" fill="#1d2340" opacity=".55"/></svg>',
+  pearl: '<svg class="ri" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.600" fill="var(--rarity-edge)" stroke="#1d2340" stroke-width="1.500"/><path d="M5.200 6.600A3.300 3.300 0 0 1 7.600 4.800" stroke="#fff" stroke-width="1.600" stroke-linecap="round" fill="none"/></svg>',
+};
+export function rarityAttributes(id: string): string {
+  const rarity = rarityOf(id);
+  return rarity ? ` data-rarity="${rarity}"` : '';
+}
+export function rarityLabel(id: string): string | null {
+  const rarity = rarityOf(id);
+  return rarity ? t(textKey(`rarity.${rarity}`)) : null;
+}
+function rarityPill(rarity: Rarity): string {
+  const name = t(textKey(`rarity.${rarity}`));
+  return `<span class="rarity-pill" data-rarity="${rarity}" role="img" aria-label="${esc(name)}" title="${esc(name)}">${RARITY_ICONS[rarity]}</span>`;
+}
+/** Canonical name row shared by shop and wardrobe, including owned and previewed variants. */
+export function cosmeticNameHtml(name: string, id: string): string {
+  const rarity = rarityOf(id);
+  return `<span class="cosmetic-name"><b title="${esc(name)}">${esc(name)}</b>${rarity ? rarityPill(rarity) : ''}</span>`;
+}
+export function rarityHelpHtml(): string {
+  return Object.entries(RARITIES).map(([key, tier]) => {
+    const rarity = key as Rarity;
+    return `<div class="rarity-help-row" data-rarity="${rarity}">${rarityPill(rarity)}<span>${esc(t(textKey(`rarity.${rarity}`)))}</span><span>${esc(t('screens.common.gold', { n: tier.price }))}</span></div>`;
+  }).join('') + `<p class="rarity-help-note">${esc(t('rarity.helpNote'))}</p>`;
 }

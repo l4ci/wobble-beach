@@ -34,10 +34,10 @@ describe.each(MOUTH_PARTS)('Mund-Teil %s', (id) => {
     expect(variants.length).toBeGreaterThanOrEqual(3);
     for (const v of variants) {
       expect(v.slot).toBe('mouth');
-      expect(v.price).toBe(itemById('walrus:rot')!.price);
+      expect(v.price).toBe(v.id === 'lipstick:lila' ? 110 : 60);
       expect(partForItem(v.id)!.tint).toEqual(v.tint);
     }
-    expect(itemById(id)!.price).toBe(itemById('walrus')!.price);
+    expect(itemById(id)!.price).toBe(60);
   });
 
   it('folgt dem Anker und zeichnet ausgewogen ohne Transparenz', () => {

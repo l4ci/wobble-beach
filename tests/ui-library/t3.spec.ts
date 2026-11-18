@@ -26,7 +26,7 @@ const preview = (page: Page) => page.frameLocator('iframe[title="Production UI p
 async function openCase(page: Page, id: string, extra = '') {
   await page.goto(`${route}?case=${id}${extra}`);
   expect(new URL(page.url()).searchParams.get('case'), `case ${id} exists`).toBe(id);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await expect(page.locator('#preview-state'), `case ${id} rendered`).toHaveText('Rendered');
   return preview(page);
 }
 
@@ -466,7 +466,11 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
         expect.soft(metrics.headings[0]).toMatchObject({ size: '22px', color: 'rgb(255, 210, 31)' });
         await expect.soft(page.locator('#m-onboard')).toHaveAccessibleName(metrics.headings[0]?.text ?? 'missing heading');
         await expect.soft(page.locator('#m-title')).toBeHidden({ timeout: 100 });
-        for (const body of metrics.body) expect.soft(body).toEqual(news);
+        for (const body of metrics.body) {
+          expect.soft(body.size).toBe(news.size);
+          // WebKit serializes 24.8px as 24.799999px; compare exact CSS float values, with no numeric tolerance.
+          expect.soft(Math.fround(parseFloat(body.line))).toBe(Math.fround(parseFloat(news.line)));
+        }
         for (const control of metrics.control) expect.soft(parseFloat(control.size), control.text ?? 'control').toBeGreaterThanOrEqual(13);
         for (const text of metrics.text) expect.soft(parseFloat(text.size), text.text ?? text.tag).toBeGreaterThanOrEqual(parseFloat(news.size));
         if (view === 'profile') await page.click('#ob-back');
