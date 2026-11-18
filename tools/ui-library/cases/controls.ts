@@ -259,7 +259,7 @@ export const controls: LibraryCase[] = [
         const label = document.createElement('span'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });
         const row = document.createElement('div'); row.className = 'chip-row';
         const chips = Array.from({ length: count }, (_, i) => ({ id: String.fromCharCode(97 + i), label: NAMES[i]!, icon: ICONS[i]! }));
-        const draw = (id: string): void => { row.innerHTML = chipRowHtml(chips, id); };
+        const draw = (id: string): void => { row.innerHTML = chipRowHtml(chips, id, undefined, `chip-${state}`); };
         bindChipRow(row, id => { emit({ name: 'chip.select', value: id }); draw(id); });
         draw(String.fromCharCode(97 + active));
         cell.append(row, label); grid.append(cell);

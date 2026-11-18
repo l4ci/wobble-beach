@@ -15,11 +15,14 @@ export function chipKeyTarget(count: number, index: number, key: string): number
   return -1;
 }
 
+/** DOM id of a chip; a tabpanel names itself by its active chip with `aria-labelledby`. */
+export const chipId = (panel: string, id: string): string => `${panel}-chip-${id}`;
+
 /** The chip buttons. Only the active chip is in the Tab cycle; the arrow keys move between chips. */
-export function chipRowHtml(chips: readonly ChipSpec[], active: string, controls?: string): string {
+export function chipRowHtml(chips: readonly ChipSpec[], active: string, controls?: string, idPrefix = controls ?? 'chip-row'): string {
   return chips.map(c => {
     const on = c.id === active;
-    return `<button type="button" class="chip${on ? ' on' : ''}" role="tab" data-chip="${esc(c.id)}" aria-selected="${on}" tabindex="${on ? 0 : -1}"` +
+    return `<button type="button" class="chip${on ? ' on' : ''}" role="tab" id="${esc(chipId(idPrefix, c.id))}" data-chip="${esc(c.id)}" aria-selected="${on}" tabindex="${on ? 0 : -1}"` +
       `${controls ? ` aria-controls="${esc(controls)}"` : ''}><span class="ci" aria-hidden="true">${esc(c.icon)}</span>${esc(c.label)}</button>`;
   }).join('');
 }

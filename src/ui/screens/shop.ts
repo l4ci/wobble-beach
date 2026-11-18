@@ -8,7 +8,7 @@ import { $, closestTarget, esc, replay } from '../dom';
 import { FEATURED_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, shopCategoryItems, shopGroups, shopTabs, type BuyStatus, type ShopGroup, type ShopTabId } from '../../profile/shop';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
 import { CATEGORY_TABS, colorBackground, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
-import { bindChipRow, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
+import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -20,6 +20,7 @@ const HTML = `<div id="m-shop" class="cv" hidden>
       <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="shop-gold" aria-live="polite">0</b></div>
       <div class="chip-row" id="shop-cats" data-i18n-aria-label="screens.shop.categories"></div>
       <div class="shopgrid" id="shop-grid" role="tabpanel"></div>
+      <div class="sr-only" id="shop-status" role="status" aria-live="polite"></div>
       <div class="actions shop-foot" id="shop-foot" hidden></div>
       ${closeButton('shop-back', 'screens.common.back')}
     </div>`;
@@ -44,12 +45,12 @@ export function shopButton(s: BuyStatus): { label: string; disabled: boolean; le
 
 /** The shop control that had focus before a rebuild: a chip, a tile (`part`) or a footer control (`foot`: a colour's id, '' for the buy button). */
 export type ShopFocus = { chip: string } | { part: string } | { foot: string };
-/** Selectors to try in order to put focus back after a rebuild; the active chip is the last fallback. */
+/** Selectors to try in order to put focus back after a rebuild: the active chip, then the back button, which is always there (#1121 review). */
 export function focusCandidates(f: ShopFocus, activeTab: ShopTab): string[] {
-  const chip = `#shop-cats [data-chip="${activeTab}"]`;
-  if ('chip' in f) return [`#shop-cats [data-chip="${f.chip}"]`];
-  if ('part' in f) return [`#shop-grid .shopitem[data-part="${f.part}"]`, chip];
-  return [...(f.foot ? [`#shop-foot [data-id="${f.foot}"]:not(:disabled)`] : []), '#shop-buy:not(:disabled)', chip];
+  const chip = `#shop-cats [data-chip="${activeTab}"]`, back = '#shop-back';
+  if ('chip' in f) return [`#shop-cats [data-chip="${f.chip}"]`, chip, back];
+  if ('part' in f) return [`#shop-grid .shopitem[data-part="${f.part}"]`, chip, back];
+  return [...(f.foot ? [`#shop-foot [data-id="${f.foot}"]:not(:disabled)`] : []), '#shop-buy:not(:disabled)', chip, back];
 }
 
 export interface ShopHandle extends ScreenHandle { open(tab?: ShopTab): void }
@@ -117,6 +118,11 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
       `<button type="button" class="primary" id="shop-buy" data-buy="${esc(item.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button>`;
   }
 
+  function statusText(group: ShopGroup): string {
+    const p = s.profile!, item = unbought(group).find(i => i.id === sel!.id)!, status = buyStatus(p, s.stats[p.id], item.id, seasons(), ctx.catalog);
+    return `${itemLabel(item.id)}, ${t('screens.common.gold', { n: item.price })}${status.kind === 'short' ? `, ${shopButton(status).label}` : ''}`;
+  }
+
   /** Where focus sat before a rebuild, so the same control (or its tile) gets it back (#1074 review). */
   function focusBefore(): ShopFocus | null {
     const a = document.activeElement as HTMLElement | null | undefined;
@@ -139,6 +145,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
       id, icon: id === FEATURED ? '⭐' : CATEGORY_TABS.find(c => c.slot === id)?.ic ?? '',
       label: id === FEATURED ? t('screens.shop.featured') : t(textKey(`screens.inv.cat.${id}`)),
     })), tab, 'shop-grid');
+    if (visible.length) $('shop-grid').setAttribute('aria-labelledby', chipId('shop-grid', tab)); else $('shop-grid').removeAttribute('aria-labelledby');
     revealActiveChip(cats);
     const groups = visible.length ? groupsOf() : [];
     const group = sel ? groups.find(g => g.part === sel!.part) : undefined;
@@ -147,6 +154,8 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const foot = $('shop-foot');
     foot.innerHTML = group ? footHtml(group) : '';
     foot.hidden = !group;
+    // The footer is rebuilt on every change, so a persistent polite region says the new selection, price and missing amount.
+    $('shop-status').textContent = group ? statusText(group) : '';
     if (!visible.length) $('shop-grid').innerHTML = `<p class="shop-empty" role="status">${esc(t('screens.shop.allBought'))}</p>`;
     else if (tab === FEATURED) {
       const f = featuredShop(seasons(), ctx.catalog);

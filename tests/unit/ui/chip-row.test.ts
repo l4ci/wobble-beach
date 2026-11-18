@@ -18,5 +18,7 @@ it('renders one tab button per chip: icon, label, only the active one in the Tab
   expect(html).toMatch(/class="chip"[^>]*data-chip="a"[^>]*aria-selected="false"[^>]*tabindex="-1"/);
   expect(html).toMatch(/class="chip on"[^>]*data-chip="b&lt;"[^>]*aria-selected="true"[^>]*tabindex="0"/);
   expect(html).toContain('aria-controls="panel"');
+  expect(html).toContain('id="panel-chip-a"');
+  expect(chipRowHtml([{ id: 'a', label: 'A', icon: '' }], 'a', undefined, 'x')).toContain('id="x-chip-a"');
   expect(html).toContain('Alpha');
 });
