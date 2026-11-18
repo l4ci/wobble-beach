@@ -56,6 +56,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await page.fill('#ob-name', 'Tilt draft'); await page.click('#ob-go');
     await expect.poll(() => saved(page)).toEqual(['tilt']);
     await page.click('#settings-button');
+    await page.click('#settings-tab-input');
     await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
   });
   for (const failure of ['denied', 'throw'] as const) test(`${failure} keeps Touch usable and saves defaults @mobile`, async ({ page }) => {
@@ -66,9 +67,11 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await expect(tilt(page)).toHaveAttribute('aria-pressed', 'false');
     await page.fill('#ob-name', 'Keep touch'); await page.click('#ob-go');
     await page.click('#settings-button');
+    await page.click('#settings-tab-input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
     await page.reload();
     await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+    await page.click('#settings-tab-input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -89,10 +92,12 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await page.fill('#ob-name', 'Submitted'); await page.click('#ob-go');
     await answer(page, 'granted');
     await page.click('#settings-button');
+    await page.click('#settings-tab-input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
     await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
     await page.reload();
     await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+    await page.click('#settings-tab-input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -100,10 +105,10 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await connectPad(page);
     await boot(page, 'deferred', lang);
     await page.fill('#ob-name', 'First'); await page.click('#ob-go');
-    await page.click('#settings-button'); await tilt(page, 'c-devs').click();
+    await page.click('#settings-button'); await page.click('#settings-tab-input'); await tilt(page, 'c-devs').click();
     await page.click('#m-settings-back'); await page.click('#m-profile1');
     await page.locator('#pf-switch').getByRole('button', { name: /^\+ (Neu|New)$/ }).click();
-    await page.click('#pf-back'); await page.click('#settings-button');
+    await page.click('#pf-back'); await page.click('#settings-button'); await page.click('#settings-tab-input');
     await page.locator('#c-devs').getByRole('button', { name: /Gamepad/ }).click();
     await expect.poll(() => saved(page)).toEqual(['gamepad']);
     await answer(page, result);
@@ -127,7 +132,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await expect(page.locator('#ob-dev')).not.toContainText(/Alle Geräte|All devices/);
     await page.fill('#ob-name', 'Pad choice'); await page.click('#ob-go');
     await expect.poll(() => saved(page)).toEqual(['gamepad']);
-    await page.reload(); await page.click('#settings-button');
+    await page.reload(); await page.click('#settings-button'); await page.click('#settings-tab-input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#c-devs').getByRole('button', { name: /Gamepad/ })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -213,6 +218,7 @@ test.describe('tournament permission', () => {
     await page.fill('#ob-name', 'Solo input'); await page.click('#ob-go');
     await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="bot"]').click();
     await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#p-settings');
+    await page.click('#settings-tab-input');
     await tilt(page, 'c-devs').click();
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
     await page.click('#m-settings-back'); await page.click('#p-resume'); await answer(page, 'granted');

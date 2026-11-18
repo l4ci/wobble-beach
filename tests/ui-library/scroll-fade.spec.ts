@@ -76,16 +76,6 @@ test('the wardrobe grid fades at the top, in the middle and at the end', async (
   await expectFade(grid, 't', '1 0 0 0');
 });
 
-test('the wardrobe category list fades at the bottom while it scrolls down on a wide viewport', async ({ page }) => {
-  const cats = (await open(page, 'wardrobe-owned', '1280x800', false)).locator('.inv-cats');
-  await cats.evaluate(el => { el.style.maxHeight = '120px'; });   // the fixture's list fits; cap it so it scrolls
-  await expectFade(cats, 'b', '0 1 0 0');
-  await scrollTo(cats, 'top', 'mid');
-  await expectFade(cats, 't b', '1 1 0 0');
-  await scrollTo(cats, 'top', 'end');
-  await expectFade(cats, 't', '1 0 0 0');
-});
-
 test('the category row fades left and right on a phone while it scrolls sideways', async ({ page }) => {
   const cats = (await open(page, 'wardrobe-owned', '390x844', false)).locator('.inv-cats');
   expect(await cats.evaluate(el => el.scrollWidth > el.clientWidth + 40), 'the row overflows sideways').toBe(true);

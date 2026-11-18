@@ -19,6 +19,7 @@ async function boot(page: Page, permission: 'granted' | 'needed' | 'denied' | 'a
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.click('#ob-new'); await page.fill('#ob-name', 'Calibration'); await page.click('#ob-go');
   await page.click('#settings-button');
+  await page.click('#settings-tab-input');
   if (selectTilt) await tiltChip(page).tap();
 }
 
@@ -41,6 +42,7 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
     // Redrawing clears the feedback so each native keyboard activation must run the action again.
     for (const key of ['Enter', 'Space']) {
       await page.click('#m-settings-back'); await page.click('#settings-button');
+      await page.click('#settings-tab-input');
       await expect(page.locator('#settings-tilt-status')).toBeEmpty();
       await action.focus(); await page.keyboard.press(key);
       await expect(page.locator('#settings-tilt-status')).toHaveText(copy[lang].done);
@@ -105,6 +107,7 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
     await expect(page.locator('#m-settings')).toBeVisible();
     const paused = await page.evaluate(() => window.__wbDebug!.online.world());
     expect(paused.phase).toBe('paused');
+    await page.locator('#settings-tab-input').tap();
     await page.getByRole('button', { name: copy[lang].label, exact: true }).tap();
     await expect(page.locator('#settings-tilt-status')).toHaveText(copy[lang].done);
     await page.evaluate(() => window.__tick(5));

@@ -38,6 +38,7 @@ for (const width of [1280, 390, 320]) for (const locale of ['de-DE', 'en-US']) t
     }, PRESETS.player);
     await page.reload();
     await page.click('#settings-button');
+    await page.click('#settings-tab-input');
     const picker = page.locator('#c-devs');
     for (const [label, other] of [['⌨ WASD', '⌨ ← ↑ →'], ['⌨ ← ↑ →', '⌨ WASD']]) {
       const button = picker.getByRole('button', { name: label, exact: true });
@@ -81,8 +82,11 @@ for (const width of [1280, 390, 320]) for (const locale of ['de-DE', 'en-US']) t
     });
     expect(geo.near).toBeLessThan(24); expect(geo.overlapX).toBe(true); expect(geo.inside).toBe(true);
     // Opening another tip (the Purist "?") closes this one.
+    // The Purist "?" lives on the General tab, so reaching it also hides the Input panel.
+    await page.click('#settings-tab-general');
     await page.locator('.helpbtn[data-i18n-aria-label="screens.settings.puristQuestion"]').click();
     await expect(tip).toBeHidden();
+    await page.click('#settings-tab-input');
     await pad.click({ force: true });
     await expect(tip).toBeVisible();
     await page.keyboard.press('Escape');

@@ -17,7 +17,7 @@ for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366]
       // Each point starts from the same equipment, independent of earlier taps and saves.
       await page.goto('/dist/index.html');
       await page.click('#m-inv1');
-      await page.click('[data-cat="head-top"]');
+      await page.click('[data-chip="head-top"]');
       await page.click('.inv-main[data-part="cap"]');
       await page.evaluate(() => document.fonts.ready);
       const id = await page.locator('#inv-vbar .inv-sw:not(.on):not(.dim)').first().getAttribute('data-id');
@@ -54,19 +54,19 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(100);
     const chrome = () => page.locator('#m-inventory').evaluate(el => {
-      const rect = (e: Element) => { const r = e.getBoundingClientRect(); return [r.x + (e.matches('.inv-cat') ? e.parentElement!.scrollLeft : 0), r.y, r.width, r.height]; };
-      return [...el.querySelectorAll('.inv-cat, #inv-title, #inv-back, .shopgold')].map(rect);
+      const rect = (e: Element) => { const r = e.getBoundingClientRect(); return [r.x + (e.matches('#inv-cats .chip') ? e.parentElement!.scrollLeft : 0), r.y, r.width, r.height]; };
+      return [...el.querySelectorAll('#inv-cats .chip, #inv-back, .shopgold')].map(rect);
     });
     const before = await chrome();
     const colors = await page.locator('#inv-grid').evaluate(grid => {
       const rect = grid.getBoundingClientRect();
-      const swatches = [...grid.querySelectorAll('.inv-swatch')].map(e => e.getBoundingClientRect());
-      return { side: swatches[0].width, minTarget: Math.min(...swatches.map(r => Math.min(r.width, r.height))),
-        occupied: (Math.max(...swatches.map(r => r.bottom)) - rect.top) / grid.clientHeight,
-        overflow: grid.scrollWidth > grid.clientWidth + 1 };
+      // #1122: the colour category is tiles; the painted disc keeps the 64px minimum, the tile is the target.
+      const tiles = [...grid.querySelectorAll('.inv-main')].map(e => e.getBoundingClientRect());
+      return { side: grid.querySelector('.inv-color')!.getBoundingClientRect().width, minTarget: Math.min(...tiles.map(r => Math.min(r.width, r.height))),
+        gridHeight: rect.height, overflow: grid.scrollWidth > grid.clientWidth + 1 };
     });
     if (width === 390 || width === 1280) await page.screenshot({ path: info.outputPath(`colours-${width}.png`) });
-    await page.click('[data-cat="head-top"]');
+    await page.click('[data-chip="head-top"]');
     // Native ResizeObserver work is allowed to settle after a category or viewport change.
     await page.waitForTimeout(100);
     const items = await page.locator('#inv-grid').evaluate(grid => {
@@ -102,7 +102,8 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     })).toEqual({ sized: true, sharp: true, painted: true });
   }
   for (const s of samples) {
-    expect(s.colors.minTarget).toBeGreaterThanOrEqual(32);
+    expect(s.colors.minTarget).toBeGreaterThanOrEqual(44);
+    expect(s.colors.gridHeight, 'the grid keeps its 180px minimum').toBeGreaterThanOrEqual(180);
     expect(s.bar.target).toBe(32);
     expect(s.colors.overflow).toBe(false);
     expect(s.items.fits).toBe(true);
@@ -112,8 +113,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
       expect(s.items.dot).toBe(9);
       expect(s.bar.paint).toBe(32);
     } else {
-      expect(s.colors.side).toBeGreaterThan(32);
-      expect(s.colors.occupied).toBeGreaterThan(0.75);
+      expect(s.colors.side).toBeGreaterThanOrEqual(64);
       expect(s.items.thumb).toBeGreaterThan(64);
       expect(s.items.thumb).toBeLessThanOrEqual(128);
       expect(s.items.label).toBeGreaterThan(13);

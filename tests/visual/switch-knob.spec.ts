@@ -9,6 +9,7 @@ async function openSettings(page: Page) {
   await page.goto('/dist/index.html');
   await page.evaluate(() => document.fonts.ready);
   await page.click('#settings-button');
+  await page.click('#settings-tab-sound');
   await finishAnimations(page);
 }
 

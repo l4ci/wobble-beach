@@ -60,131 +60,85 @@
   .shop-price{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
   .shop-price.short{color:var(--danger-text)}
 
-  /* ===== Inventar = Umkleide: kein Dim, keine zentrierte Karte; die Menü-Figur auf dem Canvas bleibt sichtbar =====
+  /* ===== Umkleide (#1122): Sheet im neuen Look =====
+     Sand, Tintenkante, Band und X wie jedes Board, aber kein Dim und keine zentrierte Karte: die Menü-Figur auf dem Canvas bleibt sichtbar.
      Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante). Andere Karten bleiben unberührt. */
   #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:0;pointer-events:none}
-  #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;max-height:none;box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--surface-fill);padding:0 var(--space-6);box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
-  /* The wardrobe keeps its own side panel and sheet (#1112): no board fill, ribbon or inner scroll card. */
-  #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{position:sticky;left:auto;top:0;z-index:1;transform:none;max-width:none;height:auto;display:block;margin:0 0 8px;padding-top:20px;background:var(--surface-fill);font-size:44px;letter-spacing:1px;white-space:normal}
-  #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle::before,#menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle::after{display:none}
-  #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle > h1{display:block;height:auto;padding:0;overflow:visible;line-height:normal;background:none;border:0;border-radius:0;box-shadow:none;white-space:normal}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;align-self:flex-end;height:calc(100% - 36px);max-height:none;box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--surface-fill);--inv-pad:var(--space-6);padding:34px var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap .pclose{right:8px}   /* the panel touches the screen edge: keep the X on screen */
   @media (orientation:portrait){
     #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch;padding:0}
     #menu:has(#m-inventory:not([hidden])) .cardwrap{flex:0 0 52%;height:52%;width:100%;border-radius:var(--radius-card) var(--radius-card) 0 0;border-bottom-width:0}
   }
+  @media (max-width:400px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-pad:14px}}
 
-  /* Umkleide: Kategorien links (Hochformat: Reihe oben), Drei-Spalten-Raster mit Kacheln */
-  #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;flex:1;min-height:0}
-  #inv-back{position:fixed;left:16px;top:16px;z-index:3;pointer-events:auto}
-  #m-inventory > .shopgold{grid-row:1}
-  .inv-body{grid-row:2;display:flex;gap:14px;align-items:stretch;min-height:0;margin:6px 0 10px}
-  .inv-cats,.inv-grid{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
-  .inv-cats{padding:3px 3px 7px}
-  .inv-grid{align-content:start;padding:3px 3px 7px;box-sizing:border-box}
-  .inv-cats{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
-  .inv-cat:active,.inv-buybar button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-  .inv-cat{transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:14px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;height:var(--ctl-h);min-width:0;padding:0 12px;white-space:nowrap;border-radius:var(--radius-pill);border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
-  .inv-cat .ic{font-size:18px;line-height:1}
-  .inv-cat.on{background:var(--o-fill);color:#fff}
-  .inv-grid{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  .inv-tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:16px;border:3px solid var(--ink);background:#fff;box-shadow:0 3px 0 var(--ink)}
-  .inv-tile.on{border-color:var(--o);background:#e8f2ff;box-shadow:0 3px 0 var(--o)}
-  .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:13px;text-align:center;position:relative}
+  /* The card is a grid: category row and item grid on top, the footer (variants above, actions below) at the bottom.
+     The grid keeps 180px; a viewport too low for that scrolls the sheet instead of squeezing the tiles. */
+  #m-inventory{--inv-body-min:calc(180px + var(--ctl-h) + 19px)}   /* grid minimum plus the chip row (4 + 9 padding, 6 margin) */
+  #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .inv-body{display:flex;flex-direction:column;min-height:0}
+  .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
+  .inv-grid{flex:1;min-height:180px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:3px 3px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;align-content:start}
+  .inv-tile{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px 10px;border-radius:14px;border:3px solid var(--ink);background:#f1f3f8;box-shadow:0 3px 0 var(--ink)}
+  .inv-tile.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 3px 0 var(--o-fill)}
+  .inv-tile.picked{border-color:var(--o-fill)}
+  .inv-tile.locked{background:rgba(255,255,255,.28);border-style:dashed;border-color:rgba(29,35,64,.5);box-shadow:none}
+  .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:13px;line-height:1.2;text-align:center;position:relative;transition:transform .08s}
+  .inv-main:active{transform:translateY(2px)}
+  .inv-main:focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:8px}
+  .inv-main b{max-width:100%;overflow-wrap:anywhere}
   .inv-main canvas,.inv-x{position:static;width:64px;height:64px;display:block}
   /* Thumbnails hand touch gestures to the grid; the match canvas keeps touch-action:none. */
   .inv-main canvas{touch-action:auto}
-  .inv-x{display:flex;align-items:center;justify-content:center;font-size:34px;color:#6b7390}
-  .inv-tile.locked .inv-main canvas,.inv-tile.locked .inv-color{opacity:.55}
+  .inv-x{display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--text-hint)}
+  .inv-tile.locked .inv-main canvas,.inv-tile.locked .inv-main > img,.inv-tile.locked .inv-color{opacity:.55}
+  .inv-tile.locked b{color:var(--text-hint)}
   .inv-color{display:block;box-sizing:border-box;width:64px;height:64px;border-radius:50%;border:3px solid var(--ink)}
-  .inv-lock{font-size:.75rem;font-weight:700;color:#6b7390}
+  .inv-lock{font-size:.75rem;font-weight:700;color:var(--text-hint);font-variant-numeric:tabular-nums}
+  /* Worn mark: a sun disc with a check, drawn, on the tile corner. */
+  .inv-check{position:absolute;top:-14px;right:-10px;width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:2px solid var(--ink);background:var(--sun)}
+  .inv-check::after{content:"";position:absolute;left:6px;top:3px;width:5px;height:9px;box-sizing:border-box;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+  .inv-dice{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:28px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 0 #fff)}
+  /* Variant dots on the tile are a hint only; the colours are picked in the footer. */
   .inv-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-  /* Keep the whole rectangular target clickable; only the painted swatch is round. */
+  .inv-dots.hint{gap:3px;flex-wrap:nowrap;height:10px;margin-top:1px}
+  .inv-dot{flex:none;box-sizing:border-box;width:9px;height:9px;border-radius:50%;border:1.5px solid}
+  .inv-dot.on{outline:2px solid var(--sun);outline-offset:1px}
+  /* Keep the whole rectangular target clickable; only the painted swatch is round. Shared with the shop footer. */
   .inv-sw{position:relative;flex:none;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;background:transparent!important;border-radius:0;border:0;cursor:pointer}
   .inv-sw::before{content:"";position:absolute;inset:0;box-sizing:border-box;padding:inherit;background:var(--inv-swatch);background-clip:content-box;border-radius:50%;pointer-events:none}
   .inv-sw::after{content:"";position:absolute;inset:0;border:2px solid;border-color:inherit;border-radius:50%;pointer-events:none}
   .inv-sw.dim{opacity:.35}
-  /* Variant bar (#671): tiles show only hint dots; the chosen part's colours sit in a fixed bar above the gold row. */
-  .inv-dots.hint{gap:3px;flex-wrap:nowrap;height:10px;margin-top:1px}
-  .inv-dot{flex:none;box-sizing:border-box;width:9px;height:9px;border-radius:50%;border:1.5px solid}
-  .inv-dot.on{outline:2px solid var(--sun);outline-offset:1px}
-  .inv-tile.picked{border-color:var(--o)}
-  /* Edge to edge: cancel the card padding so the top border spans the full width. */
-  .inv-vbar{grid-row:3;--card-pad:24px;margin-inline:calc(-1 * var(--card-pad));padding:6px var(--card-pad) 4px;display:flex;align-items:center;gap:var(--ctl-gap);overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;border-top:3px solid var(--ink);background:#fffbe8}
-  .inv-vbar[hidden]{display:none}
-  .inv-buybar.bare .bn,.inv-buybar.bare .bp{display:none}
-  /* Gold balance once, top right with a drawn coin (#671). */
-  #m-inventory > .shopgold{position:fixed;top:16px;right:16px;z-index:3;margin:0;align-items:center;gap:6px;pointer-events:none}
-  /* Side panel (landscape): the card owns the right 43 %, so the balance sits at the panel's top left edge. */
-  @media (orientation:landscape){#m-inventory > .shopgold{right:calc(43% + 16px)}}
-  #m-inventory > .shopgold span{display:none}
-  #m-inventory > .shopgold::before{content:"";width:28px;height:28px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23ffc83d' stroke='%23143f85' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23d9a400' stroke-width='2.5'/%3E%3Cpath d='M9 8a10 10 0 0 1 9-3' stroke='%23fff3b0' stroke-width='2.5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center/contain no-repeat}
-  .inv-vbar .vsw{flex:none;display:flex;flex-direction:column;align-items:center}
-  .inv-vbar .vsw small{font-size:.625rem;font-weight:700;color:#6b7390;margin-top:-6px}
-  .inv-vbar .inv-sw:focus-visible{outline:none}
-  .inv-vbar .inv-sw:focus-visible::before{outline:3px solid var(--ink);outline-offset:2px}
   .inv-sw.on::after{box-shadow:0 0 0 3px var(--sun)}
-  /* Colour category (#565): compact swatch grid, name and price only in the caption row. */
-  .inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,var(--ctl-h));justify-content:space-between;gap:var(--ctl-gap);align-content:start}
-  .inv-caption{grid-column:1/-1;min-height:1.4em;font-weight:700;font-size:14px;text-align:center;color:var(--ink)}
-  @media (pointer:fine){.inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,var(--ctl-h));justify-content:start;gap:var(--ctl-gap)}}
-  .inv-swatches .inv-swatch{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;min-width:var(--ctl-h);min-height:var(--ctl-h);padding:0;border-radius:50%;position:relative}
-  .inv-swatches .inv-color{width:100%;height:100%}
-  .inv-swatch.owned .inv-color{border-width:2px}
-  .inv-swatch.worn{box-shadow:0 0 0 3px var(--o)}
-  .inv-swatch.worn .inv-color{border-color:var(--o)}
-  .inv-swatch.locked .inv-color{opacity:.45}
-  .inv-swatch .inv-lock{position:absolute;right:-2px;bottom:-2px;font-size:13px;line-height:1;color:var(--ink)}
-    .inv-dice{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:28px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 0 #fff)}
-  .inv-swatches .inv-dice{top:50%;transform:translate(-50%,-50%);font-size:22px}
-  .inv-swatch:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-  @media (orientation:portrait){
-    .inv-body{flex-direction:column;gap:10px}
-    .inv-cats{flex-direction:row;flex-wrap:wrap;width:100%}
-    .inv-cat{flex:1 0 72px;min-width:max-content}
-    .inv-grid{width:100%}
-  }
+  .inv-foot .inv-sw:focus-visible,.inv-vbar .inv-sw:focus-visible{outline:none}
+  .inv-vbar .inv-sw:focus-visible::before{outline:3px solid var(--ink);outline-offset:2px}
 
-  /* Intrinsic bottom row: a wrapped footer reduces the grid, never covers it. */
-  .inv-buybar{grid-row:5;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--ctl-gap);padding:10px 0 max(12px,env(safe-area-inset-bottom));font-weight:700;background:#fff}
+  /* One footer: the colours of the picked part on top, the actions below. It stays at the sheet's bottom edge. */
+  .inv-foot{grid-row:2;position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--inv-pad));padding:0 var(--inv-pad);background:var(--surface-fill);border-top:2px dashed var(--panel-line)}
+  .inv-foot:not(:has(> :not([hidden]))){display:none}
+  .inv-vbar{display:flex;align-items:center;gap:var(--ctl-gap);padding:6px 0 2px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
+  .inv-vbar[hidden]{display:none}
+  .inv-vbar .vsw{flex:none;display:flex;flex-direction:column;align-items:center}
+  .inv-vbar .vsw small{font-size:.625rem;font-weight:700;color:var(--text-hint);margin-top:-6px}
+  .inv-buybar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--ctl-gap);padding:8px 0 max(12px,env(safe-area-inset-bottom));font-weight:700}
   .inv-buybar[hidden]{display:none}
   .inv-buybar .bn{min-width:0;overflow-wrap:anywhere}
-  .inv-buybar .bp{color:#6b7390;font-size:14px}
+  .inv-buybar .bp{color:var(--text-hint);font-size:14px}
+  .inv-buybar.bare .bn,.inv-buybar.bare .bp{display:none}
   .inv-buybar button{box-sizing:border-box;min-height:var(--ctl-h);transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .inv-buybar button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .inv-buybar button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
   .inv-buybar button:disabled{opacity:.55;cursor:default}
 
-  .inv-title{display:none}
-
-  /* Phone layouts, including landscape: one scroll row, sky title and gold beside Back.
-     The same compact query is supplied to the wardrobe camera in app/wiring.ts. */
-  @media (max-width:1000px){
-    #menu:has(#m-inventory:not([hidden])) .cardwrap{overflow:visible;min-height:0}
-    #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{display:none}
-    .inv-title{display:block;position:fixed;top:80px;left:0;width:56%;margin:0;pointer-events:none;font-family:"Luckiest Guy",Impact,sans-serif;font-size:30px;line-height:1.2;letter-spacing:1px;text-align:center;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
-    .inv-body{grid-column:1/-1;grid-row:2;display:flex;flex-direction:column;gap:10px;min-height:0;margin:16px 0 0}
-    .inv-cats{flex-direction:row;flex-wrap:nowrap;width:100%;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;padding:3px 0 7px;scroll-padding-inline:3px}
-    .inv-cat{flex:0 0 auto;padding:0 10px}
-    .inv-grid{min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;align-content:start;box-sizing:border-box;padding:3px 3px 7px}
-    .inv-main b{overflow-wrap:anywhere}
-    #m-inventory > .shopgold{grid-row:4;align-self:center;margin:4px 0 8px;flex-wrap:wrap;gap:4px 8px}
-    .inv-buybar{padding-top:4px}
-    .inv-buybar .bn{font-size:14px}
-
-  }
-  @media (orientation:portrait){.inv-title{width:100%;font-size:34px}}
-  @media (orientation:landscape) and (max-width:650px){
-    .inv-grid{grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}
-  }
-  @media (max-width:400px){
-    #menu:has(#m-inventory:not([hidden])) .cardwrap{padding:0 14px}
-    .inv-vbar{--card-pad:14px}
-  }
-  @media (orientation:portrait) and (max-height:650px){
-    #m-inventory .inv-body{margin-top:6px;gap:6px}
-    #m-inventory > .shopgold{margin:0;gap:4px 8px}
-    #m-inventory > .shopgold b{font-size:24px}
-    #m-inventory .inv-cats{padding-bottom:3px}
-    #m-inventory .inv-buybar{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  /* Gold balance, small, on the ribbon's left (#1122); drawn coin. On a narrow card it drops into the card instead of meeting the ribbon. */
+  #m-inventory > .shopgold{position:absolute;top:-14px;left:var(--space-4);z-index:2;height:28px;box-sizing:border-box;margin:0;padding:0 12px 0 5px;align-items:center;gap:6px;border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);pointer-events:none}
+  #m-inventory > .shopgold span{display:none}
+  #m-inventory > .shopgold b{font-size:20px;line-height:1}
+  #m-inventory > .shopgold::before{content:"";width:20px;height:20px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23ffc83d' stroke='%23143f85' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23d9a400' stroke-width='2.5'/%3E%3Cpath d='M9 8a10 10 0 0 1 9-3' stroke='%23fff3b0' stroke-width='2.5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center/contain no-repeat}
+  @media (max-width:380px){
+    #m-inventory > .shopgold{position:static;justify-self:start;margin:0 0 6px}
+    #m-inventory:not([hidden]){grid-template-rows:auto minmax(var(--inv-body-min),1fr) auto}
+    .inv-foot{grid-row:3}
   }
   /* Item-area measurements come from the same factory in the game and UI library.
      Phone rules above stay intact; only roomy drawers receive these bounded sizes. */
@@ -194,11 +148,7 @@
   .inv-scaled .inv-x{font-size:calc(34px * var(--inv-scale,1))}
   .inv-scaled .inv-dots.hint{gap:calc(3px * var(--inv-scale,1));height:auto;min-height:calc(10px * var(--inv-scale,1));flex-wrap:wrap}
   .inv-scaled .inv-dot{width:calc(9px * var(--inv-scale,1));height:calc(9px * var(--inv-scale,1))}
-  .inv-scaled .inv-grid.inv-swatches{gap:10px;justify-content:stretch}
-  .inv-scaled .inv-swatches .inv-swatch{width:var(--inv-cell);height:var(--inv-cell);min-width:var(--ctl-h);min-height:var(--ctl-h);justify-self:center}
   .inv-scaled .inv-tile .inv-dice{font-size:calc(28px * var(--inv-scale,1));top:calc(14px * var(--inv-scale,1))}
-  .inv-scaled .inv-swatches .inv-dice{font-size:calc(var(--inv-cell) * .5)}
-  .inv-scaled .inv-swatch .inv-lock{font-size:clamp(13px,calc(var(--inv-cell) * .25),24px)}
   /* News overlay (#1127): the beach board at a fixed height (the design's .board.news: 640 px wide, 600 px high, capped to the room). The post scrolls inside it; Older at the left and Newer at the right of the footer. */
   #menu:has(#m-news:not([hidden])) .cardwrap{width:min(640px,100%);height:600px}
   .news-article{padding:var(--space-4) 0 var(--space-2)}

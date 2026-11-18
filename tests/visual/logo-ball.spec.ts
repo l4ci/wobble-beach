@@ -11,7 +11,7 @@ for (const locale of ['de-DE', 'en-US']) {
         for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
       }, PRESETS.player);
       await page.goto('/dist/index.html');
-      await activate(page.locator('#m-inv1')); await activate(page.locator('[data-cat="ball"]'));
+      await activate(page.locator('#m-inv1')); await activate(page.locator('[data-chip="ball"]'));
       const logo = page.locator('.inv-main[data-part="ball:logo"]');
       await expect(logo).toBeEnabled();
       await expect(page.locator('.inv-main[data-part="ball:beach"]')).toHaveAttribute('aria-pressed', 'true');
@@ -26,7 +26,7 @@ for (const locale of ['de-DE', 'en-US']) {
       await page.reload();
       await expect(page.locator('#m-inventory')).toBeVisible();
       await expect(page).toHaveURL(/#\/inventory$/);
-      await activate(page.locator('[data-cat="ball"]'));
+      await activate(page.locator('[data-chip="ball"]'));
       await expect(logo).toHaveAttribute('aria-pressed', 'true');
       await activate(page.locator('#inv-back')); await activate(page.locator('#m-playbig')); await activate(page.locator('.modebtn[data-mode="bot"]'));
       await expect(page.locator('#c-ball')).toHaveCount(0);

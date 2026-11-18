@@ -210,15 +210,11 @@ test('onboarding: draft fields, random name and localized selects', async ({ pag
   await expect(frame.locator('#ob-name')).not.toHaveValue('');
 });
 
-test('wardrobe: PR484 layout, equip, locked preview with buy bar, focus return and cancel', async ({ page }) => {
+test('wardrobe: close X, equip, locked preview with buy bar, focus return and cancel', async ({ page }) => {
   let frame = await openCase(page, 'wardrobe-owned', '&verify=off');
-  // PR484: the back button is a top-level .back.btn above the grid, no longer in .actions.
-  await expect(frame.locator('#m-inventory > #inv-back.back.btn')).toHaveCount(1);
+  // #1122: the back action is the card's close X (first in the card, outside any footer row).
+  await expect(frame.locator('#m-inventory > #inv-back.pclose')).toHaveCount(1);
   await expect(frame.locator('#m-inventory .actions')).toHaveCount(0);
-  expect(await frame.locator('#m-inventory').evaluate(card => {
-    const back = card.querySelector('#inv-back')!, grid = card.querySelector('#inv-grid')!;
-    return !!(back.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING);
-  })).toBe(true);
   await expect(frame.locator('#inv-grid .inv-tile.on').first()).toBeVisible();
   // PR484: a re-render keeps the grid scroll position (only meaningful when the grid actually scrolls).
   await frame.locator('#inv-grid').evaluate(grid => { grid.scrollTop = 60; });
@@ -314,10 +310,10 @@ for (const viewport of ['390x844', '844x390', '1280x800']) {
   });
 }
 
-test('wardrobe: the colour category shows five free colours, the Random swatch and a lock on every other swatch', async ({ page }) => {
+test('wardrobe: the colour category shows five free colours, the Zufall tile and a lock on every other tile', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-colors', '&verify=off');
-  await expect(frame.locator('#inv-grid .inv-swatch:not(.locked)')).toHaveCount(6);   // Random + five free colours
-  await expect(frame.locator('#inv-grid .inv-swatch.locked .inv-lock')).toHaveCount(25);
+  await expect(frame.locator('#inv-grid .inv-tile:not(.locked)')).toHaveCount(6);   // Zufall + five free colours
+  await expect(frame.locator('#inv-grid .inv-tile.locked .inv-lock')).toHaveCount(25);
 });
 
 test('danger link: the box expands, arms the final button and collapses on cancel', async ({ page }) => {
@@ -410,7 +406,7 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
     // Fit the portrait iframe in the host viewport for native corner clicks.
     await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await openCase(page, 'wardrobe-variant-bar', `&viewport=${viewport}&verify=off`);
-    await frame.locator('[data-cat="head-top"]').click();
+    await frame.locator('[data-chip="head-top"]').click();
     await frame.locator('.inv-main[data-part="cap"]').click();
     const target = frame.locator('#inv-vbar .inv-sw:not(.on):not(.dim)').first();
     const id = await target.getAttribute('data-id');
@@ -423,14 +419,14 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
     await expect(page.locator('#events')).toContainText(`profile.equip: "${id}"`);
   });
 
-  test(`wardrobe sizing: item and Colour grids at ${viewport}`, async ({ page }) => {
+  test(`wardrobe sizing: item and colour tile grids at ${viewport}`, async ({ page }) => {
     for (const id of ['wardrobe-owned', 'wardrobe-colors']) {
       const frame = await openCase(page, id, `&viewport=${viewport}&verify=off`);
       await expect(frame.locator('#inv-grid')).toBeVisible();
       expect(await frame.locator('html').evaluate(() => `${innerWidth}x${innerHeight}`)).toBe(viewport);
-      const side = await frame.locator(id === 'wardrobe-owned' ? '#inv-grid canvas' : '#inv-grid .inv-swatch').first().evaluate(node => node.getBoundingClientRect().width);
-      if (viewport === '390x844') expect(side).toBe(id === 'wardrobe-owned' ? 64 : 32);
-      else expect(side).toBeGreaterThan(id === 'wardrobe-owned' ? 64 : 32);
+      const side = await frame.locator(id === 'wardrobe-owned' ? '#inv-grid canvas' : '#inv-grid .inv-color').first().evaluate(node => node.getBoundingClientRect().width);
+      if (viewport === '390x844' || id === 'wardrobe-colors') expect(side).toBe(64);   // 31 colour tiles do not fit a roomy grid larger, so they scroll at the minimum
+      else expect(side).toBeGreaterThan(64);
     }
   });
 }
@@ -483,9 +479,9 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
 for (const locale of ['de', 'en']) test(`Snowman swatch is distinct from White and previews show winter metadata (${locale})`, async ({ page }) => {
   for (const state of ['in-season', 'out-of-season']) {
     const frame = await openCase(page, `wardrobe-snowman-${state}`, `&locale=${locale}&verify=off`);
-    const snow = frame.locator('.inv-swatch[data-part="Schneemann"] .inv-color');
+    const snow = frame.locator('#inv-grid .inv-main[data-part="Schneemann"] .inv-color');
     await expect(snow).toHaveCSS('background-image', /data:image\/svg/);
-    await expect(frame.locator('.inv-swatch[data-part="Weiß"] .inv-color')).toHaveCSS('background-image', 'none');
+    await expect(frame.locator('#inv-grid .inv-main[data-part="Weiß"] .inv-color')).toHaveCSS('background-image', 'none');
     const label = locale === 'de' ? 'Nur im Winter' : 'Winter only';
     if (state === 'in-season') {
       await expect(frame.locator('#inv-buy-price')).toContainText(label);

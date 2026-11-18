@@ -80,6 +80,7 @@ test('button mode keeps the pill and arrows after changing from stick mode @mobi
   await pointer(page, 'pointerup', 110, 500);
   await page.click('#menubtn');
   await page.click('#p-settings');
+  await page.click('#settings-tab-input');
   await page.locator('#c-tj .chip').first().click();
   await page.click('#m-settings-back');
   await page.click('#p-resume');
@@ -166,6 +167,7 @@ test('touch controls: settings chips persist across reload @mobile', async ({ pa
   await startMatch(page, 'button', FIXED_DEFAULTS);
   await page.click('#menubtn');
   await page.click('#p-settings');
+  await page.click('#settings-tab-input');
   await expect(page.locator('#c-tf .swt')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('#c-ta .swt')).toHaveAttribute('aria-checked', 'false');
   await page.locator('#c-tf .swt').click();
@@ -178,6 +180,7 @@ test('touch controls: settings chips persist across reload @mobile', async ({ pa
 
   await page.reload();
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  await page.click('#settings-tab-input');
   await expect(page.locator('#c-tf .swt')).toHaveAttribute('aria-checked', 'false');
   await expect(page.locator('#c-ta .swt')).toHaveAttribute('aria-checked', 'true');
 });

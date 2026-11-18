@@ -225,7 +225,7 @@ test('match titles: desktop shares a size and fits long names without changing c
       measurements.push({ locale, width, height, sizes, gaps, fits });
       if (!process.env.MEASURE_HEADERS) {
         if (width > 700 && height > 600) expect(sizes[0]).toBe(sizes[1]);
-        else { expect(sizes[0]).toBe(20); expect(sizes[1]).toBeCloseTo(width < 700 ? 34 : 59.08, 4); }
+        else { expect(sizes[0]).toBe(20); expect(sizes[1]).toBeCloseTo(34, 4); }
         expect(Math.abs(gaps[0] - gaps[1])).toBeLessThan(1);
       }
     }

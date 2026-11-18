@@ -59,3 +59,23 @@ describe('menu scene layout canvas rect', () => {
     expect(reads).toBe(2);
   });
 });
+
+describe('wardrobe viewport (#1122)', () => {
+  const rectOf = (left: number, top: number, right: number, bottom: number) => ({ getBoundingClientRect: () => ({ left, top, right, bottom }), getAnimations: () => [] });
+  const place = (panel: ReturnType<typeof rectOf>, ribbon: ReturnType<typeof rectOf>) => {
+    const parts: Record<string, unknown> = { '#cardwrap': panel, '.cardwrap > .ptitle': ribbon };
+    vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? null });
+  };
+  it('portrait: the free scene ends above the sheet and its ribbon, and starts at the top edge', () => {
+    box = { width: 390, height: 844, left: 0, top: 0 };
+    place(rectOf(0, 405, 390, 844), rectOf(103, 383, 287, 427));
+    const layout = createMenuSceneLayout(() => canvas, () => {});
+    expect(layout.wardrobe().scene).toEqual({ left: 8, top: 8, right: 382, bottom: 383 - 8 });
+  });
+  it('landscape: the free scene is the area left of the side panel', () => {
+    box = { width: 844, height: 390, left: 0, top: 0 };
+    place(rectOf(481, 36, 844, 390), rectOf(550, 14, 740, 58));
+    const layout = createMenuSceneLayout(() => canvas, () => {});
+    expect(layout.wardrobe().scene).toEqual({ left: 8, top: 8, right: 481 - 8, bottom: 390 - 8 });
+  });
+});

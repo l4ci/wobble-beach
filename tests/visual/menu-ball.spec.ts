@@ -76,12 +76,12 @@ for (const [width, height] of [[1280, 800], [1024, 768], [1024, 1366], [844, 390
     const wardrobe = await wardrobeBounds(page);
     const saved = await ballPixels(page, wardrobe);
     expect(saved.painted).toBeGreaterThan(0.12);
-    const chrome = await page.evaluate(() => ['#cardwrap', '#inv-title', '#inv-back'].map(selector => {
+    const chrome = await page.evaluate(() => ['#cardwrap', '.cardwrap > .ptitle', '#inv-back'].map(selector => {
       const b = document.querySelector(selector)!.getBoundingClientRect();
       return { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
     }));
     for (const b of chrome) expect(wardrobe.x + wardrobe.radius <= b.left || wardrobe.x - wardrobe.radius >= b.right || wardrobe.y + wardrobe.radius <= b.top || wardrobe.y - wardrobe.radius >= b.bottom).toBe(true);
-    await page.click('[data-cat="ball"]');
+    await page.click('[data-chip="ball"]');
     await page.click('.inv-main[data-part="ball:donut"]');
     await page.evaluate(() => window.__tick(1));
     expect((await ballPixels(page, wardrobe)).hash, 'unowned preview updates painted ball immediately').not.toBe(saved.hash);
@@ -94,7 +94,7 @@ for (const [width, height] of [[1280, 800], [1024, 768], [1024, 1366], [844, 390
     await page.evaluate(() => window.__tick(1));
     const bought = await ballPixels(page, wardrobe);
     expect(bought.hash).not.toBe(saved.hash);
-    await page.click('[data-cat="head-top"]');
+    await page.click('[data-chip="head-top"]');
     await page.evaluate(() => window.__tick(1));
     expect(await wardrobeBounds(page), 'category changes do not move camera').toEqual(wardrobe);
     await page.click('#inv-back');

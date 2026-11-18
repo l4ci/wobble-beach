@@ -51,7 +51,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'news-long': ['long-post'],
   'news-short': ['short-post'],
   // PR484: back button is a top .back.btn outside .actions
-  'wardrobe-owned': ['owned', 'equipped', 'back-above-grid'],
+  'wardrobe-owned': ['owned', 'equipped', 'close-x'],
   'wardrobe-preview-purchase': ['locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'],
   'wardrobe-colors': ['free:Orange', 'price:Pink', 'price:Gold'],
   'wardrobe-categories': ['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'],

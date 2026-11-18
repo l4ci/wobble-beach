@@ -1,0 +1,90 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+import { finishAnimations } from './scenarios';
+import { waitForBuildBoot } from './wait-for-state';
+
+// #1096: headlines shrink on low screens through one shared rule; taller screens keep their size.
+const screens = [
+  { mode: '', root: '#m-sub', title: '.mode-heading .screentitle', content: '.cards', phone: 30 },
+  { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', phone: 30 },
+  { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', phone: 30 },
+  { mode: 'bot', root: '#m-step2', title: '.vs', content: '.setup', phone: 20 },
+  { mode: '2p', root: '#m-step2', title: '.vs', content: '.setup', phone: 34 },
+  { mode: 'tournament', root: '#m-tour', title: '.vs', content: '.setup', phone: 34 },
+];
+
+for (const s of screens) {
+  test(`headline fit: ${s.mode || 'play screen'} at 360px and 568px height @desktop`, async ({ page }) => {
+    await page.addInitScript(p => { (window as unknown as { __preset: object }).__preset = p; }, PRESETS.player);
+    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    for (const [width, height] of [[740, 360], [640, 360], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/dist/index.html?wbdebug=1');
+      await waitForBuildBoot(page, test.info().timeout);
+      await page.evaluate(() => window.__tick(1));
+      await page.click('#m-playbig');
+      if (s.mode) await page.click(`.modebtn[data-mode="${s.mode === 'status' ? 'online' : s.mode}"]`);
+      if (s.mode === 'status') await page.click('#ol-quick');
+      await finishAnimations(page);
+      await page.evaluate(() => document.fonts.ready);
+      const r = await page.locator(s.root).evaluate((root, sc) => {
+        const t = root.querySelector(sc.title)!, c = root.querySelector<HTMLElement>(sc.content)!;
+        const tb = t.getBoundingClientRect(), cb = c.getBoundingClientRect();
+        return { font: parseFloat(getComputedStyle(t).fontSize), titleBottom: tb.bottom / innerHeight, contentBottom: cb.bottom,
+          overflowX: document.documentElement.scrollWidth > innerWidth };
+      }, s);
+      const at = `${s.mode || 'modes'} ${width}x${height}`;
+      console.log('HEADLINE', at, JSON.stringify({ font: r.font, headerShare: +r.titleBottom.toFixed(2) }));
+      expect(r.overflowX, at).toBe(false);
+      // Setup screens scroll on purpose (header-layout.spec.ts); the play screen's tile surface must end inside the viewport.
+      if (!s.mode) expect(r.contentBottom, at).toBeLessThanOrEqual(height + 1);
+      if (height === 360) {
+        expect(r.font, at).toBeLessThanOrEqual(34);
+        expect(r.titleBottom, `${at} header share`).toBeLessThan(0.5);
+      } else {
+        expect(r.font, `${at} tall screens keep their size`).toBe(s.phone);
+      }
+    }
+  });
+}
+
+async function boot(page: Page, preset: keyof typeof PRESETS, width: number, height: number) {
+  await page.addInitScript(p => { (window as unknown as { __preset: object }).__preset = p; }, PRESETS[preset]);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.setViewportSize({ width, height });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await waitForBuildBoot(page, test.info().timeout);
+  await page.evaluate(() => window.__tick(1));
+}
+const fontOf = (page: Page, selector: string) => page.locator(selector).evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+
+test('headline fit: in-game pause headline is capped at 360px and 450px height, not at 451px @desktop', async ({ page }) => {
+  await boot(page, 'player', 740, 360);
+  await page.click('#m-playbig'); await page.click('[data-mode="bot"]'); await page.click('#m-play');
+  await page.evaluate(() => window.__tick(10)); await page.keyboard.press('Escape'); await finishAnimations(page);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [height, capped] of [[360, true], [450, true], [451, false]] as const) {
+    await page.setViewportSize({ width: 740, height });
+    await expect.poll(() => page.evaluate(() => { window.__tick(1); return document.body.clientHeight; })).toBe(height);
+    const font = await fontOf(page, '#m-pause .pausehead');
+    if (capped) expect(font, `pause 740x${height}`).toBeLessThanOrEqual(34); else expect(font, `pause 740x${height}`).toBeGreaterThan(34);
+  }
+});
+
+test('headline fit: running-tournament overlay headline (#t-title) is capped at 740x360 @desktop', async ({ page }) => {
+  await boot(page, 'tournament', 740, 360);
+  await page.click('#m-playbig'); await page.click('[data-mode="tournament"]'); await page.click('#t-start');
+  await page.evaluate(() => window.__tick(10)); await finishAnimations(page);
+  await page.evaluate(() => document.fonts.ready);
+  expect(await fontOf(page, '#t-title')).toBeLessThanOrEqual(34);
+});
+
+test('headline fit: boundary, the cap applies at 450px height and not at 451px @desktop', async ({ page }) => {
+  await boot(page, 'player', 740, 450);
+  await page.click('#m-playbig'); await page.click('[data-mode="online"]');
+  await finishAnimations(page);
+  expect(await fontOf(page, '#m-online .screentitle')).toBeLessThanOrEqual(34);
+  await page.setViewportSize({ width: 740, height: 451 });
+  await expect.poll(() => page.evaluate(() => { window.__tick(1); return document.body.clientHeight; })).toBe(451);
+  expect(await fontOf(page, '#m-online .screentitle')).toBeCloseTo(44.4, 1);
+});
