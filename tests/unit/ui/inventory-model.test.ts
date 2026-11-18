@@ -44,8 +44,8 @@ describe('inventoryView', () => {
   it('previews a locked variant while keeping ownership and the saved outfit intact', () => {
     const result = view({ picked: 'cap', preview: 'cap:gelb' });
     expect(result.variants?.find(w => w.id === 'cap:gelb')).toMatchObject({ on: true, owned: false });
-    expect(result.buyBar).toMatchObject({ bare: true, actionId: 'cap:gelb', status: { kind: 'buyable' }, disabled: false, price: 90, cancelVisible: true });
-    expect(view({ preview: 'cap:gelb', stats: { ...newProfileStats(), gold: 89 } }).buyBar)
+    expect(result.buyBar).toMatchObject({ bare: true, actionId: 'cap:gelb', status: { kind: 'buyable' }, disabled: false, price: 60, cancelVisible: true });
+    expect(view({ preview: 'cap:gelb', stats: { ...newProfileStats(), gold: 59 } }).buyBar)
       .toMatchObject({ status: { kind: 'short', missing: 1 }, disabled: true });
     expect(view({ picked: 'cap', preview: 'sunglasses' }).buyBar.bare).toBe(false);
   });
@@ -72,7 +72,7 @@ describe('inventoryView', () => {
     const p = profile(); p.colorRandom = true;
     const result = view({ profile: p, category: 'color', preview: 'color:Pink' });
     expect(result.tiles[0]).toMatchObject({ part: 'random', worn: true });
-    expect(result.tiles.find(x => x.part === 'Pink')).toMatchObject({ owned: false, worn: false, price: 75 });
+    expect(result.tiles.find(x => x.part === 'Pink')).toMatchObject({ owned: false, worn: false, price: 60 });
     expect(view({ category: 'color' }).tiles.filter(x => x.worn).map(x => x.part)).toEqual(['Blau']);
   });
 

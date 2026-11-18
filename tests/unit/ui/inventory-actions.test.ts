@@ -45,7 +45,7 @@ describe('tapFor', () => {
 
   it('lets a variant dot decide for itself', () => {
     const gelb = tile.swatches.find(s => s.id === 'cap:gelb');
-    expect(tapFor(tile, gelb, 'cap:rot')).toEqual({ kind: 'locked', id: 'cap:gelb', price: 90 });
+    expect(tapFor(tile, gelb, 'cap:rot')).toEqual({ kind: 'locked', id: 'cap:gelb', price: 60 });
   });
 
   it('is the plain tap target without a trial item', () => {

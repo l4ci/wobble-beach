@@ -504,7 +504,7 @@ for (const viewport of ['1280x800', '390x844']) {
         const bar = frame.locator('#inv-buybar'), price = frame.locator('#inv-buy-price'), buy = frame.locator('#inv-buy');
         await expect(bar).toBeVisible();
         await expect(price).toBeVisible();
-        await expect(price).toContainText(lang === 'de' ? '125 Gold' : '125 gold');
+        await expect(price).toContainText(lang === 'de' ? '60 Gold' : '60 gold');
         if (state === 'in-season') {
           await expect(price).toContainText(label);
           await expect(buy).toBeEnabled();
@@ -542,7 +542,7 @@ for (const [lang, label, name] of [['de', 'Nur im Winter', 'Geschenk'], ['en', '
         await expect(frame.locator('#inv-buybar')).toBeHidden();
       } else {
         await expect(frame.locator('#inv-buy-name')).toContainText(name);
-        await expect(frame.locator('#inv-buy-price')).toContainText('125');
+        await expect(frame.locator('#inv-buy-price')).toContainText('110');
         if (state === 'in-season') {
           await expect(frame.locator('#inv-buy-price')).toContainText(label);
           await expect(frame.locator('#inv-buy')).toBeEnabled();

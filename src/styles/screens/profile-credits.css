@@ -200,3 +200,24 @@
   }
   .credits .link-icon{display:inline-block;margin-left:.25em;color:inherit;vertical-align:-.1em;line-height:0}
   .credits .link-icon svg{width:.9em;height:.9em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+  /* Tier colour remains separate from selected/equipped blue feedback. */
+  [data-rarity="pebble"]{--rarity-edge:#5e6b87;--rarity-pill:#c9d0e0}
+  [data-rarity="shell"]{--rarity-edge:#b45f06;--rarity-pill:#ffd27a}
+  [data-rarity="starfish"]{--rarity-edge:#0e7c72;--rarity-pill:#8fe0d6}
+  [data-rarity="pearl"]{--rarity-edge:#7a45c2;--rarity-pill:#d3bdfb}
+  .shopitem[data-rarity],.inv-tile[data-rarity]{border:3px solid var(--rarity-edge);box-shadow:0 3px 0 var(--ink)}
+  .shopitem.on,.inv-tile.on,.inv-tile.picked{background:#e8f2ff;box-shadow:0 0 0 2px #fff,0 0 0 5px #2775d6,0 3px 0 var(--ink)}
+  .shopitem.on{border-color:var(--rarity-edge,var(--ink))}
+  .inv-tile[data-rarity].locked{border-style:dashed}
+  .cosmetic-name{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;max-width:100%;min-height:22px}
+  .cosmetic-name b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .rarity-pill{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;height:20px;padding:0 4px;border-radius:999px;border:2px solid var(--ink);box-shadow:0 1px 0 var(--ink);background:var(--rarity-pill)}
+  .rarity-pill svg{display:block;width:13px;height:13px}
+  .shopgold{position:relative;align-items:center}
+  .shop-rarity-help{margin-left:2px}
+  .shop-rarity-help .helppanel{width:280px;max-width:100%;text-transform:none;letter-spacing:normal;text-align:left}
+  .shop-rarity-help .helpbtn{width:32px;height:32px;font-size:16px}
+  .rarity-help-row{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin:8px 0;font-size:14px;line-height:1.35;font-weight:600}
+  .rarity-help-row>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .rarity-help-note{margin:10px 0 0;font-size:12px;line-height:1.35}

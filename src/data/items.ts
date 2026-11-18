@@ -1,6 +1,7 @@
+import { rarityMetadata, type Rarity } from './rarity';
 import { BALL_ITEMS, ballById, DEFAULT_BALL, type BallItem } from './balls';
 import { MILESTONE_ITEMS } from './level-rewards';
-import { COLOR_NAMES, COLOR_PRICES, DEFAULT_COLOR, FREE_COLORS, HAIR_TINTS, PALETTES, type ColorName } from './colors';
+import { COLOR_NAMES, DEFAULT_COLOR, FREE_COLORS, HAIR_TINTS, PALETTES, type ColorName } from './colors';
 import type { SeasonId } from './seasons';
 import type { SkinRef } from '../config/types';
 import { defaultSkinRef } from '../config/skin';
@@ -14,10 +15,7 @@ export const ITEM_SLOT_ORDER: readonly ItemSlot[] = ['headShape', 'hair', 'head-
 
 /** Ein Item = Teil (oder Kopfform) plus optionale Variantenfarbe. */
 /** `level`: granted at that level, never sold. `season`: acquired only in that calendar season; ownership never expires. */
-export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number; level?: number; season?: SeasonId }
-
-/** Preise aus dem Zielwert 3–7 Standard-Bo1-Siege (30 Gold) je Item unter der Punkte-Wirtschaft (#432, #446). */
-const PRICE = { headShape: 200, base: 125, variant: 90 } as const;
+export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number; rarity?: Rarity; level?: number; season?: SeasonId }
 
 /** Variantenfarben stammen aus den Paletten in colors.ts. */
 const VARIANT_COLORS: Record<string, ColorName> = { rot: 'Rot', gelb: 'Gelb', lila: 'Lila', weiß: 'Weiß', rosa: 'Pink', blau: 'Blau', grün: 'Grün', grau: 'Grau', braun: 'Braun' };
@@ -54,14 +52,14 @@ const tintOf = (variant: string, own?: Readonly<Record<string, Tint>>): Tint => 
 };
 
 const partItems = (part: string, slot: Exclude<ItemSlot, 'headShape'>, variants: readonly string[], own?: Readonly<Record<string, Tint>>): Item[] => [
-  { id: part, slot, part, price: PRICE.base },
-  ...variants.map((v): Item => ({ id: `${part}:${v}`, slot, part, tint: tintOf(v, own), price: PRICE.variant })),
+  { id: part, slot, part, ...rarityMetadata(part) },
+  ...variants.map((v): Item => ({ id: `${part}:${v}`, slot, part, tint: tintOf(v, own), ...rarityMetadata(`${part}:${v}`) })),
 ];
 
 export const ITEMS: readonly Item[] = [
   { id: 'bumps', slot: 'headShape', part: 'bumps', price: 0 },
-  { id: 'plain', slot: 'headShape', part: 'plain', price: PRICE.headShape },
-  { id: 'spiky', slot: 'headShape', part: 'spiky', price: PRICE.headShape },
+  { id: 'plain', slot: 'headShape', part: 'plain', ...rarityMetadata('plain') },
+  { id: 'spiky', slot: 'headShape', part: 'spiky', ...rarityMetadata('spiky') },
   ...['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops'].flatMap(part => partItems(part, 'eyes', ['blau', 'grün', 'braun', 'lila'])),
   ...partItems('sunglasses', 'eye-line', ['gelb', 'weiß', 'rosa']),
   ...partItems('cap', 'head-top', ['rot', 'gelb', 'lila']),
@@ -115,9 +113,9 @@ export const itemById = (id: string): Item | undefined => BY_ID.get(id);
 
 /** Spielerfarbe als Kosmetik-Item; Farben betreten nie Skin-Slots oder Teile-Register. */
 export type ColorItemId = `color:${ColorName}`;
-export interface ColorItem { id: ColorItemId; kind: 'color'; color: ColorName; price: number; season?: SeasonId }
+export interface ColorItem { id: ColorItemId; kind: 'color'; color: ColorName; price: number; rarity?: Rarity; season?: SeasonId }
 export const colorItemId = (name: ColorName): ColorItemId => `color:${name}`;
-export const COLOR_ITEMS: readonly ColorItem[] = COLOR_NAMES.map((color) => ({ id: colorItemId(color), kind: 'color', color, price: COLOR_PRICES[color], ...(color === 'Schneemann' ? { season: 'winter' as const } : {}) }));
+export const COLOR_ITEMS: readonly ColorItem[] = COLOR_NAMES.map((color) => ({ id: colorItemId(color), kind: 'color', color, ...rarityMetadata(colorItemId(color)), ...(color === 'Schneemann' ? { season: 'winter' as const } : {}) }));
 const COLOR_BY_ID = new Map<string, ColorItem>(COLOR_ITEMS.map((i) => [i.id, i]));
 export const colorOfItem = (id: string): ColorName | null => COLOR_BY_ID.get(id)?.color ?? null;
 
