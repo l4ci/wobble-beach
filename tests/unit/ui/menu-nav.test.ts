@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { backStep, chipOwner, createOutsideTap, outsideTapStep } from '../../../src/ui/menu-nav';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { backStep, chipOwner, createOutsideTap, menuBack, outsideTapStep } from '../../../src/ui/menu-nav';
+import { ScreenRouter } from '../../../src/ui/router';
 import type { ScreenId } from '../../../src/config/screens';
 
 describe('backStep: Esc = eine Ebene zurück (#162 AC-2)', () => {
@@ -56,4 +57,27 @@ describe('createOutsideTap: nur ein Tipp, der außerhalb beginnt und endet (#114
   it('ein Klick auf dem Panel schließt nicht', () => { const g = tap(); g.down(overlay); expect(g.click(board)).toBe(false); });
   it('der Druck gilt nur für einen Klick', () => { const g = tap(); g.down(overlay); g.click(overlay); expect(g.click(overlay)).toBe(false); });
   it('cancel verwirft den Druck', () => { const g = tap(); g.down(overlay); g.cancel(); expect(g.click(overlay)).toBe(false); });
+});
+
+describe('menuBack with a modal dialog', () => {
+  const setup = (dialog: boolean) => {
+    const back = { click: vi.fn() }, close = vi.fn();
+    const view = { querySelector: (sel: string) => dialog && sel.includes('aria-modal') ? { dispatchEvent: (e: Event) => { close(e.type); return true; } } : null };
+    vi.stubGlobal('document', { getElementById: (id: string) => id === 'm-sub' ? view : id === 'm-sub-back' ? back : null });
+    const router = new ScreenRouter(); router.register({ id: 'm-sub', group: 'menu' }, { hidden: false });
+    return { back, close, router };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+  it('closes the dialog and does not leave the screen', () => {
+    const t = setup(true);
+    menuBack({ router: t.router, tourDone: () => false, resumeGame() {} });
+    expect(t.close).toHaveBeenCalledWith('dialog-close');
+    expect(t.back.click).not.toHaveBeenCalled();
+  });
+  it('without a dialog clicks the back button as before', () => {
+    const t = setup(false);
+    menuBack({ router: t.router, tourDone: () => false, resumeGame() {} });
+    expect(t.close).not.toHaveBeenCalled();
+    expect(t.back.click).toHaveBeenCalledTimes(1);
+  });
 });

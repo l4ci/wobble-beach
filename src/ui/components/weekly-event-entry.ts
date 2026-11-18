@@ -10,36 +10,44 @@ export function eventRemaining(endsAt: number, now: number): string {
   return days ? t('event.remainingDays', { days, hours: hours % 24 }) : hours ? t('event.remainingHours', { hours, minutes: minutes % 60 }) : t('event.remainingMinutes', { minutes });
 }
 
-/** Shared by the mode screen and catalog. Call render on foreground/boundary; dispose on unmount. */
-export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEventPorts) {
+/**
+ * The weekly event on the play screen (#1115): a wide banner that opens the event details as a popup. The popup holds the
+ * rules, the bot difficulty, the status line and the start buttons. Shared by the mode screen and the catalog.
+ * `popupHost` is the screen element: the popup covers it, and every other child of it is inert while the popup is open.
+ * Call render on foreground/boundary; dispose on unmount.
+ */
+export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEventPorts, popupHost: HTMLElement = container) {
   const el = document.createElement('section'); el.className = 'weekly-event';
-  el.innerHTML = `<button type="button" id="weekly-event-toggle" aria-expanded="false" aria-controls="weekly-event-details"><span class="event-head">${modeIcon('weekly')}<span data-event-label></span></span><strong data-event-name></strong><span data-event-summary></span><span data-event-countdown></span></button>
-    <div id="weekly-event-details" hidden><p data-event-rules></p><p data-event-reset></p>
-    <fieldset><legend data-event-difficulty></legend><label><input type="radio" name="event-level" value="0"> <span data-level="0"></span></label><label><input type="radio" name="event-level" value="1" checked> <span data-level="1"></span></label><label><input type="radio" name="event-level" value="2"> <span data-level="2"></span></label></fieldset>
-    <div class="event-actions"><button type="button" id="weekly-event-bot"></button><button type="button" id="weekly-event-quick" disabled></button><button type="button" id="weekly-event-host" disabled></button></div>
-    <p role="status" data-event-status></p><button type="button" id="weekly-event-retry"></button></div>`;
-  container.prepend(el);
-  const q = <T extends HTMLElement = HTMLElement>(selector: string) => el.querySelector<T>(selector)!;
-  const write = (selector: string, text: string) => { const node = q(selector); if (node.textContent !== text) node.textContent = text; };
+  el.innerHTML = `<span class="event-badge" data-event-label></span><button type="button" id="weekly-event-toggle" aria-haspopup="dialog" aria-expanded="false" aria-controls="weekly-event-details">${modeIcon('weekly')}<span class="event-text"><strong data-event-name></strong><small data-event-countdown></small></span></button>`;
+  const pop = document.createElement('div'); pop.className = 'event-pop'; pop.id = 'weekly-event-details'; pop.hidden = true;
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'weekly-event-pop-title');
+  pop.innerHTML = `<section class="event-board"><div class="event-ribbon"><span id="weekly-event-pop-title" data-event-label></span></div>
+    <button type="button" class="event-close" id="weekly-event-close"></button>
+    <div class="event-body" tabindex="0"><h3 data-event-name></h3><p data-event-rules></p><p class="event-reset" data-event-reset></p>
+    <fieldset><legend data-event-difficulty></legend><label><input type="radio" name="event-level" value="0"> <span data-level="0"></span></label><label><input type="radio" name="event-level" value="1" checked> <span data-level="1"></span></label><label><input type="radio" name="event-level" value="2"> <span data-level="2"></span></label></fieldset></div>
+    <p class="event-status" role="status" data-event-status></p>
+    <div class="event-foot"><button type="button" id="weekly-event-bot"></button><button type="button" id="weekly-event-quick" disabled></button><button type="button" id="weekly-event-host" disabled></button><button type="button" id="weekly-event-retry"></button></div></section>`;
+  container.prepend(el); popupHost.append(pop);
+  const q = <T extends HTMLElement = HTMLElement>(selector: string) => (el.querySelector<T>(selector) ?? pop.querySelector<T>(selector))!;
+  const write = (selector: string, text: string) => { for (const node of [...el.querySelectorAll(selector), ...pop.querySelectorAll(selector)]) if (node.textContent !== text) node.textContent = text; };
   let displayed = weeklyEventAt(ports.now());
   let supported: WeeklyEventDescriptor | null = null;
   let pending = false, generation = 0, disposed = false;
   let notice = 'event.offline';
-  function rules(event: WeeklyEventDescriptor, changedOnly: boolean): string {
+  function rules(event: WeeklyEventDescriptor): string {
     const r = event.rules;
-    const modifiers = [(!changedOnly || r.gravity !== 1) ? t('event.gravity', { value: r.gravity }) : '', (!changedOnly || r.ball !== 1) ? t('event.ball', { value: r.ball }) : '', (!changedOnly || r.speed !== 1) ? t('event.speed', { value: r.speed }) : ''].filter(Boolean);
-    if (!changedOnly) modifiers.push(t('event.format'));
-    return modifiers.join(' · ');
+    return [t('event.gravity', { value: r.gravity }), t('event.ball', { value: r.ball }), t('event.speed', { value: r.speed }), t('event.format')].join(' · ');
   }
   function update(): void {
     write('[data-event-label]', t('event.title')); write('[data-event-name]', t(displayed.nameKey));
-    write('[data-event-summary]', rules(displayed, true)); write('[data-event-rules]', rules(displayed, false));
+    write('[data-event-rules]', rules(displayed));
     write('[data-event-countdown]', eventRemaining(displayed.endsAt, ports.now()));
     const date = new Date(displayed.endsAt);
     write('[data-event-reset]', t('event.reset', { utc: date.toISOString().replace('T', ' ').slice(0, 16), local: date.toLocaleString(getLang(), { timeZoneName: 'short' }) }));
     write('[data-event-difficulty]', t('event.difficulty'));
     for (const level of [0, 1, 2]) write(`[data-level="${level}"]`, t(textKey(`menu.diff.${level}`)));
     for (const action of ['bot', 'quick', 'host', 'retry']) write(`#weekly-event-${action}`, t(textKey(`event.${action}`)));
+    q('#weekly-event-close').setAttribute('aria-label', t('screens.common.close'));
     write('[data-event-status]', t(textKey(pending ? 'event.probing' : notice)));
     const enabled = supported !== null && sameEventPlaylist(supported, displayed) && !pending;
     q<HTMLButtonElement>('#weekly-event-quick').disabled = !enabled; q<HTMLButtonElement>('#weekly-event-host').disabled = !enabled;
@@ -67,14 +75,38 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     } catch { if (disposed || token !== generation) return; notice = 'event.unavailable'; }
     pending = false; update();
   }
+  /** Everything on the screen except the popup is inert while it is open: focus stays inside, the background takes no tap. */
+  const background = () => [...popupHost.children].filter(child => child !== pop) as HTMLElement[];
+  const isOpen = () => !pop.hidden;
   function open(): void {
-    render(); q('#weekly-event-details').hidden = false;
-    q('#weekly-event-toggle').setAttribute('aria-expanded', 'true'); q('#weekly-event-toggle').focus();
+    render(); if (isOpen()) return;
+    for (const child of background()) child.inert = true;
+    pop.hidden = false; q('#weekly-event-toggle').setAttribute('aria-expanded', 'true');
+    q('#weekly-event-close').focus();
+    if (!supported && !pending) void probe();
   }
-  q('#weekly-event-toggle').addEventListener('click', () => {
-    const details = q('#weekly-event-details'); details.hidden = !details.hidden;
-    q('#weekly-event-toggle').setAttribute('aria-expanded', String(!details.hidden));
-    render(); if (!details.hidden && !supported && !pending) void probe();
+  /** `restoreFocus` is false when the screen is left or a match starts: nothing there should take the focus. */
+  function close(restoreFocus = true): void {
+    if (!isOpen()) return;
+    pop.hidden = true; for (const child of background()) child.inert = false;
+    q('#weekly-event-toggle').setAttribute('aria-expanded', 'false'); if (restoreFocus) q('#weekly-event-toggle').focus();
+  }
+  // Back (Escape, gamepad B) reaches the popup as this event (ui/menu-nav.ts); leaving the screen closes it too, so a return shows it closed.
+  pop.addEventListener('dialog-close', () => { close(); });
+  const leaving = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { if (popupHost.hidden) close(false); });
+  leaving?.observe(popupHost, { attributes: true, attributeFilter: ['hidden'] });
+  q('#weekly-event-toggle').addEventListener('click', open);
+  q('#weekly-event-close').addEventListener('click', () => { close(); });
+  pop.addEventListener('click', e => { if (e.target === pop) close(); });
+  pop.addEventListener('keydown', e => {
+    // The popup owns the keyboard: nothing reaches the menu navigation behind it.
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const focusable = [...pop.querySelectorAll<HTMLElement>('button,input,[tabindex="0"]')].filter(node => !(node as HTMLButtonElement).disabled && !node.hidden && node.offsetParent !== null);
+    const first = focusable[0], last = focusable[focusable.length - 1]; if (!first) return;
+    const active = document.activeElement;
+    if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
   });
   q('#weekly-event-retry').addEventListener('click', () => { void probe(); });
   let activation: WeeklyEventDescriptor | null = null;
@@ -85,12 +117,12 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   }
   q('#weekly-event-bot').addEventListener('click', () => {
     const captured = activation ?? displayed; activation = null; render(); if (!sameEventPlaylist(captured, displayed)) return;
-    ports.startBot(captured, Number(q<HTMLInputElement>('input:checked').value));
+    close(false); ports.startBot(captured, Number(q<HTMLInputElement>('input:checked').value));
   });
   for (const action of ['quick', 'host'] as const) q(`#weekly-event-${action}`).addEventListener('click', () => {
     const consent = activation ?? displayed; activation = null;
-    const captured = supported; render(); if (sameEventPlaylist(consent, displayed) && captured && sameEventPlaylist(captured, displayed) && supported) ports[action](captured);
+    const captured = supported; render(); if (sameEventPlaylist(consent, displayed) && captured && sameEventPlaylist(captured, displayed) && supported) { close(false); ports[action](captured); }
   });
   update();
-  return { el, render, open, dispose() { disposed = true; generation++; el.remove(); } };
+  return { el, render, open, close, dispose() { disposed = true; generation++; leaving?.disconnect(); close(false); el.remove(); pop.remove(); } };
 }

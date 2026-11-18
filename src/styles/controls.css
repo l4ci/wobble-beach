@@ -18,6 +18,12 @@
   .chip{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:var(--ctl-h);padding:0 var(--space-4);white-space:nowrap;border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:var(--ctl-font);box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s;line-height:1}
   .chip:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   .chip.on{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+  /* Scrolling category chip row (#1121): one line, scrolls sideways, edge fade from scroll-fade; shared by shop and wardrobe. */
+  .chip-row{position:relative;display:flex;gap:var(--ctl-gap);overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;padding:4px 4px 9px;margin:0 -4px 6px;scroll-padding-inline:var(--fade-size)}
+  .chip-row::-webkit-scrollbar{display:none}
+  .chip-row[hidden]{display:none}
+  .chip-row .chip{flex:0 0 auto;gap:6px}
+  .chip .ci{font-size:16px;line-height:1}
   .swhost{display:flex;margin-left:auto}
   :root{--select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.25 1.5 6 6.25 10.75 1.5' fill='none' stroke='%231d2340' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
   .ddhost{display:flex;min-width:0;max-width:100%}

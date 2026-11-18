@@ -1,0 +1,70 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Shop in the new look (#1121): the chip row, select-then-buy footer and the grid at phone widths.
+async function open(page: Page, id: string, viewport = '1280x800') {
+  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&viewport=${viewport}`);
+  expect(new URL(page.url()).searchParams.get('case'), `case ${id} exists`).toBe(id);
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  return page.frameLocator('iframe[title="Production UI preview"]');
+}
+
+test('the category chips are one scrolling row that the arrow keys, Home and End operate', async ({ page }) => {
+  const frame = await open(page, 'shop-featured-in-season', '390x844');
+  const row = frame.locator('#shop-cats');
+  await expect(row).toHaveAttribute('role', 'tablist');
+  await expect(row).toHaveCSS('flex-wrap', 'nowrap');
+  expect(await row.evaluate(el => el.scrollWidth > el.clientWidth), 'ten chips scroll on a phone').toBe(true);
+  await frame.locator('#shop-cats [data-chip="featured"]').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(frame.locator('#shop-cats [data-chip="color"]')).toBeFocused();
+  await expect(frame.locator('#shop-cats [data-chip="color"]')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  const last = frame.locator('#shop-cats [data-chip="body"]');
+  await expect(last).toBeFocused();
+  expect(await row.evaluate(el => el.scrollLeft), 'the focused last chip is scrolled into view').toBeGreaterThan(0);
+  await expect(frame.locator('#shop-grid .shopitem').first()).toBeVisible();
+  await page.keyboard.press('Home');
+  await expect(frame.locator('#shop-cats [data-chip="featured"]')).toBeFocused();
+  // Only the active chip is in the Tab cycle.
+  await expect(frame.locator('#shop-cats [data-chip][tabindex="0"]')).toHaveCount(1);
+});
+
+test('a tile selects, the footer shows item, price and Kaufen, and the tile has no buy button', async ({ page }) => {
+  const frame = await open(page, 'shop-cat-head-top');
+  await expect(frame.locator('#shop-foot')).toBeHidden();
+  await expect(frame.locator('#shop-grid [data-buy]')).toHaveCount(0);
+  const tile = frame.locator('#shop-grid .shopitem').first();
+  await tile.click();
+  await expect(tile).toHaveAttribute('aria-pressed', 'true');
+  await expect(frame.locator('#shop-foot')).toBeVisible();
+  await expect(frame.locator('#shop-buy')).toBeEnabled();
+  await tile.click();
+  await expect(frame.locator('#shop-foot')).toBeHidden();
+});
+
+test('a too expensive item stays selectable: warning price and a disabled button with the missing amount', async ({ page }) => {
+  const frame = await open(page, 'shop-too-expensive');
+  await expect(frame.locator('#shop-foot .shop-price')).toHaveClass(/\bshort\b/);
+  await expect(frame.locator('#shop-foot .shop-price')).toHaveCSS('color', 'rgb(168, 38, 21)');
+  await expect(frame.locator('#shop-buy')).toBeDisabled();
+  await expect(frame.locator('#shop-buy')).toContainText(/\d/);
+});
+
+test('the grid shows three columns at 390px and none of the widths breaks the layout', async ({ page }) => {
+  for (const [viewport, columns] of [['390x844', 3], ['320x568', 2]] as const) {
+    const frame = await open(page, 'shop-cat-head-top', viewport);
+    const facts = await frame.locator('#shop-grid').evaluate(grid => {
+      const tops = [...grid.querySelectorAll('.shopitem')].map(t => Math.round(t.getBoundingClientRect().top));
+      const card = grid.closest('.cv')!;
+      return { columns: tops.filter(t => t === tops[0]).length, overflow: card.scrollWidth - card.clientWidth };
+    });
+    expect(facts.columns, viewport).toBe(columns);
+    expect(facts.overflow, `${viewport}: no sideways scroll`).toBeLessThanOrEqual(1);
+  }
+});
+
+test('everything bought: no chips, one empty state', async ({ page }) => {
+  const frame = await open(page, 'shop-empty');
+  await expect(frame.locator('#shop-cats')).toBeHidden();
+  await expect(frame.locator('#shop-grid .shop-empty')).toHaveText('Alles gekauft');
+});

@@ -182,52 +182,57 @@ type ShopCat = 'color' | 'ball' | 'hair' | 'head-top' | 'eyes' | 'eye-line' | 'm
 const SHOP_CATS: readonly ShopCat[] = ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
 /** Fixed local calendar date per case, so the winter offer never depends on the real clock. */
 const shopMonth = { 'in-season': 12, 'out-of-season': 7 } as const;
-/** Owned in every shop case: one heart glasses colour (a mixed group) and every star glasses colour (fully bought, hidden). */
+/** Owned in every shop case: one heart glasses colour (a mixed part: the other colours are still on sale) and every star glasses colour (fully bought, hidden). */
 const SHOP_OWNED = ['bumps', 'heartglasses', 'starglasses', 'starglasses:rosa', 'starglasses:blau', 'starglasses:weiß'];
 const shopOwnership = [
-  { state: 'variants-dimmed', selector: '#shop-grid .shopitem:has([data-buy="heartglasses:rosa"]) .shop-vars .inv-sw.dim[data-id="heartglasses"]:disabled' },
-  { state: 'variants-dimmed', selector: '#shop-grid .shop-vars .inv-sw.on[data-id="heartglasses:rosa"]:not(.dim)' },
-  { state: 'fully-owned-absent', selector: '#shop-grid .shopitem', absent: '#shop-grid [data-id^="starglasses"], #shop-grid [data-buy^="starglasses"]' },
+  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="heartglasses"] .shop-dots' },
+  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="heartglasses"]', absent: '#shop-grid .inv-sw, #shop-grid [data-buy]' },
+  { state: 'fully-owned-absent', selector: '#shop-grid .shopitem', absent: '#shop-grid [data-part^="starglasses"]' },
 ];
-async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopMonth, tab?: ShopCat): Promise<void> {
-  const [{ mountShop }, { activeSeasons }, model] = await Promise.all([
-    import('../../../src/ui/screens/shop'), import('../../../src/data/seasons'), screenModel(fixture, { profile: true, gold: 500, inventory: SHOP_OWNED }),
+interface ShopCaseOptions { tab?: ShopCat; gold?: number; everythingBought?: boolean; select?: string }
+async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopMonth, options: ShopCaseOptions = {}): Promise<void> {
+  const [{ mountShop }, { activeSeasons }, { SHOP_CATEGORIES, shopCategoryItems }] = await Promise.all([
+    import('../../../src/ui/screens/shop'), import('../../../src/data/seasons'), import('../../../src/profile/shop'),
   ]);
+  const seasons = activeSeasons(2026, shopMonth[season], 1);
+  const inventory = options.everythingBought ? SHOP_CATEGORIES.flatMap(c => shopCategoryItems(c, seasons).map(i => i.id)) : SHOP_OWNED;
+  const model = await screenModel(fixture, { profile: true, gold: options.gold ?? 500, inventory });
   const shop = mountShop(cardRoot(), { ...model.ctx,
-    query: { itemSeasons: () => activeSeasons(2026, shopMonth[season], 1), blobColor: i => model.ctx.query.blobColor(i) },
+    query: { itemSeasons: () => seasons, blobColor: i => model.ctx.query.blobColor(i) },
   });
   model.ctx.router.register(shop.def, shop.el);
-  shop.open(tab);
+  shop.open(options.tab);
+  if (options.select) click(`#shop-grid .shopitem[data-part="${options.select}"]`);
 }
 const shopMeta = {
   group: 'Screens', owners: ['m-shop'], sources: [src('shop.ts', 'mountShop', '#shop-grid'), { file: 'src/profile/shop.ts', symbol: 'featuredShop / shopCategoryItems' }],
-  capabilities: 'Production shop factory with real catalog data and a fixed local calendar date.',
-  obligations: ['Buying is a fixture port that emits profile.buy; the purchase itself is covered by the unit tests. Inspect at desktop (1280×800) and phone (390×844) viewport presets.'],
+  capabilities: 'Production shop factory with real catalog data and a fixed local calendar date; the category chips are the shared chip-row component.',
+  obligations: ['Buying is a fixture port that emits profile.buy; the purchase itself (selection clears, item leaves, focus moves) is covered by the unit tests. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
 } as const;
 const shopInSeason: LibraryCase = {
   ...shopMeta, id: 'shop-featured-in-season', title: 'Shop · Featured · winter (December)',
-  description: `Default Featured tab in December: "On sale now" lists the winter items, "New in version" the newest release, one tile per part with its colours as swatches. The profile owns one heart glasses colour (dimmed swatch) and every star glasses colour (hidden). ${NOTE}`,
-  states: ['featured-tab', 'on-sale', 'season-label', 'new-release', 'variants-dimmed', 'fully-owned-absent'],
+  description: `Default Featured tab in December: "On sale now" lists the winter items, "New in version" the newest release, one tile per part with no buy button. The profile owns one heart glasses colour (its tile shows dots for the other colours only) and every star glasses colour (hidden). ${NOTE}`,
+  states: ['featured-tab', 'on-sale', 'season-label', 'new-release', 'variants-bought', 'fully-owned-absent'],
   expectations: [
-    { state: 'featured-tab', selector: '#shop-cats [data-cat="featured"].on[aria-pressed="true"]' },
+    { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on[aria-selected="true"]' },
     { state: 'on-sale', selector: '#shop-grid .shop-sec', text: () => t('screens.shop.onSale') },
-    { state: 'on-sale', selector: '#shop-grid [data-buy="santahat"]:not(:disabled)' },
-    { state: 'on-sale', selector: '#shop-grid [data-buy="ball:present"]' }, { state: 'on-sale', selector: '#shop-grid [data-buy="color:Schneemann"]' },
-    { state: 'season-label', selector: '.shopitem:has([data-buy="santahat"]) .shop-season', text: () => t('screens.shop.season.winter') },
-    { state: 'new-release', selector: '#shop-grid [data-buy="heartglasses:rosa"]' }, { state: 'new-release', selector: '#shop-grid [data-buy="ball:disco"]' },
-    { state: 'new-release', selector: '#shop-grid [data-buy="color:Magenta"]' },
+    { state: 'on-sale', selector: '#shop-grid [data-part="santahat"]' },
+    { state: 'on-sale', selector: '#shop-grid [data-part="ball:present"]' }, { state: 'on-sale', selector: '#shop-grid [data-part="color:Schneemann"]' },
+    { state: 'season-label', selector: '.shopitem[data-part="santahat"] .shop-season', text: () => t('screens.shop.season.winter') },
+    { state: 'new-release', selector: '#shop-grid [data-part="heartglasses"]' }, { state: 'new-release', selector: '#shop-grid [data-part="ball:disco"]' },
+    { state: 'new-release', selector: '#shop-grid [data-part="color:Magenta"]' },
     ...shopOwnership,
   ],
   mount: fixture => mountShopCase(fixture, 'in-season'),
 };
 const shopOutOfSeason: LibraryCase = {
   ...shopMeta, id: 'shop-featured-out-of-season', title: 'Shop · Featured · out of season (July)',
-  description: `Default Featured tab in July: only the "New in version" section shows; winter items are absent. Owned colours are dimmed; fully bought parts are hidden. ${NOTE}`,
-  states: ['featured-tab', 'new-release', 'winter-absent', 'variants-dimmed', 'fully-owned-absent'],
+  description: `Default Featured tab in July: only the "New in version" section shows; winter items are absent. Bought colours do not show; fully bought parts are hidden. ${NOTE}`,
+  states: ['featured-tab', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent'],
   expectations: [
-    { state: 'featured-tab', selector: '#shop-cats [data-cat="featured"].on' },
-    { state: 'new-release', selector: '#shop-grid [data-buy="heartglasses:rosa"]' },
-    { state: 'winter-absent', selector: '#shop-grid .shop-sec', absent: '.shopitem [data-buy="santahat"]' },
+    { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on' },
+    { state: 'new-release', selector: '#shop-grid [data-part="heartglasses"]' },
+    { state: 'winter-absent', selector: '#shop-grid .shop-sec', absent: '.shopitem[data-part="santahat"]' },
     ...shopOwnership,
   ],
   mount: fixture => mountShopCase(fixture, 'out-of-season'),
@@ -236,19 +241,64 @@ const shopCategories: LibraryCase[] = (['in-season', 'out-of-season'] as const).
   ...shopMeta, id: season === 'in-season' ? `shop-cat-${cat}` : `shop-cat-${cat}-out-of-season`,
   title: `Shop · ${cat} tab · ${season === 'in-season' ? 'winter (December)' : 'out of season (July)'}`,
   description: season === 'in-season'
-    ? `The ${cat} tab lists the offer of the category, one tile per part, opened with shop.open('${cat}'); winter items show their season label in December. ${NOTE}`
-    : `The ${cat} tab in July: winter items are not on sale and do not show. ${NOTE}`,
-  states: [`tab-${cat}`, `offer-${cat}`, ...(cat === 'eye-line' ? ['variants-dimmed', 'fully-owned-absent'] : [])],
+    ? `The ${cat} chip lists the offer of the category, one tile per part, opened with shop.open('${cat}'); winter items show their season label in December. ${NOTE}`
+    : `The ${cat} chip in July: winter items are not on sale and do not show. ${NOTE}`,
+  states: [`tab-${cat}`, `offer-${cat}`, ...(cat === 'eye-line' ? ['variants-bought', 'fully-owned-absent'] : [])],
   expectations: [
-    { state: `tab-${cat}`, selector: `#shop-cats [data-cat="${cat}"].on[aria-pressed="true"]`, absent: '#shop-cats [data-cat="featured"].on' },
-    { state: `offer-${cat}`, selector: '#shop-grid .shopitem button[data-buy]' },
-    ...(cat === 'color' ? [{ state: `offer-${cat}`, selector: '#shop-grid [data-buy="color:Magenta"]' }] : []),
-    ...(cat === 'ball' ? [{ state: `offer-${cat}`, selector: '#shop-grid [data-buy="ball:disco"]' }] : []),
+    { state: `tab-${cat}`, selector: `#shop-cats [data-chip="${cat}"].on[aria-selected="true"]`, absent: '#shop-cats [data-chip="featured"].on' },
+    { state: `offer-${cat}`, selector: '#shop-grid .shopitem' },
+    ...(cat === 'color' ? [{ state: `offer-${cat}`, selector: '#shop-grid [data-part="color:Magenta"]' }] : []),
+    ...(cat === 'ball' ? [{ state: `offer-${cat}`, selector: '#shop-grid [data-part="ball:disco"]' }] : []),
     ...(cat === 'eye-line' ? shopOwnership : []),
   ],
-  mount: fixture => mountShopCase(fixture, season, cat),
+  mount: fixture => mountShopCase(fixture, season, { tab: cat }),
 })));
-const shopCases: LibraryCase[] = [shopInSeason, shopOutOfSeason, ...shopCategories];
+const shopSelected: LibraryCase[] = [
+  {
+    ...shopMeta, id: 'shop-selected', title: 'Shop · tile selected, footer buys',
+    description: `A cap tile is selected: the tile gets the blue frame and the sticky footer shows the item, its price and Kaufen. The tiles have no buy button of their own. ${NOTE}`,
+    states: ['selected-tile', 'footer-buy'],
+    expectations: [
+      { state: 'selected-tile', selector: '#shop-grid .shopitem.on[data-part="santahat"][aria-pressed="true"]', absent: '#shop-grid [data-buy]' },
+      { state: 'footer-buy', selector: '#shop-foot:not([hidden]) #shop-buy[data-buy="santahat"]:not(:disabled)', text: () => t('screens.shop.buy') },
+      { state: 'footer-buy', selector: '#shop-foot .shop-buyline .shop-price:not(.short)' },
+    ],
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'head-top', select: 'santahat' }),
+  },
+  {
+    ...shopMeta, id: 'shop-too-expensive', title: 'Shop · too expensive item selected',
+    description: `The player has no gold: the ball tile stays selectable, the footer price turns to the warning colour and the button is disabled and names the missing amount. ${NOTE}`,
+    states: ['too-expensive'],
+    expectations: [
+      { state: 'too-expensive', selector: '#shop-grid .shopitem.on[data-part="ball:disco"]' },
+      { state: 'too-expensive', selector: '#shop-foot .shop-price.short' },
+      { state: 'too-expensive', selector: '#shop-buy:disabled', text: 'Gold' },
+    ],
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'ball', gold: 0, select: 'ball:disco' }),
+  },
+  {
+    ...shopMeta, id: 'shop-variants-bought', title: 'Shop · part with some colours bought',
+    description: `Heart glasses with the base colour bought: the tile shows dots for the colours still on sale only, the first of them is preselected, and the footer offers just those colours. ${NOTE}`,
+    states: ['variants-bought', 'colour-choice'],
+    expectations: [
+      { state: 'variants-bought', selector: '#shop-grid .shopitem.on[data-part="heartglasses"] .shop-dots' },
+      { state: 'colour-choice', selector: '#shop-foot .shop-colors .inv-sw.on[data-id="heartglasses:rosa"]', absent: '#shop-foot [data-id="heartglasses"]' },
+      { state: 'colour-choice', selector: '#shop-buy[data-buy="heartglasses:rosa"]:not(:disabled)' },
+    ],
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'eye-line', select: 'heartglasses' }),
+  },
+  {
+    ...shopMeta, id: 'shop-empty', title: 'Shop · everything bought',
+    description: `The player owns everything on sale: no category chip is left and the board shows one "everything bought" state. ${NOTE}`,
+    states: ['all-bought'],
+    expectations: [
+      { state: 'all-bought', selector: '#shop-grid .shop-empty', text: () => t('screens.shop.allBought'), absent: '#shop-grid .shopitem' },
+      { state: 'all-bought', selector: '#shop-cats[hidden]', absent: '#shop-cats [data-chip]' },
+    ],
+    mount: fixture => mountShopCase(fixture, 'in-season', { everythingBought: true }),
+  },
+];
+const shopCases: LibraryCase[] = [shopInSeason, shopOutOfSeason, ...shopCategories, ...shopSelected];
 
 const seasonalWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const).map(state => ({
   ...invMeta, id: `wardrobe-${state}`, title: `Wardrobe · winter sample · ${state}`,

@@ -2,18 +2,21 @@ import type { LibraryCase } from '../types';
 import { t } from '../../../src/i18n';
 import { screenModel } from '../screen-fixture';
 import { weeklyEventAt } from '@wobble/shared/protocol';
+import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
+import { menuBack } from '../../../src/ui/menu-nav';
 
 export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'].map(state => ({
   id: `weekly-event-${state}`, title: `Weekly event · ${state}`, group: 'Screens',
-  description: 'Canonical event card with fixture action ports. Bot play never needs an online capability.',
+  description: 'Canonical event banner with its popup open (rules, difficulty, status line, start buttons) and fixture action ports. Bot play never needs an online capability.',
   sources: [{ file: 'src/ui/components/weekly-event-entry.ts', symbol: 'mountWeeklyEventEntry' }, { file: 'src/ui/screens/mode-select.ts', symbol: 'mountModeSelect' }],
   owners: ['m-sub'], states: [state],
   capabilities: 'Frozen global UTC schedule, real expandable rules and actions; no profile or quest services.',
   obligations: ['Running-match and online lifecycle status belong to integration fixtures; this case proves event admission controls only.'],
   expectations: [
     { state, selector: '.weekly-event', absent: '.weekly-event .quest' },
-    { state, selector: '#weekly-event-toggle .event-head .mode-icon[aria-hidden="true"] :is(path, rect, circle)' },
+    { state, selector: '#weekly-event-toggle > .mode-icon[aria-hidden="true"] :is(path, rect, circle)' },
     { state, selector: '#weekly-event-toggle[aria-expanded="true"]' },
+    { state, selector: '#weekly-event-details[role="dialog"][aria-modal="true"] #weekly-event-close' },
     { state, selector: '[data-event-rules]', text: () => t('event.format') },
     { state, selector: ['unsupported', 'error', 'probing', 'mismatch'].includes(state) ? '#weekly-event-quick:disabled' : '#weekly-event-quick:enabled' },
     ...(['unsupported', 'error'].includes(state) ? [{ state, selector: '[data-event-status]', text: () => t('event.unavailable') }] : []),
@@ -39,9 +42,14 @@ export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing
     const screen = mountModeSelect(document.getElementById('menu')!, model.ctx);
     model.ctx.router.register(screen.def, screen.el); model.ctx.router.show('m-sub'); screen.render();
     screen.el.querySelector<HTMLButtonElement>('#weekly-event-toggle')!.click();
-    window.__weeklyEventFixture = { rollover: () => { clock = weeklyEventAt(clock).endsAt; screen.render(); }, refresh: () => screen.render() };
+    // The real menu keyboard (gamepad and Escape reach it as menuAction) and the real Escape step, so the popup is proven against both.
+    const keyboard = createMenuKeyboard(document.getElementById('menu')!, model.ctx.router, () => menuBack({ router: model.ctx.router, tourDone: () => false, resumeGame() {} }));
+    window.__weeklyEventFixture = {
+      rollover: () => { clock = weeklyEventAt(clock).endsAt; screen.render(); }, refresh: () => screen.render(),
+      menuAction: action => keyboard.menuAction(action as never), leave: () => model.ctx.router.hide('m-sub'), enter: () => model.ctx.router.show('m-sub'),
+    };
     await Promise.resolve(); await Promise.resolve();
   },
 }));
 
-declare global { interface Window { __weeklyEventFixture?: { rollover(): void; refresh(): void } } }
+declare global { interface Window { __weeklyEventFixture?: { rollover(): void; refresh(): void; menuAction(action: string): void; leave(): void; enter(): void } } }

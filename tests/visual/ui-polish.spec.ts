@@ -26,7 +26,7 @@ test('focused mode cards retain their shape and interrupt hover transitions @des
     return { radius: s.borderRadius, opacity: s.opacity, transition: s.transitionDuration, easing: s.transitionTimingFunction,
       fill: s.animationFillMode };
   });
-  expect.soft(focused.radius).toBe('20px');
+  expect.soft(focused.radius).toBe('16px');
   expect.soft(focused.opacity).toBe('1');
   expect.soft(focused.fill).toBe('backwards');
   expect.soft(focused.transition).toBe('0.15s, 0.15s');
