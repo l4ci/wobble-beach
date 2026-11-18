@@ -5,8 +5,9 @@ export interface Curve { p0: Point; p1: Point; p2: Point }
 export type BatsFields = { v: number; n: number };
 export type BunnyFields = { v: number };
 export type CastleFields = { fall: number };
-export interface ShellDecoration { x: number; y: number; shape: 'fan' | 'spiral'; color: string; size: number; angle: number }
+export interface ShellDecoration { x: number; y: number; shape: 'fan' | 'spiral' | 'urchin' | 'sandDollar'; color: string; size: number; angle: number }
 export type ClamFields = { opening: number; pearl: boolean };
+export type HermitCrabFields = { v: number; hiding: number };
 export type CrabFields = { v: number };
 export type CruiseFields = { v: number; sinking?: { elapsed: number } };
 export type DolphinFields = { v: number; jumps: number };
@@ -59,6 +60,7 @@ interface GimmickFields {
   crab: CrabFields;
   clam: ClamFields;
   starfish: StarfishFields;
+  hermitCrab: HermitCrabFields;
   turtle: TurtleFields;
   kite: KiteFields;
   dolphin: DolphinFields;

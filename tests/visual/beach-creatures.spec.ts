@@ -45,3 +45,45 @@ for (const touch of [false, true]) test(`clam and starfish native ${touch ? 'tou
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).fx.gimmicks);
   expect(settings).toBe(false);
 });
+
+for (const touch of [false, true]) test(`hermit crab hides from native ${touch ? 'padded touch' : 'mouse'} and resumes without progress @${touch ? 'mobile' : 'desktop'}`, async ({ page }) => {
+  await page.addInitScript(p => { (window as unknown as { __preset: object }).__preset = p; }, PRESETS.twoPlayersGimmicks);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, test.info().timeout);
+  await page.evaluate(() => window.__tick(5));
+  await page.click('#m-playbig'); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await page.evaluate(() => {
+    window.__tick(100);
+    window.__wbDebug!.setGimmicks([{ type: 'hermitCrab', x: 470, y: 565, t: 100, dir: 1, done: false, v: .22, hiding: 0 }]);
+  });
+  const p = await page.evaluate(touch => {
+    const v = window.__wbDebug!.sceneView();
+    // Outside the 3 CSS px mouse margin, inside the 6 CSS px touch margin.
+    return { x: v.ox + (470 + (touch ? 22 + 4.5 / v.s : 0)) * v.s, y: v.oy + 561 * v.s };
+  }, touch);
+  const progress = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => /^bv\.(stats\.|identities|profiles)/.test(key))));
+  const before = await progress();
+  if (touch) {
+    await page.mouse.click(p.x, p.y);
+    expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0])).toMatchObject({ hiding: 0, x: 470 });
+  }
+  if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y);
+  expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0])).toMatchObject({ hiding: 1, x: 470 });
+  await page.evaluate(() => window.__tick(40));
+  const hidden = await page.evaluate(() => window.__wbDebug!.gimmicks()[0]);
+  expect(hidden).toMatchObject({ x: 470 });
+  if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y);
+  expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0])).toEqual(hidden);
+  await page.evaluate(() => window.__tick(100));
+  const peek = await page.evaluate(() => window.__wbDebug!.gimmicks()[0]);
+  expect(peek).toMatchObject({ x: 470 });
+  await page.screenshot({ path: test.info().outputPath('hermit-peeking.png') });
+  await page.evaluate(() => window.__tick(100));
+  const resumed = await page.evaluate(() => window.__wbDebug!.gimmicks()[0]);
+  expect(resumed).toMatchObject({ hiding: 0 }); expect(resumed.x).toBeGreaterThan(470);
+  expect(await progress()).toEqual(before);
+  await page.click('#menubtn'); await page.click('#p-settings'); await page.click('#settings-tab-display');
+  await page.locator('#c-fx button').first().click(); await page.click('#m-settings-back'); await page.click('#p-resume');
+  await page.evaluate(() => window.__tick(1));
+  expect(await page.evaluate(() => window.__wbDebug!.gimmicks())).toEqual([]);
+});
