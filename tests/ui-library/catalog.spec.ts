@@ -589,3 +589,12 @@ test('jellyfish contact sheet verifies day and night', async ({ page }) => {
     await expect(frame.locator(`canvas[data-jellyfish="${state}"]`)).toBeVisible();
   }
 });
+
+
+test('octopus contact sheet verifies emergence, wave and both retreats', async ({ page }) => {
+  const frame = await openCase(page, 'canvas-octopus', '&view=whole');
+  for (const state of ['rising', 'waving', 'sinking', 'tapped']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    await expect(frame.locator(`canvas[data-octopus="${state}"]`)).toBeVisible();
+  }
+});

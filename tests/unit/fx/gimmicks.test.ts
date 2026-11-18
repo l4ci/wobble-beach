@@ -157,7 +157,7 @@ describe('seasonal spawn invariants', () => {
     return { gimmicks: st.gimmicks, count: rng.count };
   };
   it('preserves every pool draw and rng consumption with absent or empty seasons', () => {
-    const expected = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal', 'jellyfish'];
+    const expected = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal', 'jellyfish', 'octopus'];
     for (const night of [false, true]) for (let i = 0; i < SPAWN_POOL.length; i++) {
       const absent = spawn(i, { fx: flags, view, night });
       const empty = spawn(i, { fx: flags, view, night, seasons: [] });

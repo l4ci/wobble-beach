@@ -8,7 +8,7 @@ import type { FxFlags } from '../config/types';
 import { pokeCloud, type Cloud } from './clouds';
 import { spawnSplash, whaleBlowParticle } from './particles';
 import { collapseCastle } from './gimmicks';
-import { kiteGeometry, nearestCurvePoint } from './gimmick-geometry';
+import { kiteGeometry, nearestCurvePoint, octopusGeometry } from './gimmick-geometry';
 import { hitTestScene } from './scene';
 import { rnd, type FxState } from './state';
 
@@ -55,6 +55,19 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
     if ((g.type === 'gulls' || g.type === 'swallows' || g.type === 'heron') && !(g.scare! > 0)) {
       const cx = g.type === 'heron' ? g.x : g.x - (g.n - 1) * (g.type === 'gulls' ? 20 : 9) * g.dir;
       if (near(cx, g.y + 6, g.type === 'gulls' ? 70 : 45)) { g.scare = 60; (g.type === 'gulls' ? gullCry : g.type === 'swallows' ? tweet : heronCroak)(); return; }
+    }
+    if (g.type === 'octopus' && fx.sea) {
+      const { curve, up } = octopusGeometry(g);
+      const nearest = nearestCurvePoint(curve, { x: wx, y: wy }, scale);
+      if (up > .1 && wy <= g.y && nearest.distance <= 9 - nearest.u * 6 + castlePadding) {
+        if (g.sink === undefined) {
+          g.sink = 0;
+          spawnSplash(st, rng, fx.particles, g.x, g.y);
+          st.ripples.push({ x: g.x, y: g.y, t: 0 });
+          splash();
+        }
+        return;
+      }
     }
     if (g.type === 'crab' && near(g.x, g.y, 26)) { g.scare = 90; g.dir = wx < g.x ? 1 : -1; crabClack(); return; }
     if (g.type === 'sail' && near(g.x, g.y - 14, 34)) { bellDing(); return; }

@@ -12,6 +12,7 @@ import { row } from './row';
 import { cruise } from './cruise';
 import { fish } from './fish';
 import { worm } from './worm';
+import { octopus } from './octopus';
 import { jellyfish } from './jellyfish';
 import { crab } from './crab';
 import { turtle } from './turtle';
@@ -71,6 +72,7 @@ export const GIMMICKS = {
   bunny,
   snowman,
   jellyfish,
+  octopus,
 } satisfies { [K in GimmickType]: GimmickDef<K> };
 
 /** Nacht-Ersatz, nach dem unveränderten Tag-Zug angewendet: der `rng.next()`-Verbrauch bleibt wie bei Tag. */

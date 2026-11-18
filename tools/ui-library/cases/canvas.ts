@@ -198,6 +198,30 @@ export const canvasJellyfish: LibraryCase = {
   },
 };
 
+export const canvasOctopus: LibraryCase = {
+  id: 'canvas-octopus', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · waving octopus arm', group: 'Canvas',
+  description: 'The production octopus arm rising, waving, sinking naturally and retreating after a tap. Beach scale and 3× detail.',
+  sources: [{ file: 'src/render/gimmicks/octopus.ts', symbol: 'drawOctopus' }],
+  owners: ['backdrop'], states: ['rising', 'waving', 'sinking', 'tapped'],
+  capabilities: 'Canonical sea renderer with fixed age and tap state; no simulation.',
+  expectations: ['rising', 'waving', 'sinking', 'tapped'].map(state => ({ state, selector: `canvas[data-octopus="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const { drawSeaGimmicks } = await import('../../../src/render/gimmicks');
+    const grid = sheet('Octopus arm · beach scale and 3× detail');
+    for (const [state, t] of [['rising', 30], ['waving', 120], ['sinking', 270], ['tapped', 120]] as const) {
+      const { canvas, paint } = figure(grid, 'octopus', state, 240, 190);
+      paint.fillStyle = '#cfeeff'; paint.fillRect(0, 0, 240, 190);
+      paint.fillStyle = '#4e9bc1'; paint.fillRect(0, 160, 240, 30);
+      for (const [x, scale] of [[35, 1], [150, 3]]) {
+        paint.save(); paint.translate(x, 160); paint.scale(scale, scale);
+        drawSeaGimmicks(paint, [{ type: 'octopus', x: 0, y: 0, dir: 1, t, done: false, ...(state === 'tapped' ? { sink: 12 } : {}) }], false);
+        paint.restore();
+      }
+      drawn(canvas);
+    }
+  },
+};
+
 const SEASON_IDS: readonly SeasonId[] = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'];
 export const canvasSeasons: LibraryCase = {
   id: 'canvas-seasons', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every festive season decoration', group: 'Canvas',
@@ -433,4 +457,4 @@ export const canvasBeards: LibraryCase = {
   mount: () => mountBeards(BEARD_PARTS, 'Beards · wardrobe, court and large preview'),
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasSantaBeard, canvasBeards];

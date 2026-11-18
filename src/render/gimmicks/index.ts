@@ -4,6 +4,7 @@ import type { Rng } from '../../sim/rng';
 import { drawBats } from './bats';
 import { drawBunny } from './bunny';
 import { drawCastle } from './castle';
+import { drawOctopus } from './octopus';
 import { drawJellyfish } from './jellyfish';
 import { drawCrab } from './crab';
 import { drawCruise } from './cruise';
@@ -71,6 +72,7 @@ const SEA: Draws<'sea', SeaEnv> = {
   row: drawRow,
   fish: drawFish,
   jellyfish: drawJellyfish,
+  octopus: drawOctopus,
 };
 
 const SAND: Draws<'sand', SandEnv> = {

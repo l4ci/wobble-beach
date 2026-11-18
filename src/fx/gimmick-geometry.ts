@@ -80,3 +80,14 @@ export function nearestCurvePoint(c: Curve, p: Point, scale = 1): { u: number; p
   const point = quadraticPoint(c, u);
   return { u, point, distance: Math.hypot(point.x - p.x, point.y - p.y) };
 }
+
+
+/** Shared centreline for the painted arm and its tap target, including the quick retreat. */
+export function octopusGeometry(g: { x: number; y: number; t: number; dir: number; sink?: number }): { curve: Curve; up: number } {
+  const up = Math.max(0, Math.min(1, g.t / 60, (300 - g.t) / 60)) * (g.sink === undefined ? 1 : Math.max(0, 1 - g.sink / 24));
+  return { up, curve: {
+    p0: { x: g.x, y: g.y },
+    p1: { x: g.x - 14 * g.dir * up, y: g.y - 25 * up },
+    p2: { x: g.x + (12 + Math.sin(g.t * .07) * 10) * g.dir * up, y: g.y - 45 * up },
+  } };
+}

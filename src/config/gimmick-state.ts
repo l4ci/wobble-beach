@@ -19,6 +19,7 @@ export type HedgehogFields = { v: number };
 export type HeronFields = { v: number };
 export type KiteFields = { v: number; col: string[]; cut?: { elapsed: number; curve: Curve; u: number; point: Point; body: Point; angle: number; boat: Point; gap: number } };
 export type MeteorFields = { v: number; vy: number; trail: { x: number; y: number; t: number }[] };
+export type OctopusFields = { sink?: number };
 export type PartyCrabFields = { v: number };
 export type PlaneFields = { v: number };
 export type PumpkinsFields = Record<never, never>;
@@ -55,6 +56,7 @@ interface GimmickFields {
   cruise: CruiseFields;
   fish: FishFields;
   jellyfish: JellyfishFields;
+  octopus: OctopusFields;
   worm: WormFields;
   crab: CrabFields;
   turtle: TurtleFields;

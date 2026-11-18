@@ -732,6 +732,17 @@ export const SCENARIOS: Scenario[] = [
       }, daytime === 'night');
     },
   }))),
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => ([['rising', 30], ['waving', 120], ['sinking', 270], ['tapped', 120]] as const).map(([state, t]): Scenario => ({
+    name: `canvas-play-octopus-${state}-${viewport}`, preset: 'twoPlayersGimmicks', viewport, compare: 'ref',
+    run: async page => {
+      await startMatch(page, '2p'); await tick(page, 100);
+      await page.evaluate(({ state, t }) => {
+        const api = window.__wbDebug!, view = api.sceneView();
+        api.setGimmicks([{ type: 'octopus', x: (view.x0 + view.x1) / 2 + 45, y: 460, dir: 1, t, done: false, ...(state === 'tapped' ? { sink: 12 } : {}) }]);
+        document.getElementById('ctrlhint')?.remove(); api.paintScene();
+      }, { state, t });
+    },
+  }))),
   // Nacht-Gimmicks (Issue #167): Fledermäuse am Himmel, Igel am Sand
   {
     name: 'canvas-play-night-gimmicks', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', daytime: 'night',
