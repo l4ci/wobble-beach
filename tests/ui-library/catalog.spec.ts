@@ -572,7 +572,6 @@ test('owning the present does not unlock the wardrobe achievement', async ({ pag
   await expect(wardrobe.locator('small')).toContainText('4 / 5');
 });
 
-
 test('crab contact sheet verifies every colour and reaction state', async ({ page }, info) => {
   const frame = await openCase(page, 'canvas-crabs', '&view=whole');
   for (const state of ['red', 'blue', 'purple', 'olive', 'gold', 'scared', 'party']) {
@@ -584,7 +583,6 @@ test('crab contact sheet verifies every colour and reaction state', async ({ pag
   await frame.locator('#canvas-specimens').screenshot({ path: info.outputPath('crab-sheet.png') });
 });
 
-
 test('jellyfish contact sheet verifies day and night', async ({ page }, info) => {
   const frame = await openCase(page, 'canvas-jellyfish', '&view=whole');
   for (const state of ['day', 'night']) {
@@ -595,7 +593,6 @@ test('jellyfish contact sheet verifies day and night', async ({ page }, info) =>
   expect(new Set(paints).size).toBe(paints.length);
   await frame.locator('#canvas-specimens').screenshot({ path: info.outputPath('jellyfish-sheet.png') });
 });
-
 
 test('octopus contact sheet verifies emergence, wave and both retreats', async ({ page }, info) => {
   const frame = await openCase(page, 'canvas-octopus', '&view=whole');

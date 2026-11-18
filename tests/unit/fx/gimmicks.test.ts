@@ -7,7 +7,6 @@ import { resetScenery, sceneryDraws, sceneryPlan } from '../../../src/fx/scenery
 import { queueDraw } from './scenery-helpers';
 import { seededRng, sequenceRng } from '../../../src/sim/rng';
 
-
 const flags = { gimmicks: true, sea: true, particles: true };
 const view = { x0: 0, x1: 800, y0: 0 };
 
