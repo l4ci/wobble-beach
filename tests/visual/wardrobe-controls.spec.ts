@@ -31,6 +31,8 @@ for (const locale of ['de-DE', 'en-US']) {
         const initiator = page.locator(`.inv-main[data-part="${part}"]`);
         await expect(initiator).toBeFocused();
         await expect(page.locator('#inv-buybar')).toBeVisible();
+        // Below the grid minimum (#1122) the sheet scrolls: measure at its end, where the sticky bar sits under the grid.
+        await page.evaluate(() => { const sheet = document.querySelector('#m-inventory')!; sheet.scrollTop = sheet.scrollHeight; });
         const bounds = await page.evaluate(() => {
           const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON();
           return { bar: rect('#inv-buybar'), grid: rect('#inv-grid'), cats: rect('#inv-cats'), panel: rect('#cardwrap') };
