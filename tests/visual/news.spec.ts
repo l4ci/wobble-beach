@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { waitForRealFrames } from './wait-for-state';
 import { NEWS, newestFirst } from '../../src/data/news';
 import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../../tools/ui-library/news-contract';
 
@@ -195,6 +196,7 @@ test.describe('phone icon and unread badge', () => {
 test('compact landscape keeps the icon on screen next to the replays icon @desktop', async ({ page }) => {
   await boot(page);
   await page.setViewportSize({ width: 844, height: 390 });
+  await waitForRealFrames(page, 3);   // the new viewport reaches layout a frame later
   await finishAnimations(page);
   await expect(page.locator('#m-news-icon')).toBeVisible();
   const [i, r] = await page.evaluate(() => ['m-news-icon', 'm-replays1'].map(id => { const b = document.getElementById(id)!.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }));

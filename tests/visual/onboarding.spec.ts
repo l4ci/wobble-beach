@@ -1,13 +1,18 @@
+import { finishAnimations } from './scenarios';
 import { expect, test, type Page } from '@playwright/test';
 
 test.use({ locale: 'de-DE' });
 
 /** The brand box spans the full width since the Lobby home (#1126), so measure what it shows: the logo and the tagline. */
 async function brandInk(page: Page) {
-  const [logo, sub] = await Promise.all(['#m-brand .menu-brand .logo', '#m-brand .menu-brand .menu-subtitle'].map(s => page.locator(s).boundingBox()));
-  const l = logo!, t = sub ?? logo!;
-  const x = Math.min(l.x, t.x), y = Math.min(l.y, t.y);
-  return { x, y, width: Math.max(l.x + l.width, t.x + t.width) - x, height: Math.max(l.y + l.height, t.y + t.height) - y };
+  return page.evaluate(() => {
+    const logo = document.querySelector('#m-brand .menu-brand .logo')!, sub = document.querySelector('#m-brand .menu-brand .menu-subtitle');
+    const ink = (el: Element) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };   // the glyphs, not a full-width block
+    const boxes = [...logo.children].map(ink);
+    if (sub) boxes.push(ink(sub));
+    const x = Math.min(...boxes.map(b => b.left)), y = Math.min(...boxes.map(b => b.top));
+    return { x, y, width: Math.max(...boxes.map(b => b.right)) - x, height: Math.max(...boxes.map(b => b.bottom)) - y };
+  });
 }
 
 test('welcome language preserves the draft and persists into Settings @desktop @mobile', async ({ page }) => {
@@ -224,7 +229,12 @@ test('start explains the game, translates the brand and carries language into th
   await page.fill('#ob-name', 'Brand position');
   await page.click('#ob-go');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  expect(await brandInk(page)).toEqual(brand);
+  await finishAnimations(page);   // the brand flies in after the profile is made
+  // The Lobby home centres the brand under the top bar (#1126); the start screen keeps it beside the card, so the position differs. It must stay whole and on screen.
+  const home = await brandInk(page), viewport = page.viewportSize()!;
+  expect(home.width).toBeLessThanOrEqual(brand.width + 1);
+  expect(home.x).toBeGreaterThanOrEqual(0); expect(home.x + home.width).toBeLessThanOrEqual(viewport.width);
+  expect(home.y).toBeGreaterThanOrEqual(0);
 });
 
 // Exercise the responsive boundary, the shortest supported phone portrait and phone landscape with native scrolling.
@@ -261,7 +271,8 @@ for (const { width, height, tag } of [
       if (height > 500) {
         const card = (await page.locator('#cardwrap').boundingBox())!;
         const brand = await brandInk(page);
-        expect(card.x >= brand.x + brand.width || card.y >= brand.y + brand.height, 'brand stays uncovered').toBe(true);
+        expect(card.x + 6 >= brand.x + brand.width || card.y >= brand.y + brand.height, 'brand stays uncovered')   // 6px: the rotated words' boxes are wider than their ink
+        .toBe(true);
       }
     }
     await page.click('#ob-login');

@@ -47,8 +47,10 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const rects = settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m) }));
     const top = Math.max(rects.brand && rects.brand.bottom > rects.brand.top ? rects.brand.bottom : 0, 0) + 4;
     const bottom = rects.quick && rects.quick.bottom > rects.quick.top ? rects.quick.top - 8 : m.height * 0.7;
-    homeStage = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
-    return homeStage;
+    const stage: HomeViewport = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
+    // Read while the home screen is hidden (a wardrobe return starts the camera first) the quick row has no box yet: use the fallback once, never keep it.
+    if (rects.quick && rects.quick.bottom > rects.quick.top) homeStage = stage;
+    return stage;
   }
   return {
     invalidate,
@@ -78,7 +80,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       // The prop stands in the zoomed home view, next to the large wobble (#1126).
       const view = cameraTransform(m.width, m.height, homeTarget(blobX, homeViewport()));
       const placement = homeBallPlacement(m.width, m.height, blobX, obstacles, view);
-      home = { width: m.width, height: m.height, x: blobX, placement };
+      if (homeStage && element('#m-step1 .home-nav')!.getBoundingClientRect().height > 0) home = { width: m.width, height: m.height, x: blobX, placement };   // a hidden home has no chrome boxes yet: do not keep that placement
       return placement;
     },
   };
