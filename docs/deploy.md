@@ -314,6 +314,61 @@ Bei einem Fehler nennt die fünfte Konsolenzeile angebotene STUN-/TURN-Einträge
 
 Rollback: `TURN_SECRET` und `TURN_URLS` in `deploy/.env` leeren, `api` neu erstellen und `docker compose -f deploy/docker-compose.yml --profile turn stop coturn` ausführen. Die Metrik-Freigabe entfernt `sudo ufw delete allow from 172.20.0.0/16 to 172.17.0.1 port 9641 proto tcp`; `TURN_METRICS_URL` dann leeren. Das Signaling liefert dann keine TURN-Credentials mehr; der Client behält seine bisherigen direkten Verbindungen. Beim Rotieren des Shared Secrets laufende Relay-Matches auslaufen lassen: ihre alten Credentials können danach keine Allokation mehr erneuern.
 
+### Relay-Kapazität von Eve (#1079)
+
+Gemessen am 2026-11-18 (14:36 bis 14:44 UTC) auf Eve (Hetzner CX23, 2 vCPU, 3,8 GB RAM, kein Swap), coturn 4.18.0-r0, API v0.15.0. Es ist eine Empfehlung; kein Produktionswert wurde geändert.
+
+**Grenzen und Quelle**
+
+| Grenze | Wert | Quelle |
+| --- | --- | --- |
+| `TURN_ADDRESSES_TOTAL` | 100 Adressen mit gültigem Username | `packages/server/src/config.ts` |
+| `TURN_USERS_PER_ADDRESS` | 4 neue Usernames je Adresse und Stunde | `packages/server/src/config.ts` |
+| `TURN_RELAY_ALLOCATIONS_MAX` / `--total-quota` | 200 Allokationen | `config.ts`, `deploy/docker-compose.yml` |
+| `--user-quota` | 2 Allokationen je Adress-Identität | `deploy/docker-compose.yml` |
+| `--max-bps` / `--bps-capacity` | 80000 B/s je Richtung und Allokation / 16000000 B/s gesamt | `deploy/docker-compose.yml` |
+| coturn-Container | 256 MB RAM, 128 Prozesse; 840 Relay-Ports | `deploy/docker-compose.yml` |
+| Host | 2 vCPU, 3,8 GB RAM; Uplink im Gast nicht sichtbar (virtio) | `nproc`, `free`, Ticket #1079 |
+
+**Messung eines relayed Matches.** Vor dem Lauf hielt coturn keine Allokation (`turn_total_allocations` fehlte) und hatte seit dem Containerstart vor zwei Tagen nur 4 Pakete verarbeitet: es lief kein echtes Relay-Match. Die Messung nutzt zwei headless Chromium-Clients auf einem Entwicklerrechner. Sie laufen mit dem echten Client-Code (`connectSignaling`, `connectPeer`) gegen `wss://wobble-beach.gg/api/signal` und erzwingen nur in diesen Testclients `iceTransportPolicy: 'relay'` und nur `transport=udp` (so bleibt ein Match bei 2 Allokationen, der Quote einer Adresse). Beide Seiten wählten `relay`. Danach senden beide Clients 180 Sekunden lang je 100 DataChannel-Nachrichten pro Sekunde mit 60 Byte Füllung (synthetischer Spielverkehr; die gemessene Paketrate eines echten Matches liegt bei etwa 99 Paketen/s je Richtung, siehe oben). Eve wurde nur gelesen: eine SSH-Sitzung las alle 4 Sekunden `/proc/stat`, `/proc/<coturn-pid>/stat` und `status`, `MemAvailable`, `/healthz` und die Prometheus-Zähler auf `172.17.0.1:9641`. Die coturn-Verkehrszähler erscheinen erst, wenn die Allokation endet; Bytes je Match sind deshalb die Differenz vor und nach dem Lauf.
+
+| Messwert (ein Match, 2 Allokationen) | Wert |
+| --- | --- |
+| Verkehr am coturn-Socket | 36,5 kB/s ein und 36,5 kB/s aus (6,94 MB je Richtung in 190 s); rund 340 Pakete/s je Richtung; je Allokation 18,3 kB/s, also unter einem Viertel von `--max-bps` |
+| coturn-CPU | 6,5 Prozent eines Kerns (3,3 Prozent des Hosts), Mittel über 173 s |
+| coturn-RAM (RSS) | 17036 kB vor, 17044 kB während des Matches: kein messbarer Zuwachs je Allokation |
+| Host-CPU | im Mittel 9,6 Prozent, Spitze 18 Prozent (6,3 Prozent im Leerlauf mit demselben Messverfahren) |
+| Host-Speicher verfügbar | niedrigster Wert 2825 MB |
+| Auslieferung | 18005 gesendet, 18000 empfangen je Seite (Rest in Flug beim Stopp); nichts gedrosselt |
+| Ablehnungen | keine (`turnUnavailable` blieb aus, `/healthz` blieb `200`) |
+
+Ein Vorlauf von 25 Sekunden ergab 5 Prozent eines Kerns, also dieselbe Größenordnung. Die Messung ist ein einzelner Lauf. Der synthetische Verkehr liegt bei den Bytes etwa 20 Prozent über der lokalen Messung eines echten Matches (18,3 gegen 15,7 kB/s je Richtung und Allokation); für die CPU zählt die Paketrate, und die ist gleich. Andere Dienste auf Eve: am 2026-11-18 um 14:35 UTC lag jeder Container unter 0,2 Prozent CPU; Caddy 17 MB, Wobble-API 43 MB, Wobble-Web 27 MB, Wobble-DB 27 MB, woolf zusammen etwa 73 MB; der Host nutzte insgesamt 989 MB.
+
+**Nicht gemessen: 2, 4 und 8 gleichzeitige Matches.** Beide Testclients teilen eine öffentliche Adresse und damit eine Quote-Identität: `--user-quota=2` erlaubt dieser Adresse nur 2 Allokationen, `TURN_USERS_PER_ADDRESS` nur 4 Usernames je Stunde. Mehr als ein Match gleichzeitig ginge nur über weitere Adressen oder durch Umgehen der Limits, und beides war ausgeschlossen. Die Kapazität unten ist deshalb eine Schätzung aus den Werten eines Matches, linear hochgerechnet; die Linearität ist nicht belegt.
+
+**Schätzung.** Zielgrenze: Host-CPU höchstens 70 Prozent, also 1,4 von 2 Kernen.
+
+| Ressource | Verbrauch je Match | Grenze | Matches bis zur Grenze |
+| --- | --- | --- | --- |
+| Host-CPU (coturn) | 0,065 Kerne | 1,4 Kerne | **rund 21 (42 Allokationen)**; bindet zuerst |
+| Bandbreite | 73 kB/s ein plus aus | `--bps-capacity` 16 MB/s; die Reservierung von `--max-bps` begrenzt auf 100 Matches | 100 |
+| coturn-RAM | unter 0,1 MB | 256 MB | über 1000 |
+| Verkehr im Monat | 263 MB je Match-Stunde | laut Hetzner-Dokumentation 20 TB im Monat inklusive (hier nicht geprüft) | über 70000 Match-Stunden |
+
+`--total-quota=200` (100 Matches) liegt damit rund fünfmal über dem, was die CPU von Eve trägt: bei 100 Matches wären es 6,5 Kerne bei 2 vorhandenen. Das Limit schützt den Host also nicht; er würde vorher überlastet, und mit ihm Wobble-API und die anderen Projekte auf Eve. Heute ist das folgenlos, weil das Relay praktisch nicht genutzt wird.
+
+**Empfehlung (nicht umgesetzt).**
+
+| Wert | Heute | Empfohlen | Begründung |
+| --- | --- | --- | --- |
+| `--total-quota` und `TURN_RELAY_ALLOCATIONS_MAX` | 200 | 40 | 20 Matches, rund 65 Prozent Host-CPU |
+| `TURN_ADDRESSES_TOTAL` | 100 | 20 | `--total-quota` ÷ `--user-quota`, damit die Adressen die Allokationen nie überfüllen |
+| `--bps-capacity` | 16000000 | 3200000 | 40 × `--max-bps` (80000); größer reserviert nur ungenutzte Kapazität |
+
+`--max-bps`, `--user-quota` und `TURN_USERS_PER_ADDRESS` bleiben. Wer die Werte ändert, muss `packages/server/test/turn-credentials.test.ts` anpassen: dort steht `TURN_ADDRESSES_TOTAL >= 100`. Ein Folge-Ticket sollte die Änderung zusammen mit coturn und API deployen (`--total-quota` und `TURN_RELAY_ALLOCATIONS_MAX` müssen gleich bleiben, siehe `turn-occupancy.test.ts`). Bis dahin reicht der heutige Stand, solange die Relay-Nutzung klein bleibt.
+
+**Wann Eve nicht mehr reicht.** Sobald `turn_total_allocations` regelmäßig über 30 steigt (rund 15 gleichzeitige Relay-Matches), oder die Host-CPU in Relay-Spitzen über 50 Prozent liegt, ist ein größerer Servertyp mit mindestens 4 vCPU fällig; erst dann `--total-quota` entsprechend anheben (je 10 Matches rund 0,65 Kerne einplanen). Vor jeder Anhebung mit einem Messlauf wie oben gegenprüfen, am besten mit mehreren Adressen, damit auch 2, 4 und 8 Matches gemessen werden.
+
 ### coturn-Start lokal prüfen
 
 Für den vollständigen Pfad vom Raum-Pairing bis zum DataChannel gibt es den [isolierten lokalen TURN-Browsernachweis](../tests/turn-local/README.md). Er übernimmt den Compose-Befehl samt Authentifizierung, Sperrlisten und Quoten; nur die Testports liegen im zugewiesenen lokalen Portblock. Beide Browser müssen einen `relay`-Pfad auswählen und Ping/Pong übertragen.
