@@ -459,6 +459,11 @@ test.describe('touch tooltip', () => {
   test('locked main-screen inventory tap keeps no tooltip or focus label open', async ({ page }) => {
     const frame = await openCase(page, 'home-guest', '&verify=off');
     const button = frame.locator('#m-inv1');
+    // Rendered settles the card, but this home bar has its own delayed .fly entrance.
+    // A raw touchscreen tap cannot follow a button still moving under its sampled coordinates.
+    await frame.locator('.home-nav').evaluate(async el => {
+      await Promise.all(el.getAnimations().filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished));
+    });
     await button.scrollIntoViewIfNeeded();
     await button.focus();
     await expect(frame.getByRole('tooltip')).toHaveText('Inventar: erst ein Profil anlegen');

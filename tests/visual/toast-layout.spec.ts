@@ -23,11 +23,13 @@ async function boot(page: Page, preset = PRESETS.twoPlayers) {
 }
 test('tournament bracket displays popups before the tournament ends @desktop @mobile', async ({ page }) => {
   await boot(page, PRESETS.tournament);
+  await notify(page, 1);
   await SCENARIOS.find(s => s.name === 'tournament-overlay')!.run(page);
   await expect(page.locator('#tour')).toBeVisible();
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await notify(page, 1);
-  await expect(page.locator('#toast .toast-item')).toBeVisible();
+  await expect(page.locator('#toast .toast-item')).toHaveCount(2);
+  await expect(page.locator('#toast')).toBeVisible();
   await page.evaluate(() => window.__tick(241));
   await expect(page.locator('#toast .toast-item')).toHaveCount(0);
 });
