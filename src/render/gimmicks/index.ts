@@ -5,6 +5,7 @@ import { drawBats } from './bats';
 import { drawBunny } from './bunny';
 import { drawClam } from './clam';
 import { drawStarfish } from './starfish';
+import { drawHermitCrab } from './hermitCrab';
 import { drawCastle } from './castle';
 import { drawCrab } from './crab';
 import { drawCruise } from './cruise';
@@ -84,6 +85,7 @@ const SAND: Draws<'sand', SandEnv> = {
   castle: drawCastle,
   clam: drawClam,
   starfish: drawStarfish,
+  hermitCrab: drawHermitCrab,
   seal: drawSeal,
   worm: drawWorm,
 };

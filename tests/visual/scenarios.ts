@@ -729,6 +729,17 @@ export const SCENARIOS: Scenario[] = [
       }
     },
   },
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => ['walking', 'retracting', 'hidden', 'peeking', 'resumed'].map((state): Scenario => ({
+    name: `beach-hermit-${state}-${viewport}`, preset: 'twoPlayersGimmicks', viewport, compare: 'ref',
+    run: async page => {
+      await startMatch(page, '2p'); await tick(page, 100);
+      await page.evaluate(state => {
+        window.__wbDebug!.setGimmicks([{ type: 'hermitCrab', x: 470, y: 565, t: 100, dir: state === 'resumed' ? -1 : 1, done: false, v: .22,
+          hiding: state === 'retracting' ? 6 : state === 'hidden' ? 40 : state === 'peeking' ? 140 : 0 }]);
+        document.getElementById('ctrlhint')?.remove();
+      }, state);
+    },
+  }))),
   ...(['desktop', 'mobile'] as const).flatMap(viewport => [
     'closed', 'opening', 'open', 'pearl', 'closing',
   ].map((state): Scenario => ({

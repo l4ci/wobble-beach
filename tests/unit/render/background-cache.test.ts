@@ -116,7 +116,7 @@ describe('background layer cache', () => {
 
 it('paints foreground shells outside the static sand cache and hides them immediately with the gimmick switch', () => {
   const f = makeFakeCtx(2600, 1600), env = baseEnv();
-  env.shells = [{ x: 320, y: 565, shape: 'spiral', color: '#f5dfbb', size: .7, angle: .1 }];
+  env.shells = (['spiral', 'urchin', 'sandDollar'] as const).map((shape, i) => ({ x: 320 + i * 50, y: 565, shape, color: '#f5dfbb', size: .7, angle: .1 }));
   env.fx = { ...env.fx, gimmicks: true };
   frames(f, env);
   expect(f.calls).toContain('ellipse');
