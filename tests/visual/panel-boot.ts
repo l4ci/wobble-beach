@@ -60,3 +60,24 @@ export const fireFallback = (page: Page) => page.evaluate(() => {
   for (const handler of held) handler();
   return held.length;
 });
+
+/**
+ * Lets a spec decide when the resize observers deliver: `holdResizeObservers` (before boot) wraps them, and they deliver at once until the spec
+ * sets `__roHeld`. `releaseResizeObservers` delivers what was kept back and delivers at once again. Kept callbacks still run on release after a `disconnect`.
+ */
+export const holdResizeObservers = (page: Page) => page.addInitScript(() => {
+  const w = window as unknown as { __roHeld: boolean; __roKept: (() => void)[] };
+  w.__roHeld = false;
+  w.__roKept = [];
+  const Real = window.ResizeObserver;
+  window.ResizeObserver = class extends Real {
+    constructor(callback: ResizeObserverCallback) {
+      super((entries, observer) => { if (w.__roHeld) w.__roKept.push(() => callback(entries, observer)); else callback(entries, observer); });
+    }
+  };
+});
+export const releaseResizeObservers = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { __roHeld: boolean; __roKept: (() => void)[] };
+  w.__roHeld = false;
+  for (const deliver of w.__roKept.splice(0)) deliver();
+});
