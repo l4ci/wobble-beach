@@ -31,6 +31,7 @@ import { partyCrab } from './partyCrab';
 import { bunny } from './bunny';
 import { snowman } from './snowman';
 import { clam } from './clam';
+import { starfish } from './starfish';
 import type { GimmickDef, GimmickType } from './types';
 
 /**
@@ -71,6 +72,7 @@ export const GIMMICKS = {
   bunny,
   snowman,
   clam,
+  starfish,
 } satisfies { [K in GimmickType]: GimmickDef<K> };
 
 /** Nacht-Ersatz, nach dem unveränderten Tag-Zug angewendet: der `rng.next()`-Verbrauch bleibt wie bei Tag. */

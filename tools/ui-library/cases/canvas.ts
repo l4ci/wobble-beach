@@ -188,23 +188,25 @@ export const canvasSeasons: LibraryCase = {
 };
 
 // Beach decorations use the canonical renderers before they are wired into the game.
-const BEACH_STATES = ['shells', 'clam-closed', 'clam-opening', 'clam-open', 'clam-pearl', 'clam-closing', 'gimmicks-off'];
+const BEACH_STATES = ['shells', 'clam-closed', 'clam-opening', 'clam-open', 'clam-pearl', 'clam-closing', 'starfish-resting', 'starfish-turning', 'starfish-settled', 'gimmicks-off'];
 export const canvasBeach: LibraryCase = {
-  id: 'canvas-beach', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · shells and clam', group: 'Canvas',
-  description: 'Still shells and the clam opening, with and without a pearl, at court scale. Uses the production sand renderer and seeded fx placement.',
-  sources: [{ file: 'src/render/shells.ts', symbol: 'drawShells' }, { file: 'src/render/gimmicks/clam.ts', symbol: 'drawClam' }],
+  id: 'canvas-beach', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · shells, clam and starfish', group: 'Canvas',
+  description: 'Still shells, the clam opening with and without a pearl, and a slowly turning starfish with an arm wiggle at court scale. Uses the production sand renderer and seeded fx placement.',
+  sources: [{ file: 'src/render/shells.ts', symbol: 'drawShells' }, { file: 'src/render/gimmicks/clam.ts', symbol: 'drawClam' }, { file: 'src/render/gimmicks/starfish.ts', symbol: 'drawStarfish' }],
   owners: ['backdrop'], states: BEACH_STATES, capabilities: 'Canonical fx placement and canvas renderers, frozen reaction ticks.',
   expectations: BEACH_STATES.map(state => ({ state, selector: `canvas[data-beach="${state}"][data-drawn="true"]` })),
   async mount() {
     const [{ createShells }, { drawShells }, { drawSandGimmicks }, { seededRng }] = await Promise.all([
       import('../../../src/fx/shells'), import('../../../src/render/shells'), import('../../../src/render/gimmicks'), import('../../../src/sim/rng'),
     ]);
-    const grid = sheet('Beach · shells and clam · court scale');
+    const grid = sheet('Beach · shells, clam and starfish · court scale');
     for (const state of BEACH_STATES) {
       const { canvas, paint } = figure(grid, 'beach', state, 300, 130);
       paint.fillStyle = '#ebc773'; paint.fillRect(0, 0, 300, 130);
       paint.translate(-250, -490);
       if (state === 'shells') drawShells(paint, createShells(seededRng(7), { x0: 260, x1: 540, y0: 0 }));
+      else if (state.startsWith('starfish')) drawSandGimmicks(paint, [{ type: 'starfish', x: 400, y: 565, dir: 1, done: false, t: 100,
+        angle: state === 'starfish-settled' ? Math.PI / 2 : 0, turn: state === 'starfish-turning' ? 41 : 0 }], { frame: 100 });
       else drawSandGimmicks(paint, [{ type: 'clam', x: 400, y: 565, dir: 1, done: false, t: 100,
         opening: state === 'clam-closed' ? 0 : state === 'clam-opening' ? 8 : state === 'clam-closing' ? 144 : 40, pearl: state === 'clam-pearl' }], { frame: 100, enabled: state !== 'gimmicks-off' });
       drawn(canvas);

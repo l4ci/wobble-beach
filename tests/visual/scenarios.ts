@@ -698,6 +698,24 @@ export const SCENARIOS: Scenario[] = [
       }, state);
     },
   }))),
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => ['resting', 'turning', 'settled'].map((state): Scenario => ({
+    name: `beach-starfish-${state}-${viewport}`, preset: 'twoPlayersGimmicks', viewport, compare: 'ref',
+    run: async page => {
+      await startMatch(page, '2p'); await tick(page, 100);
+      await page.evaluate(state => {
+        window.__wbDebug!.setGimmicks([{ type: 'starfish', x: 470, y: 565, t: 100, dir: 1, done: false,
+          angle: state === 'settled' ? Math.PI / 2 : 0, turn: state === 'turning' ? 41 : 0 }]);
+        document.getElementById('ctrlhint')?.remove();
+      }, state);
+    },
+  }))),
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => [true, false].map((enabled): Scenario => ({
+    name: `beach-${enabled ? 'shells' : 'gimmicks-off'}-${viewport}`, preset: enabled ? 'twoPlayersGimmicks' : 'twoPlayersScenery', viewport, compare: 'ref',
+    run: async page => {
+      await startMatch(page, '2p'); await tick(page, 100);
+      await page.evaluate(() => { window.__wbDebug!.setGimmicks([]); document.getElementById('ctrlhint')?.remove(); });
+    },
+  }))),
   {
     name: 'canvas-play-seal-awake-walk', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref',
     run: async (page) => {

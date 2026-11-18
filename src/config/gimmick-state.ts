@@ -30,6 +30,7 @@ export type SantaFields = { v: number };
 export type SatelliteFields = { v: number };
 export type SealFields = { snort: number };
 export type SnowmanFields = Record<never, never>;
+export type StarfishFields = { angle: number; turn: number };
 export type SwallowsFields = { v: number; n: number };
 export type TurtleFields = { v: number };
 export type UfoFields = { v: number };
@@ -57,6 +58,7 @@ interface GimmickFields {
   worm: WormFields;
   crab: CrabFields;
   clam: ClamFields;
+  starfish: StarfishFields;
   turtle: TurtleFields;
   kite: KiteFields;
   dolphin: DolphinFields;
