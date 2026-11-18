@@ -117,6 +117,8 @@ export const ctxScreens = {
   'screens.settings.device': 'Heading of the settings group for input devices. One word, max ~16 characters.',
   'screens.settings.display': 'Heading of the settings group for display options. One word, max ~16 characters.',
   'screens.settings.extras': 'Heading of the settings group for visual effects and extras. One word, max ~16 characters.',
+  'screens.settings.about': 'Heading of the settings group with the app version and the admin entry. One word, max ~16 characters.',
+  'screens.settings.version': 'Label of the row that shows the app version number in settings. One word.',
   'screens.settings.language': 'Label of the language picker in settings. Max ~16 characters.',
   'screens.settings.purist': 'Label of the purist-mode switch: strips the game down to the plain match (no shop, level, toasts). Max ~24 characters.',
   'screens.settings.puristQuestion': 'Link/button text that opens the purist-mode explanation; phrased as a question. Max ~40 characters.',

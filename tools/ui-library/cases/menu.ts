@@ -1,6 +1,6 @@
 import type { LibraryCase } from '../types';
 
-export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants'] as const).map(variant => ({
+export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin'] as const).map(variant => ({
   id: `settings-${variant}`, title: `Settings · ${variant}`, group: 'Screens',
   description: 'Production view + fixture ports. Real Settings template, handlers and router; changes stay in this frame. Inspect the existing title, row labels, action button, inputs, keyboard icons and settings cog in their owning composition.',
   sources: [
@@ -10,9 +10,10 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     { file: 'src/ui/components/app-controls.ts', symbol: 'mountAppControls', selector: '#settings-button' },
   ],
   owners: ['m-settings'], states: [variant],
-  expectations: [variant === 'default' ? { state: variant, selector: '#m-settings #c-purist button' }
-    : variant === 'tilt-permission' ? { state: variant, selector: '#settings-tilt-calibrate:disabled' }
-    : { state: variant, selector: '#settings-player-inputs' }],
+  expectations: variant === 'default' ? [{ state: variant, selector: '#m-settings #c-purist button' }, { state: variant, selector: '#m-settings #settings-version:not(:empty)' }, { state: variant, selector: '#r-admin[hidden]' }]
+    : variant === 'tilt-permission' ? [{ state: variant, selector: '#settings-tilt-calibrate:disabled' }]
+    : variant === 'admin' ? [{ state: variant, selector: '#r-admin:not([hidden]) #settings-admin' }]
+    : [{ state: variant, selector: '#settings-player-inputs' }],
   capabilities: variant === 'tilt-permission'
     ? 'Fixture: coarse pointer + tilt available, permission not ready. Hardware sensors are not exercised.'
     : 'Fixture: fine pointer, no coarse pointer/tilt/gamepads; paused case edits two active human slots.',
@@ -21,6 +22,7 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
       import('../../../src/ui/screens/settings'), import('../../../src/ui/components/app-controls'), import('../fixtures'), import('../../../src/ui/components/chips'),
     ]);
     const model = settingsFixture(fixture, variant);
+    // The settings read the page-level version label (index.html); the library page carries one too.
     if (variant === 'paused-participants') {
       const { mountPause } = await import('../../../src/ui/screens/pause');
       const pause = mountPause(document.getElementById('menu')!, model.ctx);

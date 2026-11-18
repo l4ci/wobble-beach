@@ -66,7 +66,7 @@ test('registry selectors enumerate every live member', async ({ page }) => {
   }
 });
 
-test('home: guest locks the wardrobe tile and hides the shop, a profile unlocks both, 2p lock follows the device', async ({ page }) => {
+test('home: guest locks the wardrobe entry and hides the shop and gold, a profile unlocks both, the event chip shows the event', async ({ page }) => {
   let frame = await openCase(page, 'home-guest');
   // #m-step1 is a zero-height container in production (its children are positioned), so Playwright reports it hidden.
   await expect(frame.locator('#m-step1')).not.toHaveAttribute('hidden');
@@ -74,17 +74,27 @@ test('home: guest locks the wardrobe tile and hides the shop, a profile unlocks 
   await expect(frame.locator('#m-inv1')).toHaveAttribute('aria-disabled', 'true');
   await expect(frame.locator('#m-inv1')).toHaveClass(/\blocked\b/);
   await expect(frame.locator('#m-shop1')).toBeHidden();
-  await expect(frame.locator('#m-admin1')).toBeHidden();
+  await expect(frame.locator('#m-gold')).toBeHidden();
   frame = await openCase(page, 'home-profile');
   await expect(frame.locator('#m-inv1')).toHaveAttribute('aria-disabled', 'false');
   await expect(frame.locator('#m-inv1')).toBeVisible();
   await expect(frame.locator('#m-shop1')).toBeVisible();   // the shop needs a profile (#1061)
-  frame = await openCase(page, 'home-two-player-locked');
-  await expect(frame.locator('[data-quick="2p"]')).toBeHidden();   // locked: the quick button drops out (#547)
-  frame = await openCase(page, 'home-admin');
-  await expect(frame.locator('#m-admin1')).toBeVisible();
-  // No profile in this case, so the shop dock stays hidden (#1061).
-  await expect(frame.locator('#m-shop1')).toBeHidden();
+  await expect(frame.locator('#m-gold')).toBeVisible();
+  await expect(frame.locator('.home-quick [data-quick]')).toHaveCount(2);   // Gegen Bot and Online; 2 players and the tournament stay behind Spielen (#1126)
+  frame = await openCase(page, 'home-event');
+  await expect(frame.locator('#m-event')).toBeVisible();
+  await expect(frame.locator('#m-event-name')).not.toBeEmpty();
+});
+
+test('settings: the admin entry and the version number live in the settings (#1126)', async ({ page }) => {
+  let frame = await openCase(page, 'settings-default');
+  await expect(frame.locator('#settings-version')).toHaveText((await frame.locator('#version').textContent())!.trim());
+  await expect(frame.locator('#settings-version')).not.toBeEmpty();
+  await expect(frame.locator('#r-admin')).toBeHidden();
+  frame = await openCase(page, 'settings-admin');
+  await expect(frame.locator('#settings-admin')).toBeVisible();
+  await frame.locator('#settings-admin').click();
+  await expect(page.locator('#events')).toContainText('admin.open');
 });
 
 test('home: Purist hides the shop, inventory, replays and achievements docks and the account nudge', async ({ page }) => {
@@ -261,7 +271,7 @@ test('credits: shared title, native anchors and branded background', async ({ pa
   await expect(frame.locator('#m-credits-tribute a:not(.link-icon)')).toHaveCount(0);
   await expect(frame.locator('#m-brand')).toHaveJSProperty('hidden', false);
   await expect(frame.locator('#m-brand')).toHaveJSProperty('inert', true);
-  await expect(frame.locator('#m-brand .menu-version')).toBeVisible();
+  await expect(frame.locator('#m-brand .menu-version')).toHaveCount(0);   // the version moved into the settings (#1126)
   await expect(frame.locator('#version')).toBeHidden();
   await expect(frame.locator('#m-title')).not.toHaveText('');
 });
@@ -324,13 +334,12 @@ test('danger link: the box expands, arms the final button and collapses on cance
   await expect(page.locator('#events')).toContainText('confirm.go');
 });
 
-test('news: desktop shows the panel, a phone viewport swaps it for the round icon with the unread badge', async ({ page }) => {
+test('news: the round icon with the unread badge shows on every size, the desktop panel is gone (#1126)', async ({ page }) => {
   let frame = await openCase(page, 'home-news', '&verify=off');
-  await expect(frame.locator('#m-news-panel')).toBeVisible();
-  await expect(frame.locator('#m-news-list .news-item')).toHaveCount(3);
-  await expect(frame.locator('#m-news-icon')).toBeHidden();
+  await expect(frame.locator('#m-news-panel')).toHaveCount(0);
+  await expect(frame.locator('#m-news-icon')).toBeVisible();
+  await expect(frame.locator('#m-news-badge')).toHaveText(HOME_NEWS_UNREAD);
   frame = await openCase(page, 'home-news', '&viewport=390x844&verify=off');
-  await expect(frame.locator('#m-news-panel')).toBeHidden();
   await expect(frame.locator('#m-news-icon')).toBeVisible();
   await expect(frame.locator('#m-news-badge')).toHaveText(HOME_NEWS_UNREAD);
 });

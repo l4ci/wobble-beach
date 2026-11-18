@@ -51,6 +51,34 @@ export function wardrobeTarget(portrait: boolean, x: number, _y: number, _focus:
   return { x: x - 35, y: GROUND - 73, zoom, ax: (rect.left + rect.right) / (2 * width), ay: (rect.top + rect.bottom) / (2 * height) };
 }
 
+/** Home (#1126): the player's wobble stands large in the middle of the free stage between logo and quick-play row. */
+export const HOME_FIGURE = { halfWidth: 54, above: 158, below: 12, body: 110 } as const;
+export const HOME_TWEEN_MS = 350;
+/** The Lobby home shows the wobble in the middle of the field; the sim keeps its own position. */
+export const HOME_BLOB_X = W / 2;
+export interface HomeViewport {
+  width: number; height: number;
+  /** Free stage in CSS pixels of the canvas: below the logo, above the quick-play row. */
+  stage: { left: number; top: number; right: number; bottom: number };
+}
+
+/** Fit the wobble into the stage; it grows to at most 3/4 of the width or half of the height so a tall phone does not crop it. */
+export function homeTarget(x: number, layout: HomeViewport): Camera {
+  const { width, height, stage } = layout;
+  const fit = Math.min(width / W, height / H);
+  const figureH = HOME_FIGURE.above + HOME_FIGURE.below, figureW = HOME_FIGURE.halfWidth * 2;
+  const zoom = Math.min((stage.right - stage.left - 16) / (figureW * fit), (stage.bottom - stage.top - 16) / (figureH * fit),
+    Math.min(0.75 * width, 0.5 * height) / (HOME_FIGURE.body * fit));
+  return { x, y: GROUND - (HOME_FIGURE.above - HOME_FIGURE.below) / 2, zoom: Math.max(1, zoom),
+    ax: (stage.left + stage.right) / (2 * width), ay: (stage.top + stage.bottom) / (2 * height) };
+}
+
+/** The screen transform a camera target gives on a canvas of this size: `render/view.applyCamera` for tests and the menu prop. */
+export function cameraTransform(width: number, height: number, cam: Camera): { s: number; ox: number; oy: number } {
+  const s = Math.min(width / W, height / H) * cam.zoom;
+  return { s, ox: cam.ax * width - s * cam.x, oy: cam.ay * height - s * cam.y };
+}
+
 /** Ausrichtung hat sich geändert (Resize/Rotation) bei offener Umkleide: ohne Tween auf das Ziel der neuen Ausrichtung. */
 export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, y: number, focus: WardrobeFocus = 'head', compact = portrait, layout?: WardrobeViewport): void {
   const to = wardrobeTarget(portrait, x, y, focus, compact, layout);

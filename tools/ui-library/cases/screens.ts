@@ -2,7 +2,7 @@ import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '.
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS, type NewsEntry } from '../../../src/data/news';
-import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWEST_NEWS_ID, NEWS_CLOCK, OLDEST_NEWS } from '../news-contract';
+import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } from '../news-contract';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
 import { click, wait, until } from '../acts';
@@ -17,7 +17,6 @@ const key = (target: EventTarget, name: string): void => { target.dispatchEvent(
 const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Home
-const newestHeadline = (): string => NEWEST_NEWS[getLang()].headline;
 async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false): Promise<ScreenRouter> {
   const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
     import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), screenModel(fixture, options),
@@ -33,7 +32,7 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
 }
 const home = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], newsClock = false): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
-  sources: [src('main-menu.ts', 'mountMainMenu / render()', '#m-step1 .dock / .sub / .pfpill'), { file: 'src/profile/features.ts', symbol: 'visibleFeatures' }],
+  sources: [src('main-menu.ts', 'mountMainMenu / render()', '#m-step1 .home-nav / .home-quick / .pfpill'), { file: 'src/profile/features.ts', symbol: 'visibleFeatures' }],
   owners: ['m-step1'], states, expectations,
   obligations: ['The idle-scene backdrop behind the home screen is not part of this frame; the logo is shown by menu-brand.', 'The Konto tab the profile pill leads to is shown by the account-* cases.'],
   capabilities: 'Real main-menu factory and router. Taglines are random in production; the scene backdrop is the frozen noon fixture.',
@@ -63,42 +62,38 @@ const homeCases: LibraryCase[] = [
       menuRoot().addEventListener('fixture-pad-toolbar', () => { document.getElementById('settings-button')!.focus(); keyboard.menuAction('pause'); });
     },
   },
-  home('home-guest', 'Home · guest', 'No active profile: wardrobe tile locked, shop/admin docks hidden, no account state on the profile pill.', {},
-    ['profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'], [
-      { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' }, { state: 'inventory-locked', selector: '#m-wardrobe.locked[aria-disabled="true"]' },
-      { state: 'shop-hidden', selector: '#m-shop1[hidden]' }, { state: 'admin-hidden', selector: '#m-admin1[hidden]' },
+  home('home-guest', 'Home · guest', 'No active profile: wardrobe entry locked, shop entry and gold chip hidden, no account state on the profile pill. The bottom bar closes around Spielen.', {},
+    ['profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'], [
+      { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' },
+      { state: 'shop-hidden', selector: '#m-shop1[hidden]' }, { state: 'gold-hidden', selector: '#m-gold[hidden]' },
       { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
     ]),
-  home('home-profile', 'Home · active profile', 'Profile pill with colour and name, wardrobe tile unlocked, shop dock shown (#1061).', { profile: true },
-    ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons'], [
-      ...['bot', '2p', 'tournament', 'online'].map(mode => ({ state: 'quick-icons', selector: `.sub [data-quick="${mode}"] > svg.mode-icon[aria-hidden="true"] :is(path, rect, circle)` })),
-      { state: 'shop-visible', selector: '#m-shop1:not([hidden])' },
-      { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' }, { state: 'inventory-unlocked', selector: '#m-wardrobe[aria-disabled="false"]' },
+  home('home-profile', 'Home · active profile', 'Profile chip with colour and name, gold balance, wardrobe entry unlocked, shop entry shown (#1061). Quick play shows Gegen Bot and Online beside the event chip (#1126).', { profile: true },
+    ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip'], [
+      ...['bot', 'online'].map(mode => ({ state: 'quick-icons', selector: `.home-quick [data-quick="${mode}"] > svg.mode-icon[aria-hidden="true"] :is(path, rect, circle)` })),
+      { state: 'shop-visible', selector: '#m-shop1:not([hidden])' }, { state: 'gold-chip', selector: '#m-gold:not([hidden]) #m-gold-n', text: '120' },
+      { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' },
     ]),
-  home('home-purist', 'Home · Purist', 'Purist hides shop, inventory, replays and achievements docks and suppresses the signed-out account nudge.',
+  home('home-purist', 'Home · Purist', 'Purist hides the shop, wardrobe, replays and achievements entries and suppresses the signed-out account nudge.',
     { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, ['purist-dock-reduced', 'account-nudge-suppressed'], [
-      { state: 'purist-dock-reduced', selector: '#m-shop1[hidden]' }, { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'purist-dock-reduced', selector: '#m-wardrobe[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
+      { state: 'purist-dock-reduced', selector: '#m-shop1[hidden]' }, { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
     ]),
-  home('home-two-player-locked', 'Home · 2p quick start locked', 'Phone-like device (coarse pointer, short side, no gamepad) hides the local two-player quick start; the Play card shows the lock (#547).',
-    { phone: true }, ['quick-2p-locked'], [{ state: 'quick-2p-locked', selector: '[data-quick="2p"][hidden]' }]),
-  home('home-news', 'Home · news panel and unread icon', 'Latest posts panel (desktop) and the round news icon with its unread badge (phones and short screens, shown by the CSS media query; the viewport check lives in t3.spec). The clock is pinned to the day after the newest post.', {},
-    ['news-panel', 'news-icon-badge'], [
-      { state: 'news-panel', selector: '#m-news-panel #m-news-heading', text: () => t('menu.news.title') },
-      { state: 'news-panel', selector: `#m-news-list .news-item[data-news-id="${NEWEST_NEWS_ID}"]`, text: newestHeadline },
+  home('home-event', 'Home · weekly event chip', 'The event chip between Gegen Bot and Online shows the name and the time left of this week\'s event; it opens the play screen with the event details. The clock is pinned (fixture port).',
+    { profile: true, weeklyEvent: true }, ['event-chip'], [
+      { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-name:not(:empty)' }, { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-time:not(:empty)' },
+    ]),
+  home('home-news', 'Home · unread news icon', 'The round news icon at the top right with its unread badge. The clock is pinned to the day after the newest post.', {},
+    ['news-icon-badge'], [
       { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: HOME_NEWS_UNREAD },
     ], true),
-  home('home-news-loading', 'Home · news awaiting identity', 'Both news badges stay hidden while the initial account lookup is unresolved.', { account: 'loading' },
+  home('home-news-loading', 'Home · news awaiting identity', 'The news badge stays hidden while the initial account lookup is unresolved.', { account: 'loading' },
     ['news-loading'], [
       { state: 'news-loading', selector: '#m-news-badge[hidden]' },
-      { state: 'news-loading', selector: '#m-news-heading-badge[hidden]' },
     ], true),
-  home('home-news-account', 'Home · account news count', 'Only the newest post is on or after the previous visit day. Both badges show the same account count.',
+  home('home-news-account', 'Home · account news count', 'Only the newest post is on or after the previous visit day. The badge shows the account count.',
     { account: 'signed-in', previousVisit: `${NEWS[NEWS.length - 1].date}T23:59:59Z` }, ['news-account-count'], [
       { state: 'news-account-count', selector: '#m-news-badge:not([hidden])', text: '1' },
-      { state: 'news-account-count', selector: '#m-news-heading-badge:not([hidden])', text: '1' },
     ], true),
-  home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin. The shop dock needs a profile, so it stays hidden here (#1061).',
-    { admin: true }, ['admin-visible'], [{ state: 'admin-visible', selector: '#m-admin1:not([hidden])' }]),
   home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
     { account: 'signed-out', nudgeDue: true }, ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'], [
       { state: 'account-signed-out', selector: '#m-profile1.account-signed-out' }, { state: 'account-nudge-shown', selector: '#m-account-nudge:not([hidden])' },
@@ -252,7 +247,7 @@ const onboardingCase: LibraryCase = {
   expectations: [
     { state: 'start', selector: '#ob-start #ob-new.primary', act: () => showOnboardingView('start'), also: '#ob-start #ob-login' },
     { state: 'start', selector: '#ob-explanation', text: () => t('screens.onboard.explanation') },
-    { state: 'start', selector: '#ob-start-lang', also: '#m-brand:not([hidden])[inert] .menu-version' },
+    { state: 'start', selector: '#ob-start-lang', also: '#m-brand:not([hidden])[inert] .logo[role="img"]' },
     { state: 'login', selector: '#ob-loginview #ob-email', act: () => showOnboardingView('login'), also: '#ob-login-send, #ob-login-heading' },
     { state: 'mail-sent', selector: '#ob-mail #ob-mail-text', text: 'a@b.test', act: async () => {
       showOnboardingView('login');
@@ -305,7 +300,7 @@ const creditsCase: LibraryCase = {
     { state: 'default', selector: '#m-credits a.link-icon[href="https://blobbyvolley.de/"]', role: 'link', attribute: ['rel', 'noopener noreferrer'] },
     { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.close') },
     { state: 'default', selector: '#m-brand:not([hidden])[inert] .logo', attribute: ['aria-label', 'Wobble Beach'] },
-    { state: 'default', selector: '#m-brand .menu-version' },
+    { state: 'default', selector: '#m-brand .logo[role="img"]' },
   ],
   async mount(fixture) {
     const [{ mountCredits }, { mountMainMenu }, { createMenuBrand }, model] = await Promise.all([

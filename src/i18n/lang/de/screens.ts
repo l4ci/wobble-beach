@@ -99,6 +99,8 @@ export const deScreens = {
   'screens.settings.device': 'Eingabe',
   'screens.settings.display': 'Anzeige',
   'screens.settings.extras': 'Extras',
+  'screens.settings.about': 'Info',
+  'screens.settings.version': 'Version',
   'screens.settings.language': 'Sprache',
   'screens.settings.purist': 'Puristen-Modus',
   'screens.settings.puristQuestion': 'Was macht der Puristen-Modus?',

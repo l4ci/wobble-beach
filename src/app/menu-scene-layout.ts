@@ -1,4 +1,4 @@
-import type { WardrobeViewport } from '../game/camera';
+import { cameraTransform, homeTarget, type HomeViewport, type WardrobeViewport } from '../game/camera';
 import { screenMeta, type ScreenId } from '../config/screens';
 import { homeBallPlacement, restingMenuBall, type MenuBallPlacement, type Rect } from '../render/menu-ball';
 
@@ -6,10 +6,11 @@ import { homeBallPlacement, restingMenuBall, type MenuBallPlacement, type Rect }
 export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: () => void) {
   let home: { width: number; height: number; x: number; placement: MenuBallPlacement } | undefined;
   let wardrobe: WardrobeViewport | undefined;
+  let homeStage: HomeViewport | undefined;
   const observed = new WeakSet<Element>();
   // The canvas rect is read once per layout change; reading it every frame can force layout.
   let canvasRect: { el: HTMLCanvasElement; m: { width: number; height: number; left: number; top: number } } | undefined;
-  const invalidate = () => { home = undefined; wardrobe = undefined; canvasRect = undefined; };
+  const invalidate = () => { home = undefined; wardrobe = undefined; homeStage = undefined; canvasRect = undefined; };
   const canvasObserver = new ResizeObserver(() => { canvasRect = undefined; });
   let canvasObserved: HTMLCanvasElement | undefined;
   const observer = new ResizeObserver(() => { invalidate(); changed(); });
@@ -31,8 +32,27 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const r = el.getBoundingClientRect();
     return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top };
   };
+  /** Sample final layout synchronously and restore animation clocks before the browser can paint (enter/return animations must never move the stage). */
+  const settled = <T,>(root: Element, read: () => T): T => {
+    const animations = root.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime !== Infinity);
+    const clocks = animations.map(a => a.currentTime);
+    animations.forEach(a => { a.currentTime = Number(a.effect!.getComputedTiming().endTime); });
+    try { return read(); } finally { animations.forEach((a, i) => { a.currentTime = clocks[i]; }); }
+  };
+  /** The free stage of the Lobby home: below the logo and the top bar, above the quick-play row (#1126). */
+  function homeViewport(): HomeViewport {
+    const m = metrics();
+    if (homeStage?.width === m.width && homeStage.height === m.height) return homeStage;
+    const brand = element('#m-brand .menu-brand'), quick = element('#m-step1 .home-quick'), root = element('#menu')!;
+    const rects = settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m) }));
+    const top = Math.max(rects.brand && rects.brand.bottom > rects.brand.top ? rects.brand.bottom : 0, 0) + 4;
+    const bottom = rects.quick && rects.quick.bottom > rects.quick.top ? rects.quick.top - 8 : m.height * 0.7;
+    homeStage = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
+    return homeStage;
+  }
   return {
     invalidate,
+    home: homeViewport,
     wardrobe(): WardrobeViewport {
       const m = metrics();
       if (wardrobe?.width === m.width && wardrobe.height === m.height) return wardrobe;
@@ -50,18 +70,14 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       const m = metrics();
       if (home?.width === m.width && home.height === m.height && home.x === blobX) return home.placement;
       const root = element('#menu')!;   // the brand lives outside #m-step1 so it can stay behind home-backed cards
-      // Sample final layout synchronously and restore animation clocks before the browser can paint.
-      // Enter/return animations must never move the resting prop around the sand.
-      const animations = root.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime !== Infinity);
-      const clocks = animations.map(a => a.currentTime);
-      animations.forEach(a => { a.currentTime = Number(a.effect!.getComputedTiming().endTime); });
-      const obstacles = ['.menu-brand', '.stack', '.dock', '.credlink', '.news-panel', '.news-icon'].flatMap(selector => {
-        const el = element(selector === '.menu-brand' ? '#m-brand .menu-brand' : `#m-step1 ${selector}`);
+      const obstacles = settled(root, () => ['#m-brand .menu-brand', '#m-step1 .home-top', '#m-step1 .home-rail', '#m-step1 .credlink', '#m-step1 .home-quick', '#m-step1 .home-nav'].flatMap(selector => {
+        const el = element(selector);
         const r = el && rect(el, m);
-        return r && r.right > r.left && r.bottom > r.top ? [r] : [];   // the panel or the icon is display:none on the other layout
-      });
-      animations.forEach((a, i) => { a.currentTime = clocks[i]; });
-      const placement = homeBallPlacement(m.width, m.height, blobX, obstacles);
+        return r && r.right > r.left && r.bottom > r.top ? [r] : [];
+      }));
+      // The prop stands in the zoomed home view, next to the large wobble (#1126).
+      const view = cameraTransform(m.width, m.height, homeTarget(blobX, homeViewport()));
+      const placement = homeBallPlacement(m.width, m.height, blobX, obstacles, view);
       home = { width: m.width, height: m.height, x: blobX, placement };
       return placement;
     },

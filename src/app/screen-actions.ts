@@ -123,11 +123,13 @@ export interface ResizeDeps {
   resizeCanvas(): void;
   visibleScreen(): ScreenId | null;
   reorientWardrobe(): void;
+  /** The Lobby home re-fits its large wobble after a resize or rotation (#1126). */
+  reorientHome(): void;
 }
 
 /** Skalierung; bei offener Umkleide zusätzlich die Kamera an die neue Ausrichtung anpassen. */
 export function createResizeHandler(d: ResizeDeps): () => void {
-  return () => { d.resizeCanvas(); if (d.visibleScreen() === 'm-inventory') d.reorientWardrobe(); };
+  return () => { d.resizeCanvas(); const open = d.visibleScreen(); if (open === 'm-inventory') d.reorientWardrobe(); else if (open === 'm-step1') d.reorientHome(); };
 }
 
 /** iOS meldet die Neigungs-Berechtigung; nur "denied" löst die Umstellung auf Touch aus. */

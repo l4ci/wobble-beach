@@ -24,37 +24,34 @@ function dom() {
 }
 function context(profile: object | null, inventory = true) {
   const openInventory = vi.fn();
-  const ctx = { admin: undefined, router: { show: vi.fn() }, session: { profile }, query: { features: { inventory, replays: true, achievements: true } }, actions: { openInventory }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
+  const ctx = { admin: undefined, router: { show: vi.fn() }, session: { profile, stats: {} }, query: { features: { inventory, replays: true, achievements: true } }, actions: { openInventory }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
   return { ctx, openInventory };
 }
 
-describe('471 Wardrobe text entry on the main menu', () => {
-  it('sits after the mode row and before the dock wardrobe icon in DOM order', () => {
+describe('471 Wardrobe entry in the bottom bar (#1126)', () => {
+  it('is the first bar entry, labelled Umkleide, and the old text link is gone', () => {
     const d = dom(); mountMainMenu(d.root, context(null).ctx);
-    const html = d.html(), at = (s: string) => html.indexOf(s);
-    expect(at('id="m-wardrobe"')).toBeGreaterThan(html.lastIndexOf('data-quick='));
-    expect(at('id="m-wardrobe"')).toBeLessThan(at('id="m-inv1"'));
+    const html = d.html();
+    expect(html).not.toContain('id="m-wardrobe"');
+    expect(html.indexOf('id="m-inv1"')).toBeGreaterThan(html.indexOf('<nav class="home-nav'));
+    expect(html.indexOf('id="m-inv1"')).toBeLessThan(html.indexOf('id="m-playbig"'));
+    expect(html.slice(html.indexOf('id="m-inv1"'), html.indexOf('id="m-shop1"'))).toContain('data-i18n="menu.main.wardrobe"');
   });
   it('is locked without a profile and opens the inventory with one', () => {
     const d = dom(), c = context(null); mountMainMenu(d.root, c.ctx);
-    expect(d.get('m-wardrobe').classes.has('locked')).toBe(true);
-    d.get('m-wardrobe').fire('click'); expect(c.openInventory).not.toHaveBeenCalled(); expect(toast).toHaveBeenCalledOnce();
+    expect(d.get('m-inv1').classes.has('locked')).toBe(true);
+    d.get('m-inv1').fire('click'); expect(c.openInventory).not.toHaveBeenCalled(); expect(toast).toHaveBeenCalledOnce();
     const d2 = dom(), c2 = context({ id: 'p' }); mountMainMenu(d2.root, c2.ctx);
-    expect(d2.get('m-wardrobe').classes.has('locked')).toBe(false);
-    d2.get('m-wardrobe').fire('click'); expect(c2.openInventory).toHaveBeenCalledOnce();
+    expect(d2.get('m-inv1').classes.has('locked')).toBe(false);
+    d2.get('m-inv1').fire('click'); expect(c2.openInventory).toHaveBeenCalledOnce();
   });
-  it('is hidden together with the icon in purist mode', () => {
+  it('is hidden in purist mode and follows the toggle without a reload', () => {
     const d = dom(); mountMainMenu(d.root, context(null, false).ctx);
-    expect(d.get('m-wardrobe').style.display).toBe('none');
     expect(d.get('m-inv1').style.display).toBe('none');
-  });
-  it('follows the purist toggle without a reload, hiding and restoring the entry with the icon', () => {
-    const d = dom(), c = context({ id: 'p' }); const handle = mountMainMenu(d.root, c.ctx);
+    const d2 = dom(), c = context({ id: 'p' }); const handle = mountMainMenu(d2.root, c.ctx);
     const features = c.ctx.query.features as { inventory: boolean };
-    handle.render(); expect([d.get('m-wardrobe').style.display, d.get('m-inv1').style.display]).toEqual(['', '']);
-    features.inventory = false; handle.render();
-    expect([d.get('m-wardrobe').style.display, d.get('m-inv1').style.display]).toEqual(['none', 'none']);
-    features.inventory = true; handle.render();
-    expect([d.get('m-wardrobe').style.display, d.get('m-inv1').style.display]).toEqual(['', '']);
+    handle.render(); expect(d2.get('m-inv1').style.display).toBe('');
+    features.inventory = false; handle.render(); expect(d2.get('m-inv1').style.display).toBe('none');
+    features.inventory = true; handle.render(); expect(d2.get('m-inv1').style.display).toBe('');
   });
 });
