@@ -8,7 +8,7 @@ for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Nec
       await page.addInitScript(preset => {
         for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
         const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-        profiles[0].stats.gold = 400; profiles[0].stats.goldEarned = 400;
+        profiles[0].stats.gold = 420; profiles[0].stats.goldEarned = 420; // 110 + 110 + 200: exactly enough for the three gold chains.
         profiles[0].inventory = ['bumps', 'lei', 'leatherbelt', 'piratebelt'];
         profiles[0].skin = { id: 'bumps', parts: [] };
         localStorage.setItem('bv.profiles', JSON.stringify(profiles));
@@ -43,7 +43,7 @@ for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Nec
         await page.click('#inv-buy');
         await expect.poll(parts).toEqual(['leatherbelt', id]);
       }
-      await expect(page.locator('#inv-gold')).toHaveText('95');
+      await expect(page.locator('#inv-gold')).toHaveText('0');
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0]);
       expect(saved.inventory).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'lei', 'leatherbelt', 'piratebelt', 'ball:beach', 'goldchain', 'goldchain:silber', 'goldchain:roségold']); // #273 grants the free logo and the preset's selected legacy ball; the migration puts the five free colours right after them
     });
