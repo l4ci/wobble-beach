@@ -4,6 +4,7 @@ import { decodeInputPreferences, type InputPreferences } from '../profile/input-
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import type { KeyValueStore } from './kv-repository';
 import { KEYS } from './keys';
+import { docKey, parseDocKey } from './doc-keys';
 
 /**
  * The stored account and cloud state of this device (`bv.accounts.v1`), its validation, and the transitions other layers
@@ -115,4 +116,60 @@ export function disableCloudAt(kv: KeyValueStore, at: AccountPosition): boolean 
 export function holdGuestCloud(kv: KeyValueStore): void {
   const r = readAccountRoot(kv);
   if (!r.holdGuest) { r.holdGuest = true; kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); }
+}
+
+/** Ids der lebenden (nicht gelöschten) Profildokumente, in Sammlungsreihenfolge. */
+export function liveProfileIds(collection: AccountCollection): string[] {
+  return collection.flatMap(d => { const k = parseDocKey(d.key); return k?.kind === 'profile' && d.body !== null ? [k.id] : []; });
+}
+/** Marks the profiles that `after` dropped as deleted in the input preferences and forgets their choices. */
+export function invalidate(preferences: InputPreferences, before: AccountCollection, after: AccountCollection): void {
+  const current = new Set(liveProfileIds(after));
+  for (const id of liveProfileIds(before)) if (!current.has(id)) {
+    const key = docKey.profile(id);
+    delete preferences.choices[key]; delete preferences.recovery[key];
+    if (!preferences.deleted.includes(key)) preferences.deleted.push(key);
+  }
+}
+
+/**
+ * Applies `change` to the envelope of the account scope `at` and persists the root. Refuses (false, nothing written)
+ * when the device left that scope or epoch meanwhile, or when `change` returns false. Caller holds the shared storage lock.
+ */
+function changeScope(kv: KeyValueStore, at: AccountPosition, change: (r: AccountRoot, e: AccountEnvelope) => boolean): boolean {
+  const r = readAccountRoot(kv);
+  if (at.scope === null || r.scope !== at.scope || r.epoch !== at.epoch) return false;
+  if (!change(r, r.accounts[at.scope])) return false;
+  kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); return true;
+}
+const firstLive = (e: AccountEnvelope): void => { const ids = liveProfileIds(e.collection); if (!ids.includes(e.activeId ?? '')) e.activeId = ids[0] ?? null; };
+/** The server took a push: `collection` is the new base. The outbox stays dirty when the save moved on since. */
+export function acknowledgePush(kv: KeyValueStore, at: AccountPosition, collection: AccountCollection, revision: number): boolean {
+  return changeScope(kv, at, (_r, e) => {
+    if (revision < e.revision) return false;
+    e.base = collection; e.revision = revision; e.dirty = !collectionsEqual(e.collection, collection); return true;
+  });
+}
+/** Replaces a clean save with a newer account save from another device; the epoch moves so readers reload. */
+export function adoptIncoming(kv: KeyValueStore, at: AccountPosition, collection: AccountCollection, revision: number, generation: number): boolean {
+  return changeScope(kv, at, (r, e) => {
+    if (e.dirty || e.conflicts.length || e.generation !== generation || revision < e.revision) return false;
+    const normalized = normalizeCollection(collection); if (!normalized) return false;
+    invalidate(e.preferences, e.collection, normalized); e.collection = normalized; e.base = normalized; e.revision = revision; e.generation++;
+    firstLive(e); r.epoch++; return true;
+  });
+}
+/** Settles a stale result of another tab: `other` replaces the save, `local` keeps it; the losing collection is gone either way. */
+export function resolveTabConflict(kv: KeyValueStore, at: AccountPosition, id: string, keep: 'local' | 'other', generation: number): boolean {
+  return changeScope(kv, at, (r, e) => {
+    const i = e.conflicts.findIndex(c => c.id === id);
+    if (i < 0 || e.generation !== generation) return false;
+    const [other] = e.conflicts.splice(i, 1);
+    if (keep === 'other') {
+      invalidate(e.preferences, e.collection, other.collection);
+      e.collection = other.collection; e.dirty = !collectionsEqual(e.collection, e.base);
+      firstLive(e); r.epoch++;
+    }
+    e.generation++; return true;
+  });
 }
