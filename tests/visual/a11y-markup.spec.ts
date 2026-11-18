@@ -59,6 +59,7 @@ test('keyboard focus ring on a card control reaches 3:1 against the card (#835) 
   await home(page);
   await page.click('#settings-button');
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  await page.click('#settings-tab-input'); // the first chip lives on the Input tab
   // A key press first, so a script focus counts as keyboard focus (:focus-visible); Safari's Tab skips buttons by default.
   await page.keyboard.press('Tab');
   await page.evaluate(() => document.querySelector<HTMLElement>('#m-settings .chip')!.focus());

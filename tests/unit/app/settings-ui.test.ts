@@ -40,7 +40,8 @@ function playerBackFixture(token: SettingsReturnTarget | null) {
   const title = { textContent: '' };
   const focus = vi.fn();
   const show = vi.fn();
-  const settings = { el: { querySelector: () => ({ focus }) } as unknown as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render: vi.fn(),
+  const querySelector = vi.fn(() => ({ focus }));
+  const settings = { el: { querySelector } as unknown as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render: vi.fn(),
     target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show };
   const mainMenu = { el: {} as HTMLElement, def: { id: 'm-step1' as const, group: 'menu' as const }, render: vi.fn() };
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
@@ -51,7 +52,7 @@ function playerBackFixture(token: SettingsReturnTarget | null) {
     controls: { update() {} }, pauseGame() {}, releaseInputs() {},
     doc: { getElementById: () => title, body: { classList: { toggle() {} } } } as unknown as Document,
   });
-  return { ui, router, settings, mainMenu, title, show, target: () => token };
+  return { ui, router, settings, mainMenu, title, show, querySelector, focus, target: () => token };
 }
 
 it('Profile Close returns to Settings when a Settings origin is set', () => {
@@ -60,6 +61,13 @@ it('Profile Close returns to Settings when a Settings origin is set', () => {
   expect(f.router.visible()).toBe('m-settings');
   expect(f.settings.render).toHaveBeenCalled();
   expect(f.target()).not.toBeNull();
+});
+
+it('Profile Close puts focus on the selected Settings tab, not the first button', () => {
+  const f = playerBackFixture({ kind: 'screen', screen: 'm-step1', profileIdentity: {} });
+  f.ui.backFromPlayer();
+  expect(f.querySelector).toHaveBeenCalledWith('[role=tab][aria-selected=true]');
+  expect(f.focus).toHaveBeenCalledOnce();
 });
 
 it('Profile Close returns to the main menu on the bare menu without seeding Settings', () => {

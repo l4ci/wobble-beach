@@ -9,6 +9,7 @@ test('settings: the volume row overlaps no neighbour row and stays inside the ca
   await page.evaluate((preset) => { localStorage.clear(); for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
   await page.reload();
   await page.click('#settings-button');
+  await page.click('#settings-tab-sound');
   const volume = page.locator('.volume-row');
   await volume.scrollIntoViewIfNeeded();
   const v = (await volume.boundingBox())!;
@@ -30,6 +31,7 @@ test('settings: volume edits normalize, synchronize and persist @desktop @mobile
   await page.evaluate(preset => { localStorage.clear(); for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.player);
   await page.reload();
   await page.click('#settings-button');
+  await page.click('#settings-tab-sound');
   const slider = page.locator('#settings-volume');
   const number = page.locator('.volume-row input[type=number]');
   await expect(number).toHaveAccessibleName(await page.locator('#l-volume').innerText());
@@ -51,6 +53,7 @@ test('settings: volume edits normalize, synchronize and persist @desktop @mobile
     return saved.volume;
   })).toBe(4);
   await page.reload(); // Settings is restored from its URL along with the saved preference.
+  await page.click('#settings-tab-sound');
   await expect(slider).toHaveValue('4');
   await expect(number).toHaveValue('4');
 });

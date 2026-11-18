@@ -9,7 +9,8 @@ async function openSettings(page: Page) {
   await page.goto('/dist/index.html');
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);
-  await page.setViewportSize({ width: 720, height: 320 });
+  // With these presets (no touch rows) Input shows no scroller at 390, 320, 280, 240 or 200 high; 160px is kept to force one.
+  await page.setViewportSize({ width: 720, height: 160 });
   await page.locator('#settings-button').click();
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
 }
@@ -26,7 +27,8 @@ function scrollerTop(page: Page, hostId: string) {
 
 test('toggling a Settings switch keeps scroll position and focus @desktop @mobile', async ({ page }) => {
   await openSettings(page);
-  for (const id of ['c-purist', 'c-sound']) {
+  for (const [id, tab] of [['c-purist', 'general'], ['c-sound', 'sound']]) {
+    await page.click(`#settings-tab-${tab}`);
     const sw = page.locator(`#${id} .swt`);
     await sw.focus();
     await page.evaluate(hostId => {

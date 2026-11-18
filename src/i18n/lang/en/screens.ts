@@ -100,6 +100,7 @@ export const enScreens = {
   'screens.settings.tiltCalibrated': 'Tilt recalibrated.',
   'screens.settings.device': 'Input',
   'screens.settings.display': 'Display',
+  'screens.settings.general': 'General',
   'screens.settings.extras': 'Extras',
   'screens.settings.language': 'Language',
   'screens.settings.purist': 'Purist mode',

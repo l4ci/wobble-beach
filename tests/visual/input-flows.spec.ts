@@ -46,7 +46,7 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     }
     await expect(gamepad(draft)).toBeDisabled(); await active(draft, 1); // listed, but no pad is connected
     await page.fill('#ob-name', 'Flow profile'); await page.click('#ob-go');
-    await page.click('#settings-button');
+    await page.click('#settings-button'); await page.click('#settings-tab-input');
     const settings = page.locator('#c-devs');
     await active(settings, 1); await sensitivity(page, 'settings-tilt', false);
     if (hasTilt) {
@@ -60,22 +60,22 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await shown(page, '#m-profile');
     await expect(page.locator('#m-profile').getByRole('button', { name: /Gamepad/ })).toHaveCount(0);
     await page.locator('#pf-switch').getByRole('button', { name: /^\+ (Neu|New)$/ }).click();
-    await page.click('#pf-back'); await page.click('#settings-button');
+    await page.click('#pf-back'); await page.click('#settings-button'); await page.click('#settings-tab-input');
     await active(settings, 1); await expect(touch(settings)).toHaveAttribute('aria-pressed', 'true');
     await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await page.click('#m-profile1');
     await page.locator('#pf-switch').getByRole('button', { name: '👤 Flow profile', exact: true }).click();
-    await page.click('#pf-back'); await page.click('#settings-button');
+    await page.click('#pf-back'); await page.click('#settings-button'); await page.click('#settings-tab-input');
     await active(settings, 1); await expect(touch(settings)).toHaveAttribute('aria-pressed', 'true'); await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await page.click('#m-playbig');
     await page.locator('.modebtn[data-mode="bot"]').click(); await shown(page, '#m-step2');
     // vs Bot offers no input or player row: the device comes from the profile settings.
     for (const sel of ['#m-input', '#m-names']) await expect(page.locator(sel)).toBeHidden();
-    await page.click('#settings-button'); await active(settings, 1);
+    await page.click('#settings-button'); await page.click('#settings-tab-input'); await active(settings, 1);
     await expect(gamepad(settings)).toBeDisabled();
     await expect(touch(settings)).toHaveAttribute('aria-pressed', 'true');
     await page.click('#m-settings-back'); await shown(page, '#m-step2');
-    await page.click('#settings-button'); await active(settings, 1);
+    await page.click('#settings-button'); await page.click('#settings-tab-input'); await active(settings, 1);
     await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await page.click('#m-back');
     await page.locator('.modebtn[data-mode="tournament"]').click(); await shown(page, '#m-tour');

@@ -64,6 +64,7 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await page.click('#ob-new'); await page.fill('#ob-name', 'Inputs');
   await page.click('#ob-go');
   await page.click('#settings-button');
+  await page.click('#settings-tab-input');
   const picker = page.locator('#c-devs');
   const choice = () => page.evaluate(() => { const id = localStorage.getItem('bv.activeProfile'); return JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences?.choices['profile:' + id]; });
   await expect(picker.locator('.chip.on')).toHaveCount(1);
@@ -78,12 +79,14 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await expect(picker.locator('.chip.on')).toHaveCount(1);
   await page.reload();
   await shown(page, '#m-settings');
+  await page.click('#settings-tab-input');
   await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'true');
   await page.click('#m-settings-back');
   await page.click('#m-profile1');
   await page.locator('#pf-switch').getByRole('button', { name: '+ Neu', exact: true }).click();
   await page.click('#pf-back');
   await page.click('#settings-button');
+  await page.click('#settings-tab-input');
   await expect(picker.locator('.chip.on')).toHaveCount(1);
   await expect(picker.getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true'); // a new profile gets the default, not the other profile's choice
   await picker.getByRole('button', { name: /← ↑ →/ }).click();
@@ -92,6 +95,7 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await page.locator('#pf-switch').getByRole('button', { name: '👤 Inputs', exact: true }).click();
   await page.click('#pf-back');
   await page.click('#settings-button');
+  await page.click('#settings-tab-input');
   await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -127,6 +131,7 @@ test('local setup starts valid, disables occupied choices and preserves solo pre
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await page.reload();
   await page.click('#settings-button');
+  await page.click('#settings-tab-input');
   await expect(page.locator('#c-devs .chip.on')).toHaveCount(1);
   await expect(page.locator('#c-devs').getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true'); // the solo preference stays WASD
 });
@@ -366,6 +371,7 @@ test.describe('smoke', () => {
     await shown(page, '#m-pause');
     await page.click('#p-settings');
     await shown(page, '#m-settings');
+    await page.click('#settings-tab-sound');
     await page.locator('#c-sound .swt').click();
     await expect(page.locator('#c-sound .swt')).toHaveAttribute('aria-checked', 'false');
     await page.click('#m-settings-back');
@@ -531,6 +537,7 @@ test('input selection mobile shares onboarding and solo choices @mobile', async 
   await page.fill('#ob-name', 'Mobile Inputs');
   await page.click('#ob-go');
   await page.click('#settings-button');
+  await page.click('#settings-tab-input');
   await expect(page.locator('#c-devs .chip.on')).toHaveCount(1);
   await expect(page.locator('#c-devs').getByRole('button', { name: /Neigung/ })).toHaveAttribute('aria-pressed', 'true');
   await page.click('#m-settings-back');
@@ -538,6 +545,7 @@ test('input selection mobile shares onboarding and solo choices @mobile', async 
   await page.click('.modebtn[data-mode="bot"]');
   await expect(page.locator('#m-input')).toBeHidden();
   await page.click('#m-back'); await page.click('#settings-button');
+  await page.click('#settings-tab-input');
   await expect(page.locator('#c-devs .chip.on')).toHaveCount(1);
 });
 
@@ -555,6 +563,7 @@ for (const available of [true, false]) {
     await page.click('#ob-new'); await page.fill('#ob-name', 'Tilt');
     await page.click('#ob-go');
     await page.click('#settings-button');
+    await page.click('#settings-tab-input');
     // Settings shows the tilt row only while tilt is the selected input.
     const tiltChip = page.locator('#c-devs').getByRole('button', { name: /Neigung/ });
     if (available) {
@@ -580,8 +589,10 @@ for (const available of [true, false]) {
       await tiltNumber(page).fill('8');
       await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).tiltSensitivity)).toBe(8);
       await pickLang(page, 'English');
+      await page.click('#settings-tab-input');
       await expect(tiltSlider(page, 'Tilt sensitivity')).toHaveValue('8');
       await pickLang(page, 'Deutsch');
+      await page.click('#settings-tab-input');
     }
     await page.click('#m-settings-back');
     // Creating and switching profiles must preserve the shared device preference.
@@ -591,6 +602,7 @@ for (const available of [true, false]) {
     await page.click('#pf-back');
     await page.reload();
     await page.click('#settings-button');
+    await page.click('#settings-tab-input');
     await check('8');
     await page.click('#m-settings-back');
     await page.click('#m-playbig');
@@ -645,6 +657,7 @@ test('tilt sensitivity changed in pause affects the running match @mobile', asyn
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.__tick(1));
   await page.click('#p-settings');
+  await page.click('#settings-tab-input');
   await tiltNumber(page).fill('10');
   await page.click('#m-settings-back');
   await shown(page, '#m-pause');
