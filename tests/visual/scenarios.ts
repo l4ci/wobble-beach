@@ -249,9 +249,9 @@ const openStats = async (page: Page, tab: 'stats' | 'ach') => {
 };
 /**
  * The quest popup with a chosen board. The app activates a fresh board at boot; this rewrites its progress in storage and reloads,
- * so the popup renders the real quest rows. `state` per quest: open, partly (below the target; a one-step quest stays at 0) pending (target reached without a credit receipt), or credited (target reached and paid).
+ * so the popup renders the real quest rows. `state` per quest: open, partly (below the target; a one-step quest stays at 0) or credited (target reached and paid).
  */
-type QuestShape = 'open' | 'partly' | 'pending' | 'credited';
+type QuestShape = 'open' | 'partly' | 'credited';
 const openQuests = (plan: { daily: QuestShape[]; weekly: QuestShape[] }, tab: 'daily' | 'weekly' = 'daily') => async (page: Page) => {
   await page.evaluate((shape) => {
     const key = 'bv.stats.prof0001', stats = JSON.parse(localStorage.getItem(key)!);
@@ -272,8 +272,6 @@ const openQuests = (plan: { daily: QuestShape[]; weekly: QuestShape[] }, tab: 'd
   await tick(page, 2);
   await expect(page.locator('#m-quests-screen .quest-line')).not.toHaveCount(0);
   if (tab === 'weekly') { await click(page, '#m-quests-screen [role=tab]:not([aria-selected=true])'); await tick(page, 2); }
-  const pending = plan[tab].filter(phase => phase === 'pending').length;
-  if (pending) await expect(page.locator('.quest-line[data-quest-status="complete-pending"] .quest-saving')).toHaveCount(pending);
 };
 /** Compact landscape and portrait phone sizes of the header scenarios, applied after opening the overlay. */
 const resizeTo = async (page: Page, layout: 'compact' | 'portrait') => {
@@ -310,6 +308,30 @@ const reachGameOver = async (page: Page, step = 100) => {
   await page.evaluate(() => window.__wbDebug!.setScore([14, 0]));
   for (let elapsed = 0; elapsed < 4000 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); elapsed += step) await tick(page, step);
   await expectShown(page, '#gameover');
+};
+/** Hold the real persistence fence after a real match credit, so no invalid save document or presentation hook is needed. */
+const openSavingQuests = async (page: Page) => {
+  await page.evaluate(() => {
+    const key = 'bv.stats.prof0001', stats = JSON.parse(localStorage.getItem(key)!);
+    const q = stats.quests.daily.quests[0];
+    Object.assign(q, { typeId: 'D01', target: 1, progress: 0, gold: 5, distinct: [], params: {} });
+    delete q.receipt;
+    localStorage.setItem(key, JSON.stringify(stats));
+  });
+  await page.reload(); await waitForBuildBoot(page, 30_000);
+  await page.evaluate(() => window.__wbDebug!.pinDaytime('noon'));
+  await tick(page, 5); await startMatch(page, '2p'); await tick(page, 100);
+  await page.evaluate(() => new Promise<void>(acquired => {
+    // Closing the capture context releases the fence; keeping it here preserves the actual saving state for the screenshot.
+    void navigator.locks.request('wobble-beach-storage', () => new Promise<void>(() => { acquired(); }));
+  }));
+  await page.evaluate(() => window.__wbDebug!.setScore([14, 0]));
+  for (let elapsed = 0; elapsed < 4000 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); elapsed += 100) await tick(page, 100);
+  await expectShown(page, '#gameover');
+  await click(page, '#go-exit'); await tick(page, 2);
+  await click(page, '#m-quests'); await tick(page, 2);
+  await expect(page.locator('.quest-line').first()).toHaveAttribute('data-quest-status', 'complete-pending');
+  await expect(page.locator('.quest-line').first().locator('.quest-saving')).toBeVisible();
 };
 const expectShown = async (page: Page, sel: string) => {
   if (await page.locator(sel).evaluate(e => (e as HTMLElement).hidden)) throw new Error(`${sel} is hidden`);
@@ -416,7 +438,7 @@ export const SCENARIOS: Scenario[] = [
     const suffix = viewport === 'mobile' ? '-mobile' : '';
     return [
       { name: `quests-daily${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['partly', 'open', 'open'], weekly: [] }) },
-      { name: `quests-daily-pending${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['pending', 'open', 'partly'], weekly: [] }) },
+      { name: `quests-daily-pending${suffix}`, preset: 'player', viewport, compare: 'ref', run: openSavingQuests },
       { name: `quests-daily-credited${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['credited', 'open', 'partly'], weekly: [] }) },
       { name: `quests-weekly${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: [], weekly: ['partly', 'credited'] }, 'weekly') },
     ];
