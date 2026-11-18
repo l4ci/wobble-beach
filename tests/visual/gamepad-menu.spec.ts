@@ -88,6 +88,7 @@ for (const cause of ['pointer lock loss', 'pad disconnect'] as const) {
   test(`${cause} keeps pointer pause focus behavior @desktop`, async ({ page }) => {
     await boot(page);
     await page.click('#settings-button');
+    await page.click('#settings-tab-input');
     await page.locator('#c-devs').getByRole('button', { name: cause === 'pad disconnect' ? /Gamepad/ : /Maus|Mouse/ }).click();
     await page.click('#m-settings-back');
     await page.click('[data-quick="bot"]');

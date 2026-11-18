@@ -91,6 +91,7 @@ test('gamepad: A opens, up and down move the highlight, A picks and B closes onl
 test('point sound: one preview per pick with sound on, none with sound off @desktop', async ({ page }) => {
   await boot(page);
   await page.click('#settings-button');
+  await page.click('#settings-tab-sound');
   const pickSound = async (name: string): Promise<void> => { await page.locator(sound).click(); await page.locator('#c-point-sound').getByRole('option', { name, exact: true }).click(); };
   await expect(page.locator('#c-sound .swt')).toHaveAttribute('aria-checked', 'false');
   await pickSound('Bell');

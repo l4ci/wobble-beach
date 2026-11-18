@@ -211,6 +211,7 @@ test('tracer Settings production composition, permission and paused participants
   await expect(preview(page).locator('#m-settings')).toBeVisible();
   await expect(preview(page).locator('#m-title')).toHaveText('Einstellungen');
   await page.screenshot({ path: 'tests/visual/__out__/ui-library/tracer-settings.png', fullPage: true });
+  await preview(page).locator('#settings-tab-general').click();   // the state checks leave the last tab open
   await preview(page).locator('#c-purist button').click();
   await expect(page.locator('#events')).toContainText('settings.purist: true');
   await openCase(page, 'settings-tilt-permission');
@@ -233,6 +234,7 @@ test('tracer Settings production composition, permission and paused participants
 
 test('Settings effects volume has a named number input synchronized with its slider', async ({ page }) => {
   const frame = await openCase(page, 'settings-default', '&verify=off');
+  await frame.locator('#settings-tab-sound').click();
   const row = frame.locator('.volume-row');
   const slider = row.locator('input[type=range]');
   const number = row.getByRole('spinbutton', { name: 'Effekt-Lautstärke', exact: true });
@@ -253,6 +255,7 @@ test('Settings effects volume has a named number input synchronized with its sli
 for (const [selector, fallback] of [['.volume-row', '10'], ['#settings-tilt', '5']]) {
   test(`Settings numeric editing preserves keystrokes and defers empty fallback: ${selector}`, async ({ page }) => {
     const frame = await openCase(page, 'settings-tilt-permission', '&verify=off');
+    await frame.locator(selector === '.volume-row' ? '#settings-tab-sound' : '#settings-tab-input').click();
     const row = frame.locator(selector);
     const slider = row.getByRole('slider');
     const number = row.getByRole('spinbutton');
@@ -302,6 +305,7 @@ for (const viewport of ['1280x800', '844x390', '390x844', '320x568']) {
   test(`Settings slider pairs stay together at ${viewport}`, async ({ page }) => {
     const frame = await openCase(page, 'settings-tilt-permission', `&viewport=${viewport}&verify=off`);
     for (const selector of ['.volume-row', '#settings-tilt']) {
+      await frame.locator(selector === '.volume-row' ? '#settings-tab-sound' : '#settings-tab-input').click();
       const row = frame.locator(selector);
       await row.scrollIntoViewIfNeeded();
       const label = (await row.locator('.rl').boundingBox())!;

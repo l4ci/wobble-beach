@@ -116,6 +116,7 @@ export const ctxScreens = {
   'screens.settings.tiltCalibrated': 'Toast after tilt recalibration succeeded. Max ~40 characters.',
   'screens.settings.device': 'Heading of the settings group for input devices. One word, max ~16 characters.',
   'screens.settings.display': 'Heading of the settings group for display options. One word, max ~16 characters.',
+  'screens.settings.general': 'Tab label of the first settings tab, which holds language and the purist switch. One word, max ~14 characters.',
   'screens.settings.extras': 'Heading of the settings group for visual effects and extras. One word, max ~16 characters.',
   'screens.settings.language': 'Label of the language picker in settings. Max ~16 characters.',
   'screens.settings.purist': 'Label of the purist-mode switch: strips the game down to the plain match (no shop, level, toasts). Max ~24 characters.',

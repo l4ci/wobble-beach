@@ -20,15 +20,26 @@ import { renderReactionHint } from '../components/reaction-hint';
 import { visibleFeatures } from '../../profile/features';
 import { toggleSwitch } from '../components/toggle-switch';
 import { closeButton } from '../components/close-button';
+import { tabRow } from '../components/tab-row';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
-import { LANGS, getLang, langName, t, textKey } from '../../i18n';
+import { LANGS, getLang, langName, t, textKey, type TextKey } from '../../i18n';
 
 const inputsOnly = (ds: readonly Device[]): InputDevice[] => ds.filter((d): d is InputDevice => d !== 'auto');
 
+const TABS = ['general', 'input', 'display', 'sound'] as const;
+type SettingsTab = typeof TABS[number];
+const TAB_LABEL: Record<SettingsTab, TextKey> = {
+  general: 'screens.settings.general', input: 'screens.settings.device', display: 'screens.settings.display', sound: 'screens.settings.sound',
+};
+
 const HTML = `<div id="m-settings" class="cv" hidden>
-      <div class="sect" id="s-input">
-        <div class="label" data-i18n="screens.common.input"></div>
+      <div id="settings-tabs"></div>
+      <div class="sect" id="s-general" role="tabpanel" aria-labelledby="settings-tab-general">
+        <div class="row"><span class="rl" id="l-lang" data-i18n="screens.settings.language"></span><span class="ddhost" id="c-lang"></span></div>
+        <div class="row tipped"><span class="rl" id="l-purist" data-i18n="screens.settings.purist"></span><span id="h-purist"></span><span class="swhost" id="c-purist"></span></div>
+      </div>
+      <div class="sect" id="s-input" role="tabpanel" aria-labelledby="settings-tab-input" hidden>
         <div class="row" id="r-settings-device"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
         <div id="settings-player-inputs" hidden>
           <div class="row"><span class="rl" id="l-settings-dev1"></span><span class="chips" id="c-settings-dev1" role="group" aria-labelledby="l-settings-dev1"></span></div>
@@ -45,21 +56,17 @@ const HTML = `<div id="m-settings" class="cv" hidden>
           <div id="settings-tilt-permission" hidden data-i18n="screens.settings.tiltPermission"></div>
           <div id="settings-tilt-status" role="status"></div>
         </div>
-      </div>
-      <div class="sect">
-        <div class="label" data-i18n="screens.settings.display"></div>
-        <div class="row"><span class="rl" id="l-lang" data-i18n="screens.settings.language"></span><span class="ddhost" id="c-lang"></span></div>
-        <div class="row"><span class="rl" data-i18n="screens.settings.extras"></span><span class="chips" id="c-fx"></span></div>
-        <div class="row tipped"><span class="rl" id="l-purist" data-i18n="screens.settings.purist"></span><span id="h-purist"></span><span class="swhost" id="c-purist"></span></div>
-      </div>
-      <div class="sect">
-        <div class="label" data-i18n="screens.settings.sound"></div>
-        <div class="row"><span class="rl" id="l-sound" data-i18n="screens.settings.sound"></span><span class="swhost" id="c-sound"></span></div>
-        <div class="row volume-row" id="settings-volume-row"></div>
-        <div class="row"><span class="rl" id="l-point-sound" data-i18n="screens.settings.pointSound"></span><span class="ddhost" id="c-point-sound"></span></div>
         <div class="row" id="r-vib"><span class="rl" id="l-vib" data-i18n="screens.settings.haptics"></span><span class="swhost" id="c-vib"></span></div>
         <div class="row" id="r-tf"><span class="rl" id="l-tf" data-i18n="screens.settings.touchFixed"></span><span class="swhost" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" id="l-ta" data-i18n="screens.settings.touchAutoHide"></span><span class="swhost" id="c-ta"></span></div>
+      </div>
+      <div class="sect" id="s-display" role="tabpanel" aria-labelledby="settings-tab-display" hidden>
+        <div class="row"><span class="rl" data-i18n="screens.settings.extras"></span><span class="chips" id="c-fx"></span></div>
+      </div>
+      <div class="sect" id="s-sound" role="tabpanel" aria-labelledby="settings-tab-sound" hidden>
+        <div class="row"><span class="rl" id="l-sound" data-i18n="screens.settings.sound"></span><span class="swhost" id="c-sound"></span></div>
+        <div class="row volume-row" id="settings-volume-row"></div>
+        <div class="row"><span class="rl" id="l-point-sound" data-i18n="screens.settings.pointSound"></span><span class="ddhost" id="c-point-sound"></span></div>
       </div>
       ${closeButton('m-settings-back', 'screens.common.close')}
     </div>`;
@@ -87,6 +94,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   const s = ctx.session, a = ctx.actions;
   let settingsFrom: SettingsReturnTarget | null = null;
   let focusOrigin: HTMLElement | null = null;
+  let tab: SettingsTab = 'general';
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
   const calibrate = $<HTMLButtonElement>('settings-tilt-calibrate');
   calibrate.addEventListener('click', () => {
@@ -126,14 +134,19 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
       box.scrollTop = top;
     }
   }
+  /** Shows the panel of the active tab and repaints the tab row; the controls keep their state across tab changes. */
+  function renderTabs(): void {
+    tabRow($('settings-tabs'), TABS.map(id => ({ id, label: t(TAB_LABEL[id]), controls: 's-' + id, elId: 'settings-tab-' + id })), tab, id => { tab = id as SettingsTab; renderTabs(); });
+    for (const id of TABS) $('s-' + id).hidden = id !== tab;
+  }
   function renderSettings(): void {
     renderBackLabel();
+    renderTabs();
     if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
     dropdown($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => { void a.setLanguage(l).then(changed => { if (changed) a.secret('polyglot'); }); }, { labelledBy: 'l-lang' });   // the onboarding choice calls setLanguage too, but never counts
     // During a paused two-human match, edit the active slots rather than the global profile.
     const participants = settingsFrom?.kind === 'pause' && ctx.query.twoHumans();
-    $('s-input').style.display = '';
     $('r-settings-device').hidden = participants;
     $('settings-player-inputs').hidden = !participants;
     const inputs = participants ? s.devs : effectiveInputs(ctx.query.inputSelection(), ctx, ctx.query.tiltDenied);
@@ -191,6 +204,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   }
   function show(from: SettingsReturnTarget): void {
     settingsFrom = from;
+    tab = from.kind === 'pause' && ctx.query.twoHumans() ? 'input' : 'general';   // a paused two-human match opens on the per-player devices
     focusOrigin = document.activeElement as HTMLElement | null;
     ctx.router.show('m-settings'); renderSettingsKeepingPlace();
     el.querySelector<HTMLElement>('button:not([disabled])')?.focus();

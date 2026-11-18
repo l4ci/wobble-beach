@@ -98,6 +98,7 @@ export const deScreens = {
   'screens.settings.tiltCalibrated': 'Neigung neu ausgerichtet.',
   'screens.settings.device': 'Eingabe',
   'screens.settings.display': 'Anzeige',
+  'screens.settings.general': 'Allgemein',
   'screens.settings.extras': 'Extras',
   'screens.settings.language': 'Sprache',
   'screens.settings.purist': 'Puristen-Modus',

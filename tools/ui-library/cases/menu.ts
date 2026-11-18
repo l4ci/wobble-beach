@@ -1,4 +1,7 @@
-import type { LibraryCase } from '../types';
+import type { LibraryCase, StateExpectation } from '../types';
+
+/** One state per tab after General (the default state): the tab, and a control only that tab holds. */
+const TAB_STATES = [['tab-input', 'input', '#c-devs'], ['tab-display', 'display', '#c-fx'], ['tab-sound', 'sound', '.volume-row']] as const;
 
 export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants'] as const).map(variant => ({
   id: `settings-${variant}`, title: `Settings · ${variant}`, group: 'Screens',
@@ -9,10 +12,14 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     { file: 'src/ui/components/range-number.ts', symbol: 'mountRangeNumber', selector: '.volume-row / #settings-tilt' },
     { file: 'src/ui/components/app-controls.ts', symbol: 'mountAppControls', selector: '#settings-button' },
   ],
-  owners: ['m-settings'], states: [variant],
-  expectations: [variant === 'default' ? { state: variant, selector: '#m-settings #c-purist button' }
-    : variant === 'tilt-permission' ? { state: variant, selector: '#settings-tilt-calibrate:disabled' }
-    : { state: variant, selector: '#settings-player-inputs' }],
+  owners: ['m-settings'], states: variant === 'default' ? [variant, ...TAB_STATES.map(([state]) => state)] : [variant],
+  expectations: variant === 'default' ? [
+    { state: variant, selector: '#m-settings #settings-tab-general[aria-selected=true]', role: 'tab' },
+    { state: variant, selector: '#m-settings #s-general:not([hidden]) #c-purist button', absent: '#s-input:not([hidden])' },
+    ...TAB_STATES.map(([state, tab]): StateExpectation => ({ state, selector: `#m-settings #settings-tab-${tab}[aria-selected=true]`, role: 'tab', act: () => (document.getElementById(`settings-tab-${tab}`) as HTMLButtonElement).click() })),
+    ...TAB_STATES.map(([state, tab, probe]): StateExpectation => ({ state, selector: `#m-settings #s-${tab}:not([hidden]) ${probe}`, absent: '#s-general:not([hidden])' })),
+  ] : [variant === 'tilt-permission' ? { state: variant, selector: '#s-input:not([hidden]) #settings-tilt-calibrate:disabled' }
+    : { state: variant, selector: '#s-input:not([hidden]) #settings-player-inputs' }],
   capabilities: variant === 'tilt-permission'
     ? 'Fixture: coarse pointer + tilt available, permission not ready. Hardware sensors are not exercised.'
     : 'Fixture: fine pointer, no coarse pointer/tilt/gamepads; paused case edits two active human slots.',
@@ -35,5 +42,6 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     settings.show(variant === 'paused-participants'
       ? { kind: 'pause', profileIdentity: null, mode: '2p', matchIdentity: 1, runner: null, roomCode: '' }
       : { kind: 'screen', screen: 'm-step1', profileIdentity: null });
+    if (variant === 'tilt-permission') (document.getElementById('settings-tab-input') as HTMLButtonElement).click();   // the permission note lives on the Input tab
   },
 }));

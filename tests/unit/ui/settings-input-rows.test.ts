@@ -191,3 +191,37 @@ describe('boolean settings rows are switches', () => {
     expect(f.setPurist).toHaveBeenCalledWith(true);
   });
 });
+
+describe('settings tabs (#1101)', () => {
+  const panels = ['s-general', 's-input', 's-display', 's-sound'];
+  const shown = (d: ReturnType<typeof dom>) => panels.filter(id => d.get(id).hidden === false);
+  const tabs = (d: ReturnType<typeof dom>) => d.get('settings-tabs').children as unknown as { textContent: string; click(): void }[];
+
+  it('draws General, Input, Display, Sound and starts on General', () => {
+    const d = render(['mouse'], { hasTilt: false, hasCoarse: false });
+    expect(tabs(d).map(b => b.textContent)).toEqual(['Allgemein', 'Eingabe', 'Anzeige', 'Ton']);
+    expect(shown(d)).toEqual(['s-general']);
+  });
+
+  it('shows one panel per tab', () => {
+    const d = render(['mouse'], { hasTilt: false, hasCoarse: false });
+    tabs(d)[1].click();
+    expect(shown(d)).toEqual(['s-input']);
+    tabs(d)[3].click();
+    expect(shown(d)).toEqual(['s-sound']);
+    tabs(d)[0].click();
+    expect(shown(d)).toEqual(['s-general']);
+  });
+
+  it('opens a paused two-human match on the Input tab with the per-player devices', () => {
+    const d = dom();
+    const ctx = { hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
+      session: { mode: '2p', devs: ['wasd', 'arrows'], playerNames: ['A', 'B'], coopProf: [null, null], tour: { cur: null }, profile: null, fx: {}, tiltSensitivity: 5 },
+      query: { twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
+        matchOverview: { participants: [{ name: 'A' }, { name: 'B' }] }, profileAt: () => null },
+      actions: {}, profileActions: {}, router: { show() {} } } as unknown as UiContext;
+    mountSettings(d.root, ctx).show({ kind: 'pause', mode: '2p', profileIdentity: null, matchIdentity: 1, runner: null, roomCode: '' });
+    expect(shown(d)).toEqual(['s-input']);
+    expect(d.get('settings-player-inputs').hidden).toBe(false);
+  });
+});
