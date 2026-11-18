@@ -182,3 +182,31 @@ it('does not steal focus when a pointer takes over during the refocus delay', ()
   vi.advanceTimersByTime(31);
   expect(document.activeElement).toBe(t.gear);
 });
+
+type Fake = ReturnType<typeof setup>;
+const withDialog = (t: Fake, controls: unknown[]) => { (t.view as { querySelector: unknown }).querySelector = (sel: string) => sel.includes('aria-modal') ? { querySelectorAll: () => controls } : null; };
+
+it('with an open modal dialog only its controls count, the toolbar and the screen behind do not', () => {
+  const t = setup(), inside = { id: 'inside', tagName: 'BUTTON', disabled: false, closest: () => null, getAttribute: () => null, getBoundingClientRect: () => ({ left: 0, top: 0, right: 44, bottom: 44, width: 44, height: 44 }), focus() { (document as { activeElement: unknown }).activeElement = this; } };
+  withDialog(t, [inside]);
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(inside);          // not the primary, not the gear
+  t.keyboard.menuAction('right'); t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(inside);          // nothing else to reach
+});
+
+it('skips elements under an [inert] ancestor', () => {
+  const t = setup();
+  (t.tile as { closest: unknown }).closest = (sel: string) => sel.includes('[inert]') ? {} : null;
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(t.primary);
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(t.primary);       // the inert tile is no candidate
+});
+
+it('with no dialog the candidate list is unchanged: screen controls plus toolbar', () => {
+  const t = setup();
+  t.keyboard.menuAction('down'); t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(t.tile);
+  expect(t.view.querySelectorAll).toHaveBeenCalledWith(expect.stringContaining('button'));
+});
