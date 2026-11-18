@@ -46,3 +46,16 @@ describe('createSetLanguage with a table that cannot load', () => {
     vi.doUnmock('../../../src/i18n/lang/en');
   });
 });
+
+describe('fallback table availability', () => {
+  it('keeps a usable chosen catalogue when an optional fallback fetch fails', async () => {
+    vi.doMock('../../../src/i18n/lang/de', () => { throw new Error('fallback offline'); });
+    try {
+      const i18n = await fresh();
+      const result = await i18n.loadLangWithFallback('en').then(() => 'ready', () => 'failed');
+      expect(result).toBe('ready');
+      i18n.setLang('en');
+      expect(i18n.t(KEY)).not.toBe(KEY);
+    } finally { vi.doUnmock('../../../src/i18n/lang/de'); }
+  });
+});

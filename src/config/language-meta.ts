@@ -1,19 +1,18 @@
-import type { Lang } from '../i18n';
+import { LANGS, langPath, fallbackValue, type Lang } from '../i18n/registry';
 import { deMeta } from '../i18n/lang/de/meta';
 import { enMeta } from '../i18n/lang/en/meta';
 
 const ORIGIN = 'https://wobble-beach.gg';
 const copies = { de: deMeta, en: enMeta };
-export const languageUrl = (lang: Lang): string => `${ORIGIN}/${lang}/`;
+export const languageUrl = (lang: Lang): string => `${ORIGIN}${langPath(lang)}`;
 export const LANGUAGE_ALTERNATES = [
-  { lang: 'de', href: languageUrl('de') },
-  { lang: 'en', href: languageUrl('en') },
+  ...LANGS.map(lang => ({ lang, href: languageUrl(lang) })),
   { lang: 'x-default', href: `${ORIGIN}/` },
 ] as const;
 
 /** Shared by the delivered HTML and runtime language changes, without mutable translation state. */
 export function languageMetadata(lang: Lang) {
-  const copy = copies[lang];
+  const copy = fallbackValue(lang, code => copies[code as keyof typeof copies])!;
   return {
     title: copy['meta.title'],
     description: copy['meta.description'],

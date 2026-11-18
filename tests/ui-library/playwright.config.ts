@@ -17,6 +17,6 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: ['--mute-audio'] } } },
     // The fade is drawn with overlays so it renders the same in WebKit (a mask clips the close X there).
-    { name: 'webkit', testMatch: ['scroll-fade.spec.ts'], use: { browserName: 'webkit' } },
+    { name: 'webkit', testMatch: ['scroll-fade.spec.ts', 'dropdown.spec.ts'], use: { browserName: 'webkit' } },
   ],
 });
