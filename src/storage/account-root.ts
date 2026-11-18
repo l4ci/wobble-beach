@@ -139,7 +139,7 @@ export function invalidate(preferences: InputPreferences, before: AccountCollect
 function changeScope(kv: KeyValueStore, at: AccountPosition, change: (r: AccountRoot, e: AccountEnvelope) => boolean): boolean {
   const r = readAccountRoot(kv);
   if (at.scope === null || r.scope !== at.scope || r.epoch !== at.epoch) return false;
-  if (!change(r, r.accounts[at.scope])) return false;
+  const e = r.accounts[at.scope]; if (!e || !change(r, e)) return false;
   kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); return true;
 }
 const firstLive = (e: AccountEnvelope): void => { const ids = liveProfileIds(e.collection); if (!ids.includes(e.activeId ?? '')) e.activeId = ids[0] ?? null; };
@@ -164,7 +164,7 @@ export function resolveTabConflict(kv: KeyValueStore, at: AccountPosition, id: s
   return changeScope(kv, at, (r, e) => {
     const i = e.conflicts.findIndex(c => c.id === id);
     if (i < 0 || e.generation !== generation) return false;
-    const [other] = e.conflicts.splice(i, 1);
+    const other = e.conflicts.splice(i, 1)[0]; if (!other) return false;
     if (keep === 'other') {
       invalidate(e.preferences, e.collection, other.collection);
       e.collection = other.collection; e.dirty = !collectionsEqual(e.collection, e.base);
