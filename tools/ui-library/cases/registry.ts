@@ -98,16 +98,19 @@ export const registry: LibraryCase[] = [
     },
   },
   {
-    ...meta, id: 'registry-achievements', title: 'Registry · achievements', description: `Every achievement definition with its icon and name. ${NOTE}`,
-    sources: [{ file: 'src/data/achievements.ts', symbol: 'ACH' }, { file: 'src/ui/screens/profile.ts', symbol: 'renderProfile', selector: '#pf-ach' }],
+    ...meta, id: 'registry-achievements', title: 'Registry · achievements', description: `All 36 achievement glyphs, including hidden achievements. The six new drawings come first, beside the existing ball and medal for comparison. ${NOTE}`,
+    sources: [{ file: 'src/data/achievements.ts', symbol: 'ACH' }, { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph', selector: '.ach-glyph' }],
     states: [...ACHIEVEMENTS], obligations: ['Tiers, locked, hidden and progress states render in profile-achievements from stats.'], capabilities: 'Live ACH registry.', expectations: ACHIEVEMENTS.map(member),
     async mount({ card }) {
-      const [{ ACH }, { achievementGlyph, ACH_QUESTION }] = await Promise.all([import('../../../src/data/achievements'), import('../../../src/ui/components/achievement-icons')]);
+      const [{ ACH }, { achievementGlyph }] = await Promise.all([import('../../../src/data/achievements'), import('../../../src/ui/components/achievement-icons')]);
       const root = specimen(card, 'ACH');
-      const grid = document.createElement('div'); grid.className = 'achlist'; root.append(grid);
-      for (const ac of ACH) {
-        const cell = document.createElement('div'); cell.className = ac.hidden ? 'achr locked' : 'achr';
-        const icon = document.createElement('span'); icon.className = 'aic'; icon.innerHTML = ac.hidden ? ACH_QUESTION : achievementGlyph(ac.id);
+      const grid = document.createElement('div'); grid.className = 'achlist';
+      grid.style.gridTemplateColumns = 'repeat(auto-fit, minmax(180px, 1fr))'; root.append(grid);
+      const proposal = ['turtle', 'post', 'deadball', 'zero', 'credits', 'polyglot', 'games', 'wins'];
+      const ordered = [...proposal.map(id => ACH.find(ac => ac.id === id)!), ...ACH.filter(ac => !proposal.includes(ac.id))];
+      for (const ac of ordered) {
+        const cell = document.createElement('div'); cell.className = 'achr';
+        const icon = document.createElement('span'); icon.className = 'aic'; icon.innerHTML = achievementGlyph(ac.id);
         const label = document.createElement('div'); label.className = 'ach-txt'; const name = document.createElement('b'); name.textContent = ac.name; label.append(name);
         cell.append(icon, label); tag(cell, ac.id); grid.append(cell);
       }
