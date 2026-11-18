@@ -300,7 +300,7 @@ export const obligations: readonly Obligation[] = [
 
   // --- Settings ---
   at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default'], ['settings-default']),
-  at(`${U}settings.ts`, 'control:button#settings-admin', 'button', ['admin-visible'], ['settings-admin']),
+  at(`${U}settings.ts`, 'control:button#settings-admin', 'button', ['admin'], ['settings-admin']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
 
@@ -408,7 +408,7 @@ export const caseDecls: readonly CaseDecl[] = [
   ...QUEST_HELP_KINDS.map(kind => kase(`quests-help-${kind}`, 'closed', 'open')),
   ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
   kase('quests-icons', ...QUEST_ICON_NAMES),
-  kase('quests-home', 'card', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
+  kase('quests-home', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
   ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated', 'normal-names'].map(state => kase(`quests-${state}`, state)),
 
@@ -427,7 +427,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
-  kase('settings-default', 'default'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin-visible'),
+  kase('settings-default', 'default'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
   kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),

@@ -136,11 +136,16 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-quests').addEventListener('click', () => ctx.actions.showQuests('menu', $('m-quests')));
   ctx.quests?.subscribe(() => renderQuests());
 
-  const tooltips = (['m-replays1', 'm-news-icon'] as const).map(id =>
-    mountIconTooltip($(id), {
-      enabled: () => !el.hidden && !root.hidden && !root.classList.contains('hidden'),
-      text: () => t(id === 'm-replays1' ? 'menu.main.replays' : 'menu.news.icon'),
-    }));
+  const visible = () => !el.hidden && !root.hidden && !root.classList.contains('hidden');
+  const tooltips = [
+    ...(['m-replays1', 'm-news-icon'] as const).map(id =>
+      mountIconTooltip($(id), { enabled: visible, text: () => t(id === 'm-replays1' ? 'menu.main.replays' : 'menu.news.icon') })),
+    // The wardrobe entry has a visible label; only the lock reason needs a tooltip.
+    mountIconTooltip($('m-inv1'), {
+      enabled: () => visible() && inventoryTile(ctx.session.profile).locked,
+      text: () => inventoryTile(ctx.session.profile).title,
+    }),
+  ];
   // Ton wie die Ballberührung im Match (Stumm gilt). Touch aktiviert die Seite erst beim Loslassen:
   // der Thump liegt dann auf einem noch ruhenden Kontext, audioCtx() beim Loslassen setzt ihn fort.
   // Versteckter Erfolg: 12 Klicks auf den Ball in einem Besuch des Menüs (Verlassen setzt den Zähler zurück).
