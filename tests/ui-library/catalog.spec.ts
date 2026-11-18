@@ -571,3 +571,12 @@ test('owning the present does not unlock the wardrobe achievement', async ({ pag
   await expect(wardrobe).toHaveClass(/locked/);
   await expect(wardrobe.locator('small')).toContainText('4 / 5');
 });
+
+
+test('crab contact sheet verifies every colour and reaction state', async ({ page }) => {
+  const frame = await openCase(page, 'canvas-crabs', '&view=whole');
+  for (const state of ['red', 'blue', 'purple', 'olive', 'gold', 'scared', 'party']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    await expect(frame.locator(`canvas[data-crab="${state}"]`)).toBeVisible();
+  }
+});

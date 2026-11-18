@@ -705,6 +705,22 @@ export const SCENARIOS: Scenario[] = [
       expect(seals[1]!.x).toBeLessThan(600);
     },
   },
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => [false, true].map((scared): Scenario => ({
+    name: `canvas-play-crabs-${scared ? 'scared' : 'normal'}-${viewport}`,
+    preset: 'twoPlayersGimmicks', viewport, compare: 'ref',
+    run: async page => {
+      await startMatch(page, '2p'); await tick(page, 100);
+      await page.evaluate(scared => {
+        const api = window.__wbDebug!, view = api.sceneView();
+        api.setGimmicks((['red', 'blue', 'purple', 'olive', 'gold'] as const).map((variant, i) => ({
+          type: 'crab', variant, dir: 1, t: 40, x: view.x0 + (i + .5) * (view.x1 - view.x0) / 5,
+          y: 570, v: 1.5, done: false, scare: scared ? 90 : 0,
+        })));
+        document.getElementById('ctrlhint')?.remove();
+        api.paintScene();
+      }, scared);
+    },
+  }))),
   // Nacht-Gimmicks (Issue #167): Fledermäuse am Himmel, Igel am Sand
   {
     name: 'canvas-play-night-gimmicks', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', daytime: 'night',

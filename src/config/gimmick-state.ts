@@ -5,7 +5,8 @@ export interface Curve { p0: Point; p1: Point; p2: Point }
 export type BatsFields = { v: number; n: number };
 export type BunnyFields = { v: number };
 export type CastleFields = { fall: number };
-export type CrabFields = { v: number };
+export type CrabVariant = 'red' | 'blue' | 'purple' | 'olive' | 'gold';
+export type CrabFields = { v: number; variant: CrabVariant };
 export type CruiseFields = { v: number; sinking?: { elapsed: number } };
 export type DolphinFields = { v: number; jumps: number };
 export type FirefliesFields = Record<never, never>;

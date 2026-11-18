@@ -150,6 +150,31 @@ export const canvasDaytimes: LibraryCase = {
   },
 };
 
+const CRAB_VARIANTS = ['red', 'blue', 'purple', 'olive', 'gold'] as const;
+export const canvasCrabs: LibraryCase = {
+  id: 'canvas-crabs', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · crab colour variants', group: 'Canvas',
+  description: 'Every crab colour at rest and scared, plus the unchanged New Year party crab. Uses the production sand renderer.',
+  sources: [{ file: 'src/render/gimmicks/crab.ts', symbol: 'drawCrab' }],
+  owners: ['backdrop'], states: [...CRAB_VARIANTS, 'scared', 'party'],
+  capabilities: 'Canonical crab renderer at beach scale and enlarged for the look check.',
+  expectations: [...CRAB_VARIANTS, 'scared', 'party'].map(state => ({ state, selector: `canvas[data-crab="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const { drawCrab } = await import('../../../src/render/gimmicks/crab');
+    const grid = sheet('Crabs · beach scale and 3× detail');
+    for (const state of [...CRAB_VARIANTS, 'scared', 'party'] as const) {
+      const { canvas, paint } = figure(grid, 'crab', state, 240, 150);
+      paint.fillStyle = '#f4d58a'; paint.fillRect(0, 0, 240, 150);
+      for (const [x, scale] of [[35, 1], [150, 3]]) {
+        paint.save(); paint.translate(x, 105); paint.scale(scale, scale);
+        const base = { x: 0, y: 0, dir: 1, t: 40, done: false, v: 1.5, scare: state === 'scared' ? 60 : 0 };
+        drawCrab(paint, state === 'party' ? { ...base, type: 'partyCrab' } : { ...base, type: 'crab', variant: state === 'scared' ? 'blue' : state });
+        paint.restore();
+      }
+      drawn(canvas);
+    }
+  },
+};
+
 const SEASON_IDS: readonly SeasonId[] = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'];
 export const canvasSeasons: LibraryCase = {
   id: 'canvas-seasons', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every festive season decoration', group: 'Canvas',
@@ -385,4 +410,4 @@ export const canvasBeards: LibraryCase = {
   mount: () => mountBeards(BEARD_PARTS, 'Beards · wardrobe, court and large preview'),
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasCrabs, canvasSeasons, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasSantaBeard, canvasBeards];
