@@ -2,6 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.use({ locale: 'de-DE' });
 
+/** The brand box spans the full width since the Lobby home (#1126), so measure what it shows: the logo and the tagline. */
+async function brandInk(page: Page) {
+  const [logo, sub] = await Promise.all(['#m-brand .menu-brand .logo', '#m-brand .menu-brand .menu-subtitle'].map(s => page.locator(s).boundingBox()));
+  const l = logo!, t = sub ?? logo!;
+  const x = Math.min(l.x, t.x), y = Math.min(l.y, t.y);
+  return { x, y, width: Math.max(l.x + l.width, t.x + t.width) - x, height: Math.max(l.y + l.height, t.y + t.height) - y };
+}
+
 test('welcome language preserves the draft and persists into Settings @desktop @mobile', async ({ page }) => {
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
@@ -172,14 +180,14 @@ test('start explains the game, translates the brand and carries language into th
   await page.screenshot({ path: info.outputPath('start.png') });
   await expect(page.locator('#m-brand .menu-brand')).toBeVisible();
   await expect(page.locator('#m-brand')).toHaveJSProperty('inert', true);
-  await expect(page.locator('#m-brand .menu-version')).toBeVisible();
+  await expect(page.locator('#m-brand .menu-version')).toHaveCount(0);   // the version lives in Settings (#1126)
   await expect(page.locator('#ob-explanation')).toContainText('Beachvolleyball');
   expect(metrics.explanationSentences).toBeGreaterThanOrEqual(1);
   expect(metrics.explanationSentences).toBeLessThanOrEqual(2);
   expect(metrics.visibleH1).toBe(1);
   await expect(page.locator('#m-onboard')).toHaveAccessibleName('Wobble Beach');
   const card = (await page.locator('#cardwrap').boundingBox())!;
-  const brand = (await page.locator('#m-brand .menu-brand').boundingBox())!;
+  const brand = await brandInk(page);
   const overlap = Math.max(0, Math.min(card.x + card.width, brand.x + brand.width) - Math.max(card.x, brand.x))
     * Math.max(0, Math.min(card.y + card.height, brand.y + brand.height) - Math.max(card.y, brand.y));
   expect(overlap, 'card leaves the home brand uncovered').toBe(0);
@@ -216,7 +224,7 @@ test('start explains the game, translates the brand and carries language into th
   await page.fill('#ob-name', 'Brand position');
   await page.click('#ob-go');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  expect(await page.locator('#m-brand .menu-brand').boundingBox()).toEqual(brand);
+  expect(await brandInk(page)).toEqual(brand);
 });
 
 // Exercise the responsive boundary, the shortest supported phone portrait and phone landscape with native scrolling.
@@ -252,7 +260,7 @@ for (const { width, height, tag } of [
       }
       if (height > 500) {
         const card = (await page.locator('#cardwrap').boundingBox())!;
-        const brand = (await page.locator('#m-brand .menu-brand').boundingBox())!;
+        const brand = await brandInk(page);
         expect(card.x >= brand.x + brand.width || card.y >= brand.y + brand.height, 'brand stays uncovered').toBe(true);
       }
     }

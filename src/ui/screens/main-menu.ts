@@ -221,7 +221,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const { locked, title } = inventoryTile(ctx.session.profile);
     const wardrobe = $('m-inv1');
     wardrobe.classList.toggle('locked', locked); wardrobe.setAttribute('aria-disabled', String(locked));
-    wardrobe.title = title;
+    wardrobe.title = locked ? title : '';   // the entry has a visible label; only the lock reason needs a hint
     describeLock(wardrobe, $('m-inv1-reason'), locked ? title : null);
     const f = ctx.query.features;   // Puristen-Modus: Leiste ohne Umkleide, Replays und Erfolge
     const enabled = !!ctx.account?.view.enabled, signedIn = !!ctx.account?.view.session;

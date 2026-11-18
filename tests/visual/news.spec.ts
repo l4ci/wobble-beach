@@ -49,65 +49,46 @@ async function stepToOldest(page: Page, from: number) {
 const hidden = (page: Page, sel: string) => page.locator(sel).evaluate(el => (el as HTMLElement).hidden);
 const hash = (page: Page) => page.evaluate(() => location.hash);
 
-test.describe('desktop panel', () => {
+test.describe('news icon on the home', () => {
   test.use({ locale: 'en-US' });
-  test('lists the newest entries and keeps clear of the home elements @desktop', async ({ page }) => {
+  test('the icon is the only news entry, opens the newest post and keeps clear of the home elements @desktop @mobile', async ({ page }) => {
     await boot(page);
-    await expect(page.locator('#m-news-icon')).toBeHidden();
+    await expect(page.locator('#m-news-icon')).toBeVisible();
+    await expect(page.locator('.news-panel, .news-item, #m-news-list, #m-news-heading')).toHaveCount(0);   // the desktop panel is gone (#1126)
     await addPosts(page);
-    await expect(page.locator('.news-item b')).toHaveText(['Third post', 'Second post', NEWEST_HEADLINE]);   // newest first
+    await page.click('#m-news-icon');
+    await expect(page.locator('#m-news-headline')).toHaveText('Third post');   // newest first
+    await page.click('#m-news-prev');
+    await expect(page.locator('#m-news-headline')).toHaveText('Second post');
+    await page.click('#m-news-prev');
+    await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);
+    await page.click('#m-news-back');
     const overlaps = await page.evaluate(() => {
       const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-      const panel = box('.news-panel');
-      return ['.menu-brand', '.menu-subtitle', '.stack', '.dock', '.credlink'].filter(s => {
+      const icon = box('#m-news-icon');
+      return ['#m-profile1', '#m-gold', '#m-replays1', '#m-credits1', '.home-quick', '.home-nav'].filter(s => {
         const r = box(s);
-        return r.left < panel.right && r.right > panel.left && r.top < panel.bottom && r.bottom > panel.top;
+        return r.left < icon.right && r.right > icon.left && r.top < icon.bottom && r.bottom > icon.top;
       });
     });
     expect(overlaps).toEqual([]);
-    await expect(page.locator('.news-item time').last()).toHaveText('Nov 15, 2026');
   });
 
-  test('heading badge shows the unread count and drops once a post is read @desktop', async ({ page }) => {
-    await boot(page);
-    const badge = page.locator('#m-news-heading-badge'), heading = page.locator('#m-news-heading');
-    await expect(badge).toBeVisible();
-    await finishAnimations(page);   // the badge is measured while its entrance animation may still run
-    await expect(badge).toHaveText(String(UNREAD));
-    await expect(heading).toHaveAttribute('aria-label', `News, ${UNREAD} unread`);
-    const b = (await badge.boundingBox())!, h = (await heading.boundingBox())!;
-    expect(b.height).toBe(22);   // same size as the phone icon badge
-    expect(b.y).toBeLessThan(h.y);   // superscript: raised above the heading's top edge
-    expect(b.x).toBeGreaterThanOrEqual(h.x + h.width - 1);   // at the top right of the heading text
-    await page.locator('.news-item').first().click();
-    await page.click('#m-news-back');
-    await expect(badge).toHaveText(String(UNREAD - 1));
-    await page.locator('.news-item').nth(1).click();
-    await page.click('#m-news-back');
-    await expect(badge).toHaveText(String(UNREAD - 2));
-    await page.locator('.news-item').last().click();   // the panel lists three posts; the older real posts are only reachable by stepping
-    await page.click('#m-news-back');
-    await expect(badge).toHaveText(String(UNREAD - 3));
-    await page.locator('.news-item').last().click();
-    await stepToOldest(page, 2);   // the third post of the panel is the third newest; step through the older ones
-    await page.click('#m-news-back');
-    await expect(badge).toBeHidden();
-    await expect(heading).not.toHaveAttribute('aria-label');
-  });
-
-  test('panel entries follow the dock in tab order @desktop', async ({ page }) => {
+  test('the icon follows the profile chip and precedes the dock in tab order @desktop @mobile', async ({ page }) => {
     await boot(page);
     const order = await page.evaluate(() => {
       const all = [...document.querySelectorAll('#m-step1 button')];
-      return { dock: all.indexOf(document.getElementById('m-ach1')!), item: all.indexOf(document.querySelector('.news-item')!) };
+      const at = (id: string) => all.indexOf(document.getElementById(id)!);
+      return { profile: at('m-profile1'), icon: at('m-news-icon'), replays: at('m-replays1'), dock: at('m-inv1') };
     });
-    expect(order.item).toBeGreaterThan(order.dock);
+    expect(order.icon).toBeGreaterThan(order.profile);
+    expect(order.icon).toBeLessThan(order.replays);
+    expect(order.icon).toBeLessThan(order.dock);
   });
 
   test('opens the article, steps through every post, closes with Escape and keeps the fragment in sync @desktop', async ({ page }) => {
     await boot(page);
-    await expect(page.locator('.news-item')).toHaveCount(3);   // the panel lists the three newest posts
-    await page.locator('.news-item').first().click();
+    await page.click('#m-news-icon');   // the icon opens the newest post
     await stepToOldest(page, 0);
     await expect(page.locator('#m-news')).toBeVisible();
     await expect(page.locator('#m-news-headline')).toHaveText(ENTRY_HEADLINE);
@@ -127,12 +108,14 @@ test.describe('desktop panel', () => {
   test('Newer and Older step through the entries in date order and update the fragment @desktop', async ({ page }) => {
     await boot(page);
     await addPosts(page);
-    await page.locator('.news-item').filter({ hasText: 'Second post' }).click();
+    await page.click('#m-news-icon');
+    await expect(page.locator('#m-news-headline')).toHaveText('Third post');
+    await expect(page.locator('#m-news-next')).toBeDisabled();
+    await page.click('#m-news-prev');
     await expect(page.locator('#m-news-headline')).toHaveText('Second post');
     await page.click('#m-news-next');
     await expect(page.locator('#m-news-headline')).toHaveText('Third post');
     expect(await hash(page)).toBe('#/news/third');
-    await expect(page.locator('#m-news-next')).toBeDisabled();
     await page.click('#m-news-prev');
     await page.click('#m-news-prev');
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);
@@ -146,7 +129,7 @@ test.describe('desktop panel', () => {
 
   test('Close returns home and Tab stays inside the overlay @desktop', async ({ page }) => {
     await boot(page);
-    await page.click('.news-item');
+    await page.click('#m-news-icon');
     test.skip(test.info().project.name.startsWith('webkit'), 'Safari does not Tab to buttons by default');
     await page.locator('#m-news-back').focus();
     for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); expect(await page.evaluate(() => !!document.activeElement?.closest('#m-news'))).toBe(true); }
@@ -168,25 +151,23 @@ test.describe('desktop panel', () => {
     expect(await hidden(page, '#m-news')).toBe(true);
   });
 
-  test('purist mode keeps the panel @desktop', async ({ page }) => {
+  test('purist mode keeps the news icon @desktop', async ({ page }) => {
     await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.playerPurist);
     await page.goto(BUILD);
-    await expect(page.locator('.news-panel')).toBeVisible();
+    await expect(page.locator('#m-news-icon')).toBeVisible();
   });
 });
 
 test.describe('phone icon and unread badge', () => {
   test.use({ locale: 'en-US' });
-  test('icon replaces the panel, shows the unread count and clears once opened @mobile', async ({ page }) => {
+  test('icon shows the unread count and clears once opened @desktop @mobile', async ({ page }) => {
     await boot(page);
-    await expect(page.locator('.news-panel')).toBeHidden();
     const icon = page.locator('#m-news-icon');
     await expect(icon).toBeVisible();
     await expect(page.locator('#m-news-badge')).toHaveText(String(UNREAD));
     await expect(icon).toHaveAttribute('aria-label', `News, ${UNREAD} unread`);
-    const [i, b] = await page.evaluate(() => [document.getElementById('m-news-icon')!, document.querySelector('.menu-brand')!].map(e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
-    expect(i.l).toBeLessThan(i.r); expect(i.t).toBeLessThan(40);
-    expect(i.r).toBeLessThan(b.r);
+    const i = await icon.evaluate(el => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, w: window.innerWidth }; });
+    expect(i.t).toBeLessThan(80); expect(i.r).toBeLessThanOrEqual(i.w);   // top-right rail, inside the viewport
     await icon.click();
     await expect(page.locator('#m-news')).toBeVisible();
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);   // the icon opens the newest post
@@ -202,7 +183,7 @@ test.describe('phone icon and unread badge', () => {
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual(POSTS.slice(0, UNREAD).map(p => p.id));
   });
 
-  test('entries older than 7 days raise no badge @mobile', async ({ page }) => {
+  test('entries older than 7 days raise no badge @desktop @mobile', async ({ page }) => {
     await page.clock.setFixedTime(new Date(Date.parse(`${NEWEST_POST.date}T00:00:00Z`) + 7 * 86_400_000));
     await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
     await page.goto(BUILD);
@@ -211,13 +192,14 @@ test.describe('phone icon and unread badge', () => {
   });
 });
 
-test('compact landscape swaps the panel for the icon without touching the logo @desktop', async ({ page }) => {
+test('compact landscape keeps the icon on screen next to the replays icon @desktop', async ({ page }) => {
   await boot(page);
   await page.setViewportSize({ width: 844, height: 390 });
-  await finishAnimations(page);   // the icon starts its entrance animation only now
-  await expect(page.locator('.news-panel')).toBeHidden();
-  const [i, b] = await page.evaluate(() => [document.getElementById('m-news-icon')!, document.querySelector('.menu-brand .logo .L')!].map(e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
-  expect(i.r <= b.l + 2 || i.b <= b.t, JSON.stringify({ i, b })).toBe(true);   // vs the first letter: the rotated logo box itself is wider
+  await finishAnimations(page);
+  await expect(page.locator('#m-news-icon')).toBeVisible();
+  const [i, r] = await page.evaluate(() => ['m-news-icon', 'm-replays1'].map(id => { const b = document.getElementById(id)!.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }));
+  expect(i.l).toBeGreaterThanOrEqual(0); expect(i.r).toBeLessThanOrEqual(844); expect(i.t).toBeGreaterThanOrEqual(0);
+  expect(i.r <= r.l + 1 || i.b <= r.t + 1 || r.r <= i.l + 1 || r.b <= i.t + 1, JSON.stringify({ i, r })).toBe(true);   // the two rail icons do not overlap
 });
 
 test.describe('overlay layout and scroll', () => {
@@ -235,7 +217,7 @@ test.describe('overlay layout and scroll', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await boot(page);
     await longPost(page);
-    await page.locator('.news-item').filter({ hasText: 'Long B' }).click();
+    await page.click('#m-news-icon');   // opens the newest post, Long B
     await expect(page.locator('#m-news-headline')).toHaveText('Long B');
     expect(await scrollTop(page)).toBe(0);
     await page.locator('#menu .cardwrap > .cv:not([hidden])').evaluate(el => { el.scrollTop = 600; });
@@ -248,7 +230,9 @@ test.describe('overlay layout and scroll', () => {
   test('footer: Older at the left, Newer at the right, no Close button, the X at the panel corner @desktop', async ({ page }) => {
     await boot(page);
     await addPosts(page);
-    await page.locator('.news-item').filter({ hasText: 'Second post' }).click();
+    await page.click('#m-news-icon');
+    await page.click('#m-news-prev');   // Second post: it has an older and a newer neighbour
+    await expect(page.locator('#m-news-headline')).toHaveText('Second post');
     await expect(page.locator('#m-news-back')).toHaveClass(/pclose/);
     await expect(page.locator('#m-news-next')).not.toHaveClass(/primary/);
     const [prev, next, close, card] = await Promise.all([box(page, '#m-news-prev'), box(page, '#m-news-next'), box(page, '#m-news-back'), box(page, '#m-news')]);
@@ -263,7 +247,7 @@ test.describe('overlay layout and scroll', () => {
 
   test('each step is disabled at its end of the list and focus stays in the overlay @desktop', async ({ page }) => {
     await boot(page);
-    await page.locator('.news-item').first().click();
+    await page.click('#m-news-icon');
     await expect(page.locator('#m-news-next')).toBeDisabled();
     await expect(page.locator('#m-news-prev')).toBeEnabled();
     await stepToOldest(page, 0);
@@ -339,7 +323,7 @@ test.describe('fixed board height', () => {
       await page.setViewportSize(size);
       await boot(page);
       await shortPost(page);
-      await page.evaluate(() => { (document.querySelector('.news-item, #m-news-icon') as HTMLElement).click(); });
+      await page.evaluate(() => { document.getElementById('m-news-icon')!.click(); });
       await expect(page.locator('#m-news')).toBeVisible();
       await settled(page);
       const first = await frame(page);
@@ -355,18 +339,18 @@ test.describe('fixed board height', () => {
     });
   }
 
-  test('a tap outside closes the overlay and focus returns to the news card @desktop', async ({ page }) => {
+  test('a tap outside closes the overlay and focus returns to the news icon @desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
     await page.goto(BUILD);   // the real clock: focus moves run on timers that the pinned clock would freeze
     await page.locator('#boot-loading').waitFor({ state: 'detached' });   // the boot routes to the start screen and would close the overlay
-    const card = page.locator('.news-item').first();
-    await card.focus();
-    await card.click();
+    const icon = page.locator('#m-news-icon');
+    await icon.focus();
+    await icon.click();
     await settled(page);
     await expect(page.locator('#m-news')).toBeVisible();
     await page.mouse.click(4, 4);
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-    await expect(page.locator('.news-item').first()).toBeFocused();
+    await expect(page.locator('#m-news-icon')).toBeFocused();
   });
 });

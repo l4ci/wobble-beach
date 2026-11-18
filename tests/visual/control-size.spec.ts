@@ -25,7 +25,8 @@ const CONTROLS = 'button, [role=tab], [role=switch], a[role=button], input:not([
 /** Controls that keep their own size on purpose. Every entry needs its reason. */
 export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.stickbox, .jumpbtn, .reactbtn, .reaction-slot, #tilthud button, #tiltperm', reason: 'match touch overlay, sized by touch.css and reactions.css (AC-8)' },
-  { selector: '.dock button', reason: 'home dock, replaced by the Lobby home (#1126)' },
+  { selector: '.home-nav button', reason: 'Lobby home bottom bar (#1126): icon-over-label entries of at least 44px and the raised Spielen button (display type); the 44px touch rule of the mockup, not the 32px menu rule' },
+  { selector: '.home-quick button', reason: 'Lobby home quick-play chips (#1126): 40px pills (36px on a short landscape) and the two-line event banner; mockup sizes, checked by menu-taglines.spec.ts' },
   { selector: '.ot-cat', reason: 'achievement category tiles are tiles, not controls: 44px (decision D1)' },
   { selector: '#weekly-event-toggle', reason: 'the event banner is one wide two-line button, a card and not a control' },
   { selector: '.tabrow [role=tab]', reason: 'measured through the .tabrow that holds them' },
@@ -34,9 +35,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
 ];
 
 /** Ancestors that scale or rotate the screen. They are laid flat before measuring and their scale is annotated; any other transformed ancestor fails the walk. */
-export const TRANSFORMED_STAGES: readonly { selector: string; reason: string }[] = [
-  { selector: '.stack, .pfpill-wrap', reason: 'the home stack is tilted and scaled to the viewport; laid flat for the walk, its scale is listed in the annotations' },
-];
+export const TRANSFORMED_STAGES: readonly { selector: string; reason: string }[] = [];
 
 /** Scenarios that truly show no menu control (a bare canvas). */
 export const NO_CONTROL_SCENARIOS = new Set<string>([]);
@@ -75,7 +74,7 @@ async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }>
     const flat = (t: string): boolean => { const m = new DOMMatrix(t === 'none' ? undefined : t); return Math.abs(m.a - 1) < 1e-3 && Math.abs(m.d - 1) < 1e-3 && Math.abs(m.b) < 1e-3 && Math.abs(m.c) < 1e-3; };
     // Named stages (the tilted, scaled home stack) are laid flat before measuring, so a painted box is the layout box.
     const stageScales: string[] = [];
-    for (const stage of document.querySelectorAll<HTMLElement>(stages.join(','))) {
+    for (const stage of stages.length ? document.querySelectorAll<HTMLElement>(stages.join(',')) : []) {
       const m = new DOMMatrix(getComputedStyle(stage).transform === 'none' ? undefined : getComputedStyle(stage).transform);
       if (!flat(getComputedStyle(stage).transform)) stageScales.push(`${stage.tagName.toLowerCase()}${stage.id ? '#' + stage.id : ''} scale ${m.a.toFixed(3)}`);
       stage.style.setProperty('transform', 'none', 'important'); stage.style.setProperty('transition', 'none', 'important'); stage.style.setProperty('animation', 'none', 'important');

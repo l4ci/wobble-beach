@@ -238,6 +238,8 @@
   /* The start card leaves the home brand at its usual position. Other onboarding views keep the centred card. */
   @media (min-width:701px){
     #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])){justify-content:flex-end;padding:24px 3vw}
+    /* The Lobby brand is centred; beside the start card it takes the left part of the screen (#1126). */
+    #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])) .menu-brand{right:auto;width:calc(100% - min(500px,46vw) - 6vw)}
     #menu:has(#m-onboard:not([hidden]) #ob-start:not([hidden])) .cardwrap{box-sizing:border-box;width:min(500px,46vw)}
   }
   @media (max-width:700px){

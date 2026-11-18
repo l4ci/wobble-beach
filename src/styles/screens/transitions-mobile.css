@@ -15,9 +15,6 @@
     .menu-brand .menu-subtitle{max-width:28ch;margin:20px auto 0}
     .mode-heading{top:max(9vh,94px)}
     .mode-heading .menu-subtitle{font-size:14px;max-width:34ch;margin-top:10px}
-    /* Portrait: the bubble centres on the pill and may cover the tagline, never the stack rows or the dock (#523). */
-    .account-nudge-live{right:auto;left:50%;transform:translateX(-50%)}
-    #m-account-nudge::after{right:auto;left:calc(50% + 40px)}
     .plist{right:auto;left:50%;transform:translateX(-50%);align-items:center}
     .pausehead{right:auto;left:50%;transform:translateX(-50%) rotate(-4deg)}
     .pausebg{background:rgba(29,35,64,.55)}

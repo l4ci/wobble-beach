@@ -7,6 +7,7 @@ test('narrow bottom-bar icons are centred in their buttons @desktop', async ({ p
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });   // the bar flies in
   const buttons = page.locator('.home-nav-side > button:visible');
   expect(await buttons.count()).toBeGreaterThan(0);
   for (const button of await buttons.all()) {

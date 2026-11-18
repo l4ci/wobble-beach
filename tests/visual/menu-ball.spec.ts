@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { homeBallPlacement } from '../../src/render/menu-ball';
+import { homeLayout } from './home-scene';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
@@ -27,14 +27,7 @@ async function boot(page: Page) {
 }
 
 async function homeBounds(page: Page) {
-  const layout = await page.evaluate(() => {
-    const obstacles = ['.menu-brand', '.stack', '.dock', '.credlink', '.news-panel', '.news-icon'].flatMap(selector => {
-      const b = document.querySelector(selector === '.menu-brand' ? '#m-brand .menu-brand' : `#m-step1 ${selector}`)!.getBoundingClientRect();
-      return b.width > 0 && b.height > 0 ? [{ left: b.left, top: b.top, right: b.right, bottom: b.bottom }] : [];   // the panel or the icon is display:none on the other layout
-    });
-    return { width: innerWidth, height: innerHeight, obstacles };
-  });
-  const prop = homeBallPlacement(layout.width, layout.height, 200, layout.obstacles), v = prop.transform!;
+  const layout = await homeLayout(page), prop = layout.placement, v = prop.transform!;
   const x = prop.ball.x * v.s + v.ox, y = prop.ball.y * v.s + v.oy, radius = 28 * v.s;
   for (const b of layout.obstacles) expect(x + radius <= b.left || x - radius >= b.right || y + radius <= b.top || y - radius >= b.bottom, 'ball clears visible menu chrome').toBe(true);
   return { x, y, radius };

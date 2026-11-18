@@ -4,7 +4,9 @@ import { pickLang } from './settings-lang';
 
 test.use({ locale: 'de-DE' });
 
-const icons = ['m-admin1', 'm-inv1', 'm-shop1', 'm-replays1', 'm-ach1', 'm-news-icon', 'settings-button'];
+// Icon-only buttons carry a tooltip. The labelled dock buttons (Umkleide, Shop, Erfolge) show their name and have none since the Lobby home (#1126).
+const icons = ['m-replays1', 'm-news-icon', 'settings-button'];
+const labelled = ['m-inv1', 'm-shop1', 'm-ach1'];
 async function boot(page: Page) {
   await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.playerGold);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -24,12 +26,15 @@ async function bounds(page: Page, button: Locator) {
 
 test('main icons: immediate hover, keyboard focus, names and viewport bounds @desktop @mobile', async ({ page, browserName }, info) => {
   await boot(page);
-  // Admin stays hidden in normal use; expose it to verify its tooltip wiring only. The shop dock shows with the preset profile (#1061).
+  // The shop dock shows with the preset profile (#1061).
   await expect(page.locator('#m-shop1')).toBeVisible();
-  await page.evaluate(() => {
-    document.getElementById('m-admin1')!.hidden = false;
-    document.getElementById('m-news-icon')!.style.display = 'grid';
-  });
+  for (const id of labelled) {
+    const button = page.locator(`#${id}`);
+    await expect(button).toHaveAccessibleName(/\S/);
+    await button.focus();
+    await expect(page.getByRole('tooltip')).toHaveCount(0);   // the visible label is the name
+    await button.evaluate((node: HTMLElement) => node.blur());
+  }
   for (const id of icons) {
     const button = page.locator(`#${id}`);
     await expect(button).not.toHaveAttribute('title');
@@ -58,9 +63,9 @@ test('main icons: immediate hover, keyboard focus, names and viewport bounds @de
     await button.evaluate((node: HTMLElement) => node.blur());
   }
   // Native sequential focus, including Safari's macOS button navigation.
-  await page.locator('#m-inv1').focus();
+  await page.locator('#m-news-icon').focus();
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-  await expect(page.locator('#m-shop1')).toBeFocused();
+  await expect(page.locator('#m-replays1')).toBeFocused();
   await expect(page.getByRole('tooltip')).toBeVisible();
 });
 
@@ -73,10 +78,10 @@ test('main tooltips: translated locked text and cleanup on navigation @desktop @
   // The mouse stays where Back was, which is where the Settings icon is on the main screen. The engine sends that icon a `pointerenter` a few
   // milliseconds after the screen returns, and it would replace the Inventory tooltip when it lands after the focus below.
   await page.mouse.move(0, 0);
-  await page.locator('#m-inv1').focus();
-  await expect(page.getByRole('tooltip')).toHaveText('Inventory');
-  await page.locator('#m-inv1').press('Enter');
-  await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
+  await page.locator('#m-news-icon').focus();
+  await expect(page.getByRole('tooltip')).toHaveText('News');
+  await page.locator('#m-news-icon').press('Enter');
+  await expect(page.locator('#m-news')).toBeVisible();
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await page.locator('#settings-button').focus();
   await expect(page.getByRole('tooltip')).toHaveCount(0); // Settings on another screen is out of scope.
@@ -85,13 +90,13 @@ test('main tooltips: translated locked text and cleanup on navigation @desktop @
 test('main tooltip touch never sticks after a tap @mobile', async ({ page }, info) => {
   test.skip(!info.project.use.hasTouch);
   await boot(page);
-  const inv = page.locator('#m-inv1');
-  await inv.focus();
-  await expect(page.getByRole('tooltip')).toHaveText('Inventar');
-  await inv.tap();
-  await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
+  const icon = page.locator('#m-replays1');
+  await icon.focus();
+  await expect(page.getByRole('tooltip')).toHaveText('Replays');
+  await icon.tap();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', true);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await page.locator('#inv-back').tap();
+  await page.keyboard.press('Escape');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
 });
@@ -102,7 +107,7 @@ test('main tooltip geometry survives narrow and short viewports @desktop @mobile
     await page.setViewportSize({ width, height });
     await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h && document.body.clientWidth === w && document.body.clientHeight === h, [width, height]);
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    for (const id of ['m-inv1', 'm-replays1', 'm-ach1', 'm-news-icon', 'settings-button']) {
+    for (const id of ['m-replays1', 'm-news-icon', 'settings-button']) {
       const button = page.locator(`#${id}`);
       if (!(await button.isVisible())) continue;
       await button.focus();

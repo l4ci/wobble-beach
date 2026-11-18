@@ -27,7 +27,9 @@ test('logo stays behind the scrim without replaying while home-backed cards open
     const behind = await brandState(page);
     expect(behind).toMatchObject({ hidden: false, inert: true, count: 1 });
     expect(behind.box).toEqual(home.box);
-    await expect(page.locator('#m-brand .menu-version')).toBeVisible();
+    await expect(page.locator('#m-brand .menu-brand .logo')).toBeVisible();
+    await expect(page.locator('#m-brand .menu-subtitle')).toBeVisible();
+    await expect(page.locator('#m-brand .menu-version')).toHaveCount(0);
     await expect(page.locator('#version')).toBeHidden();
     // #menu must not scroll sideways: the rotated logo overflows it by a few px on narrow screens (focus would scroll it)
     expect(await page.evaluate(() => document.getElementById('menu')!.scrollLeft)).toBe(0);
@@ -69,17 +71,17 @@ test('Settings → Account keeps the logo; cards from setup have none @desktop',
   await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
 });
 
-// Runs on both layouts: desktop keeps the label at the logo's left edge, the mobile layout centres it above the centred logo.
-test('the version sits above the logo at its left edge, once, and clear of logo and subtitle (#931) @desktop @mobile', async ({ page }, info) => {
+// Runs on both layouts. The version no longer shows on the home or in the brand (#1126); it lives in Settings (#settings-version).
+test('the brand shows the logo and tagline and no copy of the version is visible on the home (#931, #1126) @desktop @mobile', async ({ page }) => {
   await boot(page);
   const g = await page.evaluate(() => {
-    const box = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
-    return { visible: [...document.querySelectorAll('#version, .menu-version')].filter(e => e.getClientRects().length).length, inBrand: !!document.querySelector('#m-brand .menu-brand > .menu-version'), v: box('.menu-version'), logo: box('.menu-brand .logo'), firstLetter: box('.menu-brand .logo .L'), sub: box('.menu-brand .menu-subtitle') };
+    const box = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
+    return { visible: [...document.querySelectorAll('#version, .menu-version')].filter(e => e.getClientRects().length).length, sticker: document.querySelectorAll('.menu-version').length,
+      logo: box('.menu-brand .logo'), sub: box('.menu-brand .menu-subtitle'), text: document.querySelector('.menu-brand .menu-subtitle')!.textContent!.trim() };
   });
-  expect(g.visible).toBe(1);
-  expect(g.inBrand).toBe(true);
-  expect(g.v.b).toBeLessThanOrEqual(g.firstLetter.t + 2);   // the logo's own box is tilted and reaches above the left edge, so compare against its first letter
-  expect(g.v.b).toBeLessThan(g.sub.t);
-  if (info.project.name.includes('mobile')) expect(Math.abs((g.v.l + g.v.r) / 2 - (g.logo.l + g.logo.r) / 2)).toBeLessThan(24);
-  else expect(Math.abs(g.v.l - g.logo.l)).toBeLessThan(24);
+  expect(g.visible).toBe(0);
+  expect(g.sticker).toBe(0);
+  expect(g.logo.w).toBeGreaterThan(0);
+  expect(g.text.length).toBeGreaterThan(0);
+  expect(g.sub.t, 'the tagline sits below the logo').toBeGreaterThanOrEqual(g.logo.t);
 });

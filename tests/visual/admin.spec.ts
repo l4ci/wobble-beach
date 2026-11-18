@@ -40,6 +40,9 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
   await page.locator('#boot-loading').waitFor({ state: 'detached' });
   return { errors, hits, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; trackingUnavailable = false; }, unavailable() { trackingUnavailable = true; } };
 }
+/** The admin entry lives in Settings since the Lobby home (#1126). */
+async function openAdmin(page: Page) { await page.click('#settings-button'); await page.click('#settings-admin'); }
+async function openSettings(page: Page) { await page.click('#settings-button'); await expect(page.locator('#m-settings')).toBeVisible(); }
 async function insideViewport(page: Page, selector: string) {
   const box = await page.locator(selector).boundingBox(), viewport = page.viewportSize()!;
   expect(box).not.toBeNull(); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.y).toBeGreaterThanOrEqual(0);
@@ -49,8 +52,9 @@ for (const lang of ['de', 'en'] as const) {
   test(`224 admin ${lang} aggregates and small-screen navigation @desktop @mobile`, async ({ page }, info) => {
     if (info.project.name === 'mobile') await page.setViewportSize({ width: 390, height: 500 });
     const state = await setup(page, lang);
-    await expect(page.locator('#m-admin1')).toBeVisible();
-    await page.locator('#m-admin1').focus(); await page.keyboard.press('Enter');
+    await openSettings(page);
+    await expect(page.locator('#r-admin')).toBeVisible();
+    await page.locator('#settings-admin').focus(); await page.keyboard.press('Enter');
     await expect(page.locator('#m-admin')).toHaveJSProperty('hidden', false);
     await expect(page.locator('#admin-figures')).toContainText(lang === 'de' ? 'Historische Konten' : 'Historical accounts');
     await expect(page.locator('#admin-figures')).toContainText(lang === 'de' ? 'Untergrenzen' : 'lower bounds');
@@ -70,27 +74,29 @@ for (const lang of ['de', 'en'] as const) {
     await insideViewport(page, '#admin-back'); await insideViewport(page, '#m-title');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`admin-${lang}.png`) });
-    await page.keyboard.press('Escape'); await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await page.keyboard.press('Escape'); await expect(page.locator('#m-settings')).toBeVisible();   // Back returns to Settings, where the entry lives
+    await page.click('#m-settings-back'); await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     expect(state.errors).toEqual([]);
   });
 }
 test('224 denied entry, error retry, and revoked role clear the open screen @desktop @mobile', async ({ page }) => {
   const state = await setup(page, 'en');
-  await page.click('#m-admin1'); await expect(page.locator('#admin-figures')).toContainText('Registered accounts');
+  await openAdmin(page); await expect(page.locator('#admin-figures')).toContainText('Registered accounts');
   state.fail(); await page.click('#admin-refresh'); await expect(page.locator('#admin-status')).toContainText('could not be loaded');
   await expect(page.locator('#admin-figures')).toBeEmpty(); await expect(page.locator('#admin-refresh')).toBeEnabled();
   state.recover(); await page.click('#admin-refresh'); await expect(page.locator('#admin-figures')).toContainText('Registered accounts');
   state.revoke(); await page.click('#admin-refresh'); await expect(page.locator('#admin-status')).toContainText('signed-in admins only');
   await expect(page.locator('#admin-figures')).toBeEmpty(); await expect(page.locator('#admin-asof')).toBeEmpty();
-  await expect(page.locator('#m-admin1')).toHaveJSProperty('hidden', true); await expect(page.locator('#admin-refresh')).toBeDisabled();
+  await expect(page.locator('#admin-refresh')).toBeDisabled();
   expect(state.errors).toEqual([]);
 });
 // Separate pages keep one role's pending device requests and page errors out of the next role's navigation.
 for (const role of [null, false] as const) {
   test(`224 ${role === null ? 'guest' : 'regular account'} cannot reveal aggregates through DOM manipulation @desktop @mobile`, async ({ page }) => {
     const state = await setup(page, 'en', role);
-    await expect(page.locator('#m-admin1')).toHaveJSProperty('hidden', true);
-    await page.evaluate(() => { document.getElementById('m-admin1')!.hidden = false; document.getElementById('m-admin1')!.click(); document.getElementById('m-admin')!.hidden = false; document.getElementById('admin-refresh')!.click(); });
+    await openSettings(page);
+    await expect(page.locator('#r-admin')).toHaveJSProperty('hidden', true);
+    await page.evaluate(() => { document.getElementById('r-admin')!.hidden = false; document.getElementById('settings-admin')!.click(); document.getElementById('m-admin')!.hidden = false; document.getElementById('admin-refresh')!.click(); });
     await expect(page.locator('#admin-figures')).toBeEmpty(); expect(state.hits).not.toContain('/api/admin/stats'); expect(state.errors).toEqual([]);
   });
 }
@@ -100,20 +106,20 @@ test('224 loading response cannot restore aggregates after logout @desktop @mobi
   const started = new Promise<void>(resolve => { entered = resolve; });
   const released = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/api/admin/stats', async route => { entered(); await released; await route.fulfill({ status: 200, json: stats }); });
-  await page.click('#m-admin1'); await started;
+  await openAdmin(page); await started;
   await expect(page.locator('#admin-status')).toContainText('Loading'); await expect(page.locator('#admin-refresh')).toBeDisabled();
-  await page.click('#admin-back'); await page.click('#m-profile1'); await page.click('#pf-tab-account');
+  await page.click('#admin-back'); await page.click('#m-settings-back'); await page.click('#m-profile1'); await page.click('#pf-tab-account');
   await expect(page.locator('#account-logout')).toBeEnabled(); await page.click('#account-logout');
   await expect(page.locator('#account-logout')).toHaveJSProperty('hidden', true);
   const response = page.waitForResponse('**/api/admin/stats'); release(); await response;
   await page.evaluate(() => { document.getElementById('m-admin')!.hidden = false; });
   await expect(page.locator('#admin-figures')).toBeEmpty(); await expect(page.locator('#admin-asof')).toBeEmpty();
-  await expect(page.locator('#m-admin1')).toHaveJSProperty('hidden', true); expect(state.errors).toEqual([]);
+  expect(state.errors).toEqual([]);
 });
 
 test('949 tracking unavailable remains distinct from zero and refresh recovers @desktop @mobile', async ({ page }) => {
   const state = await setup(page, 'en');
-  await page.click('#m-admin1');
+  await openAdmin(page);
   await expect(page.locator('[data-live-visitors]')).toHaveText('4');
   expect(state.hits.filter(path => path === '/api/admin/stats')).toHaveLength(1);
   state.unavailable(); await page.locator('#admin-refresh').click();
@@ -130,7 +136,7 @@ test('949 tracking unavailable remains distinct from zero and refresh recovers @
 test('995 account UUIDs, unknown timestamp, paging, refresh and role loss @desktop @mobile', async ({ page }, info) => {
   if (info.project.name === 'mobile') await page.setViewportSize({ width: 390, height: 500 });
   const state = await setup(page, 'en');
-  await page.click('#m-admin1');
+  await openAdmin(page);
   await expect(page.locator('[data-account-row]')).toHaveCount(2);
   await expect(page.locator('#admin-account-list')).toContainText('00000000-0000-4000-8000-000000000001');
   await expect(page.locator('#admin-account-list')).toContainText('Unknown');

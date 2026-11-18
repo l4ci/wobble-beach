@@ -60,7 +60,9 @@
   .home-icon{position:relative;display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
   .home-icon .dock-icon{width:18px;height:18px}
   .home-icon:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-  .home-icon:focus-visible,.home-nav button:focus-visible,.home-quick button:focus-visible{outline:3px solid var(--o);outline-offset:3px}
+  /* Focus ring of the mockup (section H): ink with a white edge, so it reads on the sky, the sand and the cream bar alike; keyboard and gamepad (#menu.kb) share it. */
+  #menu :is(.home-icon,.home-nav-side>button,.home-quick button,.home-go):focus-visible,#menu.kb :is(.home-icon,.home-nav-side>button,.home-quick button,.home-go):focus{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #fff}
+  #menu .home-go:focus-visible,#menu.kb .home-go:focus{outline-offset:3px;box-shadow:0 0 0 2px #fff,0 6px 0 var(--ink)}
   .dock-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .news-badge{top:-8px;right:-8px}
   .credlink{position:absolute;left:var(--home-edge);top:calc(var(--home-top) + var(--ctl-h) + 14px);font:inherit;font-weight:600;font-size:13px;color:var(--ink);opacity:.6;background:none;border:0;padding:0 2px;display:flex;align-items:center;box-sizing:border-box;height:var(--ctl-h);cursor:pointer;letter-spacing:.08em}
@@ -104,7 +106,6 @@
   @keyframes go-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px) scale(1.08)}}
   @media (hover:hover){.home-nav .home-go:hover{background:linear-gradient(#fff4b4,#ffdb44);transform:translateY(-3px)}}
   .home-nav .home-go:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
-  .home-nav .home-go:focus-visible{outline:3px solid var(--o);outline-offset:4px}
 
   /* Roomy screens: one quick row, and on a desktop the bar floats as a board. */
   @media (min-width:601px){
