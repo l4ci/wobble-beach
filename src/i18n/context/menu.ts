@@ -60,9 +60,7 @@ export const ctxMenu = {
   // mode selection
   'menu.mode.title': 'Heading of the mode selection screen, phrased as a question. Keep under 30 characters.',
   'menu.mode.subtitle': 'Joking subtitle under the mode heading (play, or do something better). Adapt the joke. Keep under 60 characters.',
-  'menu.mode.single': 'Group heading on mode selection for the single-player cards (bot, bot vs bot). Keep under 20 characters.',
-  'menu.mode.local': 'Group heading on mode selection for same-device multiplayer cards (2 players, tournament). Keep under 24 characters.',
-  'menu.mode.online': 'Group heading on mode selection for online play. Keep under 16 characters.',
+  'menu.mode.online': 'Short name of the online mode, used in the quest help. Keep under 16 characters.',
   'menu.mode.bot': 'Mode card title: play against a bot. Keep under 16 characters.',
   'menu.mode.botSub': 'Subtitle of the bot card listing the three difficulty names; must match menu.diff.0 to 2, separated by " · ". Keep under 30 characters.',
   'menu.mode.bots': 'Mode card title: two bots play each other. Keep under 16 characters.',

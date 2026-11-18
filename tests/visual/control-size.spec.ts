@@ -27,7 +27,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.stickbox, .jumpbtn, .reactbtn, .reaction-slot, #tilthud button, #tiltperm', reason: 'match touch overlay, sized by touch.css and reactions.css (AC-8)' },
   { selector: '.dock button', reason: 'home dock, replaced by the Lobby home (#1126)' },
   { selector: '.ot-cat', reason: 'achievement category tiles are tiles, not controls: 44px (decision D1)' },
-  { selector: '#weekly-event-toggle', reason: 'the event card is one multi-line button, a card and not a control' },
+  { selector: '#weekly-event-toggle', reason: 'the event banner is one wide two-line button, a card and not a control' },
   { selector: '.tabrow [role=tab]', reason: 'measured through the .tabrow that holds them' },
   { selector: '.modebtn, .inv-tile, .inv-main, .shopitem, .news-item, #m-playbig, .logo', reason: 'card, tile and display-type buttons: layout, not menu controls' },
   { selector: '.go, .plist button, .slot.add', reason: 'display-type call-to-action and pause-list buttons (Luckiest Guy, 24 to 38px): not drawn in the mockup, maintainer decision pending' },

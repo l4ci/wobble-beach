@@ -2,24 +2,26 @@
   .mode-heading{position:absolute;left:5vw;right:5vw;top:max(9vh,116px);transform:rotate(-4deg);transform-origin:top left;pointer-events:none}
   .mode-heading .screentitle{position:static;transform:none}
   .mode-heading .menu-subtitle{margin-top:12px;max-width:48ch}
-  .cards{position:absolute;left:0;right:0;top:max(26vh,220px);bottom:4vh;display:flex;gap:12px;justify-content:center;align-items:center;padding:0 12px;flex-wrap:wrap;overflow:auto}
-  .group{display:flex;flex-direction:column;align-items:center;gap:8px}
-  .group>.label{color:#fff;margin:0}
-  .group .gcards{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-  .modebtn{width:min(200px,42vw);aspect-ratio:3/4;border-radius:20px;border:4px solid var(--ink);background:#fff;box-shadow:0 8px 0 var(--ink),0 20px 36px rgba(0,0,0,.3);overflow:hidden;cursor:pointer;position:relative;padding:0;font:inherit;text-align:left;color:var(--ink);transition:transform .15s ease-out,box-shadow .15s ease-out;display:flex;flex-direction:column}
+  /* Play screen (#1115): the event banner on top, the five mode tiles below. Nothing scrolls at 390x844 or 844x390;
+     .cards keeps overflow:auto only as the safety net of very small windows. */
+  #m-sub > .cards{position:relative;inset:auto;display:flex;flex-direction:column;align-items:center;gap:var(--space-5);min-height:0;box-sizing:border-box;padding:var(--space-4) var(--space-3) 0;overflow:auto;overscroll-behavior:contain}   /* 16px of room above the banner: the badge overlaps its top edge */
+  #m-sub > .cards > *{width:min(100%,640px);flex:none}
+  .tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-4) var(--space-3)}
+  .modebtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);box-sizing:border-box;width:calc((100% - 2 * var(--space-3)) / 3);height:96px;padding:var(--space-2);margin:0;color:var(--ink);font:inherit;cursor:pointer;
+    background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));
+    border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:transform .1s,box-shadow .1s}
   #m-sub:not([hidden]) .modebtn{animation:cardIn .45s cubic-bezier(.3,1.5,.5,1) backwards}
-  #m-sub:not([hidden]) .group:nth-child(2) .modebtn{animation-delay:.08s}#m-sub:not([hidden]) .group:nth-child(3) .modebtn{animation-delay:.16s}
-  #m-sub.fly-quick:not([hidden]) .group .modebtn{animation-duration:.25s;animation-delay:0s}   /* Rückkehr: kürzer und ohne Versatz */
+  #m-sub:not([hidden]) .modebtn:nth-child(n+3){animation-delay:.08s}#m-sub:not([hidden]) .modebtn:nth-child(n+5){animation-delay:.16s}
+  #m-sub.fly-quick:not([hidden]) .modebtn{animation-duration:.25s;animation-delay:0s}   /* Rückkehr: kürzer und ohne Versatz */
   @keyframes cardIn{from{transform:translateY(60px) rotate(2deg);opacity:0}}
-  @media (hover:hover){.modebtn:hover{transform:translateY(-8px) rotate(-1deg);box-shadow:0 16px 0 var(--ink),0 30px 40px rgba(0,0,0,.35)}}
+  @media (hover:hover){.modebtn:hover{transform:translateY(-3px);box-shadow:0 7px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
   .modebtn.locked{filter:grayscale(.8) opacity(.6)}
-  .modebtn:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}
-  .modebtn .pic{height:56%;background:linear-gradient(#4fa3e8,#cfeeff 70%,#f4d58a 70%);position:relative;flex:none}
-  .modebtn .pic canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
-  .modebtn .mode-art{position:absolute;color:var(--ink);left:50%;top:18%;transform:translateX(-50%);font-size:clamp(30px,5vw,40px);line-height:1;pointer-events:none}
-  .modebtn .txt{padding:10px 12px}
-  .modebtn b{display:block;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(18px,2.6vw,24px);letter-spacing:.5px}
-  .modebtn small{color:#5a6280;font-weight:600;font-size:.75rem}
+  .modebtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  .modebtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+  .modebtn .mode-art{font-size:36px;line-height:1;color:var(--ink);pointer-events:none}
+  .modebtn .mode-name{font-family:"Luckiest Guy",Impact,sans-serif;font-size:16px;line-height:1;letter-spacing:.5px;text-align:center;pointer-events:none}
+  @media (min-width:640px){.modebtn{width:calc((100% - 4 * var(--space-3)) / 5);height:84px}}
+
   .vs{position:absolute;left:0;right:0;top:7vh;text-align:center;font-size:clamp(34px,7vw,86px);transform:rotate(-3deg);pointer-events:none;padding:0 70px}
   .vs i{font-style:normal;color:#fff}.vs em{font-style:normal;color:var(--o)}
 
@@ -43,26 +45,63 @@
     /* A centered -3deg rotation extends half its width below its layout box. */
     margin-bottom:2.62vw;
   }
-  #m-sub > .cards{
-    position:relative;inset:auto;min-height:0;align-items:flex-start;align-content:flex-start;
-  }
   @media (max-width:700px){
     #m-sub:not([hidden]){padding-top:max(9vh,94px)}
     :is(#m-step2,#m-tour):not([hidden]){padding-top:max(10vh,calc(80px + 2.62vw))}
   }
 
-  .weekly-event{flex:0 1 1080px;min-width:0;box-sizing:border-box;padding:16px;border:3px solid var(--ink);border-radius:20px;background:#fff7df;color:var(--ink);box-shadow:0 5px 0 var(--ink);margin:0 0 12px;overflow-wrap:anywhere}
-  .weekly-event button{font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;min-height:var(--ctl-h);border:2px solid var(--ink);border-radius:12px;background:white;padding:0 12px}
-  .weekly-event #weekly-event-toggle{padding:8px 12px}
-  .weekly-event button:disabled{opacity:.6;cursor:default}
-  .weekly-event button:focus-visible,.weekly-event input:focus-visible{outline:3px solid #164fa0;outline-offset:3px}
-  #weekly-event-toggle{display:grid;width:100%;text-align:left;border:0;background:transparent;gap:6px}
-  #weekly-event-toggle .event-head{display:flex;align-items:center;gap:8px}
-  #weekly-event-toggle .mode-icon{font-size:24px;color:var(--ink)}
-  #weekly-event-toggle strong{font-family:"Luckiest Guy",Impact,sans-serif;font-size:1.5rem}
-  .weekly-event fieldset{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:12px 0}
-  .weekly-event legend{font-weight:700;margin-bottom:8px}
-  .weekly-event label{display:flex;align-items:center;box-sizing:border-box;min-height:var(--ctl-h);padding:0 10px;gap:6px;border:1px solid var(--ink);border-radius:10px;cursor:pointer}
-  .weekly-event .event-actions{display:flex;gap:8px;flex-wrap:wrap}
-  .weekly-event p{margin:12px 0;line-height:1.5}
-  @media(max-width:700px){.weekly-event{flex-basis:100%;padding:10px}.weekly-event .event-actions{display:grid;grid-template-columns:1fr}.weekly-event label{flex:1 0 auto}}
+  /* Event banner: one wide button. A tap opens the popup, the match starts there. */
+  .weekly-event{position:relative;color:var(--ink);background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(var(--pl),var(--p));
+    border:var(--edge-w-card) solid var(--edge);border-radius:20px;box-shadow:0 6px 0 var(--ink),0 18px 26px rgba(0,0,0,.25);transition:transform .1s,box-shadow .1s}
+  .weekly-event .event-badge{position:absolute;top:-14px;left:18px;padding:3px 12px;border-radius:99px;background:var(--ink);color:var(--sun);font:700 12px/1.1 Fredoka,system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase}
+  #weekly-event-toggle{display:flex;align-items:center;gap:var(--space-3);box-sizing:border-box;width:100%;min-height:64px;margin:0;padding:var(--space-2) var(--space-3);border:0;border-radius:16px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  #weekly-event-toggle .mode-icon{box-sizing:content-box;width:34px;height:34px;padding:5px;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink)}
+  #weekly-event-toggle .event-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+  #weekly-event-toggle strong{font:400 20px/1.05 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;text-wrap:balance}
+  #weekly-event-toggle small{font-weight:700;font-size:13.5px;line-height:1.2}
+  .weekly-event:has(#weekly-event-toggle:hover){transform:translateY(-2px);box-shadow:0 8px 0 var(--ink),0 22px 28px rgba(0,0,0,.25)}
+  .weekly-event:has(#weekly-event-toggle:active){transform:translateY(4px);box-shadow:0 2px 0 var(--ink)}
+  #weekly-event-toggle:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+  /* Event popup: the shared board look (base.css panel tokens) on its own dim, inside the play screen. */
+  .event-pop{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:72px 12px 12px;background:rgba(var(--overlay-rgb),var(--overlay-alpha));animation:panel-fade var(--motion-panel) ease backwards}
+  .event-pop[hidden]{display:none}
+  .event-board{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:min(480px,100%);max-height:100%;padding:30px 0 0;color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));
+    border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32);animation:panel-lift var(--motion-panel) cubic-bezier(.3,1.3,.5,1) backwards}
+  .event-ribbon{position:absolute;top:-18px;left:50%;transform:translateX(-50%);max-width:calc(100% - 80px);padding:5px 22px;border:var(--edge-w) solid var(--edge);border-radius:99px;background:linear-gradient(var(--ribbon-fill),var(--ribbon-end));color:#fff;
+    font:400 20px/1.1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .event-close{position:absolute;top:-16px;right:-12px;z-index:3;display:grid;place-items:center;box-sizing:border-box;width:32px;height:32px;margin:0;padding:0;border-radius:50%;border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);font-size:0;line-height:0;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .event-close::before,.event-close::after{content:"";grid-area:1/1;width:14px;height:3.2px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
+  .event-close::after{transform:rotate(-45deg)}
+  .event-close:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+  .event-board :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+  .event-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-6) 0;overflow-wrap:anywhere}
+  .event-body h3{margin:0 0 var(--space-2);font:400 24px/1.05 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
+  .event-body p{margin:0 0 var(--space-2);font-weight:600;font-size:14.5px;line-height:1.4}
+  .event-body .event-reset{margin-bottom:var(--space-3);color:var(--text-hint);font-size:13px}
+  .event-body fieldset{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);border:0;padding:0;margin:0 0 var(--space-3)}
+  .event-body legend{float:left;margin-right:var(--space-3);padding:0;font-weight:700}
+  .event-body label{display:flex;align-items:center;box-sizing:border-box;min-height:var(--ctl-h);padding:0 10px;gap:6px;border:var(--edge-w) solid var(--edge);border-radius:99px;background:var(--surface-fill);cursor:pointer}
+  .event-status{margin:0;padding:var(--space-2) var(--space-6) 0;font-size:13px;font-weight:600;line-height:1.35;color:var(--text-hint)}
+  .event-foot{display:flex;flex-wrap:wrap;gap:var(--space-2);justify-content:flex-end;padding:var(--space-3) var(--space-6) var(--space-5);border-top:2px dashed var(--panel-line);margin-top:var(--space-2)}
+  .event-foot button{box-sizing:border-box;min-height:var(--ctl-h);padding:0 var(--space-4);border:var(--edge-w) solid var(--edge);border-radius:99px;background:var(--surface-fill);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+  .event-foot #weekly-event-bot{background:var(--sun)}
+  .event-foot button:disabled{opacity:.5;cursor:default}
+  .event-foot button[hidden]{display:none}
+  @media (max-width:520px){.event-foot button{flex:1 1 100%}}
+  @media (prefers-reduced-motion:reduce){.event-pop,.event-board{animation:none}.weekly-event,.modebtn{transition:none}}
+
+  /* Short landscape (844x390): the heading shrinks to its title so the banner and one row of tiles fit without scrolling. */
+  @media (max-height:520px){
+    #m-sub:not([hidden]){padding-top:max(8vh,84px)}
+    #m-sub .mode-heading .menu-subtitle{display:none}
+    #m-sub .mode-heading .screentitle{font-size:34px}
+    /* The popup widens so the rules take fewer lines and the three start buttons sit in one row. */
+    .event-pop{padding-top:52px}
+    .event-board{width:min(660px,100%);padding-top:26px}
+    .event-body h3{margin-bottom:4px;font-size:20px}
+    .event-body p{margin-bottom:4px}
+    .event-body .event-reset{margin-bottom:var(--space-2)}
+    .event-body fieldset{margin-bottom:var(--space-2)}
+    .event-foot{margin-top:var(--space-1);padding-top:var(--space-2);padding-bottom:var(--space-3)}
+  }

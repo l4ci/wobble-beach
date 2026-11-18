@@ -85,25 +85,3 @@ describe('mode selection navigation', () => {
     expect(s.show).toHaveBeenLastCalledWith('m-online');
   });
 });
-
-
-it('repaints every Purist card without gold metal, rim or glossy-colour highlights', () => {
-  const s = setup();
-  for (const purist of [true, false, true]) {
-    s.session.purist = purist;
-    s.cards.forEach(card => { card.paint.calls.length = 0; });
-    s.screen.render();
-    for (const [i, card] of s.cards.entries()) {
-      const calls = card.paint.calls;
-      const gradients = calls.filter(([op]) => op === 'createLinearGradient');
-      const pathFills = calls.filter(([op, path]) => op === 'fill' && path instanceof Path2D);
-      const hasGold = i !== 1; // all except the Grau / Weiß spectator card
-      expect(gradients, `${card.dataset.mode}, purist=${purist}`).toHaveLength(!purist && hasGold ? 1 : 0);
-      if (purist) {
-        expect(calls.some(([op, value]) => op === 'strokeStyle' && value === '#fff8dc'), card.dataset.mode).toBe(false);
-        // Exactly one ordinary shade per player: any gloss ellipse adds a fill.
-        expect(pathFills, card.dataset.mode).toHaveLength(i === 3 ? 4 : 2);
-      }
-    }
-  }
-});

@@ -42,7 +42,7 @@ async function openApp(browser: Browser, name: string) {
 async function eventEntry(page: Page): Promise<string> {
   await page.click('#m-playbig'); await page.click('#weekly-event-toggle');
   await expect(page.locator('#weekly-event-quick')).toBeEnabled();
-  return (await page.locator('[data-event-name]').textContent())!.trim();
+  return (await page.locator('#weekly-event-toggle [data-event-name]').textContent())!.trim();
 }
 async function lobby(page: Page): Promise<void> {
   await page.click('#m-playbig'); await page.click('.modebtn[data-mode="online"]');

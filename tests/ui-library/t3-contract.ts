@@ -22,7 +22,6 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'mode-select-two-player-locked': ['2p-locked'],
   'quests-icons': ['matches', 'points', 'touches', 'wins', 'sets', 'smashes', 'dates', 'colors', 'levels', 'fallback'],
   'quests-help-standard': ['closed', 'open'], 'quests-help-bot': ['closed', 'open'], 'quests-help-custom': ['closed', 'open'], 'quests-help-completed': ['closed', 'open'],
-  'mode-select-gold': ['all-cards'], 'mode-select-gold-purist': ['all-cards'],
   'setup-bot': ['bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'],
   'setup-bots': ['bots'],
   'setup-local-two': ['local-two', 'slots', 'input-free'],

@@ -5,15 +5,16 @@ import { weeklyEventAt } from '@wobble/shared/protocol';
 
 export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'].map(state => ({
   id: `weekly-event-${state}`, title: `Weekly event · ${state}`, group: 'Screens',
-  description: 'Canonical event card with fixture action ports. Bot play never needs an online capability.',
+  description: 'Canonical event banner with its popup open (rules, difficulty, status line, start buttons) and fixture action ports. Bot play never needs an online capability.',
   sources: [{ file: 'src/ui/components/weekly-event-entry.ts', symbol: 'mountWeeklyEventEntry' }, { file: 'src/ui/screens/mode-select.ts', symbol: 'mountModeSelect' }],
   owners: ['m-sub'], states: [state],
   capabilities: 'Frozen global UTC schedule, real expandable rules and actions; no profile or quest services.',
   obligations: ['Running-match and online lifecycle status belong to integration fixtures; this case proves event admission controls only.'],
   expectations: [
     { state, selector: '.weekly-event', absent: '.weekly-event .quest' },
-    { state, selector: '#weekly-event-toggle .event-head .mode-icon[aria-hidden="true"] :is(path, rect, circle)' },
+    { state, selector: '#weekly-event-toggle > .mode-icon[aria-hidden="true"] :is(path, rect, circle)' },
     { state, selector: '#weekly-event-toggle[aria-expanded="true"]' },
+    { state, selector: '#weekly-event-details[role="dialog"][aria-modal="true"] #weekly-event-close' },
     { state, selector: '[data-event-rules]', text: () => t('event.format') },
     { state, selector: ['unsupported', 'error', 'probing', 'mismatch'].includes(state) ? '#weekly-event-quick:disabled' : '#weekly-event-quick:enabled' },
     ...(['unsupported', 'error'].includes(state) ? [{ state, selector: '[data-event-status]', text: () => t('event.unavailable') }] : []),
