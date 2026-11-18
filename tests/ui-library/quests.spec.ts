@@ -404,7 +404,10 @@ test('quest entry states distinguish open goals, complete-pending, missing data 
     if (state === 'badge') {
       await expect(frame.locator('#m-quests-badge')).toHaveText('3');
       await expect(frame.locator('#m-quests-badge svg.quest-check')).toHaveCount(0);
-    } else if (state === 'all-done' || state === 'pending') {
+    } else if (state === 'pending') {
+      await expect(frame.locator('#m-quests-badge svg.quest-saving')).toHaveCount(1);
+      await expect(frame.locator('#m-quests-badge svg.quest-check')).toHaveCount(0);
+    } else if (state === 'all-done') {
       await expect(frame.locator('#m-quests-badge')).toBeVisible();
       await expect(frame.locator('#m-quests-badge')).toHaveText('');
       await expect(frame.locator('#m-quests-badge svg.quest-check')).toHaveCount(1);
@@ -414,7 +417,10 @@ test('quest entry states distinguish open goals, complete-pending, missing data 
     if (state === 'no-profile' || state === 'unknown') {
       await expect(frame.locator('#m-quests')).toHaveAccessibleName('Quests');
     }
-    if (state === 'all-done' || state === 'pending') {
+    if (state === 'pending') {
+      await expect(frame.locator('#m-quests')).toHaveAccessibleName(/(?:wird gespeichert|saving)/i);
+    }
+    if (state === 'all-done') {
       await expect(frame.locator('#m-quests')).toHaveAccessibleName(/(?:alle Quests erledigt|all quests done)/i);
     }
     if (state === 'purist') {
@@ -461,3 +467,37 @@ for (const viewport of ['320x568', '390x844', '844x400']) {
     });
   }
 }
+
+for (const locale of ['de', 'en']) {
+  for (const viewport of ['390x844', '1280x800']) {
+    test(`pending quests show saving and switch to credited live ${locale} ${viewport}`, async ({ page }) => {
+      const frame = await openQuest(page, 'quests-daily-complete-pending-mobile', `&locale=${locale}&viewport=${viewport}`);
+      const rows = frame.locator('.quest-line');
+      await expect(rows).toHaveCount(3);
+      await expect(rows.locator('.quest-saving[aria-hidden="true"]')).toHaveCount(3);
+      await expect(rows.locator('.quest-check')).toHaveCount(0);
+      await expect(rows.first().locator('.quest-status')).toHaveText(locale === 'de' ? 'Geschafft · wird gespeichert' : 'Complete · saving');
+      await frame.locator('body').evaluate(() => document.dispatchEvent(new Event('quest-fixture-saved')));
+      await expect(rows.locator('.quest-saving')).toHaveCount(0);
+      await expect(rows.locator('.quest-check')).toHaveCount(3);
+      await expect(rows.first()).toHaveAttribute('data-quest-status', 'credited');
+    });
+  }
+  test(`saving proposals use real pending rows ${locale}`, async ({ page }) => {
+    const frame = await openQuest(page, 'quests-saving-marks', `&locale=${locale}&view=whole&viewport=1280x800`);
+    for (const mark of ['clock', 'hourglass', 'dots']) {
+      await expect(page.locator(`#expectations [data-state="${mark}"]`)).toHaveAttribute('data-status', 'pass');
+      await expect(frame.locator(`[data-quest-row="${mark}"] .quest-saving`)).toBeVisible();
+    }
+    await expect(frame.locator('.quest-check')).toHaveCount(0);
+    await frame.locator('.quest-lines').screenshot({ path: test.info().outputPath(`saving-marks-${locale}.png`) });
+  });
+}
+
+test('home check waits for the last saved receipt and changes without reload', async ({ page }) => {
+  const frame = await openQuest(page, 'quests-home-pending', '&viewport=390x844');
+  await expect(frame.locator('#m-quests-badge .quest-saving')).toBeVisible();
+  await frame.locator('body').evaluate(() => document.dispatchEvent(new Event('quest-fixture-saved')));
+  await expect(frame.locator('#m-quests-badge .quest-check')).toBeVisible();
+  await expect(frame.locator('#m-quests-badge .quest-saving')).toHaveCount(0);
+});

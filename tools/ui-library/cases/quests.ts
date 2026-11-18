@@ -82,7 +82,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     instanceIds: string[];
   }) => void>();
   ctx.quests = {
-    view: id => ({ state: phase === 'loading' || ['loading', 'unsupported'].includes(status) ? null : profileStates.get(id) ?? state, status, pendingReceiptIds: ['complete-pending', 'home-pending', 'home-badge'].includes(phase) ? (phase === 'home-badge' ? [state.daily.quests[0]] : [...state.daily.quests, ...state.weekly.quests]).flatMap(q => q.receipt ? [q.receipt] : []) : [] }),
+    view: id => ({ state: phase === 'loading' || ['loading', 'unsupported'].includes(status) ? null : profileStates.get(id) ?? state, status, pendingReceiptIds: (status === 'saving' && ['complete-pending', 'home-pending'].includes(phase) || phase === 'home-badge') ? (phase === 'home-badge' ? [state.daily.quests[0]] : [...state.daily.quests, ...state.weekly.quests]).flatMap(q => q.receipt ? [q.receipt] : []) : [] }),
     subscribe: listener => {
       listeners.add(listener);
       return () => {
@@ -106,6 +106,10 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     for (const current of profileStates.values()) {
       current.daily.quests[0].progress++;
     }
+    listeners.forEach(listener => listener());
+  });
+  document.addEventListener('quest-fixture-saved', () => {
+    status = 'saved';
     listeners.forEach(listener => listener());
   });
   document.addEventListener('quest-fixture-credit', () => {
@@ -170,12 +174,24 @@ async function mountIcons(fixture: FixtureContext): Promise<void> {
 }
 
 export const questCases: LibraryCase[] = [
+  {
+    id: 'quests-saving-marks', title: 'Quests · saving mark proposals', group: 'Controls', presentation: 'atom', cellHeight: 110,
+    sources, owners: ['quests'], description: 'Three pending marks in canonical quest rows, side by side in the state grid. Clock is wired in the game pending the maintainer pick.', capabilities: NOTE,
+    states: ['clock', 'hourglass', 'dots'],
+    expectations: ['clock', 'hourglass', 'dots'].map(mark => ({ state: mark, selector: `[data-quest-row="${mark}"]`, also: `.quest-saving[data-saving-mark="${mark}"]` })),
+    async mount(fixture) {
+      const root = document.createElement('section'); root.className = 'cv';
+      const q = { ...instance('p-ada', 'D02', 'A', 15, 5), progress: 15, receipt: 'proposal' };
+      root.innerHTML = `<ul class="quest-list quest-lines">${(['clock', 'hourglass', 'dots'] as const).map(mark => questLineRow({ ...q, id: mark }, ['proposal'], mark)).join('')}</ul>`;
+      fixture.card.append(root);
+    },
+  },
   { id: 'quests-icons', title: 'Quests · icons by goal unit', group: 'Controls', presentation: 'atom', cellHeight: 520, sources: [...sources, { file: 'src/ui/components/quest-icons.ts', symbol: 'QUEST_ICONS / questIcon' }], owners: ['quests'], description: 'One real quest row per goal unit, so each icon shows with its quest type, plus the fallback icon. Decoration only: hidden from screen readers.', states: [...Object.keys(QUEST_ICONS)], capabilities: NOTE, expectations: Object.keys(QUEST_ICONS).map(name => ({ state: name, selector: `.quest-ico[data-quest-icon="${name}"][aria-hidden="true"] svg` })), mount: fixture => mountIcons(fixture) },
 
   ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map((state): LibraryCase => ({
     id: `quests-home-${state}`, title: `Quests · bottom-bar entry · ${state}`, group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'],
     description: NOTE, states: [state], capabilities: NOTE,
-    expectations: [{ state, selector: ['all-done', 'pending'].includes(state) ? '#m-quests-badge svg.quest-check' : '#m-quests-badge', ...(state === 'badge' ? { text: '3' } : ['all-done', 'pending'].includes(state) ? {} : ['long-name', 'nudge'].includes(state) ? { text: '5' } : { attribute: ['hidden', ''] as const }) }],
+    expectations: [{ state, selector: state === 'all-done' ? '#m-quests-badge svg.quest-check' : state === 'pending' ? '#m-quests-badge svg.quest-saving' : '#m-quests-badge', ...(state === 'badge' ? { text: '3' } : ['all-done', 'pending'].includes(state) ? {} : ['long-name', 'nudge'].includes(state) ? { text: '5' } : { attribute: ['hidden', ''] as const }) }],
     mount: fixture => mount(fixture, 'daily', `home-${state}`, false, 'home'),
   })),
 

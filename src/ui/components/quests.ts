@@ -4,7 +4,7 @@ import type { QuestUi } from '../contracts/quests';
 import { onLangChange, t, textKey } from '../../i18n';
 import { esc } from '../dom';
 import { mountRichHelpTip } from './help-tip';
-import { QUEST_CHECK, QUEST_COIN, questIcon } from './quest-icons';
+import { QUEST_CHECK, QUEST_COIN, questIcon, questSavingMark, type QuestSavingMark } from './quest-icons';
 import { questHelpHtml, questParamName } from './quest-help';
 import { tabRow } from './tab-row';
 
@@ -20,18 +20,21 @@ let panelSequence = 0;
 function goal(q: QuestInstance): string {
   return t(textKey(`quests.goal.${q.typeId}`), { name: questParamName(q) });
 }
+function questPhase(q: QuestInstance, pending: readonly string[]) {
+  return q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : q.progress >= q.target ? 'complete-pending' : q.progress > 0 ? 'in-progress' : 'open';
+}
 function row(q: QuestInstance, pending: readonly string[]): string {
-  const phase = q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : q.progress > 0 ? 'in-progress' : 'open';
+  const phase = questPhase(q, pending);
   const label = goal(q);
   return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row"><div class="quest-goal"><strong>${esc(label)}</strong><b class="quest-gold">${esc(t('quests.gold', { n: q.gold }))}</b><span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div><div class="quest-progress-label"><span>${q.progress} / ${q.target}</span>${phase === 'credited' ? `<span class="quest-credit">✓ ${esc(t('quests.credited', { n: q.gold }))}</span>` : phase === 'complete-pending' ? `<span class="quest-pending">${esc(t('quests.pending'))}</span>` : ''}</div><div class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
 }
 /** One line: icon, name, progress as numbers and a thin bar, gold, then the help button. Icon, coin and check are decoration; status and amount are text for screen readers. */
-export function questLineRow(q: QuestInstance, pending: readonly string[]): string {
-  const phase = q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : q.progress > 0 ? 'in-progress' : 'open';
+export function questLineRow(q: QuestInstance, pending: readonly string[], savingMark: QuestSavingMark = 'clock'): string {
+  const phase = questPhase(q, pending);
   const label = goal(q);
   const status = phase === 'credited' ? t('quests.credited', { n: q.gold }) : phase === 'complete-pending' ? t('quests.pending') : '';
   const gold = t('quests.gold', { n: q.gold });
-  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line"><div class="quest-main">${questIcon(q.typeId)}<strong class="quest-name" title="${esc(label)}">${esc(label)}</strong><span class="quest-prog">${phase === 'credited' ? QUEST_CHECK : ''}<span class="quest-count">${q.progress} / ${q.target}</span><span class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></span>${status ? `<span class="sr-only quest-status">${esc(status)}</span>` : ''}</span><b class="quest-gold">${QUEST_COIN}<span aria-hidden="true">+${q.gold}</span><span class="sr-only">${esc(gold)}</span></b><span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
+  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line"><div class="quest-main">${questIcon(q.typeId)}<strong class="quest-name" title="${esc(label)}">${esc(label)}</strong><span class="quest-prog">${phase === 'credited' ? QUEST_CHECK : phase === 'complete-pending' ? questSavingMark(savingMark) : ''}<span class="quest-count">${q.progress} / ${q.target}</span><span class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></span>${status ? `<span class="sr-only quest-status">${esc(status)}</span>` : ''}</span><b class="quest-gold">${QUEST_COIN}<span aria-hidden="true">+${q.gold}</span><span class="sr-only">${esc(gold)}</span></b><span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
 }
 function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boolean, scope: string, line: boolean): string {
   if (!id) return `<p data-quest-state="no-profile">${esc(t('quests.noProfile'))}</p>`;
@@ -124,4 +127,9 @@ export function questSummary(state: QuestState | null, pending: readonly string[
 export function questOpenCount(state: QuestState | null): number | null {
   if (!state) return null;
   return [...state.daily.quests, ...state.weekly.quests].filter(quest => quest.progress < quest.target).length;
+}
+
+/** Only persisted receipts count as credited; reaching the target alone can still be saving. */
+export function questsAllCredited(state: QuestState | null, pending: readonly string[]): boolean {
+  return state !== null && [...state.daily.quests, ...state.weekly.quests].every(q => questPhase(q, pending) === 'credited');
 }
