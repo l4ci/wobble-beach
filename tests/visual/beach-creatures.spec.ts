@@ -24,8 +24,12 @@ for (const touch of [false, true]) test(`clam and starfish native ${touch ? 'tou
   if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y);
   expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0])).toMatchObject({ type: 'starfish', turn: 1 });
   await page.evaluate(() => window.__tick(40));
+  const turning = await page.evaluate(() => window.__wbDebug!.gimmicks()[0]);
+  if (turning.type !== 'starfish') throw new Error('expected turning starfish');
+  // The fixed-step accumulator can run an extra decor tick across these harness RAFs.
+  expect(turning.turn).toBe(1 + turning.t - 100);
   if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y);
-  expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0])).toMatchObject({ type: 'starfish', turn: 41 });
+  expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0])).toEqual(turning);
   await page.evaluate(() => window.__tick(100));
   const settled = await page.evaluate(() => window.__wbDebug!.gimmicks()[0]);
   expect(settled).toMatchObject({ type: 'starfish', turn: 0 });
