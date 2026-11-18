@@ -14,10 +14,12 @@ import { achTiers, unlocksBetween, type AchievementUnlock } from '../profile/ach
 import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { settleGame } from '../profile/settle';
+import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/item-label';
-import { applyAward, fullMatchOf, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
+import { applyAward, fullMatchOf, gameAwards, type GameAwardView } from '../profile/economy';
+import { tournamentAwards } from '../profile/tournament-awards';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
@@ -29,7 +31,6 @@ import { t, textKey } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
-import { customDiffers, customOn, effSets, effTarget, targetScore } from '../config/rules';
 import { ruleInputs } from '../game/session';
 import { onlineProfileAt, isLive } from '../game/online-match';
 import { createFxRng } from './fx-rng';
@@ -269,13 +270,7 @@ export function recordLinkJoin(hash: string): void {
 }
 
 /** The rules a game was played under: online the handshake's (as effective values), otherwise the local settings. */
-/** The match ran on custom rules that differ from the defaults. */
-function houseRulesPlayed(): boolean { const r = ruleInputs(S); return customOn(r) && customDiffers(r.custom); }
-
-function playedRules(): { turbo: boolean; setsMode: number } {
-  const r = ruleInputs(S);
-  return { turbo: !customOn(r) && r.turbo, setsMode: S.mode === 'online' ? effSets(r) : r.setsMode };   // Custom hides the speed row, so a stale Turbo choice never counts, local or online
-}
+function playedMatch(): PlayedMatch { return { mode: S.mode, rules: ruleInputs(S), botLevel: effectiveBotLevel(S) }; }
 
 /** Whether the rules in play reach the standard target of their speed; a shorter custom target is a short match (#1048). */
 function fullMatchPlayed(): boolean { return fullMatchOf(ruleInputs(S)); }
@@ -339,11 +334,12 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     return;
   }
   if (!afkSettlement.claim()) return;   // a second delivery of the same match pays and counts nothing
-  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: effectiveBotLevel(S), mode: S.mode, houseRules: houseRulesPlayed(), ...playedRules() };
+  const finished = { winner: winIdx as 0 | 1, state: match, stats: ms }, played = playedMatch();
+  const result = matchResultOf(finished, played);
   const profiles = [profileAt(0), profileAt(1)] as const;
-  const target = targetScore(result.turbo), pointsToWin = effTarget(ruleInputs(S)), full = fullMatchPlayed();
+  const full = fullMatchPlayed();
   const idle: [boolean, boolean] = S.mode === '2p' ? [!S.inputSeen[0], !S.inputSeen[1]] : [false, false];   // local two-player: a side that never sent input earns nothing (#1048)
-  const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: effectiveBotLevel(S), target, pointsToWin }, [!!profiles[0], !!profiles[1]], idle);
+  const awards = gameAwards(gameResultOf(finished, played), [!!profiles[0], !!profiles[1]], idle);
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], base = awards[i]; if (!p || !base) continue;

@@ -1,6 +1,8 @@
 import { GROUND, H, W } from '../config/constants';
 import type { Cloud, Glitter } from '../fx/clouds';
 import type { Gimmick } from '../fx/gimmicks';
+import type { ShellDecoration } from '../config/gimmick-state';
+import { drawShells } from './shells';
 import type { FxState } from '../fx/state';
 import type { Daytime } from '../data/daytime';
 import type { Rng } from '../sim/rng';
@@ -16,6 +18,7 @@ export interface BackgroundEnv {
   clouds: Cloud[]; glitter: Glitter[]; gimmicks: Gimmick[]; sandTex: HTMLCanvasElement; rng: Rng;
   /** Tageszeit des Satzes; Menü und Setup übergeben Mittag. */
   daytime: Daytime;
+  shells?: readonly ShellDecoration[];
 }
 
 // Sandtextur als Offscreen-Canvas; die Zufallsreihenfolge entspricht dem Legacy-Modul-Init
@@ -129,6 +132,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
     ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.stroke();
   }
   if (look.sandTint) { ctx.fillStyle = look.sandTint; const top = fx.sea ? 465 : 440; ctx.fillRect(view.x0, top, view.x1 - view.x0, view.y1 - top); }
+  if (fx.gimmicks && env.shells) drawShells(ctx, env.shells);
   ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(view.x0, GROUND - 1, view.x1 - view.x0, 2);
   // Feldbegrenzung: Pfosten mit Wimpel an den unsichtbaren Wänden, Außenbereich leicht abgedunkelt
   if (view.x0 < 0 || view.x1 > W) {

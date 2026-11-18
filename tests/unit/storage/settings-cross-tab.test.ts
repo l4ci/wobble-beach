@@ -26,3 +26,12 @@ it('a stale tab saving settings never moves the nudge cooldown backwards', async
   await a.saveSettings({ ...defaultSettings(), accountNudgeLastShown: 9000 }, []);
   expect((await a.loadSettings())!.accountNudgeLastShown).toBe(9000);
 });
+
+
+it('a stale settings save cannot erase device play counts or replace the latest played mode', async () => {
+  const { a, b } = pair();
+  const recent = { ...defaultSettings(), playCounts: { ...defaultSettings().playCounts, online: 3, event: 1 }, lastPlayedMode: 'event' as const };
+  await b.saveSettings(recent, []);
+  await a.saveSettings({ ...defaultSettings(), muted: true }, []);
+  expect(await a.loadSettings()).toEqual({ ...recent, muted: true });
+});

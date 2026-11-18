@@ -594,6 +594,8 @@ test.describe('online duel in the app', () => {
     const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
     await pair(a, b, turboBo3);
 
+    for (const p of [a.page, b.page]) expect(await p.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts?.online ?? 0)).toBe(0);
+
     // Guest: the host's name, colour and rules, no chip to operate; both: the way the link runs.
     const host = await profileOf(a.page);
     await expect(b.page.locator('#os-players')).toContainText(host.name);
@@ -606,6 +608,8 @@ test.describe('online duel in the app', () => {
     await a.page.click('#os-start');
     for (const p of [a.page, b.page]) {
       await expect.poll(() => phase(p)).toBe('playing');
+      await expect.poll(() => p.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts.online)).toBe(1);
+      expect(await p.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).lastPlayedMode)).toBe('online');
       await expect(p.locator('#menu')).toHaveClass(/hidden/);
     }
     for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
@@ -789,6 +793,7 @@ test.describe('online duel in the app', () => {
     for (const p of [a.page, b.page]) {
       await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true, { timeout: 20_000 });
       await expect.poll(() => phase(p)).toBe('playing');
+      await expect.poll(() => p.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts.online)).toBe(2);
     }
     for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
     const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));

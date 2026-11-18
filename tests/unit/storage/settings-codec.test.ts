@@ -44,7 +44,7 @@ describe('decodeSettings', () => {
   it('preserves historical settings while discarding the obsolete global ball override', () => {
     const raw = fixture('settings-current.json');
     const { ballChoice: _obsolete, ...retained } = JSON.parse(raw);
-    expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual(retained);
+    expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null });
   });
   it('coopUseProfile:false without coopProf keeps the default (legacy 2552)', () => {
     expect(decodeSettings(fixture('settings-v1-coopUseProfile-false.json'), D).coopProf).toEqual(D.coopProf);
@@ -188,6 +188,24 @@ describe("effects volume", () => {
   it("persists every integer from 0 (silent) through 10", () => {
     for (let value = 0; value <= 10; value++) {
       expect(decodeSettings(encodeSettings({ ...D, volume: value }), D).volume).toBe(value);
+    }
+  });
+});
+
+
+describe('device play history (#1104)', () => {
+  it('migrates an old save to empty history regardless of its setup choice', () => {
+    expect(dec({ mode: 'tournament' })).toMatchObject({
+      lastPlayedMode: null,
+      playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0 },
+    });
+  });
+  it('validates each count and the last played mode independently', () => {
+    expect(dec({ playCounts: { bot: 3, online: -1, '2p': 1.5, tournament: '4', bots: 2, event: 7, surprise: 99 }, lastPlayedMode: 'event' })).toMatchObject({
+      lastPlayedMode: 'event', playCounts: { bot: 3, online: 0, '2p': 0, tournament: 0, bots: 2, event: 7 },
+    });
+    for (const playCounts of [null, [], 'bad', { bot: Number.MAX_SAFE_INTEGER + 1 }]) {
+      expect(dec({ playCounts, lastPlayedMode: 'invalid' })).toMatchObject({ lastPlayedMode: null, playCounts: { bot: 0 } });
     }
   });
 });

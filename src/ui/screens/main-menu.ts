@@ -1,5 +1,8 @@
 import { questSummary, questOpenCount, questsAllCredited } from '../components/quests';
 import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
+import { quickPlayModes } from '../../profile/play-history';
+import { twoPlayerLock } from '../device-lock';
+import type { TextKey } from '../../i18n';
 import { modeIcon } from '../components/mode-icons';
 import { mountIconTooltip } from '../components/icon-tooltip';
 import type { AccountUi } from '../contracts/account';
@@ -105,7 +108,7 @@ export interface MainMenuPorts {
   actions: Pick<UiActions, 'secret' | 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void } };
-  session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'stats'>;
+  session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'stats' | 'playCounts' | 'lastPlayedMode'>;
   quests?: UiContext['quests'];
   account?: AccountUi;
   accountNudge?: UiContext['accountNudge'];
@@ -116,6 +119,8 @@ export interface MainMenuPorts {
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
+  // Compare source markup with source markup: the browser serializes SVG paths differently in innerHTML.
+  const quickHtml: string[] = [];
   let questTriggerHtml = '';
   /** The Quests entry: a count of open quests, or a check once all are done (#1099); the list opens from the entry (#1128). */
   function renderQuests(): void {
@@ -211,6 +216,20 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const label = unread ? t('menu.news.iconUnread', { n: unread }) : t('menu.news.icon');
     icon.setAttribute('aria-label', label);
   }
+  function renderQuickPlay(): void {
+    const [last, , most] = quickPlayModes(ctx.session);
+    const names: Record<typeof last, TextKey> = { bot: 'menu.main.quickBot', online: 'menu.main.online', '2p': 'menu.mode.2p', tournament: 'menu.mode.tour', bots: 'menu.mode.bots' };
+    el.querySelectorAll<HTMLElement>('.home-quick [data-quick]').forEach((button, i) => {
+      const mode = i === 0 ? last : most;
+      const html = `${modeIcon(mode)}<span data-i18n="${names[mode]}">${esc(t(names[mode]))}</span>`;
+      button.dataset.quick = mode;
+      if (quickHtml[i] !== html) { button.innerHTML = html; quickHtml[i] = html; }
+      const { locked, reason } = mode === '2p' ? twoPlayerLock(ctx.deviceEnv()) : { locked: false, reason: null };
+      button.classList.toggle('locked', locked);
+      button.setAttribute('aria-disabled', String(locked));
+      button.title = reason ?? '';
+    });
+  }
   /** Name and remaining time of this week's event; hidden when the app gives no clock (library fixtures without it). */
   function renderEvent(): void {
     const ports = ctx.weeklyEvent, chip = $('m-event');
@@ -224,6 +243,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   /** Ohne aktives Profil ist die Kachel gesperrt (Klick zeigt nur den Hinweis). */
   function render(): void {
     renderNews();
+    renderQuickPlay();
     renderEvent();
     const { locked, title } = inventoryTile(ctx.session.profile);
     const wardrobe = $('m-inv1');
