@@ -148,3 +148,9 @@ These views use local data and safe action ports; they neither activate quests n
 The sand-creature baseline has 23 weighted spawn slots. Adding jellyfish and octopus raises this to 25: clam and starfish retain zero-based slots 21 and 22; jellyfish and octopus append at 23 and 24. Each existing single-slot creature changes from 1/23 (4.347826%) to 1/25 (4%). Sailboats keep two slots and change from 2/23 (8.695652%) to 2/25 (8%). Every existing positive draw share therefore falls by 8% relative to the sand baseline. Shells are stationary scenery outside this pool.
 
 Adding each weighted creature changes the mapping from a raw random draw to a type. `gimmicks.test.ts` pins the current 25-slot mapping using fixed draws; it does not claim to preserve the legacy mapping. Night and seasonal swaps continue to map the selected base slots, so their derived shares follow the same denominator change.
+
+## Ambient creature lifetimes and planner occupancy
+
+A jellyfish expires at 720 decor ticks (12 seconds). An octopus arm expires at 300 ticks (5 seconds), or within 24 ticks (0.4 seconds) after a tap. Both are shorter than the existing clam and starfish visits, which expire once their age exceeds 3000 ticks (50 seconds; removal on tick 3001).
+
+Long visits can suppress other planned appearances. `spawnPlanned` places an entry when no creature is present, or when exactly one is present and that entry permits a second creature. With two creatures it places nothing. Skipped entries are consumed rather than deferred. Thus a clam or starfish can hold back ordinary entries during its visit; the new sea creatures use the same rule and cannot occupy a slot as long. Their addition changes neither the planner cap nor its cadence.
