@@ -11,7 +11,7 @@ export const feedback: LibraryCase[] = [
     capabilities: 'Production four-second timers; click, Enter or Space dismisses a popup.',
     obligations: ['Court deferral and Lobby chrome clearance are exercised by browser integration tests. Match-end rewards use game-over-awards.'],
     expectations: [
-      { state: 'text-toast', selector: '#toast.show .toast-item', text: 'Wobble Beach', act: () => click('button[data-toast="text"]') },
+      { state: 'text-toast', selector: '#toast.show .toast-item:not(.achtoast)', text: 'Wobble Beach', act: () => click('button[data-toast="text"]') },
       { state: 'achievement-toast', selector: '#toast.show .achtoast .tt', text: 'Achievement', act: () => click('button[data-toast="achievement"]') },
       { state: 'three-stacked', selector: '#toast .toast-item:nth-child(3)', act: () => click('button[data-toast="stack"]') },
       { state: 'queue-draining', selector: '#toast .toast-item[data-title="Queued"]', act: async () => { click('button[data-toast="queue"]'); await until('#toast .toast-item[data-title="Queued"]'); } },

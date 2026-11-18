@@ -65,4 +65,22 @@ describe('three-slot notification queue', () => {
   it('treats an empty string as a message rather than the end of the queue', () => {
     const { queue, visible } = setup(); queue.push(''); expect([...visible.values()]).toEqual(['']);
   });
+  it('keeps visible messages and only the six newest waiting messages on overflow', () => {
+    const { queue, visible, shown } = setup();
+    for (let n = 0; n < 30; n++) queue.push(String(n));
+    expect([...visible.values()]).toEqual(['0', '1', '2']);
+    vi.advanceTimersByTime(TOAST_DURATION_MS * 3);
+    expect(shown).toEqual(['0', '1', '2', '24', '25', '26', '27', '28', '29']);
+    expect(visible.size).toBe(0);
+  });
+  it('bounds waiting messages while play holds the queue', () => {
+    const { queue, visible, shown } = setup();
+    queue.setPaused(true);
+    for (let n = 0; n < 30; n++) queue.push(String(n));
+    expect(visible.size).toBe(0);
+    queue.setPaused(false);
+    vi.advanceTimersByTime(TOAST_DURATION_MS * 2);
+    expect(shown).toEqual(['24', '25', '26', '27', '28', '29']);
+    expect(visible.size).toBe(0);
+  });
 });

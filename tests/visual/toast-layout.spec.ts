@@ -13,23 +13,33 @@ test.beforeAll(async ({}, info) => {
   await server.listen();
 });
 test.afterAll(async () => { await server?.close(); });
-async function boot(page: Page) {
-  await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, PRESETS.twoPlayers);
+async function boot(page: Page, preset = PRESETS.twoPlayers) {
+  await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, preset);
   await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
   await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);
 }
-async function notify(page: Page, count = 4) {
-  await page.evaluate(async ({ path, count }) => {
+test('tournament bracket displays popups before the tournament ends @desktop @mobile', async ({ page }) => {
+  await boot(page, PRESETS.tournament);
+  await SCENARIOS.find(s => s.name === 'tournament-overlay')!.run(page);
+  await expect(page.locator('#tour')).toBeVisible();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await notify(page, 1);
+  await expect(page.locator('#toast .toast-item')).toBeVisible();
+  await page.evaluate(() => window.__tick(241));
+  await expect(page.locator('#toast .toast-item')).toHaveCount(0);
+});
+async function notify(page: Page, count = 4, twoLines = false) {
+  await page.evaluate(async ({ path, count, twoLines }) => {
     const { toast } = await import(/* @vite-ignore */ path);
-    for (let n = 0; n < count; n++) toast({ ic: '✓', title: `Quest complete ${n}`, sub: '+5 Gold' });
-  }, { path: `http://127.0.0.1:${modulePort}/src/ui/components/toast.ts`, count });
+    for (let n = 0; n < count; n++) toast({ ic: '✓', title: twoLines ? `Quest complete ${n} · Your profile changes have been saved.` : `Quest complete ${n}`, sub: twoLines ? '' : '+5 Gold' });
+  }, { path: `http://127.0.0.1:${modulePort}/src/ui/components/toast.ts`, count, twoLines });
 }
 for (const [width, height] of [[390, 844], [844, 390], [320, 568]]) {
-  test(`popup stack clears Lobby controls at ${width}x${height} @desktop @mobile`, async ({ page }) => {
-    await page.setViewportSize({ width, height }); await boot(page); await notify(page);
+  for (const twoLines of [false, true]) test(`popup stack ${twoLines ? 'two-line' : 'title and subtitle'} clears Lobby controls at ${width}x${height} @desktop @mobile`, async ({ page }) => {
+    await page.setViewportSize({ width, height }); await boot(page); await notify(page, 4, twoLines);
     const popups = page.locator('#toast .toast-item');
     await expect(popups).toHaveCount(3);
     await page.evaluate(() => window.__tick(1)); await finishAnimations(page);
@@ -43,23 +53,23 @@ for (const [width, height] of [[390, 844], [844, 390], [320, 568]]) {
       }).map(el => el.id);
       return { width: r.width, height: r.height, left: r.left, right: r.right, top: r.top, bottom: r.bottom, overlaps,
         titleLines: el.querySelector('.tt')!.getBoundingClientRect().height / parseFloat(getComputedStyle(el.querySelector('.tt')!).lineHeight),
-        subLines: el.querySelector('.ts')!.getBoundingClientRect().height / parseFloat(getComputedStyle(el.querySelector('.ts')!).lineHeight) };
+        subLines: el.querySelector('.ts') ? el.querySelector('.ts')!.getBoundingClientRect().height / parseFloat(getComputedStyle(el.querySelector('.ts')!).lineHeight) : 0 };
     }));
-    console.log(`MEASURE popups ${width}x${height}: ${JSON.stringify(measures)}`);
     for (const r of measures) {
       expect(r.left).toBeGreaterThanOrEqual(0); expect(r.right).toBeLessThanOrEqual(width);
       expect(r.top).toBeGreaterThanOrEqual(0); expect(r.bottom).toBeLessThan(height);
-      expect(r.overlaps).toEqual([]); expect(r.titleLines).toBeCloseTo(1, 1); expect(r.subLines).toBeCloseTo(1, 1);
+      expect(r.overlaps).toEqual([]); expect(r.titleLines).toBeCloseTo(twoLines ? 2 : 1, 1); expect(r.subLines).toBeCloseTo(twoLines ? 0 : 1, 1);
     }
     await page.screenshot({ path: test.info().outputPath('popup-stack.png') });
     await popups.first().click(); await expect(popups.last()).toContainText('Quest complete 3');
     await page.evaluate(() => window.__tick(241)); await expect(popups).toHaveCount(0);
   });
 }
-test('court defers queued popups and pauses the lifetime of an existing popup @desktop @mobile', async ({ page }) => {
+test('court defers queued popups during a rally and restarts the lifetime after play @desktop @mobile', async ({ page }) => {
   await boot(page); await notify(page, 1);
   await expect(page.locator('#toast .toast-item')).toHaveCount(1);
   await SCENARIOS.find(s => s.name === 'canvas-countdown')!.run(page);
+  await expect.poll(() => page.evaluate(() => { window.__tick(20); return window.__wbDebug!.online.world().phase; })).toBe('play');
   await expect(page.locator('#toast')).toBeHidden();
   await notify(page, 1); await page.evaluate(() => window.__tick(600));
   await expect(page.locator('#toast')).toBeHidden();

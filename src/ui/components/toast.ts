@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 export type ToastMsg = string | { ic: string; title: string; sub: string; show?: () => boolean };
 export const TOAST_LIMIT = 3;
 export const TOAST_DURATION_MS = 4000;
+export const TOAST_PENDING_LIMIT = 6;
 const eligible = (msg: ToastMsg): boolean => typeof msg === 'string' || !msg.show || msg.show();
 /** Next eligible message, discarding entries suppressed while they waited. */
 export function takeNext(queue: ToastMsg[]): ToastMsg | undefined {
@@ -37,7 +38,11 @@ export function createToastQueue(show: (id: number, msg: ToastMsg) => void, hide
     fill();
   }
   return {
-    push(msg: ToastMsg): void { pending.push(msg); refresh(); },
+    push(msg: ToastMsg): void {
+      pending.push(msg); refresh();
+      // Preserve visible messages; a burst retains only the newest waiting notices.
+      pending.splice(0, Math.max(0, pending.length - TOAST_PENDING_LIMIT));
+    },
     dismiss, refresh,
     setPaused(value: boolean): void {
       if (value !== paused) {
@@ -54,6 +59,8 @@ export function createToastQueue(show: (id: number, msg: ToastMsg) => void, hide
 let queue: ReturnType<typeof createToastQueue> | undefined;
 function mountQueue(): ReturnType<typeof createToastQueue> {
   const root = $('toast'), nodes = new Map<number, HTMLButtonElement>();
+  const contextIds = ['menu', 'tour', 'gameover', 'online-end', 'save-conflict'];
+  let returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   // Announce only the added popup, rather than repeating the entire stack on each addition/removal.
   root.setAttribute('aria-atomic', 'false'); root.setAttribute('aria-relevant', 'additions');
   const update = () => {
@@ -72,28 +79,46 @@ function mountQueue(): ReturnType<typeof createToastQueue> {
     button.addEventListener('keydown', event => {
       if (['Enter', 'NumpadEnter', 'Space'].includes(event.code)) event.stopPropagation();
     });
-    const previousFocus = document.activeElement;
-    button.addEventListener('click', () => {
-      const focused = document.activeElement === button;
-      controller.dismiss(id);
-      if (focused) {
-        const next = nodes.values().next().value;
-        if (next) next.focus(); else if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
-      }
+    button.addEventListener('focus', event => {
+      const previous = event.relatedTarget;
+      if (previous instanceof HTMLElement && previous !== document.body && !root.contains(previous)) returnFocus = previous;
     });
+    button.addEventListener('click', () => controller.dismiss(id));
     nodes.set(id, button); root.append(button); update();
-  }, id => { nodes.get(id)?.remove(); nodes.delete(id); update(); });
+  }, id => {
+    const button = nodes.get(id), focused = document.activeElement === button;
+    button?.remove(); nodes.delete(id); update();
+    // Wait for the queue to fill the released slot. Timer, tap and suppression share this path.
+    if (focused) queueMicrotask(() => {
+      if (document.activeElement !== document.body) return;
+      const target = nodes.values().next().value ?? returnFocus;
+      if (target?.isConnected) target.focus();
+    });
+  });
   const sync = () => {
     const menu = document.getElementById('menu');
-    const court = !!menu && (menu.hidden || menu.classList.contains('hidden'))
-      && document.getElementById('gameover')?.hidden !== false && document.getElementById('online-end')?.hidden !== false;
+    // Pause, replay, onboarding and online lobby/status share #menu. The bracket and results
+    // have their own hosts; the native conflict dialog can cover an otherwise hidden menu.
+    const overlay = contextIds.some(id => {
+      const el = document.getElementById(id);
+      return el && !el.hidden && !el.classList.contains('hidden')
+        && (!(el instanceof HTMLDialogElement) || el.open);
+    });
+    // #online-pause also carries AFK warnings during play. Only its nonempty pause/reconnect
+    // note means the match is held; a live AFK warning must keep the court clear.
+    const onlinePause = document.getElementById('online-pause');
+    const heldOnline = onlinePause && !onlinePause.hidden && !!document.getElementById('op-note')?.textContent;
+    const court = !!menu && !overlay && !heldOnline;
     root.hidden = court;
     controller.setPaused(court);
   };
   const observer = new MutationObserver(sync);
-  for (const id of ['menu', 'gameover', 'online-end', 'toast']) {
+  for (const id of [...contextIds, 'online-pause', 'toast']) {
     const el = document.getElementById(id);
-    if (el) observer.observe(el, { attributes: true, attributeFilter: id === 'toast' ? ['class'] : ['class', 'hidden'] });
+    if (el) observer.observe(el, {
+      attributes: true, attributeFilter: id === 'toast' ? ['class'] : ['class', 'hidden', 'open'],
+      childList: id === 'online-pause', subtree: id === 'online-pause', characterData: id === 'online-pause',
+    });
   }
   sync();
   return controller;
