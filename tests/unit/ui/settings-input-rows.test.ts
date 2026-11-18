@@ -8,26 +8,29 @@ vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown() {} }));
 afterEach(() => { vi.unstubAllGlobals(); configureChips({ afterPick: () => {} }); });
 
 function dom() {
+  const focused: string[] = [], inserted: string[] = [];
   const nodes = new Map<string, Record<string, unknown>>();
   function node(): Record<string, unknown> {
     const children: Record<string, unknown>[] = [];
     const listeners = new Map<string, () => void>();
     let html = '';
-    return {
+    const attrs = new Map<string, string>();
+    const self: Record<string, unknown> = {
       children, click: () => listeners.get('click')?.(), contains: (child: Record<string, unknown>) => children.includes(child),
       hidden: true, disabled: false, textContent: '', style: { setProperty() {} }, className: '', id: '',
       get innerHTML() { return html; }, set innerHTML(value: string) { html = value; children.length = 0; },
       addEventListener: (event: string, fn: () => void) => listeners.set(event, fn),
-      setAttribute() {}, append() {}, appendChild: (child: Record<string, unknown>) => children.push(child), replaceChildren() {},
+      setAttribute: (k: string, v: string) => attrs.set(k, v), getAttribute: (k: string) => attrs.get(k) ?? null, append() {}, appendChild: (child: Record<string, unknown>) => children.push(child), replaceChildren() {},
       querySelectorAll: () => [], querySelector: (s: string) => get(s.slice(1)),
-      insertAdjacentHTML(_p: string, html: string) { for (const m of html.matchAll(/id="([^"]+)"/g)) get(m[1]); },
-      isConnected: true, closest: () => null, classList: { toggle() {}, add() {}, remove() {} }, focus() {},
+      insertAdjacentHTML(_p: string, markup: string) { inserted.push(markup); for (const m of markup.matchAll(/id="([^"]+)"/g)) get(m[1]); },
+      isConnected: true, closest: () => null, classList: { toggle() {}, add() {}, remove() {} }, focus() { focused.push(self.id as string); },
     };
+    return self;
   }
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
+  function get(id: string) { if (!nodes.has(id)) { const n = node(); n.id = id; nodes.set(id, n); } return nodes.get(id)!; }
   vi.stubGlobal('document', { getElementById: get, createElement: node, createTextNode: () => node(), activeElement: null });
   vi.stubGlobal('navigator', {});
-  return { get, root: node() as unknown as HTMLElement };
+  return { get, focused, html: inserted, root: node() as unknown as HTMLElement };
 }
 
 function render(inputs: string[], caps: { hasTilt: boolean; hasCoarse: boolean }, purist = false) {
@@ -223,5 +226,48 @@ describe('settings tabs (#1101)', () => {
     mountSettings(d.root, ctx).show({ kind: 'pause', mode: '2p', profileIdentity: null, matchIdentity: 1, runner: null, roomCode: '' });
     expect(shown(d)).toEqual(['s-input']);
     expect(d.get('settings-player-inputs').hidden).toBe(false);
+  });
+
+  it('focuses the selected tab when opened, not the first one', () => {
+    const d = dom();
+    const ctx = { hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
+      session: { mode: '2p', devs: ['wasd', 'arrows'], playerNames: ['A', 'B'], coopProf: [null, null], tour: { cur: null }, profile: null, fx: {}, tiltSensitivity: 5 },
+      query: { twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
+        matchOverview: { participants: [{ name: 'A' }, { name: 'B' }] }, profileAt: () => null },
+      actions: {}, profileActions: {}, router: { show() {} } } as unknown as UiContext;
+    const screen = mountSettings(d.root, ctx);
+    screen.show({ kind: 'pause', mode: '2p', profileIdentity: null, matchIdentity: 1, runner: null, roomCode: '' });
+    expect(d.focused.at(-1)).toBe('settings-tab-input');
+    screen.show({ kind: 'screen', screen: 'm-step1', profileIdentity: null });
+    expect(d.focused.at(-1)).toBe('settings-tab-general');
+  });
+
+  /** The template's rows per panel, read from the markup the screen inserted. */
+  function panelOf(d: ReturnType<typeof dom>, rowId: string): string {
+    const markup = d.html.join('');
+    for (const m of markup.matchAll(/<div class="sect" id="s-(\w+)"[\s\S]*?(?=<div class="sect" id="s-|<button[^>]*m-settings-back|$)/g)) if (m[0].includes(`id="${rowId}"`)) return m[1];
+    return '';
+  }
+
+  it.each([
+    ['general', ['c-lang', 'c-purist']],
+    ['input', ['c-devs', 'r-tj', 'settings-tilt', 'r-vib', 'r-tf', 'r-ta']],
+    ['display', ['c-fx']],
+    ['sound', ['c-sound', 'settings-volume-row', 'c-point-sound']],
+  ])('%s panel holds its controls', (panel, rows) => {
+    const d = render(['mouse'], { hasTilt: false, hasCoarse: false });
+    for (const row of rows) expect(panelOf(d, row), row).toBe(panel);
+  });
+
+  it('links each tab to its panel and each panel back to its tab', () => {
+    const d = render(['mouse'], { hasTilt: false, hasCoarse: false });
+    const markup = d.html.join('');
+    for (const [i, id] of ['general', 'input', 'display', 'sound'].entries()) {
+      expect(tabs(d)[i]).toMatchObject({});
+      const tab = tabs(d)[i] as unknown as { id: string; getAttribute(k: string): string | null };
+      expect(tab.getAttribute('aria-controls')).toBe('s-' + id);
+      expect(tab.id).toBe('settings-tab-' + id);
+      expect(markup).toContain(`id="s-${id}" role="tabpanel" aria-labelledby="settings-tab-${id}"`);
+    }
   });
 });

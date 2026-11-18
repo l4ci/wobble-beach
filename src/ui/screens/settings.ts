@@ -207,7 +207,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     tab = from.kind === 'pause' && ctx.query.twoHumans() ? 'input' : 'general';   // a paused two-human match opens on the per-player devices
     focusOrigin = document.activeElement as HTMLElement | null;
     ctx.router.show('m-settings'); renderSettingsKeepingPlace();
-    el.querySelector<HTMLElement>('button:not([disabled])')?.focus();
+    $('settings-tab-' + tab).focus();   // the selected tab, which is Input for a paused two-human match
   }
   function settingsBack(): void {
     const target = settingsFrom, origin = focusOrigin;
