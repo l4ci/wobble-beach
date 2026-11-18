@@ -16,12 +16,12 @@ const SIZES = [
 /** Every control of the home, in reading order. */
 const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '#m-credits1', '[data-quick="bot"]', '#m-event', '[data-quick="online"]', '#m-inv1', '#m-shop1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
 
-async function openHome(page: Page, width: number, height: number, history = false): Promise<void> {
+async function openHome(page: Page, width: number, height: number, history: boolean | 'reverse' = false): Promise<void> {
   await page.addInitScript(({ preset, history }) => {
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     if (history) {
       const st = JSON.parse(localStorage.getItem('bv.settings')!);
-      Object.assign(st, { lastPlayedMode: 'tournament', playCounts: { tournament: 5, '2p': 12, online: 3, bots: 2, bot: 1, event: 8 } });
+      Object.assign(st, history === 'reverse' ? { lastPlayedMode: 'online', playCounts: { bot: 12, online: 3 } } : { lastPlayedMode: 'tournament', playCounts: { tournament: 5, '2p': 12, online: 3, bots: 2, bot: 1, event: 8 } });
       localStorage.setItem('bv.settings', JSON.stringify(st));
     }
   }, { preset: PRESETS.playerGold, history });
@@ -151,4 +151,18 @@ test('home history: Tab follows last, event, most played @desktop', async ({ pag
   await expect(page.locator('#m-event')).toBeFocused();
   await page.keyboard.press(tab);
   await expect(page.locator('[data-quick="2p"]')).toBeFocused();
+});
+
+
+test('home reversed history: Online, event, Bot share visual and Tab order @desktop', async ({ page, browserName }) => {
+  await openHome(page, 844, 390, 'reverse');
+  const selectors = ['[data-quick="online"]', '#m-event', '[data-quick="bot"]'];
+  const boxes = await Promise.all(selectors.map(selector => page.locator(selector).boundingBox()));
+  expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);
+  expect(boxes[1]!.x + boxes[1]!.width).toBeLessThanOrEqual(boxes[2]!.x);
+  await page.locator(selectors[0]).focus();
+  for (const selector of selectors.slice(1)) {
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    await expect(page.locator(selector)).toBeFocused();
+  }
 });
