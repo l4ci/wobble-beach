@@ -40,6 +40,16 @@ async function whiteShipPixels(page: Page) {
     return count;
   });
 }
+const octopusPixels = (page: Page) => page.evaluate(() => {
+  const c = document.querySelector('canvas')!, ctx = c.getContext('2d')!, v = window.__wbDebug!.sceneView();
+  const data = ctx.getImageData(0, 0, c.width, c.height).data;
+  let count = 0;
+  for (let y = 410; y < 460; y += .5) for (let x = 560; x < 640; x += .5) {
+    const i = (Math.floor((v.oy + y * v.s) * v.dpr) * c.width + Math.floor((v.ox + x * v.s) * v.dpr)) * 4;
+    if (data[i] > data[i + 1] + 20 && data[i + 2] > data[i + 1] + 20 && data[i + 2] > data[i]) count++;
+  }
+  return count;
+});
 // Subtract a no-castle painting of the same frozen frame. This also captures outlines
 // at phone scale, where antialiasing can leave no pixel in the exact fill color.
 const castlePaint = (page: Page) => page.evaluate(() => {
@@ -124,6 +134,24 @@ for (const touch of [false, true]) test(`native ${touch ? 'touch' : 'mouse'} rea
   await page.click('#m-playbig'); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
   await tick(page, 220);
   const base = { dir: 1, t: 0, done: false };
+
+  await fixture(page, [{ ...base, type: 'crab', variant: 'blue', x: 600, y: 570, v: 1.5 }]);
+  await activate(page, { x: 600, y: 570 }, touch);
+  expect((await state(page))[0]).toMatchObject({ type: 'crab', variant: 'blue', scare: 90 });
+  await tick(page, 10);
+  expect((await state(page))[0]).toHaveProperty('variant', 'blue');
+
+  await fixture(page, [{ ...base, type: 'octopus', x: 600, y: 460, t: 120 }]);
+  const arm = await octopusPixels(page);
+  expect(arm, 'the arm is painted above the sea').toBeGreaterThan(5);
+  await attachment(page, info, 'octopus-waving');
+  await activate(page, { x: 600, y: 440 }, touch);
+  expect((await state(page))[0]).toMatchObject({ type: 'octopus', sink: 0 });
+  await tick(page, 12);
+  expect((await state(page))[0]).toHaveProperty('sink', 12);
+  expect(await octopusPixels(page), 'the painted arm retreats below the water').toBeLessThan(arm * .8);
+  await attachment(page, info, 'octopus-tapped');
+  await tick(page, 12); expect(await state(page)).toEqual([]);
 
   await fixture(page, [{ ...base, type: 'cruise', x: 600, y: 446, v: 0 }]);
   const intact = await whiteShipPixels(page);
