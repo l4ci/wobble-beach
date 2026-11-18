@@ -85,13 +85,18 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     q('#weekly-event-close').focus();
     if (!supported && !pending) void probe();
   }
-  function close(): void {
+  /** `restoreFocus` is false when the screen is left or a match starts: nothing there should take the focus. */
+  function close(restoreFocus = true): void {
     if (!isOpen()) return;
     pop.hidden = true; for (const child of background()) child.inert = false;
-    q('#weekly-event-toggle').setAttribute('aria-expanded', 'false'); q('#weekly-event-toggle').focus();
+    q('#weekly-event-toggle').setAttribute('aria-expanded', 'false'); if (restoreFocus) q('#weekly-event-toggle').focus();
   }
+  // Back (Escape, gamepad B) reaches the popup as this event (ui/menu-nav.ts); leaving the screen closes it too, so a return shows it closed.
+  pop.addEventListener('dialog-close', () => { close(); });
+  const leaving = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { if (popupHost.hidden) close(false); });
+  leaving?.observe(popupHost, { attributes: true, attributeFilter: ['hidden'] });
   q('#weekly-event-toggle').addEventListener('click', open);
-  q('#weekly-event-close').addEventListener('click', close);
+  q('#weekly-event-close').addEventListener('click', () => { close(); });
   pop.addEventListener('click', e => { if (e.target === pop) close(); });
   pop.addEventListener('keydown', e => {
     // The popup owns the keyboard: nothing reaches the menu navigation behind it.
@@ -112,12 +117,12 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   }
   q('#weekly-event-bot').addEventListener('click', () => {
     const captured = activation ?? displayed; activation = null; render(); if (!sameEventPlaylist(captured, displayed)) return;
-    ports.startBot(captured, Number(q<HTMLInputElement>('input:checked').value));
+    close(false); ports.startBot(captured, Number(q<HTMLInputElement>('input:checked').value));
   });
   for (const action of ['quick', 'host'] as const) q(`#weekly-event-${action}`).addEventListener('click', () => {
     const consent = activation ?? displayed; activation = null;
-    const captured = supported; render(); if (sameEventPlaylist(consent, displayed) && captured && sameEventPlaylist(captured, displayed) && supported) ports[action](captured);
+    const captured = supported; render(); if (sameEventPlaylist(consent, displayed) && captured && sameEventPlaylist(captured, displayed) && supported) { close(false); ports[action](captured); }
   });
   update();
-  return { el, render, open, close, dispose() { disposed = true; generation++; close(); el.remove(); pop.remove(); } };
+  return { el, render, open, close, dispose() { disposed = true; generation++; leaving?.disconnect(); close(false); el.remove(); pop.remove(); } };
 }

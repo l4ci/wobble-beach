@@ -8,11 +8,11 @@ function setup() {
   const doc = { activeElement: null as unknown, getElementById: (id: string): unknown => nodes[id] ?? null };
   const bounds = (left: number, top: number) => ({ left, top, right: left + 44, bottom: top + 44, width: 44, height: 44 });
   const element = (id: string, left: number, top: number) => ({ id, tagName: 'BUTTON', disabled: false,
-    closest: () => null, getBoundingClientRect: () => bounds(left, top), click: vi.fn(), scrollIntoView() {},
+    closest: () => null, getAttribute: () => null, getBoundingClientRect: () => bounds(left, top), click: vi.fn(), scrollIntoView() {},
     focus() { doc.activeElement = this; },
   });
   const primary = element('primary', 200, 200), tile = element('tile', 200, 280), gear = element('settings-button', 300, 20);
-  const view = { id: 'm-step1', contains: (el: unknown) => el === primary || el === tile, querySelectorAll: vi.fn(() => [primary, tile]) };
+  const view = { id: 'm-step1', contains: (el: unknown) => el === primary || el === tile, querySelector: () => null, querySelectorAll: vi.fn(() => [primary, tile]) };
   const toolbar = { contains: (el: unknown) => el === gear, querySelectorAll: () => [gear] };
   const nodes: Record<string, unknown> = { 'm-step1': view, primary, 'app-controls': toolbar };
   doc.activeElement = gear; vi.stubGlobal('document', doc);
@@ -89,7 +89,7 @@ it('focuses the new screen primary after native Enter changes screen', () => {
   t.keyboard.menuKey({ code: 'ArrowDown', preventDefault() {} } as KeyboardEvent);
   t.tile.focus();
   t.keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
-  const next = { id: 'm-sub', querySelectorAll: () => [t.gear] };
+  const next = { id: 'm-sub', querySelector: () => null, querySelectorAll: () => [t.gear] };
   t.nodes['m-sub'] = next;
   t.router.register({ id: 'm-sub', group: 'menu', primary: 'settings-button' }, { hidden: true });
   t.nodes['settings-button'] = t.gear;

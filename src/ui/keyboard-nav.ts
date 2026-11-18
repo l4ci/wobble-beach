@@ -21,9 +21,11 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     return id ? $opt(id) : null;
   }
   function menuFocusables(v: HTMLElement): HTMLElement[] {
-    const toolbar = $opt('app-controls');
-    return ([...v.querySelectorAll('button, input, select, a[href], [tabindex="0"]'), ...(toolbar?.querySelectorAll('button') ?? [])] as HTMLElement[]).filter(el => {
-      if ((el as HTMLButtonElement).disabled || el.closest('[hidden]')) return false;
+    // An open modal dialog owns the focus: only its controls count, and nothing inert does (focus() on it does nothing).
+    const dialog = v.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])');
+    const toolbar = dialog ? null : $opt('app-controls');
+    return ([...(dialog ?? v).querySelectorAll('button, input, select, a[href], [tabindex="0"]'), ...(toolbar?.querySelectorAll('button') ?? [])] as HTMLElement[]).filter(el => {
+      if ((el as HTMLButtonElement).disabled || el.closest('[hidden], [inert]')) return false;
       const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
     });
   }
@@ -42,6 +44,8 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       const items = menuFocusables(v);
       // Settings Back may already have restored the shared gear; keep that focus.
       if ($opt('app-controls')?.contains(document.activeElement) && items.includes(document.activeElement as HTMLElement)) return;
+      // A closed dialog gave the focus back to its opener: keep it there.
+      if ((document.activeElement as HTMLElement | null)?.getAttribute('aria-haspopup') === 'dialog' && items.includes(document.activeElement as HTMLElement)) return;
       // Native Enter may rerender a control and restore its focus without navigating.
       if (v.id === preserveScreen && items.includes(document.activeElement as HTMLElement)) return;
       const p = primaryOf(v), target = p && items.includes(p) ? p : items[0];
