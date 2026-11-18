@@ -67,6 +67,7 @@ const signedOutRoot = JSON.stringify({ version: 1, scope: null, epoch: 2, holdGu
 export const PRESETS: Record<string, Record<string, string>> = {
   empty: {},
   player: withProfile('bot'),
+  playerHistory: { ...withProfile('bot'), 'bv.settings': JSON.stringify({ ...JSON.parse(settings('bot')), lastPlayedMode: 'tournament', playCounts: { bot: 3, online: 4, '2p': 12, tournament: 5, bots: 2, event: 8 } }) },
   metallicGold: {
     ...withProfile('bot', { ...profile, color: 'Gold', skin: { id: 'bumps', parts: ['cap:gold'] },
       inventory: ['bumps', 'color:Gold', 'color:Gelb', 'cap:gold', 'cap:gelb'], stats: { gold: 1500, goldEarned: 1500, xp: 20000 } }),
