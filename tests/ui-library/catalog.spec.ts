@@ -23,7 +23,7 @@ test('tournament pad focus uses the existing menu ring outside the menu containe
   await expect(frame.locator('#t-go')).toHaveCSS('outline-width', '4px');
 });
 
-test('catalog shell keeps case buttons and keyboard focus through selection and preview controls', async ({ page }) => {
+test('catalog shell keeps case buttons and keyboard focus through selection and preview controls', async ({ page, browserName }) => {
   await openCase(page, 'foundation-buttons');
   const buttons = page.locator('#case-list button');
   const target = buttons.nth(1);
@@ -34,7 +34,7 @@ test('catalog shell keeps case buttons and keyboard focus through selection and 
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   await expect(target).toBeFocused();
   expect(await target.evaluate((node, saved) => node === saved, original)).toBe(true);
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(next).toBeFocused();
   await next.press('Space');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');

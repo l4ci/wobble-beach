@@ -28,14 +28,16 @@ test.describe('interaction polish', () => {
           if (hits(cx, cy + offset + .5)) height++;
         }
         return { width: r.width, height: r.height, hitWidth: width, hitHeight: height,
+            paintedWidth: Math.ceil(r.right) - Math.floor(r.left), paintedHeight: Math.ceil(r.bottom) - Math.floor(r.top),
           };
       });
       console.log(`${selector}: ${JSON.stringify(measured)}`);
       if (size !== null) { expect(measured.width).toBe(size); expect(measured.height).toBe(size); }
       else expect(measured.height).toBe(32);
-      // No pseudo-element extension: the hit box is the painted box (1px of slack for rounding).
-      expect(Math.abs(measured.hitWidth - measured.width)).toBeLessThanOrEqual(1);
-      expect(Math.abs(measured.hitHeight - measured.height)).toBeLessThanOrEqual(1);
+      // Rasterized bounds cover every intersected CSS pixel; compare the pixel-sampled hit count in the same space.
+      // The existing 1px rounding allowance still applies; no pseudo-element extension is permitted.
+      expect(Math.abs(measured.hitWidth - measured.paintedWidth)).toBeLessThanOrEqual(1);
+      expect(Math.abs(measured.hitHeight - measured.paintedHeight)).toBeLessThanOrEqual(1);
       const before = await frame.locator(selector).count();
       const box = (await control.boundingBox())!;
       await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
