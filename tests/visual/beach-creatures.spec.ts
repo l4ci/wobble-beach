@@ -58,11 +58,15 @@ for (const touch of [false, true]) test(`hermit crab hides from native ${touch ?
   });
   const p = await page.evaluate(touch => {
     const v = window.__wbDebug!.sceneView();
-    // Two CSS pixels beyond the unpadded body: the phone must hit the touch margin.
-    return { x: v.ox + (470 + (touch ? 22 + 2 / v.s : 0)) * v.s, y: v.oy + 561 * v.s };
+    // Outside the 3 CSS px mouse margin, inside the 6 CSS px touch margin.
+    return { x: v.ox + (470 + (touch ? 22 + 4.5 / v.s : 0)) * v.s, y: v.oy + 561 * v.s };
   }, touch);
   const progress = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => /^bv\.(stats\.|identities|profiles)/.test(key))));
   const before = await progress();
+  if (touch) {
+    await page.mouse.click(p.x, p.y);
+    expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0])).toMatchObject({ hiding: 0, x: 470 });
+  }
   if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y);
   expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0])).toMatchObject({ hiding: 1, x: 470 });
   await page.evaluate(() => window.__tick(40));
