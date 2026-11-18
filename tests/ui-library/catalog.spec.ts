@@ -620,3 +620,20 @@ test('compact popups keep long text readable within two lines', async ({ page })
   expect(size.height).toBeLessThanOrEqual(size.line * 2 + 1);
   expect(size.scroll).toBeLessThanOrEqual(size.height);
 });
+
+test('achievement glyph library shows all 36 drawings including the six proposals', async ({ page }) => {
+  const frame = await openCase(page, 'registry-achievements', '&verify=on&view=whole');
+  await expect(frame.locator('.achr .ach-glyph')).toHaveCount(36);
+  await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+  const drawings = await frame.locator('.achr .ach-glyph').evaluateAll(els => els.slice(0, 8).map(el => ({
+    viewBox: el.getAttribute('viewBox'), stroke: getComputedStyle(el).strokeWidth, fill: getComputedStyle(el).fill, html: el.innerHTML,
+  })));
+  expect(drawings).toHaveLength(8);
+  for (const drawing of drawings) {
+    expect(drawing.viewBox).toBe('0 0 32 32');
+    expect(drawing.stroke).toBe('2.2px');
+    expect(drawing.fill).toBe('none');
+  }
+  expect(new Set(drawings.slice(0, 6).map(d => d.html)).size).toBe(6);
+  await frame.locator('.achlist').screenshot({ path: test.info().outputPath('achievement-glyph-proposals.png') });
+});

@@ -1,5 +1,5 @@
-import { questSummary, questOpenCount } from '../components/quests';
-import { QUEST_CHECK } from '../components/quest-icons';
+import { questSummary, questOpenCount, questsAllCredited } from '../components/quests';
+import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import { modeIcon } from '../components/mode-icons';
 import { mountIconTooltip } from '../components/icon-tooltip';
 import type { AccountUi } from '../contracts/account';
@@ -124,9 +124,11 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     if (ctx.query.features.quests) {
       const view = ctx.session.profile ? ctx.quests?.view(ctx.session.profile.id) : undefined;
       const open = questOpenCount(view?.state ?? null);
-      const summary = open === null ? t('quests.title') : `${questSummary(view?.state ?? null, view?.pendingReceiptIds ?? [])} · ${open === 0 ? t('quests.allDone') : t('quests.openCount', { n: open })}`;
+      const credited = questsAllCredited(view?.state ?? null, view?.pendingReceiptIds ?? []);
+      const saving = open === 0 && !credited;
+      const summary = open === null ? t('quests.title') : `${questSummary(view?.state ?? null, view?.pendingReceiptIds ?? [])} · ${open === 0 ? t(saving ? 'quests.pending' : 'quests.allDone') : t('quests.openCount', { n: open })}`;
       trigger.setAttribute('aria-label', summary);
-      const html = `${NAV_ICONS.quests}<span class="nav-label">${esc(t('quests.title'))}</span><span id="m-quests-badge" aria-hidden="true"${open === null ? ' hidden' : open === 0 ? ' class="done"' : ''}>${open === 0 ? QUEST_CHECK : open}</span>`;
+      const html = `${NAV_ICONS.quests}<span class="nav-label">${esc(t('quests.title'))}</span><span id="m-quests-badge" aria-hidden="true"${open === null ? ' hidden' : open === 0 ? ` class="${saving ? 'saving' : 'done'}"` : ''}>${open === 0 ? saving ? questSavingMark() : QUEST_CHECK : open}</span>`;
       if (questTriggerHtml !== html) {
         trigger.innerHTML = html;
         questTriggerHtml = html;
