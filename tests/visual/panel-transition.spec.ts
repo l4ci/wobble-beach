@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
 import { boot as bootGame, fireFallback, holdFallback, holdResizeObservers, releaseResizeObservers, settle } from './panel-boot';
 import { PANEL_CLOSE_FALLBACK_MS } from '../../src/ui/panel-close';
 import { finishAnimations } from './scenarios';
@@ -63,16 +64,18 @@ const closeAndRead = (page: Page, buttonId: string) => page.evaluate(id => new P
 }), buttonId);
 
 test('a card without a title closes on the same panel @desktop @mobile', async ({ page }) => {
-  await boot(page);
-  await press(page, 'm-news-icon');
-  await shown(page, 'm-news');
-  await finishAnimations(page);
+  // The onboarding card keeps the shared ribbon title empty (each view owns its h1); finishing it leaves for the home screen, which writes the home title.
+  await bootGame(page, PRESETS.empty);
+  await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  await press(page, 'ob-new');
+  await page.fill('#ob-name', 'Panel');
+  await settle(page, 'm-onboard');
   const open = await page.evaluate(() => {
     const panel = document.getElementById('cardwrap')!;
     return { box: panel.offsetHeight, pad: getComputedStyle(panel).paddingTop, ribbon: getComputedStyle(panel.querySelector('.ptitle')!).display };
   });
   expect(open.ribbon, 'the card has no ribbon').toBe('none');
-  const closing = await closeAndRead(page, 'm-news-back');
+  const closing = await closeAndRead(page, 'ob-go');
   expect(closing.ribbon).toBe('none');
   expect(closing.pad).toBe(open.pad);
   expect(Math.abs(closing.box - open.box)).toBeLessThan(1.5);
