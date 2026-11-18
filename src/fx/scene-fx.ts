@@ -34,7 +34,7 @@ export interface SceneFxEnv {
 export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: number, ground: boolean): void {
   const { fx } = env;
   const scale = env.viewScale && Number.isFinite(env.viewScale) && env.viewScale > 0 ? env.viewScale : 1;
-  const castlePadding = (env.pointerType === 'touch' ? 6 : 3) / scale;
+  const gimmickPadding = (env.pointerType === 'touch' ? 6 : 3) / scale;
   const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
   // Sonne, Netzmast (immer, auch im Menü; Erfolg zählt sceneClick), toter Ball / Schildkröte / Fisch: eigene Klickziele – kein Sand-/Wassereffekt darüber
   const hit = hitTestScene(wx, wy, { sunOn: fx.sun, sunPos: env.sunPos, viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
@@ -51,17 +51,17 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
   // Gimmicks
   for (const g of fx.gimmicks ? st.gimmicks : []) {
     if (g.done) continue;
-    if (g.type === 'castle' && Math.abs(wx - g.x) < 34 + castlePadding && wy >= g.y - 40 - castlePadding && wy <= g.y + castlePadding) { collapseCastle(st, rng, fx.particles, g); return; }
+    if (g.type === 'castle' && Math.abs(wx - g.x) < 34 + gimmickPadding && wy >= g.y - 40 - gimmickPadding && wy <= g.y + gimmickPadding) { collapseCastle(st, rng, fx.particles, g); return; }
     if ((g.type === 'gulls' || g.type === 'swallows' || g.type === 'heron') && !(g.scare! > 0)) {
       const cx = g.type === 'heron' ? g.x : g.x - (g.n - 1) * (g.type === 'gulls' ? 20 : 9) * g.dir;
       if (near(cx, g.y + 6, g.type === 'gulls' ? 70 : 45)) { g.scare = 60; (g.type === 'gulls' ? gullCry : g.type === 'swallows' ? tweet : heronCroak)(); return; }
     }
-    if (g.type === 'starfish' && near(g.x, g.y, 25)) { if (!g.turn) g.turn = 1; return; }
-    if (g.type === 'clam' && near(g.x, g.y - 6, 24)) { if (!g.opening) { g.opening = 1; g.pearl = rng.next() < .25; crabClack(); } return; }
+    if (g.type === 'starfish' && near(g.x, g.y, 25 + gimmickPadding)) { if (!g.turn) g.turn = 1; return; }
+    if (g.type === 'clam' && near(g.x, g.y - 6, 24 + gimmickPadding)) { if (!g.opening) { g.opening = 1; g.pearl = rng.next() < .25; crabClack(); } return; }
     if (g.type === 'octopus' && fx.sea) {
       const { curve, up } = octopusGeometry(g);
       const nearest = nearestCurvePoint(curve, { x: wx, y: wy }, scale);
-      if (up > .1 && wy <= g.y && nearest.distance <= 9 - nearest.u * 6 + castlePadding) {
+      if (up > .1 && wy <= g.y && nearest.distance <= 9 - nearest.u * 6 + gimmickPadding) {
         if (g.sink === undefined) {
           g.sink = 0;
           spawnSplash(st, rng, fx.particles, g.x, g.y);
