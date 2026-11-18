@@ -9,8 +9,7 @@ async function openSettings(page: Page) {
   await page.goto('/dist/index.html');
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);
-  // No tab panel overflows at any real device height any more (Input, the tallest panel with these presets, has no scroller at 390, 320, 280, 240 or 200 high;
-  // WebKit has no haptics row to test there), so the scroll and focus keeping is only reachable in a viewport this short.
+  // With these presets (no touch rows) Input shows no scroller at 390, 320, 280, 240 or 200 high; 160px is kept to force one.
   await page.setViewportSize({ width: 720, height: 160 });
   await page.locator('#settings-button').click();
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);

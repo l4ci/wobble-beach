@@ -263,7 +263,6 @@ describe('settings tabs (#1101)', () => {
     const d = render(['mouse'], { hasTilt: false, hasCoarse: false });
     const markup = d.html.join('');
     for (const [i, id] of ['general', 'input', 'display', 'sound'].entries()) {
-      expect(tabs(d)[i]).toMatchObject({});
       const tab = tabs(d)[i] as unknown as { id: string; getAttribute(k: string): string | null };
       expect(tab.getAttribute('aria-controls')).toBe('s-' + id);
       expect(tab.id).toBe('settings-tab-' + id);
