@@ -15,6 +15,7 @@ test.beforeEach(async ({ page }) => {
   }, PRESETS.playerGold);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(BUILD);
+  await page.locator('#boot-loading').waitFor({ state: 'detached' });
   await shown(page, '#m-step1');
 });
 
