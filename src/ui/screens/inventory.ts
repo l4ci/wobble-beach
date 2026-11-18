@@ -1,4 +1,4 @@
-import { CATEGORY_TABS, colorBackground, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
@@ -108,7 +108,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     return variants.map(w => {
       const lock = w.level !== undefined ? t('screens.inv.levelLocked', { n: w.level }) : null;
       return variantSwatchHtml({ part: tile.part, id: w.id, tint: w.tint, on: w.on, dim: !w.owned,
-        label: `${tile.name} ${variantLabel(w.id)}${w.owned ? '' : `, ${lock ?? t('screens.common.gold', { n: w.price })}`}`,
+        label: `${tile.name} ${variantLabel(w.id)}${rarityLabel(w.id) ? `, ${rarityLabel(w.id)}` : ''}${w.owned ? '' : `, ${lock ?? t('screens.common.gold', { n: w.price })}`}`,
         ...(w.owned ? {} : { note: `🔒 ${lock ?? w.price}` }) });
     }).join('');
   }
@@ -124,9 +124,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const color = isRandom && tile.slot === 'color' ? s.profile?.color : colorOfItem(tile.id);
     const dice = isRandom ? '<span class="inv-dice" aria-hidden="true">🎲</span>' : '';
     const thumbHtml = dice + (color ? `<span class="inv-color" style="background:${colorBackground(color)}"></span>` : ball ? `<img width="64" height="64" alt="" data-ball-thumb="${ball.id}" src="${ballThumb(BALL_STYLES[ball.style])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`);
-    return `<div class="inv-tile${tile.worn ? ' on' : ''}${picked === tile.part && barred ? ' picked' : ''}${tile.owned ? '' : ' locked'}">` +
+    return `<div class="inv-tile${tile.worn ? ' on' : ''}${picked === tile.part && barred ? ' picked' : ''}${tile.owned ? '' : ' locked'}"${isRandom ? '' : rarityAttributes(thumb)}>` +
       `<button class="inv-main" data-part="${esc(tile.part)}"${ball || color ? ` aria-pressed="${tile.worn}"` : ''}>${thumbHtml}` +
-      `<b>${esc(tile.name)}</b>${tile.owned ? '' : `<span class="inv-lock">🔒 ${tile.price}</span>`}${tile.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
+      `${cosmeticNameHtml(tile.name, isRandom ? RANDOM_PART : thumb)}${tile.owned ? '' : `<span class="inv-lock">🔒 ${tile.price}</span>`}${tile.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
       (dots ? `<div class="inv-dots${barred ? ' hint' : ''}"${barred ? ' aria-hidden="true"' : ''}>${dots}</div>` : '') + `</div>`;
   }
   let previewOrigin: { part?: string; id?: string; none?: string } | null = null;

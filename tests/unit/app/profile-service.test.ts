@@ -554,11 +554,11 @@ describe('profile write protocol (save count and order via the service interface
     equipItem('color:Gold');
     expect(S.profile!.color).toBe('Blau');
     expect(buyItem('color:Pink')).toBe(true);
-    expect(S.stats[p.id].gold).toBe(25);
+    expect(S.stats[p.id].gold).toBe(40);
     expect(S.profile).toMatchObject({ color: 'Pink' });
     expect(S.profile!.inventory).toContain('color:Pink');
     expect(buyItem('color:Pink')).toBe(false);
-    expect(S.stats[p.id].gold).toBe(25);
+    expect(S.stats[p.id].gold).toBe(40);
     expect((await repo.loadProfiles()).profiles.find(q => q.id === p.id)!.color).toBe('Pink');
   });
 
@@ -666,8 +666,8 @@ describe('Inventar: Vorschau und Direktkauf (#96)', () => {
     buyItem('cap:rot'); profileActions.equip('cap:rot');
     expect(p.inventory).toContain('cap:rot');
     expect(p.skin.parts).toContain('cap:rot');
-    expect(S.stats[p.id].gold).toBe(410);
-    expect((await repo.loadStats(p.id))?.gold).toBe(410);
+    expect(S.stats[p.id].gold).toBe(440);
+    expect((await repo.loadStats(p.id))?.gold).toBe(440);
     expect(S.skins[0].parts).toContain('cap:rot');
   });
   it('buyItem wirft nicht bei zu wenig Gold oder Besitz, sondern meldet false ohne Änderung', () => {
@@ -741,23 +741,23 @@ describe('273 ball equipment authority', () => {
     expect(p).toEqual(before);
   });
 
-  it('buys once, equips and reloads with exactly 125 gold spent; failures preserve equipment', async () => {
+  it('buys once, equips and reloads with exactly 60 gold spent; failures preserve equipment', async () => {
     const p = create(); S.stats[p.id].gold = 350; S.stats[p.id].goldEarned = 350;
     expect(buyItem('ball:white')).toBe(true);
     expect(p.ball).toBe('ball:logo');
     profileActions.equip('ball:white');
     const bought = structuredClone(p);
-    expect(S.stats[p.id].gold).toBe(225);
+    expect(S.stats[p.id].gold).toBe(290);
     expect(buyItem('ball:white')).toBe(false);
     expect(p).toEqual(bought);
     S.stats[p.id].gold = 99;
     expect(buyItem('ball:donut')).toBe(false);
     expect(p).toEqual(bought);
     expect(S.stats[p.id].gold).toBe(99);
-    expect((await repo.loadStats(p.id)).gold).toBe(225);
+    expect((await repo.loadStats(p.id)).gold).toBe(290);
     await reload();
     expect(S.profile).toEqual(bought);
-    expect((await repo.loadStats(p.id)).gold).toBe(225);
+    expect((await repo.loadStats(p.id)).gold).toBe(290);
   });
 
   it('shows purchase and failure feedback from inventory when Shop is hidden', () => {
@@ -1170,7 +1170,7 @@ it('uses the local season calendar for purchases and preserves owned seasonal eq
     expect(vi.mocked(toast).mock.lastCall?.[0]).toMatchObject({ title: 'Nur im Winter' });
     vi.setSystemTime(new Date(2026, 11, 1));
     expect(buyItem('cap')).toBe(true);
-    expect(S.stats[p.id].gold).toBe(375);
+    expect(S.stats[p.id].gold).toBe(440);
     vi.setSystemTime(new Date(2027, 2, 1));
     equipItem('cap');
     expect(p.skin.parts).toContain('cap');
