@@ -289,18 +289,18 @@ test('a card that opens in the frame before a close does not lend the close the 
   const credits = await read('m-credits');
   await press(page, 'm-credits-back');
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 3000 });
-  await press(page, 'settings-button');
-  await settle(page, 'm-settings');
-  const settings = await read('m-settings');
-  await press(page, 'm-settings-back');
+  await press(page, 'm-replays1');
+  await settle(page, 'm-replays');
+  const replays = await read('m-replays');
+  await press(page, 'm-replays-back');
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 3000 });
   await press(page, 'm-credits1');
   await settle(page, 'm-credits');
   await press(page, 'm-credits-back');
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 3000 });
-  expect(Math.hypot(credits.w - settings.w, credits.h - settings.h), 'the two cards differ in size').toBeGreaterThan(5);
-  // Settings closes before its size was measured: the resize observer has not seen it, and the kept size is still Credits'.
-  await page.evaluate(() => { (window as unknown as { __roHeld: boolean }).__roHeld = true; });   // from here the observers have seen Credits and not Settings
+  expect(Math.hypot(credits.w - replays.w, credits.h - replays.h), 'the two cards differ in size: the empty replay list is far shorter than Credits in every viewport').toBeGreaterThan(5);
+  // Replays closes before its size was measured: the resize observer has not seen it, and the kept size is still Credits'.
+  await page.evaluate(() => { (window as unknown as { __roHeld: boolean }).__roHeld = true; });   // from here the observers have seen Credits and not Replays
   const closing = await page.evaluate(() => new Promise<{ w: number; h: number }>(resolve => {
     const panel = document.getElementById('cardwrap')!;
     new MutationObserver((_r, observer) => {
@@ -308,15 +308,15 @@ test('a card that opens in the frame before a close does not lend the close the 
       observer.disconnect();
       requestAnimationFrame(() => resolve({ w: parseFloat(panel.style.width), h: parseFloat(panel.style.height) }));
     }).observe(panel, { attributes: true, attributeFilter: ['class'] });
-    document.getElementById('settings-button')!.click();
-    // Back goes through the history, so it can only follow once Settings has opened: a frame may fall in between, and its resize observers would
-    // measure Settings. They are held (see holdResizeObservers), so the kept size is still Credits' whenever the close runs.
-    const closeOnceOpen = (): void => { if (document.getElementById('m-settings')!.hidden) requestAnimationFrame(closeOnceOpen); else document.getElementById('m-settings-back')!.click(); };
+    document.getElementById('m-replays1')!.click();
+    // Back goes through the history, so it can only follow once Replays has opened: a frame may fall in between, and its resize observers would
+    // measure Replays. They are held (see holdResizeObservers), so the kept size is still Credits' whenever the close runs.
+    const closeOnceOpen = (): void => { if (document.getElementById('m-replays')!.hidden) requestAnimationFrame(closeOnceOpen); else document.getElementById('m-replays-back')!.click(); };
     requestAnimationFrame(closeOnceOpen);
   }));
   await releaseResizeObservers(page);
-  expect(Math.abs(closing.h - settings.h), `closing height ${closing.h}, Settings ${settings.h}, Credits ${credits.h}`).toBeLessThan(1.5);
-  expect(Math.abs(closing.w - settings.w)).toBeLessThan(1.5);
+  expect(Math.abs(closing.h - replays.h), `closing height ${closing.h}, Replays ${replays.h}, Credits ${credits.h}`).toBeLessThan(1.5);
+  expect(Math.abs(closing.w - replays.w)).toBeLessThan(1.5);
 });
 
 test('the wardrobe closes without a panel close @desktop @mobile', async ({ page }) => {
