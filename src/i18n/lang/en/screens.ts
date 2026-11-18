@@ -102,6 +102,8 @@ export const enScreens = {
   'screens.settings.display': 'Display',
   'screens.settings.general': 'General',
   'screens.settings.extras': 'Extras',
+  'screens.settings.about': 'About',
+  'screens.settings.version': 'Version',
   'screens.settings.language': 'Language',
   'screens.settings.purist': 'Purist mode',
   'screens.settings.puristQuestion': 'What does purist mode do?',

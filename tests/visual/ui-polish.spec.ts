@@ -107,8 +107,10 @@ test('menu controls are 32px and nested surfaces follow their contents @desktop 
   });
   expect.soft(profile.radius).toBe(profile.inner + profile.padding);
   await page.click('#pf-back');
-  const quick = await page.locator('.sub button:visible').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
-  for (const height of quick) expect.soft(height).toBe(32);
+  // The home's top bar: the profile chip and the rail icons are 32px controls (the Lobby home, #1126, has no sub row).
+  const top = await page.locator('#m-profile1, .home-rail button').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
+  expect(top.length).toBeGreaterThanOrEqual(3);
+  for (const height of top) expect.soft(height).toBe(32);
   await page.click('#m-inv1');
   await page.click('[data-chip="body"]');
   await page.click('.inv-main[data-part="vampirecape"]');
@@ -161,14 +163,18 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
   const metrics = await page.evaluate(() => {
     const ball = document.querySelector('.logo-ball')!;
     const shadow = getComputedStyle(ball, '::before');
-    const icon = document.querySelector('.dock-icon')!;
+    // Rail icons are 18px; the bottom bar icons grow from 21px (short landscape) over 26px to 30px (roomy desktop board).
+    const rail = document.querySelector('.home-rail .dock-icon')!, bar = document.querySelector('#m-inv1 .dock-icon')!;
+    const bigBar = matchMedia('(min-width:901px) and (min-height:501px)').matches, shortBar = matchMedia('(max-height:500px)').matches;
     return { smoothing: getComputedStyle(document.documentElement).getPropertyValue('-webkit-font-smoothing'),
-      dock: [getComputedStyle(icon).width, getComputedStyle(icon).height],
+      dock: [getComputedStyle(rail).width, getComputedStyle(rail).height],
+      bar: [getComputedStyle(bar).width, getComputedStyle(bar).height], barPx: bigBar ? 30 : shortBar ? 21 : 26,
       ballFilter: getComputedStyle(ball).filter, shadowFilter: shadow.filter,
       shadowAnimation: shadow.animationName };
   });
   expect.soft(metrics.smoothing).toBe('antialiased');
-  expect.soft(metrics.dock).toEqual(['24px', '24px']);
+  expect.soft(metrics.dock).toEqual(['18px', '18px']);
+  expect.soft(metrics.bar).toEqual([`${metrics.barPx}px`, `${metrics.barPx}px`]);
   expect.soft(metrics.ballFilter).toBe('none');
   expect.soft(metrics.shadowFilter).toContain('drop-shadow');
   expect.soft(metrics.shadowAnimation).toBe('none');

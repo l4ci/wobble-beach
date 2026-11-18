@@ -10,7 +10,7 @@ import type { Gimmick } from '../fx/gimmicks';
 import type { FxState } from '../fx/state';
 import type { Rng } from '../sim/rng';
 import { naturalAnchor } from '../render/view';
-import { setCameraTarget, retargetWardrobe, wardrobeTarget, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState, type WardrobeFocus, type WardrobeViewport } from '../game/camera';
+import { setCameraTarget, retargetWardrobe, wardrobeTarget, homeTarget, HOME_BLOB_X, HOME_TWEEN_MS, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState, type HomeViewport, type WardrobeFocus, type WardrobeViewport } from '../game/camera';
 
 /** Was Klicks in die Szene brauchen. Alles Lesende ist ein Live-Objekt oder Thunk; die Sim bleibt unberührt. */
 export interface SceneInteractionDeps {
@@ -59,7 +59,7 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
       const t = placement.transform ?? d.view;
       if (hitTestMenuBall((canvasX - t.ox) / t.s, (canvasY - t.oy) / t.s, placement.ball, BALL_R0)) { d.rerollPicks(['ball']); return; }
       const [wx, wy] = world(canvasX, canvasY);
-      if (d.blobs[0] && hitTestBlob(wx, wy, d.blobs[0])) d.rerollPicks(['color']);
+      if (d.blobs[0] && hitTestBlob(wx, wy, { ...d.blobs[0], x: HOME_BLOB_X })) d.rerollPicks(['color']);   // the home shows the wobble in the middle (#1126)
     },
     sceneFxAt(canvasX, canvasY, ground, pointerType = 'mouse') {
       const [wx, wy] = world(canvasX, canvasY), sun = sunHit();
@@ -79,6 +79,8 @@ export interface WardrobeCameraDeps {
   isCompact(): boolean;
   reducedMotion(): boolean;
   layout?(): WardrobeViewport;
+  /** Leaving the wardrobe returns to the zoomed home view (#1126); without it, to the natural view. */
+  home?(): Camera;
 }
 
 export interface WardrobeCamera {
@@ -96,10 +98,47 @@ export function createWardrobeCamera(d: WardrobeCameraDeps): WardrobeCamera {
       focus = nextFocus;
       const cam = d.camera, x = d.blobX();
       const natural: Camera = { x, y: headY, zoom: 1, ...naturalAnchor(x, headY) };
-      const to = on ? wardrobeTarget(d.isPortrait(), x, headY, focus, d.isCompact(), d.layout?.()) : natural;
+      const to = on ? wardrobeTarget(d.isPortrait(), x, headY, focus, d.isCompact(), d.layout?.()) : d.home?.() ?? natural;
       if (Object.keys(to).every(key => to[key as keyof Camera] === cam.to[key as keyof Camera])) return;
       setCameraTarget(cam, to, d.reducedMotion() ? 0 : WARDROBE_TWEEN_MS, cam.cur.zoom === 1 ? natural : cam.cur);
     },
     reorient() { retargetWardrobe(d.camera, d.isPortrait(), d.blobX(), headY, focus, d.isCompact(), d.layout?.()); },
+  };
+}
+
+export interface HomeCameraDeps {
+  camera: CameraState;
+  blobX(): number;
+  reducedMotion(): boolean;
+  layout(): HomeViewport;
+}
+
+/** The home view (#1126): the game canvas shows the player's wobble large, scaled into the free stage of the Lobby layout. */
+export interface HomeCamera {
+  /** The zoomed target for the current layout. */
+  target(): Camera;
+  /** The home screen became visible: tween (or jump) from wherever the camera is. */
+  focus(): void;
+  /** The layout changed while home is open: move the target, keep a running tween's progress. */
+  reorient(): void;
+}
+
+export function createHomeCamera(d: HomeCameraDeps): HomeCamera {
+  const target = () => homeTarget(d.blobX(), d.layout());
+  const same = (a: Camera, b: Camera) => (Object.keys(a) as (keyof Camera)[]).every(k => a[k] === b[k]);
+  return {
+    target,
+    focus() {
+      const cam = d.camera, to = target();
+      if (same(to, cam.to) && cam.t >= cam.dur) return;
+      // From the natural view the scene zooms in; from an already zoomed view (wardrobe) the running tween continues.
+      const natural: Camera = { x: to.x, y: to.y, zoom: 1, ...naturalAnchor(to.x, to.y) };
+      setCameraTarget(cam, to, d.reducedMotion() ? 0 : HOME_TWEEN_MS, cam.cur.zoom === 1 ? natural : cam.cur);
+    },
+    reorient() {
+      const cam = d.camera, to = target();
+      if (cam.t < cam.dur) cam.to = to;
+      else if (!same(to, cam.to)) setCameraTarget(cam, to, 0);
+    },
   };
 }

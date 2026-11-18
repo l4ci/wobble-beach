@@ -22,7 +22,6 @@ export function brandAfterShow(wasShown: boolean, id: ScreenId): BrandState {
  * open, its entrance animation does not replay on overlay round-trips; it only restarts when it is hidden.
  */
 export function createMenuBrand(brand: HTMLElement, menu: HTMLElement) {
-  addBrandVersion(document, document.getElementById('version'), brand.querySelector('.menu-brand'));
   function apply(state: BrandState): void {
     brand.hidden = !state.shown;
     brand.inert = state.behindCard;
@@ -47,17 +46,4 @@ export function createMenuBrand(brand: HTMLElement, menu: HTMLElement) {
   return {
     show,
   };
-}
-
-/**
- * The page-level `#version` label (index.html, text filled in by the build) is hidden by CSS and only the source of
- * the number. The home screen's brand carries the one visible copy above the logo, so it moves, animates and hides
- * with the logo.
- */
-export function addBrandVersion(doc: Pick<Document, 'createElement'>, version: Element | null, brand: Element | null): void {
-  if (!version || !brand) return;
-  const tag = doc.createElement('span');
-  tag.className = 'menu-version';
-  tag.textContent = version.textContent;
-  brand.prepend(tag);
 }

@@ -113,7 +113,9 @@ for (const cause of ['pointer lock loss', 'pad disconnect'] as const) {
 
 test('the tournament overlay receives pad focus and activation @desktop', async ({ page }) => {
   await boot(page);
-  await page.click('[data-quick="tournament"]');
+  // The tournament quick button left the home (#1126): the play screen holds the mode card.
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="tournament"]');
   await page.click('#m-tour .slot.add');
   await page.click('#t-start');
   await expect(page.locator('#t-go')).toBeVisible();

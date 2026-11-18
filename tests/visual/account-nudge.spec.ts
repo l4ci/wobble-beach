@@ -46,7 +46,7 @@ for (const locale of ['de-DE', 'en-US']) {
       await expect(bubble).not.toBeFocused();
       await expect(bubble).toHaveText(locale === 'de-DE' ? 'Bewahre deinen Fortschritt: Erstelle ein Konto!' : 'Keep your progress: create an account!');
       const pill = await page.locator('#m-profile1').boundingBox(), bounds = await bubble.boundingBox();
-      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(pill!.y);
+      expect(bounds!.y).toBeGreaterThanOrEqual(pill!.y + pill!.height);   // the bubble hangs under the profile chip (#1126)
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(info.project.use.viewport!.width);
       await page.screenshot({ path: info.outputPath('account-nudge.png') });
@@ -132,19 +132,19 @@ for (const key of ['Enter', 'Space']) {
 }
 
 for (const [width, height] of [[1280, 800], [375, 667], [320, 568]]) {
-  test(`bubble hangs above the pill and clears the stack and the dock at ${width}x${height} @desktop`, async ({ page }) => {
+  test(`bubble hangs under the pill and clears the quick row, Spielen and the bottom bar at ${width}x${height} @desktop`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await boot(page);
     const bubble = page.locator('#m-account-nudge');
     await expect(bubble).toBeVisible();
     const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
     const b = await bubble.boundingBox(), pill = await box('#m-profile1');
-    expect(b!.y + b!.height, 'bubble bottom above pill top').toBeLessThanOrEqual(pill.y);
+    expect(b!.y, 'bubble top below pill bottom').toBeGreaterThanOrEqual(pill.y + pill.height);
     expect(b!.x < pill.x + pill.width && pill.x < b!.x + b!.width, 'horizontal overlap with the pill').toBe(true);
     expect(b!.x).toBeGreaterThanOrEqual(0);
     expect(b!.x + b!.width).toBeLessThanOrEqual(width);
     const clear = (o: { x: number; y: number; width: number; height: number }) => b!.x + b!.width <= o.x || o.x + o.width <= b!.x || b!.y + b!.height <= o.y || o.y + o.height <= b!.y;
-    for (const selector of ['.stack .sub button', '#m-playbig', '.dock button:visible']) {
+    for (const selector of ['.home-quick button:visible', '#m-playbig', 'nav.home-nav button:visible']) {
       for (const el of await page.locator(selector).all()) expect(clear((await el.boundingBox())!), `${selector} stays clear of the bubble`).toBe(true);
     }
   });

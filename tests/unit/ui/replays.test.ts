@@ -28,7 +28,7 @@ function dom() {
 }
 function context(purist = false) {
   const openReplays = vi.fn(), show = vi.fn();
-  const ctx = { router: { show }, session: { profile: null }, query: { features: visibleFeatures({ purist }) },
+  const ctx = { router: { show }, session: { profile: null, stats: {} }, query: { features: visibleFeatures({ purist }) },
     actions: { openReplays }, replays: { list: () => [], verify: () => 'ok', remove: () => true }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) } as unknown as UiContext;
   return { ctx, openReplays, show };
 }
@@ -38,16 +38,16 @@ describe('local replay list (#377)', () => {
     expect(visibleFeatures({ purist: false })).toHaveProperty('replays', true);
     expect(visibleFeatures({ purist: true })).toHaveProperty('replays', false);
   });
-  it('places a working replay dock button between inventory and achievements, with the shop dock between inventory and replays', () => {
+  it('places a working replays icon in the top rail, and the shop in the bottom bar between the wardrobe and Spielen', () => {
     const d = dom(), c = context(); mountMainMenu(d.root, c.ctx);
-    expect(d.markup()).toContain('id="m-replays1"');
-    expect(d.markup().indexOf('id="m-replays1"')).toBeGreaterThan(d.markup().indexOf('id="m-inv1"'));
-    expect(d.markup().indexOf('id="m-replays1"')).toBeLessThan(d.markup().indexOf('id="m-ach1"'));
-    expect(d.markup().indexOf('id="m-shop1"')).toBeGreaterThan(d.markup().indexOf('id="m-inv1"'));
-    expect(d.markup().indexOf('id="m-shop1"')).toBeLessThan(d.markup().indexOf('id="m-replays1"'));
+    const at = (id: string) => d.markup().indexOf(`id="${id}"`);
+    expect(at('m-replays1')).toBeGreaterThanOrEqual(0);
+    expect(at('m-replays1')).toBeLessThan(d.markup().indexOf('<nav class="home-nav'));
+    expect(at('m-shop1')).toBeGreaterThan(at('m-inv1'));
+    expect(at('m-shop1')).toBeLessThan(at('m-playbig'));
     d.get('m-replays1').fire('click'); expect(c.openReplays).toHaveBeenCalledOnce();
   });
-  it('shows the shop dock for a profile and hides it for a guest and in Purist (#1061)', () => {
+  it('shows the shop entry for a profile and hides it for a guest and in Purist (#1061)', () => {
     const d = dom(), c = context(false), screen = mountMainMenu(d.root, c.ctx);
     screen.render(); expect(d.get('m-shop1').hidden).toBe(true);   // guest
     c.ctx.session = { ...c.ctx.session, profile: { id: 'p1', name: 'Ada' } } as unknown as UiContext['session'];

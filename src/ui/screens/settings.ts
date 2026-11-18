@@ -5,6 +5,7 @@ import { deviceOptions } from '../components/device-options';
 import { canAssignInput } from '../../profile/player-slots';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import { mountRangeNumber } from '../components/range-number';
+import type { AdminUi } from '../contracts/admin';
 import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { SettingsReturnTarget } from '../settings-return';
 import type { ScreenDef, ScreenRouter } from '../router';
@@ -38,6 +39,9 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect" id="s-general" role="tabpanel" aria-labelledby="settings-tab-general">
         <div class="row"><span class="rl" id="l-lang" data-i18n="screens.settings.language"></span><span class="ddhost" id="c-lang"></span></div>
         <div class="row tipped"><span class="rl" id="l-purist" data-i18n="screens.settings.purist"></span><span id="h-purist"></span><span class="swhost" id="c-purist"></span></div>
+        <div class="label" data-i18n="screens.settings.about"></div>
+        <div class="row"><span class="rl" data-i18n="screens.settings.version"></span><span id="settings-version"></span></div>
+        <div class="row" id="r-admin" hidden><button id="settings-admin" type="button" class="btn" data-i18n="admin.title"></button></div>
       </div>
       <div class="sect" id="s-input" role="tabpanel" aria-labelledby="settings-tab-input" hidden>
         <div class="row" id="r-settings-device"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
@@ -87,6 +91,8 @@ export interface SettingsPorts extends DevicePorts {
   profileActions: Pick<ProfileActions, 'setInputs'>;
   query: Pick<SessionQuery, 'inputSelection' | 'matchOverview' | 'profileAt' | 'tiltDenied' | 'tiltReady' | 'twoHumans'>;
   session: SessionView;
+  /** The admin entry lives here since the Lobby home (#1126); absent or not allowed hides it. */
+  admin?: AdminUi;
 }
 
 export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHandle {
@@ -178,6 +184,8 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
       const profile = s.profile;
       inputSelectionChips($('c-devs'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderSettingsKeepingPlace(); }, () => s.profile === profile && !el.hidden);
     }
+    $('settings-version').textContent = document.getElementById('version')?.textContent ?? '';
+    $('r-admin').hidden = !ctx.admin?.view.allowed;
     toggleSwitch($('c-purist'), s.purist, v => a.setPurist(v), { labelledBy: 'l-purist' });
     toggleSwitch($('c-sound'), !audio.muted, v => audio.muted = !v, { labelledBy: 'l-sound' });   // An = nicht stumm
     volume.render(audio.volume, t('screens.settings.volume'));
@@ -219,6 +227,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   }
   applyI18n(el);
   $('m-settings-back').addEventListener('click', settingsBack);
+  $('settings-admin').addEventListener('click', () => { if (ctx.admin?.view.allowed) ctx.admin.open(); });
   return { el, def: SETTINGS_DEF, render: renderSettingsKeepingPlace, show,
     target: () => settingsFrom,
     retarget: from => { settingsFrom = from; renderBackLabel(); },

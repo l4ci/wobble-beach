@@ -7,7 +7,7 @@ import { configFromRules } from '../sim/replay';
 import { t, textKey } from '../i18n';
 import * as G from '../game/session';
 import type { AppState } from '../game/state';
-import { resetCamera, stepCamera } from '../game/camera';
+import { HOME_BLOB_X, resetCamera, stepCamera } from '../game/camera';
 import type { EffectSinks } from '../game/effects-bridge';
 import type { InputApi } from '../input';
 import { isNight } from '../data/daytime';
@@ -156,6 +156,8 @@ export function createFrame(d: FrameDeps) {
       // Copy presentation data only: language/chip saves and wardrobe previews must never persist the color.
       shownMatch = { ...shownMatch, blobs: [{ ...shownMatch.blobs[0], color, light }, shownMatch.blobs[1]] };
     }
+    const lobby = menuScreen === 'm-step1';
+    if (lobby) shownMatch = { ...shownMatch, blobs: [{ ...shownMatch.blobs[0], x: HOME_BLOB_X }, shownMatch.blobs[1]] };   // presentation only, like the colour preview
     const player = S.replayPlayer, doc = player?.doc;
     if (player && doc) {
       const cfg = configFromRules(doc.rules, doc.names);
@@ -178,7 +180,7 @@ export function createFrame(d: FrameDeps) {
         radius: BALL_R0, style: BALL_STYLES[ballStyleIndex(ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile))] }
       : undefined;
     return {
-      view, match: shownMatch, trailIntensity, menuBall,
+      view, match: shownMatch, trailIntensity, menuBall, lobby,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[liveBallServer(shownMatch)])], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(textKey(`menu.diff.${level}`)), level },

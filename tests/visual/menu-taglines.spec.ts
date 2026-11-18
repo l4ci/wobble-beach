@@ -41,26 +41,31 @@ async function readable(page: Page, selector: string): Promise<void> {
     const text = range.getBoundingClientRect();
     return { left: r.left, right: r.right, top: r.top, bottom: r.bottom,
       width: innerWidth, height: innerHeight, fits: el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+      textRect: { left: text.left, right: text.right, top: text.top, bottom: text.bottom },
       textFits: text.left >= r.left - 1 && text.right <= r.right + 1 && text.top >= r.top - 1 && text.bottom <= r.bottom + 1 };
   });
   expect(bounds.fits).toBe(true);
   expect(bounds.textFits).toBe(true);
-  expect(bounds.left).toBeGreaterThanOrEqual(0);
-  expect(bounds.right).toBeLessThanOrEqual(bounds.width);
-  expect(bounds.top).toBeGreaterThanOrEqual(0);
-  expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
+  // The copy sits in the tilted, full-width brand: on a short landscape its box may overshoot the viewport by a pixel or two while
+  // the text itself stays inside, so the viewport check measures the text.
+  expect(bounds.textRect.left).toBeGreaterThanOrEqual(0);
+  expect(bounds.textRect.right).toBeLessThanOrEqual(bounds.width);
+  expect(bounds.textRect.top).toBeGreaterThanOrEqual(0);
+  expect(bounds.textRect.bottom).toBeLessThanOrEqual(bounds.height);
 }
 
 async function homeCopyClear(page: Page): Promise<void> {
   const geometry = await page.locator('#m-main-tagline').evaluate(el => {
-    const overlaps = (selector: string) => {
-      const copy = el.getBoundingClientRect();
+    const overlaps = (selector: string, textOnly = false) => {
+      // The brand is as wide as the screen on a short landscape: against the buttons only the painted text counts, not the empty line box.
+      const range = document.createRange(); range.selectNodeContents(el);
+      const copy = textOnly ? range.getBoundingClientRect() : el.getBoundingClientRect();
       return [...document.querySelectorAll(selector)].flatMap(target => {
         const r = target.getBoundingClientRect();
         return !r.width || !r.height || copy.right <= r.left || copy.left >= r.right || copy.bottom <= r.top || copy.top >= r.bottom ? [] : [{ target: target.id || target.textContent, copy: copy.toJSON(), targetBounds: r.toJSON() }];
       });
     };
-    const buttonOverlaps = overlaps('#m-step1 button');
+    const buttonOverlaps = overlaps('#m-step1 button', true);
     // The common tilt makes screen-aligned rectangles overlap even when their
     // rotated boxes are separate. Compare logo/copy in their shared local frame.
     const brand = el.parentElement!;
@@ -178,10 +183,10 @@ for (const [random, en, de] of [
   });
 }
 
-// #510: on a 375×667 phone the profile pill sat inside the tagline.
+// #510: on a 375×667 phone the profile pill sat inside the tagline. The Lobby home (#1126) has a top bar, a rail, a quick row and a bottom bar.
 for (const lang of ['en', 'de'] as const) test.describe(`375×667 ${lang}`, () => {
   test.use({ locale: lang === 'de' ? 'de-DE' : 'en-US' });
-  test(`main menu stack clears tagline, dock and credits at 375×667 (${lang}) @mobile`, async ({ page }) => {
+  test(`main menu clears tagline, top bar, quick row and bottom bar at 375×667 (${lang}) @mobile`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.addInitScript(({ preset }) => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
@@ -193,27 +198,24 @@ for (const lang of ['en', 'de'] as const) test.describe(`375×667 ${lang}`, () =
     const boxes = await page.evaluate(() => {
       const b = (sel: string) => [...document.querySelectorAll(sel)].filter(e => (e as HTMLElement).offsetParent !== null || getComputedStyle(e).position === 'fixed')
         .map(e => { const r = e.getBoundingClientRect(); return { sel, left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height }; });
-      // Un-tilt the brand/stack to compare in screen space as the user sees them.
       return [
-        ...b('#m-main-tagline'), ...b('#m-profile1'), ...b('#m-playbig'),
-        ...b('#m-step1 .sub button'), ...b('#m-credits1'), ...b('#m-step1 .dock button'),
+        ...b('#m-main-tagline'), ...b('#m-profile1'), ...b('#m-gold'), ...b('.home-rail button'), ...b('#m-credits1'),
+        ...b('.home-quick button'), ...b('nav.home-nav button'),
         { vh: innerHeight },
       ];
     });
     const vh = (boxes.pop() as { vh: number }).vh;
     const items = boxes as { sel: string; left: number; right: number; top: number; bottom: number; w: number; h: number }[];
-    for (let i = 0; i < items.length; i++) {
-      expect(items[i]!.bottom, items[i]!.sel).toBeLessThanOrEqual(vh);
-      if (!/^#m-(profile1|playbig)$|button$/.test(items[i]!.sel)) continue;
-      // The home dock keeps 44px until the Lobby home (#1126) replaces it; the sub buttons are 32px controls.
-      expect(items[i]!.h, items[i]!.sel).toBeGreaterThanOrEqual(/\.sub button$|^#m-profile1$/.test(items[i]!.sel) ? 32 : 44);
+    expect(items.some(i => i.sel === 'nav.home-nav button'), 'bottom bar is painted').toBe(true);
+    for (const item of items) {
+      expect(item.bottom, item.sel).toBeLessThanOrEqual(vh);
+      // Bottom-bar entries and Spielen keep 44px; the top bar, rail icons and quick chips are 32px controls.
+      if (item.sel === 'nav.home-nav button') expect(item.h, item.sel).toBeGreaterThanOrEqual(44);
+      else if (/^#m-(profile1|gold)$|^\.home-(rail|quick) button$/.test(item.sel)) expect(item.h, item.sel).toBeGreaterThanOrEqual(32);
     }
     const clear = (a: typeof items[number], b: typeof items[number]) =>
       a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
-    // Stack members share the -4deg tilt, so their screen-aligned boxes may touch; only compare across groups.
-    const group = (sel: string) => /profile1|playbig|\.sub/.test(sel) ? 'stack' : sel;
     for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
-      if (group(items[i]!.sel) === group(items[j]!.sel)) continue;
       expect(clear(items[i]!, items[j]!), `${items[i]!.sel} vs ${items[j]!.sel}\n${JSON.stringify([items[i], items[j]])}`).toBe(true);
     }
   });

@@ -3,7 +3,7 @@ import { PRESETS } from './presets';
 import { NEWEST_NEWS } from '../../tools/ui-library/news-contract';
 
 type Visit = { previousVisit?: string } | null;
-const badges = ['#m-news-badge', '#m-news-heading-badge'];
+const badges = ['#m-news-badge'];   // the desktop heading badge went with the panel (#1126)
 
 async function boot(page: Page, session: () => Promise<Visit>) {
   await page.clock.setFixedTime(new Date('2026-11-16T12:00:00Z'));
@@ -45,8 +45,7 @@ test('account news waits for the session, excludes older posts on a fresh device
   // The four newest posts are inside the guest window, but only November 15 is on/after the previous visit's day.
   release({ previousVisit: '2026-11-14T23:59:59Z' });
   await expectCount(page, 1);
-  if (await page.locator('#m-news-icon').isVisible()) await page.click('#m-news-icon');
-  else await page.locator('.news-item').first().click();
+  await page.click('#m-news-icon');
   await expectCount(page, 0);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([NEWEST_NEWS.id]);   // the newest post comes from the news data
   await page.reload();
@@ -54,11 +53,10 @@ test('account news waits for the session, excludes older posts on a fresh device
   await expectCount(page, 0);
 });
 
-test('unopened posts seen in the list stop counting on a later visit @desktop', async ({ page }) => {
+test('unopened posts seen on the home stop counting on a later visit @desktop', async ({ page }) => {
   let previousVisit = '2026-11-10T23:00:00Z';
   await boot(page, async () => ({ previousVisit }));
   await expectCount(page, 4);
-  await expect(page.locator('.news-item')).toHaveCount(3);
   previousVisit = '2026-11-16T12:00:00Z';
   await page.reload();
   await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);

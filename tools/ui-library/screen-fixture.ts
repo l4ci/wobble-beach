@@ -6,6 +6,7 @@ import type { ColorName } from '../../src/data/colors';
 import { defaultSkinRef } from '../../src/config/skin';
 import { DEFAULT_BALL } from '../../src/data/balls';
 import { newPlayerStats, type TourPlayer } from '../../src/tournament/model';
+import { weeklyEventAt } from '@wobble/shared/protocol';
 import { settingsFixture } from './fixtures';
 import type { FixtureContext } from './types';
 
@@ -19,6 +20,8 @@ export interface ScreenOptions {
   previousVisit?: string;
   nudgeDue?: boolean;
   admin?: boolean;
+  /** The weekly event port with a pinned clock: the home shows the event chip (#1126). */
+  weeklyEvent?: boolean;
   /** Phone-like environment: coarse pointer only, short side below the 2p lock threshold. */
   phone?: boolean;
   /** Touch device with a tilt sensor. */
@@ -114,6 +117,10 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     };
     ctx.account = ui;
     ctx.accountNudge = { due: !!options.nudgeDue, shown: () => emit('account.nudge.shown') };
+  }
+  if (options.weeklyEvent) {
+    const clock = Date.parse('2026-11-12T12:00:00Z');
+    ctx.weeklyEvent = { now: () => clock, checkOnline: () => Promise.resolve(weeklyEventAt(clock)), startBot: () => {}, quick: () => {}, host: () => {} };
   }
   if (options.admin) ctx.admin = { view: { allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle' }, refresh: async () => {}, loadAccounts: async () => {}, open: () => emit('admin.open') };
   return model;

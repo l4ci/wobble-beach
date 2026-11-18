@@ -8,7 +8,7 @@ import { getLang, loadLang, setLang } from '../../src/i18n';
 import { applyI18n } from '../../src/ui/i18n-dom';
 import type { FixtureContext } from './types';
 
-type SettingsVariant = 'default' | 'tilt-permission' | 'paused-participants';
+type SettingsVariant = 'default' | 'tilt-permission' | 'paused-participants' | 'admin';
 
 export function settingsFixture(fixture: FixtureContext, variant: SettingsVariant): { ctx: UiContext; rerender(render: () => void): void } {
   const emit = (name: string, value?: unknown) => fixture.emit({ name, value });
@@ -65,6 +65,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     ctx: { session, query, actions, profileActions, router,
       screens: unavailable<ScreenRegistry>('screens'), replays: unavailable<UiContext['replays']>('replays'),
       hasFine: !tilt, hasCoarse: tilt, hasTilt: tilt, hasGamepadApi: true,
+      ...(variant === 'admin' ? { admin: { view: { allowed: true, status: 'idle' as const, stats: null, accounts: null, accountsStatus: 'idle' as const }, refresh: async () => {}, loadAccounts: async () => {}, open: () => emit('admin.open') } } : {}),
       deviceEnv: () => ({ coarseOnly: tilt, shortSide: Math.min(innerWidth, innerHeight), gamepads: 0 }),
     },
     rerender: next => { render = next; },
