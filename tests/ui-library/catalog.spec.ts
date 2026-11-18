@@ -23,7 +23,7 @@ test('tournament pad focus uses the existing menu ring outside the menu containe
   await expect(frame.locator('#t-go')).toHaveCSS('outline-width', '4px');
 });
 
-test('catalog shell keeps case buttons and keyboard focus through selection and preview controls', async ({ page }) => {
+test('catalog shell keeps case buttons and keyboard focus through selection and preview controls', async ({ page, browserName }) => {
   await openCase(page, 'foundation-buttons');
   const buttons = page.locator('#case-list button');
   const target = buttons.nth(1);
@@ -34,7 +34,7 @@ test('catalog shell keeps case buttons and keyboard focus through selection and 
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   await expect(target).toBeFocused();
   expect(await target.evaluate((node, saved) => node === saved, original)).toBe(true);
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(next).toBeFocused();
   await next.press('Space');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
@@ -504,7 +504,7 @@ for (const viewport of ['1280x800', '390x844']) {
         const bar = frame.locator('#inv-buybar'), price = frame.locator('#inv-buy-price'), buy = frame.locator('#inv-buy');
         await expect(bar).toBeVisible();
         await expect(price).toBeVisible();
-        await expect(price).toContainText(lang === 'de' ? '125 Gold' : '125 gold');
+        await expect(price).toContainText(lang === 'de' ? '60 Gold' : '60 gold');
         if (state === 'in-season') {
           await expect(price).toContainText(label);
           await expect(buy).toBeEnabled();
@@ -542,7 +542,7 @@ for (const [lang, label, name] of [['de', 'Nur im Winter', 'Geschenk'], ['en', '
         await expect(frame.locator('#inv-buybar')).toBeHidden();
       } else {
         await expect(frame.locator('#inv-buy-name')).toContainText(name);
-        await expect(frame.locator('#inv-buy-price')).toContainText('125');
+        await expect(frame.locator('#inv-buy-price')).toContainText('110');
         if (state === 'in-season') {
           await expect(frame.locator('#inv-buy-price')).toContainText(label);
           await expect(frame.locator('#inv-buy')).toBeEnabled();

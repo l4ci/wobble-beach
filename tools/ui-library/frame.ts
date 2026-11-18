@@ -11,6 +11,9 @@ const generation = params.get('generation') ?? '';
 /** `sheet=white` renders an atom alone on a white sheet; `state` limits the frame to one declared state of it. */
 const whiteSheet = params.get('sheet') === 'white';
 const cellState = params.get('state');
+// WebKit throttles rAF in offscreen state cells. Settle sheet geometry on the visible shell's real frame clock.
+const frameClock = whiteSheet ? parent : window;
+const afterFrame = () => new Promise<void>(resolve => frameClock.requestAnimationFrame(() => resolve()));
 function send(message: FrameMessage): void { parent.postMessage(message, location.origin); }
 const emit = (event: FixtureEvent) => send({ channel: 'wb-ui-library', generation, type: 'event', event });
 const failure = (error: unknown) => send({ channel: 'wb-ui-library', generation, type: 'error', error: String(error) });
@@ -56,7 +59,7 @@ async function mount(): Promise<void> {
   await document.fonts.ready;
   // The panel's 200 ms open (#1116) jumps to its end state, so geometry is read from the settled box; "Open again" in the transition case replays it live.
   for (const panel of document.querySelectorAll('.cardwrap')) for (const a of panel.getAnimations()) a.finish();
-  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  await afterFrame(); await afterFrame();
   const facts = `${innerWidth}×${innerHeight} CSS px · DPR ${devicePixelRatio} · actual fine=${matchMedia('(any-pointer:fine)').matches}, coarse=${matchMedia('(any-pointer:coarse)').matches}, hover=${matchMedia('(any-hover:hover)').matches} · locale=${locale}`;
   const accessibility = Array.from(document.querySelectorAll('[role=tooltip], [role=status], [id^=match-status-], [aria-label], [aria-describedby]'))
     .map(element => `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}: ${element.getAttribute('aria-label') ?? element.textContent ?? ''}${element.hasAttribute('hidden') ? ' [hidden]' : ''}`);
@@ -73,7 +76,7 @@ async function mount(): Promise<void> {
   }
   // A state cell keeps only the elements its expectations read, so exactly that state shows.
   if (whiteSheet && cellState) isolateState(document, (selected.expectations ?? []).filter(item => item.state === cellState));
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  await afterFrame();
   const height = contentHeight();
   send({ channel: 'wb-ui-library', generation, type: 'rendered', facts, accessibility, verification, height });
 }

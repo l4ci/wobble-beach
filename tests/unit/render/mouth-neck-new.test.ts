@@ -11,10 +11,10 @@ const NEW: ReadonlyArray<readonly [string, 'mouth' | 'neck', number]> = [
 ];
 
 describe.each(NEW)('Teil %s', (id, slot, variants) => {
-  it('ist registriert, im richtigen Slot und zum Slot-Preis', () => {
+  it('ist registriert, im richtigen Slot und zum Stufen-Preis', () => {
     expect(PARTS[id]?.anchor).toBe(slot);
     expect(itemById(id)?.slot).toBe(slot);
-    expect(itemById(id)!.price).toBe(itemById(slot === 'mouth' ? 'walrus' : 'scarf')!.price);
+    expect(itemById(id)!.price).toBe(id === 'fangs' || id === 'goldmedal' ? 110 : 60);
     const vs = ITEMS.filter(i => i.part === id && i.id !== id);
     expect(vs).toHaveLength(variants);
     for (const v of vs) expect(partForItem(v.id)!.tint).toEqual(v.tint);

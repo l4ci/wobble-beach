@@ -206,7 +206,7 @@ const shopOwnership = [
   { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="heartglasses"]', absent: '#shop-grid .inv-sw, #shop-grid [data-buy]' },
   { state: 'fully-owned-absent', selector: '#shop-grid .shopitem', absent: '#shop-grid [data-part^="starglasses"]' },
 ];
-interface ShopCaseOptions { tab?: ShopCat; gold?: number; everythingBought?: boolean; select?: string }
+interface ShopCaseOptions { help?: boolean; tab?: ShopCat; gold?: number; everythingBought?: boolean; select?: string }
 async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopMonth, options: ShopCaseOptions = {}): Promise<void> {
   const [{ mountShop }, { activeSeasons }, { SHOP_CATEGORIES, shopCategoryItems }] = await Promise.all([
     import('../../../src/ui/screens/shop'), import('../../../src/data/seasons'), import('../../../src/profile/shop'),
@@ -220,6 +220,7 @@ async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopM
   model.ctx.router.register(shop.def, shop.el);
   shop.open(options.tab);
   if (options.select) click(`#shop-grid .shopitem[data-part="${options.select}"]`);
+  if (options.help) click('#shop-rarity-help .helpbtn');
 }
 const shopMeta = {
   group: 'Screens', owners: ['m-shop'], sources: [src('shop.ts', 'mountShop', '#shop-grid'), { file: 'src/profile/shop.ts', symbol: 'featuredShop / shopCategoryItems' }],
@@ -271,6 +272,17 @@ const shopCategories: LibraryCase[] = (['in-season', 'out-of-season'] as const).
   mount: fixture => mountShopCase(fixture, season, { tab: cat }),
 })));
 const shopSelected: LibraryCase[] = [
+  {
+    ...shopMeta, id: 'shop-rarity-help', title: 'Shop · rarity legend',
+    description: 'The canonical tier pills, coloured borders, selected ring and gold-balance help explain the four prices.',
+    states: ['rarity-help', 'rarity-selected', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'],
+    expectations: [
+      { state: 'rarity-help', selector: '#shop-rarity-help .helpbtn[aria-expanded="true"]' },
+      { state: 'rarity-selected', selector: '#shop-grid .shopitem.on[data-rarity="pebble"] .rarity-pill' },
+      ...(['pebble', 'shell', 'starfish', 'pearl'] as const).map(rarity => ({ state: `rarity-${rarity}`, selector: `#shop-rarity-help .rarity-help-row[data-rarity="${rarity}"]` })),
+    ],
+    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'head-top', select: 'cap', help: true }),
+  },
   {
     ...shopMeta, id: 'shop-selected', title: 'Shop · tile selected, footer buys',
     description: `A cap tile is selected: the tile gets the blue frame and the sticky footer shows the item, its price and Kaufen. The tiles have no buy button of their own. ${NOTE}`,
