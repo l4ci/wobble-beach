@@ -309,6 +309,30 @@ const reachGameOver = async (page: Page, step = 100) => {
   for (let elapsed = 0; elapsed < 4000 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); elapsed += step) await tick(page, step);
   await expectShown(page, '#gameover');
 };
+/** Hold the real persistence fence after a real match credit, so no invalid save document or presentation hook is needed. */
+const openSavingQuests = async (page: Page) => {
+  await page.evaluate(() => {
+    const key = 'bv.stats.prof0001', stats = JSON.parse(localStorage.getItem(key)!);
+    const q = stats.quests.daily.quests[0];
+    Object.assign(q, { typeId: 'D01', target: 1, progress: 0, gold: 5, distinct: [], params: {} });
+    delete q.receipt;
+    localStorage.setItem(key, JSON.stringify(stats));
+  });
+  await page.reload(); await waitForBuildBoot(page, 30_000);
+  await page.evaluate(() => window.__wbDebug!.pinDaytime('noon'));
+  await tick(page, 5); await startMatch(page, '2p'); await tick(page, 100);
+  await page.evaluate(() => new Promise<void>(acquired => {
+    // Closing the capture context releases the fence; keeping it here preserves the actual saving state for the screenshot.
+    void navigator.locks.request('wobble-beach-storage', () => new Promise<void>(() => { acquired(); }));
+  }));
+  await page.evaluate(() => window.__wbDebug!.setScore([14, 0]));
+  for (let elapsed = 0; elapsed < 4000 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); elapsed += 100) await tick(page, 100);
+  await expectShown(page, '#gameover');
+  await click(page, '#go-exit'); await tick(page, 2);
+  await click(page, '#m-quests'); await tick(page, 2);
+  await expect(page.locator('.quest-line').first()).toHaveAttribute('data-quest-status', 'complete-pending');
+  await expect(page.locator('.quest-line').first().locator('.quest-saving')).toBeVisible();
+};
 const expectShown = async (page: Page, sel: string) => {
   if (await page.locator(sel).evaluate(e => (e as HTMLElement).hidden)) throw new Error(`${sel} is hidden`);
 };
@@ -416,10 +440,28 @@ export const SCENARIOS: Scenario[] = [
     const suffix = viewport === 'mobile' ? '-mobile' : '';
     return [
       { name: `quests-daily${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['partly', 'open', 'open'], weekly: [] }) },
+      { name: `quests-daily-pending${suffix}`, preset: 'player', viewport, compare: 'ref', run: openSavingQuests },
       { name: `quests-daily-credited${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['credited', 'open', 'partly'], weekly: [] }) },
       { name: `quests-weekly${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: [], weekly: ['partly', 'credited'] }, 'weekly') },
     ];
   }),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: 'stats-ach-glyphs', preset: 'player', viewport, compare: 'ref', run: async page => {
+      // Reveal the hidden glyphs through saved achievement progress, using the same row renderer as players.
+      await page.evaluate(() => {
+        const key = 'bv.stats.prof0001', stats = JSON.parse(localStorage.getItem(key)!);
+        stats.secret = { ...stats.secret, turtle: 1, post: 5, deadball: 1, zero: 1, credits: 1, polyglot: 1 };
+        localStorage.setItem(key, JSON.stringify(stats));
+      });
+      await page.reload(); await waitForBuildBoot(page, 30_000);
+      await page.evaluate(() => window.__wbDebug!.pinDaytime('noon'));
+      await tick(page, 5); await openStats(page, 'ach');
+      for (const id of ['turtle', 'post', 'deadball', 'zero', 'credits', 'polyglot']) {
+        await expect(page.locator(`#pf-ach [data-ach="${id}"]`)).not.toHaveClass(/locked/);
+      }
+      await page.locator('#pf-ach [data-ach="polyglot"]').scrollIntoViewIfNeeded();
+    },
+  })),
   { name: 'stats-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openStats(page, 'ach') },
   { ...setup('setup-bot-en', 'bot'), compare: 'ref', locale: 'en-US' },
   { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: async page => {

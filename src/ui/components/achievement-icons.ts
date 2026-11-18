@@ -23,11 +23,17 @@ const GLYPHS: Record<string, string> = {
   sun: '<circle cx="16" cy="16" r="6" fill="#ffd21f"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M25 7l-3 3M10 22l-3 3"/>',
   moon: '<path d="M20 4a12 12 0 1 0 8 17 9.500 9.500 0 0 1-8-17z" fill="#ffd21f"/>',
   fish: '<path d="M3 16c5-8 14-8 19 0-5 8-14 8-19 0z" fill="#7fb8ff"/><path d="M22 16l7-6v12z" fill="#ff7a1a"/><circle cx="10" cy="14" r="1.500" fill="#1d2340" stroke="none"/>',
+  turtle: '<path d="M9 11L6 8M8 21l-3 3M21 21l3 3M6 16H3"/><circle cx="26" cy="15" r="4" fill="#ffb066"/><ellipse cx="15" cy="16" rx="9" ry="8" fill="#7fb8ff"/><path d="M12 10h6l3 6-3 6h-6l-3-6zM6 16h3M21 16h3"/>',
+  post: '<path d="M8 27h16"/><path d="M11 6h10v21H11z" fill="#ffb066"/><ellipse cx="16" cy="6" rx="5" ry="3" fill="#fff7e0"/><path d="M15 12v5M18 20v4M11 18h10"/>',
+  deadball: '<circle cx="17" cy="18" r="8" fill="#fff"/><path d="M10 15c5 1 9 1 14-1M17 10c-3 5-3 11 0 16"/><path d="M3 27q4-3 8 0t8 0t10 0"/><circle cx="7" cy="7" r="3" fill="#8fd0ff"/><circle cx="24" cy="4" r="1.5" fill="#8fd0ff"/>',
+  zero: '<path d="M6 21C3 12 8 5 16 5s12 7 10 14l3 5c-2 4-8 1-11 3-4 2-5-2-8-1-6 2-9-2-4-5z" fill="#ffd21f"/><path d="M10 13l3 2-3 2M22 13l-3 2 3 2M13 21h6"/>',
+  credits: '<rect x="5" y="11" width="23" height="17" rx="2" fill="#fff"/><path d="M4 6l22-4 1 6-22 4z" fill="#cfd6e6"/><path d="M10 5l3 5M18 3.5l3 5M10 17h13M10 22h8"/>',
+  polyglot: '<path d="M14 4h15v14h-4v5l-6-5h-5z" fill="#7fb8ff"/><path d="M3 10h19v14H11l-5 5v-5H3z" fill="#fff"/><path d="M8 20l3-7 3 7M9 18h4M20 8h5M22.5 6v4"/>',
   star: '<path d="M16 3l3.800 8 8.700 1-6.500 6 1.800 8.600L16 22l-7.800 4.600L10 18 3.500 12l8.700-1z" fill="#ffd21f"/>',
   question: '<circle cx="16" cy="16" r="12" fill="#e0e5ee"/><path d="M12 13a4 4 0 1 1 6 3.500c-1.500.8-2 1.500-2 3"/><circle cx="16" cy="24" r="1.300" fill="#1d2340" stroke="none"/>',
 };
 
-/** Glyph per achievement id; ids the mockup did not draw fall back to the star. */
+/** Glyph per shipped achievement id. Only unknown ids use the star fallback. */
 const GLYPH_OF: Record<string, string> = {
   games: 'ball',
   wins: 'medal',
@@ -55,6 +61,12 @@ const GLYPH_OF: Record<string, string> = {
   newsreader: 'scroll',
   sun: 'sun',
   logoball: 'ball',
+  turtle: 'turtle',
+  post: 'post',
+  deadball: 'deadball',
+  zero: 'zero',
+  credits: 'credits',
+  polyglot: 'polyglot',
   fish: 'fish',
   owl: 'moon',
   time: 'clock',
