@@ -1,0 +1,100 @@
+import type { LibraryCase } from '../types';
+import { specimen } from '../scaffold';
+import { ICON_SHEET_STATES } from '../obligations';
+import { glyphs as devices } from '../../../src/ui/components/device-glyphs';
+import { glyphs as rules } from '../../../src/ui/components/rule-glyphs';
+import { glyphs as cosmetics } from '../../../src/ui/components/cosmetic-glyphs';
+import { glyphs as marks } from '../../../src/ui/components/mark-glyphs';
+import { glyphs as reactions } from '../../../src/ui/components/reaction-glyphs';
+import { glyphs as flags, FLAG_ICONS_LICENCE } from '../../../src/ui/components/flag-glyphs';
+import { achievementGlyph } from '../../../src/ui/components/achievement-icons';
+import { ACH } from '../../../src/data/achievements';
+import { countryName } from '../../../src/data/countries';
+
+const surfaces = ['sand', 'day', 'night'] as const;
+const sizes = [16, 24, 32] as const;
+const groups = [
+  ['device', devices], ['rule', rules], ['cosmetic', cosmetics], ['mark', marks], ['reaction', reactions],
+] as const;
+const files = ['device-glyphs', 'rule-glyphs', 'cosmetic-glyphs', 'mark-glyphs', 'reaction-glyphs', 'flag-glyphs', 'glyph-drawing'];
+
+export const iconSet: LibraryCase = {
+  id: 'icon-set', title: 'Icon set · approval contact sheet', group: 'Controls',
+  presentation: 'atom', atomLayout: 'single-sheet', owners: ['icon-set'],
+  description: 'Proposal only: every inventory glyph beside its source emoji, at 16 / 24 / 32 CSS px on sand, day and night surfaces. Achievement drawings are reused. No screen uses these replacements yet.',
+  sources: [...files.map(file => ({ file: `src/ui/components/${file}.ts`, symbol: file === 'glyph-drawing' ? 'glyphDrawing' : 'glyphs' })), { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph' }],
+  states: ICON_SHEET_STATES,
+  capabilities: 'Atoms only; all sizes and surfaces side by side. Country flags retain their licensed identifying colours.',
+  obligations: [
+    'Maintainer approval is pending. This does not demonstrate screen integration, interaction states or canvas parity; those belong to the five remaining build slices.',
+    'Flags: lipis/flag-icons, MIT, Copyright (c) 2013 Panayiotis Lipiridis. Source and full licence: docs/licences.md and src/ui/components/FLAG-ICONS-LICENSE.txt.',
+    'Picker preview proposal: 24×18 px. HUD proposal: 16×12 px. These are review sizes, not game changes.',
+    'Day uses the current panel fill/shade. There is no separate night panel token today; night is a proposed dark contrast surface (#20324f) with a light backing behind the ink drawings.',
+  ],
+  expectations: ICON_SHEET_STATES.map(state => ({ state, selector: state.includes(':') ? `[data-glyph="${state}"]` : `[data-icon-state="${state}"]` })),
+  async mount({ card }) {
+    const root = specimen(card, 'Icon contact sheet'); root.className += ' icon-contact-sheet';
+    const style = document.createElement('style');
+    style.textContent = `
+      .icon-contact-sheet{max-width:680px;font:14px/1.4 Fredoka,system-ui,sans-serif;color:var(--ink);overflow-x:auto}
+      .icon-contact-sheet h2{font-size:20px;margin:24px 0 8px}
+      .icon-contact-sheet .icon-row{display:grid;grid-template-columns:160px repeat(3,128px);gap:8px;margin:4px 0;min-width:568px}
+      .icon-contact-sheet .icon-caption{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+      .icon-contact-sheet .icon-surface{display:flex;align-items:center;justify-content:space-around;gap:8px;padding:8px;border-radius:8px}
+      .icon-contact-sheet [data-surface=sand]{background:linear-gradient(#f4d58a,#d9a94f)}
+      .icon-contact-sheet [data-surface=day]{background:linear-gradient(var(--panel-fill),var(--panel-shade))}
+      .icon-contact-sheet [data-surface=night]{background:#20324f;color:#fff7e0}
+      .icon-contact-sheet .glyph-sample{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--ink)}
+      .icon-contact-sheet [data-surface=night] .glyph-sample{background:var(--panel-light);border-radius:4px}
+      .icon-contact-sheet svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+      .icon-contact-sheet img{display:block;box-shadow:0 0 0 1px #1d2340}
+      .icon-contact-sheet .icon-head{font-weight:700;text-align:center}
+    `;
+    root.append(style);
+    const note = document.createElement('p');
+    note.textContent = 'Review the 16px samples first. Columns: sand · day panel · night proposal. Each column: 16 / 24 / 32px. Flags: HUD 16×12 / picker 24×18. Names and source emoji label every drawing.';
+    root.append(note);
+    let section = root;
+    function heading(text: string, group: string): void {
+      section = document.createElement('section'); section.dataset.iconGroup = group; root.append(section);
+      const h = document.createElement('h2'); h.textContent = text; section.append(h);
+    }
+    function row(group: string, id: string, name: string, emoji: string, svg: string, flag = false): void {
+      const row = document.createElement('div'); row.className = 'icon-row'; row.dataset.glyph = `${group}:${id}`;
+      const caption = document.createElement('span'); caption.className = 'icon-caption'; caption.textContent = `${emoji} ${name}`; row.append(caption);
+      for (const surface of surfaces) {
+        const panel = document.createElement('div'); panel.className = 'icon-surface'; panel.dataset.surface = surface;
+        for (const size of flag ? [16, 24] : sizes) {
+          const sample = document.createElement('span'); sample.className = 'glyph-sample'; sample.dataset.size = String(size);
+          sample.dataset.iconState = flag ? `flags-${surface}-${size}` : `${surface}-${size}`;
+          sample.title = `${name} · ${size}px · ${surface}`;
+          if (flag) {
+            const image = document.createElement('img'); image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`; image.alt = name;
+            image.width = size; image.height = size * 3 / 4; sample.append(image);
+          } else {
+            sample.innerHTML = svg;
+            const drawing = sample.querySelector('svg')!; drawing.setAttribute('width', String(size)); drawing.setAttribute('height', String(size));
+          }
+          panel.append(sample);
+        }
+        row.append(panel);
+      }
+      section.append(row);
+    }
+    const header = document.createElement('div'); header.className = 'icon-row icon-head';
+    for (const label of ['Name / replaces', 'Sand · 16 / 24 / 32', 'Day · 16 / 24 / 32', 'Night · 16 / 24 / 32']) { const el = document.createElement('span'); el.textContent = label; header.append(el); }
+    root.append(header);
+    for (const [group, glyphs] of groups) {
+      heading(group, group);
+      for (const glyph of glyphs) row(group, glyph.id, glyph.id, glyph.emoji, glyph.svg);
+    }
+    heading('Achievements · existing canonical drawings (36 definitions)', 'achievement');
+    for (const ac of ACH) row('achievement', ac.id, ac.name, ac.ic, achievementGlyph(ac.id));
+    heading('Flags · 33 countries + neutral · HUD / picker preview', 'flag');
+    for (const flag of flags) row('flag', flag.id, `${flag.id} · ${countryName(flag.id)}`, flag.emoji, flag.svg, true);
+    const licence = document.createElement('details'); licence.dataset.flagLicence = '';
+    const summary = document.createElement('summary'); summary.textContent = 'flag-icons · MIT licence and attribution';
+    const notice = document.createElement('pre'); notice.style.whiteSpace = 'pre-wrap'; notice.textContent = FLAG_ICONS_LICENCE;
+    licence.append(summary, notice); section.append(licence);
+  },
+};
