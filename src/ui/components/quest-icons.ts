@@ -43,3 +43,14 @@ export const QUEST_COIN = '<svg class="quest-coin" viewBox="0 0 32 32" aria-hidd
 
 /** Check mark of a credited quest; the status is also text for screen readers. */
 export const QUEST_CHECK = '<svg class="quest-check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
+
+/** Saving proposals share the check's slot. The clock is the current default until the library pick. */
+export type QuestSavingMark = 'clock' | 'hourglass' | 'dots';
+export function questSavingMark(mark: QuestSavingMark = 'clock'): string {
+  const paths = {
+    clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4v4l2.5 1.5"/>',
+    hourglass: '<path d="M4 2h8M4 14h8M5 2v3l6 6v3M11 2v3l-6 6v3"/>',
+    dots: '<circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/>',
+  };
+  return `<svg class="quest-saving" data-saving-mark="${mark}" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${paths[mark]}</svg>`;
+}
