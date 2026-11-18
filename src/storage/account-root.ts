@@ -72,6 +72,26 @@ export function readAccountRoot(kv: KeyValueStore): AccountRoot {
   if (r.scope !== null && !Object.prototype.hasOwnProperty.call(r.accounts, r.scope)) throw new Error('account scope missing');
   return r;
 }
+/** Live cloud flags only; unlike the repository's pinned position, these follow writes from other tabs. */
+export function accountCloudState(kv: KeyValueStore): Pick<AccountRoot, 'scope' | 'epoch' | 'disabled' | 'holdGuest' | 'guestLinked'> {
+  const { scope, epoch, disabled, holdGuest, guestLinked } = readAccountRoot(kv);
+  return { scope, epoch, disabled, holdGuest, guestLinked };
+}
+/** The staged recovery pair, if any. Reading never consumes or changes it. */
+export function pendingAccountSelection(kv: KeyValueStore): PendingSelection | undefined { return readAccountRoot(kv).selection; }
+/** The bearer offered for identity discovery; disabled cloud state must never supply one. */
+export function currentAccountDeviceToken(kv: KeyValueStore): string | null {
+  const root = readAccountRoot(kv); if (root.disabled) return null;
+  return (root.scope === null ? null : root.accounts[root.scope]?.deviceToken) ?? kv.get(KEYS.syncToken);
+}
+/** Reuse this account's binding before considering a guest device that has never linked. */
+export function accountDeviceToken(kv: KeyValueStore, accountId: string): string | null {
+  const root = readAccountRoot(kv);
+  return Object.prototype.hasOwnProperty.call(root.accounts, accountId) ? root.accounts[accountId]!.deviceToken : root.accountDevices?.[accountId] ?? (root.guestLinked ? null : kv.get(KEYS.syncToken));
+}
+export function hasAccountDevice(kv: KeyValueStore, accountId: string): boolean {
+  return Object.prototype.hasOwnProperty.call(readAccountRoot(kv).accountDevices ?? {}, accountId);
+}
 export function guestCloudHeld(kv: KeyValueStore): boolean {
   try { const r = readAccountRoot(kv); return r.disabled || r.holdGuest || r.guestLinked || r.scope !== null; } catch { return true; }
 }

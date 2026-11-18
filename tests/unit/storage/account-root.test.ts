@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AccountRepository } from '../../../src/storage/account-repository';
-import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, resolveTabConflict, accountPosition, disableCloudAt, guestCloudHeld, markCloudDisabled, readAccountRoot } from '../../../src/storage/account-root';
+import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, resolveTabConflict, accountPosition, accountCloudState, accountDeviceToken, currentAccountDeviceToken, hasAccountDevice, pendingAccountSelection, disableCloudAt, guestCloudHeld, markCloudDisabled, readAccountRoot } from '../../../src/storage/account-root';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
+import { KEYS } from '../../../src/storage/keys';
 
 /** Pins the account/cloud ownership rules that cross the storage and app layers, over an in-memory key-value store. */
 function memKv(root?: unknown) {
@@ -13,6 +14,76 @@ function memKv(root?: unknown) {
 }
 const root = (patch: Record<string, unknown> = {}) => ({ version: 1, scope: null, epoch: 0, holdGuest: false, guestLinked: false, accounts: {}, ...patch });
 const envelope = { collection: [], base: [], revision: 1, dirty: false, generation: 0, preferences: { version: 2, choices: {}, recovery: {}, deleted: [] }, activeId: null, deviceToken: 't', conflicts: [] };
+
+describe('1134 narrow account cloud reads', () => {
+  it('reads fresh cloud flags without exposing accounts or writing the root', () => {
+    const f = memKv(root()); const get = vi.spyOn(f.kv, 'get');
+    const before = accountCloudState(f.kv);
+    expect(before).toEqual({ scope: null, epoch: 0, disabled: false, holdGuest: false, guestLinked: false });
+    expect(get.mock.calls).toEqual([[ACCOUNT_STORE_KEY]]);
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root({ scope: 'a', epoch: 2, disabled: true, holdGuest: true, guestLinked: true, accounts: { a: envelope } })));
+    expect(accountCloudState(f.kv)).toEqual({ scope: 'a', epoch: 2, disabled: true, holdGuest: true, guestLinked: true });
+    expect(before.scope).toBeNull(); expect(f.writes).toEqual([]);
+  });
+  it('reads a detached recovery pair and retains every staged recovery field', () => {
+    const f = memKv(root()); expect(pendingAccountSelection(f.kv)).toBeUndefined();
+    const selection = { accountId: 'a', local: { collection: [], preferences: envelope.preferences, activeId: null, scope: null, epoch: 0, generation: 5 }, other: null, guest: { [KEYS.identities]: '[]' }, shared: true, dropGuest: true };
+    const raw = JSON.stringify(root({ selection })); f.data.set(ACCOUNT_STORE_KEY, raw);
+    expect(pendingAccountSelection(f.kv)).toEqual(selection);
+    pendingAccountSelection(f.kv)!.local.generation++;
+    expect(pendingAccountSelection(f.kv)?.local.generation).toBe(5);
+    expect(f.data.get(ACCOUNT_STORE_KEY)).toBe(raw); expect(f.writes).toEqual([]);
+  });
+  it.each([
+    ['cloud flags', (kv: KeyValueStore) => accountCloudState(kv)],
+    ['pending selection', (kv: KeyValueStore) => pendingAccountSelection(kv)],
+    ['current bearer', (kv: KeyValueStore) => currentAccountDeviceToken(kv)],
+    ['account bearer', (kv: KeyValueStore) => accountDeviceToken(kv, 'a')],
+    ['retained binding', (kv: KeyValueStore) => hasAccountDevice(kv, 'a')],
+  ])('propagates unreadable and invalid ownership from %s without writing', (_name, read) => {
+    for (const invalid of ['{broken', root({ scope: 'missing' }), root({ disabled: 'yes' })]) {
+      const f = memKv(invalid);
+      expect(() => read(f.kv)).toThrow(); expect(f.writes).toEqual([]);
+    }
+  });
+  it('withholds a disabled discovery bearer, prefers the live account, and reads the guest token only as fallback', () => {
+    for (const [patch, expected, readsGuest] of [
+      [{ disabled: true }, null, false],
+      [{ disabled: true, scope: 'a', accounts: { a: envelope } }, null, false],
+      [{ scope: 'a', accounts: { a: envelope } }, 't', false],
+      [{ guestLinked: true, holdGuest: true }, 'guest', true],
+      [{ accountDevices: { a: 'retained' } }, 'guest', true],
+    ] as const) {
+      const f = memKv(root(patch)); f.data.set(KEYS.syncToken, 'guest'); const get = vi.spyOn(f.kv, 'get');
+      expect(currentAccountDeviceToken(f.kv)).toBe(expected);
+      expect(get.mock.calls).toEqual(readsGuest ? [[ACCOUNT_STORE_KEY], [KEYS.syncToken]] : [[ACCOUNT_STORE_KEY]]);
+      expect(f.writes).toEqual([]);
+    }
+    expect(currentAccountDeviceToken(memKv().kv)).toBeNull();
+  });
+  it('finds the requested account binding before considering an unlinked guest token', () => {
+    for (const [patch, expected, readsGuest] of [
+      [{ accounts: { a: envelope }, accountDevices: { a: 'retained' }, guestLinked: true }, 't', false],
+      [{ accountDevices: { a: 'retained' }, guestLinked: true }, 'retained', false],
+      [{ guestLinked: true }, null, false],
+      [{ accounts: { b: envelope } }, 'guest', true],
+    ] as const) {
+      const f = memKv(root(patch)); f.data.set(KEYS.syncToken, 'guest'); const get = vi.spyOn(f.kv, 'get');
+      expect(accountDeviceToken(f.kv, 'a')).toBe(expected);
+      expect(get.mock.calls).toEqual(readsGuest ? [[ACCOUNT_STORE_KEY], [KEYS.syncToken]] : [[ACCOUNT_STORE_KEY]]);
+      expect(f.writes).toEqual([]);
+    }
+    expect(accountDeviceToken(memKv().kv, 'a')).toBeNull();
+  });
+  it('reports only a retained own device binding and observes its removal', () => {
+    const f = memKv(root({ accountDevices: { a: 'retained' } }));
+    expect(hasAccountDevice(f.kv, 'a')).toBe(true);
+    expect(hasAccountDevice(f.kv, 'b')).toBe(false);
+    expect(hasAccountDevice(f.kv, 'toString')).toBe(false);
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root()));
+    expect(hasAccountDevice(f.kv, 'a')).toBe(false); expect(f.writes).toEqual([]);
+  });
+});
 
 describe('1134 guest cloud hold', () => {
   it('is released only for a device that never linked, held, disabled or scoped the cloud', () => {
