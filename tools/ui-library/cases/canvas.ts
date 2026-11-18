@@ -188,23 +188,28 @@ export const canvasSeasons: LibraryCase = {
 };
 
 // Beach decorations use the canonical renderers before they are wired into the game.
-const BEACH_STATES = ['shells', 'clam-closed', 'clam-opening', 'clam-open', 'clam-pearl', 'clam-closing', 'starfish-resting', 'starfish-turning', 'starfish-settled', 'gimmicks-off'];
+const BEACH_STATES = ['urchin', 'sand-dollar', 'hermit-walking', 'hermit-retracting', 'hermit-hidden', 'hermit-peeking', 'hermit-resumed', 'shells', 'clam-closed', 'clam-opening', 'clam-open', 'clam-pearl', 'clam-closing', 'starfish-resting', 'starfish-turning', 'starfish-settled', 'gimmicks-off'];
 export const canvasBeach: LibraryCase = {
-  id: 'canvas-beach', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · shells, clam and starfish', group: 'Canvas',
-  description: 'Still shells, the clam opening with and without a pearl, and a slowly turning starfish with an arm wiggle at court scale. Uses the production sand renderer and seeded fx placement.',
-  sources: [{ file: 'src/render/shells.ts', symbol: 'drawShells' }, { file: 'src/render/gimmicks/clam.ts', symbol: 'drawClam' }, { file: 'src/render/gimmicks/starfish.ts', symbol: 'drawStarfish' }],
+  id: 'canvas-beach', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · sand creatures and shells', group: 'Canvas',
+  description: 'Still shells, rounded lavender urchins, sand dollars, a walking and hiding hermit crab, the clam opening with and without a pearl, and a slowly turning starfish with an arm wiggle at court scale. Uses the production sand renderer and seeded fx placement.',
+  sources: [{ file: 'src/render/gimmicks/hermitCrab.ts', symbol: 'drawHermitCrab' }, { file: 'src/render/shells.ts', symbol: 'drawShells' }, { file: 'src/render/gimmicks/clam.ts', symbol: 'drawClam' }, { file: 'src/render/gimmicks/starfish.ts', symbol: 'drawStarfish' }],
   owners: ['backdrop'], states: BEACH_STATES, capabilities: 'Canonical fx placement and canvas renderers, frozen reaction ticks.',
   expectations: BEACH_STATES.map(state => ({ state, selector: `canvas[data-beach="${state}"][data-drawn="true"]` })),
   async mount() {
     const [{ createShells }, { drawShells }, { drawSandGimmicks }, { seededRng }] = await Promise.all([
       import('../../../src/fx/shells'), import('../../../src/render/shells'), import('../../../src/render/gimmicks'), import('../../../src/sim/rng'),
     ]);
-    const grid = sheet('Beach · shells, clam and starfish · court scale');
+    const grid = sheet('Beach · shells, urchin, sand dollar and hermit crab · court scale');
     for (const state of BEACH_STATES) {
       const { canvas, paint } = figure(grid, 'beach', state, 300, 130);
       paint.fillStyle = '#ebc773'; paint.fillRect(0, 0, 300, 130);
       paint.translate(-250, -490);
-      if (state === 'shells') drawShells(paint, createShells(seededRng(7), { x0: 260, x1: 540, y0: 0 }));
+      if (state === 'urchin' || state === 'sand-dollar') drawShells(paint, [{ x: 400, y: 565, shape: state === 'urchin' ? 'urchin' : 'sandDollar', color: '', size: .8, angle: .15 }]);
+      else if (state.startsWith('hermit')) {
+        const { drawHermitCrab } = await import('../../../src/render/gimmicks/hermitCrab');
+        drawHermitCrab(paint, { type: 'hermitCrab', x: 400, y: 565, dir: state === 'hermit-resumed' ? -1 : 1, done: false, t: 100, v: .22,
+          hiding: state === 'hermit-retracting' ? 6 : state === 'hermit-hidden' ? 40 : state === 'hermit-peeking' ? 140 : 0 });
+      } else if (state === 'shells') drawShells(paint, createShells(seededRng(7), { x0: 260, x1: 540, y0: 0 }));
       else if (state.startsWith('starfish')) drawSandGimmicks(paint, [{ type: 'starfish', x: 400, y: 565, dir: 1, done: false, t: 100,
         angle: state === 'starfish-settled' ? Math.PI / 2 : 0, turn: state === 'starfish-turning' ? 41 : 0 }], { frame: 100 });
       else drawSandGimmicks(paint, [{ type: 'clam', x: 400, y: 565, dir: 1, done: false, t: 100,
