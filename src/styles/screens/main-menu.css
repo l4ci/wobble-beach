@@ -71,7 +71,7 @@
   .account-nudge-live{position:absolute;left:0;top:calc(100% + 14px);z-index:3;width:min(270px,calc(100vw - 24px))}
   #m-account-nudge::after{content:"";position:absolute;left:22px;top:-10px;width:14px;height:14px;background:#fff;border-left:3px solid var(--ink);border-top:3px solid var(--ink);transform:rotate(45deg)}
 
-  /* Quick-play row above the bar: the weekly event banner between the Bot and Online chips; a narrow portrait puts the banner on its own row. */
+  /* Quick-play row above the bar: the weekly event banner between the history chips; a narrow portrait puts the banner on its own row. */
   .home-quick{position:absolute;left:12px;right:12px;bottom:calc(var(--nav-h) + max(0px,env(safe-area-inset-bottom)) + 26px);display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;align-items:center;justify-items:stretch}
   .home-quick button{box-sizing:border-box;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 15px/1.1 Fredoka,sans-serif;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
   .home-quick button.locked{filter:grayscale(.8) opacity(.6)}
