@@ -17,6 +17,9 @@ export function backStep(id: ScreenId | null, tourDone: boolean): BackStep {
 
 /** Esc = eine Ebene zurück: führt den Schritt der sichtbaren Ansicht aus. */
 export function menuBack(d: { router: ScreenRouter; tourDone(): boolean; resumeGame(): void }): void {
+  // An open modal dialog (the weekly event popup) takes Back first: it closes, the screen stays.
+  const id = d.router.visible(), dialog = id ? document.getElementById(id)?.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])') : null;
+  if (dialog) { dialog.dispatchEvent(new Event('dialog-close')); return; }
   const step = backStep(d.router.visible(), d.tourDone());
   if (step === 'resume') d.resumeGame();
   else if (step) $(step.click).click();

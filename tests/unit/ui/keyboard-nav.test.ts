@@ -8,11 +8,11 @@ function setup() {
   const doc = { activeElement: null as unknown, getElementById: (id: string): unknown => nodes[id] ?? null };
   const bounds = (left: number, top: number) => ({ left, top, right: left + 44, bottom: top + 44, width: 44, height: 44 });
   const element = (id: string, left: number, top: number) => ({ id, tagName: 'BUTTON', disabled: false,
-    closest: () => null, getBoundingClientRect: () => bounds(left, top), click: vi.fn(), scrollIntoView() {},
+    closest: () => null, getAttribute: () => null, getBoundingClientRect: () => bounds(left, top), click: vi.fn(), scrollIntoView() {},
     focus() { doc.activeElement = this; },
   });
   const primary = element('primary', 200, 200), tile = element('tile', 200, 280), gear = element('settings-button', 300, 20);
-  const view = { id: 'm-step1', contains: (el: unknown) => el === primary || el === tile, querySelectorAll: vi.fn(() => [primary, tile]) };
+  const view = { id: 'm-step1', contains: (el: unknown) => el === primary || el === tile, querySelector: () => null, querySelectorAll: vi.fn(() => [primary, tile]) };
   const toolbar = { contains: (el: unknown) => el === gear, querySelectorAll: () => [gear] };
   const nodes: Record<string, unknown> = { 'm-step1': view, primary, 'app-controls': toolbar };
   doc.activeElement = gear; vi.stubGlobal('document', doc);
@@ -89,7 +89,7 @@ it('focuses the new screen primary after native Enter changes screen', () => {
   t.keyboard.menuKey({ code: 'ArrowDown', preventDefault() {} } as KeyboardEvent);
   t.tile.focus();
   t.keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
-  const next = { id: 'm-sub', querySelectorAll: () => [t.gear] };
+  const next = { id: 'm-sub', querySelector: () => null, querySelectorAll: () => [t.gear] };
   t.nodes['m-sub'] = next;
   t.router.register({ id: 'm-sub', group: 'menu', primary: 'settings-button' }, { hidden: true });
   t.nodes['settings-button'] = t.gear;
@@ -181,4 +181,32 @@ it('does not steal focus when a pointer takes over during the refocus delay', ()
   t.keyboard.noteInput('pointer');
   vi.advanceTimersByTime(31);
   expect(document.activeElement).toBe(t.gear);
+});
+
+type Fake = ReturnType<typeof setup>;
+const withDialog = (t: Fake, controls: unknown[]) => { (t.view as { querySelector: unknown }).querySelector = (sel: string) => sel.includes('aria-modal') ? { querySelectorAll: () => controls } : null; };
+
+it('with an open modal dialog only its controls count, the toolbar and the screen behind do not', () => {
+  const t = setup(), inside = { id: 'inside', tagName: 'BUTTON', disabled: false, closest: () => null, getAttribute: () => null, getBoundingClientRect: () => ({ left: 0, top: 0, right: 44, bottom: 44, width: 44, height: 44 }), focus() { (document as { activeElement: unknown }).activeElement = this; } };
+  withDialog(t, [inside]);
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(inside);          // not the primary, not the gear
+  t.keyboard.menuAction('right'); t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(inside);          // nothing else to reach
+});
+
+it('skips elements under an [inert] ancestor', () => {
+  const t = setup();
+  (t.tile as { closest: unknown }).closest = (sel: string) => sel.includes('[inert]') ? {} : null;
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(t.primary);
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(t.primary);       // the inert tile is no candidate
+});
+
+it('with no dialog the candidate list is unchanged: screen controls plus toolbar', () => {
+  const t = setup();
+  t.keyboard.menuAction('down'); t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(t.tile);
+  expect(t.view.querySelectorAll).toHaveBeenCalledWith(expect.stringContaining('button'));
 });

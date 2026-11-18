@@ -144,22 +144,24 @@ test.describe('interaction polish', () => {
     await page.mouse.up();
   });
 
-  test('shop keeps keyboard focus on the tab or swatch it rebuilt (#1074 review)', async ({ page }) => {
+  test('shop keeps keyboard focus on the chip, tile or colour it rebuilt (#1074 review, #1121)', async ({ page }) => {
     const frame = await open(page, 'shop-cat-eye-line');
-    await frame.locator('#shop-cats [data-cat="eyes"]').focus();
+    await frame.locator('#shop-cats [data-chip="eyes"]').focus();
     await page.keyboard.press('Enter');
-    await expect(frame.locator('#shop-cats [data-cat="eyes"]')).toHaveClass(/\bon\b/);
-    await expect(frame.locator('#shop-cats [data-cat="eyes"]')).toBeFocused();
-    await frame.locator('#shop-cats [data-cat="eye-line"]').focus();
+    await expect(frame.locator('#shop-cats [data-chip="eyes"]')).toHaveClass(/\bon\b/);
+    await expect(frame.locator('#shop-cats [data-chip="eyes"]')).toBeFocused();
+    await frame.locator('#shop-cats [data-chip="eye-line"]').focus();
     await page.keyboard.press('Enter');
-    const blue = frame.locator('.inv-sw[data-id="heartglasses:blau"]');
+    const tile = frame.locator('#shop-grid .shopitem[data-part="heartglasses"]');
+    await tile.focus();
+    await page.keyboard.press('Enter');
+    await expect(tile).toHaveClass(/\bon\b/);
+    await expect(tile).toBeFocused();
+    const blue = frame.locator('#shop-foot .inv-sw[data-id="heartglasses:blau"]');
     await blue.focus();
     await page.keyboard.press('Enter');
-    await expect(frame.locator('[data-buy="heartglasses:blau"]')).toBeVisible();
-    await expect(frame.locator('.inv-sw[data-id="heartglasses:blau"]')).toBeFocused();
-    await frame.locator('[data-buy="heartglasses:blau"]').focus();
-    await page.keyboard.press('Enter');
-    await expect(frame.locator('[data-buy="heartglasses:blau"]')).toBeFocused();
+    await expect(frame.locator('#shop-buy')).toHaveAttribute('data-buy', 'heartglasses:blau');
+    await expect(frame.locator('#shop-foot .inv-sw[data-id="heartglasses:blau"]')).toBeFocused();
   });
 });
 

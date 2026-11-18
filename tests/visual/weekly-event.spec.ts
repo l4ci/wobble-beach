@@ -39,11 +39,11 @@ for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses
 test('weekly event refreshes the displayed rules on foreground after Monday UTC @desktop @mobile', async ({ page }) => {
   await boot(page);
   await page.click('#weekly-event-toggle');
-  const previous = await page.locator('[data-event-name]').textContent();
+  const previous = await page.locator('#weekly-event-toggle [data-event-name]').textContent();
   await expect(page.locator('[data-event-countdown]')).toContainText('1 minute');
   await page.clock.setFixedTime(new Date('2026-11-16T00:00:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.locator('[data-event-name]')).not.toHaveText(previous!);
+  await expect(page.locator('#weekly-event-toggle [data-event-name]')).not.toHaveText(previous!);
   await expect(page.locator('[data-event-status]')).toContainText('event has changed');
   await expect(page.locator('[data-event-rules]')).toContainText('1 set to 15');
   await expect(page.locator('[data-event-reset]')).toContainText('2026-11-23 00:00 UTC');

@@ -106,7 +106,7 @@ test('home: account nudge shows and dismisses on a keystroke without leaving foc
   await expect(signedIn.locator('#m-account-nudge')).toBeHidden();
 });
 
-test('mode select: every card is a native button and emits its mode', async ({ page }) => {
+test('mode select: every tile is a native button and emits its mode', async ({ page }) => {
   const frame = await openCase(page, 'mode-select');
   for (const mode of ['bot', 'bots', '2p', 'tournament', 'online']) {
     await expect(frame.locator(`button.modebtn[data-mode="${mode}"]`)).toBeVisible();
@@ -238,12 +238,12 @@ test('wardrobe: PR484 layout, equip, locked preview with buy bar, focus return a
 test('shop: Featured is the default tab and every category tab opens its own offer', async ({ page }) => {
   let frame = await openCase(page, 'shop-featured-in-season');
   await expect(frame.locator('#m-shop')).toBeVisible();
-  await expect(frame.locator('#shop-cats [data-cat="featured"]')).toHaveClass(/\bon\b/);
-  await expect(frame.locator('#shop-cats [data-cat]')).toHaveCount(10);
+  await expect(frame.locator('#shop-cats [data-chip="featured"]')).toHaveClass(/\bon\b/);
+  await expect(frame.locator('#shop-cats [data-chip]')).toHaveCount(10);
   for (const cat of ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']) {
     frame = await openCase(page, `shop-cat-${cat}`);
-    await expect(frame.locator(`#shop-cats [data-cat="${cat}"]`), cat).toHaveClass(/\bon\b/);
-    await expect(frame.locator('#shop-grid .shopitem button[data-buy]').first(), cat).toBeVisible();
+    await expect(frame.locator(`#shop-cats [data-chip="${cat}"]`), cat).toHaveClass(/\bon\b/);
+    await expect(frame.locator('#shop-grid button.shopitem').first(), cat).toBeVisible();
   }
 });
 
@@ -470,19 +470,6 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
     }
   });
 }
-
-test('Purist mode cards remove gold metal and glossy-colour effects', async ({ page }) => {
-  const images = async (id: string) => {
-    const frame = await openCase(page, id);
-    return frame.locator('.modebtn canvas').evaluateAll((canvases: HTMLCanvasElement[]) => canvases.map(canvas => canvas.toDataURL()));
-  };
-  const ordinary = await images('mode-select-gold');
-  const purist = await images('mode-select-gold-purist');
-  expect(ordinary).toHaveLength(5); expect(purist).toHaveLength(5);
-  // The spectator card has glossy Grau, and tournament has Grün/Pink/Gelb:
-  // the policy applies to every figure, including the fixed palettes.
-  for (let i = 0; i < 5; i++) expect(purist[i], `card ${i}`).not.toBe(ordinary[i]);
-});
 
 for (const locale of ['de', 'en']) test(`Snowman swatch is distinct from White and previews show winter metadata (${locale})`, async ({ page }) => {
   for (const state of ['in-season', 'out-of-season']) {

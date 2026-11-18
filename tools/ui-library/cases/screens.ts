@@ -7,6 +7,7 @@ import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
 import { click, wait, until } from '../acts';
 import type { ScreenId } from '../../../src/config/screens';
+import { weeklyEventAt } from '@wobble/shared/protocol';
 
 const U = 'src/ui/screens/';
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
@@ -108,12 +109,15 @@ const homeCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Mode select
-async function mountModes(fixture: FixtureContext, options: ScreenOptions, gold = false): Promise<void> {
+async function mountModes(fixture: FixtureContext, options: ScreenOptions, event = false): Promise<void> {
   const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), screenModel(fixture, options)]);
-  if (gold) {
-    const { COLORS } = await import('../../../src/data/colors');
-    document.documentElement.style.setProperty('--p', COLORS.Gold[0]);
-    document.documentElement.style.setProperty('--o', COLORS.Gelb[0]);
+  if (event) {
+    const clock = Date.parse('2026-11-12T12:00:00Z');
+    model.ctx.weeklyEvent = {
+      now: () => clock, checkOnline: () => Promise.resolve(weeklyEventAt(clock)),
+      startBot: (e, level) => fixture.emit({ name: 'event.bot', value: { event: e, level } }),
+      quick: e => fixture.emit({ name: 'event.quick', value: e }), host: e => fixture.emit({ name: 'event.host', value: e }),
+    };
   }
   const modes = mountModeSelect(menuRoot(), model.ctx);
   model.ctx.router.register(modes.def, modes.el);
@@ -123,28 +127,21 @@ async function mountModes(fixture: FixtureContext, options: ScreenOptions, gold 
 const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { file: 'src/ui/device-lock.ts', symbol: 'twoPlayerLock' }];
 const modeCases: LibraryCase[] = [
   {
-    id: 'mode-select', title: 'Mode select · all cards', group: 'Screens', description: `Every mode card with its painted players. Click emits mode.pick. ${FIXTURE_NOTE}`,
-    sources: modeSources, owners: ['m-sub'], states: ['all-modes', 'bot', 'bots', '2p', 'tournament', 'online'],
-    obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; compact and portrait geometry is selectable via the viewport control.'],
-    capabilities: 'Real mode-select factory; cards paint with the production blob renderer.',
+    id: 'mode-select', title: 'Mode select · event banner and tiles', group: 'Screens', description: `The play screen: weekly event banner and five icon tiles, nothing scrolls. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], states: ['all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online'],
+    obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
+    capabilities: 'Real mode-select factory with a fixture weekly event port.',
     expectations: [
       { state: 'all-modes', selector: '#m-sub .cards' },
+      { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
       ...(['bot', 'bots', '2p', 'tournament', 'online'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
     ],
-    mount: fixture => mountModes(fixture, {}),
+    mount: fixture => mountModes(fixture, {}, true),
   },
-  ...[false, true].map((purist): LibraryCase => ({
-    id: `mode-select-gold${purist ? '-purist' : ''}`, title: `Mode select · Gold${purist ? ' · Purist' : ''}`, group: 'Screens',
-    description: `Gold player and Yellow opponent on every applicable card, plus the fixed tournament colours. Purist removes metal, rim and colour gloss. ${FIXTURE_NOTE}`,
-    sources: modeSources, owners: ['m-sub'], states: ['all-cards'],
-    capabilities: 'Canonical mode-select renderer with Gold/Yellow fixture accents and the real Purist policy.',
-    expectations: [{ state: 'all-cards', selector: '#m-sub .cards' }],
-    mount: fixture => mountModes(fixture, { purist }, true),
-  })),
   {
-    id: 'mode-select-two-player-locked', title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player card (aria-disabled + .locked). ${FIXTURE_NOTE}`,
-    sources: modeSources, owners: ['m-sub'], states: ['2p-locked'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad.',
-    expectations: [{ state: '2p-locked', selector: 'button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }],
+    id: 'mode-select-two-player-locked', title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], states: ['2p-locked', 'no-event'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad. No weekly event port: the banner is hidden and the tiles fill the space.',
+    expectations: [{ state: '2p-locked', selector: 'button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: 'no-event', selector: '#m-sub .tiles', absent: '.weekly-event' }],
     mount: fixture => mountModes(fixture, { phone: true }),
   },
 ];

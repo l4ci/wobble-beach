@@ -5,27 +5,31 @@ import { paletteFor } from '../../data/colors';
 import type { SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc, replay } from '../dom';
-import { SHOP_CATEGORIES, buyStatus, featuredShop, shopCategoryItems, shopGroups, type BuyStatus, type ShopCategory, type ShopGroup } from '../../profile/shop';
+import { FEATURED_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, shopCategoryItems, shopGroups, shopTabs, type BuyStatus, type ShopGroup, type ShopTabId } from '../../profile/shop';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
-import { CATEGORY_TABS, colorBackground, variantSwatchHtml } from '../cosmetic-tiles';
+import { CATEGORY_TABS, colorBackground, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, textKey } from '../../i18n';
 import { itemLabel, variantName } from '../item-label';
 
+/** Select-then-buy (#1121): the tiles select, the sticky footer (`#shop-foot`, the card's own `.actions` row) holds the colours and the one buy button. */
 const HTML = `<div id="m-shop" class="cv" hidden>
       <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="shop-gold" aria-live="polite">0</b></div>
-      <div class="shop-cats" id="shop-cats"></div>
-      <div class="shopgrid" id="shop-grid"></div>
+      <div class="chip-row" id="shop-cats" data-i18n-aria-label="screens.shop.categories"></div>
+      <div class="shopgrid" id="shop-grid" role="tabpanel"></div>
+      <div class="sr-only" id="shop-status" role="status" aria-live="polite"></div>
+      <div class="actions shop-foot" id="shop-foot" hidden></div>
       ${closeButton('shop-back', 'screens.common.back')}
     </div>`;
 
 export const SHOP_DEF: ScreenDef = { id: 'm-shop', group: 'menu', primary: 'shop-back' };
 
 /** Default tab: newest release and the seasonal offer (#1061). */
-export const FEATURED = 'featured';
-export type ShopTab = typeof FEATURED | ShopCategory;
+export const FEATURED = FEATURED_TAB;
+export type ShopTab = ShopTabId;
 const tabOf = (v: string | undefined): ShopTab | undefined => v === FEATURED ? FEATURED : SHOP_CATEGORIES.find(c => c === v);
 
 export { itemLabel, variantName };
@@ -39,14 +43,14 @@ export function shopButton(s: BuyStatus): { label: string; disabled: boolean; le
   return { label: t('screens.shop.buy'), disabled: false };
 }
 
-/** The shop control that had focus before a rebuild: a tab, or a swatch (`id`) or buy button of a part's tile. */
-export type ShopFocus = { cat: string } | { part: string; id?: string };
-/** Selectors to try in order to put focus back after a rebuild; the active tab is the last fallback. */
+/** The shop control that had focus before a rebuild: a chip, a tile (`part`) or a footer control (`foot`: a colour's id, '' for the buy button). */
+export type ShopFocus = { chip: string } | { part: string } | { foot: string };
+/** Selectors to try in order to put focus back after a rebuild: the active chip, then the back button, which is always there (#1121 review). */
 export function focusCandidates(f: ShopFocus, activeTab: ShopTab): string[] {
-  const tab = `#shop-cats [data-cat="${activeTab}"]`;
-  if ('cat' in f) return [`#shop-cats [data-cat="${f.cat}"]`];
-  const tile = `#shop-grid .shopitem[data-part="${f.part}"]`;
-  return [...(f.id ? [`${tile} .inv-sw[data-id="${f.id}"]:not(:disabled)`] : []), `${tile} [data-buy]:not(:disabled)`, tab];
+  const chip = `#shop-cats [data-chip="${activeTab}"]`, back = '#shop-back';
+  if ('chip' in f) return [`#shop-cats [data-chip="${f.chip}"]`, chip, back];
+  if ('part' in f) return [`#shop-grid .shopitem[data-part="${f.part}"]`, chip, back];
+  return [...(f.foot ? [`#shop-foot [data-id="${f.foot}"]:not(:disabled)`] : []), '#shop-buy:not(:disabled)', chip, back];
 }
 
 export interface ShopHandle extends ScreenHandle { open(tab?: ShopTab): void }
@@ -61,14 +65,16 @@ export interface ShopPorts {
   session: Pick<SessionView, 'profile' | 'stats'>;
 }
 
-/** Shop: Featured first, then the wardrobe categories; buying goes through the shared `buyItem` action. */
+/** Shop: Featured first, then the wardrobe categories; select a tile, buy in the footer through the shared `buyItem` action. */
 export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const el = insertCard(root, SHOP_DEF.id, HTML);
   const s = ctx.session;
   let tab: ShopTab = FEATURED;   // Screen-lokaler Zustand
-  const picked = new Map<string, string>();   // part → colour the buy button buys
+  let sel: { part: string; id: string } | null = null;   // the selected tile and the colour Kaufen buys
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.shop'); }
   const seasons = () => ctx.query?.itemSeasons?.() ?? [];
+  const owned = (i: CosmeticItem) => s.profile!.inventory.includes(i.id);
+  const unbought = (g: ShopGroup): CosmeticItem[] => g.items.filter(i => !owned(i));
 
   function thumbHtml(item: CosmeticItem): string {
     const ball = ballById(item.id), color = colorOfItem(item.id);
@@ -76,47 +82,86 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (ball) return `<img class="ic" width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">`;
     return `<canvas class="ic" width="64" height="64" data-thumb="${esc(item.id)}"></canvas>`;
   }
-  /** One tile per part (#1061): the picked colour's thumb, name, price and buy button; owned colours stay as dimmed swatches. */
+  const MAX_DOTS = 4;
+  /** Small colour dots for the colours still on sale (#1121); more than four end in "+N". */
+  function dotsHtml(group: ShopGroup, open: readonly CosmeticItem[]): string {
+    if (open.length < 2) return '';
+    const dots = open.slice(0, MAX_DOTS).map(i => `<span class="shop-dot" style="background:${swatchColors(group.part, 'tint' in i ? i.tint : undefined).bg}"></span>`).join('');
+    return `<span class="shop-dots" aria-hidden="true">${dots}${open.length > MAX_DOTS ? `<span class="shop-more">+${open.length - MAX_DOTS}</span>` : ''}</span>`;
+  }
+  /** One tile per part (#1061): the picture, name and price of the selected (else first unbought) colour; selecting is the only action. */
   function tileHtml(group: ShopGroup): string {
-    const p = s.profile!, st = s.stats[p.id], owned = (i: CosmeticItem) => p.inventory.includes(i.id);
-    const item = group.items.find(i => i.id === picked.get(group.part) && !owned(i)) ?? group.items.find(i => !owned(i))!;
-    const b = shopButton(buyStatus(p, st, item.id, seasons(), ctx.catalog));
+    const open = unbought(group), on = sel?.part === group.part;
+    const item = (on ? open.find(i => i.id === sel!.id) : undefined) ?? open[0]!;
     const season = 'season' in item ? item.season : undefined;
-    const swatches = group.items.length > 1 ? `<div class="shop-vars">${group.items.map(i => variantSwatchHtml({
-      part: group.part, id: i.id, ...('tint' in i && i.tint ? { tint: i.tint } : {}), on: i === item, dim: owned(i), disabled: owned(i),
-      label: owned(i) ? `${itemLabel(i.id)}, ${t('screens.shop.owned')}` : itemLabel(i.id),
-    })).join('')}</div>` : '';
-    return `<div class="shopitem" data-part="${esc(group.part)}">${thumbHtml(item)}<b>${esc(itemLabel(item.id))}</b><small>${t('screens.common.gold', { n: item.price })}</small>` +
-      (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') + swatches +
-      `<button data-buy="${esc(item.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button></div>`;
+    return `<button type="button" class="shopitem${on ? ' on' : ''}" data-part="${esc(group.part)}" aria-pressed="${on}">${thumbHtml(item)}<b>${esc(itemLabel(item.id))}</b>` +
+      `<small class="shop-price">${t('screens.common.gold', { n: item.price })}</small>` +
+      (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') + dotsHtml(group, open) + '</button>';
   }
   const tiles = (items: readonly CosmeticItem[]): ShopGroup[] => shopGroups(items, s.profile!.inventory);
   const section = (heading: string, groups: readonly ShopGroup[]): string =>
     groups.length ? `<h2 class="shop-sec">${esc(heading)}</h2>${groups.map(tileHtml).join('')}` : '';
+  /** The tiles of the active tab in display order. */
+  function groupsOf(): ShopGroup[] {
+    if (tab !== FEATURED) return tiles(shopCategoryItems(tab, seasons(), ctx.catalog));
+    const f = featuredShop(seasons(), ctx.catalog);
+    return [...tiles(f.onSale), ...tiles(f.newest?.items ?? [])];
+  }
+  /** The footer: colours still on sale, name and price (warning colour when too dear), and the one buy button. */
+  function footHtml(group: ShopGroup): string {
+    const p = s.profile!, open = unbought(group), item = open.find(i => i.id === sel!.id)!;
+    const status = buyStatus(p, s.stats[p.id], item.id, seasons(), ctx.catalog), b = shopButton(status);
+    const colours = open.length > 1 ? `<div class="shop-colors" role="group" aria-label="${esc(t('screens.shop.colors'))}">${open.map(i => variantSwatchHtml({
+      part: group.part, id: i.id, ...('tint' in i && i.tint ? { tint: i.tint } : {}), on: i.id === item.id, dim: false, label: itemLabel(i.id),
+    })).join('')}</div>` : '';
+    return `${colours}<div class="shop-buyline"><b>${esc(itemLabel(item.id))}</b><span class="shop-price${status.kind === 'short' ? ' short' : ''}">${t('screens.common.gold', { n: item.price })}</span></div>` +
+      `<button type="button" class="primary" id="shop-buy" data-buy="${esc(item.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button>`;
+  }
+
+  function statusText(group: ShopGroup): string {
+    const p = s.profile!, item = unbought(group).find(i => i.id === sel!.id)!, status = buyStatus(p, s.stats[p.id], item.id, seasons(), ctx.catalog);
+    return `${itemLabel(item.id)}, ${t('screens.common.gold', { n: item.price })}${status.kind === 'short' ? `, ${shopButton(status).label}` : ''}`;
+  }
 
   /** Where focus sat before a rebuild, so the same control (or its tile) gets it back (#1074 review). */
   function focusBefore(): ShopFocus | null {
     const a = document.activeElement as HTMLElement | null | undefined;
     if (!a?.dataset) return null;
-    if ($('shop-cats').contains(a) && a.dataset.cat) return { cat: a.dataset.cat };
+    if ($('shop-cats').contains(a) && a.dataset.chip) return { chip: a.dataset.chip };
+    if ($('shop-foot').contains(a)) return { foot: a.dataset.id ?? '' };
     const part = a.closest<HTMLElement>('.shopitem')?.dataset.part;
-    return $('shop-grid').contains(a) && part ? { part, ...(a.dataset.id ? { id: a.dataset.id } : {}) } : null;
+    return $('shop-grid').contains(a) && part ? { part } : null;
   }
-  function render(): void {
-    const focus = focusBefore();
+  function render(focus: ShopFocus | null = focusBefore()): void {
     title();
-    const p = s.profile; if (!p) { $('shop-grid').innerHTML = ''; return; }
+    const p = s.profile; if (!p) { $('shop-grid').innerHTML = ''; $('shop-foot').hidden = true; return; }
     $('shop-gold').textContent = String(s.stats[p.id].gold);
+    // Emptied categories lose their chip; an emptied active one hands over to its neighbour (#1121).
+    const visible = shopTabs(p.inventory, seasons(), ctx.catalog), shown = nextShopTab(tab, visible);
+    if (shown && shown !== tab) { tab = shown; sel = null; }
     const cats = $('shop-cats');
-    cats.innerHTML = [{ slot: FEATURED, ic: '⭐' }, ...CATEGORY_TABS].map(c => {
-      const label = c.slot === FEATURED ? t('screens.shop.featured') : t(textKey(`screens.inv.cat.${c.slot}`));
-      return `<button class="inv-cat${c.slot === tab ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === tab}"><span class="ic">${c.ic}</span>${esc(label)}</button>`;
-    }).join('');
-    if (tab === FEATURED) {
+    cats.hidden = visible.length === 0;
+    cats.innerHTML = chipRowHtml(visible.map((id): ChipSpec => ({
+      id, icon: id === FEATURED ? '⭐' : CATEGORY_TABS.find(c => c.slot === id)?.ic ?? '',
+      label: id === FEATURED ? t('screens.shop.featured') : t(textKey(`screens.inv.cat.${id}`)),
+    })), tab, 'shop-grid');
+    if (visible.length) $('shop-grid').setAttribute('aria-labelledby', chipId('shop-grid', tab)); else $('shop-grid').removeAttribute('aria-labelledby');
+    revealActiveChip(cats);
+    const groups = visible.length ? groupsOf() : [];
+    const group = sel ? groups.find(g => g.part === sel!.part) : undefined;
+    if (sel && group && !unbought(group).some(i => i.id === sel!.id)) sel.id = unbought(group)[0]!.id;
+    if (!group) sel = null;
+    const foot = $('shop-foot');
+    foot.innerHTML = group ? footHtml(group) : '';
+    foot.hidden = !group;
+    // The footer is rebuilt on every change, so a persistent polite region says the new selection, price and missing amount.
+    $('shop-status').textContent = group ? statusText(group) : '';
+    if (!visible.length) $('shop-grid').innerHTML = `<p class="shop-empty" role="status">${esc(t('screens.shop.allBought'))}</p>`;
+    else if (tab === FEATURED) {
       const f = featuredShop(seasons(), ctx.catalog);
       $('shop-grid').innerHTML = section(t('screens.shop.onSale'), tiles(f.onSale)) +
         (f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), tiles(f.newest.items)) : '');
-    } else $('shop-grid').innerHTML = tiles(shopCategoryItems(tab, seasons(), ctx.catalog)).map(tileHtml).join('');
+    } else $('shop-grid').innerHTML = groups.map(tileHtml).join('');
     paintThumbs();
     if (focus) for (const sel of focusCandidates(focus, tab)) {
       const target = el.querySelector<HTMLElement>(sel);
@@ -131,18 +176,43 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
       const c = cv.getContext('2d'); if (c) drawItemThumb(c, cv.width, cv.dataset.thumb!, pal);
     }
   }
-  $('shop-cats').addEventListener('click', e => {
-    const next = tabOf(closestTarget(e, 'button[data-cat]')?.dataset.cat); if (!next) return;
-    tab = next; render(); $('shop-grid').scrollTop = 0;
+  bindChipRow($('shop-cats'), id => {
+    const next = tabOf(id); if (!next) return;
+    tab = next; sel = null; render(); el.scrollTop = 0;
   });
+  /** Brings a selected tile into view above the sticky footer, which only now takes its height. */
+  function revealTile(part: string): void {
+    const tile = el.querySelector<HTMLElement>(`#shop-grid .shopitem[data-part="${part}"]`); if (!tile) return;
+    tile.scrollIntoView?.({ block: 'nearest' });
+    const hidden = tile.getBoundingClientRect().bottom - $('shop-foot').getBoundingClientRect().top;
+    if (hidden > -6) el.scrollTop += hidden + 6;
+  }
   $('shop-grid').addEventListener('click', e => {
+    const part = closestTarget(e, 'button.shopitem')?.dataset.part; if (!part) return;
+    sel = sel?.part === part ? null : { part, id: '' };   // an empty id resolves to the first unbought colour in render
+    render({ part });
+    if (sel) revealTile(part);
+  });
+  $('shop-foot').addEventListener('click', e => {
     const id = closestTarget(e, 'button[data-buy]')?.dataset.buy;
-    if (id) { if (cosmeticById(id)) { ctx.actions.buyItem(id); render(); } return; }
+    if (id) {
+      if (!sel || !cosmeticById(id)) return;
+      const before = groupsOf().map(g => g.part), at = before.indexOf(sel.part), part = sel.part;
+      if (!ctx.actions.buyItem(id)) { render(); return; }
+      sel = null; render(null);
+      // Focus: the tile again while colours are left, else the neighbour after it, else the one before, else the active chip.
+      const left = new Set(groupsOf().map(g => g.part)), next = [part, ...before.slice(at + 1), ...before.slice(0, at).reverse()].find(x => left.has(x));
+      for (const sel of focusCandidates({ part: next ?? '' }, tab)) {
+        const target = el.querySelector<HTMLElement>(sel);
+        if (target) { target.focus({ preventScroll: true }); break; }
+      }
+      return;
+    }
     const sw = closestTarget(e, 'button.inv-sw')?.dataset;
-    if (sw?.part && sw.id) { picked.set(sw.part, sw.id); render(); }
+    if (sw?.part && sw.id && sel?.part === sw.part) { sel.id = sw.id; render({ foot: sw.id }); }
   });
   $('shop-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
-  function open(next: ShopTab = FEATURED): void { tab = next; ctx.router.show('m-shop'); render(); $('shop-grid').scrollTop = 0; }
+  function open(next: ShopTab = FEATURED): void { tab = next; sel = null; ctx.router.show('m-shop'); render(null); el.scrollTop = 0; }
   applyI18n(el);
   return { el, def: SHOP_DEF, render, open };
 }

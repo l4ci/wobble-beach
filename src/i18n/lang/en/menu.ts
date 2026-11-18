@@ -69,8 +69,6 @@ export const enMenu = {
   // mode select
   'menu.mode.title': 'Pick your game',
   'menu.mode.subtitle': '… or not if you’ve got something better to do.',
-  'menu.mode.single': 'Single player',
-  'menu.mode.local': 'Local multiplayer',
   'menu.mode.online': 'Online',
   'menu.mode.bot': 'Vs Bot',
   'menu.mode.botSub': 'Easy · Medium · Hard',
