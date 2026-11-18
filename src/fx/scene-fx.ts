@@ -56,6 +56,7 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
       const cx = g.type === 'heron' ? g.x : g.x - (g.n - 1) * (g.type === 'gulls' ? 20 : 9) * g.dir;
       if (near(cx, g.y + 6, g.type === 'gulls' ? 70 : 45)) { g.scare = 60; (g.type === 'gulls' ? gullCry : g.type === 'swallows' ? tweet : heronCroak)(); return; }
     }
+    if (g.type === 'hermitCrab' && near(g.x, g.y - 4, 22 + gimmickPadding)) { if (!g.hiding) g.hiding = 1; return; }
     if (g.type === 'starfish' && near(g.x, g.y, 25 + gimmickPadding)) { if (!g.turn) g.turn = 1; return; }
     if (g.type === 'clam' && near(g.x, g.y - 6, 24 + gimmickPadding)) { if (!g.opening) { g.opening = 1; g.pearl = rng.next() < .25; crabClack(); } return; }
     if (g.type === 'octopus' && fx.sea) {

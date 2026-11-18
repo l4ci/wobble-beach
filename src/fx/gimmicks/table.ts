@@ -34,6 +34,7 @@ import { bunny } from './bunny';
 import { snowman } from './snowman';
 import { clam } from './clam';
 import { starfish } from './starfish';
+import { hermitCrab } from './hermitCrab';
 import type { GimmickDef, GimmickType } from './types';
 
 /**
@@ -75,6 +76,7 @@ export const GIMMICKS = {
   snowman,
   clam,
   starfish,
+  hermitCrab,
   jellyfish,
   octopus,
 } satisfies { [K in GimmickType]: GimmickDef<K> };

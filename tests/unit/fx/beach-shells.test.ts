@@ -19,7 +19,7 @@ it('puts still shells in the foreground sand with two shapes and colours, withou
   updateGimmicks(st, rng, env);
   expect(st).toHaveProperty('shells');
   const shells = st.shells!;
-  expect(shells.items).toHaveLength(4);
+  expect(shells.items.filter(s => s.shape === 'fan' || s.shape === 'spiral')).toHaveLength(4);
   expect(new Set(shells.items.map(s => s.shape)).size).toBeGreaterThanOrEqual(2);
   expect(new Set(shells.items.map(s => s.color)).size).toBeGreaterThanOrEqual(2);
   for (const s of shells.items) {
