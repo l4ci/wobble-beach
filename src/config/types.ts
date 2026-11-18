@@ -18,6 +18,10 @@ export interface FxFlags { gimmicks: boolean; clouds: boolean; sun: boolean; sea
 export type PointSoundStyle = 'whistle' | 'bell' | 'bubup';
 export const POINT_SOUND_STYLES: readonly PointSoundStyle[] = ['whistle', 'bell', 'bubup'];
 
+/** Count ties use this order; Bot and Online are also the empty-history fallbacks. */
+export const PLAY_HISTORY_MODES = ['bot', 'online', '2p', 'tournament', 'bots', 'event'] as const;
+export type PlayHistoryMode = typeof PLAY_HISTORY_MODES[number];
+
 export interface Settings {
   /** Device-local preferences; never part of profile sync. */
   inputPreferences: InputPreferences;
@@ -51,6 +55,10 @@ export interface Settings {
   lang: Lang | null;
   fx: FxFlags;
   mode: GameMode;
+  /** Actual match starts on this device, including Online and the weekly event; never synced. */
+  playCounts: Record<PlayHistoryMode, number>;
+  /** Separate from the local setup preference `mode`, which excludes Online and events. */
+  lastPlayedMode: PlayHistoryMode | null;
   playerNames: [string, string];
   tourFormat: 'single' | 'double';
   coopProf: [ProfileRef, ProfileRef];

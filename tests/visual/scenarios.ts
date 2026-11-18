@@ -392,6 +392,8 @@ export const SCENARIOS: Scenario[] = [
     } },
   ]),
 
+  { name: 'main-menu-history', preset: 'playerHistory', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
+  { name: 'main-menu-history-mobile', preset: 'playerHistory', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
   { name: 'main-menu-signed-in', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
   { name: 'main-menu-signed-in-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },

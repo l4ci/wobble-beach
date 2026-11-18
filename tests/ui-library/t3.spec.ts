@@ -492,3 +492,13 @@ for (const locale of ['de', 'en']) test(`Snowman swatch is distinct from White a
     }
   }
 });
+
+
+test('home: empty, full and locked play histories render their declared states', async ({ page }) => {
+  for (const [id, state] of [['home-history-empty', 'history-empty'], ['home-history-full', 'history-full'], ['home-history-locked', 'history-locked']]) {
+    const frame = await openCase(page, id);
+    await expect(frame.locator('.home-quick button')).toHaveCount(3);
+    for (const row of await page.locator(`#expectations li[data-state="${state}"]`).all()) await expect(row).toHaveAttribute('data-status', 'pass');
+    await expect(page.locator('#diagnostics')).toHaveText('');
+  }
+});

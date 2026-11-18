@@ -5,7 +5,7 @@ import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules
 import { isLang } from '../i18n';
 import { COLORS } from '../data/colors';
 import type { ColorName } from '../data/colors';
-import { POINT_SOUND_STYLES } from '../config/types';
+import { PLAY_HISTORY_MODES, POINT_SOUND_STYLES } from '../config/types';
 import type { Device, FxFlags, Settings, TourPlayerSeed } from '../config/types';
 
 
@@ -21,6 +21,8 @@ export function defaultSettings(): Settings {
     muted: false, volume: MAX_VOLUME, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, lang: null,
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     mode: 'bot',
+    playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0 },
+    lastPlayedMode: null,
     playerNames: ['', ''],
     tourFormat: 'single',
     coopProf: ['__active', null],
@@ -49,7 +51,7 @@ function decodeNewsRead(v: unknown): string[] {
 export function decodeSettings(raw: string | null, defaults: Settings): Settings {
   // legacy: stored settings are untyped JSON; every field is validated below
   const st = parse(raw) as Record<string, any> | null;
-  const out: Settings = { ...defaults, newsRead: [...defaults.newsRead], devs: [...defaults.devs], playerNames: [...defaults.playerNames], fx: { ...defaults.fx }, coopProf: [...defaults.coopProf], custom: { ...defaults.custom } };
+  const out: Settings = { ...defaults, playCounts: { ...defaults.playCounts }, newsRead: [...defaults.newsRead], devs: [...defaults.devs], playerNames: [...defaults.playerNames], fx: { ...defaults.fx }, coopProf: [...defaults.coopProf], custom: { ...defaults.custom } };
   out.inputPreferences = decodeInputPreferences(st?.inputPreferences);
   if (!st || typeof st !== 'object') return out;
   if (typeof st.level === 'number' && DIFF[st.level]) out.level = st.level;
@@ -72,6 +74,12 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   out.lang = isLang(st.lang) ? st.lang : null;
   if (st.fx) for (const k of Object.keys(out.fx) as (keyof FxFlags)[]) if (typeof st.fx[k] === 'boolean') out.fx[k] = st.fx[k];
   if (MODES.includes(st.mode)) out.mode = st.mode;
+  // Missing history is a migration to empty, independent of the old setup preference.
+  out.lastPlayedMode = PLAY_HISTORY_MODES.includes(st.lastPlayedMode) ? st.lastPlayedMode : null;
+  for (const mode of PLAY_HISTORY_MODES) {
+    const count: unknown = st.playCounts && typeof st.playCounts === 'object' && !Array.isArray(st.playCounts) ? st.playCounts[mode] : undefined;
+    out.playCounts[mode] = typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : 0;
+  }
   if (st.tourFormat === 'double' || st.tourFormat === 'single') out.tourFormat = st.tourFormat;
   if (st.custom && typeof st.custom === 'object') out.custom = Object.assign({}, CUSTOM_DEFAULT, st.custom) as CustomRules;
   if (Array.isArray(st.coopProf)) out.coopProf = [st.coopProf[0] || null, st.coopProf[1] || null];

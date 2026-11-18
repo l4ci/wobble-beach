@@ -27,7 +27,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     inputPreferences: emptyInputPreferences(), custom: { ...CUSTOM_DEFAULT }, tour: newTournament(),
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     vibration: true, pointSound: 'whistle', touchJump: 'button', touchFixed: false, touchAutoHide: false, tiltSensitivity: 5,
-    purist: false, newsRead: [], lang: fixture.locale, pausedFrom: paused ? 'play' : null, lastAwards: [null, null],
+    purist: false, newsRead: [], playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0 }, lastPlayedMode: null, lang: fixture.locale, pausedFrom: paused ? 'play' : null, lastAwards: [null, null],
   };
   const query: SessionQuery = {
     phase: paused ? 'paused' : 'menu', menuMode: paused ? 'pause' : 'start',
