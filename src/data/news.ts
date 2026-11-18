@@ -326,6 +326,28 @@ export const NEWS: readonly NewsEntry[] = [
       ].join('\n'),
     },
   },
+  {
+    id: 'gold-moves-to-server',
+    date: '2026-11-19',
+    de: {
+      headline: 'Gold und Belohnungen ziehen um',
+      extract: 'Gold und Belohnungen ziehen bald auf den Server um. Melde dich an und synchronisiere dein Profil.',
+      body: [
+        'Gold und Belohnungen ziehen bald auf den Server um. Damit bleibt dein Fortschritt sicher und fair. Bis dahin ändert sich nichts. Melde dich an und synchronisiere dein Profil, damit nichts verloren geht.',
+        '',
+        'Wer als Gast spielt: Gold und Gegenstände aus dem Gastspiel werden nach der Umstellung nicht mehr in ein neues Konto übernommen, melde dich also vorher an. Den genauen Termin geben wir rechtzeitig bekannt.',
+      ].join('\n'),
+    },
+    en: {
+      headline: 'Gold and rewards are moving',
+      extract: 'Gold and rewards will soon move to the server. Sign in and sync your profile.',
+      body: [
+        'Gold and rewards will soon move to the server. That keeps your progress safe and fair. Nothing changes until then. Sign in and sync your profile so that nothing gets lost.',
+        '',
+        'If you play as a guest: gold and items from guest play will not be carried over to a new account after the change, so sign in before it. We will announce the exact date in good time.',
+      ].join('\n'),
+    },
+  },
   /* news:draft-insert */
 ];
 
