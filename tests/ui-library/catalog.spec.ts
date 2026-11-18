@@ -459,10 +459,12 @@ test.describe('touch tooltip', () => {
   test('locked main-screen inventory tap keeps no tooltip or focus label open', async ({ page }) => {
     const frame = await openCase(page, 'home-guest', '&verify=off');
     const button = frame.locator('#m-inv1');
+    await button.scrollIntoViewIfNeeded();
     await button.focus();
     await expect(frame.getByRole('tooltip')).toHaveText('Inventar: erst ein Profil anlegen');
     // Playwright's locator.tap waits for aria-disabled to clear; the real locked control explains the lock on tap.
     const box = (await button.boundingBox())!;
+    expect(box.y + box.height / 2, 'raw touch target is inside the outer viewport').toBeLessThan(page.viewportSize()!.height);
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await expect(frame.getByRole('tooltip')).toHaveCount(0);
     await expect(frame.locator('#m-step1')).not.toHaveAttribute('hidden');
