@@ -20,7 +20,7 @@ const files = ['device-glyphs', 'rule-glyphs', 'cosmetic-glyphs', 'mark-glyphs',
 
 export const iconSet: LibraryCase = {
   id: 'icon-set', title: 'Icon set · approval contact sheet', group: 'Controls',
-  presentation: 'atom', atomLayout: 'single-sheet', owners: ['icon-set'],
+  presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, owners: ['icon-set'],
   description: 'Proposal only: every inventory glyph beside its source emoji, at 16 / 24 / 32 CSS px on sand, day and night surfaces. Achievement drawings are reused. No screen uses these replacements yet.',
   sources: [...files.map(file => ({ file: `src/ui/components/${file}.ts`, symbol: file === 'glyph-drawing' ? 'glyphDrawing' : 'glyphs' })), { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph' }],
   states: ICON_SHEET_STATES,

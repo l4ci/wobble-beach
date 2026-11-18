@@ -8,6 +8,8 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
   await expect(page.locator('#expectations li')).toHaveCount(88);
   await expect(page.locator('#expectations li:not([data-status="pass"])')).toHaveCount(0);
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
+  const bounds = await frame.locator('#library-specimen').evaluate(root => ({ bottom: root.getBoundingClientRect().bottom, viewport: innerHeight }));
+  expect(bounds.viewport, 'the complete approval sheet must fit inside its preview frame').toBeGreaterThanOrEqual(bounds.bottom);
   for (const [group, count] of [['device', 5], ['rule', 8], ['cosmetic', 9], ['mark', 11], ['reaction', 6], ['achievement', 36], ['flag', 34]] as const) {
     await expect(frame.locator(`[data-glyph^="${group}:"]`)).toHaveCount(count);
   }
