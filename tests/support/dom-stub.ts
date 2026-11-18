@@ -16,10 +16,10 @@ export function stubDom() {
     return { hidden: true, disabled: false, textContent: '', innerHTML: '', title: '', value: '', style: {}, dataset: {},
       classList: { toggle() {}, add() {}, remove() {} },
       addEventListener: (name, fn) => { listeners.set(name, fn); }, fire: (name, e) => listeners.get(name)?.(e),
-      ...({ setAttribute() {}, removeAttribute() {}, getAttribute: () => null, querySelectorAll: () => [], querySelector: () => null,
+      ...({ append() {}, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, querySelectorAll: () => [], querySelector: () => null,
         insertAdjacentHTML(_where: string, html: string) { inserted.push(html); for (const m of html.matchAll(/id="([^"]+)"/g)) get(m[1]); } } as object) };
   }
   function get(id: string): StubNode { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  vi.stubGlobal('document', { getElementById: get, querySelector: () => null });
+  vi.stubGlobal('document', { createElement: node, getElementById: get, querySelector: () => null });
   return { get, nodes, inserted, root: node() as unknown as HTMLElement };
 }

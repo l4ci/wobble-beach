@@ -334,8 +334,8 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball', 'wardrobe-tile-states']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile (none)', ['none-tile'], ['wardrobe-owned']),
   at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
-  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'tab-color', 'all-bought'], ['shop-featured-in-season', 'shop-cat-color', 'shop-empty']),
-  at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['on-sale', 'season-label', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent', 'selected-tile'], ['shop-featured-in-season', 'shop-featured-out-of-season', 'shop-cat-eye-line', 'shop-selected']),
+  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'tab-color', 'all-bought', 'rarity-help'], ['shop-featured-in-season', 'shop-cat-color', 'shop-empty', 'shop-rarity-help']),
+  at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['on-sale', 'season-label', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent', 'selected-tile', 'rarity-selected'], ['shop-rarity-help', 'shop-featured-in-season', 'shop-featured-out-of-season', 'shop-cat-eye-line', 'shop-selected']),
   at(`${U}shop.ts`, 'control:button#shop-buy', 'buy button in the footer', ['footer-buy', 'too-expensive', 'colour-choice'], ['shop-selected', 'shop-too-expensive', 'shop-variants-bought']),
 
   // --- Registries: one state per member in the registry case ---
@@ -383,8 +383,8 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/context.ts', 'state:SessionQuery.menuMode.pause', 'menu mode', ['paused-resume'], ['setup-paused']),
   at('src/ui/labels.ts', 'registry:DEV_LABEL.wasd', 'device label', ['wasd'], ['registry-devices']),
   at('src/ui/labels.ts', 'registry:DEV_LABEL.arrows', 'device label', ['arrows'], ['registry-devices']),
-  // Colour tiers are the locked/owned wardrobe tiles of the colour category.
-  ...COLORS.map(name => at('src/data/colors.ts', `registry:COLOR_PRICES.${name}`, 'colour tier', [FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`], ['wardrobe-colors'])),
+  // Prices are computed from the central tiers; the legend exercises every registry member.
+  ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => at('src/data/rarity.ts', `registry:RARITIES.${rarity}`, 'rarity tier', [`rarity-${rarity}`], ['shop-rarity-help'])),
   ...FREE_COLOR_NAMES.map(name => at('src/data/colors.ts', `registry:FREE_COLORS.${name}`, 'colour tier', [`free:${name}`], ['wardrobe-colors'])),
   ...['step1', 'step2', 'tour'].map(from => exclusion(`src/ui/context.ts#state:ProfileFrom.${from}`, 'Opener recorded by showProfile(); it only selects the screen Close returns to and the leave side effects. The profile markup is identical for every opener.')),
   ...['tour', 'onboarding', 'profile', 'tournamentSetup', 'settings', 'onlineLobby', 'matchSetup'].map(owner => exclusion(`src/ui/menu-nav.ts#state:ChipOwner.${owner}`, 'Return value of chipOwner() choosing which owning screen re-renders after a chip click. Chip markup is identical in every owner and is shown by that owner\'s own case.')),
@@ -474,6 +474,7 @@ export const caseDecls: readonly CaseDecl[] = [
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
   kase('shop-featured-in-season', 'featured-tab', 'on-sale', 'season-label', 'new-release', 'variants-bought', 'fully-owned-absent'),
   kase('shop-featured-out-of-season', 'featured-tab', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent'),
+  kase('shop-rarity-help', 'rarity-help', 'rarity-selected', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'),
   kase('shop-selected', 'selected-tile', 'footer-buy'), kase('shop-too-expensive', 'too-expensive'),
   kase('shop-variants-bought', 'variants-bought', 'colour-choice'), kase('shop-empty', 'all-bought'),
   ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].flatMap(cat => {

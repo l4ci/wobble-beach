@@ -59,17 +59,17 @@ async function openQuest(page: import('@playwright/test').Page, id: string, extr
 }
 
 for (const viewport of ['320x568', '1280x800']) {
-  test(`quest entry keeps the profile-to-nudge keyboard flow at ${viewport}`, async ({ page }) => {
+  test(`quest entry keeps the profile-to-nudge keyboard flow at ${viewport}`, async ({ page, browserName }) => {
     const frame = await openQuest(page, 'quests-home-nudge', `&verify=off&viewport=${viewport}`);
     const pill = frame.locator('#m-profile1'), nudge = frame.locator('#m-account-nudge');
     await expect(nudge).toBeVisible();
     await pill.focus();
-    await pill.press('Tab');
+    await pill.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     await expect(nudge).toBeFocused();
     await nudge.press('Escape');
     await expect(nudge).toBeHidden();
     await expect(pill).toBeFocused();
-    await pill.press('Tab');
+    await pill.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     await expect(frame.locator('#m-news-icon')).toBeFocused();   // the next stop is the top-right rail; the Quests entry lives in the bottom bar (#1126)
   });
 }

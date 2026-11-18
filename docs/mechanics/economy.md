@@ -44,16 +44,17 @@ Die Siegesserie multipliziert bei einem berechtigten Bot- oder Online-Sieg das g
 
 ## Shop-Preise
 
-Zielwert: ein Item soll etwa 3–7 Standard-Siege im Best-of-1 kosten. Ein solcher Sieg gegen den mittleren Bot (15 Punkte, 1 Satz, Matchsieg) zahlt 30 Gold vor Siegesserie. Leicht halbiert, Schwer multipliziert mit 1,5.
+Ein Standard-Sieg gegen den mittleren Bot (15 Punkte, 1 Satz, Matchsieg) zahlt 30 Gold vor Siegesserie. Die vier Seltenheiten haben je einen Preis, unabhängig davon, ob es ein Basisteil, eine Farbvariante, eine Körperfarbe oder ein Ball ist. Farbvarianten desselben Teils können verschiedene Stufen haben.
 
-| Art | Preis | Standard-Siege |
+| Stufe | Preis | Standard-Siege |
 | --- | --- | --- |
-| Farbvarianten | 90 | 3.0 |
-| Basisteile und kostenpflichtige Bälle | 125 | 4.2 |
-| Kopfformen | 200 | 6.7 |
-| Körperfarbe Gold | 1000 | 33.3 |
+| Kiesel | 60 | 2.0 |
+| Muschel | 110 | 3.7 |
+| Seestern | 200 | 6.7 |
+| Perle | 400 | 13.3 |
+| Körperfarbe Gold (ohne Stufe) | 1000 | 33.3 |
 
-Die metallische Körperfarbe Gold ist die Ausnahme vom Zielwert; sie kostet mehr als jede andere Körperfarbe. Im Puristen-Modus bleiben die Grundfarben erhalten, Farbglanz und Metallreflexe werden ausgeblendet.
+Die metallische Körperfarbe Gold ist die Ausnahme von den vier Stufen; sie kostet mehr als jede andere Körperfarbe. Im Puristen-Modus bleiben die Grundfarben erhalten, Farbglanz und Metallreflexe werden ausgeblendet.
 
 Bereits gekaufte Items bleiben besessen; Preisänderungen erstatten oder buchen nichts zurück. Einzelpreise stehen im Katalog unter Items.
 
