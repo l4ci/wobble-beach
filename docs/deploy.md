@@ -228,7 +228,7 @@ Gap: two sockets that join one room and answer pings stay open without traffic. 
 
 `pnpm build` and `pnpm build:cloud` generate a root entry plus real `de/index.html` and `en/index.html` documents. Each localized response contains its translated head before JavaScript runs, its own canonical URL and reciprocal `de`/`en` alternatives (`x-default` points to `/`). Room queries and screen fragments never enter the canonical URL. Translation metadata comes from the existing language tables through `src/config/language-meta.ts`.
 
-The browser-free registry in `src/i18n/registry.ts` is the source for public language codes, their own names and entry paths. It registers `de`, `en`, `es`, `it`, `pl`, `fr`, `tr` and `da`; only complete catalogues are selectable, detected from browser preferences or emitted by Vite. A unit test checks every complete catalogue against the German key set. No new entry is emitted while its `complete` flag is false.
+The browser-free registry in `packages/shared/src/languages.ts` (re-exported by `src/i18n/registry.ts`) is the source for public language codes, their own names and entry paths. It registers `de`, `en`, `es`, `it`, `pl`, `fr`, `tr` and `da`; only complete catalogues are selectable, detected from browser preferences or emitted by Vite. A unit test checks every complete catalogue against the German key set. No new entry is emitted while its `complete` flag is false.
 
 Login requests carry the effective UI language as optional `lang` metadata. The API selects only complete registry entries and forwards that choice to the SMTP copy map. Requests without the field keep the legacy path; German and English still share their unchanged bilingual message.
 

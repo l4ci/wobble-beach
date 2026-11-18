@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { FALLBACK_LANG, fallbackValue, type Lang } from '../../../src/i18n/registry';
+import { FALLBACK_LANG, fallbackValue, type Lang } from '@wobble/shared/languages';
 interface LoginCopy { subject: string; text(link: string, code?: string): string }
 const BILINGUAL_LOGIN: LoginCopy = { subject: 'Wobble Beach – Anmeldung / Sign in', text: (link, code) => `Bestätige deine Anmeldung / Confirm your sign-in:\n${link}\n${code ? `\nOder gib diesen Code im Browser ein, in dem du die Anmeldung angefordert hast / Or enter this code in the browser where you requested the sign-in:\n${code}\n` : ''}\nWenn du dies nicht angefordert hast, ignoriere diese Nachricht. / Ignore this message if you did not request it.` };
 // Keep the existing bilingual content for both public languages; later pairs add their translated copy here.

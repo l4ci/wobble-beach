@@ -1,4 +1,4 @@
-import { detectLang, type Lang } from '../../../../src/i18n/registry';
+import { detectLang, type Lang } from '@wobble/shared/languages';
 import { ROUTES } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
