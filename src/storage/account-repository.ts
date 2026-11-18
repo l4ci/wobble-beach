@@ -9,8 +9,7 @@ import { fromDocs, toDocs, projectProfile } from './sync-docs';
 import { decodeProfiles } from './profile-codec';
 import { DIFF } from '../config/difficulty';
 import { KEYS } from './keys';
-import { ACCOUNT_STORE_KEY, clone, collectionsEqual, holdGuestCloud, isGuestKey, markCloudDisabled, readAccountRoot, type AccountEnvelope, type AccountRoot, type LocalCapture } from './account-root';
-import { docKey, parseDocKey } from './doc-keys';
+import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, clone, invalidate, liveProfileIds, resolveTabConflict, collectionsEqual, holdGuestCloud, isGuestKey, markCloudDisabled, readAccountRoot, type AccountEnvelope, type AccountRoot, type LocalCapture } from './account-root';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 const freshPreferences = (): InputPreferences => ({ version: 2, choices: {}, recovery: {}, deleted: [] });
@@ -39,18 +38,6 @@ function guestHash(c: AccountCollection): string {
 }
 const bad: SaveResult = { ok: false, reason: 'local' };
 
-/** Ids der lebenden (nicht gelöschten) Profildokumente, in Sammlungsreihenfolge. */
-function liveProfileIds(collection: AccountCollection): string[] {
-  return collection.flatMap(d => { const k = parseDocKey(d.key); return k?.kind === 'profile' && d.body !== null ? [k.id] : []; });
-}
-function invalidate(preferences: InputPreferences, before: AccountCollection, after: AccountCollection): void {
-  const current = new Set(liveProfileIds(after));
-  for (const id of liveProfileIds(before)) if (!current.has(id)) {
-    const key = docKey.profile(id);
-    delete preferences.choices[key]; delete preferences.recovery[key];
-    if (!preferences.deleted.includes(key)) preferences.deleted.push(key);
-  }
-}
 interface Deps { guest: LockableSaveRepository; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string; onWrite(): void }
 
 /** Collection, revision/outbox, selected identity and its local input map share a single atomic commit. */
@@ -238,38 +225,21 @@ export class AccountRepository implements SaveRepository {
    * `local` keeps the save. Either way the losing collection is gone. Refused when the save changed since `generation`.
    */
   async resolveTabConflict(id: string, keep: 'local' | 'other', generation: number): Promise<boolean> {
-    try { return await this.d.exclusive(async () => {
-      const r = this.root(); if (!this.matches(r) || this.scope === null) return false;
-      const e = r.accounts[this.scope]; const i = e.conflicts.findIndex(c => c.id === id);
-      if (i < 0 || e.generation !== generation) return false;
-      const [other] = e.conflicts.splice(i, 1);
-      if (keep === 'other') {
-        invalidate(e.preferences, e.collection, other.collection);
-        e.collection = other.collection; e.dirty = !collectionsEqual(e.collection, e.base);
-        const ids = liveProfileIds(e.collection); if (!ids.includes(e.activeId ?? '')) e.activeId = ids[0] ?? null;
-        r.epoch++;
-      }
-      e.generation++; this.persist(r);
-      if (keep === 'other') { this.pinnedEpoch = r.epoch; this.writable = false; }
-      return true;
-    }); } catch { return false; }
+    return this.transition(() => resolveTabConflict(this.d.kv, this.at(), id, keep, generation), keep === 'other');
   }
   async adoptIncoming(collection: AccountCollection, revision: number, generation: number): Promise<boolean> {
-    try { return await this.d.exclusive(async () => {
-      const r = this.root(); if (!this.matches(r) || this.scope === null) return false;
-      const e = r.accounts[this.scope]; if (e.dirty || e.conflicts.length || e.generation !== generation || revision < e.revision) return false;
-      const normalized = normalizeCollection(collection); if (!normalized) return false;
-      invalidate(e.preferences, e.collection, normalized); e.collection = normalized; e.base = normalized; e.revision = revision; e.generation++;
-      const ids = liveProfileIds(normalized);
-      if (!ids.includes(e.activeId ?? '')) e.activeId = ids[0] ?? null;
-      r.epoch++; this.persist(r); this.pinnedEpoch = r.epoch; this.writable = false; return true;
-    }); } catch { return false; }
+    return this.transition(() => adoptIncoming(this.d.kv, this.at(), collection, revision, generation), true);
   }
   async acknowledgePush(collection: AccountCollection, revision: number, _generation: number): Promise<boolean> {
+    return this.transition(() => acknowledgePush(this.d.kv, this.at(), collection, revision), false);
+  }
+  private at(): { scope: string | null; epoch: number } { return { scope: this.scope, epoch: this.epoch }; }
+  /** Runs a scope transition of `account-root` under the lock; one that bumped the epoch fences this repository's writes. */
+  private async transition(run: () => boolean, movesEpoch: boolean): Promise<boolean> {
     try { return await this.d.exclusive(async () => {
-      const r = this.root(); if (!this.matches(r) || this.scope === null) return false;
-      const e = r.accounts[this.scope]; if (revision < e.revision) return false;
-      e.base = collection; e.revision = revision; e.dirty = !collectionsEqual(e.collection, collection); this.persist(r); return true;
+      if (!run()) return false;
+      if (movesEpoch) { this.pinnedEpoch = this.root().epoch; this.writable = false; }
+      return true;
     }); } catch { return false; }
   }
   private virtual(e: Pick<AccountEnvelope, 'collection' | 'preferences' | 'activeId'>): { repo: KvRepository; map: Record<string, string> } {

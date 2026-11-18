@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AccountRepository } from '../../../src/storage/account-repository';
-import { ACCOUNT_STORE_KEY, accountPosition, disableCloudAt, guestCloudHeld, markCloudDisabled, readAccountRoot } from '../../../src/storage/account-root';
+import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, resolveTabConflict, accountPosition, disableCloudAt, guestCloudHeld, markCloudDisabled, readAccountRoot } from '../../../src/storage/account-root';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 
@@ -88,5 +88,53 @@ describe('1134 disabling for the scope a request left with', () => {
     expect(disableCloudAt(f.kv, { scope: null, epoch: 3 })).toBe(false);
     expect(disableCloudAt(f.kv, { scope: 'a', epoch: 4 })).toBe(false);
     expect(f.writes).toHaveLength(0);
+  });
+});
+
+describe('1134 transitions of the active account save', () => {
+  const doc = (id: string, name: string) => ({ key: `profile:${id}`, body: { id, name }, updatedAt: 0 }) as never;
+  const scoped = (env: Record<string, unknown> = {}, patch: Record<string, unknown> = {}) => memKv(root({ scope: 'a', epoch: 2, accounts: { a: { ...envelope, ...env } }, ...patch }));
+  const at = { scope: 'a', epoch: 2 };
+  const env = (f: ReturnType<typeof memKv>) => readAccountRoot(f.kv).accounts.a;
+
+  it('acknowledges a push: new base and revision, outbox follows the difference', () => {
+    const mine = [doc('p1', 'x')], sent = [doc('p1', 'y')];
+    const f = scoped({ collection: mine, dirty: true });
+    expect(acknowledgePush(f.kv, at, sent, 2)).toBe(true);
+    expect(env(f)).toMatchObject({ revision: 2, dirty: true });
+    expect(acknowledgePush(f.kv, at, env(f).collection, 3)).toBe(true);
+    expect(env(f).dirty).toBe(false);
+  });
+  it('refuses an older revision, another scope or another epoch without writing', () => {
+    const f = scoped({ revision: 5 });
+    expect(acknowledgePush(f.kv, at, [], 4)).toBe(false);
+    expect(acknowledgePush(f.kv, { scope: 'b', epoch: 2 }, [], 6)).toBe(false);
+    expect(acknowledgePush(f.kv, { scope: 'a', epoch: 1 }, [], 6)).toBe(false);
+    expect(acknowledgePush(f.kv, { scope: null, epoch: 2 }, [], 6)).toBe(false);
+    expect(f.writes).toHaveLength(0);
+  });
+  it('adopts an incoming save only when clean, current and not older', () => {
+    const next = [doc('p2', 'z')];
+    expect(adoptIncoming(scoped({ dirty: true, collection: [doc('p1', 'x')] }).kv, at, next, 2, 0)).toBe(false);
+    expect(adoptIncoming(scoped({ generation: 3 }).kv, at, next, 2, 2)).toBe(false);
+    expect(adoptIncoming(scoped({ revision: 4 }).kv, at, next, 3, 0)).toBe(false);
+    const f = scoped({ collection: [doc('p1', 'x')], base: [doc('p1', 'x')], activeId: 'p1' });
+    expect(adoptIncoming(f.kv, at, next, 2, 0)).toBe(true);
+    expect(env(f)).toMatchObject({ collection: next, base: next, revision: 2, generation: 1, activeId: 'p2', dirty: false });
+    expect(readAccountRoot(f.kv).epoch).toBe(3);
+    expect(env(f).preferences.deleted).toContain('profile:p1');
+  });
+  it('settles a tab conflict: other replaces the save and bumps the epoch, local keeps it', () => {
+    const mine = [doc('p1', 'x')], theirs = [doc('p2', 'z')], conflicts = [{ id: 'c', collection: theirs }];
+    const keepOther = scoped({ collection: mine, base: mine, activeId: 'p1', conflicts });
+    expect(resolveTabConflict(keepOther.kv, at, 'c', 'other', 1)).toBe(false);
+    expect(resolveTabConflict(keepOther.kv, at, 'nope', 'other', 0)).toBe(false);
+    expect(resolveTabConflict(keepOther.kv, at, 'c', 'other', 0)).toBe(true);
+    expect(env(keepOther)).toMatchObject({ collection: theirs, dirty: true, activeId: 'p2', generation: 1, conflicts: [] });
+    expect(readAccountRoot(keepOther.kv).epoch).toBe(3);
+    const keepLocal = scoped({ collection: mine, base: mine, conflicts });
+    expect(resolveTabConflict(keepLocal.kv, at, 'c', 'local', 0)).toBe(true);
+    expect(env(keepLocal)).toMatchObject({ collection: mine, generation: 1, conflicts: [] });
+    expect(readAccountRoot(keepLocal.kv).epoch).toBe(2);
   });
 });
