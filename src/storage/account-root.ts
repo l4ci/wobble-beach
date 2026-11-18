@@ -87,7 +87,7 @@ export function currentAccountDeviceToken(kv: KeyValueStore): string | null {
 /** Reuse this account's binding before considering a guest device that has never linked. */
 export function accountDeviceToken(kv: KeyValueStore, accountId: string): string | null {
   const root = readAccountRoot(kv);
-  return Object.prototype.hasOwnProperty.call(root.accounts, accountId) ? root.accounts[accountId].deviceToken : root.accountDevices?.[accountId] ?? (root.guestLinked ? null : kv.get(KEYS.syncToken));
+  return Object.prototype.hasOwnProperty.call(root.accounts, accountId) ? root.accounts[accountId]!.deviceToken : root.accountDevices?.[accountId] ?? (root.guestLinked ? null : kv.get(KEYS.syncToken));
 }
 export function hasAccountDevice(kv: KeyValueStore, accountId: string): boolean {
   return Object.prototype.hasOwnProperty.call(readAccountRoot(kv).accountDevices ?? {}, accountId);
