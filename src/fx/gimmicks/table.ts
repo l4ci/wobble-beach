@@ -30,10 +30,11 @@ import { santa } from './santa';
 import { partyCrab } from './partyCrab';
 import { bunny } from './bunny';
 import { snowman } from './snowman';
+import { clam } from './clam';
 import type { GimmickDef, GimmickType } from './types';
 
 /**
- * One row per type, in the legacy spawn-list order: it fixes which type a given `rng.next()` picks, so keep it.
+ * Legacy rows keep their spawn-list order, with new types appended: it fixes which type a given `rng.next()` picks, so keep it.
  * Types with weight 0 appear only through NIGHT_SWAP, SEASON_SWAP or a forced spawn; adding them to the day pool would change the legacy draw.
  * Sea gimmicks need the sea effect.
  */
@@ -69,6 +70,7 @@ export const GIMMICKS = {
   partyCrab,
   bunny,
   snowman,
+  clam,
 } satisfies { [K in GimmickType]: GimmickDef<K> };
 
 /** Nacht-Ersatz, nach dem unveränderten Tag-Zug angewendet: der `rng.next()`-Verbrauch bleibt wie bei Tag. */

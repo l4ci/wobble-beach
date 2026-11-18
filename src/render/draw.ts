@@ -19,7 +19,7 @@ import type { Skin } from './skins/types';
 
 export interface SceneRules extends HudRules { maxTouches: number }
 /** Decor state (fx/state arrays, owned and mutated only by fx/ in the tick; render reads them) plus the static sprites the background needs. */
-export interface Decor extends Pick<FxState, 'particles' | 'confetti' | 'puffs' | 'ripples' | 'flagFlapT' | 'sunFlash' | 'gimmicks'> {
+export interface Decor extends Pick<FxState, 'particles' | 'confetti' | 'puffs' | 'ripples' | 'flagFlapT' | 'sunFlash' | 'gimmicks' | 'shells'> {
   clouds: Cloud[]; glitter: Glitter[]; sandTex: HTMLCanvasElement;
 }
 /** Complete read-only input of one rendered frame; the host assembles it each frame. `rng` is only for per-frame visual flicker (rocket flame, HUD shake), never for spawning state. */
@@ -46,7 +46,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
-  drawBackground(ctx, { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime });
+  drawBackground(ctx, { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, shells: decor.shells?.items, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime });
   const shadow = fx.shadows ? daytimeLook(scene.daytime).shadow : null;   // nachts keiner
   // Abgepfiffener Ball, der am Boden rollt, läuft hinter dem Netzpfosten durch – dafür wird der Mast später noch einmal über ihn gezeichnet
   const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
@@ -110,6 +110,6 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   }
   for (const p of particles) if (p.sand) { ctx.globalAlpha = Math.min(1, p.life / 12); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size! / 2, p.y - p.size! / 2, p.size!, p.size!); }
   ctx.globalAlpha = 1;
-  drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame });
+  drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame, enabled: fx.gimmicks });
   drawHUD(ctx, scene);
 }

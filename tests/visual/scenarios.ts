@@ -685,6 +685,19 @@ export const SCENARIOS: Scenario[] = [
       }
     },
   },
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => [
+    'closed', 'opening', 'open', 'pearl', 'closing',
+  ].map((state): Scenario => ({
+    name: `beach-clam-${state}-${viewport}`, preset: 'twoPlayersGimmicks', viewport, compare: 'ref',
+    run: async page => {
+      await startMatch(page, '2p'); await tick(page, 100);
+      await page.evaluate(state => {
+        window.__wbDebug!.setGimmicks([{ type: 'clam', x: 470, y: 565, t: 100, dir: 1, done: false,
+          opening: state === 'closed' ? 0 : state === 'opening' ? 8 : state === 'closing' ? 144 : 40, pearl: state === 'pearl' }]);
+        document.getElementById('ctrlhint')?.remove();
+      }, state);
+    },
+  }))),
   {
     name: 'canvas-play-seal-awake-walk', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref',
     run: async (page) => {
