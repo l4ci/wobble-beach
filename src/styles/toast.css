@@ -9,4 +9,6 @@
 #toast .tt,#toast .ts{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #toast .tt{font-size:15px;font-weight:700;line-height:1.25}
 #toast .ts{font-size:13px;font-weight:500;line-height:1.25;margin-top:2px}
+/* Single-field notices (quests, profile saves) may use the same two-line budget. */
+#toast .tt:only-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
 #toast .toast-close{flex:none;font-size:20px;line-height:1;opacity:.6}

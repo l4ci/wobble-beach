@@ -68,6 +68,10 @@ function mountQueue(): ReturnType<typeof createToastQueue> {
     button.title = [title, sub].filter(Boolean).join(' · ');
     button.setAttribute('aria-label', `${button.title}. ${t('screens.common.close')}`);
     button.innerHTML = `<span class="ic" aria-hidden="true">${esc(structured ? msg.ic : 'ℹ️')}</span><span class="toast-copy"><span class="tt">${esc(title)}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}</span><span class="toast-close" aria-hidden="true">×</span>`;
+    // Native activation belongs to this button, not the menu primary action or the next round.
+    button.addEventListener('keydown', event => {
+      if (['Enter', 'NumpadEnter', 'Space'].includes(event.code)) event.stopPropagation();
+    });
     const previousFocus = document.activeElement;
     button.addEventListener('click', () => {
       const focused = document.activeElement === button;

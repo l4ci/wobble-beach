@@ -25,7 +25,7 @@ export const feedback: LibraryCase[] = [
         const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
         button.addEventListener('click', () => {
           for (let el = document.querySelector<HTMLButtonElement>('#toast .toast-item'); el; el = document.querySelector<HTMLButtonElement>('#toast .toast-item')) el.click();
-          if (kind === 'text') toast('Wobble Beach');
+          if (kind === 'text') toast('Wobble Beach · Your profile changes have been saved.');
           else if (kind === 'achievement') toast({ ic: '🏆', title: 'Achievement', sub: 'Fixture' });
           else for (const title of ['Achievement', 'Quest complete', 'Purchased', ...(kind === 'queue' ? ['Queued'] : [])]) toast({ ic: '🏆', title, sub: 'Fixture' });
         }); row.append(button);

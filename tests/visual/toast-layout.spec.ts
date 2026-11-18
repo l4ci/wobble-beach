@@ -69,3 +69,15 @@ test('court defers queued popups and pauses the lifetime of an existing popup @d
   await page.evaluate(() => window.__tick(230)); await expect(page.locator('#toast .toast-item')).toHaveCount(2);
   await page.evaluate(() => window.__tick(12)); await expect(page.locator('#toast .toast-item')).toHaveCount(0);
 });
+
+test('popup keyboard activation closes only the popup, without navigating the menu @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  for (const key of ['Enter', 'Space']) {
+    await notify(page, 1);
+    const popup = page.locator('#toast .toast-item');
+    await popup.focus(); await page.keyboard.press(key);
+    await expect(popup).toHaveCount(0);
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
+  }
+});

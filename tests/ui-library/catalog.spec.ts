@@ -606,3 +606,15 @@ test('compact popups catalog states all verify', async ({ page }) => {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
   }
 });
+
+
+test('compact popups keep long text readable within two lines', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
+  await page.getByRole('button', { name: 'Show toast', exact: true }).click();
+  const text = page.locator('#toast .tt');
+  const size = await text.evaluate(el => ({ height: el.clientHeight, line: parseFloat(getComputedStyle(el).lineHeight), scroll: el.scrollHeight }));
+  expect(size.height).toBeGreaterThan(size.line * 1.5);
+  expect(size.height).toBeLessThanOrEqual(size.line * 2 + 1);
+  expect(size.scroll).toBeLessThanOrEqual(size.height);
+});
