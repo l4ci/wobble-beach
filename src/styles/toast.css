@@ -1,6 +1,12 @@
-  #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-12px);opacity:0;z-index:30;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:999px;padding:10px 18px;font-family:Fredoka,system-ui,sans-serif;font-weight:700;box-shadow:0 5px 0 var(--ink),0 14px 30px rgba(0,0,0,.35);transition:transform .15s ease-out,opacity .15s ease-out;pointer-events:none;max-width:90vw}
-  #toast.show{transform:translateX(-50%) translateY(0);opacity:1;transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .25s}
-  #toast.achtoast{border-radius:22px;padding:10px 22px 12px;text-align:center}
-  #toast .tt{font-family:"Luckiest Guy",Impact,sans-serif;font-size:24px;letter-spacing:.5px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);display:flex;align-items:center;justify-content:center;gap:10px}
-  #toast .tt .ic{-webkit-text-stroke:0;font-size:28px}
-  #toast .ts{font-size:14px;font-weight:600;opacity:.75;margin-top:2px}
+/* The stack starts below the Lobby top bar and shared result controls. Empty space never catches taps. */
+#toast{position:fixed;top:max(68px,calc(env(safe-area-inset-top) + 68px));left:50%;width:min(320px,calc(100vw - 24px));display:flex;flex-direction:column;gap:6px;transform:translateX(-50%) translateY(-12px);opacity:0;z-index:30;transition:transform .15s ease-out,opacity .15s ease-out;pointer-events:none}
+#toast[hidden]{display:none}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1;transition:transform .2s ease-out,opacity .2s ease-out}
+#toast .toast-item{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:48px;margin:0;padding:6px 10px;background:#fff;color:var(--ink);border:2px solid var(--ink);border-radius:14px;font:600 14px/1.25 Fredoka,system-ui,sans-serif;text-align:left;box-shadow:0 3px 0 var(--ink),0 6px 12px #0003;cursor:pointer;pointer-events:auto}
+#toast .toast-item:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+#toast .ic{flex:none;font-size:22px;line-height:1}
+#toast .toast-copy{flex:1;min-width:0}
+#toast .tt,#toast .ts{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#toast .tt{font-size:15px;font-weight:700;line-height:1.25}
+#toast .ts{font-size:13px;font-weight:500;line-height:1.25;margin-top:2px}
+#toast .toast-close{flex:none;font-size:20px;line-height:1;opacity:.6}

@@ -1,0 +1,71 @@
+import { expect, test, type Page } from '@playwright/test';
+import { createServer, type ViteDevServer } from 'vite';
+import { join } from 'node:path';
+import { playwrightPorts } from '../support/playwright-ports';
+import { PRESETS } from './presets';
+import { finishAnimations, SCENARIOS } from './scenarios';
+
+let server: ViteDevServer, modulePort: number;
+test.beforeAll(async ({}, info) => {
+  modulePort = playwrightPorts('visual', process.env, info.config.workers).workerPort(info.parallelIndex);
+  server = await createServer({ cacheDir: join(import.meta.dirname, '__out__', `toast-vite-${process.env.ROTA_DB_SUFFIX ?? 'test'}-${info.parallelIndex}`),
+    server: { host: '127.0.0.1', port: modulePort, strictPort: true, hmr: false }, define: { __WB_DEBUG_HOOK__: 'true' } });
+  await server.listen();
+});
+test.afterAll(async () => { await server?.close(); });
+async function boot(page: Page) {
+  await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, PRESETS.twoPlayers);
+  await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
+  await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await page.evaluate(() => window.__tick(5));
+  await finishAnimations(page);
+}
+async function notify(page: Page, count = 4) {
+  await page.evaluate(async ({ path, count }) => {
+    const { toast } = await import(/* @vite-ignore */ path);
+    for (let n = 0; n < count; n++) toast({ ic: '✓', title: `Quest complete ${n}`, sub: '+5 Gold' });
+  }, { path: `http://127.0.0.1:${modulePort}/src/ui/components/toast.ts`, count });
+}
+for (const [width, height] of [[390, 844], [844, 390], [320, 568]]) {
+  test(`popup stack clears Lobby controls at ${width}x${height} @desktop @mobile`, async ({ page }) => {
+    await page.setViewportSize({ width, height }); await boot(page); await notify(page);
+    const popups = page.locator('#toast .toast-item');
+    await expect(popups).toHaveCount(3);
+    await page.evaluate(() => window.__tick(1)); await finishAnimations(page);
+    await expect(page.locator('#toast')).toHaveAttribute('aria-live', 'polite');
+    await expect(page.locator('#toast')).toHaveAttribute('aria-atomic', 'false');
+    const measures = await popups.evaluateAll(nodes => nodes.map(el => {
+      const r = el.getBoundingClientRect();
+      const overlaps = [...document.querySelectorAll('.home-top button, .home-nav button, #settings-button')].filter(button => {
+        const b = button.getBoundingClientRect();
+        return b.width && b.height && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+      }).map(el => el.id);
+      return { width: r.width, height: r.height, left: r.left, right: r.right, top: r.top, bottom: r.bottom, overlaps,
+        titleLines: el.querySelector('.tt')!.getBoundingClientRect().height / parseFloat(getComputedStyle(el.querySelector('.tt')!).lineHeight),
+        subLines: el.querySelector('.ts')!.getBoundingClientRect().height / parseFloat(getComputedStyle(el.querySelector('.ts')!).lineHeight) };
+    }));
+    console.log(`MEASURE popups ${width}x${height}: ${JSON.stringify(measures)}`);
+    for (const r of measures) {
+      expect(r.left).toBeGreaterThanOrEqual(0); expect(r.right).toBeLessThanOrEqual(width);
+      expect(r.top).toBeGreaterThanOrEqual(0); expect(r.bottom).toBeLessThan(height);
+      expect(r.overlaps).toEqual([]); expect(r.titleLines).toBeCloseTo(1, 1); expect(r.subLines).toBeCloseTo(1, 1);
+    }
+    await page.screenshot({ path: test.info().outputPath('popup-stack.png') });
+    await popups.first().click(); await expect(popups.last()).toContainText('Quest complete 3');
+    await page.evaluate(() => window.__tick(241)); await expect(popups).toHaveCount(0);
+  });
+}
+test('court defers queued popups and pauses the lifetime of an existing popup @desktop @mobile', async ({ page }) => {
+  await boot(page); await notify(page, 1);
+  await expect(page.locator('#toast .toast-item')).toHaveCount(1);
+  await SCENARIOS.find(s => s.name === 'canvas-countdown')!.run(page);
+  await expect(page.locator('#toast')).toBeHidden();
+  await notify(page, 1); await page.evaluate(() => window.__tick(600));
+  await expect(page.locator('#toast')).toBeHidden();
+  await page.locator('#menubtn').click(); await page.evaluate(() => window.__tick(1));
+  await expect(page.locator('#toast .toast-item')).toHaveCount(2);
+  await expect(page.locator('#toast')).toBeVisible();
+  await page.evaluate(() => window.__tick(230)); await expect(page.locator('#toast .toast-item')).toHaveCount(2);
+  await page.evaluate(() => window.__tick(12)); await expect(page.locator('#toast .toast-item')).toHaveCount(0);
+});

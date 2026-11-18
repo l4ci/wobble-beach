@@ -4,23 +4,31 @@ import { click, fastConfirm, until } from '../acts';
 
 export const feedback: LibraryCase[] = [
   {
-    id: 'feedback-toast', presentation: 'atom', title: 'Toast · text and achievement queue', group: 'Feedback',
-    description: 'Real toast() writing into the production #toast element, including its queue and the achievement variant.',
-    sources: [{ file: 'src/ui/components/toast.ts', symbol: 'toast', selector: '#toast / .achtoast' }, { file: 'src/styles/toast.css', symbol: 'production stylesheet', selector: '#toast' }],
-    owners: ['global'], states: ['text-toast', 'achievement-toast'],
-    capabilities: 'Production timers (2.8 s visible); no sound.',
-    obligations: ['Toast and achievement queues over real screens, purist suppression and the award presenter are not exercised here.'],
+    id: 'feedback-toast', presentation: 'atom', title: 'Toast · compact notification stack', group: 'Feedback',
+    description: 'Production toast() with an icon, title and optional second line. Three slots share one FIFO queue.',
+    sources: [{ file: 'src/ui/components/toast.ts', symbol: 'toast', selector: '#toast / .toast-item' }, { file: 'src/styles/toast.css', symbol: 'production stylesheet', selector: '#toast' }],
+    owners: ['global'], states: ['text-toast', 'achievement-toast', 'three-stacked', 'queue-draining', 'dismissed'],
+    capabilities: 'Production four-second timers; click, Enter or Space dismisses a popup.',
+    obligations: ['Court deferral and Lobby chrome clearance are exercised by browser integration tests. Match-end rewards use game-over-awards.'],
     expectations: [
-      { state: 'text-toast', selector: '#toast.show:not(.achtoast)', text: 'Wobble Beach', also: '#library-specimen button[data-toast="text"]', act: () => click('button[data-toast="text"]') },
-      { state: 'achievement-toast', selector: '#toast.show.achtoast .tt', text: 'Achievement', also: '#library-specimen button[data-toast="achievement"]', act: async () => { click('button[data-toast="achievement"]'); await until('#toast.show.achtoast'); } },
+      { state: 'text-toast', selector: '#toast.show .toast-item', text: 'Wobble Beach', act: () => click('button[data-toast="text"]') },
+      { state: 'achievement-toast', selector: '#toast.show .achtoast .tt', text: 'Achievement', act: () => click('button[data-toast="achievement"]') },
+      { state: 'three-stacked', selector: '#toast .toast-item:nth-child(3)', act: () => click('button[data-toast="stack"]') },
+      { state: 'queue-draining', selector: '#toast .toast-item[data-title="Queued"]', act: async () => { click('button[data-toast="queue"]'); await until('#toast .toast-item[data-title="Queued"]'); } },
+      { state: 'dismissed', selector: 'button[data-toast="text"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="text"]'); click('#toast .toast-item'); } },
     ],
     async mount({ card }) {
       const { toast } = await import('../../../src/ui/components/toast');
       const root = specimen(card, 'toast()');
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
-      for (const [kind, label, msg] of [['text', 'Show toast', 'Wobble Beach'], ['achievement', 'Show achievement toast', { ic: '🏆', title: 'Achievement', sub: 'Fixture' }]] as const) {
+      for (const [kind, label] of [['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
         const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
-        button.addEventListener('click', () => toast(msg)); row.append(button);
+        button.addEventListener('click', () => {
+          for (let el = document.querySelector<HTMLButtonElement>('#toast .toast-item'); el; el = document.querySelector<HTMLButtonElement>('#toast .toast-item')) el.click();
+          if (kind === 'text') toast('Wobble Beach');
+          else if (kind === 'achievement') toast({ ic: '🏆', title: 'Achievement', sub: 'Fixture' });
+          else for (const title of ['Achievement', 'Quest complete', 'Purchased', ...(kind === 'queue' ? ['Queued'] : [])]) toast({ ic: '🏆', title, sub: 'Fixture' });
+        }); row.append(button);
       }
     },
   },

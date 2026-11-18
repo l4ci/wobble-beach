@@ -571,3 +571,38 @@ test('owning the present does not unlock the wardrobe achievement', async ({ pag
   await expect(wardrobe).toHaveClass(/locked/);
   await expect(wardrobe.locator('small')).toContainText('4 / 5');
 });
+
+
+test('compact popups stack three and queue the fourth until dismissal', async ({ page }) => {
+  await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
+  await page.getByRole('button', { name: 'Show queue', exact: true }).click();
+  console.log('POPUP BASE/BRANCH', await page.locator('#toast').evaluate(el => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height, count: el.querySelectorAll('.toast-item').length || 1 })));
+  await expect(page.locator('#toast .toast-item')).toHaveCount(3);
+  await expect(page.locator('#toast')).not.toContainText('Queued');
+  await page.locator('#toast .toast-item').first().click();
+  await expect(page.locator('#toast .toast-item')).toHaveCount(3);
+  await expect(page.locator('#toast .toast-item').last()).toContainText('Queued');
+  await page.locator('#toast .toast-item').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#toast .toast-item')).toHaveCount(2);
+  await page.locator('#toast .toast-item').first().focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('#toast .toast-item')).toHaveCount(1);
+  await expect(page.locator('#toast .toast-item')).toHaveCount(0, { timeout: 6000 });
+});
+
+test('measure match-end reward card dimensions', async ({ page }) => {
+  await page.goto('/tools/ui-library/frame.html?case=game-over-awards&state=one-award');
+  const card = page.locator('.award'); await expect(card).toHaveCount(1);
+  const size = await card.evaluate(el => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height }));
+  console.log('AWARD dimensions', size);
+  expect(size.width).toBeLessThanOrEqual(240);
+  expect(size.height).toBeLessThan(100);
+});
+
+test('compact popups catalog states all verify', async ({ page }) => {
+  await openCase(page, 'feedback-toast');
+  for (const state of ['text-toast', 'achievement-toast', 'three-stacked', 'queue-draining', 'dismissed']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+  }
+});
