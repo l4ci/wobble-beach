@@ -7,5 +7,9 @@
   .ptitle > h1{position:relative;z-index:1;display:block;box-sizing:border-box;min-width:0;height:100%;margin:0;padding:0 var(--space-4);font:inherit;letter-spacing:inherit;line-height:38px;overflow:hidden;text-overflow:ellipsis;background:var(--ribbon-fill);border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink)}
   .label{font-family:"Luckiest Guy",Impact,sans-serif;font-size:22px;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:12px 0 6px}
   .head,.ptitle,.label,.slot .sh{text-wrap:balance}
+  /* Low screens (phone in landscape, #1096): one shared cap for the tilted page headlines. The sizes above follow the width only, so a wide, short screen got the large ones. */
+  @media (max-height:450px){
+    :is(.screentitle,.vs):not(.bot-vs){font-size:min(34px,calc(var(--app-height,100vh) * .1))}
+  }
   .helppanel,#toast .ts,#account-status,#account-del-text{text-wrap:pretty}
   .match-score{text-align:right;font-size:.75rem;opacity:.7;font-variant-numeric:tabular-nums}
