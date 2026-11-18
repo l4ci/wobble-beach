@@ -34,7 +34,7 @@ test('human profile and guest color pickers remain usable after bot setup @deskt
   await page.locator('#m-back').click();
   await page.locator('#m-sub-back').click();
   await activate(page.locator('#m-inv1'));
-  await activate(page.locator('[data-cat="color"]'));
+  await activate(page.locator('[data-chip="color"]'));
   const red = page.locator('.inv-main[data-part="Rot"]');
   await activate(red);
   await expect(red).toHaveAttribute('aria-pressed', 'true');

@@ -8,7 +8,7 @@ import { inventoryPreviewSkin, inventoryView } from '../../../src/ui/screens/inv
 
 const labels: InventoryLabels = {
   random: 'Random', item: id => `Item ${id}`, part: part => `Part ${part}`,
-  color: name => `Colour ${name}`, gold: n => `${n} gold`, state: state => state,
+  color: name => `Colour ${name}`, gold: n => `${n} gold`,
 };
 const profile = (): Profile => ({
   id: 'p1', name: 'Ada', country: 'DE', device: 'wasd', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2,
@@ -68,15 +68,12 @@ describe('inventoryView', () => {
     for (const category of ['hair', 'ball', 'color'] as const) expect(view({ category }).none).toBeNull();
   });
 
-  it('shows a trial colour caption before Random, then returns to Random and the saved colour', () => {
+  it('lists the colour category as tiles with Zufall first; a trial colour keeps the saved colour worn', () => {
     const p = profile(); p.colorRandom = true;
     const result = view({ profile: p, category: 'color', preview: 'color:Pink' });
-    expect(result).toMatchObject({ colors: true, caption: 'Colour Pink · 🔒 75 gold' });
-    expect(result.swatches[0]).toMatchObject({ shown: 'Blau', state: 'worn', label: 'Random, worn' });
-    expect(result.swatches.find(w => w.name === 'Pink')).toMatchObject({ state: 'locked', label: 'Colour Pink, locked, 75 gold' });
-    expect(view({ profile: p, category: 'color' }).caption).toBe('Random');
-    expect(view({ category: 'color' }).caption).toBe('Colour Blau');
-    expect(view()).toMatchObject({ colors: false, swatches: [], caption: '' });
+    expect(result.tiles[0]).toMatchObject({ part: 'random', worn: true });
+    expect(result.tiles.find(x => x.part === 'Pink')).toMatchObject({ owned: false, worn: false, price: 75 });
+    expect(view({ category: 'color' }).tiles.filter(x => x.worn).map(x => x.part)).toEqual(['Blau']);
   });
 
   it('marks only Random as worn for balls while retaining the current concrete pick', () => {

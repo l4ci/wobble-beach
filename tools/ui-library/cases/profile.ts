@@ -85,7 +85,7 @@ const wardrobe: LibraryCase[] = [
     states: ['inside-stays-open', 'outside-closes'],
     obligations: ['The figure, camera return and native touch gestures are covered in wardrobe-dismiss.spec.ts in the running game.'],
     expectations: [
-      { state: 'inside-stays-open', selector: '#m-inventory:not([hidden])', act: () => click('#inv-cats [data-cat="ball"]') },
+      { state: 'inside-stays-open', selector: '#m-inventory:not([hidden])', act: () => click('#inv-cats [data-chip="ball"]') },
       { state: 'outside-closes', selector: '#m-inventory[hidden]', act: () => {
         const canvas = document.getElementById('c')!;
         for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: 10, clientY: 160 }));
@@ -94,24 +94,26 @@ const wardrobe: LibraryCase[] = [
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, gold: 500 }, true),
   },
   {
-    ...invMeta, id: 'wardrobe-owned', title: 'Wardrobe · owned and equipped', description: `Head-top category with an equipped cap, an owned headband and locked parts; the back button sits above the grid (PR484). Touch scrolling can start on thumbnails, labels and colour hints without picking an item. ${NOTE}`,
-    states: ['owned', 'equipped', 'back-above-grid', 'none-tile'], obligations: ['The menu figure and camera the wardrobe drives are not part of this frame.', 'The PR484 layout is not compared with the running game yet (parity run).'],
+    ...invMeta, id: 'wardrobe-owned', title: 'Wardrobe · owned and equipped', description: `Head-top category with an equipped cap, an owned headband and locked parts; the close X sits on the sheet corner (#1122). Touch scrolling can start on thumbnails, labels and colour hints without picking an item. ${NOTE}`,
+    states: ['owned', 'equipped', 'close-x', 'none-tile'], obligations: ['The menu figure and camera the wardrobe drives are not part of this frame.', 'The PR484 layout is not compared with the running game yet (parity run).'],
     expectations: [
       { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked) .inv-main[data-part]' }, { state: 'equipped', selector: '#inv-grid .inv-tile.on .inv-main[data-part]' },
-      { state: 'back-above-grid', selector: '#m-inventory > #inv-back.back.btn', absent: '#m-inventory .actions' },
+      { state: 'close-x', selector: '#m-inventory > #inv-back.pclose', absent: '#m-inventory .actions' },
       { state: 'none-tile', selector: '#inv-grid .inv-main[data-none]' },
     ],
-    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-cat="head-top"]'); },
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-chip="head-top"]'); },
   },
   {
-    ...invMeta, id: 'wardrobe-variant-bar', title: 'Wardrobe · variant bar', description: `Picking a part with colour variants opens the bar above the gold row: worn, owned and locked colours (lock and price); a locked pick shows the Cancel button (#671). ${NOTE}`,
-    states: ['bar-open', 'bar-worn', 'bar-owned', 'bar-locked', 'bar-lock-price', 'cancel-label'], obligations: ['The previewed colour on the menu figure is outside this frame.'],
+    ...invMeta, id: 'wardrobe-variant-bar', title: 'Wardrobe · variant bar', description: `Picking a part with colour variants opens the footer's colour row: worn, owned and locked colours (lock and price or level); a locked pick shows the Cancel button (#671). ${NOTE}`,
+    states: ['bar-open', 'bar-worn', 'bar-owned', 'bar-locked', 'bar-lock-price', 'bar-level-lock', 'cancel-label'], obligations: ['The previewed colour on the menu figure is outside this frame.'],
     expectations: [
       { state: 'bar-open', selector: '#inv-vbar:not([hidden]) .inv-sw', act: () => click('#inv-grid .inv-main[data-part="cap"]') },
       { state: 'bar-worn', selector: '#inv-vbar .inv-sw.on[aria-pressed="true"]' },
       { state: 'bar-owned', selector: '#inv-vbar .inv-sw:not(.on):not(.dim)[aria-pressed="false"]' },
       { state: 'bar-locked', selector: '#inv-vbar .inv-sw.dim' },
       { state: 'bar-lock-price', selector: '#inv-vbar .vsw small', text: '🔒' },
+      // A colour that unlocks at a level shows the level in place of a price (cap:gold at level 10).
+      { state: 'bar-level-lock', selector: '#inv-vbar .vsw small', text: 'Level 10' },
       { state: 'cancel-label', selector: '#inv-no', text: 'Cancel', act: () => click('#inv-vbar .inv-sw.dim') },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: ['bumps', 'cap', 'cap:rot'], skinParts: [], gold: 500 }),
@@ -123,7 +125,7 @@ const wardrobe: LibraryCase[] = [
     expectations: [
       { state: 'locked-preview', selector: '#inv-grid .inv-tile.locked' },
       { state: 'affordable', selector: '#inv-buy:not(:disabled)', act: () => click(firstLocked) },
-      { state: 'unaffordable', selector: '#inv-buy:disabled', act: () => { click('#inv-no'); click('#inv-cats [data-cat="hair"]'); click(firstLocked); } },
+      { state: 'unaffordable', selector: '#inv-buy:disabled', act: () => { click('#inv-no'); click('#inv-cats [data-chip="hair"]'); click(firstLocked); } },
       { state: 'purchase-confirm', selector: '#inv-buybar:not([hidden])' },
       { state: 'cancel', selector: '#inv-buybar[hidden]', act: () => click('#inv-no') },
       { state: 'focus-returns-to-tile', selector: '#inv-grid .inv-main', focused: true },
@@ -133,47 +135,62 @@ const wardrobe: LibraryCase[] = [
       const { itemById } = await import('../../../src/data/items');
       const gold = (itemById('cap')!.price + itemById('plain')!.price) >> 1;
       await mountWardrobe(fixture, { inventory: ['bumps'], gold });
-      click('#inv-cats [data-cat="head-top"]');
+      click('#inv-cats [data-chip="head-top"]');
     },
   },
   {
-    ...invMeta, id: 'wardrobe-categories', title: 'Wardrobe · every category', description: `One category chip per item slot plus balls. ${NOTE}`,
+    ...invMeta, id: 'wardrobe-categories', title: 'Wardrobe · every category', description: `One chip per item slot plus balls, in the shared scrolling chip row of the shop (#1122). ${NOTE}`,
     states: ['ball', 'color', 'chip-order', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'], obligations: ['Per-category grids with every registry item are not shown here (see registry-items).'],
     expectations: [
       // Head shapes (bumps, plain) have no chip of their own since they share the Hair choice: a head-shape tile sits in the Hair grid.
-      { state: 'headShape', selector: '#inv-grid .inv-tile .inv-main[data-part="plain"]', act: () => { click('#inv-cats [data-cat="hair"]'); } },
-      ...(['ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: `#inv-cats [data-cat="${slot}"]` })),
+      { state: 'headShape', selector: '#inv-grid .inv-tile .inv-main[data-part="plain"]', act: () => { click('#inv-cats [data-chip="hair"]'); } },
+      ...(['ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: `#inv-cats [data-chip="${slot}"]` })),
       // #550: Color and Ball lead the row.
-      { state: 'chip-order', selector: ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.inv-cat[data-cat="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
+      { state: 'chip-order', selector: ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },
   {
-    ...invMeta, id: 'wardrobe-colors', title: 'Wardrobe · colour tiers', description: `Colour category (#565): compact swatch grid. The five free colours are owned from the start, every other colour is a dimmed locked swatch with a lock mark; the caption row names the focused swatch and its gold price (COLOR_PRICES); a leading Random swatch carries a dice. ${NOTE}`,
+    ...invMeta, id: 'wardrobe-colors', title: 'Wardrobe · colour tiers', description: `Colour category (#565, #1122): tiles like every other category. The five free colours are owned from the start, every other colour is a locked tile with a lock and its gold price (COLOR_PRICES); a leading Zufall tile carries a dice. ${NOTE}`,
     states: COLOR_NAMES.map(name => (FREE_COLORS.includes(name) ? `free:${name}` : `price:${name}`)), obligations: ['The menu figure repainted in the previewed colour is outside this frame.'],
     expectations: [
       ...COLOR_NAMES.map((name): StateExpectation => FREE_COLORS.includes(name)
-        ? { state: `free:${name}`, selector: `#inv-grid .inv-swatch:not(.locked)[data-part="${name}"]`, absent: `#inv-grid .inv-swatch[data-part="${name}"] .inv-lock` }
-        : { state: `price:${name}`, selector: `#inv-grid .inv-swatch.locked[data-part="${name}"] .inv-lock`, text: '🔒' }),
+        ? { state: `free:${name}`, selector: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"]`, absent: `#inv-grid .inv-main[data-part="${name}"] .inv-lock` }
+        : { state: `price:${name}`, selector: `#inv-grid .inv-tile.locked .inv-main[data-part="${name}"] .inv-lock`, text: '🔒' }),
     ],
-    async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-cat="color"]'); },
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-chip="color"]'); },
   },
   {
     ...invMeta, id: 'wardrobe-random-ball', title: 'Wardrobe · Random ball tile', description: `Ball category (#577): the leading Random tile shows the current ball with a dice on top; it is always owned and free. ${NOTE}`,
     states: ['random-ball'], obligations: ['Equipping and rerolling Random is covered by tests/visual/random-pick.spec.ts.'],
     expectations: [{ state: 'random-ball', selector: '#inv-grid .inv-tile .inv-main[data-part="random"][aria-pressed] .inv-dice' }],
-    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, gold: 500 }); click('#inv-cats [data-cat="ball"]'); },
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, gold: 500 }); click('#inv-cats [data-chip="ball"]'); },
   },
   {
-    ...invMeta, id: 'wardrobe-swatches', title: 'Wardrobe · colour swatch states', description: `Colour swatch states (#565, #577): worn (ring), owned, locked (dimmed with a lock mark) and the leading Random swatch with a dice. ${NOTE}`,
-    states: ['swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'], obligations: ['The caption row reacting to hover and focus is covered by the browser spec wardrobe-colors.spec.ts.'],
+    ...invMeta, id: 'wardrobe-tile-states', title: 'Wardrobe · tile states', description: `Colour tile states (#565, #577, #1122): worn (blue edge and a check), owned, locked (dashed, dimmed, with a lock and its price) and the leading Zufall tile with a dice. ${NOTE}`,
+    states: ['tile-worn', 'tile-owned', 'tile-locked', 'tile-random'], obligations: ['Level-locked parts are locked colours of a sold part, so they show in the variant bar (wardrobe-variant-bar), not as tiles.'],
     expectations: [
-      { state: 'swatch-worn', selector: '#inv-grid .inv-swatch.worn[aria-pressed="true"][aria-label]' },
-      { state: 'swatch-owned', selector: '#inv-grid .inv-swatch.owned[aria-pressed="false"][aria-label]' },
-      { state: 'swatch-locked', selector: '#inv-grid .inv-swatch.locked[aria-pressed="false"][aria-label] .inv-lock' },
-      { state: 'swatch-random', selector: '#inv-grid .inv-swatch[data-part="random"][aria-label] .inv-dice' },
+      { state: 'tile-worn', selector: '#inv-grid .inv-tile.on:not(.locked) .inv-main[data-part][aria-pressed="true"] + .inv-check, #inv-grid .inv-tile.on .inv-check' },
+      { state: 'tile-owned', selector: '#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part][aria-pressed="false"]' },
+      { state: 'tile-locked', selector: '#inv-grid .inv-tile.locked .inv-main[aria-pressed="false"] .inv-lock' },
+      { state: 'tile-random', selector: '#inv-grid .inv-main[data-part="random"] .inv-dice' },
     ],
-    async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-cat="color"]'); },
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-chip="color"]'); },
+  },
+  {
+    ...invMeta, id: 'wardrobe-sheet', title: 'Wardrobe · sheet and side panel', description: `The wardrobe in the new look (#1122): sand fill, ink edge, title ribbon, close X and a small gold balance on the ribbon's left. Portrait phones (390×844) show the bottom sheet, landscape and desktop the side panel; the scene behind is not dimmed. Pick the viewport preset to compare. A worn, an owned and a locked tile are on show. ${NOTE}`,
+    states: ['sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'],
+    obligations: ['Sheet versus side panel geometry and the 180px grid minimum are asserted in tests/ui-library/wardrobe-sheet.spec.ts at 390×844, 844×390 and 320×568.'],
+    expectations: [
+      { state: 'sheet-ribbon', selector: '.cardwrap > .ptitle #m-title', text: 'Wardrobe' },
+      { state: 'sheet-close', selector: '#m-inventory > #inv-back.pclose' },
+      { state: 'sheet-gold', selector: '#m-inventory > .shopgold #inv-gold' },
+      { state: 'sheet-chips', selector: '#inv-cats.chip-row .chip.on[role="tab"]' },
+      { state: 'sheet-worn', selector: '#inv-grid .inv-tile.on .inv-check' },
+      { state: 'sheet-owned', selector: '#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part]' },
+      { state: 'sheet-locked', selector: '#inv-grid .inv-tile.locked .inv-lock' },
+    ],
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-chip="head-top"]'); },
   },
 ];
 
@@ -318,7 +335,7 @@ const seasonalWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const
       catalog: ITEMS.map(item => item.id === 'cap' ? { ...item, season: 'winter' } : item),
     });
     model.ctx.router.register(inventory.def, inventory.el); inventory.show();
-    click('#inv-cats [data-cat="head-top"]'); click('#inv-grid .inv-main[data-part="cap"]');
+    click('#inv-cats [data-chip="head-top"]'); click('#inv-grid .inv-main[data-part="cap"]');
   },
 }));
 
@@ -348,7 +365,7 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
       } },
     });
     model.ctx.router.register(inventory.def, inventory.el); inventory.show();
-    click('#inv-cats [data-cat="ball"]'); click('#inv-grid .inv-main[data-part="ball:present"]');
+    click('#inv-cats [data-chip="ball"]'); click('#inv-grid .inv-main[data-part="ball:present"]');
   },
 }));
 
@@ -357,7 +374,7 @@ const snowmanWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const)
   description: `The shipped Snowman colour next to plain White, with its own snowflake swatch and the canonical winter purchase label. ${NOTE}`,
   states: ['snow-marker', `snowman-${state}`],
   expectations: [
-    { state: 'snow-marker', selector: '.inv-swatch[data-part="Schneemann"] .inv-color[style*="svg"]' },
+    { state: 'snow-marker', selector: '#inv-grid .inv-main[data-part="Schneemann"] .inv-color[style*="svg"]' },
     state === 'in-season'
       ? { state: `snowman-${state}`, selector: '#inv-buybar:not([hidden]) #inv-buy-price', text: () => t('screens.shop.season.winter') }
       : { state: `snowman-${state}`, selector: '#inv-buybar:not([hidden]) #inv-buy:disabled', text: () => t('screens.shop.season.winter') },
@@ -371,7 +388,7 @@ const snowmanWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const)
       query: { ...model.ctx.query, itemSeasons: () => activeSeasons(2026, state === 'in-season' ? 12 : 7, 1) },
     });
     model.ctx.router.register(screen.def, screen.el); screen.show();
-    click('#inv-cats [data-cat="color"]'); click('.inv-swatch[data-part="Schneemann"]');
+    click('#inv-cats [data-chip="color"]'); click('#inv-grid .inv-main[data-part="Schneemann"]');
   },
 }));
 

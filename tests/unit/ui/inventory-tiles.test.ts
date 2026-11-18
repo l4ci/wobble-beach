@@ -1,6 +1,6 @@
 import { setLang, t } from '../../../src/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { colorSwatches, mountInventory, SLOTS, tapTarget, tilesFor, variantBarFor } from '../../../src/ui/screens/inventory';
+import { mountInventory, SLOTS, tapTarget, tilesFor, variantBarFor } from '../../../src/ui/screens/inventory';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
@@ -57,42 +57,39 @@ describe('merged hair category', () => {
   });
 });
 
-describe('colorSwatches', () => {
+describe('colour tiles (#1122)', () => {
   afterEach(() => setLang('de'));
-  const sw = (color: string, inventory: string[], colorRandom = false) => colorSwatches(tilesFor('color', { ...prof(bare, inventory), color: color as never, colorRandom }), color as never);
-  it('covers the whole palette in order with one state each', () => {
-    const list = sw('Blau', ['bumps']);
-    expect(list.map(s => s.name)).toEqual(['random', ...COLOR_NAMES]);
-    expect(list.filter(s => s.state === 'worn').map(s => s.name)).toEqual(['Blau']);
-    expect(list.find(s => s.name === 'Rot')!.state).toBe('owned');
-    expect(list.find(s => s.name === 'Pink')).toMatchObject({ state: 'locked', price: 75 });
+  const ct = (color: string, inventory: string[], colorRandom = false) => tilesFor('color', { ...prof(bare, inventory), color: color as never, colorRandom });
+  it('covers the whole palette in order, Zufall first, with one state each', () => {
+    const list = ct('Blau', ['bumps']);
+    expect(list.map(x => x.part)).toEqual(['random', ...COLOR_NAMES]);
+    expect(list.filter(x => x.worn).map(x => x.part)).toEqual(['Blau']);
+    expect(list.find(x => x.part === 'Rot')).toMatchObject({ owned: true, worn: false });
+    expect(list.find(x => x.part === 'Pink')).toMatchObject({ owned: false, worn: false, price: 75 });
   });
-  it('an owned, not worn swatch becomes owned after buying it', () => {
-    expect(sw('Blau', ['bumps', 'color:Pink']).find(s => s.name === 'Pink')!.state).toBe('owned');
+  it('an owned, not worn colour becomes owned after buying it', () => {
+    expect(ct('Blau', ['bumps', 'color:Pink']).find(x => x.part === 'Pink')!.owned).toBe(true);
   });
-  it('Random swatch shows the current pick colour, is worn only with the flag and never locked', () => {
-    setLang('en');
-    expect(sw('Blau', ['bumps'])[0]).toMatchObject({ name: 'random', shown: 'Blau', state: 'owned', label: 'Random, owned' });
-    const on = sw('Blau', ['bumps'], true);
-    expect(on[0]).toMatchObject({ state: 'worn', caption: 'Random' });
-    expect(on.filter(s => s.state === 'worn').map(s => s.name)).toEqual(['random']);
+  it('the Zufall tile is named Zufall, worn only with the flag and never locked', () => {
+    expect(ct('Blau', ['bumps'])[0]).toMatchObject({ part: 'random', name: 'Zufall', owned: true, worn: false });
+    const on = ct('Blau', ['bumps'], true);
+    expect(on.filter(x => x.worn).map(x => x.part)).toEqual(['random']);
+    expect(tapTarget(on[0]!)).toEqual({ kind: 'random', slot: 'color' });
   });
-  it('names the swatch and its state for assistive tech, locked ones with price', () => {
-    setLang('en');
-    const list = sw('Blau', ['bumps']);
-    expect(list.find(s => s.name === 'Rot')!.label).toBe('Red, owned');
-    expect(list.find(s => s.name === 'Blau')!.label).toBe('Blue, worn');
-    expect(list.find(s => s.name === 'Pink')!.label).toBe('Pink, locked, 75 gold');
-  });
-  it('caption shows name, and price only for locked swatches', () => {
-    setLang('en');
-    const list = sw('Blau', ['bumps']);
-    expect(list.find(s => s.name === 'Rot')!.caption).toBe('Red');
-    expect(list.find(s => s.name === 'Pink')!.caption).toBe('Pink · 🔒 75 gold');
+  it('a locked colour tries on, an owned one equips', () => {
+    const list = ct('Blau', ['bumps']);
+    expect(tapTarget(list.find(x => x.part === 'Pink')!)).toMatchObject({ kind: 'locked', price: 75 });
+    expect(tapTarget(list.find(x => x.part === 'Rot')!)).toEqual({ kind: 'equip', id: 'color:Rot' });
   });
 });
 
 describe('tilesFor', () => {
+  it('a level-locked colour is a locked variant with its level, never a price', () => {
+    const headband = tile('head-top', prof(bare, []), 'headband');
+    const gold = headband.swatches.find(w => w.id === 'headband:gold')!;
+    expect(gold).toMatchObject({ owned: false, level: 5 });
+    expect(tapTarget(headband, gold)).toEqual({ kind: 'locked', id: 'headband:gold', price: 0, level: 5 });
+  });
   it('shows six eye shapes and previews color ownership independently of glasses', () => {
     const p = prof({ id: 'bumps', parts: ['sunglasses:rosa', 'cateyes:grün'] }, ['bumps', 'sunglasses:rosa', 'cateyes:grün']);
     const eyes = tilesFor('eyes', p);
@@ -190,7 +187,7 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
     const own = new Map<string, (event: unknown) => void>();
     return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
       addEventListener: (type: string, fn: (event: unknown) => void) => own.set(type, fn), fire: (event: unknown) => own.get('click')?.(event),
-      contains: () => false, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, focus() {} };
+      contains: () => false, setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, focus() {} };
   };
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
@@ -205,7 +202,7 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
     profileActions: { equip, unequip, preview, clearPreview, setColor } } as unknown as UiContext;
   const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
   const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
-  if (pick) get('inv-cats').fire(target({ cat: pick }));
+  if (pick) get('inv-cats').fire(target({ chip: pick }));
   return { screen, get, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, unequip, preview, clearPreview, setColor, buyItem };
 }
 afterEach(() => vi.unstubAllGlobals());
@@ -249,8 +246,8 @@ describe('colour', () => {
   it('opens on the first visible tab of the row, even after another tab was picked (#667)', () => {
     const m = mount({ color: 'Orange', inventory: ['bumps'] }, 'body');
     m.screen.show();
-    const first = /data-cat="([^"]+)"/.exec(m.cats.innerHTML)![1];
-    const active = [...m.cats.innerHTML.matchAll(/class="inv-cat on" data-cat="([^"]+)"/g)].map(x => x[1]);
+    const first = /data-chip="([^"]+)"/.exec(m.cats.innerHTML)![1];
+    const active = [...m.cats.innerHTML.matchAll(/class="chip on"[^>]*data-chip="([^"]+)"/g)].map(x => x[1]);
     expect(first).toBe('color');
     expect(active).toEqual([first]);
   });

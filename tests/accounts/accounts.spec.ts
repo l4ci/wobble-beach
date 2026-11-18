@@ -568,7 +568,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     // The sign-in left the account card open; close it to reach the menu.
     await first.locator('#pf-back').click();
     await first.locator('#m-inv1').click();
-    await first.locator('[data-cat="ball"]').click();
+    await first.locator('[data-chip="ball"]').click();
     await expect(first.locator('#inv-gold')).toHaveText('350');
     await first.locator('.inv-main[data-part="ball:swirl"]').click();
     await expect(first.locator('#inv-buy-price')).toContainText('125');

@@ -16,15 +16,15 @@ for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Nec
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/dist/index.html');
       await page.click('#m-inv1');
-      await expect(page.locator('[data-cat="neck"]')).toContainText(neck);
-      await expect(page.locator('[data-cat="body"]')).toContainText(body);
-      await expect(page.locator('[data-cat="waist"]')).toHaveCount(0);
-      for (const cat of await page.locator('.inv-cat').all()) {
+      await expect(page.locator('[data-chip="neck"]')).toContainText(neck);
+      await expect(page.locator('[data-chip="body"]')).toContainText(body);
+      await expect(page.locator('[data-chip="waist"]')).toHaveCount(0);
+      for (const cat of await page.locator('#inv-cats .chip').all()) {
         expect(await cat.evaluate(e => e.scrollWidth <= e.clientWidth), await cat.innerText()).toBe(true);
       }
-      await page.click('[data-cat="neck"]');
+      await page.click('[data-chip="neck"]');
       await page.click('.inv-main[data-part="lei"]');
-      await page.click('[data-cat="body"]');
+      await page.click('[data-chip="body"]');
       await page.click('.inv-main[data-part="leatherbelt"]');
       const parts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts);
       await expect.poll(parts).toEqual(['lei', 'leatherbelt']);
@@ -33,7 +33,7 @@ for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Nec
       await page.click('[data-none="body"]');
       await expect.poll(parts).toEqual(['lei']);
       await page.click('.inv-main[data-part="leatherbelt"]');
-      await page.click('[data-cat="neck"]');
+      await page.click('[data-chip="neck"]');
       await page.click('.inv-main[data-part="goldchain"]');
       await expect.poll(parts).toEqual(['lei', 'leatherbelt']); // preview stays out of the save
       await page.click('#inv-buy');

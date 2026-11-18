@@ -93,7 +93,7 @@ const click = async (page: Page, sel: string) => {
 };
 /** Wardrobe opens on the first tab (#667); the head-parts references were taken with the head tab active and scrolled into view. */
 const headTab = async (page: Page) => {
-  await click(page, '[data-cat="head-top"]');
+  await click(page, '[data-chip="head-top"]');
   await page.evaluate(() => document.querySelector('#inv-cats .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
 };
 
@@ -385,7 +385,7 @@ export const SCENARIOS: Scenario[] = [
   }))),
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => [
     { name: `gold-wardrobe-${viewport}`, preset: 'metallicGold', viewport, compare: 'ref', run: async page => {
-      await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-cat="color"]'); await tick(page, 2);
+      await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-chip="color"]'); await tick(page, 2);
     } },
     { name: `gold-match-${viewport}`, preset: 'metallicGold', viewport, compare: 'ref', run: async page => {
       await startMatch(page, 'bot'); await tick(page, 10);
@@ -503,7 +503,7 @@ export const SCENARIOS: Scenario[] = [
     preset: 'playerDonut',
     viewport: 'desktop',
     compare: 'ref',
-    run: async (page) => { await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-cat="ball"]'); await tick(page, 2); },
+    run: async (page) => { await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-chip="ball"]'); await tick(page, 2); },
   },
   {
     name: 'play-ball-donut',
@@ -929,7 +929,7 @@ export const SCENARIOS: Scenario[] = [
     run: async (page) => {
       await click(page, '#m-inv1');
       await settleMenuScene(page);
-      await click(page, '[data-cat="body"]');
+      await click(page, '[data-chip="body"]');
       await settleMenuScene(page);
       await click(page, '.inv-main[data-part="vampirecape"]');
       await tick(page, 2);
@@ -939,7 +939,7 @@ export const SCENARIOS: Scenario[] = [
     name: `inventory-ball-preview-${viewport}`, preset: 'playerGold', viewport, compare: 'ref',
     run: async page => {
       await click(page, '#m-inv1'); await headTab(page); await settleMenuScene(page);
-      await click(page, '[data-cat="ball"]');
+      await click(page, '[data-chip="ball"]');
       await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
     },
   })),
@@ -947,7 +947,7 @@ export const SCENARIOS: Scenario[] = [
     name: `inventory-colors-${viewport}`, preset: 'playerGold', viewport, compare: 'ref',
     run: async page => {
       await click(page, '#m-inv1'); await settleMenuScene(page);
-      await click(page, '[data-cat="color"]');
+      await click(page, '[data-chip="color"]');
       await click(page, '.inv-main[data-part="Pink"]'); await tick(page, 2);   // a locked swatch: caption with price, Buy/No dock
     },
   })),
@@ -955,7 +955,7 @@ export const SCENARIOS: Scenario[] = [
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
     await click(page, '#m-inv1'); await headTab(page); await settleMenuScene(page);
-    await click(page, '[data-cat="ball"]');
+    await click(page, '[data-chip="ball"]');
     await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
   } },
   ...(['head-top', 'color'] as const).map((category): Scenario => ({
@@ -964,7 +964,7 @@ export const SCENARIOS: Scenario[] = [
       await page.setViewportSize({ width: 768, height: 1024 });
       await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
       await click(page, '#m-inv1');
-      await click(page, `[data-cat="${category}"]`);
+      await click(page, `[data-chip="${category}"]`);
       await settleMenuScene(page);
     },
   })),

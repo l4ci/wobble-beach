@@ -12,7 +12,7 @@ test('Gold wardrobe swatch carries the metallic treatment and the 1000 price @de
   await page.locator('#m-inv1').click();
   await finishAnimations(page);
   await page.evaluate(() => window.__tick(30));
-  await page.locator('[data-cat="color"]').click();
+  await page.locator('[data-chip="color"]').click();
   const gold = page.locator('.inv-main[data-part="Gold"]');
   await expect(gold.locator('.inv-color')).toHaveCSS('background-image', /linear-gradient/);
   await expect(page.locator('.inv-main[data-part="Gelb"] .inv-color')).toHaveCSS('background-image', 'none');

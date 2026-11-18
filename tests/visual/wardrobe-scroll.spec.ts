@@ -37,14 +37,14 @@ async function selection(page: Page) {
     previewName: document.querySelector('#inv-buy-name')?.textContent,
     variants: document.querySelector('#inv-vbar')!.hasAttribute('hidden'),
     variant: document.querySelector('#inv-vbar .inv-sw.on')?.getAttribute('data-id') ?? null,
-    category: document.querySelector('.inv-cat.on')?.getAttribute('data-cat'),
+    category: document.querySelector('#inv-cats .chip.on')?.getAttribute('data-chip'),
   }));
 }
 
 for (const surface of ['canvas', 'b', '.inv-dot']) {
   test(`dragging a tile ${surface} scrolls without selecting or dismissing @mobile`, async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Playwright only exposes native touch-move input through Chromium CDP.');
-    await page.locator('[data-cat="head-top"]').tap();
+    await page.locator('[data-chip="head-top"]').tap();
     const before = await selection(page);
     await drag(page, page.locator('.inv-tile:has([data-part="cap"])').locator(surface).first(), 0, -90);
     await expect.poll(() => page.locator('#inv-grid').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
@@ -55,16 +55,16 @@ for (const surface of ['canvas', 'b', '.inv-dot']) {
 
 test('colour, variant and category drags scroll without picking @mobile', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright only exposes native touch-move input through Chromium CDP.');
-  // 32px swatches fit a 600px phone; a short phone keeps the colour grid scrolling.
-  await page.setViewportSize({ width: 390, height: 440 });
+  // The 31 colour tiles never fit; a short phone (the sheet still holds the 180px grid at 520px) keeps the grid scrolling.
+  await page.setViewportSize({ width: 390, height: 520 });
   const grid = page.locator('#inv-grid');
   await expect.poll(() => grid.evaluate(el => el.scrollHeight > el.clientHeight), { message: 'the swatch fixture must overflow' }).toBe(true);
   let before = await selection(page);
-  await drag(page, page.locator('.inv-swatch').nth(7), 0, -90);
+  await drag(page, page.locator('#inv-grid .inv-main').nth(1), 0, -90);
   await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
   expect(await selection(page)).toEqual(before);
   // Hair has enough variants to overflow; the cap's five swatches fit this phone.
-  await page.locator('[data-cat="hair"]').tap();
+  await page.locator('[data-chip="hair"]').tap();
   await page.locator('.inv-main[data-part="shorthair"]').tap();
   before = await selection(page);
   // Seven 32px swatches fit any phone bar, so narrow the bar to make it scroll.
@@ -75,14 +75,14 @@ test('colour, variant and category drags scroll without picking @mobile', async 
   await expect.poll(() => page.locator('#inv-vbar').evaluate(el => el.scrollLeft)).toBeGreaterThan(barStart);
   expect(await selection(page)).toEqual(before);
   const catsStart = await page.locator('#inv-cats').evaluate(el => el.scrollLeft);
-  await drag(page, page.locator('[data-cat="hair"]'), -120, 0);
+  await drag(page, page.locator('[data-chip="hair"]'), -120, 0);
   await expect.poll(() => page.locator('#inv-cats').evaluate(el => el.scrollLeft)).toBeGreaterThan(catsStart);
   expect(await selection(page)).toEqual(before);
   await expect(page.locator('#m-inventory')).toBeVisible();
 });
 
 test('touch policy and native taps preserve selection in both engines @mobile', async ({ page }) => {
-  await page.locator('[data-cat="head-top"]').tap();
+  await page.locator('[data-chip="head-top"]').tap();
   await expect(page.locator('.inv-main[data-part="cap"] canvas')).toHaveCSS('touch-action', 'auto');
   await expect(page.locator('#inv-grid')).toHaveCSS('touch-action', 'pan-y');
   await expect(page.locator('#inv-vbar')).toHaveCSS('touch-action', 'pan-x');
@@ -92,8 +92,8 @@ test('touch policy and native taps preserve selection in both engines @mobile', 
   await expect(page.locator('#inv-vbar')).toBeVisible();
   await page.locator('#inv-vbar [data-id="cap:gelb"]').tap();
   await expect(page.locator('#inv-vbar [data-id="cap:gelb"]')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('[data-cat="color"]').tap();
-  await page.locator('.inv-swatch[data-part="Rot"]').tap();
-  await expect(page.locator('.inv-swatch[data-part="Rot"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-chip="color"]').tap();
+  await page.locator('.inv-main[data-part="Rot"]').tap();
+  await expect(page.locator('.inv-main[data-part="Rot"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#m-inventory')).toBeVisible();
 });

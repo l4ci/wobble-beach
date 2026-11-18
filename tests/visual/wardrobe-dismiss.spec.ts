@@ -63,7 +63,7 @@ for (const touch of [false, true]) {
     const backView = await page.evaluate(() => window.__wbDebug!.sceneView());
     const saved = await page.evaluate(() => localStorage.getItem('bv.profiles'));
     await open(page, touch);
-    await act('[data-cat="ball"]');
+    await act('[data-chip="ball"]');
     await act('.inv-main[data-part="ball:donut"]');
     await expect(page.locator('#inv-buybar')).toBeVisible();
     await expect(page.locator('#m-inventory')).toBeVisible();
@@ -81,7 +81,7 @@ for (const touch of [false, true]) {
     await open(page, touch);
     await expect(page.locator('#inv-buybar')).toBeHidden();
     // The preview is also gone when returning to its category.
-    await act('[data-cat="ball"]');
+    await act('[data-chip="ball"]');
     await expect(page.locator('#inv-buybar')).toBeHidden();
   });
 
@@ -90,15 +90,15 @@ for (const touch of [false, true]) {
     await open(page, touch);
     const act = async (selector: string) => { if (touch) await page.locator(selector).tap(); else await page.locator(selector).click(); };
     // Category, item, variant, cancel, colour and buy actions remain in the drawer.
-    await act('[data-cat="head-top"]');
+    await act('[data-chip="head-top"]');
     await act('.inv-main[data-part="cap"]');
     await expect(page.locator('#inv-vbar')).toBeVisible();
     if (touch) await page.locator('#inv-vbar .inv-sw[data-id="cap:rot"]').tap(); else await page.locator('#inv-vbar .inv-sw[data-id="cap:rot"]').click();
     await expect(page.locator('#m-inventory')).toBeVisible();
     await act('#inv-no');
     await expect(page.locator('#m-inventory')).toBeVisible();
-    await act('[data-cat="color"]');
-    await act('.inv-swatch.locked[data-part="Pink"]');
+    await act('[data-chip="color"]');
+    await act('.inv-tile.locked .inv-main[data-part="Pink"]');
     await act('#inv-buy');
     await expect(page.locator('#m-inventory')).toBeVisible();
     const grid = (await page.locator('#inv-grid').boundingBox())!;

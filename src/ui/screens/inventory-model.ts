@@ -1,11 +1,10 @@
 import { BALL_ITEMS, ballById, DEFAULT_BALL } from '../../data/balls';
 import { ITEMS, itemById, cosmeticById, colorItemId, colorOfItem } from '../../data/items';
 import { COLOR_NAMES, FREE_COLORS } from '../../data/colors';
-import type { ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 import { equippedIn, withItem } from '../../profile/inventory';
 import { buyStatus } from '../../profile/shop';
-import type { BuyBar, ColorSwatch, InventoryCategory, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryView, Swatch, SwatchState, TapTarget, Tile } from '../contracts/inventory';
+import type { BuyBar, InventoryCategory, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryView, Swatch, TapTarget, Tile } from '../contracts/inventory';
 
 const RANDOM_PART = 'random';
 
@@ -38,19 +37,6 @@ export function tilesFor(slot: InventoryCategory, p: InventoryTileInput, labels:
         owned: items.some(i => p.inventory.includes(i.id)), worn: items.some(i => i.id === worn),
       };
     });
-  });
-}
-
-/** Modell des Farb-Rasters aus den Farb-Kacheln: Getragen vor Besessen vor Gesperrt; `label` ist der Zugriffsname, `caption` der Text bei Fokus. */
-export function colorSwatches(tiles: readonly Tile[], current: ColorName, labels: InventoryLabels): ColorSwatch[] {
-  return tiles.map(tile => {
-    const name = tile.part as ColorName | typeof RANDOM_PART, state: SwatchState = tile.worn ? 'worn' : tile.owned ? 'owned' : 'locked';
-    const price = labels.gold(tile.price), stateText = labels.state(state);
-    return {
-      name, shown: name === RANDOM_PART ? current : name, state, price: tile.price,
-      label: state === 'locked' ? `${tile.name}, ${stateText}, ${price}` : `${tile.name}, ${stateText}`,
-      caption: state === 'locked' ? `${tile.name} · 🔒 ${price}` : tile.name,
-    };
   });
 }
 
@@ -98,13 +84,9 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
   const status = bar.actionId && stats ? buyStatus(p, stats, bar.actionId, f.seasons, f.catalog) : null;
   const trialItem = preview ? f.catalog?.find(item => item.id === preview) ?? cosmeticById(preview) : undefined;
   const season = preview && !p.inventory.includes(preview) && trialItem && 'season' in trialItem ? trialItem.season : undefined;
-  const colors = category === 'color';
-  const swatches = colors ? colorSwatches(tiles, p.color, labels) : [];
-  const selected = (preview ? colorOfItem(preview) : null) ?? (p.colorRandom ? RANDOM_PART : p.color);
   return {
     gold: stats?.gold ?? 0, tiles,
     none: category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: equippedIn(skin, category) === null },
-    colors, swatches, caption: swatches.find(w => w.name === selected)?.caption ?? '',
     barTile, variants: barTile ? variantBarFor(barTile) : null,
     buyBar: {
       ...bar, bare: bar.bare && !season, season, status, disabled: status?.kind !== 'buyable' || !preview && !!bar.actionId && !p.inventory.includes(bar.actionId),
