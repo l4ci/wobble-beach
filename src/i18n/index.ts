@@ -23,9 +23,10 @@ export function loadLang(l: Lang): Promise<void> {
 }
 export const isLoaded = (l: Lang): boolean => loaded[l] !== undefined;
 
-/** App startup loads the fallback chain too; loadLang itself keeps its one-table lazy contract. */
+/** Preserve the established one-table de/en startup; later languages also load shared fallbacks. */
 export async function loadLangWithFallback(lang: Lang): Promise<void> {
   await loadLang(lang);
+  if (lang === DEFAULT_LANG || lang === FALLBACK_LANG) return;
   const fallbacks: readonly Lang[] = [FALLBACK_LANG, DEFAULT_LANG];
   await Promise.all(fallbacks.filter(code => code !== lang).map(code => loadLang(code).catch(() => undefined)));
 }

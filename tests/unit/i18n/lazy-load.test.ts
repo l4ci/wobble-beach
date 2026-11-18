@@ -59,3 +59,10 @@ describe('fallback table availability', () => {
     } finally { vi.doUnmock('../../../src/i18n/lang/de'); }
   });
 });
+
+it.each(['de', 'en'] as const)('preserves the one-catalogue startup for complete %s', async lang => {
+  const i18n = await fresh();
+  await i18n.loadLangWithFallback(lang);
+  expect(i18n.isLoaded(lang)).toBe(true);
+  expect(i18n.isLoaded(lang === 'de' ? 'en' : 'de')).toBe(false);
+});
