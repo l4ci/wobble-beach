@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test('icon-set contact sheet covers the inventory at all sizes and surfaces', async ({ page }) => {
+  // Keep the complete iframe painted: WebKit throttles stability frames for offscreen SVG sheets.
+  await page.setViewportSize({ width: 1600, height: 9000 });
   await page.goto('/tools/ui-library/index.html?case=icon-set&verify=on');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   await expect(page.locator('#expectations li')).toHaveCount(88);
