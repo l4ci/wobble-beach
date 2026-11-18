@@ -238,12 +238,12 @@ test('wardrobe: PR484 layout, equip, locked preview with buy bar, focus return a
 test('shop: Featured is the default tab and every category tab opens its own offer', async ({ page }) => {
   let frame = await openCase(page, 'shop-featured-in-season');
   await expect(frame.locator('#m-shop')).toBeVisible();
-  await expect(frame.locator('#shop-cats [data-cat="featured"]')).toHaveClass(/\bon\b/);
-  await expect(frame.locator('#shop-cats [data-cat]')).toHaveCount(10);
+  await expect(frame.locator('#shop-cats [data-chip="featured"]')).toHaveClass(/\bon\b/);
+  await expect(frame.locator('#shop-cats [data-chip]')).toHaveCount(10);
   for (const cat of ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']) {
     frame = await openCase(page, `shop-cat-${cat}`);
-    await expect(frame.locator(`#shop-cats [data-cat="${cat}"]`), cat).toHaveClass(/\bon\b/);
-    await expect(frame.locator('#shop-grid .shopitem button[data-buy]').first(), cat).toBeVisible();
+    await expect(frame.locator(`#shop-cats [data-chip="${cat}"]`), cat).toHaveClass(/\bon\b/);
+    await expect(frame.locator('#shop-grid button.shopitem').first(), cat).toBeVisible();
   }
 });
 

@@ -80,3 +80,25 @@ export function featuredShop(seasons: readonly SeasonId[] = [], catalog: readonl
   const release = permanent.map(releaseOf).filter((v): v is string => v !== undefined).reduce<string | null>((a, b) => a === null || compareRelease(b, a) > 0 ? b : a, null);
   return { onSale: all.filter(seasonal), newest: release === null ? null : { release, items: permanent.filter(i => releaseOf(i) === release) } };
 }
+
+/** The Featured tab id; the other shop tabs are the `SHOP_CATEGORIES`. */
+export const FEATURED_TAB = 'featured';
+export type ShopTabId = typeof FEATURED_TAB | ShopCategory;
+const SHOP_TAB_ORDER: readonly ShopTabId[] = [FEATURED_TAB, ...SHOP_CATEGORIES];
+
+/** Tabs that still have something to buy, in display order. An empty tab has no chip (#1121). */
+export function shopTabs(owned: readonly string[], seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): ShopTabId[] {
+  const f = featuredShop(seasons, catalog);
+  const open = (items: readonly CosmeticItem[]) => shopGroups(items, owned).length > 0;
+  return SHOP_TAB_ORDER.filter(tab => tab === FEATURED_TAB
+    ? open(f.onSale) || open(f.newest?.items ?? [])
+    : open(shopCategoryItems(tab, seasons, catalog)));
+}
+
+/** The tab to show when `active` may have emptied: itself while visible, else the next visible one, else the previous, else null (everything bought). */
+export function nextShopTab(active: ShopTabId, visible: readonly ShopTabId[]): ShopTabId | null {
+  if (visible.includes(active)) return active;
+  const at = SHOP_TAB_ORDER.indexOf(active);
+  const rank = (tab: ShopTabId) => SHOP_TAB_ORDER.indexOf(tab);
+  return visible.find(tab => rank(tab) > at) ?? [...visible].reverse().find(tab => rank(tab) < at) ?? null;
+}

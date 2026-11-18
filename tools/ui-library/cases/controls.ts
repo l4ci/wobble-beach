@@ -231,6 +231,42 @@ export const controls: LibraryCase[] = [
       add('locale-en', ['Stats', 'Badges'], 0); add('three-tabs', ['Profil', 'Konto', 'Geräte'], 1);
     },
   },
+  {
+    id: 'chip-row', group: 'Controls', presentation: 'atom', owners: ['m-shop'], cellHeight: 120,
+    title: 'Chip row · icons / second active / scrolling / keyboard / 320px',
+    description: 'Real chipRowHtml() and bindChipRow() with the production .chip and .chip-row CSS: a one-line tablist of icon chips that scrolls sideways. In the shop it carries the categories; the wardrobe reuses it. Click or use the arrow keys, Home and End.',
+    sources: [{ file: 'src/ui/components/chip-row.ts', symbol: 'chipRowHtml / bindChipRow', selector: '.chip-row .chip' }],
+    states: ['first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'],
+    capabilities: 'Native button keyboard and pointer; role="tablist"/"tab", roving tabindex, arrow keys with wrap, Home and End. The edge fade comes from the menu scroll-fade, which an atom frame does not install.',
+    expectations: [
+      { state: 'first-active', selector: '[data-state="first-active"] .chip-row .chip.on[aria-selected="true"][data-chip="a"]', role: 'tab' },
+      { state: 'second-active', selector: '[data-state="second-active"] .chip-row .chip.on[data-chip="b"]' },
+      { state: 'scrolling', selector: '[data-state="scrolling"] .chip-row .chip:nth-child(9)' },
+      { state: 'keyboard', selector: '[data-state="keyboard"] .chip-row .chip.on[data-chip="b"]', focused: true, act: () => {
+        const first = document.querySelector<HTMLElement>('[data-state="keyboard"] .chip.on')!;
+        first.focus(); first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      } },
+      { state: 'narrow-320', selector: '[data-state="narrow-320"] .chip-row .chip.on[data-chip="a"]' },
+    ],
+    async mount({ card, emit }) {
+      const { bindChipRow, chipRowHtml } = await import('../../../src/ui/components/chip-row');
+      const root = specimen(card, 'chipRowHtml() + bindChipRow()');
+      const grid = document.createElement('div'); Object.assign(grid.style, { display: 'flex', flexDirection: 'column', gap: '20px', padding: '12px' });
+      root.append(grid);
+      const ICONS = ['⭐', '🎨', '🏐', '💇', '🧢', '👀', '🕶️', '👄', '🌺', '🥋'], NAMES = ['Empfohlen', 'Farbe', 'Bälle', 'Haar', 'Kopf', 'Augen', 'Brille', 'Mund', 'Hals', 'Körper'];
+      const add = (state: string, count: number, active: number, width?: string): void => {
+        const cell = document.createElement('div'); cell.dataset.state = state; if (width) cell.style.width = width;
+        const label = document.createElement('span'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });
+        const row = document.createElement('div'); row.className = 'chip-row';
+        const chips = Array.from({ length: count }, (_, i) => ({ id: String.fromCharCode(97 + i), label: NAMES[i]!, icon: ICONS[i]! }));
+        const draw = (id: string): void => { row.innerHTML = chipRowHtml(chips, id); };
+        bindChipRow(row, id => { emit({ name: 'chip.select', value: id }); draw(id); });
+        draw(String.fromCharCode(97 + active));
+        cell.append(row, label); grid.append(cell);
+      };
+      add('first-active', 3, 0); add('second-active', 3, 1); add('scrolling', 10, 0, '360px'); add('keyboard', 3, 0); add('narrow-320', 10, 0, '320px');
+    },
+  },
   ...(['help-tip', 'help-tip-upward'] as const).map((id): LibraryCase => ({
     id, group: 'Controls', presentation: 'atom', cellHeight: id === 'help-tip-upward' ? 300 : undefined, title: id === 'help-tip' ? 'Help tip · closed / hover / sticky / Escape' : 'Help tip · upward',
     description: 'Real mountHelpTip() in the production .row.tipped context. Use pointer hover, button click or Enter, outside click and Escape. Upward placement follows actual viewport geometry.',

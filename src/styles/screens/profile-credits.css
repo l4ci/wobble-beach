@@ -33,23 +33,32 @@
   /* Ende Erfolgszeilen */
   .shopgold{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;font-weight:700;color:var(--text-hint);text-transform:uppercase;letter-spacing:.08em;font-size:.75rem}
   .shopgold b{font-family:"Luckiest Guy",Impact,sans-serif;font-variant-numeric:tabular-nums;font-size:30px;letter-spacing:0;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
-  .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-  .shopitem{background:#f1f3f8;border:3px solid var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--ink);display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-  .shopitem .ic{font-size:30px;line-height:1;padding:4px 8px;border-radius:12px;border:2px solid transparent}
-  .shopitem small{color:#5a6280;font-size:13px;font-weight:600}
-  .shopitem [data-buy]:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-  .shopitem [data-buy]{position:relative;transition:transform .08s,box-shadow .08s;margin-top:6px;box-sizing:border-box;min-height:var(--ctl-h);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit;font-weight:700;font-size:14px;padding:0 10px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
-  .shopitem [data-buy]:disabled{opacity:.5;cursor:default}
-  .shop-vars{display:flex;flex-wrap:wrap;gap:var(--ctl-gap);margin:0}
-  .shop-vars .inv-sw:disabled{cursor:default}
-  .shop-cats{display:flex;flex-wrap:wrap;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;padding:3px 3px 9px;margin-bottom:6px;scroll-padding-inline:3px}
-  .shop-cats .inv-cat{flex:0 0 auto;min-width:72px}
+  /* Shop (#1121): tiles select, the card's sticky footer buys. Three columns from 310px of card width (390px phones). */
+  .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+  .shopitem{position:relative;min-width:0;box-sizing:border-box;background:#f1f3f8;border:3px solid var(--ink);border-radius:14px;padding:8px 6px 10px;box-shadow:0 3px 0 var(--ink);display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font:inherit;color:var(--ink);cursor:pointer;transition:transform .08s,box-shadow .08s}
+  .shopitem:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+  .shopitem.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 3px 0 var(--o-fill)}
+  .shopitem:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+  .shopitem b{max-width:100%;font-size:13px;line-height:1.2;overflow-wrap:anywhere;hyphens:manual}
+  .shopitem small{max-width:100%;color:#5a6280;font-size:12px;font-weight:600;line-height:1.2}
+  .shopitem canvas.ic,.shopitem img.ic{position:static;display:block;width:56px;height:56px;padding:0;border:0;touch-action:auto}
+  .shopitem .shop-swatch{display:block;width:48px;height:48px;padding:0;margin:4px;border-radius:50%;border:3px solid var(--ink);box-sizing:border-box}
+  .shopitem .shop-season{color:#1d5fa8}
+  .shop-dots{display:flex;align-items:center;justify-content:center;gap:4px;height:14px;max-width:100%}
+  .shop-dot{flex:none;box-sizing:border-box;width:10px;height:10px;border-radius:50%;border:2px solid var(--ink)}
+  .shop-more{font-size:11px;font-weight:700;color:var(--text-hint);font-variant-numeric:tabular-nums}
   .shop-sec{grid-column:1/-1;margin:8px 0 0;font-size:1rem;font-weight:800;color:var(--ink);text-transform:uppercase;letter-spacing:.06em}
   .shop-sec:first-child{margin-top:0}
-  .shopitem canvas.ic,.shopitem img.ic{position:static;display:block;width:64px;height:64px;padding:0;border:0;touch-action:auto}
-  .shopitem .shop-swatch{width:56px;height:56px;padding:0;margin:4px;border-radius:50%;border:3px solid var(--ink);box-sizing:border-box}
-  .shopitem .shop-season{color:#1d5fa8}
-  @media (max-width:599px){.shop-cats{flex-wrap:nowrap}.shop-cats .inv-cat{padding:0 10px}}
+  .shop-empty{grid-column:1/-1;margin:24px 0;text-align:center;font-weight:800;font-size:1.1rem;color:var(--text-hint)}
+  .shop-foot[hidden]{display:none}
+  .shop-foot{align-items:center;justify-content:space-between}
+  .shop-colors{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
+  .shop-foot .shop-colors .inv-sw{width:var(--ctl-h);height:var(--ctl-h);min-height:0;padding:0;border-width:0;border-radius:0;box-shadow:none}
+  .shop-foot .shop-colors .inv-sw:active{transform:none}
+  .shop-buyline{flex:1 1 120px;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .shop-buyline b{font-size:15px;line-height:1.2;overflow-wrap:anywhere}
+  .shop-price{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+  .shop-price.short{color:var(--danger-text)}
 
   /* ===== Inventar = Umkleide: kein Dim, keine zentrierte Karte; die Menü-Figur auf dem Canvas bleibt sichtbar =====
      Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante). Andere Karten bleiben unberührt. */

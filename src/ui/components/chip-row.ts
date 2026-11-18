@@ -1,0 +1,56 @@
+// Scrolling category chip row (#1121, shared with the wardrobe in #1122). A tablist of icon chips that scrolls sideways; the edge fade
+// comes from scroll-fade (`.chip-row` is one of its areas). The caller owns the state: it renders the chips for the active id and
+// reacts to `onSelect`. Markup is a string so screens render it with the rest of their HTML.
+import { esc } from '../dom';
+
+export interface ChipSpec { id: string; label: string; icon: string }
+
+/** Index of the chip a key moves to (arrows wrap, Home and End jump), or -1 when the key is not a row key. */
+export function chipKeyTarget(count: number, index: number, key: string): number {
+  if (count <= 0) return -1;
+  if (key === 'ArrowRight') return (index + 1) % count;
+  if (key === 'ArrowLeft') return (index - 1 + count) % count;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return -1;
+}
+
+/** The chip buttons. Only the active chip is in the Tab cycle; the arrow keys move between chips. */
+export function chipRowHtml(chips: readonly ChipSpec[], active: string, controls?: string): string {
+  return chips.map(c => {
+    const on = c.id === active;
+    return `<button type="button" class="chip${on ? ' on' : ''}" role="tab" data-chip="${esc(c.id)}" aria-selected="${on}" tabindex="${on ? 0 : -1}"` +
+      `${controls ? ` aria-controls="${esc(controls)}"` : ''}><span class="ci" aria-hidden="true">${esc(c.icon)}</span>${esc(c.label)}</button>`;
+  }).join('');
+}
+
+/** Scrolls the row so the selected chip is fully visible, with room for the fade. Moves only the row, never the page. */
+export function revealActiveChip(row: HTMLElement): void {
+  const chip = row.querySelector<HTMLElement>('[data-chip][aria-selected="true"]');
+  if (!chip) return;
+  const room = 28, left = chip.offsetLeft - room, right = chip.offsetLeft + chip.offsetWidth + room - row.clientWidth;
+  if (left < row.scrollLeft) row.scrollLeft = Math.max(0, left);
+  else if (right > row.scrollLeft) row.scrollLeft = right;
+}
+
+/**
+ * Wires a chip row: a click selects the chip, the arrow keys, Home and End select the neighbour and move focus to it.
+ * `onSelect` should re-render the row (`chipRowHtml`); focus then lands on the re-rendered chip. Call once per row element.
+ */
+export function bindChipRow(row: HTMLElement, onSelect: (id: string) => void): void {
+  row.setAttribute('role', 'tablist');
+  const ids = () => [...row.querySelectorAll<HTMLElement>('[data-chip]')].map(b => b.dataset.chip!);
+  row.addEventListener('click', e => {
+    const id = (e.target as Element | null)?.closest?.<HTMLElement>('[data-chip]')?.dataset.chip;
+    if (id) onSelect(id);
+  });
+  row.addEventListener('keydown', e => {
+    const list = ids(), from = list.indexOf((e.target as Element | null)?.closest?.<HTMLElement>('[data-chip]')?.dataset.chip ?? '');
+    const to = from < 0 ? -1 : chipKeyTarget(list.length, from, (e as KeyboardEvent).key);
+    if (to < 0) return;
+    e.preventDefault();
+    onSelect(list[to]!);
+    row.querySelector<HTMLElement>(`[data-chip="${CSS.escape(list[to]!)}"]`)?.focus();
+    revealActiveChip(row);
+  });
+}

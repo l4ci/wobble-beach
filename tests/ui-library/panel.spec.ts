@@ -88,7 +88,7 @@ for (const [name, id] of CARD_CASES) {
       if (!x) return null;
       const panel = card.getBoundingClientRect(), box = x.getBoundingClientRect();
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      const footerCloses = [...card.querySelectorAll('.cv:not([hidden]) .actions')].map(a => a.querySelector('#' + CSS.escape(x.id)) !== null || a.querySelectorAll('button').length === 0);
+      const footerCloses = [...card.querySelectorAll('.cv:not([hidden]) .actions:not([hidden])')].map(a => a.querySelector('#' + CSS.escape(x.id)) !== null || a.querySelectorAll('button').length === 0);
       return { id: x.id, name: (x.textContent ?? '').trim(), dx: Math.round(panel.right - box.right), dy: Math.round(box.top - panel.top), size: [Math.round(box.width), Math.round(box.height)], hit: hit === x, footerCloses, back: x.matches('.cv > .pclose') };
     });
     expect(facts, `.pclose in ${id}`).not.toBeNull();

@@ -479,13 +479,13 @@ for (const [lang, label] of [['de', 'Nur im Winter'], ['en', 'Winter only']] as 
   test(`seasonal shop shows its winter window and hides the offer in summer (${lang})`, async ({ page }) => {
     let frame = await openCase(page, 'shop-featured-in-season', `&view=whole&locale=${lang}`);
     for (const id of ['santahat', 'ball:present', 'color:Schneemann']) {
-      await expect(frame.locator(`.shopitem:has([data-buy="${id}"]) .shop-season`), id).toHaveText(label);
-      await expect(frame.locator(`[data-buy="${id}"]`), id).toBeEnabled();
+      await expect(frame.locator(`.shopitem[data-part="${id}"] .shop-season`), id).toHaveText(label);
+      await expect(frame.locator(`.shopitem[data-part="${id}"]`), id).toBeEnabled();
     }
-    await expect(frame.locator('[data-buy="heartglasses:rosa"]')).toBeVisible();
+    await expect(frame.locator('.shopitem[data-part="heartglasses"]')).toBeVisible();
     frame = await openCase(page, 'shop-featured-out-of-season', `&view=whole&locale=${lang}`);
-    for (const id of ['santahat', 'ball:present', 'color:Schneemann']) await expect(frame.locator(`[data-buy="${id}"]`), id).toHaveCount(0);
-    await expect(frame.locator('[data-buy="heartglasses:rosa"]')).toBeVisible();
+    for (const id of ['santahat', 'ball:present', 'color:Schneemann']) await expect(frame.locator(`.shopitem[data-part="${id}"]`), id).toHaveCount(0);
+    await expect(frame.locator('.shopitem[data-part="heartglasses"]')).toBeVisible();
   });
 }
 
