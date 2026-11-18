@@ -71,7 +71,11 @@ test('court defers queued popups during a rally and restarts the lifetime after 
   await boot(page); await notify(page, 1);
   await expect(page.locator('#toast .toast-item')).toHaveCount(1);
   await SCENARIOS.find(s => s.name === 'canvas-countdown')!.run(page);
-  await expect.poll(() => page.evaluate(() => { window.__tick(20); return window.__wbDebug!.online.world().phase; })).toBe('play');
+  const phase = await page.evaluate(() => {
+    for (let n = 0; n < 300 && window.__wbDebug!.online.world().phase !== 'play'; n++) window.__tick(1);
+    return window.__wbDebug!.online.world().phase;
+  });
+  expect(phase).toBe('play');
   await expect(page.locator('#toast')).toBeHidden();
   await notify(page, 1); await page.evaluate(() => window.__tick(600));
   await expect(page.locator('#toast')).toBeHidden();
