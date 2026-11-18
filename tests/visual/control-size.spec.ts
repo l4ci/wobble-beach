@@ -34,7 +34,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.go, .plist button, .slot.add', reason: 'display-type call-to-action and pause-list buttons (Luckiest Guy, 24 to 38px): not drawn in the mockup, maintainer decision pending' },
 ];
 
-/** Ancestors that scale or rotate the screen. They are laid flat before measuring and their scale is annotated; any other transformed ancestor fails the walk. */
+/** Ancestors that may carry a transform. A named stage must still be flat when measured (a scale or tilt fails the walk, as the painted box is the touch target); any other transformed ancestor fails the walk too. */
 export const TRANSFORMED_STAGES: readonly { selector: string; reason: string }[] = [];
 
 /** Scenarios that truly show no menu control (a bare canvas). */
@@ -64,7 +64,7 @@ async function settle(page: Page): Promise<void> {
   }
 }
 
-async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }> {
+async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[]; scaledStages: string[] }> {
   return page.evaluate(({ controls, exempt, stages }) => {
     const label = (el: Element): string => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : ''}${el.parentElement?.id ? ' in #' + el.parentElement.id : (el.parentElement?.className ? ' in .' + String(el.parentElement.className).trim().split(/\s+/)[0] : '')} "${(el.textContent ?? '').trim().slice(0, 24)}"`;
     const visible = (el: Element): boolean => {
@@ -72,12 +72,11 @@ async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }>
       return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('[hidden]');
     };
     const flat = (t: string): boolean => { const m = new DOMMatrix(t === 'none' ? undefined : t); return Math.abs(m.a - 1) < 1e-3 && Math.abs(m.d - 1) < 1e-3 && Math.abs(m.b) < 1e-3 && Math.abs(m.c) < 1e-3; };
-    // Named stages (the tilted, scaled home stack) are laid flat before measuring, so a painted box is the layout box.
+    // A named stage must be flat: laying it flat would measure the layout box, not the painted touch target.
     const stageScales: string[] = [];
     for (const stage of stages.length ? document.querySelectorAll<HTMLElement>(stages.join(',')) : []) {
       const m = new DOMMatrix(getComputedStyle(stage).transform === 'none' ? undefined : getComputedStyle(stage).transform);
       if (!flat(getComputedStyle(stage).transform)) stageScales.push(`${stage.tagName.toLowerCase()}${stage.id ? '#' + stage.id : ''} scale ${m.a.toFixed(3)}`);
-      stage.style.setProperty('transform', 'none', 'important'); stage.style.setProperty('transition', 'none', 'important'); stage.style.setProperty('animation', 'none', 'important');
     }
     const stagedBy = (el: Element): string | null => {
       for (let n = el.parentElement; n; n = n.parentElement) if (!flat(getComputedStyle(n).transform)) return `UNNAMED ${n.tagName.toLowerCase()}${n.id ? '#' + n.id : ''}.${String(n.className)}`;
@@ -115,7 +114,7 @@ async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }>
       const textual = !el.matches('input, select, textarea, .tabrow');
       boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: smallestText(el), paintedHeight: r.height, x, y: r.y, w, h: r.height, cut: textual && textOverflows(el), staged });
     }
-    return { boxes, skipped: [...skipped, ...stageScales.map(x => `stage laid flat: ${x}`)] };
+    return { boxes, skipped, scaledStages: stageScales };
   }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), stages: TRANSFORMED_STAGES.map(s => s.selector) });
 }
 
@@ -156,9 +155,10 @@ for (const s of SCENARIOS) {
       await page.evaluate(() => window.__tick(5));
       await s.run(page);
       await settle(page);
-      const { boxes, skipped } = await measure(page);
+      const { boxes, skipped, scaledStages } = await measure(page);
       if (skipped.length) info.annotations.push({ type: 'covered controls not measured', description: skipped.join('; ') });
       if (!NO_CONTROL_SCENARIOS.has(s.name)) expect(boxes.length, `${s.name}: no control was measured`).toBeGreaterThan(0);
+      expect(scaledStages, `${s.name}: a named stage in TRANSFORMED_STAGES is scaled or tilted, so its controls are not measured as painted`).toEqual([]);
       const found = problems(boxes);
       expect(found.unnamed, `${s.name}: a transformed stage that is not named in TRANSFORMED_STAGES`).toEqual([]);
       expect(found.wrong, `${s.name}: controls not ${CONTROL_HEIGHT}px`).toEqual([]);
