@@ -16,13 +16,13 @@ const labels = { random: 'Random', item: (id: string) => id, part: (id: string) 
   gold: (n: number) => `${n} gold`, state: (state: string) => state };
 
 describe('winter present ball', () => {
-  it('uses the normal paid-ball price and winter metadata', () => {
-    expect(ballById('ball:present')).toMatchObject({ kind: 'ball', price: 125, season: 'winter' });
+  it('uses the Shell price and winter metadata', () => {
+    expect(ballById('ball:present')).toMatchObject({ kind: 'ball', price: 110, season: 'winter' });
   });
 
   it.each(Array.from({ length: 12 }, (_, i) => i + 1))('lists and sells it only in winter (month %i)', month => {
     const seasons = activeSeasons(2026, month, 1), winter = [12, 1, 2].includes(month);
-    const p = profile(), stats = { ...newProfileStats(), gold: 125 };
+    const p = profile(), stats = { ...newProfileStats(), gold: 110 };
     expect(shopItems(seasons).some(item => item.id === 'ball:present')).toBe(winter);
     expect(buyStatus(p, stats, 'ball:present', seasons)).toEqual(winter ? { kind: 'buyable' } : { kind: 'season', season: 'winter' });
     if (winter) {
@@ -31,7 +31,7 @@ describe('winter present ball', () => {
       expect(p.inventory).toContain('ball:present');
     } else {
       expect(() => buy(p, stats, 'ball:present', seasons)).toThrow('außerhalb der Saison');
-      expect(stats.gold).toBe(125);
+      expect(stats.gold).toBe(110);
       expect(p.inventory).not.toContain('ball:present');
     }
   });
@@ -40,14 +40,14 @@ describe('winter present ball', () => {
     for (const seasons of [['winter'] as const, []]) {
       const view = inventoryView({ profile: profile(), stats: { ...newProfileStats(), gold: 500 }, category: 'ball',
         picked: 'ball:present', preview: 'ball:present', seasons }, labels);
-      expect(view.buyBar).toMatchObject({ hidden: false, bare: false, season: 'winter', price: 125,
+      expect(view.buyBar).toMatchObject({ hidden: false, bare: false, season: 'winter', price: 110,
         disabled: seasons.length === 0, status: seasons.length ? { kind: 'buyable' } : { kind: 'season', season: 'winter' } });
     }
   });
 
   it('preserves ownership across reload and allows equipping and Random all year', () => {
     const p = profile();
-    buy(p, { ...newProfileStats(), gold: 125 }, 'ball:present', ['winter']);
+    buy(p, { ...newProfileStats(), gold: 110 }, 'ball:present', ['winter']);
     p.ball = equipBall(p, 'ball:present');
     const restored = decodeProfiles(encodeProfiles([p]), p.id, () => 'unused').profiles[0]!;
     expect(equippedBall(restored)).toBe('ball:present');

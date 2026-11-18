@@ -101,7 +101,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await expect.poll(() => canvasHasColor(page, BLUE)).toBe(true);
         await act(page, '.inv-main[data-part="Pink"]');
         await expect(page.locator('#inv-buybar')).toBeVisible();
-        await expect(page.locator('#inv-buy-price')).toContainText('75');
+        await expect(page.locator('#inv-buy-price')).toContainText('60');
         await expect(page.locator('#inv-buy')).toBeEnabled();
         await expect.poll(() => canvasHasColor(page, PINK)).toBe(true);
         expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
@@ -121,7 +121,7 @@ for (const locale of ['de-DE', 'en-US']) {
       });
 
       test(`${width}x${height} buying with exactly enough gold owns and equips the colour ${tag}`, async ({ page }) => {
-        await open(page, 75);
+        await open(page, 60);
         await openColours(page);
         await act(page, '.inv-main[data-part="Pink"]');
         await expect(page.locator('#inv-buy')).toBeEnabled();
@@ -142,15 +142,15 @@ for (const locale of ['de-DE', 'en-US']) {
       });
 
       test(`${width}x${height} buying without enough gold is refused and changes nothing ${tag}`, async ({ page }) => {
-        await open(page, 74);
+        await open(page, 59);
         await openColours(page);
         const before = await page.evaluate(() => localStorage.getItem('bv.identities'));
         await act(page, '.inv-main[data-part="Pink"]');
         await expect(page.locator('#inv-buybar')).toBeVisible();
         await expect(page.locator('#inv-buy')).toBeDisabled();
-        await expect(page.locator('#inv-gold')).toHaveText('74');
+        await expect(page.locator('#inv-gold')).toHaveText('59');
         await act(page, '#inv-no');
-        await expect(page.locator('#inv-gold')).toHaveText('74');
+        await expect(page.locator('#inv-gold')).toHaveText('59');
         await expect(tile(page, 'Blau')).toHaveAttribute('aria-pressed', 'true');
         await expect(tile(page, 'Pink').locator('.inv-lock')).toHaveCount(1);
         expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);

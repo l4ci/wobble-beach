@@ -16,10 +16,10 @@ let files;
 let items;
 try {
   const load = (p) => server.ssrLoadModule(`/src/${p}`);
-  const { LANGS, loadLang } = await load('i18n/index.ts');   // the texts come from t(): load the tables first
+  const { LANGS, loadLang, t } = await load('i18n/index.ts');   // the texts come from t(): load the tables first
   await Promise.all(LANGS.map(loadLang));
-  const [C, D, R, E, A, I, X, B, LR] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts', 'data/level-rewards.ts'].map(load));
-  files = build({ C, D, R, E, A, I, X, B, LR });
+  const [C, D, R, E, A, I, X, B, LR, Y] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts', 'data/level-rewards.ts', 'data/rarity.ts'].map(load));
+  files = build({ C, D, R, E, A, I, X, B, LR, Y, t });
   items = [...I.ITEMS, I.cosmeticById('color:Schneemann'), ...B.BALL_ITEMS];
 } finally {
   await server.close();
@@ -63,16 +63,14 @@ function page(title, intro, ...parts) {
   return `<!-- Generiert von scripts/gen-docs.mjs (pnpm gen:docs). Nicht von Hand ändern. -->\n\n# ${title}\n\n${intro}\n\n${parts.join('\n\n')}\n`;
 }
 
-function build({ C, D, R, E, A, I, X, B, LR }) {
+function build({ C, D, R, E, A, I, X, B, LR, Y, t }) {
   const out = {};
 
   // --- Wirtschaft
   const bot = E.BOT_FACTOR;
   const lv = D.DIFF.map((d, i) => [d.name, bot[i]]);
   const boWin = 15 * E.GOLD_PER_POINT + E.SET_EXTRA + E.GAME_EXTRA;
-  const priceVariant = I.ITEMS.find((i) => i.tint).price;
-  const priceBase = I.ITEMS.find((i) => i.slot === 'hair' || i.slot === 'eyes').price;
-  const priceHead = I.ITEMS.find((i) => i.slot === 'headShape' && i.price > 0).price;
+  const rarityName = (it) => it.rarity ? t(`rarity.${it.rarity}`) : '–';
   out['economy.md'] = page(
     'Wirtschaft',
     'XP und Gold pro Spiel. Alle Beträge gelten vor dem Bot-Faktor; im Bot-Modus werden Gold und XP mit dem Faktor der Stufe multipliziert und gerundet. Bot-gegen-Bot zahlt nichts.',
@@ -99,14 +97,12 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
     '## Bot-Faktoren',
     table(['Stufe', 'Faktor auf Gold und XP'], lv),
     '## Shop-Preise',
-    `Zielwert: ein Item soll etwa 3–7 Standard-Siege im Best-of-1 kosten. Ein solcher Sieg gegen den mittleren Bot (15 Punkte, 1 Satz, Matchsieg) zahlt ${boWin} Gold vor Siegesserie. Leicht halbiert, Schwer multipliziert mit 1,5.`,
-    table(['Art', 'Preis', 'Standard-Siege'], [
-      ['Farbvarianten', priceVariant, (priceVariant / boWin).toFixed(1)],
-      ['Basisteile und kostenpflichtige Bälle', priceBase, (priceBase / boWin).toFixed(1)],
-      ['Kopfformen', priceHead, (priceHead / boWin).toFixed(1)],
-      ['Körperfarbe Gold', I.cosmeticById('color:Gold').price, (I.cosmeticById('color:Gold').price / boWin).toFixed(1)],
+    `Ein Standard-Sieg gegen den mittleren Bot (15 Punkte, 1 Satz, Matchsieg) zahlt ${boWin} Gold vor Siegesserie. Die vier Seltenheiten haben je einen Preis, unabhängig davon, ob es ein Basisteil, eine Farbvariante, eine Körperfarbe oder ein Ball ist. Farbvarianten desselben Teils können verschiedene Stufen haben.`,
+    table(['Stufe', 'Preis', 'Standard-Siege'], [
+      ...Object.entries(Y.RARITIES).map(([id, { price }]) => [t(`rarity.${id}`), price, (price / boWin).toFixed(1)]),
+      ['Körperfarbe Gold (ohne Stufe)', I.cosmeticById('color:Gold').price, (I.cosmeticById('color:Gold').price / boWin).toFixed(1)],
     ]),
-    'Die metallische Körperfarbe Gold ist die Ausnahme vom Zielwert; sie kostet mehr als jede andere Körperfarbe. Im Puristen-Modus bleiben die Grundfarben erhalten, Farbglanz und Metallreflexe werden ausgeblendet.',
+    'Die metallische Körperfarbe Gold ist die Ausnahme von den vier Stufen; sie kostet mehr als jede andere Körperfarbe. Im Puristen-Modus bleiben die Grundfarben erhalten, Farbglanz und Metallreflexe werden ausgeblendet.',
     'Bereits gekaufte Items bleiben besessen; Preisänderungen erstatten oder buchen nichts zurück. Einzelpreise stehen im Katalog unter Items.',
     'Saisonale Items werden nur während ihrer Saison im Shop angeboten und verkauft. Der Hinweis (z. B. „Nur im Winter“) steht am Angebot; Winter läuft von Dezember bis Februar. Besitz und Ausrüstung bleiben ganzjährig erhalten. Saisonale Meilenstein-Items werden außerhalb ihrer Saison zurückgehalten und beim nächsten Spiel in der Saison nachgereicht; Level-Gold wird sofort ausgezahlt. Die Zufallsauswahl der Umkleide zieht nur besessene Bälle und Farben. Für Erwerb und Belohnungen zählt der lokale Kalender, unabhängig von Online-Kulisse oder Debug-Saison.',
   );
@@ -141,13 +137,13 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
     const base = its.find((i) => !i.tint);
     const variants = its.filter((i) => i.tint);
     const image = (it) => `![${it.id}](${itemImageMarkdownPath(it.id)})`;
-    return [its[0].part, its[0].slot, base ? base.price : '–', base ? image(base) : '–', variants.length ? variants.map((v) => `${v.id.split(':')[1]} ${image(v)}`).join(', ') : '–', variants.length ? [...new Set(variants.map((v) => v.price))].join(', ') : '–'];
+    return [its[0].part, its[0].slot, base ? base.price : '–', base ? rarityName(base) : '–', base ? image(base) : '–', variants.length ? variants.map((v) => `${v.id.split(':')[1]} (${rarityName(v)}, ${v.price}) ${image(v)}`).join(', ') : '–', variants.length ? [...new Set(variants.map((v) => v.price))].join(', ') : '–'];
   });
   out['items.md'] = page(
     'Items',
     `Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten desselben Teils. Preis 0 heißt: immer besessen, nie im Shop (${I.FREE_ITEMS.join(', ')}).`,
     'Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick nach rechts. Neu erzeugen: `pnpm asset:item` für den ganzen Katalog oder `pnpm asset:item <teil-id>` für ein Teil samt Varianten. Danach `pnpm gen:docs`; `pnpm gen:docs --check` prüft auch, ob alle Bilddateien vorhanden sind.',
-    table(['Teil', 'Kategorie', 'Preis', 'Bild', 'Varianten', 'Preis je Variante'], itemRows),
+    table(['Teil', 'Kategorie', 'Preis', 'Stufe', 'Bild', 'Varianten', 'Preis je Variante'], itemRows),
     '## Level-Belohnungen',
     'Nicht im Shop: Diese Teile gibt es nur beim Erreichen des Levels (siehe levels.md).',
     table(['ID', 'Level', 'Bild'], I.ITEMS.filter((i) => i.level !== undefined).map((it) => [it.id, it.level, `![${it.id}](${itemImageMarkdownPath(it.id)})`])),
@@ -157,7 +153,7 @@ function build({ C, D, R, E, A, I, X, B, LR }) {
     '## Bälle',
     'Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.',
     'Die Ballbilder verwenden den Spielrenderer. Einzelbild erzeugen: `pnpm asset:item ball:present` (oder eine andere Ball-ID). Saisonale Bälle werden nur in ihrer Saison verkauft; Besitz und Ausrüstung bleiben ganzjährig erhalten.',
-    table(['ID', 'Renderer-Index', 'Preis', 'Saison', 'Bild'], B.BALL_ITEMS.map(ball => [ball.id, ball.style, ball.price, ball.season ?? '–', `![${ball.id}](${itemImageMarkdownPath(ball.id)})`])),
+    table(['ID', 'Renderer-Index', 'Preis', 'Stufe', 'Saison', 'Bild'], B.BALL_ITEMS.map(ball => [ball.id, ball.style, ball.price, rarityName(ball), ball.season ?? '–', `![${ball.id}](${itemImageMarkdownPath(ball.id)})`])),
   );
 
   // --- Bewegung

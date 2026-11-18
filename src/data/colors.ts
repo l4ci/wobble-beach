@@ -1,3 +1,4 @@
+import { rarityMetadata } from './rarity';
 import { t, type TextKey } from '../i18n';
 
 export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' | 'Rot' | 'Türkis' | 'Weiß'
@@ -33,16 +34,10 @@ const FALLBACK_ORDER: readonly ColorName[] = [
 export const fallbackColor = (taken: readonly (ColorName | string | null)[], pool: readonly ColorName[] = COLOR_NAMES): ColorName | undefined =>
   FALLBACK_ORDER.find(c => pool.includes(c) && !taken.includes(c));
 
-/** Gold-Preis je Farbe als Wardrobe-Item (Stufen: frei 0, häufig 75, selten 125, besonders 200, Gold 1000). */
-export const COLOR_PRICES: Readonly<Record<ColorName, number>> = {
-  Rot: 0, Blau: 0, Grün: 0, Gelb: 0, Orange: 0,
-  Pink: 75, Lila: 75, Türkis: 75, Hellblau: 75, Mint: 75, Rosa: 75,
-  Koralle: 125, Dunkelgrün: 125, Oliv: 125, Navy: 125, Beere: 125, Braun: 125, Grau: 125,
-  Weiß: 200, Schwarz: 200, Schneemann: 200,
-  Gold: 1000,
-  Lavendel: 75, Pfirsich: 75, Sand: 75,
-  Limette: 125, Bordeaux: 125, Petrol: 125, Magenta: 125, Senf: 125,
-};
+/** Compatibility price lookup; the rarity table is the single source of catalogue prices. */
+export const COLOR_PRICES: Readonly<Record<ColorName, number>> = Object.fromEntries(
+  COLOR_NAMES.map(name => [name, rarityMetadata(`color:${name}`).price]),
+) as Record<ColorName, number>;
 
 /** Immer besessene Farben; neue Profile wählen nur aus ihnen. */
 export const FREE_COLORS: readonly ColorName[] = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];

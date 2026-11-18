@@ -1,3 +1,4 @@
+import { mountRichHelpTip } from '../components/help-tip';
 import { ballById } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { drawItemThumb } from '../../render/skins/thumbnail';
@@ -7,7 +8,7 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc, replay } from '../dom';
 import { FEATURED_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, shopCategoryItems, shopGroups, shopTabs, type BuyStatus, type ShopGroup, type ShopTabId } from '../../profile/shop';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
-import { CATEGORY_TABS, colorBackground, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityHelpHtml, rarityLabel, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
@@ -17,7 +18,7 @@ import { itemLabel, variantName } from '../item-label';
 
 /** Select-then-buy (#1121): the tiles select, the sticky footer (`#shop-foot`, the card's own `.actions` row) holds the colours and the one buy button. */
 const HTML = `<div id="m-shop" class="cv" hidden>
-      <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="shop-gold" aria-live="polite">0</b></div>
+      <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="shop-gold" aria-live="polite">0</b><div id="shop-rarity-help" class="shop-rarity-help"></div></div>
       <div class="chip-row" id="shop-cats" data-i18n-aria-label="screens.shop.categories"></div>
       <div class="shopgrid" id="shop-grid" role="tabpanel"></div>
       <div class="sr-only" id="shop-status" role="status" aria-live="polite"></div>
@@ -69,6 +70,7 @@ export interface ShopPorts {
 export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const el = insertCard(root, SHOP_DEF.id, HTML);
   const s = ctx.session;
+  let helpLabel: string | null = null;
   let tab: ShopTab = FEATURED;   // Screen-lokaler Zustand
   let sel: { part: string; id: string } | null = null;   // the selected tile and the colour Kaufen buys
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.shop'); }
@@ -94,7 +96,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const open = unbought(group), on = sel?.part === group.part;
     const item = (on ? open.find(i => i.id === sel!.id) : undefined) ?? open[0]!;
     const season = 'season' in item ? item.season : undefined;
-    return `<button type="button" class="shopitem${on ? ' on' : ''}" data-part="${esc(group.part)}" aria-pressed="${on}">${thumbHtml(item)}<b>${esc(itemLabel(item.id))}</b>` +
+    return `<button type="button" class="shopitem${on ? ' on' : ''}" data-part="${esc(group.part)}"${rarityAttributes(item.id)} aria-pressed="${on}">${thumbHtml(item)}${cosmeticNameHtml(itemLabel(item.id), item.id)}` +
       `<small class="shop-price">${t('screens.common.gold', { n: item.price })}</small>` +
       (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') + dotsHtml(group, open) + '</button>';
   }
@@ -112,15 +114,15 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const p = s.profile!, open = unbought(group), item = open.find(i => i.id === sel!.id)!;
     const status = buyStatus(p, s.stats[p.id], item.id, seasons(), ctx.catalog), b = shopButton(status);
     const colours = open.length > 1 ? `<div class="shop-colors" role="group" aria-label="${esc(t('screens.shop.colors'))}">${open.map(i => variantSwatchHtml({
-      part: group.part, id: i.id, ...('tint' in i && i.tint ? { tint: i.tint } : {}), on: i.id === item.id, dim: false, label: itemLabel(i.id),
+      part: group.part, id: i.id, ...('tint' in i && i.tint ? { tint: i.tint } : {}), on: i.id === item.id, dim: false, label: `${itemLabel(i.id)}${rarityLabel(i.id) ? `, ${rarityLabel(i.id)}` : ''}, ${t('screens.common.gold', { n: i.price })}`,
     })).join('')}</div>` : '';
-    return `${colours}<div class="shop-buyline"><b>${esc(itemLabel(item.id))}</b><span class="shop-price${status.kind === 'short' ? ' short' : ''}">${t('screens.common.gold', { n: item.price })}</span></div>` +
+    return `${colours}<div class="shop-buyline">${cosmeticNameHtml(itemLabel(item.id), item.id)}<span class="shop-price${status.kind === 'short' ? ' short' : ''}">${t('screens.common.gold', { n: item.price })}</span></div>` +
       `<button type="button" class="primary" id="shop-buy" data-buy="${esc(item.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button>`;
   }
 
   function statusText(group: ShopGroup): string {
     const p = s.profile!, item = unbought(group).find(i => i.id === sel!.id)!, status = buyStatus(p, s.stats[p.id], item.id, seasons(), ctx.catalog);
-    return `${itemLabel(item.id)}, ${t('screens.common.gold', { n: item.price })}${status.kind === 'short' ? `, ${shopButton(status).label}` : ''}`;
+    return `${itemLabel(item.id)}${rarityLabel(item.id) ? `, ${rarityLabel(item.id)}` : ''}, ${t('screens.common.gold', { n: item.price })}${status.kind === 'short' ? `, ${shopButton(status).label}` : ''}`;
   }
 
   /** Where focus sat before a rebuild, so the same control (or its tile) gets it back (#1074 review). */
@@ -136,6 +138,13 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     title();
     const p = s.profile; if (!p) { $('shop-grid').innerHTML = ''; $('shop-foot').hidden = true; return; }
     $('shop-gold').textContent = String(s.stats[p.id].gold);
+    const label = t('rarity.help');
+    if (helpLabel !== label) {
+      const help = $('shop-rarity-help');
+      help.innerHTML = '';
+      mountRichHelpTip(help, { label, html: rarityHelpHtml() });
+      helpLabel = label;
+    }
     // Emptied categories lose their chip; an emptied active one hands over to its neighbour (#1121).
     const visible = shopTabs(p.inventory, seasons(), ctx.catalog), shown = nextShopTab(tab, visible);
     if (shown && shown !== tab) { tab = shown; sel = null; }

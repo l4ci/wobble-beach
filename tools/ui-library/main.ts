@@ -61,7 +61,7 @@ function list(): void {
     for (const item of members) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = item.title;
       button.dataset.caseId = item.id;
-      button.addEventListener('click', () => { selected = item; render(); }); root.append(button);
+      button.addEventListener('click', () => { button.focus({ preventScroll: true }); selected = item; render(); }); root.append(button);
     }
   }
   element('no-results').hidden = !!matches.length;
