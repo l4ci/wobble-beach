@@ -115,11 +115,20 @@ describe('night gimmicks', () => {
     if (g.type !== 'hedgehog') throw new Error('expected a hedgehog');
     expect(g.v).toBeGreaterThanOrEqual(0.22); expect(g.v).toBeLessThanOrEqual(0.32);
   });
-  it('keeps the legacy pool prefix in its original order', () => {
-    expect(spawnAt(0, day)).toEqual(['gulls']);
-    expect(spawnAt(1, day)).toEqual(['swallows']);
-    expect(spawnAt(2, day)).toEqual(['heron']);
-    expect(spawnAt(15, day)).toEqual(['turtle']);
+  it('pins the draw-to-type mapping of the current 25-slot daytime pool', () => {
+    expect(SPAWN_POOL).toHaveLength(25);
+    // Fixed draws, independent of SPAWN_POOL.length: adding a creature changes this mapping.
+    for (const [draw, type] of [
+      [.02, 'gulls'], [.06, 'swallows'], [.10, 'heron'], [.14, 'plane'], [.18, 'ufo'],
+      [.22, 'rocket'], [.26, 'satellite'], [.30, 'meteor'], [.34, 'sail'], [.38, 'sail'],
+      [.42, 'row'], [.46, 'cruise'], [.50, 'fish'], [.54, 'worm'], [.58, 'crab'],
+      [.62, 'turtle'], [.66, 'kite'], [.70, 'dolphin'], [.74, 'whale'], [.78, 'castle'],
+      [.82, 'seal'], [.86, 'clam'], [.90, 'starfish'], [.94, 'jellyfish'], [.98, 'octopus'],
+    ] as const) {
+      const st = createFxState();
+      spawnGimmick(st, sequenceRng([draw, ...new Array(10).fill(.5)]), day);
+      expect(st.gimmicks.map(g => g.type), `daytime draw ${draw}`).toEqual([type]);
+    }
   });
   it('leaves other types alone at night and draws the same rng values', () => {
     expect(spawnAt(3, night)).toEqual(['plane']);
