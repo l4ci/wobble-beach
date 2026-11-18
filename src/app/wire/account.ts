@@ -1,3 +1,4 @@
+import { getLang } from '../../i18n';
 import { createAccountNudge } from '../account-nudge';
 import { createAdminService } from '../admin-service';
 import { accountApiOrigin, takeAccountLinks } from '../account-service';
@@ -44,7 +45,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   const account = { ready: false };
   const http = { origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: ((...args) => fetch(...args)) as typeof fetch };
   const identity = createIdentity({
-    ...http, token: accountLinks.login, deletionToken: accountLinks.deletion,
+    ...http, language: getLang, token: accountLinks.login, deletionToken: accountLinks.deletion,
     cloud: accountCloud,
     onRegistered: () => h.visits.visits.registered(),
   });

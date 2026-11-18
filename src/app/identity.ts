@@ -1,3 +1,4 @@
+import type { Lang } from '../i18n/registry';
 import type { AccountSession } from '../ui/contracts/account';
 import type { AccountCloud } from './account-cloud';
 import { createAccountService, type AccountService } from './account-service';
@@ -11,6 +12,7 @@ interface IdentityDeps {
   /** The guest/account save cloud that holds the device secret and the local copy; `null` without a cloud. */
   cloud: AccountCloud | null;
   timeoutMs?: number;
+  language?(): Lang;
   onRegistered?(): void;
 }
 export interface Identity extends AccountService {
@@ -32,7 +34,7 @@ export function createIdentity(d: IdentityDeps): Identity {
   const views = new Set<() => void>(), reactions = new Set<Reaction>();
   let key: string | undefined, settled: Promise<void> = Promise.resolve();
   const service = createAccountService({
-    origin: d.origin, fetch: d.fetch, token: d.token, deletionToken: d.deletionToken, timeoutMs: d.timeoutMs, onRegistered: d.onRegistered,
+    origin: d.origin, fetch: d.fetch, language: d.language, token: d.token, deletionToken: d.deletionToken, timeoutMs: d.timeoutMs, onRegistered: d.onRegistered,
     deviceToken: () => cloud?.deviceSecret() ?? null,
     wasSignedOut: () => { try { return !!cloud?.repo.root().signedOut; } catch { return false; } },
     canSignOut: () => cloud?.canSignOut() ?? true,

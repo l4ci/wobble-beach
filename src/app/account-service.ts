@@ -1,3 +1,4 @@
+import type { Lang } from '../i18n/registry';
 import { ROUTES, normalizeLoginCode } from '@wobble/shared/protocol';
 import type { AccountSession, AccountView, AccountActions } from '../ui/contracts/account';
 import { requestDeadline } from './request-deadline';
@@ -39,6 +40,8 @@ export function accountApiOrigin(config: string | undefined, pageOrigin: string)
 interface AccountDeps {
   origin: string | null;
   fetch: typeof fetch;
+  /** Read at send time; callers without a language getter retain the legacy payload. */
+  language?(): Lang;
   token?: string | null;
   deletionToken?: string | null;
   deviceToken?(): string | null;
@@ -110,7 +113,7 @@ export function createAccountService(d: AccountDeps): AccountService {
         const route = ACCOUNT_ROUTE[kind];
         const res = await d.fetch(`${d.origin}${route.path}`, {
           method: route.method, credentials: 'same-origin', cache: 'no-store', signal,
-          headers, ...(kind === 'login' ? { body: JSON.stringify({ email }) } : kind === 'confirm' ? { body: JSON.stringify({ token: confirmingToken }) } : kind === 'delete' ? { body: JSON.stringify({ token: deletingToken, confirm: true }) } : kind === 'delete-link' ? { body: '{}' } : {}),
+          headers, ...(kind === 'login' ? { body: JSON.stringify({ email, lang: d.language?.() }) } : kind === 'confirm' ? { body: JSON.stringify({ token: confirmingToken }) } : kind === 'delete' ? { body: JSON.stringify({ token: deletingToken, confirm: true }) } : kind === 'delete-link' ? { body: '{}' } : {}),
         });
         const data: unknown = (res.ok || (res.status === 401 && kind === 'confirm')) && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? await res.json().catch(() => null) : null;
         return { res, data };
