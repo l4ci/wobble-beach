@@ -12,6 +12,7 @@ async function openCase(page: Page, id: string, extra = '') {
 for (const locale of ['es', 'it'] as const) {
   for (const viewport of ['1280x800', '390x844']) {
     test(`unpublished locale ${locale} previews canonical screens at ${viewport}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1600, height: 1600 });
       // The ordinary cases must accept the query too; preview availability is independent of publication.
       let frame = await openCase(page, 'home-profile', `&locale=${locale}&viewport=${viewport}`);
       await expect(page.locator('#locale')).toHaveValue(locale);
@@ -25,6 +26,7 @@ for (const locale of ['es', 'it'] as const) {
         await expect(frame.locator('html')).toHaveAttribute('lang', locale);
         await expect(page.locator('#expectations li[data-state="unpublished-locale"]')).toHaveAttribute('data-status', 'pass');
         const selector = id.startsWith('home') ? '#m-playbig' : '#settings-tabs';
+        await expect(frame.locator(selector)).toBeVisible();
         expect(await frame.locator(selector).evaluate(element => {
           const rect = element.getBoundingClientRect();
           return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight;
@@ -46,7 +48,7 @@ for (const locale of ['es', 'it'] as const) {
         } else {
           expect(await frame.locator(selector).evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
         }
-        await frame.locator('body').screenshot({ path: test.info().outputPath(`${id}-${locale}-${viewport}.png`) });
+        await frame.locator('body').screenshot({ path: test.info().outputPath(`${id}-${locale}-${viewport}.png`), animations: 'disabled' });
       }
       await expect(frame.locator('#l-lang')).toHaveText(locale === 'es' ? 'Idioma' : 'Lingua');
       await expect(frame.locator('#c-lang [role="combobox"]')).toHaveText(locale === 'es' ? 'Español' : 'Italiano');
