@@ -34,7 +34,7 @@ const lobby: LibraryCase = {
   expectations: [
     { state: 'default', selector: '#ol-quick' },
     { state: 'join-disabled', selector: '#ol-join:disabled' },
-    { state: 'custom-rules', selector: '#ol-custom:not([hidden]) .row', act: customOn },
+    { state: 'custom-rules', selector: '#ol-custom:not([hidden]) .row .inline-icon svg[aria-hidden="true"]', act: customOn },
     { state: 'no-rewards-notice', selector: '#ol-custom:not([hidden])', absent: '#ol-rewards', act: customOn },
     { state: 'join-ready', selector: '#ol-join:not(:disabled)', act: () => { const input = document.getElementById('ol-code') as HTMLInputElement; input.value = CODE.toLowerCase(); input.dispatchEvent(new Event('input', { bubbles: true })); } },
   ],

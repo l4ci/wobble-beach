@@ -1,6 +1,12 @@
 // The canonical match boundary for the server (#1078): the same deterministic sim and reward rules as the client, with their
-// version id. Re-exports only; the code stays in the client's src/profile/canonical-match.ts and src/sim, esbuild bundles it.
-export { CANONICAL_VERSION, ECONOMY_VERSION, SIM_VERSION, gameResultOf, matchResultOf, newProfileStats, resimulate, settleSide } from '../../src/profile/canonical-match';
-export type { CanonicalOutcome, FinishedMatch, PlayedMatch, SettleContext } from '../../src/profile/canonical-match';
-export type { InputLog, ReplayRules } from '../../src/sim/replay';
+// version id. Re-exports only; the code stays in the client's src/profile/canonical-match.ts, src/sim and the input body grammar in src/storage/input-body.ts, esbuild bundles it.
+export { CANONICAL_VERSION, ECONOMY_VERSION, SIM_VERSION, gameResultOf, matchResultOf, newProfileStats, resimulate, settleSide, startResimulation } from '../../src/profile/canonical-match';
+export type { CanonicalOutcome, FinishedMatch, PlayedMatch, Resimulation, SettleContext } from '../../src/profile/canonical-match';
+export type { FramePair, InputLog, ReplayHead, ReplayRules } from '../../src/sim/replay';
+export { LIVE_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../src/storage/input-body';
 export type { InputFrame } from '../../src/sim/types';
+export { CUSTOM_CHOICES, ONLINE_LEVEL } from '../../src/config/rules';
+export { DIFF } from '../../src/config/difficulty';
+// The grid helpers the server digest of an input log reads, so two encodings of the same frames digest alike.
+export { flagsOf } from '../../src/sim/input-frame';
+export { axisUnits, dragUnits } from '../../src/sim/input-grid';

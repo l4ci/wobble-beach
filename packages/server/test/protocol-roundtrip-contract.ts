@@ -15,16 +15,19 @@ import { loadAuthPolicy } from '../src/auth-config';
 import { initializeDeletionJournal } from '../src/deletion-journal';
 import { memoryVisitStore } from '../src/visit-store';
 
-type Backend = { store: NonNullable<AppDeps['store']>; authStore: NonNullable<AppDeps['auth']>['store'] };
+/** The routes of the table that exist only with `MATCH_VERIFY=1` (#1078, dark). Every other route is always registered. */
+const MATCH_VERIFY_ROUTES = { matchTicket: true, matchJoin: true, matchResult: true } satisfies Partial<Record<keyof typeof ROUTES, true>>;
+
+type Backend ={ store: NonNullable<AppDeps['store']>; authStore: NonNullable<AppDeps['auth']>['store'] };
 
 /** The client services against the real app on top of one store pair. `backend` returns a clean pair per call. */
 export function protocolRoundtrip(backend: () => Promise<Backend>): void {
   const apps: FastifyInstance[] = [];
   const dirs: string[] = [];
   afterEach(async () => { await Promise.all(apps.splice(0).map(a => a.close())); await Promise.all(dirs.splice(0).map(d => rm(d, { recursive: true, force: true }))); });
-  async function server(): Promise<FastifyInstance> {
+  async function server(extra: Partial<AppDeps> = {}): Promise<FastifyInstance> {
     let n = 0;
-    const app = await buildApp({ store: (await backend()).store, hashSecret: s => createHash('sha256').update(s).digest('hex'), newSecret: () => `secret-${++n}` });
+    const app = await buildApp({ store: (await backend()).store, hashSecret: s => createHash('sha256').update(s).digest('hex'), newSecret: () => `secret-${++n}`, ...extra });
     apps.push(app);
     return app;
   }
@@ -64,12 +67,18 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
   const kv = () => { const m = new Map<string, string>(); return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => { m.set(k, v); }, remove: (k: string) => { m.delete(k); } }; };
 
   describe('wire contract', () => {
-    it('the server registers every fixed route of the table with its method', async () => {
+    // a `:param` path is the registered pattern
+    const registered = (app: FastifyInstance) => Object.fromEntries(Object.entries(ROUTES).map(([name, r]) => [name, app.hasRoute({ method: r.method, url: r.path })]));
+    it('the server registers every fixed route of the table with its method, except the dark ones while their flag is off', async () => {
       const app = await server();
       await app.ready();
-      for (const [name, r] of Object.entries(ROUTES)) {
-        expect(app.hasRoute({ method: r.method, url: r.path }), name).toBe(true); // a `:param` path is the registered pattern
-      }
+      const expected = Object.fromEntries(Object.keys(ROUTES).map(name => [name, !(name in MATCH_VERIFY_ROUTES)]));
+      expect(registered(app)).toEqual(expected);
+    });
+    it('registers every route of the table once MATCH_VERIFY is on', async () => {
+      const app = await server({ matches: { enabled: true } });
+      await app.ready();
+      expect(registered(app)).toEqual(Object.fromEntries(Object.keys(ROUTES).map(name => [name, true])));
     });
     it('derives the cloud-readiness paths from the table', () => {
       for (const r of [ROUTES.deviceCreate, ROUTES.syncPush, ROUTES.syncPull, ROUTES.accountSavesRead, ROUTES.accountSavesWrite, ROUTES.adminStats, ROUTES.replayShare]) expect(isCloudPath(r.path), r.path).toBe(true);

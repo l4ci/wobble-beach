@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { deleteAccountReplays } from './pg-replay-store';
+import { deleteAccountMatches } from './pg-match-store';
 import type { DeletionIntent } from './deletion-journal';
 import { DELETION_JOURNAL_LOCK, DeletionPendingError, type AccountDeletionStore } from './deletion-store';
 import { AccountSaveError } from './account-save-store';
@@ -13,6 +14,7 @@ async function purge(client:pg.PoolClient,intent:DeletionIntent):Promise<void> {
  await client.query('DELETE FROM devices WHERE account_id=$1 OR secret_hash=ANY($2::text[])',[intent.accountId,intent.deviceHashes]);
  for(const hash of intent.deviceHashes)await client.query('INSERT INTO revoked_device_tokens(token_hash) VALUES($1) ON CONFLICT DO NOTHING',[hash]);
  await deleteAccountReplays(client,intent.accountId);
+ await deleteAccountMatches(client,intent.accountId);
  await client.query('DELETE FROM accounts WHERE id=$1',[intent.accountId]);
  await client.query('DELETE FROM pending_account_deletions WHERE account_id=$1',[intent.accountId]);
 }

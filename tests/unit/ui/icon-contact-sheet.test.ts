@@ -1,5 +1,7 @@
+import { ICON_GROUPS } from '../../../src/config/icon-groups';
+import type { IconId } from '../../../src/config/icon-ids';
 import { existsSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ICON_GLYPH_GROUPS } from '../../../tools/ui-library/obligations';
 import { COUNTRY_FLAGS } from '../../../src/data/countries';
 import { glyphDrawing } from '../../../src/ui/components/glyph-drawing';
@@ -42,4 +44,27 @@ it('retains the upstream MIT copyright and permission notice with the vendored f
 
 it('writes the comic stroke width into the SVG markup', () => {
   expect(glyphDrawing('<path d="M1 1h2"/>')).toContain('stroke-width="2.2"');
+});
+
+it('derives catalog glyph groups from production metadata instead of a duplicate snapshot', () => {
+  const source = readFileSync(new URL('../../../tools/ui-library/obligations.ts', import.meta.url), 'utf8');
+  expect(source).not.toMatch(/export const ICON_GLYPH_GROUPS = \{/);
+  expect(source).toContain('icon-groups.ts');
+});
+
+it('keeps source-emoji comparison labels out of production drawing data', () => {
+  for (const [path, module] of Object.entries(modules)) {
+    for (const glyph of module.glyphs ?? []) expect(Object.hasOwn(glyph, 'emoji'), path).toBe(false);
+  }
+});
+
+it('retains literal drawing aliases and validates group metadata against the icon id contract', () => {
+  expectTypeOf(ICON_GROUPS.device[0].iconId).toEqualTypeOf<'device:gamepad'>();
+  expect(ICON_GROUPS.rule.find(glyph => glyph.id === 'turtle')?.iconId).toBe('achievement:turtle');
+  for (const [group, glyphs] of Object.entries(ICON_GROUPS)) {
+    expect(glyphs.map(glyph => glyph.id)).toEqual(ICON_GLYPH_GROUPS[group as keyof typeof ICON_GROUPS]);
+  }
+  expectTypeOf<typeof ICON_GROUPS.device[number]['iconId']>().toExtend<IconId>();
+  expectTypeOf<'device:typo'>().not.toExtend<typeof ICON_GROUPS.device[number]['iconId']>();
+  expectTypeOf<'device:typo'>().not.toExtend<IconId>();
 });

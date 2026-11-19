@@ -16,7 +16,7 @@ function dom() {
     let html = '';
     const attrs = new Map<string, string>();
     const self: Record<string, unknown> = {
-      children, click: () => listeners.get('click')?.(), contains: (child: Record<string, unknown>) => children.includes(child),
+      children, prepend: (...items: Record<string, unknown>[]) => children.unshift(...items), click: () => listeners.get('click')?.(), contains: (child: Record<string, unknown>) => children.includes(child),
       hidden: true, disabled: false, textContent: '', style: { setProperty() {} }, className: '', id: '',
       get innerHTML() { return html; }, set innerHTML(value: string) { html = value; children.length = 0; },
       addEventListener: (event: string, fn: () => void) => listeners.set(event, fn),

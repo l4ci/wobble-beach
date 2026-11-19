@@ -197,3 +197,7 @@ export function loadPoolConfig(env: Readonly<Record<string, string | undefined>>
   }
   return out;
 }
+
+/** Match tickets and result verification (#1078, slice 2) are dark: the routes exist only with `MATCH_VERIFY=1`; anything else is off. */
+export interface MatchConfig { enabled: boolean }
+export const loadMatchConfig = (env: Readonly<Record<string, string | undefined>>): MatchConfig => ({ enabled: env.MATCH_VERIFY === '1' });

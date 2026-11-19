@@ -6,6 +6,7 @@ async function keyboardIsReadable(button: Locator): Promise<void> {
   await expect(icon).toBeVisible();
   await expect(icon).toHaveAttribute('aria-hidden', 'true');
   await expect(icon).toHaveAttribute('focusable', 'false');
+  await expect(button.getByRole('img')).toHaveCount(0);
   const layout = await button.evaluate(el => {
     const svg = el.querySelector('svg')!;
     const icon = svg.getBoundingClientRect(), button = el.getBoundingClientRect();
@@ -40,7 +41,7 @@ for (const width of [1280, 390, 320]) for (const locale of ['de-DE', 'en-US']) t
     await page.click('#settings-button');
     await page.click('#settings-tab-input');
     const picker = page.locator('#c-devs');
-    for (const [label, other] of [['⌨ WASD', '⌨ ← ↑ →'], ['⌨ ← ↑ →', '⌨ WASD']]) {
+    for (const [label, other] of [['WASD', '← ↑ →'], ['← ↑ →', 'WASD']]) {
       const button = picker.getByRole('button', { name: label, exact: true });
       const rival = picker.getByRole('button', { name: other, exact: true });
       await rival.click(); // exactly one device is active: the other keyboard option is the current one
@@ -58,12 +59,12 @@ for (const width of [1280, 390, 320]) for (const locale of ['de-DE', 'en-US']) t
       expect(await button.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(unselectedBackground);
     }
     const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-    await picker.getByRole('button', { name: '⌨ WASD', exact: true }).focus();
+    await picker.getByRole('button', { name: 'WASD', exact: true }).focus();
     await page.keyboard.press(tab);
-    await expect(picker.getByRole('button', { name: '⌨ ← ↑ →', exact: true })).toBeFocused();
+    await expect(picker.getByRole('button', { name: '← ↑ →', exact: true })).toBeFocused();
     // Without a connected pad the Gamepad chip keeps its plain label, looks disabled, does not select, and a click explains why.
     const pad = picker.getByRole('button', { name: /Gamepad/ });
-    await expect(pad).toHaveText(/^\S+ Gamepad$/);
+    await expect(pad).toHaveText('Gamepad');
     await expect(pad).toHaveAttribute('aria-disabled', 'true');
     await expect(pad).toHaveClass(/\boff\b/);
     await expect(pad).toHaveAttribute('aria-pressed', 'false');

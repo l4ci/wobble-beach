@@ -1,12 +1,13 @@
 import { DAYTIMES, type Daytime } from '../data/daytime';
 import { SEASON_IDS, type SeasonId } from '../data/seasons';
 import { isBallId, type BallId } from '../data/balls';
-import { axisUnits, dragUnits, AXIS_STEPS, DRAG_STEP } from '../sim/input-grid';
-import { FLAGS_MAX, flagsOf, fromFlags } from '../sim/input-frame';
 import { countryCode } from '../data/countries';
 import type { SkinRef } from '../config/types';
 import type { InputLog, ReplayRules } from '../sim/replay';
-import type { InputFrame, Side } from '../sim/types';
+import type { Side } from '../sim/types';
+import { MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from './input-body';
+
+export { MAX_TICKS };
 
 export interface ReplayFace { kind: 'neutral' | 'jump' | 'smash' | 'lost' | 'cheer'; framesLeft: number }
 export interface ReplayMark { tick: number; side: Side; score: [number, number] }
@@ -28,7 +29,7 @@ export interface ReplayDoc {
   ballBySide?: [BallId, BallId];
   build: string;
   length: number;
-  /** Delta/run-length text, see `encodeBody`. */
+  /** Delta/run-length text, see `encodeInputBody`. */
   body: string;
   marks: ReplayMark[];
   finalChecksum: number;
@@ -75,7 +76,7 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
   if (v.countries !== undefined && !pair(v.countries, c => c === null || (string(c) && c !== '' && countryCode(c, '') === c))) return false;
   if (v.ballBySide !== undefined && !pair(v.ballBySide, isBallId)) return false;
   if (v.initialFrame !== undefined && !natural(v.initialFrame)) return false;
-  if (!scanBody(v.body as string, v.length as number)) return false;
+  if (!scanInputBody(v.body as string, v.length as number)) return false;
   let previousTick = 0;
   for (const m of v.marks) {
     if (!object(m) || !natural(m.tick) || m.tick < previousTick || m.tick > v.length
@@ -85,134 +86,15 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
   return true;
 }
 
-/**
- * Tick budget per replay: 3 hours at 60 Hz (3*3600*60 = 648,000). The rules set no cap on a rally, and deuce is on
- * by default (margin 2), so a set has no point cap either and no exact longest match exists. A typical match is about
- * 36,000 ticks and the worst capped rule set about 185,000, so this leaves wide headroom for deuce runs and long
- * rallies. It is a budget, not a proof. It bounds the decoded memory and the simulation time of a stored or shared replay.
- */
-export const MAX_TICKS = 648_000;
-const MAX_UNITS = 1 << 24;
-
-/**
- * Body grammar: records joined by `,`; a record is one tick (`=` when nothing changed) with an optional
- * `*N` repeat. A tick holds the changes of side 0, then optionally `/` and the changes of side 1.
- * Fields (lowercase base-36 numbers, deltas to the previous tick): `F` flag bits (left 1, right 2, jump 4,
- * jumpPressed 8), `A` axis in 1/1024, `D` dragX in whole px, `N` dragX released.
- * Equal consecutive records repeat their deltas, so a hold and a steady ramp both collapse.
- */
-interface Track { flags: number; axis: number; drag: number | null }
-const FIELD = /([FAD])(-?[0-9a-z]+)|(N)/gy;
-const fresh = (): [Track, Track] => [{ flags: 0, axis: 0, drag: null }, { flags: 0, axis: 0, drag: null }];
-
-function diff(prev: Track, f: InputFrame): string {
-  const flags = flagsOf(f), axis = axisUnits(f.axis);
-  if (axis / AXIS_STEPS !== f.axis || !Number.isSafeInteger(axis) || Math.abs(axis) > MAX_UNITS) throw new Error('Replay axis is not on the input grid');
-  let out = '';
-  if (flags !== prev.flags) out += `F${flags.toString(36)}`;
-  if (axis !== prev.axis) out += `A${(axis - prev.axis).toString(36)}`;
-  if (f.dragX === null) { if (prev.drag !== null) out += 'N'; } else {
-    const drag = dragUnits(f.dragX);
-    if (drag * DRAG_STEP !== f.dragX || !Number.isSafeInteger(drag) || Math.abs(drag) > MAX_UNITS) throw new Error('Replay dragX is not on the input grid');
-    if (prev.drag === null || drag !== prev.drag) out += `D${(drag - (prev.drag ?? 0)).toString(36)}`;
-  }
-  prev.flags = flags; prev.axis = axis; prev.drag = f.dragX === null ? null : dragUnits(f.dragX);
-  return out;
-}
-
-function encodeBody(frames: InputLog['frames']): string {
-  const state = fresh(), tokens: string[] = [];
-  let last = '', count = 0;
-  const flush = (): void => { if (count) tokens.push(count > 1 ? `${last}*${count}` : last); };
-  for (const pair of frames) {
-    const a = diff(state[0], pair[0]), b = diff(state[1], pair[1]);
-    const record = b ? `${a}/${b}` : a || '=';
-    if (record === last && count) count++; else { flush(); last = record; count = 1; }
-  }
-  flush();
-  return tokens.join(',');
-}
-
-/** Visits each distinct record once with its repeat count; returns the tick total, or -1 for a malformed body. */
-function walkBody(body: string, limit: number, visit: (sides: string[], count: number) => boolean): number {
-  if (body === '') return 0;
-  let ticks = 0;
-  for (const token of body.split(',')) {
-    const star = token.indexOf('*'), record = star < 0 ? token : token.slice(0, star);
-    const countText = star < 0 ? '1' : token.slice(star + 1);
-    if (!/^[1-9][0-9]{0,8}$/.test(countText)) return -1;
-    const count = Number(countText);
-    ticks += count;
-    if (ticks > limit) return -1;
-    const parts = record === '=' ? [] : record.split('/');
-    if (record === '' || parts.length > 2) return -1;
-    const sides = [parts[0] ?? '', parts[1] ?? ''];
-    if (!visit(sides, count)) return -1;
-  }
-  return ticks;
-}
-
-function parseSide(text: string): { flags?: number; axis?: number; drag?: number; release?: boolean } | null {
-  const out: { flags?: number; axis?: number; drag?: number; release?: boolean } = {};
-  FIELD.lastIndex = 0;
-  let at = 0;
-  while (at < text.length) {
-    FIELD.lastIndex = at;
-    const m = FIELD.exec(text);
-    if (!m) return null;
-    at = FIELD.lastIndex;
-    if (m[3]) { if (out.release || out.drag !== undefined) return null; out.release = true; continue; }
-    const n = parseInt(m[2]!, 36);
-    if (!Number.isSafeInteger(n) || m[2] === '-0') return null;
-    if (m[1] === 'F') { if (out.flags !== undefined || n < 0 || n > FLAGS_MAX) return null; out.flags = n; }
-    else if (m[1] === 'A') { if (out.axis !== undefined) return null; out.axis = n; }
-    else { if (out.drag !== undefined || out.release) return null; out.drag = n; }
-  }
-  return out;
-}
-
-/** Structural check without expanding; drift bounds guard every run, so a repeated delta cannot leave the grid. */
-function scanBody(body: string, length: number): boolean {
-  const state = fresh();
-  return walkBody(body, length, (sides, count) => {
-    for (let i = 0; i < 2; i++) {
-      const c = parseSide(sides[i]!), s = state[i]!;
-      if (!c) return false;
-      if (c.flags !== undefined) s.flags = c.flags;
-      if (c.release) s.drag = null;
-      s.axis += (c.axis ?? 0) * count; if (Math.abs(s.axis) > MAX_UNITS) return false;
-      if (c.drag !== undefined) { s.drag = (s.drag ?? 0) + c.drag * count; if (Math.abs(s.drag) > MAX_UNITS) return false; }
-    }
-    return true;
-  }) === length;
-}
-
 /** Exact up to the sampling grid in `sim/input-grid.ts`; a value off the grid is refused, never rounded. */
 export function encodeReplay(log: InputLog, meta: ReplayMeta): ReplayDoc {
   const doc: ReplayDoc = { ...structuredClone(meta), version: 1, seed: log.seed,
-    ...(log.initialFrame === undefined ? {} : { initialFrame: log.initialFrame }), rules: structuredClone(log.rules), length: log.frames.length, body: encodeBody(log.frames) };
+    ...(log.initialFrame === undefined ? {} : { initialFrame: log.initialFrame }), rules: structuredClone(log.rules), length: log.frames.length, body: encodeInputBody(log.frames) };
   if (!validateReplayDoc(doc)) throw new Error('Invalid replay data');
   return doc;
 }
 
 export function decodeReplay(doc: ReplayDoc): InputLog {
   if (!validateReplayDoc(doc)) throw new Error('Invalid replay data');
-  const state = fresh(), frames: [InputFrame, InputFrame][] = [];
-  walkBody(doc.body, doc.length, (sides, count) => {
-    const changes = sides.map(parseSide);
-    // A repeated record repeats its deltas, so apply it tick by tick.
-    for (let n = 0; n < count; n++) {
-      const pair = [0, 1].map(i => {
-        const c = changes[i]!, s = state[i]!;
-        if (c.flags !== undefined) s.flags = c.flags;
-        if (c.release) s.drag = null;
-        s.axis += c.axis ?? 0;
-        if (c.drag !== undefined) s.drag = (s.drag ?? 0) + c.drag;
-        return fromFlags(s.flags, s.axis / AXIS_STEPS, s.drag === null ? null : s.drag * DRAG_STEP);
-      }) as [InputFrame, InputFrame];
-      frames.push(pair);
-    }
-    return true;
-  });
-  return { seed: doc.seed, ...(doc.initialFrame === undefined ? {} : { initialFrame: doc.initialFrame }), rules: structuredClone(doc.rules), frames };
+  return { seed: doc.seed, ...(doc.initialFrame === undefined ? {} : { initialFrame: doc.initialFrame }), rules: structuredClone(doc.rules), frames: [...inputFrames(doc.body, doc.length)] };
 }

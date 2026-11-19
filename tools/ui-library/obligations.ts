@@ -1,3 +1,5 @@
+import { ICON_GLYPH_GROUPS } from '../../src/config/icon-groups.ts';
+export { ICON_GLYPH_GROUPS };
 import type { CaseDecl, Obligation } from './types';
 
 /**
@@ -6,6 +8,7 @@ import type { CaseDecl, Obligation } from './types';
  * snapshot is committed here and tests/unit/ui-library/t3-contract.test.ts compares every list with the
  * live registry: adding or removing a member fails that test until this file and the registry cases follow.
  * ITEMS is built by flatMap/spread, so its full list is only available at runtime; that is why it lives here.
+ * Icon groups use the Node-compatible production metadata leaf imported above instead of a snapshot.
  */
 export const COLORS: readonly string[] = ['Bordeaux', 'Rot', 'Koralle', 'Pfirsich', 'Orange', 'Braun', 'Sand', 'Gold', 'Senf', 'Gelb', 'Oliv', 'Limette', 'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy', 'Lavendel', 'Lila', 'Beere', 'Magenta', 'Pink', 'Rosa', 'Weiß', 'Schneemann', 'Grau', 'Schwarz'];
 export const BALLS: readonly string[] = ['ball:white', 'ball:swirl', 'ball:beach', 'ball:panels', 'ball:leather', 'ball:sunset', 'ball:football', 'ball:basketball', 'ball:tennis', 'ball:watermelon', 'ball:rainbow', 'ball:earth', 'ball:smiley', 'ball:donut', 'ball:logo', 'ball:coconut', 'ball:pufferfish', 'ball:disco', 'ball:eight', 'ball:present'];
@@ -25,9 +28,8 @@ const STAT_ICON_NAMES = ['net', 'ball', 'shield', 'glass', 'games', 'wins', 'los
 const STAT_NAMES = ['games', 'wins', 'losses', 'streak', 'winRate', 'points', 'touches', 'smashes', 'faults', 'rally', 'botWins', 'tournaments', 'time', 'gold'] as const;
 const STAT_GROUP_NAMES = ['match', 'play', 'foe', 'time'] as const;
 const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'weekly', 'custom'] as const;
-export const ICON_SHEET_SURFACES = ['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day', 'night'].flatMap(surface => [16, 24].map(size => `flags-${surface}-${size}`)));
-export const ICON_GLYPH_GROUPS = { device: ['gamepad', 'mouse', 'keyboard', 'touch', 'tilt'], rule: ['custom', 'turtle', 'bolt', 'rocket', 'moon', 'planet', 'basketball', 'bubbles'], cosmetic: ['palette', 'ball', 'hair', 'cap', 'eyes', 'glasses', 'mouth', 'lei', 'body'], mark: ['lock', 'dice', 'person', 'bot', 'star', 'speech', 'fire', 'warning', 'shopping', 'left', 'right'], reaction: ['thumbs', 'laugh', 'handshake', 'sad', 'wave', 'target'], flag: COUNTRIES } as const;
-export const ICON_SHEET_STATES = ['night-panel', ...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
+export const ICON_SHEET_SURFACES = ['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `flags-${surface}-${size}`)));
+export const ICON_SHEET_STATES = ['night-panel', 'night-text', 'night-chip', ...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
 const U = 'src/ui/screens/', C = 'src/ui/components/';
 const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
 /** Mirrors QUEST_HELP_KINDS in quest-contract.ts (Node scripts cannot import it); the case ids are `quests-help-<kind>`. */
@@ -158,7 +160,7 @@ export const obligations: readonly Obligation[] = [
   at('src/render/icons/registry.ts', 'state:IconDefinition.paint.quest-check', 'credited quest mark paint', ['credited'], ['quests-daily-credited-desktop']),
   at('src/render/icons/registry.ts', 'state:IconDefinition.paint.quest-saving', 'saving quest mark paint', ['clock', 'hourglass', 'dots'], ['quests-saving-marks']),
   at('src/render/icons/registry.ts', 'state:IconDefinition.paint.flag', 'isolated flag SVG paint', COUNTRIES.map(code => `flag:${code}`), ['icon-set']),
-  ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => at(`src/render/icons/${group}-registry.ts`, `registry:glyphs.${name}`, 'approved icon drawing', [`${group}:${name}`], ['icon-set']))),
+  ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => at(`src/render/icons/${group}-registry.ts`, `registry:drawings.${name}`, 'approved icon drawing', [`${group}:${name}`], ['icon-set']))),
   ...Object.entries(ICON_GLYPH_GROUPS).map(([group, names]) => at(`${C}${group}-glyphs.ts`, 'ui-module', 'approved icon contact sheet', names.map(name => `${group}:${name}`), ['icon-set'])),
   at(`${C}glyph-drawing.ts`, 'ui-module', 'comic glyph SVG wrapper', ICON_SHEET_SURFACES.filter(state => !state.startsWith('flags-')), ['icon-set']),
   at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-all-done', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-home-long-name', 'quests-home-nudge']),
@@ -203,6 +205,7 @@ export const obligations: readonly Obligation[] = [
     ['chips', 'chips-basic', 'normal'], ['color-options', 'chips-colors', 'color'],
     ['collection-summary', 'save-conflict', 'selection'], ['save-conflict', 'save-conflict', 'selection'],
     ['confirm', 'feedback-confirm', 'idle'], ['custom-rule-rows', 'pause-overview', 'custom-rules'],
+    ['device-icons', 'registry-devices', 'mouse'], ['rule-icons', 'pause-overview', 'custom-rules'],
     ['device-options', 'settings-default', 'default'], ['dropdown', 'dropdown', 'closed'], ['help-tip', 'help-tip', 'closed'],
     ['icon-tooltip', 'icon-tooltip', 'hover'],
     ['input-selection', 'setup-local-two', 'input-free'], ['level-ring', 'level-ring', 'partial'],
@@ -417,6 +420,7 @@ const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
  */
 export const caseDecls: readonly CaseDecl[] = [
   kase('icon-set', ...ICON_SHEET_STATES),
+  kase('icon-ink-comparison', 'selected-chip-a', 'selected-chip-b', 'selected-chip-c', 'control-hint-a', 'control-hint-b', 'control-hint-c', 'night-panel-a', 'night-panel-b', 'night-panel-c'),
   kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most'),
   ...QUEST_HELP_KINDS.map(kind => kase(`quests-help-${kind}`, 'closed', 'open')),
   ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
@@ -469,7 +473,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
   kase('setup-paused', 'paused-resume'),
-  kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow'),
+  kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow', 'turbo'),
   kase('onboarding', 'start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
   // profile, credits, wardrobe, shop
     kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'stats-button', 'next-milestone'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),

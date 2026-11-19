@@ -207,7 +207,7 @@ const setupCases: LibraryCase[] = [
     [{ state: 'tournament-match', selector: '#m-vs' }], ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom rules; a paused match locks the rule chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
     ['custom-rules', 'locked-controls'], [
-      { state: 'custom-rules', selector: '#cu-points .chip.on' },
+      { state: 'custom-rules', selector: '#cu-points .chip.on', also: '#cu-speed .inline-icon svg[aria-hidden="true"], #cu-grav .inline-icon svg[aria-hidden="true"]' },
       { state: 'locked-controls', selector: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); } },
     ]),
   setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume and the rule chips are locked.', { mode: 'bot', paused: true, profile: true },
@@ -229,13 +229,14 @@ const tournamentCases: LibraryCase[] = [{
   id: 'tournament-setup', title: 'Tournament setup · default, populated, long names', group: 'Screens',
   description: `Four players, then eight players (profile slot first), then eight 18-character names; scroll and wrap are the production layout. ${FIXTURE_NOTE}`,
   sources: [src('tournament-setup.ts', 'mountTournamentSetup / renderTourSetup', '#m-tour .setup-flow'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }],
-  owners: ['m-tour'], states: ['default', 'populated', 'long-names', 'setup-flow'],
+  owners: ['m-tour'], states: ['default', 'populated', 'long-names', 'setup-flow', 'turbo'],
   obligations: ['The tournament overlay, bracket and podium are shown by the tournament-* cases.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
   expectations: [
     { state: 'default', selector: '#t-start' },
     { state: 'populated', selector: '#t-players > :nth-child(8)', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'], api.ctx.session.profile?.id ?? null); api.render(); } },
     { state: 'long-names', selector: '#t-players input', value: LONG, act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(Array.from({ length: 8 }, () => LONG)); api.render(); } },
     { state: 'setup-flow', selector: '#m-tour .setup-flow #t-start' },
+    { state: 'turbo', selector: '#t-speed .on [data-icon="achievement:bolt"] svg', attribute: ['aria-hidden', 'true'], act: () => { const api = setupApi(); api.ctx.session.turbo = true; api.render(); } },
   ],
   mount: tourSetup,
 }];

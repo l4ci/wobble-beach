@@ -18,6 +18,7 @@ const ACCOUNT_STATUS: Record<Surface, (code: AccountSaveError['code']) => ErrorR
   device: code => ({ status: 409, body: { error: code } }),
   saves: accountStatus,
   replays: accountStatus,
+  matches: accountStatus,
   deletion: code => code === 'unauthorized' ? { status: 401, body: { error: 'unauthorized' } } : { status: 400, body: { error: 'invalid-delete-link' } },
 };
 /** Only the account-bound families look up a revoked device on an unauthorized reply (`replays` never did). */
@@ -54,7 +55,11 @@ export function errorHandler(deps: Pick<AppDeps, 'store' | 'hashSecret'>) {
       // Unknown errors may carry Postgres codes or SQL text: log the detail, tell the client nothing. Fastify's own 4xx (bad JSON, body too large) keep their status.
       const status = (error as { statusCode?: unknown } | null)?.statusCode;
       if (typeof status === 'number' && status >= 400 && status < 500) return reply.send(error);
-      console.error(JSON.stringify({ event: 'internal-error', method: req.method, route: req.routeOptions.url, error: error instanceof Error ? { name: error.name, message: error.message, code: (error as { code?: unknown }).code, stack: error.stack } : String(error) }));
+      // The match routes handle input logs and ticket ids: their line keeps only the error's name and code, never text that could quote them.
+      const detail = error instanceof Error
+        ? (surface === 'matches' ? { name: error.name, code: (error as { code?: unknown }).code } : { name: error.name, message: error.message, code: (error as { code?: unknown }).code, stack: error.stack })
+        : (surface === 'matches' ? typeof error : String(error));
+      console.error(JSON.stringify({ event: 'internal-error', method: req.method, route: req.routeOptions.url, error: detail }));
       return reply.code(500).send({ error: 'internal' });
     }
     if (out.headers) reply.headers(out.headers);

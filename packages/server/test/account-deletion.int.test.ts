@@ -32,6 +32,13 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  const proof:AccountProof={accountId:account.accountId,sessionHash:hash(secret),now:()=>now};
  const first=await store.createDevice(hash('device-one'));await store.upsert(first,collection(1));await store.accounts.select(proof,first,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits);
  await store.replays.putAccount(proof,first,'replay',{names:['A','B']});
+ // Match tickets (#1078): one A issued, one A is the opponent of, one that belongs to a bystander account. Each has a result row.
+ await auth.issue({hash:hash('bystander-link'),email:'q@example.com',accountId:null,expiresAt:1000000,requestHash:'r'},now);
+ const bystander=(await auth.redeem(hash('bystander-link'),{hash:hash('bystander-session'),csrfHash:hash('c'),now,idleMs:100000,absoluteMs:200000,requestHash:'r'}))!;
+ for(const [id,owner,opponent,mode] of [['t-own',account.accountId,null,'bot'],['t-opponent',bystander.accountId,account.accountId,'online'],['t-bystander',bystander.accountId,null,'bot']] as const){
+  await pool.query("INSERT INTO match_tickets(id,account_id,opponent_account_id,mode,rules,seed,initial_frame,version,status,issued_at,expires_at,closed_at,declared_loadout,declared_quest_period,opponent_declared_loadout,opponent_declared_quest_period) VALUES($1,$2,$3,$4,'{}',1,0,'v','settled',1,2,2,'{\"skin\":\"plain\"}','{\"daily\":\"2026-11-19\"}',CASE WHEN $3::uuid IS NULL THEN NULL ELSE '{\"skin\":\"spiky\"}'::jsonb END,CASE WHEN $3::uuid IS NULL THEN NULL ELSE '{\"daily\":\"2026-11-19\"}'::jsonb END)",[id,owner,opponent,mode]);
+  await pool.query("INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,'v',0,'{}',1,1,'\\x00',2)",[id,mode]);
+ }
  const second=await store.createDevice(hash('device-two'));await store.upsert(second,collection(3));await store.accounts.select(proof,second,{local:collection(3),accountRevision:1,deviceRevision:1,choice:'account'},limits);await store.accounts.write(proof,first,collection(4),2,limits);
  const unrelated=await store.createDevice(hash('unrelated'));await store.upsert(unrelated,collection(9));
  await auth.issue({hash:hash('bound-unused'),email:'p@example.com',accountId:account.accountId,expiresAt:1000000,requestHash:'r'},now);
@@ -51,7 +58,12 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  return {app,makeApp,store,auth,path,dir,proof,first,second,unrelated,headers,mails,remove,advance:(n:number)=>{now+=n;}};
 }
 async function assertPurged(db:pg.Pool,id:string):Promise<void>{
- for(const table of ['account_replays','accounts','account_collections','account_sessions','account_deletion_grants','pending_account_deletions']){
+ // Tickets the account issued or was the opponent of go with their results and both seats' declared claims; the bystander's own ticket stays.
+ expect((await db.query('SELECT count(*)::int AS n FROM match_tickets WHERE account_id=$1 OR opponent_account_id=$1',[id])).rows[0].n,'match_tickets').toBe(0);
+ expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id IN ('t-own','t-opponent')")).rows[0].n,'match_results').toBe(0);
+ expect((await db.query("SELECT count(*)::int AS n FROM match_tickets WHERE id='t-bystander'")).rows[0].n,'bystander ticket').toBe(1);
+ expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id='t-bystander'")).rows[0].n,'bystander result').toBe(1);
+ for(const table of ['account_replays','accounts','account_collections','account_sessions','account_deletion_grants','account_redeemed_grants','pending_account_deletions']){
   const key=table==='accounts'?'id':'account_id';expect((await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${key}=$1`,[id])).rows[0].n,table).toBe(0);
  }
  expect((await db.query("SELECT count(*)::int AS n FROM account_login_grants WHERE email='p@example.com'")).rows[0].n).toBe(0);
