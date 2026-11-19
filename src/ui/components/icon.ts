@@ -17,7 +17,7 @@ export function icon(id: IconId, registry: IconRegistry, options: IconOptions = 
   if (paint === 'flag') {
     return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="${escapeHtml(options.label ?? '')}"${options.label ? '' : ' aria-hidden="true"'}>`;
   }
-  const markup = options.inheritStyle ? svg : iconSvgSource(id, registry, options.palette);
+  const markup = options.inheritStyle ? svg : iconSvgSource(id, registry, { ink: 'currentColor', ...options.palette });
   if (options.label === undefined) return markup;
   const accessible = markup.replace(/ aria-hidden="true"/g, '').replace(/ aria-label="[^"]*"/g, '');
   return accessible.replace('<svg ', `<svg role="img" aria-label="${escapeHtml(options.label)}" `);
