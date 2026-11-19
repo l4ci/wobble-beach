@@ -13,6 +13,8 @@ const LOADERS = {
   en: async (): Promise<Table> => (await import('./lang/en')).en,
   es: async (): Promise<Table> => (await import('./lang/es')).es,
   it: async (): Promise<Table> => (await import('./lang/it')).it,
+  pl: async (): Promise<Table> => (await import('./lang/pl')).pl,
+  fr: async (): Promise<Table> => (await import('./lang/fr')).fr,
 } satisfies Record<Lang, () => Promise<Table>>;
 
 const loaded: Partial<Record<Lang, Table>> = {};

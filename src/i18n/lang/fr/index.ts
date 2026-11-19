@@ -1,0 +1,14 @@
+import { frQuests } from './quests';
+import { frWeeklyEvent } from './weekly-event';
+import { frAdmin } from './admin';
+import { frAccount } from './account';
+import type { MsgKey } from '../../keys';
+import type { Msg } from '../../types';
+import { frMenu } from './menu';
+import { frScreens } from './screens';
+import { frGame } from './game';
+import { frData } from './data';
+import { frMeta } from './meta';
+import { frOnline } from './online';
+
+export const fr: Record<MsgKey, Msg> = { ...frQuests, ...frWeeklyEvent, ...frMeta, ...frMenu, ...frScreens, ...frGame, ...frData, ...frOnline, ...frAccount, ...frAdmin };

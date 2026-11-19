@@ -40,7 +40,7 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
 });
 
 const homeCases: LibraryCase[] = [
-  home('home-unpublished-locale', 'Home · unpublished locale preview', 'Select Español or Italiano in the catalog toolbar to review complete unpublished translations at desktop and phone sizes.',
+  home('home-unpublished-locale', 'Home · unpublished locale preview', 'Select any preview language in the catalog toolbar to review complete unpublished translations at desktop and phone sizes.',
     { profile: true }, ['unpublished-locale'], [{ state: 'unpublished-locale', selector: '#m-playbig .nav-label', text: () => t('menu.main.play') }]),
   {
     id: 'home-pad-navigation', title: 'Home · gamepad focus', group: 'Screens',

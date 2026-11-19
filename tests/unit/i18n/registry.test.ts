@@ -14,7 +14,7 @@ describe('language registry', () => {
       expect(isLang(entry.code)).toBe(entry.public);
       expect(languageFromPath(entry.path)).toBe(entry.public ? entry.code : null);
     }
-    expect(LANGUAGES.filter(entry => entry.complete).map(entry => entry.code)).toEqual(['de', 'en', 'es', 'it']);
+    expect(LANGUAGES.filter(entry => entry.complete).map(entry => entry.code)).toEqual(['de', 'en', 'es', 'it', 'pl', 'fr']);
     for (const code of LANGUAGES.filter(entry => entry.complete).map(entry => entry.code)) {
       await loadLang(code);
       const module = await import(`../../../src/i18n/lang/${code}/index.ts`) as Record<string, Record<string, unknown>>;

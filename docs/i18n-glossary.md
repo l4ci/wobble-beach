@@ -80,3 +80,13 @@ Informal **tú**, with short, direct buttons and playful gaming language. Use **
 ### Italian (it)
 
 Informal **tu**, with concise verbs on buttons and a friendly, playful gaming voice. Use **partita** for a match, **scambio** for a rally and **set** for a volleyball set. Match length is **al meglio di 3 / 5**. Sports terms: **servizio** (serve, reserved), **match point** (match point), **fallo** (fault), **tocco** (touch), **schiacciata** (smash). The default four-touch fault is **fallo di 4 tocchi**; custom rules may change the touch limit. Currency is **oro**, the wardrobe is **Guardaroba**, a quest is a **missione**, a tournament is a **torneo**, and an online room is a **stanza**. Keep the brand, technical codes and saved colour ids unchanged. Short shouts stay upper case; adapt jokes instead of copying German word order.
+
+### French (fr)
+
+Informal **tu**, concise verbs on buttons and playful, familiar gaming language. Use **match**, **échange** (rally), **service** (serve, reserved), **set**, **balle de match**, **faute**, **touche** (ball contact) and **smash**. The default four-touch fault is **quatre touches**; custom rules can change the limit. Currency is **or**, the wardrobe is **Vestiaire**, a quest is a **quête**, a tournament is a **tournoi**, and an online room is a **salon**. Keep the brand, technical codes and saved colour ids unchanged. Shouts stay short and upper case; adapt jokes to French. The current formatter follows French `Intl.PluralRules`: zero uses the `one` slot too.
+
+### Polish (pl)
+
+Informal **ty**, usually implied by the verb, with direct buttons and a friendly gaming voice. Use **mecz**, **wymiana** (rally), **zagrywka** (serve, reserved), **set**, **piłka meczowa**, **błąd**, **odbicie** (ball contact) and **atak** (smash). The default four-touch fault is **cztery odbicia**; custom rules can change the limit. Currency is **złoto**, the wardrobe is **Szatnia**, a quest is a **zadanie**, a tournament is a **turniej**, and an online room is a **pokój**. Keep the brand, technical codes and saved colour ids unchanged. Shouts stay upper case; adapt puns instead of copying German word order.
+
+Polish normally needs `one`, `few` and `many` for integer counts (and `other` for fractions). The current `{n|one|other}` formatter cannot express those distinctions. This catalogue keeps the existing two-slot syntax and uses count-neutral labels or unit abbreviations, with the same wording in both slots where needed. A future formatter extension should name the plural categories explicitly and retain the existing two-slot behaviour; it needs its own design and tests before translations depend on it.

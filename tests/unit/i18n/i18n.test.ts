@@ -138,3 +138,19 @@ it.each([['es', ['0 misiones pendientes', '1 misión pendiente', '2 misiones pen
   await loadLangWithFallback(lang); setLang(lang);
   expected.forEach((text, n) => expect(t('quests.openCount', { n })).toBe(text));
 });
+
+
+it.each([
+  ['fr', ['0 quête restante', '1 quête restante', '2 quêtes restantes']],
+  ['pl', ['Otwarte zadania: 0', 'Otwarte zadania: 1', 'Otwarte zadania: 2']],
+] as const)('renders counted quests in unpublished %s', async (lang, expected) => {
+  await loadLangWithFallback(lang); setLang(lang);
+  expected.forEach((text, n) => expect(t('quests.openCount', { n })).toBe(text));
+});
+
+it.each([0, 1, 2, 5, 12, 22, 25])('renders Polish count labels without a false plural at %i', async n => {
+  await loadLangWithFallback('pl'); setLang('pl');
+  expect(t('hud.stats.longest', { n })).toBe(`Najdłuższa wymiana – odbicia: ${n}`);
+  expect(t('account.save.summary', { count: n, names: 'Ada', games: n, wins: n, xp: 5, best: 1 }))
+    .toBe(`Profile: ${n}: Ada · mecze: ${n} · wygrane: ${n} · 5 XP · najlepsza seria: 1`);
+});

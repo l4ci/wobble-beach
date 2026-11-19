@@ -6,8 +6,8 @@ export const LANGUAGES = [
   { code: 'en', name: 'English', path: '/en/', complete: true, public: true },
   { code: 'es', name: 'Español', path: '/es/', complete: true, public: false },
   { code: 'it', name: 'Italiano', path: '/it/', complete: true, public: false },
-  { code: 'pl', name: 'Polski', path: '/pl/', complete: false, public: false },
-  { code: 'fr', name: 'Français', path: '/fr/', complete: false, public: false },
+  { code: 'pl', name: 'Polski', path: '/pl/', complete: true, public: false },
+  { code: 'fr', name: 'Français', path: '/fr/', complete: true, public: false },
   { code: 'tr', name: 'Türkçe', path: '/tr/', complete: false, public: false },
   { code: 'da', name: 'Dansk', path: '/da/', complete: false, public: false },
 ] as const satisfies readonly LanguageEntry[];
