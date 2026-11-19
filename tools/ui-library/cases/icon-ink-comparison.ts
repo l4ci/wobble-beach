@@ -42,7 +42,8 @@ export const iconInkComparison: LibraryCase = {
       .icon-ink-comparison [data-surface=night-panel]{background:#20324f;color:#fff7e0}
       .icon-ink-comparison .ink-label{display:inline-flex;align-items:center;gap:6px}
       .icon-ink-comparison [data-treatment=b] svg [fill="#fff"]{fill:transparent}
-      .icon-ink-comparison [data-treatment=c] .inline-icon{color:var(--ink);background:var(--panel-light);border-radius:4px;box-shadow:0 0 0 4px var(--panel-light);text-shadow:none}
+      .icon-ink-comparison [data-treatment=c] .inline-icon{color:var(--ink);background:var(--panel-light);border-radius:4px;box-shadow:0 0 0 4px var(--panel-light);text-shadow:none;margin-right:4px}
+      .icon-ink-comparison [data-treatment=c] .chip>.inline-icon{margin-right:calc(.25em + 4px)}
       @media(max-width:600px){.icon-ink-comparison .ink-grid{grid-template-columns:1fr}}
     `;
     const note = document.createElement('p');

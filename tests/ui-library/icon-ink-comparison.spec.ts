@@ -42,7 +42,7 @@ test('ink comparison verifies all four approved drawings across nine fixture-onl
     if (surface === 'selected-chip') await expect(cell.locator('.chip.on')).toHaveCount(4);
     if (surface === 'control-hint') await expect(cell.locator('.key')).toHaveCount(4);
   }
-  // Each treatment leaves DOM geometry and artwork attributes intact; CSS alone changes paint.
+  // Each treatment preserves artwork attributes; only catalog CSS changes paint and backing spacing.
   for (const surface of surfaces) for (const id of ids) {
     const markup = await frame.locator(`[data-surface="${surface}"] [data-icon="${id}"] svg`).evaluateAll(nodes => nodes.map(node => node.outerHTML));
     expect(new Set(markup).size).toBe(1);
