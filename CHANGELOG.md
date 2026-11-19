@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.16.0 — 2026-11-19
+
+Six new languages, a new look for the home screen and panels, drawn icons in place of emoji, and week-long quests.
+
+### New
+
+- **Six new languages.** The game now speaks Spanish, Italian, French, Polish, Turkish and Danish. Pick your language in the settings. The wording may still improve.
+- **New look.** The home screen has a lobby layout, and menus open as beach-board panels with one shared open and close movement. The wardrobe has the new look too.
+- **Drawn icons.** Game modes, rules, the shop and wardrobe categories, locks, awards and popups use drawn icons in place of emoji.
+- **Weekly quests** are bigger goals for the whole week and pay more gold. Your current weekly quests start fresh with this version; daily quests and earned gold stay. A help button on the quest board lists the modes where quests do not count.
+- **Quick play.** The home screen offers buttons for the mode you played last, the mode you play most, and the weekly event.
+- **Beach life.** Crabs come in new colours, with a rare gold one. Shells lie on the sand, a clam opens when you tap it, and a hermit crab hides in its shell.
+- **Settings** are sorted into tabs: General, Input, Display and Sound.
+
+### Improved
+
+- **Phones.** The play screen and headlines fit small screens, cards are no longer cut off in landscape, and controls are more compact on all screens.
+- **Popups.** Achievement and notification popups are compact and stack, and the quest popup shows one line per quest.
+- **Shop prices** are more varied, also per colour.
+- Panels close with a tap outside them, and scrolling areas fade at their edges.
+- A quest that is complete but not yet credited shows a saving mark.
+
+### Fixed
+
+- The version number no longer shows on the play and online screens.
+- Replays show the players' country flags.
+- Security, performance and server optimisations.
+
+## Stats
+546 commits, 1240 files changed, +31321 −3540 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.15.0...v0.16.0
+
 ## v0.15.0 — 2026-11-15
 
 Quests, weekly events, a winter wardrobe, the shop is back, and menus work with a gamepad.
