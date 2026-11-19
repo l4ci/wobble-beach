@@ -133,7 +133,7 @@ for (const r of done.values()) {
 }
 if (failed) {
   // #1218: the step logs exist only in this tree. Playwright's own output is kept by tests/support/keep-failure-reporter.ts.
-  try { console.log(`\ngate: kept the step logs in ${keepFolder({ src: logDir, name: 'gate-logs' })}`); }
+  try { console.log(`\ngate: kept the step logs in ${keepFolder({ srcs: [logDir], name: 'gate-logs' })}`); }
   catch (error) { console.log(`\ngate: could not keep the step logs: ${error.message}`); }
 }
 process.exit(failed || done.size < groups.length ? 1 : 0);

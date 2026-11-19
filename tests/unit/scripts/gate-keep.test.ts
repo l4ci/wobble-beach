@@ -1,80 +1,121 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { KEEP_LIMIT, keepFolder, keepRoot, pruneKept } from '../../../scripts/gate-keep.mjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { KEEP_LIMIT, KEEP_MARKER, KEEP_SUBDIR, keepBase, keepFolder, pruneKept, refusal } from '../../../scripts/gate-keep.mjs';
 
 const dirs: string[] = [];
 const scratch = () => { const d = mkdtempSync(join(tmpdir(), 'gate-keep-')); dirs.push(d); return d; };
-afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+afterEach(() => { vi.restoreAllMocks(); for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
-function output(root: string) {
-  const out = join(root, 'engines-results/online-app-275');
+function output(root: string, folder = 'engines-results') {
+  const out = join(root, folder, 'online-app-275');
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'trace.zip'), 'zip');
   writeFileSync(join(out, 'error-context.md'), 'context');
-  return join(root, 'engines-results');
+  return join(root, folder);
 }
+const stampOf = (i: number) => new Date(Date.UTC(2026, 10, 19, 10, i)).toISOString().replace(/[:.]/g, '-');
+/** A folder as keepFolder leaves it. */
+const kept = (root: string, name: string, marker = true) => {
+  mkdirSync(join(root, name), { recursive: true });
+  if (marker) writeFileSync(join(root, name, KEEP_MARKER), '');
+};
 
-describe('keepRoot', () => {
-  it('takes GATE_KEEP_DIR, else a folder in the system temp dir', () => {
-    expect(keepRoot({ GATE_KEEP_DIR: '/x/keep' })).toBe('/x/keep');
-    expect(keepRoot({})).toBe(join(tmpdir(), 'wobble-gate-keep'));
+describe('keepBase and refusal', () => {
+  it('takes GATE_KEEP_DIR, else the system temp dir', () => {
+    expect(keepBase({ GATE_KEEP_DIR: '/x/keep' })).toBe('/x/keep');
+    expect(keepBase({})).toBe(tmpdir());
+  });
+
+  it('refuses the file system root, the home folder and the repository', () => {
+    expect(refusal('/')).toMatch(/root/);
+    expect(refusal(homedir())).toMatch(/home/);
+    expect(refusal(resolve(import.meta.dirname, '../../..'))).toMatch(/repository/);
+    expect(refusal(tmpdir())).toBeNull();
   });
 });
 
 describe('keepFolder', () => {
-  it('copies the output out of a tree that is then deleted', () => {
-    const tree = scratch(), root = join(scratch(), 'keep');
-    const kept = keepFolder({ src: output(tree), name: 'engines', root, now: new Date('2026-11-19T15:00:00.123Z') })!;
-    expect(kept).toBe(join(root, 'engines-2026-11-19T15-00-00-123Z'));
+  it('copies the output into its own subfolder, with a marker, out of a tree that is then deleted', () => {
+    const tree = scratch(), base = scratch();
+    const dest = keepFolder({ srcs: [output(tree)], name: 'engines', base, now: new Date('2026-11-19T15:00:00.123Z') })!;
+    expect(dest).toBe(join(base, KEEP_SUBDIR, 'engines-2026-11-19T15-00-00-123Z'));
     rmSync(tree, { recursive: true, force: true });
-    expect(readFileSync(join(kept, 'online-app-275/trace.zip'), 'utf8')).toBe('zip');
-    expect(readFileSync(join(kept, 'online-app-275/error-context.md'), 'utf8')).toBe('context');
+    expect(readFileSync(join(dest, 'online-app-275/trace.zip'), 'utf8')).toBe('zip');
+    expect(readFileSync(join(dest, 'online-app-275/error-context.md'), 'utf8')).toBe('context');
+    expect(existsSync(join(dest, KEEP_MARKER))).toBe(true);
+    expect(readdirSync(base)).toEqual([KEEP_SUBDIR]);   // nothing else was written into the base
+  });
+
+  it('puts several output folders side by side', () => {
+    const tree = scratch(), base = scratch();
+    const dest = keepFolder({ srcs: [output(tree, 'one'), output(tree, 'two')], name: 'visual', base })!;
+    expect(existsSync(join(dest, 'one/online-app-275/trace.zip'))).toBe(true);
+    expect(existsSync(join(dest, 'two/online-app-275/trace.zip'))).toBe(true);
   });
 
   it('keeps nothing when the run wrote no output folder', () => {
-    const root = join(scratch(), 'keep');
-    expect(keepFolder({ src: join(scratch(), 'missing'), name: 'engines', root })).toBeNull();
-    expect(existsSync(root)).toBe(false);
+    const base = scratch();
+    expect(keepFolder({ srcs: [join(scratch(), 'missing')], name: 'engines', base })).toBeNull();
+    expect(readdirSync(base)).toEqual([]);
+  });
+
+  it('refuses an unsafe base with a line and without throwing', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const tree = scratch();
+    for (const base of ['/', homedir()]) expect(keepFolder({ srcs: [output(tree)], name: 'engines', base })).toBeNull();
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(String(log.mock.calls[0]![0])).toMatch(/not allowed/);
+  });
+
+  it('rejects a name that is not a kept label', () => {
+    expect(() => keepFolder({ srcs: [], name: 'whatever', base: scratch() })).toThrow(/unknown name/);
   });
 
   it('copes with a broken link in the output and does not follow a link', () => {
-    const tree = scratch(), root = join(scratch(), 'keep'), src = output(tree);
+    const tree = scratch(), base = scratch(), src = output(tree), elsewhere = scratch();
+    writeFileSync(join(elsewhere, 'secret.txt'), 'outside');
     symlinkSync(join(tree, 'gone'), join(src, 'broken'));
-    const elsewhere = scratch(); writeFileSync(join(elsewhere, 'secret.txt'), 'outside');
     symlinkSync(elsewhere, join(src, 'outside'));
-    const kept = keepFolder({ src, name: 'engines', root })!;
-    expect(readFileSync(join(kept, 'online-app-275/trace.zip'), 'utf8')).toBe('zip');
-    expect(readdirSync(kept).sort()).toEqual(['broken', 'online-app-275', 'outside']);
-    expect(existsSync(join(kept, 'outside/secret.txt'))).toBe(true);   // a link stays a link: it reads through to its target, nothing was copied
+    const dest = keepFolder({ srcs: [src], name: 'engines', base })!;
+    expect(readdirSync(dest).sort()).toEqual([KEEP_MARKER, 'broken', 'online-app-275', 'outside']);
     rmSync(elsewhere, { recursive: true, force: true });
-    expect(existsSync(join(kept, 'outside/secret.txt'))).toBe(false);
+    expect(existsSync(join(dest, 'outside/secret.txt'))).toBe(false);   // a link stayed a link; nothing was copied through it
   });
 
-  it('keeps at most the newest KEEP_LIMIT folders', () => {
-    const tree = scratch(), root = join(scratch(), 'keep'), src = output(tree);
-    const start = new Date('2026-11-19T10:00:00Z');
+  it('keeps at most the newest KEEP_LIMIT folders, whatever their mtime', () => {
+    const tree = scratch(), base = scratch(), src = output(tree);
     const made: string[] = [];
-    for (let i = 0; i < KEEP_LIMIT + 3; i++) {
-      const now = new Date(start.getTime() + i * 60_000);
-      const kept = keepFolder({ src, name: i % 2 ? 'visual' : 'engines', root, now })!;
-      utimesSync(kept, now, now);
-      made.push(kept);
-    }
-    const left = readdirSync(root).map(n => join(root, n)).sort();
-    expect(left).toHaveLength(KEEP_LIMIT);
-    expect(left.sort()).toEqual(made.slice(3).sort());   // the three oldest are gone
+    for (let i = 0; i < KEEP_LIMIT + 3; i++) made.push(keepFolder({ srcs: [src], name: i % 2 ? 'visual' : 'engines', base, now: new Date(Date.UTC(2026, 10, 19, 10, i)) })!);
+    const left = readdirSync(join(base, KEEP_SUBDIR)).map(n => join(base, KEEP_SUBDIR, n)).sort();
+    expect(left).toEqual(made.slice(3).sort());   // the three oldest by name stamp are gone
   });
 });
 
 describe('pruneKept', () => {
-  it('ignores files and links when counting folders', () => {
+  it('deletes only marked, pattern-named folders beyond the newest ones', () => {
     const root = scratch();
-    for (const n of ['a', 'b', 'c']) { mkdirSync(join(root, n)); utimesSync(join(root, n), new Date(1000 * (n.charCodeAt(0) - 96)), new Date(1000 * (n.charCodeAt(0) - 96))); }
-    writeFileSync(join(root, 'note.txt'), 'x');
-    symlinkSync(join(root, 'nowhere'), join(root, 'link'));
-    pruneKept(root, 2);
-    expect(readdirSync(root).sort()).toEqual(['b', 'c', 'link', 'note.txt']);
+    kept(root, `engines-${stampOf(1)}`); kept(root, `visual-${stampOf(2)}`); kept(root, `gate-logs-${stampOf(3)}`);
+    // Everything below belongs to someone else and must survive:
+    mkdirSync(join(root, 'a')); mkdirSync(join(root, 'photos')); writeFileSync(join(root, 'note.txt'), 'x');
+    kept(root, `engines-${stampOf(0)}`, false);                                  // right name, no marker
+    kept(root, 'engines-last-week');                                             // marker, wrong name
+    kept(root, `other-${stampOf(0)}`);                                           // marker, wrong label
+    const target = scratch(); writeFileSync(join(target, KEEP_MARKER), '');
+    symlinkSync(target, join(root, `visual-${stampOf(0)}`));                    // a link named like a kept folder
+    symlinkSync(join(root, 'nowhere'), join(root, `accounts-${stampOf(0)}`));   // a broken one
+    pruneKept(root, 1);
+    expect(readdirSync(root).sort()).toEqual([
+      'a', `accounts-${stampOf(0)}`, `engines-${stampOf(0)}`, 'engines-last-week', `gate-logs-${stampOf(3)}`, 'note.txt', `other-${stampOf(0)}`, 'photos', `visual-${stampOf(0)}`,
+    ].sort());
+    expect(existsSync(join(target, KEEP_MARKER))).toBe(true);
+  });
+
+  it('orders by the timestamp in the name, not by mtime', () => {
+    const root = scratch();
+    kept(root, `engines-${stampOf(5)}`); kept(root, `engines-${stampOf(1)}`);   // the older stamp is created last, so it has the newer mtime
+    pruneKept(root, 1);
+    expect(readdirSync(root)).toEqual([`engines-${stampOf(5)}`]);
   });
 });
