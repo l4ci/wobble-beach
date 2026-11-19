@@ -1,5 +1,5 @@
 import { glyphDrawing } from './glyph-drawing';
-import { achievementGlyph } from './achievement-icons';
+import { achievementGlyph, ACH_STAR } from './achievement-icons';
 
 /** Contact-sheet proposal; game integration awaits the approved sheet. */
 export const glyphs = [
@@ -7,7 +7,7 @@ export const glyphs = [
   { id: 'dice', svg: glyphDrawing('<rect x="4" y="4" width="24" height="24" rx="5" fill="#fff"/><g fill="currentColor" stroke="none"><circle cx="10" cy="10" r="2"/><circle cx="22" cy="10" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="10" cy="22" r="2"/><circle cx="22" cy="22" r="2"/></g>') },
   { id: 'person', svg: glyphDrawing('<circle cx="16" cy="10" r="7" fill="#ffb066"/><path d="M3 29c0-14 26-14 26 0z" fill="#2f8cff"/>') },
   { id: 'bot', svg: achievementGlyph('bothard') },
-  { id: 'star', svg: achievementGlyph('unknown-contact-sheet-star') },
+  { id: 'star', svg: ACH_STAR },
   { id: 'speech', svg: achievementGlyph('reactions') },
   { id: 'fire', svg: achievementGlyph('streak') },
   { id: 'warning', svg: glyphDrawing('<path d="M16 3L30 28H2z" fill="#ffd21f"/><path d="M16 11v8"/><circle cx="16" cy="24" r="1.5" fill="currentColor" stroke="none"/>') },

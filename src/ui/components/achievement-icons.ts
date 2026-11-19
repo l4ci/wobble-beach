@@ -79,3 +79,6 @@ export function achievementGlyph(id: string): string {
 }
 
 export const ACH_QUESTION = `<svg class="ach-glyph" viewBox="0 0 32 32" aria-hidden="true">${GLYPHS.question ?? ''}</svg>`;
+
+/** Explicit shared star; unknown achievement ids retain the same fallback. */
+export const ACH_STAR = `<svg class="ach-glyph" viewBox="0 0 32 32" aria-hidden="true">${GLYPHS.star}</svg>`;
