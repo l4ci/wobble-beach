@@ -5,6 +5,12 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deMeta } from '../../../src/i18n/lang/de/meta';
 import { enMeta } from '../../../src/i18n/lang/en/meta';
+import { esMeta } from '../../../src/i18n/lang/es/meta';
+import { itMeta } from '../../../src/i18n/lang/it/meta';
+import { plMeta } from '../../../src/i18n/lang/pl/meta';
+import { frMeta } from '../../../src/i18n/lang/fr/meta';
+import { trMeta } from '../../../src/i18n/lang/tr/meta';
+import { daMeta } from '../../../src/i18n/lang/da/meta';
 import { LANGUAGES } from '../../../src/i18n/registry';
 
 /** IHDR width/height of a PNG file. */
@@ -27,7 +33,7 @@ describe('built language entry documents', () => {
   const outDir = mkdtempSync(join(tmpdir(), 'wobble-language-'));
   beforeAll(async () => { await build({ build: { outDir }, logLevel: 'silent' }); }, 60000);
   afterAll(() => rmSync(outDir, { recursive: true, force: true }));
-  for (const [lang, copy] of [['de', deMeta], ['en', enMeta]] as const) {
+  for (const [lang, copy] of [['de', deMeta], ['en', enMeta], ['es', esMeta], ['it', itMeta], ['pl', plMeta], ['fr', frMeta], ['tr', trMeta], ['da', daMeta]] as const) {
     it(`${lang} delivers localized metadata, reciprocal alternatives and working relative assets`, () => {
       const entry = join(outDir, lang, 'index.html');
       expect(existsSync(entry), `${lang} entry exists`).toBe(true);
@@ -42,7 +48,7 @@ describe('built language entry documents', () => {
       expect(html).toContain(`<meta property="og:description" content="${copy['meta.shortDescription']}">`);
       expect(html).toContain(`<meta property="og:url" content="https://wobble-beach.gg/${lang}/">`);
       expect(html).toContain(`<link rel="canonical" href="https://wobble-beach.gg/${lang}/">`);
-      for (const alt of ['de', 'en']) expect(html).toContain(`<link rel="alternate" hreflang="${alt}" href="https://wobble-beach.gg/${alt}/">`);
+      for (const alt of LANGUAGES.map(entry => entry.code)) expect(html).toContain(`<link rel="alternate" hreflang="${alt}" href="https://wobble-beach.gg/${alt}/">`);
       expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://wobble-beach.gg/">');
       const assets = [...html.matchAll(/(?:src|href)="(\.\.\/assets\/[^"]+)"/g)].map(m => m[1]);
       expect(assets.length).toBeGreaterThanOrEqual(2);
@@ -52,6 +58,10 @@ describe('built language entry documents', () => {
   }
   it('does not emit unpublished catalogue entries or advertise them in the HTML head', () => {
     const root = readFileSync(join(outDir, 'index.html'), 'utf8');
+    for (const entry of LANGUAGES.filter(entry => entry.public)) {
+      expect(existsSync(join(outDir, entry.code, 'index.html')), entry.code).toBe(true);
+      expect(root).toContain(`hreflang="${entry.code}"`);
+    }
     for (const entry of LANGUAGES.filter(entry => !entry.public)) {
       expect(existsSync(join(outDir, entry.code)), entry.code).toBe(false);
       expect(root).not.toContain(`hreflang="${entry.code}"`);

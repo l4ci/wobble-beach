@@ -28,7 +28,7 @@ The HUD consumes a real `Scene` and `drawFrame()`/`drawHUD()`/`drawSetDiamonds()
 
 ## Coverage contract
 
-Complete unpublished languages are available only in the catalog toolbar, labelled “preview”. Any case accepts `locale=es` or `locale=it` in its URL. Review `home-unpublished-locale` and `settings-unpublished-locale` at 1280×800 and 390×844 for the canonical menu and Settings translations. The dedicated Settings case passes fixture-only complete-language dropdown options so the preview language has a visible selection; regular Settings cases retain the public picker. These fixtures do not publish language paths or enable browser detection.
+All eight languages are public. The catalog toolbar still lists every complete catalogue (a language that is complete but not yet public would carry a “preview” label). Any case accepts `locale=es` or `locale=it` in its URL. Review `home-unpublished-locale` and `settings-unpublished-locale` at 1280×800 and 390×844 for the canonical menu and Settings translations. The dedicated Settings case passes fixture-only dropdown options so the chosen language has a visible selection without switching the page; regular Settings cases use the real picker.
 
 Coverage connects current source to executable evidence, not files to badges:
 

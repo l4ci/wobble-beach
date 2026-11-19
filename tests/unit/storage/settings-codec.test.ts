@@ -31,15 +31,16 @@ describe('decodeSettings', () => {
     expect(dec({ lang: 'en' }).lang).toBe('en');
     expect(dec({ lang: 'de' }).lang).toBe('de');
     expect(dec({ lang: 'xx' }).lang).toBeNull();
-    // Complete catalogues awaiting publication must not become a persisted player choice.
-    expect(dec({ lang: 'es' }).lang).toBeNull();
-    expect(dec({ lang: 'it' }).lang).toBeNull();
-    expect(dec({ lang: 'fr' }).lang).toBeNull();
-    expect(dec({ lang: 'pl' }).lang).toBeNull();
-    expect(dec({ lang: 'tr' }).lang).toBeNull();
-    expect(dec({ lang: 'da' }).lang).toBeNull();
+    // Every public language survives a reload; an unknown code still falls back to null.
+    expect(dec({ lang: 'es' }).lang).toBe('es');
+    expect(dec({ lang: 'it' }).lang).toBe('it');
+    expect(dec({ lang: 'fr' }).lang).toBe('fr');
+    expect(dec({ lang: 'pl' }).lang).toBe('pl');
+    expect(dec({ lang: 'tr' }).lang).toBe('tr');
+    expect(dec({ lang: 'da' }).lang).toBe('da');
     expect(dec({ lang: 5 }).lang).toBeNull();
     expect(decodeSettings(encodeSettings({ ...D, lang: 'en' }), D).lang).toBe('en');
+    expect(decodeSettings(encodeSettings({ ...D, lang: 'es' }), D).lang).toBe('es');
   });
   it('purist: Standard aus, alter Datensatz ohne Feld lädt aus, true überlebt Encode/Decode', () => {
     expect(D.purist).toBe(false);

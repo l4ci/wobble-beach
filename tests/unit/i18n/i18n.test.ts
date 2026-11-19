@@ -13,8 +13,11 @@ describe('detectLang', () => {
     expect(detectLang('en-US')).toBe('en');
     expect(detectLang('EN')).toBe('en');
   });
+  it('maps browsers of the six newer languages to their own language', () => {
+    for (const [tag, code] of [['es-MX', 'es'], ['it', 'it'], ['fr-FR', 'fr'], ['pl-PL', 'pl'], ['tr', 'tr'], ['da-DK', 'da']] as const) expect(detectLang(tag)).toBe(code);
+  });
   it('falls back to English for everything else', () => {
-    expect(detectLang('fr-FR')).toBe('en');
+    expect(detectLang('sv-SE')).toBe('en');
     expect(detectLang('')).toBe('en');
     expect(detectLang(undefined)).toBe('en');
     expect(detectLang(null)).toBe('en');
@@ -106,7 +109,7 @@ const D: Record<string, string | readonly string[]> = de;
 const catalogue = async (code: string): Promise<Record<string, string | readonly string[]>> =>
   (await import(`../../../src/i18n/lang/${code}/index.ts`) as Record<string, Record<string, string | readonly string[]>>)[code];
 describe('dictionary parity', () => {
-  it('registers de and en', () => { expect([...LANGS]).toEqual(['de', 'en']); });
+  it('registers all eight public languages', () => { expect([...LANGS]).toEqual(['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']); });
   it.each(COMPLETE_LANGS)('complete %s has exactly the German keys', async code => {
     expect(Object.keys(await catalogue(code)).sort()).toEqual(Object.keys(de).sort());
   });

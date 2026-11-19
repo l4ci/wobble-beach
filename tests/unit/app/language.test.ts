@@ -21,7 +21,9 @@ describe('resolveLang', () => {
     expect(resolveLang('de', 'en-US')).toBe('de');
     expect(resolveLang(null, 'de-DE')).toBe('de');
     expect(resolveLang(null, 'en-GB')).toBe('en');
-    expect(resolveLang(null, 'pl-PL')).toBe('en');
+    expect(resolveLang(null, 'pl-PL')).toBe('pl');
+    expect(resolveLang(null, 'es-MX')).toBe('es');
+    expect(resolveLang(null, 'sv-SE')).toBe('en');
     expect(resolveLang(null, undefined)).toBe('en');
   });
 });
