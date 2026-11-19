@@ -9,7 +9,61 @@ import { glyphs as reactions } from '../../../src/ui/components/reaction-glyphs'
 import { glyphs as flags, FLAG_ICONS_LICENCE } from '../../../src/ui/components/flag-glyphs';
 import { achievementGlyph } from '../../../src/ui/components/achievement-icons';
 import { ACH } from '../../../src/data/achievements';
-import { countryName } from '../../../src/data/countries';
+import { COUNTRY_FLAGS, countryName } from '../../../src/data/countries';
+
+// Source emoji belong to this comparison fixture, never to the drawing registries.
+const emojiLabels: Record<string, Record<string, string>> = {
+  "device": {
+    "gamepad": "🎮",
+    "mouse": "🖱",
+    "keyboard": "⌨",
+    "touch": "👆",
+    "tilt": "📐"
+  },
+  "rule": {
+    "custom": "🛠",
+    "turtle": "🐢",
+    "bolt": "⚡",
+    "rocket": "🚀",
+    "moon": "🌙",
+    "planet": "🪐",
+    "basketball": "🏀",
+    "bubbles": "🫧"
+  },
+  "cosmetic": {
+    "palette": "🎨",
+    "ball": "🏐",
+    "hair": "💇",
+    "cap": "🧢",
+    "eyes": "👀",
+    "glasses": "🕶️",
+    "mouth": "👄",
+    "lei": "🌺",
+    "body": "🥋"
+  },
+  "mark": {
+    "lock": "🔒",
+    "dice": "🎲",
+    "person": "👤",
+    "bot": "🤖",
+    "star": "⭐",
+    "speech": "💬",
+    "fire": "🔥",
+    "warning": "⚠️",
+    "shopping": "🛍️",
+    "left": "◀",
+    "right": "▶"
+  },
+  "reaction": {
+    "thumbs": "👍",
+    "laugh": "😂",
+    "handshake": "🤝",
+    "sad": "😢",
+    "wave": "👋",
+    "target": "🎯"
+  }
+};
+const flagLabels = new Map(COUNTRY_FLAGS);
 
 const surfaces = ['sand', 'day', 'night'] as const;
 const sizes = [16, 24, 32] as const;
@@ -86,12 +140,12 @@ export const iconSet: LibraryCase = {
     root.append(header);
     for (const [group, glyphs] of groups) {
       heading(group, group);
-      for (const glyph of glyphs) row(group, glyph.id, glyph.id, glyph.emoji, glyph.svg);
+      for (const glyph of glyphs) row(group, glyph.id, glyph.id, emojiLabels[group]![glyph.id]!, glyph.svg);
     }
     heading('Achievements · existing canonical drawings (36 definitions)', 'achievement');
     for (const ac of ACH) row('achievement', ac.id, ac.name, ac.ic, achievementGlyph(ac.id));
     heading('Flags · 33 countries + neutral · HUD / picker preview', 'flag');
-    for (const flag of flags) row('flag', flag.id, `${flag.id} · ${countryName(flag.id)}`, flag.emoji, flag.svg, true);
+    for (const flag of flags) row('flag', flag.id, `${flag.id} · ${countryName(flag.id)}`, flagLabels.get(flag.id)!, flag.svg, true);
     const licence = document.createElement('details'); licence.dataset.flagLicence = '';
     const summary = document.createElement('summary'); summary.textContent = 'flag-icons · MIT licence and attribution';
     const notice = document.createElement('pre'); notice.style.whiteSpace = 'pre-wrap'; notice.textContent = FLAG_ICONS_LICENCE;
