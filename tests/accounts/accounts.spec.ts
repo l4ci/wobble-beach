@@ -452,16 +452,16 @@ test('223 a lost deletion response cannot resume uploads after browser restart',
     await expect.poll(() => mail.length).toBe(count + 1);
     await page.goto(mail[count]!);
     await expect(page.locator('#account-del-go')).toBeVisible();
-    let committed = false;
+    // The handler hands the real delete's status to the test; the test waits for that event, bounded by its own timeout.
+    let settle!: { resolve: (status: number) => void; reject: (error: unknown) => void };
+    const committed = new Promise<number>((resolve, reject) => { settle = { resolve, reject }; });
     await page.route('**/api/account/delete', async route => {
-      const response = await route.fetch();
-      expect(response.status()).toBe(204);
-      committed = true;
+      try { settle.resolve((await route.fetch()).status()); } catch (error) { settle.reject(error); }
       await route.abort();
     });
     const registrations = requests.filter(r => r.method === 'POST' && r.path === '/api/devices').length;
     await page.locator('#account-del-go').click();
-    await expect.poll(() => committed).toBe(true);
+    expect(await committed).toBe(204);
     await page.reload();
     await expect(page.locator('#m-profile1')).toContainText('Response lost');
     await account(page);
