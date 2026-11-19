@@ -9,6 +9,7 @@ tests
 .rota
 test-results
 playwright-report
+.vitest-cache
 **/.env
 **/.env.*
 !**/.env.example
