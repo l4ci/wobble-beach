@@ -510,7 +510,8 @@ describe('no finished log: the staying seat wins against a silent one (R5)', () 
 });
 
 describe('AFK: both seats send the same log that ends in a long idle stretch', () => {
-  const quiet = 1200, idle: FramePair[] = [...frames.slice(0, quiet), ...Array.from({ length: 1900 }, (_, i) => [frames[quiet + i]?.[0] ?? IDLE, IDLE] as const)];
+  // Turbo: 75 ticks/s, so the client's 30 s expiry is 2250 ticks; side 1 idles 2400 ticks (32 s).
+  const quiet = 1200, idle: FramePair[] = [...frames.slice(0, quiet), ...Array.from({ length: 2400 }, (_, i) => [frames[quiet + i]?.[0] ?? IDLE, IDLE] as const)];
 
   it('settles at the second log with the client AFK rule, read from the log in ticks', async () => {
     const r = await playing();
@@ -519,7 +520,7 @@ describe('AFK: both seats send the same log that ends in a long idle stretch', (
     expect((await r.submit(r.a, idle)).json()).toEqual({ status: 'pending' });
     const second = await r.submit(r.b, idle);
     expect(second.statusCode).toBe(200);
-    const expected = decideAfk('x', { sets: fin.out.state.sets, score: fin.out.state.score, setScores: fin.out.state.setScores }, [null, fin.out.activity.lastActive[1]! + 1800]);
+    const expected = decideAfk('x', { sets: fin.out.state.sets, score: fin.out.state.score, setScores: fin.out.state.setScores }, [null, fin.out.activity.lastActive[1]! + 2250]);
     expect(expected.kind).toBe('scored');
     expect(second.json()).toMatchObject({ status: 'accepted', result: { ending: 'afk', ticks: idle.length, checksum: fin.checksum, winner: expected.kind === 'scored' ? expected.winner : -1, basis: expected.kind === 'scored' ? expected.basis : '' } });
   });

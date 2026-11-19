@@ -222,12 +222,13 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const b = await f.other(), bd = await f.store.createDevice('guest-p');
       await m.issue(f.proof, f.device, { ...ticket('pr1', 'online'), expiresAt: 10_000_000 }, limits);
       await m.join(b, bd, 'pr1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
-      expect(await m.read(f.proof, f.device, 'pr1')).toMatchObject({ joinedAt: 200, seen: [null, null], received: [null, null], diverged: null, closing: null });
-      expect(await m.commit(f.proof, f.device, 'pr1', input(1, null, { digest: null, now: 300 }))).toEqual({ kind: 'digest' });
-      expect(await m.read(f.proof, f.device, 'pr1')).toMatchObject({ seen: [300, null], received: [{ at: 300, length: 100 }, null], dueAt: 300 + 30_000 });
+      expect(await m.read(f.proof, f.device, 'pr1')).toMatchObject({ joinedAt: 200, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null });
+      expect(await m.commit(f.proof, f.device, 'pr1', input(1, null, { digest: null, now: 300, receipt: 'r1' }))).toEqual({ kind: 'digest' });
+      expect(await m.read(f.proof, f.device, 'pr1')).toMatchObject({ seen: [300, null], received: [[{ id: 'r1', at: 300, length: 100 }], []], evidenceAt: 300, dueAt: 300 + 30_000 });
       const bad: Outcome = { ok: false, reason: 'checksum', detail: { ticks: 100, claimed: 1, computed: 2 } };
-      expect(await m.commit(f.proof, f.device, 'pr1', input(1, bad, { now: 320 }))).toEqual({ kind: 'verdict', verdict: { status: 'rejected', reason: 'checksum' } });
-      expect(await m.read(f.proof, f.device, 'pr1')).toMatchObject({ status: 'open', digest0: null, seen: [320, null], received: [null, null], dueAt: null });
+      expect(await m.commit(f.proof, f.device, 'pr1', input(1, bad, { now: 320, receipt: 'r1' }))).toEqual({ kind: 'verdict', verdict: { status: 'rejected', reason: 'checksum' } });
+      // The marker goes; the first evidence stays, so the cap (300 + 10 min) is still due.
+      expect(await m.read(f.proof, f.device, 'pr1')).toMatchObject({ status: 'open', digest0: null, seen: [320, null], received: [[], []], evidenceAt: 300, dueAt: 300 + 600_000 });
       expect(await m.checkpoint(b, bd, 'pr1', { tick: 9000, digest: lk(1), now: 330, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ahead' });
       expect(await m.status(b, bd, 'pr1', 340, 'v1', DEFAULT_ENDINGS)).toMatchObject({ seen: [320, 340] });
     });

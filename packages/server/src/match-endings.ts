@@ -21,8 +21,12 @@ export const CHECKPOINT_RING = 32;
 export interface Mutual { tick: number; digest: string }
 /** The lowest stride tick at which the seats committed different links; `at`: when first seen; `firstSeat`: who committed there first. */
 export interface Diverged { tick: number; at: number; firstSeat: 0 | 1 }
-/** A log that arrived and is being digested and re-simulated: it holds R3 to R5 against its seat (design 9.2, rule 10). */
-export interface Marker { at: number; length: number }
+/**
+ * A log that arrived and is being digested and re-simulated: it holds R3 to R5 against its seat (design 9.2, rule 10). One per
+ * request (`id`, the request's receipt), cleared only by that request, never refreshed; at most `MARKERS_PER_SEAT` per seat.
+ */
+export interface Marker { id: string; at: number; length: number }
+export const MARKERS_PER_SEAT = 8;
 /** What closed an online ticket, for slice 4 to count per account and per pair of accounts (design 9.2, rule 12). */
 export interface ClosingRecord {
   /** The rule of the decision table (0 to 7). */
@@ -67,16 +71,16 @@ export interface EndingLimits {
   decideMaxMs: number;
   /** The most ticks of a finished log past the mutual state that R3 lets win against a live seat. */
   maxTailTicks: number;
-  /** The client's AFK expiry (30 s of eligible inactivity) in ticks, and the margin the server allows below it. */
-  afkTicks: number;
-  afkSlackTicks: number;
+  /** The client's AFK expiry (30 s of eligible inactivity, `AFK_EXPIRE_MS`) and the margin the server allows below it, read in ticks at the ticket's rate. */
+  afkMs: number;
+  afkSlackMs: number;
   /** Ticks a client may have played: (server ms since the join) × `tickHz` / 1000 × `rateSlack` + `allowanceTicks`. */
   rateSlack: number;
   allowanceTicks: number;
 }
 export const DEFAULT_ENDINGS: EndingLimits = {
   objectionMs: 90_000, silenceMs: 90_000, pendingMaxMs: 30_000, decideMaxMs: 600_000, maxTailTicks: 240,
-  afkTicks: 1800, afkSlackTicks: 60, rateSlack: 1.05, allowanceTicks: 300,
+  afkMs: 30_000, afkSlackMs: 1_000, rateSlack: 1.05, allowanceTicks: 300,
 };
 
 /** Ticks per second of the ticket's match: 60 × the rules' speed (turbo 1.25, custom 0.75 to 1.5). */
@@ -113,30 +117,33 @@ const higher = (m: Mutual | null, tick: number, digest: string): Mutual => (m &&
 const diverge = (d: Diverged | null, tick: number, at: number, firstSeat: 0 | 1): Diverged =>
   (!d ? { tick, at, firstSeat } : tick < d.tick ? { tick, at: Math.min(d.at, at), firstSeat } : d);
 
-/** Whether the ticket holds evidence: a stored log, a receipt marker or a divergence. Expiry applies only without it (rule 19). */
-export const hasEvidence = (t: Pick<StoredTicket, 'ends' | 'received' | 'diverged'>): boolean =>
-  !!(t.ends[0] || t.ends[1] || t.received[0] || t.received[1] || t.diverged);
+/** Whether the ticket holds evidence now: a stored log, a receipt marker or a divergence. */
+export const holdsEvidence = (t: Pick<StoredTicket, 'ends' | 'received' | 'diverged'>): boolean =>
+  !!(t.ends[0] || t.ends[1] || t.received[0].length || t.received[1].length || t.diverged);
+/** Whether the ticket ever held evidence (`evidenceAt`, stored once): expiry applies only without it (rule 19). */
+export const hasEvidence = (t: Pick<StoredTicket, 'evidenceAt'>): boolean => t.evidenceAt !== null;
 /** Seat `q` is outlasted: the other seat's last request is at least `silenceMs` later than its own (stored times only). */
 export function outlasted(t: Pick<StoredTicket, 'seen'>, q: 0 | 1, lim: EndingLimits): boolean {
   const mine = t.seen[q], theirs = t.seen[otherOf(q)];
   return theirs !== null && (mine === null || theirs - mine >= lim.silenceMs);
 }
 /** Seat `q` has a log in verification: a receipt marker younger than `pendingMaxMs`. */
-const pend = (t: Pick<StoredTicket, 'received'>, q: 0 | 1, now: number, lim: EndingLimits): boolean => {
-  const m = t.received[q];
-  return m !== null && now - m.at < lim.pendingMaxMs;
-};
-/** The earliest stored log, marker or divergence + `decideMaxMs`; null without evidence. */
-function capOf(t: Pick<StoredTicket, 'ends' | 'received' | 'diverged'>, lim: EndingLimits): number | null {
-  const times = [t.ends[0]?.at, t.ends[1]?.at, t.received[0]?.at, t.received[1]?.at, t.diverged?.at].filter((n): n is number => n !== undefined);
-  return times.length ? Math.min(...times) + lim.decideMaxMs : null;
-}
+const pend = (t: Pick<StoredTicket, 'received'>, q: 0 | 1, now: number, lim: EndingLimits): boolean =>
+  t.received[q].some(m => now - m.at < lim.pendingMaxMs);
+/** The ticket's first evidence + `decideMaxMs`: stored once, so nothing a seat sends later moves or removes it; null without evidence. */
+const capOf = (t: Pick<StoredTicket, 'evidenceAt'>, lim: EndingLimits): number | null => (t.evidenceAt === null ? null : t.evidenceAt + lim.decideMaxMs);
 /** The one finished log, when exactly one seat sent one. */
 function oneFinished(t: Pick<StoredTicket, 'ends'>): 0 | 1 | null {
   const f0 = !!t.ends[0]?.finished, f1 = !!t.ends[1]?.finished;
   return f0 === f1 ? null : f0 ? 0 : 1;
 }
 const tailOf = (t: Pick<StoredTicket, 'ends' | 'mutual'>, f: 0 | 1): number | null => (t.mutual ? t.ends[f]!.length - t.mutual.tick : null);
+
+/** Whether a log of `seat` contradicts the mutual state or its own seat's checkpoints (another link there, or too short to reach them). */
+export function contradictsOwn(t: StoredTicket, seat: 0 | 1, e: SeatEnd): boolean {
+  const links = linksOf(e);
+  return (!!t.mutual && !agrees(e, links, t.mutual.tick, t.mutual.digest)) || t.checkpoints[seat].some(c => !agrees(e, links, c.tick, c.digest));
+}
 
 /**
  * Admits a verified log of `seat`, or refuses it (null) when it contradicts the mutual state or its own seat's checkpoints
@@ -147,8 +154,7 @@ const tailOf = (t: Pick<StoredTicket, 'ends' | 'mutual'>, f: 0 | 1): number | nu
  */
 export function admitLog(t: StoredTicket, seat: 0 | 1, e: SeatEnd, now: number): { mutual: Mutual | null; diverged: Diverged | null } | null {
   const links = linksOf(e), o = otherOf(seat), oe = t.ends[o];
-  if (t.mutual && !agrees(e, links, t.mutual.tick, t.mutual.digest)) return null;
-  if (t.checkpoints[seat].some(c => !agrees(e, links, c.tick, c.digest))) return null;
+  if (contradictsOwn(t, seat, e)) return null;
   let m = t.mutual, d = t.diverged;
   if (oe) {
     const theirs = linksOf(oe), n = Math.min(links.length, theirs.length) / LINK_BYTES;
@@ -195,10 +201,12 @@ export const recordOf = (t: Pick<StoredTicket, 'ends' | 'mutual' | 'seen' | 'div
  * frame plus the expiry. Null when no side was idle that long (then R5 or R7 decides).
  */
 export function decideAgreedIdle(t: StoredTicket, f: TickFacts, lim: EndingLimits, from: 0 | 1): Closing | null {
+  // The client counts the expiry in eligible milliseconds (`src/game/online-afk.ts`); the log counts ticks at the ticket's rate.
+  const hz = tickHz(t.rules), afkTicks = Math.round(lim.afkMs * hz / 1000), slackTicks = Math.round(lim.afkSlackMs * hz / 1000);
   const idle = (s: 0 | 1): number => { const last = f.lastActive[s]; return last === null ? f.tick : f.tick - 1 - last; };
-  const out = (s: 0 | 1): boolean => idle(s) >= lim.afkTicks - lim.afkSlackTicks;
+  const out = (s: 0 | 1): boolean => idle(s) >= afkTicks - slackTicks;
   if (!out(0) && !out(1)) return null;
-  const deadline = (s: 0 | 1): number | null => (out(s) ? (f.lastActive[s] ?? -1) + lim.afkTicks : null);
+  const deadline = (s: 0 | 1): number | null => (out(s) ? (f.lastActive[s] ?? -1) + afkTicks : null);
   const o = decideAfk(t.id, f.evidence as AfkEvidence, [deadline(0), deadline(1)]);
   return o.kind === 'scored' ? { status: 'settled', result: resultAt(t, f, o.winner, { ending: 'afk', basis: o.basis }), from } : { status: 'void', reason: o.reason };
 }
@@ -247,8 +255,8 @@ export function dueAt(t: StoredTicket, now: number, lim: EndingLimits): number |
   const times = [
     f === null ? undefined : t.ends[f]!.at + lim.objectionMs,
     t.diverged ? t.diverged.at + lim.objectionMs : undefined,
-    t.received[0] ? t.received[0].at + lim.pendingMaxMs : undefined,
-    t.received[1] ? t.received[1].at + lim.pendingMaxMs : undefined,
+    ...t.received[0].map(m => m.at + lim.pendingMaxMs),
+    ...t.received[1].map(m => m.at + lim.pendingMaxMs),
     capOf(t, lim) ?? undefined,
   ].filter((n): n is number => n !== undefined && n > now);
   return times.length ? Math.min(...times) : null;

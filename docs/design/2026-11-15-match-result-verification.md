@@ -131,9 +131,9 @@ Maintainer choice 5 (2026-11-18) keeps AFK, departure and missing-receipt ending
 7. **Mutual.** The highest stride tick at which both seats committed the same link. Stored apart from the checkpoint ring; it only rises.
 8. **Divergence.** The seats committed different links at the same stride tick, or sent two different finished logs (or a finished and an unfinished log that cannot be its prefix). It is **stored, not refused**: `diverged = {tick, at, firstSeat}`, the lowest such tick. The chain is cumulative, so the mutual tick stays below `diverged.tick` for good. A contradiction from a live seat is evidence.
 9. **Presence.** `seen[seat]`: the server time of the seat's last authenticated request on the ticket: any checkpoint (a repeat, a divergent or a refused one), a log receipt (a refused one too) or a status read. Seat Q is **outlasted** when `seen[other] − seen[Q] ≥ SILENCE_MS`. This uses stored times only, so it does not depend on when the sweep runs. Silence hurts only the silent seat, so nobody gains by faking it. Presence is cheap to fake, so on its own it never wins.
-10. **Receipt marker.** `received[seat] = {at, length}`, written under the row lock when a log arrives, before it is digested and re-simulated. `pend(Q)`: Q has a marker younger than `PENDING_MAX_MS`. The stored log keeps the marker time as its own.
+10. **Receipt marker.** `received[seat]`: one marker `{id, at, length}` per request, written under the row lock when a log arrives, before it is digested and re-simulated. Only its own request clears it (stored or refused); it is never refreshed; at most 8 per seat. `pend(Q)`: Q has a marker younger than `PENDING_MAX_MS`. The stored log keeps its own marker's time.
 11. **Tail.** `tail(F) = F.length − mutual.tick`: the part of a finished log that the other seat did not confirm.
-12. **Stored per ticket** (migration 020): `checkpoints`, `ends`, `mutual`, `due_at`, `joined_at`, `seen`, `received`, `diverged` and `closing` (rule, tail, `seen`, outlasted seat, `diverged`). Slice 4 reads `closing` to count divergences and interrupted endings per account and per pair of accounts.
+12. **Stored per ticket** (migration 020): `checkpoints`, `ends`, `mutual`, `due_at`, `joined_at`, `seen`, `received`, `diverged`, `closing` (rule, tail, `seen`, outlasted seat, `diverged`) and `evidence_at` (the first evidence, written once). Slice 4 reads `closing` to count divergences and interrupted endings per account and per pair of accounts.
 
 ### 9.3 The digest chain (wire contract for slice 5)
 
@@ -141,13 +141,13 @@ Maintainer choice 5 (2026-11-18) keeps AFK, departure and missing-receipt ending
 
 ### 9.4 Decision table
 
-The rules are evaluated in order, under the row lock, at every entry (log receipt, verified log, checkpoint, status read, sweep), after the request's own marker, presence and commitment are written. The first match wins. `objEnd`: the finished log's marker time + `OBJECTION_MS`. `cap`: the earliest stored log, marker or divergence + `DECIDE_MAX_MS`.
+The rules are evaluated in order, under the row lock, at every entry (log receipt, verified log, checkpoint, status read, sweep), after the request's own marker, presence and commitment are written. The first match wins. `objEnd`: the finished log's marker time + `OBJECTION_MS`. `cap`: the ticket's first log, marker or divergence (`evidence_at`, stored once; nothing later moves or removes it) + `DECIDE_MAX_MS`.
 
 | R | Logs | Mutual / divergence | Presence and timers | Outcome | Basis |
 |---|---|---|---|---|---|
 | 0 | any | any | open ticket of another version | void `version` | deploy |
 | 1 | two equal, finished | – | at once | settled | normal |
-| 2 | two equal, unfinished | – | the AFK rule fires | settled `afk` / void `simultaneous` | agreed idle |
+| 2 | two equal, unfinished | – | the AFK rule fires (30 s at the ticket's tick rate, as the client counts it in time) | settled `afk` / void `simultaneous` | agreed idle |
 | 3 | one finished F (other: none, a prefix, or divergent) | mutual exists, tail(F) ≤ `MAX_TAIL_TICKS` | now ≥ objEnd, not pend(other) | settled `one-receipt` | the other seat confirmed all but the last ≤ 4 s |
 | 4 | one finished F | mutual exists, any tail, any divergence | other outlasted, now ≥ objEnd, not pend(other) | settled `one-receipt` | the complete log wins against a silent seat (accepted risk) |
 | 5 | unfinished only; the staying seat has one | mutual exists | other outlasted, not pend(other) | settled `departure`, winner = the staying seat, facts = its log's end; void `untouched` when no point was played | the leaver loses (the client's rule) |
@@ -164,7 +164,7 @@ The rules are evaluated in order, under the row lock, at every entry (log receip
 16. A checkpoint at a tick that is no multiple of 30, at or below the seat's previous one with another link, past the seat's own log, or beyond the wall-clock bound (9.7).
 17. A checkpoint or log that contradicts the seat's own commitments or the mutual state (`checkpoint-conflict`, `rejected/contradicts`).
 18. A log past the wall-clock bound (`too-fast`, finished or not), a log with a wrong end checksum (`checksum`) or trailing frames (`trailing-frames`). Each refusal counts as presence and clears the seat's marker; nothing is stored, and the seat may send again within its rate limits. A local ticket still closes as `rejected`.
-19. **Expiry** (24 h) applies only while the ticket has no log, marker or divergence. After that, both seats may submit and checkpoint until the ticket closes, so expiry never shortens a window.
+19. **Expiry** (24 h) applies only while the ticket never held a log, marker or divergence. A ticket with checkpoints only (no divergence) holds no evidence, so it expires like an unsubmitted ticket. After that, both seats may submit and checkpoint until the ticket closes, so expiry never shortens a window.
 
 ### 9.6 Threats
 
@@ -207,7 +207,7 @@ open/* --divergence--> open/diverged (window)
 open/* --R0..R7--> settled | void(reason)
 ```
 
-20. **Under the row lock:** void another version (R0), write the marker and `seen`, apply the commitment, evaluate R1 to R8, write the patch and the new `due_at` = the earliest of objEnd, `diverged.at` + `OBJECTION_MS`, each marker + `PENDING_MAX_MS` and cap that is still ahead. Outlasting needs no timer: the staying seat's next request triggers it (slice 5 polls), and the sweep reads the stored times.
+20. **Under the row lock:** void another version (R0), write the marker and `seen` (every authenticated request is contact from its arrival: replays and refusals too), apply the commitment, evaluate R1 to R8 once, write the patch and the new `due_at` = the earliest of objEnd, `diverged.at` + `OBJECTION_MS`, each marker + `PENDING_MAX_MS` and cap that is still ahead. Outlasting needs no timer: the staying seat's next request triggers it (slice 5 polls), and the sweep reads the stored times.
 21. **Outside the lock:** digest, chain, re-simulation. The second locked step evaluates again from scratch; a ticket closed meanwhile answers with its verdict.
 22. **Idempotence:** a log is known by its digest; a repeat answers with the stored verdict. A checkpoint repeat is presence only.
 23. **Crashes:** a crash after the marker and before the store leaves a marker that ages out after `PENDING_MAX_MS`; the client retries. A crash in the sweep rolls back and `due_at` stays; the sweep skips locked rows.

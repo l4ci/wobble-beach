@@ -171,14 +171,15 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
 
     // 2. The ticket row answers every state that needs no log (unknown, foreign, void, unjoined, expired, used without a digest).
     //    On an open online ticket it also stores the receipt marker and presence, before the log waits for the verifier.
-    let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: now(), serverVersion, outcome: null, length, endings });
+    const receipt = randomBytes(8).toString('hex');
+    let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: now(), serverVersion, outcome: null, length, endings, receipt });
     if (res.kind === 'digest') {
       // 3. An open ticket of this account, or one where this seat stored a digest (a repeat): digest and re-simulation run
       //    inside the bounded verifier, on one budget.
       try {
         res = await verifier.run(async slot => {
           const digest = await digestOf(id, length, inputFrames(body, length), slot.check);
-          const step = await store.commit(proof, device, id, { digest, now: now(), serverVersion, outcome: null, length, endings });
+          const step = await store.commit(proof, device, id, { digest, now: now(), serverVersion, outcome: null, length, endings, receipt });
           if (step.kind !== 'verify') return step;
           const t = step.ticket;
           const head: ReplayHead & { rules: ReplayRules } = { seed: t.seed, initialFrame: t.initialFrame, rules: t.rules };
@@ -186,8 +187,8 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
           const outcome = await slot.resimulate(head, body, length, t.mode === 'online' ? MATCH_CHECKPOINT_STRIDE : 0);
           const chain = t.mode === 'online' ? await matchChain(id, length, inputFrames(body, length), MATCH_CHECKPOINT_STRIDE, slot.check) : null;
           // 4. One transaction re-checks the state under the row lock and writes. An online log counts from its receipt marker.
-          const at = now(), seat = t.accountId === proof.accountId ? 0 : 1, received = t.received[seat]?.at ?? at;
-          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, outcome: judge(t, outcome, length, checksum, chain ? { at: received, lim: endings, chain } : null) });
+          const at = now(), seat = t.accountId === proof.accountId ? 0 : 1, received = t.received[seat].find(m => m.id === receipt)?.at ?? at;
+          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, receipt, outcome: judge(t, outcome, length, checksum, chain ? { at: received, lim: endings, chain } : null) });
         });
       } catch (e) {
         // The ticket stays open: an infrastructure limit is retryable.

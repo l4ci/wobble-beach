@@ -2,7 +2,7 @@ import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import { checkpointPatch, commitStep, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { checkpointPatch, commitStep, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Row {
@@ -13,7 +13,7 @@ interface Row {
   digest0: Buffer | null; digest1: Buffer | null; pending: VerifiedResult | null; reason: StoredTicket['reason']; detail: StoredTicket['detail'];
   issued_at: string; expires_at: string; closed_at: string | null; result_json: VerifiedResult | null;
   checkpoints: StoredTicket['checkpoints'] | null; ends: StoredTicket['ends'] | null; mutual: StoredTicket['mutual']; due_at: string | null;
-  joined_at: string | null; seen: StoredTicket['seen'] | null; received: StoredTicket['received'] | null; diverged: StoredTicket['diverged']; closing: StoredTicket['closing'];
+  joined_at: string | null; seen: StoredTicket['seen'] | null; received: StoredTicket['received'] | null; diverged: StoredTicket['diverged']; closing: StoredTicket['closing']; evidence_at: string | null;
 }
 const rowTicket = (r: Row): StoredTicket => ({
   id: r.id, accountId: r.account_id, profileId: r.profile_id, opponentAccountId: r.opponent_account_id, opponentProfileId: r.opponent_profile_id,
@@ -23,7 +23,8 @@ const rowTicket = (r: Row): StoredTicket => ({
   pending: r.pending, reason: r.reason, detail: r.detail, issuedAt: Number(r.issued_at), expiresAt: Number(r.expires_at),
   closedAt: r.closed_at === null ? null : Number(r.closed_at), result: r.result_json,
   checkpoints: r.checkpoints ?? [[], []], ends: r.ends ?? [null, null], mutual: r.mutual, dueAt: r.due_at === null ? null : Number(r.due_at),
-  joinedAt: r.joined_at === null ? null : Number(r.joined_at), seen: r.seen ?? [null, null], received: r.received ?? [null, null], diverged: r.diverged, closing: r.closing,
+  joinedAt: r.joined_at === null ? null : Number(r.joined_at), seen: r.seen ?? [null, null], received: r.received ?? [[], []], diverged: r.diverged, closing: r.closing,
+  evidenceAt: r.evidence_at === null ? null : Number(r.evidence_at),
 });
 const SELECT = 'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = $1';
 async function load(client: Client, id: string, lock: boolean): Promise<StoredTicket | null> {
@@ -64,6 +65,7 @@ async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: 
   if (p.received) put('received', json(p.received), '::jsonb');
   if (p.diverged !== undefined) put('diverged', json(p.diverged), '::jsonb');
   if (p.closing) put('closing', json(p.closing), '::jsonb');
+  if (p.evidenceAt !== undefined) put('evidence_at', p.evidenceAt, '::bigint');
   if (sets.length) await client.query(`UPDATE match_tickets SET ${sets.join(', ')} WHERE id=$1`, values);
   if (p.result) {
     await client.query(
@@ -71,9 +73,9 @@ async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: 
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
   }
 }
-/** `refreshStep` on the locked ticket (version first, then a passed deadline); the ticket as it stands afterwards. */
-async function refresh(client: Client, t: StoredTicket, now: number, serverVersion: string, lim: EndingLimits): Promise<StoredTicket> {
-  const patch = refreshStep(t, now, serverVersion, lim);
+/** `versionStep` on the locked ticket before a request (R0 only); the ticket as it stands afterwards. */
+async function version(client: Client, t: StoredTicket, now: number, serverVersion: string): Promise<StoredTicket> {
+  const patch = versionStep(t, now, serverVersion);
   if (!patch) return t;
   await writePatch(client, t, patch, now);
   return (await load(client, t.id, false))!;
@@ -99,7 +101,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         const step = joinStep(await load(client, id, true), proof.accountId, input);
         if (step.kind === 'ok') return step;
         if (step.kind === 'void-now') {
-          await client.query("UPDATE match_tickets SET status='void', reason='version', closed_at=$2 WHERE id=$1 AND status='open'", [id, input.now]);
+          await writePatch(client, step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!, input.now);
           return { kind: 'void' as const };
         }
         if (step.kind !== 'bind') return step;
@@ -114,7 +116,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
         if (!locked || seat === null) return { kind: 'not-found' as const };
-        const t = await refresh(client, locked, input.now, input.serverVersion, input.endings);
+        const t = await version(client, locked, input.now, input.serverVersion);
         const step = commitStep(t, seat, input);
         if (step.act === 'write') await writePatch(client, t, step.patch, input.now);
         return step.result;
@@ -130,7 +132,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
         if (!locked || seat === null) return null;
-        const t = await refresh(client, locked, now, serverVersion, endings);
+        const t = await version(client, locked, now, serverVersion);
         const patch = statusPatch(t, seat, now, endings);
         if (!patch) return t;
         await writePatch(client, t, patch, now);
@@ -141,7 +143,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
         if (!locked || seat === null) return { kind: 'not-found' as const };
-        const t = await refresh(client, locked, input.now, input.serverVersion, endings);
+        const t = await version(client, locked, input.now, input.serverVersion);
         const { patch, result } = checkpointPatch(t, seat, input, endings);
         if (patch) await writePatch(client, t, patch, input.now);
         return result;
