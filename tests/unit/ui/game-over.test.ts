@@ -65,6 +65,8 @@ describe('cardHtml: slim reward block (#581)', () => {
     const html = cardHtml({ ...base, streakCount: 4 }, levelSegments(0, 30));
     expect(lines(html)).toEqual(['class="awline streak"']);
     expect(html).toContain('Streak ×4');
+    expect(html).toContain('<svg ');
+    expect(html).not.toContain('🔥');
     expect(html.indexOf('awline streak')).toBeLessThan(html.indexOf('awtotals'));
     expect(html.indexOf('awtotals')).toBeLessThan(html.indexOf('xpbar'));
     expect(lines(cardHtml(base, levelSegments(0, 30)))).toEqual([]);

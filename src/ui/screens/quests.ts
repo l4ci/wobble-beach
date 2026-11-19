@@ -97,7 +97,7 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
     if (ctx.query.features.quests) {
       const message = t('quests.notification', { n: event.gold });
       noticeTexts.add(message);
-      toast({ ic: '✓', title: message, sub: '', show: () => ctx.query.features.quests });
+      toast({ ic: 'quest:check', title: message, sub: '', show: () => ctx.query.features.quests });
     }
   });
   return {

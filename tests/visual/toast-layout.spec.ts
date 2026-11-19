@@ -36,7 +36,7 @@ test('tournament bracket displays popups before the tournament ends @desktop @mo
 async function notify(page: Page, count = 4, twoLines = false) {
   await page.evaluate(async ({ path, count, twoLines }) => {
     const { toast } = await import(/* @vite-ignore */ path);
-    for (let n = 0; n < count; n++) toast({ ic: '✓', title: twoLines ? `Quest complete ${n} · Your profile changes have been saved.` : `Quest complete ${n}`, sub: twoLines ? '' : '+5 Gold' });
+    for (let n = 0; n < count; n++) toast({ ic: 'quest:check', title: twoLines ? `Quest complete ${n} · Your profile changes have been saved.` : `Quest complete ${n}`, sub: twoLines ? '' : '+5 Gold' });
   }, { path: `http://127.0.0.1:${modulePort}/src/ui/components/toast.ts`, count, twoLines });
 }
 for (const [width, height] of [[390, 844], [844, 390], [320, 568]]) {

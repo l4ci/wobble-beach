@@ -23,7 +23,8 @@
   .chip-row::-webkit-scrollbar{display:none}
   .chip-row[hidden]{display:none}
   .chip-row .chip{flex:0 0 auto;gap:6px}
-  .chip .ci{font-size:16px;line-height:1}
+  .chip .ci{font-size:16px;line-height:1;display:inline-flex;flex:none;width:1.25em;height:1em}
+  .chip .ci svg{display:block;width:100%;height:100%}
   .swhost{display:flex;margin-left:auto}
   :root{--select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.25 1.5 6 6.25 10.75 1.5' fill='none' stroke='%231d2340' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
   .ddhost{display:flex;min-width:0;max-width:100%}

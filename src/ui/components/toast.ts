@@ -1,8 +1,15 @@
+import { icon } from './icon';
+import { registry as achievements } from '../../render/icons/achievement-registry';
+import { registry as marks } from '../../render/icons/mark-registry';
+import { registry as quests } from '../../render/icons/quest-registry';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
 
+const drawings = { ...achievements, ...marks, ...quests };
+export type ToastIconId = keyof typeof drawings;
+
 /** `show` is evaluated when a slot opens, and again when the UI context changes (Purist). */
-export type ToastMsg = string | { ic: string; title: string; sub: string; show?: () => boolean };
+export type ToastMsg = string | { ic: ToastIconId; title: string; sub: string; show?: () => boolean };
 export const TOAST_LIMIT = 3;
 export const TOAST_DURATION_MS = 4000;
 export const TOAST_PENDING_LIMIT = 6;
@@ -56,9 +63,11 @@ export function createToastQueue(show: (id: number, msg: ToastMsg) => void, hide
   };
 }
 
-let queue: ReturnType<typeof createToastQueue> | undefined;
-function mountQueue(): ReturnType<typeof createToastQueue> {
+type ToastPresenter = ReturnType<typeof createToastQueue> & { holdTimers(): () => void };
+let queue: ToastPresenter | undefined;
+function mountQueue(): ToastPresenter {
   const root = $('toast'), nodes = new Map<number, HTMLButtonElement>();
+  let timerHolds = 0;
   const contextIds = ['menu', 'tour', 'gameover', 'online-end', 'save-conflict'];
   let returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   // Announce only the added popup, rather than repeating the entire stack on each addition/removal.
@@ -74,7 +83,7 @@ function mountQueue(): ReturnType<typeof createToastQueue> {
     button.className = `toast-item${structured ? ' achtoast' : ''}`; button.dataset.title = title;
     button.title = [title, sub].filter(Boolean).join(' · ');
     button.setAttribute('aria-label', `${button.title}. ${t('screens.common.close')}`);
-    button.innerHTML = `<span class="ic" aria-hidden="true">${esc(structured ? msg.ic : 'ℹ️')}</span><span class="toast-copy"><span class="tt">${esc(title)}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}</span><span class="toast-close" aria-hidden="true">×</span>`;
+    button.innerHTML = `<span class="ic" aria-hidden="true">${icon(structured ? msg.ic : 'mark:info', drawings)}</span><span class="toast-copy"><span class="tt">${esc(title)}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}</span><span class="toast-close" aria-hidden="true">×</span>`;
     // Native activation belongs to this button, not the menu primary action or the next round.
     button.addEventListener('keydown', event => {
       if (['Enter', 'NumpadEnter', 'Space'].includes(event.code)) event.stopPropagation();
@@ -110,7 +119,7 @@ function mountQueue(): ReturnType<typeof createToastQueue> {
     const heldOnline = onlinePause && !onlinePause.hidden && !!document.getElementById('op-note')?.textContent;
     const court = !!menu && !overlay && !heldOnline;
     root.hidden = court;
-    controller.setPaused(court);
+    controller.setPaused(court || timerHolds > 0);
   };
   const observer = new MutationObserver(sync);
   for (const id of [...contextIds, 'online-pause', 'toast']) {
@@ -121,6 +130,18 @@ function mountQueue(): ReturnType<typeof createToastQueue> {
     });
   }
   sync();
-  return controller;
+  return {
+    ...controller,
+    holdTimers() {
+      timerHolds++; sync();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true; timerHolds--; sync();
+      };
+    },
+  };
 }
+/** Hold visible notifications for a caller-owned presentation; release resumes the normal reading timers. */
+export function holdToastTimers(): () => void { return (queue ??= mountQueue()).holdTimers(); }
 export function toast(msg: ToastMsg): void { (queue ??= mountQueue()).push(msg); }

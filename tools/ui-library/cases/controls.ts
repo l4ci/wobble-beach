@@ -253,7 +253,7 @@ export const controls: LibraryCase[] = [
       const root = specimen(card, 'chipRowHtml() + bindChipRow()');
       const grid = document.createElement('div'); Object.assign(grid.style, { display: 'flex', flexDirection: 'column', gap: '20px', padding: '12px' });
       root.append(grid);
-      const ICONS = ['⭐', '🎨', '🏐', '💇', '🧢', '👀', '🕶️', '👄', '🌺', '🥋'], NAMES = ['Empfohlen', 'Farbe', 'Bälle', 'Haar', 'Kopf', 'Augen', 'Brille', 'Mund', 'Hals', 'Körper'];
+      const ICONS = ['achievement:star', 'cosmetic:palette', 'achievement:ball', 'cosmetic:hair', 'cosmetic:cap', 'cosmetic:eyes', 'cosmetic:glasses', 'cosmetic:mouth', 'cosmetic:lei', 'cosmetic:body'] as const, NAMES = ['Empfohlen', 'Farbe', 'Bälle', 'Haar', 'Kopf', 'Augen', 'Brille', 'Mund', 'Hals', 'Körper'];
       const add = (state: string, count: number, active: number, width?: string): void => {
         const cell = document.createElement('div'); cell.dataset.state = state; if (width) cell.style.width = width;
         const label = document.createElement('span'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });

@@ -1,3 +1,6 @@
+import type { COSMETIC_ICON_IDS } from '../config/icon-ids';
+import { icon } from './components/icon';
+import { registry as marks } from '../render/icons/mark-registry';
 import { RARITIES, rarityOf, type Rarity } from '../data/rarity';
 import { t, textKey } from '../i18n';
 import { GOLD_CSS } from '../render/gold';
@@ -7,16 +10,16 @@ import { esc } from './dom';
 import type { InventoryCategory } from './contracts/inventory';
 
 /** Category tabs of the wardrobe and the shop, in display order; labels are `screens.inv.cat.<slot>`. */
-export const CATEGORY_TABS: readonly { slot: InventoryCategory; ic: string }[] = [
-  { slot: 'color', ic: '🎨' },
-  { slot: 'ball', ic: '🏐' },
-  { slot: 'hair', ic: '💇' },
-  { slot: 'head-top', ic: '🧢' },
-  { slot: 'eyes', ic: '👀' },
-  { slot: 'eye-line', ic: '🕶️' },
-  { slot: 'mouth', ic: '👄' },
-  { slot: 'neck', ic: '🌺' },
-  { slot: 'body', ic: '🥋' },
+export const CATEGORY_TABS: readonly { slot: InventoryCategory; ic: typeof COSMETIC_ICON_IDS[number] | 'achievement:ball' }[] = [
+  { slot: 'color', ic: 'cosmetic:palette' },
+  { slot: 'ball', ic: 'achievement:ball' },
+  { slot: 'hair', ic: 'cosmetic:hair' },
+  { slot: 'head-top', ic: 'cosmetic:cap' },
+  { slot: 'eyes', ic: 'cosmetic:eyes' },
+  { slot: 'eye-line', ic: 'cosmetic:glasses' },
+  { slot: 'mouth', ic: 'cosmetic:mouth' },
+  { slot: 'neck', ic: 'cosmetic:lei' },
+  { slot: 'body', ic: 'cosmetic:body' },
 ];
 
 /** Snowflake remains identifiable on small and dimmed locked swatches, beside plain White. */
@@ -37,11 +40,11 @@ export const swatchColors = (part: string, tint?: Tint): { bg: string; edge: str
   ({ bg: tint?.material === 'gold' ? GOLD_CSS : tint?.fill ?? BASE_DOT[part] ?? '#ccc', edge: tint?.edge ?? '#143f85' });
 
 /** One colour of a part, as a 44px swatch button (wardrobe variant bar #671, shop groups #1061); `note` is the small text under it. */
-export interface VariantSwatch { part: string; id: string; tint?: Tint; on: boolean; dim: boolean; label: string; note?: string; disabled?: boolean }
+export interface VariantSwatch { part: string; id: string; tint?: Tint; on: boolean; dim: boolean; label: string; note?: string; locked?: boolean; disabled?: boolean }
 export function variantSwatchHtml(w: VariantSwatch): string {
   const { bg, edge } = swatchColors(w.part, w.tint);
   return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.dim ? ' dim' : ''}" data-part="${esc(w.part)}" data-id="${esc(w.id)}" style="--inv-swatch:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(w.label)}"${w.disabled ? ' disabled' : ''}></button>` +
-    (w.note ? `<small aria-hidden="true">${esc(w.note)}</small>` : '') + `</span>`;
+    (w.note ? `<small aria-hidden="true">${w.locked ? icon('mark:lock', marks) + ' ' : ''}${esc(w.note)}</small>` : '') + `</span>`;
 }
 
 /** The four approved beach icons; the tier name remains available to assistive technology. */

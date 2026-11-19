@@ -122,7 +122,7 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, t }) {
 
   // --- Erfolge
   const fmtVal = (a, v) => (a.fmt ? a.fmt(v) : num(v));
-  const achRows = A.ACH.flatMap((a) => a.tiers.map(([th, title], i) => [i === 0 ? `${a.ic} ${a.name}` : '', i === 0 ? yesNo(!!a.hidden) : '', i + 1, fmtVal(a, th), title]));
+  const achRows = A.ACH.flatMap((a) => a.tiers.map(([th, title], i) => [i === 0 ? a.name : '', i === 0 ? yesNo(!!a.hidden) : '', i + 1, fmtVal(a, th), title]));
   out['achievements.md'] = page(
     'Erfolge',
     `${A.ACH.length} Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.`,
