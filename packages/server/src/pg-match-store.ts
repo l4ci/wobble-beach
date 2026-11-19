@@ -75,20 +75,20 @@ async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: 
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
   }
 }
-/** `versionStep` on the locked ticket before a request (R0 only), then the contact kept in memory; the ticket as it stands afterwards. */
-async function version(client: Client, t0: StoredTicket, now: number, serverVersion: string, contacts?: ContactsOf): Promise<StoredTicket> {
+/**
+ * `versionStep` on the locked ticket before a request (R0 only), then the contact kept in memory merged into `seen` in memory
+ * only: the caller writes it with its own step patch (`withContact`), so a transaction updates the ticket row once. A second
+ * UPDATE of the same row while another seat waits on its lock deadlocks in PostgreSQL (seen in the concurrent-submit race).
+ */
+async function version(client: Client, t0: StoredTicket, now: number, serverVersion: string, contacts?: ContactsOf): Promise<{ t: StoredTicket; merged: TicketPatch | null }> {
   let t = t0;
   const patch = versionStep(t, now, serverVersion);
   if (patch) { await writePatch(client, t, patch, now); t = (await load(client, t.id, false))!; }
-  return merge(client, t, contacts, now);
-}
-/** `contactPatch` written to the locked ticket; the ticket with the merged `seen`. */
-async function merge(client: Client, t: StoredTicket, contacts: ContactsOf | undefined, now: number): Promise<StoredTicket> {
   const merged = contactPatch(t, contacts);
-  if (!merged) return t;
-  await writePatch(client, t, merged, now);
-  return { ...t, seen: merged.seen! };
+  return { t: merged ? { ...t, seen: merged.seen! } : t, merged };
 }
+/** The merged contact and a step's patch as one write; the step's own fields (its `seen` too, derived from the merged one) win. */
+const withContact = (merged: TicketPatch | null, patch: TicketPatch | null): TicketPatch | null => (merged ? { ...merged, ...patch } : patch);
 
 export function pgMatchStore(pool: pg.Pool): MatchStore {
   return {
@@ -125,9 +125,10 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
         if (!locked || seat === null) return { kind: 'not-found' as const };
-        const t = await version(client, locked, input.now, input.serverVersion, input.contacts);
+        const { t, merged } = await version(client, locked, input.now, input.serverVersion, input.contacts);
         const step = commitStep(t, seat, input);
-        if (step.act === 'write') await writePatch(client, t, step.patch, input.now);
+        const write = withContact(merged, step.act === 'write' ? step.patch : null);
+        if (write) await writePatch(client, t, write, input.now);
         return step.result;
       });
     },
@@ -141,8 +142,8 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
         if (!locked || seat === null) return null;
-        const t = await version(client, locked, now, serverVersion, contacts);
-        const patch = statusPatch(t, seat, now, endings);
+        const { t, merged } = await version(client, locked, now, serverVersion, contacts);
+        const patch = withContact(merged, statusPatch(t, seat, now, endings));
         if (!patch) return t;
         await writePatch(client, t, patch, now);
         return (await load(client, id, false))!;
@@ -152,8 +153,8 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
         if (!locked || seat === null) return { kind: 'not-found' as const };
-        const t = await version(client, locked, input.now, input.serverVersion, input.contacts);
-        const { patch, result } = checkpointPatch(t, seat, input, endings);
+        const { t, merged } = await version(client, locked, input.now, input.serverVersion, input.contacts);
+        const step = checkpointPatch(t, seat, input, endings), patch = withContact(merged, step.patch), result = step.result;
         if (patch) await writePatch(client, t, patch, input.now);
         return result;
       });
@@ -195,9 +196,11 @@ async function settleOne(pool: pg.Pool, id: string, now: number, serverVersion: 
     const fenced = await client.query('SELECT 1 FROM pending_account_deletions WHERE account_id = ANY($1::uuid[])', [accounts]);
     const locked = held.rowCount === accounts.length && !fenced.rowCount ? await client.query<Row>(`${SELECT} FOR UPDATE OF t SKIP LOCKED`, [id]) : null;
     const row0 = locked?.rows[0] ? rowTicket(locked.rows[0]) : null;
-    const t = row0 && row0.dueAt !== null && row0.dueAt <= now ? await merge(client, row0, contacts, now) : row0;
+    const merged = row0 && row0.dueAt !== null && row0.dueAt <= now ? contactPatch(row0, contacts) : null;
+    const t = row0 && merged ? { ...row0, seen: merged.seen! } : row0;
     const due = t && t.dueAt !== null && t.dueAt <= now ? refreshStep(t, now, serverVersion, lim) : null;
-    if (t && due) await writePatch(client, t, due, now);
+    const write = withContact(merged, due);
+    if (t && write) await writePatch(client, t, write, now);
     await client.query('COMMIT');
     return !!due?.status;
   } catch (error) { await client.query('ROLLBACK').catch(() => undefined); throw error; } finally { client.release(); }
