@@ -237,6 +237,7 @@ describe('room links', () => {
     setLang('en');
     expect(roomLink({ ...loc, pathname: '/de/' }, 'K7QD')).toBe('https://wobble-beach.gg/en/?room=K7QD');
     expect(roomLink({ ...loc, pathname: '/dist/de/' }, 'K7QD')).toBe('https://wobble-beach.gg/dist/en/?room=K7QD');
+    expect(roomLink({ ...loc, pathname: '/dist/de/index.html' }, 'K7QD')).toBe('https://wobble-beach.gg/dist/de/index.html?room=K7QD');
     expect(roomLink({ ...loc, pathname: '/dist/index.html' }, 'K7QD')).toBe('https://wobble-beach.gg/dist/index.html?room=K7QD');
     expect(roomLink(loc, 'ABC1')).toBeNull();
     expect(roomLink(loc, 'K7QD&token=secret')).toBeNull();
