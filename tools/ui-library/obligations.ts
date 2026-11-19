@@ -1,4 +1,3 @@
-// @ts-ignore Node's type stripping needs the explicit extension; the root browser tsconfig omits it.
 import { ICON_GLYPH_GROUPS } from '../../src/config/icon-groups.ts';
 export { ICON_GLYPH_GROUPS };
 import type { CaseDecl, Obligation } from './types';
