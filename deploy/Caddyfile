@@ -33,10 +33,10 @@
 		reverse_proxy {$API_UPSTREAM:api:3000}
 	}
 
-	# Link-Preview-Crawler auf `/{de,en}/?room=CODE` (auch alte Root-Links) bekommen die OG-Tags des Raums von der API (/preview).
+	# Link-Preview-Crawler auf `/{de,en,es,it,fr,pl,tr,da}/?room=CODE` (auch alte Root-Links) bekommen die OG-Tags des Raums von der API (/preview).
 	# Browser laden unverändert die SPA. Neue Crawler gehören in diese Liste.
 	@preview {
-		path / /de/ /en/
+		path / /de/ /en/ /es/ /it/ /fr/ /pl/ /tr/ /da/
 		query room=*
 		header_regexp ua User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|Discordbot|Slackbot|LinkedInBot|Applebot|SkypeUriPreview|redditbot|Mastodon|Signal)
 	}
@@ -48,7 +48,7 @@
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
 
-	@index path / /index.html /de/ /en/ /de/index.html /en/index.html
+	@index path / /index.html /de/ /en/ /es/ /it/ /fr/ /pl/ /tr/ /da/ /de/index.html /en/index.html /es/index.html /it/index.html /fr/index.html /pl/index.html /tr/index.html /da/index.html
 	header @index Cache-Control "no-cache"
 
 	@static path /og-image.png /favicon.svg /favicon-32.png /apple-touch-icon.png

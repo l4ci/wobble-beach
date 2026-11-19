@@ -3,6 +3,7 @@ import { diffPng } from './compare';
 import { collectErrors } from './errors';
 import { de } from '../../src/i18n/lang/de';
 import { en } from '../../src/i18n/lang/en';
+import { es } from '../../src/i18n/lang/es';
 import { pickLang } from './settings-lang';
 
 // Smoke flow on the production build with the real clock (no determinism script).
@@ -265,6 +266,30 @@ test.describe('language', () => {
     await expect(page.locator('#m-title')).toHaveText('Einstellungen');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('Spanish browser', () => {
+  test.use({ locale: 'es-ES' });
+  test('starts in Spanish; a newer language picked in Settings survives a reload @desktop', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto(BUILD);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await shown(page, '#m-onboard');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page).toHaveTitle(/Vóley playa en tu navegador/);
+    await expect(page.locator('#ob-new')).toHaveText(es['screens.onboard.startNew']);   // a visible Spanish label on the first screen
+    await page.click('#ob-new'); await page.fill('#ob-name', 'Lang');
+    await page.click('#ob-go');
+    await shown(page, '#m-step1');
+    await page.click('#settings-button');
+    await shown(page, '#m-settings');
+    await pickLang(page, 'Italiano');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'it');
     expect(errors).toEqual([]);
   });
 });

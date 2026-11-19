@@ -6,7 +6,7 @@ import { de } from '../../../src/i18n/lang/de';
 describe('language registry', () => {
   it('registers exactly the eight agreed languages and publishes only approved catalogues', async () => {
     expect(LANGUAGES.map(l => l.code)).toEqual(['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']);
-    expect(LANGS).toEqual(['de', 'en']);
+    expect(LANGS).toEqual(['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']);
     for (const entry of LANGUAGES) {
       expect(entry.path).toBe(`/${entry.code}/`);
       expect(entry.name.length).toBeGreaterThan(0);
@@ -23,10 +23,12 @@ describe('language registry', () => {
     }
   });
   it('takes the first public browser match by primary subtag', () => {
-    expect(detectLang(['es-MX', 'fr-CA', 'de-AT', 'en-US'])).toBe('de');
+    expect(detectLang(['es-MX', 'fr-CA', 'de-AT', 'en-US'])).toBe('es');
     expect(detectLang(['zz', 'EN-gb', 'de'])).toBe('en');
     expect(detectLang([])).toBe('en');
-    expect(detectLang(['es-MX', 'tr-TR'])).toBe('en');
+    expect(detectLang(['sv-SE', 'tr-TR'])).toBe('tr');
+    expect(detectLang(['sv-SE', 'nl'])).toBe('en');
+    for (const code of ['es', 'it', 'fr', 'pl', 'tr', 'da']) expect(detectLang(`${code}-XX`)).toBe(code);
     const fixture = [
       { code: 'fixture', name: 'Fixture', path: '/fixture/', complete: true, public: true },
       { code: 'unpublished', name: 'Unpublished', path: '/unpublished/', complete: true, public: false },

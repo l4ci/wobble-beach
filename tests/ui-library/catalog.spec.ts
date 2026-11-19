@@ -12,12 +12,12 @@ async function openCase(page: Page, id: string, extra = '') {
 
 for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
   for (const viewport of ['1280x800', '390x844']) {
-    test(`unpublished locale ${locale} previews canonical screens at ${viewport}`, async ({ page }) => {
+    test(`locale ${locale} renders canonical screens at ${viewport}`, async ({ page }) => {
       await page.setViewportSize({ width: 1600, height: 1600 });
-      // The ordinary cases must accept the query too; preview availability is independent of publication.
+      // The ordinary cases must accept the query too; the locale query works for every complete catalogue.
       let frame = await openCase(page, 'home-profile', `&locale=${locale}&viewport=${viewport}`);
       await expect(page.locator('#locale')).toHaveValue(locale);
-      await expect(page.locator('#locale option')).toHaveText(['Deutsch', 'English', 'Español (preview)', 'Italiano (preview)', 'Polski (preview)', 'Français (preview)', 'Türkçe (preview)', 'Dansk (preview)']);
+      await expect(page.locator('#locale option')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français', 'Türkçe', 'Dansk']);
       await expect(frame.locator('html')).toHaveAttribute('lang', locale);
       await expect(frame.locator('#m-playbig .nav-label')).toHaveText(({ es: 'JUGAR', it: 'GIOCA', pl: 'GRAJ', fr: 'JOUER', tr: 'OYNA', da: 'SPIL' })[locale]);
 
@@ -62,7 +62,7 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
       await expect(page).toHaveURL(new RegExp(`locale=${locale}`));
       frame = await openCase(page, 'settings-default', `&verify=off&locale=${locale}&viewport=${viewport}`);
       await frame.locator('#c-lang [role="combobox"]').click();
-      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English']);
+      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français', 'Türkçe', 'Dansk']);
     });
   }
 }

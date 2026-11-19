@@ -1,15 +1,15 @@
 /** Browser-free language metadata. Completeness is enforced by catalogue parity tests;
- * publication follows the screen-fit check and controls every player-facing entry point. */
+ * `public` controls every player-facing entry point (picker, detection, URL paths, hreflang). */
 export interface LanguageEntry { code: string; name: string; path: string; complete: boolean; public: boolean }
 export const LANGUAGES = [
   { code: 'de', name: 'Deutsch', path: '/de/', complete: true, public: true },
   { code: 'en', name: 'English', path: '/en/', complete: true, public: true },
-  { code: 'es', name: 'Español', path: '/es/', complete: true, public: false },
-  { code: 'it', name: 'Italiano', path: '/it/', complete: true, public: false },
-  { code: 'pl', name: 'Polski', path: '/pl/', complete: true, public: false },
-  { code: 'fr', name: 'Français', path: '/fr/', complete: true, public: false },
-  { code: 'tr', name: 'Türkçe', path: '/tr/', complete: true, public: false },
-  { code: 'da', name: 'Dansk', path: '/da/', complete: true, public: false },
+  { code: 'es', name: 'Español', path: '/es/', complete: true, public: true },
+  { code: 'it', name: 'Italiano', path: '/it/', complete: true, public: true },
+  { code: 'pl', name: 'Polski', path: '/pl/', complete: true, public: true },
+  { code: 'fr', name: 'Français', path: '/fr/', complete: true, public: true },
+  { code: 'tr', name: 'Türkçe', path: '/tr/', complete: true, public: true },
+  { code: 'da', name: 'Dansk', path: '/da/', complete: true, public: true },
 ] as const satisfies readonly LanguageEntry[];
 
 type CompleteLanguage = Extract<(typeof LANGUAGES)[number], { complete: true }>;

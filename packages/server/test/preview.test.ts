@@ -53,13 +53,13 @@ describe('GET /preview', () => {
     expect(meta(res.body, 'og:url')).toBe(`https://wobble-beach.gg/?room=${code}`);
   });
   it('keeps only validated requested language paths in preview URLs', async () => {
-    const a = await start();
+    const a = await start({ t: 0 }, { previewPerMinutePerIp: 100 });
     const { code } = await host(a, { t: 'create', name: 'Volker', lang: 'en' });
-    for (const path of ['/', '/de/', '/en/']) {
+    for (const path of ['/', '/de/', '/en/', '/es/', '/it/', '/fr/', '/pl/', '/tr/', '/da/']) {
       const res = await a.inject({ method: 'GET', url: `/preview?room=${code}&path=${encodeURIComponent(path)}` });
       expect(meta(res.body, 'og:url')).toBe(`https://wobble-beach.gg${path}?room=${code}`);
     }
-    for (const query of ['path=/es/', 'path=/it/', 'path=//evil.example/', 'path=/de/?token=secret', 'path=/en/&path=/de/', 'path=%22%3E%3Cscript%3E']) {
+    for (const query of ['path=/sv/', 'path=/xx/', 'path=//evil.example/', 'path=/de/?token=secret', 'path=/en/&path=/de/', 'path=%22%3E%3Cscript%3E']) {
       const res = await a.inject({ method: 'GET', url: `/preview?room=${code}&${query}` });
       expect(meta(res.body, 'og:url')).toBe(`https://wobble-beach.gg/?room=${code}`);
     }
