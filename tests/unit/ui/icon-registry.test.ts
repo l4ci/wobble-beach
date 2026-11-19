@@ -1,41 +1,53 @@
 import { expect, it } from 'vitest';
+import { ICON_IDS } from '../../../src/config/icon-ids';
+import { icon } from '../../../src/ui/components/icon';
+import { prepareCanvasIcon, canvasIconSource } from '../../../src/render/icons/canvas';
+import { registry as achievement } from '../../../src/render/icons/achievement-registry';
+import { registry as cosmetic } from '../../../src/render/icons/cosmetic-registry';
+import { registry as device } from '../../../src/render/icons/device-registry';
+import { registry as flag } from '../../../src/render/icons/flag-registry';
+import { registry as mark } from '../../../src/render/icons/mark-registry';
+import { registry as quest } from '../../../src/render/icons/quest-registry';
+import { registry as reaction } from '../../../src/render/icons/reaction-registry';
+import { registry as rule } from '../../../src/render/icons/rule-registry';
+import { registry as stat } from '../../../src/render/icons/stat-registry';
 
-const modules = import.meta.glob('../../../src/render/icons/*-registry.ts', { eager: true }) as Record<string, { registry: Record<string, string> }>;
+const registries = { achievement, cosmetic, device, flag, mark, quest, reaction, rule, stat };
 
-it('provides independent shared registries for every icon family', () => {
-  expect(Object.keys(modules).map(path => path.split('/').at(-1)).sort()).toEqual([
-    'achievement-registry.ts', 'cosmetic-registry.ts', 'device-registry.ts', 'flag-registry.ts',
-    'mark-registry.ts', 'quest-registry.ts', 'reaction-registry.ts', 'rule-registry.ts', 'stat-registry.ts',
-  ]);
+it('offers DOM and asynchronous canvas adapters', () => {
+  expect(icon).toBeTypeOf('function');
+  expect(prepareCanvasIcon).toBeTypeOf('function');
 });
 
-const dom = import.meta.glob('../../../src/ui/components/icon.ts', { eager: true });
-const canvas = import.meta.glob('../../../src/render/icons/canvas.ts', { eager: true });
-it('offers both DOM and canvas adapters without reversing render-to-ui imports', () => {
-  expect(Object.values(dom)[0]).toHaveProperty('icon');
-  expect(Object.values(canvas)[0]).toHaveProperty('prepareCanvasIcon');
-});
-
-it('adds escaped text alternatives without changing decorative SVG markup', () => {
-  const render = Reflect.get(Object.values(dom)[0] ?? {}, 'icon') as ((id: string, registry: object, options?: { label?: string; inheritStyle?: boolean }) => string) | undefined;
-  expect(render).toBeTypeOf('function');
-  if (!render) return;
+it('adds escaped text alternatives without changing decorative compatibility markup', () => {
   const svg = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M1 1h2"/></svg>';
   const registry = { 'device:gamepad': { svg } };
-  expect(render('device:gamepad', registry, { inheritStyle: true })).toBe(svg);
-  expect(render('device:gamepad', registry)).toContain('stroke-width="2.2"');
-  const named = render('device:gamepad', registry, { label: 'A "pad" < & B' });
+  expect(icon('device:gamepad', registry, { inheritStyle: true })).toBe(svg);
+  expect(icon('device:gamepad', registry)).toContain('stroke-width="2.2"');
+  const named = icon('device:gamepad', registry, { label: 'A "pad" < & B' });
   expect(named).toContain('role="img"');
   expect(named).toContain('aria-label="A &quot;pad&quot; &lt; &amp; B"');
   expect(named).not.toContain('aria-hidden');
 });
 
-it('resolves inherited paint for standalone canvas images while retaining explicit SVG attributes', () => {
-  const source = Reflect.get(Object.values(canvas)[0] ?? {}, 'canvasIconSource') as ((id: string, registry: object) => string) | undefined;
-  expect(source).toBeTypeOf('function');
-  if (!source) return;
+it.each(['', ' ', '\t'])('treats an empty label %j as decorative for both SVG and flags', label => {
+  for (const markup of [icon('device:gamepad', device, { label }), icon('flag:DE', flag, { label })]) {
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).not.toContain('role="img"');
+    expect(markup).not.toContain('aria-label=');
+  }
+});
+
+it('inherits DOM ink while resolving standalone canvas ink', () => {
+  const markup = icon('device:gamepad', device);
+  expect(markup).not.toContain('color="#1d2340"');
+  expect(markup).toContain('stroke="currentColor"');
+  expect(canvasIconSource('device:gamepad', device)).toContain('color="#1d2340"');
+});
+
+it('resolves canvas paint and retains explicit SVG attributes', () => {
   const svg = '<svg viewBox="0 0 24 24" stroke-width="5"><path class="qi-red" d="M1 1h2"/></svg>';
-  const result = source('quest:matches', { 'quest:matches': { svg, paint: 'quest' } });
+  const result = canvasIconSource('quest:matches', { 'quest:matches': { svg, paint: 'quest' } });
   expect(result).toContain('xmlns="http://www.w3.org/2000/svg"');
   expect(result.match(/stroke-width=/g)).toHaveLength(1);
   expect(result).toContain('stroke-width="5"');
@@ -43,30 +55,24 @@ it('resolves inherited paint for standalone canvas images while retaining explic
   expect(result).not.toContain('qi-red');
 });
 
-it('keeps moved drawing registries inside UI-library discovery', async () => {
+it('keeps drawing registries inside UI-library discovery', async () => {
   const { SOURCE_ROOTS } = await import('../../../tools/ui-library/discover');
   expect(SOURCE_ROOTS).toContain('src/render/icons');
 });
 
 it('has exactly one definition object per id, with neither missing nor invented ids', () => {
-  const idModules = import.meta.glob('../../../src/config/icon-ids.ts', { eager: true });
-  const ids = Reflect.get(Object.values(idModules)[0] ?? {}, 'ICON_IDS') as string[] | undefined;
-  expect(ids).toBeDefined();
-  if (!ids) return;
   const definitions = new Map<string, Set<unknown>>();
-  for (const { registry } of Object.values(modules)) {
+  for (const registry of Object.values(registries)) {
     for (const [id, definition] of Object.entries(registry)) {
       const found = definitions.get(id) ?? new Set(); found.add(definition); definitions.set(id, found);
     }
   }
-  expect(new Set(ids).size).toBe(ids.length);
-  expect([...definitions.keys()].sort()).toEqual([...ids].sort());
+  expect(new Set(ICON_IDS).size).toBe(ICON_IDS.length);
+  expect([...definitions.keys()].sort()).toEqual([...ICON_IDS].sort());
   for (const [id, found] of definitions) expect(found.size, id).toBe(1);
-  const registry = Object.assign({}, ...Object.values(modules).map(module => module.registry));
-  const render = Reflect.get(Object.values(dom)[0] ?? {}, 'icon') as (id: string, registry: object) => string;
-  const source = Reflect.get(Object.values(canvas)[0] ?? {}, 'canvasIconSource') as (id: string, registry: object) => string;
-  for (const id of ids) {
-    expect(render(id, registry), id).toMatch(/^<(svg|img) /);
-    expect(source(id, registry), id).toContain('xmlns="http://www.w3.org/2000/svg"');
+  const registry = Object.assign({}, ...Object.values(registries));
+  for (const id of ICON_IDS) {
+    expect(icon(id, registry), id).toMatch(/^<(svg|img) /);
+    expect(canvasIconSource(id, registry), id).toContain('xmlns="http://www.w3.org/2000/svg"');
   }
 });
