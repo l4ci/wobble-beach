@@ -520,6 +520,18 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(b, bd, 'eq1')).toMatchObject({ status: 'open', digest1: null, diverged: { tick: 90 } });
     });
 
+    it('presence only rises: an older request handled after a newer one does not move seen back', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-mono');
+      await m.issue(f.proof, f.device, { ...ticket('mo1', 'online'), expiresAt: 10_000_000 }, limits);
+      await m.join(b, bd, 'mo1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      expect(await m.status(b, bd, 'mo1', 500, 'v1', DEFAULT_ENDINGS)).toMatchObject({ seen: [null, 500] });
+      expect(await m.checkpoint(b, bd, 'mo1', { tick: 30, digest: lk(1030), now: 400, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      expect(await m.commit(b, bd, 'mo1', input(2, null, { digest: null, now: 450, receipt: 'r1' }))).toEqual({ kind: 'digest' });
+      expect(await m.read(b, bd, 'mo1')).toMatchObject({ seen: [null, 500] });
+      expect(await m.status(b, bd, 'mo1', 300, 'v1', DEFAULT_ENDINGS)).toMatchObject({ seen: [null, 500] });
+    });
+
     it('deletes the tickets an account issued or was opponent of, with their results, and keeps the others', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-x');
