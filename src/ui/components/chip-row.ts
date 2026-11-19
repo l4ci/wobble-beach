@@ -2,8 +2,13 @@
 // comes from scroll-fade (`.chip-row` is one of its areas). The caller owns the state: it renders the chips for the active id and
 // reacts to `onSelect`. Markup is a string so screens render it with the rest of their HTML.
 import { esc } from '../dom';
+import { icon } from './icon';
+import { registry as cosmetics } from '../../render/icons/cosmetic-registry';
+import { registry as achievements } from '../../render/icons/achievement-registry';
+const drawings = { ...cosmetics, ...achievements };
+export type ChipIconId = keyof typeof drawings;
 
-export interface ChipSpec { id: string; label: string; icon: string }
+export interface ChipSpec { id: string; label: string; icon: ChipIconId | '' }
 
 /** Index of the chip a key moves to (arrows wrap, Home and End jump), or -1 when the key is not a row key. */
 export function chipKeyTarget(count: number, index: number, key: string): number {
@@ -23,7 +28,7 @@ export function chipRowHtml(chips: readonly ChipSpec[], active: string, controls
   return chips.map(c => {
     const on = c.id === active;
     return `<button type="button" class="chip${on ? ' on' : ''}" role="tab" id="${esc(chipId(idPrefix, c.id))}" data-chip="${esc(c.id)}" aria-selected="${on}" tabindex="${on ? 0 : -1}"` +
-      `${controls ? ` aria-controls="${esc(controls)}"` : ''}><span class="ci" aria-hidden="true">${esc(c.icon)}</span>${esc(c.label)}</button>`;
+      `${controls ? ` aria-controls="${esc(controls)}"` : ''}><span class="ci" aria-hidden="true">${c.icon ? icon(c.icon, drawings) : ''}</span>${esc(c.label)}</button>`;
   }).join('');
 }
 

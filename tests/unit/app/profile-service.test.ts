@@ -212,7 +212,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     S.stats[buyer.id].gold = 100000; S.stats[buyer.id].goldEarned = 100000;
     expect(buyItem(paid[4])).toBe(true);
     await afterToasts();
-    const bought = vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && c.ic === '👒' ? [c] : []);
+    const bought = vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && c.ic === 'achievement:hat' ? [c] : []);
     expect(bought).toHaveLength(1);
     expect(profileService.recentUnlocks.ids(buyer.id)).toContain('wardrobe');
     vi.mocked(toast).mockClear();
@@ -227,7 +227,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     expect(player.inventory).toContain('headband:gold');
     expect(profileService.recentUnlocks.ids(player.id)).toContain('wardrobe');
     await afterToasts();
-    const granted = vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && c.ic === '👒' ? [c] : []);
+    const granted = vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && c.ic === 'achievement:hat' ? [c] : []);
     expect(granted).toHaveLength(1);
     expect(granted[0]).toMatchObject({ ic: bought[0].ic, title: bought[0].title, sub: bought[0].sub });
   });
@@ -481,7 +481,7 @@ describe('Level-Aufstieg (#73 AC-4): die Belohnungskarte ist die einzige Ankünd
     const [award] = S.lastAwards.filter(a => a !== null);
     expect(award!.xpBefore).toBe(99);
     expect(award!.xpAfter).toBeGreaterThanOrEqual(100);
-    expect(vi.mocked(toast).mock.calls.map(c => c[0]).some(m => typeof m === 'object' && m.ic === '⭐')).toBe(false);
+    expect(vi.mocked(toast).mock.calls.map(c => c[0]).some(m => typeof m === 'object' && m.ic === 'achievement:star')).toBe(false);
   });
 });
 

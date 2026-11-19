@@ -1,9 +1,9 @@
 import { ACH } from '../data/achievements';
-import type { AchievementDef } from '../data/achievements';
+import type { AchievementDef, AchievementIconId } from '../data/achievements';
 import type { ProfileStats } from '../config/types';
 import { t } from '../i18n';
 
-export interface AchievementUnlock { id: string; tier: number; title: string; icon: string; sub: string }
+export interface AchievementUnlock { id: string; tier: number; title: string; icon: AchievementIconId; sub: string }
 
 /** `wardrobe`: paid cosmetics owned (data/items `wardrobeOwned`). Callers whose action cannot change the inventory may omit it: both snapshots then read 0. */
 export function achTier(a: AchievementDef, st: ProfileStats, wardrobe = 0): number {

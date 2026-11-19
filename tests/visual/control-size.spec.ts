@@ -227,7 +227,7 @@ test('dismissible notices retain button targets, readable copy and stack gaps @d
         for (const el of document.querySelectorAll<HTMLButtonElement>('#toast .toast-item')) el.click();
         for (let n = 0; n < 3; n++) toast(singleField
           ? `Quest complete ${n} · Your profile changes have been saved.`
-          : { ic: '🏅', title: `Achievement ${n}`, sub: 'Volker · First win' });
+          : { ic: 'achievement:medal', title: `Achievement ${n}`, sub: 'Volker · First win' });
       }, { path: `http://127.0.0.1:${port}/src/ui/components/toast.ts`, singleField });
       await finishAnimations(page);
       const { boxes } = await measure(page);

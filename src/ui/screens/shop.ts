@@ -151,7 +151,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const cats = $('shop-cats');
     cats.hidden = visible.length === 0;
     cats.innerHTML = chipRowHtml(visible.map((id): ChipSpec => ({
-      id, icon: id === FEATURED ? '⭐' : CATEGORY_TABS.find(c => c.slot === id)?.ic ?? '',
+      id, icon: id === FEATURED ? 'achievement:star' : CATEGORY_TABS.find(c => c.slot === id)?.ic ?? '',
       label: id === FEATURED ? t('screens.shop.featured') : t(textKey(`screens.inv.cat.${id}`)),
     })), tab, 'shop-grid');
     if (visible.length) $('shop-grid').setAttribute('aria-labelledby', chipId('shop-grid', tab)); else $('shop-grid').removeAttribute('aria-labelledby');

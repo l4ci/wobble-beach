@@ -55,6 +55,7 @@
   .award .lvbadge{flex:none;background:var(--ink);color:#fff;border-radius:999px;padding:3px 10px;font-family:"Luckiest Guy",Impact,sans-serif;font-size:15px;line-height:1.1}
   .award .lvpill .xpbar{flex:1;min-width:0}
   .award .awline{font-family:"Luckiest Guy",Impact,sans-serif;font-size:16px;line-height:1.1;color:#ff7a00;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .award .awline.streak svg{display:inline-block;width:1.25em;height:1em;vertical-align:-.125em}
   .award .awline.levelup{color:#7dff8a}
   .award .awline.levelgold,.award .awline.levelitem{color:#ffd24a}
   .award .awslot{visibility:hidden;font-size:16px;line-height:1.1}

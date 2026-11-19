@@ -28,8 +28,9 @@ test('logo stays behind the scrim without replaying while home-backed cards open
       // This fixture has never read Credits: open() legitimately awards Credits Watcher.
       // Its dismissible button can cover the logo, so handle that foreground interaction
       // before checking which menu layer receives hits after the notice is gone.
-      const notice = page.locator('#toast > button.toast-item').filter({ hasText: '🎬' });
+      const notice = page.locator('#toast > button.toast-item').filter({ hasText: /Credits Watcher|Abspann-Gucker/ });
       await expect(notice).toBeVisible();
+      await expect(notice.locator('.ic svg[aria-hidden="true"]')).toHaveCount(1);
       expect(await notice.evaluate(el => {
         const r = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));

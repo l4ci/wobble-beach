@@ -49,6 +49,7 @@ const emojiLabels: Record<string, Record<string, string>> = {
     "body": "🥋"
   },
   "mark": {
+    "info": "ℹ️",
     "lock": "🔒",
     "dice": "🎲",
     "person": "👤",
@@ -69,6 +70,44 @@ const emojiLabels: Record<string, Record<string, string>> = {
     "wave": "👋",
     "target": "🎯"
   }
+};
+const achievementEmoji: Readonly<Record<string, string>> = {
+  "games": "🏖",
+  "wins": "🏅",
+  "points": "🎯",
+  "touches": "🖐",
+  "smashes": "💥",
+  "smashgame": "🌋",
+  "rally": "🏐",
+  "streak": "🔥",
+  "bothard": "🤖",
+  "shutouts": "🧹",
+  "comebacks": "🔄",
+  "turbo": "⚡",
+  "bo3": "🥇",
+  "clean": "🧊",
+  "tours": "🏆",
+  "reactions": "💬",
+  "replays": "🎞",
+  "onlinewins": "🌐",
+  "goldearned": "💰",
+  "wardrobe": "👒",
+  "invites": "🤝",
+  "rematch": "🔁",
+  "houserules": "📜",
+  "newsreader": "📰",
+  "sun": "🕶",
+  "logoball": "🏐",
+  "turtle": "🐢",
+  "fish": "🐟",
+  "post": "🪵",
+  "deadball": "🫧",
+  "owl": "🦉",
+  "zero": "🫠",
+  "credits": "🎬",
+  "polyglot": "🗣",
+  "time": "⏱",
+  "screensaver": "📺"
 };
 const flagLabels = new Map(COUNTRY_FLAGS);
 const files = ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'flag', 'achievement'];
@@ -147,7 +186,7 @@ export const iconSet: LibraryCase = {
       for (const glyph of glyphs) row(group, glyph.id, glyph.id, emojiLabels[group]![glyph.id]!, icon(glyph.iconId, registry));
     }
     heading(`Achievements · existing canonical drawings (${ACH.length} entries)`, 'achievement');
-    for (const ac of ACH) row('achievement', ac.id, ac.name, ac.ic, achievementGlyph(ac.id));
+    for (const ac of ACH) row('achievement', ac.id, ac.name, achievementEmoji[ac.id]!, achievementGlyph(ac.id));
     heading(`Flags · ${COUNTRY_FLAGS.length - 1} countries + neutral · HUD / picker preview`, 'flag');
     for (const flag of flags) {
       const name = `${flag.id} · ${countryName(flag.id)}`;
