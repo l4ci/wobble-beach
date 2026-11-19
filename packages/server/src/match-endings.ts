@@ -262,7 +262,9 @@ export function dueAt(t: StoredTicket, now: number, lim: EndingLimits): number |
   return times.length ? Math.min(...times) : null;
 }
 
-export interface CheckpointInput { tick: number; digest: string; now: number; serverVersion: string }
+export interface CheckpointInput { tick: number; digest: string; now: number; serverVersion: string; /** Contact kept in memory for refused requests (`ContactLog.of`). */ contacts?: ContactsOf }
+/** The latest in-memory contact per account of one ticket, `[accountId, at]` (`match-contacts.ts`). */
+export type ContactsOf = (ticketId: string) => readonly (readonly [string, number])[];
 export type CheckpointResult = { kind: 'ok' | 'not-found' | 'not-online' | 'unjoined' | 'closed' | 'expired' | 'void' | 'regress' | 'conflict' | 'ahead' | 'past-end' };
 /**
  * Decides a checkpoint on the (locked, version-checked) ticket. `repeat`: the seat's latest tick with the same link: presence

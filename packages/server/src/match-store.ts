@@ -1,8 +1,9 @@
 import type { AccountCollection, MatchDeclared, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
+import type { Contact } from './match-contacts';
 import {
   DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
-  type Checkpoint, type CheckpointInput, type CheckpointResult, type ClosingRecord, type Closing, type Diverged, type EndingLimits, type Marker, type Mutual, type SeatEnd,
+  type Checkpoint, type CheckpointInput, type CheckpointResult, type ClosingRecord, type ContactsOf, type Closing, type Diverged, type EndingLimits, type Marker, type Mutual, type SeatEnd,
 } from './match-endings';
 
 /** `void`: closed without penalty (no digest, no reject reason), today only after a canonical version change. */
@@ -89,6 +90,8 @@ export interface CommitInput {
   length: number;
   /** The request's own id: its receipt marker is written with it and cleared only by it. */
   receipt?: string;
+  /** Contact kept in memory for refused requests, merged into `seen` before the step (`contactPatch`). */
+  contacts?: ContactsOf;
   endings: EndingLimits;
 }
 export type CommitResult =
@@ -107,11 +110,13 @@ export interface MatchStore {
   /** A ticket the account holds a seat of; null otherwise. */
   read(proof: AccountProof, device: string, id: string): Promise<StoredTicket | null>;
   /** Like `read`, but first voids an open ticket of another version and decides one whose deadline passed (`refreshStep`): a write. */
-  status(proof: AccountProof, device: string, id: string, now: number, serverVersion: string, endings: EndingLimits): Promise<StoredTicket | null>;
+  status(proof: AccountProof, device: string, id: string, now: number, serverVersion: string, endings: EndingLimits, contacts?: ContactsOf): Promise<StoredTicket | null>;
   /** Stores a seat's checkpoint of an online ticket under the row lock (`checkpointStep`), after `refreshStep`. */
   checkpoint(proof: AccountProof, device: string, id: string, input: CheckpointInput, endings: EndingLimits): Promise<CheckpointResult>;
   /** Decides (or voids, on another version) up to `max` open online tickets whose deadline passed; the number closed. Background sweep, no session. */
-  settleDue(now: number, max: number, serverVersion: string, endings?: EndingLimits): Promise<number>;
+  settleDue(now: number, max: number, serverVersion: string, endings?: EndingLimits, contacts?: ContactsOf): Promise<number>;
+  /** Stores contact kept in memory into `seen` (no decision; the next deciding path runs the table). Sessionless, like the sweep; a locked ticket is skipped. The contacts it handled. */
+  recordContacts(list: readonly Contact[]): Promise<Contact[]>;
   /** Called inside the account-deletion transaction/fence: the account's tickets, those it is the opponent of, and their results. */
   deleteAllForAccount(accountId: string): Promise<void>;
 }
@@ -217,6 +222,20 @@ export function evolve(t: StoredTicket, p0: TicketPatch, now: number, lim: Endin
   const next = patched(t, p), d = decide(next, now, lim);
   if (d) return { patch: { ...p, ...closePatch(next, d.closing, now, d.record), seat: p.seat }, closing: d.closing };
   return { patch: { ...p, dueAt: dueAt(next, now, lim) }, closing: null };
+}
+
+/**
+ * Merges contact kept in memory (refused requests) into `seen` of an open online ticket: the later time per seat wins, a
+ * stranger's contact is ignored. Every deciding path applies it under the lock before it evaluates (relay round 22). Null: no change.
+ */
+export function contactPatch(t: StoredTicket, contacts: ContactsOf | undefined): TicketPatch | null {
+  if (!contacts || t.status !== 'open' || t.mode !== 'online') return null;
+  let seen = t.seen;
+  for (const [accountId, at] of contacts(t.id)) {
+    const seat = seatOf(t, accountId), was = seat === null ? null : seen[seat];
+    if (seat !== null && (was === null || was < at)) seen = withSeat(seen, seat, at);
+  }
+  return seen === t.seen ? null : { seat: 0, seen };
 }
 
 /**
@@ -378,10 +397,12 @@ export function memoryMatchStore(
   collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
 ): MatchStore {
   const tickets = new Map<string, StoredTicket>();
-  /** `versionStep` before a request. */
-  const version = (t: StoredTicket, now: number, serverVersion: string): void => {
+  /** `versionStep` before a request, then the contact kept in memory. */
+  const version = (t: StoredTicket, now: number, serverVersion: string, contacts?: ContactsOf): void => {
     const patch = versionStep(t, now, serverVersion);
     if (patch) applyPatch(t, patch);
+    const merged = contactPatch(t, contacts);
+    if (merged) applyPatch(t, merged);
   };
   const guard = async (proof: AccountProof, device: string): Promise<void> => { const pending = wait(); if (pending) await pending; authorize(proof, device); };
   return {
@@ -411,7 +432,7 @@ export function memoryMatchStore(
       await guard(proof, device);
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return { kind: 'not-found' };
-      version(t, input.now, input.serverVersion);
+      version(t, input.now, input.serverVersion, input.contacts);
       const step = commitStep(t, seat, input);
       if (step.result.kind === 'verify') return { kind: 'verify', ticket: copyTicket(t) };
       if (step.act === 'write') applyPatch(t, step.patch);
@@ -422,11 +443,11 @@ export function memoryMatchStore(
       const t = tickets.get(id);
       return t && seatOf(t, proof.accountId) !== null ? copyTicket(t) : null;
     },
-    async status(proof, device, id, now, serverVersion, endings) {
+    async status(proof, device, id, now, serverVersion, endings, contacts) {
       await guard(proof, device);
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return null;
-      version(t, now, serverVersion);
+      version(t, now, serverVersion, contacts);
       const patch = statusPatch(t, seat, now, endings);
       if (patch) applyPatch(t, patch);
       return copyTicket(t);
@@ -435,22 +456,31 @@ export function memoryMatchStore(
       await guard(proof, device);
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return { kind: 'not-found' };
-      version(t, input.now, input.serverVersion);
+      version(t, input.now, input.serverVersion, input.contacts);
       const { patch, result } = checkpointPatch(t, seat, input, endings);
       if (patch) applyPatch(t, patch);
       return result;
     },
-    async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS) {
+    async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, contacts) {
       let n = 0, looked = 0;
       for (const t of tickets.values()) {
         if (looked >= max) break;
         if (t.status !== 'open' || t.dueAt === null || t.dueAt > now) continue;
         looked++;
+        const merged = contactPatch(t, contacts);
+        if (merged) applyPatch(t, merged);
         const patch = refreshStep(t, now, serverVersion, endings);
         if (patch) applyPatch(t, patch);
         if (patch?.status) n++;
       }
       return n;
+    },
+    async recordContacts(list) {
+      for (const c of list) {
+        const t = tickets.get(c.ticketId), merged = t ? contactPatch(t, () => [[c.accountId, c.at]]) : null;
+        if (t && merged) applyPatch(t, merged);
+      }
+      return [...list];
     },
     async deleteAllForAccount(accountId) {
       for (const [id, t] of tickets) if (t.accountId === accountId || t.opponentAccountId === accountId) tickets.delete(id);

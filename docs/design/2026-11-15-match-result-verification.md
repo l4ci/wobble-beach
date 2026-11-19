@@ -211,6 +211,7 @@ open/* --R0..R7--> settled | void(reason)
 21. **Outside the lock:** digest, chain, re-simulation. The second locked step evaluates again from scratch; a ticket closed meanwhile answers with its verdict.
 22. **Idempotence:** a log is known by its digest; a repeat answers with the stored verdict. A checkpoint repeat is presence only.
 23. **Crashes:** a crash after the marker and before the store leaves a marker that ages out after `PENDING_MAX_MS`; the client retries. A crash in the sweep rolls back and `due_at` stays; the sweep skips locked rows.
+24. **Contact of refused requests** (orchestrator relay round 22): a request the route refuses (rate limit, malformed body, a join on the seat's own ticket) is noted in memory only: the latest time per ticket and account, no database work, no budget. Every deciding path (submit, checkpoint, status, sweep) merges it into `seen` under the row lock before it evaluates. A timer flushes it every 5 s (and on shutdown), skipping locked rows; an entry leaves memory only after a flush handled it and no newer contact came. At most 32 tickets per account wait for a flush (an honest client plays one match at a time). **Residual:** a crash loses at most the last 5 s of such contact. After a restart, R4 or R5 can then fire up to 5 s earlier than a running process would have fired it, against a seat whose only contact in those 5 s was refused. Contact of accepted requests is written in their own transaction and is never lost.
 
 ### 9.9 Rates
 
