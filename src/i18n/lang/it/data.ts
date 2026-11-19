@@ -24,7 +24,7 @@ export const itData = {
   'ach.shutouts.name': 'Vittorie a zero', 'ach.shutouts.t0': 'A zero', 'ach.shutouts.t1': 'Muro', 'ach.shutouts.t2': 'Fortezza',
   'ach.comebacks.name': 'Rimonte (5 punti recuperati)', 'ach.comebacks.t0': 'Rimonta', 'ach.comebacks.t1': 'Sempre in piedi', 'ach.comebacks.t2': 'Mai arrendersi',
   'ach.turbo.name': 'Vittorie in Turbo', 'ach.turbo.t0': 'Vincitore Turbo', 'ach.turbo.t1': 'Fulmine', 'ach.turbo.t2': 'Velocità luce',
-  'ach.bo3.name': 'Vittorie Best of 3', 'ach.bo3.t0': 'Re dei set', 'ach.bo3.t1': 'Imperatore dei set', 'ach.bo3.t2': 'Dio dei set',
+  'ach.bo3.name': 'Vittorie al meglio di 3', 'ach.bo3.t0': 'Re dei set', 'ach.bo3.t1': 'Imperatore dei set', 'ach.bo3.t2': 'Dio dei set',
   'ach.clean.name': 'Vittorie senza falli di 4 tocchi', 'ach.clean.t0': 'Sangue freddo', 'ach.clean.t1': 'Di ghiaccio', 'ach.clean.t2': 'Zero assoluto',
   'ach.tours.name': 'Tornei vinti', 'ach.tours.t0': 'Campione del torneo', 'ach.tours.t1': 'Campione seriale', 'ach.tours.t2': 'Dinastia',
   'ach.reactions.name': 'Reazioni inviate', 'ach.reactions.t0': 'Chiacchierone', 'ach.reactions.t1': 'Fan delle emoji', 'ach.reactions.t2': 'Gira la ruota', 'ach.reactions.t3': 'Dillo con le emoji',

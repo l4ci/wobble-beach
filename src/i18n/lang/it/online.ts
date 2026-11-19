@@ -49,7 +49,7 @@ export const itOnline = {
   'online.err.event-unavailable': 'Evento settimanale non disponibile online. Aggiorna la pagina.',
   'online.rule.turbo': 'Turbo',
   'online.rule.normal': 'Normale',
-  'online.rule.bestOf': 'Best of {n}',
+  'online.rule.bestOf': 'Al meglio di {n}',
   'online.rule.custom': 'Personalizzate',
   'online.rule.speed': 'Velocità ×{n}',
   'online.rule.leadOn': 'con vantaggio',
