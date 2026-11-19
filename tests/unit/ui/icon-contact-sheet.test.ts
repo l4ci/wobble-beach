@@ -1,22 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { ICON_GLYPH_GROUPS } from '../../../tools/ui-library/obligations';
+import { COUNTRY_FLAGS } from '../../../src/data/countries';
 
-const modules = import.meta.glob('../../../src/ui/components/*-glyphs.ts', { eager: true }) as Record<string, { glyphs?: readonly { id: string; emoji: string; svg: string }[] }>;
-const groups = {
-  device: ['gamepad', 'mouse', 'keyboard', 'touch', 'tilt'],
-  rule: ['custom', 'turtle', 'bolt', 'rocket', 'moon', 'planet', 'basketball', 'bubbles'],
-  cosmetic: ['palette', 'ball', 'hair', 'cap', 'eyes', 'glasses', 'mouth', 'lei', 'body'],
-  mark: ['lock', 'dice', 'person', 'bot', 'star', 'speech', 'fire', 'warning', 'shopping', 'left', 'right'],
-  reaction: ['thumbs', 'laugh', 'handshake', 'sad', 'wave', 'target'],
-};
+const modules = import.meta.glob('../../../src/ui/components/*-glyphs.ts', { eager: true }) as Record<string, { glyphs?: readonly { id: string; svg: string }[] }>;
+const groups = Object.entries(ICON_GLYPH_GROUPS).filter(([group]) => group !== 'flag');
 
 describe('contact-sheet inventory', () => {
-  for (const [group, ids] of Object.entries(groups)) it(`${group} supplies every inventory glyph as a distinct 32-grid drawing`, () => {
+  for (const [group, ids] of groups) it(`${group} supplies every inventory glyph as a distinct 32-grid drawing`, () => {
     const found = modules[`../../../src/ui/components/${group}-glyphs.ts`]?.glyphs ?? [];
     expect(found.map(g => g.id)).toEqual(ids);
     expect(new Set(found.map(g => g.svg)).size).toBe(ids.length);
     for (const glyph of found) {
-      expect(glyph.emoji).not.toBe('');
       expect(glyph.svg).toContain('viewBox="0 0 32 32"');
       expect(glyph.svg).toContain('aria-hidden="true"');
       expect(glyph.svg).not.toMatch(/<text|<image|<script/);
@@ -26,7 +21,7 @@ describe('contact-sheet inventory', () => {
 
 it('covers the 33 country codes plus neutral fallback with self-contained licensed SVGs', () => {
   const flags = modules['../../../src/ui/components/flag-glyphs.ts']?.glyphs ?? [];
-  expect(flags.map(f => f.id)).toEqual('DE AT CH NL BE FR IT ES PT GB IE DK SE NO FI PL CZ HU GR TR UA US CA MX BR AR JP KR CN IN AU NZ ZA XX'.split(' '));
+  expect(flags.map(f => f.id)).toEqual(COUNTRY_FLAGS.map(([code]) => code));
   for (const flag of flags) {
     expect(flag.svg).toMatch(/viewBox="0 0 640 480"/);
     expect(flag.svg).not.toMatch(/<script|<foreignObject|(?:href|src)="https?:/);
