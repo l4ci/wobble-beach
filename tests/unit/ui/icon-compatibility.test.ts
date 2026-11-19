@@ -93,3 +93,15 @@ it('preserves every existing achievement, stat and quest wrapper byte for byte',
     expect(hash(svg), id).toBe(digest);
   }
 });
+
+it('retains every approved contact-sheet drawing, including all vendored SVG bytes', async () => {
+  const { readFileSync } = await import('node:fs');
+  const approved = JSON.parse(readFileSync(new URL('./fixtures/approved-icon-glyphs.json', import.meta.url), 'utf8')) as Record<string, string>;
+  const modules = import.meta.glob('../../../src/ui/components/*-glyphs.ts', { eager: true }) as Record<string, { glyphs: readonly { id: string; svg: string }[] }>;
+  const actual: Record<string, string> = {};
+  for (const [path, module] of Object.entries(modules)) {
+    const group = path.split('/').at(-1)!.replace('-glyphs.ts', '');
+    for (const glyph of module.glyphs) actual[`${group}:${glyph.id}`] = hash(glyph.svg);
+  }
+  expect(actual).toEqual(approved);
+});
