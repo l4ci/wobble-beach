@@ -147,7 +147,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     const token=deps.newSecret(); const requestSecret=deps.newSecret(); const code=(auth.newCode??newLoginCode)();
     // The code lives in the same grant as the link token, so both expire together and the first use of either ends both.
     await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs,requestHash:hash(requestSecret),codeHash:codeHash(requestSecret,code)},now());
-    // Legacy callers omit locale; supplied tags use only complete registry entries.
+    // Legacy callers omit locale; supplied tags use only public registry entries.
     const rawLanguage = body?.lang;
     const language: [] | [Lang] = rawLanguage === undefined ? [] : [detectLang(typeof rawLanguage === 'string' && rawLanguage.length <= 64 ? rawLanguage : undefined)];
     try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`,'login',code,...language); }

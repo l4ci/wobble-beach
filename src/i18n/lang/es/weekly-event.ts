@@ -1,0 +1,32 @@
+import type { deWeeklyEvent } from '../de/weekly-event';
+import type { Msg } from '../../types';
+
+export const esWeeklyEvent = {
+  'event.standardQuick': 'Partido rápido estándar',
+  'event.playNew': 'Jugar al nuevo evento',
+  'event.title': 'Evento semanal',
+  'event.name.jupiter': 'Júpiter',
+  'event.name.moon': 'Luna',
+  'event.name.mini': 'Mini',
+  'event.name.moon-huge': 'Balón gigante en la Luna',
+  'event.name.slow-mini': 'Mini a cámara lenta',
+  'event.name.slow-jupiter': 'Júpiter a cámara lenta',
+  'event.remainingDays': 'Quedan {days} {days|día|días} y {hours} {hours|hora|horas}',
+  'event.remainingHours': 'Quedan {hours} {hours|hora|horas} y {minutes} {minutes|minuto|minutos}',
+  'event.remainingMinutes': '{minutes} {minutes|minuto restante|minutos restantes}',
+  'event.gravity': 'Gravedad: {value}×',
+  'event.ball': 'Tamaño del balón: {value}×',
+  'event.speed': 'Velocidad: {value}×',
+  'event.format': '1 set a 15 · 2 puntos de ventaja · máximo 3 toques',
+  'event.reset': 'Cambia el lunes a las 00:00 UTC: {utc} UTC (hora local: {local})',
+  'event.difficulty': 'Dificultad del bot',
+  'event.bot': 'Jugar contra bot',
+  'event.quick': 'Buscar en línea',
+  'event.host': 'Crear sala',
+  'event.retry': 'Comprobar conexión',
+  'event.offline': 'El bot funciona sin conexión. Al abrir se comprueba la disponibilidad en línea.',
+  'event.probing': 'Comprobando disponibilidad en línea …',
+  'event.ready': 'Disponible en línea con las mismas reglas fijas.',
+  'event.unavailable': 'Sin juego en línea o falta actualizar el servidor. El bot sigue disponible.',
+  'event.changed': 'El evento ha cambiado. Revisa las reglas actuales y confirma de nuevo tu elección.',
+} as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;

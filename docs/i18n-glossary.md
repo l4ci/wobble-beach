@@ -70,4 +70,13 @@ German source: informal "du", short, dry and playful. Jokes are about gaming and
 
 English: natural game English for a casual browser game, informal and friendly. Short buttons, sentence case for sentences, title case for names of modes and screens. Use contractions in running text. Do not copy German word order or its jokes word for word; keep the joke's meaning and replace it when it does not carry over. Quips keep the same count and the same trigger as the German list.
 
-For each later language, follow the same model: second person singular informal where the language has one (es "tu", it "tu", pl "ty", fr "tu", tr "sen", da "du"), the same playful gaming register, upper-case short quips, one fixed word per glossary row, and no translation of the brand, of colour save ids or of technical codes.
+For each later language, follow the same model: second person singular informal where the language has one (es "tú", it "tu", pl "ty", fr "tu", tr "sen", da "du"), the same playful gaming register, upper-case short quips, one fixed word per glossary row, and no translation of the brand, of colour save ids or of technical codes.
+
+
+### Spanish (es)
+
+Informal **tú**, with short, direct buttons and playful gaming language. Use **partido** for a match and **jugada** for a rally; a **set** is one part of the match. Sports terms: **saque** (serve, reserved), **punto de partido** (match point), **falta** (fault), **toque** (touch), **remate** (smash). The default four-touch fault is **cuatro toques**; custom rules may change the touch limit. Currency is **oro**, the wardrobe is **Vestuario**, a quest is a **misión**, a tournament is a **torneo**, and an online room is a **sala**. Keep the brand, technical codes and saved colour ids unchanged. Short shouts stay upper case; jokes may be adapted to sound natural.
+
+### Italian (it)
+
+Informal **tu**, with concise verbs on buttons and a friendly, playful gaming voice. Use **partita** for a match, **scambio** for a rally and **set** for a volleyball set. Match length is **al meglio di 3 / 5**. Sports terms: **servizio** (serve, reserved), **match point** (match point), **fallo** (fault), **tocco** (touch), **schiacciata** (smash). The default four-touch fault is **fallo di 4 tocchi**; custom rules may change the touch limit. Currency is **oro**, the wardrobe is **Guardaroba**, a quest is a **missione**, a tournament is a **torneo**, and an online room is a **stanza**. Keep the brand, technical codes and saved colour ids unchanged. Short shouts stay upper case; adapt jokes instead of copying German word order.

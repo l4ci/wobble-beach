@@ -50,9 +50,9 @@ describe('built language entry documents', () => {
       expect(html).not.toMatch(/(?:src|href)="(?:\.\/|\/)assets\//);
     });
   }
-  it('does not emit unfinished catalogue entries or advertise them in the HTML head', () => {
+  it('does not emit unpublished catalogue entries or advertise them in the HTML head', () => {
     const root = readFileSync(join(outDir, 'index.html'), 'utf8');
-    for (const entry of LANGUAGES.filter(entry => !entry.complete)) {
+    for (const entry of LANGUAGES.filter(entry => !entry.public)) {
       expect(existsSync(join(outDir, entry.code)), entry.code).toBe(false);
       expect(root).not.toContain(`hreflang="${entry.code}"`);
     }

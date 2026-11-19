@@ -1,3 +1,4 @@
+import { LANGS, langPath } from '@wobble/shared/languages';
 import { escapeHtml, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import { clientKey } from '../client-ip';
@@ -22,7 +23,7 @@ export function previewRoutes(app: FastifyInstance, rooms: Rooms, limits: Limits
     const query = req.query as { room?: unknown; path?: unknown };
     const raw = query.room;
     // Never reflect arbitrary query input into a public URL.
-    const path = query.path === '/de/' || query.path === '/en/' ? query.path : '/';
+    const path = LANGS.map(langPath).find(path => path === query.path) ?? '/';
     const code = typeof raw === 'string' ? raw.toUpperCase() : '';
     const valid = CODE.test(code);
     const copy = previewCopy(valid ? rooms.card(code) : null);
