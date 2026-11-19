@@ -61,7 +61,7 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
       await expect(page).toHaveURL(new RegExp(`locale=${locale}`));
       frame = await openCase(page, 'settings-default', `&verify=off&locale=${locale}&viewport=${viewport}`);
       await frame.locator('#c-lang [role="combobox"]').click();
-      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English']);
+      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français', 'Türkçe', 'Dansk']);
     });
   }
 }

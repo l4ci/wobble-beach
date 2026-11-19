@@ -269,6 +269,29 @@ test.describe('language', () => {
   });
 });
 
+test.describe('Spanish browser', () => {
+  test.use({ locale: 'es-ES' });
+  test('starts in Spanish; a newer language picked in Settings survives a reload @desktop', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto(BUILD);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await shown(page, '#m-onboard');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page).toHaveTitle(/Vóley playa en tu navegador/);
+    await page.click('#ob-new'); await page.fill('#ob-name', 'Lang');
+    await page.click('#ob-go');
+    await shown(page, '#m-step1');
+    await page.click('#settings-button');
+    await shown(page, '#m-settings');
+    await pickLang(page, 'Italiano');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('language across screens', () => {
   test.use({ locale: 'en-US' });
   test('first-run random names come from the English lists @desktop', async ({ page }) => {
