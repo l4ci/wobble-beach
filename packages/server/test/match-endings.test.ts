@@ -340,6 +340,55 @@ describe('design threats (section 9.6): each attack of one seat alone', () => {
   });
 });
 
+describe('relay 6: every authenticated request of a seat is contact, refused ones too', () => {
+  /** Both seats confirmed LEADING and stored consistent unfinished logs at the start; seat 1 is then quiet. */
+  async function bothLogged(m: Partial<NonNullable<AppDeps['matches']>> = {}): Promise<Rig> {
+    const r = await playing(m);
+    expect((await r.checkpoint(r.a, frames, LEADING)).statusCode).toBe(204);
+    expect((await r.checkpoint(r.b, frames, LEADING)).statusCode).toBe(204);
+    expect((await r.submit(r.a, frames.slice(0, 2000))).statusCode).toBe(202);
+    expect((await r.submit(r.b, frames.slice(0, 3000))).statusCode).toBe(202);
+    return r;
+  }
+
+  it('a checkpoint the route refuses as malformed keeps its seat in: the other seat does not win R5 against it', async () => {
+    const r = await bothLogged();
+    r.advance(60 * SECOND);
+    expect((await r.post(r.b, checkpointUrl(r.id), { tick: 31, digest: junk() })).statusCode).toBe(400);
+    r.advance(31 * SECOND);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
+  });
+
+  it('a rate-limited request keeps its seat in as well', async () => {
+    const r = await bothLogged({ limits: { checkpointPerMinute: 2, checkpointPerHour: 2 } });
+    expect((await r.status(r.b)).statusCode).toBe(200); // seat 1's second and last checkpoint-or-status request this hour
+    r.advance(60 * SECOND);
+    expect((await r.checkpoint(r.b, frames, 1560)).statusCode).toBe(429);
+    r.advance(31 * SECOND);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
+  });
+
+  it('nothing is written for a request that names a malformed ticket id', async () => {
+    const r = await bothLogged();
+    r.advance(60 * SECOND);
+    expect((await r.post(r.b, checkpointUrl('bad id!'), { tick: 30, digest: junk() })).statusCode).toBe(404);
+    r.advance(31 * SECOND);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 0 } } });
+  });
+});
+
+describe('relay 6: a ticket that never held evidence ends at its expiry (orchestrator ruling, round 22)', () => {
+  it('status answers expired, with no result, once the 24 h pass; uploads answer ticket-expired', async () => {
+    const r = await playing();
+    expect((await r.checkpoint(r.a, frames, 1200)).statusCode).toBe(204);
+    expect((await r.checkpoint(r.b, frames, 1200)).statusCode).toBe(204); // agreeing checkpoints: no evidence
+    r.advance(MATCH_TICKET_TTL_MS);
+    expect(resultOf(await r.status(r.a))).toEqual({ status: 'expired' });
+    expect((await r.submit(r.b, frames.slice(0, 1500))).json()).toEqual({ error: 'ticket-expired' });
+    expect(resultOf(await r.status(r.b))).toEqual({ status: 'expired' });
+  });
+});
+
 describe('a finished log: R3 with a short tail, R4 against a silent seat', () => {
   it('R3: settles from the finished log when the objection time ends; presence does not extend it', async () => {
     const r = await playing();
