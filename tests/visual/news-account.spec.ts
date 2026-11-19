@@ -42,14 +42,16 @@ test('account news waits for the session, excludes older posts on a fresh device
   await expect(page.locator('#m-news-icon')).toHaveAttribute('aria-label', 'News');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead ?? [])).toEqual([]);
 
-  // Three posts are in the guest window; only November 15 and 19 are on/after the previous visit's day.
+  // Four posts are in the guest window; only November 15 and the two of November 19 are on/after the previous visit's day.
   release({ previousVisit: '2026-11-14T23:59:59Z' });
-  await expectCount(page, 2);
+  await expectCount(page, 3);
   await page.click('#m-news-icon');
+  await expectCount(page, 2);
+  await page.click('#m-news-prev');
   await expectCount(page, 1);
   await page.click('#m-news-prev');
   await expectCount(page, 0);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([NEWEST_NEWS.id, 'v0-15-0']);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([NEWEST_NEWS.id, 'v0-16-0', 'v0-15-0']);
   await page.reload();
   await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
   await expectCount(page, 0);
@@ -58,7 +60,7 @@ test('account news waits for the session, excludes older posts on a fresh device
 test('unopened posts seen on the home stop counting on a later visit @desktop', async ({ page }) => {
   let previousVisit = '2026-11-10T23:00:00Z';
   await boot(page, async () => ({ previousVisit }));
-  await expectCount(page, 5);
+  await expectCount(page, 6);
   previousVisit = '2026-11-20T12:00:00Z';
   await page.reload();
   await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
@@ -69,7 +71,7 @@ test('unopened posts seen on the home stop counting on a later visit @desktop', 
 for (const [name, visit] of [['first sign-in', {}], ['guest', null]] as const) {
   test(`${name} keeps the guest news window @desktop @mobile`, async ({ page }) => {
     await boot(page, async () => visit);
-    await expectCount(page, 3);
+    await expectCount(page, 4);
     await page.clock.setFixedTime(new Date('2026-11-27T12:00:00Z'));
     await page.reload();
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
