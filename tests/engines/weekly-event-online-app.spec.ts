@@ -1,5 +1,5 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { isWeeklyEventDescriptor, weeklyEventAt, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { isWeeklyEventDescriptor, weeklyEventAt, type WeeklyEventDescriptor } from '../../packages/shared/src/protocol'; // relative: Playwright's loader ignores the Vite alias (#1224)
 import { eventRuleInputs } from '../../src/config/weekly-event';
 import { collectErrors } from '../visual/errors';
 import { signalingUrl, test } from './signaling';
