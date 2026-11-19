@@ -58,11 +58,11 @@ test('keyboard: arrows keep the list open and move, letters jump, Enter picks, T
   await expect(page.locator('#m-settings')).toBeVisible();
   await expect(b).toBeFocused();
   await b.press('Space');
-  await b.press('d');
+  await b.press('t');   // 'd' now matches two entries (Deutsch, Dansk); 't' is unique (Türkçe)
   await b.press('Enter');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
   await expect(page.locator(lang)).toBeFocused();
-  await expect(page.locator(lang + ' .dd-val')).toHaveText('Deutsch');
+  await expect(page.locator(lang + ' .dd-val')).toHaveText('Türkçe');
 });
 
 test('gamepad: A opens, up and down move the highlight, A picks and B closes only the list @desktop', async ({ page }) => {
@@ -130,8 +130,8 @@ test('the list opened while the panel animates stays under its button, and close
   await expect(page.locator(lang)).toHaveAttribute('aria-expanded', 'false');
 });
 
-for (const [preferences, expected] of [[['fr', 'de'], 'de'], [['pl-PL', 'fr-FR', 'en'], 'en'], [['tr-TR', 'da-DK', 'en'], 'en'], [['es', 'it', 'en'], 'en']] as const) {
-  test(`unpublished languages stay hidden; preferences ${preferences.join(',')} preload ${expected} @desktop @mobile`, async ({ page }) => {
+for (const [preferences, expected] of [[['fr', 'de'], 'fr'], [['pl-PL', 'fr-FR', 'en'], 'pl'], [['tr-TR', 'da-DK', 'en'], 'tr'], [['es', 'it', 'en'], 'es'], [['da', 'en'], 'da'], [['sv-SE', 'nl', 'de'], 'de'], [['sv-SE', 'nl'], 'en']] as const) {
+  test(`all eight languages are offered; preferences ${preferences.join(',')} preload ${expected} @desktop @mobile`, async ({ page }) => {
     const tables: string[] = [];
     page.on('request', request => {
       const code = /\/assets\/lang-([a-z]+)-/.exec(request.url())?.[1];
@@ -145,11 +145,13 @@ for (const [preferences, expected] of [[['fr', 'de'], 'de'], [['pl-PL', 'fr-FR',
     await page.goto('/dist/index.html');
     await expect(page.locator('#boot-loading')).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('lang', expected);
-    expect([...new Set(tables)]).toEqual([expected]);
+    // The chosen table loads first; English and German follow as the catalogue fallback chain. No other language loads.
+    expect(tables[0]).toBe(expected);
+    expect([...new Set(tables)].filter(code => code !== expected && code !== 'en' && code !== 'de')).toEqual([]);
     await page.click('#settings-button');
     await page.locator(lang).click();
-    await expect(page.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English']);
-    await expect(page.locator('head link[rel="alternate"]')).toHaveCount(3);
-    await expect(page.locator('head link[hreflang="es"], head link[hreflang="it"], head link[hreflang="fr"], head link[hreflang="pl"], head link[hreflang="tr"], head link[hreflang="da"]')).toHaveCount(0);
+    await expect(page.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français', 'Türkçe', 'Dansk']);
+    await expect(page.locator('head link[rel="alternate"]')).toHaveCount(9);
+    await expect(page.locator('head link[hreflang="es"], head link[hreflang="it"], head link[hreflang="fr"], head link[hreflang="pl"], head link[hreflang="tr"], head link[hreflang="da"]')).toHaveCount(6);
   });
 }

@@ -21,7 +21,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await page.click('#ob-new');
   const language = page.getByRole('combobox', { name: 'Sprache', exact: true });
   await expect(language).toHaveValue('de');
-  await expect(language.locator('option')).toHaveText(['Deutsch', 'English']);
+  await expect(language.locator('option')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français', 'Türkçe', 'Dansk']);
   await page.fill('#ob-name', '  Draft name  ');
   await page.selectOption('#ob-country', 'FR');
   await page.locator('#ob-color').getByRole('button', { name: 'Gelb', exact: true }).click();
