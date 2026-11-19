@@ -1,3 +1,4 @@
+import { LANGS, langPath } from './src/i18n/registry';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -85,11 +86,11 @@ function languageEntriesPlugin(): Plugin {
       const boot = withImports(bundle, chunkOf(bundle, f => /\/src\/app\/(bootstrap|wiring)\.ts$/.test(f)), entryChunks);
       const root = entry.source.replace('</head>', `${preloadLinks(boot)}\n</head>`);
       entry.source = root;
-      for (const lang of ['de', 'en'] as const) {
+      for (const lang of LANGS) {
         // A language entry knows its table at build time; the root page picks by browser and stays without one.
         const table = withImports(bundle, chunkOf(bundle, f => f.endsWith(`/src/i18n/lang/${lang}/index.ts`)), new Set([...entryChunks, ...boot]));
         const page = root.replace('</head>', `${preloadLinks(table)}\n</head>`);
-        this.emitFile({ type: 'asset', fileName: `${lang}/index.html`, source: languageEntry(page, lang, true) });
+        this.emitFile({ type: 'asset', fileName: `${langPath(lang).slice(1)}index.html`, source: languageEntry(page, lang, true) });
       }
     },
   };
