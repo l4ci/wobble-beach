@@ -520,20 +520,6 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(b, bd, 'eq1')).toMatchObject({ status: 'open', digest1: null, diverged: { tick: 90 } });
     });
 
-    it('relay 7: stores contact kept in memory into seen (later time wins, strangers ignored) and merges it before a decision', async () => {
-      const f = await make(), m = f.store.matches;
-      const b = await f.other(), bd = await f.store.createDevice('guest-ct');
-      await m.issue(f.proof, f.device, { ...ticket('ct7', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'ct7', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
-      expect(await m.checkpoint(b, bd, 'ct7', { tick: 30, digest: lk(1030), now: 500, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
-      const list = [{ ticketId: 'ct7', accountId: b.accountId, at: 400 }, { ticketId: 'ct7', accountId: 'stranger', at: 900 }, { ticketId: 'none', accountId: b.accountId, at: 900 }];
-      expect(await m.recordContacts(list)).toEqual(list);
-      expect(await m.read(b, bd, 'ct7')).toMatchObject({ seen: [null, 500] });
-      expect(await m.recordContacts([{ ticketId: 'ct7', accountId: b.accountId, at: 700 }])).toHaveLength(1);
-      expect(await m.read(b, bd, 'ct7')).toMatchObject({ seen: [null, 700] });
-      expect(await m.status(f.proof, f.device, 'ct7', 800, 'v1', DEFAULT_ENDINGS, () => [[b.accountId, 750]])).toMatchObject({ seen: [800, 750] });
-    });
-
     it('deletes the tickets an account issued or was opponent of, with their results, and keeps the others', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-x');

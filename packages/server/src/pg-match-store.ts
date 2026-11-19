@@ -2,9 +2,7 @@ import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import type { Contact } from './match-contacts';
-import type { ContactsOf } from './match-endings';
-import { checkpointPatch, commitStep, contactPatch, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { checkpointPatch, commitStep, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Row {
@@ -75,20 +73,13 @@ async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: 
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
   }
 }
-/**
- * `versionStep` on the locked ticket before a request (R0 only), then the contact kept in memory merged into `seen` in memory
- * only: the caller writes it with its own step patch (`withContact`), so a transaction updates the ticket row once. A second
- * UPDATE of the same row while another seat waits on its lock deadlocks in PostgreSQL (seen in the concurrent-submit race).
- */
-async function version(client: Client, t0: StoredTicket, now: number, serverVersion: string, contacts?: ContactsOf): Promise<{ t: StoredTicket; merged: TicketPatch | null }> {
-  let t = t0;
+/** `versionStep` on the locked ticket before a request (R0 only); the ticket as it stands afterwards. */
+async function version(client: Client, t: StoredTicket, now: number, serverVersion: string): Promise<StoredTicket> {
   const patch = versionStep(t, now, serverVersion);
-  if (patch) { await writePatch(client, t, patch, now); t = (await load(client, t.id, false))!; }
-  const merged = contactPatch(t, contacts);
-  return { t: merged ? { ...t, seen: merged.seen! } : t, merged };
+  if (!patch) return t;
+  await writePatch(client, t, patch, now);
+  return (await load(client, t.id, false))!;
 }
-/** The merged contact and a step's patch as one write; the step's own fields (its `seen` too, derived from the merged one) win. */
-const withContact = (merged: TicketPatch | null, patch: TicketPatch | null): TicketPatch | null => (merged ? { ...merged, ...patch } : patch);
 
 export function pgMatchStore(pool: pg.Pool): MatchStore {
   return {
@@ -125,10 +116,9 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
         if (!locked || seat === null) return { kind: 'not-found' as const };
-        const { t, merged } = await version(client, locked, input.now, input.serverVersion, input.contacts);
+        const t = await version(client, locked, input.now, input.serverVersion);
         const step = commitStep(t, seat, input);
-        const write = withContact(merged, step.act === 'write' ? step.patch : null);
-        if (write) await writePatch(client, t, write, input.now);
+        if (step.act === 'write') await writePatch(client, t, step.patch, input.now);
         return step.result;
       });
     },
@@ -138,12 +128,12 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         return t && seatOf(t, proof.accountId) !== null ? t : null;
       }, 'share');
     },
-    status(proof, device, id, now, serverVersion, endings, contacts) {
+    status(proof, device, id, now, serverVersion, endings) {
       return withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
         if (!locked || seat === null) return null;
-        const { t, merged } = await version(client, locked, now, serverVersion, contacts);
-        const patch = withContact(merged, statusPatch(t, seat, now, endings));
+        const t = await version(client, locked, now, serverVersion);
+        const patch = statusPatch(t, seat, now, endings);
         if (!patch) return t;
         await writePatch(client, t, patch, now);
         return (await load(client, id, false))!;
@@ -153,26 +143,21 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
         if (!locked || seat === null) return { kind: 'not-found' as const };
-        const { t, merged } = await version(client, locked, input.now, input.serverVersion, input.contacts);
-        const step = checkpointPatch(t, seat, input, endings), patch = withContact(merged, step.patch), result = step.result;
+        const t = await version(client, locked, input.now, input.serverVersion);
+        const { patch, result } = checkpointPatch(t, seat, input, endings);
         if (patch) await writePatch(client, t, patch, input.now);
         return result;
       });
     },
-    async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, contacts) {
+    async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS) {
       // Tickets with a seat inside a pending account deletion are left out of the selection, so they never starve the others.
       const due = await pool.query<{ id: string }>(
         `SELECT t.id FROM match_tickets t WHERE t.status='open' AND t.due_at IS NOT NULL AND t.due_at<=$1
           AND NOT EXISTS (SELECT 1 FROM pending_account_deletions p WHERE p.account_id = t.account_id OR p.account_id = t.opponent_account_id)
           ORDER BY t.due_at LIMIT $2`, [now, max]);
       let n = 0;
-      for (const { id } of due.rows) if (await settleOne(pool, id, now, serverVersion, endings, contacts)) n++;
+      for (const { id } of due.rows) if (await settleOne(pool, id, now, serverVersion, endings)) n++;
       return n;
-    },
-    async recordContacts(list) {
-      const handled: Contact[] = [];
-      for (const c of list) if (await recordContact(pool, c)) handled.push(c);
-      return handled;
     },
     deleteAllForAccount(accountId) { return deleteAccountMatches(pool, accountId); },
   };
@@ -183,7 +168,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
  * rows first (shared, `SKIP LOCKED`: a row a deletion or a request holds is skipped this round, never waited for), then the
  * ticket (`SKIP LOCKED` too). A seat inside a pending account deletion is left alone: the deletion removes the ticket.
  */
-async function settleOne(pool: pg.Pool, id: string, now: number, serverVersion: string, lim: EndingLimits, contacts?: ContactsOf): Promise<boolean> {
+async function settleOne(pool: pg.Pool, id: string, now: number, serverVersion: string, lim: EndingLimits): Promise<boolean> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -195,31 +180,10 @@ async function settleOne(pool: pg.Pool, id: string, now: number, serverVersion: 
     const held = await client.query('SELECT id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR SHARE SKIP LOCKED', [accounts]);
     const fenced = await client.query('SELECT 1 FROM pending_account_deletions WHERE account_id = ANY($1::uuid[])', [accounts]);
     const locked = held.rowCount === accounts.length && !fenced.rowCount ? await client.query<Row>(`${SELECT} FOR UPDATE OF t SKIP LOCKED`, [id]) : null;
-    const row0 = locked?.rows[0] ? rowTicket(locked.rows[0]) : null;
-    const merged = row0 && row0.dueAt !== null && row0.dueAt <= now ? contactPatch(row0, contacts) : null;
-    const t = row0 && merged ? { ...row0, seen: merged.seen! } : row0;
+    const t = locked?.rows[0] ? rowTicket(locked.rows[0]) : null;
     const due = t && t.dueAt !== null && t.dueAt <= now ? refreshStep(t, now, serverVersion, lim) : null;
-    const write = withContact(merged, due);
-    if (t && write) await writePatch(client, t, write, now);
+    if (t && due) await writePatch(client, t, due, now);
     await client.query('COMMIT');
     return !!due?.status;
-  } catch (error) { await client.query('ROLLBACK').catch(() => undefined); throw error; } finally { client.release(); }
-}
-
-/**
- * One contact into `seen`, without a session: only the ticket row is locked, with `SKIP LOCKED` (a request or the sweep
- * holding it merges the contact itself); no decision runs. Handled when stored, or when no open ticket of that id exists.
- */
-async function recordContact(pool: pg.Pool, c: Contact): Promise<boolean> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const exists = await client.query('SELECT 1 FROM match_tickets WHERE id=$1', [c.ticketId]);
-    const locked = exists.rowCount ? await client.query<Row>(`${SELECT} FOR UPDATE OF t SKIP LOCKED`, [c.ticketId]) : null;
-    const t = locked?.rows[0] ? rowTicket(locked.rows[0]) : null;
-    const merged = t ? contactPatch(t, () => [[c.accountId, c.at]]) : null;
-    if (t && merged) await writePatch(client, t, merged, c.at);
-    await client.query('COMMIT');
-    return !exists.rowCount || !!t;
   } catch (error) { await client.query('ROLLBACK').catch(() => undefined); throw error; } finally { client.release(); }
 }

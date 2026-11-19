@@ -6,10 +6,8 @@ import {
   type MatchRejectReason, type MatchStoredRules, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
-import type { AccountProof } from '../account-save-store';
 import type { AppDeps } from '../app';
 import { authenticate } from '../http/auth';
-import { ContactLog } from '../match-contacts';
 import { matchChain, matchDigest } from '../match-digest';
 import { DEFAULT_MATCH_LIMITS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
 import { DEFAULT_ENDINGS, allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from '../match-endings';
@@ -17,8 +15,6 @@ import { storedVerdict, voidReasonOf, type CommitResult, type Outcome, type Stor
 import { AuthBudgets } from './accounts';
 
 const MINUTE = 60_000, HOUR = 3_600_000;
-/** Refused requests as contact (`ContactLog`): at most 32 tickets per account wait in memory for a flush, every 5 s by default. */
-const CONTACT_TICKETS_PER_ACCOUNT = 32, CONTACT_FLUSH_MS = 5_000;
 const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** Rules a client may ask for: every custom field one of the allowed choices, the level a known bot level. Online forces its level. */
@@ -102,7 +98,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     const timer = setInterval(() => {
       if (sweeping) return;
       sweeping = true;
-      store.settleDue(now(), 100, serverVersion, endings, (id: string) => contacts.of(id))
+      store.settleDue(now(), 100, serverVersion, endings)
         .catch((e: unknown) => { app.log.error({ err: { name: e instanceof Error ? e.name : 'unknown' } }, 'match sweep failed'); })
         .finally(() => { sweeping = false; });
     }, sweepMs);
@@ -111,28 +107,6 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   }
 
   const rateLimited = (reply: FastifyReply): FastifyReply => reply.code(429).header('Retry-After', '60').send({ error: 'rate-limit' });
-  // A seat's request that the route refuses (rate limit, malformed body, a join on its own ticket) is still contact (design
-  // 9.2, rule 9). The route only notes it in memory: no database work on a refused request, never dropped by a budget. Every
-  // path that decides (submit, checkpoint, status, sweep) merges it into `seen` under the row lock first; a timer flushes it
-  // to the database, so a crash loses at most `contactFlushMs` of contact (design 9.8, rule 23). A stranger's or an unknown
-  // ticket's contact is dropped at the merge or the flush; a malformed ticket id is never noted.
-  const contacts = new ContactLog(CONTACT_TICKETS_PER_ACCOUNT);
-  const contact = (proof: AccountProof, id: string): void => { if (TICKET_ID.test(id)) contacts.note(id, proof.accountId, now()); };
-  const flush = async (): Promise<void> => {
-    const waiting = contacts.entries();
-    if (waiting.length) contacts.done(await store.recordContacts(waiting));
-  };
-  const flushMs = cfg.contactFlushMs ?? CONTACT_FLUSH_MS;
-  if (flushMs > 0) {
-    let flushing = false;
-    const timer = setInterval(() => {
-      if (flushing) return;
-      flushing = true;
-      flush().catch((e: unknown) => { app.log.error({ err: { name: e instanceof Error ? e.name : 'unknown' } }, 'match contact flush failed'); }).finally(() => { flushing = false; });
-    }, flushMs);
-    timer.unref();
-    app.addHook('onClose', async () => { clearInterval(timer); await flush().catch(() => undefined); });
-  }
   const issueJoinBudget = (accountId: string): boolean =>
     budgets.take([[`m:ij:m:${accountId}`, limits.issueJoinPerMinute, MINUTE], [`m:ij:h:${accountId}`, limits.issueJoinPerHour, HOUR]], now());
   const checkpointBudget = (accountId: string): boolean =>
@@ -168,8 +142,6 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   app.post<{ Params: { id: string } }>(ROUTES.matchJoin.path, small, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    // A seat's join on its own ticket (the issuer, or seat 1 again) is contact like any refused request; a stranger's is dropped.
-    contact(proof, req.params.id);
     if (!issueJoinBudget(proof.accountId)) return rateLimited(reply);
     if (!isMatchJoinRequest(req.body)) return reply.code(400).send({ error: 'invalid-join' });
     if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
@@ -189,30 +161,29 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   app.post<{ Params: { id: string } }>(ROUTES.matchResult.path, large, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    const refuse = (code: number, payload: object): FastifyReply => { contact(proof, req.params.id); return reply.code(code).send(payload); };
-    if (!submitBudget(proof.accountId)) { contact(proof, req.params.id); return rateLimited(reply); }
+    if (!submitBudget(proof.accountId)) return rateLimited(reply);
     // 1. Shape, bytes, frames and a structural scan of the text against the live input ranges: nothing is expanded yet.
     const b = req.body as Record<string, unknown> | null | undefined;
     if (typeof b !== 'object' || b === null || typeof b.body !== 'string' || typeof b.length !== 'number' || !Number.isInteger(b.length) || b.length < 1
-      || typeof b.checksum !== 'number' || !Number.isInteger(b.checksum) || b.checksum < 0 || b.checksum > 0xffff_ffff) return refuse(400, { error: 'invalid-log' });
+      || typeof b.checksum !== 'number' || !Number.isInteger(b.checksum) || b.checksum < 0 || b.checksum > 0xffff_ffff) return reply.code(400).send({ error: 'invalid-log' });
     const { body, length, checksum } = b as { body: string; length: number; checksum: number };
-    if (Buffer.byteLength(body) > MATCH_LOG_BYTES) return refuse(413, { error: 'log-too-large' });
-    if (length > MATCH_LOG_TICKS) return refuse(413, { error: 'log-too-long' });
-    if (!scanInputBody(body, length, LIVE_INPUT_BOUNDS)) return refuse(400, { error: 'invalid-log' });
+    if (Buffer.byteLength(body) > MATCH_LOG_BYTES) return reply.code(413).send({ error: 'log-too-large' });
+    if (length > MATCH_LOG_TICKS) return reply.code(413).send({ error: 'log-too-long' });
+    if (!scanInputBody(body, length, LIVE_INPUT_BOUNDS)) return reply.code(400).send({ error: 'invalid-log' });
     const id = req.params.id;
     if (!TICKET_ID.test(id)) return reply.code(404).send({ error: 'not-found' });
 
     // 2. The ticket row answers every state that needs no log (unknown, foreign, void, unjoined, expired, used without a digest).
     //    On an open online ticket it also stores the receipt marker and presence, before the log waits for the verifier.
     const receipt = randomBytes(8).toString('hex');
-    let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: now(), serverVersion, outcome: null, length, endings, receipt, contacts: contacts.of });
+    let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: now(), serverVersion, outcome: null, length, endings, receipt });
     if (res.kind === 'digest') {
       // 3. An open ticket of this account, or one where this seat stored a digest (a repeat): digest and re-simulation run
       //    inside the bounded verifier, on one budget.
       try {
         res = await verifier.run(async slot => {
           const digest = await digestOf(id, length, inputFrames(body, length), slot.check);
-          const step = await store.commit(proof, device, id, { digest, now: now(), serverVersion, outcome: null, length, endings, receipt, contacts: contacts.of });
+          const step = await store.commit(proof, device, id, { digest, now: now(), serverVersion, outcome: null, length, endings, receipt });
           if (step.kind !== 'verify') return step;
           const t = step.ticket;
           const head: ReplayHead & { rules: ReplayRules } = { seed: t.seed, initialFrame: t.initialFrame, rules: t.rules };
@@ -221,7 +192,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
           const chain = t.mode === 'online' ? await matchChain(id, length, inputFrames(body, length), MATCH_CHECKPOINT_STRIDE, slot.check) : null;
           // 4. One transaction re-checks the state under the row lock and writes. An online log counts from its receipt marker.
           const at = now(), seat = t.accountId === proof.accountId ? 0 : 1, received = t.received[seat].find(m => m.id === receipt)?.at ?? at;
-          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, receipt, contacts: contacts.of, outcome: judge(t, outcome, length, checksum, chain ? { at: received, lim: endings, chain } : null) });
+          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, receipt, outcome: judge(t, outcome, length, checksum, chain ? { at: received, lim: endings, chain } : null) });
         });
       } catch (e) {
         // The ticket stays open: an infrastructure limit is retryable.
@@ -249,10 +220,10 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   app.post<{ Params: { id: string } }>(ROUTES.matchCheckpoint.path, small, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    if (!checkpointBudget(proof.accountId)) { contact(proof, req.params.id); return rateLimited(reply); }
-    if (!isMatchCheckpoint(req.body)) { contact(proof, req.params.id); return reply.code(400).send({ error: 'invalid-checkpoint' }); }
+    if (!checkpointBudget(proof.accountId)) return rateLimited(reply);
+    if (!isMatchCheckpoint(req.body)) return reply.code(400).send({ error: 'invalid-checkpoint' });
     if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
-    const res = await store.checkpoint(proof, device, req.params.id, { tick: req.body.tick, digest: req.body.digest, now: now(), serverVersion, contacts: contacts.of }, endings);
+    const res = await store.checkpoint(proof, device, req.params.id, { tick: req.body.tick, digest: req.body.digest, now: now(), serverVersion }, endings);
     switch (res.kind) {
       case 'ok': return reply.code(204).send();
       case 'not-found': return reply.code(404).send({ error: 'not-found' });
@@ -274,9 +245,9 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   app.get<{ Params: { id: string } }>(ROUTES.matchStatus.path, { config }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    if (!checkpointBudget(proof.accountId)) { contact(proof, req.params.id); return rateLimited(reply); }
+    if (!checkpointBudget(proof.accountId)) return rateLimited(reply);
     if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
-    const at = now(), t = await store.status(proof, device, req.params.id, at, serverVersion, endings, contacts.of);
+    const at = now(), t = await store.status(proof, device, req.params.id, at, serverVersion, endings);
     return t ? reply.code(200).send(statusOf(t, at)) : reply.code(404).send({ error: 'not-found' });
   });
 }

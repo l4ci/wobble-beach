@@ -53,8 +53,7 @@ export interface AppDeps {
   /** Match tickets and verified results (#1078, slice 2). Dark: the routes are registered only with `enabled`; tests inject clock, seed, id and the re-simulation. */
   matches?: { enabled: boolean; limits?: Partial<MatchLimits>; now?: () => number; newSeed?: () => number; newId?: () => string; resimulate?: StartResimulation; /** Tests count log expansions through it. */ digest?: typeof matchDigest; /** The canonical version of this server; tests only. */ version?: string;
     /** Bounds of the online endings (slice 3); tests override single values. */ endings?: Partial<EndingLimits>;
-    /** How often due online tickets are decided without a request; 0 = no timer (tests call `settleDue`). Default 30 s. */ sweepMs?: number;
-    /** How often contact of refused requests kept in memory is flushed to the database; 0 = no timer. Default 5 s. */ contactFlushMs?: number };
+    /** How often due online tickets are decided without a request; 0 = no timer (tests call `settleDue`). Default 30 s. */ sweepMs?: number };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };

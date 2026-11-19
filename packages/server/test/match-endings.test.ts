@@ -340,98 +340,21 @@ describe('design threats (section 9.6): each attack of one seat alone', () => {
   });
 });
 
-describe('relay 6: every authenticated request of a seat is contact, refused ones too', () => {
-  /** Both seats confirmed LEADING and stored consistent unfinished logs at the start; seat 1 is then quiet. */
-  async function bothLogged(m: Partial<NonNullable<AppDeps['matches']>> = {}): Promise<Rig> {
-    const r = await playing(m);
+describe('contact is a request the store handles (rule narrowed by the maintainer, 2026-11-19)', () => {
+  it('a request the route refuses does not count as contact; an accepted status poll does', async () => {
+    const r = await playing();
     expect((await r.checkpoint(r.a, frames, LEADING)).statusCode).toBe(204);
     expect((await r.checkpoint(r.b, frames, LEADING)).statusCode).toBe(204);
     expect((await r.submit(r.a, frames.slice(0, 2000))).statusCode).toBe(202);
     expect((await r.submit(r.b, frames.slice(0, 3000))).statusCode).toBe(202);
-    return r;
-  }
-
-  it('a checkpoint the route refuses as malformed keeps its seat in: the other seat does not win R5 against it', async () => {
-    const r = await bothLogged();
-    r.advance(60 * SECOND);
-    expect((await r.post(r.b, checkpointUrl(r.id), { tick: 31, digest: junk() })).statusCode).toBe(400);
-    r.advance(31 * SECOND);
-    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
-  });
-
-  it('a rate-limited request keeps its seat in as well', async () => {
-    const r = await bothLogged({ limits: { checkpointPerMinute: 2, checkpointPerHour: 2 } });
-    expect((await r.status(r.b)).statusCode).toBe(200); // seat 1's second and last checkpoint-or-status request this hour
-    r.advance(60 * SECOND);
-    expect((await r.checkpoint(r.b, frames, 1560)).statusCode).toBe(429);
-    r.advance(31 * SECOND);
-    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
-  });
-
-  it('nothing is written for a request that names a malformed ticket id', async () => {
-    const r = await bothLogged();
-    r.advance(60 * SECOND);
-    expect((await r.post(r.b, checkpointUrl('bad id!'), { tick: 30, digest: junk() })).statusCode).toBe(404);
-    r.advance(31 * SECOND);
-    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 0 } } });
-  });
-});
-
-describe('relay 7: no authenticated contact is lost for a decision', () => {
-  async function bothLogged(m: Partial<NonNullable<AppDeps['matches']>> = {}): Promise<Rig> {
-    const r = await playing(m);
-    expect((await r.checkpoint(r.a, frames, LEADING)).statusCode).toBe(204);
-    expect((await r.checkpoint(r.b, frames, LEADING)).statusCode).toBe(204);
-    expect((await r.submit(r.a, frames.slice(0, 2000))).statusCode).toBe(202);
-    expect((await r.submit(r.b, frames.slice(0, 3000))).statusCode).toBe(202);
-    return r;
-  }
-  const refused = (r: Rig, who: Account, id = r.id) => r.post(who, checkpointUrl(id), { tick: 31, digest: junk() });
-
-  it('refused at 60 s and at 64 s: the later contact counts; R5 waits until 90 s after it, then decides', async () => {
-    const r = await bothLogged();
-    r.advance(60 * SECOND);
-    expect((await refused(r, r.b)).statusCode).toBe(400);
-    r.advance(4 * SECOND);
-    expect((await refused(r, r.b)).statusCode).toBe(400);
-    r.advance(87 * SECOND); // 151 s: 91 s after the first refusal, 87 s after the last
-    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
-    r.advance(3 * SECOND); // 154 s: 90 s after seat 1's last contact
-    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 0 } } });
-  });
-
-  it('a contact still counts after the seat refused requests on twenty other tickets', async () => {
-    const r = await bothLogged();
-    r.advance(60 * SECOND);
-    for (let i = 0; i < 20; i++) expect((await refused(r, r.b, `other-${i}`)).statusCode).toBe(400);
-    expect((await refused(r, r.b)).statusCode).toBe(400);
-    r.advance(31 * SECOND);
-    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
-  });
-
-  it('the sweep that decides a due ticket sees the contact kept in memory', async () => {
-    const r = await playing({ sweepMs: 5 });
-    expect((await r.checkpoint(r.a, frames, LEADING)).statusCode).toBe(204);
-    expect((await r.checkpoint(r.b, frames, LEADING)).statusCode).toBe(204);
-    r.advance(50 * SECOND);
-    expect((await refused(r, r.b)).statusCode).toBe(400);
-    r.advance(3 * SECOND);
-    expect((await refused(r, r.b)).statusCode).toBe(400); // seat 1's last contact: 53 s
-    r.advance(47 * SECOND);
-    expect((await r.submit(r.a, won)).statusCode).toBe(202); // 100 s: a finished log with a long tail, objection end at 190 s (R4 only)
-    r.advance(42 * SECOND);
-    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' }); // 142 s: seat 1 is 89 s quiet, not outlasted
-    r.advance(49 * SECOND); // 191 s: due; only the sweep runs
-    await new Promise(resolve => { setTimeout(resolve, 60); });
-    expect(resultOf(await r.status(r.b))).toMatchObject({ status: 'open' });
-  });
-
-  it('a join request of a seat on its own ticket is contact too', async () => {
-    const r = await bothLogged();
-    r.advance(60 * SECOND);
-    expect((await r.post(r.b, joinUrl(r.id), joinBody())).statusCode).toBe(200);
-    r.advance(31 * SECOND);
-    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
+    r.advance(30 * SECOND);
+    expect((await r.status(r.b)).statusCode).toBe(200); // accepted at 30 s: contact
+    r.advance(30 * SECOND);
+    expect((await r.post(r.b, checkpointUrl(r.id), { tick: 31, digest: junk() })).statusCode).toBe(400); // refused by the route at 60 s: no contact
+    r.advance(59 * SECOND);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' }); // 119 s: 89 s after the poll (so the poll counted)
+    r.advance(SECOND);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 0 } } }); // 120 s: 90 s after the poll (so the refusal did not count)
   });
 });
 
