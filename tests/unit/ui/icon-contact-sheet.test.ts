@@ -1,5 +1,7 @@
+import { ICON_GROUPS } from '../../../src/config/icon-groups';
+import type { IconId } from '../../../src/config/icon-ids';
 import { existsSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ICON_GLYPH_GROUPS } from '../../../tools/ui-library/obligations';
 import { COUNTRY_FLAGS } from '../../../src/data/countries';
 import { glyphDrawing } from '../../../src/ui/components/glyph-drawing';
@@ -53,5 +55,18 @@ it('derives catalog glyph groups from production metadata instead of a duplicate
 it('keeps source-emoji comparison labels out of production drawing data', () => {
   for (const [path, module] of Object.entries(modules)) {
     for (const glyph of module.glyphs ?? []) expect(Object.hasOwn(glyph, 'emoji'), path).toBe(false);
+  }
+});
+
+it('retains literal drawing aliases and validates group metadata against the icon id contract', () => {
+  expectTypeOf(ICON_GROUPS.device[0].iconId).toEqualTypeOf<'device:gamepad'>();
+  expect(ICON_GROUPS.rule.find(glyph => glyph.id === 'turtle')?.iconId).toBe('achievement:turtle');
+  for (const [group, glyphs] of Object.entries(ICON_GROUPS)) {
+    expect(glyphs.map(glyph => glyph.id)).toEqual(ICON_GLYPH_GROUPS[group as keyof typeof ICON_GROUPS]);
+  }
+  if (false) {
+    // @ts-expect-error Canonical metadata rejects mistyped drawing identities.
+    const invalid: typeof ICON_GROUPS.device[number]['iconId'] = 'device:typo' satisfies IconId;
+    void invalid;
   }
 });
