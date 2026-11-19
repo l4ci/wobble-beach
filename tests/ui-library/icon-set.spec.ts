@@ -98,15 +98,19 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
 });
 
 for (const viewport of ['320x568', '844x390']) {
-  for (const [id, state] of [['setup-custom-rules', 'custom-rules'], ['settings-default', 'default'], ['onboarding', 'default'], ['online-lobby', 'custom-rules'], ['pause-overview', 'custom-rules']]) {
+  for (const [id, state] of [['setup-custom-rules', 'custom-rules'], ['settings-default', 'tab-input'], ['onboarding', 'default'], ['online-lobby', 'custom-rules'], ['pause-overview', 'custom-rules']]) {
     test(`device and rule screen preview ${id} ${viewport}`, async ({ page }) => {
-      await page.goto(`/tools/ui-library/index.html?case=${id}&state=${state}&viewport=${viewport}&verify=on`);
-      await expect(page.locator('#preview-state')).toHaveText('Rendered');
-      await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      const frame = page.frameLocator('iframe[title="Production UI preview"]');
-      const icon = frame.locator('.inline-icon svg[aria-hidden="true"]').first();
-      await expect(icon).toBeAttached();
-      await page.locator('iframe[title="Production UI preview"]').screenshot({ path: test.info().outputPath(`${id}-${viewport}.png`) });
+      const [width, height] = viewport.split('x').map(Number);
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(() => window.addEventListener('message', event => {
+        if (event.data?.channel === 'wb-ui-library') Reflect.set(window, '__iconPreview', event.data);
+      }));
+      await page.goto(`/tools/ui-library/frame.html?case=${id}&state=${state}&verify=on`);
+      await expect.poll(() => page.evaluate(() => Reflect.get(window, '__iconPreview')?.type)).toBe('rendered');
+      const results = await page.evaluate(() => Reflect.get(window, '__iconPreview').verification as { state: string; status: string }[]);
+      expect(results).toEqual([{ state, status: 'pass', failures: [] }]);
+      await expect(page.locator('.inline-icon svg[aria-hidden="true"]:visible').first()).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath(`${id}-${state}-${viewport}.png`) });
     });
   }
 }
