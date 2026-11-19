@@ -209,7 +209,7 @@ export const esScreens = {
   'screens.part.bumps': 'Bultitos',
   'screens.item.spiky': 'Con pinchos',
   'screens.part.plain': 'Liso',
-  'screens.item.plain': 'Calvorota',
+  'screens.item.plain': 'Calvo',
   'screens.item.sunglasses': 'Gafas de sol',
   'screens.item.nerdglasses': 'Gafas de empollón',
   'screens.item.monocle': 'Monóculo',
