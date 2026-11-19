@@ -179,14 +179,15 @@ describe('design threats (section 9.6): each attack of one seat alone', () => {
     expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 0, ticks: 1800, checksum: end.checksum, score: end.out.state.score } } });
   });
 
-  it('B: 32 junk checkpoints after the confirmed state do not push it out; the staying seat wins', async () => {
+  it('B: 32 junk checkpoints after the confirmed state do not push it out; the staying seat wins on it', async () => {
     const r = await playing();
     expect((await r.checkpoint(r.a, frames, LEADING)).statusCode).toBe(204);
     expect((await r.checkpoint(r.b, frames, LEADING)).statusCode).toBe(204);
     for (let i = 1; i <= 32; i++) expect((await r.junkCheckpoint(r.a, LEADING + i * STRIDE)).statusCode).toBe(204);
-    expect((await r.submit(r.b, frames.slice(0, 3000))).statusCode).toBe(202);
+    // The staying seat's log ends before the junk ticks, so only the kept mutual state lets R5 decide (no divergence).
+    expect((await r.submit(r.b, frames.slice(0, LEADING + 15))).statusCode).toBe(202);
     r.advance(91 * SECOND);
-    expect(resultOf(await r.status(r.b))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 1, ticks: 3000 } } });
+    expect(resultOf(await r.status(r.b))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 1, ticks: LEADING + 15 } } });
   });
 
   it('C: a checkpoint with the right u32 checksum but another link confirms nothing; it is evidence, never a win', async () => {

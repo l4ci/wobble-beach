@@ -79,7 +79,7 @@ Rollback: Ein altes Image läuft mit dem neuen Schema, solange die Release-Regel
 
 Migration 019 (`019_match_verification.sql`, #1078 Slice 2) ist rein additiv: zwei neue Tabellen (`match_tickets`, `match_results`) mit Indizes, keine Änderung an bestehenden Tabellen. Sie läuft beim Start des `api`-Containers (oder vorher über `deploy/migrate.sh`). Ein altes Image läuft mit dem neuen Schema weiter.
 
-Migration 020 (`020_match_endings.sql`, #1078 Slice 3) ist ebenfalls rein additiv: vier leere Spalten (`checkpoints`, `ends`, `mutual`, `due_at`) und ein Teilindex auf `match_tickets`; 019 bleibt unverändert. Ein altes Image ignoriert die Spalten.
+Migration 020 (`020_match_endings.sql`, #1078 Slice 3) ist ebenfalls rein additiv: neun leere Spalten (`checkpoints`, `ends`, `mutual`, `due_at`, `joined_at`, `seen`, `received`, `diverged`, `closing`) und ein Teilindex auf `match_tickets`; 019 bleibt unverändert. Ein altes Image ignoriert die Spalten.
 
 ### Match-Prüfung (`MATCH_VERIFY`, #1078 Slice 2 und 3)
 

@@ -83,10 +83,12 @@ export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | '
 /**
  * Why a ticket was closed without penalty or result. `version`: a deploy changed the canonical version while the ticket was
  * open. The others close an online ticket that ended early (#1078 slice 3): `unattested` no state both seats confirmed,
- * `untouched` no point was played there, `undecided` the confirmed score is level, `simultaneous` both sides ran out of their
- * AFK time at once.
+ * `untouched` no point was played there, `undecided` the confirmed score is level (rows before the design of section 9),
+ * `simultaneous` both sides ran out of their AFK time at once, `diverged` the seats committed different inputs, `interrupted`
+ * no agreement and no seat silent by the cap, `unconfirmed` a finished log the live other seat did not confirm by the cap.
+ * One reason per ticket, the same for both seats: none of them names a seat (design note 9.4, rule 15).
  */
-export type MatchVoidReason = 'version' | 'unattested' | 'untouched' | 'undecided' | 'simultaneous';
+export type MatchVoidReason = 'version' | 'unattested' | 'untouched' | 'undecided' | 'simultaneous' | 'diverged' | 'interrupted' | 'unconfirmed';
 /** Online checkpoints fall on multiples of this tick count (the client's `CHECKSUM_EVERY`): the state after 30, 60, … frames. */
 export const MATCH_CHECKPOINT_STRIDE = 30;
 /** How an online ticket ended when not both seats sent the same finished log. Absent: both logs agreed on a game over. */
@@ -173,7 +175,7 @@ export const isMatchCheckpoint = (v: unknown): v is MatchCheckpoint =>
   && typeof v.digest === 'string' && /^[0-9a-f]{32}$/.test(v.digest) && (v.checksum === undefined || isInt(v.checksum, 0, 2 ** 32 - 1));
 
 const REJECT_REASONS: readonly string[] = ['no-finish', 'trailing-frames', 'checksum', 'disagree', 'too-fast', 'contradicts'];
-const VOID_REASONS: readonly string[] = ['version', 'unattested', 'untouched', 'undecided', 'simultaneous'];
+const VOID_REASONS: readonly string[] = ['version', 'unattested', 'untouched', 'undecided', 'simultaneous', 'diverged', 'interrupted', 'unconfirmed'];
 const ENDINGS: readonly unknown[] = ['one-receipt', 'afk', 'departure'];
 const BASES: readonly unknown[] = ['sets', 'points', 'tiebreak'];
 const isResult = (v: unknown): v is VerifiedResult =>

@@ -50,15 +50,16 @@ function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<C
 
 /**
  * What the re-simulation found, against the claimed length and checksum. A local ticket needs a game over on the last frame.
- * An online log may end early (AFK, departure: slice 3) if it is no longer than the time since the ticket allows; it then
- * carries the seat's end as facts (checksum trail, digest chain, score events), for the ticket to be decided later (`match-endings.ts`).
+ * An online log, finished or not (AFK, departure: slice 3), may be no longer than the time from the join to its receipt
+ * allows at the ticket's tick rate (design 9.7); it carries the seat's end as facts (checksum trail, digest chain, score
+ * events), for the ticket to be decided later (`match-endings.ts`).
  */
 function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, online: { at: number; lim: EndingLimits; chain: Buffer } | null): Outcome {
   const computed = o.checksum >>> 0;
   const detail = { ticks: o.ticks, claimed: checksum, computed };
   let reason: MatchRejectReason | null = null;
   if (!o.finish && !online) reason = 'no-finish';
-  else if (!o.finish && length > allowedTicks(t, online!.at, online!.lim)) reason = 'too-fast';
+  else if (online && length > allowedTicks(t, online.at, online.lim)) reason = 'too-fast';
   else if (o.ticks !== length) reason = 'trailing-frames';
   else if (computed !== checksum) reason = 'checksum';
   if (reason) return { ok: false, reason, detail };
@@ -169,6 +170,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     if (!TICKET_ID.test(id)) return reply.code(404).send({ error: 'not-found' });
 
     // 2. The ticket row answers every state that needs no log (unknown, foreign, void, unjoined, expired, used without a digest).
+    //    On an open online ticket it also stores the receipt marker and presence, before the log waits for the verifier.
     let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: now(), serverVersion, outcome: null, length, endings });
     if (res.kind === 'digest') {
       // 3. An open ticket of this account, or one where this seat stored a digest (a repeat): digest and re-simulation run
@@ -183,9 +185,9 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
           // Online: also keep the checksum trail, the digest chain and the score events, the facts later decisions read.
           const outcome = await slot.resimulate(head, body, length, t.mode === 'online' ? MATCH_CHECKPOINT_STRIDE : 0);
           const chain = t.mode === 'online' ? await matchChain(id, length, inputFrames(body, length), MATCH_CHECKPOINT_STRIDE, slot.check) : null;
-          // 4. One transaction re-checks the state under the row lock and writes.
-          const at = now();
-          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, outcome: judge(t, outcome, length, checksum, chain ? { at, lim: endings, chain } : null) });
+          // 4. One transaction re-checks the state under the row lock and writes. An online log counts from its receipt marker.
+          const at = now(), seat = t.accountId === proof.accountId ? 0 : 1, received = t.received[seat]?.at ?? at;
+          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, outcome: judge(t, outcome, length, checksum, chain ? { at: received, lim: endings, chain } : null) });
         });
       } catch (e) {
         // The ticket stays open: an infrastructure limit is retryable.
@@ -233,8 +235,8 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     }
   });
 
-  // A status read is a write when it has to: it voids an open ticket of another version and decides one whose deadline
-  // passed (the sweep does the same within 30 s), so a seat never reads a stale `pending`.
+  // A status read is a write: it voids an open ticket of another version, records the seat's presence on an open online
+  // ticket and runs the decision table (the sweep does the same at each `due_at`), so a seat never reads a stale `pending`.
   app.get<{ Params: { id: string } }>(ROUTES.matchStatus.path, { config }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const { proof, device } = await authenticate(app, req, deps, deviceOf);

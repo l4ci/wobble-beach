@@ -8,7 +8,7 @@ export type { AfkBasis, AfkEvidence, AfkOutcome } from '../../src/sim/afk-decisi
 export type { FramePair, InputLog, ReplayHead, ReplayRules } from '../../src/sim/replay';
 export { LIVE_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../src/storage/input-body';
 export type { InputFrame } from '../../src/sim/types';
-export { CUSTOM_CHOICES, ONLINE_LEVEL } from '../../src/config/rules';
+export { CUSTOM_CHOICES, ONLINE_LEVEL, speedFactor } from '../../src/config/rules';
 export { DIFF } from '../../src/config/difficulty';
 // The grid helpers the server digest of an input log reads, so two encodings of the same frames digest alike.
 export { flagsOf } from '../../src/sim/input-frame';

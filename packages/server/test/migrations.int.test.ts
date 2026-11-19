@@ -190,7 +190,7 @@ describe('migration 019 (match tickets and verified results)', () => {
   });
 });
 
-describe('migration 020 (match endings: checkpoints, ends, mutual state, deadline)', () => {
+describe('migration 020 (match endings: checkpoints, ends, mutual state, deadline, join time, presence, markers, divergence, closing)', () => {
   it('only adds three nullable columns and an index to match_tickets: released rows stay as they were, and a second run applies nothing', async () => {
     const files = await realFiles();
     const pool = await freshDatabase();
@@ -206,10 +206,11 @@ describe('migration 020 (match endings: checkpoints, ends, mutual state, deadlin
     const resultsBefore = (await pool.query('SELECT * FROM match_results')).rows;
 
     expect(await upTo('020_match_endings.sql')).toEqual(['020_match_endings.sql']);
-    expect((await columns()).filter(c => !before.includes(c))).toEqual(['checkpoints', 'ends', 'mutual', 'due_at']);
+    expect((await columns()).filter(c => !before.includes(c))).toEqual(['checkpoints', 'ends', 'mutual', 'due_at', 'joined_at', 'seen', 'received', 'diverged', 'closing']);
     const after = (await pool.query('SELECT * FROM match_tickets ORDER BY id')).rows;
-    expect(after.map(r => ({ ...r, checkpoints: undefined, ends: undefined, mutual: undefined, due_at: undefined }))).toEqual(ticketsBefore.map(r => ({ ...r, checkpoints: undefined, ends: undefined, mutual: undefined, due_at: undefined })));
-    expect(after.map(r => [r.checkpoints, r.ends, r.mutual, r.due_at])).toEqual([[null, null, null, null], [null, null, null, null]]);
+    const added = { checkpoints: undefined, ends: undefined, mutual: undefined, due_at: undefined, joined_at: undefined, seen: undefined, received: undefined, diverged: undefined, closing: undefined };
+    expect(after.map(r => ({ ...r, ...added }))).toEqual(ticketsBefore.map(r => ({ ...r, ...added })));
+    expect(after.map(r => [r.checkpoints, r.ends, r.mutual, r.due_at, r.joined_at, r.seen, r.received, r.diverged, r.closing])).toEqual([Array(9).fill(null), Array(9).fill(null)]);
     expect((await pool.query('SELECT * FROM match_results')).rows).toEqual(resultsBefore);
     expect((await pool.query("SELECT indexname FROM pg_indexes WHERE tablename='match_tickets' AND indexname='match_tickets_due'")).rowCount).toBe(1);
     expect(await upTo('020_match_endings.sql')).toEqual([]);

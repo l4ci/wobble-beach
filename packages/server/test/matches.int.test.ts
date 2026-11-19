@@ -65,6 +65,8 @@ describe('1078 match routes on PostgreSQL: races', () => {
     const r = await rig(), a = await r.account('race-c'), b = await r.account('race-d'), fx = fixtureOf('online-turbo-bo3');
     const id = await r.issue(a, fx);
     expect((await r.post(b, r.join(id), joinBody())).statusCode).toBe(200);
+    // The match was played: five minutes since the join, so the finished log is within the wall-clock bound.
+    await pool.query('UPDATE match_tickets SET joined_at = joined_at - 300000 WHERE id=$1', [id]);
     const [x, y] = await Promise.all([r.post(a, r.result(id), r.submission(fx)), r.post(b, r.result(id), r.submission(fx))]);
     expect([x.statusCode, y.statusCode].sort()).toEqual([200, 202]);
     expect(await rows('match_results')).toBe(1);
