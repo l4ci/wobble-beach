@@ -3,16 +3,13 @@ import { KvRepository, type KeyValueStore } from './kv-repository';
 import type { LockableSaveRepository, SaveRepository, SaveResult } from './repository';
 import { normalizeCollection } from './account-protocol';
 import type { AccountCollection } from '@wobble/shared/protocol';
-import { reduceInputPreferences, type InputPreferences, type InputCapabilities, type InputSelection } from '../profile/input-selection';
+import type { InputCapabilities, InputSelection } from '../profile/input-selection';
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import { fromDocs, toDocs, projectProfile } from './sync-docs';
-import { decodeProfiles } from './profile-codec';
-import { DIFF } from '../config/difficulty';
 import { KEYS } from './keys';
-import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, clone, invalidate, liveProfileIds, resolveTabConflict, collectionsEqual, holdGuestCloud, isGuestKey, markCloudDisabled, readAccountRoot, type AccountEnvelope, type AccountPosition, type AccountRoot, type LocalCapture } from './account-root';
+import { ACCOUNT_STORE_KEY, activateAccount, signOutAccount, captureGuestSave, guestSaveKeys, guestHash, freshPreferences, type AccountActivation, acknowledgePush, adoptIncoming, clone, liveProfileIds, resolveTabConflict, collectionsEqual, holdGuestCloud, isGuestKey, markCloudDisabled, readAccountRoot, type AccountEnvelope, type AccountPosition, type AccountRoot, type LocalCapture } from './account-root';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
-const freshPreferences = (): InputPreferences => ({ version: 2, choices: {}, recovery: {}, deleted: [] });
 export type SaveResolution = 'equal' | 'adopt-local' | 'adopt-account' | 'conflict';
 const hasData = (c: AccountCollection): boolean => c.some(doc => doc.body !== null);
 /**
@@ -27,14 +24,6 @@ export function resolveSaves(local: AccountCollection, account: AccountCollectio
   if (!hasData(local)) return 'adopt-account';
   if (!dirty) return 'adopt-account';
   return 'conflict';
-}
-/** 53-bit string hash (cyrb53): identifies the guest collection a device last linked or signed out with. */
-function guestHash(c: AccountCollection): string {
-  const text = JSON.stringify(c); let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) { const ch = text.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return `${text.length}:${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
 }
 const bad: SaveResult = { ok: false, reason: 'local' };
 
@@ -88,20 +77,8 @@ export class AccountRepository implements SaveRepository {
   }
   disableCloud(): Promise<boolean> { return this.d.exclusive(async () => markCloudDisabled(this.d.kv)); }
   async hold(): Promise<void> { await this.d.exclusive(async () => { holdGuestCloud(this.d.kv); }); }
-  private guestKeys(): Record<string, string> {
-    const raw: Record<string, string> = {};
-    const identities = this.d.kv.get(KEYS.identities); if (identities !== null) raw[KEYS.identities] = identities;
-    const profiles = decodeProfiles(identities, null, this.d.genId).profiles;
-    const keys = new Set([...(this.d.kv.keys?.() ?? []), ...profiles.map(p => KEYS.stats(p.id)), ...[...DIFF.keys()].map(KEYS.streak)]);
-    for (const key of keys) if (/^bv\.(stats|streak)\./.test(key)) { const value = this.d.kv.get(key); if (value !== null) raw[key] = value; }
-    const active = this.d.kv.get(KEYS.activeProfile); if (active !== null) raw[KEYS.activeProfile] = active;
-    return raw;
-  }
-  private guestCapture(): LocalCapture {
-    const raw = this.guestKeys();
-    return { collection: normalizeCollection(toDocs(raw, 0))!, preferences: decodeSettings(this.d.kv.get(KEYS.settings), defaultSettings()).inputPreferences,
-      activeId: this.d.kv.get(KEYS.activeProfile) || null, scope: null, epoch: this.epoch, generation: this.root().guestGeneration ?? 0 };
-  }
+  private guestKeys(): Record<string, string> { return guestSaveKeys(this.d.kv, this.d.genId); }
+  private guestCapture(): LocalCapture { return captureGuestSave(this.d.kv, this.d.genId, this.epoch); }
   capture(): Promise<LocalCapture> {
     return this.d.exclusive(async () => {
       const r = this.root(); if (!this.matches(r)) throw new Error('scope changed');
@@ -148,77 +125,26 @@ export class AccountRepository implements SaveRepository {
   async cancelSelection(local: LocalCapture): Promise<void> {
     try { await this.d.exclusive(async () => { const r = this.root(); if (!this.matches(r) || !r.selection || r.selection.shared || JSON.stringify(r.selection.local) !== JSON.stringify(local)) return; delete r.selection; this.persist(r); }); } catch { /* Retain recovery data if cleanup fails. */ }
   }
-  async activate(a: { accountId: string; collection: AccountCollection; revision: number; deviceToken: string; capture: LocalCapture; transferPreferences: boolean; reactivate?: boolean; dropGuest?: boolean }): Promise<boolean> {
+  async activate(a: AccountActivation): Promise<boolean> {
     try { return await this.d.exclusive(async () => {
-      const r = this.root(); if (!this.matches(r) || a.capture.scope !== this.scope || a.capture.epoch !== this.epoch || this.inputMigrationFailed) return false;
-      if (r.disabled && (!a.reactivate || a.deviceToken === this.d.kv.get(KEYS.syncToken) || Object.values(r.accounts).some(e => e.deviceToken === a.deviceToken))) return false;
-      const current = r.selection?.local ?? (this.scope === null ? this.guestCapture() : r.accounts[this.scope]);
-      if (current.preferences.version !== 2 || !collectionsEqual(current.collection, a.capture.collection) || (this.scope !== null && current.generation !== a.capture.generation)) return false;
-      const collection = normalizeCollection(a.collection); if (!collection || !Number.isSafeInteger(a.revision) || a.revision < 1) return false;
-      if (r.selection && r.selection.accountId !== a.accountId) return false;
-      // Direct callers also stage before removing guest keys. The server path staged before select.
-      if (a.dropGuest && a.capture.scope === null && !r.selection) {
-        r.selection = { accountId: a.accountId, local: clone(a.capture), other: collection, guest: this.guestKeys() }; this.persist(r);
-      }
-      const old = Object.prototype.hasOwnProperty.call(r.accounts, a.accountId) ? r.accounts[a.accountId] : undefined;
-      const preferences = clone(old?.preferences ?? (a.transferPreferences ? current.preferences : freshPreferences()));
-      invalidate(preferences, old?.collection ?? [], collection);
-      if (preferences.version !== 2) {
-        // A dormant account saved before single-device selection; never reuse it unconverted.
-        if (!this.caps) return false;
-        Object.assign(preferences, reduceInputPreferences(preferences, this.caps));
-      }
-      const ids = liveProfileIds(collection);
-      const activeId = ids.includes(current.activeId ?? '') ? current.activeId : ids[0] ?? null;
-      Object.defineProperty(r.accounts, a.accountId, { value: { collection, base: collection, revision: a.revision, dirty: false, generation: (old?.generation ?? 0) + 1, preferences, activeId, deviceToken: a.deviceToken, conflicts: a.accountId === this.scope ? [] : old?.conflicts ?? [] }, enumerable: true, writable: true, configurable: true });
-      if (a.reactivate) r.disabled = false;
-      if (r.accountDevices) delete r.accountDevices[a.accountId];
-      const dropsGuest = (a.dropGuest || r.selection?.dropGuest) && a.capture.scope === null;
-      // Keep the old scope and both staged candidates until every guest-key operation succeeded.
-      // Even an interruption halfway through deletion leaves the full guest save in the pending selection.
-      if (dropsGuest) this.dropGuestSave(r.selection?.guest ?? undefined);
-      else if (r.selection?.guest) for (const [key, value] of Object.entries(r.selection.guest)) this.d.kv.set(key, value);
-      if (a.capture.scope === null) r.guestGeneration = Math.max(r.guestGeneration ?? 0, r.selection?.local.generation ?? a.capture.generation) + 1;
-      this.setGuestBaseline(r, a.accountId);
-      r.signedOut = false;
-      r.scope = a.accountId; r.epoch++; r.holdGuest = true; r.guestLinked = r.guestLinked || a.deviceToken === this.d.kv.get(KEYS.syncToken);
-      delete r.selection;
-      this.persist(r); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.writable = false; this.pendingId = null;
+      const position = activateAccount(this.d.kv, this.at(), a, { genId: this.d.genId, caps: this.caps, inputMigrationFailed: this.inputMigrationFailed });
+      if (!position) return false;
+      this.pinnedScope = position.scope; this.pinnedEpoch = position.epoch; this.writable = false; this.pendingId = null;
       return true;
     }); } catch { return false; }
   }
   /** Forget gameplay data atomically, retaining only the device binding needed to fetch the account again. */
   async signOut(): Promise<boolean> {
     try { return await this.d.exclusive(async () => {
-      const r = this.root(); if (!this.matches(r)) return false;
-      // Deletion/revocation keeps its separate durable fence and local-copy behavior.
-      if (r.selection) return false;
-      if (r.disabled || r.scope === null) return true;
-      this.fenceWrites();
-      r.accountDevices ??= {};
-      Object.defineProperty(r.accountDevices, r.scope, { value: r.accounts[r.scope].deviceToken, enumerable: true, configurable: true, writable: true });
-      this.setGuestBaseline(r, r.scope);
-      delete r.accounts[r.scope]; r.scope = null; r.epoch++; r.signedOut = true;
-      r.holdGuest = r.guestLinked;
-      this.persist(r); this.pinnedScope = null; this.pinnedEpoch = r.epoch; this.pendingId = null; this.baseline = [];
+      const position = signOutAccount(this.d.kv, this.at(), { genId: this.d.genId, fenceWrites: () => this.fenceWrites() });
+      if (position === false) return false;
+      if (position) { this.pinnedScope = null; this.pinnedEpoch = position.epoch; this.pendingId = null; this.baseline = []; }
       return true;
     }); } catch { return false; }
-  }
-  private setGuestBaseline(r: AccountRoot, accountId: string): void {
-    r.guestBaselines ??= {};
-    Object.defineProperty(r.guestBaselines, accountId, { value: guestHash(this.guestCapture().collection), enumerable: true, configurable: true, writable: true });
   }
   /** True when the guest save differs from the one this device last linked to or signed out of `accountId` with; unknown counts as changed. */
   guestChangedSince(accountId: string, guest: AccountCollection): boolean {
     try { const b = this.root().guestBaselines; return !b || !Object.prototype.hasOwnProperty.call(b, accountId) || b[accountId] !== guestHash(guest); } catch { return true; }
-  }
-  /** Removes the guest save of this device. Identities stay as an empty list, so the legacy migration never runs again. */
-  private dropGuestSave(original?: Record<string, string>): void {
-    const kv = this.d.kv;
-    const ids = decodeProfiles(kv.get(KEYS.identities), null, this.d.genId).profiles.map(p => p.id);
-    kv.set(KEYS.identities, '[]'); kv.remove(KEYS.activeProfile);
-    const keys = new Set([...Object.keys(original ?? {}).filter(key => /^bv\.(stats|streak)\./.test(key)), ...(kv.keys?.() ?? []).filter(key => /^bv\.(stats|streak)\./.test(key)), ...ids.map(KEYS.stats), ...[...DIFF.keys()].map(KEYS.streak)]);
-    for (const key of keys) kv.remove(key);
   }
   /**
    * Settles a stale result of another tab (`conflicts`) on this device: `other` replaces the save with the alternative,
