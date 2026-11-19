@@ -459,7 +459,7 @@ describe('login email catalogue language', () => {
     ['de', 'de'], ['en', 'en'], ['de-AT', 'de'],
     ['es', 'en'], ['it', 'en'], ['pl', 'en'], ['fr', 'en'], ['tr', 'en'], ['da', 'en'],
     ['unknown', 'en'], [42, 'en'], ['de-' + 'x'.repeat(65), 'en'],
-  ])('uses the first complete catalogue language for %s', async (lang, expected) => {
+  ])('uses the first public catalogue language for %s', async (lang, expected) => {
     const f = await fixture();
     try {
       const response = await f.app.inject({ method: 'POST', url: '/account/login', headers: { origin }, payload: { email: 'player@example.com', lang } });

@@ -34,6 +34,8 @@ describe('decodeSettings', () => {
     // Complete catalogues awaiting publication must not become a persisted player choice.
     expect(dec({ lang: 'es' }).lang).toBeNull();
     expect(dec({ lang: 'it' }).lang).toBeNull();
+    expect(dec({ lang: 'fr' }).lang).toBeNull();
+    expect(dec({ lang: 'pl' }).lang).toBeNull();
     expect(dec({ lang: 5 }).lang).toBeNull();
     expect(decodeSettings(encodeSettings({ ...D, lang: 'en' }), D).lang).toBe('en');
   });

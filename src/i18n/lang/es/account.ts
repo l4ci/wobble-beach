@@ -34,7 +34,7 @@ export const esAccount = {
   'account.status.error.hint': 'Inténtalo de nuevo o solicita otro enlace.',
   'account.status.invalid-link': 'Enlace de acceso caducado',
   'account.status.invalid-link.hint': 'El enlace ha caducado o ya se ha usado. Solicita otro.',
-  'account.status.wrong-browser': 'Abre el enlace en su navegador',
+  'account.status.wrong-browser': 'Abre el enlace en el navegador correcto',
   'account.status.wrong-browser.hint': 'Este enlace solo funciona en el navegador donde lo solicitaste. Ábrelo allí o solicita otro aquí.',
   'account.status.rate-limited': 'Demasiados intentos',
   'account.status.rate-limited.hint': 'Espera un poco e inténtalo de nuevo.',

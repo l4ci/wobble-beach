@@ -130,7 +130,7 @@ test('the list opened while the panel animates stays under its button, and close
   await expect(page.locator(lang)).toHaveAttribute('aria-expanded', 'false');
 });
 
-for (const [preferences, expected] of [[['fr', 'de'], 'de'], [['es', 'it', 'en'], 'en']] as const) {
+for (const [preferences, expected] of [[['fr', 'de'], 'de'], [['pl-PL', 'fr-FR', 'en'], 'en'], [['es', 'it', 'en'], 'en']] as const) {
   test(`unpublished languages stay hidden; preferences ${preferences.join(',')} preload ${expected} @desktop @mobile`, async ({ page }) => {
     const tables: string[] = [];
     page.on('request', request => {
@@ -150,6 +150,6 @@ for (const [preferences, expected] of [[['fr', 'de'], 'de'], [['es', 'it', 'en']
     await page.locator(lang).click();
     await expect(page.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English']);
     await expect(page.locator('head link[rel="alternate"]')).toHaveCount(3);
-    await expect(page.locator('head link[hreflang="es"], head link[hreflang="it"]')).toHaveCount(0);
+    await expect(page.locator('head link[hreflang="es"], head link[hreflang="it"], head link[hreflang="fr"], head link[hreflang="pl"]')).toHaveCount(0);
   });
 }

@@ -9,16 +9,16 @@ async function openCase(page: Page, id: string, extra = '') {
   return preview(page);
 }
 
-for (const locale of ['es', 'it'] as const) {
+for (const locale of ['es', 'it', 'pl', 'fr'] as const) {
   for (const viewport of ['1280x800', '390x844']) {
     test(`unpublished locale ${locale} previews canonical screens at ${viewport}`, async ({ page }) => {
       await page.setViewportSize({ width: 1600, height: 1600 });
       // The ordinary cases must accept the query too; preview availability is independent of publication.
       let frame = await openCase(page, 'home-profile', `&locale=${locale}&viewport=${viewport}`);
       await expect(page.locator('#locale')).toHaveValue(locale);
-      await expect(page.locator('#locale option')).toHaveText(['Deutsch', 'English', 'Español (preview)', 'Italiano (preview)']);
+      await expect(page.locator('#locale option')).toHaveText(['Deutsch', 'English', 'Español (preview)', 'Italiano (preview)', 'Polski (preview)', 'Français (preview)']);
       await expect(frame.locator('html')).toHaveAttribute('lang', locale);
-      await expect(frame.locator('#m-playbig .nav-label')).toHaveText(locale === 'es' ? 'JUGAR' : 'GIOCA');
+      await expect(frame.locator('#m-playbig .nav-label')).toHaveText(({ es: 'JUGAR', it: 'GIOCA', pl: 'GRAJ', fr: 'JOUER' })[locale]);
 
       for (const id of ['home-unpublished-locale', 'settings-unpublished-locale']) {
         frame = await openCase(page, id, `&locale=${locale}&viewport=${viewport}`);
@@ -50,10 +50,10 @@ for (const locale of ['es', 'it'] as const) {
         }
         await frame.locator('body').screenshot({ path: test.info().outputPath(`${id}-${locale}-${viewport}.png`), animations: 'disabled' });
       }
-      await expect(frame.locator('#l-lang')).toHaveText(locale === 'es' ? 'Idioma' : 'Lingua');
-      await expect(frame.locator('#c-lang [role="combobox"]')).toHaveText(locale === 'es' ? 'Español' : 'Italiano');
+      await expect(frame.locator('#l-lang')).toHaveText(({ es: 'Idioma', it: 'Lingua', pl: 'Język', fr: 'Langue' })[locale]);
+      await expect(frame.locator('#c-lang [role="combobox"]')).toHaveText(({ es: 'Español', it: 'Italiano', pl: 'Polski', fr: 'Français' })[locale]);
       await frame.locator('#c-lang [role="combobox"]').click();
-      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano']);
+      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français']);
       await frame.locator('#c-lang [role="combobox"]').press('Escape');
       await page.getByRole('button', { name: 'Reset preview', exact: true }).click();
       await expect(page.locator('#preview-state')).toHaveText('Rendered');

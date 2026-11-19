@@ -2,7 +2,7 @@
 import type { ListKey, MsgKey, TextKey } from './keys';
 import type { Msg, Params } from './types';
 import { DEFAULT_LANG, FALLBACK_LANG, fallbackValue, type Lang } from './registry';
-export { LANGUAGES, LANGS, COMPLETE_LANGS, isCompleteLang, DEFAULT_LANG, FALLBACK_LANG, detectLang, isLang, languageFromPath, langName, langPath } from './registry';
+export { LANGUAGES, LANGS, DEFAULT_LANG, FALLBACK_LANG, detectLang, isLang, languageFromPath, langName, langPath } from './registry';
 export type { Lang } from './registry';
 
 type Table = Record<string, Msg>;
@@ -13,6 +13,8 @@ const LOADERS = {
   en: async (): Promise<Table> => (await import('./lang/en')).en,
   es: async (): Promise<Table> => (await import('./lang/es')).es,
   it: async (): Promise<Table> => (await import('./lang/it')).it,
+  pl: async (): Promise<Table> => (await import('./lang/pl')).pl,
+  fr: async (): Promise<Table> => (await import('./lang/fr')).fr,
 } satisfies Record<Lang, () => Promise<Table>>;
 
 const loaded: Partial<Record<Lang, Table>> = {};

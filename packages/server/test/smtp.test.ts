@@ -80,7 +80,7 @@ describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
       }
     } finally { mailer.close(); }
   });
-  it.each([['es', 'Confirma tu inicio'], ['it', 'Conferma il tuo accesso']] as const)('has translated login copy ready for unpublished %s', async (lang, phrase) => {
+  it.each([['es', 'Confirma tu inicio'], ['it', 'Conferma il tuo accesso'], ['fr', 'Confirme ta connexion'], ['pl', 'Potwierdź logowanie']] as const)('has translated login copy ready for unpublished %s', async (lang, phrase) => {
     const mailer = smtpMailer(config);
     try {
       const link = 'https://wobble-beach.gg/#account-token=locale-fixture';
