@@ -85,7 +85,7 @@ describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
     try {
       const link = 'https://wobble-beach.gg/#account-token=locale-fixture';
       await mailer.sendLogin('player@example.com', link, 'login', '048213', lang);
-      const body = messages[0].split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/=\r\n/g, '');
+      const body = messages[0]!.split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/=\r\n/g, '');
       const text = Buffer.from(body.replace(/=([0-9A-F]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))), 'binary').toString('utf8');
       expect(text).toContain(phrase);
       expect(text).toContain(link);
