@@ -2,7 +2,7 @@ import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import { checkpointPatch, commitStep, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { checkpointPatch, commitStep, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Row {
@@ -112,9 +112,9 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         return { kind: 'ok' as const, ticket: (await load(client, id, false))! };
       });
     },
-    commit(proof, device, id, input) {
+    commit(proof, device, id, input0) {
       return withAccountTransaction(pool, proof, device, async client => {
-        const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
+        const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null, input = underLock(input0);
         if (!locked || seat === null) return { kind: 'not-found' as const };
         const t = await version(client, locked, input.now, input.serverVersion);
         const step = commitStep(t, seat, input);
@@ -128,9 +128,9 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         return t && seatOf(t, proof.accountId) !== null ? t : null;
       }, 'share');
     },
-    status(proof, device, id, now, serverVersion, endings) {
+    status(proof, device, id, now0, serverVersion, endings, clock) {
       return withAccountTransaction(pool, proof, device, async client => {
-        const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
+        const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null, now = clock?.() ?? now0;
         if (!locked || seat === null) return null;
         const t = await version(client, locked, now, serverVersion);
         const patch = statusPatch(t, seat, now, endings);
@@ -139,9 +139,9 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         return (await load(client, id, false))!;
       });
     },
-    checkpoint(proof, device, id, input, endings) {
+    checkpoint(proof, device, id, input0, endings) {
       return withAccountTransaction(pool, proof, device, async client => {
-        const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
+        const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null, input = underLock(input0);
         if (!locked || seat === null) return { kind: 'not-found' as const };
         const t = await version(client, locked, input.now, input.serverVersion);
         const { patch, result } = checkpointPatch(t, seat, input, endings);

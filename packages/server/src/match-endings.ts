@@ -262,7 +262,11 @@ export function dueAt(t: StoredTicket, now: number, lim: EndingLimits): number |
   return times.length ? Math.min(...times) : null;
 }
 
-export interface CheckpointInput { tick: number; digest: string; now: number; serverVersion: string }
+export interface CheckpointInput {
+  tick: number; digest: string; now: number; serverVersion: string;
+  /** Read once the row lock is held; its time replaces `now`, so a request that waited cannot act on a time before one already answered. */
+  clock?: () => number;
+}
 export type CheckpointResult = { kind: 'ok' | 'not-found' | 'not-online' | 'unjoined' | 'closed' | 'expired' | 'void' | 'regress' | 'conflict' | 'ahead' | 'past-end' };
 /**
  * Decides a checkpoint on the (locked, version-checked) ticket. `repeat`: the seat's latest tick with the same link: presence

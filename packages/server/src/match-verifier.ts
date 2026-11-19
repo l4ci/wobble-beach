@@ -10,9 +10,15 @@ export interface MatchLimits {
   /** Per account: result submits. */
   submitPerMinute: number;
   submitPerHour: number;
-  /** Per account: online checkpoints and ticket status reads together (a client checkpoints every few seconds). */
+  /**
+   * Per account: online checkpoints (a client checkpoints every 2 s of play: 30 a minute) and, apart from them, ticket status
+   * reads (one every 15 s while the link is down or the ticket is open: 4 a minute), so a checkpoint burst cannot starve
+   * presence. Each hourly limit is 60 times its minute limit, so it never binds before the minute limit (design 9.9, rule 24).
+   */
   checkpointPerMinute: number;
   checkpointPerHour: number;
+  statusPerMinute: number;
+  statusPerHour: number;
   /** Verification jobs (log digest plus re-simulation) running at once, process wide. */
   maxVerifying: number;
   /** Jobs waiting for a slot. */
@@ -35,7 +41,7 @@ export interface MatchLimits {
  * job yields to the event loop after every slice.
  */
 export const DEFAULT_MATCH_LIMITS: MatchLimits = {
-  maxOpenTickets: 20, issueJoinPerMinute: 10, issueJoinPerHour: 120, submitPerMinute: 6, submitPerHour: 60, checkpointPerMinute: 40, checkpointPerHour: 1200,
+  maxOpenTickets: 20, issueJoinPerMinute: 10, issueJoinPerHour: 120, submitPerMinute: 6, submitPerHour: 60, checkpointPerMinute: 60, checkpointPerHour: 3600, statusPerMinute: 20, statusPerHour: 1200,
   maxVerifying: 1, maxQueued: 8, deadlineMs: 2000, chunkTicks: 4096,
 };
 

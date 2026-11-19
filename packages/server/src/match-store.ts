@@ -89,6 +89,8 @@ export interface CommitInput {
   length: number;
   /** The request's own id: its receipt marker is written with it and cleared only by it. */
   receipt?: string;
+  /** Read once the row lock is held; its time replaces `now` (an answer such as `expired` stays final for a request that waited). */
+  clock?: () => number;
   endings: EndingLimits;
 }
 export type CommitResult =
@@ -107,7 +109,7 @@ export interface MatchStore {
   /** A ticket the account holds a seat of; null otherwise. */
   read(proof: AccountProof, device: string, id: string): Promise<StoredTicket | null>;
   /** Like `read`, but first voids an open ticket of another version and decides one whose deadline passed (`refreshStep`): a write. */
-  status(proof: AccountProof, device: string, id: string, now: number, serverVersion: string, endings: EndingLimits): Promise<StoredTicket | null>;
+  status(proof: AccountProof, device: string, id: string, now: number, serverVersion: string, endings: EndingLimits, clock?: () => number): Promise<StoredTicket | null>;
   /** Stores a seat's checkpoint of an online ticket under the row lock (`checkpointStep`), after `refreshStep`. */
   checkpoint(proof: AccountProof, device: string, id: string, input: CheckpointInput, endings: EndingLimits): Promise<CheckpointResult>;
   /** Decides (or voids, on another version) up to `max` open online tickets whose deadline passed; the number closed. Background sweep, no session. */
@@ -373,6 +375,9 @@ const copyTicket = (t: StoredTicket): StoredTicket => ({
   seen: [t.seen[0], t.seen[1]], received: structuredClone(t.received), diverged: t.diverged && { ...t.diverged }, closing: t.closing && structuredClone(t.closing),
 });
 
+/** A request's input with the time read under the lock (`clock`), when it carries one. */
+export const underLock = <T extends { now: number; clock?: () => number }>(input: T): T => (input.clock ? { ...input, now: input.clock() } : input);
+
 /** In-memory twin of `pgMatchStore`; `authorize` is the account-save store's session, device and fence check. */
 export function memoryMatchStore(
   authorize: (proof: AccountProof, device: string) => void,
@@ -409,8 +414,9 @@ export function memoryMatchStore(
       step.ticket.joinedAt = input.now;
       return { kind: 'ok', ticket: copyTicket(step.ticket) };
     },
-    async commit(proof, device, id, input) {
+    async commit(proof, device, id, input0) {
       await guard(proof, device);
+      const input = underLock(input0);
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return { kind: 'not-found' };
       version(t, input.now, input.serverVersion);
@@ -424,8 +430,9 @@ export function memoryMatchStore(
       const t = tickets.get(id);
       return t && seatOf(t, proof.accountId) !== null ? copyTicket(t) : null;
     },
-    async status(proof, device, id, now, serverVersion, endings) {
+    async status(proof, device, id, now0, serverVersion, endings, clock) {
       await guard(proof, device);
+      const now = clock?.() ?? now0;
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return null;
       version(t, now, serverVersion);
@@ -433,8 +440,9 @@ export function memoryMatchStore(
       if (patch) applyPatch(t, patch);
       return copyTicket(t);
     },
-    async checkpoint(proof, device, id, input, endings) {
+    async checkpoint(proof, device, id, input0, endings) {
       await guard(proof, device);
+      const input = underLock(input0);
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return { kind: 'not-found' };
       version(t, input.now, input.serverVersion);
