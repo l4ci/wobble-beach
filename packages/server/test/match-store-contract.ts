@@ -532,6 +532,17 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.status(b, bd, 'mo1', 300, 'v1', DEFAULT_ENDINGS)).toMatchObject({ seen: [null, 500] });
     });
 
+    it('relay 9: a request reads the clock after the lock, so a stale time cannot pass an expiry already answered', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-exp');
+      await m.issue(f.proof, f.device, ticket('ex9', 'online'), limits); // expires at 1100
+      await m.join(b, bd, 'ex9', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      // Captured at 1099 before the locks; another request answered `expired` at 1200 meanwhile.
+      expect(await m.commit(f.proof, f.device, 'ex9', input(1, null, { digest: null, now: 1099, receipt: 'r1', clock: () => 1200 }))).toEqual({ kind: 'expired' });
+      expect(await m.checkpoint(b, bd, 'ex9', { tick: 30, digest: lk(1030), now: 1099, serverVersion: 'v1', clock: () => 1200 }, DEFAULT_ENDINGS)).toEqual({ kind: 'expired' });
+      expect(await m.read(f.proof, f.device, 'ex9')).toMatchObject({ status: 'open', evidenceAt: null, received: [[], []] });
+    });
+
     it('deletes the tickets an account issued or was opponent of, with their results, and keeps the others', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-x');

@@ -358,6 +358,20 @@ describe('contact is a request the store handles (rule narrowed by the maintaine
   });
 });
 
+describe('relay 9: the limits never refuse an honest cadence', () => {
+  it('a checkpoint every 2 s and a status read every 15 s for 61 minutes are never refused', async () => {
+    const r = await setup();
+    await r.join();
+    const codes = new Map<number, number>();
+    for (let t = 1; t <= 61 * 60; t++) {
+      r.advance(SECOND);
+      if (t % 2 === 0) { const c = (await r.junkCheckpoint(r.a, (t / 2) * 120)).statusCode; codes.set(c, (codes.get(c) ?? 0) + 1); }
+      if (t % 15 === 0) { const c = (await r.status(r.a)).statusCode; codes.set(c, (codes.get(c) ?? 0) + 1); }
+    }
+    expect(Object.fromEntries(codes)).toEqual({ 204: 1830, 200: 244 });
+  });
+});
+
 describe('relay 6: a ticket that never held evidence ends at its expiry (orchestrator ruling, round 22)', () => {
   it('status answers expired, with no result, once the 24 h pass; uploads answer ticket-expired', async () => {
     const r = await playing();
