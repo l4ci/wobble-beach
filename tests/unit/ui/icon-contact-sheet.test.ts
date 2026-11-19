@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ICON_GLYPH_GROUPS } from '../../../tools/ui-library/obligations';
 import { COUNTRY_FLAGS } from '../../../src/data/countries';
+import { glyphDrawing } from '../../../src/ui/components/glyph-drawing';
 
 const modules = import.meta.glob('../../../src/ui/components/*-glyphs.ts', { eager: true }) as Record<string, { glyphs?: readonly { id: string; svg: string }[] }>;
 const groups = Object.entries(ICON_GLYPH_GROUPS).filter(([group]) => group !== 'flag');
@@ -20,7 +21,7 @@ describe('contact-sheet inventory', () => {
 });
 
 it('covers the 33 country codes plus neutral fallback with self-contained licensed SVGs', () => {
-  const flags = modules['../../../src/render/icons/flag-registry.ts']?.glyphs ?? [];
+  const flags = modules['../../../src/ui/components/flag-glyphs.ts']?.glyphs ?? [];
   expect(flags.map(f => f.id)).toEqual(COUNTRY_FLAGS.map(([code]) => code));
   for (const flag of flags) {
     expect(flag.svg).toMatch(/viewBox="0 0 640 480"/);
@@ -37,4 +38,8 @@ it('retains the upstream MIT copyright and permission notice with the vendored f
   expect(licence).toContain('The above copyright notice and this permission notice');
   const source = readFileSync(new URL('../../../src/render/icons/flag-registry.ts', import.meta.url), 'utf8');
   for (const line of licence.trim().split('\n')) expect(source).toContain(line);
+});
+
+it('writes the comic stroke width into the SVG markup', () => {
+  expect(glyphDrawing('<path d="M1 1h2"/>')).toContain('stroke-width="2.2"');
 });

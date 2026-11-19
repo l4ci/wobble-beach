@@ -20,9 +20,12 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
       const geometry = await drawings.evaluateAll(els => els.map(el => ({
         width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height,
         box: el.getAttribute('viewBox'), hidden: el.getAttribute('aria-hidden'),
-        stroke: getComputedStyle(el).strokeWidth,
+        stroke: el.getAttribute('stroke-width'), inherited: el.classList.contains('ach-glyph'),
       })));
-      for (const item of geometry) expect(item).toEqual({ width: size, height: size, box: '0 0 32 32', hidden: 'true', stroke: '2.2px' });
+      for (const item of geometry) {
+        expect(item).toMatchObject({ width: size, height: size, box: '0 0 32 32', hidden: 'true' });
+        expect(item.stroke).toBe(item.inherited ? null : '2.2');
+      }
     }
     for (const size of [16, 24]) {
       const images = frame.locator(`[data-glyph^="flag:"] [data-surface="${surface}"] img[width="${size}"]`);
