@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
 import { ICON_GLYPH_GROUPS, ICON_SHEET_STATES } from '../../tools/ui-library/obligations';
 import { ACH } from '../../src/data/achievements';
 import { COUNTRY_FLAGS } from '../../src/data/countries';
@@ -102,13 +103,7 @@ for (const viewport of ['320x568', '844x390']) {
     test(`device and rule screen preview ${id} ${viewport}`, async ({ page }) => {
       const [width, height] = viewport.split('x').map(Number);
       await page.setViewportSize({ width, height });
-      await page.addInitScript(() => window.addEventListener('message', event => {
-        if (event.data?.channel === 'wb-ui-library') Reflect.set(window, '__iconPreview', event.data);
-      }));
-      await page.goto(`/tools/ui-library/frame.html?case=${id}&state=${state}&verify=on`);
-      await expect.poll(() => page.evaluate(() => Reflect.get(window, '__iconPreview')?.type)).toBe('rendered');
-      const results = await page.evaluate(() => Reflect.get(window, '__iconPreview').verification as { state: string; status: string }[]);
-      expect(results).toEqual([{ state, status: 'pass', failures: [] }]);
+      await openVerifiedFrame(page, id, state);
       await expect(page.locator('.inline-icon svg[aria-hidden="true"]:visible').first()).toBeVisible();
       await page.screenshot({ path: test.info().outputPath(`${id}-${state}-${viewport}.png`) });
     });

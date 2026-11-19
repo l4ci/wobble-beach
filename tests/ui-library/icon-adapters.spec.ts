@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
 
 test('every registered icon loads and paints through DOM and canvas adapters', async ({ page }) => {
   await page.goto('/tools/ui-library/index.html?case=icon-set&verify=off');
@@ -102,7 +103,7 @@ test('device chip boxes retain height and normalize former emoji advances', asyn
 for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
   test(`running rule rows use explicit line heights at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/tools/ui-library/frame.html?case=pause-overview&state=custom-rules&verify=on');
+    await openVerifiedFrame(page, 'pause-overview', 'custom-rules');
     await expect(page.locator('.pause-rules .inline-icon').first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const measurements = await page.locator('.pause-rules').evaluate(root => {
@@ -156,11 +157,13 @@ test('rule chip boxes retain height and normalize former emoji advances', async 
   }
 });
 
-for (const state of ['keyboard', 'gamepad', 'tilt']) {
+for (const [state, keyClass] of [['keyboard', 'kbonly'], ['gamepad', 'padonly'], ['tilt', 'tiltonly']] as const) {
   test(`control hint keeps the former text-space gap (${state})`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/frame.html?case=control-hint&state=${state}&verify=on`);
+    await openVerifiedFrame(page, 'control-hint', state);
     const keys = page.locator('#ctrlhint .key:has(.inline-icon):visible');
     await expect(keys).toHaveCount(2);
+    await expect(keys.first().locator('svg')).toBeVisible();
+    await expect(keys.last().locator('svg')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const geometry = await keys.evaluateAll(elements => elements.map(key => {
       const icon = key.querySelector('.inline-icon')!;
@@ -170,10 +173,19 @@ for (const state of ['keyboard', 'gamepad', 'tilt']) {
       if (label.nodeType === Node.TEXT_NODE) range.setStart(label, label.textContent!.search(/\S/));
       const style = getComputedStyle(key), context = document.createElement('canvas').getContext('2d')!;
       context.font = style.font;
-      return { gap: range.getBoundingClientRect().left - icon.getBoundingClientRect().right, spaceAdvance: context.measureText(' ').width, fontSize: Number.parseFloat(style.fontSize), cssGap: style.columnGap };
+      return {
+        hintClass: key.closest('#ctrlhint')!.className, keyClass: key.parentElement!.className,
+        iconBox: icon.getBoundingClientRect().toJSON(), textBox: range.getBoundingClientRect().toJSON(),
+        label: label.textContent, fontStatus: document.fonts.status,
+        gap: range.getBoundingClientRect().left - icon.getBoundingClientRect().right,
+        spaceAdvance: context.measureText(' ').width, fontSize: Number.parseFloat(style.fontSize), cssGap: style.columnGap,
+      };
     }));
     await test.info().attach('control-hint-gaps', { body: JSON.stringify(geometry), contentType: 'application/json' });
     for (const item of geometry) {
+      expect(item.keyClass, 'measure the requested device state, not the initial keyboard fixture').toBe(`keys ${keyClass}`);
+      expect(item.iconBox.width, 'the measured icon must have a rendered box').toBeGreaterThan(0);
+      expect(item.iconBox.height, 'the measured icon must have a rendered box').toBeGreaterThan(0);
       expect(item.cssGap).toBe(`${item.fontSize / 4}px`);
       // A quarter-em word gap follows the text size; native space metrics vary slightly by font.
       expect(item.gap).toBeCloseTo(item.spaceAdvance, 0);
