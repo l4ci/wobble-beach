@@ -236,7 +236,7 @@ export const obligations: readonly Obligation[] = [
   at(`${C}app-controls.ts`, 'control:button#settings-button', 'icon button', ['default'], ['settings-default']),
 
   // --- Home (main-menu.ts) ---
-  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked']),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked', 'unpublished-locale'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked', 'home-unpublished-locale']),
   at(`${U}main-menu.ts`, 'control:button#m-profile1', 'profile pill', ['profile-guest', 'profile-active', 'account-hidden', 'account-signed-out', 'account-signed-in'], [...HOME, 'home-account-signed-out', 'home-account-signed-in']),
   at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest'], ['home-guest']),
   ...['bot', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
@@ -306,7 +306,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}profile.ts`, 'control:button#pf-stats-open', 'link button', ['stats-button', 'stats-button-without-achievements'], ['profile-settings', 'profile-purist']),
 
   // --- Settings ---
-  at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default', 'eight-languages'], ['settings-default', 'settings-eight-languages']),
+  at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default', 'eight-languages', 'unpublished-locale'], ['settings-default', 'settings-eight-languages', 'settings-unpublished-locale']),
   at(`${U}settings.ts`, 'control:button#settings-admin', 'button', ['admin'], ['settings-admin']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
@@ -432,7 +432,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'),
+  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-unpublished-locale', 'unpublished-locale'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
   kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),
@@ -446,6 +446,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
   // home
   kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'),
+  kase('home-unpublished-locale', 'unpublished-locale'),
   kase('home-history-empty', 'history-empty'),
   kase('home-history-full', 'history-full'),
   kase('home-history-locked', 'history-locked'),

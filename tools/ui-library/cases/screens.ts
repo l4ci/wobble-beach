@@ -1,7 +1,7 @@
 import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
 import { getLang, t } from '../../../src/i18n';
-import { NEWS, type NewsEntry } from '../../../src/data/news';
+import { NEWS, newsText, type NewsEntry } from '../../../src/data/news';
 import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } from '../news-contract';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
@@ -40,6 +40,8 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
 });
 
 const homeCases: LibraryCase[] = [
+  home('home-unpublished-locale', 'Home · unpublished locale preview', 'Select Español or Italiano in the catalog toolbar to review complete unpublished translations at desktop and phone sizes.',
+    { profile: true }, ['unpublished-locale'], [{ state: 'unpublished-locale', selector: '#m-playbig .nav-label', text: () => t('menu.main.play') }]),
   {
     id: 'home-pad-navigation', title: 'Home · gamepad focus', group: 'Screens',
     description: 'The existing focus ring and spatial navigation on the production home screen.',
@@ -387,13 +389,13 @@ const synthetic = (id: string, body: string): NewsEntry => {
 const newsCase = newsPostCase('news', 'News · oldest post', 'The real News overlay on the oldest post: Older is disabled, Newer is enabled, there is no Close button in the footer.',
   () => OLDEST_NEWS, ['default', 'oldest-post', 'prev-disabled'], [
     { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
-    { state: 'oldest-post', selector: '#m-news-headline', text: () => OLDEST_NEWS[getLang()].headline },
+    { state: 'oldest-post', selector: '#m-news-headline', text: () => newsText(OLDEST_NEWS, getLang()).headline },
     { state: 'oldest-post', selector: `#m-news-date[datetime="${OLDEST_NEWS.date}"]` },
     { state: 'prev-disabled', selector: '#m-news-prev:disabled .news-label', text: () => t('menu.news.prev') },
   ], ['Stepping is covered by the data helper tests and by tests/visual/news.spec.ts, not shown here.']);
 const newsNewestCase = newsPostCase('news-newest', 'News · newest post', 'The real News overlay on the newest post: Newer is disabled, Older is enabled.',
   () => NEWEST_NEWS, ['newest-post', 'next-disabled'], [
-    { state: 'newest-post', selector: '#m-news-headline', text: () => NEWEST_NEWS[getLang()].headline },
+    { state: 'newest-post', selector: '#m-news-headline', text: () => newsText(NEWEST_NEWS, getLang()).headline },
     { state: 'next-disabled', selector: '#m-news-next:disabled .news-label', text: () => t('menu.news.next') },
     { state: 'next-disabled', selector: '#m-news-prev:not(:disabled) .news-label', text: () => t('menu.news.prev') },
   ]);

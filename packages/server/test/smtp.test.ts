@@ -80,6 +80,19 @@ describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
       }
     } finally { mailer.close(); }
   });
+  it.each([['es', 'Confirma tu inicio'], ['it', 'Conferma il tuo accesso']] as const)('has translated login copy ready for unpublished %s', async (lang, phrase) => {
+    const mailer = smtpMailer(config);
+    try {
+      const link = 'https://wobble-beach.gg/#account-token=locale-fixture';
+      await mailer.sendLogin('player@example.com', link, 'login', '048213', lang);
+      const body = messages[0].split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/=\r\n/g, '');
+      const text = Buffer.from(body.replace(/=([0-9A-F]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))), 'binary').toString('utf8');
+      expect(text).toContain(phrase);
+      expect(text).toContain(link);
+      expect(text).toContain('048213');
+      expect(text).not.toContain('Confirm your sign-in');
+    } finally { mailer.close(); }
+  });
   it('sends purpose-specific deletion confirmation mail without implying that opening the link deletes data',async()=>{
     const mailer=smtpMailer(config);try{await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete');
       const text=messages[0]!.replace(/=\r\n/g,'').replace(/=3D/g,'=');

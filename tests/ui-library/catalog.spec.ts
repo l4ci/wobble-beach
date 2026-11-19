@@ -9,6 +9,45 @@ async function openCase(page: Page, id: string, extra = '') {
   return preview(page);
 }
 
+for (const locale of ['es', 'it'] as const) {
+  for (const viewport of ['1280x800', '390x844']) {
+    test(`unpublished locale ${locale} previews canonical screens at ${viewport}`, async ({ page }) => {
+      // The ordinary cases must accept the query too; preview availability is independent of publication.
+      let frame = await openCase(page, 'home-profile', `&locale=${locale}&viewport=${viewport}`);
+      await expect(page.locator('#locale')).toHaveValue(locale);
+      await expect(page.locator('#locale option')).toHaveText(['Deutsch', 'English', 'Español (preview)', 'Italiano (preview)']);
+      await expect(frame.locator('html')).toHaveAttribute('lang', locale);
+      await expect(frame.locator('#m-playbig .nav-label')).toHaveText(locale === 'es' ? 'JUGAR' : 'GIOCA');
+
+      for (const id of ['home-unpublished-locale', 'settings-unpublished-locale']) {
+        frame = await openCase(page, id, `&locale=${locale}&viewport=${viewport}`);
+        await expect(page.locator('#case-list [aria-current]')).toHaveAttribute('data-case-id', id);
+        await expect(frame.locator('html')).toHaveAttribute('lang', locale);
+        await expect(page.locator('#expectations li[data-state="unpublished-locale"]')).toHaveAttribute('data-status', 'pass');
+        const selector = id.startsWith('home') ? '#m-playbig' : '#settings-tabs';
+        expect(await frame.locator(selector).evaluate(element => {
+          const rect = element.getBoundingClientRect();
+          return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight
+            && element.scrollWidth <= element.clientWidth + 1;
+        })).toBe(true);
+        await frame.locator('body').screenshot({ path: test.info().outputPath(`${id}-${locale}-${viewport}.png`) });
+      }
+      await expect(frame.locator('#l-lang')).toHaveText(locale === 'es' ? 'Idioma' : 'Lingua');
+      await expect(frame.locator('#c-lang [role="combobox"]')).toHaveText(locale === 'es' ? 'Español' : 'Italiano');
+      await frame.locator('#c-lang [role="combobox"]').click();
+      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano']);
+      await frame.locator('#c-lang [role="combobox"]').press('Escape');
+      await page.getByRole('button', { name: 'Reset preview', exact: true }).click();
+      await expect(page.locator('#preview-state')).toHaveText('Rendered');
+      await expect(preview(page).locator('html')).toHaveAttribute('lang', locale);
+      await expect(page).toHaveURL(new RegExp(`locale=${locale}`));
+      frame = await openCase(page, 'settings-default', `&verify=off&locale=${locale}&viewport=${viewport}`);
+      await frame.locator('#c-lang [role="combobox"]').click();
+      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English']);
+    });
+  }
+}
+
 test('home-pad-navigation uses the production focus ring and pointer dismissal', async ({ page }) => {
   await openCase(page, 'home-pad-navigation');
   for (const state of ['pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most']) {

@@ -1,3 +1,4 @@
+import { loadLang, setLang } from '../../../src/i18n';
 import { createFxState } from '../../../src/fx/state';
 import type { Cosmetics } from '../../../src/net/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1080,4 +1081,16 @@ describe('invite achievement wiring', () => {
     for (let n = 0; n < 5; n++) { link.channel.deliver({ t: 'pong', n }); await flush(); }
     expect(t.recorded).toEqual(['abc']);
   });
+});
+
+
+it('keeps unpublished catalogue languages out of signaling metadata', async () => {
+  await loadLang('es');
+  setLang('es');
+  const t = setup();
+  try {
+    t.svc.host({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
+    await flush();
+    expect(t.attempts[0].opts.card?.lang).toBe('en');
+  } finally { t.svc.leave(); setLang('de'); }
 });

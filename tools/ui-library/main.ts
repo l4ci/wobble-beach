@@ -4,6 +4,7 @@ import candidates from 'virtual:ui-library-candidates';
 import { evaluateCoverage, caseDeclDrift } from './reconcile';
 import { obligations, caseDecls } from './obligations';
 import type { FrameMessage, LibraryCase, StateVerification } from './types';
+import { COMPLETE_LANGS, DEFAULT_LANG, isCompleteLang, LANGUAGES } from '../../src/i18n/registry';
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
   const target = document.getElementById(id);
@@ -16,7 +17,12 @@ const locale = element<HTMLSelectElement>('locale');
 const viewport = element<HTMLSelectElement>('viewport');
 const view = element<HTMLSelectElement>('view');
 const params = new URLSearchParams(location.search);
-locale.value = params.get('locale') === 'en' ? 'en' : 'de';
+locale.replaceChildren(...COMPLETE_LANGS.map(code => {
+  const language = LANGUAGES.find(entry => entry.code === code)!;
+  return new Option(`${language.name}${language.public ? '' : ' (preview)'}`, code);
+}));
+const requestedLocale = params.get('locale');
+locale.value = isCompleteLang(requestedLocale) ? requestedLocale : DEFAULT_LANG;
 if (Array.from(viewport.options).some(option => option.value === params.get('viewport'))) viewport.value = params.get('viewport')!;
 if (params.get('view') === 'whole') view.value = 'whole';
 let selected: LibraryCase = findCase(params.get('case')) ?? cases[0];

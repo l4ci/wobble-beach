@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { de } from '../../../src/i18n/lang/de';
 import { en } from '../../../src/i18n/lang/en';
-import { LANGS, detectLang, getLang, langName, onLangChange, setLang, t, tList } from '../../../src/i18n';
+import { LANGS, COMPLETE_LANGS, loadLangWithFallback, detectLang, getLang, langName, onLangChange, setLang, t, tList } from '../../../src/i18n';
 
 afterEach(() => setLang('de'));
 
@@ -101,14 +101,16 @@ describe('t / tList', () => {
   });
 });
 
-const D: Record<string, string | readonly string[]> = de, E: Record<string, string | readonly string[]> = en;
+const D: Record<string, string | readonly string[]> = de;
+const catalogue = async (code: string): Promise<Record<string, string | readonly string[]>> =>
+  (await import(`../../../src/i18n/lang/${code}/index.ts`) as Record<string, Record<string, string | readonly string[]>>)[code];
 describe('dictionary parity', () => {
   it('registers de and en', () => { expect([...LANGS]).toEqual(['de', 'en']); });
-  it('every language has exactly the German keys', () => {
-    const base = Object.keys(de).sort();
-    expect(Object.keys(en).sort()).toEqual(base);
+  it.each(COMPLETE_LANGS)('complete %s has exactly the German keys', async code => {
+    expect(Object.keys(await catalogue(code)).sort()).toEqual(Object.keys(de).sort());
   });
-  it('every translation has the same shape (text vs list, same list length, same {params}) as German', () => {
+  it.each(COMPLETE_LANGS)('%s preserves text/list shape, list lengths, placeholders, plural forms and markup', async code => {
+    const E = await catalogue(code);
     const params = (s: string) => [...s.matchAll(/\{(\w+)(?:\|[^{}]*)?\}/g)].map(m => m[1]).sort();
     for (const k of Object.keys(de) as string[]) {
       const d = D[k], e = E[k];
@@ -117,8 +119,21 @@ describe('dictionary parity', () => {
         expect((e as readonly string[]).length, k).toBe(d.length);
         (d as readonly string[]).forEach((s, i) => expect(params((e as readonly string[])[i]), `${k}[${i}]`).toEqual(params(s)));
       } else expect(params(e as string), k).toEqual(params(d as string));
+      const texts = (m: string | readonly string[]) => typeof m === 'string' ? [m] : m;
+      for (const [i, text] of texts(d).entries()) {
+        const translation = texts(e)[i];
+        const plurals = (s: string) => [...s.matchAll(/\{(\w+)\|[^{}]*\}/g)].map(m => [m[1], m[0].split('|').length]);
+        expect(plurals(translation), `${k}: plural syntax`).toEqual(plurals(text));
+        const tags = (s: string) => s.match(/<[^>]*>/g) ?? [];
+        expect(tags(translation), `${k}: markup`).toEqual(tags(text));
+      }
       const empty = (s: string) => s.trim() === '';
       expect(Array.isArray(e) ? (e as readonly string[]).some(empty) : empty(e as string), `${k} is empty`).toBe(false);
     }
   });
+});
+
+it.each([['es', ['0 misiones pendientes', '1 misión pendiente', '2 misiones pendientes']], ['it', ['0 missioni aperte', '1 missione aperta', '2 missioni aperte']]] as const)('renders counted quests in unpublished %s', async (lang, expected) => {
+  await loadLangWithFallback(lang); setLang(lang);
+  expected.forEach((text, n) => expect(t('quests.openCount', { n })).toBe(text));
 });
