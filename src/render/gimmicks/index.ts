@@ -7,6 +7,8 @@ import { drawClam } from './clam';
 import { drawStarfish } from './starfish';
 import { drawHermitCrab } from './hermitCrab';
 import { drawCastle } from './castle';
+import { drawOctopus } from './octopus';
+import { drawJellyfish } from './jellyfish';
 import { drawCrab } from './crab';
 import { drawCruise } from './cruise';
 import { drawDolphin } from './dolphin';
@@ -72,6 +74,8 @@ const SEA: Draws<'sea', SeaEnv> = {
   sail: drawSail,
   row: drawRow,
   fish: drawFish,
+  jellyfish: drawJellyfish,
+  octopus: drawOctopus,
 };
 
 const SAND: Draws<'sand', SandEnv> = {

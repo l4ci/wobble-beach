@@ -95,7 +95,7 @@ describe('gimmicks', () => {
 describe('night gimmicks', () => {
   const night = { fx: flags, view, night: true };
   const day = { fx: flags, view };
-  /** Index into SPAWN_POOL (21 entries) as an rng draw: gulls 0, swallows 1, heron 2, turtle 15 (sail has weight 2). */
+  /** Index into SPAWN_POOL (original entries first) as an rng draw: gulls 0, swallows 1, heron 2, turtle 15 (sail has weight 2). */
   const pick = (i: number) => (i + 0.5) / SPAWN_POOL.length;
   const spawnAt = (i: number, env: typeof night | typeof day) => {
     const st = createFxState();
@@ -114,11 +114,22 @@ describe('night gimmicks', () => {
     if (g.type !== 'hedgehog') throw new Error('expected a hedgehog');
     expect(g.v).toBeGreaterThanOrEqual(0.22); expect(g.v).toBeLessThanOrEqual(0.32);
   });
-  it('keeps the legacy pool prefix in its original order', () => {
-    expect(spawnAt(0, day)).toEqual(['gulls']);
-    expect(spawnAt(1, day)).toEqual(['swallows']);
-    expect(spawnAt(2, day)).toEqual(['heron']);
-    expect(spawnAt(15, day)).toEqual(['turtle']);
+  it('pins the draw-to-type mapping of the current 26-slot daytime pool', () => {
+    expect(SPAWN_POOL).toHaveLength(26);
+    // Fixed draws, independent of SPAWN_POOL.length: adding a creature changes this mapping.
+    for (const [draw, type] of [
+      [0.019230769, 'gulls'], [0.057692308, 'swallows'], [0.096153846, 'heron'], [0.134615385, 'plane'],
+      [0.173076923, 'ufo'], [0.211538462, 'rocket'], [0.250000000, 'satellite'], [0.288461538, 'meteor'],
+      [0.326923077, 'sail'], [0.365384615, 'sail'], [0.403846154, 'row'], [0.442307692, 'cruise'],
+      [0.480769231, 'fish'], [0.519230769, 'worm'], [0.557692308, 'crab'], [0.596153846, 'turtle'],
+      [0.634615385, 'kite'], [0.673076923, 'dolphin'], [0.711538462, 'whale'], [0.750000000, 'castle'],
+      [0.788461538, 'seal'], [0.826923077, 'clam'], [0.865384615, 'starfish'], [0.903846154, 'hermitCrab'],
+      [0.942307692, 'jellyfish'], [0.980769231, 'octopus'],
+    ] as const) {
+      const st = createFxState();
+      spawnGimmick(st, sequenceRng([draw, ...new Array(10).fill(.5)]), day);
+      expect(st.gimmicks.map(g => g.type), `daytime draw ${draw}`).toEqual([type]);
+    }
   });
   it('leaves other types alone at night and draws the same rng values', () => {
     expect(spawnAt(3, night)).toEqual(['plane']);
@@ -155,9 +166,9 @@ describe('seasonal spawn invariants', () => {
     spawnGimmick(st, rng, env);
     return { gimmicks: st.gimmicks, count: rng.count };
   };
-  it('preserves the 21 legacy pool slots and rng consumption with absent or empty seasons', () => {
-    const expected = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal'];
-    for (const night of [false, true]) for (let i = 0; i < 21; i++) {
+  it('preserves every pool draw and rng consumption with absent or empty seasons', () => {
+    const expected = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal', 'clam', 'starfish', 'hermitCrab', 'jellyfish', 'octopus'];
+    for (const night of [false, true]) for (let i = 0; i < SPAWN_POOL.length; i++) {
       const absent = spawn(i, { fx: flags, view, night });
       const empty = spawn(i, { fx: flags, view, night, seasons: [] });
       expect(empty).toEqual(absent);
@@ -229,7 +240,7 @@ describe('seasonal spawn invariants', () => {
   });
 });
 
-// The 21 legacy slots stay in order; new gimmicks append to the pool.
+// Original pool indices stay stable when new types are appended.
 describe('seasonal sky vignettes', () => {
   const spawn = (index: number, env: Partial<GimmickEnv>) => {
     const st = createFxState();
