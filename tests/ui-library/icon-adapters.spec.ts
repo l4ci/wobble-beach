@@ -74,3 +74,56 @@ test('device chips inherit light, dark, hover and disabled CSS ink and keep lite
   await expect(literal.locator('img, script, [onerror]')).toHaveCount(0);
   await expect(literal.locator('svg')).toHaveCount(1);
 });
+
+test('device chip boxes retain height and normalize former emoji advances', async ({ page, browserName }) => {
+  await page.goto('/tools/ui-library/index.html?case=registry-devices&verify=off');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  const frame = page.frameLocator('iframe[title="Production UI preview"]');
+  const measurements = await frame.locator('.chip').evaluateAll(buttons => buttons.map((button, index) => {
+    const oldEmoji = ['🖱', '⌨', '⌨', '🎮', '👆', '📐'][index];
+    const original = button.cloneNode(true) as HTMLElement;
+    original.textContent = `${oldEmoji} ${button.textContent!.trim()}`;
+    button.parentElement!.append(original);
+    const base = original.getBoundingClientRect(), branch = button.getBoundingClientRect();
+    original.remove();
+    return { label: button.textContent!.trim(), base: { width: base.width, height: base.height }, branch: { width: branch.width, height: branch.height } };
+  }));
+  expect(measurements).toHaveLength(6);
+  await test.info().attach('device-chip-boxes', { body: JSON.stringify(measurements, null, 2), contentType: 'application/json' });
+  for (const item of measurements) {
+    expect(item.branch.height, item.label).toBe(item.base.height);
+    // Text-presentation keyboards formerly occupied only 8.8px; the drawing needs a readable 15px box.
+    const delta = ['WASD', '← ↑ →'].includes(item.label) ? 6.2 : browserName === 'webkit' ? -2 : 0;
+    expect(item.branch.width - item.base.width, item.label).toBeCloseTo(delta, 0);
+  }
+});
+
+test('rule chip boxes retain height and normalize former emoji advances', async ({ page, browserName }) => {
+  await page.goto('/tools/ui-library/index.html?case=registry-devices&verify=off');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  const frame = page.frameLocator('iframe[title="Production UI preview"]');
+  const measurements = await frame.locator('#library-specimen').evaluate(async host => {
+    const rulesPath = '/src/ui/components/rule-icons.ts', chipsPath = '/src/ui/components/chips.ts';
+    const { ruleLabel } = await import(rulesPath);
+    const { renderChipLabel } = await import(chipsPath);
+    return [
+      ['menu.setup.custom', '🛠'], ['menu.setup.speed.0', '🐢'], ['menu.setup.speed.2', '⚡'],
+      ['menu.setup.speed.3', '🚀'], ['menu.setup.gravity.moon', '🌙'], ['menu.setup.gravity.jupiter', '🪐'],
+      ['menu.setup.ball.huge', '🏀'], ['menu.setup.ball.mini', '🫧'],
+    ].map(([key, emoji]) => {
+      const option = ruleLabel(key), button = document.createElement('button'); button.className = 'chip';
+      renderChipLabel(button, option); host.append(button);
+      const original = button.cloneNode(true) as HTMLElement; original.textContent = `${emoji} ${option.label}`; host.append(original);
+      const base = original.getBoundingClientRect(), branch = button.getBoundingClientRect();
+      original.remove(); button.remove();
+      return { key, base: { width: base.width, height: base.height }, branch: { width: branch.width, height: branch.height } };
+    });
+  });
+  expect(measurements).toHaveLength(8);
+  await test.info().attach('rule-chip-boxes', { body: JSON.stringify(measurements, null, 2), contentType: 'application/json' });
+  for (const item of measurements) {
+    expect(item.branch.height, item.key).toBe(item.base.height);
+    // WebKit's old Apple emoji advance is 2px wider than Chromium's; SVG uses one fixed box.
+    expect(item.branch.width - item.base.width, item.key).toBeCloseTo(browserName === 'webkit' ? -2 : 0, 0);
+  }
+});

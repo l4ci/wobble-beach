@@ -17,6 +17,7 @@ export function renderChipLabel(b: HTMLButtonElement, option: Pick<ChipOption<un
   if (option.icon) {
     const drawing = document.createElement('span');
     drawing.className = 'inline-icon';
+    drawing.setAttribute('data-icon', option.icon.id);
     drawing.innerHTML = icon(option.icon.id, option.icon.registry);
     b.prepend(drawing, document.createTextNode(' '));
   }
