@@ -1,7 +1,10 @@
 import { defineConfig } from 'vitest/config';
+import { sharedAliases, vitestCachePath } from '../../build/checkout';
 
 export default defineConfig({
+  resolve: { alias: sharedAliases },
   test: {
+    fsModuleCachePath: vitestCachePath,
     include: ['test/**/*.test.ts'],
     exclude: ['test/**/*.int.test.ts', 'node_modules/**'],
     environment: 'node',
