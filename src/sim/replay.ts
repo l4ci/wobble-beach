@@ -26,7 +26,7 @@ export function configFromRules(r: ReplayRules, names: [string, string] = ['P1',
   };
 }
 
-function startReplay(log: InputLog): { m: MatchState; cfg: MatchConfig; rng: Rng } {
+function startReplay(log: ReplayHead): { m: MatchState; cfg: MatchConfig; rng: Rng } {
   const cfg = configFromRules(log.rules);
   const rng = seededRng(log.seed);
   const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
@@ -45,14 +45,41 @@ export function replayMatch(log: InputLog, upTo: number = log.frames.length): Ma
 /** A log played up to its first `gameOver`: the state of that tick, the frames consumed and the winner; `winner` is null when the log ends first. */
 export interface ReplayFinish { state: MatchState; ticks: number; winner: Side | null }
 
+/** One tick of input for both sides. */
+export type FramePair = readonly [InputFrame, InputFrame];
+/** A log without its frames: what a cursor needs besides the frame source. */
+export type ReplayHead = Omit<InputLog, 'frames'>;
+
+/** A replay stepped in budgeted chunks. `state` is live and moves with each `advance`. */
+export interface ReplayCursor {
+  readonly state: MatchState;
+  /** Frames stepped so far. */
+  readonly ticks: number;
+  /** Steps at most `budget` more frames; the finish once the first game over happened or the frames ran out, else null. Never steps past a finish. */
+  advance(budget: number): ReplayFinish | null;
+}
+
+export function replayCursor(head: ReplayHead, frames: Iterator<FramePair>): ReplayCursor {
+  const { m, cfg, rng } = startReplay(head);
+  let ticks = 0, done: ReplayFinish | null = null;
+  return {
+    get state() { return m; },
+    get ticks() { return ticks; },
+    advance(budget) {
+      if (done) return done;
+      for (let left = budget; left > 0; left--) {
+        const next = frames.next();
+        if (next.done) return (done = { state: m, ticks, winner: null });
+        ticks++;
+        const over = stepMatch(m, cfg, next.value, rng).find(e => e.kind === 'gameOver');
+        if (over) return (done = { state: m, ticks, winner: over.winner });
+      }
+      return null;
+    },
+  };
+}
+
 /** Plays `log` until the first game over and stops in that tick; frames after it are never stepped. */
 export function replayToFinish(log: InputLog): ReplayFinish {
-  const { m, cfg, rng } = startReplay(log);
-  let ticks = 0;
-  for (const frame of log.frames) {
-    ticks++;
-    const over = stepMatch(m, cfg, frame, rng).find(e => e.kind === 'gameOver');
-    if (over) return { state: m, ticks, winner: over.winner };
-  }
-  return { state: m, ticks, winner: null };
+  return replayCursor(log, log.frames[Symbol.iterator]()).advance(Infinity)!;
 }
