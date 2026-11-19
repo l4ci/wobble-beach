@@ -420,6 +420,7 @@ const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
  */
 export const caseDecls: readonly CaseDecl[] = [
   kase('icon-set', ...ICON_SHEET_STATES),
+  kase('icon-ink-comparison', 'selected-chip-a', 'selected-chip-b', 'selected-chip-c', 'control-hint-a', 'control-hint-b', 'control-hint-c', 'night-panel-a', 'night-panel-b', 'night-panel-c'),
   kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most'),
   ...QUEST_HELP_KINDS.map(kind => kase(`quests-help-${kind}`, 'closed', 'open')),
   ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),

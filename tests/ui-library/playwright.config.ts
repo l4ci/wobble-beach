@@ -5,7 +5,7 @@ import { playwrightPorts } from '../support/playwright-ports';
 const { port: PORT, workers } = playwrightPorts('ui-library');
 
 export default defineConfig({
-  testDir: '.', testMatch: ['icon-adapters.spec.ts', 'icon-set.spec.ts', 'weekly-event.spec.ts', 'catalog.spec.ts', 'coverage.spec.ts', 't3.spec.ts', 'wardrobe-sheet.spec.ts', 't4.spec.ts', 't5.spec.ts', 'presentation.spec.ts', 'sounds.spec.ts', 'interaction-polish.spec.ts', 'quests.spec.ts', 'panel.spec.ts', 'panel-transition.spec.ts', 'scroll-fade.spec.ts', 'quest-lines.spec.ts', 'dropdown.spec.ts', 'shop.spec.ts'], workers, timeout: 30_000,
+  testDir: '.', testMatch: ['icon-ink-comparison.spec.ts', 'icon-adapters.spec.ts', 'icon-set.spec.ts', 'weekly-event.spec.ts', 'catalog.spec.ts', 'coverage.spec.ts', 't3.spec.ts', 'wardrobe-sheet.spec.ts', 't4.spec.ts', 't5.spec.ts', 'presentation.spec.ts', 'sounds.spec.ts', 'interaction-polish.spec.ts', 'quests.spec.ts', 'panel.spec.ts', 'panel-transition.spec.ts', 'scroll-fade.spec.ts', 'quest-lines.spec.ts', 'dropdown.spec.ts', 'shop.spec.ts'], workers, timeout: 30_000,
   outputDir: '../visual/__out__/ui-library/results', reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1600, height: 1100 }, deviceScaleFactor: 1 },
   webServer: {
@@ -18,6 +18,6 @@ export default defineConfig({
     { name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: ['--mute-audio'] } } },
     // Icon artwork and image decoding are checked in both engines; the sheet must stay portable.
     // The fade is drawn with overlays so it renders the same in WebKit (a mask clips the close X there).
-    { name: 'webkit', testMatch: ['icon-adapters.spec.ts', 'icon-set.spec.ts', 'scroll-fade.spec.ts', 'dropdown.spec.ts'], use: { browserName: 'webkit' } },
+    { name: 'webkit', testMatch: ['icon-ink-comparison.spec.ts', 'icon-adapters.spec.ts', 'icon-set.spec.ts', 'scroll-fade.spec.ts', 'dropdown.spec.ts'], use: { browserName: 'webkit' } },
   ],
 });
