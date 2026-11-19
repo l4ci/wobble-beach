@@ -144,9 +144,10 @@ for (const viewport of ['390x844', '375x667', '320x568']) {
         const area = cards.getBoundingClientRect();
         const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle')].map(el => el.getBoundingClientRect());
         return { count: tiles.length, scrolls: cards.scrollHeight > cards.clientHeight + 1,
-          cut: tiles.some(b => b.left < area.left || b.right > area.right || b.top < area.top - 1 || b.bottom > area.bottom + 1) };
+          usable: area.height > 0 && area.top >= 0 && area.bottom <= innerHeight + 1 && area.left >= 0 && area.right <= innerWidth + 1,
+          cut: tiles.some(b => b.width === 0 || b.height === 0 || b.left < area.left || b.right > area.right || b.top < area.top - 1 || b.bottom > area.bottom + 1) };
       });
-      expect(fit, id).toEqual({ count: id === 'mode-select' ? 6 : 5, scrolls: false, cut: false });
+      expect(fit, id).toEqual({ count: id === 'mode-select' ? 6 : 5, scrolls: false, cut: false, usable: true });
     }
   });
 }
