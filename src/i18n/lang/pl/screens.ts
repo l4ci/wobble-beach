@@ -64,7 +64,7 @@ export const plScreens = {
   'screens.input.conflict.shared': "Oboje gracze używają tego samego sterowania. Wybierzcie różne urządzenia.",
   'screens.input.conflict.unavailable': "To sterowanie jest tu niedostępne. Zmień przypisanie.",
   'screens.input.conflict.gamepads': "Brakuje podłączonych padów do tego sterowania. Podłącz kolejny lub zmień przypisanie.",
-  'screens.input.conflict.tilt-local': "Przechylanie jest niedostępne w lokalnej grze we dwoje. Wybierz inne sterowanie.",
+  'screens.input.conflict.tilt-local': "Przechylanie jest niedostępne w lokalnej grze we dwoje. Wybierzcie inne sterowanie.",
   'screens.device.gamepad': "Pad",
   'screens.device.gamepad.hint': "Podłącz pad, by go użyć.",
   'screens.device.mouse': "Mysz",
@@ -172,7 +172,7 @@ export const plScreens = {
   'screens.ach.hiddenSub': "Odkryj, co je odblokowuje",
   'screens.ach.secretUnlocked': "Odblokowano sekretne osiągnięcie",
   'screens.ach.tierOf': "Stopień {n} z {total}",
-  'screens.ach.progress': "Postęp do kolejnego stopnia w procentach: {pct}",
+  'screens.ach.progress': "{pct} procent do następnego stopnia",
   'screens.ach.markDone': "zdobyte",
   'screens.ach.markLocked': "zablokowane",
 

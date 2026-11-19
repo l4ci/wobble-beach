@@ -1,0 +1,14 @@
+import { trQuests } from './quests';
+import { trWeeklyEvent } from './weekly-event';
+import { trAdmin } from './admin';
+import { trAccount } from './account';
+import type { MsgKey } from '../../keys';
+import type { Msg } from '../../types';
+import { trMenu } from './menu';
+import { trScreens } from './screens';
+import { trGame } from './game';
+import { trData } from './data';
+import { trMeta } from './meta';
+import { trOnline } from './online';
+
+export const tr: Record<MsgKey, Msg> = { ...trQuests, ...trWeeklyEvent, ...trMeta, ...trMenu, ...trScreens, ...trGame, ...trData, ...trOnline, ...trAccount, ...trAdmin };
