@@ -1,15 +1,18 @@
 import { normalizeCollection } from './account-protocol';
 import type { AccountCollection } from '@wobble/shared/protocol';
-import { decodeInputPreferences, type InputPreferences } from '../profile/input-selection';
+import { decodeInputPreferences, reduceInputPreferences, type InputCapabilities, type InputPreferences } from '../profile/input-selection';
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import type { KeyValueStore } from './kv-repository';
 import { KEYS } from './keys';
 import { docKey, parseDocKey } from './doc-keys';
+import { toDocs } from './sync-docs';
+import { decodeProfiles } from './profile-codec';
+import { DIFF } from '../config/difficulty';
 
 /**
  * The stored account and cloud state of this device (`bv.accounts.v1`), its validation, and the transitions other layers
- * trigger without owning an `AccountRepository`: whether the guest save may sync, holding it, and disabling the cloud
- * after a deletion. `AccountRepository` keeps the transitions bound to its pinned scope (activate, sign out, adopt).
+ * trigger: guest holds, cloud disabling, account activation, sign-out and active save transitions.
+ * `AccountRepository` keeps locking, pinned scope and hydration fencing; selection and in-write persists remain there.
  * Everything goes through the injected key-value store; callers that race other tabs hold the shared storage lock.
  */
 export const ACCOUNT_STORE_KEY = 'bv.accounts.v1';
@@ -192,4 +195,96 @@ export function resolveTabConflict(kv: KeyValueStore, at: AccountPosition, id: s
     }
     e.generation++; return true;
   });
+}
+
+export const freshPreferences = (): InputPreferences => ({ version: 2, choices: {}, recovery: {}, deleted: [] });
+/** 53-bit string hash (cyrb53): identifies the guest collection a device last linked or signed out with. */
+export function guestHash(c: AccountCollection): string {
+  const text = JSON.stringify(c); let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) { const ch = text.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${text.length}:${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
+}
+export function guestSaveKeys(kv: KeyValueStore, genId: () => string): Record<string, string> {
+  const raw: Record<string, string> = {};
+  const identities = kv.get(KEYS.identities); if (identities !== null) raw[KEYS.identities] = identities;
+  const profiles = decodeProfiles(identities, null, genId).profiles;
+  const keys = new Set([...(kv.keys?.() ?? []), ...profiles.map(p => KEYS.stats(p.id)), ...[...DIFF.keys()].map(KEYS.streak)]);
+  for (const key of keys) if (/^bv\.(stats|streak)\./.test(key)) { const value = kv.get(key); if (value !== null) raw[key] = value; }
+  const active = kv.get(KEYS.activeProfile); if (active !== null) raw[KEYS.activeProfile] = active;
+  return raw;
+}
+export function captureGuestSave(kv: KeyValueStore, genId: () => string, epoch: number): LocalCapture {
+  const raw = guestSaveKeys(kv, genId);
+  return { collection: normalizeCollection(toDocs(raw, 0))!, preferences: decodeSettings(kv.get(KEYS.settings), defaultSettings()).inputPreferences,
+    activeId: kv.get(KEYS.activeProfile) || null, scope: null, epoch, generation: readAccountRoot(kv).guestGeneration ?? 0 };
+}
+
+export type AccountActivation = { accountId: string; collection: AccountCollection; revision: number; deviceToken: string; capture: LocalCapture; transferPreferences: boolean; reactivate?: boolean; dropGuest?: boolean };
+/** Activates a captured save atomically. Caller holds the shared storage lock; throws on storage failure. */
+export function activateAccount(kv: KeyValueStore, at: AccountPosition, a: AccountActivation, context: { genId(): string; caps: InputCapabilities | null; inputMigrationFailed: boolean }): AccountPosition | false {
+  const r = readAccountRoot(kv); if (r.scope !== at.scope || r.epoch !== at.epoch || a.capture.scope !== at.scope || a.capture.epoch !== at.epoch || context.inputMigrationFailed) return false;
+  if (r.disabled && (!a.reactivate || a.deviceToken === kv.get(KEYS.syncToken) || Object.values(r.accounts).some(e => e.deviceToken === a.deviceToken))) return false;
+  const current = r.selection?.local ?? (at.scope === null ? captureGuestSave(kv, context.genId, at.epoch) : r.accounts[at.scope]!);
+  if (current.preferences.version !== 2 || !collectionsEqual(current.collection, a.capture.collection) || (at.scope !== null && current.generation !== a.capture.generation)) return false;
+  const collection = normalizeCollection(a.collection); if (!collection || !Number.isSafeInteger(a.revision) || a.revision < 1) return false;
+  if (r.selection && r.selection.accountId !== a.accountId) return false;
+  // Direct callers also stage before removing guest keys. The server path staged before select.
+  if (a.dropGuest && a.capture.scope === null && !r.selection) {
+    r.selection = { accountId: a.accountId, local: clone(a.capture), other: collection, guest: guestSaveKeys(kv, context.genId) }; kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r));
+  }
+  const old = Object.prototype.hasOwnProperty.call(r.accounts, a.accountId) ? r.accounts[a.accountId] : undefined;
+  const preferences = clone(old?.preferences ?? (a.transferPreferences ? current.preferences : freshPreferences()));
+  invalidate(preferences, old?.collection ?? [], collection);
+  if (preferences.version !== 2) {
+    // A dormant account saved before single-device selection; never reuse it unconverted.
+    if (!context.caps) return false;
+    Object.assign(preferences, reduceInputPreferences(preferences, context.caps));
+  }
+  const ids = liveProfileIds(collection);
+  const activeId = ids.includes(current.activeId ?? '') ? current.activeId : ids[0] ?? null;
+  Object.defineProperty(r.accounts, a.accountId, { value: { collection, base: collection, revision: a.revision, dirty: false, generation: (old?.generation ?? 0) + 1, preferences, activeId, deviceToken: a.deviceToken, conflicts: a.accountId === at.scope ? [] : old?.conflicts ?? [] }, enumerable: true, writable: true, configurable: true });
+  if (a.reactivate) r.disabled = false;
+  if (r.accountDevices) delete r.accountDevices[a.accountId];
+  const dropsGuest = (a.dropGuest || r.selection?.dropGuest) && a.capture.scope === null;
+  // Keep the old scope and both staged candidates until every guest-key operation succeeded.
+  // Even an interruption halfway through deletion leaves the full guest save in the pending selection.
+  if (dropsGuest) dropGuestSave(kv, context.genId, r.selection?.guest ?? undefined);
+  else if (r.selection?.guest) for (const [key, value] of Object.entries(r.selection.guest)) kv.set(key, value);
+  if (a.capture.scope === null) r.guestGeneration = Math.max(r.guestGeneration ?? 0, r.selection?.local.generation ?? a.capture.generation) + 1;
+  setGuestBaseline(kv, context.genId, at.epoch, r, a.accountId);
+  r.signedOut = false;
+  r.scope = a.accountId; r.epoch++; r.holdGuest = true; r.guestLinked = r.guestLinked || a.deviceToken === kv.get(KEYS.syncToken);
+  delete r.selection;
+  kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r));
+  return { scope: r.scope, epoch: r.epoch };
+}
+
+/** Forgets the active envelope and retains its device binding. Null means no change; false means refused.
+ * Caller holds the shared storage lock. Fence repository writes before attempting storage, including on failure. */
+export function signOutAccount(kv: KeyValueStore, at: AccountPosition, context: { genId(): string; fenceWrites(): void }): AccountPosition | false | null {
+  const r = readAccountRoot(kv); if (r.scope !== at.scope || r.epoch !== at.epoch) return false;
+  // Deletion/revocation keeps its separate durable fence and local-copy behavior.
+  if (r.selection) return false;
+  if (r.disabled || r.scope === null) return null;
+  context.fenceWrites();
+  r.accountDevices ??= {};
+  Object.defineProperty(r.accountDevices, r.scope, { value: r.accounts[r.scope]!.deviceToken, enumerable: true, configurable: true, writable: true });
+  setGuestBaseline(kv, context.genId, at.epoch, r, r.scope);
+  delete r.accounts[r.scope]; r.scope = null; r.epoch++; r.signedOut = true;
+  r.holdGuest = r.guestLinked;
+  kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r));
+  return { scope: null, epoch: r.epoch };
+}
+function setGuestBaseline(kv: KeyValueStore, genId: () => string, epoch: number, r: AccountRoot, accountId: string): void {
+  r.guestBaselines ??= {};
+  Object.defineProperty(r.guestBaselines, accountId, { value: guestHash(captureGuestSave(kv, genId, epoch).collection), enumerable: true, configurable: true, writable: true });
+}
+/** Removes the guest save of this device. Identities stay as an empty list, so the legacy migration never runs again. */
+function dropGuestSave(kv: KeyValueStore, genId: () => string, original?: Record<string, string>): void {
+  const ids = decodeProfiles(kv.get(KEYS.identities), null, genId).profiles.map(p => p.id);
+  kv.set(KEYS.identities, '[]'); kv.remove(KEYS.activeProfile);
+  const keys = new Set([...Object.keys(original ?? {}).filter(key => /^bv\.(stats|streak)\./.test(key)), ...(kv.keys?.() ?? []).filter(key => /^bv\.(stats|streak)\./.test(key)), ...ids.map(KEYS.stats), ...[...DIFF.keys()].map(KEYS.streak)]);
+  for (const key of keys) kv.remove(key);
 }
