@@ -41,7 +41,7 @@ function keepActive(pages: Page[]): void {
 async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}, build: Build = 'dist', beforeLoad?: (page: Page) => Promise<void>): Promise<Side> {
   const context = await browser.newContext({ locale: 'de-DE', ...options });
   opened.push(context);
-  const page = await context.newPage();   // the texts below are German; manual contexts do not take `test.use`
+  const page = await context.newPage();   // the texts below are German: a context made by hand gets none of the project's `use` options (locale, viewport), but the trace option below covers it
   const errors: string[] = build === 'dist-cloud' ? [] : collectErrors(page);
   if (build === 'dist-cloud') {
     page.on('pageerror', error => errors.push(`pageerror: ${error.stack ?? error.message}`));
@@ -118,6 +118,10 @@ const turboBo3 = async (page: Page) => {
   await page.locator('#ol-speed .chip', { hasText: 'Turbo' }).click();
   await page.locator('#ol-sets .chip', { hasText: 'Best of 3' }).click();
 };
+
+// #1218: the gate deletes its scratch folder, so a rare load failure left no error text. Keep the trace of a failed run
+// (the manually opened contexts are traced too).
+test.use({ trace: 'retain-on-failure' });
 
 test.describe('online duel in the app', () => {
   test.setTimeout(120_000);
@@ -744,8 +748,9 @@ test.describe('online duel in the app', () => {
       for (const p of [a.page, b.page]) {
         await expect(p.locator('#online-end')).toBeVisible({ timeout: 120_000 });
         await expect(p.locator('.award').first()).toBeVisible();
+        // The award shows when the game is settled; the stats reach localStorage a moment later (they are saved under a Web Lock).
+        await expect.poll(async () => (await storedResult(p)).games).toBe(round);
         const paid = await storedResult(p);
-        expect(paid.games).toBe(round);
         expect(paid.xp).toBeGreaterThan(0);
         const world = await p.evaluate(() => window.__wbDebug!.online.world());
         expect(Math.max(...world.score)).toBe(5);
@@ -757,7 +762,11 @@ test.describe('online duel in the app', () => {
       expect([host.wins + guest.wins, host.losses + guest.losses]).toEqual([round, round]);
       if (round === 1) {
         await a.page.click('#oe-rematch'); await b.page.click('#oe-rematch');
-        for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+        // The session phase flips to 'playing' at once, the end overlay only on the next frame: wait for it to go, or round 2 reads round 1's.
+        for (const p of [a.page, b.page]) {
+          await expect.poll(() => phase(p)).toBe('playing');
+          await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true);
+        }
       }
     }
     const finalPaid = await Promise.all([a.page, b.page].map(storedResult));
