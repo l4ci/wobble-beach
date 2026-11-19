@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as boundary from '../../../src/profile/canonical-match';
 import { awardFor } from '../../../src/profile/economy';
-import { replayToFinish, type ReplayRules } from '../../../src/sim/replay';
+import { replayToFinish, type FramePair, type ReplayRules } from '../../../src/sim/replay';
 import { IDLE, decodeFrames, driveLog, encodeFrames, observe, type ConformanceFixture, type Opening } from '../../fixtures/conformance/conformance';
 
 const FILE = new URL('../../fixtures/conformance/matches.json', import.meta.url);
@@ -15,24 +15,38 @@ const loadFixtures = (): ConformanceFixture[] => (JSON.parse(readFileSync(FILE, 
  * `UPDATE_CONFORMANCE=1 pnpm vitest run tests/unit/profile/canonical-match.test.ts`; the recorder refuses a changed result under an
  * unchanged `CANONICAL_VERSION`.
  */
-const RECIPES: { name: string; note: string; seed: number; rules: ReplayRules; drivers: [number | null, number | null]; opening: [Opening | null, Opening | null] }[] = [
+const RECIPES: { name: string; note: string; seed: number; initialFrame?: number; rules: ReplayRules; drivers: [number | null, number | null]; opening: [Opening | null, Opening | null] }[] = [
   { name: 'bot-hard-win', note: 'human (strong driver) beats the hard bot: bot factor 1.5, streak boost, level-up gold', seed: 11, rules: rules({ mode: 'bot', level: 2 }), drivers: [2, null], opening: [{ gold: 40, xp: 380, rewardStreak: 2, rewardLevel: 2 }, null] },
   { name: 'bot-easy-loss', note: 'idle human loses to the easy bot: bot factor 0.5, streak broken', seed: 5, rules: rules({ mode: 'bot', level: 0 }), drivers: [null, null], opening: [{ gold: 0, xp: 0, rewardStreak: 3 }, null] },
   { name: 'online-turbo-bo3', note: 'two humans online, Turbo best of three: target 10, set extra of target 10', seed: 23, rules: rules({ mode: 'online', level: 1, turbo: true, setsMode: 3 }), drivers: [2, 1], opening: [{ gold: 0, xp: 0 }, { gold: 0, xp: 0 }] },
   { name: '2p-custom-short', note: 'local two players, custom 7 points: short match, scaled XP, streak untouched', seed: 31, rules: rules({ mode: '2p', custom: { ...custom, on: true, points: 7 } }), drivers: [1, 1], opening: [{ gold: 0, xp: 0, rewardStreak: 1 }, { gold: 0, xp: 0 }] },
   { name: 'bots-watch', note: 'bot vs bot pays nothing', seed: 3, rules: rules({ mode: 'bots', level: 1 }), drivers: [null, null], opening: [{ gold: 0, xp: 0 }, { gold: 0, xp: 0 }] },
+  { name: 'tournament-match', note: 'tournament match, both sides driven: tournament mode pays like a bot-free human match', seed: 41, rules: rules({ mode: 'tournament', level: 1 }), drivers: [2, 1], opening: [{ gold: 0, xp: 0 }, { gold: 5, xp: 30, rewardStreak: 1 }] },
+  { name: 'bot-touch-limit-one', note: 'bot match with house rules, one touch per side: custom rules scale the award', seed: 7, rules: rules({ mode: 'bot', level: 1, custom: { ...custom, on: true, touches: 1 } }), drivers: [2, null], opening: [{ gold: 0, xp: 0 }, null] },
+  { name: 'bot-best-of-five', note: 'bot match, best of five: a long match with set breaks', seed: 13, rules: rules({ mode: 'bot', level: 1, setsMode: 5 }), drivers: [2, null], opening: [{ gold: 10, xp: 100 }, null] },
+  { name: 'bot-initial-frame', note: 'bot match starting at scene frame 12345: a local rematch keeps the scene clock', seed: 17, initialFrame: 12345, rules: rules({ mode: 'bot', level: 1 }), drivers: [2, null], opening: [{ gold: 0, xp: 0 }, null] },
+  { name: 'bot-milestone-item', note: 'a win whose XP crosses level 5 (1600 XP) and grants its milestone item once', seed: 11, rules: rules({ mode: 'bot', level: 2 }), drivers: [2, null], opening: [{ gold: 0, xp: 1560, rewardLevel: 4, inventory: ['bumps'] }, null] },
 ];
 
 function record(r: typeof RECIPES[number]): ConformanceFixture {
-  const log = driveLog(r.seed, r.rules, r.drivers);
-  const draft: ConformanceFixture = { name: r.name, version: boundary.CANONICAL_VERSION, note: r.note, seed: r.seed, rules: r.rules, frames: encodeFrames(log.frames), opening: r.opening, hour: 12, expected: null as never };
+  const log = driveLog(r.seed, r.rules, r.drivers, undefined, r.initialFrame);
+  const draft: ConformanceFixture = { name: r.name, version: boundary.CANONICAL_VERSION, note: r.note, seed: r.seed, ...(r.initialFrame === undefined ? {} : { initialFrame: r.initialFrame }), rules: r.rules, frames: encodeFrames(log.frames), opening: r.opening, hour: 12, expected: null as never };
   return { ...draft, expected: observe(boundary, draft) };
 }
 
-/** A fixture recorded again under the same version must come out identical; a changed result needs a version bump. */
+/** `fresh` cut down to the keys `old` has, recursively through objects and arrays: what a re-recording must keep identical. */
+function projectOnto(old: unknown, fresh: unknown): unknown {
+  if (Array.isArray(old) && Array.isArray(fresh)) return fresh.map((v, i) => i < old.length ? projectOnto(old[i], v) : v);
+  if (old && fresh && typeof old === 'object' && typeof fresh === 'object' && !Array.isArray(old) && !Array.isArray(fresh)) {
+    return Object.fromEntries(Object.keys(old).filter(k => k in fresh).map(k => [k, projectOnto((old as Record<string, unknown>)[k], (fresh as Record<string, unknown>)[k])]));
+  }
+  return fresh;
+}
+
+/** A fixture recorded again under the same version keeps every field it had; a changed result needs a version bump. New observed fields may appear. */
 function assertUnchanged(old: ConformanceFixture | undefined, fresh: ConformanceFixture): void {
   if (!old || old.version !== fresh.version) return;
-  if (JSON.stringify(old) !== JSON.stringify(fresh)) {
+  if (JSON.stringify(old) !== JSON.stringify(projectOnto(old, fresh))) {
     throw new Error(`conformance fixture "${fresh.name}" changed under ${fresh.version}: bump SIM_VERSION or ECONOMY_VERSION in src/profile/canonical-match.ts`);
   }
 }
@@ -62,6 +76,49 @@ describe('canonical match boundary', () => {
     expect(out.finish).toBeNull();
     expect(out.ticks).toBe(600);
     expect(boundary.settleSide(boundary.newProfileStats(), out, 0, { hour: 12, inventory: [] })).toBeNull();
+  });
+
+  describe('stepped re-simulation', () => {
+    const log = driveLog(11, rules({ mode: 'bot', level: 2 }), [2, null]);
+    const oneShot = boundary.resimulate(log);
+    const counted = (frames: readonly FramePair[]): { it: Iterator<FramePair>; pulled: () => number } => {
+      let n = 0, i = 0;
+      return { it: { next: () => { n++; return i < frames.length ? { done: false, value: frames[i++]! } : { done: true, value: undefined }; } }, pulled: () => n };
+    };
+
+    for (const chunk of [1, 7, 4096]) {
+      it(`chunks of ${chunk} frames give the one-shot outcome`, () => {
+        const run = boundary.startResimulation(log, log.frames[Symbol.iterator]());
+        let out = null, calls = 0;
+        while (!(out = run.advance(chunk))) calls++;
+        expect(out).toEqual(oneShot);
+        expect(calls).toBe(Math.ceil(oneShot.ticks / chunk) - 1);
+      });
+    }
+
+    it('returns null while frames and budget remain, then the same outcome after the finish', () => {
+      const run = boundary.startResimulation(log, log.frames[Symbol.iterator]());
+      expect(run.advance(10)).toBeNull();
+      expect(run.advance(0)).toBeNull();
+      const out = run.advance(Infinity);
+      expect(out).toEqual(oneShot);
+      expect(run.advance(5)).toBe(out);
+    });
+
+    it('never pulls frames after the game over', () => {
+      const longer = [...log.frames, ...Array.from({ length: 600 }, () => [IDLE, IDLE] as const)];
+      const src = counted(longer), run = boundary.startResimulation(log, src.it);
+      expect(run.advance(Infinity)).toEqual(oneShot);
+      expect(src.pulled()).toBe(oneShot.ticks);
+      run.advance(100);
+      expect(src.pulled()).toBe(oneShot.ticks);
+    });
+
+    it('an exhausted iterator finishes without a winner', () => {
+      const run = boundary.startResimulation(log, log.frames.slice(0, 50)[Symbol.iterator]());
+      expect(run.advance(50)).toBeNull();
+      expect(run.advance(1)).toMatchObject({ ticks: 50, finish: null });
+    });
   });
 
   it('derives the played rules as the client does: online takes the effective sets, custom hides Turbo', () => {
@@ -101,6 +158,14 @@ describe('conformance fixtures', () => {
     const fx = fixtures[0]!;
     expect(() => assertUnchanged(fx, { ...fx, expected: { ...fx.expected, checksum: '0x00000000' } })).toThrow(/bump SIM_VERSION or ECONOMY_VERSION/);
     expect(() => assertUnchanged(fx, { ...fx, version: 'sim-9.economy-9', expected: { ...fx.expected, checksum: '0x00000000' } })).not.toThrow();
+  });
+
+  it('the recorder accepts a new observed field and still refuses a changed old one', () => {
+    const fx = fixtures[0]!, side = fx.expected.settled[0]!;
+    const added = { ...fx, extra: 1, expected: { ...fx.expected, newField: 'x', settled: [{ ...side, more: [] }, fx.expected.settled[1]] } } as unknown as ConformanceFixture;
+    expect(() => assertUnchanged(fx, added)).not.toThrow();
+    const changed = { ...added, expected: { ...added.expected, settled: [{ ...side, gold: side.gold + 1 }, fx.expected.settled[1]] } } as unknown as ConformanceFixture;
+    expect(() => assertUnchanged(fx, changed)).toThrow(/bump SIM_VERSION or ECONOMY_VERSION/);
   });
 
   it('frames round-trip through the run-length code', () => {

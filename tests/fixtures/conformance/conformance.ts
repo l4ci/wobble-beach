@@ -5,6 +5,7 @@ import type { CanonicalOutcome, SettleContext } from '../../../src/profile/canon
 import type { Award } from '../../../src/profile/economy';
 import type { Settlement } from '../../../src/profile/settle';
 import type { ProfileStats } from '../../../src/config/types';
+import type { SeasonId } from '../../../src/config/sky';
 import { botControl } from '../../../src/sim/bot';
 import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
 import { configFromRules, type InputLog, type ReplayRules } from '../../../src/sim/replay';
@@ -20,10 +21,10 @@ export interface Boundary {
 }
 
 /** The opening balance a fixture settles one side into; the rest of the stats are fresh. */
-export type Opening = Pick<ProfileStats, 'gold' | 'xp'> & Partial<Pick<ProfileStats, 'rewardStreak' | 'rewardLevel'>>;
+export type Opening = Pick<ProfileStats, 'gold' | 'xp'> & Partial<Pick<ProfileStats, 'rewardStreak' | 'rewardLevel'>> & { /** Items owned before the match; default none. */ inventory?: string[] };
 
 /** Per side: the settled balance after the match, or null for a side without an opening. */
-export interface SettledSide { award: Award | null; gold: number; xp: number; goldEarned: number; rewardStreak: number; rewardLevel: number; levelGold: number; levelItems: string[] }
+export interface SettledSide { award: Award | null; gold: number; xp: number; goldEarned: number; rewardStreak: number; rewardLevel: number; levelGold: number; levelItems: string[]; inventory: string[] }
 
 /** Everything a fixture pins: the finish, the end state's checksum, the base awards and the settled balances. */
 export interface Observed {
@@ -49,11 +50,15 @@ export interface ConformanceFixture {
   version: string;
   note: string;
   seed: number;
+  /** Scene frame at match start (a local rematch keeps the scene clock); default 0. */
+  initialFrame?: number;
   rules: ReplayRules;
   frames: FrameRun[];
   opening: [Opening | null, Opening | null];
   /** Local hour of the settlement (owl secret); fixed, the boundary takes no clock. */
   hour: number;
+  /** Seasons live at the settlement (seasonal milestone items); default none. */
+  seasons?: SeasonId[];
   expected: Observed;
 }
 
@@ -90,14 +95,15 @@ export function observe(b: Boundary, fx: ConformanceFixture): Observed {
   if (fx.version !== b.CANONICAL_VERSION) {
     throw new Error(`conformance fixture "${fx.name}" was recorded for ${fx.version}, the boundary is ${b.CANONICAL_VERSION}: re-record the fixtures (UPDATE_CONFORMANCE=1)`);
   }
-  const outcome = b.resimulate({ seed: fx.seed, rules: fx.rules, frames: decodeFrames(fx.frames) });
+  const outcome = b.resimulate({ seed: fx.seed, ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }), rules: fx.rules, frames: decodeFrames(fx.frames) });
   const m = outcome.state;
   const settled = ([0, 1] as const).map(side => {
     const open = fx.opening[side];
     if (!open) return null;
-    const st = { ...b.newProfileStats(), ...open };
-    const s = b.settleSide(st, outcome, side, { hour: fx.hour, inventory: [], seasons: [] });
-    return { award: s?.award ?? null, gold: st.gold, xp: st.xp, goldEarned: st.goldEarned ?? 0, rewardStreak: st.rewardStreak ?? 0, rewardLevel: st.rewardLevel ?? 1, levelGold: s?.view?.levelGold ?? 0, levelItems: s?.view?.levelItems ?? [] };
+    const { inventory: owned, ...balance } = open;
+    const st = { ...b.newProfileStats(), ...balance }, inventory = [...(owned ?? [])];
+    const s = b.settleSide(st, outcome, side, { hour: fx.hour, inventory, seasons: fx.seasons ?? [] });
+    return { award: s?.award ?? null, gold: st.gold, xp: st.xp, goldEarned: st.goldEarned ?? 0, rewardStreak: st.rewardStreak ?? 0, rewardLevel: st.rewardLevel ?? 1, levelGold: s?.view?.levelGold ?? 0, levelItems: s?.view?.levelItems ?? [], inventory };
   }) as [SettledSide | null, SettledSide | null];
   return {
     version: outcome.version, ticks: outcome.ticks, frame: m.frame, checksum: hex(outcome.checksum), winner: outcome.finish?.winner ?? null,
@@ -111,9 +117,10 @@ export function observe(b: Boundary, fx: ConformanceFixture): Observed {
  * legal human input, so a fixture covers real rallies. The driver has its own random stream, so the match's stream sees only
  * what a replay of the recorded frames sees. Stops in the game-over tick, or after `maxTicks`.
  */
-export function driveLog(seed: number, rules: ReplayRules, drivers: readonly [number | null, number | null], maxTicks = 60 * 60 * 30): InputLog {
+export function driveLog(seed: number, rules: ReplayRules, drivers: readonly [number | null, number | null], maxTicks = 60 * 60 * 30, initialFrame?: number): InputLog {
   const cfg = configFromRules(rules), rng = seededRng(seed), steer = seededRng(seed ^ 0x5eed);
   const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
+  if (initialFrame !== undefined) m.frame = initialFrame;
   restartMatch(m, cfg, rng);
   const bots = structuredClone(m.bots), frames: (readonly [InputFrame, InputFrame])[] = [];
   const steered = (i: Side): InputFrame => {
@@ -127,5 +134,5 @@ export function driveLog(seed: number, rules: ReplayRules, drivers: readonly [nu
     frames.push(pair);
     if (stepMatch(m, cfg, pair, rng).some(e => e.kind === 'gameOver')) break;
   }
-  return { seed, rules, frames };
+  return { seed, ...(initialFrame === undefined ? {} : { initialFrame }), rules, frames };
 }

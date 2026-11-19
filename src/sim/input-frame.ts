@@ -48,7 +48,7 @@ export const fromFlags = (flags: number, axis: number, dragX: number | null): In
   ({ left: !!(flags & 1), right: !!(flags & 2), axis, jump: !!(flags & 4), jumpPressed: !!(flags & 8), dragX });
 
 /** A pointer far outside the 800 px view is still a valid drag; this only bounds what a forged frame can inject. */
-const DRAG_LIMIT = 10_000;
+export const DRAG_LIMIT = 10_000;
 
 /** Whether untrusted data is a frame a current build could have sampled (`input/sample.ts` snaps both analog fields): `axis` on the 1/1024 grid within -1..1, `dragX` a whole-pixel view position. */
 export const isFrame = (v: unknown): v is InputFrame => {

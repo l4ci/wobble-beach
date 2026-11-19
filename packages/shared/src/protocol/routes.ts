@@ -2,6 +2,7 @@ import { isAdminAccounts, isAdminStats } from './admin';
 import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply, isSessionReply } from './account';
 import { isIceReply } from './ice';
 import { isReplayListReply, isShareReply } from './replay';
+import { isMatchJoinRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchVerdict } from './match';
 import { isConnectFailureReport } from './connect-failure';
 import { isVisitMessage } from './visit';
 import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
@@ -41,6 +42,10 @@ export const ROUTES = {
   accountReplayRead: { method: 'GET', path: '/account/replays/:id' },
   accountReplayPut: { method: 'PUT', path: '/account/replays/:id' },
   accountReplayDelete: { method: 'DELETE', path: '/account/replays/:id' },
+  /** Match tickets and verified results (#1078, slice 2); registered only when the server env `MATCH_VERIFY=1` is set. */
+  matchTicket: { method: 'POST', path: '/account/matches/tickets', req: isMatchTicketRequest, res: isMatchTicket },
+  matchJoin: { method: 'POST', path: '/account/matches/tickets/:id/join', req: isMatchJoinRequest, res: isMatchTicket },
+  matchResult: { method: 'POST', path: '/account/matches/tickets/:id/result', req: isMatchSubmission, res: isMatchVerdict },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },
   replayShared: { method: 'GET', path: '/replays/:shareId' },
   ice: { method: 'GET', path: '/ice', res: isIceReply },

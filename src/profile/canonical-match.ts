@@ -2,7 +2,7 @@ import { customDiffers, customOn, effSets, effTarget, targetScore, type GameMode
 import type { SeasonId } from '../config/sky';
 import type { ProfileStats } from '../config/types';
 import { checksumMatch } from '../sim/checksum';
-import { configFromRules, replayToFinish, type InputLog } from '../sim/replay';
+import { configFromRules, replayCursor, type FramePair, type InputLog, type ReplayFinish, type ReplayHead } from '../sim/replay';
 import type { MatchState, MatchStats, Side } from '../sim/types';
 import { fullMatchOf, gameAwards, type Award, type GameResult } from './economy';
 import { settleGame, type Settlement } from './settle';
@@ -68,17 +68,32 @@ export interface CanonicalOutcome {
   };
 }
 
-/** Plays `log` up to its first game over and derives the result and the base awards from the end state. */
-export function resimulate(log: InputLog): CanonicalOutcome {
-  const { state, ticks, winner } = replayToFinish(log);
+function outcomeOf(head: ReplayHead, { state, ticks, winner }: ReplayFinish): CanonicalOutcome {
   const outcome = { version: CANONICAL_VERSION, ticks, checksum: checksumMatch(state), state };
   if (winner === null) return { ...outcome, finish: null };
   // The bot level the client pays on is the level its match config ran: the replay derives it the same way.
-  const played: PlayedMatch = { mode: log.rules.mode, rules: log.rules, botLevel: configFromRules(log.rules).level };
+  const played: PlayedMatch = { mode: head.rules.mode, rules: head.rules, botLevel: configFromRules(head.rules).level };
   const f: FinishedMatch = { winner, state, stats: state.stats };
-  return { ...outcome, finish: { winner, result: matchResultOf(f, played), awards: gameAwards(gameResultOf(f, played), [true, true]), full: fullMatchOf(log.rules) } };
+  return { ...outcome, finish: { winner, result: matchResultOf(f, played), awards: gameAwards(gameResultOf(f, played), [true, true]), full: fullMatchOf(head.rules) } };
 }
-
+/** A re-simulation stepped in budgeted chunks; `advance` returns the outcome once the first game over happened or the frames ran out. */
+export interface Resimulation { advance(budget: number): CanonicalOutcome | null }
+/** Starts playing `frames` on `head` up to the first game over; the same derivation as `resimulate`, but steppable. */
+export function startResimulation(head: ReplayHead, frames: Iterator<FramePair>): Resimulation {
+  const cursor = replayCursor(head, frames);
+  let outcome: CanonicalOutcome | null = null;
+  return {
+    advance(budget) {
+      if (outcome) return outcome;
+      const finish = cursor.advance(budget);
+      return finish && (outcome = outcomeOf(head, finish));
+    },
+  };
+}
+/** Plays `log` up to its first game over and derives the result and the base awards from the end state. */
+export function resimulate(log: InputLog): CanonicalOutcome {
+  return startResimulation(log, log.frames[Symbol.iterator]()).advance(Infinity)!;
+}
 export interface SettleContext { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; name?: string }
 
 /**

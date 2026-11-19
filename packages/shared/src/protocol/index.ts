@@ -2,6 +2,7 @@ export * from './sync';
 export * from './account';
 export * from './connect-failure';
 export * from './replay';
+export * from './match';
 export * from './routes';
 export * from './ice';
 export * from './admin';
