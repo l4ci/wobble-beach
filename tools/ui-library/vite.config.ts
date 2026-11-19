@@ -39,6 +39,7 @@ function productionScaffold(): Plugin {
 export default defineConfig({
   base: './',
   define: productionConfig.define,
+  resolve: productionConfig.resolve,
   plugins: [productionScaffold()],
   server: { host: '127.0.0.1', port: Number(process.env.UI_LIBRARY_PORT ?? 57961), strictPort: true, hmr: false, open: process.env.UI_LIBRARY_TEST ? false : '/tools/ui-library/index.html' },
   build: {
