@@ -86,17 +86,39 @@ test('device chip boxes retain height and normalize former emoji advances', asyn
     button.parentElement!.append(original);
     const base = original.getBoundingClientRect(), branch = button.getBoundingClientRect();
     original.remove();
-    return { label: button.textContent!.trim(), base: { width: base.width, height: base.height }, branch: { width: branch.width, height: branch.height } };
+    return { label: button.textContent!.trim(), drawingWidth: button.querySelector('svg')!.getBoundingClientRect().width, base: { width: base.width, height: base.height }, branch: { width: branch.width, height: branch.height } };
   }));
   expect(measurements).toHaveLength(6);
   await test.info().attach('device-chip-boxes', { body: JSON.stringify(measurements, null, 2), contentType: 'application/json' });
   for (const item of measurements) {
     expect(item.branch.height, item.label).toBe(item.base.height);
-    // Text-presentation keyboards formerly occupied only 8.8px; the drawing needs a readable 15px box.
-    const delta = ['WASD', '← ↑ →'].includes(item.label) ? 6.2 : browserName === 'webkit' ? -2 : 0;
+    // The keyboard drawing can paint into the surrounding whitespace without widening its old text slot.
+    const delta = ['WASD', '← ↑ →'].includes(item.label) ? 0 : browserName === 'webkit' ? -2 : 0;
     expect(item.branch.width - item.base.width, item.label).toBeCloseTo(delta, 0);
+    if (['WASD', '← ↑ →'].includes(item.label)) expect(item.drawingWidth).toBe(15);
   }
 });
+
+for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
+  test(`running rule icons preserve former emoji line boxes at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/tools/ui-library/frame.html?case=pause-overview&state=custom-rules&verify=on');
+    await expect(page.locator('.pause-rules .inline-icon').first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const measurements = await page.locator('.pause-rules').evaluate(root => {
+      const original = root.cloneNode(true) as HTMLElement;
+      original.style.cssText = `position:absolute;left:-2000px;top:0;width:${root.getBoundingClientRect().width}px`;
+      original.querySelectorAll('.inline-icon').forEach((icon, index) => icon.replaceWith(document.createTextNode(['🚀', '🌙', '🏀'][index]!)));
+      root.parentElement!.append(original);
+      const measure = (node: Element) => ({ height: node.getBoundingClientRect().height, lines: [...node.querySelectorAll('dd')].map(dd => dd.getBoundingClientRect().height) });
+      const result = { base: measure(original), branch: measure(root) };
+      original.remove();
+      return result;
+    });
+    await test.info().attach('running-rule-boxes', { body: JSON.stringify(measurements, null, 2), contentType: 'application/json' });
+    expect(measurements.branch).toEqual(measurements.base);
+  });
+}
 
 test('rule chip boxes retain height and normalize former emoji advances', async ({ page, browserName }) => {
   await page.goto('/tools/ui-library/index.html?case=registry-devices&verify=off');

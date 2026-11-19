@@ -45,7 +45,7 @@ interface OverviewPatch { participants: [Participant, Participant]; maxSets?: nu
 const overview = (patch: OverviewPatch) => (): void => {
   const { ctx, render } = cur();
   (ctx.query as Mutable<UiContext['query']>).matchOverview = { participants: patch.participants, maxSets: patch.maxSets ?? 3, speedFactor: patch.speedFactor ?? 1, custom: patch.custom ?? false,
-    customRules: patch.custom ? { ...CUSTOM_DEFAULT, on: true, speed: patch.speedFactor ?? 1, points: 21 } : null };
+    customRules: patch.custom ? { ...CUSTOM_DEFAULT, on: true, speed: patch.speedFactor ?? 1, points: 21, deuce: false, gravity: .55, ball: 1.6, touches: 99 } : null };
   ctx.session.mode = patch.mode ?? 'bot';
   render();
 };

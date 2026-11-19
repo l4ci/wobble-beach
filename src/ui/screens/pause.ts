@@ -39,7 +39,7 @@ export function overviewHtml(view: MatchOverview): string {
   const sets = view.maxSets === 1 ? t('menu.setup.oneSet') : view.maxSets === 3 ? t('menu.setup.bo3') : view.maxSets === 5 ? t('menu.setup.bo5') : t('online.rule.bestOf', { n: view.maxSets });
   const speed = (view.customRules ? customSpeedLabel(view.speedFactor) : null) ?? t(view.speedFactor === 1 ? 'menu.setup.speed.1' : 'menu.setup.speed.2');
   const speedKey = (view.customRules ? customSpeedKey(view.speedFactor) : null) ?? (view.speedFactor === 1 ? 'menu.setup.speed.1' : 'menu.setup.speed.2');
-  const row = (label: string, value: string, drawing?: ChipOption<unknown>['icon']) => `<div><dt>${esc(label)}</dt><dd>${drawing ? `<span class="inline-icon">${icon(drawing.id, drawing.registry)}</span> ` : ''}${esc(value)}</dd></div>`;
+  const row = (label: string, value: string, drawing?: ChipOption<unknown>['icon']) => `<div><dt>${esc(label)}</dt><dd>${drawing ? `<span class="inline-icon inline-icon-text">${icon(drawing.id, drawing.registry)}</span> ` : ''}${esc(value)}</dd></div>`;
   return `<div class="pause-participants">${names[0]}<span class="pause-vs">vs</span>${names[1]}</div><dl class="pause-rules">${row(t('menu.setup.sets'), sets)}${row(t('menu.setup.speed'), `${speed} · ${view.speedFactor}×`, ruleLabel(speedKey).icon)}${view.customRules ? changedRuleRows(view.customRules).map(r => row(r.label, r.value, r.icon)).join('') : ''}</dl>`;
 }
 
