@@ -5,6 +5,7 @@ const treatments = ['a', 'b', 'c'];
 const ids = ['device:mouse', 'device:keyboard', 'rule:rocket', 'achievement:deadball'];
 
 test('ink comparison verifies all four approved drawings across nine fixture-only treatments', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1400 });
   await page.goto('/tools/ui-library/index.html?case=icon-ink-comparison&view=whole&verify=on');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
@@ -49,6 +50,8 @@ test('ink comparison verifies all four approved drawings across nine fixture-onl
   }
   await expect(page.locator('#expectations [data-status="pass"]')).toHaveCount(9);
   await expect(page.locator('#expectations [data-status="fail"], #expectations [data-status="no-expectation"]')).toHaveCount(0);
+  const frameBox = await page.locator('iframe[title="Production UI preview"]').boundingBox();
+  expect(frameBox!.y + frameBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   const review = test.info().outputPath('icon-ink-comparison.png');
   await frame.locator('#library-specimen').screenshot({ path: review });
   await test.info().attach('icon-ink-comparison', { path: review, contentType: 'image/png' });
