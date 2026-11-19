@@ -113,7 +113,7 @@ export const enScreens = {
   'screens.settings.reactions.wasd': 'Hold {key}, press a direction (W/A/S/D), release {key} to send.',
   'screens.settings.reactions.arrows': 'Hold {key}, press an arrow key, release {key} to send.',
   'screens.settings.reactions.gamepad': 'Hold {key}, aim with the stick or D-pad, release to send.',
-  'screens.settings.reactions.touch': 'Tap “Reactions”, then tap a reaction.',
+  'screens.settings.reactions.touch': 'Tap 💬, then tap a reaction.',
   'screens.settings.sound': 'Sound',
   'screens.settings.volume': 'Effects volume',
   'screens.settings.pointSound': 'Point sound',

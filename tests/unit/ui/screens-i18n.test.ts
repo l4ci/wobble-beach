@@ -73,7 +73,7 @@ describe('Shop-, Umkleide- und Spielende-Texte folgen der Sprache', () => {
 });
 
 // Device labels remain text; canonical drawings are separate chip metadata.
-describe('device drawings and reaction wording (#1107)', () => {
+describe('device drawings (#1107)', () => {
   it.each(['de', 'en'] as const)('%s keeps supplied emoji out of device controls', lang => {
     setLang(lang);
     const options = profileDeviceOptions({ hasFine: true, hasCoarse: true, hasTilt: true });
@@ -81,7 +81,5 @@ describe('device drawings and reaction wording (#1107)', () => {
       'device:mouse', 'device:keyboard', 'device:keyboard', 'device:gamepad', 'device:touch', 'device:tilt',
     ]);
     for (const option of options) expect(option.label).not.toMatch(/\p{Extended_Pictographic}/u);
-    expect(t('screens.settings.reactions.touch')).not.toMatch(/\p{Extended_Pictographic}/u);
-    expect(t('screens.settings.reactions.touch')).toContain(lang === 'de' ? 'Reaktionen' : 'Reactions');
   });
 });

@@ -111,7 +111,7 @@ export const deScreens = {
   'screens.settings.reactions.wasd': '{key} halten, eine Richtungstaste (W/A/S/D) drücken, {key} loslassen zum Senden.',
   'screens.settings.reactions.arrows': '{key} halten, eine Pfeiltaste drücken, {key} loslassen zum Senden.',
   'screens.settings.reactions.gamepad': '{key} halten, mit Stick oder Steuerkreuz zielen, loslassen zum Senden.',
-  'screens.settings.reactions.touch': 'Auf „Reaktionen“ tippen, dann eine Reaktion antippen.',
+  'screens.settings.reactions.touch': 'Auf 💬 tippen, dann eine Reaktion antippen.',
   'screens.settings.sound': 'Ton',
   'screens.settings.volume': 'Effekt-Lautstärke',
   'screens.settings.pointSound': 'Punkt-Ton',

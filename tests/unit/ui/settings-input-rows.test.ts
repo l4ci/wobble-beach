@@ -71,7 +71,7 @@ const lines = (d: ReturnType<typeof dom>, id = 'c-react-hint') => (d.get(id).chi
 describe('Settings reaction hint (#929)', () => {
   const caps = { hasTilt: true, hasCoarse: true };
   it.each([
-    [['mouse'], /rechte|Maus/i], [['wasd'], /Q/], [['arrows'], /\./], [['gamepad'], /Y/], [['touch'], /Reaktionen|Reactions/], [['tilt'], /Reaktionen|Reactions/],
+    [['mouse'], /rechte|Maus/i], [['wasd'], /Q/], [['arrows'], /\./], [['gamepad'], /Y/], [['touch'], /💬/], [['tilt'], /💬/],
   ])('%j names its real trigger', (inputs, trigger) => {
     const d = render(inputs, caps);
     expect(d.get('r-react-hint').hidden).toBe(false);
