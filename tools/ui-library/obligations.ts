@@ -151,7 +151,14 @@ const exclusion = (key: string, reason: string): Obligation => ({ key, states: [
  * `unmapped-candidate` gap; new sources extend this list, nothing is bulk-excluded.
  */
 export const obligations: readonly Obligation[] = [
-  ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => at(`${C}${group}-glyphs.ts`, `registry:glyphs.${name}`, 'icon proposal drawing', [`${group}:${name}`], ['icon-set']))),
+  at(`${C}icon.ts`, 'ui-module', 'shared accessible DOM icon adapter', ICON_SHEET_STATES, ['icon-set']),
+  ...ACHIEVEMENTS.map(id => at('src/render/icons/achievement-registry.ts', `registry:GLYPH_OF.${id}`, 'achievement drawing identity', [id], ['registry-achievements'])),
+  ...QUEST_ICON_NAMES.map(name => at('src/render/icons/quest-registry.ts', `state:QuestIconName.${name}`, 'quest drawing identity', [name], ['quests-icons'])),
+  at('src/render/icons/registry.ts', 'state:IconDefinition.paint.quest', 'standalone quest paint', [...QUEST_ICON_NAMES], ['quests-icons']),
+  at('src/render/icons/registry.ts', 'state:IconDefinition.paint.quest-check', 'credited quest mark paint', ['credited'], ['quests-daily-credited-desktop']),
+  at('src/render/icons/registry.ts', 'state:IconDefinition.paint.quest-saving', 'saving quest mark paint', ['clock', 'hourglass', 'dots'], ['quests-saving-marks']),
+  at('src/render/icons/registry.ts', 'state:IconDefinition.paint.flag', 'isolated flag SVG paint', COUNTRIES.map(code => `flag:${code}`), ['icon-set']),
+  ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => at(`src/render/icons/${group}-registry.ts`, `registry:glyphs.${name}`, 'icon proposal drawing', [`${group}:${name}`], ['icon-set']))),
   ...Object.entries(ICON_GLYPH_GROUPS).map(([group, names]) => at(`${C}${group}-glyphs.ts`, 'ui-module', 'icon contact sheet proposal', names.map(name => `${group}:${name}`), ['icon-set'])),
   at(`${C}glyph-drawing.ts`, 'ui-module', 'comic glyph SVG wrapper', ICON_SHEET_SURFACES.filter(state => !state.startsWith('flags-')), ['icon-set']),
   at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-all-done', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-home-long-name', 'quests-home-nudge']),
@@ -159,7 +166,7 @@ export const obligations: readonly Obligation[] = [
 
   at(`${C}quests.ts`, 'ui-module', 'quest list and inline panel', ['open', 'in-progress', 'complete-pending', 'credited', 'period-tabs', 'corner-close', 'clock', 'hourglass', 'dots'], ['quests-saving-marks', 'quests-daily-open-desktop', 'quests-daily-in-progress-desktop', 'quests-daily-complete-pending-desktop', 'quests-daily-credited-desktop', 'quests-pause']),
   at(`${C}quest-icons.ts`, 'ui-module', 'quest icons by goal unit', [...QUEST_ICON_NAMES], ['quests-icons']),
-  ...members(`${C}quest-icons.ts`, ['registry:QUEST_ICONS.*'], QUEST_ICON_NAMES, 'quest icon drawing', 'quests-icons'),
+  ...members('src/render/icons/quest-registry.ts', ['registry:QUEST_ICONS.*'], QUEST_ICON_NAMES, 'quest icon drawing', 'quests-icons'),
   ...members(`${C}quest-icons.ts`, ['state:QuestSavingMark.*'], ['clock', 'hourglass', 'dots'], 'quest saving mark', 'quests-saving-marks'),
   at(`${C}quests.ts`, 'control:button[data-quest-retry=save]', 'quest save retry', ['error-retry'], ['quests-error-retry']),
   at(`${U}quests.ts`, 'ui-module', 'quest screen card', ['open', 'period-tabs', 'corner-close'], ['quests-daily-open-mobile', 'quests-pause']),
@@ -212,8 +219,8 @@ export const obligations: readonly Obligation[] = [
   // --- stats groups and icons (#1129) ---
   at(`${C}stat-groups.ts`, 'ui-module', 'component module', ['groups'], ['stats-icons']),
   at(`${C}stat-icons.ts`, 'ui-module', 'component module', ['icon-net'], ['stats-icons']),
-  ...STAT_ICON_NAMES.map(n => at(`${C}stat-icons.ts`, `state:StatIconId.${n}`, 'stat icon', [`icon-${n}`], ['stats-icons'])),
-  ...STAT_ICON_NAMES.map(n => at(`${C}stat-icons.ts`, `registry:STAT_ICON_PATHS.${n}`, 'stat icon path', [`icon-${n}`], ['stats-icons'])),
+  ...STAT_ICON_NAMES.map(n => at('src/render/icons/stat-registry.ts', `state:StatIconId.${n}`, 'stat icon', [`icon-${n}`], ['stats-icons'])),
+  ...STAT_ICON_NAMES.map(n => at('src/render/icons/stat-registry.ts', `registry:STAT_ICON_PATHS.${n}`, 'stat icon path', [`icon-${n}`], ['stats-icons'])),
   ...STAT_NAMES.map(n => at(`${C}stat-icons.ts`, `registry:STAT_IDS.${n}`, 'stat id', [`stat-${n}`], ['stats-icons'])),
   ...STAT_NAMES.map(n => at(`${C}stat-icons.ts`, `registry:STAT_ICON.${n}`, 'stat icon', [`stat-${n}`], ['stats-icons'])),
   ...STAT_GROUP_NAMES.flatMap(n => [at(`${C}stat-icons.ts`, `state:StatGroupId.${n}`, 'stat group', [`group-${n}`], ['stats-icons']), at(`${C}stat-icons.ts`, `registry:STAT_GROUP_ICON.${n}`, 'stat group icon', [`group-${n}`], ['stats-icons'])]),

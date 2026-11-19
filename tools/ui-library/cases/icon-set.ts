@@ -1,16 +1,22 @@
 import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 import { ICON_SHEET_STATES } from '../obligations';
-import { glyphs as devices } from '../../../src/ui/components/device-glyphs';
-import { glyphs as rules } from '../../../src/ui/components/rule-glyphs';
-import { glyphs as cosmetics } from '../../../src/ui/components/cosmetic-glyphs';
-import { glyphs as marks } from '../../../src/ui/components/mark-glyphs';
-import { glyphs as reactions } from '../../../src/ui/components/reaction-glyphs';
-import { glyphs as flags, FLAG_ICONS_LICENCE } from '../../../src/ui/components/flag-glyphs';
+import { glyphs as devices, registry as deviceRegistry } from '../../../src/ui/components/device-glyphs';
+import { glyphs as rules, registry as ruleRegistry } from '../../../src/ui/components/rule-glyphs';
+import { glyphs as cosmetics, registry as cosmeticRegistry } from '../../../src/ui/components/cosmetic-glyphs';
+import { glyphs as marks, registry as markRegistry } from '../../../src/ui/components/mark-glyphs';
+import { glyphs as reactions, registry as reactionRegistry } from '../../../src/ui/components/reaction-glyphs';
+import { glyphs as flags, registry as flagRegistry, FLAG_ICONS_LICENCE } from '../../../src/ui/components/flag-glyphs';
 import { achievementGlyph } from '../../../src/ui/components/achievement-icons';
 import { ACH } from '../../../src/data/achievements';
+import { icon } from '../../../src/ui/components/icon';
 import { COUNTRY_FLAGS, countryName } from '../../../src/data/countries';
 
+const surfaces = ['sand', 'day', 'night'] as const;
+const sizes = [16, 24, 32] as const;
+const groups = [
+  ['device', devices, deviceRegistry], ['rule', rules, ruleRegistry], ['cosmetic', cosmetics, cosmeticRegistry], ['mark', marks, markRegistry], ['reaction', reactions, reactionRegistry],
+] as const;
 // Source emoji belong to this comparison fixture, never to the drawing registries.
 const emojiLabels: Record<string, Record<string, string>> = {
   "device": {
@@ -64,26 +70,20 @@ const emojiLabels: Record<string, Record<string, string>> = {
   }
 };
 const flagLabels = new Map(COUNTRY_FLAGS);
-
-const surfaces = ['sand', 'day', 'night'] as const;
-const sizes = [16, 24, 32] as const;
-const groups = [
-  ['device', devices], ['rule', rules], ['cosmetic', cosmetics], ['mark', marks], ['reaction', reactions],
-] as const;
-const files = ['device-glyphs', 'rule-glyphs', 'cosmetic-glyphs', 'mark-glyphs', 'reaction-glyphs', 'flag-glyphs', 'glyph-drawing'];
+const files = ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'flag', 'achievement'];
 
 export const iconSet: LibraryCase = {
   id: 'icon-set', title: 'Icon set · approval contact sheet', group: 'Controls',
   presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, owners: ['icon-set'],
   description: 'Proposal only: every inventory glyph beside its source emoji, at 16 / 24 / 32 CSS px on sand, day and night surfaces. Achievement drawings are reused. No screen uses these replacements yet.',
-  sources: [...files.map(file => ({ file: `src/ui/components/${file}.ts`, symbol: file === 'glyph-drawing' ? 'glyphDrawing' : 'glyphs' })), { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph' }],
+  sources: [...files.map(file => ({ file: `src/render/icons/${file}-registry.ts`, symbol: 'registry' })), { file: 'src/render/icons/glyph-drawing.ts', symbol: 'glyphDrawing' }, { file: 'src/ui/components/icon.ts', symbol: 'icon' }, { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph' }],
   states: ICON_SHEET_STATES,
   capabilities: 'Atoms only; all sizes and surfaces side by side. Country flags retain their licensed identifying colours.',
   obligations: [
     'Maintainer approval is pending. This does not demonstrate screen integration, interaction states or canvas parity; those belong to the five remaining build slices.',
     'Flags: lipis/flag-icons, MIT, Copyright (c) 2013 Panayiotis Lipiridis. Source and full licence: docs/licences.md and src/ui/components/FLAG-ICONS-LICENSE.txt.',
     'Picker preview proposal: 24×18 px. HUD proposal: 16×12 px. These are review sizes, not game changes.',
-    'Day uses the current panel fill/shade. There is no separate night panel token today; night is a proposed dark contrast surface (#20324f) with a light backing behind the ink drawings.',
+    'Day uses the current panel fill/shade. There is no separate night panel token today; the night proposal (#20324f) retains its light backing.',
   ],
   expectations: ICON_SHEET_STATES.map(state => ({ state, selector: state.includes(':') ? `[data-glyph="${state}"]` : `[data-icon-state="${state}"]` })),
   async mount({ card }) {
@@ -123,8 +123,8 @@ export const iconSet: LibraryCase = {
           sample.dataset.iconState = flag ? `flags-${surface}-${size}` : `${surface}-${size}`;
           sample.title = `${name} · ${size}px · ${surface}`;
           if (flag) {
-            const image = document.createElement('img'); image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`; image.alt = name;
-            image.width = size; image.height = size * 3 / 4; sample.append(image);
+            sample.innerHTML = svg;
+            const image = sample.querySelector('img')!; image.width = size; image.height = size * 3 / 4;
           } else {
             sample.innerHTML = svg;
             const drawing = sample.querySelector('svg')!; drawing.setAttribute('width', String(size)); drawing.setAttribute('height', String(size));
@@ -138,14 +138,17 @@ export const iconSet: LibraryCase = {
     const header = document.createElement('div'); header.className = 'icon-row icon-head';
     for (const label of ['Name / replaces', 'Sand · 16 / 24 / 32', 'Day · 16 / 24 / 32', 'Night · 16 / 24 / 32']) { const el = document.createElement('span'); el.textContent = label; header.append(el); }
     root.append(header);
-    for (const [group, glyphs] of groups) {
+    for (const [group, glyphs, registry] of groups) {
       heading(group, group);
-      for (const glyph of glyphs) row(group, glyph.id, glyph.id, emojiLabels[group]![glyph.id]!, glyph.svg);
+      for (const glyph of glyphs) row(group, glyph.id, glyph.id, emojiLabels[group]![glyph.id]!, icon(glyph.iconId, registry));
     }
-    heading('Achievements · existing canonical drawings (36 definitions)', 'achievement');
+    heading(`Achievements · existing canonical drawings (${ACH.length} entries)`, 'achievement');
     for (const ac of ACH) row('achievement', ac.id, ac.name, ac.ic, achievementGlyph(ac.id));
-    heading('Flags · 33 countries + neutral · HUD / picker preview', 'flag');
-    for (const flag of flags) row('flag', flag.id, `${flag.id} · ${countryName(flag.id)}`, flagLabels.get(flag.id)!, flag.svg, true);
+    heading(`Flags · ${COUNTRY_FLAGS.length - 1} countries + neutral · HUD / picker preview`, 'flag');
+    for (const flag of flags) {
+      const name = `${flag.id} · ${countryName(flag.id)}`;
+      row('flag', flag.id, name, flagLabels.get(flag.id)!, icon(flag.iconId, flagRegistry, { label: name }), true);
+    }
     const licence = document.createElement('details'); licence.dataset.flagLicence = '';
     const summary = document.createElement('summary'); summary.textContent = 'flag-icons · MIT licence and attribution';
     const notice = document.createElement('pre'); notice.style.whiteSpace = 'pre-wrap'; notice.textContent = FLAG_ICONS_LICENCE;

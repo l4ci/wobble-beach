@@ -20,7 +20,7 @@ describe('contact-sheet inventory', () => {
 });
 
 it('covers the 33 country codes plus neutral fallback with self-contained licensed SVGs', () => {
-  const flags = modules['../../../src/ui/components/flag-glyphs.ts']?.glyphs ?? [];
+  const flags = modules['../../../src/render/icons/flag-registry.ts']?.glyphs ?? [];
   expect(flags.map(f => f.id)).toEqual(COUNTRY_FLAGS.map(([code]) => code));
   for (const flag of flags) {
     expect(flag.svg).toMatch(/viewBox="0 0 640 480"/);
@@ -35,6 +35,6 @@ it('retains the upstream MIT copyright and permission notice with the vendored f
   expect(licence).toContain('Copyright (c) 2013 Panayiotis Lipiridis');
   expect(licence).toContain('The MIT License (MIT)');
   expect(licence).toContain('The above copyright notice and this permission notice');
-  const source = readFileSync(new URL('../../../src/ui/components/flag-glyphs.ts', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../../../src/render/icons/flag-registry.ts', import.meta.url), 'utf8');
   for (const line of licence.trim().split('\n')) expect(source).toContain(line);
 });
