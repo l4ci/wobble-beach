@@ -32,9 +32,7 @@
   },
   "round": {
     "envSetup": "pnpm install --frozen-lockfile",
-    "sharedDirs": [
-      "node_modules"
-    ],
+    "sharedDirs": [],
     "roster": [
       "w1",
       "w2",
