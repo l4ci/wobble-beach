@@ -292,6 +292,7 @@ for (const signedIn of [false, true]) {
 }
 /** A card restored after a reload has not read the session yet: open the account tab and switch tabs to render it. */
 async function accountAfterReload(page: Page): Promise<void> {
+  await expect(page.locator('#boot-loading')).toHaveCount(0);
   await account(page);
   await page.locator('#pf-tab-settings').click();
   await page.locator('#pf-tab-account').click();
@@ -762,7 +763,8 @@ test('739 account tab: the code signs the guest in and the sync takes the save',
     await expect(page.locator('#account-status')).toContainText('That code is not right');
     await expect(page.locator('#account-code')).toBeEnabled();
     await page.locator('#account-code').fill(`${codes[0]!.slice(0, 3)}-${codes[0]!.slice(3)}`);
-    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.locator('#account-code-send').click()]);
+    // A language-path history update is also a navigation; wait for the scope reload's document load.
+    await Promise.all([page.waitForEvent('load'), page.locator('#account-code-send').click()]);
     await accountAfterReload(page);
     await expect(page.locator('#account-identity')).toContainText('Signed in as tab@example.test');
     await expect(page.locator('#account-code-form')).toBeHidden();

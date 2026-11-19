@@ -4,6 +4,8 @@ Fixed terms of Wobble Beach, with the German source term and the English term th
 
 Per-string context (where a text shows, what kind of control it is, how long it may be) lives in `src/i18n/context/`. German is the source language; English is written for natural English and is not a word-for-word copy.
 
+Length limits that have not been measured in the real layout are advisory. They are at least as long as the longer current German or English text; placeholder values have variable length and are checked in the later screen-fit pass. Do not shorten a natural translation solely to meet an unmeasured limit. Check both viewport sizes before treating a limit as a hard maximum.
+
 ## Fixed terms
 
 | Concept | German | English | Notes |
@@ -45,10 +47,10 @@ Per-string context (where a text shows, what kind of control it is, how long it 
 | Set | Satz | Set | Volleyball set (part of a best-of match), not a settings "set". |
 | Best of 3 / Best of 5 | Best of 3 / Best of 5 | Best of 3 / Best of 5 | Keep the numerals. |
 | Point | Punkt | Point | Score unit. |
-| Serve | aufschlagen | Serve | Volleyball serve, not a restaurant serve. |
+| Serve | aufschlagen | Serve | Not in the current strings; reserved for a future volleyball-serve label. |
 | Rally | Ballwechsel | Rally | Time the ball is in play. |
 | Smash | Schmetterball | Smash | Hard spike. |
-| Four-touch fault | Vierfach-Fehler | Four-touch fault | Team touches the ball a fourth time. Limit is three touches. |
+| Four-touch fault | Vierfach-Fehler | Four-touch fault | Fault on one touch beyond the configured limit (three by default). The German and English names refer to the default rule; custom rules can change or remove the limit. |
 | Win streak | Serie | Streak | German "Beste Serie", English "Best streak" / "Wins in a row". |
 | Shutout | Zu-null-Sieg | Shutout | A win without conceding a point. |
 | Comeback | Comeback | Comeback | Won after a 5-point deficit. |

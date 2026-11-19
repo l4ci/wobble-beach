@@ -1,3 +1,4 @@
+import { fallbackValue } from '../i18n/registry';
 /** Static news and changelog posts (#509). Edited by commit; texts are Markdown-subset (rendered by `ui/markdown`). */
 export interface NewsText { headline: string; extract: string; body: string }
 export interface NewsEntry {
@@ -7,6 +8,11 @@ export interface NewsEntry {
   date: string;
   de: NewsText;
   en: NewsText;
+}
+
+/** Future UI languages use English posts until their own news exists. */
+export function newsText(entry: { de: NewsText; en?: NewsText }, lang: string): NewsText {
+  return fallbackValue(lang, code => (entry as Partial<Record<string, NewsText>>)[code])!;
 }
 
 /**

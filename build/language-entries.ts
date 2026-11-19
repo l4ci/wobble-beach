@@ -6,7 +6,7 @@ const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, c => ({ '&
 /** Localize one built document; the root remains usable under arbitrary hosting subpaths. */
 export function languageEntry(html: string, lang: Lang, nested: boolean): string {
   const copy = languageMetadata(lang);
-  const url = nested ? languageUrl(lang) : LANGUAGE_ALTERNATES[2].href;
+  const url = nested ? languageUrl(lang) : LANGUAGE_ALTERNATES.find(entry => entry.lang === 'x-default')!.href;
   let result = html.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`)
     .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(copy.title)}</title>`);
   const metadata: Record<string, string> = {
@@ -17,6 +17,12 @@ export function languageEntry(html: string, lang: Lang, nested: boolean): string
   result = result.replace(/<meta (name|property)="([^"]+)" content="[^"]*">/g,
     (tag, attr: string, key: string) => key in metadata ? `<meta ${attr}="${key}" content="${escapeHtml(metadata[key])}">` : tag);
   result = result.replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${url}">`);
+  let wroteAlternates = false;
+  result = result.replace(/<link rel="alternate" hreflang="[^"]+" href="[^"]*">/g, () => {
+    if (wroteAlternates) return '';
+    wroteAlternates = true;
+    return LANGUAGE_ALTERNATES.map(entry => `<link rel="alternate" hreflang="${entry.lang}" href="${entry.href}">`).join('\n');
+  });
   if (nested) result = result.replace(/((?:src|href)=")\.\//g, '$1../');
   return result;
 }

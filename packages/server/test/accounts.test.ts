@@ -8,8 +8,8 @@ import { AuthBudgets } from '../src/routes/accounts';
 const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(overrides: Record<string,string> = {}, newCode?: () => string) {
-  let time=1000; const mails: {email:string;token:string;code?:string;link:string}[]=[]; const store=memoryStore(); const authStore=memoryAuthStore();
-  const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('base64url'),auth:{store:authStore,policy:loadAuthPolicy(overrides),now:()=>time,newCode,mailer:{async sendLogin(email,link,_purpose,code){ mails.push({email,link,code,token:decodeURIComponent(link.split('=')[1]!.split('&')[0]!)}); }}}});
+  let time=1000; const mails: {email:string;token:string;code?:string;link:string;lang?:string}[]=[]; const store=memoryStore(); const authStore=memoryAuthStore();
+  const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('base64url'),auth:{store:authStore,policy:loadAuthPolicy(overrides),now:()=>time,newCode,mailer:{async sendLogin(email,link,_purpose,code,...extra:unknown[]){ mails.push({email,link,code,...(typeof extra[0]==='string'?{lang:extra[0]}:{}),token:decodeURIComponent(link.split('=')[1]!.split('&')[0]!)}); }}}});
   let requested=''; // this browser's login-request cookie, as a cookie jar would hold it
   const request=async(cookie=requested,email='Player@Example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(cookie?{cookie}:{})},payload:{email}});const set=r.headers['set-cookie'];if(set)requested=String(set).split(';')[0]!;return r;};
   // Like a browser, a received success clears the login-request cookie; a lost response (`lose`) leaves it in place.
@@ -451,5 +451,20 @@ describe('941 last online and previous visit',()=>{
     expect(touch).toHaveBeenCalledExactlyOnceWith(s.accountId,f.now());
     await expect(touch.mock.results[0]!.value).resolves.toEqual({lastOnline:f.now(),previousVisit:null});
     await f.app.close();
+  });
+});
+
+describe('login email catalogue language', () => {
+  it.each([
+    ['de', 'de'], ['en', 'en'], ['de-AT', 'de'],
+    ['es', 'en'], ['it', 'en'], ['pl', 'en'], ['fr', 'en'], ['tr', 'en'], ['da', 'en'],
+    ['unknown', 'en'], [42, 'en'], ['de-' + 'x'.repeat(65), 'en'],
+  ])('uses the first complete catalogue language for %s', async (lang, expected) => {
+    const f = await fixture();
+    try {
+      const response = await f.app.inject({ method: 'POST', url: '/account/login', headers: { origin }, payload: { email: 'player@example.com', lang } });
+      expect(response.statusCode).toBe(202);
+      expect(f.mails[0]?.lang).toBe(expected);
+    } finally { await f.app.close(); }
   });
 });
