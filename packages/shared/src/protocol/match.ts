@@ -79,10 +79,12 @@ export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | '
 /**
  * Why a ticket was closed without penalty or result. `version`: a deploy changed the canonical version while the ticket was
  * open. The others close an online ticket that ended early (#1078 slice 3): `unattested` no state both seats confirmed,
- * `unwitnessed` the server cannot tell which seat left, `untouched` no point was played, `simultaneous` both sides ran out
- * of their AFK time at once.
+ * `untouched` no point was played there, `undecided` the confirmed score is level, `simultaneous` both sides ran out of their
+ * AFK time at once.
  */
-export type MatchVoidReason = 'version' | 'unattested' | 'unwitnessed' | 'untouched' | 'simultaneous';
+export type MatchVoidReason = 'version' | 'unattested' | 'untouched' | 'undecided' | 'simultaneous';
+/** Online checkpoints a server can compare with a stored log fall on multiples of this tick count (the client's `CHECKSUM_EVERY`), or on the log's last tick. */
+export const MATCH_CHECKPOINT_STRIDE = 30;
 /** How an online ticket ended when not both seats sent the same finished log. Absent: both logs agreed on a game over. */
 export type MatchEnding = 'one-receipt' | 'afk' | 'departure';
 export interface VerifiedResult {
@@ -161,7 +163,7 @@ export const isMatchCheckpoint = (v: unknown): v is MatchCheckpoint =>
   isObj(v) && hasOnly(v, ['tick', 'checksum']) && isInt(v.tick, 0, MATCH_LOG_TICKS) && isInt(v.checksum, 0, 2 ** 32 - 1);
 
 const REJECT_REASONS: readonly string[] = ['no-finish', 'trailing-frames', 'checksum', 'disagree', 'too-fast'];
-const VOID_REASONS: readonly string[] = ['version', 'unattested', 'unwitnessed', 'untouched', 'simultaneous'];
+const VOID_REASONS: readonly string[] = ['version', 'unattested', 'untouched', 'undecided', 'simultaneous'];
 const ENDINGS: readonly unknown[] = ['one-receipt', 'afk', 'departure'];
 const BASES: readonly unknown[] = ['sets', 'points', 'tiebreak'];
 const isResult = (v: unknown): v is VerifiedResult =>

@@ -5,7 +5,7 @@ import type { InputFrame } from './types';
  * re-simulation (#1078), so a server settlement reads a log the way the client read the live match.
  */
 
-/** Local two-player (#1048): a side that never sent such a frame earns nothing. Any key, a stick past 0.1, any drag target. */
+/** Local two-player (#1048): a side that never sent such a frame earns nothing. Held movement or jump, a pressed jump, a stick past 0.1 (the online AFK floor), any drag target; neutral frames do not count. */
 export const hasIntent = (f: InputFrame): boolean => f.left || f.right || f.jump || f.jumpPressed || Math.abs(f.axis) >= 0.1 || f.dragX !== null;
 
 /**

@@ -1,8 +1,7 @@
 import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
-import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import { checkpointPatch, commitStep, declaredCopy, dueStep, joinStep, seatOf, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { checkpointPatch, commitStep, declaredCopy, joinStep, refreshStep, seatOf, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Row {
@@ -21,7 +20,7 @@ const rowTicket = (r: Row): StoredTicket => ({
   mode: r.mode, rules: r.rules, seed: r.seed, initialFrame: r.initial_frame, version: r.version, status: r.status, digest0: r.digest0, digest1: r.digest1,
   pending: r.pending, reason: r.reason, detail: r.detail, issuedAt: Number(r.issued_at), expiresAt: Number(r.expires_at),
   closedAt: r.closed_at === null ? null : Number(r.closed_at), result: r.result_json,
-  checkpoints: r.checkpoints ?? [null, null], ends: r.ends ?? [null, null], dueAt: r.due_at === null ? null : Number(r.due_at),
+  checkpoints: r.checkpoints ?? [[], []], ends: r.ends ?? [null, null], dueAt: r.due_at === null ? null : Number(r.due_at),
 });
 const SELECT = 'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = $1';
 async function load(client: Client, id: string, lock: boolean): Promise<StoredTicket | null> {
@@ -56,11 +55,11 @@ async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: 
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
   }
 }
-/** Decides the locked ticket when its deadline passed; the ticket as it stands afterwards. */
-async function settleIfDue(client: Client, t: StoredTicket, now: number, endings: EndingLimits): Promise<StoredTicket> {
-  const due = dueStep(t, now, endings);
-  if (!due) return t;
-  await writePatch(client, t, due, now);
+/** `refreshStep` on the locked ticket (version first, then a passed deadline); the ticket as it stands afterwards. */
+async function refresh(client: Client, t: StoredTicket, now: number, serverVersion: string): Promise<StoredTicket> {
+  const patch = refreshStep(t, now, serverVersion);
+  if (!patch) return t;
+  await writePatch(client, t, patch, now);
   return (await load(client, t.id, false))!;
 }
 
@@ -99,7 +98,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
         if (!locked || seat === null) return { kind: 'not-found' as const };
-        const t = await settleIfDue(client, locked, input.now, input.endings);
+        const t = await refresh(client, locked, input.now, input.serverVersion);
         const step = commitStep(t, seat, input);
         if (step.act === 'write') await writePatch(client, t, step.patch, input.now);
         return step.result;
@@ -111,27 +110,31 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         return t && seatOf(t, proof.accountId) !== null ? t : null;
       }, 'share');
     },
-    status(proof, device, id, now, endings) {
+    status(proof, device, id, now, serverVersion) {
       return withAccountTransaction(pool, proof, device, async client => {
         const t = await load(client, id, true);
         if (!t || seatOf(t, proof.accountId) === null) return null;
-        return settleIfDue(client, t, now, endings);
+        return refresh(client, t, now, serverVersion);
       });
     },
     checkpoint(proof, device, id, input, endings) {
       return withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null;
         if (!locked || seat === null) return { kind: 'not-found' as const };
-        const t = await settleIfDue(client, locked, input.now, endings);
+        const t = await refresh(client, locked, input.now, input.serverVersion);
         const { patch, result } = checkpointPatch(t, seat, input, endings);
         if (patch) await writePatch(client, t, patch, input.now);
         return result;
       });
     },
-    async settleDue(now, max, endings = DEFAULT_ENDINGS) {
-      const due = await pool.query<{ id: string }>("SELECT id FROM match_tickets WHERE status='open' AND due_at IS NOT NULL AND due_at<=$1 ORDER BY due_at LIMIT $2", [now, max]);
+    async settleDue(now, max, serverVersion) {
+      // Tickets with a seat inside a pending account deletion are left out of the selection, so they never starve the others.
+      const due = await pool.query<{ id: string }>(
+        `SELECT t.id FROM match_tickets t WHERE t.status='open' AND t.due_at IS NOT NULL AND t.due_at<=$1
+          AND NOT EXISTS (SELECT 1 FROM pending_account_deletions p WHERE p.account_id = t.account_id OR p.account_id = t.opponent_account_id)
+          ORDER BY t.due_at LIMIT $2`, [now, max]);
       let n = 0;
-      for (const { id } of due.rows) if (await settleOne(pool, id, now, endings)) n++;
+      for (const { id } of due.rows) if (await settleOne(pool, id, now, serverVersion)) n++;
       return n;
     },
     deleteAllForAccount(accountId) { return deleteAccountMatches(pool, accountId); },
@@ -140,10 +143,10 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
 
 /**
  * The sweep's settlement of one due ticket, without a session. Lock order as in an account transaction: both seats' account
- * rows first (shared, so an account deletion waits or wins), then the ticket. A seat inside a pending account deletion is
- * left alone: the deletion removes the ticket. A row another transaction holds is skipped this round.
+ * rows first (shared, `SKIP LOCKED`: a row a deletion or a request holds is skipped this round, never waited for), then the
+ * ticket (`SKIP LOCKED` too). A seat inside a pending account deletion is left alone: the deletion removes the ticket.
  */
-async function settleOne(pool: pg.Pool, id: string, now: number, endings: EndingLimits): Promise<boolean> {
+async function settleOne(pool: pg.Pool, id: string, now: number, serverVersion: string): Promise<boolean> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -151,11 +154,12 @@ async function settleOne(pool: pg.Pool, id: string, now: number, endings: Ending
     const row = seats.rows[0];
     if (!row) { await client.query('ROLLBACK'); return false; }
     const accounts = [row.account_id, row.opponent_account_id].filter((a): a is string => a !== null);
-    await client.query('SELECT id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR SHARE', [accounts]);
+    // An account row another transaction holds (a deletion, a request) is skipped this round instead of waited for.
+    const held = await client.query('SELECT id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR SHARE SKIP LOCKED', [accounts]);
     const fenced = await client.query('SELECT 1 FROM pending_account_deletions WHERE account_id = ANY($1::uuid[])', [accounts]);
-    const locked = await client.query<Row>(`${SELECT} FOR UPDATE OF t SKIP LOCKED`, [id]);
-    const t = fenced.rowCount ? null : locked.rows[0] ? rowTicket(locked.rows[0]) : null;
-    const due = t ? dueStep(t, now, endings) : null;
+    const locked = held.rowCount === accounts.length && !fenced.rowCount ? await client.query<Row>(`${SELECT} FOR UPDATE OF t SKIP LOCKED`, [id]) : null;
+    const t = locked?.rows[0] ? rowTicket(locked.rows[0]) : null;
+    const due = t && t.dueAt !== null && t.dueAt <= now ? refreshStep(t, now, serverVersion) : null;
     if (t && due) await writePatch(client, t, due, now);
     await client.query('COMMIT');
     return due !== null;

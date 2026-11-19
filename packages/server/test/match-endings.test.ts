@@ -101,7 +101,7 @@ describe('match checkpoints', () => {
 
 /** The state after every 30th tick of the honest fixture, from one re-simulation. */
 const STRIDE = 30;
-const trail = startResimulation(head, frames[Symbol.iterator](), Array.from({ length: Math.floor(frames.length / STRIDE) }, (_, i) => (i + 1) * STRIDE)).advance(Infinity).marks;
+const trail = startResimulation(head, frames[Symbol.iterator](), Array.from({ length: Math.floor(frames.length / STRIDE) }, (_, i) => (i + 1) * STRIDE)).advance(Infinity)!.marks;
 const lead = (v: readonly [number, number]): 0 | 1 | null => (v[0] === v[1] ? null : v[0] > v[1] ? 0 : 1);
 /** The rule of an early end: won sets decide, then points of the running set. */
 const leaderAt = (tick: number): 0 | 1 | null => { const m = trail.find(k => k.tick === tick)!; return lead(m.evidence.sets) ?? lead(m.evidence.score); };

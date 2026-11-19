@@ -48,8 +48,8 @@ export type StartResimulation = typeof startResimulation;
 export interface VerifySlot {
   /** Call between pieces of work (the digest walk calls it when it yields). */
   check(): void;
-  /** Re-simulates a scanned log in slices of `chunkTicks`, yielding to the event loop in between; keeps the state at `marks`. */
-  resimulate(head: ReplayHead, body: string, length: number, marks?: readonly number[]): Promise<CanonicalOutcome>;
+  /** Re-simulates a scanned log in slices of `chunkTicks`, yielding to the event loop in between; `every` > 0 keeps its checksum trail and score events. */
+  resimulate(head: ReplayHead, body: string, length: number, every?: number): Promise<CanonicalOutcome>;
 }
 export interface Verifier { run<T>(job: (slot: VerifySlot) => Promise<T>): Promise<T> }
 
@@ -76,8 +76,8 @@ export function createVerifier(limits: MatchLimits, now: () => number, start: St
         const check = (): void => { if (now() - began > limits.deadlineMs) throw new VerifierTimeoutError(); };
         return await job({
           check,
-          async resimulate(head, body, length, marks = []) {
-            const sim = start(head, inputFrames(body, length), marks);
+          async resimulate(head, body, length, every = 0) {
+            const sim = start(head, inputFrames(body, length), [], every);
             for (;;) {
               const outcome = sim.advance(limits.chunkTicks);
               check(); // before the outcome counts: a final slice that ends past the budget still times out

@@ -212,6 +212,21 @@ describe('canonical boundary: marks and activity for server endings (#1078 slice
     expect(out.checksum).toBe(whole.checksum);
   });
 
+  it('keeps a checksum every 30 ticks and the state at every score change, the same as marks there', () => {
+    const { head, frames } = logOf('online-turbo-bo3');
+    const out = boundary.startResimulation(head, frames.slice(0, 2400)[Symbol.iterator](), [], 30).advance(Infinity)!;
+    const marks = boundary.startResimulation(head, frames.slice(0, 2400)[Symbol.iterator](), Array.from({ length: 80 }, (_, i) => (i + 1) * 30)).advance(Infinity)!.marks;
+    expect(out.trail).toEqual(marks.map(m => m.checksum >>> 0));
+    expect(out.events.length).toBeGreaterThan(0);
+    for (const e of out.events) {
+      const before = boundary.startResimulation(head, frames.slice(0, e.tick - 1)[Symbol.iterator]()).advance(Infinity)!;
+      const at = boundary.startResimulation(head, frames.slice(0, e.tick)[Symbol.iterator]()).advance(Infinity)!;
+      expect(e.checksum).toBe(at.checksum);
+      expect(JSON.stringify([before.state.sets, before.state.score])).not.toBe(JSON.stringify([e.evidence.sets, e.evidence.score]));
+    }
+    expect(boundary.startResimulation(head, frames.slice(0, 2400)[Symbol.iterator]()).advance(Infinity)!.trail).toEqual([]);
+  });
+
   it('reads per-side activity from the frames: the last intentional frame and whether a side sent input at all', () => {
     const { head, frames } = logOf('online-turbo-bo3');
     const cut = 600, quiet = frames.slice(0, 1200).map((p, i) => (i >= cut ? [p[0], IDLE] as const : p));

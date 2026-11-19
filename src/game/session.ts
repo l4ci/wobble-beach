@@ -216,8 +216,6 @@ export interface TickDeps {
   onEvents?(events: readonly SimEvent[]): void;
   sinks: EffectSinks;
 }
-/** Held movement or jump, a pressed jump or a drag target: neutral frames do not count. Same floor as the online AFK clock (0.1). */
-
 export function tickGame(app: AppState, deps: TickDeps): void {
   const { match, hud } = app.session;
   // Legacy-Reihenfolge: frame++ und Eingaben lesen, dann Deko, dann Physik. stepMatch macht frame++ selbst,

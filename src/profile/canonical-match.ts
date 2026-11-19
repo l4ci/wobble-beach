@@ -79,6 +79,10 @@ export interface CanonicalOutcome {
   activity: Activity;
   /** One entry per requested mark tick the re-simulation reached, in tick order. */
   marks: Mark[];
+  /** With `every` > 0: the state checksum after every `every`-th tick reached (index k = tick (k + 1) × every); else empty. */
+  trail: number[];
+  /** With `every` > 0: the state after each tick that changed won sets, the running score or the finished sets; else empty. */
+  events: Mark[];
   finish: null | {
     winner: Side;
     result: Omit<MatchResult, 'hour'>;
@@ -89,8 +93,8 @@ export interface CanonicalOutcome {
   };
 }
 
-function outcomeOf(head: ReplayHead, { state, ticks, winner }: ReplayFinish, activity: Activity, marks: Mark[]): CanonicalOutcome {
-  const outcome = { version: CANONICAL_VERSION, ticks, checksum: checksumMatch(state), state, activity: copyActivity(activity), marks };
+function outcomeOf(head: ReplayHead, { state, ticks, winner }: ReplayFinish, activity: Activity, marks: Mark[], trail: number[], events: Mark[]): CanonicalOutcome {
+  const outcome = { version: CANONICAL_VERSION, ticks, checksum: checksumMatch(state), state, activity: copyActivity(activity), marks, trail, events };
   if (winner === null) return { ...outcome, finish: null };
   // The bot level the client pays on is the level its match config ran: the replay derives it the same way.
   const played: PlayedMatch = { mode: head.rules.mode, rules: head.rules, botLevel: configFromRules(head.rules).level };
@@ -109,9 +113,10 @@ const markOf = (state: MatchState, tick: number, a: Activity): Mark => ({
 export interface Resimulation { advance(budget: number): CanonicalOutcome | null }
 /**
  * Starts playing `frames` on `head` up to the first game over; the same derivation as `resimulate`, but steppable. `marks`
- * are ticks at which the state is kept (`CanonicalOutcome.marks`); a mark past the finish is never reached.
+ * are ticks at which the state is kept (`CanonicalOutcome.marks`); a mark past the finish is never reached. `every` > 0 also
+ * keeps the checksum trail and the score events (`trail`, `events`): what a server compares later confirmations with (#1078).
  */
-export function startResimulation(head: ReplayHead, frames: Iterator<FramePair>, marks: readonly number[] = []): Resimulation {
+export function startResimulation(head: ReplayHead, frames: Iterator<FramePair>, marks: readonly number[] = [], every = 0): Resimulation {
   const activity: Activity = { seen: [false, false], lastActive: [null, null] }, intent = createIntent();
   let index = 0;
   const watched: Iterator<FramePair> = {
@@ -130,6 +135,15 @@ export function startResimulation(head: ReplayHead, frames: Iterator<FramePair>,
   const cursor = replayCursor(head, watched);
   const pending = [...new Set(marks)].filter(t => Number.isInteger(t) && t >= 0).sort((a, b) => a - b), kept: Mark[] = [];
   const keep = (): void => { while (pending.length > 0 && pending[0] === cursor.ticks) { kept.push(markOf(cursor.state, cursor.ticks, activity)); pending.shift(); } };
+  const trail: number[] = [], events: Mark[] = [];
+  const scoreKey = (m: MatchState): string => `${m.sets[0]},${m.sets[1]},${m.score[0]},${m.score[1]},${m.setScores.length}`;
+  let lastKey = scoreKey(cursor.state);
+  const observe = (): void => {
+    if (every <= 0 || cursor.ticks === 0) return;
+    if (cursor.ticks % every === 0) trail.push(checksumMatch(cursor.state) >>> 0);
+    const key = scoreKey(cursor.state);
+    if (key !== lastKey) { events.push(markOf(cursor.state, cursor.ticks, activity)); lastKey = key; }
+  };
   let outcome: CanonicalOutcome | null = null;
   return {
     advance(budget) {
@@ -137,10 +151,12 @@ export function startResimulation(head: ReplayHead, frames: Iterator<FramePair>,
       keep();
       let left = budget;
       while (left > 0) {
-        const next = pending[0], step = next === undefined ? left : Math.min(left, next - cursor.ticks);
+        // Observing needs every tick; otherwise run up to the next mark in one go.
+        const next = pending[0], step = every > 0 ? 1 : next === undefined ? left : Math.min(left, next - cursor.ticks);
         const before = cursor.ticks, finish = cursor.advance(step);
         left -= cursor.ticks - before;
-        if (finish) { keep(); return (outcome = outcomeOf(head, finish, activity, kept)); }
+        if (cursor.ticks !== before) observe();
+        if (finish) { keep(); return (outcome = outcomeOf(head, finish, activity, kept, trail, events)); }
         keep();
         if (cursor.ticks === before) break;
       }

@@ -3,7 +3,7 @@ import type { MatchTicketMode, VerifiedResult } from '@wobble/shared';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import type { CommitInput, NewTicket, Outcome } from '../src/match-store';
-import { DEFAULT_ENDINGS } from '../src/match-endings';
+import { DEFAULT_ENDINGS, encodeTrail, type SeatEnd } from '../src/match-endings';
 import type { MatchDeclared } from '@wobble/shared';
 
 const declared = (skin = 'plain', daily = '2026-11-19'): MatchDeclared =>
@@ -14,9 +14,15 @@ const ticket = (id: string, mode: MatchTicketMode = 'bot', issuedAt = 100): NewT
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: 'v1', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 });
 /** The state facts of a verified log at `tick` (slice 3's ends). */
-const facts = (tick = 100, score: [number, number] = [15, 3]) => ({ tick, checksum: 123, evidence: { sets: [1, 0] as [number, number], score, setScores: [[15, 3]] as [number, number][] }, smashes: [1, 2] as [number, number], playSeconds: 2, lastActive: [90, 95] as [number | null, number | null] });
+const facts = (tick = 100, score: [number, number] = [15, 3], sets: [number, number] = [1, 0], checksum = 123) =>
+  ({ tick, checksum, evidence: { sets, score, setScores: [[15, 3]] as [number, number][] }, smashes: [1, 2] as [number, number], playSeconds: 2, lastActive: [90, 95] as [number | null, number | null] });
+/** A verified online log of `length` ticks: checksum `base + k` after tick 30·k, the score of `events` from their ticks on. */
+const seatEnd = (length: number, over: Partial<SeatEnd> = {}, base = 1000): SeatEnd => ({
+  at: 200, length, checksum: base + length, finished: false, end: facts(length, [15, 3], [1, 0], base + length),
+  trail: encodeTrail(Array.from({ length: Math.floor(length / 30) }, (_, k) => base + (k + 1) * 30)), events: [facts(45, [1, 0], [0, 0], 0)], ...over,
+});
 const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome =>
-  ({ ok: true, result: verified(id, mode), end: mode === 'online' ? { at: 200, length: 100, checksum: 123, finished: true, end: facts(), attested: null } : null });
+  ({ ok: true, result: verified(id, mode), end: mode === 'online' ? seatEnd(100, { finished: true, checksum: 123, end: facts() }) : null });
 const digest = (n: number) => Buffer.alloc(32, n);
 const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: 'v1', outcome, length: 100, endings: DEFAULT_ENDINGS, ...over });
 const limits = 20;
@@ -201,7 +207,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(f.proof, f.device, 'on2')).toMatchObject({ status: 'rejected', reason: 'disagree', digest0: digest(1), digest1: digest(2) });
     });
 
-    it('keeps each seat\'s latest checkpoint at server time and refuses one that goes back, conflicts or comes too early', async () => {
+    it('keeps each seat\'s latest checkpoints at server time; a repeat is stored once, a step back, a conflict or a tick too early is refused', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-c');
       await m.issue(f.proof, f.device, ticket('cp1', 'online'), limits);
@@ -210,40 +216,67 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(10), DEFAULT_ENDINGS)).toEqual({ kind: 'unjoined' });
       expect(await m.checkpoint(f.proof, f.device, 'cp2', cp(10), DEFAULT_ENDINGS)).toEqual({ kind: 'not-online' });
       await m.join(b, bd, 'cp1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
-      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(100), DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(60), DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(90, 7, 305), DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(90, 7, 390), DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       expect(await m.checkpoint(b, bd, 'cp1', cp(90, 8, 310), DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
-      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(99), DEFAULT_ENDINGS)).toEqual({ kind: 'regress' });
-      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(100, 9), DEFAULT_ENDINGS)).toEqual({ kind: 'conflict' });
+      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(60), DEFAULT_ENDINGS)).toEqual({ kind: 'regress' });
+      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(90, 9), DEFAULT_ENDINGS)).toEqual({ kind: 'conflict' });
       expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(5000), DEFAULT_ENDINGS)).toEqual({ kind: 'ahead' });
-      expect(await m.status(b, bd, 'cp1', 400, DEFAULT_ENDINGS)).toMatchObject({ status: 'open', dueAt: null, checkpoints: [{ tick: 100, checksum: 7, at: 300 }, { tick: 90, checksum: 8, at: 310 }] });
+      expect(await m.status(b, bd, 'cp1', 400, 'v1', DEFAULT_ENDINGS)).toMatchObject({
+        status: 'open', dueAt: null, checkpoints: [[{ tick: 60, checksum: 7, at: 300 }, { tick: 90, checksum: 7, at: 305 }], [{ tick: 90, checksum: 8, at: 310 }]],
+      });
     });
 
-    it('decides a one-receipt ticket at its deadline; the sweep and a status read see the same settlement', async () => {
+    it('counts a finished log once the other seat confirmed its final state, also when that confirmation came after the log', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-r');
       await m.issue(f.proof, f.device, { ...ticket('or1', 'online'), expiresAt: 10_000_000 }, limits);
       await m.join(b, bd, 'or1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
-      expect(await m.checkpoint(b, bd, 'or1', { tick: 100, checksum: 123, now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
-      const end = { at: 300, length: 100, checksum: 123, finished: true, end: facts(), attested: facts() };
-      expect(await m.commit(f.proof, f.device, 'or1', input(1, { ok: true, result: verified('or1', 'online'), end }, { now: 300 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
-      expect(await m.status(f.proof, f.device, 'or1', 300 + 89_999, DEFAULT_ENDINGS)).toMatchObject({ status: 'open', dueAt: 300 + 90_000 });
-      expect(await m.settleDue(300 + 89_999, 10)).toBe(0);
-      expect(await m.settleDue(300 + 90_000, 10)).toBe(1);
-      expect(await m.settleDue(300 + 90_000, 10)).toBe(0);
-      expect(await m.status(b, bd, 'or1', 300 + 90_000, DEFAULT_ENDINGS)).toMatchObject({ status: 'settled', dueAt: null, result: { ...verified('or1', 'online'), ending: 'one-receipt' } });
+      expect(await m.commit(f.proof, f.device, 'or1', input(1, ok('or1', 'online'), { now: 300 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
+      // the confirmation of the final tick arrives later (it was in flight while the log was verified)
+      expect(await m.checkpoint(b, bd, 'or1', { tick: 100, checksum: 123, now: 310, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      expect(await m.status(f.proof, f.device, 'or1', 310 + 89_999, 'v1', DEFAULT_ENDINGS)).toMatchObject({ status: 'open', dueAt: 310 + 90_000 });
+      expect(await m.settleDue(310 + 89_999, 10, 'v1')).toBe(0);
+      expect(await m.settleDue(310 + 90_000, 10, 'v1')).toBe(1);
+      expect(await m.settleDue(310 + 90_000, 10, 'v1')).toBe(0);
+      expect(await m.status(b, bd, 'or1', 310 + 90_000, 'v1', DEFAULT_ENDINGS)).toMatchObject({ status: 'settled', dueAt: null, result: { ...verified('or1', 'online'), ending: 'one-receipt' } });
       expect(await m.commit(f.proof, f.device, 'or1', input(1, null))).toEqual({ kind: 'verdict', verdict: { status: 'accepted', result: { ...verified('or1', 'online'), ending: 'one-receipt' } } });
     });
 
-    it('settles a departure for the seat seen last, on the state the leaver confirmed, when a status read finds it due', async () => {
+    it('decides an early end from the latest state both seats confirmed: sets, then points; level is no result', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-l');
-      await m.issue(f.proof, f.device, { ...ticket('dp1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'dp1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
-      expect(await m.checkpoint(b, bd, 'dp1', { tick: 100, checksum: 123, now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
-      const end = { at: 20_000, length: 120, checksum: 55, finished: false, end: facts(120, [16, 3]), attested: facts(100, [14, 3]) };
-      expect(await m.commit(f.proof, f.device, 'dp1', input(1, { ok: true, result: null, end }, { now: 20_000 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
-      const t = await m.status(b, bd, 'dp1', 20_000 + 90_000, DEFAULT_ENDINGS);
-      expect(t).toMatchObject({ status: 'settled', result: { ending: 'departure', winner: 0, ticks: 100, score: [14, 3], checksum: 123 } });
+      for (const [id, score, sets, expected] of [['dp1', [4, 2], [0, 0], { status: 'settled', result: { ending: 'departure', winner: 0, ticks: 90, score: [4, 2] } }], ['dp2', [3, 3], [0, 0], { status: 'void', reason: 'undecided' }], ['dp3', [1, 5], [1, 0], { status: 'settled', result: { winner: 0, sets: [1, 0] } }]] as const) {
+        await m.issue(f.proof, f.device, { ...ticket(id, 'online'), expiresAt: 10_000_000 }, limits);
+        await m.join(b, bd, id, { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+        expect(await m.checkpoint(b, bd, id, { tick: 90, checksum: 1090, now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+        const end = seatEnd(120, { at: 300, events: [facts(80, [...score], [...sets], 0)] });
+        expect(await m.commit(f.proof, f.device, id, input(1, { ok: true, result: null, end }, { now: 300 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
+        expect(await m.status(b, bd, id, 300 + 90_000, 'v1', DEFAULT_ENDINGS), id).toMatchObject(expected);
+      }
+    });
+
+    it('a checkpoint that matches no stored state confirms nothing, and a log confirms no tick it does not keep', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-u');
+      await m.issue(f.proof, f.device, { ...ticket('un1', 'online'), expiresAt: 10_000_000 }, limits);
+      await m.join(b, bd, 'un1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      expect(await m.checkpoint(b, bd, 'un1', { tick: 90, checksum: 5, now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      expect(await m.checkpoint(b, bd, 'un1', { tick: 95, checksum: 1095, now: 260, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      await m.commit(f.proof, f.device, 'un1', input(1, { ok: true, result: null, end: seatEnd(120, { at: 300 }) }, { now: 300 }));
+      expect(await m.status(b, bd, 'un1', 300 + 90_000, 'v1', DEFAULT_ENDINGS)).toMatchObject({ status: 'void', reason: 'unattested' });
+    });
+
+    it('two different unfinished logs agree up to their last common trail entry', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-t');
+      await m.issue(f.proof, f.device, { ...ticket('tw1', 'online'), expiresAt: 10_000_000 }, limits);
+      await m.join(b, bd, 'tw1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      const trail = (n: number, diverge: number) => encodeTrail(Array.from({ length: n }, (_, k) => (k + 1) * 30 < diverge ? 1000 + (k + 1) * 30 : 7));
+      await m.commit(f.proof, f.device, 'tw1', input(1, { ok: true, result: null, end: seatEnd(200, { at: 300, events: [facts(70, [2, 1], [0, 0], 0)] }) }, { now: 300 }));
+      await m.commit(b, bd, 'tw1', input(2, { ok: true, result: null, end: seatEnd(180, { at: 310, trail: trail(6, 150), checksum: 9, end: facts(180, [2, 2], [0, 0], 9) }) }, { now: 310 }));
+      expect(await m.status(b, bd, 'tw1', 310 + 90_000, 'v1', DEFAULT_ENDINGS)).toMatchObject({ status: 'settled', result: { ending: 'departure', ticks: 120, winner: 0, score: [2, 1] } });
     });
 
     it('settles the same unfinished log of both seats at the second as AFK when a side ran out of time', async () => {
@@ -251,12 +284,45 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const b = await f.other(), bd = await f.store.createDevice('guest-a');
       await m.issue(f.proof, f.device, { ...ticket('af1', 'online'), expiresAt: 10_000_000 }, limits);
       await m.join(b, bd, 'af1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
-      const idle = { ...facts(3000), lastActive: [2990, 100] as [number | null, number | null] };
-      const end = { at: 60_000, length: 3000, checksum: 123, finished: false, end: idle, attested: null };
+      const end = seatEnd(3000, { at: 60_000, end: { ...facts(3000), lastActive: [2990, 100] } });
       expect(await m.commit(f.proof, f.device, 'af1', input(3, { ok: true, result: null, end }, { now: 60_000 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
       const second = await m.commit(b, bd, 'af1', input(3, null, { now: 61_000 }));
       expect(second).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted', result: { ending: 'afk', basis: 'sets', winner: 0, ticks: 3000 } } });
       expect(await m.read(f.proof, f.device, 'af1')).toMatchObject({ status: 'settled', dueAt: null });
+    });
+
+    it('voids a due ticket of another version in every entry point before any deadline decision', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-v');
+      for (const id of ['vd1', 'vd2', 'vd3']) {
+        await m.issue(f.proof, f.device, { ...ticket(id, 'online'), expiresAt: 10_000_000 }, limits);
+        await m.join(b, bd, id, { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+        expect(await m.checkpoint(b, bd, id, { tick: 100, checksum: 123, now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+        await m.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { now: 300 }));
+      }
+      const due = 300 + 90_000;
+      expect(await m.settleDue(due, 10, 'v2')).toBe(3);
+      for (const id of ['vd1', 'vd2', 'vd3']) expect(await m.read(f.proof, f.device, id)).toMatchObject({ status: 'void', reason: 'version', result: null });
+      await m.issue(f.proof, f.device, { ...ticket('vd4', 'online'), expiresAt: 10_000_000 }, limits);
+      await m.join(b, bd, 'vd4', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.commit(f.proof, f.device, 'vd4', input(1, ok('vd4', 'online'), { now: 300 }));
+      expect(await m.checkpoint(b, bd, 'vd4', { tick: 100, checksum: 123, now: due, serverVersion: 'v2' }, DEFAULT_ENDINGS)).toEqual({ kind: 'void' });
+      expect(await m.status(b, bd, 'vd4', due, 'v1', DEFAULT_ENDINGS)).toMatchObject({ status: 'void', reason: 'version' });
+    });
+
+    it('settles a due ticket once when a status read and the sweep run at the same time', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-x');
+      await m.issue(f.proof, f.device, { ...ticket('cc1', 'online'), expiresAt: 10_000_000 }, limits);
+      await m.join(b, bd, 'cc1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      expect(await m.checkpoint(b, bd, 'cc1', { tick: 100, checksum: 123, now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      await m.commit(f.proof, f.device, 'cc1', input(1, ok('cc1', 'online'), { now: 300 }));
+      const due = 300 + 90_000;
+      const [read, swept, other] = await Promise.all([m.status(f.proof, f.device, 'cc1', due, 'v1', DEFAULT_ENDINGS), m.settleDue(due, 10, 'v1'), m.status(b, bd, 'cc1', due, 'v1', DEFAULT_ENDINGS)]);
+      expect(read).toMatchObject({ status: 'settled', result: { ending: 'one-receipt' } });
+      expect(other).toMatchObject({ status: 'settled', result: { ending: 'one-receipt' } });
+      expect(swept).toBeLessThanOrEqual(1);
+      expect(f.store.matches === m).toBe(true);
     });
 
     it('stores one result when two seats commit at the same time', async () => {

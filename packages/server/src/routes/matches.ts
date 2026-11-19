@@ -1,7 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
-  MATCH_BODY_LIMIT, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
+  MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
   isMatchCheckpoint, isMatchJoinRequest, isMatchTicketRequest,
   type MatchRejectReason, type MatchStoredRules, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
@@ -10,8 +10,8 @@ import type { AppDeps } from '../app';
 import { authenticate } from '../http/auth';
 import { matchDigest } from '../match-digest';
 import { DEFAULT_MATCH_LIMITS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
-import { DEFAULT_ENDINGS, allowedTicks, attestationOf, claimsFor, endFactsOf, type EndingLimits } from '../match-endings';
-import { seatOf, storedVerdict, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
+import { DEFAULT_ENDINGS, allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from '../match-endings';
+import { storedVerdict, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
 import { AuthBudgets } from './accounts';
 
 const MINUTE = 60_000, HOUR = 3_600_000;
@@ -51,9 +51,9 @@ function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<C
 /**
  * What the re-simulation found, against the claimed length and checksum. A local ticket needs a game over on the last frame.
  * An online log may end early (AFK, departure: slice 3) if it is no longer than the time since the ticket allows; it then
- * carries the seat's end and what of the other seat's claims (`claims`) it reproduced, for the ticket to be decided later.
+ * carries the seat's end as facts (checksum trail, score events), for the ticket to be decided later from what both seats confirmed.
  */
-function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, online: { at: number; claims: readonly { tick: number; checksum: number }[]; lim: EndingLimits } | null): Outcome {
+function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, online: { at: number; lim: EndingLimits } | null): Outcome {
   const computed = o.checksum >>> 0;
   const detail = { ticks: o.ticks, claimed: checksum, computed };
   let reason: MatchRejectReason | null = null;
@@ -63,7 +63,7 @@ function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: n
   else if (computed !== checksum) reason = 'checksum';
   if (reason) return { ok: false, reason, detail };
   const result = o.finish ? resultOf(t, { ...o, finish: o.finish }) : null;
-  const end = online && { at: online.at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), attested: attestationOf(online.claims, o.marks) };
+  const end = online && { at: online.at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), trail: encodeTrail(o.trail), events: o.events };
   return { ok: true, result, end };
 }
 
@@ -93,7 +93,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     const timer = setInterval(() => {
       if (sweeping) return;
       sweeping = true;
-      store.settleDue(now(), 100, endings)
+      store.settleDue(now(), 100, serverVersion, endings)
         .catch((e: unknown) => { app.log.error({ err: { name: e instanceof Error ? e.name : 'unknown' } }, 'match sweep failed'); })
         .finally(() => { sweeping = false; });
     }, sweepMs);
@@ -180,12 +180,11 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
           if (step.kind !== 'verify') return step;
           const t = step.ticket;
           const head: ReplayHead & { rules: ReplayRules } = { seed: t.seed, initialFrame: t.initialFrame, rules: t.rules };
-          // Online: also keep the state at the other seat's latest claims (checkpoint, log end), to see which this log reproduces.
-          const claims = t.mode === 'online' ? claimsFor(t, seatOf(t, proof.accountId) ?? 0) : [];
-          const outcome = await slot.resimulate(head, body, length, claims.map(c => c.tick));
+          // Online: also keep the checksum trail and the score events, the facts later confirmations are compared with.
+          const outcome = await slot.resimulate(head, body, length, t.mode === 'online' ? MATCH_CHECKPOINT_STRIDE : 0);
           // 4. One transaction re-checks the state under the row lock and writes.
           const at = now();
-          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, outcome: judge(t, outcome, length, checksum, t.mode === 'online' ? { at, claims, lim: endings } : null) });
+          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, outcome: judge(t, outcome, length, checksum, t.mode === 'online' ? { at, lim: endings } : null) });
         });
       } catch (e) {
         // The ticket stays open: an infrastructure limit is retryable.
@@ -233,12 +232,14 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     }
   });
 
+  // A status read is a write when it has to: it voids an open ticket of another version and decides one whose deadline
+  // passed (the sweep does the same within 30 s), so a seat never reads a stale `pending`.
   app.get<{ Params: { id: string } }>(ROUTES.matchStatus.path, { config }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const { proof, device } = await authenticate(app, req, deps, deviceOf);
     if (!checkpointBudget(proof.accountId)) return rateLimited(reply);
     if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
-    const t = await store.status(proof, device, req.params.id, now(), endings);
+    const t = await store.status(proof, device, req.params.id, now(), serverVersion, endings);
     return t ? reply.code(200).send(statusOf(t)) : reply.code(404).send({ error: 'not-found' });
   });
 }
