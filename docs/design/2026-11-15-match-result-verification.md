@@ -164,7 +164,7 @@ The rules are evaluated in order, under the row lock, at every entry (log receip
 16. A checkpoint at a tick that is no multiple of 30, at or below the seat's previous one with another link, past the seat's own log, or beyond the wall-clock bound (9.7).
 17. A checkpoint or log that contradicts the seat's own commitments or the mutual state (`checkpoint-conflict`, `rejected/contradicts`).
 18. A log past the wall-clock bound (`too-fast`, finished or not), a log with a wrong end checksum (`checksum`) or trailing frames (`trailing-frames`). Each refusal counts as presence and clears the seat's marker; nothing is stored, and the seat may send again within its rate limits. A local ticket still closes as `rejected`.
-19. **Expiry** (24 h) applies only while the ticket never held a log, marker or divergence. A ticket with checkpoints only (no divergence) holds no evidence, so it expires like an unsubmitted ticket. After that, both seats may submit and checkpoint until the ticket closes, so expiry never shortens a window.
+19. **Expiry** (24 h) applies only while the ticket never held a log, marker or divergence. A ticket with checkpoints only (no divergence) holds no evidence, so it expires like an unsubmitted ticket. *Addition, orchestrator ruling, round 22, to confirm with the maintainer:* past its expiry, a status read of an open ticket that never held evidence answers `expired`, with no result and no award, the same word the upload refusal uses (`ticket-expired`); the row stays `open` and is derived on read, so a polling client gets an end. After that, both seats may submit and checkpoint until the ticket closes, so expiry never shortens a window.
 
 ### 9.6 Threats
 

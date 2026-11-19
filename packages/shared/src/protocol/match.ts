@@ -120,7 +120,9 @@ export interface MatchCheckpoint { tick: number; digest: string; checksum?: numb
 /** What a seat reads of its ticket: open (pending), settled, rejected, or void with the reason. */
 export type MatchTicketStatus =
   | { status: 'open' | 'settled' | 'rejected'; verdict: MatchVerdict }
-  | { status: 'void'; reason: MatchVoidReason };
+  | { status: 'void'; reason: MatchVoidReason }
+  /** An open ticket that never held evidence, past its 24 h: no result, every upload answers `ticket-expired`. */
+  | { status: 'expired' };
 export type MatchVerdict =
   | { status: 'accepted'; result: VerifiedResult }
   | { status: 'pending' }
@@ -195,4 +197,5 @@ export const isMatchTicketStatus = (v: unknown): v is MatchTicketStatus =>
   isObj(v) && (
     ((v.status === 'open' || v.status === 'settled' || v.status === 'rejected') && isMatchVerdict(v.verdict))
     || (v.status === 'void' && typeof v.reason === 'string' && VOID_REASONS.includes(v.reason))
+    || (v.status === 'expired' && Object.keys(v).length === 1)
   );
