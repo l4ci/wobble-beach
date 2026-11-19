@@ -457,7 +457,7 @@ describe('941 last online and previous visit',()=>{
 describe('login email catalogue language', () => {
   it.each([
     ['de', 'de'], ['en', 'en'], ['de-AT', 'de'],
-    ['es', 'en'], ['it', 'en'], ['pl', 'en'], ['fr', 'en'], ['tr', 'en'], ['da', 'en'],
+    ['es', 'es'], ['it', 'it'], ['pl', 'pl'], ['fr', 'fr'], ['tr', 'tr'], ['da', 'da'], ['es-MX', 'es'], ['sv', 'en'],
     ['unknown', 'en'], [42, 'en'], ['de-' + 'x'.repeat(65), 'en'],
   ])('uses the first public catalogue language for %s', async (lang, expected) => {
     const f = await fixture();

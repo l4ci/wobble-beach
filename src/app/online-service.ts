@@ -3,7 +3,7 @@ import type { SeasonId } from '../data/seasons';
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, type IceServer } from '../config/net';
-import { detectLang, getLang, t } from '../i18n';
+import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineFailure } from '../config/online-view';
 import type { OnlineActions } from '../ui/contracts/online';
@@ -341,7 +341,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent,
         playlist: selectedEvent ?? undefined, onPlaylist: (event, time) => learnPlaylist(g, event, time),
         onRoom: room => g.run(() => { match.conn.roomCode(room); d.changed(); announceMatch(); }),
-        card: role === 'host' ? { name: own().name, lang: detectLang(getLang()) } : undefined,
+        card: role === 'host' ? { name: own().name, lang: getLang() === 'de' ? 'de' : 'en' } : undefined,
       });
     });
   }

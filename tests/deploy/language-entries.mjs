@@ -1,13 +1,22 @@
+// NOTE: no gate runs this file yet (it needs Caddy or Docker); it was not run end to end in #1109 slice 6a.
 // Exercises actual built bytes through the repository's production Caddyfile.
 // Preview upstream is a routing probe; server/test/preview.test.ts tests real preview HTML.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from '@playwright/test';
 
+/** Expected head values straight from the catalogue's meta file (no TS import in this script). */
+const metaValue = (lang, key) => {
+  const source = readFileSync(`src/i18n/lang/${lang}/meta.ts`, 'utf8');
+  const match = new RegExp(`(['"])${key.replace('.', '\\.')}\\1:\\s*(['"])((?:(?!\\2).)*)\\2`).exec(source);
+  assert(match, `${lang} meta has ${key}`);
+  return match[3];
+};
+const LANGS = ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'];
 const port = Number(process.env.PORT);
 const apiPort = Number(process.env.SIGNAL_PORT);
 assert(Number.isInteger(port) && port > 0, 'Set PORT to an allocated worker port');
@@ -54,7 +63,7 @@ try {
   browser = await chromium.launch();
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  for (const lang of ['de', 'en']) {
+  for (const lang of LANGS) {
     const redirected = await fetch(`${origin}/${lang}?room=K7QD`, { redirect: 'manual' });
     assert.equal(redirected.status, 308);
     assert.equal(redirected.headers.get('location'), `/${lang}/?room=K7QD`);
@@ -69,9 +78,11 @@ try {
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
     assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), `https://wobble-beach.gg/${lang}/`);
     assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), `https://wobble-beach.gg/${lang}/`);
-    assert.equal(await page.locator('meta[property="og:locale"]').getAttribute('content'), lang === 'de' ? 'de_DE' : 'en_US');
-    assert.equal(await page.title(), lang === 'de' ? 'Wobble Beach – Beach-Volleyball im Browser' : 'Wobble Beach – Beach Volleyball in Your Browser');
-    for (const alt of ['de', 'en']) {
+    assert.equal(await page.locator('html').getAttribute('lang'), lang);
+    assert.equal(await page.locator('meta[property="og:locale"]').getAttribute('content'), metaValue(lang, 'meta.ogLocale'));
+    assert.equal(await page.title(), metaValue(lang, 'meta.title'));
+    assert.equal(await page.locator('meta[property="og:title"]').getAttribute('content'), metaValue(lang, 'meta.title'));
+    for (const alt of LANGS) {
       assert.equal(await page.locator(`link[hreflang="${alt}"]`).getAttribute('href'), `https://wobble-beach.gg/${alt}/`);
     }
     assert.equal(await page.locator('link[hreflang="x-default"]').getAttribute('href'), 'https://wobble-beach.gg/');
@@ -87,7 +98,7 @@ try {
     assert.equal(index.headers.get('cache-control'), 'no-cache');
   }
   assert.equal((await fetch(origin)).headers.get('cache-control'), 'no-cache');
-  for (const path of ['/', '/de/', '/en/']) {
+  for (const path of ['/', ...LANGS.map(lang => `/${lang}/`)]) {
     const preview = await fetch(`${origin}${path}?room=K7QD`, { headers: { 'User-Agent': 'Twitterbot' } });
     assert.equal(preview.status, 200);
     assert.match(await preview.text(), /preview routing probe/);
