@@ -227,13 +227,14 @@ const tournamentCases: LibraryCase[] = [{
   id: 'tournament-setup', title: 'Tournament setup · default, populated, long names', group: 'Screens',
   description: `Four players, then eight players (profile slot first), then eight 18-character names; scroll and wrap are the production layout. ${FIXTURE_NOTE}`,
   sources: [src('tournament-setup.ts', 'mountTournamentSetup / renderTourSetup', '#m-tour .setup-flow'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }],
-  owners: ['m-tour'], states: ['default', 'populated', 'long-names', 'setup-flow'],
+  owners: ['m-tour'], states: ['default', 'populated', 'long-names', 'setup-flow', 'turbo'],
   obligations: ['The tournament overlay, bracket and podium are shown by the tournament-* cases.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
   expectations: [
     { state: 'default', selector: '#t-start' },
     { state: 'populated', selector: '#t-players > :nth-child(8)', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'], api.ctx.session.profile?.id ?? null); api.render(); } },
     { state: 'long-names', selector: '#t-players input', value: LONG, act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(Array.from({ length: 8 }, () => LONG)); api.render(); } },
     { state: 'setup-flow', selector: '#m-tour .setup-flow #t-start' },
+    { state: 'turbo', selector: '#t-speed .on [data-icon="achievement:bolt"] svg', attribute: ['aria-hidden', 'true'], act: () => { const api = setupApi(); api.ctx.session.turbo = true; api.render(); } },
   ],
   mount: tourSetup,
 }];
