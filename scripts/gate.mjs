@@ -11,8 +11,10 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { selectSteps, STEPS, withoutSharedBuilds, portPlan, summaryLines } from './gate-lib.mjs';
+import { keepFailureEvidence } from './gate-keep.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const args = process.argv.slice(2);
@@ -129,5 +131,11 @@ for (const r of done.values()) {
   if (r.ok) continue;
   const tail = readFileSync(r.logPath, 'utf8').split('\n').slice(-60).join('\n');
   console.log(`\n--- ${r.group.name} (${r.failed}), last lines of ${r.logPath}\n${tail}`);
+}
+if (failed) {
+  // #1218: the merge gate deletes its scratch tree; keep the logs and Playwright's test-results where it cannot.
+  const dest = process.env.GATE_KEEP_DIR ?? `${tmpdir()}/wobble-gate-keep/${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  try { console.log(`\ngate: kept ${keepFailureEvidence({ root, logDir, dest }).join(', ') || 'nothing'} in ${dest}`); }
+  catch (error) { console.log(`\ngate: could not keep the evidence: ${error.message}`); }
 }
 process.exit(failed || done.size < groups.length ? 1 : 0);
