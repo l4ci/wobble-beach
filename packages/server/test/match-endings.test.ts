@@ -377,6 +377,64 @@ describe('relay 6: every authenticated request of a seat is contact, refused one
   });
 });
 
+describe('relay 7: no authenticated contact is lost for a decision', () => {
+  async function bothLogged(m: Partial<NonNullable<AppDeps['matches']>> = {}): Promise<Rig> {
+    const r = await playing(m);
+    expect((await r.checkpoint(r.a, frames, LEADING)).statusCode).toBe(204);
+    expect((await r.checkpoint(r.b, frames, LEADING)).statusCode).toBe(204);
+    expect((await r.submit(r.a, frames.slice(0, 2000))).statusCode).toBe(202);
+    expect((await r.submit(r.b, frames.slice(0, 3000))).statusCode).toBe(202);
+    return r;
+  }
+  const refused = (r: Rig, who: Account, id = r.id) => r.post(who, checkpointUrl(id), { tick: 31, digest: junk() });
+
+  it('refused at 60 s and at 64 s: the later contact counts; R5 waits until 90 s after it, then decides', async () => {
+    const r = await bothLogged();
+    r.advance(60 * SECOND);
+    expect((await refused(r, r.b)).statusCode).toBe(400);
+    r.advance(4 * SECOND);
+    expect((await refused(r, r.b)).statusCode).toBe(400);
+    r.advance(87 * SECOND); // 151 s: 91 s after the first refusal, 87 s after the last
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
+    r.advance(3 * SECOND); // 154 s: 90 s after seat 1's last contact
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 0 } } });
+  });
+
+  it('a contact still counts after the seat refused requests on twenty other tickets', async () => {
+    const r = await bothLogged();
+    r.advance(60 * SECOND);
+    for (let i = 0; i < 20; i++) expect((await refused(r, r.b, `other-${i}`)).statusCode).toBe(400);
+    expect((await refused(r, r.b)).statusCode).toBe(400);
+    r.advance(31 * SECOND);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
+  });
+
+  it('the sweep that decides a due ticket sees the contact kept in memory', async () => {
+    const r = await playing({ sweepMs: 5 });
+    expect((await r.checkpoint(r.a, frames, LEADING)).statusCode).toBe(204);
+    expect((await r.checkpoint(r.b, frames, LEADING)).statusCode).toBe(204);
+    r.advance(50 * SECOND);
+    expect((await refused(r, r.b)).statusCode).toBe(400);
+    r.advance(3 * SECOND);
+    expect((await refused(r, r.b)).statusCode).toBe(400); // seat 1's last contact: 53 s
+    r.advance(47 * SECOND);
+    expect((await r.submit(r.a, won)).statusCode).toBe(202); // 100 s: a finished log with a long tail, objection end at 190 s (R4 only)
+    r.advance(42 * SECOND);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' }); // 142 s: seat 1 is 89 s quiet, not outlasted
+    r.advance(49 * SECOND); // 191 s: due; only the sweep runs
+    await new Promise(resolve => { setTimeout(resolve, 60); });
+    expect(resultOf(await r.status(r.b))).toMatchObject({ status: 'open' });
+  });
+
+  it('a join request of a seat on its own ticket is contact too', async () => {
+    const r = await bothLogged();
+    r.advance(60 * SECOND);
+    expect((await r.post(r.b, joinUrl(r.id), joinBody())).statusCode).toBe(200);
+    r.advance(31 * SECOND);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
+  });
+});
+
 describe('relay 6: a ticket that never held evidence ends at its expiry (orchestrator ruling, round 22)', () => {
   it('status answers expired, with no result, once the 24 h pass; uploads answer ticket-expired', async () => {
     const r = await playing();
