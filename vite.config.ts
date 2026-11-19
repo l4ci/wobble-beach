@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin, Rollup } from 'vite';
+import { sharedAliases, vitestCachePath } from './build/checkout';
 import { languageEntry } from './build/language-entries';
 import { defineConfig } from 'vitest/config';
 
@@ -102,6 +103,8 @@ export default defineConfig({
   base: './',
   // WB_DEBUG_HOOK=1 (pnpm build:test, build:cloud:test) keeps the `?wbdebug=1` test hook; every other build drops it.
   define: { __WB_BUILD__: JSON.stringify(BUILD_ID), __WB_DEBUG_HOOK__: JSON.stringify(process.env.WB_DEBUG_HOOK === '1') },
+  // Not the `node_modules/@wobble/shared` link: worktrees share it, and it leads into one of them.
+  resolve: { alias: sharedAliases },
   plugins: [versionPlugin(), languageEntriesPlugin(), buildIdFilePlugin(BUILD_ID)],
   build: {
     target: 'es2022',
@@ -118,6 +121,7 @@ export default defineConfig({
   test: {
     include: ['tests/unit/**/*.test.ts'],
     environment: 'node',
+    fsModuleCachePath: vitestCachePath,
     // pnpm test:coverage: per-directory report, no global gate. Storage has a floor a few
     // points under the measured baseline (lines 97.4, branches 92.3, statements 93.8, functions 95.3).
     coverage: {
