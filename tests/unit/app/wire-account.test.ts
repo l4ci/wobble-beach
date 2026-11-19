@@ -18,6 +18,7 @@ vi.mock('../../../src/app/host', async () => {
 import { buildAccount, startAccount } from '../../../src/app/wire/account';
 import { late } from '../../../src/app/late';
 import { replayService } from '../../../src/app/host';
+import { setLang } from '../../../src/i18n';
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -84,4 +85,31 @@ it('binds the later views before identity activation and resumes a deferred admi
   expect(replaceState).toHaveBeenLastCalledWith(null, '', 'https://game.test/#/admin');
   expect(resume).toHaveBeenCalledOnce();
   expect(registered).toHaveBeenCalledOnce();
+});
+
+it('passes the current UI language to each login email request', async () => {
+  vi.useFakeTimers();
+  vi.stubEnv('VITE_API_ORIGIN', '/api');
+  vi.stubGlobal('location', new URL('https://game.test/'));
+  vi.stubGlobal('history', { state: null, replaceState() {} });
+  vi.stubGlobal('document', { hidden: false, addEventListener() {} });
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(JSON.stringify({ status: 'sent' }), { status: 202 }));
+  vi.stubGlobal('fetch', fetch);
+  const group = buildAccount({
+    visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } },
+    menuScreens: { mainMenu: { render() {} } },
+    profileScreens: {
+      profileScreen: { renderAccount() {} }, adminScreen: { render() {} },
+      replays: { el: { hidden: true }, render() {} },
+      saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
+    },
+  });
+  try {
+    setLang('de');
+    await group.identity.requestLink('player@example.com');
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ email: 'player@example.com', lang: 'de' });
+    setLang('en');
+    await group.identity.requestLink('player@example.com');
+    expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({ email: 'player@example.com', lang: 'en' });
+  } finally { setLang('de'); }
 });

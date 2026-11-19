@@ -306,7 +306,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}profile.ts`, 'control:button#pf-stats-open', 'link button', ['stats-button', 'stats-button-without-achievements'], ['profile-settings', 'profile-purist']),
 
   // --- Settings ---
-  at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default'], ['settings-default']),
+  at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default', 'eight-languages'], ['settings-default', 'settings-eight-languages']),
   at(`${U}settings.ts`, 'control:button#settings-admin', 'button', ['admin'], ['settings-admin']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
@@ -330,6 +330,7 @@ export const obligations: readonly Obligation[] = [
   at('src/data/news.ts', 'registry:NEWS.v0-13-0', 'news entry', ['oldest-post'], ['news']),
   at('src/data/news.ts', 'registry:NEWS.v0-14-0', 'news entry', ['oldest-post'], ['news']),
   at('src/data/news.ts', 'registry:NEWS.v0-15-0', 'news entry', ['oldest-post'], ['news']),
+  at('src/data/news.ts', 'registry:NEWS.gold-moves-to-server', 'news entry', ['newest-post'], ['news-newest']),
   at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
 
   // --- Wardrobe and shop ---
@@ -431,7 +432,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'),
+  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
   kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),

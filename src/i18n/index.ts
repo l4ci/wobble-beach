@@ -1,25 +1,17 @@
 // Sprachschicht: browserfrei. Die Erkennung (navigator.language) und das Anwenden aufs DOM leben in `app/` und `ui/`.
 import type { ListKey, MsgKey, TextKey } from './keys';
 import type { Msg, Params } from './types';
+import { DEFAULT_LANG, FALLBACK_LANG, fallbackValue, type Lang } from './registry';
+export { LANGUAGES, LANGS, DEFAULT_LANG, FALLBACK_LANG, detectLang, isLang, languageFromPath, langName, langPath } from './registry';
+export type { Lang } from './registry';
 
 type Table = Record<string, Msg>;
 
-/**
- * Eine Datei je Sprache: `lang/<code>/…` anlegen, hier den Lader und den Namen eintragen. Sonst nichts.
- * Jede Tabelle ist ein eigener Chunk; `loadLang` holt sie bei Bedarf. Deutsch ist die Quellsprache: seine Schlüssel
- * definieren `MsgKey`, und `lang/en` ist dagegen typgeprüft, so dass kein Schlüssel fehlen kann.
- */
+/** One lazy chunk per complete catalogue; the registry alone controls public availability. */
 const LOADERS = {
   de: async (): Promise<Table> => (await import('./lang/de')).de,
   en: async (): Promise<Table> => (await import('./lang/en')).en,
-} as const;
-export type Lang = keyof typeof LOADERS;
-export const LANGS = Object.keys(LOADERS) as Lang[];
-export const DEFAULT_LANG: Lang = 'de';
-/** Sprache, wenn die des Browsers keine Übersetzung hat. */
-export const FALLBACK_LANG: Lang = 'en';
-/** Eigenbezeichnung für den Umschalter (nie übersetzt: man muss die eigene Sprache wiederfinden). */
-const NAMES: Record<Lang, string> = { de: 'Deutsch', en: 'English' };
+} satisfies Record<Lang, () => Promise<Table>>;
 
 const loaded: Partial<Record<Lang, Table>> = {};
 const pending: Partial<Record<Lang, Promise<void>>> = {};
@@ -31,25 +23,18 @@ export function loadLang(l: Lang): Promise<void> {
 }
 export const isLoaded = (l: Lang): boolean => loaded[l] !== undefined;
 
-export const isLang = (v: unknown): v is Lang => typeof v === 'string' && Object.prototype.hasOwnProperty.call(LOADERS, v);
-
-/** Recognize actual language entry directories (`/de/`, `/en/`), including subpath deployments. */
-export function languageFromPath(path: string): Lang | null {
-  const match = /\/(de|en)\/(?:index\.html)?$/.exec(path);
-  return match ? match[1] as Lang : null;
-}
-
-/** BCP-47-Tag (`navigator.language`) → unterstützte Sprache; alles andere → Englisch. */
-export function detectLang(tag: string | null | undefined): Lang {
-  const base = (tag ?? '').toLowerCase().split('-')[0];
-  return isLang(base) ? base : FALLBACK_LANG;
+/** Preserve the established one-table de/en startup; later languages also load shared fallbacks. */
+export async function loadLangWithFallback(lang: Lang): Promise<void> {
+  await loadLang(lang);
+  if (lang === DEFAULT_LANG || lang === FALLBACK_LANG) return;
+  const fallbacks: readonly Lang[] = [FALLBACK_LANG, DEFAULT_LANG];
+  await Promise.all(fallbacks.filter(code => code !== lang).map(code => loadLang(code).catch(() => undefined)));
 }
 
 let current: Lang = DEFAULT_LANG;
 const listeners = new Set<(l: Lang) => void>();
 
 export const getLang = (): Lang => current;
-export const langName = (l: Lang): string => NAMES[l];
 
 /** Setzt die aktive Sprache; ihre Tabelle muss geladen sein (`loadLang`), sonst zeigt `t()` Schlüssel. */
 export function setLang(l: Lang): void {
@@ -65,7 +50,7 @@ export function onLangChange(cb: (l: Lang) => void): () => void {
   return () => { listeners.delete(cb); };
 }
 
-const lookup = (key: string): Msg | undefined => loaded[current]?.[key] ?? loaded[DEFAULT_LANG]?.[key];
+const lookup = (key: string): Msg | undefined => fallbackValue(current, code => loaded[code as Lang]?.[key]);
 
 /** `{name}` → Wert; `{name|eins|mehr}` → Wortform nach der Zahl `name` (Plural-Kategorie `one` der aktiven Sprache, sonst die zweite). */
 function fill(text: string, p?: Params): string {

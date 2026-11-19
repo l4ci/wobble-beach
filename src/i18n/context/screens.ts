@@ -2,7 +2,7 @@ import type { deScreens } from '../lang/de/screens';
 
 // Shared texts for keys with an identical role. Constants (not `family`) keep the key check of `satisfies` exact.
 const EYES = 'Name of an eyes/eye-wear cosmetic (eyes slot) in the wardrobe grid caption and shop card. Noun phrase naming a cartoon eye style, max ~22 characters.';
-const GLASSES = 'Name of a glasses cosmetic (eye-line slot) in the wardrobe grid caption and shop card. Noun phrase, max ~22 characters.';
+const GLASSES = 'Name of a glasses cosmetic (eye-line slot) in the wardrobe grid caption and shop card. Noun phrase, max ~28 characters.';
 const HEAD = 'Name of a hat/headgear cosmetic (head-top slot) in the wardrobe grid caption and shop card. Noun phrase, max ~22 characters.';
 const NECK = 'Name of a neck/body-wear cosmetic (neck slot: chain, cape, suit, vest) in the wardrobe grid caption and shop card. Noun phrase, max ~24 characters.';
 const HAIR = 'Name of a hairstyle cosmetic (hair slot) in the wardrobe grid caption and shop card. Noun phrase, max ~20 characters.';
@@ -13,7 +13,7 @@ const FX = 'Label of an on/off switch in the settings "Extras" group that toggle
 const STAT = 'Label of one value in the profile statistics tab (label left, number right). Short noun phrase, max ~24 characters.';
 const CAT = 'Category tab label in the wardrobe above the item grid. One word, max ~12 characters; the key names the slot, not the wording.';
 const TITLE = 'Heading of a full screen (also the menu button that opens it). One word, max ~16 characters.';
-const CONFLICT = 'Inline error under the input pickers of the local two-player setup; shown when the chosen inputs cannot be used together, and it blocks the start. Plain sentence addressed to both players ("you" plural), max ~90 characters.';
+const CONFLICT = 'Inline error under the input pickers of the local two-player setup; shown when the chosen inputs cannot be used together, and it blocks the start. Plain sentence addressed to both players ("you" plural), max ~99 characters.';
 const REACTION = 'One-line help text in settings explaining how to send a quick emote (reaction) during an online match with the current input device. Imperative sentence, max ~90 characters.';
 
 export const ctxScreens = {
@@ -71,7 +71,7 @@ export const ctxScreens = {
   'screens.notFound.title': 'Heading of the 404 page, a volleyball pun: the ball is out (out of bounds). Max ~24 characters.',
   'screens.notFound.text': 'Body of the 404 page; humorous, the page sank into the sand and may have been dug (volleyball dig) away. Max ~100 characters.',
   'screens.notFound.back': 'Button on the 404 page that returns to the main menu; "net" is a volleyball pun for home base. Max ~22 characters.',
-  'screens.title.profile': TITLE + ' Here: the profile screen (name, level).',
+  'screens.title.profile': 'Tab label for the profile settings pane, next to the account tab. Short noun, same width as its sibling tab. Keep under 16 characters.',
   'screens.title.player': TITLE + ' Here: the profile editor for a player (singular person).',
   'screens.title.stats': TITLE + ' Here: statistics section.',
   'screens.title.achievements': TITLE + ' Here: achievements section (badges the player unlocks).',
@@ -100,7 +100,7 @@ export const ctxScreens = {
   'screens.onboard.toast': 'Toast after the profile is created. {name} is the player-chosen name (insert as is). Max ~50 characters.',
   'screens.onboard.explanation': 'One-line pitch on the first screen: beach volleyball in the browser, versus computer or others, local or online. Max ~100 characters.',
   'screens.onboard.startNew': 'Choice button on the first screen for new players. Max ~14 characters.',
-  'screens.onboard.startLogin': 'Choice button on the first screen for returning players who sign in with an email account. Max ~28 characters.',
+  'screens.onboard.startLogin': 'Choice button on the first screen for returning players who sign in with an email account. Max ~31 characters.',
   'screens.onboard.back': 'Back button inside the onboarding steps. Max ~12 characters.',
   'screens.onboard.loginTitle': 'Heading of the email sign-in step. Max ~32 characters.',
   'screens.onboard.loginText': 'Body of the email sign-in step: a sign-in link is sent, the profile and progress come from the account. Max ~110 characters.',
@@ -167,7 +167,7 @@ export const ctxScreens = {
   'screens.profile.toastDeleted': 'Toast after a profile was deleted. {name} is the profile name, shown in quotes. Max ~50 characters.',
   'screens.statGroup.match': 'Heading of one group of tiles in the profile statistics tab, with a small icon before it. Short noun phrase, max ~24 characters. Here: the match record (games played, wins, losses, best streak, win rate).',
   'screens.statGroup.play': 'Heading of one group of tiles in the profile statistics tab, with a small icon before it. Short noun phrase, max ~24 characters. Here: points and rallies (points, touches, smashes, faults, longest rally).',
-  'screens.statGroup.foe': 'Heading of one group of tiles in the profile statistics tab, with a small icon before it. Short noun phrase, max ~24 characters. Here: opponents and tournaments (bot wins by difficulty, tournament wins).',
+  'screens.statGroup.foe': 'Heading of one group of tiles in the profile statistics tab, with a small icon before it. Short noun phrase, max ~25 characters. Here: opponents and tournaments (bot wins by difficulty, tournament wins).',
   'screens.statGroup.time': 'Heading of one group of tiles in the profile statistics tab, with a small icon before it. Short noun phrase, max ~24 characters. Here: total play time and gold earned.',
   'screens.stat.games': STAT + ' Number of matches played.',
   'screens.stat.wins': STAT + ' Number of matches won.',
@@ -176,7 +176,7 @@ export const ctxScreens = {
   'screens.stat.points': STAT + ' Total score points scored in all matches.',
   'screens.stat.touches': STAT + ' Total ball contacts (a blob hitting the ball).',
   'screens.stat.smashes': STAT + ' Number of hard downward hits (spikes/smashes).',
-  'screens.stat.faults': STAT + ' Count of fouls where one team touches the ball four times in a row (volleyball four-hit fault). Keep the "four" meaning.',
+  'screens.stat.faults': STAT + ' Count of faults for one touch beyond the configured limit (three by default). The four-touch name refers only to the default rule; custom rules change or remove the limit.',
   'screens.stat.rally': STAT + ' Highest number of ball contacts in a single rally (exchange until a point is scored).',
   'screens.stat.streak': STAT + ' Most consecutive match wins.',
   'screens.stat.botWins': STAT + ' Wins against bots by difficulty; "L·M·S" abbreviates the German levels Leicht, Mittel, Schwer (easy, medium, hard). Re-abbreviate to the target language easy/medium/hard initials, keep the dots; max ~24 characters.',

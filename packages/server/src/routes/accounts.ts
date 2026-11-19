@@ -1,3 +1,4 @@
+import { detectLang, type Lang } from '@wobble/shared/languages';
 import { ROUTES } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
@@ -131,7 +132,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   });
   app.post(ROUTES.accountLogin.path, { config:{rateLimit:false} }, async (req,reply) => {
     reply.header('Cache-Control','no-store'); origin(req);
-    const body = req.body as {email?: unknown} | null;
+    const body = req.body as {email?: unknown; lang?: unknown} | null;
     const email=normalizedEmail(body?.email);
     if (!email) return reply.code(400).send({error:'email'});
     // The lookup comes first: mail to an address without an account is charged to its own global caps.
@@ -146,7 +147,10 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     const token=deps.newSecret(); const requestSecret=deps.newSecret(); const code=(auth.newCode??newLoginCode)();
     // The code lives in the same grant as the link token, so both expire together and the first use of either ends both.
     await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs,requestHash:hash(requestSecret),codeHash:codeHash(requestSecret,code)},now());
-    try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`,'login',code); }
+    // Legacy callers omit locale; supplied tags use only complete registry entries.
+    const rawLanguage = body?.lang;
+    const language: [] | [Lang] = rawLanguage === undefined ? [] : [detectLang(typeof rawLanguage === 'string' && rawLanguage.length <= 64 ? rawLanguage : undefined)];
+    try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`,'login',code,...language); }
     catch { return reply.code(503).send({error:'account-unavailable'}); }
     return reply.header('Set-Cookie',loginCookie(requestSecret)).code(202).send({status:'sent'});
   });
