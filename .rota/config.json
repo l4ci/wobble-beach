@@ -32,6 +32,9 @@
     "filePattern": "\\.(test|spec)\\.(ts|mjs)$",
     "docs": [
       "rota test lock -- sh -c 'pnpm install --offline --frozen-lockfile --config.confirmModulesPurge=false && pnpm gen:docs --check && pnpm gen:not-found --check && pnpm test'"
+    ],
+    "small": [
+      "rota test lock -- sh -c 'pnpm install --offline --frozen-lockfile --config.confirmModulesPurge=false && pnpm check && pnpm check:ui-library'"
     ]
   },
   "round": {
@@ -82,7 +85,20 @@
       "tests/visual/__refs__/**",
       "packages/server/migrations/**",
       "deploy/**",
-      "docs/item-images/**"
-    ]
+      "docs/item-images/**",
+      "src/sim/**",
+      "packages/shared/**",
+      "pnpm-lock.yaml",
+      "package.json",
+      "scripts/gate*"
+    ],
+    "smallPaths": [
+      "src/**",
+      "tests/**",
+      "tools/**",
+      "packages/**",
+      "scripts/**"
+    ],
+    "smallBelow": 400
   }
 }
