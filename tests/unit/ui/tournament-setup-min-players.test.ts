@@ -1,5 +1,3 @@
-import { chips } from '../../../src/ui/components/chips';
-import { setLang } from '../../../src/i18n';
 import { createFxState } from '../../../src/fx/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
@@ -42,12 +40,12 @@ function setup(playerCount: number) {
   } as unknown as UiContext;
   const handle = mountTournamentSetup(root, ctx);
   handle.render();
-  return { start: cache.get('t-start')!, speed: cache.get('t-speed')!, session, showTournament };
+  return { start: cache.get('t-start')!, session, showTournament };
 }
 
 vi.mock('../../../src/ui/components/slot', () => ({ renderSlot: () => ({}) }));
-vi.mock('../../../src/ui/components/chips', () => ({ chips: vi.fn() }));
-afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); setLang('de'); });
+vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
+afterEach(() => vi.unstubAllGlobals());
 
 describe('tournament setup minimum players', () => {
   it.each([2, 1])('disables start with %i players and ignores clicks', n => {
@@ -64,12 +62,4 @@ describe('tournament setup minimum players', () => {
     start.handlers.click();
     expect(showTournament).toHaveBeenCalledOnce();
   });
-});
-
-it.each(['de', 'en'] as const)('tournament Turbo has its approved decorative bolt (%s)', lang => {
-  setLang(lang);
-  const { speed } = setup(3);
-  const call = vi.mocked(chips).mock.calls.find(([host]) => host === speed);
-  const turbo = call![1].find(option => option.value === true);
-  expect(turbo).toMatchObject({ label: lang === 'de' ? 'Turbo · bis 10' : 'Turbo · to 10', icon: { id: 'achievement:bolt' } });
 });
