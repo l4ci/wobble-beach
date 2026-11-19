@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { decideAfk, startResimulation, type FramePair } from '@wobble/shared/match';
-import { decodeFrames, IDLE } from '../../../tests/fixtures/conformance/conformance';
+import { CANONICAL_VERSION, decideAfk, startResimulation, type FramePair } from '@wobble/shared/match';
+import { decodeFrames, driveLog, IDLE } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryAuthStore } from '../src/auth-store';
 import { memoryStore } from '../src/memory-store';
@@ -41,6 +41,17 @@ async function setup(matches: Partial<NonNullable<AppDeps['matches']>> = {}) {
     checkpoint: (who: Account, log: readonly FramePair[], tick: number, checksum = stateAt(log, tick).checksum) => post(who, checkpointUrl(id), { tick, checksum }),
     submit: (who: Account, log: readonly FramePair[], checksum = stateAt(log, log.length).checksum) => post(who, resultUrl(id), { ...logOf([...log]), checksum }),
     status: (who: Account) => get(who, statusUrl(id)),
+    /** The status read of another server on the same store: a deploy with another canonical version. */
+    statusOn: async (version: string, who: Account) => {
+      const other = await buildApp({ store, ...auth.deps, matches: { enabled: true, now: () => now, newSeed: () => fx.seed, sweepMs: 0, version } } as AppDeps);
+      closers.push(() => other.close());
+      return other.inject({ method: 'GET', url: statusUrl(id), headers: who.headers });
+    },
+    disabled: async (sweepMs: number) => {
+      const off = await buildApp({ store, ...auth.deps, matches: { enabled: false, now: () => now, sweepMs } } as AppDeps);
+      closers.push(() => off.close());
+      return off;
+    },
   };
 }
 type Rig = Awaited<ReturnType<typeof setup>>;
@@ -88,103 +99,142 @@ describe('match checkpoints', () => {
   });
 });
 
+/** The state after every 30th tick of the honest fixture, from one re-simulation. */
+const STRIDE = 30;
+const trail = startResimulation(head, frames[Symbol.iterator](), Array.from({ length: Math.floor(frames.length / STRIDE) }, (_, i) => (i + 1) * STRIDE)).advance(Infinity).marks;
+const lead = (v: readonly [number, number]): 0 | 1 | null => (v[0] === v[1] ? null : v[0] > v[1] ? 0 : 1);
+/** The rule of an early end: won sets decide, then points of the running set. */
+const leaderAt = (tick: number): 0 | 1 | null => { const m = trail.find(k => k.tick === tick)!; return lead(m.evidence.sets) ?? lead(m.evidence.score); };
+const strideWhere = (pred: (m: (typeof trail)[number]) => boolean): number => trail.find(pred)!.tick;
+const end = frames.length, winner = fx.expected.winner as 0 | 1, loser = (1 - winner) as 0 | 1;
+const resultOf = (res: { json(): unknown }) => (res.json() as { status: string; verdict?: { status: string; result: Record<string, unknown> }; reason?: string });
+
 describe('one receipt: the other seat never sends its log', () => {
-  it('settles the finished log after the deadline when the silent seat checkpointed the state near the end', async () => {
+  it('counts a finished log when the silent seat confirmed its final state at the game-over tick', async () => {
     const r = await playing();
-    const end = frames.length;
-    expect((await r.checkpoint(r.b, frames, end - 120)).statusCode).toBe(204);
-    const sent = await r.post(r.a, resultUrl(r.id), submissionOf(fx));
-    expect(sent.statusCode).toBe(202);
+    expect((await r.checkpoint(r.b, frames, end)).statusCode).toBe(204);
+    expect((await r.post(r.a, resultUrl(r.id), submissionOf(fx))).statusCode).toBe(202);
     r.advance(60 * SECOND);
-    expect((await r.status(r.a)).json()).toMatchObject({ status: 'open', verdict: { status: 'pending' } });
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open', verdict: { status: 'pending' } });
     r.advance(31 * SECOND);
-    const settled = (await r.status(r.a)).json() as { status: string; verdict: { status: string; result: Record<string, unknown> } };
-    expect(settled.status).toBe('settled');
-    expect(settled.verdict.status).toBe('accepted');
-    expect(settled.verdict.result).toMatchObject({ ending: 'one-receipt', winner: fx.expected.winner, ticks: fx.expected.ticks, checksum: checksumOf(fx) });
-    // The submitter's repeat replays the settlement; the silent seat sees it too.
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { status: 'accepted', result: { ending: 'one-receipt', winner, ticks: fx.expected.ticks, checksum: checksumOf(fx) } } });
     expect((await r.post(r.a, resultUrl(r.id), submissionOf(fx))).statusCode).toBe(200);
-    expect((await r.status(r.b)).json()).toMatchObject({ status: 'settled', verdict: { status: 'accepted' } });
+    expect(resultOf(await r.status(r.b))).toMatchObject({ status: 'settled', verdict: { status: 'accepted' } });
   });
 
-  it('without any checkpoint of the silent seat, nothing confirms its inputs: the ticket closes without a result', async () => {
+  it('attack: ten unconfirmed seconds at the end decide nothing; only the state the silent seat confirmed counts', async () => {
+    const r = await playing();
+    const t = Math.floor((end - 120) / STRIDE) * STRIDE, at = stateAt(frames, t);
+    expect((await r.checkpoint(r.b, frames, t)).statusCode).toBe(204);
+    expect((await r.post(r.a, resultUrl(r.id), submissionOf(fx))).statusCode).toBe(202);
+    r.advance(91 * SECOND);
+    const res = resultOf(await r.status(r.a));
+    expect(res.verdict?.result.ending).not.toBe('one-receipt');
+    expect(res).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', ticks: t, checksum: at.checksum, score: at.out.state.score, sets: at.out.state.sets, winner: leaderAt(t) } } });
+  });
+
+  it('attack: a late checkpoint still confirms a finished log sent before it', async () => {
+    const r = await playing();
+    expect((await r.post(r.a, resultUrl(r.id), submissionOf(fx))).statusCode).toBe(202);
+    r.advance(10 * SECOND);
+    expect((await r.checkpoint(r.b, frames, end)).statusCode).toBe(204);
+    r.advance(91 * SECOND);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'one-receipt', winner } } });
+  });
+
+  it('attack: a confirmation found in one log never authorises a different finished log', async () => {
+    const r = await playing();
+    // Seat 0 sends a finished log of its own making (it wins against a standing opponent) ...
+    const forged = driveLog(fx.seed, head.rules, [2, null]).frames;
+    const forgedEnd = stateAt(forged, forged.length);
+    expect(forgedEnd.out.finish?.winner).toBe(0);
+    // ... after both played the honest match to tick t, close to the forged log's end.
+    const t = Math.ceil((forged.length - 600) / STRIDE) * STRIDE, at = stateAt(frames, t);
+    expect(t).toBeLessThan(end);
+    expect((await r.checkpoint(r.a, frames, t)).statusCode).toBe(204);
+    expect((await r.submit(r.b, frames.slice(0, t + 10))).statusCode).toBe(202);
+    expect((await r.submit(r.a, forged)).statusCode).toBe(202);
+    r.advance(91 * SECOND);
+    const res = resultOf(await r.status(r.a));
+    expect(res.verdict?.result.ending).not.toBe('one-receipt');
+    expect(res.verdict?.result.checksum).not.toBe(forgedEnd.checksum);
+    expect(res).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', ticks: t, score: at.out.state.score, winner: leaderAt(t) } } });
+  });
+
+  it('without any confirmation of the silent seat, nothing is settled', async () => {
     const r = await playing();
     expect((await r.post(r.a, resultUrl(r.id), submissionOf(fx))).statusCode).toBe(202);
     r.advance(91 * SECOND);
-    expect((await r.status(r.a)).json()).toEqual({ status: 'void', reason: 'unattested' });
+    expect(resultOf(await r.status(r.a))).toEqual({ status: 'void', reason: 'unattested' });
   });
 
-  it('a silent seat that checkpointed long before the end left: the finished log counts only as a departure at that tick', async () => {
+  it('two different finished logs disagree', async () => {
     const r = await playing();
-    const at = stateAt(frames, 1500);
-    expect((await r.checkpoint(r.b, frames, 1500)).statusCode).toBe(204);
-    r.advance(20 * SECOND);
+    const forged = driveLog(fx.seed, head.rules, [2, null]).frames;
     expect((await r.post(r.a, resultUrl(r.id), submissionOf(fx))).statusCode).toBe(202);
-    r.advance(91 * SECOND);
-    const settled = (await r.status(r.a)).json() as { status: string; verdict: { result: Record<string, unknown> } };
-    expect(settled.status).toBe('settled');
-    expect(settled.verdict.result).toMatchObject({ ending: 'departure', winner: 0, ticks: 1500, checksum: at.checksum, score: at.out.state.score, sets: at.out.state.sets });
+    const res = await r.submit(r.b, forged);
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toEqual({ status: 'rejected', reason: 'disagree' });
   });
 });
 
-describe('departure: one seat leaves before the game over', () => {
+describe('early end: the mutually confirmed score decides, presence never does', () => {
   const cut = 2000, left = frames.slice(0, cut);
 
-  it('an unfinished online log is no rejection: it waits, then settles for the seat that stayed, on the state the leaver confirmed', async () => {
+  it('an unfinished online log waits, then settles from the latest state both seats confirmed', async () => {
     const r = await playing();
-    const at = stateAt(frames, 1800);
-    expect(at.out.state.score.some(n => n > 0) || at.out.state.sets.some(n => n > 0)).toBe(true);
-    expect((await r.checkpoint(r.b, frames, 1800)).statusCode).toBe(204);
-    r.advance(20 * SECOND);
+    const t = 1800, at = stateAt(frames, t);
+    expect(leaderAt(t)).not.toBeNull();
+    expect((await r.checkpoint(r.b, frames, t)).statusCode).toBe(204);
     const sent = await r.submit(r.a, left);
     expect(sent.statusCode).toBe(202);
     expect(sent.json()).toEqual({ status: 'pending' });
     r.advance(91 * SECOND);
-    const settled = (await r.status(r.b)).json() as { status: string; verdict: { result: Record<string, unknown> } };
-    expect(settled).toMatchObject({ status: 'settled', verdict: { status: 'accepted' } });
-    expect(settled.verdict.result).toMatchObject({ ending: 'departure', winner: 0, ticks: 1800, checksum: at.checksum, score: at.out.state.score, setScores: at.out.state.setScores });
+    expect(resultOf(await r.status(r.b))).toMatchObject({ status: 'settled', verdict: { status: 'accepted', result: { ending: 'departure', winner: leaderAt(t), ticks: t, checksum: at.checksum, score: at.out.state.score, setScores: at.out.state.setScores } } });
   });
 
-  it('the seat that stayed must be seen well after the leaver: without that gap nobody wins', async () => {
+  it('attack: the trailing seat resends an old checkpoint after the leader left and still does not win', async () => {
     const r = await playing();
-    expect((await r.checkpoint(r.b, frames, 1800)).statusCode).toBe(204);
-    r.advance(5 * SECOND);
-    expect((await r.submit(r.a, left)).statusCode).toBe(202);
+    const t = strideWhere(m => (lead(m.evidence.sets) ?? lead(m.evidence.score)) === winner);
+    const trailing = winner === 0 ? r.b : r.a, leading = winner === 0 ? r.a : r.b;
+    expect((await r.checkpoint(trailing, frames, t)).statusCode).toBe(204);
+    expect((await r.post(leading, resultUrl(r.id), submissionOf(fx))).statusCode).toBe(202);
+    r.advance(20 * SECOND);
+    expect((await r.checkpoint(trailing, frames, t)).statusCode).toBe(204);
     r.advance(91 * SECOND);
-    expect((await r.status(r.a)).json()).toEqual({ status: 'void', reason: 'unwitnessed' });
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { winner, ticks: t } } });
+    expect(loser).not.toBe(winner);
   });
 
   it('a checkpoint that does not match the log confirms nothing', async () => {
     const r = await playing();
     expect((await r.checkpoint(r.b, frames, 1800, 777)).statusCode).toBe(204);
-    r.advance(20 * SECOND);
     expect((await r.submit(r.a, left)).statusCode).toBe(202);
     r.advance(91 * SECOND);
-    expect((await r.status(r.a)).json()).toEqual({ status: 'void', reason: 'unattested' });
+    expect(resultOf(await r.status(r.a))).toEqual({ status: 'void', reason: 'unattested' });
   });
 
   it('a leave before any point is no result', async () => {
     const r = await playing();
-    const early = frames.slice(0, 60);
     expect(stateAt(frames, 30).out.state.score).toEqual([0, 0]);
     expect((await r.checkpoint(r.b, frames, 30)).statusCode).toBe(204);
-    r.advance(20 * SECOND);
-    expect((await r.submit(r.a, early)).statusCode).toBe(202);
+    expect((await r.submit(r.a, frames.slice(0, 60))).statusCode).toBe(202);
     r.advance(91 * SECOND);
-    expect((await r.status(r.a)).json()).toEqual({ status: 'void', reason: 'untouched' });
+    expect(resultOf(await r.status(r.a))).toEqual({ status: 'void', reason: 'untouched' });
   });
 
-  it('a seat that keeps checkpointing pushes the deadline out, but never past ten minutes after the first log', async () => {
+  it('only progress moves the deadline: a repeated checkpoint does not, and ten minutes after the first log is the limit', async () => {
     const r = await playing();
     expect((await r.checkpoint(r.b, frames, 1800)).statusCode).toBe(204);
-    r.advance(20 * SECOND);
     expect((await r.submit(r.a, left)).statusCode).toBe(202);
-    for (let i = 0; i < 12; i++) {
-      r.advance(60 * SECOND);
-      if (i < 9) expect((await r.checkpoint(r.a, left, cut)).statusCode, `heartbeat ${i}`).toBe(204);
-      if (i === 3) expect((await r.status(r.a)).json(), 'still waiting').toMatchObject({ status: 'open' });
-    }
-    expect((await r.status(r.a)).json()).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure' } } });
+    r.advance(60 * SECOND);
+    expect((await r.checkpoint(r.b, frames, 1830)).statusCode).toBe(204); // progress: due now 90 s from here
+    r.advance(60 * SECOND);
+    expect((await r.checkpoint(r.b, frames, 1830)).statusCode).toBe(204); // a repeat: due stays
+    r.advance(29 * SECOND);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
+    r.advance(2 * SECOND);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ticks: 1830 } } });
   });
 
   it('an unfinished log whose end state differs from the claim is rejected like any other', async () => {
@@ -209,43 +259,65 @@ describe('AFK: both seats send the same log that ends in a long idle stretch', (
 
   it('settles at the second log with the client AFK rule, read from the log in ticks', async () => {
     const r = await playing();
-    const end = stateAt(idle, idle.length);
-    expect(end.out.finish).toBeNull();
+    const fin = stateAt(idle, idle.length);
+    expect(fin.out.finish).toBeNull();
     expect((await r.submit(r.a, idle)).json()).toEqual({ status: 'pending' });
     const second = await r.submit(r.b, idle);
     expect(second.statusCode).toBe(200);
-    const expected = decideAfk('x', { sets: end.out.state.sets, score: end.out.state.score, setScores: end.out.state.setScores }, [null, end.out.activity.lastActive[1]! + 1800]);
+    const expected = decideAfk('x', { sets: fin.out.state.sets, score: fin.out.state.score, setScores: fin.out.state.setScores }, [null, fin.out.activity.lastActive[1]! + 1800]);
     expect(expected.kind).toBe('scored');
-    expect(second.json()).toMatchObject({ status: 'accepted', result: { ending: 'afk', ticks: idle.length, checksum: end.checksum, winner: expected.kind === 'scored' ? expected.winner : -1, basis: expected.kind === 'scored' ? expected.basis : '' } });
+    expect(second.json()).toMatchObject({ status: 'accepted', result: { ending: 'afk', ticks: idle.length, checksum: fin.checksum, winner: expected.kind === 'scored' ? expected.winner : -1, basis: expected.kind === 'scored' ? expected.basis : '' } });
   });
 
-  it('the same unfinished log without an idle side waits for the deadline and the departure rule', async () => {
+  it('the same unfinished log without an idle side is decided at the deadline by its score', async () => {
     const r = await playing();
-    const short = frames.slice(0, 2000);
+    const t = 1800, short = frames.slice(0, t);
     expect((await r.submit(r.a, short)).statusCode).toBe(202);
     expect((await r.submit(r.b, short)).statusCode).toBe(202);
     r.advance(91 * SECOND);
-    expect((await r.status(r.a)).json()).toEqual({ status: 'void', reason: 'unwitnessed' });
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', ticks: t, winner: leaderAt(t) } } });
   });
 });
 
-describe('due tickets settle without a request', () => {
-  it('the sweep closes a ticket whose deadline passed', async () => {
+describe('version, switch and sweep', () => {
+  it('attack: a deploy with another version voids a due ticket before any deadline decision', async () => {
     const r = await playing();
-    expect((await r.checkpoint(r.b, frames, frames.length - 60)).statusCode).toBe(204);
+    expect((await r.checkpoint(r.b, frames, end)).statusCode).toBe(204);
     expect((await r.post(r.a, resultUrl(r.id), submissionOf(fx))).statusCode).toBe(202);
     r.advance(91 * SECOND);
-    expect(await r.store.matches.settleDue(r.now(), 50)).toBe(1);
-    expect(await r.store.matches.settleDue(r.now(), 50)).toBe(0);
-    expect((await r.status(r.b)).json()).toMatchObject({ status: 'settled' });
+    expect(resultOf(await r.statusOn('sim-0.economy-0', r.a))).toEqual({ status: 'void', reason: 'version' });
+    expect(resultOf(await r.status(r.a))).toEqual({ status: 'void', reason: 'version' });
   });
+
+  it('with MATCH_VERIFY off, neither new route exists and no sweep runs', async () => {
+    const r = await playing();
+    let swept = 0;
+    const real = r.store.matches.settleDue.bind(r.store.matches);
+    r.store.matches.settleDue = async (...args) => { swept++; return real(...args); };
+    const off = await r.disabled(5);
+    expect((await off.inject({ method: 'POST', url: checkpointUrl(r.id), headers: { ...r.a.headers, 'content-type': 'application/json' }, payload: JSON.stringify({ tick: 0, checksum: 0 }) })).statusCode).toBe(404);
+    expect((await off.inject({ method: 'GET', url: statusUrl(r.id), headers: r.a.headers })).statusCode).toBe(404);
+    await new Promise(resolve => { setTimeout(resolve, 40); });
+    expect(swept).toBe(0);
+  });
+
+  it('the sweep closes a ticket whose deadline passed, once', async () => {
+    const r = await playing();
+    expect((await r.checkpoint(r.b, frames, end)).statusCode).toBe(204);
+    expect((await r.post(r.a, resultUrl(r.id), submissionOf(fx))).statusCode).toBe(202);
+    r.advance(91 * SECOND);
+    const [first, second] = await Promise.all([r.store.matches.settleDue(r.now(), 50, CANONICAL_VERSION), r.store.matches.settleDue(r.now(), 50, CANONICAL_VERSION)]);
+    expect(first + second).toBe(1);
+    expect(resultOf(await r.status(r.b))).toMatchObject({ status: 'settled' });
+  });
+
   it('with MATCH_VERIFY on, a timer runs the same sweep', async () => {
     const r = await playing({ sweepMs: 5 });
-    expect((await r.checkpoint(r.b, frames, frames.length - 60)).statusCode).toBe(204);
+    expect((await r.checkpoint(r.b, frames, end)).statusCode).toBe(204);
     expect((await r.post(r.a, resultUrl(r.id), submissionOf(fx))).statusCode).toBe(202);
     r.advance(91 * SECOND);
     await new Promise(resolve => { setTimeout(resolve, 60); });
-    expect(await r.store.matches.settleDue(r.now(), 50)).toBe(0);
-    expect((await r.status(r.a)).json()).toMatchObject({ status: 'settled', verdict: { result: { ending: 'one-receipt' } } });
+    expect(await r.store.matches.settleDue(r.now(), 50, CANONICAL_VERSION)).toBe(0);
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'one-receipt' } } });
   });
 });

@@ -110,3 +110,14 @@ The maintainer answered the questions above on 2026-11-15 (decision comments on 
 4. When the ledger starts, existing gold and XP are kept in full as the opening balance.
 
 The build is #1078.
+
+## 9. Slice 3: settling online endings from confirmed facts only (#1078)
+
+Maintainer choice 5 (2026-11-18) keeps AFK, departure and missing-receipt endings rewarded, with server checkpoints and deadlines. The first build let one seat decide a result alone (review of PR #1221: a resent old checkpoint counted as presence, an attestation in one log authorised another, ten unconfirmed seconds of both players' inputs could decide the last point). Orchestrator's ruling (round 22): the server settles **only from facts both seats confirmed**. The rule:
+
+1. **What a seat confirms.** Its own submitted log confirms the state after every tick of it. Its checkpoint `{ tick, checksum }` confirms the state after that tick. Nothing else: no presence, no timing, no claim about the other seat's inputs.
+2. **Mutually confirmed state.** A tick T is mutually confirmed when both seats confirmed the same checksum for it, and a submitted log reproduces that checksum at T (the log gives the score). The server keeps, per verified log, the checksum after every 30th tick (the client's checkpoint stride) and the state after every tick that changed the score, so later confirmations are compared against stored facts without running a log again. A late checkpoint, or one that arrives while a log is verified, counts the same way.
+3. **Bound to the log it authorises.** A finished log counts as the match only when the other seat confirmed its final state: its checkpoint at the game-over tick with that log's end checksum, or the same log. No allowance: no tick that only one seat confirmed decides a point, a set or the match.
+4. **Early ends.** Without that, the ticket is decided at its deadline from the latest mutually confirmed state: won sets decide, then points of the running set (the order of the client's AFK rule, without its time tiebreak). Level, no point, or no mutually confirmed state: no result (`void`). Presence never decides. Whether a departure should instead forfeit to the seat that stayed is open for the maintainer; until then the confirmed score decides.
+5. **AFK.** Both seats sent the same unfinished log, so all of it is confirmed: the client's AFK rule, read from the log in ticks, decides at once.
+6. **Order.** Version invalidation runs before any deadline decision, in every entry point (submit, join, checkpoint, status, sweep). The deadline only says when to decide; a checkpoint that repeats an old tick does not move it.
