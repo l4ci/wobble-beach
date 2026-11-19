@@ -41,7 +41,7 @@ function keepActive(pages: Page[]): void {
 async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}, build: Build = 'dist', beforeLoad?: (page: Page) => Promise<void>): Promise<Side> {
   const context = await browser.newContext({ locale: 'de-DE', ...options });
   opened.push(context);
-  const page = await context.newPage();   // the texts below are German; manual contexts do not take `test.use`
+  const page = await context.newPage();   // the texts below are German: a context made by hand gets none of the project's `use` options (locale, viewport), but the trace option below covers it
   const errors: string[] = build === 'dist-cloud' ? [] : collectErrors(page);
   if (build === 'dist-cloud') {
     page.on('pageerror', error => errors.push(`pageerror: ${error.stack ?? error.message}`));

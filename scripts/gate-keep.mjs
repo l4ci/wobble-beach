@@ -1,34 +1,39 @@
-// Evidence of a failed gate step that survives the scratch tree (#1218). The merge gate runs in a scratch
-// tree it deletes afterwards, so the step logs and Playwright's `test-results` (error context, traces) were
-// lost with it. gate.mjs calls this on failure and prints where the copy went.
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+// Evidence of a failed test run that survives the scratch tree (#1218). The merge gate runs the suites in a
+// scratch tree it deletes afterwards, so Playwright's output (traces, error context, pixel diffs) was lost with
+// it. tests/support/keep-failure-reporter.ts copies a failed run's output folder with `keepFolder`; gate.mjs
+// copies the step logs it alone has the same way.
+import { cpSync, lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-/** Playwright output folders under `root`, two levels deep at most (`test-results`, `tests/engines/test-results`). */
-export function findTestResults(root, depth = 3) {
-  const found = [];
-  const walk = (dir, level) => {
-    for (const name of readdirSync(dir)) {
-      if (name === 'node_modules' || name === '.git' || name === 'dist' || name === 'dist-cloud') continue;
-      const path = join(dir, name);
-      if (!statSync(path).isDirectory()) continue;
-      if (name === 'test-results') found.push(path);
-      else if (level < depth) walk(path, level + 1);
-    }
-  };
-  walk(root, 1);
-  return found;
+/** How many kept folders stay in the keep root; older ones go when a new one is copied. */
+export const KEEP_LIMIT = 10;
+
+/** Where kept folders go: `$GATE_KEEP_DIR`, else a folder in the system temp dir. */
+export function keepRoot(env = process.env) {
+  return env.GATE_KEEP_DIR || join(tmpdir(), 'wobble-gate-keep');
 }
 
-/** Copies the gate logs and every test-results folder into `dest`; returns the paths written (relative to `dest`). */
-export function keepFailureEvidence({ root, logDir, dest }) {
-  mkdirSync(dest, { recursive: true });
-  const kept = [];
-  if (existsSync(logDir)) { cpSync(logDir, join(dest, 'logs'), { recursive: true }); kept.push('logs'); }
-  for (const dir of findTestResults(root)) {
-    const target = relative(root, dir).split(/[\\/]/).join('_');
-    cpSync(dir, join(dest, target), { recursive: true });
-    kept.push(target);
+/** Keeps the newest `limit` folders of `root` (by modification time) and removes the rest. Links are never followed. */
+export function pruneKept(root, limit = KEEP_LIMIT) {
+  const folders = [];
+  for (const name of readdirSync(root)) {
+    const stat = lstatSync(join(root, name));   // lstat: a link, even a broken one, is not a folder to follow
+    if (stat.isDirectory()) folders.push({ name, mtime: stat.mtimeMs });
   }
-  return kept;
+  folders.sort((a, b) => b.mtime - a.mtime || (a.name < b.name ? 1 : -1));
+  for (const { name } of folders.slice(limit)) rmSync(join(root, name), { recursive: true, force: true });
+}
+
+/**
+ * Copies `src` to `<root>/<name>-<timestamp>` and prunes the root to `limit` folders. Returns the new path,
+ * or null when `src` does not exist (nothing to keep). Links inside `src` are copied as links, broken ones too.
+ */
+export function keepFolder({ src, name, root = keepRoot(), limit = KEEP_LIMIT, now = new Date() }) {
+  try { if (!lstatSync(src).isDirectory()) return null; } catch { return null; }
+  const dest = join(root, `${name}-${now.toISOString().replace(/[:.]/g, '-')}`);
+  mkdirSync(root, { recursive: true });
+  cpSync(src, dest, { recursive: true, dereference: false, verbatimSymlinks: true });
+  pruneKept(root, limit);
+  return dest;
 }
