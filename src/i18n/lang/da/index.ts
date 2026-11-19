@@ -1,0 +1,14 @@
+import { daQuests } from './quests';
+import { daWeeklyEvent } from './weekly-event';
+import { daAdmin } from './admin';
+import { daAccount } from './account';
+import type { MsgKey } from '../../keys';
+import type { Msg } from '../../types';
+import { daMenu } from './menu';
+import { daScreens } from './screens';
+import { daGame } from './game';
+import { daData } from './data';
+import { daMeta } from './meta';
+import { daOnline } from './online';
+
+export const da: Record<MsgKey, Msg> = { ...daQuests, ...daWeeklyEvent, ...daMeta, ...daMenu, ...daScreens, ...daGame, ...daData, ...daOnline, ...daAccount, ...daAdmin };

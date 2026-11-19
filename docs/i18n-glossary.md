@@ -90,3 +90,13 @@ Informal **tu**, concise verbs on buttons and playful, familiar gaming language.
 Informal **ty**, usually implied by the verb, with direct buttons and a friendly gaming voice. Use **mecz**, **wymiana** (rally), **zagrywka** (serve, reserved), **set**, **piłka meczowa**, **błąd**, **odbicie** (ball contact) and **atak** (smash). The default four-touch fault is **cztery odbicia**; custom rules can change the limit. Currency is **złoto**, the wardrobe is **Szatnia**, a quest is a **zadanie**, a tournament is a **turniej**, and an online room is a **pokój**. Keep the brand, technical codes and saved colour ids unchanged. Shouts stay upper case; adapt puns instead of copying German word order.
 
 Polish normally needs `one`, `few` and `many` for integer counts (and `other` for fractions). The current `{n|one|other}` formatter cannot express those distinctions. This catalogue keeps the existing two-slot syntax and uses count-neutral labels or unit abbreviations. Plural slots stay empty (`{n||}`) or hold no count noun. A future formatter extension should name the plural categories explicitly and retain the existing two-slot behaviour; it needs its own design and tests before translations depend on it.
+
+### Turkish (tr)
+
+Informal **sen**, short imperative verbs on buttons and a playful gaming voice. Use **maç**, **ralli** (rally), **servis** (serve, reserved), **set**, **maç topu** (match point), **hata** (fault), **vuruş** (ball contact) and **smaç** (smash). The default four-touch fault is **dört vuruş**; custom rules can change the limit. Currency is **altın**, the wardrobe is **Gardırop**, a quest is a **görev**, a tournament is a **turnuva**, and an online room is an **oda**. Keep the brand, technical codes and saved colour ids unchanged. Shouts stay upper case; adapt puns instead of copying German word order.
+
+Turkish puts no plural suffix after a number ("5 puan"). Suffixes follow vowel harmony, so a suffix after `{name}` or `{n}` would be wrong for some values. Reword so that no suffix attaches to a placeholder (for example "Oyuncu: {name}").
+
+### Danish (da)
+
+Informal **du**, direct buttons and a friendly, playful gaming voice. Use **kamp**, **duel** (rally), **serv** (serve, reserved), **sæt**, **matchbold**, **fejl** (fault), **berøring** (ball contact) and **smash**. The default four-touch fault is **fire berøringer**; custom rules can change the limit. Currency is **guld**, the wardrobe is **Garderobe**, a quest is a **mission**, a tournament is en **turnering**, and an online room is et **rum**. Keep the brand, technical codes and saved colour ids unchanged. Danish compounds can get long: prefer the shorter natural word on buttons. Shouts stay upper case; adapt puns instead of copying German word order.
