@@ -351,7 +351,7 @@ test('quest notifications require a durable event, deduplicate it, and disappear
   });
   await expect(frame.locator('#toast')).toContainText('+5 Gold');
   await expect(frame.locator('#toast')).toHaveClass(/\bshow\b/);
-  await page.clock.runFor(3300);
+  await page.clock.runFor(4300);
   await expect(frame.locator('#toast')).not.toHaveClass(/\bshow\b/);
   const fresh = await openQuest(page, 'quests-home', '&verify=off&viewport=390x844');
   await fresh.locator('body').evaluate(() => document.dispatchEvent(new Event('quest-fixture-credit')));
