@@ -43,3 +43,15 @@ it('retains the upstream MIT copyright and permission notice with the vendored f
 it('writes the comic stroke width into the SVG markup', () => {
   expect(glyphDrawing('<path d="M1 1h2"/>')).toContain('stroke-width="2.2"');
 });
+
+it('derives catalog glyph groups from production metadata instead of a duplicate snapshot', () => {
+  const source = readFileSync(new URL('../../../tools/ui-library/obligations.ts', import.meta.url), 'utf8');
+  expect(source).not.toMatch(/export const ICON_GLYPH_GROUPS = \{/);
+  expect(source).toContain('icon-groups.ts');
+});
+
+it('keeps source-emoji comparison labels out of production drawing data', () => {
+  for (const [path, module] of Object.entries(modules)) {
+    for (const glyph of module.glyphs ?? []) expect(Object.hasOwn(glyph, 'emoji'), path).toBe(false);
+  }
+});
