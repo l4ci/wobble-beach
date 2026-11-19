@@ -215,7 +215,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     if (!checkpointBudget(proof.accountId)) return rateLimited(reply);
     if (!isMatchCheckpoint(req.body)) return reply.code(400).send({ error: 'invalid-checkpoint' });
     if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
-    const res = await store.checkpoint(proof, device, req.params.id, { tick: req.body.tick, checksum: req.body.checksum, now: now(), serverVersion }, endings);
+    const res = await store.checkpoint(proof, device, req.params.id, { tick: req.body.tick, checksum: req.body.checksum ?? 0, now: now(), serverVersion }, endings);
     switch (res.kind) {
       case 'ok': return reply.code(204).send();
       case 'not-found': return reply.code(404).send({ error: 'not-found' });

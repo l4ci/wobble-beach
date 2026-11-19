@@ -75,7 +75,11 @@ export interface MatchJoinRequest { version: string; profileId?: string; declare
 export interface MatchSubmission { length: number; body: string; checksum: number }
 
 /** Why a log earned nothing. A version change is no rejection: the ticket is void instead (`409 ticket-void`). */
-export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | 'disagree' | 'too-fast';
+/**
+ * Why a log earned nothing. `contradicts` (online, #1078 slice 3): the log disagrees with a state both seats confirmed, or
+ * with its own seat's checkpoints; it is not stored and the ticket stays open.
+ */
+export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | 'disagree' | 'too-fast' | 'contradicts';
 /**
  * Why a ticket was closed without penalty or result. `version`: a deploy changed the canonical version while the ticket was
  * open. The others close an online ticket that ended early (#1078 slice 3): `unattested` no state both seats confirmed,
@@ -83,7 +87,7 @@ export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | '
  * AFK time at once.
  */
 export type MatchVoidReason = 'version' | 'unattested' | 'untouched' | 'undecided' | 'simultaneous';
-/** Online checkpoints a server can compare with a stored log fall on multiples of this tick count (the client's `CHECKSUM_EVERY`), or on the log's last tick. */
+/** Online checkpoints fall on multiples of this tick count (the client's `CHECKSUM_EVERY`): the state after 30, 60, … frames. */
 export const MATCH_CHECKPOINT_STRIDE = 30;
 /** How an online ticket ended when not both seats sent the same finished log. Absent: both logs agreed on a game over. */
 export type MatchEnding = 'one-receipt' | 'afk' | 'departure';
@@ -104,8 +108,13 @@ export interface VerifiedResult {
   /** AFK only: what decided the winner (won sets, points of the running set, or who ran out of time first). */
   basis?: 'sets' | 'points' | 'tiebreak';
 }
-/** A seat's progress report during an online match: its confirmed tick and the state checksum after that tick. */
-export interface MatchCheckpoint { tick: number; checksum: number }
+/**
+ * A seat's progress report during an online match. `tick`: frames played, a multiple of `MATCH_CHECKPOINT_STRIDE` (the
+ * client's zero-based checkpoint key + 1). `digest`: the first 128 bits of the SHA-256 chain over the input log up to `tick`,
+ * as 32 lowercase hex characters (design note 2026-11-15, section 9.3); the confirmation. `checksum`: the u32 state
+ * checksum, a desync hint only; the server ignores it.
+ */
+export interface MatchCheckpoint { tick: number; digest: string; checksum?: number }
 /** What a seat reads of its ticket: open (pending), settled, rejected, or void with the reason. */
 export type MatchTicketStatus =
   | { status: 'open' | 'settled' | 'rejected'; verdict: MatchVerdict }
@@ -160,9 +169,10 @@ export const isMatchTicket = (v: unknown): v is MatchTicket =>
   && isStoredRules(v.rules) && isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME) && isVersion(v.version) && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER) && isMatchDeclared(v.declared);
 
 export const isMatchCheckpoint = (v: unknown): v is MatchCheckpoint =>
-  isObj(v) && hasOnly(v, ['tick', 'checksum']) && isInt(v.tick, 0, MATCH_LOG_TICKS) && isInt(v.checksum, 0, 2 ** 32 - 1);
+  isObj(v) && hasOnly(v, 'checksum' in v ? ['tick', 'digest', 'checksum'] : ['tick', 'digest']) && isInt(v.tick, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_TICKS) && v.tick % MATCH_CHECKPOINT_STRIDE === 0
+  && typeof v.digest === 'string' && /^[0-9a-f]{32}$/.test(v.digest) && (v.checksum === undefined || isInt(v.checksum, 0, 2 ** 32 - 1));
 
-const REJECT_REASONS: readonly string[] = ['no-finish', 'trailing-frames', 'checksum', 'disagree', 'too-fast'];
+const REJECT_REASONS: readonly string[] = ['no-finish', 'trailing-frames', 'checksum', 'disagree', 'too-fast', 'contradicts'];
 const VOID_REASONS: readonly string[] = ['version', 'unattested', 'untouched', 'undecided', 'simultaneous'];
 const ENDINGS: readonly unknown[] = ['one-receipt', 'afk', 'departure'];
 const BASES: readonly unknown[] = ['sets', 'points', 'tiebreak'];

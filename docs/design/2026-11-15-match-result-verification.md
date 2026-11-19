@@ -111,13 +111,40 @@ The maintainer answered the questions above on 2026-11-15 (decision comments on 
 
 The build is #1078.
 
-## 9. Slice 3: settling online endings from confirmed facts only (#1078)
+## 9. Slice 3: settling online endings (#1078)
 
-Maintainer choice 5 (2026-11-18) keeps AFK, departure and missing-receipt endings rewarded, with server checkpoints and deadlines. The first build let one seat decide a result alone (review of PR #1221: a resent old checkpoint counted as presence, an attestation in one log authorised another, ten unconfirmed seconds of both players' inputs could decide the last point). Orchestrator's ruling (round 22): the server settles **only from facts both seats confirmed**. The rule:
+Maintainer choice 5 (2026-11-18) keeps AFK, departure and missing-receipt endings rewarded, with server checkpoints and deadlines. Two reviews of PR #1221 shaped the rule. The first build let presence decide (a resent old checkpoint counted). The second settled only from states both seats confirmed, but then the seat that falls behind controls what gets confirmed: it stops confirming and leaves. The maintainer decided on 2026-11-19 (decision comment on #1078): **the complete log wins.** Accepted risk: the staying seat can invent the silent seat's inputs after the last state both seats confirmed.
 
-1. **What a seat confirms.** Its own submitted log confirms the state after every tick of it. Its checkpoint `{ tick, checksum }` confirms the state after that tick. Nothing else: no presence, no timing, no claim about the other seat's inputs.
-2. **Mutually confirmed state.** A tick T is mutually confirmed when both seats confirmed the same checksum for it, and a submitted log reproduces that checksum at T (the log gives the score). The server keeps, per verified log, the checksum after every 30th tick (the client's checkpoint stride) and the state after every tick that changed the score, so later confirmations are compared against stored facts without running a log again. A late checkpoint, or one that arrives while a log is verified, counts the same way.
-3. **Bound to the log it authorises.** A finished log counts as the match only when the other seat confirmed its final state: its checkpoint at the game-over tick with that log's end checksum, or the same log. No allowance: no tick that only one seat confirmed decides a point, a set or the match.
-4. **Early ends.** Without that, the ticket is decided at its deadline from the latest mutually confirmed state: won sets decide, then points of the running set (the order of the client's AFK rule, without its time tiebreak). Level, no point, or no mutually confirmed state: no result (`void`). Presence never decides. Whether a departure should instead forfeit to the seat that stayed is open for the maintainer; until then the confirmed score decides.
-5. **AFK.** Both seats sent the same unfinished log, so all of it is confirmed: the client's AFK rule, read from the log in ticks, decides at once.
-6. **Order.** Version invalidation runs before any deadline decision, in every entry point (submit, join, checkpoint, status, sweep). The deadline only says when to decide; a checkpoint that repeats an old tick does not move it.
+### 9.1 Facts
+
+1. **Checkpoint.** A seat sends `{ tick, digest }`. `tick` counts frames: the state after `tick` frames, a multiple of 30 (`MATCH_CHECKPOINT_STRIDE`). The client's checkpoint keys are zero-based (its checkpoint after frame index 29, 59, …), so the client sends its key + 1. `digest` commits to the input log up to `tick` (9.3). The u32 state checksum stays a peer-to-peer desync hint and is no confirmation: about 2^32 offline tries forge it, and set scores, statistics and play time are outside it.
+2. **Log.** A seat's verified log of the ticket (re-simulated by the server). It is *complete* when it ends at a game over. The server keeps its digest chain (9.3), its end state and the state after every tick that changed the score, so later decisions never run a log again.
+3. **Mutual state.** The highest tick T where both seats committed the same digest: each by a checkpoint at T or by its log. The server records it on the ticket the moment the second commitment arrives and only ever raises it; later checkpoints cannot remove it. Every stored log reaches T and has that digest there (9.2), so any stored log gives the score at T.
+
+### 9.2 What the server refuses
+
+4. A checkpoint at a tick that is no multiple of 30, at or below the seat's previous one, past the seat's own log, or beyond what the time since issue allows.
+5. A checkpoint whose digest contradicts a stored log at that tick (its own or the other seat's) or the mutual state. It does not enter the ring.
+6. A log that contradicts the mutual state (another digest at T, or shorter than T) or the seat's own stored checkpoints (another digest at their tick, or shorter than one). It is refused (`rejected/contradicts`) without closing the ticket, so a seat cannot void a match with a false log. A refused log is not stored; the seat may submit again within its rate limits.
+
+### 9.3 The digest chain (wire contract for slice 5)
+
+`D0 = SHA-256("wobble-match-chain/1" ‖ 0x00 ‖ ticket id as UTF-8)`; `Dk = SHA-256(D(k−1) ‖ frames (k−1)·30 … k·30−1)`, where each frame pair is 18 bytes: per side, flags (u8: left 1, right 2, jump 4, jumpPressed 8), axis in 1/1024 (i32 LE), drag x in whole px (i32 LE, −2^31 for no drag). The checkpoint at tick 30·k sends the first 16 bytes of `Dk` as 32 lowercase hex characters (128 bit). The chain binds the ticket, and it commits to every input before the tick, so it commits to every state that follows from them: score, set scores, statistics, play time. The client can compute it incrementally (one hash per stride) with WebCrypto.
+
+### 9.4 Decisions
+
+7. **Same log from both seats.** Complete: settled now, as before. Not complete: the client's AFK rule, read from the log in ticks, decides now; no side idle that long: case 10 at the deadline.
+8. **One complete log, the other seat silent.** It settles from that log (`ending: 'one-receipt'`) when the objection time (`objectionMs`, 90 s after it arrived) ends without an objection, and a mutual state exists. The log agrees with it by rule 6. No mutual state: `void` (`unattested`), because then the log would invent the whole match for the other seat.
+9. **Objection.** The silent seat submits its own log before the objection time ends:
+   - the same log: case 7;
+   - another complete log: `rejected/disagree`, as before;
+   - another log at least as long as the complete one, but not complete: `rejected/disagree` (it played past the other's game over);
+   - another shorter, incomplete log: both logs agree up to the mutual state (rule 6), and the incomplete log shows nothing after it that the other seat confirmed, so the complete log wins at once (`one-receipt`). No mutual state: `void` (`unattested`).
+   A log after the objection time finds the ticket closed. Presence decides nothing: checkpoints neither object nor extend the objection time.
+10. **No complete log.** At the deadline (last log or new checkpoint of either seat + 90 s, at most 10 min after the first log), the mutual state decides: won sets, then points of the running set (`ending: 'departure'`). No mutual state: `unattested`; no point played: `untouched`; level: `undecided` (all `void`).
+11. **A log that contradicts the mutual state never settles** (rule 6 refuses it before it is stored).
+12. **Order.** Version invalidation runs before any deadline decision, in every entry point (submit, join, checkpoint, status, sweep).
+
+### 9.5 Rates
+
+13. Checkpoints and status reads share a budget of 40 per minute per account, below one per stride (120 per minute). Slice 5 sends one checkpoint every 4th stride (120 ticks, 2 s): 30 per minute, 10 left for status reads. The mutual state is then at most about 2 s plus the network delay behind the play.
