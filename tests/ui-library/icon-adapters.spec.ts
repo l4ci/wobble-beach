@@ -111,7 +111,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
       original.querySelectorAll('.inline-icon').forEach((icon, index) => icon.replaceWith(document.createTextNode(['🚀', '🌙', '🏀'][index]!)));
       root.parentElement!.append(original);
       const measure = (node: Element) => ({ height: node.getBoundingClientRect().height, lines: [...node.querySelectorAll('dd')].map(dd => dd.getBoundingClientRect().height) });
-      const result = { base: measure(original), branch: measure(root), iconLines: [...root.querySelectorAll('dd:has(.inline-icon)')].map(dd => ({ lineHeight: getComputedStyle(dd).lineHeight, minHeight: getComputedStyle(dd).minHeight, fontSize: Number.parseFloat(getComputedStyle(dd).fontSize) })) };
+      const result = { base: measure(original), branch: measure(root), iconLines: [...root.querySelectorAll('dd:has(.inline-icon)')].map(dd => ({ lineHeight: getComputedStyle(dd).lineHeight, minHeight: getComputedStyle(dd).minHeight, fontSize: Number.parseFloat(getComputedStyle(dd).fontSize), height: dd.getBoundingClientRect().height })) };
       original.remove();
       return result;
     });
@@ -120,6 +120,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     for (const line of measurements.iconLines) {
       expect(line.lineHeight).toBe(`${line.fontSize + 10}px`);
       expect(line.minHeight).toBe(`${line.fontSize + 10}px`);
+      expect(line.height).toBeGreaterThanOrEqual(line.fontSize + 10);
+      expect(line.height).toBeLessThanOrEqual(line.fontSize + 10.5);
     }
   });
 }
