@@ -25,13 +25,14 @@ describe('canonical device decorations', () => {
   });
 
   it('renders chip text literally and limits innerHTML to the approved drawing', () => {
-    const drawing = { className: '', innerHTML: '' };
+    const drawing = { className: '', innerHTML: '', setAttribute: vi.fn() };
     const prepend = vi.fn();
     vi.stubGlobal('document', { createElement: () => drawing, createTextNode: (value: string) => value });
     const button = { textContent: '', prepend };
     const label = '<img src=x onerror="attack()">';
     renderChipLabel(button as unknown as HTMLButtonElement, { label, icon: deviceIcon('touch') });
     expect(button.textContent).toBe(label);
+    expect(drawing.setAttribute).toHaveBeenCalledWith('data-icon', 'device:touch');
     expect(drawing.innerHTML).toBe(icon('device:touch', registry));
     expect(drawing.innerHTML).not.toContain(label);
     expect(prepend).toHaveBeenCalledWith(drawing, ' ');
