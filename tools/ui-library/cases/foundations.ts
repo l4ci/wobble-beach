@@ -112,16 +112,23 @@ export const foundations: LibraryCase[] = [
     },
   }),
   foundation('icons', {
-    title: 'Icons · settings cog',
-    description: 'The production app-controls settings cog. The shared drawings and popup variants appear in icon-set and feedback-toast.',
+    title: 'Icons · settings cog, inherited ink on a dark surface, named mark',
+    description: 'The production app-controls settings cog, the decorative lock mark taking the light text colour of a dark surface (currentColor), and the info mark with an accessible name. The shared drawings and popup variants appear in icon-set and feedback-toast.',
     sources: [{ file: 'src/ui/components/app-controls.ts', symbol: 'mountAppControls', selector: '#settings-button svg' }],
-    states: ['settings-cog'],
-    capabilities: 'Production factory; DOM only.',
+    states: ['settings-cog', 'inherited-ink-dark', 'named-mark'],
+    capabilities: 'Production factory and the shared icon adapter; DOM only.',
     obligations: ['Keyboard and avatar icons in input selection appear in the setup and settings cases.', 'The logo ball, touch-control and tilt HUD icons appear in the chrome cases.'],
-    expectations: [{ state: 'settings-cog', selector: '#settings-button svg' }],
+    expectations: [
+      { state: 'settings-cog', selector: '#settings-button svg' },
+      { state: 'inherited-ink-dark', selector: '#library-specimen .ink-dark svg[aria-hidden="true"]' },
+      { state: 'named-mark', selector: '#library-specimen svg[role="img"]', attribute: ['aria-label', 'Info'] },
+    ],
     async mount(fixture) {
-      const [{ mountAppControls }, { settingsFixture }] = await Promise.all([import('../../../src/ui/components/app-controls'), import('../fixtures')]);
-      specimen(fixture.card, 'Icons');
+      const [{ mountAppControls }, { settingsFixture }, { icon }, { registry: marks }] = await Promise.all([
+        import('../../../src/ui/components/app-controls'), import('../fixtures'), import('../../../src/ui/components/icon'), import('../../../src/render/icons/mark-registry'),
+      ]);
+      const root = specimen(fixture.card, 'Icons');
+      html(root, `<div class="row"><span class="ink-dark" style="display:inline-flex;width:32px;height:32px;padding:4px;border-radius:8px;background:#20324f;color:#fff7e0">${icon('mark:lock', marks)}</span><span class="ink-named" style="display:inline-flex;width:32px;height:32px;padding:4px">${icon('mark:info', marks, { label: 'Info' })}</span></div>`);
       mountAppControls(document.body, settingsFixture(fixture, 'default').ctx).update({ visible: true });
     },
   }),
