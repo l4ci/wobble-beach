@@ -113,38 +113,111 @@ The build is #1078.
 
 ## 9. Slice 3: settling online endings (#1078)
 
-Maintainer choice 5 (2026-11-18) keeps AFK, departure and missing-receipt endings rewarded, with server checkpoints and deadlines. Two reviews of PR #1221 shaped the rule. The first build let presence decide (a resent old checkpoint counted). The second settled only from states both seats confirmed, but then the seat that falls behind controls what gets confirmed: it stops confirming and leaves. The maintainer decided on 2026-11-19 (decision comment on #1078): **the complete log wins.** Accepted risk: the staying seat can invent the silent seat's inputs after the last state both seats confirmed.
+Maintainer choice 5 (2026-11-18) keeps AFK, departure and missing-receipt endings rewarded, with server checkpoints and deadlines. Three reviews of PR #1221 each found a new way for one seat to take or erase a result, so the rule got a design step of its own (design note on #1078, approved on 2026-11-19 with all five recommended choices). Starting point: the complete log wins (maintainer, same day). This section is that design, edited to fit this file.
+
+**Goal:** settle AFK, departure, lost-connection and missing-receipt endings of an online ticket so that no seat, acting alone, turns a loss into a win, except within the accepted risk of 2026-11-19 (the staying seat can invent the silent seat's inputs after the last mutual state) and the residual X (9.6). **Not here:** collusion between two accounts (slice 4; this slice only records data), automated input and lookahead (T5), client integration (slice 5), local and bot tickets (unchanged).
 
 ### 9.1 Facts
 
-1. **Checkpoint.** A seat sends `{ tick, digest }`. `tick` counts frames: the state after `tick` frames, a multiple of 30 (`MATCH_CHECKPOINT_STRIDE`). The client's checkpoint keys are zero-based (its checkpoint after frame index 29, 59, …), so the client sends its key + 1. `digest` commits to the input log up to `tick` (9.3). The u32 state checksum stays a peer-to-peer desync hint and is no confirmation: about 2^32 offline tries forge it, and set scores, statistics and play time are outside it.
-2. **Log.** A seat's verified log of the ticket (re-simulated by the server). It is *complete* when it ends at a game over. The server keeps its digest chain (9.3), its end state and the state after every tick that changed the score, so later decisions never run a log again.
-3. **Mutual state.** The highest tick T where both seats committed the same digest: each by a checkpoint at T or by its log. The server records it on the ticket the moment the second commitment arrives and only ever raises it; later checkpoints cannot remove it. Every stored log reaches T and has that digest there (9.2), so any stored log gives the score at T.
+1. **Checkpoint.** A seat sends `{ tick, digest }`. `tick` counts frames: the state after `tick` frames, a multiple of 30 (`MATCH_CHECKPOINT_STRIDE`). The client's checkpoint keys are zero-based (its checkpoint after frame index 29, 59, …), so the client sends its key + 1. `digest` is the chain link at `tick` (9.3). The u32 state checksum stays a peer-to-peer desync hint and is no confirmation: about 2^32 offline tries forge it, and set scores, statistics and play time are outside it.
+2. **Log.** A seat's verified log of the ticket (re-simulated by the server). It is *finished* when it ends at a game over. The server keeps its chain links, its checksum trail, its end state and the state after every tick that changed the score, so later decisions never run a log again.
+3. **Lockstep, not rollback.** A frame sampled at tick t runs at t + delay on both sides (`src/net/lockstep.ts:16`), with a delay of 2 to 4 ticks (`src/net/handshake.ts:19,25`). A tick is confirmed only when both frames are there (`lockstep.ts:95`, `src/net/runner.ts:88-97`); prediction is display only. At confirmed tick N both clients hold the same input log for ticks 0 to N−1 (`framesThrough(N)`, `lockstep.ts:158`), so honest input chains never differ. The u32 state checksum can differ (a desync); the input chain cannot.
+4. **Peer-to-peer, unsigned.** Inputs travel over a WebRTC data channel (`src/net/webrtc.ts`) as plain `{ t: 'input', tick, frame }`. The server relays signalling and TURN only and sees no input during play. So: when one seat stops sending frames, the lockstep stalls for both, and any log past that tick holds invented frames for the seat that stopped, whoever sends it. Nobody can fabricate anything at or below the mutual tick (128-bit chain, bound to the ticket). Above it a seat can fabricate both seats' inputs, withhold checkpoints, cut the link and keep talking to the server. A seat cannot make the other seat silent toward the server. **The server cannot tell who cut the link** (the client says the same: "P2P-only failure with both seats present identifies no leaver", `src/game/online-match.ts`). After the last mutual state, two seats that both stay in contact are symmetric.
+5. **Tick rate.** Online play runs at 60 × `speedFactor(rules)` ticks per second (`src/net/handshake.ts:123`, `src/config/rules.ts:31`). Online tickets may carry turbo (1.25) and custom speed 0.75 to 1.5 (`storedRules`, `packages/server/src/routes/matches.ts`), so up to 90 ticks per second.
 
-### 9.2 What the server refuses
+### 9.2 Evidence
 
-4. A checkpoint at a tick that is no multiple of 30, at or below the seat's previous one, past the seat's own log, or beyond what the time since issue allows.
-5. A checkpoint whose digest contradicts a stored log at that tick (its own or the other seat's) or the mutual state. It does not enter the ring.
-6. A log that contradicts the mutual state (another digest at T, or shorter than T) or the seat's own stored checkpoints (another digest at their tick, or shorter than one). It is refused (`rejected/contradicts`) without closing the ticket, so a seat cannot void a match with a false log. A refused log is not stored; the seat may submit again within its rate limits.
+6. **Commitment.** A checkpoint `{tick, link}` or a log (all its links and the full log digest). A seat's own commitments must stay consistent. A commitment that contradicts the seat's own earlier commitment or the mutual state is refused, without closing the ticket and without storing it.
+7. **Mutual.** The highest stride tick at which both seats committed the same link. Stored apart from the checkpoint ring; it only rises.
+8. **Divergence.** The seats committed different links at the same stride tick, or sent two different finished logs (or a finished and an unfinished log that cannot be its prefix). It is **stored, not refused**: `diverged = {tick, at, firstSeat}`, the lowest such tick. The chain is cumulative, so the mutual tick stays below `diverged.tick` for good. A contradiction from a live seat is evidence.
+9. **Presence.** `seen[seat]`: the server time of the seat's last authenticated request on the ticket: any checkpoint (a repeat, a divergent or a refused one), a log receipt (a refused one too) or a status read. Seat Q is **outlasted** when `seen[other] − seen[Q] ≥ SILENCE_MS`. This uses stored times only, so it does not depend on when the sweep runs. Silence hurts only the silent seat, so nobody gains by faking it. Presence is cheap to fake, so on its own it never wins.
+10. **Receipt marker.** `received[seat] = {at, length}`, written under the row lock when a log arrives, before it is digested and re-simulated. `pend(Q)`: Q has a marker younger than `PENDING_MAX_MS`. The stored log keeps the marker time as its own.
+11. **Tail.** `tail(F) = F.length − mutual.tick`: the part of a finished log that the other seat did not confirm.
+12. **Stored per ticket** (migration 020): `checkpoints`, `ends`, `mutual`, `due_at`, `joined_at`, `seen`, `received`, `diverged` and `closing` (rule, tail, `seen`, outlasted seat, `diverged`). Slice 4 reads `closing` to count divergences and interrupted endings per account and per pair of accounts.
 
 ### 9.3 The digest chain (wire contract for slice 5)
 
 `D0 = SHA-256("wobble-match-chain/1" ‖ 0x00 ‖ ticket id as UTF-8)`; `Dk = SHA-256(D(k−1) ‖ frames (k−1)·30 … k·30−1)`, where each frame pair is 16 bytes, the record of the log digest (`packages/server/src/match-digest.ts`): per side flags (u8: left 1, right 2, jump 4, jumpPressed 8), axis in 1/1024 (i16 LE), drag present (u8, 0 or 1), drag x in whole px (i32 LE, 0 without drag). The checkpoint at tick 30·k sends the first 16 bytes of `Dk` as 32 lowercase hex characters (128 bit). The chain binds the ticket, and it commits to every input before the tick, so it commits to every state that follows from them: score, set scores, statistics, play time. The client can compute it incrementally (one hash per stride) with WebCrypto.
 
-### 9.4 Decisions
+### 9.4 Decision table
 
-7. **Same log from both seats.** Complete: settled now, as before. Not complete: the client's AFK rule, read from the log in ticks, decides now; no side idle that long: case 10 at the deadline.
-8. **One complete log, the other seat silent.** It settles from that log (`ending: 'one-receipt'`) when the objection time (`objectionMs`, 90 s after it arrived) ends without an objection, and a mutual state exists. The log agrees with it by rule 6. No mutual state: `void` (`unattested`), because then the log would invent the whole match for the other seat.
-9. **Objection.** The silent seat submits its own log before the objection time ends:
-   - the same log: case 7;
-   - another complete log: `rejected/disagree`, as before;
-   - another log at least as long as the complete one, but not complete: `rejected/disagree` (it played past the other's game over);
-   - another shorter, incomplete log: both logs agree up to the mutual state (rule 6), and the incomplete log shows nothing after it that the other seat confirmed, so the complete log wins at once (`one-receipt`). No mutual state: `void` (`unattested`).
-   A log after the objection time finds the ticket closed. Presence decides nothing: checkpoints neither object nor extend the objection time.
-10. **No complete log.** At the deadline (last log or new checkpoint of either seat + 90 s, at most 10 min after the first log), the mutual state decides: won sets, then points of the running set (`ending: 'departure'`). No mutual state: `unattested`; no point played: `untouched`; level: `undecided` (all `void`).
-11. **A log that contradicts the mutual state never settles** (rule 6 refuses it before it is stored).
-12. **Order.** Version invalidation runs before any deadline decision, in every entry point (submit, join, checkpoint, status, sweep).
+The rules are evaluated in order, under the row lock, at every entry (log receipt, verified log, checkpoint, status read, sweep), after the request's own marker, presence and commitment are written. The first match wins. `objEnd`: the finished log's marker time + `OBJECTION_MS`. `cap`: the earliest stored log, marker or divergence + `DECIDE_MAX_MS`.
 
-### 9.5 Rates
+| R | Logs | Mutual / divergence | Presence and timers | Outcome | Basis |
+|---|---|---|---|---|---|
+| 0 | any | any | open ticket of another version | void `version` | deploy |
+| 1 | two equal, finished | – | at once | settled | normal |
+| 2 | two equal, unfinished | – | the AFK rule fires | settled `afk` / void `simultaneous` | agreed idle |
+| 3 | one finished F (other: none, a prefix, or divergent) | mutual exists, tail(F) ≤ `MAX_TAIL_TICKS` | now ≥ objEnd, not pend(other) | settled `one-receipt` | the other seat confirmed all but the last ≤ 4 s |
+| 4 | one finished F | mutual exists, any tail, any divergence | other outlasted, now ≥ objEnd, not pend(other) | settled `one-receipt` | the complete log wins against a silent seat (accepted risk) |
+| 5 | unfinished only; the staying seat has one | mutual exists | other outlasted, not pend(other) | settled `departure`, winner = the staying seat, facts = its log's end; void `untouched` when no point was played | the leaver loses (the client's rule) |
+| 6 | two different finished logs, or a divergence not settled above | – | now ≥ `diverged.at` + `OBJECTION_MS` | void `diverged` | someone lied; the server cannot tell who |
+| 7 | any other state with a log or marker | – | now ≥ cap | void `unattested` (no mutual), `unconfirmed` (F with a long tail, the other seat live), else `interrupted` | no agreement |
+| 8 | any | – | none of the above | stays open | – |
 
-13. Checkpoints and status reads share a budget of 40 per minute per account, below one per stride (120 per minute). Slice 5 sends one checkpoint every 4th stride (120 ticks, 2 s): 30 per minute, 10 left for status reads. The mutual state is then at most about 2 s plus the network delay behind the play.
+13. **R6 does not cut R3.** While one finished log with a short tail waits for its objection time, R6 does not fire: a divergence inside a short tail is settled by R3, and the winner keeps the result (threat F). Read from the design's "not settled above" and its check of F.
+14. **R2 without an idle side** stays open: then R5 (one seat left) or R7 (`interrupted`) decides.
+15. **One neutral reason.** A void ticket shows one reason, the same to both seats; `diverged`, `interrupted` and `unconfirmed` blame no seat (maintainer choice 5 of the design: "match could not be verified, no result", wording in slice 5).
+
+### 9.5 Refusals that never close an online ticket
+
+16. A checkpoint at a tick that is no multiple of 30, at or below the seat's previous one with another link, past the seat's own log, or beyond the wall-clock bound (9.7).
+17. A checkpoint or log that contradicts the seat's own commitments or the mutual state (`checkpoint-conflict`, `rejected/contradicts`).
+18. A log past the wall-clock bound (`too-fast`, finished or not), a log with a wrong end checksum (`checksum`) or trailing frames (`trailing-frames`). Each refusal counts as presence and clears the seat's marker; nothing is stored, and the seat may send again within its rate limits. A local ticket still closes as `rejected`.
+19. **Expiry** (24 h) applies only while the ticket has no log, marker or divergence. After that, both seats may submit and checkpoint until the ticket closes, so expiry never shortens a window.
+
+### 9.6 Threats
+
+| # | Attack | Gains | Answer |
+|---|---|---|---|
+| A | Lead, confirm, then go silent | win | R5: the silent seat loses. A leader that stays in contact: residual X (void) |
+| B | Flood the ring to evict evidence | erase | `mutual` is stored apart |
+| C | Forge the 32-bit checksum | win | 128-bit chain |
+| D | A fabricated finished log while the opponent plays | win | the wall-clock bound on every log; the R3 tail bound; live divergence is evidence. Void at worst (X) |
+| E | An honest shorter objection loses at once | — | no immediate loss; R3 and R4 need a short tail or a silent seat |
+| F | A different log closes the ticket as `disagree` | erase | no `disagree` for online tickets; a finished log with a short tail wins over a divergent objection (R3, rule 13) |
+| G | An objection lost in the verifier queue | win | the receipt marker holds R3 to R5 |
+| H | Expiry cuts the objection time | win | expiry is ignored once evidence exists (rule 19) |
+| I | No mutual state | — | void `unattested` |
+| J | Two accounts fabricate together | win | slice 4; `closing` records the data |
+| K | A seat's own bad log closes the ticket as `rejected` | erase | refused without closing (rule 18) |
+| L | Honest turbo or fast custom checkpoints refused as `ahead` | — | the bound uses the ticket's tick rate |
+| X | (residual) A seat that stays in contact diverges or cuts the link | void | accepted (choice 1); recorded for slice 4 |
+
+**Residual X.** A seat that keeps talking to the server can cut the link, withhold checkpoints or diverge, and turn an unfinished match into a void (R6, R7). No rule avoids this without blame (rule 4). The alternative, the score at the last agreed state, lets a leading cheater win instead. Accepted until inputs are signed or relayed. **The tail:** a cheater already at match point can fabricate the last rally against a live opponent (bounded to `MAX_TAIL_TICKS`, about 4 s at speed 1). Without the bound, a losing seat that stays live voids every finished match with a junk log.
+
+### 9.7 Timers and bounds
+
+| Constant | Value | Reason |
+|---|---|---|
+| `TICK_HZ(rules)` | 60 × `speedFactor` | the true online rate (L) |
+| `RATE_SLACK`, `ALLOWANCE_TICKS` | 1.05, 300 | every checkpoint and every log, finished or not: `length ≤ (now − joinedAt) × TICK_HZ / 1000 × RATE_SLACK + ALLOWANCE_TICKS`, with `now` the marker time |
+| `MAX_TAIL_TICKS` | 240 | above the checkpoint interval (120) + one stride + delay + round trip; about 4 s at speed 1 |
+| `SILENCE_MS` | 90 000 | above `RECONNECT_MS` 60 s (`src/config/net.ts`) and `PAUSE_ABANDON_MS` 60 s, plus 30 s to upload |
+| `OBJECTION_MS` | 90 000 | from the finished log's marker; checkpoints do not extend it. A pending marker holds R3 and R4 until the objection resolves or `PENDING_MAX_MS` runs out |
+| `PENDING_MAX_MS` | 30 000 | above the verifier's worst case (8 queued × 2 s deadline + run) |
+| `DECIDE_MAX_MS` | 600 000 | bounds how long a live cheater can hold a ticket open; markers do not extend it |
+| Expiry | 24 h | rule 19 |
+
+### 9.8 State machine
+
+```
+open/playing --log or marker--> open/claimed (F: objEnd) | open/awaiting (no F)
+open/* --divergence--> open/diverged (window)
+open/* --R0..R7--> settled | void(reason)
+```
+
+20. **Under the row lock:** void another version (R0), write the marker and `seen`, apply the commitment, evaluate R1 to R8, write the patch and the new `due_at` = the earliest of objEnd, `diverged.at` + `OBJECTION_MS`, each marker + `PENDING_MAX_MS` and cap that is still ahead. Outlasting needs no timer: the staying seat's next request triggers it (slice 5 polls), and the sweep reads the stored times.
+21. **Outside the lock:** digest, chain, re-simulation. The second locked step evaluates again from scratch; a ticket closed meanwhile answers with its verdict.
+22. **Idempotence:** a log is known by its digest; a repeat answers with the stored verdict. A checkpoint repeat is presence only.
+23. **Crashes:** a crash after the marker and before the store leaves a marker that ages out after `PENDING_MAX_MS`; the client retries. A crash in the sweep rolls back and `due_at` stays; the sweep skips locked rows.
+
+### 9.9 Rates
+
+24. Checkpoints and status reads share a budget of 40 per minute per account, below one per stride (120 per minute at speed 1). Slice 5 sends one checkpoint every 4th stride (120 ticks, 2 s at speed 1): 30 per minute, 10 left for status reads. The submit budget is unchanged; each seat stores one log and holds one marker at a time.
+
+### 9.10 For slice 4 and slice 5
+
+25. **Slice 4:** two accounts that fabricate together (J) can settle any result; slice 4 counts `closing` per account and per pair of accounts (diverged, interrupted and unconfirmed endings, and one-receipt and departure wins) before rewards depend on them.
+26. **Slice 5:** the client keeps every frame of the match in memory (`lockstep.ts:64-65`, never pruned), so `framesThrough` can feed the chain at any tick, but it rebuilds the array from tick 0 on every call; the chain should be fed one stride at a time as the match runs (WebCrypto SHA-256 is async). Prove in `test:engines` that both seats get the same links, `-0` included. Checkpoints every 4th stride at the same ticks on both seats, a final one at the game over; status every 15 s while the link is down, paused or the ticket is open; the unfinished log when the reconnect window ends. Optional later: peer-countersigned links, which shorten withheld tails but do not remove X.
+27. **Assumptions:** honest clients never diverge in inputs, so a divergence is a lie or a bug. The sub-stride tail (≤ 29 ticks) of a shorter log is not compared.
