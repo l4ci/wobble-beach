@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { de } from '../../../src/i18n/lang/de';
 import { en } from '../../../src/i18n/lang/en';
-import { LANGS, COMPLETE_LANGS, loadLangWithFallback, detectLang, getLang, langName, onLangChange, setLang, t, tList } from '../../../src/i18n';
+import { COMPLETE_LANGS } from '../../../src/i18n/registry';
+import { LANGS, loadLangWithFallback, detectLang, getLang, langName, onLangChange, setLang, t, tList } from '../../../src/i18n';
 
 afterEach(() => setLang('de'));
 
