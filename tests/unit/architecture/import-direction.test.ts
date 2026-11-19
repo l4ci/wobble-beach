@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 const SRC = join(process.cwd(), 'src');
 const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
@@ -291,5 +291,39 @@ describe('packages stay self-contained', () => {
         expect(target.startsWith(pkg + '/'), `${relative(process.cwd(), f)} imports ${spec}`).toBe(true);
       }
     }
+  });
+});
+
+/** Flags remain catalog-only until slice 4 ships their licence and bundle budget. */
+describe('game icon import graph', () => {
+  function reachable(entry: string, sources: Map<string, string>): Set<string> {
+    const visited = new Set<string>();
+    function visit(file: string): void {
+      if (visited.has(file)) return;
+      visited.add(file);
+      for (const { spec, typeOnly } of imports(stripComments(sources.get(file) ?? ''))) {
+        if (typeOnly || !spec.startsWith('.')) continue;
+        const target = resolve(dirname(file), spec);
+        const resolved = [target, `${target}.ts`, join(target, 'index.ts')].find(path => sources.has(path));
+        if (resolved) visit(resolved);
+      }
+    }
+    visit(entry);
+    return visited;
+  }
+  it('follows transitive re-exports and dynamic imports, skipping type-only edges', () => {
+    const source = new Map([
+      ['/src/main.ts', "import './bridge'; import type { T } from './types';"],
+      ['/src/bridge.ts', "export { registry } from './flags'; import('./lazy');"],
+      ['/src/flags.ts', ''], ['/src/lazy.ts', ''], ['/src/types.ts', ''],
+    ]);
+    expect([...reachable('/src/main.ts', source)].sort()).toEqual(['/src/bridge.ts', '/src/flags.ts', '/src/lazy.ts', '/src/main.ts']);
+  });
+  it('keeps the flag registry and wrapper outside the graph rooted at main.ts', () => {
+    const source = new Map(files(SRC).map(file => [file, readFileSync(file, 'utf8')]));
+    const graph = reachable(join(SRC, 'main.ts'), source);
+    expect(graph.size).toBeGreaterThan(100);
+    expect([...graph].map(rel)).not.toContain('render/icons/flag-registry.ts');
+    expect([...graph].map(rel)).not.toContain('ui/components/flag-glyphs.ts');
   });
 });
