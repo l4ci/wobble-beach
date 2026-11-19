@@ -129,3 +129,27 @@ test('the list opened while the panel animates stays under its button, and close
   await expect(page.locator('#c-lang .dd-list')).toHaveAttribute('hidden', '');
   await expect(page.locator(lang)).toHaveAttribute('aria-expanded', 'false');
 });
+
+for (const [preferences, expected] of [[['fr', 'de'], 'de'], [['pl-PL', 'fr-FR', 'en'], 'en'], [['tr-TR', 'da-DK', 'en'], 'en'], [['es', 'it', 'en'], 'en']] as const) {
+  test(`unpublished languages stay hidden; preferences ${preferences.join(',')} preload ${expected} @desktop @mobile`, async ({ page }) => {
+    const tables: string[] = [];
+    page.on('request', request => {
+      const code = /\/assets\/lang-([a-z]+)-/.exec(request.url())?.[1];
+      if (code) tables.push(code);
+    });
+    await page.addInitScript(({ preset, preferences }) => {
+      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+      Object.defineProperty(navigator, 'language', { value: preferences[0] });
+      Object.defineProperty(navigator, 'languages', { value: preferences });
+    }, { preset: PRESETS.player, preferences });
+    await page.goto('/dist/index.html');
+    await expect(page.locator('#boot-loading')).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('lang', expected);
+    expect([...new Set(tables)]).toEqual([expected]);
+    await page.click('#settings-button');
+    await page.locator(lang).click();
+    await expect(page.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English']);
+    await expect(page.locator('head link[rel="alternate"]')).toHaveCount(3);
+    await expect(page.locator('head link[hreflang="es"], head link[hreflang="it"], head link[hreflang="fr"], head link[hreflang="pl"], head link[hreflang="tr"], head link[hreflang="da"]')).toHaveCount(0);
+  });
+}

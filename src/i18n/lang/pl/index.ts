@@ -1,0 +1,14 @@
+import { plQuests } from './quests';
+import { plWeeklyEvent } from './weekly-event';
+import { plAdmin } from './admin';
+import { plAccount } from './account';
+import type { MsgKey } from '../../keys';
+import type { Msg } from '../../types';
+import { plMenu } from './menu';
+import { plScreens } from './screens';
+import { plGame } from './game';
+import { plData } from './data';
+import { plMeta } from './meta';
+import { plOnline } from './online';
+
+export const pl: Record<MsgKey, Msg> = { ...plQuests, ...plWeeklyEvent, ...plMeta, ...plMenu, ...plScreens, ...plGame, ...plData, ...plOnline, ...plAccount, ...plAdmin };

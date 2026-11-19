@@ -28,6 +28,8 @@ The HUD consumes a real `Scene` and `drawFrame()`/`drawHUD()`/`drawSetDiamonds()
 
 ## Coverage contract
 
+Complete unpublished languages are available only in the catalog toolbar, labelled “preview”. Any case accepts `locale=es` or `locale=it` in its URL. Review `home-unpublished-locale` and `settings-unpublished-locale` at 1280×800 and 390×844 for the canonical menu and Settings translations. The dedicated Settings case passes fixture-only complete-language dropdown options so the preview language has a visible selection; regular Settings cases retain the public picker. These fixtures do not publish language paths or enable browser detection.
+
 Coverage connects current source to executable evidence, not files to badges:
 
 1. **Discovered.** `tools/ui-library/discover.ts` requires an explicit module obligation for every TypeScript file under `src/ui/screens/**` and `src/ui/components/**`, including text-only components. `scan.ts` also parses the actual source with the TypeScript AST and lists candidates: screen ids (`ScreenDef`), controls in HTML templates and `createElement` calls, exported string-union members (state types) and exported registry members. Roots: `index.html`, `src/app/boot-error.ts`, `src/input/stick.ts`, `src/ui/**`, `src/data`, `src/config/balls.ts`, `src/profile/input-selection.ts` and `src/storage/replay-codec.ts` (`discover.ts`). Controls are read from template literals and from plain string literals that hold markup (`innerHTML = '<button ...>'`, as the navigation dialog does).
@@ -50,6 +52,8 @@ The catalog shows the same four counters in "Coverage and known gaps", links eve
 ## Menu, profile, wardrobe and registry cases
 
 `cases/screens.ts` (home incl. the news panel and unread icon, mode select, setup, tournament setup, onboarding, credits, news overlay), `cases/profile.ts` (Profil/Konto tabs, danger-link delete confirmation, wardrobe incl. colour tiers, hidden shop), `cases/stats.ts` (the stats/achievements screen and its two openers) and `cases/registry.ts` mount the real screen factories through `screen-fixture.ts`, a full `UiContext` over the Settings fixture. Its ports mutate the fixture session or emit visible events (`mode.pick`, `match.start`, `profile.equip`, …); screens the catalog does not mount are stub handles that emit `screens.<name>.<call>`.
+
+For phone-fit reviews, compare `home-history-empty` and `home-history-full` at 844×390, 740×360 and 640×360; compare `mode-select` and `mode-select-two-player-locked` at 390×844, 375×667 and 320×568. Set the Viewport selector or pass an exact preset value, such as `viewport=375x667`. Unsupported viewport URL values fall back to Auto.
 
 Compare `wardrobe-owned` and `wardrobe-colors` with the phone (390×844), tablet portrait (768×1024) and desktop landscape (1280×800) viewport presets. The inventory factory measures the free grid area and fits bounded thumbnails or colour cells into it; a native resize observer updates sizes and canvas resolution after rotation. Viewports with either axis below 600 px retain the compact sizes. Category tabs and the surrounding wardrobe controls keep their existing layout.
 

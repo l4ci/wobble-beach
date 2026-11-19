@@ -27,11 +27,12 @@ async function mount(): Promise<void> {
   installScrollFade(document.getElementById('menu')!);
   if (whiteSheet) installSheet();
   document.getElementById('menubtn')?.addEventListener('click', () => emit({ name: 'fixture.menu-request' }));
-  const [{ loadLang, setLang }, { applyI18n }, { findCase }] = await Promise.all([
-    import('../../src/i18n'), import('../../src/ui/i18n-dom'), import('./manifest'),
+  const [{ loadLangWithFallback, setLang }, { applyI18n }, { findCase }, { isCompleteLang, DEFAULT_LANG }] = await Promise.all([
+    import('../../src/i18n'), import('../../src/ui/i18n-dom'), import('./manifest'), import('../../src/i18n/registry'),
   ]);
-  const locale = params.get('locale') === 'en' ? 'en' : 'de';
-  await loadLang(locale);
+  const requestedLocale = params.get('locale');
+  const locale = isCompleteLang(requestedLocale) ? requestedLocale : DEFAULT_LANG;
+  await loadLangWithFallback(locale);
   setLang(locale); document.documentElement.lang = locale; applyI18n(document);
   const selected = findCase(params.get('case'));
   if (!selected) throw new Error(`Unknown catalog case: ${params.get('case')}`);

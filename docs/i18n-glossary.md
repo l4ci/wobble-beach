@@ -70,4 +70,33 @@ German source: informal "du", short, dry and playful. Jokes are about gaming and
 
 English: natural game English for a casual browser game, informal and friendly. Short buttons, sentence case for sentences, title case for names of modes and screens. Use contractions in running text. Do not copy German word order or its jokes word for word; keep the joke's meaning and replace it when it does not carry over. Quips keep the same count and the same trigger as the German list.
 
-For each later language, follow the same model: second person singular informal where the language has one (es "tu", it "tu", pl "ty", fr "tu", tr "sen", da "du"), the same playful gaming register, upper-case short quips, one fixed word per glossary row, and no translation of the brand, of colour save ids or of technical codes.
+For each later language, follow the same model: second person singular informal where the language has one (es "tú", it "tu", pl "ty", fr "tu", tr "sen", da "du"), the same playful gaming register, upper-case short quips, one fixed word per glossary row, and no translation of the brand, of colour save ids or of technical codes.
+
+
+### Spanish (es)
+
+Informal **tú**, with short, direct buttons and playful gaming language. Use **partido** for a match and **jugada** for a rally; a **set** is one part of the match. Sports terms: **saque** (serve, reserved), **punto de partido** (match point), **falta** (fault), **toque** (touch), **remate** (smash). The default four-touch fault is **cuatro toques**; custom rules may change the touch limit. Currency is **oro**, the wardrobe is **Vestuario**, a quest is a **misión**, a tournament is a **torneo**, and an online room is a **sala**. Keep the brand, technical codes and saved colour ids unchanged. Short shouts stay upper case; jokes may be adapted to sound natural.
+
+### Italian (it)
+
+Informal **tu**, with concise verbs on buttons and a friendly, playful gaming voice. Use **partita** for a match, **scambio** for a rally and **set** for a volleyball set. Match length is **al meglio di 3 / 5**. Sports terms: **servizio** (serve, reserved), **match point** (match point), **fallo** (fault), **tocco** (touch), **schiacciata** (smash). The default four-touch fault is **fallo di 4 tocchi**; custom rules may change the touch limit. Currency is **oro**, the wardrobe is **Guardaroba**, a quest is a **missione**, a tournament is a **torneo**, and an online room is a **stanza**. Keep the brand, technical codes and saved colour ids unchanged. Short shouts stay upper case; adapt jokes instead of copying German word order.
+
+### French (fr)
+
+Informal **tu**, concise verbs on buttons and playful, familiar gaming language. Use **match**, **échange** (rally), **service** (serve, reserved), **set**, **balle de match**, **faute**, **touche** (ball contact) and **smash**. The default four-touch fault is **quatre touches**; custom rules can change the limit. Currency is **or**, the wardrobe is **Vestiaire**, a quest is a **quête**, a tournament is a **tournoi**, and an online room is a **salon**. Keep the brand, technical codes and saved colour ids unchanged. Shouts stay short and upper case; adapt jokes to French. The current formatter follows French `Intl.PluralRules`: zero uses the `one` slot too.
+
+### Polish (pl)
+
+Informal **ty**, usually implied by the verb, with direct buttons and a friendly gaming voice. Use **mecz**, **wymiana** (rally), **zagrywka** (serve, reserved), **set**, **piłka meczowa**, **błąd**, **odbicie** (ball contact) and **atak** (smash). The default four-touch fault is **cztery odbicia**; custom rules can change the limit. Currency is **złoto**, the wardrobe is **Szatnia**, a quest is a **zadanie**, a tournament is a **turniej**, and an online room is a **pokój**. Keep the brand, technical codes and saved colour ids unchanged. Shouts stay upper case; adapt puns instead of copying German word order.
+
+Polish normally needs `one`, `few` and `many` for integer counts (and `other` for fractions). The current `{n|one|other}` formatter cannot express those distinctions. This catalogue keeps the existing two-slot syntax and uses count-neutral labels or unit abbreviations. Plural slots stay empty (`{n||}`) or hold no count noun. A future formatter extension should name the plural categories explicitly and retain the existing two-slot behaviour; it needs its own design and tests before translations depend on it.
+
+### Turkish (tr)
+
+Informal **sen**, short imperative verbs on buttons and a playful gaming voice. Use **maç**, **ralli** (rally), **servis** (serve, reserved), **set**, **maç topu** (match point), **hata** (fault), **vuruş** (ball contact) and **smaç** (smash). The default four-touch fault is **dört vuruş**; custom rules can change the limit. Currency is **altın**, the wardrobe is **Gardırop**, a quest is a **görev**, a tournament is a **turnuva**, and an online room is an **oda**. Keep the brand, technical codes and saved colour ids unchanged. Shouts stay upper case; adapt puns instead of copying German word order.
+
+Turkish puts no plural suffix after a number ("5 puan"). Suffixes follow vowel harmony, so a suffix after `{name}` or `{n}` would be wrong for some values. Reword so that no suffix attaches to a placeholder (for example "Oyuncu: {name}").
+
+### Danish (da)
+
+Informal **du**, direct buttons and a friendly, playful gaming voice. Use **kamp**, **duel** (rally), **serv** (serve, reserved), **sæt**, **matchbold**, **fejl** (fault), **berøring** (ball contact) and **smash**. The default four-touch fault is **fire berøringer**; custom rules can change the limit. Currency is **guld**, the wardrobe is **Garderobe**, a quest is a **mission**, a tournament is a **turnering**, and an online room is a **rum**. Keep the brand, technical codes and saved colour ids unchanged. Danish compounds can get long: prefer the shorter natural word on buttons. Shouts stay upper case; adapt puns instead of copying German word order.

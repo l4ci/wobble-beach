@@ -1,0 +1,13 @@
+import { itQuests } from './quests';
+import { itWeeklyEvent } from './weekly-event';
+import { itAdmin } from './admin';
+import { itAccount } from './account';
+import type { MsgKey } from '../../keys';
+import type { Msg } from '../../types';
+import { itMenu } from './menu';
+import { itScreens } from './screens';
+import { itGame } from './game';
+import { itData } from './data';
+import { itMeta } from './meta';
+import { itOnline } from './online';
+export const it: Record<MsgKey, Msg> = { ...itQuests, ...itWeeklyEvent, ...itMeta, ...itMenu, ...itScreens, ...itGame, ...itData, ...itOnline, ...itAccount, ...itAdmin };
