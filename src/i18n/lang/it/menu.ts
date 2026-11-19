@@ -126,7 +126,7 @@ export const itMenu = {
   'menu.tour.startGame': 'INIZIA PARTITA',
   'menu.tour.third': 'Finale per il 3° posto',
   'menu.tour.thirdHead': '3° posto',
-  'menu.tour.grandFinal': 'Grand Final',
+  'menu.tour.grandFinal': 'Finalissima',
   'menu.tour.decider': 'Partita decisiva',
   'menu.tour.deciderHead': 'Spareggio',
   'menu.tour.final': 'Finale',
