@@ -7,7 +7,7 @@ import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { matchDigest } from '../src/match-digest';
 import { createVerifier, DEFAULT_MATCH_LIMITS, VerifierTimeoutError } from '../src/match-verifier';
-import { TICKETS, authDeps, checksumOf, fixtureOf, joinUrl, logOf, login, origin, request, resultUrl, submissionOf, type Account } from './match-http';
+import { TICKETS, authDeps, checksumOf, fixtureOf, joinUrl, logOf, login, origin, request, resultUrl, submissionOf, type Account, joinBody, DECLARED } from './match-http';
 
 // Match tickets and the bounded verifier (#1078, slice 2). Dark: the routes exist only with `matches.enabled`.
 const closers: (() => Promise<void>)[] = [];
@@ -141,6 +141,15 @@ describe('match tickets: issue', () => {
       { ...base, initialFrame: MATCH_MAX_INITIAL_FRAME + 1 },
       { ...base, profileId: 'bad id!' },
       { ...base, rules: { ...base.rules, setsMode: 2 } },
+      // the declared claim: required, strict shape, item-id format only, small
+      (({ declared: _d, ...rest }) => rest)(base),
+      { ...base, declared: { ...DECLARED, extra: 1 } },
+      { ...base, declared: { ...DECLARED, loadout: { ...DECLARED.loadout, skin: 'free text here' } } },
+      { ...base, declared: { ...DECLARED, loadout: { ...DECLARED.loadout, parts: Array.from({ length: 17 }, (_, i) => `p${i}`) } } },
+      { ...base, declared: { ...DECLARED, loadout: { ...DECLARED.loadout, ball: 'x'.repeat(49) } } },
+      { ...base, declared: { ...DECLARED, loadout: { ...DECLARED.loadout, nickname: 'A' } } },
+      { ...base, declared: { ...DECLARED, questPeriod: { daily: 'today', weekly: '2026-11-16' } } },
+      { ...base, declared: { ...DECLARED, questPeriod: { ...DECLARED.questPeriod, monthly: '2026-11-01' } } },
       'text', null, [],
     ];
     for (const payload of bad) {
@@ -170,11 +179,11 @@ describe('match tickets: issue', () => {
     const issued = await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' });
     expect(issued.statusCode).toBe(201);
     // b's collection does not hold a's profile id
-    const join = await r.post(b, joinUrl(issued.json().id), { version: CANONICAL_VERSION, profileId: 'p1' });
+    const join = await r.post(b, joinUrl(issued.json().id), joinBody({ profileId: 'p1' }));
     expect(join.statusCode).toBe(400);
     expect(join.json()).toEqual({ error: 'unknown-profile' });
     await r.addProfile(b, 'p2');
-    expect((await r.post(b, joinUrl(issued.json().id), { version: CANONICAL_VERSION, profileId: 'p2' })).statusCode).toBe(200);
+    expect((await r.post(b, joinUrl(issued.json().id), joinBody({ profileId: 'p2' }))).statusCode).toBe(200);
     // without a profile id the ticket binds the account only
     expect((await r.post(a, TICKETS, request(fx))).statusCode).toBe(201);
   });
@@ -499,20 +508,53 @@ describe('match results: ticket access', () => {
 describe('match tickets: online seats', () => {
   const fx = () => fixtureOf('online-turbo-bo3');
 
+  it('returns each seat its declared claim, keeps it unchanged on a repeat, and refuses a join without a valid one', async () => {
+    const r = await setup({ limits: { issueJoinPerMinute: 1000 } });
+    const a = await r.account('decl-a'), b = await r.account('decl-b');
+    const t = await issue(r, a, fx());
+    expect(t).toMatchObject({ declared: DECLARED });
+    const other = { ...DECLARED, loadout: { ...DECLARED.loadout, skin: 'spiky' } };
+    const join = await r.post(b, joinUrl(t.id), joinBody({ declared: other }));
+    expect(join.json()).toMatchObject({ side: 1, declared: other });
+    const repeat = await r.post(b, joinUrl(t.id), joinBody({ declared: DECLARED }));
+    expect(repeat.json()).toMatchObject({ side: 1, declared: other });
+    for (const bad of [joinBody({ declared: undefined }), joinBody({ declared: { ...DECLARED, loadout: { ...DECLARED.loadout, parts: ['a b'] } } })]) {
+      const res = await r.post(b, joinUrl(t.id), bad);
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: 'invalid-join' });
+    }
+  });
+
+  it('voids a ticket of another version on join: 409 ticket-void, never seated', async () => {
+    const r = await setup({ version: 'sim-0.economy-0' });
+    const a = await r.account('stale-host'), b = await r.account('stale-guest');
+    r.setSeed(fx().seed);
+    const issued = await r.post(a, TICKETS, { ...request(fx()), version: 'sim-0.economy-0' });
+    const current = await r.build({});
+    for (let i = 0; i < 2; i++) {
+      const res = await current.inject({ method: 'POST', url: joinUrl(issued.json().id), headers: b.headers, payload: joinBody() });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({ error: 'ticket-void', reason: 'version' });
+    }
+    // the issuer's submit sees the same void, not ticket-unjoined
+    const sub = await current.inject({ method: 'POST', url: resultUrl(issued.json().id), headers: a.headers, payload: submissionOf(fx()) });
+    expect(sub.json()).toEqual({ error: 'ticket-void', reason: 'version' });
+  });
+
   it('lets a second account join seat 1, idempotently, and refuses the issuer and a third account', async () => {
     const r = await setup();
     const a = await r.account('host'), b = await r.account('guest'), c = await r.account('third');
     const t = await issue(r, a, fx());
-    const join = await r.post(b, joinUrl(t.id), { version: CANONICAL_VERSION });
+    const join = await r.post(b, joinUrl(t.id), joinBody());
     expect(join.statusCode).toBe(200);
     expect(join.json()).toMatchObject({ id: t.id, side: 1, mode: 'online', seed: fx().seed, version: CANONICAL_VERSION });
-    const again = await r.post(b, joinUrl(t.id), { version: CANONICAL_VERSION });
+    const again = await r.post(b, joinUrl(t.id), joinBody());
     expect(again.statusCode).toBe(200);
     expect(again.json()).toEqual(join.json());
-    const own = await r.post(a, joinUrl(t.id), { version: CANONICAL_VERSION });
+    const own = await r.post(a, joinUrl(t.id), joinBody());
     expect(own.statusCode).toBe(409);
     expect(own.json()).toEqual({ error: 'same-account' });
-    const late = await r.post(c, joinUrl(t.id), { version: CANONICAL_VERSION });
+    const late = await r.post(c, joinUrl(t.id), joinBody());
     expect(late.statusCode).toBe(409);
     expect(late.json()).toEqual({ error: 'ticket-taken' });
   });
@@ -522,17 +564,17 @@ describe('match tickets: online seats', () => {
     const a = await r.account('host2'), b = await r.account('guest2');
     const bot = await issue(r, a, fixtureOf('bot-hard-win'));
     for (const id of [bot.id, 'z'.repeat(22)]) {
-      const res = await r.post(b, joinUrl(id), { version: CANONICAL_VERSION });
+      const res = await r.post(b, joinUrl(id), joinBody());
       expect(res.statusCode).toBe(404);
       expect(res.json()).toEqual({ error: 'not-found' });
     }
     const t = await issue(r, a, fx());
-    const wrong = await r.post(b, joinUrl(t.id), { version: 'sim-0.economy-0' });
+    const wrong = await r.post(b, joinUrl(t.id), joinBody({ version: 'sim-0.economy-0' }));
     expect(wrong.statusCode).toBe(409);
     expect(wrong.json()).toEqual({ error: 'version-mismatch', expected: CANONICAL_VERSION });
     expect((await r.post(b, joinUrl(t.id), { version: 5 })).statusCode).toBe(400);
     r.advance(MATCH_TICKET_TTL_MS + 1);
-    const late = await r.post(b, joinUrl(t.id), { version: CANONICAL_VERSION });
+    const late = await r.post(b, joinUrl(t.id), joinBody());
     expect(late.statusCode).toBe(410);
     expect(late.json()).toEqual({ error: 'ticket-expired' });
   });
@@ -551,7 +593,7 @@ describe('match tickets: online seats', () => {
     const r = await setup();
     const a = await r.account('host4'), b = await r.account('guest4');
     const t = await issue(r, a, fx());
-    expect((await r.post(b, joinUrl(t.id), { version: CANONICAL_VERSION })).statusCode).toBe(200);
+    expect((await r.post(b, joinUrl(t.id), joinBody())).statusCode).toBe(200);
     const first = await r.post(a, resultUrl(t.id), submissionOf(fx()));
     expect(first.statusCode).toBe(202);
     expect(first.json()).toEqual({ status: 'pending' });
@@ -571,7 +613,7 @@ describe('match tickets: online seats', () => {
     const r = await setup();
     const a = await r.account('host5'), b = await r.account('guest5');
     const t = await issue(r, a, fx());
-    await r.post(b, joinUrl(t.id), { version: CANONICAL_VERSION });
+    await r.post(b, joinUrl(t.id), joinBody());
     expect((await r.post(a, resultUrl(t.id), submissionOf(fx()))).statusCode).toBe(202);
     const frames = decodeFrames(fx().frames).map((p, i) => (i === 500 ? ([{ ...p[0], jump: !p[0].jump }, p[1]] as const) : p));
     const res = await r.post(b, resultUrl(t.id), { ...logOf(frames), checksum: checksumOf(fx()) });
@@ -646,6 +688,14 @@ describe('match verifier: deadline on the real simulation', () => {
     expect(t).toBeGreaterThan(2); // several chunks, one clock read each
   });
 
+  it('times out a digest whose last batch ends past the deadline (real walk, shorter than one yield interval)', async () => {
+    // The fixture log is far below the 16,384 frames between digest pauses: only the check at completion can see the budget.
+    let t = 0;
+    const verifier = createVerifier({ ...DEFAULT_MATCH_LIMITS, deadlineMs: 500 }, () => (t += 1000));
+    const frames = decodeFrames(fx.frames).slice(0, 10_000);
+    await expect(verifier.run(slot => matchDigest('x', frames.length, frames, slot.check))).rejects.toBeInstanceOf(VerifierTimeoutError);
+  });
+
   it('spends one budget per request: the digest walk counts against the same deadline', async () => {
     let t = 0;
     const verifier = createVerifier({ ...DEFAULT_MATCH_LIMITS, deadlineMs: 500 }, () => (t += 1000));
@@ -667,7 +717,7 @@ describe('match routes: no secret in a response or a log line', () => {
       await r.post(a, resultUrl(t.id), { ...sub, checksum: 1 }),
       await r.post(a, resultUrl(t.id), sub),
       await r.post(a, resultUrl(t.id), { ...sub, body: '%%%' }),
-      await r.post(a, joinUrl(t.id), { version: CANONICAL_VERSION }),
+      await r.post(a, joinUrl(t.id), joinBody()),
       await r.post(a, TICKETS, { nonsense: true }),
     ];
     const secrets = [a.cookie.split('=')[1]!, a.bearer, a.headers['x-csrf-token']!, sub.body.slice(0, 40)];

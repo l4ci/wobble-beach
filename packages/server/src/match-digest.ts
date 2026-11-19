@@ -10,7 +10,7 @@ const YIELD_EVERY = 16_384;
 /**
  * SHA-256 over a domain tag, the ticket id, the frame count and a fixed record per seat and frame, so two encodings of the same
  * frames digest alike and a log is bound to its ticket. Hashes in 64 KiB batches and lets the event loop run now and then;
- * `check` runs at each such pause (the verifier's deadline) and may throw.
+ * `check` runs at each such pause and once more after the last batch (the verifier's deadline), and may throw.
  */
 export async function matchDigest(ticketId: string, length: number, frames: Iterable<FramePair>, check: () => void = () => undefined): Promise<Buffer> {
   const hash = createHash('sha256');
@@ -31,5 +31,6 @@ export async function matchDigest(ticketId: string, length: number, frames: Iter
     if (++n % YIELD_EVERY === 0) { check(); await new Promise<void>(resolve => { setImmediate(resolve); }); }
   }
   if (at > 0) hash.update(buf.subarray(0, at));
+  check(); // a walk that finishes past the budget must not commit
   return hash.digest();
 }

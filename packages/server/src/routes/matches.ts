@@ -31,8 +31,11 @@ export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
   };
 }
 
-const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket =>
-  ({ id: t.id, side, mode: t.mode, seed: t.seed, rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt });
+const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket => ({
+  id: t.id, side, mode: t.mode, seed: t.seed, rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt,
+  // The seat's own claim exactly as stored at issue/join (a repeat never changes it).
+  declared: side === 0 ? t.declared : t.opponentDeclared ?? t.declared,
+});
 
 /** The verified result of a finished log, from the state of its game-over tick. */
 function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<CanonicalOutcome['finish']> }): VerifiedResult {
@@ -89,7 +92,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     // initialFrame is the client's scene clock, fixed here before the client learns the seed, so it cannot be searched
     // against the bot's random draws; any value in range is one an honest client reaches by idling in the menus.
     const issued = await store.issue(proof, device, {
-      id: newId(), profileId: body.profileId ?? null, mode: body.mode, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
+      id: newId(), profileId: body.profileId ?? null, declared: body.declared, mode: body.mode, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
       version: serverVersion, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS,
     }, limits.maxOpenTickets);
     switch (issued.kind) {
@@ -105,7 +108,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     if (!issueJoinBudget(proof.accountId)) return rateLimited(reply);
     if (!isMatchJoinRequest(req.body)) return reply.code(400).send({ error: 'invalid-join' });
     if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
-    const res = await store.join(proof, device, req.params.id, { now: now(), version: req.body.version, serverVersion, profileId: req.body.profileId ?? null });
+    const res = await store.join(proof, device, req.params.id, { now: now(), version: req.body.version, serverVersion, profileId: req.body.profileId ?? null, declared: req.body.declared });
     switch (res.kind) {
       case 'ok': return reply.code(200).send(ticketOf(res.ticket, 1));
       case 'not-found': return reply.code(404).send({ error: 'not-found' });
@@ -114,6 +117,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
       case 'expired': return reply.code(410).send({ error: 'ticket-expired' });
       case 'version': return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
       case 'unknown-profile': return reply.code(400).send({ error: 'unknown-profile' });
+      case 'void': return reply.code(409).send({ error: 'ticket-void', reason: 'version' });
     }
   });
 
@@ -132,10 +136,11 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     const id = req.params.id;
     if (!TICKET_ID.test(id)) return reply.code(404).send({ error: 'not-found' });
 
-    // 2. The ticket row answers every state that needs no log (unknown, foreign, unjoined, void, expired, used).
+    // 2. The ticket row answers every state that needs no log (unknown, foreign, void, unjoined, expired, used without a digest).
     let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: now(), serverVersion, outcome: null });
     if (res.kind === 'digest') {
-      // 3. A live ticket of this account: digest and re-simulation run inside the bounded verifier, on one budget.
+      // 3. An open ticket of this account, or one where this seat stored a digest (a repeat): digest and re-simulation run
+      //    inside the bounded verifier, on one budget.
       try {
         res = await verifier.run(async slot => {
           const digest = await digestOf(id, length, inputFrames(body, length), slot.check);

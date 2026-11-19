@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { CANONICAL_VERSION, encodeInputBody } from '@wobble/shared/match';
+import { encodeInputBody } from '@wobble/shared/match';
 import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp } from '../src/app';
 import { createPool, migrate } from '../src/db';
@@ -8,7 +8,7 @@ import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { accountHarness } from './account-saves-contract';
 import { matchStoreContract } from './match-store-contract';
-import { TICKETS, authDeps, fixtureOf, joinUrl, login, request, resultUrl, submissionOf, type Account } from './match-http';
+import { TICKETS, authDeps, fixtureOf, joinUrl, login, request, resultUrl, submissionOf, type Account, joinBody } from './match-http';
 
 let pool: pg.Pool;
 const apps: Awaited<ReturnType<typeof buildApp>>[] = [];
@@ -64,7 +64,7 @@ describe('1078 match routes on PostgreSQL: races', () => {
   it('online seats submitting concurrently produce one result row and a settled ticket', async () => {
     const r = await rig(), a = await r.account('race-c'), b = await r.account('race-d'), fx = fixtureOf('online-turbo-bo3');
     const id = await r.issue(a, fx);
-    expect((await r.post(b, r.join(id), { version: CANONICAL_VERSION })).statusCode).toBe(200);
+    expect((await r.post(b, r.join(id), joinBody())).statusCode).toBe(200);
     const [x, y] = await Promise.all([r.post(a, r.result(id), r.submission(fx)), r.post(b, r.result(id), r.submission(fx))]);
     expect([x.statusCode, y.statusCode].sort()).toEqual([200, 202]);
     expect(await rows('match_results')).toBe(1);
@@ -74,7 +74,7 @@ describe('1078 match routes on PostgreSQL: races', () => {
   it('two accounts joining concurrently: exactly one wins seat 1', async () => {
     const r = await rig(), a = await r.account('race-e'), b = await r.account('race-f'), c = await r.account('race-g');
     const id = await r.issue(a, fixtureOf('online-turbo-bo3'));
-    const [x, y] = await Promise.all([r.post(b, r.join(id), { version: CANONICAL_VERSION }), r.post(c, r.join(id), { version: CANONICAL_VERSION })]);
+    const [x, y] = await Promise.all([r.post(b, r.join(id), joinBody()), r.post(c, r.join(id), joinBody())]);
     expect([x.statusCode, y.statusCode].sort()).toEqual([200, 409]);
     expect([x, y].find(res => res.statusCode === 409)!.json()).toEqual({ error: 'ticket-taken' });
     expect((await pool.query('SELECT opponent_account_id FROM match_tickets WHERE id=$1', [id])).rows[0].opponent_account_id).toBe([b, c][[x, y].findIndex(res => res.statusCode === 200)]!.id);

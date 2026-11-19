@@ -1,4 +1,4 @@
-import type { AccountCollection, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
+import type { AccountCollection, MatchDeclared, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 
 /** `void`: closed without penalty (no digest, no reject reason), today only after a canonical version change. */
@@ -17,6 +17,12 @@ export interface StoredTicket {
   profileId: string | null;
   opponentAccountId: string | null;
   opponentProfileId: string | null;
+  /**
+   * Each seat's claim at match start (loadout, quest period): DECLARED, shape-checked only, never verified or changed
+   * here. Slice 4 compares it with the server inventory and quest calendar at settlement and must not assume it is true.
+   */
+  declared: MatchDeclared;
+  opponentDeclared: MatchDeclared | null;
   mode: MatchTicketMode;
   rules: MatchStoredRules;
   seed: number;
@@ -36,13 +42,13 @@ export interface StoredTicket {
   /** The verified result once settled. */
   result: VerifiedResult | null;
 }
-export type NewTicket = Pick<StoredTicket, 'id' | 'profileId' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'>;
+export type NewTicket = Pick<StoredTicket, 'id' | 'profileId' | 'declared' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'>;
 
 export type IssueResult = { kind: 'ok'; ticket: StoredTicket } | { kind: 'too-many' | 'unknown-profile' };
-export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null }
+export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null; declared: MatchDeclared }
 export type JoinResult =
   | { kind: 'ok'; ticket: StoredTicket }
-  | { kind: 'not-found' | 'same-account' | 'taken' | 'expired' | 'version' | 'unknown-profile' };
+  | { kind: 'not-found' | 'same-account' | 'taken' | 'expired' | 'version' | 'unknown-profile' | 'void' };
 
 /** What the verifier found; `ok` carries the result a settlement stores. */
 export type Outcome = { ok: true; result: VerifiedResult } | { ok: false; reason: MatchRejectReason; detail: RejectDetail };
@@ -79,14 +85,25 @@ const digestOf = (t: StoredTicket, seat: 0 | 1): Buffer | null => (seat === 0 ? 
 export const holdsProfile = (collection: AccountCollection | undefined, id: string): boolean =>
   !!collection?.some(d => d.key === `profile:${id}` && d.body !== null);
 
-/** Decides a join from the (locked) ticket. `bind` means: store the joiner as seat 1. */
-export function joinStep(t: StoredTicket | null, accountId: string, input: JoinInput): JoinResult | { kind: 'bind'; ticket: StoredTicket } {
+/** A declared claim rebuilt field by field, so nothing but the schema's fields is ever stored. */
+export const declaredCopy = (d: MatchDeclared): MatchDeclared => ({
+  loadout: { skin: d.loadout.skin, parts: [...d.loadout.parts], color: d.loadout.color, ball: d.loadout.ball },
+  questPeriod: { daily: d.questPeriod.daily, weekly: d.questPeriod.weekly },
+});
+
+/**
+ * Decides a join from the (locked) ticket. `bind` means: store the joiner as seat 1; `void-now`: close the open ticket as
+ * void first, because its version is no longer this server's (the same rule as a submit, before any seat question).
+ */
+export function joinStep(t: StoredTicket | null, accountId: string, input: JoinInput): JoinResult | { kind: 'bind'; ticket: StoredTicket } | { kind: 'void-now'; ticket: StoredTicket } {
   if (!t || t.mode !== 'online') return { kind: 'not-found' };
+  if (t.status === 'void') return { kind: 'void' };
+  if (t.status === 'open' && t.version !== input.serverVersion) return { kind: 'void-now', ticket: t };
   if (t.accountId === accountId) return { kind: 'same-account' };
   if (t.opponentAccountId === accountId) return { kind: 'ok', ticket: t };
   if (t.opponentAccountId) return { kind: 'taken' };
   if (t.status !== 'open' || t.expiresAt <= input.now) return { kind: 'expired' };
-  if (input.version !== t.version || t.version !== input.serverVersion) return { kind: 'version' };
+  if (input.version !== t.version) return { kind: 'version' };
   return { kind: 'bind', ticket: t };
 }
 
@@ -113,18 +130,18 @@ const verdict = (v: MatchVerdict): CommitResult => ({ kind: 'verdict', verdict: 
 
 /**
  * The one rule set of a submit, applied by both stores to the locked ticket row. Every state that needs no log answers
- * first, so a caller can ask with `digest: null` before it expands anything: an online ticket needs both seats; a void
- * ticket stays void; an open ticket of another canonical version becomes void (a deploy bumped the version: this server
- * cannot re-simulate the old sim, and the player did nothing wrong, so no digest, no reason to hold against them); a
- * closed ticket without this seat's digest refuses; an open one past its expiry refuses. Then the digest decides: a seat's
+ * first, so a caller can ask with `digest: null` before it expands anything: a void ticket stays void; an open ticket of
+ * another canonical version becomes void, joined or not (a deploy bumped the version: this server
+ * cannot re-simulate the old sim, and the player did nothing wrong, so no digest, no reason to hold against them); an
+ * online ticket needs both seats; a closed ticket without this seat's digest refuses; an open one past its expiry refuses. Then the digest decides: a seat's
  * own stored digest replays or refuses, the other seat's digest settles or disagrees, and only then the verification
  * (`verify`), whose outcome a further call stores.
  */
 export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): CommitStep {
   const { digest, now, serverVersion, outcome } = input;
-  if (t.mode === 'online' && !t.opponentAccountId) return { act: 'reply', result: { kind: 'unjoined' } };
   if (t.status === 'void') return { act: 'reply', result: { kind: 'void' } };
   if (t.status === 'open' && t.version !== serverVersion) return { act: 'write', patch: { seat, status: 'void', reason: 'version', closedAt: now }, result: { kind: 'void' } };
+  if (t.mode === 'online' && !t.opponentAccountId) return { act: 'reply', result: { kind: 'unjoined' } };
   const own = digestOf(t, seat), other = digestOf(t, seat === 0 ? 1 : 0);
   if (t.status !== 'open' && !own) return { act: 'reply', result: { kind: 'used' } };
   if (t.status === 'open' && !own && t.expiresAt <= now) return { act: 'reply', result: { kind: 'expired' } };
@@ -141,7 +158,7 @@ export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): Co
 }
 
 const copyTicket = (t: StoredTicket): StoredTicket => ({
-  ...t, rules: structuredClone(t.rules), digest0: t.digest0 && Buffer.from(t.digest0), digest1: t.digest1 && Buffer.from(t.digest1),
+  ...t, rules: structuredClone(t.rules), declared: declaredCopy(t.declared), opponentDeclared: t.opponentDeclared && declaredCopy(t.opponentDeclared), digest0: t.digest0 && Buffer.from(t.digest0), digest1: t.digest1 && Buffer.from(t.digest1),
   pending: t.pending && structuredClone(t.pending), detail: t.detail && { ...t.detail }, result: t.result && structuredClone(t.result),
 });
 
@@ -160,17 +177,19 @@ export function memoryMatchStore(
       let open = 0;
       for (const row of tickets.values()) if (row.accountId === proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt) open++;
       if (open >= maxOpen) return { kind: 'too-many' };
-      const row: StoredTicket = { ...t, accountId: proof.accountId, opponentAccountId: null, opponentProfileId: null, status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null };
+      const row: StoredTicket = { ...t, declared: declaredCopy(t.declared), accountId: proof.accountId, opponentAccountId: null, opponentProfileId: null, opponentDeclared: null, status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null };
       tickets.set(row.id, copyTicket(row));
       return { kind: 'ok', ticket: copyTicket(row) };
     },
     async join(proof, device, id, input) {
       await guard(proof, device);
       const t = tickets.get(id) ?? null, step = joinStep(t, proof.accountId, input);
+      if (step.kind === 'void-now') { Object.assign(step.ticket, { status: 'void', reason: 'version', closedAt: input.now }); return { kind: 'void' }; }
       if (step.kind !== 'bind') return step.kind === 'ok' ? { kind: 'ok', ticket: copyTicket(step.ticket) } : step;
       if (input.profileId !== null && !holdsProfile(collectionOf(proof.accountId), input.profileId)) return { kind: 'unknown-profile' };
       step.ticket.opponentAccountId = proof.accountId;
       step.ticket.opponentProfileId = input.profileId;
+      step.ticket.opponentDeclared = declaredCopy(input.declared);
       return { kind: 'ok', ticket: copyTicket(step.ticket) };
     },
     async commit(proof, device, id, input) {

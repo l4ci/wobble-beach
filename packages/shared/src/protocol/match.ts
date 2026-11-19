@@ -30,8 +30,27 @@ export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomR
 /** Rules as the server stores and the verifier replays them. */
 export interface MatchStoredRules extends MatchRequestRules { level: number }
 
+/**
+ * What a seat claims at match start (design note: "owned loadout and quest-period IDs"), fixed before the outcome is known.
+ * The server checks shape and size only and stores it as DECLARED, unverified: slice 4 compares it with the server's
+ * inventory and quest calendar at settlement. Never changed after issue/join.
+ */
+export interface MatchDeclaredLoadout {
+  /** Head shape id (`SkinRef.id`). */
+  skin: string;
+  /** Equipped part item ids (`SkinRef.parts`), at most `MATCH_DECLARED_MAX_PARTS`. */
+  parts: string[];
+  color: string;
+  ball: string;
+}
+/** The quest periods the seat's progress would count towards: day keys (`YYYY-MM-DD`) of the daily and the weekly period. */
+export interface MatchDeclaredQuestPeriod { daily: string; weekly: string }
+export interface MatchDeclared { loadout: MatchDeclaredLoadout; questPeriod: MatchDeclaredQuestPeriod }
+export const MATCH_DECLARED_MAX_PARTS = 16;
+
 export interface MatchTicketRequest {
   version: string;
+  declared: MatchDeclared;
   mode: MatchTicketMode;
   rules: MatchRequestRules;
   level?: number;
@@ -49,8 +68,10 @@ export interface MatchTicket {
   version: string;
   /** Milliseconds. */
   expiresAt: number;
+  /** The requesting seat's own declared claim, as stored. */
+  declared: MatchDeclared;
 }
-export interface MatchJoinRequest { version: string; profileId?: string }
+export interface MatchJoinRequest { version: string; profileId?: string; declared: MatchDeclared }
 export interface MatchSubmission { length: number; body: string; checksum: number }
 
 /** Why a log earned nothing. A version change is no rejection: the ticket is void instead (`409 ticket-void`). */
@@ -82,6 +103,17 @@ const PROFILE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const isMode = (v: unknown): v is MatchTicketMode => typeof v === 'string' && (MATCH_TICKET_MODES as readonly string[]).includes(v);
 const isVersion = (v: unknown): v is string => typeof v === 'string' && v.length >= 1 && v.length <= 64;
 const isProfileId = (v: unknown): v is string => typeof v === 'string' && PROFILE_ID.test(v);
+/** An item id: letters (any script, colours are German), digits, `_`, `:`, `-`; no spaces or free text; at most 48 characters. */
+const ITEM_ID = /^[\p{L}\p{N}][\p{L}\p{N}_:-]{0,47}$/u;
+const DAY_KEY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const isItemId = (v: unknown): v is string => typeof v === 'string' && ITEM_ID.test(v);
+const hasOnly = (v: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(v).length === keys.length && keys.every(k => k in v);
+const isLoadout = (v: unknown): v is MatchDeclaredLoadout =>
+  isObj(v) && hasOnly(v, ['skin', 'parts', 'color', 'ball']) && isItemId(v.skin) && isItemId(v.color) && isItemId(v.ball)
+  && Array.isArray(v.parts) && v.parts.length <= MATCH_DECLARED_MAX_PARTS && v.parts.every(isItemId);
+const isQuestPeriod = (v: unknown): v is MatchDeclaredQuestPeriod =>
+  isObj(v) && hasOnly(v, ['daily', 'weekly']) && typeof v.daily === 'string' && DAY_KEY.test(v.daily) && typeof v.weekly === 'string' && DAY_KEY.test(v.weekly);
+export const isMatchDeclared = (v: unknown): v is MatchDeclared => isObj(v) && hasOnly(v, ['loadout', 'questPeriod']) && isLoadout(v.loadout) && isQuestPeriod(v.questPeriod);
 const isPair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
 const isCustom = (v: unknown): v is MatchCustomRules =>
@@ -91,13 +123,13 @@ const isRequestRules = (v: unknown, mode: MatchTicketMode): v is MatchRequestRul
   isObj(v) && v.mode === mode && isCustom(v.custom) && typeof v.turbo === 'boolean' && (v.setsMode === 1 || v.setsMode === 3 || v.setsMode === 5);
 
 export const isMatchTicketRequest = (v: unknown): v is MatchTicketRequest =>
-  isObj(v) && isVersion(v.version) && isMode(v.mode) && isRequestRules(v.rules, v.mode)
+  isObj(v) && isVersion(v.version) && isMode(v.mode) && isRequestRules(v.rules, v.mode) && isMatchDeclared(v.declared)
   && (v.level === undefined || isInt(v.level, 0, 1000))
   && (v.initialFrame === undefined || isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME))
   && (v.profileId === undefined || isProfileId(v.profileId));
 
 export const isMatchJoinRequest = (v: unknown): v is MatchJoinRequest =>
-  isObj(v) && isVersion(v.version) && (v.profileId === undefined || isProfileId(v.profileId));
+  isObj(v) && isVersion(v.version) && (v.profileId === undefined || isProfileId(v.profileId)) && isMatchDeclared(v.declared);
 
 export const isMatchSubmission = (v: unknown): v is MatchSubmission =>
   isObj(v) && isInt(v.length, 1, MATCH_LOG_TICKS) && typeof v.body === 'string' && isInt(v.checksum, 0, 2 ** 32 - 1);
@@ -106,7 +138,7 @@ const isStoredRules = (v: unknown): v is MatchStoredRules => isObj(v) && isMode(
 
 export const isMatchTicket = (v: unknown): v is MatchTicket =>
   isObj(v) && typeof v.id === 'string' && v.id.length > 0 && (v.side === 0 || v.side === 1) && isMode(v.mode) && isInt(v.seed, 0, 2 ** 31 - 1)
-  && isStoredRules(v.rules) && isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME) && isVersion(v.version) && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER);
+  && isStoredRules(v.rules) && isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME) && isVersion(v.version) && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER) && isMatchDeclared(v.declared);
 
 const REJECT_REASONS: readonly string[] = ['no-finish', 'trailing-frames', 'checksum', 'disagree'];
 const isResult = (v: unknown): v is VerifiedResult =>

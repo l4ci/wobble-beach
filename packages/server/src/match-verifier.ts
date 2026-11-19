@@ -21,8 +21,10 @@ export interface MatchLimits {
 }
 /**
  * Worst case these bounds allow. One job costs at most `deadlineMs` plus one slice past it: 2 s plus 4096 ticks, about
- * 4–19 ms on the measuring machine (`test/match-verify.measure.ts`). Only a job for a live, open ticket of the submitting
- * account reaches a slot; every other submit answers from the ticket row with no expansion. One account can start at
+ * 4–19 ms on the measuring machine (`test/match-verify.measure.ts`). A job reaches a slot only for a ticket of the
+ * submitting account that the row cannot answer alone: an open, unexpired one, or one where this seat already stored a
+ * digest (a repeat needs the digest to tell its own log from another). Every other submit answers from the ticket row
+ * with no expansion. One account can start at
  * most `submitPerMinute` jobs a minute (6 × 2 s = 12 s of CPU a minute, 120 s an hour at the hourly cap), all on the one
  * slot, so the verifier never takes more than one core. Five accounts at their cap fill that slot: the others then get
  * `503 verifier-busy` (or wait behind at most 8 jobs, 16 s) and retry, their tickets stay open. What bounds that is the

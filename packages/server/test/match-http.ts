@@ -21,9 +21,13 @@ export const TICKETS = ROUTES.matchTicket.path;
 export const joinUrl = (id: string): string => routePath(ROUTES.matchJoin.path, { id });
 export const resultUrl = (id: string): string => routePath(ROUTES.matchResult.path, { id });
 
-/** The ticket request a client would send for a recorded fixture: its rules, level and initial frame. */
+/** A seat's claim at match start: the loadout and quest period it declares (stored unverified until slice 4). */
+export const DECLARED = { loadout: { skin: 'plain', parts: ['headband:gold'], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-19', weekly: '2026-11-16' } };
+/** The join request of seat 1. */
+export const joinBody = (over: Record<string, unknown> = {}) => ({ version: CANONICAL_VERSION, declared: DECLARED, ...over });
+/** The ticket request a client would send for a recorded fixture: its rules, level, initial frame and declared claim. */
 export const request = (fx: ConformanceFixture) => ({
-  version: CANONICAL_VERSION, mode: fx.rules.mode, rules: { mode: fx.rules.mode, custom: fx.rules.custom, turbo: fx.rules.turbo, setsMode: fx.rules.setsMode },
+  version: CANONICAL_VERSION, declared: DECLARED, mode: fx.rules.mode, rules: { mode: fx.rules.mode, custom: fx.rules.custom, turbo: fx.rules.turbo, setsMode: fx.rules.setsMode },
   ...(fx.rules.level === undefined ? {} : { level: fx.rules.level }), ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }),
 });
 export const checksumOf = (fx: ConformanceFixture): number => parseInt(fx.expected.checksum, 16) >>> 0;

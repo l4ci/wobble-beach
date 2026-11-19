@@ -11,6 +11,11 @@ CREATE TABLE match_tickets (
  profile_id text,
  opponent_account_id uuid REFERENCES accounts(id) ON DELETE CASCADE,
  opponent_profile_id text,
+ -- Each seat's claim at match start (loadout, quest period), stored as DECLARED: shape-checked, never verified or changed here.
+ declared_loadout jsonb NOT NULL,
+ declared_quest_period jsonb NOT NULL,
+ opponent_declared_loadout jsonb,
+ opponent_declared_quest_period jsonb,
  mode text NOT NULL CHECK (mode IN ('bot','2p','tournament','online')),
  rules jsonb NOT NULL,
  seed integer NOT NULL,
@@ -26,7 +31,8 @@ CREATE TABLE match_tickets (
  expires_at bigint NOT NULL,
  closed_at bigint,
  CHECK (opponent_account_id IS NULL OR opponent_account_id <> account_id),
- CHECK (mode = 'online' OR opponent_account_id IS NULL)
+ CHECK (mode = 'online' OR opponent_account_id IS NULL),
+ CHECK ((opponent_account_id IS NULL) = (opponent_declared_loadout IS NULL) AND (opponent_declared_loadout IS NULL) = (opponent_declared_quest_period IS NULL))
 );
 CREATE INDEX match_tickets_open ON match_tickets(account_id, status, expires_at);
 CREATE INDEX match_tickets_opponent ON match_tickets(opponent_account_id) WHERE opponent_account_id IS NOT NULL;

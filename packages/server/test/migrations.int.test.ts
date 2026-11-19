@@ -182,7 +182,7 @@ describe('migration 019 (match tickets and verified results)', () => {
 
     // The constraints hold: a self-opponent, an opponent on a bot ticket and an unknown mode are refused.
     const insert = (id: string, mode: string, opponent: string | null) => pool.query(
-      "INSERT INTO match_tickets(id,account_id,opponent_account_id,mode,rules,seed,version,issued_at,expires_at) VALUES($1,$2,$3,$4,'{}',1,'v',1,2)", [id, acc, opponent, mode]);
+      "INSERT INTO match_tickets(id,account_id,opponent_account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,opponent_declared_loadout,opponent_declared_quest_period) VALUES($1,$2,$3,$4,'{}',1,'v',1,2,'{}','{}',CASE WHEN $3::uuid IS NULL THEN NULL ELSE '{}'::jsonb END,CASE WHEN $3::uuid IS NULL THEN NULL ELSE '{}'::jsonb END)", [id, acc, opponent, mode]);
     await expect(insert('self', 'online', acc)).rejects.toThrow();
     await insert('plain', 'bot', null);
     await expect(insert('bad-mode', 'bots', null)).rejects.toThrow();
