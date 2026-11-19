@@ -24,6 +24,19 @@ test('logo stays behind the scrim without replaying while home-backed cards open
   for (const [open, card, close] of [['#m-credits1', '#m-credits', '#m-credits-back'], ['#m-replays1', '#m-replays', '#m-replays-back'], ['#m-ach1', '#m-stats', '#st-back'], ['#settings-button', '#m-settings', '#m-settings-back']] as const) {
     await page.click(open);
     await expect(page.locator(card)).toHaveJSProperty('hidden', false);
+    if (open === '#m-credits1') {
+      // This fixture has never read Credits: open() legitimately awards Credits Watcher.
+      // Its dismissible button can cover the logo, so handle that foreground interaction
+      // before checking which menu layer receives hits after the notice is gone.
+      const notice = page.locator('#toast > button.toast-item').filter({ hasText: '🎬' });
+      await expect(notice).toBeVisible();
+      expect(await notice.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), 'the Credits achievement is a real interactive popup').toBe(true);
+      await notice.click();
+      await expect(notice).toHaveCount(0);
+    }
     const behind = await brandState(page);
     expect(behind).toMatchObject({ hidden: false, inert: true, count: 1 });
     expect(behind.box).toEqual(home.box);
@@ -42,12 +55,14 @@ test('logo stays behind the scrim without replaying while home-backed cards open
       const under = at(lg.left + lg.width / 2, lg.top + lg.height / 2);
       const sc = getComputedStyle(document.getElementById('menu')!, '::before');
       return { cardOnTop: !!top.closest('#cardwrap'), underIsLogo: !!under.closest('#m-brand'), underIsMenuOrCard: under.id === 'menu' || !!under.closest('#cardwrap'),
+        hit: { tag: under.tagName, id: under.id, classes: under.getAttribute('class'), text: under.textContent?.trim().slice(0, 160) },
+        notices: [...document.querySelectorAll('#toast .toast-item')].map(el => el.textContent),
         scrim: { content: sc.content, bg: sc.backgroundColor, blur: sc.backdropFilter || (sc as any).webkitBackdropFilter, pe: sc.pointerEvents, pos: sc.position } };
     }, card);
     expect(stack, card).toMatchObject({ cardOnTop: true });
     // the logo is covered: nothing in #m-brand receives the hit-test at its centre (the scrim is pointer-events:none, so #menu or the card does)
     expect(stack.underIsLogo).toBe(false);
-    expect(stack.underIsMenuOrCard).toBe(true);
+    expect(stack.underIsMenuOrCard, JSON.stringify({ card, hit: stack.hit, notices: stack.notices })).toBe(true);
     expect(stack.scrim).toMatchObject({ pos: 'absolute', pe: 'none', bg: 'rgba(18, 24, 52, 0.55)' });
     expect(stack.scrim.content).not.toBe('none');
     expect(stack.scrim.blur || 'none').toBe('none');
