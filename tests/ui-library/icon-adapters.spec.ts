@@ -149,3 +149,28 @@ test('rule chip boxes retain height and normalize former emoji advances', async 
     expect(item.branch.width - item.base.width, item.key).toBeCloseTo(browserName === 'webkit' ? -2 : 0, 0);
   }
 });
+
+for (const state of ['keyboard', 'gamepad', 'tilt']) {
+  test(`control hint keeps the former text-space gap (${state})`, async ({ page }) => {
+    await page.goto(`/tools/ui-library/frame.html?case=control-hint&state=${state}&verify=on`);
+    const keys = page.locator('#ctrlhint .key:has(.inline-icon):visible');
+    await expect(keys).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+    const geometry = await keys.evaluateAll(elements => elements.map(key => {
+      const icon = key.querySelector('.inline-icon')!;
+      const label = [...key.childNodes].find(node => node !== icon && node.textContent!.trim())!;
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      if (label.nodeType === Node.TEXT_NODE) range.setStart(label, label.textContent!.search(/\S/));
+      const style = getComputedStyle(key), context = document.createElement('canvas').getContext('2d')!;
+      context.font = style.font;
+      return { gap: range.getBoundingClientRect().left - icon.getBoundingClientRect().right, spaceAdvance: context.measureText(' ').width, fontSize: Number.parseFloat(style.fontSize), cssGap: style.columnGap };
+    }));
+    await test.info().attach('control-hint-gaps', { body: JSON.stringify(geometry), contentType: 'application/json' });
+    for (const item of geometry) {
+      expect(item.cssGap).toBe(`${item.fontSize / 4}px`);
+      // A quarter-em word gap follows the text size; native space metrics vary slightly by font.
+      expect(item.gap).toBeCloseTo(item.spaceAdvance, 0);
+    }
+  });
+}
