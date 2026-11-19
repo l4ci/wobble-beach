@@ -261,6 +261,13 @@ describe('design threats (section 9.6): each attack of one seat alone', () => {
     const objection = await r.submit(r.b, frames.slice(0, 3000));
     expect(objection.statusCode).toBe(202);
     expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
+    // Final outcome: seat 1 stays in contact and the finished log's tail is long, so no seat wins: void at the cap.
+    for (let i = 1; i <= 8; i++) {
+      r.advance(60 * SECOND);
+      expect(resultOf(await r.status(r.b))).toMatchObject({ status: 'open' });
+    }
+    r.advance(30 * SECOND);
+    expect(resultOf(await r.status(r.b))).toEqual({ status: 'void', reason: 'unconfirmed' });
   });
 
   it('H: a finished log 10 s before expiry; an objection after expiry is accepted', async () => {
@@ -273,6 +280,13 @@ describe('design threats (section 9.6): each attack of one seat alone', () => {
     const objection = await r.submit(r.b, frames.slice(0, 3000));
     expect(objection.statusCode).toBe(202);
     expect((await r.checkpoint(r.b, frames, 3000)).statusCode).toBe(204);
+    // Final outcome: seat 1 stays in contact, the tail is long: void at the cap, 10 min after the finished log.
+    for (let i = 1; i <= 9; i++) {
+      r.advance(60 * SECOND);
+      expect(resultOf(await r.status(r.b))).toMatchObject({ status: 'open' });
+    }
+    r.advance(41 * SECOND);
+    expect(resultOf(await r.status(r.b))).toEqual({ status: 'void', reason: 'unconfirmed' });
   });
 
   it('I: without any state both seats confirmed, a finished log alone settles nothing: void unattested at the cap', async () => {
