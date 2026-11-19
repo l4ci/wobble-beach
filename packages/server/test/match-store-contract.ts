@@ -251,7 +251,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(5010), DEFAULT_ENDINGS)).toEqual({ kind: 'ahead' });
       // Another link than the other seat's at tick 90: stored, and a divergence (design 9.2, rule 8).
       expect(await m.status(b, bd, 'cp1', 400, 'v1', DEFAULT_ENDINGS)).toMatchObject({
-        status: 'open', dueAt: 310 + 90_000, mutual: null, diverged: { tick: 90, at: 310, firstSeat: 0 }, seen: [300, 400],
+        status: 'open', dueAt: 310 + 90_000, mutual: null, diverged: { tick: 90, at: 310, firstSeat: 0 }, seen: [390, 400], // the refusals at 300 came after the repeat at 390: presence does not move back
         checkpoints: [[{ tick: 60, digest: lk(7), at: 300 }, { tick: 90, digest: lk(7), at: 305 }], [{ tick: 90, digest: lk(8), at: 310 }]],
       });
     });

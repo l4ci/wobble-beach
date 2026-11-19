@@ -183,6 +183,8 @@ const isRejectReason = (r: MatchRejectReason | MatchVoidReason): r is MatchRejec
 export const voidReasonOf = (t: StoredTicket): MatchVoidReason => (t.reason && !isRejectReason(t.reason) ? t.reason : 'version');
 const verdict = (v: MatchVerdict): CommitResult => ({ kind: 'verdict', verdict: v });
 const withSeat = <T>(pair: readonly [T, T], seat: 0 | 1, value: T): [T, T] => (seat === 0 ? [value, pair[1]] : [pair[0], value]);
+/** Presence of `seat` at `at`; it only rises: an older request handled after a newer one keeps the newer time. */
+const seenAt = (seen: StoredTicket['seen'], seat: 0 | 1, at: number): StoredTicket['seen'] => withSeat(seen, seat, Math.max(seen[seat] ?? at, at));
 const digestFor = (t: StoredTicket, seat: 0 | 1): Buffer | undefined => digestOf(t, seat) ?? undefined;
 
 /** The patch that closes an open ticket as `c` decides; `from` = the seat whose log the result was read from. */
@@ -247,7 +249,7 @@ export function refreshStep(t: StoredTicket, now: number, serverVersion: string,
 /** A status read: the reading seat's presence on an open, joined online ticket, then the decision table. Null: nothing to write. */
 export function statusPatch(t: StoredTicket, seat: 0 | 1, now: number, lim: EndingLimits): TicketPatch | null {
   if (t.status !== 'open' || t.mode !== 'online' || !t.opponentAccountId) return null;
-  return evolve(t, { seat, seen: withSeat(t.seen, seat, now) }, now, lim).patch;
+  return evolve(t, { seat, seen: seenAt(t.seen, seat, now) }, now, lim).patch;
 }
 
 /**
@@ -276,7 +278,7 @@ export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): Co
   /** Presence (and `extra`) on an open online ticket, then the table; the reply stands unless the table closes the ticket. */
   const contact = (result: CommitResult, extra: Partial<TicketPatch> = {}): CommitStep => {
     if (!online || t.status !== 'open') return { act: 'reply', result };
-    const { patch, closing } = evolve(t, { seat, seen: withSeat(t.seen, seat, now), ...extra }, now, lim);
+    const { patch, closing } = evolve(t, { seat, seen: seenAt(t.seen, seat, now), ...extra }, now, lim);
     return { act: 'write', patch, result: !closing ? result : closing.status === 'void' ? { kind: 'void', reason: closing.reason } : own ? closingResult(closing) : { kind: 'used' } };
   };
   if (t.status === 'open' && !own && t.expiresAt <= now && !hasEvidence(t)) return contact({ kind: 'expired' });
@@ -287,7 +289,7 @@ export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): Co
   }
   if (own) return contact(own.equals(digest) ? verdict(storedVerdict(t)) : { kind: 'used' });
   // Leaving verification: this request's marker goes, the presence stays, other requests' markers stay.
-  const done: TicketPatch = online ? { seat, seen: withSeat(t.seen, seat, now), received: withSeat(t.received, seat, markers.filter(m => m.id !== receipt)) } : { seat };
+  const done: TicketPatch = online ? { seat, seen: seenAt(t.seen, seat, now), received: withSeat(t.received, seat, markers.filter(m => m.id !== receipt)) } : { seat };
   const at = mine?.at ?? now;
   if (other?.equals(digest) && otherEnd && contradictsOwn(t, seat, otherEnd)) {
     // The other seat's log, but this seat committed otherwise before: refused like any contradicting log (rule 6); the divergence is already stored.
@@ -357,7 +359,7 @@ export function checkpointPatch(t: StoredTicket, seat: 0 | 1, input: CheckpointI
     case 'void': case 'not-online': case 'unjoined': case 'closed': case 'expired': case 'not-found': case 'ok': return { patch: null, result: step };
     default: break;
   }
-  const seen = withSeat(t.seen, seat, input.now);
+  const seen = seenAt(t.seen, seat, input.now);
   const own: TicketPatch = step.kind === 'write'
     ? { seat, seen, checkpoints: withSeat(t.checkpoints, seat, step.checkpoints), mutual: step.mutual, diverged: step.diverged }
     : { seat, seen };
