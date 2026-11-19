@@ -12,7 +12,7 @@ export interface IconOptions {
 }
 
 /** Preserve established wrappers. Flag images isolate upstream IDs from the host document. */
-export function icon(id: IconId, registry: IconRegistry, options: IconOptions = {}): string {
+export function icon<Id extends IconId>(id: NoInfer<Id>, registry: IconRegistry<Id>, options: IconOptions = {}): string {
   const { svg, paint } = iconDefinition(id, registry);
   const label = options.label?.trim();
   if (paint === 'flag') {

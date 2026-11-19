@@ -10,4 +10,4 @@ export const glyphs = [
   { id: 'tilt', iconId: 'device:tilt', svg: glyphDrawing('<path d="M6 28L27 4v24z" fill="#ffd21f"/><path d="M16 22l6-7v7z" fill="#fff"/><path d="M6 6v10m-3-3 3 3 3-3M20 5h7"/>') },
 ] as const;
 
-export const registry = defineRegistry(Object.fromEntries(glyphs.map(glyph => [glyph.iconId, { svg: glyph.svg }])));
+export const registry = defineRegistry(glyphs.map(glyph => [glyph.iconId, { svg: glyph.svg }]));

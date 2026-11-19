@@ -17,5 +17,5 @@ export const glyphs = [
   { id: 'right', iconId: 'mark:right', svg: glyphDrawing('<path d="M9 4l16 12L9 28z" fill="#fff"/>') },
 ] as const;
 
-export const registry = defineRegistry(Object.fromEntries(glyphs.map(glyph => [glyph.iconId, glyph.iconId.startsWith('achievement:')
-  ? achievements[glyph.iconId as keyof typeof achievements]! : { svg: glyph.svg }])));
+export const registry = defineRegistry(glyphs.map(glyph => [glyph.iconId, glyph.iconId.startsWith('achievement:')
+  ? achievements[glyph.iconId as keyof typeof achievements]! : { svg: glyph.svg }]));

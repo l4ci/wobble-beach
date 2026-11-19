@@ -76,3 +76,13 @@ it('has exactly one definition object per id, with neither missing nor invented 
     expect(canvasIconSource(id, registry), id).toContain('xmlns="http://www.w3.org/2000/svg"');
   }
 });
+
+it('preserves the device registry id union at the adapter boundary', () => {
+  expect(Object.keys(device)).toEqual(['device:gamepad', 'device:mouse', 'device:keyboard', 'device:touch', 'device:tilt']);
+  if (false) {
+    // @ts-expect-error A rule glyph cannot be resolved from the device registry.
+    icon('rule:custom', device);
+    // @ts-expect-error Canvas enforces the same registry/id pairing.
+    canvasIconSource('flag:DE', device);
+  }
+});

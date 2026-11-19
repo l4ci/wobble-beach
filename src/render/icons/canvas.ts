@@ -4,7 +4,7 @@ import { iconSvgSource, type IconPalette } from './svg-source';
 export { iconSvgSource as canvasIconSource } from './svg-source';
 
 /** Load once before a frame loop; callers own the lifetime/cache of the prepared image. */
-export async function prepareCanvasIcon(id: IconId, registry: IconRegistry, palette?: IconPalette): Promise<HTMLImageElement> {
+export async function prepareCanvasIcon<Id extends IconId>(id: NoInfer<Id>, registry: IconRegistry<Id>, palette?: IconPalette): Promise<HTMLImageElement> {
   const image = new Image();
   image.src = `data:image/svg+xml,${encodeURIComponent(iconSvgSource(id, registry, palette))}`;
   await image.decode();
