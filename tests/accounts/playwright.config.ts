@@ -3,6 +3,8 @@ import { defineConfig } from '@playwright/test';
 // Dedicated live account flow; workers supply their allocated PORT.
 export default defineConfig({
   testDir: '.', testMatch: '*.spec.ts', workers: 1, fullyParallel: false,
-  timeout: 60_000, reporter: 'list',
+  timeout: 60_000,
+  outputDir: '../../test-results/accounts',   // its own folder: Playwright empties it at the start of a run
+  reporter: [['list'], ['../support/keep-failure-reporter.ts', { name: 'accounts' }]],
   use: { baseURL: `http://localhost:${process.env.PORT ?? 20400}`, locale: 'en-US', launchOptions: { args: ['--mute-audio'] } },
 });

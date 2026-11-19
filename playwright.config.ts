@@ -11,7 +11,9 @@ export default defineConfig({
   fullyParallel: true,
   workers,
   timeout: 60_000,
-  reporter: 'list',
+  // Each config has its own outputDir: Playwright empties it when a run starts, and runs of two suites side by side cleared each other's (#1218).
+  outputDir: 'test-results/visual',
+  reporter: [['list'], ['./tests/support/keep-failure-reporter.ts', { name: 'visual' }]],
   webServer: {
     command: 'node tests/visual/serve.mjs',
     env: { PORT: String(PORT) },

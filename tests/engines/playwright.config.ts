@@ -8,7 +8,8 @@ export default defineConfig({
   testMatch: '*.spec.ts',
   fullyParallel: true,
   workers,
-  reporter: 'list',
+  outputDir: '../../test-results/engines',   // its own folder: Playwright empties it at the start of a run, see playwright.config.ts
+  reporter: [['list'], ['../support/keep-failure-reporter.ts', { name: 'engines' }]],
   webServer: [
     {
       command: 'node tests/visual/serve.mjs',

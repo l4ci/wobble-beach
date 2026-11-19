@@ -23,7 +23,7 @@ Install the WebKit browser once: `pnpm exec playwright install webkit`.
 The Chromium projects (D06) stay the primary ones; their ref names (`-desktop`, `-mobile`) did not change.
 Note: WebKit has no CDP, so the touch-drag smoke test sends synthetic touch pointer events there instead of CDP touch input.
 
-Run: `pnpm test:visual` (rebuilds first). Inspect `test-results/<test>/pixels/`
+Run: `pnpm test:visual` (rebuilds first). Inspect `test-results/visual/<test>/pixels/`
 (`build.png`, `ref.png`, `diff.png`; written on every comparison, git-ignored).
 Playwright gives each project, repeat and retry its own diagnostic directory.
 
@@ -50,7 +50,7 @@ Plus `smoke.spec.ts`: real clock, menus/pause/settings/profile and a touch drag,
 `heron.spec.ts` bundles the real sky renderer in memory and checks a full flap cycle in both flight
 directions at each project's in-game scale. It measures torso coverage and connected silhouette pixels,
 then compares four representative poses per direction against `heron-poses-<project>.png` using the same
-0.001 tolerance. Its contact sheets in `test-results/<test>/heron.png` show the bird at actual
+0.001 tolerance. Its contact sheets in `test-results/visual/<test>/heron.png` show the bird at actual
 size against the daytime sky, with separate output paths for projects, repeats and retries.
 
 `main-menu-shortcuts.spec.ts` covers the title/credits/footer text in both languages, the Online shortcut by
