@@ -1,35 +1,89 @@
 import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 import { ICON_SHEET_STATES } from '../obligations';
-import { glyphs as devices } from '../../../src/ui/components/device-glyphs';
-import { glyphs as rules } from '../../../src/ui/components/rule-glyphs';
-import { glyphs as cosmetics } from '../../../src/ui/components/cosmetic-glyphs';
-import { glyphs as marks } from '../../../src/ui/components/mark-glyphs';
-import { glyphs as reactions } from '../../../src/ui/components/reaction-glyphs';
-import { glyphs as flags, FLAG_ICONS_LICENCE } from '../../../src/ui/components/flag-glyphs';
+import { glyphs as devices, registry as deviceRegistry } from '../../../src/ui/components/device-glyphs';
+import { glyphs as rules, registry as ruleRegistry } from '../../../src/ui/components/rule-glyphs';
+import { glyphs as cosmetics, registry as cosmeticRegistry } from '../../../src/ui/components/cosmetic-glyphs';
+import { glyphs as marks, registry as markRegistry } from '../../../src/ui/components/mark-glyphs';
+import { glyphs as reactions, registry as reactionRegistry } from '../../../src/ui/components/reaction-glyphs';
+import { glyphs as flags, registry as flagRegistry, FLAG_ICONS_LICENCE } from '../../../src/ui/components/flag-glyphs';
 import { achievementGlyph } from '../../../src/ui/components/achievement-icons';
 import { ACH } from '../../../src/data/achievements';
-import { countryName } from '../../../src/data/countries';
+import { icon } from '../../../src/ui/components/icon';
+import { COUNTRY_FLAGS, countryName } from '../../../src/data/countries';
 
 const surfaces = ['sand', 'day', 'night'] as const;
 const sizes = [16, 24, 32] as const;
 const groups = [
-  ['device', devices], ['rule', rules], ['cosmetic', cosmetics], ['mark', marks], ['reaction', reactions],
+  ['device', devices, deviceRegistry], ['rule', rules, ruleRegistry], ['cosmetic', cosmetics, cosmeticRegistry], ['mark', marks, markRegistry], ['reaction', reactions, reactionRegistry],
 ] as const;
-const files = ['device-glyphs', 'rule-glyphs', 'cosmetic-glyphs', 'mark-glyphs', 'reaction-glyphs', 'flag-glyphs', 'glyph-drawing'];
+// Source emoji belong to this comparison fixture, never to the drawing registries.
+const emojiLabels: Record<string, Record<string, string>> = {
+  "device": {
+    "gamepad": "🎮",
+    "mouse": "🖱",
+    "keyboard": "⌨",
+    "touch": "👆",
+    "tilt": "📐"
+  },
+  "rule": {
+    "custom": "🛠",
+    "turtle": "🐢",
+    "bolt": "⚡",
+    "rocket": "🚀",
+    "moon": "🌙",
+    "planet": "🪐",
+    "basketball": "🏀",
+    "bubbles": "🫧"
+  },
+  "cosmetic": {
+    "palette": "🎨",
+    "ball": "🏐",
+    "hair": "💇",
+    "cap": "🧢",
+    "eyes": "👀",
+    "glasses": "🕶️",
+    "mouth": "👄",
+    "lei": "🌺",
+    "body": "🥋"
+  },
+  "mark": {
+    "lock": "🔒",
+    "dice": "🎲",
+    "person": "👤",
+    "bot": "🤖",
+    "star": "⭐",
+    "speech": "💬",
+    "fire": "🔥",
+    "warning": "⚠️",
+    "shopping": "🛍️",
+    "left": "◀",
+    "right": "▶"
+  },
+  "reaction": {
+    "thumbs": "👍",
+    "laugh": "😂",
+    "handshake": "🤝",
+    "sad": "😢",
+    "wave": "👋",
+    "target": "🎯"
+  }
+};
+const flagLabels = new Map(COUNTRY_FLAGS);
+const files = ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'flag', 'achievement'];
 
 export const iconSet: LibraryCase = {
   id: 'icon-set', title: 'Icon set · approval contact sheet', group: 'Controls',
   presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, owners: ['icon-set'],
-  description: 'Proposal only: every inventory glyph beside its source emoji, at 16 / 24 / 32 CSS px on sand, day and night surfaces. Achievement drawings are reused. No screen uses these replacements yet.',
-  sources: [...files.map(file => ({ file: `src/ui/components/${file}.ts`, symbol: file === 'glyph-drawing' ? 'glyphDrawing' : 'glyphs' })), { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph' }],
+  description: 'Approved inventory drawings beside their source emoji, at 16 / 24 / 32 CSS px on sand, day and night surfaces. This slice establishes shared adapters; screen integration remains in slices 2–5. Achievement drawings are reused.',
+  sources: [...files.map(file => ({ file: `src/render/icons/${file}-registry.ts`, symbol: 'registry' })), { file: 'src/render/icons/glyph-drawing.ts', symbol: 'glyphDrawing' }, { file: 'src/ui/components/icon.ts', symbol: 'icon' }, { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph' }],
   states: ICON_SHEET_STATES,
   capabilities: 'Atoms only; all sizes and surfaces side by side. Country flags retain their licensed identifying colours.',
   obligations: [
-    'Maintainer approval is pending. This does not demonstrate screen integration, interaction states or canvas parity; those belong to the five remaining build slices.',
+    'Drawings are approved in #1200. This slice establishes shared adapters; screen integration, interaction states and canvas usage remain in slices 2–5. The contact sheet does not demonstrate screen or canvas parity.',
     'Flags: lipis/flag-icons, MIT, Copyright (c) 2013 Panayiotis Lipiridis. Source and full licence: docs/licences.md and src/ui/components/FLAG-ICONS-LICENSE.txt.',
     'Picker preview proposal: 24×18 px. HUD proposal: 16×12 px. These are review sizes, not game changes.',
-    'Day uses the current panel fill/shade. There is no separate night panel token today; night is a proposed dark contrast surface (#20324f) with a light backing behind the ink drawings.',
+    'Day uses the current panel fill/shade. There is no separate night panel token today; the night proposal (#20324f) retains its light backing. A separate night-panel row exposes every unchanged drawing directly on the dark fill: dark ink has only 1.19:1 contrast; comebacks/rematch are entirely dark strokes.',
   ],
   expectations: ICON_SHEET_STATES.map(state => ({ state, selector: state.includes(':') ? `[data-glyph="${state}"]` : `[data-icon-state="${state}"]` })),
   async mount({ card }) {
@@ -48,11 +102,12 @@ export const iconSet: LibraryCase = {
       .icon-contact-sheet [data-surface=night] .glyph-sample{background:var(--panel-light);border-radius:4px}
       .icon-contact-sheet svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
       .icon-contact-sheet img{display:block;box-shadow:0 0 0 1px #1d2340}
+      .icon-contact-sheet .night-panel{display:flex;flex-wrap:wrap;gap:12px;padding:12px;border-radius:8px;background:#20324f}
       .icon-contact-sheet .icon-head{font-weight:700;text-align:center}
     `;
     root.append(style);
     const note = document.createElement('p');
-    note.textContent = 'Review the 16px samples first. Columns: sand · day panel · night proposal. Each column: 16 / 24 / 32px. Flags: HUD 16×12 / picker 24×18. Names and source emoji label every drawing.';
+    note.textContent = 'Review the 16px samples first. Columns: sand · day panel · night proposal. Each column: 16 / 24 / 32px. Flags: HUD 16×12 / picker 24×18. The final row also shows unchanged 24px drawings without backing on the night proposal. Names and source emoji label every drawing.';
     root.append(note);
     let section = root;
     function heading(text: string, group: string): void {
@@ -69,8 +124,8 @@ export const iconSet: LibraryCase = {
           sample.dataset.iconState = flag ? `flags-${surface}-${size}` : `${surface}-${size}`;
           sample.title = `${name} · ${size}px · ${surface}`;
           if (flag) {
-            const image = document.createElement('img'); image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`; image.alt = name;
-            image.width = size; image.height = size * 3 / 4; sample.append(image);
+            sample.innerHTML = svg;
+            const image = sample.querySelector('img')!; image.width = size; image.height = size * 3 / 4;
           } else {
             sample.innerHTML = svg;
             const drawing = sample.querySelector('svg')!; drawing.setAttribute('width', String(size)); drawing.setAttribute('height', String(size));
@@ -84,17 +139,34 @@ export const iconSet: LibraryCase = {
     const header = document.createElement('div'); header.className = 'icon-row icon-head';
     for (const label of ['Name / replaces', 'Sand · 16 / 24 / 32', 'Day · 16 / 24 / 32', 'Night · 16 / 24 / 32']) { const el = document.createElement('span'); el.textContent = label; header.append(el); }
     root.append(header);
-    for (const [group, glyphs] of groups) {
+    for (const [group, glyphs, registry] of groups) {
       heading(group, group);
-      for (const glyph of glyphs) row(group, glyph.id, glyph.id, glyph.emoji, glyph.svg);
+      for (const glyph of glyphs) row(group, glyph.id, glyph.id, emojiLabels[group]![glyph.id]!, icon(glyph.iconId, registry));
     }
-    heading('Achievements · existing canonical drawings (36 definitions)', 'achievement');
+    heading(`Achievements · existing canonical drawings (${ACH.length} entries)`, 'achievement');
     for (const ac of ACH) row('achievement', ac.id, ac.name, ac.ic, achievementGlyph(ac.id));
-    heading('Flags · 33 countries + neutral · HUD / picker preview', 'flag');
-    for (const flag of flags) row('flag', flag.id, `${flag.id} · ${countryName(flag.id)}`, flag.emoji, flag.svg, true);
+    heading(`Flags · ${COUNTRY_FLAGS.length - 1} countries + neutral · HUD / picker preview`, 'flag');
+    for (const flag of flags) {
+      const name = `${flag.id} · ${countryName(flag.id)}`;
+      row('flag', flag.id, name, flagLabels.get(flag.id)!, icon(flag.iconId, flagRegistry, { label: name }), true);
+    }
     const licence = document.createElement('details'); licence.dataset.flagLicence = '';
     const summary = document.createElement('summary'); summary.textContent = 'flag-icons · MIT licence and attribution';
     const notice = document.createElement('pre'); notice.style.whiteSpace = 'pre-wrap'; notice.textContent = FLAG_ICONS_LICENCE;
     licence.append(summary, notice); section.append(licence);
+    heading('Night panel · unchanged drawings without light backing', 'night-panel');
+    const warning = document.createElement('p');
+    warning.textContent = 'Legibility limitation: dark ink (#1d2340) against #20324f measures 1.19:1. The comebacks/rematch arrows have no coloured fill; their entire drawing loses separation. Coloured glyphs also lose dark details outside their fills. Drawings remain unchanged for review.';
+    section.append(warning);
+    const nightPanel = document.createElement('div'); nightPanel.className = 'night-panel'; nightPanel.dataset.iconState = 'night-panel';
+    const nightSample = (id: string, drawing: string): void => {
+      const sample = document.createElement('span'); sample.className = 'glyph-sample'; sample.dataset.nightGlyph = id; sample.title = `${id} · 24px · unbacked night panel`;
+      sample.innerHTML = drawing;
+      const svg = sample.querySelector('svg')!; svg.setAttribute('width', '24'); svg.setAttribute('height', '24');
+      nightPanel.append(sample);
+    };
+    for (const [group, glyphs, registry] of groups) for (const glyph of glyphs) nightSample(`${group}:${glyph.id}`, icon(glyph.iconId, registry));
+    for (const ac of ACH) nightSample(`achievement:${ac.id}`, achievementGlyph(ac.id));
+    section.append(nightPanel);
   },
 };

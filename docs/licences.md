@@ -10,7 +10,7 @@ Der Katalogfall `icon-set` enthält 33 Länderflaggen plus die neutrale Flagge a
 [lipis/flag-icons](https://github.com/lipis/flag-icons/tree/ac7e0eb3259eb62aa6100c435607e2fe03896a97/flags/4x3),
 Commit `ac7e0eb3259eb62aa6100c435607e2fe03896a97`, jeweils aus `flags/4x3/<code>.svg`.
 Die unveränderten SVG-Inhalte liegen als Zeichenketten in
-`src/ui/components/flag-glyphs.ts`; es gibt keine neue Paketabhängigkeit und keinen Laufzeitabruf.
+`src/render/icons/flag-registry.ts`; es gibt keine neue Paketabhängigkeit und keinen Laufzeitabruf.
 
 Lizenz: **MIT**, Copyright (c) 2013 Panayiotis Lipiridis. Der vollständige Copyright-
 und Erlaubnistext bleibt in `src/ui/components/FLAG-ICONS-LICENSE.txt` und im

@@ -2,16 +2,17 @@ import { BLOB_R_LOW, W } from '../config/constants';
 import { clientToCanvas, view } from '../render/view';
 import { t } from '../i18n';
 import { beep } from '../audio/context';
-import { mousePlayer, pointerControlled, tiltTapSide, usesTouch } from './devices';
+import { mousePlayer, pointerControlled } from './devices';
 import type { Sticks } from './stick';
+import { jumpAfterPointerRelease, mouseDragMoved, mouseTapJump, pauseAfterPointerUnlock, pointerPress, pointerReactionEnd, reactionAim, stickTapJump } from './pointer-model';
 import { cancelReaction, mkSide, openReaction, releaseReaction, sourceInputs, type InputCore } from './types';
+
+export { TAP_MS, TAP_PX } from './pointer-model';
 
 /** Overlays and menus the page handles itself: no gameplay pointer input, no touch-default suppression. */
 const UI_AREAS = '#navigation-leave, #save-conflict, #app-controls, #menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud, #react-btn, .reaction-wheel';
 
 export const look = { x: 400, y: 200 };
-/** Fallback tap-to-jump: a left press shorter than this and moving less than this counts as a tap. */
-export const TAP_MS = 200, TAP_PX = 8;
 
 export function attachPointer(core: InputCore, st: Sticks): void {
   const { host, sides } = core;
@@ -23,8 +24,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   let rightOwner = -1, rightOx = 0, rightOy = 0;
   const reactOn = () => !!reacts && (host.reactionsOn?.() ?? true);
   function aimTo(x: number, y: number): void {
-    const a = reacts![rightOwner].aim, len = Math.hypot(x, y);
-    a.x = len > 1 ? x / len : x; a.y = len > 1 ? y / len : y;
+    Object.assign(reacts![rightOwner].aim, reactionAim(x, y));
   }
   function rightDown(mp: number, x: number, y: number): void {
     if (!reactOn() || rightOwner >= 0) return;
@@ -64,34 +64,26 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     e.preventDefault();
     document.getElementById('help')!.style.opacity = '0';
     if (e.button !== 2) { host.sceneClick(point.x, point.y); host.sceneFxAt(point.x, point.y, host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env), e.pointerType); }
-    const leftHalf = point.x < point.width / 2;
-    if (e.pointerType === 'mouse') {
-      const mp = mp0(); if (mp < 0) return;   // kein Spieler auf Maus
-      if (e.button === 2) { rightDown(mp, e.clientX, e.clientY); return; }   // Rechtsklick = Reaktionsmenü (Springen ist die linke Taste)
-      if (mouseLocked) { const rect = canvas.getBoundingClientRect(); mouseJump(mp, rect.left + rect.width / 2, rect.top + rect.height / 2); mouseSides[mp].extra.add('lock'); return; }   // gecaptured: jeder Klick = Sprung
-      // Maus einfangen: Cursor verschwindet, Figur folgt der Mausbewegung, Klick = Sprung, Esc = freigeben
-      try { const r = canvas.requestPointerLock(); if (r && (r as Promise<void>).catch) (r as Promise<void>).catch(() => {}); } catch (err) {}
-      // Fallback (falls der Lock verweigert wird): linke Taste halten = Figur folgt dem Cursor
-      Object.assign(mouseSides[mp], { dragId: e.pointerId, downT: performance.now(), downX: e.clientX, downY: e.clientY, moved: false });
-      mouseInputs[mp].dragX = (point.x - view.ox) / view.s;
-      return;
-    }
-    // Neigung (#132): kein Stick, jeder Tipp auf die eigene Feldhälfte springt (Turnier: nur die Tilt-Seite; lokaler Coop kennt kein 'tilt')
-    const tiltSide = tiltTapSide(host.env, leftHalf);
-    if (e.pointerType !== 'mouse' && tiltSide >= 0) { tiltSides[tiltSide].extra.add(e.pointerId); if (!tiltInputs[tiltSide].jump) tiltInputs[tiltSide].jumpPressed = true; tiltInputs[tiltSide].jump = true; jumpFx(e.clientX, e.clientY); return; }
-    if (e.pointerType !== 'mouse' && !usesTouch(host.env, twoHumans() ? (leftHalf ? 0 : 1) : 0)) return;
-    if (!twoHumans()) {
-      // Solo-Stick-Sprung (#429): überall starten, unabhängig vom Layout; nur Hochziehen springt.
-      const wholeScreen = host.touchJump() === 'stick';
-      if (wholeScreen) {
-        if (sides[0].stickId === null) beginStick(0, e);
+    const press = pointerPress(host.env, sides, e, point.x < point.width / 2, mouseLocked, host.touchJump());
+    if (press.kind === 'ignore') return;
+    const si = press.side;
+    switch (press.kind) {
+      case 'reaction': rightDown(si, e.clientX, e.clientY); return;
+      case 'mouse-jump': {
+        const rect = canvas.getBoundingClientRect();
+        mouseJump(si, rect.left + rect.width / 2, rect.top + rect.height / 2); mouseSides[si].extra.add('lock'); return;
       }
-      else if (leftHalf) { if (sides[0].stickId !== null) return; beginStick(0, e); }
-      else { sides[0].extra.add(e.pointerId); pressJump(0, e.clientX, e.clientY); }
-    } else {
-      const si = leftHalf ? 0 : 1;
-      if (sides[si].stickId === null) { beginStick(si, e); }
-      else { sides[si].extra.add(e.pointerId); pressJump(si, e.clientX, e.clientY); }
+      case 'mouse-drag':
+        // Keep the fallback even when the browser refuses pointer lock.
+        try { const r = canvas.requestPointerLock(); if (r && (r as Promise<void>).catch) (r as Promise<void>).catch(() => {}); } catch (err) {}
+        Object.assign(mouseSides[si], { dragId: e.pointerId, downT: performance.now(), downX: e.clientX, downY: e.clientY, moved: false });
+        mouseInputs[si].dragX = (point.x - view.ox) / view.s;
+        return;
+      case 'tilt-jump':
+        tiltSides[si].extra.add(e.pointerId); if (!tiltInputs[si].jump) tiltInputs[si].jumpPressed = true;
+        tiltInputs[si].jump = true; jumpFx(e.clientX, e.clientY); return;
+      case 'stick': beginStick(si, e); return;
+      case 'touch-jump': sides[si].extra.add(e.pointerId); pressJump(si, e.clientX, e.clientY); return;
     }
   }, { passive: false });
 
@@ -108,7 +100,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
       document.getElementById('helpkb')!.textContent = t('hud.mouseLocked');
     } else {
       for (let i = 0; i < 2; i++) { mouseInputs[i].dragX = null; mouseSides[i].extra.delete('lock'); if (mouseSides[i].extra.size === 0) mouseInputs[i].jump = false; }
-      if (!host.menuOpen() && ['countdown', 'serve', 'play', 'point', 'setend'].includes(host.phase())) host.pauseGame();
+      if (pauseAfterPointerUnlock(host.menuOpen(), host.phase())) host.pauseGame();
     }
   });
   addEventListener('mousemove', e => {
@@ -126,7 +118,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
       if (e.pointerId === sides[si].stickId) { e.preventDefault(); stickMove(si, e); }
       if (e.pointerId === mouseSides[si].dragId) {
         const sd = mouseSides[si];
-        if (Math.hypot(e.clientX - sd.downX, e.clientY - sd.downY) > TAP_PX) sd.moved = true;
+        sd.moved = mouseDragMoved(sd, e.clientX, e.clientY);
         // Rechte Taste während gehaltener linker Taste: kommt als pointermove mit gesetztem Button-Bit
         const rightNow = (e.buttons & 2) !== 0;
         if (rightNow && rightOwner < 0) rightDown(si, e.clientX, e.clientY);
@@ -141,21 +133,26 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     }
   }, { passive: false });
   function pointerEnd(e: PointerEvent): void {
-    if (e.pointerType === 'mouse' && (e.button === 2 || e.type === 'pointercancel')) rightUp(e.type === 'pointercancel');
+    const reactionEnd = pointerReactionEnd(e);
+    if (reactionEnd) rightUp(reactionEnd === 'cancel');
     for (let si = 0; si < 2; si++) {
       const sd = sides[si];
       if (e.pointerId === sd.stickId) {
         // kurzes Tippen ohne Ziehen = Sprung (im 2-Spieler-Modus)
-        if (twoHumans() && !sd.moved && performance.now() - sd.downT < 180) { inputs[si].jumpPressed = true; jumpFx(e.clientX, e.clientY); }
+        if (stickTapJump(sd, twoHumans(), performance.now())) { inputs[si].jumpPressed = true; jumpFx(e.clientX, e.clientY); }
         stickRelease(si);
       }
-      if (sd.extra.delete(e.pointerId) && sd.extra.size === 0) inputs[si].jump = sd.stickHeld;
+      const touchJump = jumpAfterPointerRelease(sd.extra, e.pointerId, sd.stickHeld);
+      sd.extra.delete(e.pointerId);
+      if (touchJump !== null) inputs[si].jump = touchJump;
       for (const [pair, state] of [[mouseInputs, mouseSides], [tiltInputs, tiltSides]] as const) {
         const side = state[si];
-        if (side.extra.delete(e.pointerId) && side.extra.size === 0) pair[si].jump = false;
+        const jump = jumpAfterPointerRelease(side.extra, e.pointerId, false);
+        side.extra.delete(e.pointerId);
+        if (jump !== null) pair[si].jump = jump;
         if (e.pointerId === side.dragId) {
           // Fallback without pointer lock: a quick left tap jumps; holding or dragging follows the cursor.
-          if (pair === mouseInputs && e.type === 'pointerup' && e.button === 0 && !side.moved && performance.now() - side.downT < TAP_MS && rightOwner < 0) { pair[si].jumpPressed = true; jumpFx(e.clientX, e.clientY); }
+          if (pair === mouseInputs && mouseTapJump(side, e, performance.now(), rightOwner)) { pair[si].jumpPressed = true; jumpFx(e.clientX, e.clientY); }
           side.dragId = null; pair[si].dragX = null;
         }
       }
