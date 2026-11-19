@@ -1,7 +1,7 @@
 import type { deQuests } from '../lang/de/quests';
 
 const HELP = 'Quest help popup text (opened by the "?" button of a quest row), one sentence on how the quest is completed. Imperative, keep under 110 characters.';
-const GOAL = 'Quest name shown as the bold title of a quest row (daily or weekly list, one line with ellipsis at phone width). Gerund or noun phrase, keep under 34 characters. Also used as the progress bar aria label.';
+const GOAL = 'Quest name shown as the bold title of a quest row (daily or weekly list, one line with ellipsis at phone width). Gerund or noun phrase, keep under 37 characters. Also used as the progress bar aria label.';
 const MODE = 'Quest modifier name inserted as {modifier} into other quest sentences (help popup). Noun phrase in the form it takes after "Stelle ein:" / "Zählt nur mit …:", keep under 24 characters.';
 
 export const ctxQuests = {
@@ -35,17 +35,17 @@ export const ctxQuests = {
   'quests.help.points': HELP + ' Quest: score {n} points; {n} is a number. Only normally finished games count (not quit or aborted). Point means a rally point, not a match.',
   'quests.help.touches': HELP + ' Quest: touch the ball {n} times ("{n}-mal" = {n} times); {n} is a number. Only normally finished games count.',
   'quests.help.D04': HELP + ' Quest: play one game against a bot of difficulty level {name} (level label such as Easy; keep unchanged) and finish it. Other levels do not count.',
-  'quests.help.D05': HELP + ' Quest: play in the player color {name} (a color name, used after "in") and finish {n} games; plural {n|Spiel|Spiele}. Other colors do not count. AMBIGUOUS: German "in {name}" needs a color name in a grammatical form that may not fit all languages.',
-  'quests.help.D06': HELP + ' Quest: wear the cosmetic item {name} (hat, glasses etc.) and finish {n} games; plural {n|Spiel|Spiele}.',
-  'quests.help.D07': HELP + ' Quest: play with the ball skin {name} and finish {n} games; plural {n|Spiel|Spiele}.',
+  'quests.help.D05': HELP + ' Quest: play in the color {name} (a player color name) and finish {n} games normally; plural {n|Spiel|Spiele}. Other colors and abandoned games do not count.',
+  'quests.help.D06': HELP + ' Quest: wear this cosmetic: {name} (an item name, such as a hat or glasses), then finish {n} games normally; plural {n|Spiel|Spiele}.',
+  'quests.help.D07': HELP + ' Quest: play with this ball: {name} (a ball skin name), then finish {n} games normally; plural {n|Spiel|Spiele}.',
   'quests.help.D08': HELP + ' Quest: play {n} games with Turbo (faster game speed option); plural {n|Spiel|Spiele}; the final {n|es|sie} is the pronoun "it/them" and agrees with the game count.',
   'quests.help.wins': HELP + ' Quest: win {n} games (whole matches); plural {n|Spiel|Spiele}. Only normally finished games count.',
   'quests.help.sets': HELP + ' Quest: win {n} sets (a set is one segment of a match, played to a point target). Only normally finished games count.',
   'quests.help.smashes': HELP + ' Quest: hit {n} smashes (hard overhead spike shots). Only normally finished games count.',
   'quests.help.D12': HELP + ' Quest: set the set count to best-of-3 in the match settings and finish a game normally. "Satzzahl" is the setting for how many sets decide a match.',
   'quests.help.custom': HELP + ' Quest: in the Custom rules screen enable {modifier} (a quests.modifier.* phrase) and finish {n} games; plural {n|Spiel|Spiele}. Keep under 120 characters plus modifier.',
-  'quests.help.W01': HELP + ' Weekly quest: visit the game on {n} different days; no game and no login needed.',
-  'quests.help.W02': HELP + ' Weekly quest: play in {n} different player colors; each color counts once.',
+  'quests.help.W01': HELP + ' Weekly quest: visit the game on {n} different days; no game and no account are required.',
+  'quests.help.W02': HELP + ' Weekly quest: finish games normally in {n} different player colors; each color counts once. Abandoned games do not count.',
   'quests.help.W03': HELP + ' Weekly quest: play against bots of different difficulty levels; each level counts once.',
   'quests.help.W04': HELP + ' Weekly quest: play {n} games against any bot and finish them normally.',
   'quests.help.W05': HELP + ' Weekly quest: finish {n} games normally.',

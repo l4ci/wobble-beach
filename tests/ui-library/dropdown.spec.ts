@@ -111,3 +111,35 @@ test('the closed control is 32px high and draws the select chevron from the shar
   expect(size).toBe('12px 8px');
   expect(await b.evaluate(el => getComputedStyle(el).fontSize)).toBe('15px');
 });
+
+for (const viewport of ['1280x800', '390x844']) {
+  test(`settings language fixture holds eight entries at ${viewport}`, async ({ page }) => {
+    await page.goto(`/tools/ui-library/index.html?case=settings-eight-languages&viewport=${viewport}`);
+    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    const frame = page.frameLocator('iframe[title="Production UI preview"]');
+    await expect(page.locator('#expectations [data-status=fail]')).toHaveCount(0);
+    await expect(page.locator('#expectations [data-state=eight-languages][data-status=pass]')).toHaveCount(1);
+    const button = frame.locator('#c-lang .dd-btn');
+    await button.click();
+    const options = frame.locator('#c-lang [role=option]');
+    await expect(options).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français', 'Türkçe', 'Dansk']);
+    await button.press('End');
+    await expect(button).toHaveAttribute('aria-activedescendant', /-o7$/);
+    const list = frame.locator('#c-lang .dd-list');
+    // Coordinates inside the preview frame, independent of its offset in the library page.
+    const bounds = await list.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: innerWidth, height: innerHeight };
+    });
+    expect(bounds.width).toBe(Number(viewport.split('x')[0]));
+    expect(bounds.height).toBe(Number(viewport.split('x')[1]));
+    expect(bounds.left).toBeGreaterThanOrEqual(0);
+    expect(bounds.top).toBeGreaterThanOrEqual(0);
+    expect(bounds.right).toBeLessThanOrEqual(bounds.width);
+    expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
+    await button.press('Enter');
+    await expect(button.locator('.dd-val')).toHaveText('Dansk');
+    await expect(page.locator('#events')).toContainText('settings.language.fixture: "da"');
+    await expect(frame.locator('html')).toHaveAttribute('lang', 'de');
+  });
+}

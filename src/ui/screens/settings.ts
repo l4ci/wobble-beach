@@ -16,7 +16,7 @@ import { MAX_VOLUME } from '../../config/constants';
 import { $ } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
 import { chips } from '../components/chips';
-import { dropdown } from '../components/dropdown';
+import { dropdown, type DropdownOption } from '../components/dropdown';
 import { renderReactionHint } from '../components/reaction-hint';
 import { visibleFeatures } from '../../profile/features';
 import { toggleSwitch } from '../components/toggle-switch';
@@ -24,7 +24,7 @@ import { closeButton } from '../components/close-button';
 import { tabRow } from '../components/tab-row';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
-import { LANGS, getLang, langName, t, textKey, type TextKey } from '../../i18n';
+import { LANGS, getLang, isLang, langName, t, textKey, type TextKey } from '../../i18n';
 
 const inputsOnly = (ds: readonly Device[]): InputDevice[] => ds.filter((d): d is InputDevice => d !== 'auto');
 
@@ -93,6 +93,8 @@ export interface SettingsPorts extends DevicePorts {
   session: SessionView;
   /** The admin entry lives here since the Lobby home (#1126); absent or not allowed hides it. */
   admin?: AdminUi;
+  /** Optional safe language-selection port for catalogues that preview future choices. */
+  languageChoices?: { options: readonly DropdownOption<string>[]; value(): string; select(code: string): Promise<boolean> };
 }
 
 export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHandle {
@@ -150,7 +152,11 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     renderTabs();
     if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
-    dropdown($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => { void a.setLanguage(l).then(changed => { if (changed) a.secret('polyglot'); }); }, { labelledBy: 'l-lang' });   // the onboarding choice calls setLanguage too, but never counts
+    const languages = ctx.languageChoices ?? {
+      options: LANGS.map(value => ({ value, label: langName(value) })), value: getLang,
+      select: (code: string) => isLang(code) ? a.setLanguage(code) : Promise.resolve(false),
+    };
+    dropdown($('c-lang'), languages.options, languages.value(), code => { void languages.select(code).then(changed => { if (changed) a.secret('polyglot'); }); }, { labelledBy: 'l-lang' });   // the onboarding choice calls setLanguage too, but never counts
     // During a paused two-human match, edit the active slots rather than the global profile.
     const participants = settingsFrom?.kind === 'pause' && ctx.query.twoHumans();
     $('r-settings-device').hidden = participants;

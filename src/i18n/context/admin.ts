@@ -1,6 +1,6 @@
 import type { deAdmin } from '../lang/de/admin';
 
-const STAT = 'Label of a number tile in the admin metrics screen (operators only, ui/screens/admin.ts). Keep under 36 characters.';
+const STAT = 'Label of a number tile in the admin metrics screen (operators only, ui/screens/admin.ts). Keep under 38 characters.';
 
 export const ctxAdmin = {
   'admin.title': 'Heading of the admin metrics screen, visible to admin accounts only. Keep under 24 characters.',
