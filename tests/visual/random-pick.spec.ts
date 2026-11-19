@@ -69,19 +69,33 @@ test.describe('wardrobe Random tiles @desktop', () => {
   });
 
   test('Random colour: equip, reroll, only owned colours, a concrete colour turns it off', async ({ page }) => {
+    // The profile save is queued behind a promise, so localStorage lags the click. Count the identity writes and read the colour only once the write of the click has landed; otherwise `prev` can be one pick behind the live colour.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __idWrites: number };
+      w.__idWrites = 0;
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string) { if (key === 'bv.identities') w.__idWrites++; return setItem.call(this, key, value); };
+    });
+    const writes = (): Promise<number> => page.evaluate(() => (window as unknown as { __idWrites: number }).__idWrites);
+    const clickAndSettle = async (random: ReturnType<Page['locator']>) => {
+      const before = await writes();
+      await random.click();
+      await expect.poll(writes).toBeGreaterThan(before);
+    };
     await boot(page);
     await page.click('#m-inv1'); await page.click('[data-chip="color"]');
     const random = page.locator('.inv-main[data-part="random"]');
     await expect(random).toContainText(/Zufall|Random/);   // a tile now names itself by its text (#1122)
-    await random.click();
+    await clickAndSettle(random);
     await expect(random).toHaveAttribute('aria-pressed', 'true');
     const ownedColors = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange', 'Pink', 'Gold'];
     const seen = new Set<string>();
     for (let i = 0; i < 8; i++) {
       const prev = (await stored(page)).color;
-      await random.click();
-      await expect.poll(async () => (await stored(page)).color).not.toBe(prev);
-      const c = (await stored(page)).color; expect(ownedColors).toContain(c); seen.add(c); }
+      await clickAndSettle(random);
+      const c = (await stored(page)).color;
+      expect(c, 'a reroll never returns the worn colour').not.toBe(prev);
+      expect(ownedColors).toContain(c); seen.add(c); }
     expect(seen.size).toBeGreaterThan(1);
     await page.click('.inv-main[data-part="Rot"]');
     await expect.poll(async () => (await stored(page)).colorRandom).toBeUndefined();
