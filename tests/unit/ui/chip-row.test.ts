@@ -11,7 +11,7 @@ it('arrow keys step through the chips and wrap, Home and End jump, other keys do
   expect(chipKeyTarget(0, 0, 'ArrowRight')).toBe(-1);
 });
 it('renders one tab button per chip: icon, label, only the active one in the Tab cycle', () => {
-  const html = chipRowHtml([{ id: 'a', label: 'Alpha', icon: '⭐' }, { id: 'b<', label: 'Beta', icon: '🎨' }], 'b<', 'panel');
+  const html = chipRowHtml([{ id: 'a', label: 'Alpha', icon: 'achievement:star' }, { id: 'b<', label: 'Beta', icon: 'cosmetic:palette' }], 'b<', 'panel');
   expect(html.match(/role="tab"/g)).toHaveLength(2);
   expect(html).toContain('data-chip="a"');
   expect(html).toContain('data-chip="b&lt;"');
@@ -21,4 +21,7 @@ it('renders one tab button per chip: icon, label, only the active one in the Tab
   expect(html).toContain('id="panel-chip-a"');
   expect(chipRowHtml([{ id: 'a', label: 'A', icon: '' }], 'a', undefined, 'x')).toContain('id="x-chip-a"');
   expect(html).toContain('Alpha');
+  expect(html.match(/<svg /g)).toHaveLength(2);
+  expect(html).not.toMatch(/role="img"|aria-label=/);
+  expect(html).not.toContain('cosmetic:palette');
 });

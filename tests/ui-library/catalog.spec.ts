@@ -1,3 +1,4 @@
+import { openVerifiedFrame } from './verified-frame';
 import { expect, test, type Page } from '@playwright/test';
 
 const route = '/tools/ui-library/index.html';
@@ -753,8 +754,22 @@ test('measure match-end reward card dimensions', async ({ page }) => {
 });
 
 test('compact popups catalog states all verify', async ({ page }) => {
-  await openCase(page, 'feedback-toast');
-  for (const state of ['text-toast', 'achievement-toast', 'three-stacked', 'queue-draining', 'dismissed']) {
+  await page.addInitScript(() => {
+    const rendered: string[] = []; Reflect.set(window, '__toastStates', rendered);
+    window.addEventListener('message', event => {
+      if (event.data?.channel === 'wb-ui-library' && event.data.type === 'rendered') {
+        for (const result of event.data.verification) rendered.push(result.state);
+      }
+    });
+  });
+  await page.goto(`${route}?case=feedback-toast`);
+  // State frames mount in sequence; the queue-draining state includes its real four-second timer.
+  const states = ['text-toast', 'achievement-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'three-stacked', 'queue-draining', 'dismissed'];
+  for (const state of states) {
+    await expect.poll(() => page.evaluate(state => (Reflect.get(window, '__toastStates') as string[]).includes(state), state)).toBe(true);
+  }
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  for (const state of states) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
   }
 });
@@ -762,9 +777,11 @@ test('compact popups catalog states all verify', async ({ page }) => {
 
 test('compact popups keep long text readable within two lines', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
-  await page.getByRole('button', { name: 'Show toast', exact: true }).click();
+  await page.clock.install();
+  await openVerifiedFrame(page, 'feedback-toast', 'text-toast', 'noon', { holdToasts: true });
+  await page.clock.fastForward(4001);
   const text = page.locator('#toast .tt');
+  await expect(text).toBeVisible();
   await expect(page.locator('#toast.show .toast-item:not(.achtoast)')).toHaveCount(1);
   const size = await text.evaluate(el => ({ height: el.clientHeight, line: parseFloat(getComputedStyle(el).lineHeight), scroll: el.scrollHeight }));
   expect(size.height).toBeGreaterThan(size.line * 1.5);

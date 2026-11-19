@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createToastQueue, TOAST_DURATION_MS, takeNext, type ToastMsg } from '../../../src/ui/components/toast';
 
-const t = (title: string, show?: () => boolean): ToastMsg => ({ ic: '⭐', title, sub: '', show });
+const t = (title: string, show?: () => boolean): ToastMsg => ({ ic: 'achievement:star', title, sub: '', show });
 
 describe('takeNext', () => {
   it('verwirft Einträge, die beim Anzeigen nicht mehr sichtbar sein sollen', () => {

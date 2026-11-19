@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ACHIEVEMENT_ICON_IDS } from '../../../src/config/icon-ids';
 import { ACH } from '../../../src/data/achievements';
 
 describe('ACH', () => {
@@ -31,4 +32,8 @@ describe('ACH', () => {
     expect(['rematch', 'houserules', 'newsreader', 'polyglot'].map(id => by(id).val(st))).toEqual([1, 1, 1, 1]);
     expect(['rematch', 'houserules', 'newsreader', 'polyglot'].map(id => by(id).val({} as never))).toEqual([0, 0, 0, 0]);
   });
+});
+
+it('every achievement supplies a drawing id, including hidden unlocks', () => {
+  for (const a of ACH) expect(ACHIEVEMENT_ICON_IDS, a.id).toContain(a.ic);
 });

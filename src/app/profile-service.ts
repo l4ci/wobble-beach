@@ -235,7 +235,7 @@ export function buyItem(id: string): boolean {
   const p = S.profile; if (!p) return false;
   const seasons = itemSeasons(), status = buyStatus(p, statsOf(p), id, seasons);
   if (status.kind !== 'buyable') {   // `buy` würfe hier; der Screen soll Rückmeldung statt eines Fehlers bekommen
-    toast({ ic: '⚠️', title: status.kind === 'season' ? t(textKey(`screens.shop.season.${status.season}`)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
+    toast({ ic: 'mark:warning', title: status.kind === 'season' ? t(textKey(`screens.shop.season.${status.season}`)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
     return false;
   }
   const tiersBefore = achTiers(statsOf(p), wardrobeOwned(p.inventory));
@@ -243,7 +243,7 @@ export function buyItem(id: string): boolean {
   saveProfile(); saveStatsOf(p.id);
   announceUnlocks(p.id, unlocksBetween(tiersBefore, statsOf(p), p.name, false, wardrobeOwned(p.inventory)));
   if (colorOfItem(id)) equipItem(id);
-  toast({ ic: '🛍️', title: t('screens.shop.toastBought'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
+  toast({ ic: 'mark:shopping', title: t('screens.shop.toastBought'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
   return true;
 }
 

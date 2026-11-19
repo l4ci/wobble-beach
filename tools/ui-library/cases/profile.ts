@@ -76,6 +76,12 @@ async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, wi
   model.ctx.router.register(inventory.def, inventory.el);
   inventory.show();
 }
+function openVariantBar(): void {
+  if (document.getElementById('inv-vbar')!.hidden) {
+    click('#inv-cats [data-chip="head-top"]');
+    click('#inv-grid .inv-main[data-part="cap"]');
+  }
+}
 const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'ball:white'] as const;
 const firstLocked = '#inv-grid .inv-tile:has(.inv-lock) .inv-main';
 const wardrobe: LibraryCase[] = [
@@ -107,14 +113,14 @@ const wardrobe: LibraryCase[] = [
     ...invMeta, id: 'wardrobe-variant-bar', title: 'Wardrobe · variant bar', description: `Picking a part with colour variants opens the footer's colour row: worn, owned and locked colours (lock and price or level); a locked pick shows the Cancel button (#671). ${NOTE}`,
     states: ['bar-open', 'bar-worn', 'bar-owned', 'bar-locked', 'bar-lock-price', 'bar-level-lock', 'cancel-label'], obligations: ['The previewed colour on the menu figure is outside this frame.'],
     expectations: [
-      { state: 'bar-open', selector: '#inv-vbar:not([hidden]) .inv-sw', act: () => click('#inv-grid .inv-main[data-part="cap"]') },
-      { state: 'bar-worn', selector: '#inv-vbar .inv-sw.on[aria-pressed="true"]' },
-      { state: 'bar-owned', selector: '#inv-vbar .inv-sw:not(.on):not(.dim)[aria-pressed="false"]' },
-      { state: 'bar-locked', selector: '#inv-vbar .inv-sw.dim' },
-      { state: 'bar-lock-price', selector: '#inv-vbar .vsw small', text: '🔒' },
+      { state: 'bar-open', selector: '#inv-vbar:not([hidden]) .inv-sw', act: openVariantBar },
+      { state: 'bar-worn', selector: '#inv-vbar .inv-sw.on[aria-pressed="true"]', act: openVariantBar },
+      { state: 'bar-owned', selector: '#inv-vbar .inv-sw:not(.on):not(.dim)[aria-pressed="false"]', act: openVariantBar },
+      { state: 'bar-locked', selector: '#inv-vbar .inv-sw.dim', act: openVariantBar },
+      { state: 'bar-lock-price', selector: '#inv-vbar .vsw small svg[aria-hidden="true"]', act: openVariantBar },
       // A colour that unlocks at a level shows the level in place of a price (cap:gold at level 10).
-      { state: 'bar-level-lock', selector: '#inv-vbar .vsw small', text: 'Level 10' },
-      { state: 'cancel-label', selector: '#inv-no', text: 'Cancel', act: () => click('#inv-vbar .inv-sw.dim') },
+      { state: 'bar-level-lock', selector: '#inv-vbar .vsw:has(.inv-sw[data-id="cap:gold"]) small', text: () => t('screens.inv.levelLocked', { n: 10 }), act: openVariantBar },
+      { state: 'cancel-label', selector: '#inv-no', text: () => t('screens.common.cancel'), act: () => { openVariantBar(); click('#inv-vbar .inv-sw.dim'); } },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: ['bumps', 'cap', 'cap:rot'], skinParts: [], gold: 500 }),
   },
@@ -156,7 +162,7 @@ const wardrobe: LibraryCase[] = [
     expectations: [
       ...COLOR_NAMES.map((name): StateExpectation => FREE_COLORS.includes(name)
         ? { state: `free:${name}`, selector: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"]`, absent: `#inv-grid .inv-main[data-part="${name}"] .inv-lock` }
-        : { state: `price:${name}`, selector: `#inv-grid .inv-tile.locked .inv-main[data-part="${name}"] .inv-lock`, text: '🔒' }),
+        : { state: `price:${name}`, selector: `#inv-grid .inv-tile.locked .inv-main[data-part="${name}"] .inv-lock svg[role="img"]` }),
     ],
     async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-chip="color"]'); },
   },

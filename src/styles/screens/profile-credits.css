@@ -223,3 +223,6 @@
   .rarity-help-row{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin:8px 0;font-size:14px;line-height:1.35;font-weight:600}
   .rarity-help-row>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
   .rarity-help-note{margin:10px 0 0;font-size:12px;line-height:1.35}
+
+  .inv-lock svg,.vsw small svg{width:1em;height:1em;vertical-align:-.125em}
+  .inv-dice svg{display:block;width:1em;height:1em}

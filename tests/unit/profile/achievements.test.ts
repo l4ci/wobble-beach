@@ -33,7 +33,7 @@ describe('unlocksBetween', () => {
     st.games = 10; st.wins = 1;
     const u = unlocksBetween(before, st, 'Ann', false);
     expect(u.map(x => x.id)).toEqual(['games', 'wins']);
-    expect(u[0]).toMatchObject({ tier: 1, title: 'Warmgespielt', icon: '🏖', sub: 'Spiele · 10' });
+    expect(u[0]).toMatchObject({ tier: 1, title: 'Warmgespielt', icon: 'achievement:ball', sub: 'Spiele · 10' });
     expect(unlocksBetween(achTiers(st), st, 'Ann', false)).toEqual([]);
     const b2 = achTiers(st);
     st.games = 50;
