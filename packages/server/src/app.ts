@@ -19,6 +19,7 @@ import type { AccountSaveLimits } from './account-save-store';
 import { replaysRoutes } from './routes/replays';
 import { matchesRoutes } from './routes/matches';
 import type { MatchLimits, StartResimulation } from './match-verifier';
+import type { matchDigest } from './match-digest';
 import { adminRoutes } from './routes/admin';
 import { healthRoutes, HEALTH_PATH } from './routes/health';
 import { createRoomMetrics } from './room-metrics';
@@ -49,7 +50,7 @@ export interface AppDeps {
   /** Receives one allowlisted line per finished request (request id, method, route pattern, status, latency). Absent: no request log. */
   requestLog?: (line: string) => void;
   /** Match tickets and verified results (#1078, slice 2). Dark: the routes are registered only with `enabled`; tests inject clock, seed, id and the re-simulation. */
-  matches?: { enabled: boolean; limits?: Partial<MatchLimits>; now?: () => number; newSeed?: () => number; newId?: () => string; resimulate?: StartResimulation; /** The canonical version of this server; tests only. */ version?: string };
+  matches?: { enabled: boolean; limits?: Partial<MatchLimits>; now?: () => number; newSeed?: () => number; newId?: () => string; resimulate?: StartResimulation; /** Tests count log expansions through it. */ digest?: typeof matchDigest; /** The canonical version of this server; tests only. */ version?: string };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };

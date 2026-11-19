@@ -3,6 +3,8 @@
 -- (seed, rules, version, seats); a result row exists only for a match whose submitted input log re-simulated to the claimed end state.
 -- Both tables go with the account: the account's own tickets and, through the explicit purge in the deletion store, the tickets
 -- it was the opponent of (an opponent-linked log is evidence of that account too).
+-- status 'void' closes a ticket without penalty (no digest, no reject reason): a deploy changed the canonical version while it
+-- was open. profile_id / opponent_profile_id are checked at issue / join to name a live profile of that account's synced collection.
 CREATE TABLE match_tickets (
  id text PRIMARY KEY CHECK (id ~ '^[A-Za-z0-9_-]{1,64}$'),
  account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -14,7 +16,7 @@ CREATE TABLE match_tickets (
  seed integer NOT NULL,
  initial_frame integer NOT NULL DEFAULT 0,
  version text NOT NULL,
- status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','settled','rejected')),
+ status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','settled','rejected','void')),
  digest0 bytea,
  digest1 bytea,
  pending jsonb,

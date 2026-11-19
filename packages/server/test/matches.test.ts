@@ -1,79 +1,56 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CANONICAL_VERSION, ONLINE_LEVEL, encodeInputBody, startResimulation, MAX_TICKS } from '@wobble/shared/match';
-import { MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_TTL_MS, ROUTES, routePath, type MatchVerdict } from '@wobble/shared/protocol';
+import { CANONICAL_VERSION, ONLINE_LEVEL, startResimulation, MAX_TICKS } from '@wobble/shared/match';
+import { MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_MAX_INITIAL_FRAME, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES, type MatchVerdict } from '@wobble/shared/protocol';
 import { decodeFrames, IDLE, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
-import { loadAuthPolicy } from '../src/auth-config';
-import { DEFAULT_LIMITS } from '../src/config';
+import { matchDigest } from '../src/match-digest';
+import { createVerifier, DEFAULT_MATCH_LIMITS, VerifierTimeoutError } from '../src/match-verifier';
+import { TICKETS, authDeps, checksumOf, fixtureOf, joinUrl, logOf, login, origin, request, resultUrl, submissionOf, type Account } from './match-http';
 
 // Match tickets and the bounded verifier (#1078, slice 2). Dark: the routes exist only with `matches.enabled`.
-const origin = 'https://wobble-beach.gg';
-const hash = (s: string) => createHash('sha256').update(s).digest('hex');
-const fixtures = (JSON.parse(readFileSync(new URL('../../../tests/fixtures/conformance/matches.json', import.meta.url), 'utf8')) as { fixtures: ConformanceFixture[] }).fixtures;
-const fixtureOf = (name: string) => fixtures.find(f => f.name === name)!;
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => { vi.restoreAllMocks(); for (const close of closers.splice(0)) await close(); });
 
-const TICKETS = ROUTES.matchTicket.path;
-const joinUrl = (id: string) => routePath(ROUTES.matchJoin.path, { id });
-const resultUrl = (id: string) => routePath(ROUTES.matchResult.path, { id });
-
 type Matches = NonNullable<AppDeps['matches']>;
-interface Account { headers: Record<string, string>; cookie: string; bearer: string }
 
 async function setup(matches: Partial<Matches> | null = {}) {
-  let now = 10_000_000, token = '', seed = 1, resimCalls = 0, stall = false;
-  const store = memoryStore(() => now), auth = memoryAuthStore();
+  let now = 10_000_000, seed = 1, resimCalls = 0, digestCalls = 0, stall = false;
+  const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
   const resimulate: NonNullable<Matches['resimulate']> = (head, frames) => {
     resimCalls++;
     const real = startResimulation(head, frames);
     return { advance: budget => (stall ? null : real.advance(budget)) };
   };
-  const common = {
-    store, hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'),
-    limits: { ...DEFAULT_LIMITS, requestsPerMinute: 1_000_000 },
-    auth: {
-      store: auth, now: () => now,
-      policy: loadAuthPolicy({ AUTH_SESSION_PER_SESSION: '10000', AUTH_SESSION_PER_IP: '10000', AUTH_REQUESTS_PER_IP: '1000', AUTH_REQUESTS_PER_ADDRESS: '100', AUTH_CONFIRM_PER_IP: '1000' }),
-      mailer: { async sendLogin(_email: string, link: string) { token = link.split('=')[1]!.split('&')[0]!; } },
-    },
-  };
+  const digest: NonNullable<Matches['digest']> = (...args) => { digestCalls++; return matchDigest(...args); };
   const build = async (m: Partial<Matches> | null) => {
-    const app = await buildApp({ ...common, ...(m === null ? {} : { matches: { enabled: true, now: () => now, newSeed: () => seed, resimulate, ...m } }) } as AppDeps);
+    const app = await buildApp({ store, ...auth.deps, ...(m === null ? {} : { matches: { enabled: true, now: () => now, newSeed: () => seed, resimulate, digest, ...m } }) } as AppDeps);
     closers.push(() => app.close());
     return app;
   };
   const app = await build(matches);
-  const account = async (name: string): Promise<Account> => {
-    const requested = await app.inject({ method: 'POST', url: '/account/login', headers: { origin }, payload: { email: `${name}@example.com` } });
-    const login = await app.inject({ method: 'POST', url: '/account/confirm', headers: { origin, 'x-wobble-confirm': '1', cookie: String(requested.headers['set-cookie']).split(';')[0] }, payload: { token } });
-    const bearer = randomBytes(24).toString('hex');
-    await store.createDevice(hash(bearer));
-    const cookie = String(login.headers['set-cookie']).split(';')[0]!;
-    return { cookie, bearer, headers: { origin, cookie, 'x-csrf-token': login.json().csrfToken, authorization: `Bearer ${bearer}` } };
-  };
+  const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
   return {
-    app, build, account, store,
+    app, build, store, post,
+    account: (name: string) => login(app, store, auth.token, name),
     advance: (ms: number) => { now += ms; },
     setSeed: (s: number) => { seed = s; },
     resimCalls: () => resimCalls,
+    /** Log expansions: each digest walks the whole decoded log. */
+    digestCalls: () => digestCalls,
     stall: (v: boolean) => { stall = v; },
-    post: (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) }),
+    /** Stores profile `id` in the account's synced collection, as the client's first account save does. */
+    addProfile: async (a: Account, id: string) => {
+      const read = await app.inject({ method: 'GET', url: ROUTES.accountSavesRead.path, headers: a.headers });
+      const doc = { key: `profile:${id}`, body: { id, name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] }, updatedAt: now };
+      const res = await app.inject({ method: 'POST', url: ROUTES.accountSavesSelect.path, headers: { ...a.headers, 'content-type': 'application/json' },
+        payload: JSON.stringify({ local: [doc], accountRevision: 0, deviceRevision: read.json().device.revision, choice: 'local' }) });
+      expect(res.statusCode).toBe(200);
+    },
   };
 }
 type Rig = Awaited<ReturnType<typeof setup>>;
-
-const request = (fx: ConformanceFixture) => ({
-  version: CANONICAL_VERSION, mode: fx.rules.mode, rules: { mode: fx.rules.mode, custom: fx.rules.custom, turbo: fx.rules.turbo, setsMode: fx.rules.setsMode },
-  ...(fx.rules.level === undefined ? {} : { level: fx.rules.level }), ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }),
-});
-const checksumOf = (fx: ConformanceFixture) => parseInt(fx.expected.checksum, 16) >>> 0;
-const logOf = (frames: ReturnType<typeof decodeFrames>) => ({ body: encodeInputBody(frames), length: frames.length });
-const submissionOf = (fx: ConformanceFixture) => ({ ...logOf(decodeFrames(fx.frames)), checksum: checksumOf(fx) });
 
 async function issue(r: Rig, a: Account, fx: ConformanceFixture) {
   r.setSeed(fx.seed);
@@ -161,7 +138,7 @@ describe('match tickets: issue', () => {
       { ...base, level: 99 },
       { ...base, level: 1.5 },
       { ...base, initialFrame: -1 },
-      { ...base, initialFrame: 2 ** 31 },
+      { ...base, initialFrame: MATCH_MAX_INITIAL_FRAME + 1 },
       { ...base, profileId: 'bad id!' },
       { ...base, rules: { ...base.rules, setsMode: 2 } },
       'text', null, [],
@@ -170,6 +147,45 @@ describe('match tickets: issue', () => {
       const res = await r.post(a, TICKETS, payload);
       expect(res.statusCode, JSON.stringify(payload)).toBe(400);
       expect(res.json()).toEqual({ error: 'invalid-ticket' });
+    }
+  });
+
+  it('bounds the initial frame so the sim frame counter of the longest log stays a 31-bit integer; the bound itself is accepted', async () => {
+    expect(MATCH_MAX_INITIAL_FRAME + MATCH_LOG_TICKS).toBe(2 ** 31 - 1);
+    const r = await setup();
+    const a = await r.account('frame-max');
+    const res = await r.post(a, TICKETS, { ...request(fixtureOf('bot-hard-win')), initialFrame: MATCH_MAX_INITIAL_FRAME });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().initialFrame).toBe(MATCH_MAX_INITIAL_FRAME);
+  });
+
+  it('binds a profile only when the account\'s synced collection holds it: 400 unknown-profile otherwise, on issue and on join', async () => {
+    const r = await setup({ limits: { issueJoinPerMinute: 1000 } });
+    const a = await r.account('profile-a'), b = await r.account('profile-b');
+    const fx = fixtureOf('online-turbo-bo3');
+    const unknown = await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' });
+    expect(unknown.statusCode).toBe(400);
+    expect(unknown.json()).toEqual({ error: 'unknown-profile' });
+    await r.addProfile(a, 'p1');
+    const issued = await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' });
+    expect(issued.statusCode).toBe(201);
+    // b's collection does not hold a's profile id
+    const join = await r.post(b, joinUrl(issued.json().id), { version: CANONICAL_VERSION, profileId: 'p1' });
+    expect(join.statusCode).toBe(400);
+    expect(join.json()).toEqual({ error: 'unknown-profile' });
+    await r.addProfile(b, 'p2');
+    expect((await r.post(b, joinUrl(issued.json().id), { version: CANONICAL_VERSION, profileId: 'p2' })).statusCode).toBe(200);
+    // without a profile id the ticket binds the account only
+    expect((await r.post(a, TICKETS, request(fx))).statusCode).toBe(201);
+  });
+
+  it('takes a small body on issue and join: 413 above MATCH_TICKET_BODY_LIMIT', async () => {
+    const r = await setup();
+    const a = await r.account('small-body');
+    const pad = 'x'.repeat(MATCH_TICKET_BODY_LIMIT);
+    for (const url of [TICKETS, joinUrl('z'.repeat(22))]) {
+      const res = await r.post(a, url, { ...request(fixtureOf('bot-hard-win')), pad });
+      expect(res.statusCode, url).toBe(413);
     }
   });
 
@@ -366,7 +382,68 @@ describe('match results: limits are checked before any re-simulation', () => {
       expect(res.json()).toEqual({ error: 'invalid-log' });
     }
     expect(r.resimCalls()).toBe(0);
+    expect(r.digestCalls()).toBe(0);
     await expectStillOpen(r, a, t.id);
+  });
+
+  it('refuses analog input outside the live range (axis beyond ±1, dragX beyond ±10,000 px) as invalid-log before any expansion', async () => {
+    const r = await setup({ limits: { submitPerMinute: 1000 } });
+    const a = await r.account('live-range');
+    const t = await open(r, a);
+    const fx = fixtureOf('bot-hard-win'), frames = decodeFrames(fx.frames);
+    // On the stored-replay grid (|units| ≤ 2^24), never sampled by input/sample.ts.
+    for (const extreme of [{ axis: 2 }, { axis: -1 - 1 / 1024 }, { dragX: 10_001 }, { dragX: 2 ** 24 }]) {
+      const forged = frames.map((p, i) => (i === 10 ? [{ ...p[0], ...extreme }, p[1]] : p)) as typeof frames;
+      const res = await r.post(a, resultUrl(t.id), { ...logOf(forged), checksum: checksumOf(fx) });
+      expect(res.statusCode, JSON.stringify(extreme)).toBe(400);
+      expect(res.json()).toEqual({ error: 'invalid-log' });
+    }
+    expect(r.digestCalls()).toBe(0);
+    expect(r.resimCalls()).toBe(0);
+    await expectStillOpen(r, a, t.id);
+  });
+});
+
+describe('match results: the ticket state answers before the log is expanded', () => {
+  // `=*648000` is a 9-byte body of the longest legal log: expanding and hashing it is the costly part.
+  const maximal = { body: `=*${MATCH_LOG_TICKS}`, length: MATCH_LOG_TICKS, checksum: 0 };
+
+  it('does no expansion for an unknown ticket, another account\'s ticket, an unjoined, expired or void one', async () => {
+    const r = await setup({ limits: { submitPerMinute: 1000 } });
+    const a = await r.account('cheap-a'), b = await r.account('cheap-b');
+    const bot = await issue(r, a, fixtureOf('bot-hard-win'));
+    const online = await issue(r, a, fixtureOf('online-turbo-bo3'));
+    const cases: [string, Account, number, object][] = [
+      ['z'.repeat(22), a, 404, { error: 'not-found' }],
+      [bot.id, b, 404, { error: 'not-found' }],
+      [online.id, a, 409, { error: 'ticket-unjoined' }],
+    ];
+    for (const [id, who, code, body] of cases) {
+      const res = await r.post(who, resultUrl(id), maximal);
+      expect(res.statusCode, id).toBe(code);
+      expect(res.json()).toEqual(body);
+    }
+    r.advance(MATCH_TICKET_TTL_MS + 1);
+    const expired = await r.post(a, resultUrl(bot.id), maximal);
+    expect(expired.statusCode).toBe(410);
+    expect(r.digestCalls()).toBe(0);
+    expect(r.resimCalls()).toBe(0);
+  });
+
+  it('expands a live ticket\'s log once inside the bounded verifier: 503 verifier-busy costs no expansion either', async () => {
+    const r = await setup({ limits: { maxVerifying: 1, maxQueued: 0 } });
+    const a = await r.account('queue-a'), b = await r.account('queue-b');
+    const fx = fixtureOf('bot-hard-win');
+    const ta = await issue(r, a, fx), tb = await issue(r, b, fx);
+    r.stall(true);
+    const running = r.post(a, resultUrl(ta.id), submissionOf(fx));
+    await vi.waitFor(() => expect(r.resimCalls()).toBe(1));
+    expect(r.digestCalls()).toBe(1);
+    const busy = await r.post(b, resultUrl(tb.id), maximal);
+    expect(busy.statusCode).toBe(503);
+    expect(r.digestCalls()).toBe(1);
+    r.stall(false);
+    await running;
   });
 });
 
@@ -396,21 +473,26 @@ describe('match results: ticket access', () => {
     expect(r.resimCalls()).toBe(0);
   });
 
-  it('closes a ticket of another version as rejected/version and answers 409 version-mismatch', async () => {
-    const r = await setup({ version: 'sim-0.economy-0' });
+  it('voids an open ticket after a deploy changed the canonical version: 409 ticket-void, no rejection, no expansion, slot freed', async () => {
+    // A deploy that bumps CANONICAL_VERSION: this server bundles one sim and cannot verify a log of the old one.
+    const r = await setup({ version: 'sim-0.economy-0', limits: { maxOpenTickets: 1 } });
     const a = await r.account('old-version');
     const fx = fixtureOf('bot-hard-win');
     r.setSeed(fx.seed);
     const issued = await r.post(a, TICKETS, { ...request(fx), version: 'sim-0.economy-0' });
     expect(issued.statusCode).toBe(201);
-    const current = await r.build({});
-    const res = await current.inject({ method: 'POST', url: resultUrl(issued.json().id), headers: a.headers, payload: submissionOf(fx) });
-    expect(res.statusCode).toBe(409);
-    expect(res.json()).toEqual({ error: 'version-mismatch', expected: CANONICAL_VERSION });
+    const current = await r.build({ limits: { maxOpenTickets: 1 } });
+    const submit = () => current.inject({ method: 'POST', url: resultUrl(issued.json().id), headers: a.headers, payload: submissionOf(fx) });
+    for (let i = 0; i < 2; i++) {
+      const res = await submit();
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({ error: 'ticket-void', reason: 'version' });
+    }
+    expect(r.digestCalls()).toBe(0);
     expect(r.resimCalls()).toBe(0);
-    const again = await current.inject({ method: 'POST', url: resultUrl(issued.json().id), headers: a.headers, payload: submissionOf(fx) });
-    expect(again.statusCode).toBe(422);
-    expect(again.json()).toEqual({ status: 'rejected', reason: 'version' });
+    // void frees the open-ticket slot (the store contract checks that no digest and no rejection is kept)
+    const next = await current.inject({ method: 'POST', url: TICKETS, headers: a.headers, payload: request(fx) });
+    expect(next.statusCode).toBe(201);
   });
 });
 
@@ -542,6 +624,36 @@ describe('match results: bounded verifier', () => {
   });
 });
 
+describe('match verifier: deadline on the real simulation', () => {
+  const fx = fixtureOf('bot-hard-win');
+  const head = { seed: fx.seed, initialFrame: fx.initialFrame ?? 0, rules: fx.rules };
+  const { body, length } = submissionOf(fx);
+
+  it('times out a run whose final chunk completes after the deadline', async () => {
+    // One chunk covers the whole match, and each clock read is 1 s later: the run finishes in its first
+    // chunk, but past the 500 ms budget, so the deadline must win over the finished outcome.
+    let t = 0;
+    const verifier = createVerifier({ ...DEFAULT_MATCH_LIMITS, deadlineMs: 500, chunkTicks: MATCH_LOG_TICKS }, () => (t += 1000));
+    await expect(verifier.run(slot => slot.resimulate(head, body, length))).rejects.toBeInstanceOf(VerifierTimeoutError);
+  });
+
+  it('finishes the same run inside the budget on the real stepping, in several chunks', async () => {
+    let t = 0;
+    const verifier = createVerifier({ ...DEFAULT_MATCH_LIMITS, deadlineMs: 500, chunkTicks: 1024 }, () => t++);
+    const outcome = await verifier.run(slot => slot.resimulate(head, body, length));
+    expect(outcome.finish).not.toBeNull();
+    expect(outcome.checksum >>> 0).toBe(checksumOf(fx));
+    expect(t).toBeGreaterThan(2); // several chunks, one clock read each
+  });
+
+  it('spends one budget per request: the digest walk counts against the same deadline', async () => {
+    let t = 0;
+    const verifier = createVerifier({ ...DEFAULT_MATCH_LIMITS, deadlineMs: 500 }, () => (t += 1000));
+    const walk = verifier.run(async slot => { await matchDigest('x', MATCH_LOG_TICKS, (function* () { for (let i = 0; i < MATCH_LOG_TICKS; i++) yield [IDLE, IDLE] as const; })(), slot.check); });
+    await expect(walk).rejects.toBeInstanceOf(VerifierTimeoutError);
+  });
+});
+
 describe('match routes: no secret in a response or a log line', () => {
   it('never echoes the cookie, the bearer secret or the submitted body', async () => {
     const lines: string[] = [];
@@ -561,5 +673,24 @@ describe('match routes: no secret in a response or a log line', () => {
     const secrets = [a.cookie.split('=')[1]!, a.bearer, a.headers['x-csrf-token']!, sub.body.slice(0, 40)];
     const seen = [...responses.map(res => `${JSON.stringify(res.headers)} ${res.body}`), ...lines].join('\n');
     for (const s of secrets) expect(seen.includes(s)).toBe(false);
+  });
+
+  it('logs an unexpected exception of a match route without its message, stack or any client data', async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => { lines.push(args.map(String).join(' ')); });
+    const r = await setup();
+    const a = await r.account('crash');
+    const fx = fixtureOf('bot-hard-win');
+    const t = await issue(r, a, fx);
+    const sub = submissionOf(fx);
+    // an internal failure whose text carries what a careless store might put there: the ticket id and log text
+    vi.spyOn(r.store.matches, 'commit').mockRejectedValue(Object.assign(new Error(`boom ${t.id} ${sub.body.slice(0, 40)}`), { code: 'XX000' }));
+    const res = await r.post(a, resultUrl(t.id), sub);
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({ error: 'internal' });
+    expect(lines).toHaveLength(1);
+    const logged = JSON.parse(lines[0]!) as { event: string; route: string; error: Record<string, unknown> };
+    expect(logged).toMatchObject({ event: 'internal-error', route: ROUTES.matchResult.path, error: { name: 'Error', code: 'XX000' } });
+    for (const s of ['boom', t.id, sub.body.slice(0, 40), 'at ']) expect(lines[0]!.includes(s), s).toBe(false);
   });
 });

@@ -1,23 +1,15 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CANONICAL_VERSION, encodeInputBody } from '@wobble/shared/match';
-import { ROUTES, routePath } from '@wobble/shared/protocol';
 import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp } from '../src/app';
 import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
-import { loadAuthPolicy } from '../src/auth-config';
-import { DEFAULT_LIMITS } from '../src/config';
 import { accountHarness } from './account-saves-contract';
 import { matchStoreContract } from './match-store-contract';
+import { TICKETS, authDeps, fixtureOf, joinUrl, login, request, resultUrl, submissionOf, type Account } from './match-http';
 
-const origin = 'https://wobble-beach.gg';
-const hash = (s: string) => createHash('sha256').update(s).digest('hex');
-const fixtures = (JSON.parse(readFileSync(new URL('../../../tests/fixtures/conformance/matches.json', import.meta.url), 'utf8')) as { fixtures: ConformanceFixture[] }).fixtures;
-const fixtureOf = (name: string) => fixtures.find(f => f.name === name)!;
 let pool: pg.Pool;
 const apps: Awaited<ReturnType<typeof buildApp>>[] = [];
 beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required'); pool = createPool(process.env.DATABASE_URL); await migrate(pool); });
@@ -27,34 +19,24 @@ const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,p
 
 matchStoreContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); });
 
-interface Account { headers: Record<string, string>; id: string }
 async function rig() {
   await clean();
-  let token = '', seed = 1;
-  const store = pgStore(pool), auth = pgAuthStore(pool);
-  const app = await buildApp({
-    store, hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'), limits: { ...DEFAULT_LIMITS, requestsPerMinute: 1_000_000 },
-    auth: { store: auth, policy: loadAuthPolicy({ AUTH_SESSION_PER_SESSION: '10000', AUTH_SESSION_PER_IP: '10000', AUTH_REQUESTS_PER_IP: '1000', AUTH_REQUESTS_PER_ADDRESS: '100', AUTH_CONFIRM_PER_IP: '1000' }), mailer: { async sendLogin(_e: string, link: string) { token = link.split('=')[1]!.split('&')[0]!; } } },
-    matches: { enabled: true, newSeed: () => seed },
-  });
+  let seed = 1;
+  const store = pgStore(pool), auth = authDeps(pgAuthStore(pool));
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed } });
   apps.push(app);
-  const account = async (name: string): Promise<Account> => {
-    const requested = await app.inject({ method: 'POST', url: '/account/login', headers: { origin }, payload: { email: `${name}@example.com` } });
-    const login = await app.inject({ method: 'POST', url: '/account/confirm', headers: { origin, 'x-wobble-confirm': '1', cookie: String(requested.headers['set-cookie']).split(';')[0] }, payload: { token } });
-    const bearer = randomBytes(24).toString('hex');
-    await store.createDevice(hash(bearer));
-    const id = (await pool.query<{ id: string }>('SELECT id FROM accounts WHERE email=$1', [`${name}@example.com`])).rows[0]!.id;
-    return { id, headers: { origin, cookie: String(login.headers['set-cookie']).split(';')[0]!, 'x-csrf-token': login.json().csrfToken, authorization: `Bearer ${bearer}` } };
+  const account = async (name: string): Promise<Account & { id: string }> => {
+    const a = await login(app, store, auth.token, name);
+    return { ...a, id: (await pool.query<{ id: string }>('SELECT id FROM accounts WHERE email=$1', [`${name}@example.com`])).rows[0]!.id };
   };
   const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: a.headers, payload: payload as object });
   const issue = async (a: Account, fx: ConformanceFixture) => {
     seed = fx.seed;
-    const res = await post(a, ROUTES.matchTicket.path, { version: CANONICAL_VERSION, mode: fx.rules.mode, rules: { mode: fx.rules.mode, custom: fx.rules.custom, turbo: fx.rules.turbo, setsMode: fx.rules.setsMode }, ...(fx.rules.level === undefined ? {} : { level: fx.rules.level }) });
+    const res = await post(a, TICKETS, request(fx));
     expect(res.statusCode).toBe(201);
     return res.json().id as string;
   };
-  const submission = (fx: ConformanceFixture) => { const frames = decodeFrames(fx.frames); return { body: encodeInputBody(frames), length: frames.length, checksum: parseInt(fx.expected.checksum, 16) >>> 0 }; };
-  return { app, account, post, issue, submission, result: (id: string) => routePath(ROUTES.matchResult.path, { id }), join: (id: string) => routePath(ROUTES.matchJoin.path, { id }) };
+  return { app, account, post, issue, submission: submissionOf, result: resultUrl, join: joinUrl };
 }
 const rows = async (table: string) => (await pool.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n as number;
 

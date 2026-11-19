@@ -9,9 +9,10 @@ const YIELD_EVERY = 16_384;
 
 /**
  * SHA-256 over a domain tag, the ticket id, the frame count and a fixed record per seat and frame, so two encodings of the same
- * frames digest alike and a log is bound to its ticket. Hashes in 64 KiB batches and lets the event loop run now and then.
+ * frames digest alike and a log is bound to its ticket. Hashes in 64 KiB batches and lets the event loop run now and then;
+ * `check` runs at each such pause (the verifier's deadline) and may throw.
  */
-export async function matchDigest(ticketId: string, length: number, frames: Iterable<FramePair>): Promise<Buffer> {
+export async function matchDigest(ticketId: string, length: number, frames: Iterable<FramePair>, check: () => void = () => undefined): Promise<Buffer> {
   const hash = createHash('sha256');
   const head = Buffer.alloc(4);
   head.writeUInt32LE(length);
@@ -27,7 +28,7 @@ export async function matchDigest(ticketId: string, length: number, frames: Iter
       at += RECORD;
     }
     if (at + 2 * RECORD > CHUNK) { hash.update(buf.subarray(0, at)); at = 0; }
-    if (++n % YIELD_EVERY === 0) await new Promise<void>(resolve => { setImmediate(resolve); });
+    if (++n % YIELD_EVERY === 0) { check(); await new Promise<void>(resolve => { setImmediate(resolve); }); }
   }
   if (at > 0) hash.update(buf.subarray(0, at));
   return hash.digest();

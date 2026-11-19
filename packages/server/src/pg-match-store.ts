@@ -22,6 +22,14 @@ async function load(client: Client, id: string, lock: boolean): Promise<StoredTi
   return res.rows[0] ? rowTicket(res.rows[0]) : null;
 }
 
+/** Whether the account's stored collection holds a live (not tombstoned) profile document `id`. Read inside the caller's account transaction. */
+async function holdsProfile(client: Client, accountId: string, id: string): Promise<boolean> {
+  const res = await client.query<{ ok: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d
+      WHERE c.account_id=$1 AND d->>'key'=$2 AND jsonb_typeof(d->'body') <> 'null') AS ok`, [accountId, `profile:${id}`]);
+  return res.rows[0]?.ok === true;
+}
+
 export async function deleteAccountMatches(client: Client, accountId: string): Promise<void> {
   // Results go with their tickets (ON DELETE CASCADE). An explicit delete covers the tickets of which the account is only the opponent.
   await client.query('DELETE FROM match_tickets WHERE account_id=$1 OR opponent_account_id=$1', [accountId]);
@@ -31,13 +39,14 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
   return {
     issue(proof, device, t, maxOpen) {
       return withAccountTransaction(pool, proof, device, async client => {
+        if (t.profileId !== null && !(await holdsProfile(client, proof.accountId, t.profileId))) return { kind: 'unknown-profile' as const };
         // The account row is locked by the transaction, so concurrent issues of one account count one after the other.
         const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2", [proof.accountId, t.issuedAt]);
-        if (Number(open.rows[0]!.n) >= maxOpen) return null;
+        if (Number(open.rows[0]!.n) >= maxOpen) return { kind: 'too-many' as const };
         await client.query(
           'INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
           [t.id, proof.accountId, t.profileId, t.mode, JSON.stringify(t.rules), t.seed, t.initialFrame, t.version, t.issuedAt, t.expiresAt]);
-        return (await load(client, t.id, false))!;
+        return { kind: 'ok' as const, ticket: (await load(client, t.id, false))! };
       });
     },
     join(proof, device, id, input) {
@@ -45,6 +54,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         const step = joinStep(await load(client, id, true), proof.accountId, input);
         if (step.kind === 'ok') return step;
         if (step.kind !== 'bind') return step;
+        if (input.profileId !== null && !(await holdsProfile(client, proof.accountId, input.profileId))) return { kind: 'unknown-profile' as const };
         await client.query('UPDATE match_tickets SET opponent_account_id=$2, opponent_profile_id=$3 WHERE id=$1 AND opponent_account_id IS NULL', [id, proof.accountId, input.profileId]);
         return { kind: 'ok' as const, ticket: (await load(client, id, false))! };
       });
@@ -57,8 +67,8 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         if (step.act === 'write') {
           const p = step.patch;
           await client.query(
-            `UPDATE match_tickets SET ${p.seat === 0 ? 'digest0' : 'digest1'}=$2, status=COALESCE($3,status), reason=COALESCE($4,reason), detail=COALESCE($5::jsonb,detail), pending=COALESCE($6::jsonb,pending), closed_at=COALESCE($7,closed_at) WHERE id=$1`,
-            [id, p.digest, p.status ?? null, p.reason ?? null, p.detail ? JSON.stringify(p.detail) : null, p.pending ? JSON.stringify(p.pending) : null, p.closedAt ?? null]);
+            `UPDATE match_tickets SET ${p.seat === 0 ? 'digest0' : 'digest1'}=COALESCE($2,${p.seat === 0 ? 'digest0' : 'digest1'}), status=COALESCE($3,status), reason=COALESCE($4,reason), detail=COALESCE($5::jsonb,detail), pending=COALESCE($6::jsonb,pending), closed_at=COALESCE($7,closed_at) WHERE id=$1`,
+            [id, p.digest ?? null, p.status ?? null, p.reason ?? null, p.detail ? JSON.stringify(p.detail) : null, p.pending ? JSON.stringify(p.pending) : null, p.closedAt ?? null]);
           if (p.result) {
             await client.query(
               'INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',

@@ -38,7 +38,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
     if(!collection)throw new Error('invalid stored device collection');return collection;
   }
   const replays=memoryReplayStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
-  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection);
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
     await matches.deleteAllForAccount(intent.accountId);

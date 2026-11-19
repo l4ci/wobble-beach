@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { InputFrame } from '../../../src/sim/types';
-import { MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../../src/storage/input-body';
-import { decodeReplay, encodeReplay, MAX_TICKS as REEXPORTED, type ReplayMeta } from '../../../src/storage/replay-codec';
+import { LIVE_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../../src/storage/input-body';
+import { decodeReplay, encodeReplay, validateReplayDoc, MAX_TICKS as REEXPORTED, type ReplayMeta } from '../../../src/storage/replay-codec';
 import { driveLog } from '../../fixtures/conformance/conformance';
 
 const f = (o: Partial<InputFrame> = {}): InputFrame => ({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null, ...o });
@@ -48,6 +48,28 @@ describe('input body', () => {
     expect(scanInputBody('=,', 1)).toBe(false);
     expect(scanInputBody('Aa*100000000', 100_000_000)).toBe(false);
     expect(scanInputBody('A100000*1000', 1000)).toBe(false);
+  });
+
+  it('live bounds refuse analog values a current build never samples; edges pass, a repeated delta drifting past them fails', () => {
+    expect(LIVE_INPUT_BOUNDS).toEqual({ axis: 1024, drag: 10_000 });
+    const edges = encodeInputBody([[f({ axis: -1, dragX: -10_000 }), f({ axis: 1, dragX: 10_000 })]]);
+    expect(scanInputBody(edges, 1, LIVE_INPUT_BOUNDS)).toBe(true);
+    for (const extreme of [{ axis: 1 + 1 / 1024 }, { axis: -2 }, { dragX: 10_001 }, { dragX: -(2 ** 24) }]) {
+      const body = encodeInputBody([[f(), f()], [f(), f(extreme)]]);
+      expect(scanInputBody(body, 2), JSON.stringify(extreme)).toBe(true);
+      expect(scanInputBody(body, 2, LIVE_INPUT_BOUNDS), JSON.stringify(extreme)).toBe(false);
+    }
+    expect(scanInputBody('A1*1024', 1024, LIVE_INPUT_BOUNDS)).toBe(true);
+    expect(scanInputBody('A1*1025', 1025, LIVE_INPUT_BOUNDS)).toBe(false);
+    expect(scanInputBody('D1*10000', 10_000, LIVE_INPUT_BOUNDS)).toBe(true);
+    expect(scanInputBody('D1*10001', 10_001, LIVE_INPUT_BOUNDS)).toBe(false);
+  });
+
+  it('keeps the stored-replay scan and decoder on the wider grid: a replay with axis 2 and dragX 10,001 still validates and decodes', () => {
+    const frames: [InputFrame, InputFrame][] = [[f(), f()], [f({ axis: 2 }), f({ dragX: 10_001 })], [f(), f()]];
+    const doc = encodeReplay({ seed: 1, rules, frames }, meta);
+    expect(validateReplayDoc(doc)).toBe(true);
+    expect(pairs(decodeReplay(doc).frames)).toEqual(pairs(frames));
   });
 
   it('the generator guards a malformed body or a length mismatch with Error("Invalid input body")', () => {

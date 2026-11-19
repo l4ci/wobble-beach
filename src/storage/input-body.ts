@@ -1,5 +1,5 @@
 import { axisUnits, dragUnits, AXIS_STEPS, DRAG_STEP } from '../sim/input-grid';
-import { FLAGS_MAX, flagsOf, fromFlags } from '../sim/input-frame';
+import { DRAG_LIMIT, FLAGS_MAX, flagsOf, fromFlags } from '../sim/input-frame';
 import type { InputLog } from '../sim/replay';
 import type { InputFrame } from '../sim/types';
 
@@ -11,6 +11,13 @@ import type { InputFrame } from '../sim/types';
  */
 export const MAX_TICKS = 648_000;
 const MAX_UNITS = 1 << 24;
+
+/** Largest |grid units| per analog field a scan accepts. */
+export interface InputBounds { axis: number; drag: number }
+/** Stored and shared replays: the wide grid every replay already written uses. Unchanged, because replays ship to players. */
+export const STORED_INPUT_BOUNDS: InputBounds = { axis: MAX_UNITS, drag: MAX_UNITS };
+/** What a current build samples (`isFrame`, `input/sample.ts`): axis within -1..1, dragX a whole-pixel position within ±10,000 px. */
+export const LIVE_INPUT_BOUNDS: InputBounds = { axis: AXIS_STEPS, drag: DRAG_LIMIT };
 
 /**
  * Body grammar: records joined by `,`; a record is one tick (`=` when nothing changed) with an optional
@@ -89,8 +96,11 @@ function parseSide(text: string): { flags?: number; axis?: number; drag?: number
   return out;
 }
 
-/** Structural check without expanding; drift bounds guard every run, so a repeated delta cannot leave the grid. */
-export function scanInputBody(body: string, length: number): boolean {
+/**
+ * Structural check without expanding; drift bounds guard every run, so a repeated delta cannot leave `bounds`. A run adds
+ * its delta linearly, so checking the value after each run bounds every frame inside it too. Cost: one pass over the body text.
+ */
+export function scanInputBody(body: string, length: number, bounds: InputBounds = STORED_INPUT_BOUNDS): boolean {
   const state = fresh();
   return walkBody(body, length, (sides, count) => {
     for (let i = 0; i < 2; i++) {
@@ -98,8 +108,8 @@ export function scanInputBody(body: string, length: number): boolean {
       if (!c) return false;
       if (c.flags !== undefined) s.flags = c.flags;
       if (c.release) s.drag = null;
-      s.axis += (c.axis ?? 0) * count; if (Math.abs(s.axis) > MAX_UNITS) return false;
-      if (c.drag !== undefined) { s.drag = (s.drag ?? 0) + c.drag * count; if (Math.abs(s.drag) > MAX_UNITS) return false; }
+      s.axis += (c.axis ?? 0) * count; if (Math.abs(s.axis) > bounds.axis) return false;
+      if (c.drag !== undefined) { s.drag = (s.drag ?? 0) + c.drag * count; if (Math.abs(s.drag) > bounds.drag) return false; }
     }
     return true;
   }) === length;

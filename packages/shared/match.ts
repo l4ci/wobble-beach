@@ -3,7 +3,7 @@
 export { CANONICAL_VERSION, ECONOMY_VERSION, SIM_VERSION, gameResultOf, matchResultOf, newProfileStats, resimulate, settleSide, startResimulation } from '../../src/profile/canonical-match';
 export type { CanonicalOutcome, FinishedMatch, PlayedMatch, Resimulation, SettleContext } from '../../src/profile/canonical-match';
 export type { FramePair, InputLog, ReplayHead, ReplayRules } from '../../src/sim/replay';
-export { MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../src/storage/input-body';
+export { LIVE_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../src/storage/input-body';
 export type { InputFrame } from '../../src/sim/types';
 export { CUSTOM_CHOICES, ONLINE_LEVEL } from '../../src/config/rules';
 export { DIFF } from '../../src/config/difficulty';

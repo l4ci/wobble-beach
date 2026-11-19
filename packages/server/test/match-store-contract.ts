@@ -13,18 +13,25 @@ const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome => ({ ok: true, 
 const digest = (n: number) => Buffer.alloc(32, n);
 const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: 'v1', outcome, ...over });
 const limits = 20;
+type Harness = Awaited<ReturnType<typeof accountHarness>>;
+/** Stores profile `id` in the account's synced collection (the client's first account save). */
+async function withProfile(f: Harness, proof: Harness['proof'], device: string, id: string): Promise<void> {
+  const deviceRevision = (await f.store.accounts.read(proof, device)).device.revision;
+  const doc = { key: `profile:${id}` as const, body: { id, name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] }, updatedAt: 100 };
+  await f.store.accounts.select(proof, device, { local: [doc], accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
+}
 
 export function matchStoreContract(name: string, make: () => Promise<Awaited<ReturnType<typeof accountHarness>>>): void {
   contractSuite(`1078 ${name} match store contract`, () => {
     it('issues tickets, caps the open ones per issuer, frees the slot at expiry and hides tickets from strangers', async () => {
       const f = await make(), m = f.store.matches;
       const a = await m.issue(f.proof, f.device, ticket('a1'), 2);
-      expect(a).toMatchObject({ id: 'a1', accountId: f.proof.accountId, status: 'open', opponentAccountId: null, digest0: null, result: null, rules: { level: 1 } });
-      expect(await m.issue(f.proof, f.device, ticket('a2'), 2)).not.toBeNull();
-      expect(await m.issue(f.proof, f.device, ticket('a3'), 2)).toBeNull();
-      expect(await m.issue(f.proof, f.device, ticket('a4', 'bot', 1200), 2)).not.toBeNull(); // the first two expired by then
+      expect(a).toMatchObject({ kind: 'ok', ticket: { id: 'a1', accountId: f.proof.accountId, status: 'open', opponentAccountId: null, digest0: null, result: null, rules: { level: 1 } } });
+      expect(await m.issue(f.proof, f.device, ticket('a2'), 2)).toMatchObject({ kind: 'ok' });
+      expect(await m.issue(f.proof, f.device, ticket('a3'), 2)).toEqual({ kind: 'too-many' });
+      expect(await m.issue(f.proof, f.device, ticket('a4', 'bot', 1200), 2)).toMatchObject({ kind: 'ok' }); // the first two expired by then
       const foreign = await f.other(), second = await f.store.createDevice('second');
-      expect(await m.issue(foreign, second, ticket('b1'), 2)).not.toBeNull();
+      expect(await m.issue(foreign, second, ticket('b1'), 2)).toMatchObject({ kind: 'ok' });
       expect(await m.read(f.proof, f.device, 'a1')).toMatchObject({ id: 'a1' });
       expect(await m.read(foreign, second, 'a1')).toBeNull();
       expect(await m.read(f.proof, f.device, 'missing')).toBeNull();
@@ -43,6 +50,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const b = await f.other(), bd = await f.store.createDevice('guest');
       await m.issue(f.proof, f.device, ticket('o1', 'online'), limits);
       await m.issue(f.proof, f.device, ticket('bot1'), limits);
+      await withProfile(f, b, bd, 'p-guest');
       const join = { now: 200, version: 'v1', serverVersion: 'v1', profileId: 'p-guest' };
       expect(await m.join(b, bd, 'bot1', join)).toEqual({ kind: 'not-found' });
       expect(await m.join(b, bd, 'missing', join)).toEqual({ kind: 'not-found' });
@@ -72,7 +80,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
     it('settles a bot ticket once: verdict, replay of the same log, ticket-used for another', async () => {
       const f = await make(), m = f.store.matches;
       await m.issue(f.proof, f.device, ticket('s1'), limits);
-      expect(await m.commit(f.proof, f.device, 's1', input(1, null))).toEqual({ kind: 'verify' });
+      expect(await m.commit(f.proof, f.device, 's1', input(1, null))).toMatchObject({ kind: 'verify', ticket: { id: 's1', seed: 5, rules: { level: 1 } } });
       const done = await m.commit(f.proof, f.device, 's1', input(1, ok('s1')));
       expect(done).toEqual({ kind: 'verdict', verdict: { status: 'accepted', result: verified('s1') } });
       expect(await m.commit(f.proof, f.device, 's1', input(1, null))).toEqual(done);
@@ -98,8 +106,41 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       await m.issue(f.proof, f.device, ticket('e1'), limits);
       await m.issue(f.proof, f.device, ticket('v1'), limits);
       expect(await m.commit(f.proof, f.device, 'e1', input(1, null, { now: 5000 }))).toEqual({ kind: 'expired' });
-      expect(await m.commit(f.proof, f.device, 'v1', input(1, null, { serverVersion: 'v2' }))).toEqual({ kind: 'version-closed' });
-      expect(await m.commit(f.proof, f.device, 'v1', input(1, null, { serverVersion: 'v2' }))).toEqual({ kind: 'verdict', verdict: { status: 'rejected', reason: 'version' } });
+      expect(await m.commit(f.proof, f.device, 'v1', input(1, null, { serverVersion: 'v2' }))).toEqual({ kind: 'void' });
+      expect(await m.commit(f.proof, f.device, 'v1', input(1, ok('v1'), { serverVersion: 'v2' }))).toEqual({ kind: 'void' });
+      // void carries no penalty: no digest, no reject status or detail (the reason names the void cause), no result, and the slot is free again
+      expect(await m.read(f.proof, f.device, 'v1')).toMatchObject({ status: 'void', reason: 'version', detail: null, digest0: null, digest1: null, result: null, closedAt: 200 });
+      expect(await m.issue(f.proof, f.device, ticket('v2'), 2)).toMatchObject({ kind: 'ok' });
+    });
+
+    it('answers every state that needs no log before asking for its digest', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-p');
+      await m.issue(f.proof, f.device, ticket('d1'), limits);
+      await m.issue(f.proof, f.device, ticket('d2', 'online'), limits);
+      const pre = (over: Partial<CommitInput> = {}): CommitInput => ({ ...input(0, null), digest: null, ...over });
+      expect(await m.commit(f.proof, f.device, 'missing', pre())).toEqual({ kind: 'not-found' });
+      expect(await m.commit(b, bd, 'd1', pre())).toEqual({ kind: 'not-found' });
+      expect(await m.commit(f.proof, f.device, 'd2', pre())).toEqual({ kind: 'unjoined' });
+      expect(await m.commit(f.proof, f.device, 'd1', pre({ now: 5000 }))).toEqual({ kind: 'expired' });
+      expect(await m.commit(f.proof, f.device, 'd1', pre())).toEqual({ kind: 'digest' });
+      // a closed ticket needs the digest to tell a replay of the seat's own log from another log
+      await m.commit(f.proof, f.device, 'd1', input(1, ok('d1')));
+      expect(await m.commit(f.proof, f.device, 'd1', pre())).toEqual({ kind: 'digest' });
+      expect(await m.read(f.proof, f.device, 'd1')).toMatchObject({ status: 'settled' });
+    });
+
+    it('binds a profile id only when the account\'s stored collection holds that profile', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-q');
+      expect(await m.issue(f.proof, f.device, { ...ticket('p1', 'online'), profileId: 'mine' }, limits)).toEqual({ kind: 'unknown-profile' });
+      await withProfile(f, f.proof, f.device, 'mine');
+      expect(await m.issue(f.proof, f.device, { ...ticket('p1', 'online'), profileId: 'mine' }, limits)).toMatchObject({ kind: 'ok', ticket: { profileId: 'mine' } });
+      const join = { now: 200, version: 'v1', serverVersion: 'v1', profileId: 'mine' };
+      expect(await m.join(b, bd, 'p1', join)).toEqual({ kind: 'unknown-profile' });
+      expect(await m.read(f.proof, f.device, 'p1')).toMatchObject({ opponentAccountId: null });
+      await withProfile(f, b, bd, 'theirs');
+      expect(await m.join(b, bd, 'p1', { ...join, profileId: 'theirs' })).toMatchObject({ kind: 'ok', ticket: { opponentProfileId: 'theirs' } });
     });
 
     it('settles an online ticket when both seats agree and keeps exactly one result', async () => {

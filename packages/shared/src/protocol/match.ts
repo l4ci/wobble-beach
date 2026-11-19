@@ -15,7 +15,13 @@ export const MATCH_LOG_BYTES = 1_048_576;
 export const MATCH_LOG_TICKS = 648_000;
 /** Body limit of the submit route: the log plus the JSON envelope. */
 export const MATCH_BODY_LIMIT = MATCH_LOG_BYTES + 8192;
-export const MATCH_MAX_INITIAL_FRAME = 2 ** 31 - 1;
+/** Body limit of the issue and join routes: a few hundred bytes of rules and ids. */
+export const MATCH_TICKET_BODY_LIMIT = 4096;
+/**
+ * The client's scene clock at match start (`session.ts` keeps it; it shifts the bot reaction phase and the idle ball bob).
+ * Bounded so the sim's frame counter stays a 31-bit integer through the longest log.
+ */
+export const MATCH_MAX_INITIAL_FRAME = 2 ** 31 - 1 - MATCH_LOG_TICKS;
 
 /** Custom-mode fields as the client's `CustomRules`; the server checks every value against the allowed choices. */
 export interface MatchCustomRules { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number }
@@ -30,6 +36,7 @@ export interface MatchTicketRequest {
   rules: MatchRequestRules;
   level?: number;
   initialFrame?: number;
+  /** Must name a live profile of the account's synced collection, else `400 unknown-profile`. */
   profileId?: string;
 }
 export interface MatchTicket {
@@ -46,7 +53,10 @@ export interface MatchTicket {
 export interface MatchJoinRequest { version: string; profileId?: string }
 export interface MatchSubmission { length: number; body: string; checksum: number }
 
-export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | 'disagree' | 'version';
+/** Why a log earned nothing. A version change is no rejection: the ticket is void instead (`409 ticket-void`). */
+export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | 'disagree';
+/** Why a ticket was closed without penalty. `version`: a deploy changed the canonical version while the ticket was open. */
+export type MatchVoidReason = 'version';
 export interface VerifiedResult {
   ticketId: string;
   mode: MatchTicketMode;
@@ -98,7 +108,7 @@ export const isMatchTicket = (v: unknown): v is MatchTicket =>
   isObj(v) && typeof v.id === 'string' && v.id.length > 0 && (v.side === 0 || v.side === 1) && isMode(v.mode) && isInt(v.seed, 0, 2 ** 31 - 1)
   && isStoredRules(v.rules) && isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME) && isVersion(v.version) && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER);
 
-const REJECT_REASONS: readonly string[] = ['no-finish', 'trailing-frames', 'checksum', 'disagree', 'version'];
+const REJECT_REASONS: readonly string[] = ['no-finish', 'trailing-frames', 'checksum', 'disagree'];
 const isResult = (v: unknown): v is VerifiedResult =>
   isObj(v) && typeof v.ticketId === 'string' && isMode(v.mode) && isVersion(v.version) && (v.winner === 0 || v.winner === 1)
   && isPair(v.score) && isPair(v.sets) && Array.isArray(v.setScores) && v.setScores.every(isPair) && isPair(v.smashes)
