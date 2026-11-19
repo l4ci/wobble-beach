@@ -10,6 +10,15 @@ export interface MatchLimits {
   /** Per account: result submits. */
   submitPerMinute: number;
   submitPerHour: number;
+  /**
+   * Per account: online checkpoints (a client checkpoints every 2 s of play: 30 a minute) and, apart from them, ticket status
+   * reads (one every 15 s while the link is down or the ticket is open: 4 a minute), so a checkpoint burst cannot starve
+   * presence. Each hourly limit is 60 times its minute limit, so it never binds before the minute limit (design 9.9, rule 24).
+   */
+  checkpointPerMinute: number;
+  checkpointPerHour: number;
+  statusPerMinute: number;
+  statusPerHour: number;
   /** Verification jobs (log digest plus re-simulation) running at once, process wide. */
   maxVerifying: number;
   /** Jobs waiting for a slot. */
@@ -32,7 +41,7 @@ export interface MatchLimits {
  * job yields to the event loop after every slice.
  */
 export const DEFAULT_MATCH_LIMITS: MatchLimits = {
-  maxOpenTickets: 20, issueJoinPerMinute: 10, issueJoinPerHour: 120, submitPerMinute: 6, submitPerHour: 60,
+  maxOpenTickets: 20, issueJoinPerMinute: 10, issueJoinPerHour: 120, submitPerMinute: 6, submitPerHour: 60, checkpointPerMinute: 60, checkpointPerHour: 3600, statusPerMinute: 20, statusPerHour: 1200,
   maxVerifying: 1, maxQueued: 8, deadlineMs: 2000, chunkTicks: 4096,
 };
 
@@ -45,8 +54,8 @@ export type StartResimulation = typeof startResimulation;
 export interface VerifySlot {
   /** Call between pieces of work (the digest walk calls it when it yields). */
   check(): void;
-  /** Re-simulates a scanned log in slices of `chunkTicks`, yielding to the event loop in between. */
-  resimulate(head: ReplayHead, body: string, length: number): Promise<CanonicalOutcome>;
+  /** Re-simulates a scanned log in slices of `chunkTicks`, yielding to the event loop in between; `every` > 0 keeps its checksum trail and score events. */
+  resimulate(head: ReplayHead, body: string, length: number, every?: number): Promise<CanonicalOutcome>;
 }
 export interface Verifier { run<T>(job: (slot: VerifySlot) => Promise<T>): Promise<T> }
 
@@ -73,8 +82,8 @@ export function createVerifier(limits: MatchLimits, now: () => number, start: St
         const check = (): void => { if (now() - began > limits.deadlineMs) throw new VerifierTimeoutError(); };
         return await job({
           check,
-          async resimulate(head, body, length) {
-            const sim = start(head, inputFrames(body, length));
+          async resimulate(head, body, length, every = 0) {
+            const sim = start(head, inputFrames(body, length), [], every);
             for (;;) {
               const outcome = sim.advance(limits.chunkTicks);
               check(); // before the outcome counts: a final slice that ends past the budget still times out

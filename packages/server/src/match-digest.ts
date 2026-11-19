@@ -34,3 +34,36 @@ export async function matchDigest(ticketId: string, length: number, frames: Iter
   check(); // a walk that finishes past the budget must not commit
   return hash.digest();
 }
+
+const CHAIN_TAG = 'wobble-match-chain/1';
+/** Bytes of a chain link as the wire and the ticket keep it (128 bits). */
+export const LINK_BYTES = 16;
+
+/**
+ * The checkpoint digest chain of an online log (#1078 slice 3; design note 2026-11-15, section 9.3), one link per `stride`
+ * frames: `D0 = SHA-256(tag ‖ 0 ‖ ticket id)`, `Dk = SHA-256(D(k−1) ‖ the frames of stride k)` in the record of `matchDigest`.
+ * Returns the first `LINK_BYTES` of D1, D2, … concatenated: a checkpoint at tick `k·stride` must send link k. A link commits
+ * to every input before its tick, so to every state that follows from them. Frames after the last whole stride have no link.
+ */
+export async function matchChain(ticketId: string, length: number, frames: Iterable<FramePair>, stride: number, check: () => void = () => undefined): Promise<Buffer> {
+  const links = Math.floor(length / stride), out = Buffer.alloc(links * LINK_BYTES), block = Buffer.alloc(stride * 2 * RECORD);
+  let prev = createHash('sha256').update(CHAIN_TAG).update('\0').update(ticketId).digest();
+  let at = 0, k = 0;
+  for (const pair of frames) {
+    if (k === links) break;
+    for (const f of pair) {
+      block.writeUInt8(flagsOf(f), at);
+      block.writeInt16LE(axisUnits(f.axis), at + 1);
+      block.writeUInt8(f.dragX === null ? 0 : 1, at + 3);
+      block.writeInt32LE(f.dragX === null ? 0 : dragUnits(f.dragX), at + 4);
+      at += RECORD;
+    }
+    if (at < block.length) continue;
+    prev = createHash('sha256').update(prev).update(block).digest();
+    prev.copy(out, k * LINK_BYTES, 0, LINK_BYTES);
+    at = 0;
+    if (++k % 512 === 0) { check(); await new Promise<void>(resolve => { setImmediate(resolve); }); }
+  }
+  check();
+  return out;
+}

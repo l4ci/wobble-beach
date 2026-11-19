@@ -2,7 +2,7 @@ import { isAdminAccounts, isAdminStats } from './admin';
 import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply, isSessionReply } from './account';
 import { isIceReply } from './ice';
 import { isReplayListReply, isShareReply } from './replay';
-import { isMatchJoinRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchVerdict } from './match';
+import { isMatchCheckpoint, isMatchJoinRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict } from './match';
 import { isConnectFailureReport } from './connect-failure';
 import { isVisitMessage } from './visit';
 import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
@@ -46,6 +46,8 @@ export const ROUTES = {
   matchTicket: { method: 'POST', path: '/account/matches/tickets', req: isMatchTicketRequest, res: isMatchTicket },
   matchJoin: { method: 'POST', path: '/account/matches/tickets/:id/join', req: isMatchJoinRequest, res: isMatchTicket },
   matchResult: { method: 'POST', path: '/account/matches/tickets/:id/result', req: isMatchSubmission, res: isMatchVerdict },
+  matchCheckpoint: { method: 'POST', path: '/account/matches/tickets/:id/checkpoint', req: isMatchCheckpoint },
+  matchStatus: { method: 'GET', path: '/account/matches/tickets/:id', res: isMatchTicketStatus },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },
   replayShared: { method: 'GET', path: '/replays/:shareId' },
   ice: { method: 'GET', path: '/ice', res: isIceReply },

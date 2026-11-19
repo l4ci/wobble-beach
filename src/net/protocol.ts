@@ -2,6 +2,7 @@ import type { BallId } from '../config/balls';
 import type { RuleInputs } from '../config/rules';
 import type { Daytime, SeasonId } from '../config/sky';
 import { REACTION_IDS, type ReactionId } from '../config/reactions';
+import type { AfkEvidence } from '../sim/afk-decision';
 import { isFrame } from '../sim/input-frame';
 import type { InputFrame } from '../sim/types';
 import { bool, int, list, lit, nullable, num, opt, obj, pair, str, tagged, unchecked, variant, type Check } from '@wobble/shared/protocol';
@@ -34,8 +35,8 @@ export type PauseWire = { match: number } & (
 /** Host to guest: how long each side has been inactive, as the host measures it. Elapsed times, never absolute clocks: peers' clocks differ. */
 export const AFK_WIRE_VERSION = 1;
 export interface AfkWire { t: 'afk-state'; v: typeof AFK_WIRE_VERSION; match: number; serial: number; elapsed: [number, number] }
-/** The real score both peers read at the agreed cutoff tick: sets won, points of the running set, points of each finished set. */
-export interface AfkEvidence { sets: [number, number]; score: [number, number]; setScores: [number, number][] }
+/** The real score both peers read at the agreed cutoff tick (the type lives with the shared AFK rule in the sim layer). */
+export type { AfkEvidence };
 /** AFK settlement, control plane: the idle side reports its crossing tick, the host proposes a future cutoff, both read the score there, the host commits. */
 export type AfkSettleWire = { match: number } & (
   | { t: 'afk-cross'; tick: number }

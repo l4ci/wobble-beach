@@ -594,6 +594,7 @@ describe('match tickets: online seats', () => {
     const a = await r.account('host4'), b = await r.account('guest4');
     const t = await issue(r, a, fx());
     expect((await r.post(b, joinUrl(t.id), joinBody())).statusCode).toBe(200);
+    r.advance(300_000); // the match is played: a finished log is no longer than the time since the join allows
     const first = await r.post(a, resultUrl(t.id), submissionOf(fx()));
     expect(first.statusCode).toBe(202);
     expect(first.json()).toEqual({ status: 'pending' });
@@ -609,20 +610,22 @@ describe('match tickets: online seats', () => {
     expect(final.json()).toEqual(second.json());
   });
 
-  it('closes the ticket as rejected/disagree when the seats submit different logs', async () => {
+  it('stores a different finished log of the other seat as a divergence: no penalty now, void after one objection time', async () => {
     const r = await setup();
     const a = await r.account('host5'), b = await r.account('guest5');
     const t = await issue(r, a, fx());
     await r.post(b, joinUrl(t.id), joinBody());
+    r.advance(300_000);
     expect((await r.post(a, resultUrl(t.id), submissionOf(fx()))).statusCode).toBe(202);
     const frames = decodeFrames(fx().frames).map((p, i) => (i === 500 ? ([{ ...p[0], jump: !p[0].jump }, p[1]] as const) : p));
     const res = await r.post(b, resultUrl(t.id), { ...logOf(frames), checksum: checksumOf(fx()) });
-    expect(res.statusCode).toBe(422);
-    expect(res.json()).toEqual({ status: 'rejected', reason: 'disagree' });
-    expect(r.resimCalls()).toBe(1);
+    expect(res.statusCode).toBe(202);
+    expect(r.resimCalls()).toBe(2);
+    expect((await r.post(a, resultUrl(t.id), submissionOf(fx()))).json()).toEqual({ status: 'pending' });
+    r.advance(91_000);
     const mine = await r.post(a, resultUrl(t.id), submissionOf(fx()));
-    expect(mine.statusCode).toBe(422);
-    expect(mine.json()).toEqual({ status: 'rejected', reason: 'disagree' });
+    expect(mine.statusCode).toBe(409);
+    expect(mine.json()).toEqual({ error: 'ticket-void', reason: 'diverged' });
   });
 });
 

@@ -1,16 +1,17 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
-  MATCH_BODY_LIMIT, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
-  isMatchJoinRequest, isMatchTicketRequest,
-  type MatchRejectReason, type MatchStoredRules, type MatchTicket, type MatchTicketRequest, type VerifiedResult,
+  MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
+  isMatchCheckpoint, isMatchJoinRequest, isMatchTicketRequest,
+  type MatchRejectReason, type MatchStoredRules, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
 import { authenticate } from '../http/auth';
-import { matchDigest } from '../match-digest';
+import { matchChain, matchDigest } from '../match-digest';
 import { DEFAULT_MATCH_LIMITS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
-import type { CommitResult, Outcome, StoredTicket } from '../match-store';
+import { DEFAULT_ENDINGS, allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from '../match-endings';
+import { storedVerdict, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
 import { AuthBudgets } from './accounts';
 
 const MINUTE = 60_000, HOUR = 3_600_000;
@@ -47,15 +48,34 @@ function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<C
   };
 }
 
-/** What the re-simulation found, against the claimed length and checksum. */
-function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number): Outcome {
+/**
+ * What the re-simulation found, against the claimed length and checksum. A local ticket needs a game over on the last frame.
+ * An online log, finished or not (AFK, departure: slice 3), may be no longer than the time from the join to its receipt
+ * allows at the ticket's tick rate (design 9.7); it carries the seat's end as facts (checksum trail, digest chain, score
+ * events), for the ticket to be decided later (`match-endings.ts`).
+ */
+function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, online: { at: number; lim: EndingLimits; chain: Buffer } | null): Outcome {
   const computed = o.checksum >>> 0;
   const detail = { ticks: o.ticks, claimed: checksum, computed };
   let reason: MatchRejectReason | null = null;
-  if (!o.finish) reason = 'no-finish';
+  if (!o.finish && !online) reason = 'no-finish';
+  else if (online && length > allowedTicks(t, online.at, online.lim)) reason = 'too-fast';
   else if (o.ticks !== length) reason = 'trailing-frames';
   else if (computed !== checksum) reason = 'checksum';
-  return reason || !o.finish ? { ok: false, reason: reason ?? 'no-finish', detail } : { ok: true, result: resultOf(t, { ...o, finish: o.finish }) };
+  if (reason) return { ok: false, reason, detail };
+  const result = o.finish ? resultOf(t, { ...o, finish: o.finish }) : null;
+  const end = online && { at: online.at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), trail: encodeTrail(o.trail), chain: online.chain.toString('base64'), events: o.events };
+  return { ok: true, result, end };
+}
+
+/**
+ * What a seat reads of its ticket. An open ticket that never held evidence and is past its expiry reads `expired`, with no
+ * result: every upload answers `ticket-expired` then, and nothing will close it (design 9.5, rule 19, orchestrator ruling).
+ */
+function statusOf(t: StoredTicket, now: number): MatchTicketStatus {
+  if (t.status === 'void') return { status: 'void', reason: voidReasonOf(t) };
+  if (t.status === 'open' && t.evidenceAt === null && t.expiresAt <= now) return { status: 'expired' };
+  return { status: t.status, verdict: storedVerdict(t) };
 }
 
 export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
@@ -70,10 +90,29 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   const digestOf = cfg.digest ?? matchDigest;
   const budgets = new AuthBudgets(10_000);
   const store = deps.store.matches;
+  const endings: EndingLimits = { ...DEFAULT_ENDINGS, ...cfg.endings };
+  // Due online tickets are decided without waiting for a request (slice 3). Only with MATCH_VERIFY on, like the routes.
+  const sweepMs = cfg.sweepMs ?? 30_000;
+  if (sweepMs > 0) {
+    let sweeping = false;
+    const timer = setInterval(() => {
+      if (sweeping) return;
+      sweeping = true;
+      store.settleDue(now(), 100, serverVersion, endings)
+        .catch((e: unknown) => { app.log.error({ err: { name: e instanceof Error ? e.name : 'unknown' } }, 'match sweep failed'); })
+        .finally(() => { sweeping = false; });
+    }, sweepMs);
+    timer.unref();
+    app.addHook('onClose', async () => { clearInterval(timer); });
+  }
 
   const rateLimited = (reply: FastifyReply): FastifyReply => reply.code(429).header('Retry-After', '60').send({ error: 'rate-limit' });
   const issueJoinBudget = (accountId: string): boolean =>
     budgets.take([[`m:ij:m:${accountId}`, limits.issueJoinPerMinute, MINUTE], [`m:ij:h:${accountId}`, limits.issueJoinPerHour, HOUR]], now());
+  const checkpointBudget = (accountId: string): boolean =>
+    budgets.take([[`m:c:m:${accountId}`, limits.checkpointPerMinute, MINUTE], [`m:c:h:${accountId}`, limits.checkpointPerHour, HOUR]], now());
+  const statusBudget = (accountId: string): boolean =>
+    budgets.take([[`m:st:m:${accountId}`, limits.statusPerMinute, MINUTE], [`m:st:h:${accountId}`, limits.statusPerHour, HOUR]], now());
   const submitBudget = (accountId: string): boolean =>
     budgets.take([[`m:s:m:${accountId}`, limits.submitPerMinute, MINUTE], [`m:s:h:${accountId}`, limits.submitPerHour, HOUR]], now());
   const config = { surface: 'matches' as const };
@@ -137,20 +176,25 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     if (!TICKET_ID.test(id)) return reply.code(404).send({ error: 'not-found' });
 
     // 2. The ticket row answers every state that needs no log (unknown, foreign, void, unjoined, expired, used without a digest).
-    let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: now(), serverVersion, outcome: null });
+    //    On an open online ticket it also stores the receipt marker and presence, before the log waits for the verifier.
+    const receipt = randomBytes(8).toString('hex');
+    let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: now(), serverVersion, outcome: null, length, endings, receipt, clock: now });
     if (res.kind === 'digest') {
       // 3. An open ticket of this account, or one where this seat stored a digest (a repeat): digest and re-simulation run
       //    inside the bounded verifier, on one budget.
       try {
         res = await verifier.run(async slot => {
           const digest = await digestOf(id, length, inputFrames(body, length), slot.check);
-          const step = await store.commit(proof, device, id, { digest, now: now(), serverVersion, outcome: null });
+          const step = await store.commit(proof, device, id, { digest, now: now(), serverVersion, outcome: null, length, endings, receipt, clock: now });
           if (step.kind !== 'verify') return step;
           const t = step.ticket;
           const head: ReplayHead & { rules: ReplayRules } = { seed: t.seed, initialFrame: t.initialFrame, rules: t.rules };
-          const outcome = await slot.resimulate(head, body, length);
-          // 4. One transaction re-checks the state under the row lock and writes.
-          return store.commit(proof, device, id, { digest, now: now(), serverVersion, outcome: judge(t, outcome, length, checksum) });
+          // Online: also keep the checksum trail, the digest chain and the score events, the facts later decisions read.
+          const outcome = await slot.resimulate(head, body, length, t.mode === 'online' ? MATCH_CHECKPOINT_STRIDE : 0);
+          const chain = t.mode === 'online' ? await matchChain(id, length, inputFrames(body, length), MATCH_CHECKPOINT_STRIDE, slot.check) : null;
+          // 4. One transaction re-checks the state under the row lock and writes. An online log counts from its receipt marker.
+          const at = now(), seat = t.accountId === proof.accountId ? 0 : 1, received = t.received[seat].find(m => m.id === receipt)?.at ?? at;
+          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, receipt, clock: now, outcome: judge(t, outcome, length, checksum, chain ? { at: received, lim: endings, chain } : null) });
         });
       } catch (e) {
         // The ticket stays open: an infrastructure limit is retryable.
@@ -168,9 +212,46 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
       case 'unjoined': return reply.code(409).send({ error: 'ticket-unjoined' });
       case 'used': return reply.code(409).send({ error: 'ticket-used' });
       case 'expired': return reply.code(410).send({ error: 'ticket-expired' });
-      // No penalty: the deploy changed the canonical version, this server cannot verify the old one. Start a new ticket.
-      case 'void': return reply.code(409).send({ error: 'ticket-void', reason: 'version' });
+      // No penalty: the deploy changed the canonical version (this server cannot verify the old one; start a new ticket), or an
+      // agreed idle log had no winner (slice 3).
+      case 'void': return reply.code(409).send({ error: 'ticket-void', reason: res.reason });
       case 'digest': case 'verify': throw new Error('commit asked for the same step twice');
     }
+  });
+
+  app.post<{ Params: { id: string } }>(ROUTES.matchCheckpoint.path, small, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { proof, device } = await authenticate(app, req, deps, deviceOf);
+    if (!checkpointBudget(proof.accountId)) return rateLimited(reply);
+    if (!isMatchCheckpoint(req.body)) return reply.code(400).send({ error: 'invalid-checkpoint' });
+    if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
+    const res = await store.checkpoint(proof, device, req.params.id, { tick: req.body.tick, digest: req.body.digest, now: now(), serverVersion, clock: now }, endings);
+    switch (res.kind) {
+      case 'ok': return reply.code(204).send();
+      case 'not-found': return reply.code(404).send({ error: 'not-found' });
+      case 'not-online': return reply.code(409).send({ error: 'ticket-not-online' });
+      case 'unjoined': return reply.code(409).send({ error: 'ticket-unjoined' });
+      case 'closed': return reply.code(409).send({ error: 'ticket-closed' });
+      case 'expired': return reply.code(410).send({ error: 'ticket-expired' });
+      case 'void': return reply.code(409).send({ error: 'ticket-void' });
+      case 'regress': return reply.code(409).send({ error: 'checkpoint-regress' });
+      case 'conflict': return reply.code(409).send({ error: 'checkpoint-conflict' });
+      case 'past-end': return reply.code(409).send({ error: 'checkpoint-past-end' });
+      // Further than the time since the ticket allows: no real client gets there.
+      case 'ahead': return reply.code(422).send({ error: 'checkpoint-ahead' });
+    }
+  });
+
+  // A status read is a write: it voids an open ticket of another version, records the seat's presence on an open online
+  // ticket and runs the decision table (the sweep does the same at each `due_at`), so a seat never reads a stale `pending`.
+  app.get<{ Params: { id: string } }>(ROUTES.matchStatus.path, { config }, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { proof, device } = await authenticate(app, req, deps, deviceOf);
+    if (!statusBudget(proof.accountId)) return rateLimited(reply);
+    if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
+    // The time the store read under the lock also derives `expired`, so that answer is final for every later request.
+    let at = now();
+    const t = await store.status(proof, device, req.params.id, at, serverVersion, endings, () => (at = now()));
+    return t ? reply.code(200).send(statusOf(t, at)) : reply.code(404).send({ error: 'not-found' });
   });
 }

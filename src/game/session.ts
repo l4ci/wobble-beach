@@ -14,6 +14,7 @@ import { countryCode } from '../data/countries';
 import type { ReplayDoc } from '../storage/replay-codec';
 import type { Profile } from '../config/types';
 import type { PauseReason } from '../net/protocol';
+import { hasIntent } from '../sim/input-intent';
 import type { InputFrame, MatchStats, Side } from '../sim/types';
 import { ownedColors } from '../profile/colors';
 import { matchParams } from '../tournament/run';
@@ -215,9 +216,6 @@ export interface TickDeps {
   onEvents?(events: readonly SimEvent[]): void;
   sinks: EffectSinks;
 }
-/** Held movement or jump, a pressed jump or a drag target: neutral frames do not count. Same floor as the online AFK clock (0.1). */
-const hasIntent = (f: InputFrame): boolean => f.left || f.right || f.jump || f.jumpPressed || Math.abs(f.axis) >= 0.1 || f.dragX !== null;
-
 export function tickGame(app: AppState, deps: TickDeps): void {
   const { match, hud } = app.session;
   // Legacy-Reihenfolge: frame++ und Eingaben lesen, dann Deko, dann Physik. stepMatch macht frame++ selbst,

@@ -115,9 +115,10 @@ export function observe(b: Boundary, fx: ConformanceFixture): Observed {
 /**
  * Plays a match where every side with a driver level is steered by the bot controller of that level, recorded as key frames:
  * legal human input, so a fixture covers real rallies. The driver has its own random stream, so the match's stream sees only
- * what a replay of the recorded frames sees. Stops in the game-over tick, or after `maxTicks`.
+ * what a replay of the recorded frames sees. Stops in the game-over tick, or after `maxTicks`. `prefix`: frames played first,
+ * as recorded, before the drivers take over (a match that one seat continues alone).
  */
-export function driveLog(seed: number, rules: ReplayRules, drivers: readonly [number | null, number | null], maxTicks = 60 * 60 * 30, initialFrame?: number): InputLog {
+export function driveLog(seed: number, rules: ReplayRules, drivers: readonly [number | null, number | null], maxTicks = 60 * 60 * 30, initialFrame?: number, prefix: InputLog['frames'] = []): InputLog {
   const cfg = configFromRules(rules), rng = seededRng(seed), steer = seededRng(seed ^ 0x5eed);
   const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
   if (initialFrame !== undefined) m.frame = initialFrame;
@@ -130,7 +131,7 @@ export function driveLog(seed: number, rules: ReplayRules, drivers: readonly [nu
     return { ...IDLE, left: !!c.left, right: !!c.right, jump: c.jumpHold, jumpPressed: c.jump };
   };
   for (let t = 0; t < maxTicks; t++) {
-    const pair = [steered(0), steered(1)] as const;
+    const pair = t < prefix.length ? prefix[t]! : [steered(0), steered(1)] as const;
     frames.push(pair);
     if (stepMatch(m, cfg, pair, rng).some(e => e.kind === 'gameOver')) break;
   }
