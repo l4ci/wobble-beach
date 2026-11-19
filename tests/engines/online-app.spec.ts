@@ -119,6 +119,10 @@ const turboBo3 = async (page: Page) => {
   await page.locator('#ol-sets .chip', { hasText: 'Best of 3' }).click();
 };
 
+// #1218: the gate deletes its scratch folder, so a rare load failure left no error text. Keep the trace of a failed run
+// (the manually opened contexts are traced too).
+test.use({ trace: 'retain-on-failure' });
+
 test.describe('online duel in the app', () => {
   test.setTimeout(120_000);
 
