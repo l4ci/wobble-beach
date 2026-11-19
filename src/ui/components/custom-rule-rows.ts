@@ -10,14 +10,10 @@ export interface RuleRow { readonly label: string; readonly value: string; reado
 /** Index of `v` among the setup's choices, so labels follow the chip order of `match-setup`. */
 const idx = (choices: readonly (number | boolean)[], v: number | boolean) => choices.indexOf(v);
 
-/** Label of the speed chip for a custom speed (the factor must be one of `CUSTOM_CHOICES.speed`). */
+/** Translation key of the speed chip for a custom speed (the factor must be one of `CUSTOM_CHOICES.speed`). */
 export function customSpeedKey(speed: number): TextKey | null {
   const i = idx(CC.speed, speed);
   return i < 0 ? null : textKey(`menu.setup.speed.${i}`);
-}
-export function customSpeedLabel(speed: number): string | null {
-  const key = customSpeedKey(speed);
-  return key ? t(key) : null;
 }
 
 /** Custom rules that differ from `CUSTOM_DEFAULT`, worded like the match setup chips. Speed and sets are shown elsewhere. */
