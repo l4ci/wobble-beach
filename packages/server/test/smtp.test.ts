@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createServer, type TLSSocket } from 'node:tls';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadSmtpConfig, smtpMailer, type SmtpConfig } from '../src/mailer';
+import { LANGS } from '../../../src/i18n/registry';
 
 describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
   const suffix=process.env.ROTA_DB_SUFFIX ?? 'w2';
@@ -57,6 +58,27 @@ describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
       await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete','048213');
       expect(messages[1]).not.toContain('048213');
     }finally{mailer.close();}
+  });
+  it('dispatches public locales while preserving the bilingual de/en content', async () => {
+    const content = (message: string) => {
+      const [headers, ...parts] = message.split('\r\n\r\n');
+      return { subject: headers!.replace(/\r\n[ \t]+/g, ' ').split('\r\n').find(line => line.startsWith('Subject:')),
+        text: parts.join('\r\n\r\n').replace(/=\r\n/g, '').replace(/=3D/g, '=') };
+    };
+    const mailer = smtpMailer(config);
+    try {
+      const link = 'https://wobble-beach.gg/#account-token=locale-fixture';
+      await mailer.sendLogin('player@example.com', link, 'login', '048213');
+      const legacy = content(messages[0]!);
+      for (const lang of LANGS) {
+        await mailer.sendLogin('player@example.com', link, 'login', '048213', lang);
+        const localized = content(messages.at(-1)!);
+        expect(localized.subject).toBeTruthy();
+        expect(localized.text).toContain(link);
+        expect(localized.text).toContain('048213');
+        if (lang === 'de' || lang === 'en') expect(localized).toEqual(legacy);
+      }
+    } finally { mailer.close(); }
   });
   it('sends purpose-specific deletion confirmation mail without implying that opening the link deletes data',async()=>{
     const mailer=smtpMailer(config);try{await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete');

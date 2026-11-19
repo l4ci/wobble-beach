@@ -35,7 +35,7 @@ async function boot(page: Page, hash = '') {
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);
 }
-/** Two newer posts (distinct headlines) on top of the six real ones, so the panel and the stepping have eight entries to tell apart. */
+/** Two newer posts with distinct headlines on top of the real ones, so stepping can tell them apart. */
 const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const addPosts = (page: Page) => page.evaluate(([sameDay, nextDay]) => {
   const text = (headline: string) => ({ headline, extract: `${headline} extract`, body: `Body of ${headline}.` });
@@ -73,7 +73,7 @@ test.describe('news icon on the home', () => {
     await expect(page.locator('#m-news-headline')).toHaveText('Second post');
     await page.click('#m-news-prev');
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);
-    await expect(page.locator('#m-news-date')).toHaveText('Nov 15, 2026');   // the date of that post
+    await expect(page.locator('#m-news-date')).toHaveText('Nov 19, 2026');   // the date of that post
     await page.click('#m-news-back');
     const overlaps = await page.evaluate(() => {
       const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();

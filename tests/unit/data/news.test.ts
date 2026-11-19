@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NEWS, neighbours, newestFirst, newsIdFromPath, unreadCount, type NewsEntry } from '../../../src/data/news';
+import { NEWS, newsText, neighbours, newestFirst, newsIdFromPath, unreadCount, type NewsEntry } from '../../../src/data/news';
 
 const text = { headline: 'h', extract: 'e', body: 'b' };
 const entry = (id: string, date: string): NewsEntry => ({ id, date, de: text, en: text });
@@ -65,6 +65,14 @@ describe('newsIdFromPath', () => {
 });
 
 describe('NEWS content', () => {
+  it('announces the gold move as the newest post with the approved DE/EN body (#1202)', () => {
+    const post = newestFirst(NEWS)[0];
+    expect(post.id).toBe('gold-moves-to-server');
+    expect(NEWS.at(-1)).toBe(post);
+    expect(post.date).toBe('2026-11-19');
+    expect(post.de.body).toBe('Gold und Belohnungen ziehen bald auf den Server um. Damit bleibt dein Fortschritt sicher und fair. Bis dahin ändert sich nichts. Melde dich an und synchronisiere dein Profil, damit nichts verloren geht.\n\nWer als Gast spielt: Gold und Gegenstände aus dem Gastspiel werden nach der Umstellung nicht mehr in ein neues Konto übernommen, melde dich also vorher an. Den genauen Termin geben wir rechtzeitig bekannt.');
+    expect(post.en.body).toBe('Gold and rewards will soon move to the server. That keeps your progress safe and fair. Nothing changes until then. Sign in and sync your profile so that nothing gets lost.\n\nIf you play as a guest: gold and items from guest play will not be carried over to a new account after the change, so sign in before it. We will announce the exact date in good time.');
+  });
   it('has unique ids, valid dates and complete de/en texts', () => {
     expect(new Set(NEWS.map(e => e.id)).size).toBe(NEWS.length);
     expect(NEWS.length).toBeGreaterThan(0);
@@ -79,4 +87,15 @@ describe('NEWS content', () => {
     expect(newestFirst(NEWS).at(-1)).toBe(hello);
     expect(unreadCount(NEWS, [], Date.parse(`${hello.date}T12:00:00Z`))).toBeGreaterThanOrEqual(1);
   });
+});
+
+// A fixture catalogue exercises a future locale without shipping translations.
+it('news uses the selected fixture text, then English, then German', () => {
+  const de = { ...text, headline: 'German' }, en = { ...text, headline: 'English' };
+  const fixture = { ...text, headline: 'Selected' };
+  const post = { id: 'fixture', date: '2026-01-01', de, en, fixture };
+  expect(newsText(post, 'fixture')).toBe(fixture);
+  expect(newsText({ de, en }, 'fixture')).toBe(en);
+  expect(newsText({ de }, 'fixture')).toBe(de);
+  for (const code of ['es', 'it', 'pl', 'fr', 'tr', 'da']) expect(newsText(post, code)).toBe(en);
 });

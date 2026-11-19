@@ -5,6 +5,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deMeta } from '../../../src/i18n/lang/de/meta';
 import { enMeta } from '../../../src/i18n/lang/en/meta';
+import { LANGUAGES } from '../../../src/i18n/registry';
 
 /** IHDR width/height of a PNG file. */
 function pngSize(path: string): { w: number; h: number } {
@@ -49,6 +50,13 @@ describe('built language entry documents', () => {
       expect(html).not.toMatch(/(?:src|href)="(?:\.\/|\/)assets\//);
     });
   }
+  it('does not emit unfinished catalogue entries or advertise them in the HTML head', () => {
+    const root = readFileSync(join(outDir, 'index.html'), 'utf8');
+    for (const entry of LANGUAGES.filter(entry => !entry.complete)) {
+      expect(existsSync(join(outDir, entry.code)), entry.code).toBe(false);
+      expect(root).not.toContain(`hreflang="${entry.code}"`);
+    }
+  });
   it('keeps the root document usable below an arbitrary hosting subpath', () => {
     const html = readFileSync(join(outDir, 'index.html'), 'utf8');
     expect(html).toMatch(/src="\.\/assets\//);
