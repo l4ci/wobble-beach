@@ -2,9 +2,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Candidate } from './types';
 
-/** Current-source roots the AST scan covers. Render and style roots are not scanned. */
+/** Current-source roots the AST scan covers. Shared icon registries are scanned; other render and style roots are not. */
 export const SOURCE_ROOTS = [
-  'index.html', 'src/app/boot-error.ts', 'src/input/stick.ts', 'src/ui',
+  'src/render/icons', 'index.html', 'src/app/boot-error.ts', 'src/input/stick.ts', 'src/ui',
   'src/data', 'src/config/balls.ts', 'src/config/online-view.ts', 'src/config/sky.ts', 'src/profile/input-selection.ts', 'src/storage/replay-codec.ts',
 ] as const;
 
