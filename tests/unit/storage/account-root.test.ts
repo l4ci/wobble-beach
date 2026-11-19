@@ -4,6 +4,9 @@ import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, resolveTabConflict, 
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { KEYS } from '../../../src/storage/keys';
+import { activateAccount, captureGuestSave, signOutAccount, type AccountActivation } from '../../../src/storage/account-root';
+import type { Profile } from '../../../src/config/types';
+import { newProfileStats } from '../../../src/profile/model';
 
 /** Pins the account/cloud ownership rules that cross the storage and app layers, over an in-memory key-value store. */
 function memKv(root?: unknown) {
@@ -82,6 +85,102 @@ describe('1134 narrow account cloud reads', () => {
     expect(hasAccountDevice(f.kv, 'toString')).toBe(false);
     f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root()));
     expect(hasAccountDevice(f.kv, 'a')).toBe(false); expect(f.writes).toEqual([]);
+  });
+});
+
+describe('1134 account activation and sign-out seam', () => {
+  const context = { genId: () => 'id', caps: { hasFine: true, hasCoarse: false, hasTilt: false }, inputMigrationFailed: false };
+  async function guestSave() {
+    const f = memKv(root());
+    f.kv.keys = () => [...f.data.keys()];
+    const guest = new MemoryRepository(context.genId, f.kv);
+    const profile: Profile = { id: 'p', name: 'Guest', color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', device: 'wasd', skin: { id: 'plain', parts: [] }, inventory: ['bumps', 'ball:logo', 'plain'] };
+    await guest.saveProfiles([profile], 'p');
+    await guest.saveStats('p', { ...newProfileStats(), games: 3, xp: 10 });
+    await guest.initializeInputs(context.caps);
+    await guest.setInputSelection('p', ['wasd']);
+    f.data.set(KEYS.sync, 'deletion journal must survive'); f.data.set(KEYS.syncToken, 'guest-token');
+    const capture = captureGuestSave(f.kv, context.genId, 0);
+    const activation: AccountActivation = { accountId: 'a', collection: capture.collection, revision: 1, deviceToken: 'secret', capture, transferPreferences: true };
+    return { ...f, guest, activation };
+  }
+  const guestPosition = { scope: null, epoch: 0 };
+
+  it('atomically adopts the collection, local inputs and active profile, retaining all guest keys and the deletion journal', async () => {
+    const f = await guestSave(), before = new Map(f.data);
+    expect(activateAccount(f.kv, guestPosition, f.activation, context)).toEqual({ scope: 'a', epoch: 1 });
+    expect(f.writes).toHaveLength(1);
+    const stored = readAccountRoot(f.kv);
+    expect(stored).toMatchObject({ scope: 'a', epoch: 1, holdGuest: true, guestLinked: false, signedOut: false, guestGeneration: 1 });
+    expect(stored.accounts.a).toEqual({ ...envelope, collection: f.activation.capture.collection, base: f.activation.capture.collection,
+      generation: 1, activeId: 'p', deviceToken: 'secret', preferences: f.activation.capture.preferences });
+    expect(stored.guestBaselines?.a).toEqual(expect.any(String));
+    for (const [key, value] of before) if (key !== ACCOUNT_STORE_KEY) expect(f.data.get(key)).toBe(value);
+  });
+
+  it('leaves the complete guest save unchanged if the atomic activation write fails', async () => {
+    const f = await guestSave(), before = [...f.data];
+    f.kv.set = () => { throw new Error('quota'); };
+    expect(() => activateAccount(f.kv, guestPosition, f.activation, context)).toThrow('quota');
+    expect([...f.data]).toEqual(before);
+  });
+
+  it('rejects changed candidates, stale positions, incomplete migration and invalid revisions without persisting', async () => {
+    const f = await guestSave();
+    await f.guest.saveStats('p', { ...newProfileStats(), games: 9 });
+    expect(activateAccount(f.kv, guestPosition, f.activation, context)).toBe(false);
+    f.activation.capture = captureGuestSave(f.kv, context.genId, 0);
+    expect(activateAccount(f.kv, { scope: 'other', epoch: 0 }, f.activation, context)).toBe(false);
+    expect(activateAccount(f.kv, { scope: null, epoch: 1 }, f.activation, context)).toBe(false);
+    expect(activateAccount(f.kv, guestPosition, { ...f.activation, capture: { ...f.activation.capture, epoch: 1 } }, context)).toBe(false);
+    expect(activateAccount(f.kv, guestPosition, f.activation, { ...context, inputMigrationFailed: true })).toBe(false);
+    for (const revision of [0, NaN, 1.5]) expect(activateAccount(f.kv, guestPosition, { ...f.activation, revision }, context)).toBe(false);
+    expect(f.writes).toEqual([]); expect((await f.guest.loadStats('p')).games).toBe(9);
+  });
+
+  it.each(['guest removal', 'activation commit'])('retains durable recovery through a failed %s, then restores the playable guest', async failure => {
+    const f = await guestSave(), before = new Map(f.data), set = f.kv.set, remove = f.kv.remove;
+    f.kv.remove = key => { if (failure === 'guest removal' && key === KEYS.stats('p')) throw new Error('quota'); remove(key); };
+    f.kv.set = (key, value) => { if (failure === 'activation commit' && key === ACCOUNT_STORE_KEY && f.writes.length === 1) throw new Error('quota'); set(key, value); };
+    expect(() => activateAccount(f.kv, guestPosition, { ...f.activation, dropGuest: true }, context)).toThrow('quota');
+    expect(readAccountRoot(f.kv)).toMatchObject({ scope: null, epoch: 0, selection: { accountId: 'a', local: f.activation.capture } });
+    expect(f.writes).toHaveLength(1);
+    expect(f.data.get(KEYS.identities)).toBe('[]');
+    f.kv.set = set; f.kv.remove = remove;
+    expect(markCloudDisabled(f.kv)).toBe(true);
+    expect(readAccountRoot(f.kv)).not.toHaveProperty('selection');
+    for (const [key, value] of before) if (key !== ACCOUNT_STORE_KEY) expect(f.data.get(key)).toBe(value);
+    expect((await f.guest.loadProfiles()).profiles[0].name).toBe('Guest');
+    expect((await f.guest.loadStats('p')).games).toBe(3);
+  });
+
+  it.each([false, true])('forgets only the current envelope, retains its binding and guest baseline, and sets hold from guestLinked=%s', async guestLinked => {
+    const f = await guestSave();
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root({ scope: 'a', epoch: 3, guestLinked, accounts: { a: envelope, b: { ...envelope, deviceToken: 'b' } } })));
+    const before = new Map(f.data), fenceWrites = vi.fn();
+    expect(signOutAccount(f.kv, { scope: 'a', epoch: 3 }, { genId: context.genId, fenceWrites })).toEqual({ scope: null, epoch: 4 });
+    const stored = readAccountRoot(f.kv);
+    expect(stored).toMatchObject({ scope: null, epoch: 4, signedOut: true, holdGuest: guestLinked, accounts: { b: { ...envelope, deviceToken: 'b' } }, accountDevices: { a: 't' } });
+    expect(stored.accounts).not.toHaveProperty('a'); expect(stored.guestBaselines?.a).toEqual(expect.any(String));
+    expect(fenceWrites).toHaveBeenCalledOnce(); expect(f.writes).toHaveLength(1);
+    for (const [key, value] of before) if (key !== ACCOUNT_STORE_KEY) expect(f.data.get(key)).toBe(value);
+    expect(signOutAccount(f.kv, { scope: null, epoch: 4 }, { genId: context.genId, fenceWrites })).toBeNull();
+    expect(fenceWrites).toHaveBeenCalledOnce(); expect(f.writes).toHaveLength(1);
+  });
+
+  it('refuses stale or pending sign-out, leaves disabled data alone, and fences before a failing storage operation', () => {
+    const f = memKv(root({ scope: 'a', epoch: 2, accounts: { a: envelope } })), fenceWrites = vi.fn(), ports = { genId: context.genId, fenceWrites };
+    for (const at of [{ scope: 'b', epoch: 2 }, { scope: 'a', epoch: 1 }]) expect(signOutAccount(f.kv, at, ports)).toBe(false);
+    const local = { collection: [], preferences: envelope.preferences, activeId: null, scope: 'a', epoch: 2, generation: 0 };
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root({ scope: 'a', epoch: 2, accounts: { a: envelope }, selection: { accountId: 'a', local, other: [], guest: null } })));
+    expect(signOutAccount(f.kv, { scope: 'a', epoch: 2 }, ports)).toBe(false);
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root({ scope: 'a', epoch: 2, disabled: true, accounts: { a: envelope } })));
+    expect(signOutAccount(f.kv, { scope: 'a', epoch: 2 }, ports)).toBeNull();
+    expect(fenceWrites).not.toHaveBeenCalled(); expect(f.writes).toEqual([]);
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root({ scope: 'a', epoch: 2, accounts: { a: envelope } })));
+    f.kv.get = key => { if (key !== ACCOUNT_STORE_KEY) { expect(fenceWrites).toHaveBeenCalledOnce(); throw new Error('unreadable'); } return f.data.get(key)!; };
+    expect(() => signOutAccount(f.kv, { scope: 'a', epoch: 2 }, ports)).toThrow('unreadable');
+    expect(f.writes).toEqual([]); expect(readAccountRoot(f.kv).scope).toBe('a');
   });
 });
 

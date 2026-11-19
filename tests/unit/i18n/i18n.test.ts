@@ -88,6 +88,12 @@ describe('t / tList', () => {
     setLang(lang);
     labels.forEach((label, n) => expect(t('quests.openCount', { n })).toBe(label));
   });
+  it('tries English before German when the chosen table lacks a key', () => {
+    const key = 'test.only-en';
+    (en as Record<string, unknown>)[key] = 'English fallback';
+    try { expect(t(key as never)).toBe('English fallback'); }
+    finally { delete (en as Record<string, unknown>)[key]; }
+  });
   it('falls back to German when a language lacks a key', () => {
     (de as Record<string, unknown>)['test.only-de'] = 'nur deutsch';
     try { setLang('en'); expect(t('test.only-de' as never)).toBe('nur deutsch'); }

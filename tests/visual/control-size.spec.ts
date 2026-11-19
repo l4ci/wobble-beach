@@ -1,5 +1,7 @@
 import { join } from 'node:path';
+import { createServer } from 'vite';
 import { expect, test, type Page } from '@playwright/test';
+import { playwrightPorts } from '../support/playwright-ports';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
@@ -10,14 +12,20 @@ import { waitForBuildBoot } from './wait-for-state';
  * visible button, tab, switch, link, input and select against an explicit exempt list. A new screen with
  * a 44px rule, an overlap or a cut label fails here and names the element.
  *
- * Projects: chromium desktop and chromium mobile only. The CSS box model is the same in WebKit, and the
+ * The generic walk uses chromium desktop and chromium mobile only. The CSS box model is the same in WebKit, and the
  * scenarios already run on four projects in compare.spec.ts, so two projects prove the same thing for
- * half of the ~730 tests (the other two projects are skipped below).
+ * half of the ~730 tests (the other two projects are skipped below). The popup-specific check runs on all four.
  */
 export const CONTROL_HEIGHT = 32;
 export const CTL_GAP = 8;
 /** The smallest text in a control (decision D1). */
 export const MIN_TEXT = 13;
+/** A whole dismissible notice is a button, with the approved 48px minimum and two-line layout.
+ * Only its exact 32px menu-control height is exempt: text, clipping, overlap and row gaps still apply.
+ * The notification stack separately keeps its approved 6px vertical gap, not the menu's 8px row gap.
+ */
+const POPUP_CONTROL = '#toast > button.toast-item';
+const POPUP_STACK_GAP = 6;
 
 /** Every control kind. A tab row counts as one control; its tabs are measured through it. */
 const CONTROLS = 'button, [role=tab], [role=switch], a[role=button], input:not([type=hidden]), select, textarea, .tabrow';
@@ -40,7 +48,7 @@ export const TRANSFORMED_STAGES: readonly { selector: string; reason: string }[]
 /** Scenarios that truly show no menu control (a bare canvas). */
 export const NO_CONTROL_SCENARIOS = new Set<string>([]);
 
-interface Box { label: string; kind: string; minText: number; paintedHeight: number; x: number; y: number; w: number; h: number; cut: boolean; staged: string | null }
+interface Box { label: string; kind: string; minText: number; paintedHeight: number; x: number; y: number; w: number; h: number; cut: boolean; staged: string | null; popup: boolean }
 
 async function settle(page: Page): Promise<void> {
   await finishAnimations(page);
@@ -65,7 +73,7 @@ async function settle(page: Page): Promise<void> {
 }
 
 async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }> {
-  return page.evaluate(({ controls, exempt, stages }) => {
+  return page.evaluate(({ controls, exempt, stages, popupSelector }) => {
     const label = (el: Element): string => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : ''}${el.parentElement?.id ? ' in #' + el.parentElement.id : (el.parentElement?.className ? ' in .' + String(el.parentElement.className).trim().split(/\s+/)[0] : '')} "${(el.textContent ?? '').trim().slice(0, 24)}"`;
     const visible = (el: Element): boolean => {
       const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
@@ -113,14 +121,22 @@ async function measure(page: Page): Promise<{ boxes: Box[]; skipped: string[] }>
       // A skewed control (the home sub buttons) keeps its layout width for gap checks.
       const w = Math.abs(own.c) > 1e-3 ? (el as HTMLElement).offsetWidth : r.width, x = Math.abs(own.c) > 1e-3 ? r.x + (r.width - w) / 2 : r.x;
       const textual = !el.matches('input, select, textarea, .tabrow');
-      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: smallestText(el), paintedHeight: r.height, x, y: r.y, w, h: r.height, cut: textual && textOverflows(el), staged });
+      const popup = el.matches(popupSelector);
+      const popupCopy = popup ? [...el.querySelectorAll<HTMLElement>('.tt, .ts')].filter(copy => copy.textContent?.trim()) : [];
+      const popupTextSize = popupCopy.length ? Math.min(...popupCopy.map(copy => parseFloat(getComputedStyle(copy).fontSize))) : 0;
+      const clippedPopupCopy = popup && popupCopy.some(copy => {
+        const c = copy.getBoundingClientRect();
+        return copy.clientWidth <= 0 || copy.clientHeight <= 0 || copy.scrollWidth > copy.clientWidth + 1 || copy.scrollHeight > copy.clientHeight + 1
+          || c.top < r.top - 1 || c.bottom > r.bottom + 1;
+      });
+      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: r.height, x, y: r.y, w, h: r.height, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup });
     }
     return { boxes, skipped: [...skipped, ...stageScales.map(x => `stage laid flat: ${x}`)] };
-  }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), stages: TRANSFORMED_STAGES.map(s => s.selector) });
+  }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), stages: TRANSFORMED_STAGES.map(s => s.selector), popupSelector: POPUP_CONTROL });
 }
 
 function problems(boxes: Box[]): { small: string[]; wrong: string[]; overlaps: string[]; tight: string[]; cut: string[]; unnamed: string[] } {
-  const wrong = boxes.filter(b => Math.abs(b.paintedHeight - CONTROL_HEIGHT) > 0.5).map(b => `${b.label} is ${b.paintedHeight}px`);
+  const wrong = boxes.filter(b => !b.popup && Math.abs(b.paintedHeight - CONTROL_HEIGHT) > 0.5).map(b => `${b.label} is ${b.paintedHeight}px`);
   const unnamed = boxes.filter(b => b.staged?.startsWith('UNNAMED')).map(b => `${b.label} sits under ${b.staged}`);
   const overlaps: string[] = [], tight: string[] = [];
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
@@ -134,6 +150,17 @@ function problems(boxes: Box[]): { small: string[]; wrong: string[]; overlaps: s
   }
   const small = boxes.filter(b => b.minText < MIN_TEXT).map(b => `${b.label} has ${b.minText}px text`);
   return { small, wrong, overlaps, tight, cut: boxes.filter(b => b.cut).map(b => b.label), unnamed };
+}
+
+function checkPopups(boxes: Box[]): void {
+  const popups = boxes.filter(b => b.popup).sort((a, b) => a.y - b.y);
+  expect(popups.filter(b => b.paintedHeight < CONTROL_HEIGHT).map(b => b.label), 'popup tap height below 32px').toEqual([]);
+  expect(popups.filter(b => b.minText < MIN_TEXT).map(b => b.label), 'popup text below the control minimum').toEqual([]);
+  expect(popups.filter(b => b.cut).map(b => b.label), 'popup text is cut').toEqual([]);
+  for (let i = 1; i < popups.length; i++) {
+    const gap = popups[i]!.y - (popups[i - 1]!.y + popups[i - 1]!.h);
+    expect(gap, 'popup stack gap (overlap is negative)').toBeGreaterThanOrEqual(POPUP_STACK_GAP - 0.5);
+  }
 }
 
 for (const s of SCENARIOS) {
@@ -166,16 +193,60 @@ for (const s of SCENARIOS) {
       expect(found.overlaps, `${s.name}: overlapping controls`).toEqual([]);
       expect(found.tight, `${s.name}: neighbours closer than ${CTL_GAP}px`).toEqual([]);
       expect(found.cut, `${s.name}: labels cut at ${viewport?.width}px`).toEqual([]);
+      checkPopups(boxes);
       // The same screen on the narrowest phone: no label may be cut there either.
       await page.setViewportSize({ width: 320, height: 568 });
       await settle(page);
       const narrow = await measure(page);
       expect(problems(narrow.boxes).cut, `${s.name}: labels cut at 320px`).toEqual([]);
+      checkPopups(narrow.boxes);
     } finally {
       await context.close();
     }
   });
 }
+
+test('dismissible notices retain button targets, readable copy and stack gaps @desktop @mobile', async ({ page }, info) => {
+  const port = playwrightPorts('visual', process.env, info.config.workers).workerPort(info.parallelIndex);
+  const server = await createServer({ cacheDir: join(import.meta.dirname, '__out__', `control-popup-vite-${process.env.ROTA_DB_SUFFIX ?? 'test'}-${info.parallelIndex}`),
+    server: { host: '127.0.0.1', port, strictPort: true, hmr: false }, define: { __WB_DEBUG_HOOK__: 'true' } });
+  try {
+    await server.listen();
+    await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, PRESETS.player);
+    await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
+    await page.goto(`http://127.0.0.1:${port}/?wbdebug=1`);
+    await waitForBuildBoot(page, info.timeout);
+    // The harness freezes the 250ms boot fade timer too: advance it before waiting for removal.
+    await page.evaluate(() => window.__tick(20));
+    await page.locator('#boot-loading').waitFor({ state: 'detached' });
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await page.evaluate(() => document.fonts.ready);
+    for (const singleField of [false, true]) {
+      await page.evaluate(async ({ path, singleField }) => {
+        const { toast } = await import(/* @vite-ignore */ path);
+        for (const el of document.querySelectorAll<HTMLButtonElement>('#toast .toast-item')) el.click();
+        for (let n = 0; n < 3; n++) toast(singleField
+          ? `Quest complete ${n} · Your profile changes have been saved.`
+          : { ic: '🏅', title: `Achievement ${n}`, sub: 'Volker · First win' });
+      }, { path: `http://127.0.0.1:${port}/src/ui/components/toast.ts`, singleField });
+      await finishAnimations(page);
+      const { boxes } = await measure(page);
+      const popups = boxes.filter(b => b.popup);
+      expect(popups).toHaveLength(3);
+      checkPopups(popups);
+      // This foreground stack can cover the Home side rail. Check its own layout here;
+      // the scenario walk above retains the full control set, and toast-layout checks the protected bars.
+      expect(problems(popups).overlaps, 'popup buttons do not overlap one another').toEqual([]);
+      expect(problems(popups).tight, 'popup buttons retain the row-gap rule').toEqual([]);
+      const hit = await page.locator('#toast').evaluate(root => {
+        const items = [...root.querySelectorAll('.toast-item')], a = items[0]!.getBoundingClientRect(), b = items[1]!.getBoundingClientRect();
+        return { root: getComputedStyle(root).pointerEvents, item: getComputedStyle(items[0]!).pointerEvents,
+          gapHitsPopup: !!document.elementFromPoint(a.x + a.width / 2, (a.bottom + b.top) / 2)?.closest('#toast') };
+      });
+      expect(hit).toEqual({ root: 'none', item: 'auto', gapHitsPopup: false });
+    }
+  } finally { await server.close(); }
+});
 
 test('the match stick and jump keep the touch.css sizes @mobile', async ({ page }) => {
   await page.goto('/dist/index.html?wbdebug=1');

@@ -459,10 +459,17 @@ test.describe('touch tooltip', () => {
   test('locked main-screen inventory tap keeps no tooltip or focus label open', async ({ page }) => {
     const frame = await openCase(page, 'home-guest', '&verify=off');
     const button = frame.locator('#m-inv1');
+    // Rendered settles the card, but this home bar has its own delayed .fly entrance.
+    // A raw touchscreen tap cannot follow a button still moving under its sampled coordinates.
+    await frame.locator('.home-nav').evaluate(async el => {
+      await Promise.all(el.getAnimations().filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished));
+    });
+    await button.scrollIntoViewIfNeeded();
     await button.focus();
     await expect(frame.getByRole('tooltip')).toHaveText('Inventar: erst ein Profil anlegen');
     // Playwright's locator.tap waits for aria-disabled to clear; the real locked control explains the lock on tap.
     const box = (await button.boundingBox())!;
+    expect(box.y + box.height / 2, 'raw touch target is inside the outer viewport').toBeLessThan(page.viewportSize()!.height);
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await expect(frame.getByRole('tooltip')).toHaveCount(0);
     await expect(frame.locator('#m-step1')).not.toHaveAttribute('hidden');
@@ -572,6 +579,141 @@ test('owning the present does not unlock the wardrobe achievement', async ({ pag
   await expect(wardrobe.locator('small')).toContainText('4 / 5');
 });
 
+test('crab contact sheet verifies every colour and reaction state', async ({ page }, info) => {
+  const frame = await openCase(page, 'canvas-crabs', '&view=whole');
+  for (const state of ['red', 'blue', 'purple', 'olive', 'gold', 'scared', 'party']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    await expect(frame.locator(`canvas[data-crab="${state}"]`)).toBeVisible();
+  }
+  const paints = await frame.locator('canvas[data-crab]').evaluateAll(nodes => nodes.map(node => (node as HTMLCanvasElement).toDataURL()));
+  expect(new Set(paints).size).toBe(paints.length);
+  await frame.locator('#canvas-specimens').screenshot({ path: info.outputPath('crab-sheet.png') });
+});
+
+test('jellyfish contact sheet verifies day and night', async ({ page }, info) => {
+  const frame = await openCase(page, 'canvas-jellyfish', '&view=whole');
+  for (const state of ['day', 'night']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    await expect(frame.locator(`canvas[data-jellyfish="${state}"]`)).toBeVisible();
+  }
+  const paints = await frame.locator('canvas[data-jellyfish]').evaluateAll(nodes => nodes.map(node => (node as HTMLCanvasElement).toDataURL()));
+  expect(new Set(paints).size).toBe(paints.length);
+  await frame.locator('#canvas-specimens').screenshot({ path: info.outputPath('jellyfish-sheet.png') });
+});
+
+test('octopus contact sheet verifies emergence, wave and both retreats', async ({ page }, info) => {
+  const frame = await openCase(page, 'canvas-octopus', '&view=whole');
+  for (const state of ['rising', 'waving', 'sinking', 'tapped']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    await expect(frame.locator(`canvas[data-octopus="${state}"]`)).toBeVisible();
+  }
+  const paints = await frame.locator('canvas[data-octopus]').evaluateAll(nodes => nodes.map(node => (node as HTMLCanvasElement).toDataURL()));
+  expect(new Set(paints).size).toBe(paints.length);
+  await frame.locator('#canvas-specimens').screenshot({ path: info.outputPath('octopus-sheet.png') });
+});
+
+test('compact popups stack three and queue the fourth until dismissal', async ({ page }) => {
+  await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
+  await page.getByRole('button', { name: 'Show queue', exact: true }).click();
+  await expect(page.locator('#toast .toast-item')).toHaveCount(3);
+  await expect(page.locator('#toast')).not.toContainText('Queued');
+  await page.locator('#toast .toast-item').first().click();
+  await expect(page.locator('#toast .toast-item')).toHaveCount(3);
+  await expect(page.locator('#toast .toast-item').last()).toContainText('Queued');
+  await page.locator('#toast .toast-item').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#toast .toast-item')).toHaveCount(2);
+  await page.locator('#toast .toast-item').first().focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('#toast .toast-item')).toHaveCount(1);
+  await expect(page.locator('#toast .toast-item')).toHaveCount(0, { timeout: 6000 });
+});
+
+test('compact popups restore focus after timed expiry', async ({ page }) => {
+  await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
+  const origin = page.getByRole('button', { name: 'Show toast', exact: true });
+  await origin.focus();
+  await page.clock.install(); await page.clock.pauseAt(new Date());
+  await page.keyboard.press('Enter');
+  await page.locator('#toast .toast-item').focus();
+  await page.clock.runFor(4001);
+  await expect(page.locator('#toast .toast-item')).toHaveCount(0);
+  await expect(origin).toBeFocused();
+});
+
+test('compact popups move timed-expiry focus to a remaining popup without stealing outside focus', async ({ page }) => {
+  await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
+  const origin = page.getByRole('button', { name: 'Show toast', exact: true });
+  await origin.focus();
+  await page.clock.install(); await page.clock.pauseAt(new Date());
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(1000);
+  await page.evaluate(async () => {
+    const path = '/src/ui/components/toast.ts';
+    const { toast } = await import(/* @vite-ignore */ path); toast('Remaining popup');
+  });
+  await page.locator('#toast .toast-item').first().focus();
+  await page.clock.runFor(3001);
+  await expect(page.locator('#toast .toast-item')).toHaveCount(1);
+  await expect(page.locator('#toast .toast-item')).toBeFocused();
+  await origin.focus();
+  await page.clock.runFor(1000);
+  await expect(page.locator('#toast .toast-item')).toHaveCount(0);
+  await expect(origin).toBeFocused();
+});
+
+test('compact popups show during a remote pause but stay deferred during a live AFK warning', async ({ page }) => {
+  await page.goto('/tools/ui-library/frame.html?case=online-pause-remote&verify=off');
+  await expect(page.locator('#op-note')).not.toBeEmpty();
+  await page.evaluate(async () => {
+    const path = '/src/ui/components/toast.ts';
+    const { toast } = await import(/* @vite-ignore */ path); toast('Paused notification');
+  });
+  await expect(page.locator('#toast .toast-item')).toBeVisible();
+  await page.evaluate(async () => {
+    const path = '/tools/ui-library/net-fixture.ts';
+    const { cur } = await import(/* @vite-ignore */ path);
+    const fixture = cur(); fixture.online.phase = 'playing';
+    fixture.online.afk[0] = { warning: true, left: 20 }; fixture.render();
+  });
+  await expect(page.locator('#online-pause')).toBeVisible();
+  await expect(page.locator('#op-note')).toBeEmpty();
+  await expect(page.locator('#toast')).toBeHidden();
+  await page.evaluate(async () => {
+    const path = '/tools/ui-library/net-fixture.ts';
+    const { cur } = await import(/* @vite-ignore */ path);
+    const fixture = cur(); fixture.online.phase = 'paused-remote'; fixture.render();
+  });
+  await expect(page.locator('#toast .toast-item')).toBeVisible();
+});
+
+test('measure match-end reward card dimensions', async ({ page }) => {
+  await page.goto('/tools/ui-library/frame.html?case=game-over-awards&state=one-award');
+  const card = page.locator('.award'); await expect(card).toHaveCount(1);
+  const size = await card.evaluate(el => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height }));
+  expect(size.width).toBeLessThanOrEqual(240);
+  expect(size.height).toBeLessThan(100);
+});
+
+test('compact popups catalog states all verify', async ({ page }) => {
+  await openCase(page, 'feedback-toast');
+  for (const state of ['text-toast', 'achievement-toast', 'three-stacked', 'queue-draining', 'dismissed']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+  }
+});
+
+
+test('compact popups keep long text readable within two lines', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
+  await page.getByRole('button', { name: 'Show toast', exact: true }).click();
+  const text = page.locator('#toast .tt');
+  await expect(page.locator('#toast.show .toast-item:not(.achtoast)')).toHaveCount(1);
+  const size = await text.evaluate(el => ({ height: el.clientHeight, line: parseFloat(getComputedStyle(el).lineHeight), scroll: el.scrollHeight }));
+  expect(size.height).toBeGreaterThan(size.line * 1.5);
+  expect(size.height).toBeLessThanOrEqual(size.line * 2 + 1);
+  expect(size.scroll).toBeLessThanOrEqual(size.height);
+});
 
 test('achievement glyph library shows all 36 drawings including the six proposals', async ({ page }) => {
   const frame = await openCase(page, 'registry-achievements', '&verify=on&view=whole');

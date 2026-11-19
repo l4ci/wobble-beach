@@ -25,7 +25,7 @@ export const ctxGame = {
   'matchStatus.over': 'Screen-reader announcement at match end. {player}/{name} winner, {x}:{y} sets won. Spoken text.',
   'hud.setLine': 'In-match HUD line (uppercase): current set number {n} and sets won {a} : {b}. "SÄTZE" = sets won. Keep under 30 characters.',
   'hud.stats.longest': 'HUD stats line: longest rally measured in ball touches. {n} number; plural forms {n|one|other} for "touch(es)". Keep under 40 characters.',
-  'hud.stats.smashFault': 'HUD stats line, two columns: smashes {a}:{b} (player 1 : player 2) and quadruple-touch faults {c}:{d} (four touches in one rally side). Keep the spacing. Keep under 60 characters.',
+  'hud.stats.smashFault': 'HUD stats line, two columns: smashes {a}:{b} (player 1 : player 2) and touch-limit faults {c}:{d} (one touch beyond the configured limit, three by default; the four-touch name refers only to the default rule). Keep the spacing. Keep under 60 characters.',
   'hud.stats.streak': 'HUD stats line in bot matches: current win streak {cur}, best streak {best}, {level} is the bot difficulty name in parentheses. Keep under 60 characters.',
   'hud.menu': 'Label of the in-match menu button, starting with a hamburger icon character. Keep under 12 characters.',
   'hud.menuTitle': 'Tooltip of the in-match menu button; "Esc" is the keyboard key and stays. Keep under 20 characters.',

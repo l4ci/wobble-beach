@@ -791,6 +791,44 @@ export const SCENARIOS: Scenario[] = [
       expect(seals[1]!.x).toBeLessThan(600);
     },
   },
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => [false, true].map((scared): Scenario => ({
+    name: `canvas-play-crabs-${scared ? 'scared' : 'normal'}-${viewport}`,
+    preset: 'twoPlayersGimmicks', viewport, compare: 'ref',
+    run: async page => {
+      await startMatch(page, '2p'); await tick(page, 100);
+      await page.evaluate(scared => {
+        const api = window.__wbDebug!, view = api.sceneView();
+        api.setGimmicks((['red', 'blue', 'purple', 'olive', 'gold'] as const).map((variant, i) => ({
+          type: 'crab', variant, dir: 1, t: 40, x: view.x0 + (i + .5) * (view.x1 - view.x0) / 5,
+          y: 570, v: 1.5, done: false, scare: scared ? 90 : 0,
+        })));
+        document.getElementById('ctrlhint')?.remove();
+        api.paintScene();
+      }, scared);
+    },
+  }))),
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => (['noon', 'night'] as const).map((daytime): Scenario => ({
+    name: `canvas-play-jellyfish-${daytime}-${viewport}`, preset: 'twoPlayersGimmicks', viewport, compare: 'ref', daytime,
+    run: async page => {
+      await startMatch(page, '2p'); await tick(page, 100);
+      await page.evaluate(night => {
+        const api = window.__wbDebug!, view = api.sceneView();
+        api.setGimmicks([{ type: 'jellyfish', x: (view.x0 + view.x1) / 2 + 45, y: 451, dir: 1, t: 120, v: .12, night, done: false }]);
+        document.getElementById('ctrlhint')?.remove(); api.paintScene();
+      }, daytime === 'night');
+    },
+  }))),
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => ([['rising', 30], ['waving', 120], ['sinking', 270], ['tapped', 120]] as const).map(([state, t]): Scenario => ({
+    name: `canvas-play-octopus-${state}-${viewport}`, preset: 'twoPlayersGimmicks', viewport, compare: 'ref',
+    run: async page => {
+      await startMatch(page, '2p'); await tick(page, 100);
+      await page.evaluate(({ state, t }) => {
+        const api = window.__wbDebug!, view = api.sceneView();
+        api.setGimmicks([{ type: 'octopus', x: (view.x0 + view.x1) / 2 + 45, y: 460, dir: 1, t, done: false, ...(state === 'tapped' ? { sink: 12 } : {}) }]);
+        document.getElementById('ctrlhint')?.remove(); api.paintScene();
+      }, { state, t });
+    },
+  }))),
   // Nacht-Gimmicks (Issue #167): Fledermäuse am Himmel, Igel am Sand
   {
     name: 'canvas-play-night-gimmicks', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', daytime: 'night',
