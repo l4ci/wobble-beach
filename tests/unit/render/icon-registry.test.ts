@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, expectTypeOf, it } from 'vitest';
 import { ICON_IDS } from '../../../src/config/icon-ids';
 import { icon } from '../../../src/ui/components/icon';
 import { prepareCanvasIcon, canvasIconSource } from '../../../src/render/icons/canvas';
@@ -13,6 +13,13 @@ import { registry as rule } from '../../../src/render/icons/rule-registry';
 import { registry as stat } from '../../../src/render/icons/stat-registry';
 
 const registries = { achievement, cosmetic, device, flag, mark, quest, reaction, rule, stat };
+
+it('includes every drawing registry in the typed inventory', () => {
+  const modules = import.meta.glob('../../../src/render/icons/*-registry.ts');
+  expect(Object.keys(modules).sort()).toEqual(
+    Object.keys(registries).map(group => `../../../src/render/icons/${group}-registry.ts`).sort(),
+  );
+});
 
 it('offers DOM and asynchronous canvas adapters', () => {
   expect(icon).toBeTypeOf('function');
@@ -79,10 +86,11 @@ it('has exactly one definition object per id, with neither missing nor invented 
 
 it('preserves the device registry id union at the adapter boundary', () => {
   expect(Object.keys(device)).toEqual(['device:gamepad', 'device:mouse', 'device:keyboard', 'device:touch', 'device:tilt']);
-  if (false) {
-    // @ts-expect-error A rule glyph cannot be resolved from the device registry.
-    icon('rule:custom', device);
-    // @ts-expect-error Canvas enforces the same registry/id pairing.
-    canvasIconSource('flag:DE', device);
-  }
+  expectTypeOf(icon).not.toExtend<(id: 'rule:custom', registry: typeof device) => string>();
+  expectTypeOf(canvasIconSource).not.toExtend<(id: 'flag:DE', registry: typeof device) => string>();
+  type DeviceId = keyof typeof device;
+  expectTypeOf(icon<DeviceId>).parameter(0).toEqualTypeOf<DeviceId>();
+  expectTypeOf(canvasIconSource<DeviceId>).parameter(0).toEqualTypeOf<DeviceId>();
+  expectTypeOf<'rule:custom'>().not.toExtend<Parameters<typeof icon<DeviceId>>[0]>();
+  expectTypeOf<'flag:DE'>().not.toExtend<Parameters<typeof canvasIconSource<DeviceId>>[0]>();
 });
