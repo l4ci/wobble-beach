@@ -117,9 +117,9 @@ Every case declares `presentation: 'atom' | 'composition'` (default `composition
 - **Single-sheet atom** (`atomLayout: 'single-sheet'`). The states are members of one enumerated set or one drawing sheet: the six registries (one labelled specimen per live member, dozens of frames would add nothing) and the canvas daytime, season and face sheets. They render in one white frame. Long sheets can opt into `fitContent: true` (the `icon-set` contact sheet) so the frame grows to show the entire sheet. The viewport selector still sets the width; other cases retain their configured frame size.
 - **Composition.** The element cannot exist without its context: full screens, match overlays, the canvas HUD, the settled HUD announcements and the start-of-match control hint. It keeps one frame with the noon backdrop and the production menu or card shell.
 
-Classification (38 atoms, of which 29 have state frames and 9 are single-sheet, and 77 compositions at the time of writing; `presentation.spec.ts` requires every Foundations, Controls and Feedback case to be an atom):
+Classification (69 atoms, of which 47 have state frames and 22 are single-sheet, and 180 compositions across 249 live manifest cases; `presentation.spec.ts` requires every Foundations, Controls and Feedback case to be an atom):
 
-- **Atoms.** Foundations (headings, text, links, buttons, tabs, icons, fields, range and number, selection, layout, motion); chips (basic, locked, colours); toggle switch and tab row; help tip (two cases); icon tooltip; toast, spinner (boot screen and in-game overlay), destructive confirmation, danger link, navigation-leave dialog, boot-error notice; menu button, touch sticks and jump button, level ring, menu brand (logo), tilt permission button; the six registries; canvas daytimes, seasons and faces.
+- **Atoms.** Foundations (headings, text, links, buttons, tabs, icons, fields, range and number, selection, layout, motion); chips (basic, locked, colours); toggle switch and tab row; help tip (two cases); icon tooltip; toast, spinner (boot screen and in-game overlay), destructive confirmation, danger link, navigation-leave dialog, boot-error notice; menu button, touch sticks and jump button, level ring, menu brand (logo), tilt permission button; the six registries; the icon approval contact sheet; canvas daytimes, seasons and faces.
 - **Compositions.** All screens (home, mode select, setup, tournament setup, onboarding, credits, Settings, profile, stats, wardrobe, shop, account, admin, replays, online), pause, tournament overlay, game over, control hint, canvas HUD and HUD announcements, online AFK views.
 
 Limits: the boot-error notice and the touch sticks are fixed full-viewport layers in production, so their frames show them at the frame size. A state that is a result of interaction (`stay`, `leave`, `closed`) shows the state after the interaction, which can be an empty sheet.
@@ -146,6 +146,31 @@ The main screen uses that same component for its existing dock icons, News and S
 `cases/quests.ts` mounts the production component from `src/ui/components/quests.ts` for the desktop card and the shared main/pause screen card. The catalog covers daily/weekly × open/in progress/complete with a pending save/credited × desktop/mobile as 16 explicit combinations. Home-entry cases show the profile-adjacent icon with a remaining-goal badge, no badge when all goals are complete (including save-pending goals), unavailable/no-profile/Purist states, long names and the account nudge. Desktop retains its progress card beside the shared entry. Additional cases show loading, save errors and retry, unreadable data, no profile, a period reset during a match, Purist mode, long Custom restrictions, participant selection and a repaired goal.
 
 These views use local data and safe action ports; they neither activate quests nor write saves. The home and pause compositions mount the real screens and share the same quest screen mounted by `src/ui/screens/quests.ts` inside the production `#cardwrap`, with its shared `#m-title`, segment-pill `tabRow` and the corner close X (`closeButton`, state `corner-close`). Quest CSS styles only the quest content and the inline home panel; the popup atoms inherit the same styles as Stats/Achievements. The pause case maps both controls explicitly. `tests/ui-library/quests.spec.ts` verifies tabs, participant selection, initial focus, button focus return, unmodified Tab/spatial-key propagation, closing without resuming, save retry, German and English copy, reduced motion and clearance from existing controls. It checks the dialog from home and pause at phone and desktop sizes, and compares the computed card, title, tabs and close X styles directly with `stats-achievements` at 390×844 and 1280×800. The card uses the common panel behavior: ribbon title on the top edge, body scrolling inside the panel. Retry uses the shared secondary button, with measured 44px minimum height. Real-game tests exercise shared Escape/spatial navigation and cleanup on hash/history exits; the library does not emulate the game keyboard dispatcher. The loading fixture also checks the separate saving message while the first assignment has no published state. Assignment, payouts and reload persistence are covered separately by the profile/app tests and `tests/visual/quests.spec.ts`.
+
+## Icon approval contact sheet
+
+`icon-set` enumerates the device, rule, cosmetic, mark and reaction drawings through the production `icon(id, registry)` adapter. It also shows the existing achievement wrapper and licensed country flags. Replacement emoji labels belong only to this catalog fixture. The flag adapter isolates each SVG in an image; its full MIT notice remains linked to `docs/licences.md` and `src/ui/components/FLAG-ICONS-LICENSE.txt`.
+
+The comparison columns retain sand, day panel and the backed night proposal at 16/24/32px, with 16×12 and 24×18 flag previews. A separate `night-panel` row shows all nonflag entries at 24px directly on #20324f without a light chip. The unchanged ink #1d2340 measures 1.19:1 against this fill: the stroke-only comebacks/rematch arrows lose separation, as do dark details outside coloured fills. This is a visible limitation, with no recolouring or redrawing. The browser spec reads the actual SVG `stroke-width` attribute for comic drawings and attaches the measured night contrast. The sheet does not demonstrate screen integration or canvas parity.
+
+Import only the registry needed by the caller; there is no eager barrel that pulls the flag payload into every screen. A meaningful DOM icon takes the caller's localized label; without one it is decorative. The default adapter resolves standalone paint. Existing achievement/stat/quest wrappers use `{ inheritStyle: true }` to retain their established CSS and exact markup.
+
+```ts
+import { icon } from '../src/ui/components/icon';
+import { registry as deviceIcons } from '../src/render/icons/device-registry';
+
+const markup = icon('device:gamepad', deviceIcons, { label: localizedLabel });
+```
+
+For canvas, prepare the image once asynchronously outside the frame loop, then draw the prepared image at explicit coordinates and size. Callers own its cache and lifetime. Both adapters accept an optional resolved palette (`ink`, `sun`, `questRed`); DOM passes it as `options.palette`, canvas as the third preparation argument.
+
+```ts
+import { prepareCanvasIcon, drawCanvasIcon } from '../src/render/icons/canvas';
+
+const prepared = await prepareCanvasIcon('device:gamepad', deviceIcons, palette);
+// In the existing frame renderer:
+drawCanvasIcon(context, prepared, x, y, 24);
+```
 
 ## Ambient creature spawn pool
 
