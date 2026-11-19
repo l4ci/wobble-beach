@@ -27,9 +27,25 @@ for (const locale of ['es', 'it'] as const) {
         const selector = id.startsWith('home') ? '#m-playbig' : '#settings-tabs';
         expect(await frame.locator(selector).evaluate(element => {
           const rect = element.getBoundingClientRect();
-          return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight
-            && element.scrollWidth <= element.clientWidth + 1;
+          return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight;
         })).toBe(true);
+        if (id.startsWith('settings')) {
+          // Settings intentionally scrolls its tab row on phones, including in German.
+          // Each translated button must fit its own text and remain reachable through native interaction.
+          for (const tab of ['general', 'input', 'display', 'sound']) {
+            const button = frame.locator(`#settings-tab-${tab}`);
+            await button.click();
+            await expect(button).toHaveAttribute('aria-selected', 'true');
+            await expect(frame.locator(`#s-${tab}`)).toBeVisible();
+            expect(await button.evaluate(element => {
+              const rect = element.getBoundingClientRect();
+              return element.scrollWidth <= element.clientWidth + 1 && rect.left >= 0 && rect.right <= innerWidth;
+            })).toBe(true);
+          }
+          await frame.locator('#settings-tab-general').click();
+        } else {
+          expect(await frame.locator(selector).evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+        }
         await frame.locator('body').screenshot({ path: test.info().outputPath(`${id}-${locale}-${viewport}.png`) });
       }
       await expect(frame.locator('#l-lang')).toHaveText(locale === 'es' ? 'Idioma' : 'Lingua');
