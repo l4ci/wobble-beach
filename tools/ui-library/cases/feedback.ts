@@ -8,7 +8,7 @@ export const feedback: LibraryCase[] = [
     description: 'Production toast() with an icon, title and optional second line. Three slots share one FIFO queue.',
     sources: [{ file: 'src/ui/components/toast.ts', symbol: 'toast', selector: '#toast / .toast-item' }, { file: 'src/styles/toast.css', symbol: 'production stylesheet', selector: '#toast' }],
     owners: ['global'], states: ['text-toast', 'achievement-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'three-stacked', 'queue-draining', 'dismissed'],
-    capabilities: 'Production four-second timers; click, Enter or Space dismisses a popup.',
+    capabilities: 'Production four-second timers; click, Enter or Space dismisses a popup. Geometry fixtures may request hold-toasts=1 and release the canonical queue with Resume notification timers.',
     obligations: ['Court deferral and Lobby chrome clearance are exercised by browser integration tests. Match-end rewards use game-over-awards.'],
     expectations: [
       { state: 'text-toast', selector: '#toast.show .toast-item:not(.achtoast)', text: 'Wobble Beach', act: () => click('button[data-toast="text"]') },
@@ -19,12 +19,15 @@ export const feedback: LibraryCase[] = [
       { state: 'dismissed', selector: 'button[data-toast="text"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="text"]'); click('#toast .toast-item'); } },
     ],
     async mount({ card }) {
-      const { toast } = await import('../../../src/ui/components/toast');
+      const { toast, holdToastTimers } = await import('../../../src/ui/components/toast');
       const root = specimen(card, 'toast()');
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
+      const held = new URLSearchParams(location.search).get('hold-toasts') === '1';
+      let releaseHold: (() => void) | undefined;
       for (const [kind, label] of [['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['quest', 'Show quest'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
         const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
         button.addEventListener('click', () => {
+          releaseHold?.(); releaseHold = undefined;
           for (let el = document.querySelector<HTMLButtonElement>('#toast .toast-item'); el; el = document.querySelector<HTMLButtonElement>('#toast .toast-item')) el.click();
           if (kind === 'text') toast('Wobble Beach · Your profile changes have been saved.');
           else if (kind === 'achievement') toast({ ic: 'achievement:trophy', title: 'Achievement', sub: 'Fixture' });
@@ -32,7 +35,14 @@ export const feedback: LibraryCase[] = [
           else if (kind === 'purchase') toast({ ic: 'mark:shopping', title: 'Purchased', sub: 'Cap' });
           else if (kind === 'quest') toast({ ic: 'quest:check', title: 'Quest complete', sub: 'Fixture' });
           else for (const title of ['Achievement', 'Quest complete', 'Purchased', ...(kind === 'queue' ? ['Queued'] : [])]) toast({ ic: 'achievement:trophy', title, sub: 'Fixture' });
+          if (held) releaseHold = holdToastTimers();
         }); row.append(button);
+      }
+      if (held) {
+        const resume = document.createElement('button'); resume.className = 'chip'; resume.dataset.toastRelease = '';
+        resume.textContent = 'Resume notification timers';
+        resume.addEventListener('click', () => { releaseHold?.(); releaseHold = undefined; });
+        row.append(resume);
       }
     },
   },

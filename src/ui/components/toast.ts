@@ -63,9 +63,11 @@ export function createToastQueue(show: (id: number, msg: ToastMsg) => void, hide
   };
 }
 
-let queue: ReturnType<typeof createToastQueue> | undefined;
-function mountQueue(): ReturnType<typeof createToastQueue> {
+type ToastPresenter = ReturnType<typeof createToastQueue> & { holdTimers(): () => void };
+let queue: ToastPresenter | undefined;
+function mountQueue(): ToastPresenter {
   const root = $('toast'), nodes = new Map<number, HTMLButtonElement>();
+  let timerHolds = 0;
   const contextIds = ['menu', 'tour', 'gameover', 'online-end', 'save-conflict'];
   let returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   // Announce only the added popup, rather than repeating the entire stack on each addition/removal.
@@ -117,7 +119,7 @@ function mountQueue(): ReturnType<typeof createToastQueue> {
     const heldOnline = onlinePause && !onlinePause.hidden && !!document.getElementById('op-note')?.textContent;
     const court = !!menu && !overlay && !heldOnline;
     root.hidden = court;
-    controller.setPaused(court);
+    controller.setPaused(court || timerHolds > 0);
   };
   const observer = new MutationObserver(sync);
   for (const id of [...contextIds, 'online-pause', 'toast']) {
@@ -128,6 +130,18 @@ function mountQueue(): ReturnType<typeof createToastQueue> {
     });
   }
   sync();
-  return controller;
+  return {
+    ...controller,
+    holdTimers() {
+      timerHolds++; sync();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true; timerHolds--; sync();
+      };
+    },
+  };
 }
+/** Hold visible notifications for a caller-owned presentation; release resumes the normal reading timers. */
+export function holdToastTimers(): () => void { return (queue ??= mountQueue()).holdTimers(); }
 export function toast(msg: ToastMsg): void { (queue ??= mountQueue()).push(msg); }

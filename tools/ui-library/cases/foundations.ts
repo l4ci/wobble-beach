@@ -112,18 +112,17 @@ export const foundations: LibraryCase[] = [
     },
   }),
   foundation('icons', {
-    title: 'Icons · settings cog, emoji icons',
-    description: 'The production app-controls cog (SVG) and the emoji icon spans used by toasts and cards.',
-    sources: [{ file: 'src/ui/components/app-controls.ts', symbol: 'mountAppControls', selector: '#settings-button svg' }, style('toast.css', '.ic')],
-    states: ['settings-cog', 'emoji-icon'],
+    title: 'Icons · settings cog',
+    description: 'The production app-controls settings cog. The shared drawings and popup variants appear in icon-set and feedback-toast.',
+    sources: [{ file: 'src/ui/components/app-controls.ts', symbol: 'mountAppControls', selector: '#settings-button svg' }],
+    states: ['settings-cog'],
     capabilities: 'Production factory; DOM only.',
     obligations: ['Keyboard and avatar icons in input selection appear in the setup and settings cases.', 'The logo ball, touch-control and tilt HUD icons appear in the chrome cases.'],
-    expectations: [{ state: 'settings-cog', selector: '#settings-button svg' }, { state: 'emoji-icon', selector: '#library-specimen .ic' }],
+    expectations: [{ state: 'settings-cog', selector: '#settings-button svg' }],
     async mount(fixture) {
       const [{ mountAppControls }, { settingsFixture }] = await Promise.all([import('../../../src/ui/components/app-controls'), import('../fixtures')]);
-      const root = specimen(fixture.card, 'Icons');
+      specimen(fixture.card, 'Icons');
       mountAppControls(document.body, settingsFixture(fixture, 'default').ctx).update({ visible: true });
-      html(root, '<div class="row"><span class="ic">🏆</span><span class="ic">🎲</span></div>');
     },
   }),
   foundation('mode-icons', {

@@ -1,3 +1,4 @@
+import { openVerifiedFrame } from './verified-frame';
 import { expect, test, type Page } from '@playwright/test';
 
 const route = '/tools/ui-library/index.html';
@@ -776,9 +777,11 @@ test('compact popups catalog states all verify', async ({ page }) => {
 
 test('compact popups keep long text readable within two lines', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
-  await page.getByRole('button', { name: 'Show toast', exact: true }).click();
+  await page.clock.install();
+  await openVerifiedFrame(page, 'feedback-toast', 'text-toast', 'noon', { holdToasts: true });
+  await page.clock.fastForward(4001);
   const text = page.locator('#toast .tt');
+  await expect(text).toBeVisible();
   await expect(page.locator('#toast.show .toast-item:not(.achtoast)')).toHaveCount(1);
   const size = await text.evaluate(el => ({ height: el.clientHeight, line: parseFloat(getComputedStyle(el).lineHeight), scroll: el.scrollHeight }));
   expect(size.height).toBeGreaterThan(size.line * 1.5);
