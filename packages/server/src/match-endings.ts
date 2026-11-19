@@ -1,23 +1,28 @@
 import { decideAfk, untouched, type AfkEvidence, type CanonicalOutcome, type Mark } from '@wobble/shared/match';
-import { MATCH_CHECKPOINT_STRIDE, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
+import { MATCH_CHECKPOINT_STRIDE as STRIDE, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
+import { LINK_BYTES } from './match-digest';
 import type { StoredTicket } from './match-store';
 
 /**
  * Non-normal endings of an online ticket (#1078, slice 3; maintainer choice 5; rule in
  * `docs/design/2026-11-15-match-result-verification.md`, section 9). Pure rules; both stores apply them under the row lock.
  *
- * The server settles only from facts BOTH seats confirmed. A seat confirms the state after every tick of its own verified
- * log, and the state after the tick of each checkpoint it sent. A tick is mutually confirmed when both seats confirmed the
- * same checksum for it and a stored log reproduces it (that log gives the score). Presence and timing decide nothing; the
- * server clock only says when to decide (`dueAt`) and bounds how far a client can have played (`allowedTicks`).
+ * The complete log wins (maintainer decision on #1078, 2026-11-19): a finished log settles the match when it agrees with the
+ * last state both seats confirmed and the other seat does not object with its own log in time. Without a finished log the
+ * last state both seats confirmed decides. A seat confirms by a checkpoint (a 128-bit link of the digest chain over the
+ * input log, `matchChain`) or by its own log; the highest state both confirmed alike is kept on the ticket (`mutual`) and
+ * only ever raised. Nothing may contradict it. Presence decides nothing; the server clock only says when to decide (`dueAt`)
+ * and bounds how far a client can have played (`allowedTicks`).
  */
 
-export interface Checkpoint { tick: number; checksum: number; at: number }
-/** The latest checkpoints of a seat, oldest first; each is compared with the stored logs at every decision. */
+export interface Checkpoint { tick: number; /** The chain link, 32 hex characters. */ digest: string; at: number }
+/** The latest checkpoints of a seat, oldest first; a log arriving later is compared with them. */
 export const CHECKPOINT_RING = 32;
+/** The highest tick both seats committed the same chain link for. Every stored log reaches it and agrees with it. */
+export interface Mutual { tick: number; digest: string }
 /** The state of a verified log after `tick` frames: what a settlement may be made of. */
 export type TickFacts = Mark;
-/** A seat's verified log of an online ticket, kept as facts so later confirmations need no re-simulation. */
+/** A seat's verified log of an online ticket, kept as facts so later decisions need no re-simulation. */
 export interface SeatEnd {
   /** Server time of the submit. */
   at: number;
@@ -28,8 +33,10 @@ export interface SeatEnd {
   finished: boolean;
   /** The state at the end of the log. */
   end: TickFacts;
-  /** Base64 of the little-endian u32 checksums after every `MATCH_CHECKPOINT_STRIDE`-th tick. */
+  /** Base64 of the little-endian u32 state checksums after every `STRIDE`-th tick: the checksum a result shows there. */
   trail: string;
+  /** Base64 of the chain links (`LINK_BYTES` each) after every `STRIDE`-th tick: what confirmations are compared with. */
+  chain: string;
   /** The state after each tick that changed the score (sets, running score, finished sets). */
   events: TickFacts[];
 }
@@ -40,6 +47,8 @@ export interface EndingLimits {
   graceMs: number;
   /** An undecided ticket is decided at most this long after its first log. */
   maxMs: number;
+  /** After a finished log arrives, the other seat has this long to object with its own log; checkpoints do not extend it. */
+  objectionMs: number;
   /** The client's AFK expiry (30 s of eligible inactivity) in ticks, and the margin the server allows below it. */
   afkTicks: number;
   afkSlackTicks: number;
@@ -47,7 +56,7 @@ export interface EndingLimits {
   rateSlack: number;
   allowanceTicks: number;
 }
-export const DEFAULT_ENDINGS: EndingLimits = { graceMs: 90_000, maxMs: 600_000, afkTicks: 1800, afkSlackTicks: 60, rateSlack: 1.05, allowanceTicks: 300 };
+export const DEFAULT_ENDINGS: EndingLimits = { graceMs: 90_000, maxMs: 600_000, objectionMs: 90_000, afkTicks: 1800, afkSlackTicks: 60, rateSlack: 1.05, allowanceTicks: 300 };
 
 /** The most ticks a real client can have played on this ticket by `now`. */
 export const allowedTicks = (t: Pick<StoredTicket, 'issuedAt'>, now: number, lim: EndingLimits): number =>
@@ -64,21 +73,28 @@ export const endFactsOf = (o: CanonicalOutcome): TickFacts => ({
   evidence: { sets: [o.state.sets[0], o.state.sets[1]], score: [o.state.score[0], o.state.score[1]], setScores: o.state.setScores.map(p => [p[0], p[1]] as [number, number]) },
   lastActive: [o.activity.lastActive[0], o.activity.lastActive[1]],
 });
-/** The checksum a log shows after `tick`: its end, or a trail entry; null where the log keeps none. */
-export function checksumAt(e: SeatEnd, tick: number): number | null {
-  if (tick === e.length) return e.checksum >>> 0;
-  if (tick <= 0 || tick > e.length || tick % MATCH_CHECKPOINT_STRIDE !== 0) return null;
-  const b = Buffer.from(e.trail, 'base64'), i = tick / MATCH_CHECKPOINT_STRIDE - 1;
-  return (i + 1) * 4 <= b.length ? b.readUInt32LE(i * 4) : null;
+
+/** A log's chain links, decoded once per step. */
+const linksOf = (e: SeatEnd): Buffer => Buffer.from(e.chain, 'base64');
+/** The link after `tick` frames (a multiple of `STRIDE`) as wire hex; null past the last whole stride. */
+function linkAt(links: Buffer, tick: number): string | null {
+  const k = tick / STRIDE;
+  if (!Number.isInteger(k) || k < 1 || k * LINK_BYTES > links.length) return null;
+  return links.subarray((k - 1) * LINK_BYTES, k * LINK_BYTES).toString('hex');
 }
+/** Whether a log reaches `tick` and commits there to `digest`. */
+const agrees = (e: SeatEnd, links: Buffer, tick: number, digest: string): boolean => tick <= e.length && linkAt(links, tick) === digest;
+const higher = (m: Mutual | null, tick: number, digest: string): Mutual => (m && m.tick >= tick ? m : { tick, digest });
+
 /**
- * The facts of a log after `tick` (a tick it keeps a checksum for). The score there is the last score event at or before it;
+ * The facts of a log after `tick` (its end, or a stride tick). The score there is the last score event at or before it;
  * smashes and play time are those of that event (between two points they are not kept).
  */
 function factsAt(e: SeatEnd, tick: number): TickFacts {
   if (tick === e.length) return e.end;
   const ev = [...e.events].reverse().find(k => k.tick <= tick);
-  const checksum = checksumAt(e, tick) ?? 0;
+  const b = Buffer.from(e.trail, 'base64'), i = tick / STRIDE - 1;
+  const checksum = (i + 1) * 4 <= b.length ? b.readUInt32LE(i * 4) : 0;
   return ev
     ? { ...ev, tick, checksum }
     : { tick, checksum, evidence: { sets: [0, 0], score: [0, 0], setScores: [] }, smashes: [0, 0], playSeconds: 0, lastActive: [null, null] };
@@ -89,40 +105,44 @@ export function lastSeen(t: Pick<StoredTicket, 'checkpoints' | 'ends'>, seat: 0 
   const times = [t.checkpoints[seat].at(-1)?.at, t.ends[seat]?.at].filter((n): n is number => n !== undefined);
   return times.length ? Math.max(...times) : null;
 }
-/** When an undecided online ticket with a log is decided; null while no seat sent a log. */
+/**
+ * When an undecided online ticket with a log is decided; null while no seat sent a log. A finished log: when its objection
+ * time ends. Otherwise the last new sign of either seat plus the grace, at most `maxMs` after the first log.
+ */
 export function dueAt(t: Pick<StoredTicket, 'checkpoints' | 'ends'>, lim: EndingLimits): number | null {
   const ends = [t.ends[0], t.ends[1]].filter((e): e is SeatEnd => e !== null);
   if (!ends.length) return null;
+  const fin = ends.find(e => e.finished);
+  if (fin) return fin.at + lim.objectionMs;
   const seen = Math.max(...[lastSeen(t, 0), lastSeen(t, 1)].filter((n): n is number => n !== null));
   return Math.min(seen + lim.graceMs, Math.min(...ends.map(e => e.at)) + lim.maxMs);
 }
 
-const digestOf = (t: StoredTicket, s: 0 | 1): Buffer | null => (s === 0 ? t.digest0 : t.digest1);
-/** Whether the other seat confirmed `seat`'s log state after `tick`: the same log, its checkpoint there, or its own log there. */
-function confirmedByOther(t: StoredTicket, seat: 0 | 1, tick: number): boolean {
-  const e = t.ends[seat], o = seat === 0 ? 1 : 0, oe = t.ends[o];
-  if (!e) return false;
-  const sum = checksumAt(e, tick);
-  if (sum === null) return false;
-  const mine = digestOf(t, seat), theirs = digestOf(t, o);
-  if (oe && mine && theirs && mine.equals(theirs)) return true;
-  if (t.checkpoints[o].some(c => c.tick === tick && c.checksum >>> 0 === sum)) return true;
-  return !!oe && checksumAt(oe, tick) === sum;
-}
-/** The latest mutually confirmed tick and its facts, read from the log of `from`; null when there is none. */
-export function mutualState(t: StoredTicket): { from: 0 | 1; facts: TickFacts } | null {
-  let best: { from: 0 | 1; facts: TickFacts } | null = null;
-  for (const s of [0, 1] as const) {
-    const e = t.ends[s], o = s === 0 ? 1 : 0, oe = t.ends[o];
-    if (!e) continue;
-    const ticks = new Set<number>([e.length, ...t.checkpoints[o].map(c => c.tick)]);
-    if (oe) { ticks.add(oe.length); for (let k = MATCH_CHECKPOINT_STRIDE; k <= Math.min(e.length, oe.length); k += MATCH_CHECKPOINT_STRIDE) ticks.add(k); }
-    for (const tick of ticks) {
-      if (best && tick <= best.facts.tick) continue;
-      if (confirmedByOther(t, s, tick)) best = { from: s, facts: factsAt(e, tick) };
+/**
+ * Admits a verified log of `seat`, or refuses it (null) when it contradicts the mutual state or its own seat's checkpoints
+ * (another link there, or too short to reach them). Admitted, the other seat's confirmations of it raise the mutual state:
+ * its log (the chains agree up to their last common link) and its checkpoints, each searched newest first.
+ */
+export function admitLog(t: StoredTicket, seat: 0 | 1, e: SeatEnd): { mutual: Mutual | null } | null {
+  const links = linksOf(e), o = seat === 0 ? 1 : 0, oe = t.ends[o];
+  if (t.mutual && !agrees(e, links, t.mutual.tick, t.mutual.digest)) return null;
+  if (t.checkpoints[seat].some(c => !agrees(e, links, c.tick, c.digest))) return null;
+  let m = t.mutual;
+  if (oe) {
+    const theirs = linksOf(oe);
+    for (let k = Math.min(links.length, theirs.length) / LINK_BYTES; k >= 1; k--) {
+      const a = links.subarray((k - 1) * LINK_BYTES, k * LINK_BYTES);
+      if (a.equals(theirs.subarray((k - 1) * LINK_BYTES, k * LINK_BYTES))) { m = higher(m, k * STRIDE, a.toString('hex')); break; }
     }
   }
-  return best;
+  const c = [...t.checkpoints[o]].reverse().find(k => agrees(e, links, k.tick, k.digest));
+  if (c) m = higher(m, c.tick, c.digest);
+  return { mutual: m };
+}
+/** Both seats sent the same log: every link of it is confirmed. */
+export function wholeLog(m: Mutual | null, e: SeatEnd): Mutual | null {
+  const links = linksOf(e), k = links.length / LINK_BYTES;
+  return k >= 1 ? higher(m, k * STRIDE, links.subarray((k - 1) * LINK_BYTES).toString('hex')) : m;
 }
 
 /** How an open online ticket closes: a settlement with its result, or void without a result (and without penalty). */
@@ -150,37 +170,55 @@ export function decideAgreedIdle(t: StoredTicket, f: TickFacts, lim: EndingLimit
 }
 
 /**
- * Decides an online ticket whose deadline passed. A finished log counts (`one-receipt`) only when the other seat confirmed
- * its final state. Otherwise the latest mutually confirmed state decides: won sets, then points of the running set
- * (`departure`). No such state, no point, or a level score: void.
+ * The finished log of seat `fin` (its verified result) against a silent seat or a shorter unfinished objection: it settles
+ * (`one-receipt`) when a mutual state exists, which it agrees with (`admitLog`). Without one it would invent the whole
+ * match for the other seat: void.
  */
-export function decideDue(t: StoredTicket): Closing {
-  const fin = ([0, 1] as const).find(s => t.ends[s]?.finished && confirmedByOther(t, s, t.ends[s]!.length));
-  if (fin !== undefined && t.pending) return { status: 'settled', result: { ...t.pending, ending: 'one-receipt' }, from: fin };
-  const m = mutualState(t);
-  if (!m) return { status: 'void', reason: 'unattested' };
-  if (untouched(m.facts.evidence)) return { status: 'void', reason: 'untouched' };
-  const winner = lead(m.facts.evidence.sets) ?? lead(m.facts.evidence.score);
-  if (winner === null) return { status: 'void', reason: 'undecided' };
-  return { status: 'settled', result: resultAt(t, m.facts, winner, { ending: 'departure' }), from: m.from };
+export function completeWins(t: Pick<StoredTicket, 'mutual'>, fin: 0 | 1, result: VerifiedResult | null): Closing {
+  if (!t.mutual || !result) return { status: 'void', reason: 'unattested' };
+  return { status: 'settled', result: { ...result, ending: 'one-receipt' }, from: fin };
 }
 
-export interface CheckpointInput { tick: number; checksum: number; now: number; serverVersion: string }
+/**
+ * Decides an online ticket whose deadline passed. A finished log: its objection time is over, so it wins
+ * (`completeWins`). Otherwise the mutual state decides (the end of the same log from both seats, else the mutual tick):
+ * won sets, then points of the running set (`departure`). No such state, no point, or a level score: void.
+ */
+export function decideDue(t: StoredTicket): Closing {
+  const fin = ([0, 1] as const).find(s => t.ends[s]?.finished);
+  if (fin !== undefined) return completeWins(t, fin, t.pending);
+  const from = t.ends[0] ? 0 : 1, e = t.ends[from];
+  const same = !!(t.digest0 && t.digest1 && t.digest0.equals(t.digest1));
+  const facts = !e ? null : same ? e.end : t.mutual ? factsAt(e, t.mutual.tick) : null;
+  if (!facts) return { status: 'void', reason: 'unattested' };
+  if (untouched(facts.evidence)) return { status: 'void', reason: 'untouched' };
+  const winner = lead(facts.evidence.sets) ?? lead(facts.evidence.score);
+  if (winner === null) return { status: 'void', reason: 'undecided' };
+  return { status: 'settled', result: resultAt(t, facts, winner, { ending: 'departure' }), from };
+}
+
+export interface CheckpointInput { tick: number; digest: string; now: number; serverVersion: string }
 export type CheckpointResult = { kind: 'ok' | 'not-found' | 'not-online' | 'unjoined' | 'closed' | 'expired' | 'void' | 'regress' | 'conflict' | 'ahead' | 'past-end' };
 /**
  * Decides a checkpoint on the (locked, already version-checked and due-settled) ticket. `repeat`: the seat's latest tick
- * with the same checksum, stored already; it is no new sign and moves no deadline.
+ * with the same digest, stored already; it is no new sign and moves no deadline. `conflict`: another digest than the
+ * seat's latest at that tick, or one that contradicts a stored log or the mutual state; it never enters the ring.
  */
-export function checkpointStep(t: StoredTicket, seat: 0 | 1, input: CheckpointInput, lim: EndingLimits): CheckpointResult | { kind: 'repeat' } | { kind: 'write'; checkpoints: Checkpoint[] } {
+export function checkpointStep(t: StoredTicket, seat: 0 | 1, input: CheckpointInput, lim: EndingLimits): CheckpointResult | { kind: 'repeat' } | { kind: 'write'; checkpoints: Checkpoint[]; mutual: Mutual | null } {
   if (t.status === 'void') return { kind: 'void' };
   if (t.mode !== 'online') return { kind: 'not-online' };
   if (!t.opponentAccountId) return { kind: 'unjoined' };
   if (t.status !== 'open') return { kind: 'closed' };
   if (t.expiresAt <= input.now) return { kind: 'expired' };
-  const ring = t.checkpoints[seat], prev = ring.at(-1), end = t.ends[seat];
-  if (prev && input.tick < prev.tick) return { kind: 'regress' };
-  if (prev && input.tick === prev.tick) return prev.checksum >>> 0 === input.checksum >>> 0 ? { kind: 'repeat' } : { kind: 'conflict' };
-  if (end && input.tick > end.length) return { kind: 'past-end' };
-  if (input.tick > allowedTicks(t, input.now, lim)) return { kind: 'ahead' };
-  return { kind: 'write', checkpoints: [...ring, { tick: input.tick, checksum: input.checksum >>> 0, at: input.now }].slice(-CHECKPOINT_RING) };
+  const { tick, digest } = input, o = seat === 0 ? 1 : 0;
+  const ring = t.checkpoints[seat], prev = ring.at(-1), own = t.ends[seat], other = t.ends[o];
+  if (prev && tick < prev.tick) return { kind: 'regress' };
+  if (prev && tick === prev.tick) return prev.digest === digest ? { kind: 'repeat' } : { kind: 'conflict' };
+  if (own && tick > own.length) return { kind: 'past-end' };
+  if (tick > allowedTicks(t, input.now, lim)) return { kind: 'ahead' };
+  if (own && !agrees(own, linksOf(own), tick, digest)) return { kind: 'conflict' };
+  const theirs = other && tick <= other.length ? linkAt(linksOf(other), tick) : null;
+  if ((theirs !== null && theirs !== digest) || (t.mutual?.tick === tick && t.mutual.digest !== digest)) return { kind: 'conflict' };
+  const confirmed = theirs === digest || t.checkpoints[o].some(c => c.tick === tick && c.digest === digest);
+  return { kind: 'write', checkpoints: [...ring, { tick, digest, at: input.now }].slice(-CHECKPOINT_RING), mutual: confirmed ? higher(t.mutual, tick, digest) : t.mutual };
 }

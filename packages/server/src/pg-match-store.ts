@@ -11,7 +11,7 @@ interface Row {
   mode: StoredTicket['mode']; rules: MatchStoredRules; seed: number; initial_frame: number; version: string; status: StoredTicket['status'];
   digest0: Buffer | null; digest1: Buffer | null; pending: VerifiedResult | null; reason: StoredTicket['reason']; detail: StoredTicket['detail'];
   issued_at: string; expires_at: string; closed_at: string | null; result_json: VerifiedResult | null;
-  checkpoints: StoredTicket['checkpoints'] | null; ends: StoredTicket['ends'] | null; due_at: string | null;
+  checkpoints: StoredTicket['checkpoints'] | null; ends: StoredTicket['ends'] | null; mutual: StoredTicket['mutual']; due_at: string | null;
 }
 const rowTicket = (r: Row): StoredTicket => ({
   id: r.id, accountId: r.account_id, profileId: r.profile_id, opponentAccountId: r.opponent_account_id, opponentProfileId: r.opponent_profile_id,
@@ -20,7 +20,7 @@ const rowTicket = (r: Row): StoredTicket => ({
   mode: r.mode, rules: r.rules, seed: r.seed, initialFrame: r.initial_frame, version: r.version, status: r.status, digest0: r.digest0, digest1: r.digest1,
   pending: r.pending, reason: r.reason, detail: r.detail, issuedAt: Number(r.issued_at), expiresAt: Number(r.expires_at),
   closedAt: r.closed_at === null ? null : Number(r.closed_at), result: r.result_json,
-  checkpoints: r.checkpoints ?? [[], []], ends: r.ends ?? [null, null], dueAt: r.due_at === null ? null : Number(r.due_at),
+  checkpoints: r.checkpoints ?? [[], []], ends: r.ends ?? [null, null], mutual: r.mutual, dueAt: r.due_at === null ? null : Number(r.due_at),
 });
 const SELECT = 'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = $1';
 async function load(client: Client, id: string, lock: boolean): Promise<StoredTicket | null> {
@@ -46,9 +46,11 @@ async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: 
   const col = p.seat === 0 ? 'digest0' : 'digest1';
   await client.query(
     `UPDATE match_tickets SET ${col}=COALESCE($2,${col}), status=COALESCE($3,status), reason=COALESCE($4,reason), detail=COALESCE($5::jsonb,detail), pending=COALESCE($6::jsonb,pending),
-      closed_at=COALESCE($7,closed_at), checkpoints=COALESCE($8::jsonb,checkpoints), ends=COALESCE($9::jsonb,ends), due_at=CASE WHEN $10 THEN $11::bigint ELSE due_at END WHERE id=$1`,
+      closed_at=COALESCE($7,closed_at), checkpoints=COALESCE($8::jsonb,checkpoints), ends=COALESCE($9::jsonb,ends), due_at=CASE WHEN $10 THEN $11::bigint ELSE due_at END,
+      mutual=CASE WHEN $12 THEN $13::jsonb ELSE mutual END WHERE id=$1`,
     [t.id, p.digest ?? null, p.status ?? null, p.reason ?? null, p.detail ? JSON.stringify(p.detail) : null, p.pending ? JSON.stringify(p.pending) : null, p.closedAt ?? null,
-      p.checkpoints ? JSON.stringify(p.checkpoints) : null, p.ends ? JSON.stringify(p.ends) : null, p.dueAt !== undefined, p.dueAt ?? null]);
+      p.checkpoints ? JSON.stringify(p.checkpoints) : null, p.ends ? JSON.stringify(p.ends) : null, p.dueAt !== undefined, p.dueAt ?? null,
+      p.mutual !== undefined, p.mutual ? JSON.stringify(p.mutual) : null]);
   if (p.result) {
     await client.query(
       'INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',

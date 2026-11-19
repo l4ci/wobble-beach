@@ -129,7 +129,7 @@ Maintainer choice 5 (2026-11-18) keeps AFK, departure and missing-receipt ending
 
 ### 9.3 The digest chain (wire contract for slice 5)
 
-`D0 = SHA-256("wobble-match-chain/1" ‖ 0x00 ‖ ticket id as UTF-8)`; `Dk = SHA-256(D(k−1) ‖ frames (k−1)·30 … k·30−1)`, where each frame pair is 18 bytes: per side, flags (u8: left 1, right 2, jump 4, jumpPressed 8), axis in 1/1024 (i32 LE), drag x in whole px (i32 LE, −2^31 for no drag). The checkpoint at tick 30·k sends the first 16 bytes of `Dk` as 32 lowercase hex characters (128 bit). The chain binds the ticket, and it commits to every input before the tick, so it commits to every state that follows from them: score, set scores, statistics, play time. The client can compute it incrementally (one hash per stride) with WebCrypto.
+`D0 = SHA-256("wobble-match-chain/1" ‖ 0x00 ‖ ticket id as UTF-8)`; `Dk = SHA-256(D(k−1) ‖ frames (k−1)·30 … k·30−1)`, where each frame pair is 16 bytes, the record of the log digest (`packages/server/src/match-digest.ts`): per side flags (u8: left 1, right 2, jump 4, jumpPressed 8), axis in 1/1024 (i16 LE), drag present (u8, 0 or 1), drag x in whole px (i32 LE, 0 without drag). The checkpoint at tick 30·k sends the first 16 bytes of `Dk` as 32 lowercase hex characters (128 bit). The chain binds the ticket, and it commits to every input before the tick, so it commits to every state that follows from them: score, set scores, statistics, play time. The client can compute it incrementally (one hash per stride) with WebCrypto.
 
 ### 9.4 Decisions
 

@@ -23,18 +23,19 @@ function stateAt(log: readonly FramePair[], n: number) {
 }
 /**
  * The checkpoint digest of the wire contract (design note 9.3), written apart from the server's code as a slice 5 client
- * would: a SHA-256 chain over the ticket id and 18 bytes per frame pair, one link per 30 frames, sent as 128-bit hex.
+ * would: a SHA-256 chain over the ticket id and 16 bytes per frame pair, one link per 30 frames, sent as 128-bit hex.
  */
 function digestAt(id: string, log: readonly FramePair[], tick: number): string {
   let d = createHash('sha256').update('wobble-match-chain/1').update(Buffer.from([0])).update(id, 'utf8').digest();
   for (let k = 0; k < tick / 30; k++) {
-    const block = Buffer.alloc(30 * 18);
+    const block = Buffer.alloc(30 * 16);
     for (let i = 0; i < 30; i++) {
       log[k * 30 + i]!.forEach((f, side) => {
-        const o = i * 18 + side * 9;
+        const o = i * 16 + side * 8;
         block.writeUInt8((f.left ? 1 : 0) | (f.right ? 2 : 0) | (f.jump ? 4 : 0) | (f.jumpPressed ? 8 : 0), o);
-        block.writeInt32LE(Math.round(f.axis * 1024), o + 1);
-        block.writeInt32LE(f.dragX === null ? -(2 ** 31) : Math.round(f.dragX), o + 5);
+        block.writeInt16LE(Math.round(f.axis * 1024), o + 1);
+        block.writeUInt8(f.dragX === null ? 0 : 1, o + 3);
+        block.writeInt32LE(f.dragX === null ? 0 : Math.round(f.dragX), o + 4);
       });
     }
     d = createHash('sha256').update(d).update(block).digest();

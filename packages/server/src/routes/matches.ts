@@ -8,7 +8,7 @@ import {
 import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
 import { authenticate } from '../http/auth';
-import { matchDigest } from '../match-digest';
+import { matchChain, matchDigest } from '../match-digest';
 import { DEFAULT_MATCH_LIMITS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
 import { DEFAULT_ENDINGS, allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from '../match-endings';
 import { storedVerdict, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
@@ -51,9 +51,9 @@ function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<C
 /**
  * What the re-simulation found, against the claimed length and checksum. A local ticket needs a game over on the last frame.
  * An online log may end early (AFK, departure: slice 3) if it is no longer than the time since the ticket allows; it then
- * carries the seat's end as facts (checksum trail, score events), for the ticket to be decided later from what both seats confirmed.
+ * carries the seat's end as facts (checksum trail, digest chain, score events), for the ticket to be decided later (`match-endings.ts`).
  */
-function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, online: { at: number; lim: EndingLimits } | null): Outcome {
+function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, online: { at: number; lim: EndingLimits; chain: Buffer } | null): Outcome {
   const computed = o.checksum >>> 0;
   const detail = { ticks: o.ticks, claimed: checksum, computed };
   let reason: MatchRejectReason | null = null;
@@ -63,7 +63,7 @@ function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: n
   else if (computed !== checksum) reason = 'checksum';
   if (reason) return { ok: false, reason, detail };
   const result = o.finish ? resultOf(t, { ...o, finish: o.finish }) : null;
-  const end = online && { at: online.at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), trail: encodeTrail(o.trail), events: o.events };
+  const end = online && { at: online.at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), trail: encodeTrail(o.trail), chain: online.chain.toString('base64'), events: o.events };
   return { ok: true, result, end };
 }
 
@@ -180,11 +180,12 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
           if (step.kind !== 'verify') return step;
           const t = step.ticket;
           const head: ReplayHead & { rules: ReplayRules } = { seed: t.seed, initialFrame: t.initialFrame, rules: t.rules };
-          // Online: also keep the checksum trail and the score events, the facts later confirmations are compared with.
+          // Online: also keep the checksum trail, the digest chain and the score events, the facts later decisions read.
           const outcome = await slot.resimulate(head, body, length, t.mode === 'online' ? MATCH_CHECKPOINT_STRIDE : 0);
+          const chain = t.mode === 'online' ? await matchChain(id, length, inputFrames(body, length), MATCH_CHECKPOINT_STRIDE, slot.check) : null;
           // 4. One transaction re-checks the state under the row lock and writes.
           const at = now();
-          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, outcome: judge(t, outcome, length, checksum, t.mode === 'online' ? { at, lim: endings } : null) });
+          return store.commit(proof, device, id, { digest, now: at, serverVersion, length, endings, outcome: judge(t, outcome, length, checksum, chain ? { at, lim: endings, chain } : null) });
         });
       } catch (e) {
         // The ticket stays open: an infrastructure limit is retryable.
@@ -215,7 +216,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     if (!checkpointBudget(proof.accountId)) return rateLimited(reply);
     if (!isMatchCheckpoint(req.body)) return reply.code(400).send({ error: 'invalid-checkpoint' });
     if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
-    const res = await store.checkpoint(proof, device, req.params.id, { tick: req.body.tick, checksum: req.body.checksum ?? 0, now: now(), serverVersion }, endings);
+    const res = await store.checkpoint(proof, device, req.params.id, { tick: req.body.tick, digest: req.body.digest, now: now(), serverVersion }, endings);
     switch (res.kind) {
       case 'ok': return reply.code(204).send();
       case 'not-found': return reply.code(404).send({ error: 'not-found' });

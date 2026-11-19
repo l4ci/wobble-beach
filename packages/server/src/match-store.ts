@@ -1,6 +1,6 @@
 import type { AccountCollection, MatchDeclared, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
-import { checkpointStep, decideAgreedIdle, decideDue, dueAt, type Checkpoint, type CheckpointInput, type CheckpointResult, type Closing, type EndingLimits, type SeatEnd } from './match-endings';
+import { admitLog, checkpointStep, completeWins, decideAgreedIdle, decideDue, dueAt, wholeLog, type Checkpoint, type CheckpointInput, type CheckpointResult, type Closing, type EndingLimits, type Mutual, type SeatEnd } from './match-endings';
 
 /** `void`: closed without penalty (no digest, no reject reason), today only after a canonical version change. */
 export type TicketStatus = 'open' | 'settled' | 'rejected' | 'void';
@@ -46,6 +46,8 @@ export interface StoredTicket {
   checkpoints: [Checkpoint[], Checkpoint[]];
   /** Online: each seat's verified log, kept so the ticket can be decided later without running a log again. */
   ends: [SeatEnd | null, SeatEnd | null];
+  /** Online: the highest state both seats confirmed alike; only ever raised (`match-endings.ts`). */
+  mutual: Mutual | null;
   /** Online: when an undecided ticket with a log is decided; null otherwise. */
   dueAt: number | null;
 }
@@ -140,6 +142,7 @@ export interface TicketPatch {
   closedAt?: number;
   checkpoints?: StoredTicket['checkpoints'];
   ends?: StoredTicket['ends'];
+  mutual?: Mutual | null;
   /** Undefined: unchanged. */
   dueAt?: number | null;
 }
@@ -186,8 +189,10 @@ export function refreshStep(t: StoredTicket, now: number, serverVersion: string)
  * online ticket needs both seats; a closed ticket without this seat's digest refuses; an open one past its expiry refuses. Then the digest decides: a seat's
  * own stored digest replays or refuses; the other seat's equal digest settles a finished log, or an agreed unfinished one
  * (AFK, else the deadline decides); a log at least as long as the other seat's finished one that differs disagrees. Only
- * then the verification (`verify`), whose outcome a further call stores. An online log, finished or not, waits for the
- * other seat or for its deadline (`dueAt`, `decideDue`); two different finished logs disagree.
+ * then the verification (`verify`), whose outcome a further call stores. An online log that contradicts the mutual state or
+ * its seat's checkpoints is refused unstored (`contradicts`, `admitLog`). Two different finished logs disagree, as does a
+ * finished log against a different unfinished one at least as long; a finished log against a shorter one wins at once
+ * (`completeWins`). Otherwise an online log waits for the other seat or for its deadline (`dueAt`, `decideDue`).
  */
 export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): CommitStep {
   const { digest, now, serverVersion, outcome, endings: lim } = input;
@@ -205,10 +210,10 @@ export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): Co
     if (t.pending && (!otherEnd || otherEnd.finished)) return { act: 'write', patch: { seat, digest, status: 'settled', result: t.pending, closedAt: now, dueAt: null }, result: verdict({ status: 'accepted', result: t.pending }) };
     if (otherEnd) {
       // The same unfinished log from both seats: agreed in full. An AFK end settles now; anything else waits for the deadline.
-      const ends = withSeat(t.ends, seat, { ...otherEnd, at: now });
+      const ends = withSeat(t.ends, seat, { ...otherEnd, at: now }), mutual = wholeLog(t.mutual, otherEnd);
       const idle = decideAgreedIdle(t, otherEnd.end, lim, otherSeat);
-      if (idle) return { act: 'write', patch: { ...closePatch(t, idle, now), seat, digest, ends }, result: closingResult(idle) };
-      return { act: 'write', patch: { seat, digest, ends, dueAt: dueAt({ ...t, ends }, lim) }, result: verdict({ status: 'pending' }) };
+      if (idle) return { act: 'write', patch: { ...closePatch(t, idle, now), seat, digest, ends, mutual }, result: closingResult(idle) };
+      return { act: 'write', patch: { seat, digest, ends, mutual, dueAt: dueAt({ ...t, ends }, lim) }, result: verdict({ status: 'pending' }) };
     }
   }
   // A different log at least as long as a finished one cannot be the honest same match; a shorter one may be a seat that lagged.
@@ -217,10 +222,21 @@ export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): Co
   if (!outcome.ok) return { act: 'write', patch: { seat, digest, status: 'rejected', reason: outcome.reason, detail: outcome.detail, closedAt: now, dueAt: null }, result: verdict({ status: 'rejected', reason: outcome.reason }) };
   if (t.mode === 'online') {
     if (!outcome.end) throw new Error('an online log needs its end');
-    if (outcome.end.finished && otherEnd?.finished) return disagree;
-    const ends = withSeat(t.ends, seat, outcome.end);
+    const end = outcome.end;
+    if (otherEnd && (end.finished || otherEnd.finished)) {
+      const [fin, unfin] = end.finished ? [end, otherEnd] : [otherEnd, end];
+      if (unfin.finished || unfin.length >= fin.length) return disagree;
+    }
+    const admitted = admitLog(t, seat, end);
+    if (!admitted) return { act: 'reply', result: verdict({ status: 'rejected', reason: 'contradicts' }) };
+    const { mutual } = admitted, ends = withSeat(t.ends, seat, end);
     const pending = outcome.result && !t.pending ? { pending: outcome.result } : {};
-    return { act: 'write', patch: { seat, digest, ends, ...pending, dueAt: dueAt({ ...t, ends }, lim) }, result: verdict({ status: 'pending' }) };
+    if (otherEnd && (end.finished || otherEnd.finished)) {
+      // The other seat's log is in: an objection that came short of the finished log, or the finished log after it.
+      const fin = end.finished ? seat : otherSeat, c = completeWins({ mutual }, fin, end.finished ? outcome.result : t.pending);
+      return { act: 'write', patch: { ...closePatch(t, c, now), seat, digest, ends, mutual, ...pending }, result: closingResult(c) };
+    }
+    return { act: 'write', patch: { seat, digest, ends, mutual, ...pending, dueAt: dueAt({ ...t, ends }, lim) }, result: verdict({ status: 'pending' }) };
   }
   if (!outcome.result) throw new Error('a local ticket settles only a finished log');
   return { act: 'write', patch: { seat, digest, status: 'settled', result: outcome.result, closedAt: now }, result: verdict({ status: 'accepted', result: outcome.result }) };
@@ -236,6 +252,7 @@ export function applyPatch(t: StoredTicket, p: TicketPatch): void {
   if (p.result) t.result = structuredClone(p.result);
   if (p.checkpoints) t.checkpoints = structuredClone(p.checkpoints);
   if (p.ends) t.ends = structuredClone(p.ends);
+  if (p.mutual !== undefined) t.mutual = p.mutual && { ...p.mutual };
   if (p.dueAt !== undefined) t.dueAt = p.dueAt;
 }
 
@@ -245,13 +262,13 @@ export function checkpointPatch(t: StoredTicket, seat: 0 | 1, input: CheckpointI
   if (step.kind === 'repeat') return { patch: null, result: { kind: 'ok' } };
   if (step.kind !== 'write') return { patch: null, result: step };
   const checkpoints = withSeat(t.checkpoints, seat, step.checkpoints);
-  return { patch: { seat, checkpoints, ...(t.ends[0] || t.ends[1] ? { dueAt: dueAt({ ...t, checkpoints }, lim) } : {}) }, result: { kind: 'ok' } };
+  return { patch: { seat, checkpoints, mutual: step.mutual, ...(t.ends[0] || t.ends[1] ? { dueAt: dueAt({ ...t, checkpoints }, lim) } : {}) }, result: { kind: 'ok' } };
 }
 
 const copyTicket = (t: StoredTicket): StoredTicket => ({
   ...t, rules: structuredClone(t.rules), declared: declaredCopy(t.declared), opponentDeclared: t.opponentDeclared && declaredCopy(t.opponentDeclared), digest0: t.digest0 && Buffer.from(t.digest0), digest1: t.digest1 && Buffer.from(t.digest1),
   pending: t.pending && structuredClone(t.pending), detail: t.detail && { ...t.detail }, result: t.result && structuredClone(t.result),
-  checkpoints: structuredClone(t.checkpoints), ends: structuredClone(t.ends),
+  checkpoints: structuredClone(t.checkpoints), ends: structuredClone(t.ends), mutual: t.mutual && { ...t.mutual },
 });
 
 /** In-memory twin of `pgMatchStore`; `authorize` is the account-save store's session, device and fence check. */
@@ -274,7 +291,7 @@ export function memoryMatchStore(
       let open = 0;
       for (const row of tickets.values()) if (row.accountId === proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt) open++;
       if (open >= maxOpen) return { kind: 'too-many' };
-      const row: StoredTicket = { ...t, declared: declaredCopy(t.declared), accountId: proof.accountId, opponentAccountId: null, opponentProfileId: null, opponentDeclared: null, status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], dueAt: null };
+      const row: StoredTicket = { ...t, declared: declaredCopy(t.declared), accountId: proof.accountId, opponentAccountId: null, opponentProfileId: null, opponentDeclared: null, status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null };
       tickets.set(row.id, copyTicket(row));
       return { kind: 'ok', ticket: copyTicket(row) };
     },
