@@ -27,7 +27,7 @@ const STAT_GROUP_NAMES = ['match', 'play', 'foe', 'time'] as const;
 const MODE_ICON_NAMES = ['bot', 'bots', '2p', 'tournament', 'online', 'weekly', 'custom'] as const;
 export const ICON_SHEET_SURFACES = ['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day', 'night'].flatMap(surface => [16, 24].map(size => `flags-${surface}-${size}`)));
 export const ICON_GLYPH_GROUPS = { device: ['gamepad', 'mouse', 'keyboard', 'touch', 'tilt'], rule: ['custom', 'turtle', 'bolt', 'rocket', 'moon', 'planet', 'basketball', 'bubbles'], cosmetic: ['palette', 'ball', 'hair', 'cap', 'eyes', 'glasses', 'mouth', 'lei', 'body'], mark: ['lock', 'dice', 'person', 'bot', 'star', 'speech', 'fire', 'warning', 'shopping', 'left', 'right'], reaction: ['thumbs', 'laugh', 'handshake', 'sad', 'wave', 'target'], flag: COUNTRIES } as const;
-export const ICON_SHEET_STATES = [...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
+export const ICON_SHEET_STATES = ['night-panel', ...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
 const U = 'src/ui/screens/', C = 'src/ui/components/';
 const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
 /** Mirrors QUEST_HELP_KINDS in quest-contract.ts (Node scripts cannot import it); the case ids are `quests-help-<kind>`. */

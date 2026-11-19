@@ -75,15 +75,15 @@ const files = ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'flag', 'achiev
 export const iconSet: LibraryCase = {
   id: 'icon-set', title: 'Icon set · approval contact sheet', group: 'Controls',
   presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, owners: ['icon-set'],
-  description: 'Proposal only: every inventory glyph beside its source emoji, at 16 / 24 / 32 CSS px on sand, day and night surfaces. Achievement drawings are reused. No screen uses these replacements yet.',
+  description: 'Approved inventory drawings beside their source emoji, at 16 / 24 / 32 CSS px on sand, day and night surfaces. This slice establishes shared adapters; screen integration remains in slices 2–5. Achievement drawings are reused.',
   sources: [...files.map(file => ({ file: `src/render/icons/${file}-registry.ts`, symbol: 'registry' })), { file: 'src/render/icons/glyph-drawing.ts', symbol: 'glyphDrawing' }, { file: 'src/ui/components/icon.ts', symbol: 'icon' }, { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph' }],
   states: ICON_SHEET_STATES,
   capabilities: 'Atoms only; all sizes and surfaces side by side. Country flags retain their licensed identifying colours.',
   obligations: [
-    'Maintainer approval is pending. This does not demonstrate screen integration, interaction states or canvas parity; those belong to the five remaining build slices.',
+    'Drawings are approved in #1200. This slice establishes shared adapters; screen integration, interaction states and canvas usage remain in slices 2–5. The contact sheet does not demonstrate screen or canvas parity.',
     'Flags: lipis/flag-icons, MIT, Copyright (c) 2013 Panayiotis Lipiridis. Source and full licence: docs/licences.md and src/ui/components/FLAG-ICONS-LICENSE.txt.',
     'Picker preview proposal: 24×18 px. HUD proposal: 16×12 px. These are review sizes, not game changes.',
-    'Day uses the current panel fill/shade. There is no separate night panel token today; the night proposal (#20324f) retains its light backing.',
+    'Day uses the current panel fill/shade. There is no separate night panel token today; the night proposal (#20324f) retains its light backing. A separate night-panel row exposes every unchanged drawing directly on the dark fill: dark ink has only 1.19:1 contrast; comebacks/rematch are entirely dark strokes.',
   ],
   expectations: ICON_SHEET_STATES.map(state => ({ state, selector: state.includes(':') ? `[data-glyph="${state}"]` : `[data-icon-state="${state}"]` })),
   async mount({ card }) {
@@ -102,11 +102,12 @@ export const iconSet: LibraryCase = {
       .icon-contact-sheet [data-surface=night] .glyph-sample{background:var(--panel-light);border-radius:4px}
       .icon-contact-sheet svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
       .icon-contact-sheet img{display:block;box-shadow:0 0 0 1px #1d2340}
+      .icon-contact-sheet .night-panel{display:flex;flex-wrap:wrap;gap:12px;padding:12px;border-radius:8px;background:#20324f}
       .icon-contact-sheet .icon-head{font-weight:700;text-align:center}
     `;
     root.append(style);
     const note = document.createElement('p');
-    note.textContent = 'Review the 16px samples first. Columns: sand · day panel · night proposal. Each column: 16 / 24 / 32px. Flags: HUD 16×12 / picker 24×18. Names and source emoji label every drawing.';
+    note.textContent = 'Review the 16px samples first. Columns: sand · day panel · night proposal. Each column: 16 / 24 / 32px. Flags: HUD 16×12 / picker 24×18. The final row also shows unchanged 24px drawings without backing on the night proposal. Names and source emoji label every drawing.';
     root.append(note);
     let section = root;
     function heading(text: string, group: string): void {
@@ -153,5 +154,19 @@ export const iconSet: LibraryCase = {
     const summary = document.createElement('summary'); summary.textContent = 'flag-icons · MIT licence and attribution';
     const notice = document.createElement('pre'); notice.style.whiteSpace = 'pre-wrap'; notice.textContent = FLAG_ICONS_LICENCE;
     licence.append(summary, notice); section.append(licence);
+    heading('Night panel · unchanged drawings without light backing', 'night-panel');
+    const warning = document.createElement('p');
+    warning.textContent = 'Legibility limitation: dark ink (#1d2340) against #20324f measures 1.19:1. The comebacks/rematch arrows have no coloured fill; their entire drawing loses separation. Coloured glyphs also lose dark details outside their fills. Drawings remain unchanged for review.';
+    section.append(warning);
+    const nightPanel = document.createElement('div'); nightPanel.className = 'night-panel'; nightPanel.dataset.iconState = 'night-panel';
+    const nightSample = (id: string, drawing: string): void => {
+      const sample = document.createElement('span'); sample.className = 'glyph-sample'; sample.dataset.nightGlyph = id; sample.title = `${id} · 24px · unbacked night panel`;
+      sample.innerHTML = drawing;
+      const svg = sample.querySelector('svg')!; svg.setAttribute('width', '24'); svg.setAttribute('height', '24');
+      nightPanel.append(sample);
+    };
+    for (const [group, glyphs, registry] of groups) for (const glyph of glyphs) nightSample(`${group}:${glyph.id}`, icon(glyph.iconId, registry));
+    for (const ac of ACH) nightSample(`achievement:${ac.id}`, achievementGlyph(ac.id));
+    section.append(nightPanel);
   },
 };

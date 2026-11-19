@@ -1,45 +1,76 @@
+import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { ICON_GLYPH_GROUPS, ICON_SHEET_STATES } from '../../tools/ui-library/obligations';
+import { ACH } from '../../src/data/achievements';
+import { COUNTRY_FLAGS } from '../../src/data/countries';
 
 test('icon-set contact sheet covers the inventory at all sizes and surfaces', async ({ page }) => {
   // Keep the complete iframe painted: WebKit throttles stability frames for offscreen SVG sheets.
   await page.setViewportSize({ width: 1600, height: 9000 });
   await page.goto('/tools/ui-library/index.html?case=icon-set&verify=on');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  await expect(page.locator('#expectations li')).toHaveCount(88);
+  const classification = await page.evaluate(async path => {
+    const { cases } = await import(path) as { cases: { presentation?: string; atomLayout?: string }[] };
+    const atoms = cases.filter(item => item.presentation === 'atom');
+    const singleSheet = atoms.filter(item => item.atomLayout === 'single-sheet').length;
+    return { total: cases.length, atoms: atoms.length, stateFrames: atoms.length - singleSheet, singleSheet, compositions: cases.length - atoms.length };
+  }, '/tools/ui-library/manifest.ts');
+  const classificationPath = test.info().outputPath('catalog-classification.json');
+  await writeFile(classificationPath, JSON.stringify(classification, null, 2));
+  await test.info().attach('catalog-classification', { path: classificationPath, contentType: 'application/json' });
+  await expect(page.locator('#expectations li')).toHaveCount(ICON_SHEET_STATES.length);
   await expect(page.locator('#expectations li:not([data-status="pass"])')).toHaveCount(0);
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   const bounds = await frame.locator('#library-specimen').evaluate(root => ({ bottom: root.getBoundingClientRect().bottom, viewport: innerHeight }));
   expect(bounds.viewport, 'the complete approval sheet must fit inside its preview frame').toBeGreaterThanOrEqual(bounds.bottom);
-  for (const [group, count] of [['device', 5], ['rule', 8], ['cosmetic', 9], ['mark', 11], ['reaction', 6], ['achievement', 36], ['flag', 34]] as const) {
+  for (const [group, count] of [...Object.entries(ICON_GLYPH_GROUPS).map(([group, ids]) => [group, ids.length] as const), ['achievement', ACH.length] as const]) {
     await expect(frame.locator(`[data-glyph^="${group}:"]`)).toHaveCount(count);
   }
+  const drawingCount = Object.entries(ICON_GLYPH_GROUPS).filter(([group]) => group !== 'flag').reduce((sum, [, ids]) => sum + ids.length, ACH.length);
   for (const surface of ['sand', 'day', 'night']) {
     for (const size of [16, 24, 32]) {
       const drawings = frame.locator(`[data-surface="${surface}"] [data-size="${size}"] svg`);
-      await expect(drawings).toHaveCount(75);
+      await expect(drawings).toHaveCount(drawingCount);
       const geometry = await drawings.evaluateAll(els => els.map(el => ({
         width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height,
         box: el.getAttribute('viewBox'), hidden: el.getAttribute('aria-hidden'),
-        stroke: el.getAttribute('stroke-width'), inherited: el.classList.contains('ach-glyph'),
+        stroke: el.getAttribute('stroke-width'), achievement: el.closest('[data-glyph]')!.getAttribute('data-glyph')!.startsWith('achievement:'),
       })));
       for (const item of geometry) {
         expect(item).toMatchObject({ width: size, height: size, box: '0 0 32 32', hidden: 'true' });
-        expect(item.stroke).toBe(item.inherited ? null : '2.2');
+        expect(item.stroke).toBe(item.achievement ? null : '2.2');
       }
     }
     for (const size of [16, 24]) {
       const images = frame.locator(`[data-glyph^="flag:"] [data-surface="${surface}"] img[width="${size}"]`);
-      await expect(images).toHaveCount(34);
+      await expect(images).toHaveCount(COUNTRY_FLAGS.length);
       await expect.poll(() => images.evaluateAll(els => els.every(el => {
         const image = el as HTMLImageElement;
         return image.complete && image.naturalWidth > 0 && !!image.alt && image.width === Number(image.getAttribute('width')) && image.height === image.width * 3 / 4;
       }))).toBe(true);
     }
   }
+  const nightSamples = frame.locator('[data-icon-state="night-panel"] .glyph-sample');
+  await expect(nightSamples).toHaveCount(drawingCount);
+  const night = await nightSamples.evaluateAll(samples => samples.map(sample => ({
+    backing: getComputedStyle(sample).backgroundColor,
+    ink: getComputedStyle(sample).color,
+    panel: getComputedStyle(sample.parentElement!).backgroundColor,
+  })));
+  for (const sample of night) {
+    expect(sample.backing, 'night samples must expose the dark panel directly').toBe('rgba(0, 0, 0, 0)');
+    expect(sample.ink).toBe('rgb(29, 35, 64)');
+    expect(sample.panel).toBe('rgb(32, 50, 79)');
+  }
+  const luminance = (rgb: string): number => rgb.match(/\d+/g)!.slice(0, 3).map(channel => Number(channel) / 255).map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4).reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index]!, 0);
+  const contrast = (luminance(night[0]!.panel) + .05) / (luminance(night[0]!.ink) + .05);
+  const legibilityPath = test.info().outputPath('night-panel-legibility.json');
+  await writeFile(legibilityPath, JSON.stringify({ samples: night.length, ...night[0], inkContrast: contrast, limitation: 'Dark ink remains on the unbacked dark panel; this sheet exposes the legibility gap without changing approved drawings.' }, null, 2));
+  await test.info().attach('night-panel-legibility', { path: legibilityPath, contentType: 'application/json' });
   await expect(frame.locator('[data-flag-licence]')).toContainText('Copyright (c) 2013 Panayiotis Lipiridis');
   // The atoms live alone; no cloned screen or live production controls sit behind the sheet.
   await expect(frame.locator('#library-specimen button, #library-specimen select')).toHaveCount(0);
-  for (const group of ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'achievement', 'flag']) {
+  for (const group of ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'achievement', 'flag', 'night-panel']) {
     await frame.locator(`[data-icon-group="${group}"]`).screenshot({ path: test.info().outputPath(`icon-${group}.png`) });
   }
   await frame.locator('#library-specimen').screenshot({ path: test.info().outputPath('icon-contact-sheet.png') });
