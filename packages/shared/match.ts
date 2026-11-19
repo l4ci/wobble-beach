@@ -5,3 +5,8 @@ export type { CanonicalOutcome, FinishedMatch, PlayedMatch, Resimulation, Settle
 export type { FramePair, InputLog, ReplayHead, ReplayRules } from '../../src/sim/replay';
 export { MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../src/storage/input-body';
 export type { InputFrame } from '../../src/sim/types';
+export { CUSTOM_CHOICES, ONLINE_LEVEL } from '../../src/config/rules';
+export { DIFF } from '../../src/config/difficulty';
+// The grid helpers the server digest of an input log reads, so two encodings of the same frames digest alike.
+export { flagsOf } from '../../src/sim/input-frame';
+export { axisUnits, dragUnits } from '../../src/sim/input-grid';

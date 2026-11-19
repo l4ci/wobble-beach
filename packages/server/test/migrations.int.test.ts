@@ -159,3 +159,33 @@ describe('migrate() guards', () => {
     expect((await a.query('SELECT name FROM schema_migrations ORDER BY name')).rows.map(r => r.name)).toEqual(files);
   });
 });
+
+describe('migration 019 (match tickets and verified results)', () => {
+  it('only adds its two tables: rows of the earlier tables stay, and a second run applies nothing', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('018_account_collection_growth_base.sql');
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('m@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO account_replays(id,account_id,created_at,summary,body) VALUES('r',$1,1,'{}','{}')", [acc]);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const before = await tables();
+    const replaysBefore = (await pool.query('SELECT * FROM account_replays')).rows;
+    const accountsBefore = (await pool.query('SELECT * FROM accounts')).rows;
+
+    expect(await upTo('019_match_verification.sql')).toEqual(['019_match_verification.sql']);
+    expect((await tables()).filter(t => !before.includes(t))).toEqual(['match_results', 'match_tickets']);
+    expect((await pool.query('SELECT * FROM account_replays')).rows).toEqual(replaysBefore);
+    expect((await pool.query('SELECT * FROM accounts')).rows).toEqual(accountsBefore);
+    expect(await migrate(pool)).toEqual([]);
+    expect(await migrate(pool)).toEqual([]);
+
+    // The constraints hold: a self-opponent, an opponent on a bot ticket and an unknown mode are refused.
+    const insert = (id: string, mode: string, opponent: string | null) => pool.query(
+      "INSERT INTO match_tickets(id,account_id,opponent_account_id,mode,rules,seed,version,issued_at,expires_at) VALUES($1,$2,$3,$4,'{}',1,'v',1,2)", [id, acc, opponent, mode]);
+    await expect(insert('self', 'online', acc)).rejects.toThrow();
+    await insert('plain', 'bot', null);
+    await expect(insert('bad-mode', 'bots', null)).rejects.toThrow();
+    await expect(insert('bad id!', 'bot', null)).rejects.toThrow();
+  });
+});

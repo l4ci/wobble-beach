@@ -17,6 +17,8 @@ import { accountSavesRoutes } from './routes/account-saves';
 import { accountDeletionRoutes, type AccountDeletionDeps } from './routes/account-deletion';
 import type { AccountSaveLimits } from './account-save-store';
 import { replaysRoutes } from './routes/replays';
+import { matchesRoutes } from './routes/matches';
+import type { MatchLimits, StartResimulation } from './match-verifier';
 import { adminRoutes } from './routes/admin';
 import { healthRoutes, HEALTH_PATH } from './routes/health';
 import { createRoomMetrics } from './room-metrics';
@@ -46,6 +48,8 @@ export interface AppDeps {
   version?: string;
   /** Receives one allowlisted line per finished request (request id, method, route pattern, status, latency). Absent: no request log. */
   requestLog?: (line: string) => void;
+  /** Match tickets and verified results (#1078, slice 2). Dark: the routes are registered only with `enabled`; tests inject clock, seed, id and the re-simulation. */
+  matches?: { enabled: boolean; limits?: Partial<MatchLimits>; now?: () => number; newSeed?: () => number; newId?: () => string; resimulate?: StartResimulation; /** The canonical version of this server; tests only. */ version?: string };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };
@@ -127,6 +131,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
   const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe, deps.turn);
   replaysRoutes(app, deps, deviceOf, limits);
+  matchesRoutes(app, deps, deviceOf);
   previewRoutes(app, rooms, limits);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now));
   app.addHook('onClose', async () => { await visits.close(); await metrics.close(); });

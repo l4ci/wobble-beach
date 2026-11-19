@@ -102,6 +102,8 @@ services:
       PG_CONNECT_TIMEOUT_MS: ${PG_CONNECT_TIMEOUT_MS:-}
       PG_STATEMENT_TIMEOUT_MS: ${PG_STATEMENT_TIMEOUT_MS:-}
       PG_LOCK_TIMEOUT_MS: ${PG_LOCK_TIMEOUT_MS:-}
+      # Match-Tickets und Ergebnisprüfung (#1078, dunkel): nur "1" schaltet die Routen ein; leer = aus (404).
+      MATCH_VERIFY: ${MATCH_VERIFY:-}
       # Optional Limits (leer = Standard, siehe docs/deploy.md und packages/server/src/config.ts).
       # SIGNAL_BUILD_IDS setzt deploy/deploy.sh bei jedem Deployment auf die Build-ID des Clients.
       SIGNAL_BUILD_IDS: ${SIGNAL_BUILD_IDS:-}

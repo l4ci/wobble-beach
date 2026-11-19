@@ -1,4 +1,5 @@
 import type { ReplayStore } from './replay-store';
+import type { MatchStore } from './match-store';
 import type { AdminStore } from './admin-store';
 import type { AccountDeletionStore } from './deletion-store';
 import type { AccountSaveStore } from './account-save-store';
@@ -24,6 +25,8 @@ export type GrowthGuard = (doc: SyncDoc, base: GrowthBase | null) => GrowthBase 
 export interface DocStore {
   admin: AdminStore;
   replays: ReplayStore;
+  /** Match tickets and verified results (#1078, slice 2). */
+  matches: MatchStore;
   accounts: AccountSaveStore;
   deletions: AccountDeletionStore;
   /** `maxDevices`: refuse (QuotaError) when this many devices exist already. */

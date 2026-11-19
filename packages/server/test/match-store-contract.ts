@@ -1,0 +1,163 @@
+import { expect, it } from 'vitest';
+import type { MatchTicketMode, VerifiedResult } from '@wobble/shared';
+import { contractSuite } from './contract-guard';
+import type { accountHarness } from './account-saves-contract';
+import type { CommitInput, NewTicket, Outcome } from '../src/match-store';
+
+const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
+const ticket = (id: string, mode: MatchTicketMode = 'bot', issuedAt = 100): NewTicket =>
+  ({ id, profileId: null, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: 'v1', issuedAt, expiresAt: issuedAt + 1000 });
+const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
+  ({ ticketId: id, mode, version: 'v1', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 });
+const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome => ({ ok: true, result: verified(id, mode) });
+const digest = (n: number) => Buffer.alloc(32, n);
+const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: 'v1', outcome, ...over });
+const limits = 20;
+
+export function matchStoreContract(name: string, make: () => Promise<Awaited<ReturnType<typeof accountHarness>>>): void {
+  contractSuite(`1078 ${name} match store contract`, () => {
+    it('issues tickets, caps the open ones per issuer, frees the slot at expiry and hides tickets from strangers', async () => {
+      const f = await make(), m = f.store.matches;
+      const a = await m.issue(f.proof, f.device, ticket('a1'), 2);
+      expect(a).toMatchObject({ id: 'a1', accountId: f.proof.accountId, status: 'open', opponentAccountId: null, digest0: null, result: null, rules: { level: 1 } });
+      expect(await m.issue(f.proof, f.device, ticket('a2'), 2)).not.toBeNull();
+      expect(await m.issue(f.proof, f.device, ticket('a3'), 2)).toBeNull();
+      expect(await m.issue(f.proof, f.device, ticket('a4', 'bot', 1200), 2)).not.toBeNull(); // the first two expired by then
+      const foreign = await f.other(), second = await f.store.createDevice('second');
+      expect(await m.issue(foreign, second, ticket('b1'), 2)).not.toBeNull();
+      expect(await m.read(f.proof, f.device, 'a1')).toMatchObject({ id: 'a1' });
+      expect(await m.read(foreign, second, 'a1')).toBeNull();
+      expect(await m.read(f.proof, f.device, 'missing')).toBeNull();
+    });
+
+    it('checks the session and the device like the other account stores', async () => {
+      const f = await make(), m = f.store.matches;
+      await expect(m.issue({ ...f.proof, sessionHash: 'invalid' }, f.device, ticket('x'), limits)).rejects.toMatchObject({ code: 'unauthorized' });
+      await m.issue(f.proof, f.device, ticket('x'), limits);
+      await f.auth.revoke(f.proof.sessionHash);
+      await expect(m.read(f.proof, f.device, 'x')).rejects.toMatchObject({ code: 'unauthorized' });
+    });
+
+    it('binds seat 1 once: idempotent for the joiner, refusals for the issuer, a third account, other modes, expiry and versions', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest');
+      await m.issue(f.proof, f.device, ticket('o1', 'online'), limits);
+      await m.issue(f.proof, f.device, ticket('bot1'), limits);
+      const join = { now: 200, version: 'v1', serverVersion: 'v1', profileId: 'p-guest' };
+      expect(await m.join(b, bd, 'bot1', join)).toEqual({ kind: 'not-found' });
+      expect(await m.join(b, bd, 'missing', join)).toEqual({ kind: 'not-found' });
+      expect(await m.join(f.proof, f.device, 'o1', join)).toEqual({ kind: 'same-account' });
+      expect(await m.join(b, bd, 'o1', { ...join, version: 'v0' })).toEqual({ kind: 'version' });
+      expect(await m.join(b, bd, 'o1', { ...join, serverVersion: 'v2' })).toEqual({ kind: 'version' });
+      expect(await m.join(b, bd, 'o1', { ...join, now: 5000 })).toEqual({ kind: 'expired' });
+      const first = await m.join(b, bd, 'o1', join);
+      expect(first).toMatchObject({ kind: 'ok', ticket: { id: 'o1', opponentAccountId: b.accountId, opponentProfileId: 'p-guest' } });
+      expect(await m.join(b, bd, 'o1', join)).toEqual(first);
+    });
+
+    it('lets two accounts join at the same time and seats exactly one of them', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-b');
+      await f.auth.issue({ hash: 'grant-third', email: 'third@example.com', accountId: null, expiresAt: 1000000, requestHash: 'r' }, 100);
+      const t = (await f.auth.redeem('grant-third', { hash: 'session-third', csrfHash: 'csrf', now: 100, idleMs: 100000, absoluteMs: 200000, requestHash: 'r' }))!;
+      const third = { accountId: t.accountId, sessionHash: 'session-third', now: () => 100 }, td = await f.store.createDevice('guest-c');
+      await m.issue(f.proof, f.device, ticket('race', 'online'), limits);
+      const join = { now: 200, version: 'v1', serverVersion: 'v1', profileId: null };
+      const kinds = (await Promise.all([m.join(b, bd, 'race', join), m.join(third, td, 'race', join)])).map(r => r.kind).sort();
+      expect(kinds).toEqual(['ok', 'taken']);
+      const seated = (await m.read(f.proof, f.device, 'race'))!.opponentAccountId;
+      expect([b.accountId, third.accountId]).toContain(seated);
+    });
+
+    it('settles a bot ticket once: verdict, replay of the same log, ticket-used for another', async () => {
+      const f = await make(), m = f.store.matches;
+      await m.issue(f.proof, f.device, ticket('s1'), limits);
+      expect(await m.commit(f.proof, f.device, 's1', input(1, null))).toEqual({ kind: 'verify' });
+      const done = await m.commit(f.proof, f.device, 's1', input(1, ok('s1')));
+      expect(done).toEqual({ kind: 'verdict', verdict: { status: 'accepted', result: verified('s1') } });
+      expect(await m.commit(f.proof, f.device, 's1', input(1, null))).toEqual(done);
+      expect(await m.commit(f.proof, f.device, 's1', input(2, null))).toEqual({ kind: 'used' });
+      const stored = await m.read(f.proof, f.device, 's1');
+      expect(stored).toMatchObject({ status: 'settled', closedAt: 200, result: verified('s1') });
+      expect(stored!.digest0).toEqual(digest(1));
+      expect(await m.commit(await f.other(), await f.store.createDevice('stranger'), 's1', input(1, null))).toEqual({ kind: 'not-found' });
+    });
+
+    it('closes a rejected verification with its reason and detail, and never retries it', async () => {
+      const f = await make(), m = f.store.matches;
+      await m.issue(f.proof, f.device, ticket('r1'), limits);
+      const bad: Outcome = { ok: false, reason: 'checksum', detail: { ticks: 100, claimed: 1, computed: 2 } };
+      expect(await m.commit(f.proof, f.device, 'r1', input(1, bad))).toEqual({ kind: 'verdict', verdict: { status: 'rejected', reason: 'checksum' } });
+      expect(await m.read(f.proof, f.device, 'r1')).toMatchObject({ status: 'rejected', reason: 'checksum', detail: { ticks: 100, claimed: 1, computed: 2 } });
+      expect(await m.commit(f.proof, f.device, 'r1', input(2, ok('r1')))).toEqual({ kind: 'used' });
+      expect(await m.commit(f.proof, f.device, 'r1', input(1, null))).toEqual({ kind: 'verdict', verdict: { status: 'rejected', reason: 'checksum' } });
+    });
+
+    it('answers expiry and a version change without a verification', async () => {
+      const f = await make(), m = f.store.matches;
+      await m.issue(f.proof, f.device, ticket('e1'), limits);
+      await m.issue(f.proof, f.device, ticket('v1'), limits);
+      expect(await m.commit(f.proof, f.device, 'e1', input(1, null, { now: 5000 }))).toEqual({ kind: 'expired' });
+      expect(await m.commit(f.proof, f.device, 'v1', input(1, null, { serverVersion: 'v2' }))).toEqual({ kind: 'version-closed' });
+      expect(await m.commit(f.proof, f.device, 'v1', input(1, null, { serverVersion: 'v2' }))).toEqual({ kind: 'verdict', verdict: { status: 'rejected', reason: 'version' } });
+    });
+
+    it('settles an online ticket when both seats agree and keeps exactly one result', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-o');
+      await m.issue(f.proof, f.device, ticket('on1', 'online'), limits);
+      expect(await m.commit(f.proof, f.device, 'on1', input(1, null))).toEqual({ kind: 'unjoined' });
+      await m.join(b, bd, 'on1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null });
+      expect(await m.commit(f.proof, f.device, 'on1', input(1, ok('on1', 'online')))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
+      expect(await m.commit(f.proof, f.device, 'on1', input(1, null))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
+      const settled = await m.commit(b, bd, 'on1', input(1, null));
+      expect(settled).toEqual({ kind: 'verdict', verdict: { status: 'accepted', result: verified('on1', 'online') } });
+      expect(await m.read(b, bd, 'on1')).toMatchObject({ status: 'settled', digest0: digest(1), digest1: digest(1), result: verified('on1', 'online') });
+      expect(await m.commit(f.proof, f.device, 'on1', input(1, null))).toEqual(settled);
+    });
+
+    it('closes an online ticket as rejected/disagree when the seats differ', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-d');
+      await m.issue(f.proof, f.device, ticket('on2', 'online'), limits);
+      await m.join(b, bd, 'on2', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null });
+      await m.commit(b, bd, 'on2', input(2, ok('on2', 'online')));
+      expect(await m.commit(f.proof, f.device, 'on2', input(1, null))).toEqual({ kind: 'verdict', verdict: { status: 'rejected', reason: 'disagree' } });
+      expect(await m.read(f.proof, f.device, 'on2')).toMatchObject({ status: 'rejected', reason: 'disagree', digest0: digest(1), digest1: digest(2) });
+    });
+
+    it('stores one result when two seats commit at the same time', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-r');
+      await m.issue(f.proof, f.device, ticket('on3', 'online'), limits);
+      await m.join(b, bd, 'on3', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null });
+      const [x, y] = await Promise.all([m.commit(f.proof, f.device, 'on3', input(1, ok('on3', 'online'))), m.commit(b, bd, 'on3', input(1, ok('on3', 'online')))]);
+      expect([x, y].map(r => r.kind === 'verdict' ? r.verdict.status : r.kind).sort()).toEqual(['accepted', 'pending']);
+      expect(await m.read(f.proof, f.device, 'on3')).toMatchObject({ status: 'settled', result: verified('on3', 'online') });
+    });
+
+    it('settles a bot ticket once when the same account commits twice at the same time, and only one other log can lose', async () => {
+      const f = await make(), m = f.store.matches;
+      await m.issue(f.proof, f.device, ticket('c1'), limits);
+      const [x, y, z] = await Promise.all([m.commit(f.proof, f.device, 'c1', input(1, ok('c1'))), m.commit(f.proof, f.device, 'c1', input(1, ok('c1'))), m.commit(f.proof, f.device, 'c1', input(2, ok('c1')))]);
+      const results = [x, y, z].map(r => JSON.stringify(r));
+      expect(results.filter(r => r.includes('accepted')).length).toBeGreaterThanOrEqual(1);
+      const stored = await m.read(f.proof, f.device, 'c1');
+      expect(stored!.status).toBe('settled');
+      expect([digest(1), digest(2)].some(d => d.equals(stored!.digest0!))).toBe(true);
+    });
+
+    it('deletes the tickets an account issued or was opponent of, with their results, and keeps the others', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-x');
+      await m.issue(f.proof, f.device, ticket('own'), limits);
+      await m.commit(f.proof, f.device, 'own', input(1, ok('own')));
+      await m.issue(b, bd, ticket('theirs', 'online'), limits);
+      await m.join(f.proof, f.device, 'theirs', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null });
+      await m.issue(b, bd, ticket('bystander'), limits);
+      await m.deleteAllForAccount(f.proof.accountId);
+      expect(await m.read(b, bd, 'theirs')).toBeNull();
+      expect(await m.read(b, bd, 'bystander')).toMatchObject({ id: 'bystander' });
+    });
+  });
+}

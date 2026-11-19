@@ -77,6 +77,12 @@ Migration 015 (`015_drop_account_snapshots.sql`, #936) ist destruktiv und nur vo
 
 Rollback: Ein altes Image läuft mit dem neuen Schema, solange die Release-Regel eingehalten wurde (Ausnahme: Migration 015, siehe oben). Ein Datenrollback per Dump verliert alle Schreibvorgänge seit dem Dump. Vor einem Restore gelten die Schritte aus `docs/account-operations.md` (Anwendung stoppen, aktuelles Journal erhalten, nur die Datenbank zurückspielen).
 
+Migration 019 (`019_match_verification.sql`, #1078 Slice 2) ist rein additiv: zwei neue Tabellen (`match_tickets`, `match_results`) mit Indizes, keine Änderung an bestehenden Tabellen. Sie läuft beim Start des `api`-Containers (oder vorher über `deploy/migrate.sh`). Ein altes Image läuft mit dem neuen Schema weiter.
+
+### Match-Prüfung (`MATCH_VERIFY`, #1078 Slice 2)
+
+Die Routen `/account/matches/…` (Tickets, Beitritt, Ergebnisprüfung) sind dunkel. Die Umgebungsvariable `MATCH_VERIFY` des `api`-Containers steuert sie: nur der Wert `1` registriert sie, jeder andere Wert und die fehlende Variable lassen sie aus und die Routen antworten `404`. Standard: aus. Kein Client ruft sie auf. `deploy/docker-compose.yml` reicht sie aus `deploy/.env` durch; ohne Eintrag dort bleibt sie leer und damit aus. Eine Änderung der Variable greift erst, wenn der Container neu erstellt wird. Beschreibung der Routen und Grenzen: `docs/accounts.md`, Abschnitt "Match-Tickets und Ergebnisprüfung".
+
 ## Content-Security-Policy (report-only)
 
 `deploy/deploy.sh` läuft auf Eve im Repository (`/srv/wobble-beach/repo`), nie in CI. Der Maintainer startet es von Hand; ein automatisches Deployment beim Merge gibt es bewusst nicht. Es gibt weder Umgebungswerte noch eine expandierte Compose-Konfiguration aus und fasst `db`, das Löschjournal-Volume und Caddy nicht an.

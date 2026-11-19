@@ -1,0 +1,159 @@
+import { randomBytes, randomInt } from 'node:crypto';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import {
+  MATCH_BODY_LIMIT, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_TTL_MS, ROUTES,
+  isMatchJoinRequest, isMatchTicketRequest,
+  type MatchRejectReason, type MatchStoredRules, type MatchTicket, type MatchTicketRequest, type VerifiedResult,
+} from '@wobble/shared';
+import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, ONLINE_LEVEL, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import type { AppDeps } from '../app';
+import { authenticate } from '../http/auth';
+import { matchDigest } from '../match-digest';
+import { DEFAULT_MATCH_LIMITS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
+import type { Outcome, StoredTicket } from '../match-store';
+import { AuthBudgets } from './accounts';
+
+const MINUTE = 60_000, HOUR = 3_600_000;
+const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** Rules a client may ask for: every custom field one of the allowed choices, the level a known bot level. Online forces its level. */
+export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
+  const c = req.rules.custom;
+  for (const k of ['speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches'] as const) {
+    if (!(CUSTOM_CHOICES[k] as readonly unknown[]).includes(c[k])) return null;
+  }
+  let level = req.mode === 'online' ? ONLINE_LEVEL : req.level ?? 1;
+  if (!Number.isInteger(level) || level < 0 || level >= DIFF.length) return null;
+  if (req.mode === 'online') level = ONLINE_LEVEL;
+  return {
+    mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level,
+    custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches },
+  };
+}
+
+const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket =>
+  ({ id: t.id, side, mode: t.mode, seed: t.seed, rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt });
+
+/** The verified result of a finished log, from the state of its game-over tick. */
+function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<CanonicalOutcome['finish']> }): VerifiedResult {
+  const s = o.state;
+  return {
+    ticketId: t.id, mode: t.mode, version: t.version, winner: o.finish.winner,
+    score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
+    smashes: [s.stats.smashes[0], s.stats.smashes[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
+  };
+}
+
+/** What the re-simulation found, against the claimed length and checksum. */
+function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number): Outcome {
+  const computed = o.checksum >>> 0;
+  const detail = { ticks: o.ticks, claimed: checksum, computed };
+  let reason: MatchRejectReason | null = null;
+  if (!o.finish) reason = 'no-finish';
+  else if (o.ticks !== length) reason = 'trailing-frames';
+  else if (computed !== checksum) reason = 'checksum';
+  return reason || !o.finish ? { ok: false, reason: reason ?? 'no-finish', detail } : { ok: true, result: resultOf(t, { ...o, finish: o.finish }) };
+}
+
+export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+  const cfg = deps.matches;
+  if (!cfg?.enabled) return;
+  const limits: MatchLimits = { ...DEFAULT_MATCH_LIMITS, ...cfg.limits };
+  const now = cfg.now ?? deps.auth?.now ?? Date.now;
+  const serverVersion = cfg.version ?? CANONICAL_VERSION;
+  const newId = cfg.newId ?? (() => randomBytes(16).toString('base64url'));
+  const newSeed = cfg.newSeed ?? (() => randomInt(1, 2 ** 31));
+  const verifier = createVerifier(limits, now, cfg.resimulate);
+  const budgets = new AuthBudgets(10_000);
+  const store = deps.store.matches;
+
+  const rateLimited = (reply: FastifyReply): FastifyReply => reply.code(429).header('Retry-After', '60').send({ error: 'rate-limit' });
+  const issueJoinBudget = (accountId: string): boolean =>
+    budgets.take([[`m:ij:m:${accountId}`, limits.issueJoinPerMinute, MINUTE], [`m:ij:h:${accountId}`, limits.issueJoinPerHour, HOUR]], now());
+  const submitBudget = (accountId: string): boolean =>
+    budgets.take([[`m:s:m:${accountId}`, limits.submitPerMinute, MINUTE], [`m:s:h:${accountId}`, limits.submitPerHour, HOUR]], now());
+  const options = { bodyLimit: MATCH_BODY_LIMIT, config: { surface: 'matches' as const } };
+
+  app.post(ROUTES.matchTicket.path, options, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { proof, device } = await authenticate(app, req, deps, deviceOf);
+    if (!issueJoinBudget(proof.accountId)) return rateLimited(reply);
+    if (!isMatchTicketRequest(req.body)) return reply.code(400).send({ error: 'invalid-ticket' });
+    const body = req.body;
+    if (body.version !== serverVersion) return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
+    const rules = storedRules(body);
+    if (!rules) return reply.code(400).send({ error: 'invalid-ticket' });
+    const at = now();
+    const ticket = await store.issue(proof, device, {
+      id: newId(), profileId: body.profileId ?? null, mode: body.mode, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
+      version: serverVersion, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS,
+    }, limits.maxOpenTickets);
+    if (!ticket) return reply.code(429).send({ error: 'too-many-tickets' });
+    return reply.code(201).send(ticketOf(ticket, 0));
+  });
+
+  app.post<{ Params: { id: string } }>(ROUTES.matchJoin.path, options, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { proof, device } = await authenticate(app, req, deps, deviceOf);
+    if (!issueJoinBudget(proof.accountId)) return rateLimited(reply);
+    if (!isMatchJoinRequest(req.body)) return reply.code(400).send({ error: 'invalid-join' });
+    if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
+    const res = await store.join(proof, device, req.params.id, { now: now(), version: req.body.version, serverVersion, profileId: req.body.profileId ?? null });
+    switch (res.kind) {
+      case 'ok': return reply.code(200).send(ticketOf(res.ticket, 1));
+      case 'not-found': return reply.code(404).send({ error: 'not-found' });
+      case 'taken': return reply.code(409).send({ error: 'ticket-taken' });
+      case 'same-account': return reply.code(409).send({ error: 'same-account' });
+      case 'expired': return reply.code(410).send({ error: 'ticket-expired' });
+      case 'version': return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
+    }
+  });
+
+  app.post<{ Params: { id: string } }>(ROUTES.matchResult.path, options, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { proof, device } = await authenticate(app, req, deps, deviceOf);
+    if (!submitBudget(proof.accountId)) return rateLimited(reply);
+    // 1. Shape and size, before the ticket or the sim is touched.
+    const b = req.body as Record<string, unknown> | null | undefined;
+    if (typeof b !== 'object' || b === null || typeof b.body !== 'string' || typeof b.length !== 'number' || !Number.isInteger(b.length) || b.length < 1
+      || typeof b.checksum !== 'number' || !Number.isInteger(b.checksum) || b.checksum < 0 || b.checksum > 0xffff_ffff) return reply.code(400).send({ error: 'invalid-log' });
+    const { body, length, checksum } = b as { body: string; length: number; checksum: number };
+    if (Buffer.byteLength(body) > MATCH_LOG_BYTES) return reply.code(413).send({ error: 'log-too-large' });
+    if (length > MATCH_LOG_TICKS) return reply.code(413).send({ error: 'log-too-long' });
+    if (!scanInputBody(body, length)) return reply.code(400).send({ error: 'invalid-log' });
+    const id = req.params.id;
+    if (!TICKET_ID.test(id)) return reply.code(404).send({ error: 'not-found' });
+
+    // 2-5. The ticket's state decides; a verification is asked for only when nothing else answers.
+    const digest = await matchDigest(id, length, inputFrames(body, length));
+    const base = { digest, serverVersion };
+    let res = await store.commit(proof, device, id, { ...base, now: now(), outcome: null });
+    if (res.kind === 'verify') {
+      // 6. The bounded verifier; the ticket stays open when it is busy or too slow.
+      const ticket = await store.read(proof, device, id);
+      if (!ticket) return reply.code(404).send({ error: 'not-found' });
+      const head: ReplayHead & { rules: ReplayRules } = { seed: ticket.seed, initialFrame: ticket.initialFrame, rules: ticket.rules };
+      let outcome: CanonicalOutcome;
+      try { outcome = await verifier.verify(head, body, length); }
+      catch (e) {
+        if (e instanceof VerifierBusyError) return reply.code(503).header('Retry-After', '5').send({ error: 'verifier-busy' });
+        if (e instanceof VerifierTimeoutError) return reply.code(503).header('Retry-After', '30').send({ error: 'verifier-timeout' });
+        throw e;
+      }
+      // 7. One transaction re-checks the state under the row lock and writes.
+      res = await store.commit(proof, device, id, { ...base, now: now(), outcome: judge(ticket, outcome, length, checksum) });
+    }
+    switch (res.kind) {
+      case 'verdict': {
+        const v = res.verdict;
+        return reply.code(v.status === 'accepted' ? 200 : v.status === 'pending' ? 202 : 422).send(v);
+      }
+      case 'not-found': return reply.code(404).send({ error: 'not-found' });
+      case 'unjoined': return reply.code(409).send({ error: 'ticket-unjoined' });
+      case 'used': return reply.code(409).send({ error: 'ticket-used' });
+      case 'expired': return reply.code(410).send({ error: 'ticket-expired' });
+      case 'version-closed': return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
+      case 'verify': throw new Error('commit asked for a verification twice');
+    }
+  });
+}

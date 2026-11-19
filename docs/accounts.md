@@ -114,3 +114,37 @@ Die Pfade gelten hinter dem bestehenden `/api`-Proxy. `summary` enthält die vor
 Beide Upload-Routen erlauben bis zu 524288 Bytes (512 KiB) JSON; größere Requests erhalten `413`. Teilen ist auf zehn Requests pro Geräteschlüssel und Stunde begrenzt, danach folgt `429`. Mitgesendete Sitzungscookies unterliegen auch beim Teilen dem vorhandenen Origin-/CSRF-Schutz. Ohne Cookie genügt der Geräteschlüssel.
 
 Freigaben laufen exakt 30 Tage nach ihrer Erstellung ab. Abgelaufene Freigaben liefern `404` und werden beim Lesen gelöscht; der Produktionsserver bereinigt zusätzlich beim Start und jede Stunde. Replay-Antworten verwenden `Cache-Control: no-store`. Kontolöschung entfernt die Kontoreplays innerhalb der bestehenden Löschtransaktion samt Journal-Wiederherstellung. Bereits geteilte Kopien bleiben bis zu ihrem Ablauf bestehen; das gilt auch beim Löschen eines Kontoreplays.
+
+## Match-Tickets und Ergebnisprüfung (#1078, Slice 2, dunkel)
+
+Der Server stellt Tickets für Matches aus und prüft eingereichte Eingabeprotokolle durch Nachsimulation. Die Routen sind dunkel: Ohne die Server-Umgebungsvariable `MATCH_VERIFY=1` sind sie nicht registriert und antworten `404`. Kein Client ruft sie auf; Spieler sehen und verdienen dadurch nichts. Es gibt weder Ledger noch Guthaben noch Gold- oder XP-Buchung, nur Tickets und geprüfte Ergebnisse. Alle Pfade liegen unter `/account/`, bleiben also hinter der Cloud-Bereitschaft verschlossen.
+
+| Route | Zugriff | Antwort |
+| --- | --- | --- |
+| `POST /account/matches/tickets` | Sitzung, Geräteschlüssel, Origin und CSRF | Ticket ausstellen (Sitz 0), `201` `{ id, side, mode, seed, rules, initialFrame, version, expiresAt }` |
+| `POST /account/matches/tickets/:id/join` | wie oben | Sitz 1 eines Online-Tickets belegen, `200` mit dem Ticket |
+| `POST /account/matches/tickets/:id/result` | wie oben | Eingabeprotokoll einreichen, `{ status, … }` |
+
+**Ticket.** Der Client sendet `version`, `mode` (`bot`, `2p`, `tournament`, `online`; `bots` ist kein Ticket-Modus), die Regeln, optional `level`, `initialFrame` und `profileId`. Der Server prüft jedes Feld des Eigenen Modus gegen die erlaubten Werte (`CUSTOM_CHOICES`) und `level` gegen die Bot-Stufen; für `online` erzwingt er `ONLINE_LEVEL`. Er zieht den Seed selbst und speichert Regeln, Seed, Startframe und Version. Eine andere Version als die des Servers ergibt `409 { error: 'version-mismatch', expected }`, ungültige Eingaben `400 invalid-ticket`. Ein Ticket gilt 24 Stunden (`MATCH_TICKET_TTL_MS`); ein offline gestartetes Match darf in dieser Zeit hochgeladen werden. Ein Konto darf höchstens 20 offene, nicht abgelaufene Tickets halten (`429 too-many-tickets`).
+
+**Beitritt (nur `online`).** Ein zweites, anderes Konto belegt Sitz 1 atomar. Unbekannt oder kein Online-Ticket: `404 not-found`. Schon an ein anderes Konto vergeben: `409 ticket-taken`. Der Aussteller selbst: `409 same-account`. Abgelaufen: `410 ticket-expired`. Wer Sitz 1 schon hält, erhält das Ticket erneut.
+
+**Einreichen.** Der Client sendet `{ length, body, checksum }`: `body` im Eingabe-Body-Format (`src/storage/input-body.ts`), `checksum` die Prüfsumme des Zustands nach dem letzten Frame (dem Game-over-Tick). Der Server vertraut nur dem Protokoll und dieser Prüfsumme; Seed, Regeln, Modus, Startframe, Version und Teilnehmer stammen aus dem Ticket. Reihenfolge:
+
+1. Form und Grenzen, bevor Ticket oder Simulation berührt werden: falsche Form oder Body-Syntax `400 invalid-log`; mehr als 1 048 576 UTF-8-Bytes `413 log-too-large`; mehr als 648 000 Frames `413 log-too-long`.
+2. Ticket lesen: unbekannt oder ohne Sitz des Kontos `404 not-found` (gleiche Antwort, kein Orakel); Online-Ticket ohne Sitz 1 `409 ticket-unjoined`.
+3. SHA-256-Digest über Domain-Tag, Ticket-ID, Länge und je Frame einen festen Datensatz je Seite. Zwei Kodierungen derselben Frames ergeben denselben Digest.
+4. Geschlossenes Ticket oder schon gespeicherter eigener Digest: gleicher Digest wiederholt das gespeicherte Urteil mit demselben Statuscode, anderer Digest `409 ticket-used`. Offen, aber abgelaufen: `410 ticket-expired`. Ticket-Version ungleich Server-Version: Ticket wird `rejected`/`version`, Antwort `409 version-mismatch`.
+5. Online, Digest des anderen Sitzes liegt vor: gleich schließt ohne Nachsimulation ab, verschieden schließt als `rejected`/`disagree`.
+6. Sonst Nachsimulation im begrenzten Prüfer (`packages/server/src/match-verifier.ts`): Schritte zu 4096 Ticks mit Pause für die Event-Loop, Frist 2000 ms, höchstens eine Prüfung gleichzeitig und acht wartende im ganzen Prozess. Warteschlange voll: `503 verifier-busy` mit `Retry-After: 5`; Frist überschritten: `503 verifier-timeout` mit `Retry-After: 30`. In beiden Fällen bleibt das Ticket offen und der Aufruf darf wiederholt werden.
+7. Eine Transaktion sperrt die Ticketzeile, prüft den Zustand erneut und schreibt.
+
+**Urteil.** `accepted` (`200`) mit `result { ticketId, mode, version, winner, score, sets, setScores, smashes, ticks, playSeconds, checksum }`; `pending` (`202`, Online: ein Sitz hat eingereicht, der andere noch nicht); `rejected` (`422`) mit Grund `no-finish` (Protokoll endet vor Spielende), `trailing-frames` (Frames nach dem Spielende), `checksum`, `disagree` oder `version`. Ein abgelehntes Ticket ist geschlossen; auf demselben Ticket gibt es keinen zweiten Versuch. Bei `bot`, `2p` und `tournament` entsteht bei `accepted` eine Zeile in `match_results`; bei `online` genau eine, sobald beide Sitze denselben Digest eingereicht haben.
+
+**Grenzen.** Alle Antworten verwenden `Cache-Control: no-store`. Zusätzlich zum globalen Limit je Gerät und Adresse gilt ein Budget je Konto in festen Fenstern: Ausstellen und Beitreten zusammen 10 pro Minute und 120 pro Stunde, Einreichen 6 pro Minute und 60 pro Stunde (`429 rate-limit` mit `Retry-After`). Die Grenzen stehen gebündelt in `MatchLimits` (`match-verifier.ts`). Antworten und Logzeilen enthalten weder Sitzungs- noch Geräteschlüssel, noch den eingereichten Body, noch interne Fehlertexte.
+
+**Speicherung und Aufbewahrung.** Migration `019_match_verification.sql` legt nur zwei neue Tabellen an (`match_tickets`, `match_results`); sie ändert keine bestehende Tabelle. In diesem Slice gibt es keine automatische Bereinigung: Tickets und Ergebnisse bleiben bis zur Kontolöschung.
+
+**Kontolöschung.** `purge()` im Löschspeicher entfernt vor dem Konto alle Tickets, die das Konto ausgestellt hat oder bei denen es der Gegner (Sitz 1) war, samt Ergebnissen. Damit verschwinden auch die mit dem Gegner verknüpften Protokolle. Die Wiederherstellung aus dem Löschjournal läuft über dieselbe `purge()`-Funktion; das Journal wird nie neu angelegt.
+
+**Schalter.** `MATCH_VERIFY=1` aktiviert die Routen; jeder andere Wert oder eine fehlende Variable lässt sie aus (Standard). Siehe `docs/deploy.md`.
