@@ -186,8 +186,20 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
   // Touch-only devices do not offer keyboard inputs.
   if (!info.project.use.hasTouch) {
     await page.click('#settings-button');
-    const stroke = await page.locator('.input-keyboard-icon').first().evaluate(el => getComputedStyle(el).strokeWidth);
-    expect.soft(stroke).toBe('2px');
+    await page.click('#settings-tab-input');
+    const keyboard = page.locator('#c-devs').getByRole('button', { name: 'WASD', exact: true });
+    const svg = keyboard.locator('.inline-icon svg');
+    // The approved 32-grid keyboard replaces the former 2px outline with the shared 2.2px comic stroke.
+    await expect(svg).toHaveCSS('stroke-width', '2.2px');
+    await finishAnimations(page);
+    const geometry = await keyboard.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      const drawing = button.querySelector('svg')!.getBoundingClientRect();
+      return { height: box.height, iconWidth: drawing.width, iconHeight: drawing.height };
+    });
+    expect.soft(geometry.height).toBe(32);
+    expect.soft(geometry.iconWidth).toBe(24);
+    expect.soft(geometry.iconHeight).toBe(20);
   }
 });
 

@@ -1,15 +1,12 @@
 import type { DevicePorts, SessionQuery, UiActions } from '../context';
 import type { Device } from '../../config/types';
-import { disableChip, type ChipOption } from './chips';
+import { renderChipLabel, disableChip, type ChipOption } from './chips';
 import { profileDeviceOptions } from './device-options';
 import { effectiveInputs, toggleInput, type InputSelection, type InputDevice } from '../../profile/input-selection';
 
 // A render or any later click invalidates the previous permission request for this picker.
 const intents = new WeakMap<HTMLElement, number>();
 const visiblePicker = (el: HTMLElement) => el.isConnected && !el.closest('[hidden], .hidden');
-
-// Fixed geometry keeps the keyboard readable independently of the platform's Unicode font.
-const KEYBOARD_ICON = `<svg class="input-keyboard-icon" viewBox="0 0 24 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="21" height="14" rx="2"/><path d="M5 7h1m3 0h1m3 0h1m3 0h1M5 10h1m3 0h1m3 0h1m3 0h1M7 13h10"/></svg>`;
 
 /** Concrete assignments commit only after permission, while their original picker is current. */
 export function deviceSelectionChips(el: HTMLElement, ctx: { actions: Pick<UiActions, 'requestTilt'> }, options: readonly ChipOption<Device>[],
@@ -19,7 +16,7 @@ export function deviceSelectionChips(el: HTMLElement, ctx: { actions: Pick<UiAct
   for (const option of options) {
     const b = document.createElement('button');
     b.className = 'chip' + (option.value === selected ? ' on' : '');
-    b.textContent = option.label; b.title = option.tip ? option.label : option.title ?? option.label;
+    renderChipLabel(b, option); b.title = option.tip ? option.label : option.title ?? option.label;
     if (option.disabled) disableChip(b, option);
     b.addEventListener('click', () => {
       const intent = (intents.get(el) ?? 0) + 1;
@@ -48,14 +45,15 @@ export function inputSelectionChips(el: HTMLElement, ctx: DevicePorts & { action
     const device = option.value as InputDevice;
     const b = document.createElement('button');
     const active = effective.includes(device);
-    b.className = 'chip' + (active ? ' on' : ''); b.textContent = option.label;
+    b.className = 'chip' + (active ? ' on' : ''); renderChipLabel(b, option);
+    if (device === 'wasd' || device === 'arrows') {
+      // Retain the established 24 × 20 keyboard slot and its 6px text gap.
+      const drawing = b.querySelector('.inline-icon');
+      drawing?.classList.add('input-keyboard-icon');
+      if (drawing?.nextSibling?.textContent === ' ') drawing.nextSibling.textContent = '';
+    }
     if (option.title && !option.tip) b.title = option.title;
     if (option.disabled) disableChip(b, option);
-    if (device === 'wasd' || device === 'arrows') {
-      b.setAttribute('aria-label', option.label);
-      b.innerHTML = KEYBOARD_ICON;
-      b.append(document.createTextNode(option.label.replace(/^⌨\s*/, '')));
-    }
     b.setAttribute('aria-pressed', String(active));
     b.addEventListener('click', () => {
       const intent = (intents.get(el) ?? 0) + 1;

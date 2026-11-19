@@ -73,6 +73,6 @@ export const GLYPH_OF: Readonly<Record<string, keyof typeof GLYPHS>> = {
   screensaver: 'tv',
 };
 
-export const registry = defineRegistry(Object.fromEntries(Object.entries(GLYPHS).map(([name, body]) => [
-  `achievement:${name}`, { svg: `<svg class="ach-glyph" viewBox="0 0 32 32" aria-hidden="true">${body}</svg>` },
-])));
+export const registry = defineRegistry((Object.keys(GLYPHS) as (keyof typeof GLYPHS)[]).map(name => [
+  `achievement:${name}`, { svg: `<svg class="ach-glyph" viewBox="0 0 32 32" aria-hidden="true">${GLYPHS[name]}</svg>` },
+]));

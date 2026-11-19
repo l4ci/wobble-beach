@@ -7,7 +7,7 @@ const XML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&
 const xml = (text: string): string => text.replace(/[&<>"']/g, character => XML_ESCAPES[character]);
 
 /** The original paths are untouched; only the root presentation and quest colour classes are resolved. */
-export function iconSvgSource(id: IconId, registry: IconRegistry, palette: IconPalette = {}): string {
+export function iconSvgSource<Id extends IconId>(id: NoInfer<Id>, registry: IconRegistry<Id>, palette: IconPalette = {}): string {
   const { svg, paint } = iconDefinition(id, registry);
   if (paint === 'flag') return svg;
   const ink = xml(palette.ink ?? '#1d2340');
@@ -18,7 +18,7 @@ export function iconSvgSource(id: IconId, registry: IconRegistry, palette: IconP
   // Legacy wrapper classes include layout, padding and badges; standalone drawings must not inherit them.
   const root = svg.slice(0, rootEnd).replace(/ class="[^"]*"/, '');
   const defaults: Record<string, string> = {
-    xmlns: 'http://www.w3.org/2000/svg', 'aria-hidden': 'true', color: ink, fill: 'none', stroke: ink,
+    xmlns: 'http://www.w3.org/2000/svg', 'aria-hidden': 'true', focusable: 'false', ...(ink === 'currentColor' ? {} : { color: ink }), fill: 'none', stroke: ink,
     'stroke-width': String(strokeWidth), 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
   };
   const attributes = Object.entries(defaults).filter(([name]) => !root.includes(` ${name}="`))

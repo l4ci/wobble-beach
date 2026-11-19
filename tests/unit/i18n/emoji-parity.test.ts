@@ -1,29 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../../../src/i18n/lang/de';
-import { es } from '../../../src/i18n/lang/es';
-import { it as itCatalogue } from '../../../src/i18n/lang/it';
-import { pl } from '../../../src/i18n/lang/pl';
-import { fr } from '../../../src/i18n/lang/fr';
-import { tr } from '../../../src/i18n/lang/tr';
-import { da } from '../../../src/i18n/lang/da';
+import type { Msg } from '../../../src/i18n/types';
 
-// Emoji are decoration that moves with the German source (#1107 removes some of them there). Every translated
-// catalogue must carry exactly the emoji of the German value per key, so a later removal cannot miss a language.
-const EMOJI = /\p{Extended_Pictographic}/gu;
-
-function text(value: unknown): string {
-  return Array.isArray(value) ? value.map(text).join('\n') : typeof value === 'string' ? value : '';
-}
-function emoji(value: unknown): string[] {
-  return [...new Set(text(value).match(EMOJI) ?? [])].sort();
+// Discover unpublished catalogues too; a new language must not revive removed UI emoji.
+const modules = import.meta.glob<Record<string, Record<string, Msg>>>(
+  '../../../src/i18n/lang/*/index.ts', { eager: true },
+);
+const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });
+function emojiSet(value: Msg): string[] {
+  const text = typeof value === 'string' ? value : value.join('\n');
+  return [...new Set([...segmenter.segment(text)].map(part => part.segment)
+    .filter(part => /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(part))
+    .map(part => part.replace(/[\ufe0e\ufe0f]/gu, '')))].sort();
 }
 
-describe.each([['es', es], ['it', itCatalogue], ['pl', pl], ['fr', fr], ['tr', tr], ['da', da]] as const)('%s emoji', (_code, catalogue) => {
-  it('matches the German emoji set for every key', () => {
-    const table = catalogue as Record<string, unknown>;
-    const mismatches = Object.entries(de as Record<string, unknown>)
-      .filter(([key, value]) => JSON.stringify(emoji(table[key])) !== JSON.stringify(emoji(value)))
-      .map(([key, value]) => `${key}: de ${emoji(value).join('')} / ${emoji(table[key]).join('')}`);
-    expect(mismatches).toEqual([]);
-  });
+describe('catalogue emoji parity', () => {
+  for (const [path, module] of Object.entries(modules)) {
+    const code = path.split('/').at(-2)!;
+    if (code === 'de') continue;
+    it(`${code} preserves the German emoji set for every key`, () => {
+      const catalogue = module[code];
+      expect(Object.keys(catalogue).sort()).toEqual(Object.keys(de).sort());
+      const differences = Object.entries(de).flatMap(([key, value]) => {
+        const source = emojiSet(value), translated = emojiSet(catalogue[key]);
+        return JSON.stringify(source) === JSON.stringify(translated) ? [] : [{ key, source, translated }];
+      });
+      expect(differences).toEqual([]);
+    });
+  }
 });

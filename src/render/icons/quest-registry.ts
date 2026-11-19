@@ -20,13 +20,13 @@ const savingPaths = {
     hourglass: '<path d="M4 2h8M4 14h8M5 2v3l6 6v3M11 2v3l-6 6v3"/>',
     dots: '<circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/>',
   } as const;
-export const registry = defineRegistry({
-  ...Object.fromEntries(Object.entries(QUEST_ICONS).map(([name, body]) => [
-    `quest:${name}`, { svg: `<svg viewBox="0 0 24 24" focusable="false">${body}</svg>`, paint: 'quest' as const },
-  ])),
-  'quest:coin': { svg: '<svg class="quest-coin" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="13" fill="#ffc83d" stroke="#1d2340" stroke-width="3"/><circle cx="16" cy="16" r="7.5" fill="none" stroke="#d9a400" stroke-width="2.5"/><path d="M9 9a10 10 0 0 1 9-3" fill="none" stroke="#fff3b0" stroke-width="2.5" stroke-linecap="round"/></svg>' },
-  'quest:check': { svg: '<svg class="quest-check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3L13 4.5"/></svg>', paint: 'quest-check' },
-  ...Object.fromEntries(Object.entries(savingPaths).map(([name, body]) => [
-    `quest:saving-${name}`, { svg: `<svg class="quest-saving" data-saving-mark="${name}" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${body}</svg>`, paint: 'quest-saving' as const },
-  ])),
-});
+export const registry = defineRegistry([
+  ...(Object.keys(QUEST_ICONS) as QuestIconName[]).map(name => [
+    `quest:${name}`, { svg: `<svg viewBox="0 0 24 24" focusable="false">${QUEST_ICONS[name]}</svg>`, paint: 'quest' as const },
+  ] as const),
+  ['quest:coin', { svg: '<svg class="quest-coin" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="13" fill="#ffc83d" stroke="#1d2340" stroke-width="3"/><circle cx="16" cy="16" r="7.5" fill="none" stroke="#d9a400" stroke-width="2.5"/><path d="M9 9a10 10 0 0 1 9-3" fill="none" stroke="#fff3b0" stroke-width="2.5" stroke-linecap="round"/></svg>' }],
+  ['quest:check', { svg: '<svg class="quest-check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3L13 4.5"/></svg>', paint: 'quest-check' }],
+  ...(Object.keys(savingPaths) as (keyof typeof savingPaths)[]).map(name => [
+    `quest:saving-${name}`, { svg: `<svg class="quest-saving" data-saving-mark="${name}" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${savingPaths[name]}</svg>`, paint: 'quest-saving' as const },
+  ] as const),
+]);

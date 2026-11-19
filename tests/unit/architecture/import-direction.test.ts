@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 const SRC = join(process.cwd(), 'src');
 const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
@@ -290,6 +290,76 @@ describe('packages stay self-contained', () => {
         const target = join(f, '..', spec);
         expect(target.startsWith(pkg + '/'), `${relative(process.cwd(), f)} imports ${spec}`).toBe(true);
       }
+    }
+  });
+});
+
+/** Flags remain catalog-only until slice 4 ships their licence and bundle budget. */
+describe('game icon import graph', () => {
+  /**
+   * Follows literal relative TS imports/re-exports. Shared packages cannot import back into src;
+   * the named virtual modules supply catalog scaffold/fonts/candidates, never icon implementations.
+   * Globs, computed imports and other non-relative specifiers need a resolver before they are allowed:
+   * fail closed so an alias or glob cannot silently hide a flag dependency. CSS is outside this TS graph.
+   */
+  function reachable(entry: string, sources: Map<string, string>): Set<string> {
+    const visited = new Set<string>();
+    function visit(file: string): void {
+      if (visited.has(file)) return;
+      visited.add(file);
+      const text = stripComments(sources.get(file) ?? '');
+      if (/\bimport\s*\.\s*meta\s*\.\s*glob(?:Eager)?\s*\(/.test(text)) {
+        throw new Error(`Unsupported graph import in ${file}: import.meta.glob`);
+      }
+      for (const match of text.matchAll(/\bimport\s*\(([^)]*)\)/g)) {
+        if (!/^\s*['"][^'"]+['"]\s*$/.test(match[1])) {
+          throw new Error(`Unsupported graph import in ${file}: computed dynamic import`);
+        }
+      }
+      for (const { spec, typeOnly } of imports(text)) {
+        if (typeOnly) continue;
+        if (!spec.startsWith('.')) {
+          if (/^@wobble\/shared(?:\/|$)/.test(spec) || /^virtual:ui-library-(?:fonts\.css|scaffold|candidates)$/.test(spec)) continue;
+          throw new Error(`Unsupported graph import in ${file}: ${spec}`);
+        }
+        const target = resolve(dirname(file), spec);
+        const resolved = [target, `${target}.ts`, join(target, 'index.ts')].find(path => sources.has(path));
+        if (resolved) visit(resolved);
+      }
+    }
+    visit(entry);
+    return visited;
+  }
+  it('follows transitive re-exports and dynamic imports, skipping type-only edges', () => {
+    const source = new Map([
+      ['/src/main.ts', "import './bridge'; import type { T } from './types';"],
+      ['/src/bridge.ts', "export { registry } from './flags'; import('./lazy');"],
+      ['/src/flags.ts', ''], ['/src/lazy.ts', ''], ['/src/types.ts', ''],
+    ]);
+    expect([...reachable('/src/main.ts', source)].sort()).toEqual(['/src/bridge.ts', '/src/flags.ts', '/src/lazy.ts', '/src/main.ts']);
+  });
+  it('rejects glob and local alias imports instead of silently dropping their edges', () => {
+    for (const text of [
+      "const modules = import.meta.glob('./*.ts');",
+      "const modules = import.meta.globEager('./*.ts');",
+      "import { registry } from '@/render/icons/flag-registry';",
+      "import('/src/render/icons/flag-registry.ts');",
+      "import(flagModule);",
+    ]) expect(() => reachable('/src/main.ts', new Map([['/src/main.ts', text]]))).toThrow(/Unsupported graph import/);
+  });
+  it('keeps the flag registry and wrapper outside the graph rooted at main.ts', () => {
+    const source = new Map(files(SRC).map(file => [file, readFileSync(file, 'utf8')]));
+    const graph = reachable(join(SRC, 'main.ts'), source);
+    expect(graph.size).toBeGreaterThan(100);
+    const catalogRoot = join(process.cwd(), 'tools/ui-library');
+    const catalogFiles = [...files(catalogRoot), ...files(join(process.cwd(), 'tests/support'))];
+    const catalogSource = new Map([...source, ...catalogFiles.map(file => [file, readFileSync(file, 'utf8')] as const)]);
+    const catalogGraph = reachable(join(catalogRoot, 'frame.ts'), catalogSource);
+    for (const file of ['render/icons/flag-registry.ts', 'ui/components/flag-glyphs.ts']) {
+      const path = join(SRC, file);
+      expect(source.has(path), `Flag module must exist: ${file}`).toBe(true);
+      expect(catalogGraph.has(path), `Catalog must reach flag module: ${file}`).toBe(true);
+      expect(graph.has(path), `Production must exclude flag module: ${file}`).toBe(false);
     }
   });
 });

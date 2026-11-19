@@ -1,10 +1,11 @@
+import { ruleLabel } from '../components/rule-icons';
 import type { ScreenRegistry, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
 import { DEUCE_MARGIN } from '../../config/constants';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../config/net';
 import { $, replay } from '../dom';
-import { chips, type ChipOption } from '../components/chips';
+import { renderChipLabel, chips, type ChipOption } from '../components/chips';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
@@ -42,7 +43,10 @@ export function normalizeCode(raw: string): string {
 }
 export const isCompleteCode = (code: string): boolean => code.length === ROOM_CODE_LENGTH && normalizeCode(code) === code;
 
-const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly string[]) => values.map((value, i) => ({ value, label: labels[i] }));
+const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly (string | Pick<ChipOption<unknown>, 'label' | 'icon'>)[]) => values.map((value, i) => {
+    const label = labels[i];
+    return { value, ...(typeof label === 'string' ? { label } : label) };
+  });
 
 /** One Custom-rule row: its chips for the `current` value, writing the pick through `set` (typed per field, so no cast on the rules object). */
 const pick = <T extends number | boolean>(options: readonly ChipOption<T>[], current: T, set: (v: T) => void) => (cs: HTMLElement): void => chips(cs, options, current, set);
@@ -72,23 +76,23 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   function render(): void {
     modeButtons.forEach((button, i) => {
       const selected = custom.on === (i === 1);
-      button.textContent = t(i === 1 ? 'menu.setup.custom' : 'menu.setup.standard');
+      renderChipLabel(button, ruleLabel(i === 1 ? 'menu.setup.custom' : 'menu.setup.standard'));
       button.classList.toggle('on', selected);
       button.setAttribute('aria-pressed', String(selected));
     });
-    chips($('ol-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; });
+    chips($('ol-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; });
     chips($('ol-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], rules.setsMode, v => { rules.setsMode = v; });
     $('ol-speed').parentElement!.hidden = $('ol-sets').parentElement!.hidden = custom.on;
     const box = $('ol-custom');
     box.hidden = !custom.on;
     if (!custom.on) { box.replaceChildren(); return; }
     const rows: [string, (cs: HTMLElement) => void][] = [
-      [t('menu.setup.speed'), pick(labeled(CC.speed, [t('menu.setup.speed.0'), t('menu.setup.speed.1'), t('menu.setup.speed.2'), t('menu.setup.speed.3')]), custom.speed, v => { custom.speed = v; })],
+      [t('menu.setup.speed'), pick(labeled(CC.speed, [ruleLabel('menu.setup.speed.0'), ruleLabel('menu.setup.speed.1'), ruleLabel('menu.setup.speed.2'), ruleLabel('menu.setup.speed.3')]), custom.speed, v => { custom.speed = v; })],
       [t('menu.setup.sets'), pick(labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), custom.sets, v => { custom.sets = v; })],
       [t('menu.setup.points'), pick(CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), custom.points, v => { custom.points = v; })],
       [t('menu.setup.lead'), pick(labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), custom.deuce, v => { custom.deuce = v; })],
-      [t('menu.setup.gravity'), pick(labeled(CC.gravity, [t('menu.setup.gravity.normal'), t('menu.setup.gravity.moon'), t('menu.setup.gravity.jupiter')]), custom.gravity, v => { custom.gravity = v; })],
-      [t('menu.setup.ballSize'), pick(labeled(CC.ball, [t('menu.setup.ball.normal'), t('menu.setup.ball.huge'), t('menu.setup.ball.mini')]), custom.ball, v => { custom.ball = v; })],
+      [t('menu.setup.gravity'), pick(labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), custom.gravity, v => { custom.gravity = v; })],
+      [t('menu.setup.ballSize'), pick(labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), custom.ball, v => { custom.ball = v; })],
       [t('menu.setup.touches'), pick(labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => { custom.touches = v; })],
     ];
     box.replaceChildren();
