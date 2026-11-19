@@ -8,8 +8,8 @@ export const LANGUAGES = [
   { code: 'it', name: 'Italiano', path: '/it/', complete: true, public: false },
   { code: 'pl', name: 'Polski', path: '/pl/', complete: true, public: false },
   { code: 'fr', name: 'Français', path: '/fr/', complete: true, public: false },
-  { code: 'tr', name: 'Türkçe', path: '/tr/', complete: false, public: false },
-  { code: 'da', name: 'Dansk', path: '/da/', complete: false, public: false },
+  { code: 'tr', name: 'Türkçe', path: '/tr/', complete: true, public: false },
+  { code: 'da', name: 'Dansk', path: '/da/', complete: true, public: false },
 ] as const satisfies readonly LanguageEntry[];
 
 type CompleteLanguage = Extract<(typeof LANGUAGES)[number], { complete: true }>;
