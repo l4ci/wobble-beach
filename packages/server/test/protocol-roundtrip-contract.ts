@@ -16,9 +16,9 @@ import { initializeDeletionJournal } from '../src/deletion-journal';
 import { memoryVisitStore } from '../src/visit-store';
 
 /** The routes of the table that exist only with `MATCH_VERIFY=1` (#1078, dark). Every other route is always registered. */
-const MATCH_VERIFY_ROUTES = { matchTicket: true, matchJoin: true, matchResult: true } satisfies Partial<Record<keyof typeof ROUTES, true>>;
+const MATCH_VERIFY_ROUTES = { matchTicket: true, matchJoin: true, matchResult: true, matchCheckpoint: true, matchStatus: true } satisfies Partial<Record<keyof typeof ROUTES, true>>;
 
-type Backend ={ store: NonNullable<AppDeps['store']>; authStore: NonNullable<AppDeps['auth']>['store'] };
+type Backend = { store: NonNullable<AppDeps['store']>; authStore: NonNullable<AppDeps['auth']>['store'] };
 
 /** The client services against the real app on top of one store pair. `backend` returns a clean pair per call. */
 export function protocolRoundtrip(backend: () => Promise<Backend>): void {

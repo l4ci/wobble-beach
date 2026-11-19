@@ -75,9 +75,16 @@ export interface MatchJoinRequest { version: string; profileId?: string; declare
 export interface MatchSubmission { length: number; body: string; checksum: number }
 
 /** Why a log earned nothing. A version change is no rejection: the ticket is void instead (`409 ticket-void`). */
-export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | 'disagree';
-/** Why a ticket was closed without penalty. `version`: a deploy changed the canonical version while the ticket was open. */
-export type MatchVoidReason = 'version';
+export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | 'disagree' | 'too-fast';
+/**
+ * Why a ticket was closed without penalty or result. `version`: a deploy changed the canonical version while the ticket was
+ * open. The others close an online ticket that ended early (#1078 slice 3): `unattested` no state both seats confirmed,
+ * `unwitnessed` the server cannot tell which seat left, `untouched` no point was played, `simultaneous` both sides ran out
+ * of their AFK time at once.
+ */
+export type MatchVoidReason = 'version' | 'unattested' | 'unwitnessed' | 'untouched' | 'simultaneous';
+/** How an online ticket ended when not both seats sent the same finished log. Absent: both logs agreed on a game over. */
+export type MatchEnding = 'one-receipt' | 'afk' | 'departure';
 export interface VerifiedResult {
   ticketId: string;
   mode: MatchTicketMode;
@@ -90,7 +97,17 @@ export interface VerifiedResult {
   ticks: number;
   playSeconds: number;
   checksum: number;
+  /** Online only, when the match did not end with both seats' equal finished logs. */
+  ending?: MatchEnding;
+  /** AFK only: what decided the winner (won sets, points of the running set, or who ran out of time first). */
+  basis?: 'sets' | 'points' | 'tiebreak';
 }
+/** A seat's progress report during an online match: its confirmed tick and the state checksum after that tick. */
+export interface MatchCheckpoint { tick: number; checksum: number }
+/** What a seat reads of its ticket: open (pending), settled, rejected, or void with the reason. */
+export type MatchTicketStatus =
+  | { status: 'open' | 'settled' | 'rejected'; verdict: MatchVerdict }
+  | { status: 'void'; reason: MatchVoidReason };
 export type MatchVerdict =
   | { status: 'accepted'; result: VerifiedResult }
   | { status: 'pending' }
@@ -140,15 +157,28 @@ export const isMatchTicket = (v: unknown): v is MatchTicket =>
   isObj(v) && typeof v.id === 'string' && v.id.length > 0 && (v.side === 0 || v.side === 1) && isMode(v.mode) && isInt(v.seed, 0, 2 ** 31 - 1)
   && isStoredRules(v.rules) && isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME) && isVersion(v.version) && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER) && isMatchDeclared(v.declared);
 
-const REJECT_REASONS: readonly string[] = ['no-finish', 'trailing-frames', 'checksum', 'disagree'];
+export const isMatchCheckpoint = (v: unknown): v is MatchCheckpoint =>
+  isObj(v) && hasOnly(v, ['tick', 'checksum']) && isInt(v.tick, 0, MATCH_LOG_TICKS) && isInt(v.checksum, 0, 2 ** 32 - 1);
+
+const REJECT_REASONS: readonly string[] = ['no-finish', 'trailing-frames', 'checksum', 'disagree', 'too-fast'];
+const VOID_REASONS: readonly string[] = ['version', 'unattested', 'unwitnessed', 'untouched', 'simultaneous'];
+const ENDINGS: readonly unknown[] = ['one-receipt', 'afk', 'departure'];
+const BASES: readonly unknown[] = ['sets', 'points', 'tiebreak'];
 const isResult = (v: unknown): v is VerifiedResult =>
   isObj(v) && typeof v.ticketId === 'string' && isMode(v.mode) && isVersion(v.version) && (v.winner === 0 || v.winner === 1)
   && isPair(v.score) && isPair(v.sets) && Array.isArray(v.setScores) && v.setScores.every(isPair) && isPair(v.smashes)
-  && isInt(v.ticks, 0, MATCH_LOG_TICKS) && isNum(v.playSeconds) && isInt(v.checksum, 0, 2 ** 32 - 1);
+  && isInt(v.ticks, 0, MATCH_LOG_TICKS) && isNum(v.playSeconds) && isInt(v.checksum, 0, 2 ** 32 - 1)
+  && (v.ending === undefined || ENDINGS.includes(v.ending)) && (v.basis === undefined || BASES.includes(v.basis));
 
 export const isMatchVerdict = (v: unknown): v is MatchVerdict =>
   isObj(v) && (
     (v.status === 'accepted' && isResult(v.result))
     || v.status === 'pending'
     || (v.status === 'rejected' && typeof v.reason === 'string' && REJECT_REASONS.includes(v.reason))
+  );
+
+export const isMatchTicketStatus = (v: unknown): v is MatchTicketStatus =>
+  isObj(v) && (
+    ((v.status === 'open' || v.status === 'settled' || v.status === 'rejected') && isMatchVerdict(v.verdict))
+    || (v.status === 'void' && typeof v.reason === 'string' && VOID_REASONS.includes(v.reason))
   );

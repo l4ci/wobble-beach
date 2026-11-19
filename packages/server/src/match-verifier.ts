@@ -10,6 +10,9 @@ export interface MatchLimits {
   /** Per account: result submits. */
   submitPerMinute: number;
   submitPerHour: number;
+  /** Per account: online checkpoints and ticket status reads together (a client checkpoints every few seconds). */
+  checkpointPerMinute: number;
+  checkpointPerHour: number;
   /** Verification jobs (log digest plus re-simulation) running at once, process wide. */
   maxVerifying: number;
   /** Jobs waiting for a slot. */
@@ -32,7 +35,7 @@ export interface MatchLimits {
  * job yields to the event loop after every slice.
  */
 export const DEFAULT_MATCH_LIMITS: MatchLimits = {
-  maxOpenTickets: 20, issueJoinPerMinute: 10, issueJoinPerHour: 120, submitPerMinute: 6, submitPerHour: 60,
+  maxOpenTickets: 20, issueJoinPerMinute: 10, issueJoinPerHour: 120, submitPerMinute: 6, submitPerHour: 60, checkpointPerMinute: 40, checkpointPerHour: 1200,
   maxVerifying: 1, maxQueued: 8, deadlineMs: 2000, chunkTicks: 4096,
 };
 
@@ -45,8 +48,8 @@ export type StartResimulation = typeof startResimulation;
 export interface VerifySlot {
   /** Call between pieces of work (the digest walk calls it when it yields). */
   check(): void;
-  /** Re-simulates a scanned log in slices of `chunkTicks`, yielding to the event loop in between. */
-  resimulate(head: ReplayHead, body: string, length: number): Promise<CanonicalOutcome>;
+  /** Re-simulates a scanned log in slices of `chunkTicks`, yielding to the event loop in between; keeps the state at `marks`. */
+  resimulate(head: ReplayHead, body: string, length: number, marks?: readonly number[]): Promise<CanonicalOutcome>;
 }
 export interface Verifier { run<T>(job: (slot: VerifySlot) => Promise<T>): Promise<T> }
 
@@ -73,8 +76,8 @@ export function createVerifier(limits: MatchLimits, now: () => number, start: St
         const check = (): void => { if (now() - began > limits.deadlineMs) throw new VerifierTimeoutError(); };
         return await job({
           check,
-          async resimulate(head, body, length) {
-            const sim = start(head, inputFrames(body, length));
+          async resimulate(head, body, length, marks = []) {
+            const sim = start(head, inputFrames(body, length), marks);
             for (;;) {
               const outcome = sim.advance(limits.chunkTicks);
               check(); // before the outcome counts: a final slice that ends past the budget still times out

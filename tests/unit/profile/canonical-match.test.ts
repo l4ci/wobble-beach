@@ -180,3 +180,61 @@ describe('conformance fixtures', () => {
     writeFileSync(FILE, `${JSON.stringify({ fixtures: fresh })}\n`);
   });
 });
+
+describe('canonical boundary: marks and activity for server endings (#1078 slice 3)', () => {
+  const fixtures = loadFixtures();
+  const logOf = (name: string): { head: { seed: number; initialFrame?: number; rules: ReplayRules }; frames: readonly FramePair[] } => {
+    const fx = fixtures.find(f => f.name === name)!;
+    return { head: { seed: fx.seed, ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }), rules: fx.rules }, frames: decodeFrames(fx.frames) };
+  };
+
+  it('keeps the state at each requested tick, the same as a replay stopped there', () => {
+    const { head, frames } = logOf('online-turbo-bo3');
+    const out = boundary.startResimulation(head, frames[Symbol.iterator](), [1500, 0, 100, 100, frames.length + 5]).advance(Infinity)!;
+    expect(out.marks.map(m => m.tick)).toEqual([0, 100, 1500]);
+    for (const m of out.marks) {
+      const stopped = boundary.startResimulation(head, frames.slice(0, m.tick)[Symbol.iterator]()).advance(Infinity)!;
+      expect(stopped.finish).toBeNull();
+      expect(m.checksum).toBe(stopped.checksum);
+      expect(m.evidence).toEqual({ sets: stopped.state.sets, score: stopped.state.score, setScores: stopped.state.setScores });
+      expect(m.smashes).toEqual(stopped.state.stats.smashes);
+      expect(m.lastActive).toEqual(stopped.activity.lastActive);
+    }
+  });
+
+  it('marks survive stepping in small budgets', () => {
+    const { head, frames } = logOf('online-turbo-bo3');
+    const whole = boundary.startResimulation(head, frames[Symbol.iterator](), [7, 999, 2048]).advance(Infinity)!;
+    const sim = boundary.startResimulation(head, frames[Symbol.iterator](), [7, 999, 2048]);
+    let out: boundary.CanonicalOutcome | null = null;
+    while (!(out = sim.advance(13)));
+    expect(out.marks).toEqual(whole.marks);
+    expect(out.checksum).toBe(whole.checksum);
+  });
+
+  it('reads per-side activity from the frames: the last intentional frame and whether a side sent input at all', () => {
+    const { head, frames } = logOf('online-turbo-bo3');
+    const cut = 600, quiet = frames.slice(0, 1200).map((p, i) => (i >= cut ? [p[0], IDLE] as const : p));
+    const out = boundary.startResimulation(head, quiet[Symbol.iterator]()).advance(Infinity)!;
+    expect(out.finish).toBeNull();
+    expect(out.activity.seen).toEqual([true, true]);
+    expect(out.activity.lastActive[1]).not.toBeNull();
+    expect(out.activity.lastActive[1]!).toBeLessThan(cut);
+    expect(out.activity.lastActive[0]!).toBeGreaterThanOrEqual(cut);
+  });
+
+  it('local two-player: a side that never sent input gets no base award, as the client settles it (#1048)', () => {
+    const log = driveLog(31, rules({ mode: '2p', custom: { ...custom, on: true, points: 7 } }), [1, null]);
+    const out = boundary.resimulate(log);
+    expect(out.finish).not.toBeNull();
+    expect(out.finish!.awards[1]).toEqual({ gold: 0, xp: 0 });
+    expect(out.finish!.awards[0]!.xp).toBeGreaterThan(0);
+    expect(out.activity.seen).toEqual([true, false]);
+  });
+
+  it('only local two-player has idle sides: a bot match pays the side that never moved', () => {
+    const log = driveLog(5, rules({ mode: 'bot', level: 0 }), [null, null]);
+    const out = boundary.resimulate(log);
+    expect(out.finish!.awards[0]).toEqual(awardFor({ ...boundary.gameResultOf({ winner: out.finish!.winner, state: out.state, stats: out.state.stats }, { mode: 'bot', rules: log.rules, botLevel: 0 }), side: 0 }));
+  });
+});

@@ -1,4 +1,5 @@
 import type { AfkEvidence } from '../net/protocol';
+import { intentional } from '../sim/input-intent';
 import type { InputFrame } from '../sim/types';
 
 /** Inactivity before the warning, and the whole span until the (T2) expiry: 15 s warning + 15 s countdown. */
@@ -6,13 +7,6 @@ export const AFK_WARN_MS = 15_000;
 export const AFK_EXPIRE_MS = 30_000;
 /** The host sends its state at least this often so the guest's own clock cannot drift. */
 const SNAPSHOT_EVERY_MS = 500;
-/**
- * Sources already zero their own dead zones (stick 0.15, tilt degrees), so a non-zero axis is past one. What is left is
- * noise hovering at the edge: a stick must reach AXIS_ON to count, then stays active until it falls below AXIS_OFF.
- */
-const AXIS_ON = 0.1, AXIS_OFF = 0.02;
-/** A held finger jitters by a pixel or two; a drag counts when its target moved this far from the last counted one. */
-const DRAG_MOVE = 4;
 /** Confirmation that stands still this long (not held) means the other side's input does not arrive: freshness is unknown. */
 export const AFK_STALL_MS = 1_000;
 
@@ -70,16 +64,6 @@ export interface AfkState {
 }
 
 export const createAfk = (): AfkState => ({ elapsed: [0, 0], watermark: [-1, -1], drag: [null, null], axisOn: [false, false], confirmed: -1, progressAt: null, lastNow: null, serial: 0, sentAt: null, sentWarn: [false, false], eligible: 0, deadline: [null, null], cross: [null, null], late: [null, null], lastActive: [null, null] });
-
-/** Held movement or jump counts, also against a wall; neutral frames, analog noise and a drag target that stays put do not. */
-function intentional(s: AfkState, side: 0 | 1, f: InputFrame): boolean {
-  const a = Math.abs(f.axis);
-  s.axisOn[side] = a >= AXIS_ON || (s.axisOn[side] && a >= AXIS_OFF);
-  let drag = false;
-  if (f.dragX === null) s.drag[side] = null;
-  else if (s.drag[side] === null || Math.abs(f.dragX - s.drag[side]!) >= DRAG_MOVE) { drag = true; s.drag[side] = f.dragX; }
-  return f.left || f.right || f.jump || f.jumpPressed || s.axisOn[side] || drag;
-}
 
 /** Feeds one actual (confirmed) frame. Preview or predicted frames must never come here. */
 export function observeActivity(s: AfkState, side: 0 | 1, tick: number, frame: InputFrame): void {

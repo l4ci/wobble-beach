@@ -3,6 +3,7 @@ import type { MatchTicketMode, VerifiedResult } from '@wobble/shared';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import type { CommitInput, NewTicket, Outcome } from '../src/match-store';
+import { DEFAULT_ENDINGS } from '../src/match-endings';
 import type { MatchDeclared } from '@wobble/shared';
 
 const declared = (skin = 'plain', daily = '2026-11-19'): MatchDeclared =>
@@ -12,9 +13,12 @@ const ticket = (id: string, mode: MatchTicketMode = 'bot', issuedAt = 100): NewT
   ({ id, profileId: null, declared: declared(), mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: 'v1', issuedAt, expiresAt: issuedAt + 1000 });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: 'v1', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 });
-const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome => ({ ok: true, result: verified(id, mode) });
+/** The state facts of a verified log at `tick` (slice 3's ends). */
+const facts = (tick = 100, score: [number, number] = [15, 3]) => ({ tick, checksum: 123, evidence: { sets: [1, 0] as [number, number], score, setScores: [[15, 3]] as [number, number][] }, smashes: [1, 2] as [number, number], playSeconds: 2, lastActive: [90, 95] as [number | null, number | null] });
+const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome =>
+  ({ ok: true, result: verified(id, mode), end: mode === 'online' ? { at: 200, length: 100, checksum: 123, finished: true, end: facts(), attested: null } : null });
 const digest = (n: number) => Buffer.alloc(32, n);
-const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: 'v1', outcome, ...over });
+const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: 'v1', outcome, length: 100, endings: DEFAULT_ENDINGS, ...over });
 const limits = 20;
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
 /** Stores profile `id` in the account's synced collection (the client's first account save). */
@@ -84,7 +88,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const b = await f.other(), bd = await f.store.createDevice('guest-void');
       await m.issue(f.proof, f.device, ticket('vo1', 'online'), 2);
       await m.issue(f.proof, f.device, ticket('vo2', 'online'), 2);
-      expect(await m.commit(f.proof, f.device, 'vo1', input(1, null, { serverVersion: 'v2', digest: null }))).toEqual({ kind: 'void' });
+      expect(await m.commit(f.proof, f.device, 'vo1', input(1, null, { serverVersion: 'v2', digest: null }))).toEqual({ kind: 'void', reason: 'version' });
       const join = { now: 200, version: 'v2', serverVersion: 'v2', profileId: null, declared: declared() };
       expect(await m.join(b, bd, 'vo2', join)).toEqual({ kind: 'void' });
       expect(await m.join(b, bd, 'vo2', join)).toEqual({ kind: 'void' });
@@ -136,8 +140,8 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       await m.issue(f.proof, f.device, ticket('e1'), limits);
       await m.issue(f.proof, f.device, ticket('v1'), limits);
       expect(await m.commit(f.proof, f.device, 'e1', input(1, null, { now: 5000 }))).toEqual({ kind: 'expired' });
-      expect(await m.commit(f.proof, f.device, 'v1', input(1, null, { serverVersion: 'v2' }))).toEqual({ kind: 'void' });
-      expect(await m.commit(f.proof, f.device, 'v1', input(1, ok('v1'), { serverVersion: 'v2' }))).toEqual({ kind: 'void' });
+      expect(await m.commit(f.proof, f.device, 'v1', input(1, null, { serverVersion: 'v2' }))).toEqual({ kind: 'void', reason: 'version' });
+      expect(await m.commit(f.proof, f.device, 'v1', input(1, ok('v1'), { serverVersion: 'v2' }))).toEqual({ kind: 'void', reason: 'version' });
       // void carries no penalty: no digest, no reject status or detail (the reason names the void cause), no result, and the slot is free again
       expect(await m.read(f.proof, f.device, 'v1')).toMatchObject({ status: 'void', reason: 'version', detail: null, digest0: null, digest1: null, result: null, closedAt: 200 });
       expect(await m.issue(f.proof, f.device, ticket('v2'), 2)).toMatchObject({ kind: 'ok' });
@@ -195,6 +199,64 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       await m.commit(b, bd, 'on2', input(2, ok('on2', 'online')));
       expect(await m.commit(f.proof, f.device, 'on2', input(1, null))).toEqual({ kind: 'verdict', verdict: { status: 'rejected', reason: 'disagree' } });
       expect(await m.read(f.proof, f.device, 'on2')).toMatchObject({ status: 'rejected', reason: 'disagree', digest0: digest(1), digest1: digest(2) });
+    });
+
+    it('keeps each seat\'s latest checkpoint at server time and refuses one that goes back, conflicts or comes too early', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-c');
+      await m.issue(f.proof, f.device, ticket('cp1', 'online'), limits);
+      await m.issue(f.proof, f.device, ticket('cp2'), limits);
+      const cp = (tick: number, checksum = 7, now = 300) => ({ tick, checksum, now, serverVersion: 'v1' });
+      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(10), DEFAULT_ENDINGS)).toEqual({ kind: 'unjoined' });
+      expect(await m.checkpoint(f.proof, f.device, 'cp2', cp(10), DEFAULT_ENDINGS)).toEqual({ kind: 'not-online' });
+      await m.join(b, bd, 'cp1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(100), DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      expect(await m.checkpoint(b, bd, 'cp1', cp(90, 8, 310), DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(99), DEFAULT_ENDINGS)).toEqual({ kind: 'regress' });
+      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(100, 9), DEFAULT_ENDINGS)).toEqual({ kind: 'conflict' });
+      expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(5000), DEFAULT_ENDINGS)).toEqual({ kind: 'ahead' });
+      expect(await m.status(b, bd, 'cp1', 400, DEFAULT_ENDINGS)).toMatchObject({ status: 'open', dueAt: null, checkpoints: [{ tick: 100, checksum: 7, at: 300 }, { tick: 90, checksum: 8, at: 310 }] });
+    });
+
+    it('decides a one-receipt ticket at its deadline; the sweep and a status read see the same settlement', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-r');
+      await m.issue(f.proof, f.device, { ...ticket('or1', 'online'), expiresAt: 10_000_000 }, limits);
+      await m.join(b, bd, 'or1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      expect(await m.checkpoint(b, bd, 'or1', { tick: 100, checksum: 123, now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      const end = { at: 300, length: 100, checksum: 123, finished: true, end: facts(), attested: facts() };
+      expect(await m.commit(f.proof, f.device, 'or1', input(1, { ok: true, result: verified('or1', 'online'), end }, { now: 300 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
+      expect(await m.status(f.proof, f.device, 'or1', 300 + 89_999, DEFAULT_ENDINGS)).toMatchObject({ status: 'open', dueAt: 300 + 90_000 });
+      expect(await m.settleDue(300 + 89_999, 10)).toBe(0);
+      expect(await m.settleDue(300 + 90_000, 10)).toBe(1);
+      expect(await m.settleDue(300 + 90_000, 10)).toBe(0);
+      expect(await m.status(b, bd, 'or1', 300 + 90_000, DEFAULT_ENDINGS)).toMatchObject({ status: 'settled', dueAt: null, result: { ...verified('or1', 'online'), ending: 'one-receipt' } });
+      expect(await m.commit(f.proof, f.device, 'or1', input(1, null))).toEqual({ kind: 'verdict', verdict: { status: 'accepted', result: { ...verified('or1', 'online'), ending: 'one-receipt' } } });
+    });
+
+    it('settles a departure for the seat seen last, on the state the leaver confirmed, when a status read finds it due', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-l');
+      await m.issue(f.proof, f.device, { ...ticket('dp1', 'online'), expiresAt: 10_000_000 }, limits);
+      await m.join(b, bd, 'dp1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      expect(await m.checkpoint(b, bd, 'dp1', { tick: 100, checksum: 123, now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      const end = { at: 20_000, length: 120, checksum: 55, finished: false, end: facts(120, [16, 3]), attested: facts(100, [14, 3]) };
+      expect(await m.commit(f.proof, f.device, 'dp1', input(1, { ok: true, result: null, end }, { now: 20_000 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
+      const t = await m.status(b, bd, 'dp1', 20_000 + 90_000, DEFAULT_ENDINGS);
+      expect(t).toMatchObject({ status: 'settled', result: { ending: 'departure', winner: 0, ticks: 100, score: [14, 3], checksum: 123 } });
+    });
+
+    it('settles the same unfinished log of both seats at the second as AFK when a side ran out of time', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-a');
+      await m.issue(f.proof, f.device, { ...ticket('af1', 'online'), expiresAt: 10_000_000 }, limits);
+      await m.join(b, bd, 'af1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      const idle = { ...facts(3000), lastActive: [2990, 100] as [number | null, number | null] };
+      const end = { at: 60_000, length: 3000, checksum: 123, finished: false, end: idle, attested: null };
+      expect(await m.commit(f.proof, f.device, 'af1', input(3, { ok: true, result: null, end }, { now: 60_000 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
+      const second = await m.commit(b, bd, 'af1', input(3, null, { now: 61_000 }));
+      expect(second).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted', result: { ending: 'afk', basis: 'sets', winner: 0, ticks: 3000 } } });
+      expect(await m.read(f.proof, f.device, 'af1')).toMatchObject({ status: 'settled', dueAt: null });
     });
 
     it('stores one result when two seats commit at the same time', async () => {

@@ -177,8 +177,8 @@ describe('migration 019 (match tickets and verified results)', () => {
     expect((await tables()).filter(t => !before.includes(t))).toEqual(['match_results', 'match_tickets']);
     expect((await pool.query('SELECT * FROM account_replays')).rows).toEqual(replaysBefore);
     expect((await pool.query('SELECT * FROM accounts')).rows).toEqual(accountsBefore);
-    expect(await migrate(pool)).toEqual([]);
-    expect(await migrate(pool)).toEqual([]);
+    expect(await upTo('019_match_verification.sql')).toEqual([]);
+    expect(await upTo('019_match_verification.sql')).toEqual([]);
 
     // The constraints hold: a self-opponent, an opponent on a bot ticket and an unknown mode are refused.
     const insert = (id: string, mode: string, opponent: string | null) => pool.query(
@@ -187,5 +187,32 @@ describe('migration 019 (match tickets and verified results)', () => {
     await insert('plain', 'bot', null);
     await expect(insert('bad-mode', 'bots', null)).rejects.toThrow();
     await expect(insert('bad id!', 'bot', null)).rejects.toThrow();
+  });
+});
+
+describe('migration 020 (match endings: checkpoints, ends, deadline)', () => {
+  it('only adds three nullable columns and an index to match_tickets: released rows stay as they were, and a second run applies nothing', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('019_match_verification.sql');
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('e@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,status,pending) VALUES('t1',$1,'online','{}',1,'v',1,2,'{}','{}','open','{\"winner\":0}')", [acc]);
+    await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,status,closed_at) VALUES('t2',$1,'bot','{}',1,'v',1,2,'{}','{}','settled',3)", [acc]);
+    await pool.query("INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES('t2','bot','v',0,'{}',10,5,'\\x00',3)");
+    const columns = async () => (await pool.query("SELECT column_name FROM information_schema.columns WHERE table_name='match_tickets' ORDER BY ordinal_position")).rows.map(r => r.column_name as string);
+    const before = await columns();
+    const ticketsBefore = (await pool.query('SELECT * FROM match_tickets ORDER BY id')).rows;
+    const resultsBefore = (await pool.query('SELECT * FROM match_results')).rows;
+
+    expect(await upTo('020_match_endings.sql')).toEqual(['020_match_endings.sql']);
+    expect((await columns()).filter(c => !before.includes(c))).toEqual(['checkpoints', 'ends', 'due_at']);
+    const after = (await pool.query('SELECT * FROM match_tickets ORDER BY id')).rows;
+    expect(after.map(r => ({ ...r, checkpoints: undefined, ends: undefined, due_at: undefined }))).toEqual(ticketsBefore.map(r => ({ ...r, checkpoints: undefined, ends: undefined, due_at: undefined })));
+    expect(after.map(r => [r.checkpoints, r.ends, r.due_at])).toEqual([[null, null, null], [null, null, null]]);
+    expect((await pool.query('SELECT * FROM match_results')).rows).toEqual(resultsBefore);
+    expect((await pool.query("SELECT indexname FROM pg_indexes WHERE tablename='match_tickets' AND indexname='match_tickets_due'")).rowCount).toBe(1);
+    expect(await upTo('020_match_endings.sql')).toEqual([]);
+    expect(await migrate(pool)).toEqual(files.slice(files.indexOf('020_match_endings.sql') + 1));
   });
 });

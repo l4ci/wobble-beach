@@ -79,9 +79,11 @@ Rollback: Ein altes Image läuft mit dem neuen Schema, solange die Release-Regel
 
 Migration 019 (`019_match_verification.sql`, #1078 Slice 2) ist rein additiv: zwei neue Tabellen (`match_tickets`, `match_results`) mit Indizes, keine Änderung an bestehenden Tabellen. Sie läuft beim Start des `api`-Containers (oder vorher über `deploy/migrate.sh`). Ein altes Image läuft mit dem neuen Schema weiter.
 
-### Match-Prüfung (`MATCH_VERIFY`, #1078 Slice 2)
+Migration 020 (`020_match_endings.sql`, #1078 Slice 3) ist ebenfalls rein additiv: drei leere Spalten (`checkpoints`, `ends`, `due_at`) und ein Teilindex auf `match_tickets`; 019 bleibt unverändert. Ein altes Image ignoriert die Spalten.
 
-Die Routen `/account/matches/…` (Tickets, Beitritt, Ergebnisprüfung) sind dunkel. Die Umgebungsvariable `MATCH_VERIFY` des `api`-Containers steuert sie: nur der Wert `1` registriert sie, jeder andere Wert und die fehlende Variable lassen sie aus und die Routen antworten `404`. Standard: aus. Kein Client ruft sie auf. `deploy/docker-compose.yml` reicht sie aus `deploy/.env` durch; ohne Eintrag dort bleibt sie leer und damit aus. Eine Änderung der Variable greift erst, wenn der Container neu erstellt wird. Beschreibung der Routen und Grenzen: `docs/accounts.md`, Abschnitt "Match-Tickets und Ergebnisprüfung".
+### Match-Prüfung (`MATCH_VERIFY`, #1078 Slice 2 und 3)
+
+Die Routen `/account/matches/…` (Tickets, Beitritt, Ergebnisprüfung, Zwischenstände, Ticketstand) sind dunkel. Nur mit `MATCH_VERIFY=1` läuft außerdem alle 30 s ein Durchlauf, der fällige Online-Tickets entscheidet. Die Umgebungsvariable `MATCH_VERIFY` des `api`-Containers steuert sie: nur der Wert `1` registriert sie, jeder andere Wert und die fehlende Variable lassen sie aus und die Routen antworten `404`. Standard: aus. Kein Client ruft sie auf. `deploy/docker-compose.yml` reicht sie aus `deploy/.env` durch; ohne Eintrag dort bleibt sie leer und damit aus. Eine Änderung der Variable greift erst, wenn der Container neu erstellt wird. Beschreibung der Routen und Grenzen: `docs/accounts.md`, Abschnitt "Match-Tickets und Ergebnisprüfung".
 
 ## Content-Security-Policy (report-only)
 
