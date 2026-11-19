@@ -33,7 +33,6 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
       }))).toBe(true);
     }
   }
-  console.log('Measured contact sheet: 75 glyph entries × 3 sizes × 3 surfaces = 675 SVG samples; 34 flags × 2 sizes × 3 surfaces = 204 images.');
   await expect(frame.locator('[data-flag-licence]')).toContainText('Copyright (c) 2013 Panayiotis Lipiridis');
   // The atoms live alone; no cloned screen or live production controls sit behind the sheet.
   await expect(frame.locator('#library-specimen button, #library-specimen select')).toHaveCount(0);
