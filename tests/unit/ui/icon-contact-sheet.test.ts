@@ -64,9 +64,7 @@ it('retains literal drawing aliases and validates group metadata against the ico
   for (const [group, glyphs] of Object.entries(ICON_GROUPS)) {
     expect(glyphs.map(glyph => glyph.id)).toEqual(ICON_GLYPH_GROUPS[group as keyof typeof ICON_GROUPS]);
   }
-  if (false) {
-    // @ts-expect-error Canonical metadata rejects mistyped drawing identities.
-    const invalid: typeof ICON_GROUPS.device[number]['iconId'] = 'device:typo' satisfies IconId;
-    void invalid;
-  }
+  expectTypeOf<typeof ICON_GROUPS.device[number]['iconId']>().toExtend<IconId>();
+  expectTypeOf<'device:typo'>().not.toExtend<typeof ICON_GROUPS.device[number]['iconId']>();
+  expectTypeOf<'device:typo'>().not.toExtend<IconId>();
 });
