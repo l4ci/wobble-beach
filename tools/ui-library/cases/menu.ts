@@ -1,11 +1,12 @@
 import type { LibraryCase, StateExpectation } from '../types';
+import { LANGUAGES } from '../../../src/i18n/registry';
 
 /** One state per tab after General (the default state): the tab, and a control only that tab holds. */
 const TAB_STATES = [['tab-input', 'input', '#c-devs'], ['tab-display', 'display', '#c-fx'], ['tab-sound', 'sound', '.volume-row']] as const;
 
-export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin'] as const).map(variant => ({
+export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin', 'eight-languages'] as const).map(variant => ({
   id: `settings-${variant}`, title: `Settings · ${variant}`, group: 'Screens',
-  description: 'Production view + fixture ports. Real Settings template, handlers and router; changes stay in this frame. Inspect the existing title, row labels, action button, inputs, keyboard icons and settings cog in their owning composition.',
+  description: (variant === 'eight-languages' ? 'Eight registered language names in the real Settings dropdown; fixture selections never activate unfinished catalogues. ' : '') + 'Production view + fixture ports. Real Settings template, handlers and router; changes stay in this frame. Inspect the existing title, row labels, action button, inputs, keyboard icons and settings cog in their owning composition.',
   sources: [
     { file: 'src/ui/screens/settings.ts', symbol: 'mountSettings / SETTINGS_DEF', selector: '.ptitle / .rl / .actions / #c-devs' },
     { file: 'src/ui/components/tilt-sensitivity.ts', symbol: 'mountTiltSensitivity', selector: '#settings-tilt' },
@@ -19,7 +20,7 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     { state: variant, selector: '#m-settings #s-general #settings-version:not(:empty)' }, { state: variant, selector: '#m-settings #s-general #r-admin[hidden]' },
     ...TAB_STATES.map(([state, tab]): StateExpectation => ({ state, selector: `#m-settings #settings-tab-${tab}[aria-selected=true]`, role: 'tab', act: () => (document.getElementById(`settings-tab-${tab}`) as HTMLButtonElement).click() })),
     ...TAB_STATES.map(([state, tab, probe]): StateExpectation => ({ state, selector: `#m-settings #s-${tab}:not([hidden]) ${probe}`, absent: '#s-general:not([hidden])' })),
-  ] : [variant === 'admin' ? { state: variant, selector: '#s-general:not([hidden]) #r-admin:not([hidden]) #settings-admin' }
+  ] : variant === 'eight-languages' ? [{ state: variant, selector: '#c-lang [role=combobox]' }] : [variant === 'admin' ? { state: variant, selector: '#s-general:not([hidden]) #r-admin:not([hidden]) #settings-admin' }
     : variant === 'tilt-permission' ? { state: variant, selector: '#s-input:not([hidden]) #settings-tilt-calibrate:disabled' }
     : { state: variant, selector: '#s-input:not([hidden]) #settings-player-inputs' }],
   capabilities: variant === 'tilt-permission'
@@ -29,14 +30,20 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     const [{ mountSettings }, { mountAppControls }, { settingsFixture }, { configureChips }] = await Promise.all([
       import('../../../src/ui/screens/settings'), import('../../../src/ui/components/app-controls'), import('../fixtures'), import('../../../src/ui/components/chips'),
     ]);
-    const model = settingsFixture(fixture, variant);
+    const model = settingsFixture(fixture, variant === 'eight-languages' ? 'default' : variant);
     // The settings read the page-level version label (index.html); the library page carries one too.
     if (variant === 'paused-participants') {
       const { mountPause } = await import('../../../src/ui/screens/pause');
       const pause = mountPause(document.getElementById('menu')!, model.ctx);
       model.ctx.router.register(pause.def, pause.el); pause.render();
     }
-    const settings = mountSettings(fixture.card, model.ctx);
+    let selectedLanguage = fixture.locale as string;
+    const languageChoices = variant === 'eight-languages' ? {
+      options: LANGUAGES.map(({ code: value, name: label }) => ({ value, label })),
+      value: () => selectedLanguage,
+      select: async (code: string) => { selectedLanguage = code; fixture.emit({ name: 'settings.language.fixture', value: code }); return false; },
+    } : undefined;
+    const settings = mountSettings(fixture.card, { ...model.ctx, languageChoices });
     model.ctx.router.register(settings.def, settings.el);
     model.rerender(settings.render);
     configureChips({ afterPick: () => { model.ctx.actions.saveSettings(); settings.render(); } });

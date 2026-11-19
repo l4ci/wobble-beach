@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NEWS, neighbours, newestFirst, newsIdFromPath, unreadCount, type NewsEntry } from '../../../src/data/news';
+import { NEWS, newsText, neighbours, newestFirst, newsIdFromPath, unreadCount, type NewsEntry } from '../../../src/data/news';
 
 const text = { headline: 'h', extract: 'e', body: 'b' };
 const entry = (id: string, date: string): NewsEntry => ({ id, date, de: text, en: text });
@@ -87,4 +87,15 @@ describe('NEWS content', () => {
     expect(newestFirst(NEWS).at(-1)).toBe(hello);
     expect(unreadCount(NEWS, [], Date.parse(`${hello.date}T12:00:00Z`))).toBeGreaterThanOrEqual(1);
   });
+});
+
+// A fixture catalogue exercises a future locale without shipping translations.
+it('news uses the selected fixture text, then English, then German', () => {
+  const de = { ...text, headline: 'German' }, en = { ...text, headline: 'English' };
+  const fixture = { ...text, headline: 'Selected' };
+  const post = { id: 'fixture', date: '2026-01-01', de, en, fixture };
+  expect(newsText(post, 'fixture')).toBe(fixture);
+  expect(newsText({ de, en }, 'fixture')).toBe(en);
+  expect(newsText({ de }, 'fixture')).toBe(de);
+  for (const code of ['es', 'it', 'pl', 'fr', 'tr', 'da']) expect(newsText(post, code)).toBe(en);
 });

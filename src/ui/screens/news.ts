@@ -5,7 +5,7 @@ import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t } from '../../i18n';
-import { NEWS, neighbours, newestFirst } from '../../data/news';
+import { NEWS, newsText, neighbours, newestFirst } from '../../data/news';
 import { renderMarkdown } from '../markdown';
 import { newsDate } from '../news-format';
 
@@ -49,7 +49,7 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
   function render(): void {
     const entry = NEWS.find(e => e.id === id);
     if (!entry) return;
-    const text = entry[getLang()];
+    const text = newsText(entry, getLang());
     const { prev, next } = neighbours(NEWS, entry.id);
     $('m-news-headline').textContent = text.headline;
     const time = $<HTMLTimeElement>('m-news-date');
