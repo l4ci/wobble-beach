@@ -13,6 +13,7 @@ tests/fixtures/legacy-harness.html
 .superpowers/
 
 # ── rota ──
+.rota/tmp/
 .rota/status.json
 .rota/repos.json
 .rota/config.local.json

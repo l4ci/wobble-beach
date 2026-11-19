@@ -12,7 +12,7 @@
     "enabled": false
   },
   "rota": {
-    "version": "0.27.0"
+    "version": "0.36.0"
   },
   "issues": {
     "labels": {
@@ -28,15 +28,22 @@
     "full": [
       "pnpm gate"
     ],
-    "e2e": []
+    "e2e": [],
+    "filePattern": "\\.(test|spec)\\.(ts|mjs)$",
+    "docs": [
+      "rota test lock -- sh -c 'pnpm install --offline --frozen-lockfile --config.confirmModulesPurge=false && pnpm gen:docs --check && pnpm gen:not-found --check && pnpm test'"
+    ]
   },
   "round": {
     "envSetup": "pnpm install --frozen-lockfile",
     "sharedDirs": [],
     "roster": [
-      "w1",
       "w2",
-      "w3"
+      "w3",
+      "w4",
+      "w5",
+      "w6",
+      "w7"
     ]
   },
   "forge": {
@@ -47,5 +54,35 @@
   },
   "release": {
     "versionFile": "VERSION"
+  },
+  "ship": {
+    "mergeApproval": "paths",
+    "mergeApprovalPaths": [
+      "tests/visual/__refs__/**",
+      "packages/server/migrations/**",
+      "deploy/**"
+    ]
+  },
+  "review": {
+    "lenses": {
+      "security": {
+        "paths": [
+          "packages/server/src/**",
+          "deploy/**"
+        ]
+      }
+    }
+  },
+  "change": {
+    "docsPaths": [
+      "**/*.md",
+      "docs/**"
+    ],
+    "riskyPaths": [
+      "tests/visual/__refs__/**",
+      "packages/server/migrations/**",
+      "deploy/**",
+      "docs/item-images/**"
+    ]
   }
 }
