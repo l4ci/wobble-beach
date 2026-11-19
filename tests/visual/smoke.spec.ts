@@ -3,6 +3,7 @@ import { diffPng } from './compare';
 import { collectErrors } from './errors';
 import { de } from '../../src/i18n/lang/de';
 import { en } from '../../src/i18n/lang/en';
+import { es } from '../../src/i18n/lang/es';
 import { pickLang } from './settings-lang';
 
 // Smoke flow on the production build with the real clock (no determinism script).
@@ -279,6 +280,7 @@ test.describe('Spanish browser', () => {
     await shown(page, '#m-onboard');
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page).toHaveTitle(/Vóley playa en tu navegador/);
+    await expect(page.locator('#ob-new')).toHaveText(es['screens.onboard.startNew']);   // a visible Spanish label on the first screen
     await page.click('#ob-new'); await page.fill('#ob-name', 'Lang');
     await page.click('#ob-go');
     await shown(page, '#m-step1');

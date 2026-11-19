@@ -1,13 +1,21 @@
+// NOTE: no gate runs this file yet (it needs Caddy or Docker); it was not run end to end in #1109 slice 6a.
 // Exercises actual built bytes through the repository's production Caddyfile.
 // Preview upstream is a routing probe; server/test/preview.test.ts tests real preview HTML.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from '@playwright/test';
 
+/** Expected head values straight from the catalogue's meta file (no TS import in this script). */
+const metaValue = (lang, key) => {
+  const source = readFileSync(`src/i18n/lang/${lang}/meta.ts`, 'utf8');
+  const match = new RegExp(`(['"])${key.replace('.', '\\.')}\\1:\\s*(['"])((?:(?!\\2).)*)\\2`).exec(source);
+  assert(match, `${lang} meta has ${key}`);
+  return match[3];
+};
 const LANGS = ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'];
 const port = Number(process.env.PORT);
 const apiPort = Number(process.env.SIGNAL_PORT);
@@ -71,10 +79,9 @@ try {
     assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), `https://wobble-beach.gg/${lang}/`);
     assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), `https://wobble-beach.gg/${lang}/`);
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
-    assert.match(await page.locator('meta[property="og:locale"]').getAttribute('content'), new RegExp(`^${lang}_[A-Z]{2}$`));
-    assert.equal(await page.title(), await page.locator('meta[property="og:title"]').getAttribute('content'));
-    if (lang === 'de') assert.equal(await page.title(), 'Wobble Beach – Beach-Volleyball im Browser');
-    if (lang === 'en') assert.equal(await page.title(), 'Wobble Beach – Beach Volleyball in Your Browser');
+    assert.equal(await page.locator('meta[property="og:locale"]').getAttribute('content'), metaValue(lang, 'meta.ogLocale'));
+    assert.equal(await page.title(), metaValue(lang, 'meta.title'));
+    assert.equal(await page.locator('meta[property="og:title"]').getAttribute('content'), metaValue(lang, 'meta.title'));
     for (const alt of LANGS) {
       assert.equal(await page.locator(`link[hreflang="${alt}"]`).getAttribute('href'), `https://wobble-beach.gg/${alt}/`);
     }

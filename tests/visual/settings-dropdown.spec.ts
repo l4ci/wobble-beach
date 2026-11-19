@@ -145,9 +145,12 @@ for (const [preferences, expected] of [[['fr', 'de'], 'fr'], [['pl-PL', 'fr-FR',
     await page.goto('/dist/index.html');
     await expect(page.locator('#boot-loading')).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('lang', expected);
-    // The chosen table loads first; English and German follow as the catalogue fallback chain. No other language loads.
-    expect(tables[0]).toBe(expected);
-    expect([...new Set(tables)].filter(code => code !== expected && code !== 'en' && code !== 'de')).toEqual([]);
+    // German and English have no fallback chain: exactly the chosen table, as before. The six newer languages load their own table first, then en and de as the catalogue fallback; no other language loads.
+    if (expected === 'de' || expected === 'en') expect([...new Set(tables)]).toEqual([expected]);
+    else {
+      expect(tables[0]).toBe(expected);
+      expect([...new Set(tables)].filter(code => code !== expected && code !== 'en' && code !== 'de')).toEqual([]);
+    }
     await page.click('#settings-button');
     await page.locator(lang).click();
     await expect(page.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français', 'Türkçe', 'Dansk']);
