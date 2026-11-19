@@ -10,6 +10,7 @@ const SIZES = [
   { name: 'portrait 390x844', width: 390, height: 844 },
   { name: 'landscape 844x390', width: 844, height: 390 },
   { name: 'landscape 740x360', width: 740, height: 360 },
+  { name: 'landscape 640x360', width: 640, height: 360 },
   { name: 'desktop 1280x800', width: 1280, height: 800 },
   { name: 'narrow 320x568', width: 320, height: 568 },
 ];
@@ -29,8 +30,31 @@ async function openHome(page: Page, width: number, height: number, history: bool
   await page.goto('/dist/index.html?wbdebug=1');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
+  await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('#m-playbig')).toBeVisible();
 }
+
+test('home #1096: landscape entries shrink from the unchanged portrait sizes @desktop @mobile', async ({ page }) => {
+  const selectors = ['#m-inv1', '#m-shop1', '#m-quests', '#m-ach1', '#m-playbig', '[data-quick="bot"]', '#m-event', '[data-quick="online"]'];
+  const measure = () => page.evaluate(selectors => {
+    const boxes = selectors.map(selector => document.querySelector(selector)!.getBoundingClientRect());
+    const entriesHeight = Math.max(...boxes.map(b => b.bottom)) - Math.min(...boxes.map(b => b.top));
+    return { heights: boxes.map(b => b.height), entriesHeight, entriesShare: entriesHeight / innerHeight };
+  }, selectors);
+  await openHome(page, 390, 844);
+  const portrait = await measure();
+  expect(portrait.heights, 'portrait retains the Lobby home sizes').toEqual([58, 58, 58, 58, 78, 40, 40, 40]);
+  for (const [width, height] of [[844, 390], [740, 360], [640, 360]]) {
+    await openHome(page, width, height);
+    const landscape = await measure();
+    console.log('HOME #1096', JSON.stringify({ width, height, portrait, landscape }));
+    for (const [i, selector] of selectors.entries()) {
+      expect(landscape.heights[i], `${selector} shrinks at ${width}x${height}`).toBeLessThan(portrait.heights[i]);
+      expect(landscape.heights[i], `${selector} retains its minimum`).toBeGreaterThanOrEqual(i < 5 ? 44 : 32);
+    }
+    expect(landscape.entriesHeight, 'the entries also span fewer pixels vertically').toBeLessThan(portrait.entriesHeight);
+  }
+});
 
 for (const { name, width, height } of SIZES) {
   test(`home fits ${name}: every control inside the screen and none over another @desktop`, async ({ page }) => {
