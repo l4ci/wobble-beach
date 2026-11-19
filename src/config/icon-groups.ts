@@ -31,6 +31,7 @@ export const ICON_GROUPS = {
     { id: 'body', iconId: 'cosmetic:body' },
   ],
   mark: [
+    { id: 'info', iconId: 'mark:info' },
     { id: 'lock', iconId: 'mark:lock' },
     { id: 'dice', iconId: 'mark:dice' },
     { id: 'person', iconId: 'mark:person' },

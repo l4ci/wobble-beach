@@ -1,8 +1,9 @@
+import { ACH } from '../../../src/data/achievements';
 import { expect, expectTypeOf, it } from 'vitest';
 import { ICON_IDS } from '../../../src/config/icon-ids';
 import { icon } from '../../../src/ui/components/icon';
 import { prepareCanvasIcon, canvasIconSource } from '../../../src/render/icons/canvas';
-import { registry as achievement } from '../../../src/render/icons/achievement-registry';
+import { registry as achievement, GLYPH_OF } from '../../../src/render/icons/achievement-registry';
 import { registry as cosmetic } from '../../../src/render/icons/cosmetic-registry';
 import { registry as device } from '../../../src/render/icons/device-registry';
 import { registry as flag } from '../../../src/render/icons/flag-registry';
@@ -93,4 +94,8 @@ it('preserves the device registry id union at the adapter boundary', () => {
   expectTypeOf(canvasIconSource<DeviceId>).parameter(0).toEqualTypeOf<DeviceId>();
   expectTypeOf<'rule:custom'>().not.toExtend<Parameters<typeof icon<DeviceId>>[0]>();
   expectTypeOf<'flag:DE'>().not.toExtend<Parameters<typeof canvasIconSource<DeviceId>>[0]>();
+});
+
+it('unlock metadata resolves the same drawings as achievement rows', () => {
+  for (const a of ACH) expect(a.ic, a.id).toBe(`achievement:${GLYPH_OF[a.id]}`);
 });

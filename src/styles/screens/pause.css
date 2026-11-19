@@ -117,3 +117,5 @@
 .sc-card .sc-sum { margin: 0 0 12px; font-size: 14px; overflow-wrap: anywhere; }
 .sc-actions { display: flex; justify-content: flex-end; gap: var(--ctl-gap); flex-wrap: wrap; }
 #save-conflict button { min-height: var(--ctl-h); }
+
+  .award .awline.streak svg{display:inline-block;width:1.25em;height:1em;vertical-align:-.125em}

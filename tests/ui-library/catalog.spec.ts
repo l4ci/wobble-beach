@@ -753,8 +753,22 @@ test('measure match-end reward card dimensions', async ({ page }) => {
 });
 
 test('compact popups catalog states all verify', async ({ page }) => {
-  await openCase(page, 'feedback-toast');
-  for (const state of ['text-toast', 'achievement-toast', 'three-stacked', 'queue-draining', 'dismissed']) {
+  await page.addInitScript(() => {
+    const rendered: string[] = []; Reflect.set(window, '__toastStates', rendered);
+    window.addEventListener('message', event => {
+      if (event.data?.channel === 'wb-ui-library' && event.data.type === 'rendered') {
+        for (const result of event.data.verification) rendered.push(result.state);
+      }
+    });
+  });
+  await page.goto(`${route}?case=feedback-toast`);
+  // State frames mount in sequence; the queue-draining state includes its real four-second timer.
+  const states = ['text-toast', 'achievement-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'three-stacked', 'queue-draining', 'dismissed'];
+  for (const state of states) {
+    await expect.poll(() => page.evaluate(state => (Reflect.get(window, '__toastStates') as string[]).includes(state), state)).toBe(true);
+  }
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  for (const state of states) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
   }
 });

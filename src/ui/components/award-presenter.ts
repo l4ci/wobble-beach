@@ -1,3 +1,5 @@
+import { icon } from './icon';
+import { registry as achievements } from '../../render/icons/achievement-registry';
 import { levelProgress, levelSegments, type GameAwardView, type LevelSegment } from '../../profile/economy';
 import { getLang, t } from '../../i18n';
 import { esc } from '../dom';
@@ -50,7 +52,7 @@ const FILL_SHARE = 1 - POP_MS / BAR_MS;
 export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserveStreak = false): string {
   const { level } = levelProgress(a.xpAfter), before = segs[0].level, up = segs.length > 1;
   const num = up ? `<b class="old">${before}</b><b class="new">${level}</b>` : `<b>${level}</b>`;
-  const streak = a.streakCount ? `<div class="awline streak">🔥 ${t('screens.go.streak', { n: a.streakCount })}</div>`
+  const streak = a.streakCount ? `<div class="awline streak">${icon('achievement:flame', achievements)} ${t('screens.go.streak', { n: a.streakCount })}</div>`
     : reserveStreak ? '<div class="awslot" aria-hidden="true">&nbsp;</div>' : '';
   const levelItems = (a.levelItems ?? []).map(id => `<div class="awline levelitem">${t('screens.go.levelItem', { name: esc(itemLabel(id)) })}</div>`).join('');
   // One line for the level-up and its gold: a second line would push the card into the stats on small screens.
