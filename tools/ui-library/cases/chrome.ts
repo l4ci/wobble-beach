@@ -76,7 +76,7 @@ const pauseOverview: LibraryCase = {
     { state: '2p', selector: '#p-overview .pause-participants', text: 'Bo', absent: '.pause-bot', act: overview({ participants: [human('Ada', '#ff7a1a'), human('Bo', '#2f8cff')], mode: '2p' }) },
     { state: 'bots', selector: '#p-overview .pause-participants > :nth-child(3) .pause-bot', act: overview({ participants: [bot(0), bot(2)], mode: 'bots' }) },
     { state: 'online', selector: '#p-overview .pause-participants', text: 'Ada', absent: '.pause-bot', act: overview({ participants: [human('Ada', '#ff7a1a'), human('Bo', '#2f8cff')], mode: 'online' }) },
-    { state: 'custom-rules', selector: '#p-overview .pause-rules > div:nth-child(3) dt', text: key('menu.setup.points'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], custom: true, speedFactor: 1.5 }) },
+    { state: 'custom-rules', selector: '#p-overview .pause-rules > div:nth-child(3) dt', text: key('menu.setup.points'), also: '#p-overview .inline-icon svg[aria-hidden="true"]', act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], custom: true, speedFactor: 1.5 }) },
     { state: 'bo1', selector: rule(1), text: key('menu.setup.oneSet'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 1 }) },
     { state: 'bo3', selector: rule(1), text: key('menu.setup.bo3'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 3 }) },
     { state: 'bo5', selector: rule(1), text: key('menu.setup.bo5'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 5 }) },
@@ -360,7 +360,7 @@ const controlHint: LibraryCase = {
   capabilities: 'Real hint factory without the flash timer.',
   expectations: [
     { state: 'keyboard', selector: '#ctrlhint:not(.off):not(.pad):not(.tilt) .kbonly .key', act: hintState() },
-    { state: 'gamepad', selector: '#ctrlhint.pad .padonly', act: hintState({ pad: true }) },
+    { state: 'gamepad', selector: '#ctrlhint.pad .padonly .inline-icon svg[aria-hidden="true"]', act: hintState({ pad: true }) },
     { state: 'tilt', selector: '#ctrlhint.tilt .tiltonly', act: hintState({ tilt: true }) },
     { state: 'stick-jump', selector: '#ctrlhint.tj-stick .tjs', act: hintState({ stick: true }) },
     { state: 'fixed-layout', selector: '#ctrlhint.fixedctl', act: hintState({ fixed: true }) },

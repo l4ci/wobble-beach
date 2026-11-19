@@ -205,7 +205,7 @@ const setupCases: LibraryCase[] = [
     [{ state: 'tournament-match', selector: '#m-vs' }], ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom rules; a paused match locks the rule chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
     ['custom-rules', 'locked-controls'], [
-      { state: 'custom-rules', selector: '#cu-points .chip.on' },
+      { state: 'custom-rules', selector: '#cu-points .chip.on', also: '#cu-speed .inline-icon svg[aria-hidden="true"], #cu-grav .inline-icon svg[aria-hidden="true"]' },
       { state: 'locked-controls', selector: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); } },
     ]),
   setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume and the rule chips are locked.', { mode: 'bot', paused: true, profile: true },

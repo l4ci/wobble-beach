@@ -36,10 +36,10 @@ describe('Menütexte folgen der Sprache', () => {
   it('Steuerungshilfe und Gerätenamen', () => {
     const base = { mode: 'bot', two: false, touchJump: 'tap', device0: 'auto', tiltDenied: false };
     expect(controlHelpText({ ...base, mode: 'bots' }).touch).toBe('Bot gegen Bot – Menü-Button pausiert.');
-    expect(DEV_LABEL.mouse).toBe('🖱 Maus');
+    expect(DEV_LABEL.mouse).toBe('Maus');
     setLang('en');
     expect(controlHelpText({ ...base, mode: 'bots' }).touch).toBe('Bot vs bot – the Menu button pauses.');
-    expect(DEV_LABEL.tilt).toBe('📐 Tilt');
+    expect(DEV_LABEL.tilt).toBe('Tilt');
   });
   it('relabel setzt Spielnamen in der aktiven Sprache neu', () => {
     const tour = newTournament();

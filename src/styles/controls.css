@@ -56,7 +56,11 @@
   .dd-opt[aria-selected=true].active{box-shadow:inset 0 0 0 3px #fff}
   .dd-opt[aria-disabled=true]{opacity:.4;cursor:default}
   @media (prefers-reduced-motion:reduce){.dd-btn,.dd-caret{transition:none}}
-  .input-keyboard-icon{display:inline-block;width:24px;height:20px;vertical-align:-4px;margin-right:6px}
+  /* Match a supplied emoji's inline box; drawings inherit the label's ink. */
+  .inline-icon{display:inline-block;width:1em;height:1em;vertical-align:-.125em;flex:none}
+  .chip>.inline-icon{margin-right:.25em}
+  .inline-icon.input-keyboard-icon{width:24px;height:20px;margin-right:6px}
+  .inline-icon>svg{display:block;width:100%;height:100%}
   .chips.locked .chip{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .chips.locked .chip.on{opacity:.9}
   .sw .chip{width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%}

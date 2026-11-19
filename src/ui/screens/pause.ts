@@ -1,3 +1,6 @@
+import { ruleLabel } from '../components/rule-icons';
+import { icon } from '../components/icon';
+import type { ChipOption } from '../components/chips';
 import type { MatchOverview, SessionQuery, SessionView, UiActions } from '../context';
 import type { GameMode } from '../../config/rules';
 import type { ScreenDef } from '../router';
@@ -5,7 +8,7 @@ import { $, esc } from '../dom';
 import { botDifficultyName } from '../../profile/bot-label';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
-import { changedRuleRows, customSpeedLabel } from '../components/custom-rule-rows';
+import { changedRuleRows, customSpeedLabel, customSpeedKey } from '../components/custom-rule-rows';
 import { insertScreen, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-pause" hidden>
@@ -35,8 +38,9 @@ export function overviewHtml(view: MatchOverview): string {
   const names = view.participants.map(p => `<div class="pause-participant"><strong style="--participant-color:${esc(p.color)}">${esc(p.name)}</strong>${p.difficulty === null ? '' : `<span class="pause-bot">${esc(t('menu.setup.bot'))} · ${esc(botDifficultyName(p.difficulty))}</span>`}</div>`);
   const sets = view.maxSets === 1 ? t('menu.setup.oneSet') : view.maxSets === 3 ? t('menu.setup.bo3') : view.maxSets === 5 ? t('menu.setup.bo5') : t('online.rule.bestOf', { n: view.maxSets });
   const speed = (view.customRules ? customSpeedLabel(view.speedFactor) : null) ?? t(view.speedFactor === 1 ? 'menu.setup.speed.1' : 'menu.setup.speed.2');
-  const row = (label: string, value: string) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
-  return `<div class="pause-participants">${names[0]}<span class="pause-vs">vs</span>${names[1]}</div><dl class="pause-rules">${row(t('menu.setup.sets'), sets)}${row(t('menu.setup.speed'), `${speed} · ${view.speedFactor}×`)}${view.customRules ? changedRuleRows(view.customRules).map(r => row(r.label, r.value)).join('') : ''}</dl>`;
+  const speedKey = (view.customRules ? customSpeedKey(view.speedFactor) : null) ?? (view.speedFactor === 1 ? 'menu.setup.speed.1' : 'menu.setup.speed.2');
+  const row = (label: string, value: string, drawing?: ChipOption<unknown>['icon']) => `<div><dt>${esc(label)}</dt><dd>${drawing ? `<span class="inline-icon">${icon(drawing.id, drawing.registry)}</span> ` : ''}${esc(value)}</dd></div>`;
+  return `<div class="pause-participants">${names[0]}<span class="pause-vs">vs</span>${names[1]}</div><dl class="pause-rules">${row(t('menu.setup.sets'), sets)}${row(t('menu.setup.speed'), `${speed} · ${view.speedFactor}×`, ruleLabel(speedKey).icon)}${view.customRules ? changedRuleRows(view.customRules).map(r => row(r.label, r.value, r.icon)).join('') : ''}</dl>`;
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */

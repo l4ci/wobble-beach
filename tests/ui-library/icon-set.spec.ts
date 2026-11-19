@@ -96,3 +96,17 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
   }
   await frame.locator('#library-specimen').screenshot({ path: test.info().outputPath('icon-contact-sheet.png') });
 });
+
+for (const viewport of ['320x568', '844x390']) {
+  for (const [id, state] of [['setup-custom-rules', 'custom-rules'], ['settings-default', 'default'], ['onboarding', 'default'], ['online-lobby', 'custom-rules'], ['pause-overview', 'custom-rules']]) {
+    test(`device and rule screen preview ${id} ${viewport}`, async ({ page }) => {
+      await page.goto(`/tools/ui-library/index.html?case=${id}&state=${state}&viewport=${viewport}&verify=on`);
+      await expect(page.locator('#preview-state')).toHaveText('Rendered');
+      await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+      const frame = page.frameLocator('iframe[title="Production UI preview"]');
+      const icon = frame.locator('.inline-icon svg[aria-hidden="true"]').first();
+      await expect(icon).toBeAttached();
+      await page.locator('iframe[title="Production UI preview"]').screenshot({ path: test.info().outputPath(`${id}-${viewport}.png`) });
+    });
+  }
+}
