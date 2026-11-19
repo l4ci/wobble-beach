@@ -12,6 +12,7 @@ import { COLORS, colorLabel, fallbackColor } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { $, replay } from '../dom';
 import { chips } from '../components/chips';
+import { ruleLabel } from '../components/rule-icons';
 import { renderSlot } from '../components/slot';
 import { tourDeviceOptions } from '../tournament-devices';
 import { deviceSelectionChips } from '../components/input-selection';
@@ -82,7 +83,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     const n = tour.players.length;
     $('t-head').innerHTML = `${t('menu.tsetup.title')}<small>${t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' })}</small>`;
     chips($('t-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v);
-    chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v);
+    chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v);
     chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => tour.format = v);
     const box = $('t-players'); box.innerHTML = '';
     const rnd = tourRandomColors(tour.players, poolOf);

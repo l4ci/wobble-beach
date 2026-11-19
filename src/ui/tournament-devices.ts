@@ -1,3 +1,4 @@
+import { deviceIcon } from './components/device-icons';
 import type { Device } from '../config/types';
 import { availableInputs, INPUT_ORDER } from '../profile/input-selection';
 import type { UiContext } from './context';
@@ -17,7 +18,7 @@ export function devListTour(ctx: Capabilities, selected?: Device): Device[] {
 export function tourDeviceOptions(ctx: Capabilities & Pick<UiContext, 'deviceEnv'>, selected?: Device): ChipOption<Device>[] {
   return tourDeviceChoices(ctx, selected).map(d => d === 'gamepad'
     ? { ...gamepadOption(ctx.deviceEnv().gamepads, selected === 'gamepad'), label: DEV_LABEL[d] }
-    : { value: d, label: DEV_LABEL[d] });
+    : { value: d, label: DEV_LABEL[d], icon: deviceIcon(d) });
 }
 
 export function tourDeviceChoices(ctx: Capabilities, selected?: Device): Device[] {

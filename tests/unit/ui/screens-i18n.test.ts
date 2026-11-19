@@ -60,14 +60,26 @@ describe('Shop-, Umkleide- und Spielende-Texte folgen der Sprache', () => {
   });
   it('Geräte-Chips folgen der Sprache', () => {
     const ctx = { hasFine: true, hasCoarse: false, hasTilt: false };
-    expect(profileDeviceOptions(ctx)[0].label).toBe('🖱 Maus');
+    expect(profileDeviceOptions(ctx)[0].label).toBe('Maus');
     setLang('en');
-    expect(profileDeviceOptions(ctx)[0].label).toBe('🖱 Mouse');
+    expect(profileDeviceOptions(ctx)[0].label).toBe('Mouse');
   });
   it('geheimer Erfolg: Untertitel wird beim Freischalten in der aktiven Sprache gebaut', () => {
     const st = newProfileStats(), before = { owl: 0 } as Record<string, number>;
     st.secret = { owl: 1 };
     setLang('en');
     expect(unlocksBetween(before, st, 'Ann', true).find(u => u.id === 'owl')!.sub).toBe('Ann · Secret achievement unlocked');
+  });
+});
+
+// Device labels remain text; canonical drawings are separate chip metadata.
+describe('device drawings (#1107)', () => {
+  it.each(['de', 'en'] as const)('%s keeps supplied emoji out of device controls', lang => {
+    setLang(lang);
+    const options = profileDeviceOptions({ hasFine: true, hasCoarse: true, hasTilt: true });
+    expect(options.map(o => (o as { icon?: { id: string } }).icon?.id)).toEqual([
+      'device:mouse', 'device:keyboard', 'device:keyboard', 'device:gamepad', 'device:touch', 'device:tilt',
+    ]);
+    for (const option of options) expect(option.label).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 });

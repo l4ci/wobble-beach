@@ -27,6 +27,6 @@ export const STAT_ICON_PATHS: Readonly<Record<StatIconId, string>> = {
   coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/>',
 };
 
-export const registry = defineRegistry(Object.fromEntries(Object.entries(STAT_ICON_PATHS).map(([name, body]) => [
-  `stat:${name}`, { svg: `<svg class="stat-icon" data-icon="${name}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>` },
-])));
+export const registry = defineRegistry((Object.keys(STAT_ICON_PATHS) as (keyof typeof STAT_ICON_PATHS)[]).map(name => [
+  `stat:${name}`, { svg: `<svg class="stat-icon" data-icon="${name}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${STAT_ICON_PATHS[name]}</svg>` },
+]));

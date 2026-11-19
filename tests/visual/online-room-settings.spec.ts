@@ -40,7 +40,9 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     await expect(standard).toBeFocused();
     await expect(page.locator('#ol-speed').locator('..')).toBeVisible();
     await expect(page.locator('#ol-sets').locator('..')).toBeVisible();
-    await expect(page.locator('#ol-speed .on')).toHaveText(lang === 'de' ? '⚡ Turbo · bis 10' : '⚡ Turbo · to 10');
+    const turbo = page.locator('#ol-speed .on');
+    await expect(turbo).toHaveText(lang === 'de' ? 'Turbo · bis 10' : 'Turbo · to 10');
+    await expect(turbo.locator('[data-icon="achievement:bolt"] svg')).toHaveAttribute('aria-hidden', 'true');
     await expect(page.locator('#ol-sets .on')).toHaveText(`Best of ${format}`);
     await custom.focus();
     await page.keyboard.press('Enter');

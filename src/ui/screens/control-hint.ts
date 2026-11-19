@@ -1,21 +1,27 @@
+import { deviceLabel } from '../components/device-icons';
+import type { TextKey } from '../../i18n';
 import type { Device, TouchJump } from '../../config/types';
 import { applyI18n } from '../i18n-dom';
 import { insertBefore } from './types';
 
+/** Keep translations on text spans so language changes preserve the decorative drawing. */
+const deviceKey = (device: Device, key: TextKey, title?: TextKey): string =>
+  `<div class="key"${title ? ` data-i18n-title="${title}"` : ''}>${deviceLabel(device, '')}<span data-i18n="${key}"></span></div>`;
+
 const HTML = `<div id="ctrlhint" class="off">
   <div class="hintbox" id="hintL">
     <div class="ghoststick touchonly"><div class="ghostknob"></div></div>
-    <div class="keys kbonly"><div class="key">←</div><div class="key">→</div><div class="key" data-i18n-title="menu.ctrl.holdLeftTitle" data-i18n="menu.ctrl.hold"></div></div>
-    <div class="keys padonly"><div class="key">🎮 Stick / D-Pad</div></div>
-    <div class="keys tiltonly"><div class="key" data-i18n="menu.ctrl.tiltMove"></div></div>
+    <div class="keys kbonly"><div class="key">←</div><div class="key">→</div>${deviceKey('mouse', 'menu.ctrl.hold', 'menu.ctrl.holdLeftTitle')}</div>
+    <div class="keys padonly">${deviceKey('gamepad', 'menu.ctrl.stickPad')}</div>
+    <div class="keys tiltonly">${deviceKey('tilt', 'menu.ctrl.tiltMove')}</div>
     <span data-i18n="menu.ctrl.move"></span>
     <span class="tjs" data-i18n="menu.ctrl.stickUp"></span>
   </div>
   <div class="hintbox" id="hintR">
     <div class="ghostjump touchonly">⤒</div>
-    <div class="keys kbonly"><div class="key">↑</div><div class="key" data-i18n="menu.ctrl.space"></div><div class="key" data-i18n-title="menu.ctrl.leftClickTitle" data-i18n="menu.ctrl.leftClick"></div></div>
-    <div class="keys padonly"><div class="key">🎮 A</div></div>
-    <div class="keys tiltonly"><div class="key" data-i18n="menu.ctrl.tap"></div></div>
+    <div class="keys kbonly"><div class="key">↑</div><div class="key" data-i18n="menu.ctrl.space"></div>${deviceKey('mouse', 'menu.ctrl.leftClick', 'menu.ctrl.leftClickTitle')}</div>
+    <div class="keys padonly"><div class="key">${deviceLabel('gamepad', 'A')}</div></div>
+    <div class="keys tiltonly">${deviceKey('touch', 'menu.ctrl.tap')}</div>
     <span data-i18n="menu.ctrl.jump"></span>
   </div>
 </div>`;
@@ -24,7 +30,7 @@ const HTML = `<div id="ctrlhint" class="off">
 const KEY_LEGEND: Partial<Record<Device, { left: string; right: string }>> = {
   wasd: { left: '<div class="key">A</div><div class="key">D</div>', right: '<div class="key">W</div><div class="key" data-i18n="menu.ctrl.space"></div>' },
   arrows: { left: '<div class="key">←</div><div class="key">→</div>', right: '<div class="key">↑</div>' },
-  mouse: { left: '<div class="key" data-i18n-title="menu.ctrl.holdLeftTitle" data-i18n="menu.ctrl.hold"></div>', right: '<div class="key" data-i18n-title="menu.ctrl.leftClickTitle" data-i18n="menu.ctrl.leftClick"></div>' },
+  mouse: { left: deviceKey('mouse', 'menu.ctrl.hold', 'menu.ctrl.holdLeftTitle'), right: deviceKey('mouse', 'menu.ctrl.leftClick', 'menu.ctrl.leftClickTitle') },
 };
 
 export interface KeyLegend { left: string; right: string }

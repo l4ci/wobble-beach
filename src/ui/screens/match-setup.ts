@@ -1,3 +1,4 @@
+import { ruleLabel } from '../components/rule-icons';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
@@ -10,7 +11,7 @@ import { canAssignInput, effectivePairing, inputConflict } from '../../profile/p
 import { accessibleParticipantLabel, participantLabel, type Participant } from '../../profile/participant-label';
 import { setupConflict, setupSides, setupView } from './match-setup-model';
 import { $, esc, replay } from '../dom';
-import { chips } from '../components/chips';
+import { chips, type ChipOption } from '../components/chips';
 import { ownedColors } from '../../profile/colors';
 import { colorOptions } from '../components/color-options';
 import { deviceOptions } from '../components/device-options';
@@ -19,9 +20,12 @@ import { t, textKey } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
 
-const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly string[]) => {
+const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly (string | Pick<ChipOption<unknown>, 'label' | 'icon'>)[]) => {
   if (values.length !== labels.length) throw new Error(`labeled: ${values.length} Werte, ${labels.length} Beschriftungen`);
-  return values.map((value, i) => ({ value, label: labels[i] }));
+  return values.map((value, i) => {
+    const label = labels[i];
+    return { value, ...(typeof label === 'string' ? { label } : label) };
+  });
 };
 
 const HTML = `<div id="m-step2" hidden>
@@ -116,21 +120,21 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     // Eigener Modus (Lokal Coop und Bot)
     const custom = s.custom;
     $('r-rules').style.display = layout.rulesSwitch ? '' : 'none';
-    chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, label: t('menu.setup.custom') }], custom.on, v => custom.on = v, locked);
+    chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], custom.on, v => custom.on = v, locked);
     const cuOn = layout.customRows;
     document.querySelectorAll<HTMLElement>('#m-step2 .row.cu').forEach(r => r.style.display = cuOn ? '' : 'none');
     $('r-sets').style.display = cuOn ? 'none' : ''; $('r-speed').style.display = cuOn ? 'none' : '';
     if (cuOn) {
-      chips($('cu-speed'), labeled(CC.speed, [t('menu.setup.speed.0'), t('menu.setup.speed.1'), t('menu.setup.speed.2'), t('menu.setup.speed.3')]), custom.speed, v => custom.speed = v, locked);
+      chips($('cu-speed'), labeled(CC.speed, [ruleLabel('menu.setup.speed.0'), ruleLabel('menu.setup.speed.1'), ruleLabel('menu.setup.speed.2'), ruleLabel('menu.setup.speed.3')]), custom.speed, v => custom.speed = v, locked);
       chips($('cu-sets'), labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), custom.sets, v => custom.sets = v, locked);
       chips($('cu-points'), CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), custom.points, v => custom.points = v, locked);
       chips($('cu-deuce'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), custom.deuce, v => custom.deuce = v, locked);
-      chips($('cu-grav'), labeled(CC.gravity, [t('menu.setup.gravity.normal'), t('menu.setup.gravity.moon'), t('menu.setup.gravity.jupiter')]), custom.gravity, v => custom.gravity = v, locked);
-      chips($('cu-ball'), labeled(CC.ball, [t('menu.setup.ball.normal'), t('menu.setup.ball.huge'), t('menu.setup.ball.mini')]), custom.ball, v => custom.ball = v, locked);
+      chips($('cu-grav'), labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), custom.gravity, v => custom.gravity = v, locked);
+      chips($('cu-ball'), labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), custom.ball, v => custom.ball = v, locked);
       chips($('cu-touch'), labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => custom.touches = v, locked);
     }
     chips($('c-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v, locked);
-    chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
+    chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
     $('r-diff').style.display = layout.botLevel ? '' : 'none';
     chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(textKey(`menu.diff.${i}`)) })), s.level, v => s.level = v, locked);
     // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, vs Bot in den Profil-Einstellungen)

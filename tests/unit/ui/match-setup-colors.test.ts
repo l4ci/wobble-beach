@@ -27,6 +27,7 @@ class ElementFake {
   addEventListener(name: string, callback: () => void) { this.listeners.set(name, callback); }
   click() { if (!this.disabled) this.listeners.get('click')?.(); }
   appendChild(child: ElementFake) { child.parentElement = this; this.children.push(child); return child; }
+  prepend(...children: ElementFake[]) { children.forEach(child => child.parentElement = this); this.children.unshift(...children); }
   append(...children: ElementFake[]) { children.forEach(child => this.appendChild(child)); }
   replaceChildren(...children: ElementFake[]) { this.children = []; this.append(...children); }
   insertAdjacentHTML(_position: string, _html: string) {}

@@ -118,13 +118,13 @@ export const registry: LibraryCase[] = [
   },
   {
     ...meta, id: 'registry-devices', title: 'Registry · input devices', description: `Every input device in INPUT_ORDER as the production chip label. ${NOTE}`,
-    sources: [{ file: 'src/profile/input-selection.ts', symbol: 'INPUT_ORDER' }, { file: 'src/ui/labels.ts', symbol: 'DEV_LABEL' }],
+    sources: [{ file: 'src/profile/input-selection.ts', symbol: 'INPUT_ORDER' }, { file: 'src/ui/labels.ts', symbol: 'DEV_LABEL' }, { file: 'src/ui/components/device-icons.ts', symbol: 'deviceIcon' }],
     states: [...DEVICES], obligations: ['Availability per device (fine/coarse/tilt/gamepad) is shown by the setup, onboarding and settings cases.'], capabilities: 'Production chips() and labels.', expectations: DEVICES.map(member),
     async mount({ card }) {
-      const [{ chips }, { INPUT_ORDER }, { DEV_LABEL }] = await Promise.all([import('../../../src/ui/components/chips'), import('../../../src/profile/input-selection'), import('../../../src/ui/labels')]);
+      const [{ chips }, { INPUT_ORDER }, { DEV_LABEL }, { deviceIcon }] = await Promise.all([import('../../../src/ui/components/chips'), import('../../../src/profile/input-selection'), import('../../../src/ui/labels'), import('../../../src/ui/components/device-icons')]);
       const root = specimen(card, 'INPUT_ORDER');
       const host = document.createElement('div'); host.className = 'chips'; root.append(host);
-      chips(host, INPUT_ORDER.map(device => ({ value: device, label: DEV_LABEL[device] ?? device })), 'mouse', () => {});
+      chips(host, INPUT_ORDER.map(device => ({ value: device, label: DEV_LABEL[device] ?? device, icon: deviceIcon(device) })), 'mouse', () => {});
       INPUT_ORDER.forEach((device, i) => tag(host.children[i], device));
     },
   },

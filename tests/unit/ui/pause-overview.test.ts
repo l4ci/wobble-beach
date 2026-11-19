@@ -81,13 +81,13 @@ it('translates facts each render without changing names or labelling Custom as T
 });
 
 const RULES = { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 1_000 };
-const rows = (html: string) => [...html.matchAll(/<dt>([^<]*)<\/dt><dd>([^<]*)<\/dd>/g)].map(m => [m[1], m[2]]);
+const rows = (html: string) => [...html.matchAll(/<dt>([^<]*)<\/dt><dd>([\s\S]*?)<\/dd>/g)].map(m => [m[1], m[2].replace(/<[^>]+>/g, '').trim()]);
 it('lists every changed custom rule with the setup labels', () => {
   const f = fixture();
   const base = { ...f.ctx.query.matchOverview, speedFactor: 1.5 };
   setLang('en');
   const r = rows(overviewHtml({ ...base, customRules: { ...RULES, touches: 2 } }));
-  expect(r).toEqual([['Sets', 'Best of 5'], ['Speed', '🚀 Hyper · 1.5×'], ['Points', 'to 21'], ['Lead', 'Any'], ['Gravity', '🌙 Moon'], ['Ball size', '🏀 Huge'], ['Touches', '2']]);
+  expect(r).toEqual([['Sets', 'Best of 5'], ['Speed', 'Hyper · 1.5×'], ['Points', 'to 21'], ['Lead', 'Any'], ['Gravity', 'Moon'], ['Ball size', 'Huge'], ['Touches', '2']]);
   setLang('de');
   expect(rows(overviewHtml({ ...base, customRules: { ...RULES, touches: 2 } })).map(x => x[0])).toContain('Berührungen');
 });
@@ -102,4 +102,13 @@ it('adds no row for rules left at their default', () => {
   setLang('en');
   expect(rows(overviewHtml({ ...base, customRules: { ...RULES, speed: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } })).map(x => x[0])).toEqual(['Sets', 'Speed']);
   expect(rows(overviewHtml({ ...base, custom: false, customRules: null })).map(x => x[0])).toEqual(['Sets', 'Speed']);
+});
+
+it('renders approved decorative rule drawings alongside escaped localized text', () => {
+  const f = fixture();
+  const html = overviewHtml({ ...f.ctx.query.matchOverview, speedFactor: 1.5, customRules: RULES });
+  expect((html.match(/class="inline-icon"/g) ?? [])).toHaveLength(3);
+  expect(html).toContain('aria-hidden="true"');
+  expect(html).not.toMatch(/🚀|🌙|🏀/);
+  expect(html).toContain('&lt;Anna &amp; Ben&gt;');
 });

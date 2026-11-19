@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
 import { ICON_GLYPH_GROUPS, ICON_SHEET_STATES } from '../../tools/ui-library/obligations';
 import { ACH } from '../../src/data/achievements';
 import { COUNTRY_FLAGS } from '../../src/data/countries';
@@ -15,6 +16,7 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
     const singleSheet = atoms.filter(item => item.atomLayout === 'single-sheet').length;
     return { total: cases.length, atoms: atoms.length, stateFrames: atoms.length - singleSheet, singleSheet, compositions: cases.length - atoms.length };
   }, '/tools/ui-library/manifest.ts');
+  expect(classification).toEqual({ total: 252, atoms: 70, stateFrames: 47, singleSheet: 23, compositions: 182 });
   const classificationPath = test.info().outputPath('catalog-classification.json');
   await writeFile(classificationPath, JSON.stringify(classification, null, 2));
   await test.info().attach('catalog-classification', { path: classificationPath, contentType: 'application/json' });
@@ -34,14 +36,15 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
       const geometry = await drawings.evaluateAll(els => els.map(el => ({
         width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height,
         box: el.getAttribute('viewBox'), hidden: el.getAttribute('aria-hidden'),
-        stroke: el.getAttribute('stroke-width'), achievement: el.closest('[data-glyph]')!.getAttribute('data-glyph')!.startsWith('achievement:'),
+        stroke: el.getAttribute('stroke-width'), effectiveStroke: getComputedStyle(el).strokeWidth, achievement: el.closest('[data-glyph]')!.getAttribute('data-glyph')!.startsWith('achievement:'),
       })));
       for (const item of geometry) {
         expect(item).toMatchObject({ width: size, height: size, box: '0 0 32 32', hidden: 'true' });
-        expect(item.stroke).toBe(item.achievement ? null : '2.2');
+        expect(item.effectiveStroke).toBe('2.2px');
+        if (!item.achievement) expect(item.stroke).toBe('2.2');
       }
     }
-    for (const size of [16, 24]) {
+    for (const size of [16, 24, 32]) {
       const images = frame.locator(`[data-glyph^="flag:"] [data-surface="${surface}"] img[width="${size}"]`);
       await expect(images).toHaveCount(COUNTRY_FLAGS.length);
       await expect.poll(() => images.evaluateAll(els => els.every(el => {
@@ -64,14 +67,45 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
   }
   const luminance = (rgb: string): number => rgb.match(/\d+/g)!.slice(0, 3).map(channel => Number(channel) / 255).map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4).reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index]!, 0);
   const contrast = (luminance(night[0]!.panel) + .05) / (luminance(night[0]!.ink) + .05);
+  expect(contrast).toBeCloseTo(1.193073165, 6);
   const legibilityPath = test.info().outputPath('night-panel-legibility.json');
   await writeFile(legibilityPath, JSON.stringify({ samples: night.length, ...night[0], inkContrast: contrast, limitation: 'Dark ink remains on the unbacked dark panel; this sheet exposes the legibility gap without changing approved drawings.' }, null, 2));
   await test.info().attach('night-panel-legibility', { path: legibilityPath, contentType: 'application/json' });
+  for (const state of ['night-text', 'night-chip']) {
+    const samples = frame.locator(`[data-icon-state="${state}"] .glyph-sample`);
+    await expect(samples).toHaveCount(drawingCount);
+    const paints = await samples.evaluateAll(elements => elements.map(element => ({
+      color: getComputedStyle(element.querySelector('svg')!).color,
+      stroke: getComputedStyle(element.querySelector('svg')!).stroke,
+      backing: getComputedStyle(element).backgroundColor,
+    })));
+    for (const paint of paints) {
+      expect(paint.color).toBe(state === 'night-text' ? 'rgb(255, 247, 224)' : 'rgb(29, 35, 64)');
+      expect(paint.stroke).toBe(paint.color);
+      expect(paint.backing === 'rgba(0, 0, 0, 0)').toBe(state === 'night-text');
+    }
+    if (state === 'night-text') {
+      const inheritedContrast = (luminance(paints[0]!.color) + .05) / (luminance(night[0]!.panel) + .05);
+      expect(inheritedContrast).toBeGreaterThan(11);
+    }
+  }
   await expect(frame.locator('[data-flag-licence]')).toContainText('Copyright (c) 2013 Panayiotis Lipiridis');
   // The atoms live alone; no cloned screen or live production controls sit behind the sheet.
   await expect(frame.locator('#library-specimen button, #library-specimen select')).toHaveCount(0);
-  for (const group of ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'achievement', 'flag', 'night-panel']) {
+  for (const group of ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'achievement', 'flag', 'night-panel', 'night-text', 'night-chip']) {
     await frame.locator(`[data-icon-group="${group}"]`).screenshot({ path: test.info().outputPath(`icon-${group}.png`) });
   }
   await frame.locator('#library-specimen').screenshot({ path: test.info().outputPath('icon-contact-sheet.png') });
 });
+
+for (const viewport of ['320x568', '844x390']) {
+  for (const [id, state] of [['setup-custom-rules', 'custom-rules'], ['settings-default', 'tab-input'], ['onboarding', 'default'], ['online-lobby', 'custom-rules'], ['pause-overview', 'custom-rules']]) {
+    test(`device and rule screen preview ${id} ${viewport}`, async ({ page }) => {
+      const [width, height] = viewport.split('x').map(Number);
+      await page.setViewportSize({ width, height });
+      await openVerifiedFrame(page, id, state);
+      await expect(page.locator('.inline-icon svg[aria-hidden="true"]:visible').first()).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath(`${id}-${state}-${viewport}.png`) });
+    });
+  }
+}

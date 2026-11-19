@@ -7,6 +7,7 @@ import { glyphs as cosmetics, registry as cosmeticRegistry } from '../../../src/
 import { glyphs as marks, registry as markRegistry } from '../../../src/ui/components/mark-glyphs';
 import { glyphs as reactions, registry as reactionRegistry } from '../../../src/ui/components/reaction-glyphs';
 import { glyphs as flags, registry as flagRegistry, FLAG_ICONS_LICENCE } from '../../../src/ui/components/flag-glyphs';
+import { registry as achievementRegistry, GLYPH_OF } from '../../../src/render/icons/achievement-registry';
 import { achievementGlyph } from '../../../src/ui/components/achievement-icons';
 import { ACH } from '../../../src/data/achievements';
 import { icon } from '../../../src/ui/components/icon';
@@ -80,10 +81,10 @@ export const iconSet: LibraryCase = {
   states: ICON_SHEET_STATES,
   capabilities: 'Atoms only; all sizes and surfaces side by side. Country flags retain their licensed identifying colours.',
   obligations: [
-    'Drawings are approved in #1200. This slice establishes shared adapters; screen integration, interaction states and canvas usage remain in slices 2–5. The contact sheet does not demonstrate screen or canvas parity.',
+    'Drawings are approved in #1200. This slice establishes shared adapters; screen integration, interaction states and canvas usage remain in slices 2–5. Screen integration is demonstrated by the canonical setup/settings/onboarding/lobby/pause cases; this sheet compares artwork only.',
     'Flags: lipis/flag-icons, MIT, Copyright (c) 2013 Panayiotis Lipiridis. Source and full licence: docs/licences.md and src/ui/components/FLAG-ICONS-LICENSE.txt.',
-    'Picker preview proposal: 24×18 px. HUD proposal: 16×12 px. These are review sizes, not game changes.',
-    'Day uses the current panel fill/shade. There is no separate night panel token today; the night proposal (#20324f) retains its light backing. A separate night-panel row exposes every unchanged drawing directly on the dark fill: dark ink has only 1.19:1 contrast; comebacks/rematch are entirely dark strokes.',
+    'Flags shown at 16×12, 24×18 and 32×24. Picker preview proposal: 24×18 px. HUD proposal: 16×12 px. These are review sizes, not game changes.',
+    'Day uses the current panel fill/shade. There is no separate night panel token today; the night proposal (#20324f) retains its light backing. The original night-panel row records the 1.19:1 dark-ink baseline. The night-text and night-chip rows compare inherited light ink with the catalog-only backing alternative; comebacks/rematch use light strokes without redrawing.',
   ],
   expectations: ICON_SHEET_STATES.map(state => ({ state, selector: state.includes(':') ? `[data-glyph="${state}"]` : `[data-icon-state="${state}"]` })),
   async mount({ card }) {
@@ -103,11 +104,13 @@ export const iconSet: LibraryCase = {
       .icon-contact-sheet svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
       .icon-contact-sheet img{display:block;box-shadow:0 0 0 1px #1d2340}
       .icon-contact-sheet .night-panel{display:flex;flex-wrap:wrap;gap:12px;padding:12px;border-radius:8px;background:#20324f}
+      .icon-contact-sheet .night-text .glyph-sample{color:#fff7e0}
+      .icon-contact-sheet .night-chip .glyph-sample{background:var(--panel-light);border-radius:4px}
       .icon-contact-sheet .icon-head{font-weight:700;text-align:center}
     `;
     root.append(style);
     const note = document.createElement('p');
-    note.textContent = 'Review the 16px samples first. Columns: sand · day panel · night proposal. Each column: 16 / 24 / 32px. Flags: HUD 16×12 / picker 24×18. The final row also shows unchanged 24px drawings without backing on the night proposal. Names and source emoji label every drawing.';
+    note.textContent = 'Review the 16px samples first. Columns: sand · day panel · night proposal. Each column: 16 / 24 / 32px. Flags: 16×12 / 24×18 / 32×24. The final row also shows unchanged 24px drawings without backing on the night proposal. Names and source emoji label every drawing.';
     root.append(note);
     let section = root;
     function heading(text: string, group: string): void {
@@ -119,7 +122,7 @@ export const iconSet: LibraryCase = {
       const caption = document.createElement('span'); caption.className = 'icon-caption'; caption.textContent = `${emoji} ${name}`; row.append(caption);
       for (const surface of surfaces) {
         const panel = document.createElement('div'); panel.className = 'icon-surface'; panel.dataset.surface = surface;
-        for (const size of flag ? [16, 24] : sizes) {
+        for (const size of sizes) {
           const sample = document.createElement('span'); sample.className = 'glyph-sample'; sample.dataset.size = String(size);
           sample.dataset.iconState = flag ? `flags-${surface}-${size}` : `${surface}-${size}`;
           sample.title = `${name} · ${size}px · ${surface}`;
@@ -168,5 +171,19 @@ export const iconSet: LibraryCase = {
     for (const [group, glyphs, registry] of groups) for (const glyph of glyphs) nightSample(`${group}:${glyph.id}`, icon(glyph.iconId, registry));
     for (const ac of ACH) nightSample(`achievement:${ac.id}`, achievementGlyph(ac.id));
     section.append(nightPanel);
+    for (const [state, title] of [['night-text', 'Night panel · ink follows the text'], ['night-chip', 'Night panel · alternative light backing chip']] as const) {
+      heading(title, state);
+      const panel = document.createElement('div'); panel.className = `night-panel ${state}`; panel.dataset.iconState = state;
+      const samples: [string, string][] = [];
+      for (const [group, glyphs, registry] of groups) for (const glyph of glyphs) samples.push([`${group}:${glyph.id}`, icon(glyph.iconId, registry)]);
+      for (const ac of ACH) samples.push([`achievement:${ac.id}`, icon(`achievement:${GLYPH_OF[ac.id]}`, achievementRegistry)]);
+      for (const [id, drawing] of samples) {
+        const sample = document.createElement('span'); sample.className = 'glyph-sample'; sample.dataset.nightGlyph = id;
+        sample.title = `${id} · 24px · ${state}`; sample.innerHTML = drawing;
+        const svg = sample.querySelector('svg')!; svg.setAttribute('width', '24'); svg.setAttribute('height', '24');
+        panel.append(sample);
+      }
+      section.append(panel);
+    }
   },
 };

@@ -1,10 +1,26 @@
+import type { IconId } from '../../config/icon-ids';
+import type { IconRegistry } from '../../render/icons/registry';
+import { icon } from './icon';
 import { t } from '../../i18n';
 import { mountChipTip } from './help-tip';
 
 export interface ChipOption<T> {
   value: T; label: string; cls?: string; color?: string; img?: string; title?: string; disabled?: boolean;
+  icon?: { id: IconId; registry: IconRegistry };
   /** Explanation for a disabled chip: it stays focusable and a click opens the help tooltip instead of picking. */
   tip?: string;
+}
+
+/** Decorative drawing plus literal text: callers never pass HTML as a chip label. */
+export function renderChipLabel(b: HTMLButtonElement, option: Pick<ChipOption<unknown>, 'label' | 'icon'>): void {
+  b.textContent = option.label;
+  if (option.icon) {
+    const drawing = document.createElement('span');
+    drawing.className = 'inline-icon';
+    drawing.setAttribute('data-icon', option.icon.id);
+    drawing.innerHTML = icon(option.icon.id, option.icon.registry);
+    b.prepend(drawing, document.createTextNode(' '));
+  }
 }
 
 /** Disables a chip. With a `tip` the chip stays a tab stop (aria-disabled) and explains itself on click; call before adding the pick handler. */
@@ -23,7 +39,7 @@ export function chips<const T>(el: HTMLElement, options: readonly ChipOption<T>[
   el.innerHTML = ''; el.classList.toggle('locked', !!locked);
   for (const o of options) {
     const b = document.createElement('button'); b.className = 'chip' + (o.value === value ? ' on' : '') + (o.cls ? ' ' + o.cls : '');
-    b.textContent = o.label; if (o.color) b.style.background = o.color; if (o.img) b.style.backgroundImage = `url(${o.img})`; b.title = o.title || o.label;
+    renderChipLabel(b, o); if (o.color) b.style.background = o.color; if (o.img) b.style.backgroundImage = `url(${o.img})`; b.title = o.title || o.label;
     if (o.disabled) { disableChip(b, o); b.classList.add('off'); if (!o.tip) b.title += t('menu.chip.taken'); }
     b.addEventListener('click', () => { onPick(o.value); afterPick(el); });
     el.appendChild(b);
