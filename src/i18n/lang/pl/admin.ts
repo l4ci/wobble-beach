@@ -41,7 +41,7 @@ export const plAdmin = {
   'admin.rooms.created': "Utworzone pokoje · ostatnie 30 dni UTC",
   'admin.rooms.since': "Rejestracja od {time}",
   'admin.rooms.noSince': "Początek rejestracji niedostępny.",
-  'admin.rooms.coverage.complete': "Zarejestrowane utworzenia: kod i szybki mecz. Dołączenie nie liczy się ponownie. Ponowne połączenia mogą tworzyć nowe pokoje.",
+  'admin.rooms.coverage.complete': "Rejestrujemy nowo utworzone pokoje: kod i szybki mecz. Dołączenie nie liczy się ponownie. Ponowne połączenia mogą tworzyć nowe pokoje.",
   'admin.rooms.coverage.incomplete': "Rejestracja niepełna: liczby to dolne granice. Luki pozostają widoczne także po przywróceniu działania.",
   'admin.rooms.coverage.unavailable': "Informacje o kompletności są niedostępne. Brakujące wartości nie oznaczają zer.",
   'admin.rooms.day': "Dzień UTC",
