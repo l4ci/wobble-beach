@@ -28,6 +28,8 @@ The HUD consumes a real `Scene` and `drawFrame()`/`drawHUD()`/`drawSetDiamonds()
 
 ## Coverage contract
 
+Complete unpublished languages are available only in the catalog toolbar, labelled “preview”. Any case accepts `locale=es` or `locale=it` in its URL. Review `home-unpublished-locale` and `settings-unpublished-locale` at 1280×800 and 390×844 for the canonical menu and Settings translations. The dedicated Settings case passes fixture-only complete-language dropdown options so the preview language has a visible selection; regular Settings cases retain the public picker. These fixtures do not publish language paths or enable browser detection.
+
 Coverage connects current source to executable evidence, not files to badges:
 
 1. **Discovered.** `tools/ui-library/discover.ts` requires an explicit module obligation for every TypeScript file under `src/ui/screens/**` and `src/ui/components/**`, including text-only components. `scan.ts` also parses the actual source with the TypeScript AST and lists candidates: screen ids (`ScreenDef`), controls in HTML templates and `createElement` calls, exported string-union members (state types) and exported registry members. Roots: `index.html`, `src/app/boot-error.ts`, `src/input/stick.ts`, `src/ui/**`, `src/data`, `src/config/balls.ts`, `src/profile/input-selection.ts` and `src/storage/replay-codec.ts` (`discover.ts`). Controls are read from template literals and from plain string literals that hold markup (`innerHTML = '<button ...>'`, as the navigation dialog does).

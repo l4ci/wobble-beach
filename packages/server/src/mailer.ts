@@ -2,8 +2,15 @@ import nodemailer from 'nodemailer';
 import { FALLBACK_LANG, fallbackValue, type Lang } from '@wobble/shared/languages';
 interface LoginCopy { subject: string; text(link: string, code?: string): string }
 const BILINGUAL_LOGIN: LoginCopy = { subject: 'Wobble Beach – Anmeldung / Sign in', text: (link, code) => `Bestätige deine Anmeldung / Confirm your sign-in:\n${link}\n${code ? `\nOder gib diesen Code im Browser ein, in dem du die Anmeldung angefordert hast / Or enter this code in the browser where you requested the sign-in:\n${code}\n` : ''}\nWenn du dies nicht angefordert hast, ignoriere diese Nachricht. / Ignore this message if you did not request it.` };
-// Keep the existing bilingual content for both public languages; later pairs add their translated copy here.
-const LOGIN_COPIES = { de: BILINGUAL_LOGIN, en: BILINGUAL_LOGIN } satisfies Record<Lang, LoginCopy>;
+// Keep the existing bilingual content byte-identical; complete unpublished catalogues are ready for the fit/publish pass.
+const LOGIN_COPIES = {
+  de: BILINGUAL_LOGIN,
+  en: BILINGUAL_LOGIN,
+  es: { subject: 'Wobble Beach – Iniciar sesión', text: (link, code) => `Confirma tu inicio de sesión:\n${link}\n${code ? `\nO introduce este código en el navegador desde el que has solicitado iniciar sesión:\n${code}\n` : ''}\nSi no has solicitado esto, ignora este mensaje.` },
+  it: { subject: 'Wobble Beach – Accedi', text: (link, code) => `Conferma il tuo accesso:\n${link}\n${code ? `\nOppure inserisci questo codice nel browser da cui hai richiesto l’accesso:\n${code}\n` : ''}\nSe non hai richiesto l’accesso, ignora questo messaggio.` },
+  fr: { subject: 'Wobble Beach – Connexion', text: (link, code) => `Confirme ta connexion:\n${link}\n${code ? `\nOu saisis ce code dans le navigateur où tu as demandé la connexion:\n${code}\n` : ''}\nSi tu n’as pas demandé cette connexion, ignore ce message.` },
+  pl: { subject: 'Wobble Beach – Logowanie', text: (link, code) => `Potwierdź logowanie:\n${link}\n${code ? `\nLub wpisz ten kod w przeglądarce, w której prosisz o zalogowanie:\n${code}\n` : ''}\nJeśli to nie twoja prośba o logowanie, zignoruj tę wiadomość.` },
+} satisfies Record<Lang, LoginCopy>;
 
 /** `code` is the 6-digit sign-in code that goes next to the link; deletion mails never carry one. */
 export interface Mailer { sendLogin(email: string, link: string, purpose?: 'login' | 'delete', code?: string, lang?: Lang): Promise<void> }

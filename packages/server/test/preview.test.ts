@@ -59,7 +59,7 @@ describe('GET /preview', () => {
       const res = await a.inject({ method: 'GET', url: `/preview?room=${code}&path=${encodeURIComponent(path)}` });
       expect(meta(res.body, 'og:url')).toBe(`https://wobble-beach.gg${path}?room=${code}`);
     }
-    for (const query of ['path=//evil.example/', 'path=/de/?token=secret', 'path=/en/&path=/de/', 'path=%22%3E%3Cscript%3E']) {
+    for (const query of ['path=/es/', 'path=/it/', 'path=//evil.example/', 'path=/de/?token=secret', 'path=/en/&path=/de/', 'path=%22%3E%3Cscript%3E']) {
       const res = await a.inject({ method: 'GET', url: `/preview?room=${code}&${query}` });
       expect(meta(res.body, 'og:url')).toBe(`https://wobble-beach.gg/?room=${code}`);
     }

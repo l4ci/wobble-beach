@@ -3,6 +3,7 @@ import type { OnlineFailure, OnlineView } from '../../config/online-view';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { getLang, t } from '../../i18n';
+import { languageFromPath, langPath } from '../../i18n/registry';
 import { accessibleParticipantLabel, participantLabel, type Participant } from '../../profile/participant-label';
 import { visibleFeatures } from '../../profile/features';
 import { effDeuce, effSets, effTarget, customOn, type RuleInputs } from '../../config/rules';
@@ -41,8 +42,10 @@ export function roomLink(loc: Pick<Location, 'origin' | 'pathname'>, rawCode: st
   const code = rawCode.toUpperCase();
   if (!isCompleteCode(code)) return null;
   // Preserve custom index.html mounts used by embedded hosts and built-app harnesses.
-  const path = loc.pathname === '/' || /^\/(de|en)\/index\.html$/.test(loc.pathname)
-    ? `/${getLang()}/` : loc.pathname.replace(/\/(de|en)\/$/, `/${getLang()}/`);
+  const previous = languageFromPath(loc.pathname), next = langPath(getLang());
+  const rootEntry = previous !== null && loc.pathname === `${langPath(previous)}index.html`;
+  const path = loc.pathname === '/' || rootEntry ? next
+    : previous && loc.pathname.endsWith(langPath(previous)) ? loc.pathname.slice(0, -langPath(previous).length) + next : loc.pathname;
   return `${loc.origin}${path}?room=${code}`;
 }
 

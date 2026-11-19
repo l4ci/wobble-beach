@@ -88,7 +88,7 @@ test('weekly event popup fits desktop, portrait and landscape in DE/EN and keeps
   }
 });
 
-test('weekly event popup closes with its control, Escape and a tap outside, and holds the focus inside', async ({ page }) => {
+test('weekly event popup closes with its control, Escape and a tap outside, and holds the focus inside', async ({ page, browserName }) => {
   const frame = await open(page);
   const toggle = frame.locator('#weekly-event-toggle'), pop = frame.locator('#weekly-event-details');
   await frame.locator('#weekly-event-close').click();
@@ -105,7 +105,7 @@ test('weekly event popup closes with its control, Escape and a tap outside, and 
   await toggle.click();
   await expect(frame.locator('#m-sub > .cards')).toHaveJSProperty('inert', true);
   const ids: string[] = [];
-  for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); ids.push(await frame.locator('*:focus').evaluate(el => !!el.closest('#weekly-event-details') ? 'in' : 'out')); }
+  for (let i = 0; i < 12; i++) { await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab'); ids.push(await frame.locator('*:focus').evaluate(el => !!el.closest('#weekly-event-details') ? 'in' : 'out')); }
   expect(ids.every(id => id === 'in')).toBe(true);
 });
 

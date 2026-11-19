@@ -1,9 +1,9 @@
-import { LANGS, langPath, fallbackValue, type Lang } from '../i18n/registry';
+import { LANGS, langPath, fallbackValue, type Lang, type PublicLang } from '../i18n/registry';
 import { deMeta } from '../i18n/lang/de/meta';
 import { enMeta } from '../i18n/lang/en/meta';
 
 const ORIGIN = 'https://wobble-beach.gg';
-const copies = { de: deMeta, en: enMeta } satisfies Record<Lang, Record<keyof typeof deMeta, string>>;
+const copies = { de: deMeta, en: enMeta } satisfies Record<PublicLang, Record<keyof typeof deMeta, string>>;
 export const languageUrl = (lang: Lang): string => `${ORIGIN}${langPath(lang)}`;
 export const LANGUAGE_ALTERNATES = [
   ...LANGS.map(lang => ({ lang, href: languageUrl(lang) })),
