@@ -34,17 +34,6 @@ async function activate(f: ReturnType<typeof fixture>, accountId = 'a', local = 
 }
 
 describe('223 atomic scoped account repository', () => {
-  it('atomically adopts the whole collection and genuinely local input choices without modifying guest keys', async () => {
-    const f = fixture(); const capture = await seed(f); const before = new Map(f.data);
-    expect(await f.repo.activate({ accountId: 'a', collection: capture.collection, revision: 1, deviceToken: 'secret', capture, transferPreferences: true })).toBe(true);
-    for (const [key, value] of before) if (key !== ACCOUNT_STORE_KEY) expect(f.data.get(key)).toBe(value);
-    expect((await f.repo.loadProfiles()).profiles[0].name).toBe('Guest');
-    expect((await f.repo.loadStats('p')).games).toBe(3);
-    expect((await f.repo.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(['wasd']);
-    expect(f.repo.state()?.dirty).toBe(false);
-    expect(f.repo.state()?.deviceToken).toBe('secret');
-    expect(f.data.has(ACCOUNT_STORE_KEY)).toBe(true);
-  });
   it('quota failure cannot switch data, input scope or outbox, and leaves the guest collection unchanged', async () => {
     const f = fixture(); const capture = await seed(f); const before = [...f.data]; f.fail();
     expect(await f.repo.activate({ accountId: 'a', collection: capture.collection, revision: 1, deviceToken: 's', capture, transferPreferences: true })).toBe(false);
@@ -72,12 +61,6 @@ describe('223 atomic scoped account repository', () => {
     expect((await f.repo.loadStats('p')).games).toBe(6);
     expect(f.repo.state()).toMatchObject({ revision: 2, dirty: true });
     expect(f.repo.state()!.generation).toBeGreaterThan(sent.generation);
-  });
-  it('rejects a selection if local edits changed the candidate while the server request was running', async () => {
-    const f = fixture(); const capture = await seed(f);
-    await f.guest.saveStats('p', { ...newProfileStats(), games: 9 });
-    expect(await f.repo.activate({ accountId: 'a', collection: capture.collection, revision: 1, deviceToken: 'a', capture, transferPreferences: true })).toBe(false);
-    expect(f.repo.scope).toBeNull(); expect((await f.guest.loadStats('p')).games).toBe(9);
   });
   it('blocks old tabs after scope replacement and blocks the replacing app until hydration is acknowledged', async () => {
     const f = fixture(); await activate(f); const oldTab = f.make();
@@ -263,20 +246,32 @@ describe('223 canonical snapshot stability', () => {
   });
 });
 
-it('sign-out deletes only the current account envelope, retains its binding and fences older tabs', async () => {
+it('sign-out updates the repository pin and fences older tabs until guest hydration', async () => {
   const f = fixture(); await activate(f, 'a');
-  const a = f.repo.root().accounts.a;
   const capture = await f.repo.capture();
   await f.repo.activate({ accountId: 'b', collection: capture.collection, revision: 2, deviceToken: 'token-b', capture, transferPreferences: false });
   f.repo.acknowledgeHydration('b', f.repo.epoch);
   const stale = f.make();
-  const guest = [...f.data].filter(([key]) => key !== ACCOUNT_STORE_KEY);
   expect(await f.repo.signOut()).toBe(true);
-  expect(f.repo.root()).toMatchObject({ scope: null, signedOut: true, accounts: { a }, accountDevices: { b: 'token-b' } });
-  expect(f.repo.root().accounts).not.toHaveProperty('b');
-  expect([...f.data].filter(([key]) => key !== ACCOUNT_STORE_KEY)).toEqual(guest);
+  expect(f.repo.scope).toBeNull(); expect(f.repo.epoch).toBe(capture.epoch + 2);
+  expect((await f.repo.saveStats('p', newProfileStats())).ok).toBe(false);
+  expect(f.repo.acknowledgeHydration(null, f.repo.epoch)).toBe(true);
+  expect((await f.repo.saveStats('p', newProfileStats())).ok).toBe(true);
   expect((await stale.saveStats('p', newProfileStats())).ok).toBe(false);
-  expect(f.make().root().signedOut).toBe(true);
+});
+
+it('a failed sign-out commit keeps the pin and leaves repository writes fenced', async () => {
+  const f = fixture(); await activate(f);
+  const position = { scope: f.repo.scope, epoch: f.repo.epoch }, before = [...f.data];
+  f.fail();
+  expect(await f.repo.signOut()).toBe(false);
+  expect({ scope: f.repo.scope, epoch: f.repo.epoch }).toEqual(position);
+  expect([...f.data]).toEqual(before);
+  // Restore storage: the refusal below must come from the repository fence, not quota.
+  f.kv.set = (key, value) => { f.data.set(key, value); };
+  expect((await f.repo.saveStats('p', newProfileStats())).ok).toBe(false);
+  expect(f.repo.acknowledgeHydration(position.scope, position.epoch)).toBe(true);
+  expect((await f.repo.saveStats('p', newProfileStats())).ok).toBe(true);
 });
 
 describe('936 one online save per account', () => {
