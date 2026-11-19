@@ -127,6 +127,57 @@ test('mode select: every tile is a native button and emits its mode', async ({ p
   await expect(locked.locator('button.modebtn[data-mode="2p"]')).toHaveAttribute('aria-disabled', 'true');
 });
 
+for (const viewport of ['390x844', '375x667', '320x568']) {
+  test(`mode select #1096: default and locked cases fit portrait ${viewport}`, async ({ page }) => {
+    for (const id of ['mode-select', 'mode-select-two-player-locked']) {
+      const frame = await openCase(page, id, `&viewport=${viewport}`);
+      await expect(page.locator('#viewport')).toHaveValue(viewport);
+      expect(await frame.locator('#m-sub').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
+      await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+      await frame.locator('.modebtn').first().evaluate(async el => {
+        await el.ownerDocument.fonts.ready;
+        for (const animation of el.ownerDocument.getAnimations()) {
+          if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+        }
+      });
+      const fit = await frame.locator('#m-sub .cards').evaluate(cards => {
+        const area = cards.getBoundingClientRect();
+        const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle')].map(el => el.getBoundingClientRect());
+        return { count: tiles.length, scrolls: cards.scrollHeight > cards.clientHeight + 1,
+          cut: tiles.some(b => b.left < area.left || b.right > area.right || b.top < area.top - 1 || b.bottom > area.bottom + 1) };
+      });
+      expect(fit, id).toEqual({ count: id === 'mode-select' ? 6 : 5, scrolls: false, cut: false });
+    }
+  });
+}
+
+for (const viewport of ['844x390', '740x360', '640x360']) {
+  test(`home #1096: empty and full histories retain compact entries at ${viewport}`, async ({ page }) => {
+    for (const id of ['home-history-empty', 'home-history-full']) {
+      const frame = await openCase(page, id, `&viewport=${viewport}`);
+      await expect(page.locator('#viewport')).toHaveValue(viewport);
+      expect(await frame.locator('#m-step1').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
+      await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
+      await frame.locator('#m-step1').evaluate(async el => {
+        await el.ownerDocument.fonts.ready;
+        for (const animation of el.ownerDocument.getAnimations()) {
+          if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+        }
+      });
+      await expect(frame.locator('.home-quick button')).toHaveCount(3);
+      for (const selector of ['#m-inv1', '#m-shop1', '#m-quests', '#m-ach1']) {
+        await expect(frame.locator(selector)).toHaveCSS('height', '48px');
+      }
+      await expect(frame.locator('#m-playbig')).toHaveCSS('height', '62px');
+      for (const button of await frame.locator('.home-quick button').all()) {
+        const height = await button.evaluate(el => el.getBoundingClientRect().height);
+        expect(height).toBeGreaterThanOrEqual(32);
+        expect(height).toBeLessThan(40);
+      }
+    }
+  });
+}
+
 test('setup: a valid native input choice is accepted, a conflicting one is rejected inline', async ({ page }) => {
   let frame = await openCase(page, 'setup-local-two');
   await expect(frame.locator('#m-input-conflict')).toBeHidden();

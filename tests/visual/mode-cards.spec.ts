@@ -40,7 +40,7 @@ for (const locale of ['de-DE', 'en-US']) {
   });
 }
 
-for (const [width, height] of [[390, 844], [844, 390], [320, 568]] as const) {
+for (const [width, height] of [[390, 844], [375, 667], [320, 568], [844, 390]] as const) {
   test(`play screen at ${width}x${height}: banner and five tiles fit, nothing scrolls @desktop @mobile`, async ({ page }) => {
     await page.addInitScript(preset => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
@@ -49,6 +49,7 @@ for (const [width, height] of [[390, 844], [844, 390], [320, 568]] as const) {
     await page.goto('/dist/index.html');
     await page.click('#m-playbig');
     await finishAnimations(page);
+    await page.evaluate(() => document.fonts.ready);
     const facts = await page.locator('#m-sub').evaluate(root => {
       const cards = root.querySelector<HTMLElement>('.cards')!;
       const boxes = [...root.querySelectorAll('.modebtn, #weekly-event-toggle')].map(e => e.getBoundingClientRect());
@@ -57,5 +58,15 @@ for (const [width, height] of [[390, 844], [844, 390], [320, 568]] as const) {
         cut: boxes.some(b => b.left < 0 || b.right > innerWidth || b.top < 0 || b.bottom > innerHeight), belowControls: Math.min(...boxes.map(b => b.top)) >= back.bottom };
     });
     expect(facts).toEqual({ scrolls: false, count: 6, cut: false, belowControls: true });
+    const geometry = await page.locator('#m-sub .cards').evaluate(cards => {
+      const area = cards.getBoundingClientRect();
+      const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle')].map(el => el.getBoundingClientRect());
+      return { viewportHeight: innerHeight, contentHeight: cards.scrollHeight, availableHeight: cards.clientHeight,
+        contentExtent: Math.max(...tiles.map(b => b.bottom)) - area.top,
+        tilesNeedingScroll: tiles.filter(b => b.top < area.top - 1 || b.bottom > area.bottom + 1).length };
+    });
+    console.log('MODES #1096', `${width}x${height}`, JSON.stringify(geometry));
+    expect(geometry.availableHeight, 'the content row remains usable').toBeGreaterThan(0);
+    expect(geometry.tilesNeedingScroll, 'all six entries are inside the scroll area at once').toBe(0);
   });
 }
