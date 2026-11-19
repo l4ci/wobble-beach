@@ -191,6 +191,7 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
     const svg = keyboard.locator('.inline-icon svg');
     // The approved 32-grid keyboard replaces the former 2px outline with the shared 2.2px comic stroke.
     await expect(svg).toHaveCSS('stroke-width', '2.2px');
+    await finishAnimations(page);
     const geometry = await keyboard.evaluate(button => {
       const box = button.getBoundingClientRect();
       const drawing = button.querySelector('svg')!.getBoundingClientRect();
