@@ -11,6 +11,8 @@
   #m-pause .pause-rules{display:flex;flex-wrap:wrap;gap:16px 32px;margin:24px 0 0;font-size:18px}
   #m-pause .pause-rules dt{font-weight:500;opacity:.85}
   #m-pause .pause-rules dd{margin:4px 0 0;font-weight:700;overflow-wrap:anywhere}
+  /* Explicit icon-row metrics replace platform-dependent emoji fallback fonts. */
+  #m-pause .pause-rules dd:has(>.inline-icon){line-height:calc(1em + 10px);min-height:calc(1em + 10px)}
   #m-pause .plist{position:static;transform:none;flex:0 1 auto;min-width:0;max-width:50%;padding:8px;box-sizing:border-box}
   #m-pause .plist button{overflow-wrap:anywhere;max-width:100%;text-align:right}
   .viewport-constrained #m-pause .pausehead{top:9%;font-size:clamp(28px,calc(var(--app-height,100vh)*.13),116px)}

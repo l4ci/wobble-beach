@@ -107,7 +107,7 @@ it('adds no row for rules left at their default', () => {
 it('renders approved decorative rule drawings alongside escaped localized text', () => {
   const f = fixture();
   const html = overviewHtml({ ...f.ctx.query.matchOverview, speedFactor: 1.5, customRules: RULES });
-  expect((html.match(/class="inline-icon inline-icon-text"/g) ?? [])).toHaveLength(3);
+  expect((html.match(/class="inline-icon"/g) ?? [])).toHaveLength(3);
   expect(html).toContain('aria-hidden="true"');
   expect(html).not.toMatch(/🚀|🌙|🏀/);
   expect(html).toContain('&lt;Anna &amp; Ben&gt;');

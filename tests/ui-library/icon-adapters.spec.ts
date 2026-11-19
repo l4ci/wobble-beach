@@ -100,7 +100,7 @@ test('device chip boxes retain height and normalize former emoji advances', asyn
 });
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
-  test(`running rule icons preserve former emoji line boxes at ${viewport.width}px`, async ({ page }) => {
+  test(`running rule rows use explicit line heights at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto('/tools/ui-library/frame.html?case=pause-overview&state=custom-rules&verify=on');
     await expect(page.locator('.pause-rules .inline-icon').first()).toBeVisible();
@@ -111,12 +111,16 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
       original.querySelectorAll('.inline-icon').forEach((icon, index) => icon.replaceWith(document.createTextNode(['🚀', '🌙', '🏀'][index]!)));
       root.parentElement!.append(original);
       const measure = (node: Element) => ({ height: node.getBoundingClientRect().height, lines: [...node.querySelectorAll('dd')].map(dd => dd.getBoundingClientRect().height) });
-      const result = { base: measure(original), branch: measure(root) };
+      const result = { base: measure(original), branch: measure(root), iconLines: [...root.querySelectorAll('dd:has(.inline-icon)')].map(dd => ({ lineHeight: getComputedStyle(dd).lineHeight, minHeight: getComputedStyle(dd).minHeight, fontSize: Number.parseFloat(getComputedStyle(dd).fontSize) })) };
       original.remove();
       return result;
     });
     await test.info().attach('running-rule-boxes', { body: JSON.stringify(measurements, null, 2), contentType: 'application/json' });
-    expect(measurements.branch).toEqual(measurements.base);
+    expect(measurements.iconLines).toHaveLength(3);
+    for (const line of measurements.iconLines) {
+      expect(line.lineHeight).toBe(`${line.fontSize + 10}px`);
+      expect(line.minHeight).toBe(`${line.fontSize + 10}px`);
+    }
   });
 }
 
