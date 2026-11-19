@@ -46,6 +46,48 @@ for (const touch of [false, true]) test(`clam and starfish native ${touch ? 'tou
   expect(settings).toBe(false);
 });
 
+// Native touch must reach small scenery targets at phone scale, beyond the mouse halo.
+test('small creature touch halos stay in CSS pixels on a phone @mobile', async ({ page }, info) => {
+  const preset = { ...PRESETS.twoPlayersGimmicks };
+  const settings = JSON.parse(preset['bv.settings']!);
+  settings.fx = { ...settings.fx, clouds: false, sun: false, particles: false };
+  settings.devs = ['wasd', 'arrows'];
+  preset['bv.settings'] = JSON.stringify(settings);
+  await page.addInitScript(p => { (window as unknown as { __preset: object }).__preset = p; }, preset);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
+  await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
+  await page.evaluate(() => window.__tick(5));
+  await page.click('#m-playbig'); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await page.evaluate(() => window.__tick(100));
+  const metrics = [];
+  for (const type of ['clam', 'starfish', 'hermitCrab', 'octopus'] as const) {
+    const point = await page.evaluate(type => {
+      const api = window.__wbDebug!, v = api.sceneView();
+      const base = { x: 470, dir: 1, t: 120, done: false };
+      const g = type === 'clam' ? { ...base, type, y: 565, opening: 0, pearl: false }
+        : type === 'starfish' ? { ...base, type, y: 565, turn: 0, angle: 0 }
+          : type === 'hermitCrab' ? { ...base, type, y: 565, v: .22, hiding: 0 }
+          : { ...base, type, y: 460 };
+      api.setGimmicks([g]);
+      const radius = type === 'clam' ? 24 : type === 'starfish' ? 25 : type === 'hermitCrab' ? 22 : 9;
+      return { x: v.ox + (g.x + radius) * v.s + 5, y: v.oy + (g.y - (type === 'clam' ? 6 : type === 'hermitCrab' ? 4 : 0)) * v.s + (type === 'octopus' ? 1 : 0),
+        type, scale: v.s, bodyRadiusCss: radius * v.s, mouseRadiusCss: radius * v.s + 3, touchRadiusCss: radius * v.s + 6 };
+    }, type);
+    const viewport = page.viewportSize()!;
+    expect(point.x).toBeGreaterThan(0); expect(point.x).toBeLessThan(viewport.width);
+    expect(point.y).toBeGreaterThan(0); expect(point.y).toBeLessThan(viewport.height);
+    const resting = await page.evaluate(() => window.__wbDebug!.gimmicks()[0]);
+    await page.mouse.click(point.x, point.y);
+    expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0]), 'mouse misses five CSS pixels beyond the body').toEqual(resting);
+    await page.touchscreen.tap(point.x, point.y);
+    expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0]), 'touch reaches the same exposed point')
+      .toMatchObject(type === 'clam' ? { opening: 1 } : type === 'starfish' ? { turn: 1 } : type === 'hermitCrab' ? { hiding: 1 } : { sink: 0 });
+    metrics.push(point);
+  }
+  await info.attach('phone-touch-targets', { body: JSON.stringify(metrics, null, 2), contentType: 'application/json' });
+});
+
 for (const touch of [false, true]) test(`hermit crab hides from native ${touch ? 'padded touch' : 'mouse'} and resumes without progress @${touch ? 'mobile' : 'desktop'}`, async ({ page }) => {
   await page.addInitScript(p => { (window as unknown as { __preset: object }).__preset = p; }, PRESETS.twoPlayersGimmicks);
   await page.addInitScript({ path: 'tests/visual/determinism.js' });

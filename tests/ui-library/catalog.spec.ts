@@ -636,6 +636,38 @@ test('owning the present does not unlock the wardrobe achievement', async ({ pag
   await expect(wardrobe.locator('small')).toContainText('4 / 5');
 });
 
+test('crab contact sheet verifies every colour and reaction state', async ({ page }, info) => {
+  const frame = await openCase(page, 'canvas-crabs', '&view=whole');
+  for (const state of ['red', 'blue', 'purple', 'olive', 'gold', 'scared', 'party']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    await expect(frame.locator(`canvas[data-crab="${state}"]`)).toBeVisible();
+  }
+  const paints = await frame.locator('canvas[data-crab]').evaluateAll(nodes => nodes.map(node => (node as HTMLCanvasElement).toDataURL()));
+  expect(new Set(paints).size).toBe(paints.length);
+  await frame.locator('#canvas-specimens').screenshot({ path: info.outputPath('crab-sheet.png') });
+});
+
+test('jellyfish contact sheet verifies day and night', async ({ page }, info) => {
+  const frame = await openCase(page, 'canvas-jellyfish', '&view=whole');
+  for (const state of ['day', 'night']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    await expect(frame.locator(`canvas[data-jellyfish="${state}"]`)).toBeVisible();
+  }
+  const paints = await frame.locator('canvas[data-jellyfish]').evaluateAll(nodes => nodes.map(node => (node as HTMLCanvasElement).toDataURL()));
+  expect(new Set(paints).size).toBe(paints.length);
+  await frame.locator('#canvas-specimens').screenshot({ path: info.outputPath('jellyfish-sheet.png') });
+});
+
+test('octopus contact sheet verifies emergence, wave and both retreats', async ({ page }, info) => {
+  const frame = await openCase(page, 'canvas-octopus', '&view=whole');
+  for (const state of ['rising', 'waving', 'sinking', 'tapped']) {
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    await expect(frame.locator(`canvas[data-octopus="${state}"]`)).toBeVisible();
+  }
+  const paints = await frame.locator('canvas[data-octopus]').evaluateAll(nodes => nodes.map(node => (node as HTMLCanvasElement).toDataURL()));
+  expect(new Set(paints).size).toBe(paints.length);
+  await frame.locator('#canvas-specimens').screenshot({ path: info.outputPath('octopus-sheet.png') });
+});
 
 test('compact popups stack three and queue the fourth until dismissal', async ({ page }) => {
   await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
