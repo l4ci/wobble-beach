@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -176,16 +176,26 @@ describe('declared, rendered and verified are separate evidence', () => {
 });
 
 describe('CLI checker', () => {
-  const run = (...args: string[]) => spawnSync(process.execPath, ['scripts/check-ui-library.mjs', ...args], { encoding: 'utf8', cwd: process.cwd() });
+  // One spawn per mode, run side by side before the tests: each spawn walks the whole catalog, so
+  // spawning inside a test body pushes it past the 5 s test timeout when the gate loads the machine.
+  type Run = { status: number; stdout: string; stderr: string };
+  const run = (...args: string[]) => new Promise<Run>((resolve) => {
+    execFile(process.execPath, ['scripts/check-ui-library.mjs', ...args], { encoding: 'utf8', cwd: process.cwd() }, (err, stdout, stderr) => {
+      resolve({ status: err ? (typeof err.code === 'number' ? err.code : -1) : 0, stdout, stderr });
+    });
+  });
+  let strict: Run;
+  let progress: Run;
+  beforeAll(async () => { [strict, progress] = await Promise.all([run(), run('--progress')]); });
   it('strict mode exits 0 exactly when no gap remains, and otherwise names every gap', () => {
-    const r = run();
+    const r = strict;
     const open = /remaining gaps\s+(\d+)/i.exec(r.stdout)?.[1];
     expect(open).toBeDefined();
     expect(r.status).toBe(Number(open) === 0 ? 0 : 1);
     if (Number(open) > 0) expect(r.stdout + r.stderr).toMatch(/unmapped-candidate|missing-state|stale-obligation/);
   });
   it('--progress exits 0 and prints four distinct counters plus the remaining gap total', () => {
-    const r = run('--progress');
+    const r = progress;
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/discovered\s+\d+/);
     expect(r.stdout).toMatch(/declared\s+\d+/);
