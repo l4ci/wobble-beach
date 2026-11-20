@@ -299,6 +299,7 @@ export const plScreens = {
   'screens.item.tophat': "Cylinder",
   'screens.item.blacksuit': "Czarny garnitur",
   'screens.item.pipe': "Fajka",
+  'screens.item.knighthelmet': "Hełm rycerski",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

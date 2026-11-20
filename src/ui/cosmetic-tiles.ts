@@ -103,6 +103,7 @@ const BASE_DOT: Record<string, string> = {
   tophat: '#26262e',
   blacksuit: '#26262e',
   pipe: '#8a5428',
+  knighthelmet: '#9aa5b1',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

@@ -55,6 +55,7 @@ import { goldmedal } from './parts/goldmedal';
 import { tophat } from './parts/tophat';
 import { blacksuit } from './parts/blacksuit';
 import { pipe } from './parts/pipe';
+import { knighthelmet } from './parts/knighthelmet';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -73,6 +74,7 @@ export const PARTS: Record<string, SkinPart> = {
   tophat,
   blacksuit,
   pipe,
+  knighthelmet,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

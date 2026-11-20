@@ -287,6 +287,7 @@ export const daScreens = {
   'screens.item.tophat': "Høj hat",
   'screens.item.blacksuit': "Sort jakkesæt",
   'screens.item.pipe': "Pibe",
+  'screens.item.knighthelmet': "Ridderhjelm",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

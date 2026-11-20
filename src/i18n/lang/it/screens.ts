@@ -286,6 +286,7 @@ export const itScreens = {
   'screens.item.tophat': 'Cilindro',
   'screens.item.blacksuit': 'Abito nero',
   'screens.item.pipe': 'Pipa',
+  'screens.item.knighthelmet': 'Elmo da cavaliere',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

@@ -297,6 +297,7 @@ export const deScreens = {
   'screens.item.tophat': 'Zylinder',
   'screens.item.blacksuit': 'Schwarzer Anzug',
   'screens.item.pipe': 'Pfeife',
+  'screens.item.knighthelmet': 'Ritterhelm',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',
