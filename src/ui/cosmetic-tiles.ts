@@ -136,6 +136,7 @@ const BASE_DOT: Record<string, string> = {
   toga: '#f7f4ec',
   beeantennae: '#ffd21f',
   beebody: '#ffd21f',
+  sombrero: '#e6c27a',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

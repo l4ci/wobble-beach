@@ -332,6 +332,7 @@ export const plScreens = {
   'screens.item.toga': 'Toga',
   'screens.item.beeantennae': 'Czułki pszczoły',
   'screens.item.beebody': 'Strój pszczoły',
+  'screens.item.sombrero': 'Sombrero',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

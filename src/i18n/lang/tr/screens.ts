@@ -320,6 +320,7 @@ export const trScreens = {
   "screens.item.toga": "Toga",
   "screens.item.beeantennae": "Arı antenleri",
   "screens.item.beebody": "Arı kostümü",
+  "screens.item.sombrero": "Sombrero",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

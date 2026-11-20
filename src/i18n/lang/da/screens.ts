@@ -320,6 +320,7 @@ export const daScreens = {
   'screens.item.toga': 'Toga',
   'screens.item.beeantennae': 'Bifølehorn',
   'screens.item.beebody': 'Bikostume',
+  'screens.item.sombrero': 'Sombrero',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

@@ -388,6 +388,8 @@ export const ITEMS: readonly string[] = [
   'toga',
   'beeantennae',
   'beebody',
+  'sombrero',
+  'sombrero:schwarz',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

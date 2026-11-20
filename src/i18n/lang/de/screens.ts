@@ -330,6 +330,7 @@ export const deScreens = {
   'screens.item.toga': 'Toga',
   'screens.item.beeantennae': 'Bienenfühler',
   'screens.item.beebody': 'Bienenkostüm',
+  'screens.item.sombrero': 'Sombrero',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

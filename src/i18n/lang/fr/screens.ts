@@ -320,6 +320,7 @@ export const frScreens = {
   "screens.item.toga": "Toge",
   "screens.item.beeantennae": "Antennes d’abeille",
   "screens.item.beebody": "Costume d’abeille",
+  "screens.item.sombrero": "Sombrero",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

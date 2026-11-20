@@ -332,6 +332,7 @@ export const enScreens = {
   'screens.item.toga': 'Toga',
   'screens.item.beeantennae': 'Bee antennae',
   'screens.item.beebody': 'Bee costume',
+  'screens.item.sombrero': 'Sombrero',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

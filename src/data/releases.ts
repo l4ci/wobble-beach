@@ -60,6 +60,7 @@ export const RELEASES: readonly Release[] = [
     'toga',
     'beeantennae',
     'beebody',
+    'sombrero',
   ] },
 ];
 
