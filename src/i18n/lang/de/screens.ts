@@ -313,6 +313,7 @@ export const deScreens = {
   'screens.item.ninjasuit': 'Ninja-Anzug',
   'screens.item.deerstalker': 'Jagdmütze',
   'screens.item.checkedcoat': 'Karomantel',
+  'screens.item.nemes': 'Pharaonen\u00adkopftuch',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

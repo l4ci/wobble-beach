@@ -303,6 +303,7 @@ export const esScreens = {
   'screens.item.ninjasuit': 'Traje de ninja',
   'screens.item.deerstalker': 'Gorro de cazador',
   'screens.item.checkedcoat': 'Abrigo de cuadros',
+  'screens.item.nemes': 'Tocado de faraón',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

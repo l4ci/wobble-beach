@@ -302,6 +302,7 @@ export const itScreens = {
   'screens.item.ninjasuit': 'Tuta da ninja',
   'screens.item.deerstalker': 'Cappello da detective',
   'screens.item.checkedcoat': 'Cappotto a quadri',
+  'screens.item.nemes': 'Copricapo da faraone',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

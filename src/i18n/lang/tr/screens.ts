@@ -303,6 +303,7 @@ export const trScreens = {
   "screens.item.ninjasuit": "Ninja kıyafeti",
   "screens.item.deerstalker": "Dedektif şapkası",
   "screens.item.checkedcoat": "Ekose palto",
+  "screens.item.nemes": "Firavun başlığı",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

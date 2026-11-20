@@ -315,6 +315,7 @@ export const enScreens = {
   'screens.item.ninjasuit': 'Ninja suit',
   'screens.item.deerstalker': 'Deerstalker',
   'screens.item.checkedcoat': 'Checked coat',
+  'screens.item.nemes': 'Nemes',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

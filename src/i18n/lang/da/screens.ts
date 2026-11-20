@@ -303,6 +303,7 @@ export const daScreens = {
   'screens.item.ninjasuit': "Ninjadragt",
   'screens.item.deerstalker': "Jagthue",
   'screens.item.checkedcoat': "Ternet frakke",
+  'screens.item.nemes': "Faraohovedklæde",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",
