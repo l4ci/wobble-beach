@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { pickLang } from './settings-lang';
@@ -221,28 +221,56 @@ for (const lang of ['en', 'de'] as const) test.describe(`375×667 ${lang}`, () =
   });
 });
 
+/**
+ * Runs `check` once per tagline index in one browser context, each on a fresh page: the pinned `Math.random`
+ * is an init script, so it is fixed per page and a new page is the way to vary it. Every index is its own
+ * named step and every failure names its index; all indexes run even when one fails.
+ */
+async function forEachTagline(context: BrowserContext, indexes: readonly number[], size: { width: number; height: number },
+  check: (page: Page, i: number) => Promise<void>): Promise<void> {
+  const failures: string[] = [];
+  for (const i of indexes) {
+    try {
+      await test.step(`tagline #${i}`, async () => {
+        const page = await context.newPage();
+        try {
+          await page.setViewportSize(size);
+          await page.addInitScript(({ preset, random }) => {
+            for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+            Math.random = () => random;
+          }, { preset: PRESETS.player, random: (i + 0.5) / 16 });
+          await page.goto('/dist/index.html');
+          await settle(page);
+          await check(page, i);
+        } finally {
+          await page.close();
+        }
+      });
+    } catch (error) {
+      failures.push(`tagline #${i}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (failures.length) throw new Error(failures.join('\n\n'));
+}
+
 // #741: every home tagline (16 in total) stays clear of the profile pill at 375×667.
 // Math.random picks index floor(r * 16); (i + 0.5) / 16 lands in the middle of slot i.
 for (const lang of ['en', 'de'] as const) test.describe(`all home taglines 375×667 ${lang}`, () => {
   test.use({ locale: lang === 'de' ? 'de-DE' : 'en-US' });
-  for (let i = 4; i < 16; i++) test(`tagline #${i} clears the profile pill (${lang}) @mobile`, async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 667 });
-    await page.addInitScript(({ preset, random }) => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-      Math.random = () => random;
-    }, { preset: PRESETS.player, random: (i + 0.5) / 16 });
-    await page.goto('/dist/index.html');
-    await settle(page);
-    await readable(page, '#m-main-tagline');
-    const text = await page.locator('#m-main-tagline').innerText();
-    await homeCopyClear(page);
-    const pill = await page.locator('#m-profile1').evaluate(el => el.getBoundingClientRect().toJSON());
-    const tag = await page.locator('#m-main-tagline').evaluate(el => {
-      const range = document.createRange(); range.selectNodeContents(el);
-      return range.getBoundingClientRect().toJSON();
+  test(`taglines #4 to #15 clear the profile pill (${lang}) @mobile`, async ({ context }) => {
+    test.setTimeout(180_000);
+    await forEachTagline(context, Array.from({ length: 12 }, (_, n) => n + 4), { width: 375, height: 667 }, async (page) => {
+      await readable(page, '#m-main-tagline');
+      const text = await page.locator('#m-main-tagline').innerText();
+      await homeCopyClear(page);
+      const pill = await page.locator('#m-profile1').evaluate(el => el.getBoundingClientRect().toJSON());
+      const tag = await page.locator('#m-main-tagline').evaluate(el => {
+        const range = document.createRange(); range.selectNodeContents(el);
+        return range.getBoundingClientRect().toJSON();
+      });
+      const clear = tag.right <= pill.left || tag.left >= pill.right || tag.bottom <= pill.top || tag.top >= pill.bottom;
+      expect(clear, `${JSON.stringify(text)} tag=${JSON.stringify(tag)} pill=${JSON.stringify(pill)}`).toBe(true);
     });
-    const clear = tag.right <= pill.left || tag.left >= pill.right || tag.bottom <= pill.top || tag.top >= pill.bottom;
-    expect(clear, `${JSON.stringify(text)} tag=${JSON.stringify(tag)} pill=${JSON.stringify(pill)}`).toBe(true);
   });
 });
 
@@ -250,18 +278,14 @@ for (const lang of ['en', 'de'] as const) test.describe(`all home taglines 375×
 for (const [name, size] of [['1280x800', { width: 1280, height: 800 }], ['800x400 landscape', { width: 800, height: 400 }]] as const) {
   for (const lang of ['en', 'de'] as const) test.describe(`all home taglines ${name} ${lang}`, () => {
     test.use({ locale: lang === 'de' ? 'de-DE' : 'en-US' });
-    for (let i = 0; i < 16; i++) test(`tagline #${i} fits and clears logo (${lang}) @desktop`, async ({ page }) => {
-      await page.setViewportSize(size);
-      await page.addInitScript(({ preset, random }) => {
-        for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-        Math.random = () => random;
-      }, { preset: PRESETS.player, random: (i + 0.5) / 16 });
-      await page.goto('/dist/index.html');
-      await settle(page);
-      await readable(page, '#m-main-tagline');
-      await homeCopyClear(page);
-      const lines = await page.locator('#m-main-tagline').evaluate(el => Math.round((el as HTMLElement).offsetHeight / parseFloat(getComputedStyle(el).lineHeight)));
-      expect(lines).toBeLessThanOrEqual(2);
+    test(`taglines #0 to #15 fit and clear the logo (${lang}) @desktop`, async ({ context }) => {
+      test.setTimeout(240_000);
+      await forEachTagline(context, Array.from({ length: 16 }, (_, n) => n), size, async (page) => {
+        await readable(page, '#m-main-tagline');
+        await homeCopyClear(page);
+        const lines = await page.locator('#m-main-tagline').evaluate(el => Math.round((el as HTMLElement).offsetHeight / parseFloat(getComputedStyle(el).lineHeight)));
+        expect(lines).toBeLessThanOrEqual(2);
+      });
     });
   });
 }
