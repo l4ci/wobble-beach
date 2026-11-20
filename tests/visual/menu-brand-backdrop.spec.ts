@@ -43,7 +43,7 @@ test('logo stays behind the scrim without replaying while home-backed cards open
     expect(behind.box).toEqual(home.box);
     await expect(page.locator('#m-brand .menu-brand .logo')).toBeVisible();
     await expect(page.locator('#m-brand .menu-subtitle')).toBeVisible();
-    await expect(page.locator('#m-brand .menu-version')).toHaveCount(0);
+    await expect(page.locator('#m-brand .menu-version')).toHaveCount(1);   // the version stays above the logo (#1232)
     await expect(page.locator('#version')).toBeHidden();
     // #menu must not scroll sideways: the rotated logo overflows it by a few px on narrow screens (focus would scroll it)
     expect(await page.evaluate(() => document.getElementById('menu')!.scrollLeft)).toBe(0);
@@ -87,16 +87,18 @@ test('Settings → Account keeps the logo; cards from setup have none @desktop',
   await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
 });
 
-// Runs on both layouts. The version no longer shows on the home or in the brand (#1126); it lives in Settings (#settings-version).
-test('the brand shows the logo and tagline and no copy of the version is visible on the home (#931, #1126) @desktop @mobile', async ({ page }) => {
+// Runs on both layouts. The version shows again above the logo (#1232); the page-level #version stays hidden and Settings keeps its line.
+test('the brand shows the version above the logo, then logo and tagline (#931, #1232) @desktop @mobile', async ({ page }) => {
   await boot(page);
   const g = await page.evaluate(() => {
     const box = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
-    return { visible: [...document.querySelectorAll('#version, .menu-version')].filter(e => e.getClientRects().length).length, sticker: document.querySelectorAll('.menu-version').length,
+    return { pageVersion: document.getElementById('version')!.getClientRects().length, version: box('.menu-brand .menu-version'), versionText: document.querySelector('.menu-brand .menu-version')!.textContent, build: document.getElementById('version')!.textContent,
       logo: box('.menu-brand .logo'), sub: box('.menu-brand .menu-subtitle'), text: document.querySelector('.menu-brand .menu-subtitle')!.textContent!.trim(), vw: innerWidth };
   });
-  expect(g.visible).toBe(0);
-  expect(g.sticker).toBe(0);
+  expect(g.pageVersion, 'the page-level label stays hidden').toBe(0);
+  expect(g.versionText).toBe(g.build);
+  expect(g.version.w).toBeGreaterThan(0);
+  expect(g.version.t + g.version.h / 2, 'the version sits above the logo\'s middle').toBeLessThan(g.logo.t + g.logo.h / 2);
   expect(g.logo.w).toBeGreaterThan(0);
   expect(g.text.length).toBeGreaterThan(0);
   expect(g.sub.t, 'the tagline sits below the logo').toBeGreaterThanOrEqual(g.logo.t);
