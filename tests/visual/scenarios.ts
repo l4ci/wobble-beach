@@ -19,6 +19,12 @@ export interface Scenario {
   viewport: 'desktop' | 'mobile';
   /** Pixel-compare against the stored PNG in __refs__/. */
   compare: 'ref';
+  /**
+   * Declares "this scenario must render the same pixels as `<name>`": the screenshot is compared against that
+   * scenario's ref file (same tolerance), so it owns no PNG and UPDATE_REFS writes none for it. The target must
+   * exist and must not use `sameAs` itself (compare.spec.ts checks both).
+   */
+  sameAs?: string;
   /** Appended to the page URL (e.g. '?wbdebug=1' enables the debug hook). */
   query?: string;
   /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon', damit die Szenarien nicht vom Zufall abhängen. */
@@ -518,6 +524,8 @@ export const SCENARIOS: Scenario[] = [
   // The account badge of the profile pill in the main menu: a guest's dot and a session's tick, at all three sizes.
   ...([false, true] as const).flatMap((signedIn): Scenario[] => (['desktop', 'compact', 'portrait'] as const).map((layout): Scenario => ({
     name: `main-menu-pill-${signedIn ? 'signed-in' : 'guest'}-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, signedIn,
+    // The desktop size is the plain main menu (the badge shows in both); declare it instead of keeping a second PNG.
+    ...(layout === 'desktop' ? { sameAs: signedIn ? 'main-menu-signed-in' : 'main-menu' } : {}),
     // The harness has no device cloud; its failure toast is not the subject of these scenarios.
     run: async (page) => { await page.addStyleTag({ content: '#toast{visibility:hidden}' }); if (layout !== 'desktop') await resizeTo(page, layout); await settleMenuScene(page); },
   }))),
