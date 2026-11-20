@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
-import { BOOT_TIMEOUT_MS } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, waitForStable } from './wait-for-state';
 
 type PadWindow = Window & { menuPad: { connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] } };
 async function boot(page: Page) {
@@ -8,10 +8,20 @@ async function boot(page: Page) {
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     Object.assign(window, { menuPad: pad });
+    // The menu repeats a held direction after 350 ms of performance.now(). tap() freezes that clock so a slow frame cannot turn one tap into two moves.
+    const realNow = performance.now.bind(performance);
+    let frozen: number | null = null, skew = 0;
+    performance.now = () => frozen ?? realNow() - skew;
+    Object.assign(window, {
+      freezeClock: () => { frozen = performance.now(); },
+      thawClock: () => { if (frozen !== null) { skew = realNow() - frozen; frozen = null; } },
+    });
     Object.defineProperty(navigator, 'getGamepads', { value: () => pad.connected ? [pad] : [] });
   }, PRESETS.player);
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-playbig')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
+  // The menu intro animates the controls for about half a second. Arrow navigation picks by geometry, so a press during it can land elsewhere than the same press after it.
+  await waitForStable(page, () => [...document.querySelectorAll('#menu button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); }).join('|'), 'menu layout');
 }
 async function setPad(page: Page, buttons: number[], axes = [0, 0]) {
   await page.evaluate(({ buttons, axes }) => {
@@ -21,7 +31,12 @@ async function setPad(page: Page, buttons: number[], axes = [0, 0]) {
     return new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   }, { buttons, axes });
 }
-async function tap(page: Page, button: number) { await setPad(page, [button]); await setPad(page, []); }
+/** A tap is one edge: the menu clock stands still between press and release, whatever the frame length. */
+async function tap(page: Page, button: number) {
+  await page.evaluate(() => (window as unknown as { freezeClock(): void }).freezeClock());
+  try { await setPad(page, [button]); await setPad(page, []); }
+  finally { await page.evaluate(() => (window as unknown as { thawClock(): void }).thawClock()); }
+}
 /** Setup: put the focus on Play and prove it landed. The focus call alone does not prove that the focus landed. */
 async function focusPlay(page: Page) {
   const play = page.locator('#m-playbig');
