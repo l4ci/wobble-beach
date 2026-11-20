@@ -325,6 +325,7 @@ export const itScreens = {
   'screens.item.propellercap': 'Cappellino a elica',
   'screens.item.pineapplehat': 'Cappello ananas',
   'screens.item.beret': 'Basco',
+  'screens.item.gradcap': 'Tocco di laurea',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

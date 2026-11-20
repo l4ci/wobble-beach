@@ -326,6 +326,7 @@ export const frScreens = {
   "screens.item.propellercap": "Casquette à hélice",
   "screens.item.pineapplehat": "Chapeau ananas",
   "screens.item.beret": "Béret",
+  "screens.item.gradcap": "Toque de diplômé",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

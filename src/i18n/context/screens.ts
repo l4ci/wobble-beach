@@ -354,6 +354,7 @@ export const ctxScreens = {
   'screens.item.propellercap': HEAD + ' Propeller cap: round beanie made of coloured panels with a small toy propeller spinning on top, a classic funny hat for kids.',
   'screens.item.pineapplehat': HEAD + ' Pineapple hat: a pineapple worn as a hat, yellow fruit with a diamond pattern and a tuft of spiky green leaves on top.',
   'screens.item.beret': HEAD + ' Beret: soft, flat, round wool cap worn tilted to one side, with a little stalk on top, as associated with French artists.',
+  'screens.item.gradcap': HEAD + ' Graduation cap: academic mortarboard with a flat square board on top and a golden tassel, worn at graduation ceremonies.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

@@ -336,6 +336,7 @@ export const deScreens = {
   'screens.item.propellercap': 'Propellermütze',
   'screens.item.pineapplehat': 'Ananashut',
   'screens.item.beret': 'Baskenmütze',
+  'screens.item.gradcap': 'Doktorhut',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

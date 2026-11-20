@@ -326,6 +326,7 @@ export const daScreens = {
   'screens.item.propellercap': 'Propelkasket',
   'screens.item.pineapplehat': 'Ananashat',
   'screens.item.beret': 'Baskerhue',
+  'screens.item.gradcap': 'Studenterhat',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

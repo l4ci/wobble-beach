@@ -338,6 +338,7 @@ export const plScreens = {
   'screens.item.propellercap': 'Czapka ze śmigiełkiem',
   'screens.item.pineapplehat': 'Kapelusz ananas',
   'screens.item.beret': 'Beret',
+  'screens.item.gradcap': 'Biret absolwenta',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

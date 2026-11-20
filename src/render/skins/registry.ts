@@ -94,6 +94,7 @@ import { partyhat } from './parts/partyhat';
 import { propellercap } from './parts/propellercap';
 import { pineapplehat } from './parts/pineapplehat';
 import { beret } from './parts/beret';
+import { gradcap } from './parts/gradcap';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -151,6 +152,7 @@ export const PARTS: Record<string, SkinPart> = {
   propellercap,
   pineapplehat,
   beret,
+  gradcap,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
