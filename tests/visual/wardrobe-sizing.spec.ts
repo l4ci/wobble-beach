@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { PRESETS } from './presets';
+import { waitForStable } from './wait-for-state';
 
 // A real touch context covers the 44px target requirement, including tablet portrait.
 test.use({ hasTouch: true });
@@ -52,7 +53,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     await page.goto('/dist/index.html');
     await page.click('#m-inv1');
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(100);
+    await waitForStable(page, () => [...document.querySelectorAll('#m-inventory #inv-cats .chip, #m-inventory #inv-back, #m-inventory .shopgold, #inv-grid .inv-color, #inv-grid .inv-main')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), `the wardrobe at ${width}x${height}`);
     const chrome = () => page.locator('#m-inventory').evaluate(el => {
       const rect = (e: Element) => { const r = e.getBoundingClientRect(); return [r.x + (e.matches('#inv-cats .chip') ? e.parentElement!.scrollLeft : 0), r.y, r.width, r.height]; };
       return [...el.querySelectorAll('#inv-cats .chip, #inv-back, .shopgold')].map(rect);
@@ -67,8 +68,8 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     });
     if (width === 390 || width === 1280) await page.screenshot({ path: info.outputPath(`colours-${width}.png`) });
     await page.click('[data-chip="head-top"]');
-    // Native ResizeObserver work is allowed to settle after a category or viewport change.
-    await page.waitForTimeout(100);
+    // Native ResizeObserver work is allowed to settle after a category or viewport change: wait until what is read next holds still.
+    await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-grid canvas, #inv-grid .inv-tile, #inv-grid .inv-dot, #inv-cats .chip, #inv-back, .shopgold')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, e instanceof HTMLCanvasElement ? e.width : 0]; }), `the items category at ${width}x${height}`);
     const items = await page.locator('#inv-grid').evaluate(grid => {
       const cv = grid.querySelector<HTMLCanvasElement>('canvas')!;
       const box = cv.getBoundingClientRect();
@@ -80,7 +81,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     });
     expect(await chrome(), 'category selection preserves wardrobe chrome').toEqual(before);
     await page.click('.inv-main[data-part="cap"]');
-    await page.waitForTimeout(100);
+    await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-vbar .inv-sw, #inv-buybar')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, getComputedStyle(e).paddingLeft]; }), `the variant bar at ${width}x${height}`);
     const bar = await page.locator('#inv-vbar .inv-sw').first().evaluate(e => {
       const r = e.getBoundingClientRect(), css = getComputedStyle(e);
       return { target: Math.min(r.width, r.height), paint: r.width - 2 * Number.parseFloat(css.paddingLeft) };

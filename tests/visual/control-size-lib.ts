@@ -63,7 +63,7 @@ async function settle(page: Page): Promise<void> {
     }, CONTROLS);
     if (!state.stuck && state.running.length === 0) return;
     if (Date.now() > deadline) throw new Error(`still animating after 5s: ${state.stuck ? '#cardwrap.is-closing ' : ''}${state.running.join(', ')}`);
-    await page.waitForTimeout(50);
+    await page.waitForTimeout(50);   // poll interval of the Node-side loop above (bounded by its deadline), not a wait for a state
   }
 }
 

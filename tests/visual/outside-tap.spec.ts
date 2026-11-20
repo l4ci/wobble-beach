@@ -21,7 +21,7 @@ test('a tap on the overlay closes a panel like its X, with the history step and 
   const cog = page.locator('#settings-button');
   await expect(async () => {
     await cog.focus();
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(150);   // settle window: a boot rebuild may drop the focus within it, so the elapsed time is the assertion
     await expect(cog).toBeFocused();
   }).toPass();
   await page.keyboard.press('Enter');

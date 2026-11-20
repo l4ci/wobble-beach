@@ -34,6 +34,21 @@ export async function expectBooted(page: Page, selector = '#m-step1'): Promise<v
   await expect(page.locator(selector), `the page boots to ${what}`).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
 }
 
+/**
+ * Wait until `probe` (run in the page) returns the same value in `samples` consecutive real rendering updates. Replaces a fixed sleep
+ * that let layout, a ResizeObserver or a canvas resize settle: the probe reads what the test measures next, so the wait ends when it holds still.
+ */
+export async function waitForStable(page: Page, probe: () => unknown, what: string, samples = 4): Promise<void> {
+  let last = '', same = 0;
+  await expect.poll(async () => {
+    await waitForRealFrames(page, 1);
+    const now = JSON.stringify(await page.evaluate(probe));
+    same = now === last ? same + 1 : 0;
+    last = now;
+    return same >= samples;
+  }, { message: `${what} keeps changing`, intervals: [0], timeout: BOOT_TIMEOUT_MS }).toBe(true);
+}
+
 /** App capture readiness (the debug hook is mounted before async boot finishes). */
 export async function waitForBuildBoot(page: Page, timeout: number): Promise<void> {
   await waitForPageState(page, () => !!window.__wbDebug, timeout);

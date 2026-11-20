@@ -23,7 +23,7 @@ async function drag(page: Page, target: Locator, dx: number, dy: number): Promis
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     for (let step = 1; step <= 10; step++) {
       await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * step / 10, y: y + dy * step / 10 }] });
-      await page.waitForTimeout(20);
+      await page.waitForTimeout(20);   // gesture pacing between touch moves, not a wait for a state
     }
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } finally { await session.detach(); }
