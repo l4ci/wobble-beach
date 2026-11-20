@@ -79,6 +79,7 @@ import { headmirror } from './parts/headmirror';
 import { whitecoat } from './parts/whitecoat';
 import { stethoscope } from './parts/stethoscope';
 import { kabuto } from './parts/kabuto';
+import { samuraiarmor } from './parts/samuraiarmor';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -121,6 +122,7 @@ export const PARTS: Record<string, SkinPart> = {
   whitecoat,
   stethoscope,
   kabuto,
+  samuraiarmor,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

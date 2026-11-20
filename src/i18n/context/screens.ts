@@ -339,6 +339,7 @@ export const ctxScreens = {
   'screens.item.whitecoat': NECK + ' White coat: a doctor\'s white lab coat worn open over a shirt (body slot).',
   'screens.item.stethoscope': NECK + ' Stethoscope: a doctor\'s stethoscope worn around the neck.',
   'screens.item.kabuto': HEAD + ' Kabuto: lacquered Japanese samurai helmet with a gold horned crest and side neck guards.',
+  'screens.item.samuraiarmor': NECK + ' Samurai armour: dark lacquered Japanese chest armour of laced plates with a gold rim; matches the kabuto helmet.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

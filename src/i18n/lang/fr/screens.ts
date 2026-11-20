@@ -311,6 +311,7 @@ export const frScreens = {
   "screens.item.whitecoat": "Blouse de médecin",
   "screens.item.stethoscope": "Stéthoscope",
   "screens.item.kabuto": "Kabuto",
+  "screens.item.samuraiarmor": "Armure de samouraï",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

@@ -311,6 +311,7 @@ export const esScreens = {
   'screens.item.whitecoat': 'Bata de médico',
   'screens.item.stethoscope': 'Estetoscopio',
   'screens.item.kabuto': 'Kabuto',
+  'screens.item.samuraiarmor': 'Armadura samurái',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

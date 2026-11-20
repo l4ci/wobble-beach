@@ -321,6 +321,7 @@ export const deScreens = {
   'screens.item.whitecoat': 'Arztkittel',
   'screens.item.stethoscope': 'Stethoskop',
   'screens.item.kabuto': 'Kabuto',
+  'screens.item.samuraiarmor': 'Samurai-Rüstung',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

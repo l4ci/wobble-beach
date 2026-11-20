@@ -51,6 +51,7 @@ export const RELEASES: readonly Release[] = [
     'whitecoat',
     'stethoscope',
     'kabuto',
+    'samuraiarmor',
   ] },
 ];
 

@@ -323,6 +323,7 @@ export const enScreens = {
   'screens.item.whitecoat': 'White coat',
   'screens.item.stethoscope': 'Stethoscope',
   'screens.item.kabuto': 'Kabuto',
+  'screens.item.samuraiarmor': 'Samurai armour',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

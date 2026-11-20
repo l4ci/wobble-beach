@@ -323,6 +323,7 @@ export const plScreens = {
   'screens.item.whitecoat': "Fartuch lekarski",
   'screens.item.stethoscope': "Stetoskop",
   'screens.item.kabuto': "Kabuto",
+  'screens.item.samuraiarmor': 'Zbroja samuraja',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

@@ -311,6 +311,7 @@ export const daScreens = {
   'screens.item.whitecoat': "Lægekittel",
   'screens.item.stethoscope': "Stetoskop",
   'screens.item.kabuto': "Kabuto",
+  'screens.item.samuraiarmor': 'Samurairustning',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

@@ -127,6 +127,7 @@ const BASE_DOT: Record<string, string> = {
   whitecoat: '#f7f8fa',
   stethoscope: '#2f3340',
   kabuto: '#2b2b33',
+  samuraiarmor: '#2b2b33',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

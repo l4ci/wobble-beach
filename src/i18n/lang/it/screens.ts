@@ -310,6 +310,7 @@ export const itScreens = {
   'screens.item.whitecoat': 'Camice da medico',
   'screens.item.stethoscope': 'Stetoscopio',
   'screens.item.kabuto': 'Kabuto',
+  'screens.item.samuraiarmor': 'Armatura da samurai',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',
