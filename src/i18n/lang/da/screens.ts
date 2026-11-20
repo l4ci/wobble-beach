@@ -338,6 +338,7 @@ export const daScreens = {
   'screens.item.octopushat': 'Blækspruttehat',
   'screens.item.crabclawhat': 'Krabbehat',
   'screens.item.giraffehorns': 'Girafhorn',
+  'screens.item.showercap': 'Badehætte',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

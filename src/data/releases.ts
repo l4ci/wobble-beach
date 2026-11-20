@@ -78,6 +78,7 @@ export const RELEASES: readonly Release[] = [
     'octopushat',
     'crabclawhat',
     'giraffehorns',
+    'showercap',
   ] },
 ];
 

@@ -350,6 +350,7 @@ export const plScreens = {
   'screens.item.octopushat': 'Czapka ośmiornica',
   'screens.item.crabclawhat': 'Czapka krab',
   'screens.item.giraffehorns': 'Różki żyrafy',
+  'screens.item.showercap': 'Czepek pod prysznic',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",
