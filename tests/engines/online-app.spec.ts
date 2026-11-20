@@ -162,7 +162,8 @@ test.describe('online duel in the app', () => {
       await freezeBoth(pages);
       await b.page.click('#ol-quick');
     }
-    await driveUntil(pages, async () => (await Promise.all(pages.map(phase))).every(p => p === 'playing'));
+    // The handshake runs in real time while only the app clock is driven: the wait ends on the state, the test timeout bounds it.
+    await driveUntil(pages, async () => (await Promise.all(pages.map(phase))).every(p => p === 'playing'), 0);
     await settlePeerDelivery(pages);
     return [a, b];
   }
