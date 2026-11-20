@@ -1,6 +1,17 @@
 // Historical localStorage presets exercise the supported profile migration.
 // Legacy global ballChoice values are retained as input and ignored by current equipment.
 
+import { NEWS } from '../../src/data/news';
+
+/**
+ * The news badge in the menu shows the unread posts. A new entry in `src/data/news.ts` must not move the references, so
+ * the presets mark every post except the newest `NEWS_UNREAD` as read, in the shape the product stores (`newsRead` of
+ * `bv.settings`). The badge keeps showing this number however long the list grows (8 is what the references were taken with).
+ * Only scenarios whose subject is the news itself (the news overlay) follow the list.
+ */
+export const NEWS_UNREAD = 8;
+const newsRead = NEWS.slice(0, Math.max(0, NEWS.length - NEWS_UNREAD)).map(e => e.id);
+
 const profile = {
   id: 'prof0001',
   name: 'Volker',
@@ -31,6 +42,7 @@ function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2, pu
     touchAutoHide: true,
     purist,
     fx,
+    newsRead,
     mode,
     playerNames: ['Volker', 'Gast'],
     tourFormat: 'single',
