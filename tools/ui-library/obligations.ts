@@ -439,6 +439,7 @@ export const ITEMS: readonly string[] = [
   'crabclawhat',
   'crabclawhat:blau',
   'crabclawhat:lila',
+  'giraffehorns',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

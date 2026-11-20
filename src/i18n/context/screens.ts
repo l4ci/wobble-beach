@@ -365,6 +365,7 @@ export const ctxScreens = {
   'screens.item.chickencomb': HEAD + ' Chicken comb: the red fleshy crest on top of the head of a rooster, worn as a costume piece.',
   'screens.item.octopushat': HEAD + ' Octopus hat: a cartoon octopus sitting on the head, its round body on top and its tentacles hanging down at the sides. Funny beach costume hat.',
   'screens.item.crabclawhat': HEAD + ' Crab hat: a cartoon crab sitting on top of the head, its two claws raised up. Funny beach costume hat.',
+  'screens.item.giraffehorns': HEAD + ' Giraffe horns: a headband with the two short knobbed horns (ossicones) and small ears of a giraffe. Costume accessory.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

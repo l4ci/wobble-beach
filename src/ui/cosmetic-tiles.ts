@@ -153,6 +153,7 @@ const BASE_DOT: Record<string, string> = {
   chickencomb: '#e0302c',
   octopushat: '#e8628a',
   crabclawhat: '#e2452f',
+  giraffehorns: '#ecbf52',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */
