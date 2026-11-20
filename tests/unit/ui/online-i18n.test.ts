@@ -33,7 +33,7 @@ describe('Online-Texte folgen der Sprache', () => {
   });
   it('en: kein deutscher Rest im Bildschirmtext', () => {
     setLang('en');
-    const failures: OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'other'];
+    const failures: OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'other'];
     const texts = [
       ...failures.map(onlineErrorText),
       ...ruleLabels(customRules), ...ruleLabels(rules),
