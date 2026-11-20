@@ -285,7 +285,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     if (profile && f.progression) {
       const n = String(ctx.session.stats[profile.id]?.gold ?? 0);
       if ($('m-gold-n').textContent !== n) $('m-gold-n').textContent = n;
-      gold.setAttribute('aria-label', t('screens.common.gold', { n }));
+      // The name carries the visible balance and the shop the button opens (#1232).
+      gold.setAttribute('aria-label', `${t('screens.common.gold', { n })}, ${t('menu.main.shop')}`);
     }
     renderQuests();
     tooltips.forEach(tip => tip.refresh());
