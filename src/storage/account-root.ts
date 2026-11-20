@@ -347,7 +347,7 @@ export function commitSelectionWrite(kv: KeyValueStore, r: AccountRoot, map: Rec
   const collection = normalizeCollection(toDocs(map, 0)); if (!collection) return false;
   for (const doc of selection.local.collection) if (doc.body === null && !collection.some(next => next.key === doc.key)) collection.push(doc);
   selection.local.collection = normalizeCollection(collection)!;
-  selection.local.preferences = decodeSettings(map[KEYS.settings], defaultSettings()).inputPreferences;
+  selection.local.preferences = decodeSettings(map[KEYS.settings] ?? null, defaultSettings()).inputPreferences;
   selection.local.activeId = map[KEYS.activeProfile] || null; selection.local.generation++;
   if (selection.guest) selection.guest = Object.fromEntries(Object.entries(map).filter(([key]) => isGuestKey(key)));
   persistRoot(kv, r); return selection.local;
@@ -371,7 +371,7 @@ export function commitAccountWrite(kv: KeyValueStore, r: AccountRoot, scope: str
   const base = new Map(baseline.map(doc => [doc.key, JSON.stringify(doc.body)]));
   const nextDocs = new Map(collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
   const touched = [...new Set([...oldDocs.keys(), ...nextDocs.keys()])].filter(key => oldDocs.get(key) !== nextDocs.get(key));
-  e.preferences = decodeSettings(map[KEYS.settings], defaultSettings()).inputPreferences;
+  e.preferences = decodeSettings(map[KEYS.settings] ?? null, defaultSettings()).inputPreferences;
   e.activeId = map[KEYS.activeProfile] || null;
   // A stale match result is a durable alternative, never a silent overwrite or a failed-save toast.
   if (pending || touched.some(key => oldDocs.get(key) !== base.get(key))) {
