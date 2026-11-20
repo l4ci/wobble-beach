@@ -295,6 +295,7 @@ export const daScreens = {
   'screens.item.cowboyvest': "Cowboyvest",
   'screens.item.vikinghelmet': "Vikingehjelm",
   'screens.item.furvest': "Pelsvest",
+  'screens.item.divinghelmet': "Dykkerhjelm",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

@@ -111,6 +111,7 @@ const BASE_DOT: Record<string, string> = {
   cowboyvest: '#9c6534',
   vikinghelmet: '#9aa5b1',
   furvest: '#8a5a32',
+  divinghelmet: '#c9963e',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

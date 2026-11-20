@@ -294,6 +294,7 @@ export const itScreens = {
   'screens.item.cowboyvest': 'Gilet da cowboy',
   'screens.item.vikinghelmet': 'Elmo vichingo',
   'screens.item.furvest': 'Gilet di pelliccia',
+  'screens.item.divinghelmet': 'Elmo da palombaro',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

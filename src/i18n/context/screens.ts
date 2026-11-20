@@ -323,6 +323,7 @@ export const ctxScreens = {
   'screens.item.cowboyvest': NECK + ' Cowboy vest: open leather vest with fringes, Western style (body slot).',
   'screens.item.vikinghelmet': HEAD + ' Viking helmet: round steel helmet with a bronze band and two curved horns.',
   'screens.item.furvest': NECK + ' Fur vest: open shaggy fur vest with a light fur trim (body slot).',
+  'screens.item.divinghelmet': HEAD + ' Diving helmet: old brass deep-sea diving helmet with portholes; the face opening stays free.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
