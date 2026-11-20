@@ -345,6 +345,7 @@ export const frScreens = {
   "screens.item.mullet": "Coupe mulet",
   "screens.item.dreadlocks": "Dreadlocks",
   "screens.item.ponytail": "Queue-de-cheval",
+  "screens.item.combover": "Mèche rabattue",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

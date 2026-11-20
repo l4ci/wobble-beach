@@ -373,6 +373,7 @@ export const ctxScreens = {
   'screens.item.mullet': HAIR + ' Mullet: short at the front and sides, long at the back.',
   'screens.item.dreadlocks': HAIR + ' Dreadlocks: thick rope-like locks of hair; plural.',
   'screens.item.ponytail': HAIR + ' Ponytail: hair gathered at the back of the head and tied in one tail.',
+  'screens.item.combover': HAIR + ' Comb-over: a few long strands combed sideways over a bald crown. Humorous.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

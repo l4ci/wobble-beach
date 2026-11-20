@@ -161,6 +161,7 @@ const BASE_DOT: Record<string, string> = {
   mullet: HAIR_BASE.fill,
   dreadlocks: HAIR_BASE.fill,
   ponytail: HAIR_BASE.fill,
+  combover: HAIR_BASE.fill,
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

@@ -345,6 +345,7 @@ export const daScreens = {
   'screens.item.mullet': "Hockeyfrisure",
   'screens.item.dreadlocks': "Dreadlocks",
   'screens.item.ponytail': "Hestehale",
+  'screens.item.combover': "Overredning",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

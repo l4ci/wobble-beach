@@ -355,6 +355,7 @@ export const deScreens = {
   'screens.item.mullet': 'Vokuhila',
   'screens.item.dreadlocks': 'Dreadlocks',
   'screens.item.ponytail': 'Pferdeschwanz',
+  'screens.item.combover': 'Sardellenfrisur',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

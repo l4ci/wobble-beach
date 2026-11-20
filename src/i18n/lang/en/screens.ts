@@ -357,6 +357,7 @@ export const enScreens = {
   'screens.item.mullet': 'Mullet',
   'screens.item.dreadlocks': 'Dreadlocks',
   'screens.item.ponytail': 'Ponytail',
+  'screens.item.combover': 'Comb-over',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',
