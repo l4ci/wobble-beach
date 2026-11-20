@@ -299,6 +299,7 @@ export const esScreens = {
   'screens.item.divingsuit': 'Traje de buzo',
   'screens.item.chefhat': 'Gorro de chef',
   'screens.item.apron': 'Delantal',
+  'screens.item.lifeguardswimsuit': 'Bañador de socorrista',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

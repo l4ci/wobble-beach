@@ -327,6 +327,7 @@ export const ctxScreens = {
   'screens.item.divingsuit': NECK + ' Diving suit: old canvas deep-sea diving suit with a brass shoulder plate and a weight belt (body slot).',
   'screens.item.chefhat': HEAD + ' Chef hat: tall white puffy chef\'s toque with a pleated band.',
   'screens.item.apron': NECK + ' Apron: white cook\'s bib apron with a pocket and waist ties (body slot).',
+  'screens.item.lifeguardswimsuit': NECK + ' Lifeguard swimsuit: plain red one-piece swimsuit of a beach lifeguard, white cross on the chest (body slot).',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

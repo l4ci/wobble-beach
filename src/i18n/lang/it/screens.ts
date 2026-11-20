@@ -298,6 +298,7 @@ export const itScreens = {
   'screens.item.divingsuit': 'Scafandro',
   'screens.item.chefhat': 'Cappello da chef',
   'screens.item.apron': 'Grembiule',
+  'screens.item.lifeguardswimsuit': 'Costume da bagnino',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

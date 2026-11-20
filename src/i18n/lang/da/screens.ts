@@ -299,6 +299,7 @@ export const daScreens = {
   'screens.item.divingsuit': "Dykkerdragt",
   'screens.item.chefhat': "Kokkehue",
   'screens.item.apron': "Forklæde",
+  'screens.item.lifeguardswimsuit': "Livredderdragt",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",
