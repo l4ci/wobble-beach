@@ -356,6 +356,7 @@ export const plScreens = {
   'screens.item.pigtails': "Kucyki",
   'screens.item.mullet': "Mullet",
   'screens.item.dreadlocks': "Dredy",
+  'screens.item.ponytail': "Koński ogon",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",
