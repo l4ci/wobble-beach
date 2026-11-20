@@ -11,11 +11,14 @@ import { PNG } from 'pngjs';
  * Against the 140 stale references from before the renewal (a drawn icon instead of an emoji, sand
  * decorations, a news badge digit, a wider pill) the old limit of 300 let 134 through. Their largest
  * clusters: 4 of 2-4, 5 of 6, 20 of 7, 16 of 9-20, 23 of 21-60, 66 of 61-300, 6 above 300.
- * 6 sits two above the noise and under the 7-pixel badge digit; it catches 131 of 140.
- * The remaining nine are noise-sized (2 to 4) or the 6-pixel badge digit of five profile screens.
- * The margin is thin (noise 4, limit 6): if a run shows a cluster of 5 or more, look at it before you raise this.
+ * That noise had a cause in the harness: a viewport resize ticked the game clock once per poll, so the menu
+ * character ended one animation frame apart between runs. Since the resize ticks exactly once and the unread
+ * news count is seeded, every one of the 526 compares is exactly zero, also in a full gate under load
+ * (2026-11-20). The limit went 300 -> 6 -> 2. The badge digit drift had clusters of 4 to 5, which 6 let through.
+ * 2 keeps a reserve for one stray pixel pair from a browser update. If a run shows any non-zero cluster,
+ * find its cause before you raise this.
  */
-export const MAX_CLUSTER = 6;
+export const MAX_CLUSTER = 2;
 
 export interface Cluster {
   /** Number of changed pixels in the connected group. */

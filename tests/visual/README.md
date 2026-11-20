@@ -7,7 +7,7 @@ Inventory: 2026-11-11. Recount with `pnpm exec playwright test tests/visual/comp
 Loads the built app (`dist/index.html`) in the project's browser with deterministic stubs
 (fake clock, constant `Math.random`, preset localStorage) and pixel-compares each screenshot
 against its stored reference (pixelmatch threshold 0.1, max differing ratio 0.001, and no connected
-group of more than `MAX_CLUSTER` = 6 differing pixels; noise and stale-reference numbers are in `compare.ts`).
+group of more than `MAX_CLUSTER` = 2 differing pixels; noise and stale-reference numbers are in `compare.ts`).
 The frozen `legacy/` source is used by the golden-fixture generator, not by visual comparisons.
 
 ## Projects
