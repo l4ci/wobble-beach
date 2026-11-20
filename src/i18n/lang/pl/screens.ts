@@ -310,6 +310,7 @@ export const plScreens = {
   'screens.item.divinghelmet': "Hełm nurka",
   'screens.item.divingsuit': "Skafander nurka",
   'screens.item.chefhat': "Czapka kucharska",
+  'screens.item.apron': "Fartuch",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

@@ -114,6 +114,7 @@ const BASE_DOT: Record<string, string> = {
   divinghelmet: '#c9963e',
   divingsuit: '#cdbb8e',
   chefhat: '#fbfaf6',
+  apron: '#fbfaf6',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

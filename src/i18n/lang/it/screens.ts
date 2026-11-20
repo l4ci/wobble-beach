@@ -297,6 +297,7 @@ export const itScreens = {
   'screens.item.divinghelmet': 'Elmo da palombaro',
   'screens.item.divingsuit': 'Scafandro',
   'screens.item.chefhat': 'Cappello da chef',
+  'screens.item.apron': 'Grembiule',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

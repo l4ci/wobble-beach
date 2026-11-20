@@ -308,6 +308,7 @@ export const deScreens = {
   'screens.item.divinghelmet': 'Taucherhelm',
   'screens.item.divingsuit': 'Taucheranzug',
   'screens.item.chefhat': 'Kochmütze',
+  'screens.item.apron': 'Schürze',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',
