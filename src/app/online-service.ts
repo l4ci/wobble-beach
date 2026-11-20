@@ -17,7 +17,7 @@ import { EVENT_ADMISSION_GRACE_MS, eventForWeek, isEventPlaylist, sameEventPlayl
 import { eventRuleInputs } from '../config/weekly-event';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
-import { canonicalEventDescriptor, EventConnectError, ConnectError, connectPeer, pageCertificate, type ConnectOptions, type PeerLink } from '../net/webrtc';
+import { canonicalEventDescriptor, EventConnectError, ConnectError, connectPeer, pageCertificate, type ConnectCommon, type ConnectOptions, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
 import { sendConnectFailureReport, type ConnectAttempt } from './online/connect-report';
 import { createAttempts, type Attempt } from './online/attempt';
@@ -332,22 +332,25 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The host's finished handshake and its link, when the match can begin now. */
   const startable = (g: OnlineAttempt): { result: HandshakeResult; link: PeerLink; host: HandshakeHost } | null =>
     g.run(r => (r.ready && r.link && r.hs?.role === 'host' ? { result: r.ready, link: r.link, host: r.hs.shake } : null)) ?? null;
-  function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: OnlineAttempt): Promise<PeerLink> {
-    g.run(r => { r.report = { started: d.now(), role, stage: 'transport', finished: false }; });
+  /** The host makes a room and shows its code; the guest joins `code`. */
+  function connect(seat: { role: 'host' } | { role: 'guest'; code: string }, timeoutMs: number, g: OnlineAttempt): Promise<PeerLink> {
+    g.run(r => { r.report = { started: d.now(), role: seat.role, stage: 'transport', finished: false }; });
     return withCertificate(g, (iceServers, certificate) => {
-      const signaling = openSignal();
-      return d.net.connectPeer({
-        role, code, signaling, iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
+      const common: ConnectCommon = {
+        signaling: openSignal(), iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
         turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent,
         playlist: selectedEvent ?? undefined, onPlaylist: (event, time) => learnPlaylist(g, event, time),
+      };
+      return d.net.connectPeer(seat.role === 'guest' ? { ...common, role: 'guest', code: seat.code } : {
+        ...common, role: 'host',
         onRoom: room => g.run(() => { match.conn.roomCode(room); d.changed(); announceMatch(); }),
-        card: role === 'host' ? { name: own().name, lang: getLang() === 'de' ? 'de' : 'en' } : undefined,
+        card: { name: own().name, lang: getLang() === 'de' ? 'de' : 'en' },
       });
     });
   }
 
   async function runHost(g: OnlineAttempt, rules: RuleInputs): Promise<void> {
-    const l = await connect('host', undefined, HOST_WAIT_MS, g);
+    const l = await connect({ role: 'host' }, HOST_WAIT_MS, g);
     await hostLink(g, l, rules);
   }
   async function hostLink(g: OnlineAttempt, l: PeerLink, rules: RuleInputs): Promise<void> {
@@ -380,7 +383,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     }
   }
   async function runGuest(g: OnlineAttempt, code: string): Promise<void> {
-    const l = await connect('guest', code, GUEST_CONNECT_MS, g);
+    const l = await connect({ role: 'guest', code }, GUEST_CONNECT_MS, g);
     await guestLink(g, l);
   }
   async function guestLink(g: OnlineAttempt, l: PeerLink): Promise<void> {

@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NetMsg } from '../../../src/net/protocol';
-import { connectPeer, fingerprintOf, ICE_DISCONNECTED_GRACE_MS, type ConnectOptions } from '../../../src/net/webrtc';
-import { FakeDataChannel, fakeSignaling, FakePeerConnection, type FakeSignaling } from './fake-webrtc';
+import { connectPeer, fingerprintOf, ICE_DISCONNECTED_GRACE_MS, type RejoinOptions } from '../../../src/net/webrtc';
+import { FakeDataChannel, fakeSignaling, FakePeerConnection, type ConnectOverrides, type FakeSignaling } from './fake-webrtc';
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
 const ICE = [{ urls: 'stun:example.test' }];
 
-function start(sig: FakeSignaling, over: Partial<ConnectOptions> = {}) {
-  return connectPeer({ role: 'host', signaling: sig, iceServers: ICE, timeoutMs: 15_000, ...over });
+function start(sig: FakeSignaling, over: ConnectOverrides = { role: 'host' }) {
+  return connectPeer({ signaling: sig, iceServers: ICE, timeoutMs: 15_000, ...over });
 }
 /** Settles `p` as a pending promise the test inspects later, so a rejection is never unhandled. */
 function track<T>(p: Promise<T>) {
@@ -119,7 +119,7 @@ describe('connectPeer: host', () => {
   it('creates a room, offers when the guest arrives and resolves when the channel opens', async () => {
     const sig = fakeSignaling();
     const rooms: string[] = [];
-    const r = track(start(sig, { onRoom: c => rooms.push(c) }));
+    const r = track(start(sig, { role: 'host', onRoom: c => rooms.push(c) }));
     expect(sig.sent).toEqual([{ t: 'create' }]);
     sig.emit({ t: 'room', code: 'ABCD' });
     expect(rooms).toEqual(['ABCD']);
@@ -173,7 +173,7 @@ describe('connectPeer: guest', () => {
 describe('connectPeer: a session that lives on (keepSignaling) and rejoin', () => {
   it('leaves the signaling open once the channel is up', async () => {
     const sig = fakeSignaling();
-    const r = track(start(sig, { keepSignaling: true }));
+    const r = track(start(sig, { role: 'host', keepSignaling: true }));
     sig.emit({ t: 'room', code: 'ABCD' });
     sig.emit({ t: 'peer-joined' });
     await flush();
@@ -187,9 +187,9 @@ describe('connectPeer: a session that lives on (keepSignaling) and rejoin', () =
     const sig = fakeSignaling();
     return { sig, r: track(start(sig, { role: 'guest', code: 'ABCD', keepSignaling: true, rejoin: { reuse } })) };
   };
-  const hostIn = (rejoin: ConnectOptions['rejoin'] = { reuse: true }) => {
+  const hostIn = (rejoin: RejoinOptions = { reuse: true }) => {
     const sig = fakeSignaling();
-    return { sig, r: track(start(sig, { code: 'ABCD', keepSignaling: true, rejoin })) };
+    return { sig, r: track(start(sig, { role: 'host', code: 'ABCD', keepSignaling: true, rejoin })) };
   };
 
   it('a rejoining guest never leaves the room: it listens and says ready; a lost room fails at once with not-found', async () => {
@@ -261,7 +261,7 @@ describe('connectPeer: a session that lives on (keepSignaling) and rejoin', () =
     track(start(guest, { role: 'guest', code: 'ABCD', keepSignaling: true, rejoin: { reuse: false, seat: 'tok-g' } }));
     expect(guest.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'tok-g' }]);
     const host = fakeSignaling();
-    track(start(host, { code: 'ABCD', keepSignaling: true, rejoin: { reuse: false, seat: 'tok-h' } }));
+    track(start(host, { role: 'host', code: 'ABCD', keepSignaling: true, rejoin: { reuse: false, seat: 'tok-h' } }));
     expect(host.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'tok-h' }]);
   });
   it('a rejoining host (its socket died: new socket, joins the code) offers on ready, not on peer-joined, naming the listener', async () => {
@@ -575,7 +575,7 @@ describe('connectPeer: quick match', () => {
 it('preserves TURN credentials and leaves direct candidates eligible', async () => {
   const sig = fakeSignaling();
   const servers = [...ICE, { urls: ['turn:relay.example:3478?transport=udp'], username: '3600:random', credential: 'derived' }];
-  const r = track(start(sig, { iceServers: servers }));
+  const r = track(start(sig, { role: 'host', iceServers: servers }));
   sig.emit({ t: 'room', code: 'ABCD' }); sig.emit({ t: 'peer-joined' }); await flush();
   const pc = FakePeerConnection.all[0]!;
   expect(pc.config).toEqual({ iceServers: servers }); // Default policy is all: host/srflx retain ICE priority.
@@ -597,7 +597,7 @@ describe('the peer fingerprint (issue 710)', () => {
   it('uses the given certificate for the connection and exposes the remote fingerprint once open', async () => {
     const sig = fakeSignaling();
     const certificate = { expires: 1 } as unknown as RTCCertificate;
-    const r = track(start(sig, { certificate }));
+    const r = track(start(sig, { role: 'host', certificate }));
     sig.emit({ t: 'room', code: 'ABCD' });
     sig.emit({ t: 'peer-joined' });
     await flush();
