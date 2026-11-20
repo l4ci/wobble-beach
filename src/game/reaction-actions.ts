@@ -3,15 +3,15 @@ import { visibleFeatures } from '../profile/features';
 import type { Side } from '../sim/types';
 import { onlineMatch } from './online-match';
 import type { AppState } from './state';
+import { isMatchRunning } from '../sim/phase-class';
 
-const PLAYING = ['countdown', 'serve', 'play', 'point', 'setend'];
 
 /** Reactions can be opened right now: a running match (also mid-rally), a live online match, not a replay, not purist. */
 export function reactionsAvailable(app: AppState): boolean {
   const s = app.session;
   if (!visibleFeatures(s).reactions || s.replayPlayer) return false;
   if (s.mode === 'online') return s.online.phase === 'playing';
-  return PLAYING.includes(s.match.phase);
+  return isMatchRunning(s.match.phase);
 }
 
 /** Match side of local player `i`: online there is one local player on the side the handshake gave. */

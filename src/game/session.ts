@@ -30,6 +30,7 @@ export { applyCustomRules, bothNamed, customRulesOn, effCustom, effSets, effTarg
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
 import { clearWeeklyEvent, effectiveBotLevel } from './weekly-event';
+import { isMatchRunning, isPausableOffline } from '../sim/phase-class';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
 export interface SessionDeps {
@@ -248,11 +249,11 @@ export function tickGame(app: AppState, deps: TickDeps): void {
 export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>, reason: PauseReason = 'menu'): void {
   const s = app.session;
   if (s.mode === 'online') {   // a net event over the runner: `match.phase` stays, it is in the checksum
-    if (!['countdown', 'serve', 'play', 'point', 'setend'].includes(s.match.phase) || !isLive(s.online.phase)) return;
+    if (!isMatchRunning(s.match.phase) || !isLive(s.online.phase)) return;
     onlineMatch(app).pause(reason); deps.openMenu('pause');
     return;
   }
-  if (!['countdown', 'serve', 'play', 'point', 'setend', 'over'].includes(s.match.phase)) return;
+  if (!isPausableOffline(s.match.phase)) return;
   s.pausedFrom = s.match.phase; s.match.phase = 'paused'; deps.openMenu('pause');
 }
 export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>): void {

@@ -16,6 +16,7 @@ import { drawNet } from './net';
 import { drawReactionBubble, type BubbleView } from './reaction-bubble';
 import type { FaceKind } from '../game/faces';
 import type { Skin } from './skins/types';
+import { isMatchRunning } from '../sim/phase-class';
 
 export interface SceneRules extends HudRules { maxTouches: number }
 /** Decor state (fx/state arrays, owned and mutated only by fx/ in the tick; render reads them) plus the static sprites the background needs. */
@@ -58,7 +59,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     colorEffects: scene.colorEffects, palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i] });
   drawBlob(ctx, blobs[0], 0, blobEnv(0)); if (!menuScene) drawBlob(ctx, blobs[1], 1, blobEnv(1));
   // Berührungs-Anzeige unter der jeweiligen Figur (folgt dem Blob)
-  if (['countdown', 'serve', 'play', 'point', 'setend'].includes(match.phase)) {
+  if (isMatchRunning(match.phase)) {
     for (let s2 = 0; s2 < 2; s2++) {
       const b = blobs[s2];
       for (let i = 0; i < rules.maxTouches && rules.maxTouches <= 5; i++) {

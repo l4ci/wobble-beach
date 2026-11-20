@@ -10,6 +10,7 @@ import type { Menu } from './menu';
 import { createSettingsNavigation } from './navigation/settings-navigation';
 import { inMatch } from './in-match';
 import { isPaused } from '../game/online-match';
+import { isMatchPresent } from '../sim/phase-class';
 
 const TOOLBAR_SCREENS: readonly string[] = screensWhere('toolbar');
 const ONLINE_PAUSE_PHASES: readonly string[] = ['paused-local', 'paused-remote', 'reconnecting'];
@@ -94,7 +95,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
   let pauseBannerHeight = '';
   function update(): void {
     const id = d.router.visible(), containerVisible = menuVisible();
-    const visible = !!s.profile && !inMatch(s.match.phase) && (tourVisible() || (containerVisible ? TOOLBAR_SCREENS.includes(id ?? '') : !['menu', 'tourney'].includes(s.match.phase)));
+    const visible = !!s.profile && !inMatch(s.match.phase) && (tourVisible() || (containerVisible ? TOOLBAR_SCREENS.includes(id ?? '') : isMatchPresent(s.match.phase)));
     const disabled = s.mode === 'online' && s.online.phase !== 'idle' && s.online.phase !== 'ended'
       && (s.online.phase === 'reconnecting' || !!s.online.control?.locked);
     d.controls.update({ visible, disabled, disabledReason: disabled ? t('online.status.connecting') : undefined });

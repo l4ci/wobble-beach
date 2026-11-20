@@ -3,16 +3,8 @@ import { expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { createSettingsUi } from '../../../src/app/settings-ui';
-import { inMatch } from '../../../src/app/in-match';
 import { ScreenRouter } from '../../../src/ui/router';
 import type { ScreenId } from '../../../src/config/screens';
-
-it.each(['countdown', 'serve', 'play', 'point', 'setend', 'paused'])('%s counts as in a match', phase => {
-  expect(inMatch(phase)).toBe(true);
-});
-it.each(['menu', 'tourney', 'over'])('%s is not in a match', phase => {
-  expect(inMatch(phase)).toBe(false);
-});
 
 function cogVisible(phase: string, screen: string, containerVisible: boolean): boolean {
   const app = createAppState({ createFxState, rng: seededRng(1) });

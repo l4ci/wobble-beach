@@ -1,6 +1,7 @@
 import type { TouchJump } from '../config/types';
 import { mousePlayer, tiltTapSide, usesTouch, type DeviceEnv } from './devices';
 import type { Side } from './types';
+import { isMatchRunning } from '../sim/phase-class';
 
 /** Fallback mouse tap: duration and movement limits remain strict. */
 export const TAP_MS = 200, TAP_PX = 8;
@@ -61,5 +62,5 @@ export function reactionAim(x: number, y: number): { x: number; y: number } {
 }
 
 export function pauseAfterPointerUnlock(menuOpen: boolean, phase: string): boolean {
-  return !menuOpen && ['countdown', 'serve', 'play', 'point', 'setend'].includes(phase);
+  return !menuOpen && isMatchRunning(phase);
 }
