@@ -304,6 +304,7 @@ export const plScreens = {
   'screens.item.robinhoodhat': "Kapelusz Robin Hooda",
   'screens.item.robinhoodtunic': "Tunika Robin Hooda",
   'screens.item.cowboyhat': "Kapelusz kowbojski",
+  'screens.item.cowboyvest': "Kamizelka kowbojska",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

@@ -304,6 +304,7 @@ export const enScreens = {
   'screens.item.robinhoodhat': 'Robin Hood hat',
   'screens.item.robinhoodtunic': 'Robin Hood tunic',
   'screens.item.cowboyhat': 'Cowboy hat',
+  'screens.item.cowboyvest': 'Cowboy vest',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

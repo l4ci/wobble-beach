@@ -291,6 +291,7 @@ export const itScreens = {
   'screens.item.robinhoodhat': 'Cappello di Robin Hood',
   'screens.item.robinhoodtunic': 'Tunica di Robin Hood',
   'screens.item.cowboyhat': 'Cappello da cowboy',
+  'screens.item.cowboyvest': 'Gilet da cowboy',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

@@ -292,6 +292,7 @@ export const daScreens = {
   'screens.item.robinhoodhat': "Robin Hood-hat",
   'screens.item.robinhoodtunic': "Robin Hood-tunika",
   'screens.item.cowboyhat': "Cowboyhat",
+  'screens.item.cowboyvest': "Cowboyvest",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",
