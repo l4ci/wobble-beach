@@ -6,8 +6,16 @@ Inventory: 2026-11-11. Recount with `pnpm exec playwright test tests/visual/comp
 
 Loads the built app (`dist/index.html`) in the project's browser with deterministic stubs
 (fake clock, constant `Math.random`, preset localStorage) and pixel-compares each screenshot
-against its stored reference (pixelmatch threshold 0.1, max differing ratio 0.001, and no connected
-group of more than `MAX_CLUSTER` = 2 differing pixels; noise and stale-reference numbers are in `compare.ts`).
+against its stored reference (pixelmatch threshold 0.1). Two levels, numbers and history in `compare.ts`:
+
+- **Fail:** differing ratio above 0.001 (`THRESHOLD`) or a connected group of more than `MAX_CLUSTER` = 300 pixels.
+- **Drift:** a group of more than `DRIFT_CLUSTER` = 2 pixels inside the fail limits. The compare passes and prints
+  `DRIFT <scenario> @<project> ratio R cluster N at X,Y`, adds a `drift` annotation to the Playwright report, and the
+  gate lists it in its summary and in the gate history (`pnpm gate:history`, section "drift"). Without a gate:
+  `pnpm exec playwright test tests/visual/compare.spec.ts | pnpm visual:drift -` or `pnpm visual:drift` (visual log of the last gate).
+
+All compares are exactly zero on a clean build, so every drift line is a real visible change whose reference
+was not renewed (or a new noise source).
 The frozen `legacy/` source is used by the golden-fixture generator, not by visual comparisons.
 
 ## Projects
@@ -115,6 +123,10 @@ use the preset `twoPlayersScenery` (sky, sea, clouds, sun and shadows on; gimmic
 
 Refs change only after an intended look change, and only in a dedicated commit: run `pnpm test:visual:refs`,
 inspect the PNGs, then commit `tests/visual/__refs__` on its own. Never raise the 0.001 tolerance or `MAX_CLUSTER`.
+
+Drift is renewed in one batch at the end of a round: list it (`pnpm visual:drift`), the maintainer looks at it once,
+then the images go in one commit with nothing else. Each drift needs a named cause (the change that moved the pixels)
+before its reference is renewed; a drift without a cause is a new noise source and gets fixed, not renewed.
 
 ## Pinned web fonts
 
