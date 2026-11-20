@@ -345,6 +345,7 @@ export const deScreens = {
   'screens.item.catears': 'Katzenohren',
   'screens.item.pandahood': 'Pandakapuze',
   'screens.item.chickencomb': 'Hahnenkamm',
+  'screens.item.octopushat': 'Krakenhut',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

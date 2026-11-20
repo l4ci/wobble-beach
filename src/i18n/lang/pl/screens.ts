@@ -347,6 +347,7 @@ export const plScreens = {
   'screens.item.catears': 'Kocie uszy',
   'screens.item.pandahood': 'Kaptur pandy',
   'screens.item.chickencomb': 'Grzebień koguta',
+  'screens.item.octopushat': 'Czapka ośmiornica',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

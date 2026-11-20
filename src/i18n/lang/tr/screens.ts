@@ -335,6 +335,7 @@ export const trScreens = {
   "screens.item.catears": "Kedi kulakları",
   "screens.item.pandahood": "Panda başlığı",
   "screens.item.chickencomb": "Horoz ibiği",
+  "screens.item.octopushat": "Ahtapot şapka",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",
