@@ -331,6 +331,7 @@ export const esScreens = {
   'screens.item.halo': 'Aureola',
   'screens.item.devilhorns': 'Cuernos de diablo',
   'screens.item.flowercrown': 'Corona de flores',
+  'screens.item.froghood': 'Capucha de rana',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

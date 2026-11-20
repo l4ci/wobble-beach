@@ -343,6 +343,7 @@ export const enScreens = {
   'screens.item.halo': 'Halo',
   'screens.item.devilhorns': 'Devil horns',
   'screens.item.flowercrown': 'Flower crown',
+  'screens.item.froghood': 'Frog hood',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

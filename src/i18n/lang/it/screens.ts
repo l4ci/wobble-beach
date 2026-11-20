@@ -330,6 +330,7 @@ export const itScreens = {
   'screens.item.halo': 'Aureola',
   'screens.item.devilhorns': 'Corna da diavolo',
   'screens.item.flowercrown': 'Corona di fiori',
+  'screens.item.froghood': 'Cappuccio da rana',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

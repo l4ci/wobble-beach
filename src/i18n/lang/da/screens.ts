@@ -331,6 +331,7 @@ export const daScreens = {
   'screens.item.halo': 'Glorie',
   'screens.item.devilhorns': 'Djævlehorn',
   'screens.item.flowercrown': 'Blomsterkrans',
+  'screens.item.froghood': 'Frøhætte',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

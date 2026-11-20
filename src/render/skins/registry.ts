@@ -99,6 +99,7 @@ import { visor } from './parts/visor';
 import { halo } from './parts/halo';
 import { devilhorns } from './parts/devilhorns';
 import { flowercrown } from './parts/flowercrown';
+import { froghood } from './parts/froghood';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -161,6 +162,7 @@ export const PARTS: Record<string, SkinPart> = {
   halo,
   devilhorns,
   flowercrown,
+  froghood,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

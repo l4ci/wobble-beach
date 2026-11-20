@@ -331,6 +331,7 @@ export const frScreens = {
   "screens.item.halo": "Auréole",
   "screens.item.devilhorns": "Cornes de diable",
   "screens.item.flowercrown": "Couronne de fleurs",
+  "screens.item.froghood": "Capuche grenouille",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

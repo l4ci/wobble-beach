@@ -341,6 +341,7 @@ export const deScreens = {
   'screens.item.halo': 'Heiligenschein',
   'screens.item.devilhorns': 'Teufelshörner',
   'screens.item.flowercrown': 'Blumenkranz',
+  'screens.item.froghood': 'Froschkapuze',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

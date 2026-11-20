@@ -359,6 +359,7 @@ export const ctxScreens = {
   'screens.item.halo': HEAD + ' Halo: a glowing golden ring floating above the head, as angels and saints wear it in pictures.',
   'screens.item.devilhorns': HEAD + ' Devil horns: two small curved red horns on a thin headband, a playful devil costume accessory.',
   'screens.item.flowercrown': HEAD + ' Flower crown: a ring of green vine with small flowers worn around the head, as at summer festivals.',
+  'screens.item.froghood': HEAD + ' Frog hood: a soft costume hood shaped like a frog head, with two big bulging eyes on top; the face stays free.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

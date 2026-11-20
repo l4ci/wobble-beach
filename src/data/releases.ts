@@ -71,6 +71,7 @@ export const RELEASES: readonly Release[] = [
     'halo',
     'devilhorns',
     'flowercrown',
+    'froghood',
   ] },
 ];
 
