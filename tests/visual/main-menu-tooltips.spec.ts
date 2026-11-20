@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { pickLang } from './settings-lang';
+import { expectBooted } from './wait-for-state';
 
 test.use({ locale: 'de-DE' });
 
@@ -11,7 +12,7 @@ async function boot(page: Page) {
   await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.playerGold);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dist/index.html');
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
   await page.evaluate(() => document.fonts.ready);
 }
 async function bounds(page: Page, button: Locator) {

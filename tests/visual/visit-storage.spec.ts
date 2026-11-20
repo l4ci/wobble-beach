@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { isVisitMessage, ROUTES } from '../../packages/shared/src/protocol';
+import { expectBooted } from './wait-for-state';
 
 // The standard pixel build (`dist`) has no VITE_API_ORIGIN, so the visit tracker is off there. The cloud build (`dist-cloud`,
 // VITE_API_ORIGIN=/api) turns it on; this spec runs that build against a mocked API.
@@ -21,7 +22,7 @@ async function boot(page: Page, build: 'dist' | 'dist-cloud', visitReachable = t
     return route.fulfill({ status: url.pathname === '/api/account' ? 401 : 503, json: {} });
   });
   await page.goto(`/${build}/index.html`);
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
   return { bodies, other, beacons: () => page.evaluate(() => (window as unknown as { __beacons: string[] }).__beacons) };
 }
 const storageState = (page: Page) => page.evaluate(async () => ({

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { expectBooted } from './wait-for-state';
 
 const NOW = new Date('2026-11-05T12:00:00');
 const CLOCK_HEADROOM_MS = 60 * 60 * 1000;
@@ -27,7 +28,7 @@ async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; 
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
   // The page's own fonts load on first use: wait for them so the layout is measured after the late reflow.
   await page.evaluate(() => Promise.all(['500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'].map(f => document.fonts.load(f))));
   if (signedIn) await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
@@ -58,7 +59,7 @@ for (const locale of ['de-DE', 'en-US']) {
       await expect(bubble).toBeHidden();
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).accountNudgeLastShown)).toBe(NOW.getTime());
       await page.reload();
-      await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+      await expectBooted(page);
       await expect(bubble).toBeHidden();
     });
   });

@@ -1,5 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
+/** Generous limit for the first load of a page while the machine is busy. */
+export const BOOT_TIMEOUT_MS = 20_000;
+
 /** Poll from the runner: page timers stay frozen until capture advances __tick. */
 export async function waitForPageState(page: Page, predicate: () => boolean, timeout: number): Promise<void> {
   await expect.poll(() => page.evaluate(predicate), { intervals: [50], timeout }).toBe(true);
@@ -19,6 +22,16 @@ export async function waitForRealFrames(page: Page, frames: number): Promise<voi
       });
     }
   }, frames);
+}
+
+/**
+ * Setup wait for the first screen of a freshly booted page (after goto, reload or a boot helper). Not a behaviour check: while a gate runs
+ * several browser suites at once, so the first load can outlast the 5 s default of `expect`. Behaviour assertions keep the default.
+ * `selector` is the screen the spec starts from (`#m-step1` is the menu).
+ */
+export async function expectBooted(page: Page, selector = '#m-step1'): Promise<void> {
+  const what = selector === '#m-step1' ? 'the menu' : selector;
+  await expect(page.locator(selector), `the page boots to ${what}`).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
 }
 
 /** App capture readiness (the debug hook is mounted before async boot finishes). */
