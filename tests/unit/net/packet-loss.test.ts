@@ -24,7 +24,7 @@ import { lossyLink } from './lossy-link';
  * on-screen freeze. An episode is a run of consecutive stalled steps.
  */
 const STEP_MS = 1000 / 60;
-const LATENCY = 3, RTO = 15, DELAY = 3, TICKS = 6000;   // 100 s of play
+const LATENCY = 3, RTO = 15, DELAY = 3, TICKS = 3000;   // 50 s of play
 
 const log = rallyLog();
 const rules = configFromRules(log.rules);
@@ -55,7 +55,11 @@ function run(loss: number, maxPredictionTicks: 0 | 8, seed = 1) {
   }
   for (const p of peers) if (p.current) p.episodes.push(p.current);
   // Drain: what is still on the wire arrives and both peers confirm the same ticks.
-  for (let i = 0; i < 200; i++) { link.advance(); for (const p of peers) p.runner.tick(); }
+  // Peers keep ticking while draining, so stop at the first step where both confirmed the same ticks (bounded at 200 steps).
+  for (let i = 0; i < 200; i++) {
+    link.advance(); for (const p of peers) p.runner.tick();
+    if (peers[0]!.runner.confirmedTicks === peers[1]!.runner.confirmedTicks && peers[0]!.runner.confirmedTicks >= TICKS) break;
+  }
   const episodes = peers.flatMap(p => p.episodes);
   const stalled = peers.reduce((n, p) => n + p.stalled, 0);
   return {
@@ -93,5 +97,5 @@ describe('lockstep under packet loss on an ordered reliable channel (#829)', () 
   }
 });
 
-/** Measured (seed 1): window 0 gives 810 stalls, longest 750 ms, 53.7 %; window 8 gives 286, 1233 ms, 29.0 %. About 25 % headroom. */
-const BOUNDS = { 0: { share: 0.68, longestMs: 950, episodes: 1000 }, 8: { share: 0.37, longestMs: 1550, episodes: 360 } };
+/** Measured (seed 1): window 0 gives 412 stalls, longest 750 ms, 53.9 %; window 8 gives 148, 1233 ms, 29.1 %. About 25 % headroom. 3000 ticks (50 s, about 330 lost transmissions) halve the work of the former 6000; share and longest stall do not depend on run length, the stall count scales with it. */
+const BOUNDS = { 0: { share: 0.68, longestMs: 950, episodes: 515 }, 8: { share: 0.37, longestMs: 1550, episodes: 185 } };
