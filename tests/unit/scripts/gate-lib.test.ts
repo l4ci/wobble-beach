@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { SHARED_BUILDS, STEPS, chainOf, portPlan, selectSteps, summaryLines, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
+import { PRODUCTION_BUILD_DIR, SHARED_BUILDS, STEPS, chainOf, portPlan, selectSteps, summaryLines, withIsolatedProductionBuild, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
 
 describe('selectSteps', () => {
   it('runs only check for text files', () => {
@@ -64,6 +64,16 @@ describe('script chains', () => {
     expect(withoutSharedBuilds(scripts.check)).toContain('pnpm test');
     expect(withoutSharedBuilds(scripts['test:visual'])).toContain('playwright test');
   });
+
+  it('keeps the production build of check, written outside dist', () => {
+    const scripts = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).scripts as Record<string, string>;
+    expect(withIsolatedProductionBuild('pnpm build && pnpm build:cloud:test && playwright test'))
+      .toEqual([`pnpm build --outDir ${PRODUCTION_BUILD_DIR}`, 'playwright test']);
+    const check = withIsolatedProductionBuild(scripts.check);
+    expect(check).toContain(`pnpm build --outDir ${PRODUCTION_BUILD_DIR}`);
+    expect(check.filter(c => SHARED_BUILDS.includes(c))).toEqual([]);
+    expect(PRODUCTION_BUILD_DIR).not.toMatch(/^dist/);
+  });
 });
 
 describe('portPlan', () => {
@@ -73,12 +83,12 @@ describe('portPlan', () => {
     expect(new Set(plan.ports).size).toBe(plan.ports.length);
     expect(plan.steps.visual).toEqual({ PORT: '4173' });
     expect(plan.steps.engines).toEqual({ PORT: '4178' });
-    expect(plan.steps.assets).toEqual({ ROTA_PORT_BASE: '4186' });
+    expect(plan.steps.assets).toEqual({ ROTA_PORT_BASE: '4189' });
   });
 
   it('starts at the allocated base and refuses a block that is too small', () => {
-    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '20' })!.steps.accounts).toEqual({ PORT: '30012' });
-    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '10' })).toBeNull();
+    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '27' })!.steps.accounts).toEqual({ PORT: '30015' });
+    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '24' })).toBeNull();
     expect(portPlan({ PORT: '65530' })).toBeNull();
   });
 });

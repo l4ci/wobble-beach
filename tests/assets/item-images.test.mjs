@@ -8,6 +8,7 @@ import test from 'node:test';
 import { PNG } from 'pngjs';
 import { createServer } from 'vite';
 import { itemImageFilename, itemImageMarkdownPath } from '../../scripts/item-image-paths.mjs';
+import { assetPort } from './asset-port.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const server = await createServer({
@@ -63,7 +64,7 @@ test('CLI renders whole neutral figures, variants and head shapes deterministica
   assert.ok(process.env.ROTA_PORT_BASE || !process.env.ROTA_SLOT, 'workers must supply their allocated port');
   const dir = mkdtempSync(join(tmpdir(), `wobble-item-images-${process.env.ROTA_DB_SUFFIX ?? 'test'}-`));
   const run = (part, output) => {
-    const result = spawnSync(process.execPath, ['scripts/asset-item.mjs', part, '--out', output], { cwd: root, encoding: 'utf8' });
+    const result = spawnSync(process.execPath, ['scripts/asset-item.mjs', part, '--out', output], { cwd: root, encoding: 'utf8', env: { ...process.env, ROTA_PORT_BASE: String(assetPort('item-images')) } });
     assert.equal(result.status, 0, result.stderr || result.stdout);
   };
   try {

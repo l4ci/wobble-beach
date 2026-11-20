@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
+import { assetPort } from './asset-port.mjs';
 
 // #676: Mund-Teile gegen den Ausdrucks-Mund. Nichts darf doppelt oder verdeckt gezeichnet werden.
 const server = await createServer({
   configFile: false, logLevel: 'error',
-  server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199) + 1, strictPort: true, hmr: false },
+  server: { host: '127.0.0.1', port: assetPort('mouth-parts'), strictPort: true, hmr: false },
   optimizeDeps: { noDiscovery: true, entries: [] },
 });
 await server.listen();

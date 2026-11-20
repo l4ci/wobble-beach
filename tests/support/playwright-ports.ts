@@ -11,7 +11,7 @@ function integer(name: string, raw: string, min: number, max: number): number {
 
 /** Reserve only this invocation's listeners: suites run sequentially and share their static server. */
 export function playwrightPorts(suite: Suite, env: Environment = process.env, actualWorkers?: number) {
-  const configuredWorkers = integer('PW_WORKERS', env.PW_WORKERS ?? (suite === 'visual' ? '3' : suite === 'ui-library' ? '1' : '4'), 1, 4);
+  const configuredWorkers = integer('PW_WORKERS', env.PW_WORKERS ?? (suite === 'visual' ? '3' : '4'), 1, 4);
   // Playwright's CLI can override the config; fixtures must validate the effective reservation too.
   const workers = actualWorkers === undefined ? configuredWorkers : integer('Playwright workers', String(actualWorkers), 1, 4);
   const suppliedPort = env.PORT ?? env.ROTA_PORT_BASE;

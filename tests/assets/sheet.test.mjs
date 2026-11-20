@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
+import { assetPort } from './asset-port.mjs';
 import { chromium } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { writeSheetResult } from '../../scripts/asset-sheet-report.mjs';
 
 const server = await createServer({ configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false,
+  host: '127.0.0.1', port: assetPort('sheet'), strictPort: true, hmr: false,
 }, optimizeDeps: { noDiscovery: true, entries: [] } });
 let browser;
 try {
