@@ -330,6 +330,7 @@ export const plScreens = {
   'screens.item.whitescarf': 'Szal pilota',
   'screens.item.laurelwreath': 'Wieniec laurowy',
   'screens.item.toga': 'Toga',
+  'screens.item.beeantennae': 'Czułki pszczoły',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

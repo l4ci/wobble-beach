@@ -346,6 +346,7 @@ export const ctxScreens = {
   'screens.item.whitescarf': NECK + ' White pilot scarf: long white silk scarf of early aviators, its fringed ends flying out behind.',
   'screens.item.laurelwreath': HEAD + ' Laurel wreath: ring of green laurel leaves on a gold twig, worn on the head by ancient Greek and Roman victors.',
   'screens.item.toga': NECK + ' Toga: white draped cloth of ancient Rome, worn over one shoulder with a gold brooch (body slot); goes with the laurel wreath.',
+  'screens.item.beeantennae': HEAD + ' Bee antennae: costume headband with two curved feelers ending in yellow balls; part of a bee costume.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

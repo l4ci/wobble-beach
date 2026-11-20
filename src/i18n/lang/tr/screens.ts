@@ -318,6 +318,7 @@ export const trScreens = {
   "screens.item.whitescarf": "Pilot atkısı",
   "screens.item.laurelwreath": "Defne tacı",
   "screens.item.toga": "Toga",
+  "screens.item.beeantennae": "Arı antenleri",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

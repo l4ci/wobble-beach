@@ -86,6 +86,7 @@ import { aviatorcap } from './parts/aviatorcap';
 import { whitescarf } from './parts/whitescarf';
 import { laurelwreath } from './parts/laurelwreath';
 import { toga } from './parts/toga';
+import { beeantennae } from './parts/beeantennae';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -135,6 +136,7 @@ export const PARTS: Record<string, SkinPart> = {
   whitescarf,
   laurelwreath,
   toga,
+  beeantennae,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

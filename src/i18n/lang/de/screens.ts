@@ -328,6 +328,7 @@ export const deScreens = {
   'screens.item.whitescarf': 'Fliegerschal',
   'screens.item.laurelwreath': 'Lorbeerkranz',
   'screens.item.toga': 'Toga',
+  'screens.item.beeantennae': 'Bienenfühler',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

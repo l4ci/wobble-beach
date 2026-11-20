@@ -318,6 +318,7 @@ export const esScreens = {
   'screens.item.whitescarf': 'Bufanda de piloto',
   'screens.item.laurelwreath': 'Corona de laurel',
   'screens.item.toga': 'Toga',
+  'screens.item.beeantennae': 'Antenas de abeja',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',
