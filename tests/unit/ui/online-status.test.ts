@@ -4,7 +4,8 @@ import { HOST_WAIT_MS, failureOf, signalUrlFor } from '../../../src/app/online-s
 import { SIGNAL_IDLE_MS } from '../../../packages/shared/src/protocol';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { HandshakeError } from '../../../src/net/handshake';
-import { ConnectError } from '../../../src/net/webrtc';
+import { ConnectError, EventConnectError } from '../../../src/net/webrtc';
+import { QuickNobody } from '../../../src/app/online/quick-match';
 import type { OnlineFailure, OnlineView } from '../../../src/config/online-view';
 import type { UiContext } from '../../../src/ui/context';
 import { endModel } from '../../../src/ui/screens/online-end';
@@ -80,10 +81,17 @@ describe('failureOf', () => {
     expect(failureOf(new ConnectError('timeout'))).toBe('no-direct');
     expect(failureOf(new ConnectError('ice-failed'))).toBe('no-direct');
     expect(failureOf(new ConnectError('signaling-closed'))).toBe('no-direct');
+    expect(failureOf(new ConnectError('peer-left'))).toBe('no-direct');   // also what a changed peer fingerprint throws on reconnect
   });
   it('keeps the room errors apart', () => {
     expect(failureOf(new ConnectError('not-found'))).toBe('not-found');
     expect(failureOf(new ConnectError('full'))).toBe('full');
+  });
+  it('keeps the quick-match, event and queue causes apart', () => {
+    expect(failureOf(new ConnectError('queue-full'))).toBe('queue-full');
+    expect(failureOf(new QuickNobody())).toBe('nobody');
+    expect(failureOf(new EventConnectError('event-expired'))).toBe('event-expired');
+    expect(failureOf(new EventConnectError('event-unavailable'))).toBe('event-unavailable');
   });
   it('maps a version reject of the handshake, from either side', () => {
     expect(failureOf(new HandshakeError('version'))).toBe('version');
@@ -128,9 +136,9 @@ describe('endModel', () => {
 });
 
 describe('endModel after an abort', () => {
-  it('a rematch that finds no room offers a new one and locks the rematch', () => {
-    const m = endModel('online', view({ error: 'room-gone' }, { phase: 'ended' }));
-    expect(m).toMatchObject({ rematchDisabled: true, newRoom: true, note: 'Raum nicht mehr da' });
+  it('a rematch that fails offers a new one and locks the rematch', () => {
+    const m = endModel('online', view({ error: 'room-expired' }, { phase: 'ended' }));
+    expect(m).toMatchObject({ rematchDisabled: true, newRoom: true, note: 'Raum abgelaufen – erstelle einen neuen' });
     expect(endModel('online', view({}, { phase: 'ended' })).newRoom).toBe(false);
   });
 });

@@ -41,7 +41,6 @@ export const trOnline = {
   "online.err.no-direct": "Doğrudan bağlantı kurulamadı",
   "online.err.version": "Farklı sürüm – sayfayı yenile",
   "online.err.closed": "Rakip bağlantıyı kapattı",
-  "online.err.room-gone": "Oda artık yok",
   "online.err.room-expired": "Oda süresi doldu – yeni bir tane kur",
   "online.err.queue-full": "Şu an çok yoğun – biraz sonra tekrar dene",
   "online.err.nobody": "Şu an kimse yok",
