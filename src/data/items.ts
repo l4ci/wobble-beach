@@ -33,6 +33,12 @@ const SUIT_TINTS: Readonly<Record<string, Tint>> = {
   braun: { fill: '#5a3b26', edge: '#a87c5c' },
 };
 
+/** Pfeifenholz: Bruyère (Basis), schwarz gebeizt, Kirschholz. */
+const PIPE_TINTS: Readonly<Record<string, Tint>> = {
+  schwarz: { fill: '#34302f', edge: '#0d0b0c' },
+  rot: { fill: '#8e2a22', edge: '#43120e' },
+};
+
 const METAL_TINTS: Readonly<Record<string, Tint>> = {
   silber: { fill: '#dce3ec', edge: '#667587' },
   roségold: { fill: '#e8aa96', edge: '#8d5147' },
@@ -113,6 +119,7 @@ export const ITEMS: readonly Item[] = [
   ...([['santahat', 'head-top'], ['santabeard', 'mouth'], ['santaoutfit', 'body'], ['elfhat', 'head-top'], ['elfoutfit', 'body'], ['antlers', 'head-top'], ['charcoaleyes', 'eyes'], ['carrotnose', 'eye-line']] as const).flatMap(([part, slot]) => partItems(part, slot, []).map(item => ({ ...item, season: 'winter' as const }))),
   ...partItems('tophat', 'head-top', ['grau', 'braun', 'weiß']),
   ...partItems('blacksuit', 'body', ['grau', 'blau', 'braun'], SUIT_TINTS),
+  ...partItems('pipe', 'mouth', ['schwarz', 'rot'], PIPE_TINTS),
   ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.slice(0, id.indexOf(':')), tint: GOLD_TINT, price: 0, level: Number(level) })),
 ];
 

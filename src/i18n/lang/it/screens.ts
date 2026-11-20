@@ -285,6 +285,7 @@ export const itScreens = {
   'screens.item.goldmedal': 'Medaglia d’oro',
   'screens.item.tophat': 'Cilindro',
   'screens.item.blacksuit': 'Abito nero',
+  'screens.item.pipe': 'Pipa',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

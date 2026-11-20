@@ -102,6 +102,7 @@ const BASE_DOT: Record<string, string> = {
   skigoggles: '#e8452c',
   tophat: '#26262e',
   blacksuit: '#26262e',
+  pipe: '#8a5428',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

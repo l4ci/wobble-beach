@@ -32,6 +32,7 @@ test('Mund-Teile kombinieren sich mit jedem Ausdruck ohne Dopplung', async () =>
     // Teile, die den Mund geschlossen halten (face.ts CLOSED_MOUTH); ein Eintrag je Zeile.
     const closed = [
       'lollipop',
+      'pipe',
     ];
     const ids = ['tongue', 'fangs', ...closed];
     const TONGUE = [255, 138, 160], TEETH = [255, 248, 238];

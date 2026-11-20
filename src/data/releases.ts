@@ -26,6 +26,7 @@ export const RELEASES: readonly Release[] = [
   { version: '0.17.0', added: [
     'tophat',
     'blacksuit',
+    'pipe',
   ] },
 ];
 

@@ -298,6 +298,7 @@ export const plScreens = {
   'screens.item.goldmedal': "Złoty medal",
   'screens.item.tophat': "Cylinder",
   'screens.item.blacksuit': "Czarny garnitur",
+  'screens.item.pipe': "Fajka",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",
