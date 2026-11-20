@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
+import { assetPort } from './asset-port.mjs';
 
 // Real Canvas pixels, separate from the screenshot matrix and its tolerance.
 const server = await createServer({
   configFile: false, logLevel: 'error',
-  server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false },
+  server: { host: '127.0.0.1', port: assetPort('eyes'), strictPort: true, hmr: false },
   optimizeDeps: { noDiscovery: true, entries: [] },
 });
 await server.listen();
