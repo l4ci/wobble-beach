@@ -3,9 +3,13 @@ import { playwrightPorts } from '../support/playwright-ports';
 
 const { port: PORT, workers } = playwrightPorts('engines');
 
+const stalls = process.env.WB_STALLS ? [] : [/online-stalls\.spec/];
+
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
+  // online-stalls is a manual measurement for #909 (see its header); it only registers with WB_STALLS=1.
+  testIgnore: stalls,
   fullyParallel: true,
   workers,
   outputDir: '../../test-results/engines',   // its own folder: Playwright empties it at the start of a run, see playwright.config.ts
@@ -24,6 +28,6 @@ export default defineConfig({
     // Two contexts on one machine pair over plain host candidates: Chromium's mDNS names for local IPs
     // do not resolve on every host (#415). The switch replaces Playwright's own --disable-features list.
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns', '--mute-audio'] } } },
-    { name: 'webkit', use: devices['Desktop Safari'], testIgnore: /(webrtc|online-app)\.spec/ },
+    { name: 'webkit', use: devices['Desktop Safari'], testIgnore: [/(webrtc|online-app)\.spec/, ...stalls] },
   ],
 });

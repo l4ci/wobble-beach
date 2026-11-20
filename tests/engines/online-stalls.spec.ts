@@ -4,7 +4,7 @@ import { signalingUrl, test } from './signaling';
 
 /**
  * Measurement for #909, not a gate test: stalls of a lockstep match over a real DataChannel between two browser contexts,
- * with real UDP packet loss from the forwarder in `lossy-udp.ts` (CDP `packetLoss` does not touch a DataChannel). Off by default, because
+ * with real UDP packet loss from the forwarder in `lossy-udp.ts` (CDP `packetLoss` does not touch a DataChannel). Off by default (the engines config skips this file unless `WB_STALLS` is set), because
  * one run takes 100 s of wall-clock time. Run:
  *
  *   WB_STALLS=1 pnpm exec playwright test -c tests/engines/playwright.config.ts online-stalls --project chromium
