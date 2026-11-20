@@ -308,6 +308,7 @@ export const daScreens = {
   'screens.item.firehelmet': "Brandmandshjelm",
   'screens.item.firejacket': "Brandmandsjakke",
   'screens.item.headmirror': "Pandespejl",
+  'screens.item.whitecoat': "Lægekittel",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

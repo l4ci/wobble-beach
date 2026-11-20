@@ -336,6 +336,7 @@ export const ctxScreens = {
   'screens.item.firehelmet': HEAD + ' Firefighter helmet: red fire helmet with a long rear brim and a brass shield at the front.',
   'screens.item.firejacket': NECK + ' Firefighter jacket: heavy firefighter coat with reflective stripes (body slot).',
   'screens.item.headmirror': HEAD + ' Head mirror: a doctor\'s headband with a round mirror on the forehead.',
+  'screens.item.whitecoat': NECK + ' White coat: a doctor\'s white lab coat worn open over a shirt (body slot).',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

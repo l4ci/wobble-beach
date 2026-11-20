@@ -318,6 +318,7 @@ export const deScreens = {
   'screens.item.firehelmet': 'Feuerwehrhelm',
   'screens.item.firejacket': 'Feuerwehrjacke',
   'screens.item.headmirror': 'Stirnspiegel',
+  'screens.item.whitecoat': 'Arztkittel',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

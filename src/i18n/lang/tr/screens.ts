@@ -308,6 +308,7 @@ export const trScreens = {
   "screens.item.firehelmet": "İtfaiyeci kaskı",
   "screens.item.firejacket": "İtfaiyeci ceketi",
   "screens.item.headmirror": "Alın aynası",
+  "screens.item.whitecoat": "Doktor önlüğü",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

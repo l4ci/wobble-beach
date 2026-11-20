@@ -320,6 +320,7 @@ export const plScreens = {
   'screens.item.firehelmet': "Hełm strażacki",
   'screens.item.firejacket': "Kurtka strażacka",
   'screens.item.headmirror': "Lusterko czołowe",
+  'screens.item.whitecoat': "Fartuch lekarski",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

@@ -369,6 +369,7 @@ export const ITEMS: readonly string[] = [
   'firejacket:gelb',
   'firejacket:schwarz',
   'headmirror',
+  'whitecoat',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

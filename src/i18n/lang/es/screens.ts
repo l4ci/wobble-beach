@@ -308,6 +308,7 @@ export const esScreens = {
   'screens.item.firehelmet': 'Casco de bombero',
   'screens.item.firejacket': 'Chaqueta de bombero',
   'screens.item.headmirror': 'Espejo frontal',
+  'screens.item.whitecoat': 'Bata de médico',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',
