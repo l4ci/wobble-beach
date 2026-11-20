@@ -301,6 +301,7 @@ export const deScreens = {
   'screens.item.knightarmor': 'Ritterrüstung',
   'screens.item.robinhoodhat': 'Robin-Hood-Hut',
   'screens.item.robinhoodtunic': 'Robin-Hood-Tunika',
+  'screens.item.cowboyhat': 'Cowboyhut',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

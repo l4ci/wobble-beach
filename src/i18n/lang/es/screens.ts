@@ -291,6 +291,7 @@ export const esScreens = {
   'screens.item.knightarmor': 'Armadura de caballero',
   'screens.item.robinhoodhat': 'Sombrero de Robin Hood',
   'screens.item.robinhoodtunic': 'Túnica de Robin Hood',
+  'screens.item.cowboyhat': 'Sombrero vaquero',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

@@ -107,6 +107,7 @@ const BASE_DOT: Record<string, string> = {
   knightarmor: '#9aa5b1',
   robinhoodhat: '#3f7a2e',
   robinhoodtunic: '#3f7a2e',
+  cowboyhat: '#a8743f',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

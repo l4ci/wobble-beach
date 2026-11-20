@@ -124,6 +124,7 @@ export const ITEMS: readonly Item[] = [
   ...partItems('knightarmor', 'body', ['silber', 'roségold'], METAL_TINTS),
   ...partItems('robinhoodhat', 'head-top', ['braun', 'grau']),
   ...partItems('robinhoodtunic', 'body', ['rot', 'blau']),
+  ...partItems('cowboyhat', 'head-top', ['braun', 'schwarz', 'weiß'], LEATHER_TINTS),
   ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.slice(0, id.indexOf(':')), tint: GOLD_TINT, price: 0, level: Number(level) })),
 ];
 
