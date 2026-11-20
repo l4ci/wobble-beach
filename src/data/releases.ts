@@ -67,6 +67,7 @@ export const RELEASES: readonly Release[] = [
     'pineapplehat',
     'beret',
     'gradcap',
+    'visor',
   ] },
 ];
 

@@ -327,6 +327,7 @@ export const esScreens = {
   'screens.item.pineapplehat': 'Sombrero de piña',
   'screens.item.beret': 'Boina',
   'screens.item.gradcap': 'Birrete',
+  'screens.item.visor': 'Visera',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

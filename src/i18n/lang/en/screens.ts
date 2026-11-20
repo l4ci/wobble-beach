@@ -339,6 +339,7 @@ export const enScreens = {
   'screens.item.pineapplehat': 'Pineapple hat',
   'screens.item.beret': 'Beret',
   'screens.item.gradcap': 'Graduation cap',
+  'screens.item.visor': 'Visor',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',
