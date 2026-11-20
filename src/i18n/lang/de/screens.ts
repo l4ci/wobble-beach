@@ -331,6 +331,7 @@ export const deScreens = {
   'screens.item.beeantennae': 'Bienenfühler',
   'screens.item.beebody': 'Bienenkostüm',
   'screens.item.sombrero': 'Sombrero',
+  'screens.item.bobblebeanie': 'Bommelmütze',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

@@ -89,6 +89,7 @@ import { toga } from './parts/toga';
 import { beeantennae } from './parts/beeantennae';
 import { beebody } from './parts/beebody';
 import { sombrero } from './parts/sombrero';
+import { bobblebeanie } from './parts/bobblebeanie';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -141,6 +142,7 @@ export const PARTS: Record<string, SkinPart> = {
   beeantennae,
   beebody,
   sombrero,
+  bobblebeanie,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

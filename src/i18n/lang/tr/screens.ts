@@ -321,6 +321,7 @@ export const trScreens = {
   "screens.item.beeantennae": "Arı antenleri",
   "screens.item.beebody": "Arı kostümü",
   "screens.item.sombrero": "Sombrero",
+  "screens.item.bobblebeanie": "Ponponlu bere",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

@@ -321,6 +321,7 @@ export const esScreens = {
   'screens.item.beeantennae': 'Antenas de abeja',
   'screens.item.beebody': 'Disfraz de abeja',
   'screens.item.sombrero': 'Sombrero mexicano',
+  'screens.item.bobblebeanie': 'Gorro de pompón',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

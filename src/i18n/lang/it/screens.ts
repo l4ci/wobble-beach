@@ -320,6 +320,7 @@ export const itScreens = {
   'screens.item.beeantennae': 'Antenne da ape',
   'screens.item.beebody': 'Costume da ape',
   'screens.item.sombrero': 'Sombrero',
+  'screens.item.bobblebeanie': 'Berretto con pompon',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

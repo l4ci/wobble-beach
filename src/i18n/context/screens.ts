@@ -349,6 +349,7 @@ export const ctxScreens = {
   'screens.item.beeantennae': HEAD + ' Bee antennae: costume headband with two curved feelers ending in yellow balls; part of a bee costume.',
   'screens.item.beebody': NECK + ' Bee costume: yellow body suit with black stripes and two small wings on the back (body slot); goes with the bee antennae.',
   'screens.item.sombrero': HEAD + ' Sombrero: Mexican straw hat with a tall round crown and a very wide, upturned brim with a coloured trim.',
+  'screens.item.bobblebeanie': HEAD + ' Bobble beanie: knitted winter cap with a ribbed turn-up and a wool pompom on top.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
