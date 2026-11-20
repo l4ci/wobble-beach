@@ -288,6 +288,7 @@ export const esScreens = {
   'screens.item.blacksuit': 'Traje negro',
   'screens.item.pipe': 'Pipa',
   'screens.item.knighthelmet': 'Yelmo de caballero',
+  'screens.item.knightarmor': 'Armadura de caballero',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

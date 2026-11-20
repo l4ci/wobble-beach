@@ -28,6 +28,7 @@ export const RELEASES: readonly Release[] = [
     'blacksuit',
     'pipe',
     'knighthelmet',
+    'knightarmor',
   ] },
 ];
 

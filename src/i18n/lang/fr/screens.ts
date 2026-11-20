@@ -288,6 +288,7 @@ export const frScreens = {
   "screens.item.blacksuit": "Costume noir",
   "screens.item.pipe": "Pipe",
   "screens.item.knighthelmet": "Heaume de chevalier",
+  "screens.item.knightarmor": "Armure de chevalier",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

@@ -300,6 +300,7 @@ export const plScreens = {
   'screens.item.blacksuit': "Czarny garnitur",
   'screens.item.pipe': "Fajka",
   'screens.item.knighthelmet': "Hełm rycerski",
+  'screens.item.knightarmor': "Zbroja rycerska",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",
