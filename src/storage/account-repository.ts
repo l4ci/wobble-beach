@@ -7,7 +7,7 @@ import type { InputCapabilities, InputSelection } from '../profile/input-selecti
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import { fromDocs, toDocs, projectProfile } from './sync-docs';
 import { KEYS } from './keys';
-import { ACCOUNT_STORE_KEY, activateAccount, signOutAccount, captureGuestSave, guestSaveKeys, guestHash, freshPreferences, type AccountActivation, acknowledgePush, adoptIncoming, clone, liveProfileIds, resolveTabConflict, collectionsEqual, holdGuestCloud, isGuestKey, markCloudDisabled, readAccountRoot, type AccountEnvelope, type AccountPosition, type AccountRoot, type LocalCapture } from './account-root';
+import { ACCOUNT_STORE_KEY, stageSelection, advanceSelection, cancelSelection, activateAccount, signOutAccount, captureGuestSave, guestHash, freshPreferences, type AccountActivation, acknowledgePush, adoptIncoming, clone, resolveTabConflict, collectionsEqual, holdGuestCloud, isGuestKey, markCloudDisabled, readAccountRoot, type AccountEnvelope, type AccountPosition, type AccountRoot, type LocalCapture } from './account-root';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 export type SaveResolution = 'equal' | 'adopt-local' | 'adopt-account' | 'conflict';
@@ -77,7 +77,6 @@ export class AccountRepository implements SaveRepository {
   }
   disableCloud(): Promise<boolean> { return this.d.exclusive(async () => markCloudDisabled(this.d.kv)); }
   async hold(): Promise<void> { await this.d.exclusive(async () => { holdGuestCloud(this.d.kv); }); }
-  private guestKeys(): Record<string, string> { return guestSaveKeys(this.d.kv, this.d.genId); }
   private guestCapture(): LocalCapture { return captureGuestSave(this.d.kv, this.d.genId, this.epoch); }
   capture(): Promise<LocalCapture> {
     return this.d.exclusive(async () => {
@@ -90,40 +89,15 @@ export class AccountRepository implements SaveRepository {
   }
   /** Persist both candidates before any destructive request; a full disk prevents the request. */
   async stageSelection(accountId: string, local: LocalCapture, other: AccountCollection | null): Promise<'created' | 'joined' | false> {
-    try { return await this.d.exclusive(async () => {
-      const r = this.root(); if (!this.matches(r) || local.scope !== this.scope || local.epoch !== this.epoch) return false;
-      if (r.selection) {
-        if (r.selection.accountId !== accountId || !collectionsEqual(r.selection.local.collection, local.collection)) return false;
-        if (!r.selection.shared) { r.selection.shared = true; this.persist(r); }
-        return 'joined';
-      }
-      const current = this.scope === null ? this.guestCapture() : r.accounts[this.scope];
-      if (!collectionsEqual(current.collection, local.collection) || current.generation !== local.generation) return false;
-      r.selection = { accountId, local: clone(local), other: clone(other), guest: this.scope === null ? this.guestKeys() : null };
-      this.persist(r); return 'created';
-    }); } catch { return false; }
+    try { return await this.d.exclusive(async () => stageSelection(this.d.kv, this.at(), accountId, local, other, this.d.genId)); } catch { return false; }
   }
   /** Settle the interrupted pair before offering a third save that another device wrote meanwhile. */
   async advanceSelection(keep: 'local' | 'other', next: AccountCollection): Promise<boolean> {
-    try { return await this.d.exclusive(async () => {
-      const r = this.root(), selection = r.selection; if (!this.matches(r) || !selection) return false;
-      if (keep === 'other') {
-        selection.local.collection = selection.other ?? [];
-        selection.local.preferences = clone(r.accounts[selection.accountId]?.preferences ?? freshPreferences());
-        selection.local.activeId = liveProfileIds(selection.local.collection)[0] ?? null;
-        selection.local.generation++;
-        selection.dropGuest = selection.local.scope === null;
-        if (selection.local.scope === null) {
-          const { map } = this.virtual(selection.local);
-          selection.guest = Object.fromEntries(Object.entries(map).filter(([key]) => isGuestKey(key)));
-        }
-      }
-      selection.other = next; this.persist(r); return true;
-    }); } catch { return false; }
+    try { return await this.d.exclusive(async () => advanceSelection(this.d.kv, this.at(), keep, next)); } catch { return false; }
   }
   /** A stale server revision did not commit anything; only then may the staged candidates be discarded. */
   async cancelSelection(local: LocalCapture): Promise<void> {
-    try { await this.d.exclusive(async () => { const r = this.root(); if (!this.matches(r) || !r.selection || r.selection.shared || JSON.stringify(r.selection.local) !== JSON.stringify(local)) return; delete r.selection; this.persist(r); }); } catch { /* Retain recovery data if cleanup fails. */ }
+    try { await this.d.exclusive(async () => { cancelSelection(this.d.kv, this.at(), local); }); } catch { /* Retain recovery data if cleanup fails. */ }
   }
   async activate(a: AccountActivation): Promise<boolean> {
     try { return await this.d.exclusive(async () => {

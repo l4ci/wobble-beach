@@ -217,9 +217,11 @@ export function decideAgreedIdle(t: StoredTicket, f: TickFacts, lim: EndingLimit
  */
 export function decide(t: StoredTicket, now: number, lim: EndingLimits): Decision | null {
   const f = oneFinished(t), tail = f === null ? null : tailOf(t, f);
-  if (f !== null && t.mutual && tail !== null) {
-    const o = otherOf(f), objEnd = t.ends[f]!.at + lim.objectionMs, result = t.pending;
-    if (!result || result.ticks !== t.ends[f]!.length) throw new Error('a finished log needs its verified result');
+  // A finished log decides only with its verified result. A settle that sees the log before its result (or with another log's)
+  // must not void: the ticket stays open and R7 ends it at the cap, so a result still being verified is awaited, not lost.
+  const result = f !== null && t.pending && t.pending.ticks === t.ends[f]!.length ? t.pending : null;
+  if (f !== null && t.mutual && tail !== null && result) {
+    const o = otherOf(f), objEnd = t.ends[f]!.at + lim.objectionMs;
     const wins: Closing = { status: 'settled', result: { ...result, ending: 'one-receipt' }, from: f };
     if (now >= objEnd && !pend(t, o, now, lim)) {
       if (tail <= lim.maxTailTicks) return { closing: wins, record: recordOf(t, 3) };
