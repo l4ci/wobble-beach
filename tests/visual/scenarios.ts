@@ -25,6 +25,14 @@ export interface Scenario {
    * exist and must not use `sameAs` itself (compare.spec.ts checks both).
    */
   sameAs?: string;
+  /**
+   * Compare only this element (CSS selector, first match) instead of the full frame. A small icon row is a tiny share
+   * of a full-frame capture, so a swapped icon can pass the ratio there (#1229); the crop makes it the whole image.
+   * Crop scenarios own their ref, skip the control-size walk (their base scenario runs it) and need `cropOf`.
+   */
+  crop?: string;
+  /** Skip the webkit projects: the scenario plays a bot match, which takes minutes there (2.7 min against 5 s in chromium). */
+  chromiumOnly?: boolean;
   /** Appended to the page URL (e.g. '?wbdebug=1' enables the debug hook). */
   query?: string;
   /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon', damit die Szenarien nicht vom Zufall abhängen. */
@@ -1153,3 +1161,53 @@ export const SCENARIOS: Scenario[] = [
   { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { ...setup('setup-bot-mobile', 'bot', 'mobile'), compare: 'ref' },
 ];
+
+/**
+ * Crop scenarios (#1229): surfaces whose icons are a small share of the full frame, compared as an element crop.
+ * Each reuses the base scenario's preset, viewport and run, so the crop shows the state the full frame already proves.
+ * Mutation proof per surface: one wrong icon in the crop changes a large share of the crop (see the PR).
+ */
+const cropOf = (base: string, name: string, crop: string): Scenario => {
+  const b = SCENARIOS.find(s => s.name === base);
+  if (!b || b.sameAs || b.crop) throw new Error(`cropOf: '${base}' is not a full-frame scenario that owns its ref`);
+  return { ...b, name, crop };
+};
+const shopBuyToast = async (page: Page) => {
+  await openShop(page);
+  await click(page, '#shop-grid .shopitem[data-part="color:Pfirsich"]');
+  await tick(page, 2);
+  await click(page, '#shop-buy');
+  await tick(page, 2);
+  await expect(page.locator('#toast .toast-item .ic')).toBeVisible();
+};
+/** A won full bot match: its award card carries the streak line with the flame icon (2p games have none). */
+const botWinAwards = async (page: Page) => {
+  await startMatch(page, 'bot');
+  await tick(page, 100);
+  // A bot match is a set series: win sets until the overlay opens (the bot never scores; the player idles).
+  for (let n = 0; n < 8 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); n++) {
+    await page.evaluate(() => { window.__wbDebug!.setScore([14, 0]); const over = document.getElementById('gameover')!; for (let i = 0; i < 40 && over.hidden; i++) window.__tick(100); });
+  }
+  await expectShown(page, '#gameover');
+  await tick(page, 400);   // the xp and gold counters finish counting up
+  await finishAnimations(page);
+  await expect(page.locator('#gameover .awline.streak')).toBeVisible();
+};
+SCENARIOS.push(
+  { name: 'crop-award-streak', preset: 'player', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1', crop: '#gameover .awline.streak', chromiumOnly: true, run: botWinAwards },
+  { name: 'crop-award-streak-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', query: '?wbdebug=1', crop: '#gameover .awline.streak', chromiumOnly: true, run: botWinAwards },
+  cropOf('shop', 'crop-shop-categories', '#shop-cats'),
+  cropOf('shop-mobile', 'crop-shop-categories-mobile', '#shop-cats'),
+  cropOf('inventory', 'crop-wardrobe-categories', '#inv-cats'),
+  cropOf('inventory-mobile', 'crop-wardrobe-categories-mobile', '#inv-cats'),
+  cropOf('inventory-hats', 'crop-wardrobe-lock', '.inv-lock'),
+  cropOf('inventory-hats-mobile', 'crop-wardrobe-lock-mobile', '.inv-lock'),
+  cropOf('gold-wardrobe-desktop', 'crop-wardrobe-dice', '.inv-tile:has(.inv-dice)'),
+  cropOf('gold-wardrobe-mobile', 'crop-wardrobe-dice-mobile', '.inv-tile:has(.inv-dice)'),
+  cropOf('main-menu', 'crop-home-quick-bar', '.home-quick [data-quick]'),
+  cropOf('main-menu-mobile', 'crop-home-quick-bar-mobile', '.home-quick [data-quick]'),
+  cropOf('main-menu', 'crop-home-rail', '.home-rail'),
+  cropOf('main-menu-mobile', 'crop-home-rail-mobile', '.home-rail'),
+  { name: 'crop-toast-icon', preset: 'playerGold', viewport: 'desktop', compare: 'ref', crop: '#toast .toast-item .ic', run: shopBuyToast },
+  { name: 'crop-toast-icon-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', crop: '#toast .toast-item .ic', run: shopBuyToast },
+);
