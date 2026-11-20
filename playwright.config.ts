@@ -20,7 +20,7 @@ export default defineConfig({
     port: PORT,
     reuseExistingServer: false,
   },
-  // No trace (#1228): the 183 pixel scenarios run in four projects, and tracing slowed the ui-library suite by about a sixth (see tests/ui-library/playwright.config.ts). A failure keeps the pixel diff instead.
+  // No trace (#1228): the 199 pixel scenarios run in four projects, and tracing slowed the ui-library suite by about a sixth (see tests/ui-library/playwright.config.ts). A failure keeps the pixel diff instead.
   use: { baseURL: `http://localhost:${PORT}`, deviceScaleFactor: 1 },
   projects: [
     {
