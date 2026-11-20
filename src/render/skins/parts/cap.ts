@@ -1,5 +1,6 @@
 import { tintFill } from '../../gold';
 import type { SkinPart } from '../types';
+import { hatTransform } from './hat';
 
 const FILL = '#2f8cff', EDGE = '#143f85';
 
@@ -9,7 +10,7 @@ export const cap: SkinPart = {
   anchor: 'head-top',
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
-    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
+    ctx.save(); hatTransform(ctx, f, true);
     const fill = tintFill(ctx, f.tint, FILL, [-21, -11, 44, 12]);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 2.2;

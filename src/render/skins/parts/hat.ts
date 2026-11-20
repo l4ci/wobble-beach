@@ -1,8 +1,17 @@
 import type { PartFrame } from '../types';
 
-/** Gemeinsamer Rahmen der Hüte: Kopfscheitel-Anker, Neigung, Stauchung. `directed` spiegelt zusätzlich über die Blickrichtung (+x = vorne). */
+/**
+ * Rahmen eines Kopfscheitel-Teils ohne `save`: Anker, Kopfachsen (`bodyScale`, sonst skalar), Neigung, dann der
+ * Spiegel über die Blickrichtung (+x = vorne), wenn `directed`. Skalare Frames behalten die alte Abbildung.
+ */
+export function hatTransform(ctx: CanvasRenderingContext2D, f: PartFrame, directed: boolean): void {
+  ctx.translate(f.x, f.y); ctx.scale(f.bodyScale?.x ?? f.scale, f.bodyScale?.y ?? f.scale); ctx.rotate(f.rot);
+  if (directed) ctx.scale(f.facing, 1);
+}
+
+/** Gemeinsamer Rahmen der Hüte: `save`, `hatTransform`, Linienstil. */
 export function beginHat(ctx: CanvasRenderingContext2D, f: PartFrame, directed: boolean, lineWidth = 2.2): void {
-  ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * (directed ? f.facing : 1), f.scale);
+  ctx.save(); hatTransform(ctx, f, directed);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = lineWidth;
 }
 

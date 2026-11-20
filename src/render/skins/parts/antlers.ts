@@ -1,8 +1,9 @@
 import type { SkinPart } from '../types';
+import { hatTransform } from './hat';
 export const antlers: SkinPart = {
   id: 'antlers', anchor: 'head-top',
   draw(ctx, f) {
-    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
+    ctx.save(); hatTransform(ctx, f, true);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     // Registered facing keeps even the antialiased branch edges mirrored.
     for (const side of [-1, 1]) {
