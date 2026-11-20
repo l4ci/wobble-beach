@@ -196,6 +196,8 @@ export const esScreens = {
   'screens.inv.note': 'Se guarda al instante',
   'screens.inv.back': '← Volver',
   'screens.inv.no': 'Cancelar',
+  'screens.inv.equip': 'Equipar',
+  'screens.inv.equipped': 'Equipado',
   'screens.inv.none': 'Nada',
   'screens.inv.default': 'Estándar',
   'screens.inv.categories': 'Categorías',

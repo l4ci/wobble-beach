@@ -6,7 +6,7 @@ import { paletteFor } from '../../data/colors';
 import type { SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc, replay } from '../dom';
-import { FEATURED_TAB, SEASONAL_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, seasonalShop, shopCategoryItems, shopGroups, shopTabs, type BuyStatus, type ShopGroup, type ShopTabId } from '../../profile/shop';
+import { FEATURED_TAB, SEASONAL_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, seasonalShop, shopCategoryItems, shopGroups, shopTabs, type ShopGroup, type ShopTabId } from '../../profile/shop';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
 import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityHelpHtml, rarityLabel, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
@@ -15,6 +15,8 @@ import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, textKey } from '../../i18n';
 import { itemLabel, variantName } from '../item-label';
+import { footAction } from '../item-foot-model';
+import { itemFootLineHtml, itemFootView, shopButton } from '../item-foot';
 import type { SeasonId } from '../../data/seasons';
 
 /** Select-then-buy (#1121): the tiles select, the sticky footer (`#shop-foot`, the card's own `.actions` row) holds the colours and the one buy button. */
@@ -43,15 +45,7 @@ export function countdownText(ms: number): string {
   return days > 0 ? `${days}d ${clock}` : clock;
 }
 
-/** Button-Text und -Zustand je Kaufstatus. */
-export function shopButton(s: BuyStatus): { label: string; disabled: boolean; level?: number } {
-  if (s.kind === 'owned') return { label: t('screens.shop.owned'), disabled: true };
-  if (s.kind === 'season') return { label: t(textKey(`screens.shop.season.${s.season}`)), disabled: true };
-  if (s.kind === 'level') return { label: t('screens.inv.levelLocked', { n: s.level }), disabled: true, level: s.level };
-  if (s.kind === 'short') return { label: t('screens.shop.short', { missing: s.missing }), disabled: true };
-  return { label: t('screens.shop.buy'), disabled: false };
-}
-
+export { shopButton };
 /** The shop control that had focus before a rebuild: a chip, a tile (`part`) or a footer control (`foot`: a colour's id, '' for the buy button). */
 export type ShopFocus = { chip: string } | { part: string } | { foot: string };
 /** Selectors to try in order to put focus back after a rebuild: the active chip, then the back button, which is always there (#1121 review). */
@@ -122,12 +116,13 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   /** The footer: colours still on sale, name and price (warning colour when too dear), and the one buy button. */
   function footHtml(group: ShopGroup): string {
     const p = s.profile!, open = unbought(group), item = open.find(i => i.id === sel!.id)!;
-    const status = buyStatus(p, s.stats[p.id], item.id, seasons(), ctx.catalog), b = shopButton(status);
+    const status = buyStatus(p, s.stats[p.id], item.id, seasons(), ctx.catalog);
+    const foot = itemFootView({ id: item.id, status, action: footAction(status, false), price: item.price });
     const colours = open.length > 1 ? `<div class="shop-colors" role="group" aria-label="${esc(t('screens.shop.colors'))}">${open.map(i => variantSwatchHtml({
       part: group.part, id: i.id, ...('tint' in i && i.tint ? { tint: i.tint } : {}), on: i.id === item.id, dim: false, label: `${itemLabel(i.id)}${rarityLabel(i.id) ? `, ${rarityLabel(i.id)}` : ''}, ${t('screens.common.gold', { n: i.price })}`,
     })).join('')}</div>` : '';
-    return `${colours}<div class="shop-buyline">${cosmeticNameHtml(itemLabel(item.id), item.id)}<span class="shop-price${status.kind === 'short' ? ' short' : ''}">${t('screens.common.gold', { n: item.price })}</span></div>` +
-      `<button type="button" class="primary" id="shop-buy" data-buy="${esc(item.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button>`;
+    return `${colours}<div class="item-foot-line">${itemFootLineHtml(foot)}</div>` +
+      `<button type="button" class="primary" id="shop-buy" data-buy="${esc(item.id)}"${foot.disabled ? ' disabled' : ''}>${esc(foot.label)}</button>`;
   }
 
   function statusText(group: ShopGroup): string {

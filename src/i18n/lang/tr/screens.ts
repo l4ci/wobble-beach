@@ -196,6 +196,8 @@ export const trScreens = {
   "screens.inv.note": "Anında kaydedilir",
   "screens.inv.back": "← Geri",
   "screens.inv.no": "İptal",
+  "screens.inv.equip": "Kuşan",
+  "screens.inv.equipped": "Kuşanıldı",
   "screens.inv.none": "Yok",
   "screens.inv.default": "Standart",
   "screens.inv.categories": "Kategoriler",

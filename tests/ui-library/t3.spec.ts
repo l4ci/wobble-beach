@@ -290,6 +290,10 @@ test('wardrobe: close X, equip, locked preview with buy bar, focus return and ca
   const scrolled = await frame.locator('#inv-grid').evaluate(grid => grid.scrollTop);
   await equipTile.click();
   if (scrolled > 0) expect(await frame.locator('#inv-grid').evaluate(grid => grid.scrollTop)).toBe(scrolled);
+  // #1237: selecting an owned item only previews it; the footer Equip button wears it.
+  await expect(page.locator('#events')).toContainText('profile.preview');
+  await expect(page.locator('#events')).not.toContainText('profile.equip');
+  await frame.locator('#inv-buy:not(:disabled)').click();
   await expect(page.locator('#events')).toContainText('profile.equip');
   frame = await openCase(page, 'wardrobe-preview-purchase', '&verify=off');
   const lockedTile = frame.locator('#inv-grid .inv-tile:has(.inv-lock) .inv-main').first();
@@ -496,7 +500,7 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
     });
     expect(hit).toBe(id);
     await target.click({ position: { x: 1, y: 1 } });
-    await expect(page.locator('#events')).toContainText(`profile.equip: "${id}"`);
+    await expect(page.locator('#events')).toContainText(`profile.preview: "${id}"`);
   });
 
   test(`wardrobe sizing: item and colour tile grids at ${viewport}`, async ({ page }) => {

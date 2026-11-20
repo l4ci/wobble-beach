@@ -224,6 +224,8 @@ export const ctxScreens = {
   'screens.inv.note': 'Small note in the wardrobe: changes are saved right away, no save button. Max ~30 characters.',
   'screens.inv.back': 'Back button in the wardrobe; keep the arrow. Max ~12 characters.',
   'screens.inv.no': 'Button that dismisses the wardrobe confirm dialog without applying. Max ~12 characters.',
+  'screens.inv.equip': 'Primary footer button that wears the previewed owned item. Verb, max ~12 characters.',
+  'screens.inv.equipped': 'Disabled footer button state when the previewed item is already worn. Max ~14 characters.',
   'screens.inv.none': 'Wardrobe grid entry that removes the item of this slot (empty choice). Feminine/neuter ok; means "nothing". Max ~12 characters.',
   'screens.inv.default': 'Wardrobe grid entry that restores the standard look of this slot. Max ~14 characters.',
   'screens.inv.categories': 'Accessible name of the scrolling wardrobe category tab row. Max ~16 characters.',
