@@ -72,6 +72,7 @@ export const RELEASES: readonly Release[] = [
     'devilhorns',
     'flowercrown',
     'froghood',
+    'catears',
   ] },
 ];
 

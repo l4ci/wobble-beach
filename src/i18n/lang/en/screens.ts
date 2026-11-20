@@ -344,6 +344,7 @@ export const enScreens = {
   'screens.item.devilhorns': 'Devil horns',
   'screens.item.flowercrown': 'Flower crown',
   'screens.item.froghood': 'Frog hood',
+  'screens.item.catears': 'Cat ears',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

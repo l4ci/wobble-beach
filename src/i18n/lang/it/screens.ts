@@ -331,6 +331,7 @@ export const itScreens = {
   'screens.item.devilhorns': 'Corna da diavolo',
   'screens.item.flowercrown': 'Corona di fiori',
   'screens.item.froghood': 'Cappuccio da rana',
+  'screens.item.catears': 'Orecchie da gatto',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

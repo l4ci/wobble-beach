@@ -148,6 +148,7 @@ const BASE_DOT: Record<string, string> = {
   devilhorns: '#d8322f',
   flowercrown: '#ff8fc2',
   froghood: '#5cb34a',
+  catears: '#2a2630',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */
