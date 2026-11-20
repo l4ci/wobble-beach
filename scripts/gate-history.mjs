@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Reads the gate history (see scripts/gate-history-file.mjs): runs, red share, wall time, red runs per step and the
-// failed tests ranked by count, each marked when it also passed in another run at the same HEAD sha.
+// failed tests ranked by count, each marked when it also passed in another run at the same HEAD sha, and the drifted pixel compares (first..last seen).
 // Usage: node scripts/gate-history.mjs [--since YYYY-MM-DD] [--json] [--file PATH]
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

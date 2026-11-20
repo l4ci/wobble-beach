@@ -38,7 +38,8 @@
     "test:suites": "pnpm check:ui-library && pnpm test:ui-library && pnpm test:accounts && pnpm test:assets",
     "gate": "node scripts/gate.mjs",
     "gate:changed": "node scripts/gate.mjs --changed",
-    "gate:history": "node scripts/gate-history.mjs"
+    "gate:history": "node scripts/gate-history.mjs",
+    "visual:drift": "node scripts/visual-drift.mjs"
   },
   "dependencies": {
     "@wobble/shared": "workspace:*"

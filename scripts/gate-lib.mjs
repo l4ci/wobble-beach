@@ -104,6 +104,29 @@ export function summaryLines(log) {
   return log.split('\n').filter(l => wanted.test(l)).map(l => l.trim());
 }
 
+/**
+ * Drifted pixel compares of a log: tests/visual/compare.spec.ts prints `DRIFT <scenario> @<project> ratio R cluster N at X,Y`
+ * for a compare above the drift level (cluster above 2 pixels) that still passes. Colour codes and the list reporter's
+ * indentation are ignored; a repeated scenario and project (a retry) counts once, the last line wins. Order of first appearance.
+ */
+export function parseDrift(log) {
+  const found = new Map();
+  for (const line of stripAnsi(log).split('\n')) {
+    const m = /^\s*DRIFT (.+?) @(\S+) ratio (\d+(?:\.\d+)?) cluster (\d+) at (\d+),(\d+)\s*$/.exec(line);
+    if (m) found.set(`${m[1]}@${m[2]}`, { scenario: m[1], project: m[2], ratio: Number(m[3]), cluster: Number(m[4]), x: Number(m[5]), y: Number(m[6]) });
+  }
+  return [...found.values()];
+}
+
+/** Gate summary text for drifted compares: a count line, then one line each, at most `cap`, then "and N more". Empty when there is none. */
+export function driftSummaryLines(drift, cap = 20) {
+  if (drift.length === 0) return [];
+  const lines = [`drift: ${drift.length} compare${drift.length === 1 ? '' : 's'} above 2 pixels, passed (renew in the round-end batch)`];
+  for (const d of drift.slice(0, cap)) lines.push(`  ${d.scenario} @${d.project}: cluster ${d.cluster} at ${d.x},${d.y}, ratio ${d.ratio.toFixed(6)}`);
+  if (drift.length > cap) lines.push(`  and ${drift.length - cap} more`);
+  return lines;
+}
+
 // ---- Gate history: which tests failed in a run (parsing of the step logs, one record per run, the reader's aggregation). ----
 
 const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
@@ -189,14 +212,16 @@ export function parseStepLog(rawLog, exitCode = 0) {
 /** One history line for a finished gate run. `groups` are `{ name, ok, code, ms, log }`. Pure: the caller supplies the environment. */
 export function historyRecord({ time, sha, branch, steps, groups, wallMs, changed, jobs, load1, cpus }) {
   const results = {};
+  const drift = new Map();
   for (const g of groups) {
+    for (const d of parseDrift(g.log)) drift.set(`${d.scenario}@${d.project}`, { scenario: d.scenario, project: d.project, cluster: d.cluster });
     const exit = g.ok ? 0 : g.code || 1;
     const parsed = parseStepLog(g.log, exit);
     results[g.name] = { exit, seconds: Math.round(g.ms / 100) / 10, counts: parsed.counts, failed: parsed.failed, flaky: parsed.flaky };
   }
   return {
     time, sha, branch, steps, ok: groups.length > 0 && Object.values(results).every(r => r.exit === 0),
-    wallSeconds: Math.round(wallMs / 100) / 10, changed, jobs, load1: Math.round(load1 * 100) / 100, cpus, results,
+    wallSeconds: Math.round(wallMs / 100) / 10, changed, jobs, load1: Math.round(load1 * 100) / 100, cpus, results, drift: [...drift.values()],
   };
 }
 
@@ -221,7 +246,14 @@ export function aggregateHistory(records, { since } = {}) {
   const walls = sel.map(r => r.wallSeconds).filter(Number.isFinite).sort((a, b) => a - b);
   const stepRed = {};
   const tests = new Map();
+  const driftSeen = new Map();   // records from before the drift field have none
   for (const r of sel) {
+    for (const d of r.drift ?? []) {
+      const key = `${d.scenario} @${d.project}`;
+      const e = driftSeen.get(key) ?? { id: key, runs: 0, first: r.time, last: r.time, maxCluster: 0, lastCluster: 0 };
+      e.runs++; e.last = r.time; e.maxCluster = Math.max(e.maxCluster, d.cluster); e.lastCluster = d.cluster;
+      driftSeen.set(key, e);
+    }
     for (const [step, res] of Object.entries(r.results)) {
       if (res.exit !== 0) stepRed[step] = (stepRed[step] ?? 0) + 1;
       for (const [list, key] of [[res.failed ?? [], 'failedRuns'], [res.flaky ?? [], 'flakyRuns']]) {
@@ -242,6 +274,7 @@ export function aggregateHistory(records, { since } = {}) {
   return {
     runs: sel.length, redRuns: red, redShare: sel.length ? red / sel.length : 0,
     wallMedianSeconds: percentile(walls, 0.5), wallP90Seconds: percentile(walls, 0.9), stepRed, tests: ranked,
+    drift: [...driftSeen.values()].sort((a, b) => (a.first < b.first ? -1 : a.first > b.first ? 1 : 0) || (a.id < b.id ? -1 : 1)),
   };
 }
 
@@ -259,5 +292,8 @@ export function historyReportLines(report) {
   for (const t of report.tests) {
     lines.push(`  ${t.failedRuns}x${t.flakyRuns ? ` +${t.flakyRuns} flaky` : ''}  ${t.first.slice(0, 10)}..${t.last.slice(0, 10)}${t.alsoPassedAtSameSha ? '  [same-sha pass]' : ''}  ${t.id}`);
   }
+  lines.push('', 'drift (compares above 2 pixels that passed; runs, first..last, largest cluster; oldest first):');
+  if (report.drift.length === 0) lines.push('  none');
+  for (const d of report.drift) lines.push(`  ${d.runs}x  ${d.first.slice(0, 10)}..${d.last.slice(0, 10)}  cluster ${d.maxCluster}  ${d.id}`);
   return lines;
 }

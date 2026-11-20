@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { aggregateHistory, failedCommand, historyRecord, historyReportLines, parseHistory, parseStepLog, stripAnsi } from '../../../scripts/gate-lib.mjs';
+import { aggregateHistory, driftSummaryLines, failedCommand, historyRecord, historyReportLines, parseDrift, parseHistory, parseStepLog, stripAnsi } from '../../../scripts/gate-lib.mjs';
 import { appendHistory, gitIdentity, historyPath } from '../../../scripts/gate-history-file.mjs';
 
 const fx = (name: string) => readFileSync(new URL(`../../fixtures/gate-history/${name}`, import.meta.url), 'utf8');
@@ -136,5 +136,55 @@ describe('history file', () => {
     expect(appendHistory(`${dir}/sub/h.jsonl`, rec)).toBeNull();
     expect(readFileSync(`${dir}/sub/h.jsonl`, 'utf8').trim().split('\n')).toHaveLength(2);
     expect(appendHistory(`${dir}/sub/h.jsonl/x`, rec)).toMatch(/^gate: could not write the history/);
+  });
+});
+
+describe('drift', () => {
+  const log = fx('visual-drift.txt');
+
+  it('parses DRIFT lines through colour codes, once per scenario and project, and ignores the plain ratio lines', () => {
+    expect(parseDrift(log)).toEqual([
+      { scenario: 'setup-2p-desktop', project: 'desktop', ratio: 0.000412, cluster: 173, x: 40, y: 200 },
+      { scenario: 'news-badge', project: 'mobile', ratio: 0.000003, cluster: 4, x: 301, y: 12 },
+    ]);
+    expect(parseDrift('main-menu @desktop: ratio 0.000000 cluster 0 at 0,0\n')).toEqual([]);
+  });
+
+  it('summarises with a count, one line each and a cap', () => {
+    expect(driftSummaryLines([])).toEqual([]);
+    const lines = driftSummaryLines(parseDrift(log));
+    expect(lines[0]).toBe('drift: 2 compares above 2 pixels, passed (renew in the round-end batch)');
+    expect(lines[1]).toBe('  setup-2p-desktop @desktop: cluster 173 at 40,200, ratio 0.000412');
+    const many = Array.from({ length: 25 }, (_, i) => ({ scenario: `s${i}`, project: 'desktop', ratio: 0, cluster: 3, x: 0, y: 0 }));
+    const capped = driftSummaryLines(many, 20);
+    expect(capped).toHaveLength(1 + 20 + 1);
+    expect(capped.at(-1)).toBe('  and 5 more');
+  });
+
+  it('records the drift of a run in its history line', () => {
+    const rec = historyRecord({
+      time: '2026-11-20T10:00:00.000Z', sha: 'abc1234', branch: 'main', steps: ['visual'], wallMs: 1000, changed: false, jobs: 2, load1: 1, cpus: 8,
+      groups: [{ name: 'visual', ok: true, ms: 900, log }],
+    });
+    expect(rec.ok).toBe(true);
+    expect(rec.drift).toEqual([{ scenario: 'setup-2p-desktop', project: 'desktop', cluster: 173 }, { scenario: 'news-badge', project: 'mobile', cluster: 4 }]);
+  });
+
+  it('aggregates drift with first..last seen, oldest first (ties by name), and still reads lines without the field', () => {
+    const records = [...parseHistory(fx('history.jsonl')), ...parseHistory(fx('history-drift.jsonl'))];
+    const report = aggregateHistory(records);
+    expect(report.drift).toEqual([
+      { id: 'news-badge @mobile', runs: 1, first: '2026-11-19T09:00:00.000Z', last: '2026-11-19T09:00:00.000Z', maxCluster: 4, lastCluster: 4 },
+      { id: 'setup-2p-desktop @desktop', runs: 2, first: '2026-11-19T09:00:00.000Z', last: '2026-11-20T09:00:00.000Z', maxCluster: 180, lastCluster: 180 },
+    ]);
+    expect(aggregateHistory(parseHistory(fx('history.jsonl'))).drift).toEqual([]);
+    expect(aggregateHistory(records, { since: '2026-11-20' }).drift.map(d => d.id)).toEqual(['setup-2p-desktop @desktop']);
+  });
+
+  it('prints a drift section in the text report', () => {
+    const text = historyReportLines(aggregateHistory(parseHistory(fx('history-drift.jsonl')))).join('\n');
+    expect(text).toContain('drift (compares above 2 pixels that passed');
+    expect(text).toContain('2x  2026-11-19..2026-11-20  cluster 180  setup-2p-desktop @desktop');
+    expect(historyReportLines(aggregateHistory([])).join('\n')).toMatch(/drift .*\n  none$/);
   });
 });

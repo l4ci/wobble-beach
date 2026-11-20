@@ -10,7 +10,7 @@
 //     path runs everything.
 // After every run, green or red, one JSON line goes to the gate history (scripts/gate-history-file.mjs: `<rota git tmp-dir>/gate-history.jsonl`,
 // else tests/visual/__out__/gate-history.jsonl; `WB_GATE_HISTORY` overrides): HEAD, steps, per step exit code, seconds, test counts and the failed
-// test ids parsed from the step logs, wall time, `--changed`/`--jobs`, load. The scratch tree and its logs are gone after a merge run; the history
+// test ids parsed from the step logs, the drifted pixel compares (`DRIFT` lines of the visual log), wall time, `--changed`/`--jobs`, load. The scratch tree and its logs are gone after a merge run; the history
 // stays. Read it with `pnpm gate:history`. A failing history write only prints a warning.
 // Usage: node scripts/gate.mjs [--changed [--base REF]] [--jobs N] [--serial] [--plan]
 import { spawn, execFileSync } from 'node:child_process';
@@ -18,7 +18,7 @@ import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { cpus, loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { selectSteps, STEPS, withoutSharedBuilds, withIsolatedProductionBuild, portPlan, summaryLines, historyRecord } from './gate-lib.mjs';
+import { selectSteps, STEPS, withoutSharedBuilds, withIsolatedProductionBuild, portPlan, summaryLines, historyRecord, parseDrift, driftSummaryLines } from './gate-lib.mjs';
 import { keepFolder } from './gate-keep.mjs';
 import { appendHistory, gitIdentity, historyPath } from './gate-history-file.mjs';
 
@@ -135,6 +135,10 @@ for (const g of groups) {
   console.log(`  ${g.name}: ${r.ok ? 'passed' : 'FAILED'} in ${fmt(r.ms)}`);
   for (const line of summaryLines(readFileSync(r.logPath, 'utf8'))) console.log(`      ${line}`);
 }
+// Drift never changes the exit code; it only has to stay visible until the round-end renewal.
+const drift = parseDrift([...done.values()].map(r => readFileSync(r.logPath, 'utf8')).join('\n'));
+if (drift.length) console.log('');
+for (const line of driftSummaryLines(drift)) console.log(line);
 for (const r of done.values()) {
   if (r.ok) continue;
   const tail = readFileSync(r.logPath, 'utf8').split('\n').slice(-60).join('\n');

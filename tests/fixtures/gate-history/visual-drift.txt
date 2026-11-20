@@ -1,0 +1,12 @@
+Running 526 tests using 4 workers
+  ok 1 [desktop] › tests/visual/compare.spec.ts:60:3 › main-menu @desktop (1.1s)
+main-menu @desktop: ratio 0.000000 cluster 0 at 0,0
+  ok 2 [desktop] › tests/visual/compare.spec.ts:60:3 › setup-2p-desktop @desktop (1.2s)
+setup-2p-desktop @desktop: ratio 0.000412 cluster 173 at 40,200
+DRIFT setup-2p-desktop @desktop ratio 0.000412 cluster 173 at 40,200
+  ok 3 [mobile] › tests/visual/compare.spec.ts:60:3 › news-badge @mobile (0.9s)
+news-badge @mobile: ratio 0.000003 cluster 4 at 301,12
+[1mDRIFT[22m news-badge @mobile ratio 0.000003 cluster 4 at 301,12
+  ok 4 [desktop] › tests/visual/compare.spec.ts:60:3 › setup-2p-desktop @desktop (retry #1) (1.2s)
+DRIFT setup-2p-desktop @desktop ratio 0.000412 cluster 173 at 40,200
+  520 passed (3.1m)

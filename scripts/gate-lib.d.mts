@@ -10,15 +10,21 @@ export const PRODUCTION_BUILD_DIR: string;
 export function withIsolatedProductionBuild(script: string): string[];
 export function portPlan(env: Record<string, string | undefined>): { base: number; steps: Record<string, Record<string, string>>; ports: number[] } | null;
 export function summaryLines(log: string): string[];
+export interface DriftCompare { scenario: string; project: string; ratio: number; cluster: number; x: number; y: number }
+export function parseDrift(log: string): DriftCompare[];
+export function driftSummaryLines(drift: DriftCompare[], cap?: number): string[];
 export interface StepCounts { passed: number; failed: number; flaky: number; skipped: number }
 export interface StepResult { exit: number; seconds: number; counts: StepCounts | null; failed: string[]; flaky: string[] }
 export interface HistoryRecord {
   time: string; sha: string; branch: string; steps: string[]; ok: boolean; wallSeconds: number;
   changed: boolean; jobs: number; load1: number; cpus: number; results: Record<string, StepResult>;
+  /** Drifted pixel compares of the run; absent in lines written before the field existed. */
+  drift?: { scenario: string; project: string; cluster: number }[];
 }
 export interface HistoryReport {
   runs: number; redRuns: number; redShare: number; wallMedianSeconds: number | null; wallP90Seconds: number | null;
   stepRed: Record<string, number>;
+  drift: { id: string; runs: number; first: string; last: string; maxCluster: number; lastCluster: number }[];
   tests: { id: string; failedRuns: number; flakyRuns: number; first: string; last: string; steps: string[]; alsoPassedAtSameSha: boolean }[];
 }
 export function stripAnsi(text: string): string;
