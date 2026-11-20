@@ -196,6 +196,8 @@ export const frScreens = {
   "screens.inv.note": "Enregistré immédiatement",
   "screens.inv.back": "← Retour",
   "screens.inv.no": "Annuler",
+  "screens.inv.equip": "Équiper",
+  "screens.inv.equipped": "Équipé",
   "screens.inv.none": "Aucun",
   "screens.inv.default": "Par défaut",
   "screens.inv.categories": "Catégories",

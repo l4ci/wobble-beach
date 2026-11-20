@@ -208,6 +208,8 @@ export const enScreens = {
   'screens.inv.note': 'Saved instantly',
   'screens.inv.back': '← Back',
   'screens.inv.no': 'Cancel',
+  'screens.inv.equip': 'Equip',
+  'screens.inv.equipped': 'Equipped',
   'screens.inv.none': 'None',
   'screens.inv.default': 'Default',
   'screens.inv.categories': 'Categories',

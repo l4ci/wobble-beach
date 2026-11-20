@@ -118,7 +118,7 @@ test('onboarding has no X; the wardrobe sheet has the X and keeps its own frame'
   const wardrobe = await open(page, 'wardrobe-owned', '1280x800');
   await expect(wardrobe.locator('.pclose')).toHaveCount(1);
   const card = wardrobe.locator('#cardwrap');
-  await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(card).toHaveCSS('background-color', 'rgb(244, 226, 184)');
   await expect(card).toHaveCSS('border-top-left-radius', '28px');
 });
 

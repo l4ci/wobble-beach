@@ -24,15 +24,19 @@ for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Nec
       }
       await page.click('[data-chip="neck"]');
       await page.click('.inv-main[data-part="lei"]');
+      await page.click('#inv-buy');   // selecting only previews; Equip wears it (#1237)
       await page.click('[data-chip="body"]');
       await page.click('.inv-main[data-part="leatherbelt"]');
+      await page.click('#inv-buy');
       const parts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts);
       await expect.poll(parts).toEqual(['lei', 'leatherbelt']);
       await page.click('.inv-main[data-part="piratebelt"]');
+      await page.click('#inv-buy');
       await expect.poll(parts).toEqual(['lei', 'piratebelt']);
       await page.click('[data-none="body"]');
       await expect.poll(parts).toEqual(['lei']);
       await page.click('.inv-main[data-part="leatherbelt"]');
+      await page.click('#inv-buy');
       await page.click('[data-chip="neck"]');
       await page.click('.inv-main[data-part="goldchain"]');
       await expect.poll(parts).toEqual(['lei', 'leatherbelt']); // preview stays out of the save

@@ -55,8 +55,10 @@
   .shop-colors{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
   .shop-foot .shop-colors .inv-sw{width:var(--ctl-h);height:var(--ctl-h);min-height:0;padding:0;border-width:0;border-radius:0;box-shadow:none}
   .shop-foot .shop-colors .inv-sw:active{transform:none}
-  .shop-buyline{flex:1 1 120px;min-width:0;display:flex;flex-direction:column;gap:2px}
-  .shop-buyline b{font-size:15px;line-height:1.2;overflow-wrap:anywhere}
+  /* One footer layout for shop and wardrobe (#1237): swatches, name with rarity badge, price, primary action. */
+  .item-foot-line{flex:1 1 120px;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .item-foot-line b{font-size:15px;line-height:1.2;overflow-wrap:anywhere}
+  .item-foot-price:empty{display:none}
   .shop-price{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
   .shop-price.short{color:var(--danger-text)}
 
@@ -64,7 +66,7 @@
      Sand, Tintenkante, Band und X wie jedes Board, aber kein Dim und keine zentrierte Karte: die Menü-Figur auf dem Canvas bleibt sichtbar.
      Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante). Andere Karten bleiben unberührt. */
   #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:0;pointer-events:none}
-  #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;align-self:flex-end;height:calc(100% - 36px);max-height:none;box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--surface-fill);--inv-pad:var(--space-6);padding:34px var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;align-self:flex-end;height:calc(100% - 36px);max-height:none;box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);padding:34px var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
   #menu:has(#m-inventory:not([hidden])) .cardwrap .pclose{right:8px}   /* the panel touches the screen edge: keep the X on screen */
   @media (orientation:portrait){
     #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch;padding:0}
@@ -114,17 +116,20 @@
   .inv-vbar .inv-sw:focus-visible::before{outline:3px solid var(--ink);outline-offset:2px}
 
   /* One footer: the colours of the picked part on top, the actions below. It stays at the sheet's bottom edge. */
-  .inv-foot{grid-row:2;position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--inv-pad));padding:0 var(--inv-pad);background:var(--surface-fill);border-top:2px dashed var(--panel-line)}
+  .inv-foot{grid-row:2;position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--inv-pad));padding:0 var(--inv-pad);background:var(--panel-fill);border-top:2px dashed var(--panel-line)}
   .inv-foot:not(:has(> :not([hidden]))){display:none}
-  .inv-vbar{display:flex;align-items:center;gap:var(--ctl-gap);padding:6px 0 2px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
+  .inv-vbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ctl-gap);padding:6px 0 2px}
   .inv-vbar[hidden]{display:none}
   .inv-vbar .vsw{flex:none;display:flex;flex-direction:column;align-items:center}
   .inv-vbar .vsw small{font-size:.625rem;font-weight:700;color:var(--text-hint);margin-top:-6px}
-  .inv-buybar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--ctl-gap);padding:8px 0 max(12px,env(safe-area-inset-bottom));font-weight:700}
+  .inv-buybar{display:flex;align-items:center;gap:var(--ctl-gap);padding:8px 0 max(12px,env(safe-area-inset-bottom));font-weight:700}
   .inv-buybar[hidden]{display:none}
-  .inv-buybar .bn{min-width:0;overflow-wrap:anywhere}
-  .inv-buybar .bp{color:var(--text-hint);font-size:14px}
-  .inv-buybar.bare .bn,.inv-buybar.bare .bp{display:none}
+  .inv-buybar .item-foot-line{flex:1 1 0}
+  .inv-buybar #inv-no{flex:none;padding:0 12px;font-size:13px;border-width:2px;box-shadow:none;background:transparent}
+  .inv-buybar button.primary{flex:none}
+  /* A variant bar already names the part: drop the name line, keep the action at the right (#671). */
+  .inv-buybar.bare .item-foot-line{display:none}
+  .inv-buybar.bare{justify-content:flex-end}
   .inv-buybar button{box-sizing:border-box;min-height:var(--ctl-h);transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   .inv-buybar button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .inv-buybar button.primary{background:linear-gradient(#ffe45c,#ffc61a)}

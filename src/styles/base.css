@@ -65,6 +65,6 @@
   [data-fade]{scroll-padding-block:var(--fade-size)}
   .inv-cats[data-fade]{scroll-padding-inline:var(--fade-size)}
   .cardwrap > .cv[data-fade]{scroll-padding-bottom:calc(var(--fade-size) + var(--fade-foot,0px))}
-  #menu:has(#m-inventory:not([hidden])) .cardwrap{--fade-top-color:var(--surface-fill);--fade-bottom-color:var(--surface-fill)}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap{--fade-top-color:var(--panel-fill);--fade-bottom-color:var(--panel-fill)}
   /* Only the card's own footer row sticks (a card, or an onboarding view, directly holds it); nested .actions rows such as the account deletion stay in the flow. */
   .cardwrap > .cv > .actions,.cardwrap > .cv > .ob-body > .actions{position:sticky;bottom:0;z-index:1;background:var(--panel-shade);padding-bottom:var(--space-5);border-top:2px dashed var(--panel-line)}

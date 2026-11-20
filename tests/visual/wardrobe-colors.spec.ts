@@ -82,6 +82,10 @@ for (const locale of ['de-DE', 'en-US']) {
         expect((await stored(page)).color).toBe('Blau');
         if (mobile) await tile(page, 'Rot').tap();
         else { await tile(page, 'Rot').focus(); await page.keyboard.press('Enter'); }
+        // Selecting an owned colour only previews it (#1237): the saved colour stays until Equip.
+        await expect(page.locator('#inv-buy')).toHaveText(/Anlegen|Equip/);
+        expect((await stored(page)).color).toBe('Blau');
+        if (mobile) await page.locator('#inv-buy').tap(); else await page.locator('#inv-buy').click();
         await expect(page.locator('#inv-buybar')).toBeHidden();
         await expect(tile(page, 'Rot')).toHaveAttribute('aria-pressed', 'true');
         await expect.poll(async () => (await stored(page)).color).toBe('Rot');

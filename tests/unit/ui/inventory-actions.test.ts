@@ -50,6 +50,6 @@ describe('tapFor', () => {
 
   it('is the plain tap target without a trial item', () => {
     expect(tapFor(tile, undefined, null)).toEqual({ kind: 'clear' });
-    expect(tapFor(capTile({ id: 'bumps', parts: [] }, ['bumps', 'cap:gelb']), undefined, null)).toEqual({ kind: 'equip', id: 'cap:gelb' });
+    expect(tapFor(capTile({ id: 'bumps', parts: [] }, ['bumps', 'cap:gelb']), undefined, null)).toEqual({ kind: 'preview', id: 'cap:gelb' });
   });
 });

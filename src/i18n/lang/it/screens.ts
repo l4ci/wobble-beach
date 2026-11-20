@@ -195,6 +195,8 @@ export const itScreens = {
   'screens.inv.note': 'Salvataggio immediato',
   'screens.inv.back': '← Indietro',
   'screens.inv.no': 'Annulla',
+  'screens.inv.equip': 'Equipaggia',
+  'screens.inv.equipped': 'Equipaggiato',
   'screens.inv.none': 'Nessuno',
   'screens.inv.default': 'Standard',
   'screens.inv.categories': 'Categorie',

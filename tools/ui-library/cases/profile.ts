@@ -63,7 +63,7 @@ export const profile: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Wardrobe
-const invSources = [src('inventory.ts', 'mountInventory', '#m-inventory'), src('inventory-model.ts', 'inventoryView'), { file: 'src/profile/shop.ts', symbol: 'buyStatus' }];
+const invSources = [src('inventory.ts', 'mountInventory', '#m-inventory'), src('inventory-model.ts', 'inventoryView'), { file: 'src/profile/shop.ts', symbol: 'buyStatus' }, { file: 'src/ui/item-foot.ts', symbol: 'itemFootView' }];
 const invMeta = { group: 'Screens', owners: ['m-inventory'], sources: invSources, capabilities: 'Real inventory factory, item/ball thumbnails and buy bar; owned items and gold live in the fixture profile. Compare the phone (390×844), tablet portrait (768×1024) and desktop landscape (1280×800) viewport presets to inspect item and colour sizing.' } as const;
 async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false): Promise<void> {
   const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, ...options })]);
@@ -76,6 +76,8 @@ async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, wi
   model.ctx.router.register(inventory.def, inventory.el);
   inventory.show();
 }
+/** Parts the footer-states case previews; set by its mount. */
+let footerParts = { cheap: '', dear: '' };
 function openVariantBar(): void {
   if (document.getElementById('inv-vbar')!.hidden) {
     click('#inv-cats [data-chip="head-top"]');
@@ -141,6 +143,32 @@ const wardrobe: LibraryCase[] = [
       const { itemById } = await import('../../../src/data/items');
       const gold = (itemById('cap')!.price + itemById('plain')!.price) >> 1;
       await mountWardrobe(fixture, { inventory: ['bumps'], gold });
+      click('#inv-cats [data-chip="head-top"]');
+    },
+  },
+  {
+    ...invMeta, id: 'wardrobe-footer-states', title: 'Wardrobe · footer states (shared with the shop)',
+    description: `The wardrobe footer uses the shop's compact layout: colour swatches, name with rarity badge, price and one primary action. A locked item shows its price and Buy (affordable) or the missing gold (too expensive); an owned item shows Equip and only that button wears it; the worn item shows a disabled Equipped. Selecting only changes the preview. ${NOTE}`,
+    states: ['footer-equipped', 'footer-owned', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive'],
+    obligations: ['The shop footer shows the not-owned, affordable and too-expensive states in shop-selected and shop-too-expensive; an owned item leaves the shop, so Equip and Equipped exist only in the wardrobe.'],
+    expectations: [
+      { state: 'footer-equipped', selector: '#inv-buy:disabled', text: () => t('screens.inv.equipped'), act: () => click('#inv-grid .inv-main[data-part="cap"]') },
+      { state: 'footer-owned', selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), act: () => click('#inv-grid .inv-main[data-part="headband"]') },
+      { state: 'footer-owned', selector: '#inv-buybar:not([hidden]) #inv-buy-line .item-foot-name .cosmetic-name' },
+      { state: 'footer-not-owned', selector: '#inv-buybar:not([hidden]) .item-foot-price:not(:empty)', act: () => click(`#inv-grid .inv-main[data-part="${footerParts.cheap}"]`) },
+      { state: 'footer-affordable', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buy') },
+      { state: 'footer-too-expensive', selector: '#inv-buybar .item-foot-price.short', act: () => click(`#inv-grid .inv-main[data-part="${footerParts.dear}"]`) },
+      { state: 'footer-too-expensive', selector: '#inv-buy:disabled' },
+    ],
+    async mount(fixture) {
+      // The cheapest locked head-top part is affordable, the dearest is not, whatever the current prices are.
+      const [{ tilesFor }, { itemById }] = await Promise.all([import('../../../src/ui/screens/inventory'), import('../../../src/data/items')]);
+      const inventory = ['bumps', 'cap', 'cap:rot', 'headband'];
+      const locked = tilesFor('head-top', { skin: { id: 'bumps', parts: ['cap:rot'] }, inventory })
+        .filter(tile => { const item = itemById(tile.id); return !tile.owned && item && !('level' in item) && !('season' in item); })
+        .sort((a, b) => a.price - b.price);
+      footerParts = { cheap: locked[0]!.part, dear: locked[locked.length - 1]!.part };
+      await mountWardrobe(fixture, { inventory, skinParts: ['cap:rot'], gold: locked[0]!.price });
       click('#inv-cats [data-chip="head-top"]');
     },
   },
@@ -310,7 +338,7 @@ const shopSelected: LibraryCase[] = [
     expectations: [
       { state: 'selected-tile', selector: '#shop-grid .shopitem.on[data-part="santahat"][aria-pressed="true"]', absent: '#shop-grid [data-buy]' },
       { state: 'footer-buy', selector: '#shop-foot:not([hidden]) #shop-buy[data-buy="santahat"]:not(:disabled)', text: () => t('screens.shop.buy') },
-      { state: 'footer-buy', selector: '#shop-foot .shop-buyline .shop-price:not(.short)' },
+      { state: 'footer-buy', selector: '#shop-foot .item-foot-line .item-foot-name + .item-foot-price:not(.short)' },
     ],
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'head-top', select: 'santahat' }),
   },
@@ -400,7 +428,7 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
     });
     model.ctx.router.register(inventory.def, inventory.el); inventory.show();
     click('#inv-cats [data-chip="ball"]');
-    if (state === 'owned') click('#inv-grid .inv-main[data-part="ball:present"]');
+    if (state === 'owned') { click('#inv-grid .inv-main[data-part="ball:present"]'); click('#inv-buy'); }   // select previews, Equip wears (#1237)
   },
 }));
 
