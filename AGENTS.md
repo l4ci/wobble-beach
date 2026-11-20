@@ -17,7 +17,8 @@ pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergle
 pnpm lint         # ESLint (typescript-eslint): floating promises, `any` ohne `// legacy:`-Kommentar, `.only` in Tests; keine Formatregeln
 pnpm check        # typecheck + lint + test + build
 pnpm test:assets  # node --test: Asset-Skripte und Teilbilder (nacheinander, teilen Port 5199)
-pnpm test:suites  # check:ui-library, test:ui-library, test:accounts, test:assets; nach test:visual und test:engines, eigene Ports und Build-Ordner
+pnpm test:deploy  # Produktions-Caddyfile gegen gebautes `dist` (Sprachpfade, Redirect, Cache-Header, Preview-Weiterleitung; braucht Caddy oder Docker, `pnpm test:deploy:build` baut selbst) und Gegenprobe mit beschädigtem Caddyfile
+pnpm test:suites  # check:ui-library, test:ui-library, test:accounts, test:assets, test:deploy:build; nach test:visual und test:engines, eigene Ports und Build-Ordner
 pnpm gate         # ganzes Gate in einem Lauf: baut dist und dist-cloud einmal, unabhängige Schritte parallel (--jobs N, --serial, --plan); Protokolle in tests/visual/__out__/gate
 pnpm gate:changed # wie gate, aber nur die Schritte, die die geänderten Pfade betreffen (Regeln in scripts/gate-lib.mjs; unbekannter Pfad: alles; --base REF)
 pnpm gate:history # Auswertung von gate-history.jsonl (jeder Gate-Lauf hängt eine Zeile an, in `$(rota git tmp-dir)`; Abschnitt „drift“: nicht erneuerte Pixel-Abweichungen mit erstem..letztem Datum): rote Quote, Laufzeit, rote Schritte, fehlgeschlagene Tests nach Häufigkeit, Flake-Signal bei gleichem HEAD (--since DATUM, --json)

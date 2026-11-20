@@ -24,6 +24,14 @@ describe('selectSteps', () => {
     }
   });
 
+  it('runs the deploy test for the Caddyfile, the language registry, the build entries and the language catalogue', () => {
+    for (const path of ['deploy/Caddyfile', 'deploy/Dockerfile.web', 'tests/deploy/language-entries.mjs', 'packages/shared/src/languages.ts', 'build/language-entries.ts']) {
+      expect(selectSteps([path]).steps).toEqual(['check', 'accounts', 'deploy']);
+    }
+    expect(selectSteps(['src/i18n/lang/de/meta.ts']).steps).toContain('deploy');
+    expect(selectSteps(['packages/server/src/app.ts']).steps).not.toContain('deploy');
+  });
+
   it('runs only check for unit tests, the engine harness only for its files', () => {
     expect(selectSteps(['tests/unit/sim/rng.test.ts']).steps).toEqual(['check']);
     expect(selectSteps(['tests/engines/online-app.spec.ts']).steps).toEqual(['check', 'engines']);
