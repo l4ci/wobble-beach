@@ -180,6 +180,18 @@ const openKonto = (text: RegExp, then?: (page: Page) => Promise<void>) => async 
   await then?.(page);
   await tick(page, 1);
 };
+/** Scroll the open deletion box into the viewport and wait until the scroll came to rest there. */
+const showDeletionBox = async (page: Page) => {
+  const box = page.locator('#account-del-box');
+  await expect(box).toBeVisible();
+  await box.scrollIntoViewIfNeeded();
+  await expect.poll(async () => {
+    const a = await box.evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, vh: innerHeight }; });
+    await tick(page, 1);
+    const b = await box.evaluate((el) => el.getBoundingClientRect().top);
+    return a.top >= 0 && a.bottom <= a.vh && a.top === b;
+  }).toBe(true);
+};
 const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi; run: (page: Page) => Promise<void> }[] = [
   // An email link arriving in the URL fragment opens the Konto tab and waits for the user's confirmation.
   { name: 'pending', preset: 'player', run: async (page) => {
@@ -483,10 +495,9 @@ export const SCENARIOS: Scenario[] = [
     await tick(page, 2);
   } },
   { ...setup('setup-2p', '2p'), compare: 'ref' },
-  { ...setup('setup-2p-inputs', '2p'), compare: 'ref', run: async page => {
-    await openSetup(page, '2p');
-    await page.locator('#m-slots .slot').last().locator(':scope > .chips').last().scrollIntoViewIfNeeded();
-  } },
+  // The input rows (Maus, WASD, arrows, Gamepad with the exclusive ones disabled) are in view at 1280x800 without
+  // scrolling, so this is the plain two-player setup; declare it instead of keeping a second PNG.
+  { ...setup('setup-2p-inputs', '2p'), compare: 'ref', sameAs: 'setup-2p' },
   { ...setup('setup-bots', 'bots'), compare: 'ref' },
   { ...setup('setup-tournament', 'tournament'), compare: 'ref' },
   {
@@ -515,7 +526,12 @@ export const SCENARIOS: Scenario[] = [
   // The Konto states at the compact landscape size; the mobile scenarios above are the portrait size.
   ...KONTO_STATES.map((k): Scenario => ({
     name: `profile-account-${k.name}-compact`, preset: k.preset, viewport: 'desktop', compare: 'ref', cloud: true,
-    ...(k.api ? { routes: kontoApi(k.api) } : {}), run: async (page) => { await k.run(page); await resizeTo(page, 'compact'); },
+    ...(k.api ? { routes: kontoApi(k.api) } : {}), run: async (page) => {
+      await k.run(page);
+      await resizeTo(page, 'compact');
+      // At 390px the deletion box sits below the fold of the modal: scroll it into view, or the reference shows only the status card.
+      if (k.name.startsWith('delete-')) await showDeletionBox(page);
+    },
   })),
   // A device with several profiles shows the profile switch row in the Profil tab.
   { name: 'profile-settings-multi', preset: 'twoProfiles', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },
