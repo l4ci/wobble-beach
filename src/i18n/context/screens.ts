@@ -347,6 +347,7 @@ export const ctxScreens = {
   'screens.item.laurelwreath': HEAD + ' Laurel wreath: ring of green laurel leaves on a gold twig, worn on the head by ancient Greek and Roman victors.',
   'screens.item.toga': NECK + ' Toga: white draped cloth of ancient Rome, worn over one shoulder with a gold brooch (body slot); goes with the laurel wreath.',
   'screens.item.beeantennae': HEAD + ' Bee antennae: costume headband with two curved feelers ending in yellow balls; part of a bee costume.',
+  'screens.item.beebody': NECK + ' Bee costume: yellow body suit with black stripes and two small wings on the back (body slot); goes with the bee antennae.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

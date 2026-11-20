@@ -59,6 +59,7 @@ export const RELEASES: readonly Release[] = [
     'laurelwreath',
     'toga',
     'beeantennae',
+    'beebody',
   ] },
 ];
 

@@ -329,6 +329,7 @@ export const deScreens = {
   'screens.item.laurelwreath': 'Lorbeerkranz',
   'screens.item.toga': 'Toga',
   'screens.item.beeantennae': 'Bienenfühler',
+  'screens.item.beebody': 'Bienenkostüm',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

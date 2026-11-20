@@ -331,6 +331,7 @@ export const enScreens = {
   'screens.item.laurelwreath': 'Laurel wreath',
   'screens.item.toga': 'Toga',
   'screens.item.beeantennae': 'Bee antennae',
+  'screens.item.beebody': 'Bee costume',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

@@ -387,6 +387,7 @@ export const ITEMS: readonly string[] = [
   'laurelwreath',
   'toga',
   'beeantennae',
+  'beebody',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

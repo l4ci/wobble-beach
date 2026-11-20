@@ -319,6 +319,7 @@ export const frScreens = {
   "screens.item.laurelwreath": "Couronne de laurier",
   "screens.item.toga": "Toge",
   "screens.item.beeantennae": "Antennes d’abeille",
+  "screens.item.beebody": "Costume d’abeille",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

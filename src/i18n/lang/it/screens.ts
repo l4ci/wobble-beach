@@ -318,6 +318,7 @@ export const itScreens = {
   'screens.item.laurelwreath': 'Corona d’alloro',
   'screens.item.toga': 'Toga',
   'screens.item.beeantennae': 'Antenne da ape',
+  'screens.item.beebody': 'Costume da ape',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

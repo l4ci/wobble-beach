@@ -319,6 +319,7 @@ export const daScreens = {
   'screens.item.laurelwreath': 'Laurbærkrans',
   'screens.item.toga': 'Toga',
   'screens.item.beeantennae': 'Bifølehorn',
+  'screens.item.beebody': 'Bikostume',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

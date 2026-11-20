@@ -319,6 +319,7 @@ export const trScreens = {
   "screens.item.laurelwreath": "Defne tacı",
   "screens.item.toga": "Toga",
   "screens.item.beeantennae": "Arı antenleri",
+  "screens.item.beebody": "Arı kostümü",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

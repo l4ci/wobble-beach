@@ -135,6 +135,7 @@ const BASE_DOT: Record<string, string> = {
   laurelwreath: '#7fae3a',
   toga: '#f7f4ec',
   beeantennae: '#ffd21f',
+  beebody: '#ffd21f',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */
