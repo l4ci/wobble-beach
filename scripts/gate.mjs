@@ -8,13 +8,21 @@
 //     build directory. Nothing serves a directory while another step rebuilds it.
 //   - `--changed` runs only the steps the changed paths can affect (scripts/gate-lib.mjs); any unknown
 //     path runs everything.
+// After every run, green or red, one JSON line goes to the gate history (scripts/gate-history-file.mjs: `<rota git tmp-dir>/gate-history.jsonl`,
+// else tests/visual/__out__/gate-history.jsonl; `WB_GATE_HISTORY` overrides): HEAD, steps, per step exit code, seconds, test counts and the failed
+// test ids parsed from the step logs, wall time, `--changed`/`--jobs`, load. The scratch tree and its logs are gone after a merge run; the history
+// stays. Read it with `pnpm gate:history`. A failing history write only prints a warning.
 // Usage: node scripts/gate.mjs [--changed [--base REF]] [--jobs N] [--serial] [--plan]
 import { spawn, execFileSync } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
+import { cpus, loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { selectSteps, STEPS, withoutSharedBuilds, withIsolatedProductionBuild, portPlan, summaryLines } from './gate-lib.mjs';
+import { selectSteps, STEPS, withoutSharedBuilds, withIsolatedProductionBuild, portPlan, summaryLines, historyRecord } from './gate-lib.mjs';
 import { keepFolder } from './gate-keep.mjs';
+import { appendHistory, gitIdentity, historyPath } from './gate-history-file.mjs';
+
+const gateStarted = Date.now();
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const args = process.argv.slice(2);
@@ -94,7 +102,7 @@ function runGroup(group) {
       child.stderr.pipe(log, { end: false });
       child.on('close', code => {
         if (code === 0) next(i + 1);
-        else { log.write(`\nexit ${code}\n`); log.end(); resolve({ group, ok: false, ms: Date.now() - started, logPath, failed: group.commands[i] }); }
+        else { log.write(`\nexit ${code}\n`); log.end(); resolve({ group, ok: false, code, ms: Date.now() - started, logPath, failed: group.commands[i] }); }
       });
     };
     next(0);
@@ -137,4 +145,13 @@ if (failed) {
   try { console.log(`\ngate: kept the step logs in ${keepFolder({ srcs: [logDir], name: 'gate-logs' })}`); }
   catch (error) { console.log(`\ngate: could not keep the step logs: ${error.message}`); }
 }
+try {
+  const file = historyPath(root);
+  const warning = appendHistory(file, historyRecord({
+    time: new Date().toISOString(), ...gitIdentity(root), steps, wallMs: Date.now() - gateStarted, changed: flag('--changed'), jobs: concurrency,
+    load1: loadavg()[0], cpus: cpus().length,
+    groups: groups.filter(g => done.has(g.name)).map(g => { const r = done.get(g.name); return { name: g.name, ok: r.ok, code: r.code, ms: r.ms, log: readFileSync(r.logPath, 'utf8') }; }),
+  }));
+  console.log(warning ?? `gate: history appended to ${file}`);
+} catch (error) { console.log(`gate: could not write the history (${error.message})`); }
 process.exit(failed || done.size < groups.length ? 1 : 0);

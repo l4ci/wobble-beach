@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { accountJson } from './panel-boot';
 import type { AdminStats } from '../../packages/shared';
+import { expectBooted } from './wait-for-state';
 
 // Chromium and WebKit, desktop and mobile: translated aggregate states and scroll/overflow behavior.
 const stats: AdminStats = {
@@ -36,7 +37,7 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
     await route.fulfill({ status: 200, json: {} });
   });
   await page.goto('/dist-cloud/index.html');
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
   await page.locator('#boot-loading').waitFor({ state: 'detached' });
   return { errors, hits, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; trackingUnavailable = false; }, unavailable() { trackingUnavailable = true; } };
 }

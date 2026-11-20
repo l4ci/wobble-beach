@@ -5,6 +5,7 @@ import { de } from '../../src/i18n/lang/de';
 import { en } from '../../src/i18n/lang/en';
 import { es } from '../../src/i18n/lang/es';
 import { pickLang } from './settings-lang';
+import { expectBooted } from './wait-for-state';
 
 // Smoke flow on the production build with the real clock (no determinism script).
 // Fails on any uncaught page error or console error.
@@ -38,7 +39,7 @@ async function playThroughMenus(page: Page, query = '', build = BUILD): Promise<
   await page.goto(build + query);
 
   // onboarding -> profile -> main menu
-  await shown(page, '#m-onboard');
+  await expectBooted(page, '#m-onboard');
   await page.click('#ob-new'); await page.fill('#ob-name', 'Smoke');
   await page.click('#ob-go');
   await shown(page, '#m-step1');
@@ -79,7 +80,7 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await picker.locator('.chip.on').click(); // re-selecting the active device changes nothing
   await expect(picker.locator('.chip.on')).toHaveCount(1);
   await page.reload();
-  await shown(page, '#m-settings');
+  await expectBooted(page, '#m-settings');
   await page.click('#settings-tab-input');
   await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'true');
   await page.click('#m-settings-back');
@@ -141,7 +142,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await page.goto(BUILD);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await shown(page, '#m-onboard');
+  await expectBooted(page, '#m-onboard');
   const home = page.locator('#m-step1');
   // The Lobby home (#1126): icons in the bottom bar and the top-right rail; the bar entries show their label, the rail icons rely on a tooltip.
   // The shop entry needs a profile (#1061), so a guest sees Umkleide, Spielen, Quests and Erfolge in the bar.
@@ -223,7 +224,7 @@ test.describe('language', () => {
     await page.goto(BUILD);
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await shown(page, '#m-onboard');
+    await expectBooted(page, '#m-onboard');
     await page.click('#ob-new'); await page.fill('#ob-name', 'Queued language');
     await page.click('#ob-go');
     await shown(page, '#m-step1');
@@ -252,7 +253,7 @@ test.describe('language', () => {
     await page.goto(BUILD);
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await shown(page, '#m-onboard');
+    await expectBooted(page, '#m-onboard');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page).toHaveTitle(/Beach Volleyball in Your Browser/);
     await page.click('#ob-new'); await page.fill('#ob-name', 'Lang');
@@ -277,7 +278,7 @@ test.describe('Spanish browser', () => {
     await page.goto(BUILD);
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await shown(page, '#m-onboard');
+    await expectBooted(page, '#m-onboard');
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page).toHaveTitle(/Vóley playa en tu navegador/);
     await expect(page.locator('#ob-new')).toHaveText(es['screens.onboard.startNew']);   // a visible Spanish label on the first screen
@@ -300,7 +301,7 @@ test.describe('language across screens', () => {
     await page.goto(BUILD);
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await shown(page, '#m-onboard');
+    await expectBooted(page, '#m-onboard');
     await page.click('#ob-new'); await page.fill('#ob-name', 'Names');
     await page.click('#ob-go');
     await shown(page, '#m-step1');
@@ -585,7 +586,7 @@ for (const available of [true, false]) {
     const errors = collectErrors(page);
     await tiltCapability(page, available);
     await page.goto(BUILD);
-    await shown(page, '#m-onboard');
+    await expectBooted(page, '#m-onboard');
     const check = async (value = '5') => {
       await expect(tiltSlider(page)).toHaveCount(available ? 1 : 0);
       if (available) { await expect(tiltSlider(page)).toBeVisible(); await expect(tiltSlider(page)).toHaveValue(value); }

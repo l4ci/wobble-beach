@@ -36,8 +36,9 @@ const REFS = join(import.meta.dirname, '__refs__');
 async function comparePixels(info: TestInfo, s: Scenario, build: Buffer): Promise<void> {
   const dir = info.outputPath('pixels');
   await mkdir(dir, { recursive: true });
-  const refPath = join(REFS, `${s.name}-${info.project.name}.png`);
+  const refPath = join(REFS, `${s.sameAs ?? s.name}-${info.project.name}.png`);
   if (process.env.UPDATE_REFS) {
+    if (s.sameAs) return; // owns no ref: its target's file is what it is compared against
     await mkdir(REFS, { recursive: true });
     await writeFile(refPath, build);
     console.log(`updated ref ${refPath}`);
@@ -65,6 +66,12 @@ async function comparePixels(info: TestInfo, s: Scenario, build: Buffer): Promis
  * failure and a control-size failure stay apart. Layout is engine independent: webkit skips the walk.
  */
 for (const s of SCENARIOS) {
+  if (s.sameAs) {
+    const target = SCENARIOS.find(t => t.name === s.sameAs);
+    if (!target) throw new Error(`${s.name}: sameAs '${s.sameAs}' is not a scenario`);
+    if (target.sameAs) throw new Error(`${s.name}: sameAs '${s.sameAs}' is itself sameAs; point at the scenario that owns the ref`);
+    if (target.viewport !== s.viewport) throw new Error(`${s.name}: sameAs '${s.sameAs}' runs in another viewport project`);
+  }
   test(`${s.name} @${s.viewport}`, async ({ browser }, info) => {
     const url = buildUrl(s);
     const { context, page, errors } = await openScenario(browser, info, s, url);

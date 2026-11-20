@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { expectBooted } from './wait-for-state';
 
 async function boot(page: Page, cloud: boolean) {
   await page.addInitScript(preset => {
@@ -7,7 +8,7 @@ async function boot(page: Page, cloud: boolean) {
   }, PRESETS.player);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
 }
 
 /** The pill opens the Settings tab; Back from the Konto tab first returns to it, the second Back closes the profile. */

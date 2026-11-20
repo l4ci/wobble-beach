@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectBooted } from './wait-for-state';
 
 const BUILD = '/dist/index.html';
 type PermissionState = { calls: number; activated: boolean; resolve?: (value: 'granted' | 'denied') => void };
@@ -21,7 +22,7 @@ async function boot(page: Page, mode: 'deferred' | 'throw' | 'absent' = 'deferre
     }
   }, { mode, lang });
   await page.goto(BUILD);
-  await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  await expectBooted(page, '#m-onboard');
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
   await page.click('#ob-new');
 }
@@ -70,7 +71,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await page.click('#settings-tab-input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
     await page.reload();
-    await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+    await expectBooted(page, '#m-settings');
     await page.click('#settings-tab-input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
   });
@@ -96,7 +97,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
     await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
     await page.reload();
-    await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+    await expectBooted(page, '#m-settings');
     await page.click('#settings-tab-input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
   });

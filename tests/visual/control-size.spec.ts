@@ -5,7 +5,7 @@ import { playwrightPorts } from '../support/playwright-ports';
 import { checkPopups, measure, problems } from './control-size-lib';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { waitForBuildBoot } from './wait-for-state';
+import { expectBooted, waitForBuildBoot } from './wait-for-state';
 
 /**
  * #1114 popup and touch-size checks. The per-scenario control walk (every visible control 32px high, `--ctl-gap`
@@ -26,7 +26,7 @@ test('dismissible notices retain button targets, readable copy and stack gaps @d
     // The harness freezes the 250ms boot fade timer too: advance it before waiting for removal.
     await page.evaluate(() => window.__tick(20));
     await page.locator('#boot-loading').waitFor({ state: 'detached' });
-    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await expectBooted(page);
     await page.evaluate(() => document.fonts.ready);
     for (const singleField of [false, true]) {
       await page.evaluate(async ({ path, singleField }) => {

@@ -1,0 +1,14 @@
+
+$ pnpm typecheck
+$ tsc --noEmit
+
+$ pnpm lint
+$ eslint .
+
+/repo/tests/unit/tmp-gate-lint.test.ts
+  2:1  error  Remove `.only` before committing  no-restricted-syntax
+✖ 1 problem (1 error, 0 warnings)
+
+[ELIFECYCLE] Command failed with exit code 1.
+
+exit 1

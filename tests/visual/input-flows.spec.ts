@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expectBooted } from './wait-for-state';
 
 const BUILD = '/dist/index.html';
 const shown = (page: Page, selector: string) => expect(page.locator(selector)).toHaveJSProperty('hidden', false);
@@ -31,7 +32,7 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
       Object.defineProperty(window, 'DeviceOrientationEvent', { configurable: true, value: hasTilt ? class extends Event {} : undefined });
     }, hasTilt);
     await page.goto(BUILD);
-    await shown(page, '#m-onboard');
+    await expectBooted(page, '#m-onboard');
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
     await page.click('#ob-new');
     const draft = page.locator('#ob-dev');

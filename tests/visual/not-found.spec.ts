@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { expectBooted } from './wait-for-state';
 
 const shown = (page: Page, selector: string) => expect(page.locator(selector)).toHaveJSProperty('hidden', false);
 const COPY = {
@@ -32,7 +33,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
 
     test('the 0 is a real logo ball that spins on click, and the logo ball stays unique @desktop', async ({ page }) => {
       await page.goto('/dist/index.html#/foo');
-      await shown(page, '#m-notfound');
+      await expectBooted(page, '#m-notfound');
       const ball = page.locator('#m-notfound .logo-ball');
       await expect(ball).toBeVisible();
       await expect(ball.locator('svg.core')).toHaveCount(1);
@@ -43,7 +44,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
 
     test('Esc leaves the 404 screen for the home screen @desktop', async ({ page }) => {
       await page.goto('/dist/index.html#/foo');
-      await shown(page, '#m-notfound');
+      await expectBooted(page, '#m-notfound');
       await page.keyboard.press('Escape');
       await shown(page, '#m-step1');
     });

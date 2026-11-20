@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { expectBooted } from './wait-for-state';
 
 test.use({ locale: 'de-DE' });
 
@@ -179,7 +180,7 @@ test('touch controls: settings chips persist across reload @mobile', async ({ pa
     .toMatchObject({ touchFixed: false, touchAutoHide: true });
 
   await page.reload();
-  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  await expectBooted(page, '#m-settings');
   await page.click('#settings-tab-input');
   await expect(page.locator('#c-tf .swt')).toHaveAttribute('aria-checked', 'false');
   await expect(page.locator('#c-ta .swt')).toHaveAttribute('aria-checked', 'true');

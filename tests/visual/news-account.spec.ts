@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { NEWEST_NEWS } from '../../tools/ui-library/news-contract';
+import { expectBooted } from './wait-for-state';
 
 type Visit = { previousVisit?: string } | null;
 const badges = ['#m-news-badge'];   // the desktop heading badge went with the panel (#1126)
@@ -22,7 +23,7 @@ async function boot(page: Page, session: () => Promise<Visit>) {
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dist-cloud/index.html');
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
 }
 
 async function expectCount(page: Page, count: number) {
@@ -74,7 +75,7 @@ for (const [name, visit] of [['first sign-in', {}], ['guest', null]] as const) {
     await expectCount(page, 4);
     await page.clock.setFixedTime(new Date('2026-11-27T12:00:00Z'));
     await page.reload();
-    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await expectBooted(page);
     await expectCount(page, 0);
   });
 }

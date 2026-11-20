@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { expectBooted } from './wait-for-state';
 
 const BLUE = [47, 140, 255], RED = [230, 57, 70], PINK = [255, 79, 163];
 
@@ -167,7 +168,7 @@ for (const locale of ['de-DE', 'en-US']) {
 
   test(`onboarding offers exactly the five free colours ${locale}`, async ({ page }) => {
     await page.goto('/dist/index.html');
-    await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+    await expectBooted(page, '#m-onboard');
     await page.click('#ob-new');
     await expect(page.locator('#ob-color button')).toHaveCount(5);
     const titles = await page.locator('#ob-color button').evaluateAll(buttons => buttons.map(b => b.getAttribute('title')));
