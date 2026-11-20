@@ -54,7 +54,7 @@ async function comparePixels(info: TestInfo, s: Scenario, build: Buffer): Promis
   await writeFile(join(dir, 'build.png'), build);
   const { ratio, cluster, diff } = await diffPng(expected, build);
   await writeFile(join(dir, 'diff.png'), diff);
-  console.log(`${s.name}: ratio ${ratio.toFixed(6)} cluster ${cluster.size} at ${cluster.x},${cluster.y}`);
+  console.log(`${s.name} @${info.project.name}: ratio ${ratio.toFixed(6)} cluster ${cluster.size} at ${cluster.x},${cluster.y}`);
   expect(ratio).toBeLessThanOrEqual(THRESHOLD);
   expect(cluster.size, `${s.name}: ${cluster.size} connected changed pixels at ${cluster.x},${cluster.y} (limit ${MAX_CLUSTER})`).toBeLessThanOrEqual(MAX_CLUSTER);
 }

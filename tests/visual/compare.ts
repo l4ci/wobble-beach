@@ -4,12 +4,18 @@ import { PNG } from 'pngjs';
 /**
  * Second, local criterion next to the global ratio of 0.001. The ratio alone lets a localised change of
  * about 1000 pixels pass on desktop (1280x800), enough to hide a wrong icon or a missing glyph.
- * Measured on all 366 reference comparisons in four projects (2026-11-11): the largest connected group of
- * differing pixels is 241 (a stable drift on the profile, stats and replay screens, ratio about 0.0004, at
- * 166,267 in profile-settings); 22 scenarios sit between 235 and 241. 300 keeps a margin above that and cuts
- * the desktop allowance to under a third. Renew those references first if you want to lower it.
+ * Measured 2026-11-20 on 526 compares with renewed references: 10 full runs (3 quiet, 6 under load with
+ * 8-12 busy loops, 3 and 4 workers) were all green. The only non-zero compares were the sunglasses
+ * highlight, in every run: largest cluster 4 (main-menu-pill-guest|signed-in-portrait at 191,433), 2
+ * (mode-select at 397,576), 1 (main-menu-pill-*-compact at 419,197); highest ratio 0.000015.
+ * Against the 140 stale references from before the renewal (a drawn icon instead of an emoji, sand
+ * decorations, a news badge digit, a wider pill) the old limit of 300 let 134 through. Their largest
+ * clusters: 4 of 2-4, 5 of 6, 20 of 7, 16 of 9-20, 23 of 21-60, 66 of 61-300, 6 above 300.
+ * 6 sits two above the noise and under the 7-pixel badge digit; it catches 131 of 140.
+ * The remaining nine are noise-sized (2 to 4) or the 6-pixel badge digit of five profile screens.
+ * The margin is thin (noise 4, limit 6): if a run shows a cluster of 5 or more, look at it before you raise this.
  */
-export const MAX_CLUSTER = 300;
+export const MAX_CLUSTER = 6;
 
 export interface Cluster {
   /** Number of changed pixels in the connected group. */

@@ -25,6 +25,16 @@ describe('diffPng cluster', () => {
     expect(cluster.size).toBeGreaterThan(MAX_CLUSTER);
   });
 
+  it('passes a cluster at the limit and fails one pixel above it', async () => {
+    const run = (n: number) => image(set => { for (let i = 0; i < n; i++) set(200 + i, 100); });
+    const atLimit = (await diffPng(image(() => {}), run(MAX_CLUSTER))).cluster.size;
+    const above = (await diffPng(image(() => {}), run(MAX_CLUSTER + 1))).cluster.size;
+    expect(atLimit).toBe(MAX_CLUSTER);
+    expect(atLimit).toBeLessThanOrEqual(MAX_CLUSTER);
+    expect(above).toBe(MAX_CLUSTER + 1);
+    expect(above).toBeGreaterThan(MAX_CLUSTER);
+  });
+
   it('keeps scattered pixels apart and joins diagonal neighbours', async () => {
     const scattered = image(set => { for (let i = 0; i < 100; i++) set(i * 10, 50); });
     expect((await diffPng(image(() => {}), scattered)).cluster.size).toBe(1);
