@@ -68,6 +68,7 @@ import { divingsuit } from './parts/divingsuit';
 import { chefhat } from './parts/chefhat';
 import { apron } from './parts/apron';
 import { lifeguardswimsuit } from './parts/lifeguardswimsuit';
+import { ninjasuit } from './parts/ninjasuit';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -99,6 +100,7 @@ export const PARTS: Record<string, SkinPart> = {
   chefhat,
   apron,
   lifeguardswimsuit,
+  ninjasuit,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

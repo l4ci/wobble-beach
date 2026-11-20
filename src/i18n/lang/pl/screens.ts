@@ -312,6 +312,7 @@ export const plScreens = {
   'screens.item.chefhat': "Czapka kucharska",
   'screens.item.apron': "Fartuch",
   'screens.item.lifeguardswimsuit': "Strój ratownika",
+  'screens.item.ninjasuit': "Strój ninja",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

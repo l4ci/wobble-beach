@@ -312,6 +312,7 @@ export const enScreens = {
   'screens.item.chefhat': 'Chef hat',
   'screens.item.apron': 'Apron',
   'screens.item.lifeguardswimsuit': 'Lifeguard swimsuit',
+  'screens.item.ninjasuit': 'Ninja suit',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

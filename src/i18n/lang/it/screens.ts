@@ -299,6 +299,7 @@ export const itScreens = {
   'screens.item.chefhat': 'Cappello da chef',
   'screens.item.apron': 'Grembiule',
   'screens.item.lifeguardswimsuit': 'Costume da bagnino',
+  'screens.item.ninjasuit': 'Tuta da ninja',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

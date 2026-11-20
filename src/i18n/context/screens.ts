@@ -328,6 +328,7 @@ export const ctxScreens = {
   'screens.item.chefhat': HEAD + ' Chef hat: tall white puffy chef\'s toque with a pleated band.',
   'screens.item.apron': NECK + ' Apron: white cook\'s bib apron with a pocket and waist ties (body slot).',
   'screens.item.lifeguardswimsuit': NECK + ' Lifeguard swimsuit: plain red one-piece swimsuit of a beach lifeguard, white cross on the chest (body slot).',
+  'screens.item.ninjasuit': NECK + ' Ninja suit: dark wrap jacket with crossed collar and a sash belt, as worn by a cartoon ninja (body slot).',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
