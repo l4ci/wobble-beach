@@ -90,3 +90,15 @@ test('foundation icons show the canonical settings cog without a stale emoji var
   await expect(page.locator('#settings-button svg')).toBeVisible();
   await expect(page.locator('#library-specimen .ic')).toHaveCount(0);
 });
+
+test('inherited-ink-dark icon takes the surface text colour as its stroke at the specimen size', async ({ page }) => {
+  await openVerifiedFrame(page, 'foundation-icons', 'inherited-ink-dark', 'noon');
+  const glyph = page.locator('#library-specimen .ink-dark svg[aria-hidden="true"]');
+  const facts = await glyph.evaluate(el => {
+    const shape = el.querySelector('path,rect,circle,ellipse,polygon,polyline,line')!;
+    return { stroke: getComputedStyle(shape).stroke, ink: getComputedStyle(el.parentElement!).color, width: el.getBoundingClientRect().width };
+  });
+  expect(facts.ink).toBe('rgb(255, 247, 224)');
+  expect(facts.stroke).toBe(facts.ink);
+  expect(facts.width).toBe(24);
+});
