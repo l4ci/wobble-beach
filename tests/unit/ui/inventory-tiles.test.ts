@@ -101,7 +101,16 @@ describe('tilesFor', () => {
     expect(cat).toMatchObject({ owned: true, worn: true, name: 'Katzenaugen' });
     expect(tapTarget(cat)).toEqual({ kind: 'unequip', slot: 'eyes' });
     expect(tapTarget(cat, cat.swatches.find(s => s.id === 'cateyes:lila'))).toEqual({ kind: 'locked', id: 'cateyes:lila', price: 110 });
-    expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([['sunglasses', true], ['nerdglasses', false], ['monocle', false], ['divingmask', false], ['heartglasses', false], ['starglasses', false], ['glasses3d', false], ['skigoggles', false]]);
+    expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([
+      ['sunglasses', true],
+      ['nerdglasses', false],
+      ['monocle', false],
+      ['divingmask', false],
+      ['heartglasses', false],
+      ['starglasses', false],
+      ['glasses3d', false],
+      ['skigoggles', false],
+    ]);
   });
   it('Besitz kommt nur über Varianten: nur cap:rot → Kachel besessen, Basis-Punkt gesperrt', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap:rot']), 'cap');
@@ -144,7 +153,16 @@ describe('tilesFor', () => {
     expect(tilesFor('hair', prof(bare, [])).filter(t => t.slot === 'headShape').every(t => t.swatches.length === 0)).toBe(true);
   });
   it('eine Kachel pro Teil in ITEMS-Reihenfolge', () => {
-    expect(tilesFor('head-top', prof(bare, [])).map(t => t.part)).toEqual(['cap', 'headband', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard']);
+    expect(tilesFor('head-top', prof(bare, [])).map(t => t.part)).toEqual([
+      'cap',
+      'headband',
+      'napoleon',
+      'crown',
+      'pirate',
+      'bikehelmet',
+      'soldierhelmet',
+      'wizard',
+    ]);
     expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 3)).toEqual(['bumps', 'plain', 'spiky']);
   });
 });

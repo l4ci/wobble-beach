@@ -23,6 +23,8 @@ export const RELEASES: readonly Release[] = [
     ...(['Bordeaux', 'Pfirsich', 'Sand', 'Senf', 'Limette', 'Petrol', 'Lavendel', 'Magenta'] as const).map(c => `color:${c}`),
   ] },
   { version: '0.15.0', added: ['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'antlers', 'charcoaleyes', 'carrotnose', 'ball:present', 'color:Schneemann'] },
+  { version: '0.17.0', added: [
+  ] },
 ];
 
 const BY_KEY = new Map(RELEASES.flatMap(r => r.added.map(key => [key, r.version] as const)));

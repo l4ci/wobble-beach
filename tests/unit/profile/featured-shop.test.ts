@@ -39,10 +39,15 @@ describe('shopCategoryItems', () => {
 
 describe('featuredShop', () => {
   it('out of season: the newest permanent release', () => {
+    // Expected from the data, not by name: the last RELEASES block that holds a permanent item, with all of its
+    // permanent items (variants included). A new item then needs no edit here.
+    const permanent = sellable.filter(i => !('season' in i && i.season));
+    const newest = [...RELEASES].reverse().find(r => permanent.some(i => releaseOf(i) === r.version));
+    const expected = permanent.filter(i => releaseOf(i) === newest?.version).map(i => i.id);
+    expect(expected.length).toBeGreaterThan(0);
     const f = featuredShop(summer);
-    expect(f.newest?.release).toBe('0.12.0');
-    expect(f.newest?.items.map(i => i.id)).toEqual(expect.arrayContaining(['heartglasses', 'ball:disco', 'color:Magenta']));
-    expect(f.newest?.items.map(i => i.id)).toContain('heartglasses:lila');
+    expect(f.newest?.release).toBe(newest?.version);
+    expect(new Set(f.newest?.items.map(i => i.id))).toEqual(new Set(expected));
   });
   it('in season: the newest release stays permanent items only; the seasonal offer is in seasonalShop', () => {
     const f = featuredShop(winter);
