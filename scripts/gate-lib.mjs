@@ -78,8 +78,8 @@ export function withIsolatedProductionBuild(script) {
 }
 
 /** Ports a gate run reserves when browser steps run side by side: [offset from the base port, width]. */
-export const PORT_BLOCKS = { visual: [0, 5], engines: [5, 5], 'ui-library': [10, 5], accounts: [15, 1], assets: [16, 9] };
-export const PORT_SPAN = 25;
+export const PORT_BLOCKS = { visual: [0, 5], engines: [5, 5], 'ui-library': [10, 5], accounts: [15, 1], assets: [16, 11] };
+export const PORT_SPAN = 27;
 
 /**
  * Environment per step for parallel runs, plus every reserved port, or null when the ports do not

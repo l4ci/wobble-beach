@@ -87,7 +87,7 @@ describe('portPlan', () => {
   });
 
   it('starts at the allocated base and refuses a block that is too small', () => {
-    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '25' })!.steps.accounts).toEqual({ PORT: '30015' });
+    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '27' })!.steps.accounts).toEqual({ PORT: '30015' });
     expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '24' })).toBeNull();
     expect(portPlan({ PORT: '65530' })).toBeNull();
   });
