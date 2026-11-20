@@ -323,6 +323,7 @@ export const daScreens = {
   'screens.item.sombrero': 'Sombrero',
   'screens.item.bobblebeanie': 'Hue med kvast',
   'screens.item.partyhat': 'Festhat',
+  'screens.item.propellercap': 'Propelkasket',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

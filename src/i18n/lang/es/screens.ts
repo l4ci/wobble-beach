@@ -323,6 +323,7 @@ export const esScreens = {
   'screens.item.sombrero': 'Sombrero mexicano',
   'screens.item.bobblebeanie': 'Gorro de pompón',
   'screens.item.partyhat': 'Gorro de fiesta',
+  'screens.item.propellercap': 'Gorra de hélice',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

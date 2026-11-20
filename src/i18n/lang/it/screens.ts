@@ -322,6 +322,7 @@ export const itScreens = {
   'screens.item.sombrero': 'Sombrero',
   'screens.item.bobblebeanie': 'Berretto con pompon',
   'screens.item.partyhat': 'Cappellino da festa',
+  'screens.item.propellercap': 'Cappellino a elica',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',
