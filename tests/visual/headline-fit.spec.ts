@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
+import { openPlay } from './menu-entry';
 
 // #1096: headlines shrink on low screens through one shared rule; taller screens keep their size.
 const screens = [
@@ -22,7 +23,7 @@ for (const s of screens) {
       await page.goto('/dist/index.html?wbdebug=1');
       await waitForBuildBoot(page, test.info().timeout);
       await page.evaluate(() => window.__tick(1));
-      await page.click('#m-playbig');
+      await openPlay(page);
       if (s.mode) await page.click(`.modebtn[data-mode="${s.mode === 'status' ? 'online' : s.mode}"]`);
       if (s.mode === 'status') await page.click('#ol-quick');
       await finishAnimations(page);
@@ -60,7 +61,7 @@ const fontOf = (page: Page, selector: string) => page.locator(selector).evaluate
 
 test('headline fit: in-game pause headline is capped at 360px and 450px height, not at 451px @desktop', async ({ page }) => {
   await boot(page, 'player', 740, 360);
-  await page.click('#m-playbig'); await page.click('[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await page.click('[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(10)); await page.keyboard.press('Escape'); await finishAnimations(page);
   await page.evaluate(() => document.fonts.ready);
   for (const [height, capped] of [[360, true], [450, true], [451, false]] as const) {

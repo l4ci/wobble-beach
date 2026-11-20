@@ -4,6 +4,7 @@ import { openReplayFixture } from './replay-viewer-helpers';
 import { replayFixture } from '../support/replay-fixture';
 import { finishAnimations, SCENARIOS } from './scenarios';
 import { pickLang } from './settings-lang';
+import { openPlay } from './menu-entry';
 
 async function boot(page: Page, hash = '', lang = 'de') {
   await page.addInitScript(preset => {
@@ -56,7 +57,7 @@ for (const initial of ['en', 'de']) {
   test(`URL language selection ${initial} to ${selected} survives browser and screen history @desktop @mobile`, async ({ page }) => {
     await boot(page, '', initial);
     await page.goto(`/dist/${initial}/`);
-    await page.click('#m-playbig');
+    await openPlay(page);
     await page.click('#settings-button');
     await pickLang(page, label);
     await expect(page).toHaveURL(new RegExp(`/dist/${selected}/#/settings$`));
@@ -137,7 +138,7 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     await expect(page).toHaveURL(/\/dist\/de\/$/);
   }
-  await page.click('#m-playbig');
+  await openPlay(page);
   await page.click('[data-mode="bot"]');
   await expect(page).toHaveURL(/#\/play\/bot$/);
   await page.goBack();

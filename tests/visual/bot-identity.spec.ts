@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { pickLang } from './settings-lang';
+import { openPlay } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
@@ -14,7 +15,7 @@ for (const mode of ['bot', 'bots'] as const) {
     await page.waitForFunction(() => !!window.__wbDebug);
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
     await page.evaluate(() => window.__tick(1));
-    await page.click('#m-playbig');
+    await openPlay(page);
     await page.click(`.modebtn[data-mode="${mode}"]`);
     const looks = () => page.evaluate(() => window.__wbDebug!.botLooks());
     const initial = await looks();

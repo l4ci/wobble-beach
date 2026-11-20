@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { Gimmick } from '../../src/fx/gimmicks';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
+import { openPlay } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 const tick = (page: Page, n = 1) => page.evaluate(n => window.__tick(n), n);
@@ -131,7 +132,7 @@ for (const touch of [false, true]) test(`native ${touch ? 'touch' : 'mouse'} rea
   await page.waitForFunction(() => !!window.__wbDebug);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await tick(page, 5);
-  await page.click('#m-playbig'); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
+  await openPlay(page); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
   await tick(page, 220);
   const base = { dir: 1, t: 0, done: false };
 

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { openPlay } from './menu-entry';
 
 const modes = ['bot', 'bots', '2p', 'tournament', 'online'] as const;
 
@@ -12,7 +13,7 @@ for (const locale of ['de-DE', 'en-US']) {
         for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
       }, PRESETS.player);
       await page.goto('/dist/index.html');
-      await page.click('#m-playbig');
+      await openPlay(page);
       await finishAnimations(page);
       await expect(page.locator('.modebtn .mode-art')).toHaveCount(5);
       await expect(page.locator('.modebtn canvas, .modebtn .pic')).toHaveCount(0);
@@ -47,7 +48,7 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [844, 390]] a
     }, PRESETS.player);
     await page.setViewportSize({ width, height });
     await page.goto('/dist/index.html');
-    await page.click('#m-playbig');
+    await openPlay(page);
     await finishAnimations(page);
     await page.evaluate(() => document.fonts.ready);
     const facts = await page.locator('#m-sub').evaluate(root => {

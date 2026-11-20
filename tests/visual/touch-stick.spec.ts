@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
+import { openPlay } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
@@ -17,7 +18,7 @@ async function startMatch(page: Page, touchJump: 'stick' | 'button', overrides: 
     localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, { preset: PRESETS.player, mode: touchJump, extra: overrides });
   await page.goto('/dist/index.html?wbdebug=1');
-  await page.click('#m-playbig');
+  await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);

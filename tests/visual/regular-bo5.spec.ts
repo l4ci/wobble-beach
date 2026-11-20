@@ -5,6 +5,7 @@ import { playwrightPorts } from '../support/playwright-ports';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { openPlay } from './menu-entry';
 
 async function fits(locator: Locator): Promise<void> {
   await locator.scrollIntoViewIfNeeded();
@@ -30,7 +31,7 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
   }, lang);
   await page.goto('/dist/index.html');
   await page.click('#ob-new'); await page.fill('#ob-name', 'Five sets'); await page.click('#ob-go');
-  await page.click('#m-playbig'); await page.click('.modebtn[data-mode="bot"]');
+  await openPlay(page); await page.click('.modebtn[data-mode="bot"]');
   for (const id of ['c-sets', 't-sets', 'ol-sets']) {
     if (id === 't-sets') { await page.click('#m-back'); await page.click('.modebtn[data-mode="tournament"]'); }
     if (id === 'ol-sets') { await page.click('#t-back'); await page.click('.modebtn[data-mode="online"]'); }
@@ -97,7 +98,7 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
   await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
   await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
   await finishAnimations(page);
-  await page.click('#m-playbig'); await finishAnimations(page);
+  await openPlay(page); await finishAnimations(page);
   await page.click('.modebtn[data-mode="bot"]'); await finishAnimations(page);
   await page.getByRole('button', { name: `Best of ${format}`, exact: true }).click();
   await page.evaluate(async () => {

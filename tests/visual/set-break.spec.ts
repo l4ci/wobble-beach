@@ -5,6 +5,7 @@ import { diffPng } from './compare';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { waitForBuildBoot } from './wait-for-state';
+import { openPlay } from './menu-entry';
 
 // Observe actual painted text and its transformed ink bounds on the game's canvas.
 interface Paint { text: string; x: number; y: number; right: number; bottom: number; size: number }
@@ -37,7 +38,7 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
     await page.evaluate(() => window.__wbDebug!.pinSeason(null));
     await page.evaluate(async () => { await document.fonts.ready; await document.fonts.load('64px "Luckiest Guy"'); window.__tick(5); });
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
-    await page.click('#m-playbig'); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
+    await openPlay(page); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
     await page.evaluate(() => { window.__wbDebug!.setScore([9, 0]); });
     const phase = await page.evaluate(() => {
       for (let n = 0; n < 1500 && window.__wbDebug!.setBreak().phase !== 'setend'; n++) window.__tick(1);
