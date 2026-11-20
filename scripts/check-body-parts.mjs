@@ -1,6 +1,9 @@
 // Real Canvas regression seam for #219. No silhouette clipping or head-shape exceptions.
 // Baseline controls were captured on 5ddb5d6 before changing production code.
-// ROTA_PORT_BASE=20500 node scripts/check-body-parts.mjs
+// ROTA_PORT_BASE=20500 node scripts/check-body-parts.mjs   (also run by tests/assets/body-parts.test.mjs)
+// The exact-pixel controls hash a FIXED, named list of parts (CONTROL_PARTS), never the whole catalogue,
+// so a new cosmetic cannot break the check. Re-record after an intended change to one of them:
+//   ROTA_PORT_BASE=20500 node scripts/check-body-parts.mjs --write-baseline
 // --measure writes metrics without containment assertions; --write-baseline is explicit fixture maintenance.
 // 4 device px/world unit, alpha >=128 solid mask; alpha>0 fringes and weighted outside area are separate.
 // The body fill excludes its separately drawn 2.6px outline.
@@ -10,6 +13,19 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 const baseline = process.argv.includes('--write-baseline');
 const measure = process.argv.includes('--measure');
+// Parts under containment test: they must stay inside the body fill.
+const AFFECTED = ['lei', 'leatherbelt', 'piratebelt'];
+// Control parts (plus 'face'): drawn independently of the body, so their pixels are pinned exactly.
+// These are the ids present when the fixture was recorded; add one here only together with a re-record.
+const CONTROL_PARTS = ['sunglasses', 'cap', 'headband', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard', 'goldchain',
+  'shorthair', 'sidepart', 'curls', 'mohawk', 'longhair', 'bun', 'walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'];
+// Known overhang of the belts beyond the body fill (since 78138a97, PR #326 "wrap belts and tutu around the body contour").
+// Settled rule (maintainer decision 2026-11-20): belts wrap the body contour and may cover the outline.
+// Measured maxima over 66 cases (4x px, alpha>=128 mask); a belt that gets worse than this fails, any other part must stay at zero.
+const KNOWN_OVERHANG = {
+  leatherbelt: { outside: 179, fringe: 192, alphaOutsidePct: 2.09, minInset: -1 },
+  piratebelt: { outside: 291, fringe: 291, alphaOutsidePct: 2.21, minInset: -1 },
+};
 const parts = process.argv.find(a => a.startsWith('--parts='))?.slice(8).split(',') ?? ['lei', 'leatherbelt', 'piratebelt'];
 const server = await createServer({ configFile: false, logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE), strictPort: true, hmr: false }, optimizeDeps: { noDiscovery: true, entries: [] } });
 await server.listen();
@@ -17,7 +33,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.config.server.port}/scripts/asset-sheet.html`);
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async ({ AFFECTED, CONTROL_PARTS }) => {
     const { PALETTES } = await import('/src/data/colors.ts');
     const { PARTS } = await import('/src/render/skins/registry.ts');
     const { HEAD_SHAPES } = await import('/src/render/skins/head-shapes.ts');
@@ -26,7 +42,7 @@ try {
     const { drawFace } = await import('/src/render/skins/face.ts');
     const { SHEET_STATES, tileView } = await import('/src/render/skins/sheet.ts');
     const { SLOT_FRAMES } = await import('/src/render/skins/fit.ts');
-    const affected = ['lei', 'leatherbelt', 'piratebelt'];
+    const affected = AFFECTED;
     const states = [...SHEET_STATES, ...[-12, 12].flatMap(sway => [0, 55].map(shrinkT => ({ label: `narrow/${sway}/${shrinkT}`, wob: -0.28, sway, shrinkT })))];
     const N = 800, S = 4, X = 400, Y = 650;
     const canvas = () => { const cv = document.createElement('canvas'); cv.width = cv.height = N; return cv.getContext('2d', { willReadFrequently: true }); };
@@ -39,7 +55,8 @@ try {
       // Geometry stays identical between facings (no idx-dependent idle wobble).
       const g = blobGeometry({ ...state, wobT: 0 }, 0, 0);
       const frames = anchorFrames(g, 0, 0, idx, PALETTES.Orange, 0.2);
-      for (const [id, p] of Object.entries(PARTS)) if (!affected.includes(id)) {
+      for (const id of CONTROL_PARTS) {
+        const p = PARTS[id];
         reset(part); p.draw(part, frames[p.anchor]);
         controls[`${state.label}/${idx}/${id}`] = await hash(part);
       }
@@ -87,13 +104,22 @@ try {
       }
     }
     return { rows, controls, fallbacks, bounds, shapes:Object.keys(HEAD_SHAPES) };
-  });
+  }, { AFFECTED, CONTROL_PARTS });
   const hashes = result.controls;
   const fixture = new URL('../tests/fixtures/body-parts-controls.json',import.meta.url);
   const report = process.env.BODY_PARTS_REPORT ?? '/tmp/w3-body-parts-results.json';
   writeFileSync(report,JSON.stringify({rows:result.rows,shapes:result.shapes},null,2));
   if(baseline) writeFileSync(fixture,JSON.stringify(hashes,null,2)+'\n');
-  else assert.deepEqual(hashes,JSON.parse(readFileSync(fixture,'utf8')),'excluded part/face pixels changed');
+  else {
+    const recorded = JSON.parse(readFileSync(fixture,'utf8'));
+    const differing = new Map();
+    for (const key of new Set([...Object.keys(hashes), ...Object.keys(recorded)])) if (hashes[key] !== recorded[key]) {
+      const id = key.split('/').pop();
+      differing.set(id, [...(differing.get(id) ?? []), key]);
+    }
+    assert.equal(differing.size, 0, `excluded part/face pixels changed for ${[...differing].map(([id, k]) => `${id} (${k.length} keys, e.g. ${k[0]})`).join('; ')}. `
+      + `If intended, re-record: ROTA_PORT_BASE=<port> node scripts/check-body-parts.mjs --write-baseline`);
+  }
   for(const id of ['lei','leatherbelt','piratebelt']) {
     const rows=result.rows.filter(r=>r.id===id);
     const width=state=>rows.find(r=>r.state===state).widthRatio.toFixed(5);
@@ -112,9 +138,11 @@ try {
       }
     }
     for(const r of result.rows.filter(r=>parts.includes(r.id))) {
-      assert.equal(r.outside,0,JSON.stringify(r));
-      assert.equal(r.fringe,0,JSON.stringify(r));
-      assert.equal(r.alphaOutsidePct,0,JSON.stringify(r));
+      const known = KNOWN_OVERHANG[r.id] ?? { outside: 0, fringe: 0, alphaOutsidePct: 0, minInset: 0 };
+      assert.ok(r.outside <= known.outside, `${r.id} outside ${r.outside} > allowed ${known.outside}: ${JSON.stringify(r)}`);
+      assert.ok(r.fringe <= known.fringe, `${r.id} fringe ${r.fringe} > allowed ${known.fringe}: ${JSON.stringify(r)}`);
+      assert.ok(r.alphaOutsidePct <= known.alphaOutsidePct, `${r.id} alphaOutsidePct ${r.alphaOutsidePct} > allowed ${known.alphaOutsidePct}`);
+      assert.ok(r.minInset >= known.minInset, `${r.id} minInset ${r.minInset} < allowed ${known.minInset}`);
     }
   }
   console.log(`Exact controls: ${Object.keys(hashes).length}; shapes: ${result.shapes.join(', ')}; report: ${report}`);
