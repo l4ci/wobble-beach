@@ -1,4 +1,5 @@
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
+import { XP_PER_GAME, XP_PER_POINT } from '../../src/data/economy';
 import { IDLE } from '../../src/sim/input-frame';
 import { newMatchState, restartMatch, stepMatch } from '../../src/sim/match';
 import { seededRng } from '../../src/sim/rng';
@@ -146,11 +147,12 @@ test.describe('online duel in the app', () => {
     if (!(await page.locator('#m-pause').isVisible())) await page.keyboard.press('Escape');
     await page.click('#p-settings');
   }
-  async function pauseMatch(browser: Browser, kind: 'code' | 'quick', build: Build = 'dist'): Promise<[Side, Side]> {
+  async function pauseMatch(browser: Browser, kind: 'code' | 'quick', build: Build = 'dist', prepare?: (pages: Page[]) => Promise<void>): Promise<[Side, Side]> {
     // Install before navigation: timers, rAF and performance share one origin from boot.
     const a = await openApp(browser, 'Anna', 0, {}, build, installPauseClock);
     const b = await openApp(browser, 'Ben', 3, {}, build, installPauseClock);
     const pages = [a.page, b.page];
+    await prepare?.(pages);
     if (kind === 'code') {
       await pair(a, b, async () => {});
       await freezeBoth(pages);
@@ -1166,36 +1168,31 @@ test.describe('online duel in the app', () => {
     }
 
     test('two strangers find each other without a code or a kickoff, play, record the result and rematch', async ({ browser }) => {
-      const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
-      await Promise.all([a.page, b.page].map(pinQuestBoard));
-      await quick(a.page);
-      await expect(a.page.locator('#os-title')).toHaveText('Suche Gegner …');
-      await quick(b.page);
-      for (const p of [a.page, b.page]) {
-        await expect(p.locator('#os-start')).toBeHidden();
-        await expect.poll(() => phase(p), { timeout: 20_000 }).toBe('playing');
-      }
-      for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
-      const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
+      // The app clock is driven, so both sides apply the score at the same tick. Set in real time on two pages, the writes land
+      // on different ticks under load, the next checkpoint differs and the match ends as a desync (no result, 0:0 stored).
+      const [a, b] = await pauseMatch(browser, 'quick', 'dist', pages => Promise.all(pages.map(pinQuestBoard)).then(() => undefined));
+      const pages = [a.page, b.page];
+      for (const p of pages) await p.evaluate(() => window.__wbDebug!.setScore([14, 0]));
+      await driveUntil(pages, async () => (await Promise.all(pages.map(p => p.evaluate(() => window.__wbDebug!.online.checksum())))).every(sum => sum !== null), 0);
+      const [sa, sb] = await Promise.all(pages.map(p => p.evaluate(() => window.__wbDebug!.online.checksum())));
       expect(sa).toBe(sb);
-
-      for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([14, 0]));
-      for (const p of [a.page, b.page]) await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 90_000 });
+      await driveUntil(pages, async () => (await Promise.all(pages.map(p => p.locator('#online-end').evaluate(e => !(e as HTMLElement).hidden)))).every(Boolean), 0);
       const [ra, rb] = await Promise.all([wobble(a.page, 'a'), wobble(b.page, 'b')]);
       expect([ra.wins + rb.wins, ra.losses + rb.losses]).toEqual([1, 1]);
       expect(ra.wins + ra.losses).toBe(1);
       const rewards = await Promise.all([storedResult(a.page), storedResult(b.page)]);
       expect(rewards.every(r => r.xp > 0)).toBe(true);
       // Standard 15:0: 15 points + 5 for the won set + 10 for the match, plus 40 level gold: the winner reaches level 2 (20 x level, #943).
-      expect(rewards[0].gold + rewards[1].gold).toBe(30 + 40);
+      // The driven clock lets the idle loser score a point of its own (a serve landing on the other side): that point pays 1 gold
+      // and 2 XP (XP_PER_POINT, GOLD_PER_POINT). Gold per point is the one rule, so the loser's gold equals the XP above the game base / 2.
+      const winner = rewards.find(r => r.wins === 1)!, loser = rewards.find(r => r.losses === 1)!;
+      expect(winner.gold).toBe(30 + 40);
+      expect(loser.gold).toBe((loser.xp - XP_PER_GAME) / XP_PER_POINT);
       for (const p of [a.page, b.page]) await expect(p.locator('#oe-rewards')).toBeHidden();
 
       await a.page.click('#oe-rematch');
       await b.page.click('#oe-rematch');
-      for (const p of [a.page, b.page]) {
-        await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true, { timeout: 20_000 });
-        await expect.poll(() => phase(p)).toBe('playing');
-      }
+      await driveUntil(pages, async () => (await Promise.all(pages.map(async p => (await p.locator('#online-end').evaluate(e => (e as HTMLElement).hidden)) && (await phase(p)) === 'playing'))).every(Boolean), 0);
       expect([...a.errors, ...b.errors]).toEqual([]);
     });
 
