@@ -336,7 +336,9 @@ test('credits: shared title, native anchors and branded background', async ({ pa
   await expect(frame.locator('#m-credits-tribute a:not(.link-icon)')).toHaveCount(0);
   await expect(frame.locator('#m-brand')).toHaveJSProperty('hidden', false);
   await expect(frame.locator('#m-brand')).toHaveJSProperty('inert', true);
-  await expect(frame.locator('#m-brand .menu-version')).toHaveCount(0);   // the version moved into the settings (#1126)
+  // The version is back above the logo (#1232) and stays in the settings (asserted in the settings test above).
+  await expect(frame.locator('#m-brand .menu-brand > .menu-version + .logo')).toHaveCount(1);
+  await expect(frame.locator('#m-brand .menu-version')).toHaveText((await frame.locator('#version').textContent())!.trim());
   await expect(frame.locator('#version')).toBeHidden();
   await expect(frame.locator('#m-title')).not.toHaveText('');
 });

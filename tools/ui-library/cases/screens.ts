@@ -92,11 +92,11 @@ const homeCases: LibraryCase[] = [
       { state: 'shop-hidden', selector: '#m-shop1[hidden]' }, { state: 'gold-hidden', selector: '#m-gold[hidden]' },
       { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
     ]),
-  home('home-profile', 'Home · active profile', 'Profile chip with colour and name, gold balance, wardrobe entry unlocked, shop entry shown (#1061). Quick play shows Gegen Bot and Online beside the event chip (#1126).', { profile: true },
-    ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip', 'purist-label-hidden'], [
+  home('home-profile', 'Home · active profile', 'Profile chip with colour and name, gold balance (a button that opens the shop, #1232), version above the logo, wardrobe entry unlocked, shop entry shown (#1061). Quick play shows Gegen Bot and Online beside the event chip (#1126).', { profile: true },
+    ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip', 'version-above-logo', 'purist-label-hidden'], [
       { state: 'purist-label-hidden', selector: '#m-purist[hidden]' },
       ...['bot', 'online'].map(mode => ({ state: 'quick-icons', selector: `.home-quick [data-quick="${mode}"] > svg.mode-icon[aria-hidden="true"] :is(path, rect, circle)` })),
-      { state: 'shop-visible', selector: '#m-shop1:not([hidden])' }, { state: 'gold-chip', selector: '#m-gold:not([hidden]) #m-gold-n', text: '120' },
+      { state: 'shop-visible', selector: '#m-shop1:not([hidden])' }, { state: 'gold-chip', selector: 'button#m-gold:not([hidden]) #m-gold-n', text: '120' }, { state: 'version-above-logo', selector: '.menu-brand > #m-version.menu-version:not(:empty) + .logo' },
       { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' },
     ], false, true),
   home('home-purist', 'Home · Purist', 'Purist hides the shop, wardrobe, replays, achievements and gold entries, suppresses the signed-out account nudge and shows the Purist Edition label under the logo, which opens Settings.',

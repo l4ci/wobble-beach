@@ -15,7 +15,7 @@ function dom() {
     const classes = new Set<string>();
     return { hidden: true, disabled: false, textContent: '', innerHTML: '', style: { display: '' }, title: '', dataset: {},
       classes, classList: { toggle: (c: string, on?: boolean) => { if (on) classes.add(c); else classes.delete(c); } },
-      setAttribute() {}, removeAttribute() {},
+      attrs: new Map<string, string>(), setAttribute(name: string, value: string) { this.attrs.set(name, value); }, removeAttribute() {},
       addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string) => listeners.get(event)?.(),
       querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: (_p: string, h: string) => { html += h; for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
   }
@@ -74,6 +74,21 @@ describe('1126 Lobby home', () => {
     const top = m.d.html().slice(m.d.html().indexOf('class="home-top"'), m.d.html().indexOf('<nav class="home-nav'));
     expect(top).toContain('id="m-news-icon"'); expect(top).toContain('id="m-replays1"'); expect(top).toContain('id="m-gold"');
     expect(m.d.get('m-gold-n').textContent).toBe('245');
+  });
+  it('opens the shop from the gold balance', () => {
+    const m = mount(); m.d.get('m-gold').fire('click');
+    expect(m.openShop).toHaveBeenCalledOnce();
+    expect(m.d.html()).toMatch(/<button[^>]*id="m-gold"/);
+  });
+  it('names the gold button with the balance and the shop it opens (#1232)', () => {
+    const m = mount();
+    expect(m.d.get('m-gold').attrs.get('aria-label')).toMatch(/^245 Gold, Shop$/);
+  });
+  it('shows the version above the logo, copied from the page-level label (#1232)', () => {
+    const d = dom(); d.get('version').textContent = 'v9.9.9';
+    mountMainMenu(d.root, { session: { profile: null, stats: {} }, query: { features: {} }, actions: {}, router: { show: vi.fn() }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext);
+    expect(d.get('m-version').textContent).toBe('v9.9.9');
+    expect(d.html().indexOf('id="m-version"')).toBeLessThan(d.html().indexOf('class="logo'));
   });
   it('opens the quest list from the Quests entry', () => {
     const m = mount(); m.d.get('m-quests').fire('click');

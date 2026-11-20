@@ -5,7 +5,7 @@ import { de } from '../../../src/i18n/lang/de';
 const baseCss = readFileSync('src/styles/base.css', 'utf8');
 
 describe('page-level version label', () => {
-  it('is never shown: the home logo carries the only visible copy', () => {
+  it('is never shown: the home logo and Settings carry the visible copies', () => {
     const rule = baseCss.match(/#version\{[^}]*\}/)?.[0] ?? '';
     expect(rule).toContain('display:none');
   });

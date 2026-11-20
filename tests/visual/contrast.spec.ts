@@ -57,8 +57,8 @@ test('small labels and muted text reach 4.5:1 on their panels (#834) @desktop', 
 
 test('the version in Settings reads on the panel it sits on (#834) @desktop', async ({ page }) => {
   await home(page);
-  // The home has no version sticker any more (#1126): the version is a row of the Settings About section.
-  await expect(page.locator('.menu-version')).toHaveCount(0);
+  // The home shows the version above the logo again (#1232); Settings keeps its About row.
+  await expect(page.locator('.menu-version')).toHaveCount(1);
   await page.click('#settings-button');
   await expect(page.locator('#settings-version')).toBeVisible();
   const c = await colours(page, '#settings-version');

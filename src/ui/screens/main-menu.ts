@@ -45,6 +45,7 @@ const COIN = '<svg class="gold-icon" viewBox="0 0 24 24" aria-hidden="true" focu
  */
 const HTML = `<div id="m-brand" hidden>
     <div class="menu-brand fly">
+      <span class="menu-version" id="m-version" aria-hidden="true"></span>
       ${LOGO_HTML}
       <button class="purist-badge" id="m-purist" type="button" hidden data-i18n="menu.main.puristEdition"></button>
       <p class="menu-subtitle" id="m-main-tagline"></p>
@@ -56,7 +57,7 @@ const HTML = `<div id="m-brand" hidden>
         <button class="pfpill" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>
         <div class="account-nudge-live" aria-live="polite" aria-atomic="true"><button id="m-account-nudge" hidden></button></div>
       </div>
-      <span class="gold-chip fly" id="m-gold" role="img" hidden>${COIN}<b id="m-gold-n">0</b></span>
+      <button type="button" class="gold-chip fly" id="m-gold" hidden>${COIN}<b id="m-gold-n">0</b></button>
     </div>
     <div class="home-rail fly d1">
       <button class="home-icon" id="m-news-icon" type="button"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
@@ -202,6 +203,10 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const card = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (card) card.click();
   }));
   $('m-shop1').addEventListener('click', () => ctx.actions.openShop());
+  // The gold balance opens the shop for now (#1232); Purist hides both, so a visible chip always has a shop behind it.
+  $('m-gold').addEventListener('click', () => { if (!$('m-shop1').hidden) ctx.actions.openShop(); });
+  // The page-level #version stays the source of the number (build fills it); the home screen shows a copy above the logo.
+  $('m-version').textContent = document.getElementById('version')?.textContent ?? '';
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
   $('m-ach1').addEventListener('click', () => ctx.actions.showStats('menu', 'ach'));
   $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
@@ -280,7 +285,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     if (profile && f.progression) {
       const n = String(ctx.session.stats[profile.id]?.gold ?? 0);
       if ($('m-gold-n').textContent !== n) $('m-gold-n').textContent = n;
-      gold.setAttribute('aria-label', t('screens.common.gold', { n }));
+      // The name carries the visible balance and the shop the button opens (#1232).
+      gold.setAttribute('aria-label', `${t('screens.common.gold', { n })}, ${t('menu.main.shop')}`);
     }
     renderQuests();
     tooltips.forEach(tip => tip.refresh());

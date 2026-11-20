@@ -11,7 +11,8 @@ import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
 import { renderCountrySelect } from './profile';
 import { applyI18n } from '../i18n-dom';
-import { LANGS, getLang, isLang, langName, t, textKey } from '../../i18n';
+import { LANGS, getLang, isLang, langName, t } from '../../i18n';
+import { accountStatusHintKey, accountStatusKey } from '../text-keys';
 import { logoHtml } from '../components/logo';
 import type { AccountActions, AccountView } from '../contracts/account';
 import { pickSoleProfileSave, type SoleProfileSaves } from '../components/sole-profile-save';
@@ -157,12 +158,12 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       title();
     } else {
       // Not sent: keep the form so the player can try again, and say why.
-      $('ob-login-status').textContent = t(textKey(status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error'));
+      $('ob-login-status').textContent = t(accountStatusKey(status === 'rate-limited' || status === 'unavailable' ? status : 'error'));
     }
   }
   /** One line in the login status: the title of a status and its hint, so the player learns what to do next. */
-  function say(key: 'account.status.wrong-code' | 'account.status.code-locked' | 'account.status.code-expired' | 'account.status.rate-limited' | 'account.status.unavailable' | 'account.status.error'): void {
-    $('ob-login-status').textContent = `${t(textKey(key))} ${key === 'account.status.error' ? '' : t(textKey(`${key}.hint`))}`.trim();
+  function say(id: 'wrong-code' | 'code-locked' | 'code-expired' | 'rate-limited' | 'unavailable' | 'error'): void {
+    $('ob-login-status').textContent = `${t(accountStatusKey(id))} ${id === 'error' ? '' : t(accountStatusHintKey(id))}`.trim();
   }
   async function signInWithCode(raw: string): Promise<void> {
     const account = ctx.account;
@@ -171,13 +172,13 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     if (view !== 'login') return;
     const status = account?.view.status;
     if (account?.view.session && status === 'idle') { await finishSignIn(); return; }
-    if (status === 'wrong-code') { say('account.status.wrong-code'); code.retry(); return; }
+    if (status === 'wrong-code') { say('wrong-code'); code.retry(); return; }
     if (status === 'code-locked' || status === 'code-expired') {
       // The code is dead: back to the e-mail form, which asks for a new mail.
       $('ob-login-form').hidden = false; $('ob-mail').hidden = true; code.clear();
-      title(); say(`account.status.${status}`); return;
+      title(); say(status); return;
     }
-    say(status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error');
+    say(status === 'rate-limited' || status === 'unavailable' ? status : 'error');
   }
   /**
    * A signed-in player without a local profile gets the account profile, not the profile form: the sync adopts the
