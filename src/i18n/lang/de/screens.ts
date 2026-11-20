@@ -339,6 +339,7 @@ export const deScreens = {
   'screens.item.gradcap': 'Doktorhut',
   'screens.item.visor': 'Visor',
   'screens.item.halo': 'Heiligenschein',
+  'screens.item.devilhorns': 'Teufelshörner',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

@@ -97,6 +97,7 @@ import { beret } from './parts/beret';
 import { gradcap } from './parts/gradcap';
 import { visor } from './parts/visor';
 import { halo } from './parts/halo';
+import { devilhorns } from './parts/devilhorns';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -157,6 +158,7 @@ export const PARTS: Record<string, SkinPart> = {
   gradcap,
   visor,
   halo,
+  devilhorns,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

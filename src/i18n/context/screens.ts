@@ -357,6 +357,7 @@ export const ctxScreens = {
   'screens.item.gradcap': HEAD + ' Graduation cap: academic mortarboard with a flat square board on top and a golden tassel, worn at graduation ceremonies.',
   'screens.item.visor': HEAD + ' Visor: tennis sun visor, a headband with a wide peak at the front and no crown, so the top of the head stays uncovered.',
   'screens.item.halo': HEAD + ' Halo: a glowing golden ring floating above the head, as angels and saints wear it in pictures.',
+  'screens.item.devilhorns': HEAD + ' Devil horns: two small curved red horns on a thin headband, a playful devil costume accessory.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

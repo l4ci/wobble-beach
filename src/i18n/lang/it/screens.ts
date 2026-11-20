@@ -328,6 +328,7 @@ export const itScreens = {
   'screens.item.gradcap': 'Tocco di laurea',
   'screens.item.visor': 'Visiera',
   'screens.item.halo': 'Aureola',
+  'screens.item.devilhorns': 'Corna da diavolo',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

@@ -341,6 +341,7 @@ export const plScreens = {
   'screens.item.gradcap': 'Biret absolwenta',
   'screens.item.visor': 'Daszek tenisowy',
   'screens.item.halo': 'Aureola',
+  'screens.item.devilhorns': 'Diabelskie rogi',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

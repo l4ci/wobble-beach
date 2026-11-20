@@ -329,6 +329,7 @@ export const frScreens = {
   "screens.item.gradcap": "Toque de diplômé",
   "screens.item.visor": "Visière",
   "screens.item.halo": "Auréole",
+  "screens.item.devilhorns": "Cornes de diable",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

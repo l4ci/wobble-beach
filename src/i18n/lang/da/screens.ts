@@ -329,6 +329,7 @@ export const daScreens = {
   'screens.item.gradcap': 'Studenterhat',
   'screens.item.visor': 'Solskærm',
   'screens.item.halo': 'Glorie',
+  'screens.item.devilhorns': 'Djævlehorn',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",
