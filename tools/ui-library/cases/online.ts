@@ -12,7 +12,7 @@ const src = (file: string, symbol: string, selector?: string): SourceRef => ({ f
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
 const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
-const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable'];
+const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable'];
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
 const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null };
 
@@ -149,7 +149,7 @@ const overlayCases: LibraryCase[] = [
       { state: 'rematch-available', selector: '#oe-rematch:not(:disabled):not([hidden])' },
       { state: 'rematch-requested', selector: '#oe-rematch:disabled', text: key('online.end.waiting'), act: () => patchOnline({}, { rematch: { mine: true } }) },
       { state: 'connection-lost', selector: '#oe-newroom:not([hidden])', act: () => patchOnline({ connectionAlive: false }, { rematch: { mine: false } }) },
-      { state: 'error-note', selector: '#oe-note', text: key('online.err.room-gone'), act: () => patchOnline({ connectionAlive: true }, { error: 'room-gone' }) },
+      { state: 'error-note', selector: '#oe-note', text: key('online.err.room-expired'), act: () => patchOnline({ connectionAlive: true }, { error: 'room-expired' }) },
       { state: 'no-rewards-notice', selector: '#oe-rematch', absent: '#oe-rewards', act: () => patchOnline({ connectionAlive: true, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } } }, { error: null }) },
     ], 'online-end.ts'),
   overlay('online-quick-bar', 'Online quick bar · searching and match found', 'A quick-match search running behind a bot match: the searching bar, then the found bar with Play and the seconds left.', ['bar'],

@@ -43,7 +43,6 @@ export const deOnline = {
   'online.err.no-direct': 'Keine direkte Verbindung möglich',
   'online.err.version': 'Andere Version – Seite neu laden',
   'online.err.closed': 'Der Gegner hat die Verbindung beendet',
-  'online.err.room-gone': 'Raum nicht mehr da',
   'online.err.room-expired': 'Raum abgelaufen – erstelle einen neuen',
   'online.err.queue-full': 'Gerade zu viel los – versuch es später noch mal',
   'online.err.nobody': 'Gerade ist niemand da',
