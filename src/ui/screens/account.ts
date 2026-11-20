@@ -1,8 +1,9 @@
 import type { AccountSaveView, AccountUi, AccountView } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
 import { $, closestTarget, esc } from '../dom';
-import { t, textKey } from '../../i18n';
+import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
+import { accountStatusHintKey, accountStatusKey, type AccountStatusId } from '../text-keys';
 import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
 import { pickSoleProfileSave } from '../components/sole-profile-save';
 import { loginCodeHtml, mountLoginCode } from '../components/login-code';
@@ -48,35 +49,35 @@ export interface KontoModel {
   readonly showLocalNote: boolean;
 }
 
-const st = (tone: Tone, key: string, extra: Pick<KontoStatus, 'action'> = {}): KontoStatus =>
-  ({ tone, text: textKey(key), hint: textKey(`${key}.hint`), ...extra });
+const st = (tone: Tone, id: AccountStatusId, extra: Pick<KontoStatus, 'action'> = {}): KontoStatus =>
+  ({ tone, text: accountStatusKey(id), hint: accountStatusHintKey(id), ...extra });
 const ACCOUNT_STATUS: Record<Exclude<AccountView['status'], 'idle'>, KontoStatus> = {
   'signed-out': { tone: 'neutral', text: 'account.status.signed-out' },
-  sent: st('info', 'account.status.sent'),
-  error: st('error', 'account.status.error'),
-  'save-choice-pending': st('warn', 'account.status.save-choice-pending', { action: 'resolve' }),
-  'invalid-link': st('error', 'account.status.invalid-link'),
-  'wrong-browser': st('error', 'account.status.wrong-browser'),
-  'wrong-code': st('error', 'account.status.wrong-code'),
-  'code-locked': st('error', 'account.status.code-locked'),
-  'code-expired': st('error', 'account.status.code-expired'),
-  'rate-limited': st('warn', 'account.status.rate-limited'),
-  unavailable: st('warn', 'account.status.unavailable'),
-  'cloud-deleted': st('warn', 'account.status.cloud-deleted'),
+  sent: st('info', 'sent'),
+  error: st('error', 'error'),
+  'save-choice-pending': st('warn', 'save-choice-pending', { action: 'resolve' }),
+  'invalid-link': st('error', 'invalid-link'),
+  'wrong-browser': st('error', 'wrong-browser'),
+  'wrong-code': st('error', 'wrong-code'),
+  'code-locked': st('error', 'code-locked'),
+  'code-expired': st('error', 'code-expired'),
+  'rate-limited': st('warn', 'rate-limited'),
+  unavailable: st('warn', 'unavailable'),
+  'cloud-deleted': st('warn', 'cloud-deleted'),
 };
 
 /** Save status of a signed-in player: one tone, one text, at most one action. */
 function saveStatus(saves: AccountSaveView | undefined): KontoStatus {
   switch (saves?.status) {
-    case 'conflict': return st('warn', 'account.status.conflict', { action: 'resolve' });
-    case 'device-bound': return st('warn', 'account.status.device-bound', { action: 'connect' });
-    case 'disabled': return st('warn', 'account.status.disabled', { action: 'reactivate' });
-    case 'paused': return st('error', 'account.status.paused', { action: 'refresh' });
-    case 'error': return st('error', 'account.status.saveError', { action: 'refresh' });
-    case 'rate-limited': return st('warn', 'account.status.saveRateLimited', { action: 'refresh' });
-    case 'local-error': return st('error', 'account.status.local-error', { action: 'refresh' });
+    case 'conflict': return st('warn', 'conflict', { action: 'resolve' });
+    case 'device-bound': return st('warn', 'device-bound', { action: 'connect' });
+    case 'disabled': return st('warn', 'disabled', { action: 'reactivate' });
+    case 'paused': return st('error', 'paused', { action: 'refresh' });
+    case 'error': return st('error', 'saveError', { action: 'refresh' });
+    case 'rate-limited': return st('warn', 'saveRateLimited', { action: 'refresh' });
+    case 'local-error': return st('error', 'local-error', { action: 'refresh' });
     default: // ready, pending, and the moment before the save view exists
-      return st('ok', 'account.status.synced');
+      return st('ok', 'synced');
   }
 }
 
@@ -88,9 +89,9 @@ export function kontoModel(view: AccountView, saves: AccountSaveView | undefined
   const base = { identity, showLogout: !!session, showCode: false, showLocalNote: false };
   // A received link wins over everything, also in a browser that is already signed in.
   if (view.pendingConfirmation) {
-    const pending = st('info', 'account.status.pending', { action: 'confirm' });
+    const pending = st('info', 'pending', { action: 'confirm' });
     // The link names the account it was sent to, so a link meant for someone else is visible before it is confirmed.
-    return { ...base, form: 'resend', status: view.pendingAccount ? { ...pending, hint: 'account.status.pending.for' as TextKey, hintArgs: { account: view.pendingAccount } } : pending };
+    return { ...base, form: 'resend', status: view.pendingAccount ? { ...pending, hint: 'account.status.pending.for', hintArgs: { account: view.pendingAccount } } : pending };
   }
   if (!session) {
     if (view.status === 'idle') return { ...base, form: 'send', status: { tone: 'neutral', text: 'account.status.guest' }, showLocalNote: true };

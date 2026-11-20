@@ -16,7 +16,8 @@ import { ownedColors } from '../../profile/colors';
 import { colorOptions } from '../components/color-options';
 import { deviceOptions } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
-import { t, textKey } from '../../i18n';
+import { t } from '../../i18n';
+import { diffKey } from '../text-keys';
 import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
 
@@ -136,7 +137,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     chips($('c-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v, locked);
     chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
     $('r-diff').style.display = layout.botLevel ? '' : 'none';
-    chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(textKey(`menu.diff.${i}`)) })), s.level, v => s.level = v, locked);
+    chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(diffKey(i)) })), s.level, v => s.level = v, locked);
     // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, vs Bot in den Profil-Einstellungen)
     $('m-input').style.display = layout.inputRows ? '' : 'none';
     $('m-names').style.display = layout.nameRows ? '' : 'none';   // vs Bot: Gerät und Spieler kommen aus Profil/Einstellungen

@@ -2,7 +2,8 @@ import type { COSMETIC_ICON_IDS } from '../config/icon-ids';
 import { icon } from './components/icon';
 import { registry as marks } from '../render/icons/mark-registry';
 import { RARITIES, rarityOf, type Rarity } from '../data/rarity';
-import { t, textKey } from '../i18n';
+import { t } from '../i18n';
+import { rarityKey } from './text-keys';
 import { GOLD_CSS } from '../render/gold';
 import { COLORS, HAIR_BASE, PALETTES, type ColorName } from '../data/colors';
 import type { Tint } from '../data/items';
@@ -60,10 +61,10 @@ export function rarityAttributes(id: string): string {
 }
 export function rarityLabel(id: string): string | null {
   const rarity = rarityOf(id);
-  return rarity ? t(textKey(`rarity.${rarity}`)) : null;
+  return rarity ? t(rarityKey(rarity)) : null;
 }
 function rarityPill(rarity: Rarity): string {
-  const name = t(textKey(`rarity.${rarity}`));
+  const name = t(rarityKey(rarity));
   return `<span class="rarity-pill" data-rarity="${rarity}" role="img" aria-label="${esc(name)}" title="${esc(name)}">${RARITY_ICONS[rarity]}</span>`;
 }
 /** Canonical name row shared by shop and wardrobe, including owned and previewed variants. */
@@ -74,6 +75,6 @@ export function cosmeticNameHtml(name: string, id: string): string {
 export function rarityHelpHtml(): string {
   return Object.entries(RARITIES).map(([key, tier]) => {
     const rarity = key as Rarity;
-    return `<div class="rarity-help-row" data-rarity="${rarity}">${rarityPill(rarity)}<span>${esc(t(textKey(`rarity.${rarity}`)))}</span><span>${esc(t('screens.common.gold', { n: tier.price }))}</span></div>`;
+    return `<div class="rarity-help-row" data-rarity="${rarity}">${rarityPill(rarity)}<span>${esc(t(rarityKey(rarity)))}</span><span>${esc(t('screens.common.gold', { n: tier.price }))}</span></div>`;
   }).join('') + `<p class="rarity-help-note">${esc(t('rarity.helpNote'))}</p>`;
 }

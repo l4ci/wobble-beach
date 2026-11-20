@@ -27,7 +27,8 @@ import type { OnboardDraft } from '../ui/screens/onboarding';
 import type { ProfileActions } from '../ui/context';
 import { localInputCapabilities } from '../ui/device';
 import { toast } from '../ui/components/toast';
-import { t, textKey } from '../i18n';
+import { t } from '../i18n';
+import { seasonKey } from '../ui/text-keys';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
@@ -236,7 +237,7 @@ export function buyItem(id: string): boolean {
   const p = S.profile; if (!p) return false;
   const seasons = itemSeasons(), status = buyStatus(p, statsOf(p), id, seasons);
   if (status.kind !== 'buyable') {   // `buy` würfe hier; der Screen soll Rückmeldung statt eines Fehlers bekommen
-    toast({ ic: 'mark:warning', title: status.kind === 'season' ? t(textKey(`screens.shop.season.${status.season}`)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
+    toast({ ic: 'mark:warning', title: status.kind === 'season' ? t(seasonKey(status.season)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
     return false;
   }
   const tiersBefore = achTiers(statsOf(p), wardrobeOwned(p.inventory));
