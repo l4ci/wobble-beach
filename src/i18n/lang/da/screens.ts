@@ -340,6 +340,7 @@ export const daScreens = {
   'screens.item.giraffehorns': 'Girafhorn',
   'screens.item.showercap': 'Badehætte',
   'screens.item.plungerhat': 'Svupper',
+  'screens.item.afro': "Afro",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

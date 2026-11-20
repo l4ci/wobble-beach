@@ -368,6 +368,7 @@ export const ctxScreens = {
   'screens.item.giraffehorns': HEAD + ' Giraffe horns: a headband with the two short knobbed horns (ossicones) and small ears of a giraffe. Costume accessory.',
   'screens.item.showercap': HEAD + ' Shower cap: a puffy plastic bath cap with polka dots and a frilly elastic edge. Funny accessory.',
   'screens.item.plungerhat': HEAD + ' Plunger hat: a toilet plunger (red rubber suction cup with a wooden handle) stuck on top of the head as a joke.',
+  'screens.item.afro': HAIR + ' Afro: big round, fluffy hairstyle.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

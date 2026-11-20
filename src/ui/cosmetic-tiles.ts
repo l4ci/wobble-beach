@@ -156,6 +156,7 @@ const BASE_DOT: Record<string, string> = {
   giraffehorns: '#ecbf52',
   showercap: '#f7a8c8',
   plungerhat: '#d8322f',
+  afro: HAIR_BASE.fill,
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

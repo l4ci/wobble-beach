@@ -352,6 +352,7 @@ export const plScreens = {
   'screens.item.giraffehorns': 'Różki żyrafy',
   'screens.item.showercap': 'Czepek pod prysznic',
   'screens.item.plungerhat': 'Przepychacz',
+  'screens.item.afro': "Afro",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

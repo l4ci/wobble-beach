@@ -108,6 +108,7 @@ import { crabclawhat } from './parts/crabclawhat';
 import { giraffehorns } from './parts/giraffehorns';
 import { showercap } from './parts/showercap';
 import { plungerhat } from './parts/plungerhat';
+import { afro } from './parts/afro';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -179,6 +180,7 @@ export const PARTS: Record<string, SkinPart> = {
   giraffehorns,
   showercap,
   plungerhat,
+  afro,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
