@@ -358,6 +358,7 @@ export const ctxScreens = {
   'screens.item.visor': HEAD + ' Visor: tennis sun visor, a headband with a wide peak at the front and no crown, so the top of the head stays uncovered.',
   'screens.item.halo': HEAD + ' Halo: a glowing golden ring floating above the head, as angels and saints wear it in pictures.',
   'screens.item.devilhorns': HEAD + ' Devil horns: two small curved red horns on a thin headband, a playful devil costume accessory.',
+  'screens.item.flowercrown': HEAD + ' Flower crown: a ring of green vine with small flowers worn around the head, as at summer festivals.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

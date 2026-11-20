@@ -72,6 +72,7 @@ const PART_RARITY: Readonly<Record<string, Rarity>> = {
   visor: 'pebble',
   halo: 'starfish',
   devilhorns: 'pebble',
+  flowercrown: 'shell',
 };
 
 const VARIANT_RARITY: Readonly<Record<string, Rarity>> = {

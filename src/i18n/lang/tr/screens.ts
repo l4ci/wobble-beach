@@ -330,6 +330,7 @@ export const trScreens = {
   "screens.item.visor": "Siperlik",
   "screens.item.halo": "Hale",
   "screens.item.devilhorns": "Şeytan boynuzları",
+  "screens.item.flowercrown": "Çiçek tacı",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

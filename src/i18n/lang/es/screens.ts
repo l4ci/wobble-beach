@@ -330,6 +330,7 @@ export const esScreens = {
   'screens.item.visor': 'Visera',
   'screens.item.halo': 'Aureola',
   'screens.item.devilhorns': 'Cuernos de diablo',
+  'screens.item.flowercrown': 'Corona de flores',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

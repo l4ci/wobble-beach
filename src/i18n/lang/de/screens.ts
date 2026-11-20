@@ -340,6 +340,7 @@ export const deScreens = {
   'screens.item.visor': 'Visor',
   'screens.item.halo': 'Heiligenschein',
   'screens.item.devilhorns': 'Teufelshörner',
+  'screens.item.flowercrown': 'Blumenkranz',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

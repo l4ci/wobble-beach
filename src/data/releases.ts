@@ -70,6 +70,7 @@ export const RELEASES: readonly Release[] = [
     'visor',
     'halo',
     'devilhorns',
+    'flowercrown',
   ] },
 ];
 
