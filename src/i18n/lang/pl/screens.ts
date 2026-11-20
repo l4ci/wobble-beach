@@ -314,6 +314,7 @@ export const plScreens = {
   'screens.item.lifeguardswimsuit': "Strój ratownika",
   'screens.item.ninjasuit': "Strój ninja",
   'screens.item.deerstalker': "Czapka detektywa",
+  'screens.item.checkedcoat': "Płaszcz w kratę",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

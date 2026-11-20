@@ -301,6 +301,7 @@ export const itScreens = {
   'screens.item.lifeguardswimsuit': 'Costume da bagnino',
   'screens.item.ninjasuit': 'Tuta da ninja',
   'screens.item.deerstalker': 'Cappello da detective',
+  'screens.item.checkedcoat': 'Cappotto a quadri',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

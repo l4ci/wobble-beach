@@ -302,6 +302,7 @@ export const frScreens = {
   "screens.item.lifeguardswimsuit": "Maillot de sauveteur",
   "screens.item.ninjasuit": "Tenue de ninja",
   "screens.item.deerstalker": "Chapeau de détective",
+  "screens.item.checkedcoat": "Manteau à carreaux",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

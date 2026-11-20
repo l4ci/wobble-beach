@@ -314,6 +314,7 @@ export const enScreens = {
   'screens.item.lifeguardswimsuit': 'Lifeguard swimsuit',
   'screens.item.ninjasuit': 'Ninja suit',
   'screens.item.deerstalker': 'Deerstalker',
+  'screens.item.checkedcoat': 'Checked coat',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

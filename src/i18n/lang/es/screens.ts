@@ -302,6 +302,7 @@ export const esScreens = {
   'screens.item.lifeguardswimsuit': 'Bañador de socorrista',
   'screens.item.ninjasuit': 'Traje de ninja',
   'screens.item.deerstalker': 'Gorro de cazador',
+  'screens.item.checkedcoat': 'Abrigo de cuadros',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

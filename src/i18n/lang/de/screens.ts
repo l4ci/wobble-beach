@@ -312,6 +312,7 @@ export const deScreens = {
   'screens.item.lifeguardswimsuit': 'Rettungs\u00adschwimmer\u00adanzug',
   'screens.item.ninjasuit': 'Ninja-Anzug',
   'screens.item.deerstalker': 'Jagdmütze',
+  'screens.item.checkedcoat': 'Karomantel',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

@@ -330,6 +330,7 @@ export const ctxScreens = {
   'screens.item.lifeguardswimsuit': NECK + ' Lifeguard swimsuit: plain red one-piece swimsuit of a beach lifeguard, white cross on the chest (body slot).',
   'screens.item.ninjasuit': NECK + ' Ninja suit: dark wrap jacket with crossed collar and a sash belt, as worn by a cartoon ninja (body slot).',
   'screens.item.deerstalker': HEAD + ' Deerstalker: checked tweed cap with a peak at the front and back and the ear flaps tied up on top, the hat of a classic detective.',
+  'screens.item.checkedcoat': NECK + ' Checked coat: checked tweed coat with a short shoulder cape, the coat of a classic detective (body slot).',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
