@@ -1,0 +1,102 @@
+// Runtime-built text keys, one builder per family. `t()` shows an unknown key raw, so every family lists the values
+// its call sites pass; tests/unit/i18n/dynamic-keys.test.ts proves each key exists in every language.
+import type { AdminStats } from '@wobble/shared';
+import { VISIT_MODES, type VisitMode } from '@wobble/shared';
+import { textKey, type TextKey } from '../i18n';
+import { RARITIES, type Rarity } from '../data/rarity';
+import { SEASON_IDS, type SeasonId } from '../config/sky';
+import { ITEMS } from '../data/items';
+import { BALL_ITEMS } from '../data/balls';
+import { DIFF } from '../config/difficulty';
+import { CUSTOM_CHOICES } from '../config/rules';
+import type { FxFlags } from '../config/types';
+import type { QuestParams, QuestTypeId } from '../config/quests';
+import { QUEST_CATALOGUE, QUEST_MODIFIERS, questDefinition } from '../profile/quest-catalogue';
+import { CATEGORY_TABS } from './cosmetic-tiles';
+import type { InventoryCategory } from './contracts/inventory';
+
+export const rarityKey = (r: Rarity): TextKey => `rarity.${r}`;
+export const seasonKey = (s: SeasonId): TextKey => `screens.shop.season.${s}`;
+export const inventoryCategoryKey = (c: InventoryCategory): TextKey => `screens.inv.cat.${c}`;
+/** Wardrobe tile name of a head shape. */
+export const headShapeKey = (p: 'bumps' | 'plain'): TextKey => `screens.part.${p}`;
+/** Open: part and variant ids come from saves too; callers fall back to the id when `t` returns the key. */
+export const itemPartKey = (part: string): TextKey => textKey(`screens.item.${part}`);
+export const variantKey = (variant: string): TextKey => textKey(`screens.variant.${variant}`);
+export const ballKey = (style: number): TextKey => textKey(`ball.${style}`);
+/** Bot level index into `DIFF`. */
+export const diffKey = (level: number): TextKey => textKey(`menu.diff.${level}`);
+/** Index into `CUSTOM_CHOICES.speed`. */
+export const setupSpeedKey = (index: number): TextKey => textKey(`menu.setup.speed.${index}`);
+
+/** Effect switches in settings order. */
+export const FX_FLAG_ORDER = ['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'] as const satisfies readonly (keyof FxFlags)[];
+export const fxFlagKey = (k: keyof FxFlags): TextKey => `screens.settings.fx.${k}`;
+
+/** Admin figure rows per group, in display order. */
+export const ADMIN_FIELDS = {
+  accounts: ['total', 'new7Days', 'new30Days', 'unknownCreatedAt'],
+  devices: ['guests', 'new7Days', 'new30Days'],
+  storage: ['databaseBytes', 'documents', 'documentBytes', 'tombstones', 'accountDocuments', 'accountDocumentBytes'],
+} as const satisfies { [G in 'accounts' | 'devices' | 'storage']: readonly (keyof AdminStats[G])[] };
+export type AdminGroup = keyof typeof ADMIN_FIELDS;
+export const adminFieldKey = (group: AdminGroup, field: string): TextKey => textKey(`admin.${group}.${field}`);
+export const visitModeKey = (m: VisitMode): TextKey => `admin.tracking.${m}`;
+
+/** Account status lines that have a title and a `.hint` line. */
+const ACCOUNT_STATUS_IDS = [
+  'sent', 'error', 'save-choice-pending', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired',
+  'rate-limited', 'unavailable', 'cloud-deleted', 'pending', 'conflict', 'device-bound', 'disabled', 'paused',
+  'saveError', 'saveRateLimited', 'local-error', 'synced',
+] as const;
+export type AccountStatusId = typeof ACCOUNT_STATUS_IDS[number];
+export const accountStatusKey = (s: AccountStatusId): TextKey => `account.status.${s}`;
+export const accountStatusHintKey = (s: AccountStatusId): TextKey => `account.status.${s}.hint`;
+
+/** Start buttons of the weekly event popup (`#weekly-event-<action>`). */
+export const EVENT_ACTIONS = ['bot', 'quick', 'host', 'retry'] as const;
+export const eventActionKey = (a: typeof EVENT_ACTIONS[number]): TextKey => `event.${a}`;
+
+export const questGoalKey = (id: QuestTypeId): TextKey => textKey(`quests.goal.${id}`);
+/** Quests that share one help sentence; every other ordinary quest has its own `quests.help.<id>`. */
+const SHARED_QUEST_HELP: Partial<Record<QuestTypeId, string>> = {
+  D02: 'points', W07: 'points', D03: 'touches', D09: 'wins', W06: 'wins', D10: 'sets', W08: 'sets', D11: 'smashes',
+};
+export const questHelpKey = (id: QuestTypeId): TextKey =>
+  textKey(`quests.help.${questDefinition(id)?.restriction === 'custom' ? 'custom' : SHARED_QUEST_HELP[id] ?? id}`);
+type QuestModifier = 'jupiter' | 'moon' | 'small' | 'huge' | 'speed' | 'touches';
+/** The custom rule a quest asks for, as a word. */
+export const questModifier = (p: Pick<QuestParams, 'rule' | 'value'>): QuestModifier =>
+  p.rule === 'gravity' ? p.value === 1.4 ? 'jupiter' : 'moon' : p.rule === 'ball' ? p.value === .7 ? 'small' : 'huge' : p.rule === 'speed' ? 'speed' : 'touches';
+export const questModifierKey = (m: QuestModifier): TextKey => `quests.modifier.${m}`;
+
+/** Item parts without an item name; `itemLabel` falls back to the id. Remove an entry when its copy lands. */
+const ITEM_NAME_PENDING: ReadonlySet<string> = new Set(['bumps']);
+
+export interface TextKeyFamily { readonly name: string; keys(): readonly (readonly [value: string, key: TextKey])[] }
+const family = <V extends string | number>(name: string, values: () => readonly V[], key: (v: V) => TextKey): TextKeyFamily =>
+  ({ name, keys: () => values().map(v => [String(v), key(v)] as const) });
+const unique = <V>(vs: readonly V[]): V[] => [...new Set(vs)];
+
+/** Every family with the values its call sites pass. Values are read lazily: this module and `cosmetic-tiles` import each other. */
+export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
+  family('rarity', () => Object.keys(RARITIES) as Rarity[], rarityKey),
+  family('season', () => SEASON_IDS, seasonKey),
+  family('inventoryCategory', () => CATEGORY_TABS.map(c => c.slot), inventoryCategoryKey),
+  family('headShape', () => ['bumps', 'plain'] as const, headShapeKey),
+  // `bumps` (the free default head shape) has no item name yet and shows its id in `itemLabel`; copy is a follow-up of #1251.
+  family('itemPart', () => unique(ITEMS.map(i => i.part)).filter(p => !ITEM_NAME_PENDING.has(p)), itemPartKey),
+  family('variant', () => unique(ITEMS.flatMap(i => i.id.split(':')[1] ?? [])), variantKey),
+  family('ball', () => BALL_ITEMS.map(b => b.style), ballKey),
+  family('diff', () => DIFF.map((_d, i) => i), diffKey),
+  family('setupSpeed', () => CUSTOM_CHOICES.speed.map((_s, i) => i), setupSpeedKey),
+  family('fxFlag', () => FX_FLAG_ORDER, fxFlagKey),
+  ...(Object.keys(ADMIN_FIELDS) as AdminGroup[]).map(g => family(`admin.${g}`, () => ADMIN_FIELDS[g], f => adminFieldKey(g, f))),
+  family('visitMode', () => VISIT_MODES, visitModeKey),
+  family('accountStatus', () => ACCOUNT_STATUS_IDS, accountStatusKey),
+  family('accountStatusHint', () => ACCOUNT_STATUS_IDS, accountStatusHintKey),
+  family('eventAction', () => EVENT_ACTIONS, eventActionKey),
+  family('questGoal', () => QUEST_CATALOGUE.map(q => q.id), questGoalKey),
+  family('questHelp', () => QUEST_CATALOGUE.map(q => q.id), questHelpKey),
+  family('questModifier', () => unique(QUEST_MODIFIERS.map(([rule, value]) => questModifier({ rule, value }))), questModifierKey),
+];

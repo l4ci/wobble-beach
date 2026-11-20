@@ -5,7 +5,8 @@ import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
-import { getLang, t, textKey, type TextKey } from '../../i18n';
+import { getLang, t, type TextKey } from '../../i18n';
+import { ADMIN_FIELDS, adminFieldKey, visitModeKey, type AdminGroup } from '../text-keys';
 
 const HTML = `<div id="m-admin" class="cv" hidden>
   <p id="admin-status" role="status" aria-live="polite"></p>
@@ -28,20 +29,20 @@ export const ADMIN_DEF: ScreenDef = { id: 'm-admin', group: 'menu', primary: 'ad
 
 /** Only known aggregate keys enter the screen; render zero as zero and unknown storage as unavailable. */
 export function adminFigures(stats: AdminStats): string {
-  function group(name: 'accounts' | 'devices' | 'storage', fields: readonly string[], hint?: TextKey): string {
+  function group(name: AdminGroup, hint?: TextKey): string {
     const values: Record<string, number | null> = stats[name];
-    const rows = fields.map(field => {
+    const rows = ADMIN_FIELDS[name].map((field: string) => {
       const value = values[field];
       const formatted = value === null ? t('admin.unavailable') : value.toLocaleString(getLang());
       const display = field === 'databaseBytes' && value !== null ? t('admin.bytes', { value: formatted }) : formatted;
-      return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin:8px 0"><dt style="overflow-wrap:anywhere">${esc(t(textKey(`admin.${name}.${field}`)))}</dt><dd style="margin:0;font-variant-numeric:tabular-nums">${esc(display)}</dd></div>`;
+      return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin:8px 0"><dt style="overflow-wrap:anywhere">${esc(t(adminFieldKey(name, field)))}</dt><dd style="margin:0;font-variant-numeric:tabular-nums">${esc(display)}</dd></div>`;
     }).join('');
     return `<section class="sect"><h3>${esc(t(`admin.${name}`))}</h3><dl>${rows}</dl>${hint ? `<p>${esc(t(hint))}</p>` : ''}</section>`;
   }
   return trackingFigures(stats.tracking)
-    + group('accounts', ['total', 'new7Days', 'new30Days', 'unknownCreatedAt'], 'admin.accountHint')
-    + group('devices', ['guests', 'new7Days', 'new30Days'], 'admin.deviceHint')
-    + group('storage', ['databaseBytes', 'documents', 'documentBytes', 'tombstones', 'accountDocuments', 'accountDocumentBytes'])
+    + group('accounts', 'admin.accountHint')
+    + group('devices', 'admin.deviceHint')
+    + group('storage')
     + roomFigures(stats.rooms);
 }
 
@@ -49,7 +50,7 @@ function trackingFigures(tracking: AdminStats['tracking']): string {
   const title = `<h3>${esc(t('admin.tracking.title'))}</h3>`;
   if (!tracking || tracking.coverage === 'unavailable') return `<section id="admin-tracking" class="sect">${title}<p>${esc(t('admin.unavailable'))}</p></section>`;
   const row = (label: string, value: number, marker = '') => `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin:8px 0"><dt style="overflow-wrap:anywhere">${esc(label)}</dt><dd ${marker} style="margin:0;font-variant-numeric:tabular-nums">${esc(value.toLocaleString(getLang()))}</dd></div>`;
-  const modes = (values: Record<VisitMode, number>) => VISIT_MODES.map(mode => row(t(textKey(`admin.tracking.${mode}`)), values[mode])).join('');
+  const modes = (values: Record<VisitMode, number>) => VISIT_MODES.map(mode => row(t(visitModeKey(mode)), values[mode])).join('');
   const periods = tracking.periods.map(p => `<div data-period="${p.days}">
     <h4>${esc(t('admin.tracking.period', { days: p.days }))}</h4>
     <dl>${row(t('admin.tracking.visits'), p.visits, 'data-visits')}${row(t('admin.tracking.direct'), p.directVisits)}${row(t('admin.tracking.registrations'), p.registrations)}</dl>
