@@ -341,6 +341,7 @@ export const frScreens = {
   "screens.item.showercap": "Bonnet de douche",
   "screens.item.plungerhat": "Ventouse",
   "screens.item.afro": "Afro",
+  "screens.item.pigtails": "Couettes",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

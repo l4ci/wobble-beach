@@ -369,6 +369,7 @@ export const ctxScreens = {
   'screens.item.showercap': HEAD + ' Shower cap: a puffy plastic bath cap with polka dots and a frilly elastic edge. Funny accessory.',
   'screens.item.plungerhat': HEAD + ' Plunger hat: a toilet plunger (red rubber suction cup with a wooden handle) stuck on top of the head as a joke.',
   'screens.item.afro': HAIR + ' Afro: big round, fluffy hairstyle.',
+  'screens.item.pigtails': HAIR + ' Pigtails: two bunches of hair tied at the sides of the head; plural.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

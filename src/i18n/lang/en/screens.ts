@@ -353,6 +353,7 @@ export const enScreens = {
   'screens.item.showercap': 'Shower cap',
   'screens.item.plungerhat': 'Plunger',
   'screens.item.afro': 'Afro',
+  'screens.item.pigtails': 'Pigtails',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',
