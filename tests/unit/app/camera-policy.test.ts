@@ -22,4 +22,17 @@ describe('Bildschirm → Kamera (Naht: Router.onShow)', () => {
     router.show('m-inventory');
     expect(st.cur.zoom).toBeGreaterThan(1);   // Umkleide behält den Zoom
   });
+
+  it.each(['m-shop', 'm-quests-screen', 'm-stats', 'm-replays', 'm-news', 'm-settings'] as ScreenId[])('%s behält den Hauptmenü-Zoom', id => {
+    const st = createCameraState();
+    setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
+    cameraForScreen(st, id);
+    expect(st.cur.zoom).toBeGreaterThan(1);
+  });
+  it.each(['m-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause'] as ScreenId[])('%s (Spielen) zoomt auf den ganzen Platz', id => {
+    const st = createCameraState();
+    setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
+    cameraForScreen(st, id);
+    expect(st.cur.zoom).toBe(1);
+  });
 });
