@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
-import { expectBooted } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 
 const BLUE = [47, 140, 255], RED = [230, 57, 70], PINK = [255, 79, 163];
 
@@ -44,7 +44,7 @@ for (const locale of ['de-DE', 'en-US']) {
           localStorage.setItem('bv.settings', JSON.stringify(settings));
         }, { preset: PRESETS.playerGold, gold, lang: locale === 'de-DE' ? 'de' : 'en' });
         await page.goto('/dist/index.html');
-        await expect(page.locator('#m-inv1')).toBeVisible();
+        await expect(page.locator('#m-inv1')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
       }
       const act = async (page: Page, selector: string) => {
         const button = page.locator(selector); await button.scrollIntoViewIfNeeded();

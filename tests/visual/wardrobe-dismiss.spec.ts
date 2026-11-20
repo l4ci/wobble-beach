@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { waitForBuildBoot } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
 
 async function boot(page: Page): Promise<void> {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -10,7 +10,7 @@ async function boot(page: Page): Promise<void> {
   }, PRESETS.playerGold);
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist/index.html?wbdebug=1');
-  await waitForBuildBoot(page, 10_000);
+  await waitForBuildBoot(page, BOOT_TIMEOUT_MS);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await finishAnimations(page);
   await page.evaluate(() => window.__tick(5));

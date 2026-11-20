@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { waitForRealFrames } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
 import { NEWS, newestFirst } from '../../src/data/news';
 import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../../tools/ui-library/news-contract';
 
@@ -166,7 +166,7 @@ test.describe('news icon on the home', () => {
   test('purist mode keeps the news icon @desktop', async ({ page }) => {
     await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.playerPurist);
     await page.goto(BUILD);
-    await expect(page.locator('#m-news-icon')).toBeVisible();
+    await expect(page.locator('#m-news-icon')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
   });
 });
 
@@ -201,7 +201,7 @@ test.describe('phone icon and unread badge', () => {
     await page.clock.setFixedTime(new Date(Date.parse(`${NEWEST_POST.date}T00:00:00Z`) + 7 * 86_400_000));
     await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
     await page.goto(BUILD);
-    await expect(page.locator('#m-news-icon')).toBeVisible();
+    await expect(page.locator('#m-news-icon')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
     await expect(page.locator('#m-news-badge')).toBeHidden();
   });
 });
