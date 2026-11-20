@@ -6,5 +6,7 @@ export const PORT_SPAN: number;
 export function selectSteps(files: string[]): { steps: string[]; reason: string };
 export function chainOf(script: string): string[];
 export function withoutSharedBuilds(script: string): string[];
+export const PRODUCTION_BUILD_DIR: string;
+export function withIsolatedProductionBuild(script: string): string[];
 export function portPlan(env: Record<string, string | undefined>): { base: number; steps: Record<string, Record<string, string>>; ports: number[] } | null;
 export function summaryLines(log: string): string[];

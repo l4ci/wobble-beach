@@ -2,7 +2,8 @@
 // The merge gate in one command. It runs the same package scripts as before (`check`, `test:visual`,
 // `test:engines`) plus the suites that had no gate step (`check:ui-library`, `test:ui-library`,
 // `test:accounts`, `test:assets`), with three changes:
-//   - `dist` and `dist-cloud` are built once, with the test hook (`pnpm build:test` / `pnpm build:cloud:test`); the chains drop their own builds.
+//   - `dist` and `dist-cloud` are built once, with the test hook (`pnpm build:test` / `pnpm build:cloud:test`); the chains drop their own builds,
+//     except the hook-free production build of `check`, which writes to its own folder (`PRODUCTION_BUILD_DIR`) so `dist` stays untouched.
 //   - independent steps run side by side (default two at a time, `--jobs N`), each on its own ports and
 //     build directory. Nothing serves a directory while another step rebuilds it.
 //   - `--changed` runs only the steps the changed paths can affect (scripts/gate-lib.mjs); any unknown
@@ -12,7 +13,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { selectSteps, STEPS, withoutSharedBuilds, portPlan, summaryLines } from './gate-lib.mjs';
+import { selectSteps, STEPS, withoutSharedBuilds, withIsolatedProductionBuild, portPlan, summaryLines } from './gate-lib.mjs';
 import { keepFolder } from './gate-keep.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
@@ -52,7 +53,7 @@ if (has('visual') || has('engines')) add('build-cloud', ['pnpm build:cloud:test'
 const builds = groups.map(g => g.name);
 add('visual', withoutSharedBuilds(script('test:visual')), builds, 'visual');
 add('engines', withoutSharedBuilds(script('test:engines')), builds, 'engines');
-add('check', withoutSharedBuilds(script('check')), [], 'check');
+add('check', withIsolatedProductionBuild(script('check')), [], 'check');
 for (const name of ['check:ui-library', 'test:ui-library', 'test:accounts', 'test:assets']) script(name);   // fail early when a script is gone
 add('ui-library', ['pnpm check:ui-library', 'pnpm test:ui-library'], [], 'ui-library');
 add('accounts', ['pnpm test:accounts'], [], 'accounts');

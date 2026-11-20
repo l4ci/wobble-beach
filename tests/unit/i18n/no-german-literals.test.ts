@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { cosmeticById } from '../../../src/data/items';
 
@@ -19,16 +19,27 @@ const ALLOW = [/throw new Error/, /console\.(error|warn|log)/, /^\s*(?:\w+\s*:\s
 // Stabile Speicher-IDs (Farb- und Variantennamen) und Entwickler-Prüfungen der Skin-Teile; Anzeigetexte laufen über colorLabel/variantName.
 const EXEMPT = new Set(['data/colors.ts', 'data/items.ts', 'data/releases.ts', 'render/skins/fit.ts', 'render/skins/sheet.ts', 'data/news.ts']);
 
+const germanLines = (rel: string): string[] => {
+  const lines = stripComments(readFileSync(join(SRC, rel), 'utf8')).split('\n').filter(l => !ALLOW.some(a => a.test(l)))
+    // Rarity mappings use existing save IDs as object keys, never as visible text. Keep scanning all values.
+    .map(l => rel === 'data/rarity.ts' ? l.replace(/(['"])([^'"]+)\1(\s*:)/g,
+      (literal: string, _quote: string, id: string, colon: string) => cosmeticById(id) ? `''${colon}` : literal) : l);
+  return lines.filter(l => /[äöüÄÖÜß]/.test(l.replace(/(['"`])(?:(?!\1).)*\1/g, m => m)) && /['"`][^'"`]*[äöüÄÖÜß]/.test(l) || WORDS.test(l));
+};
+
 describe('no German literals outside the language layer', () => {
   for (const layer of LAYERS) for (const f of files(join(SRC, layer))) {
     const rel = relative(SRC, f).replaceAll('\\', '/');
     it.skipIf(EXEMPT.has(rel))(rel, () => {
-      const lines = stripComments(readFileSync(f, 'utf8')).split('\n').filter(l => !ALLOW.some(a => a.test(l)))
-        // Rarity mappings use existing save IDs as object keys, never as visible text. Keep scanning all values.
-        .map(l => rel === 'data/rarity.ts' ? l.replace(/(['"])([^'"]+)\1(\s*:)/g,
-          (literal: string, _quote: string, id: string, colon: string) => cosmeticById(id) ? `''${colon}` : literal) : l);
-      const bad = lines.filter(l => /[äöüÄÖÜß]/.test(l.replace(/(['"`])(?:(?!\1).)*\1/g, m => m)) && /['"`][^'"`]*[äöüÄÖÜß]/.test(l) || WORDS.test(l));
-      expect(bad.map(l => l.trim().slice(0, 120))).toEqual([]);
+      expect(germanLines(rel).map(l => l.trim().slice(0, 120))).toEqual([]);
+    });
+  }
+
+  // A stale exemption would hide German text added later: each one must still exist and still trip the detection.
+  for (const rel of EXEMPT) {
+    it(`exemption ${rel} still exists and contains a German literal`, () => {
+      expect(existsSync(join(SRC, rel)), 'file exists').toBe(true);
+      expect(germanLines(rel).length, 'German literal found').toBeGreaterThan(0);
     });
   }
 });

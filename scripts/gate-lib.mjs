@@ -63,6 +63,20 @@ export function withoutSharedBuilds(script) {
   return chainOf(script).filter(c => !SHARED_BUILDS.includes(c));
 }
 
+/** Where the gate's hook-free production build goes: not `dist`, which the browser steps serve after `pnpm build:test`. Inside the ignored gate output folder. */
+export const PRODUCTION_BUILD_DIR = 'tests/visual/__out__/gate/prod-dist';
+
+/**
+ * Like `withoutSharedBuilds`, but the plain production build (`pnpm build`, no debug hook) stays in the chain,
+ * written to `PRODUCTION_BUILD_DIR`. The shared test builds are the ones the gate runs once; the production build
+ * would otherwise never run in the gate and a hook leak or a production-only build error would pass.
+ */
+export function withIsolatedProductionBuild(script) {
+  return chainOf(script)
+    .filter(c => c === 'pnpm build' || !SHARED_BUILDS.includes(c))
+    .map(c => (c === 'pnpm build' ? `pnpm build --outDir ${PRODUCTION_BUILD_DIR}` : c));
+}
+
 /** Ports a gate run reserves when browser steps run side by side: [offset from the base port, width]. */
 export const PORT_BLOCKS = { visual: [0, 5], engines: [5, 5], 'ui-library': [10, 2], accounts: [12, 1], assets: [13, 2] };
 export const PORT_SPAN = 15;
