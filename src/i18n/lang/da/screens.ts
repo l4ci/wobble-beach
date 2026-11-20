@@ -333,6 +333,7 @@ export const daScreens = {
   'screens.item.flowercrown': 'Blomsterkrans',
   'screens.item.froghood': 'Frøhætte',
   'screens.item.catears': 'Katteøre',
+  'screens.item.pandahood': 'Pandahætte',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

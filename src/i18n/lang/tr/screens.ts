@@ -333,6 +333,7 @@ export const trScreens = {
   "screens.item.flowercrown": "Çiçek tacı",
   "screens.item.froghood": "Kurbağa başlığı",
   "screens.item.catears": "Kedi kulakları",
+  "screens.item.pandahood": "Panda başlığı",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

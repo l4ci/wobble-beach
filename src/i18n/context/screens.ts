@@ -361,6 +361,7 @@ export const ctxScreens = {
   'screens.item.flowercrown': HEAD + ' Flower crown: a ring of green vine with small flowers worn around the head, as at summer festivals.',
   'screens.item.froghood': HEAD + ' Frog hood: a soft costume hood shaped like a frog head, with two big bulging eyes on top; the face stays free.',
   'screens.item.catears': HEAD + ' Cat ears: two pointed cat ears with pink insides on a headband, a costume accessory.',
+  'screens.item.pandahood': HEAD + ' Panda hood: a white costume hood with round black panda ears and a small panda face on top; the face stays free.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

@@ -101,6 +101,7 @@ import { devilhorns } from './parts/devilhorns';
 import { flowercrown } from './parts/flowercrown';
 import { froghood } from './parts/froghood';
 import { catears } from './parts/catears';
+import { pandahood } from './parts/pandahood';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -165,6 +166,7 @@ export const PARTS: Record<string, SkinPart> = {
   flowercrown,
   froghood,
   catears,
+  pandahood,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

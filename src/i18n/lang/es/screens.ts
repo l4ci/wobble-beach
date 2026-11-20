@@ -333,6 +333,7 @@ export const esScreens = {
   'screens.item.flowercrown': 'Corona de flores',
   'screens.item.froghood': 'Capucha de rana',
   'screens.item.catears': 'Orejas de gato',
+  'screens.item.pandahood': 'Capucha de panda',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

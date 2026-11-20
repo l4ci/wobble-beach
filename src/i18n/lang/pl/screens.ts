@@ -345,6 +345,7 @@ export const plScreens = {
   'screens.item.flowercrown': 'Wianek z kwiatów',
   'screens.item.froghood': 'Żabi kaptur',
   'screens.item.catears': 'Kocie uszy',
+  'screens.item.pandahood': 'Kaptur pandy',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",
