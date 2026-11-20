@@ -309,6 +309,7 @@ export const frScreens = {
   "screens.item.firejacket": "Veste de pompier",
   "screens.item.headmirror": "Miroir frontal",
   "screens.item.whitecoat": "Blouse de médecin",
+  "screens.item.stethoscope": "Stéthoscope",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

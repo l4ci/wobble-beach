@@ -308,6 +308,7 @@ export const itScreens = {
   'screens.item.firejacket': 'Giacca da pompiere',
   'screens.item.headmirror': 'Specchio frontale',
   'screens.item.whitecoat': 'Camice da medico',
+  'screens.item.stethoscope': 'Stetoscopio',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

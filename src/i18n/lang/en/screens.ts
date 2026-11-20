@@ -321,6 +321,7 @@ export const enScreens = {
   'screens.item.firejacket': 'Firefighter jacket',
   'screens.item.headmirror': 'Head mirror',
   'screens.item.whitecoat': 'White coat',
+  'screens.item.stethoscope': 'Stethoscope',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

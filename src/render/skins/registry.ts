@@ -77,6 +77,7 @@ import { firehelmet } from './parts/firehelmet';
 import { firejacket } from './parts/firejacket';
 import { headmirror } from './parts/headmirror';
 import { whitecoat } from './parts/whitecoat';
+import { stethoscope } from './parts/stethoscope';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -117,6 +118,7 @@ export const PARTS: Record<string, SkinPart> = {
   firejacket,
   headmirror,
   whitecoat,
+  stethoscope,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
