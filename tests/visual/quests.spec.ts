@@ -38,7 +38,8 @@ async function boot(page: Page, purist = false) {
   await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-step1'), 'the page boots to the menu')
+    .toHaveJSProperty('hidden', false, { timeout: 20_000 });   // boot wait, not a behaviour check: the module server answers slowly while a gate runs
   await page.evaluate(() => window.__tick(2));
   await finishAnimations(page);
 }
