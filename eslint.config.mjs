@@ -21,7 +21,7 @@ const noUnlabeledAny = {
 export default defineConfig(
   { ignores: ['**/node_modules/**', '**/dist/**', '**/dist-cloud/**', '**/coverage/**', 'legacy/**', 'tests/visual/__out__/**', 'tests/visual/__refs__/**', 'scripts/**',
     // rota worker checkouts and scratch files: the flat config does not read .gitignore (#1003).
-    '.worktrees/**', 'tmp/**'] },
+    '.worktrees/**', '.rota/**', '.claude/**', 'tmp/**'] },
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   {
     files: ['**/*.ts'],
