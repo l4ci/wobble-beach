@@ -26,6 +26,7 @@ const PART_RARITY: Readonly<Record<string, Rarity>> = {
   scarf: 'pebble', bandana: 'pebble', spacesuit: 'pearl', jumpsuit: 'pearl', swimring: 'shell',
   stripedswimsuit: 'shell', hawaiishirt: 'starfish', lifevest: 'shell', herocape: 'pearl',
   santahat: 'shell', santabeard: 'shell', santaoutfit: 'pearl', elfhat: 'shell', elfoutfit: 'pearl', antlers: 'shell', charcoaleyes: 'pebble', carrotnose: 'pebble',
+  tophat: 'starfish',
 };
 
 const VARIANT_RARITY: Readonly<Record<string, Rarity>> = {

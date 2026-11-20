@@ -283,6 +283,7 @@ export const itScreens = {
   'screens.item.whistle': 'Fischietto da arbitro',
   'screens.item.bowtie': 'Papillon',
   'screens.item.goldmedal': 'Medaglia d’oro',
+  'screens.item.tophat': 'Cilindro',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

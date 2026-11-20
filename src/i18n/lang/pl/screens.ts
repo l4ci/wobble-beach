@@ -296,6 +296,7 @@ export const plScreens = {
   'screens.item.whistle': "Gwizdek sędziego",
   'screens.item.bowtie': "Muszka",
   'screens.item.goldmedal': "Złoty medal",
+  'screens.item.tophat': "Cylinder",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

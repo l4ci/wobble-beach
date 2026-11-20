@@ -284,6 +284,7 @@ export const esScreens = {
   'screens.item.whistle': 'Silbato de árbitro',
   'screens.item.bowtie': 'Pajarita',
   'screens.item.goldmedal': 'Medalla de oro',
+  'screens.item.tophat': 'Sombrero de copa',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

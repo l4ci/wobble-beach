@@ -100,6 +100,7 @@ const BASE_DOT: Record<string, string> = {
   starglasses: '#ffc83d',
   glasses3d: '#e03a3a',
   skigoggles: '#e8452c',
+  tophat: '#26262e',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

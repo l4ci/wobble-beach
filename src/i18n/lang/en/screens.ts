@@ -296,6 +296,7 @@ export const enScreens = {
   'screens.item.whistle': 'Referee whistle',
   'screens.item.bowtie': 'Bow tie',
   'screens.item.goldmedal': 'Gold medal',
+  'screens.item.tophat': 'Top hat',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

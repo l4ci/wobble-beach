@@ -284,6 +284,7 @@ export const daScreens = {
   'screens.item.whistle': "Dommerfløjte",
   'screens.item.bowtie': "Butterfly",
   'screens.item.goldmedal': "Guldmedalje",
+  'screens.item.tophat': "Høj hat",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

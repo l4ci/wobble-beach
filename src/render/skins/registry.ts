@@ -52,6 +52,7 @@ import { fangs } from './parts/fangs';
 import { whistle } from './parts/whistle';
 import { bowtie } from './parts/bowtie';
 import { goldmedal } from './parts/goldmedal';
+import { tophat } from './parts/tophat';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -67,6 +68,7 @@ export const PARTS: Record<string, SkinPart> = {
   nerdglasses, monocle, divingmask, heartglasses, starglasses, glasses3d, skigoggles,
   lipstick, biggrin, tongue, lollipop, fangs,
   whistle, bowtie, goldmedal,
+  tophat,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

@@ -104,6 +104,7 @@ export const ITEMS: readonly Item[] = [
   ...partItems('lifevest', 'body', ['gelb', 'rot']),
   ...partItems('herocape', 'body', ['blau', 'lila', 'gelb']),
   ...([['santahat', 'head-top'], ['santabeard', 'mouth'], ['santaoutfit', 'body'], ['elfhat', 'head-top'], ['elfoutfit', 'body'], ['antlers', 'head-top'], ['charcoaleyes', 'eyes'], ['carrotnose', 'eye-line']] as const).flatMap(([part, slot]) => partItems(part, slot, []).map(item => ({ ...item, season: 'winter' as const }))),
+  ...partItems('tophat', 'head-top', ['grau', 'braun', 'weiß']),
   ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.slice(0, id.indexOf(':')), tint: GOLD_TINT, price: 0, level: Number(level) })),
 ];
 
