@@ -8,6 +8,7 @@ import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { accountHarness } from './account-saves-contract';
 import { matchStoreContract } from './match-store-contract';
+import { DEFAULT_ENDINGS } from '../src/match-endings';
 import { TICKETS, authDeps, fixtureOf, joinUrl, login, request, resultUrl, submissionOf, type Account, joinBody } from './match-http';
 
 let pool: pg.Pool;
@@ -39,6 +40,35 @@ async function rig() {
   return { app, account, post, issue, submission: submissionOf, result: resultUrl, join: joinUrl };
 }
 const rows = async (table: string) => (await pool.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n as number;
+
+describe('1078 postgres match store: a locked read behind a settlement', () => {
+  it('returns the result a concurrent transaction stored while the read waited for the ticket lock', async () => {
+    await clean();
+    const f = await accountHarness(pgStore(pool), pgAuthStore(pool)), m = f.store.matches;
+    const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
+    const declared = { loadout: { skin: 'plain', parts: ['headband:gold'], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-19', weekly: '2026-11-16' } };
+    await m.issue(f.proof, f.device, { id: 'lk1', profileId: null, declared, mode: 'bot', rules: { mode: 'bot', custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: 'v1', issuedAt: 100, expiresAt: 1100 }, 20);
+    // This connection holds the ticket row. The status read queues behind it (waits on the lock), exactly as it does behind the sweep.
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT 1 FROM match_tickets WHERE id=$1 FOR UPDATE', ['lk1']);
+      const read = m.status(f.proof, f.device, 'lk1', 200, 'v1', DEFAULT_ENDINGS);
+      for (let i = 0; i < 500; i++) { // wait until the read really is blocked on the lock, no sleeping guess
+        const waiting = await pool.query("SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%match_tickets%FOR UPDATE%' AND pid <> pg_backend_pid()");
+        if (waiting.rowCount) break;
+        if (i === 499) throw new Error('the status read never queued behind the ticket lock');
+        await new Promise(r => setTimeout(r, 10));
+      }
+      const result = { ticketId: 'lk1', mode: 'bot', version: 'v1', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 };
+      await holder.query("UPDATE match_tickets SET status='settled', closed_at=150 WHERE id=$1", ['lk1']);
+      await holder.query('INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+        ['lk1', 'bot', 'v1', 0, JSON.stringify(result), 100, 123, Buffer.alloc(32, 1), 150]);
+      await holder.query('COMMIT');
+      expect(await read).toMatchObject({ status: 'settled', result: { ticketId: 'lk1', winner: 0 } });
+    } finally { holder.release(); }
+  });
+});
 
 describe('1078 match routes on PostgreSQL: races', () => {
   it('two concurrent identical submits on a bot ticket leave one result row and answer both accepted', async () => {
