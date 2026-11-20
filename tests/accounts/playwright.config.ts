@@ -6,5 +6,6 @@ export default defineConfig({
   timeout: 60_000,
   outputDir: '../../test-results/accounts',   // its own folder: Playwright empties it at the start of a run
   reporter: [['list'], ['../support/keep-failure-reporter.ts', { name: 'accounts' }]],
-  use: { baseURL: `http://localhost:${process.env.PORT ?? 20400}`, locale: 'en-US', launchOptions: { args: ['--mute-audio'] } },
+  // Actions and network timings only (#1228): the server delay of a failed routed call is readable, and the full trace (DOM snapshots, screenshots) slowed the suite by about a sixth.
+  use: { trace: { mode: 'retain-on-failure', screenshots: false, snapshots: false, sources: false }, baseURL: `http://localhost:${process.env.PORT ?? 20400}`, locale: 'en-US', launchOptions: { args: ['--mute-audio'] } },
 });
