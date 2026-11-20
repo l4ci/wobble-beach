@@ -85,7 +85,8 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const limit = (keys: [string, number, number?][]): void => {
     if (!budgets.take(keys,now())) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
   };
-  const sessionIpKey = (req: FastifyRequest): [string,number] => ['session-ip:'+hash(clientKey(req.ip)),policy.sessionPerIp];
+  /** Charged only for a request whose credentials fail, so a valid session never competes with other traffic on a shared IP. The valid side has the per-session bucket. */
+  const sessionFailKey = (req: FastifyRequest): [string,number] => ['session-fail-ip:'+hash(clientKey(req.ip)),policy.sessionPerIp];
   /** Per-session buckets are keyed on a secret: create one only for a session that exists, never for a cookie value a client made up. */
   const sessionKey = (secret: string): [string,number] => ['session:'+hash(secret),policy.sessionPerSession];
   const unauthorized=async(req:FastifyRequest):Promise<never>=>{await revokedBearerCheck(req,deps);throw new AuthError(401,'unauthorized');};
@@ -111,14 +112,13 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     async requireSession(req) {
     const cached=authenticated.get(req); if (cached) return cached;
     const secret=cookieSecret(req);
-    limit([sessionIpKey(req)]);
-    if (!auth || !secret) return unauthorized(req);
+    if (!auth || !secret) { limit([sessionFailKey(req)]); return unauthorized(req); }
     const mutation=!['GET','HEAD','OPTIONS'].includes(req.method);
     if (mutation) origin(req);
     // The preHandler uses this same guard: passive heartbeats must never extend the idle deadline.
     const refreshIdle=req.routeOptions.url!==ROUTES.accountHeartbeat.path;
     const session=await auth.store.session(hash(secret),now(),policy.idleMs,now,refreshIdle);
-    if (!session) return unauthorized(req);
+    if (!session) { limit([sessionFailKey(req)]); return unauthorized(req); }
     limit([sessionKey(secret)]);
     const csrf=req.headers['x-csrf-token'];
     if (mutation && (typeof csrf!=='string' || hash(csrf)!==session.csrfHash)) throw new AuthError(403,'csrf');
@@ -163,7 +163,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const completeLogin = async (req: FastifyRequest, tokenHash: string, requestSecret: string): Promise<{ secret: string; body: object } | null> => {
     const prior=cookieSecret(req);
     // The prior cookie is client-supplied: charge the per-session bucket only when it names a live session.
-    if (prior) { limit([sessionIpKey(req)]); if (await auth!.store.session(hash(prior),now(),policy.idleMs,now)) limit([sessionKey(prior)]); }
+    if (prior) { if (await auth!.store.session(hash(prior),now(),policy.idleMs,now)) limit([sessionKey(prior)]); else limit([sessionFailKey(req)]); }
     const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);
     const account=await auth!.store.redeem(tokenHash,{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now,retryMs:policy.confirmRetryMs,requestHash:hash(requestSecret)},prior?hash(prior):undefined);
     return account?{secret,body:{...account,csrfToken,...await visit(account.accountId)}}:null;

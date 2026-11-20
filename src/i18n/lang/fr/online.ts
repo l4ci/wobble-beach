@@ -41,7 +41,6 @@ export const frOnline = {
   "online.err.no-direct": "Connexion directe impossible",
   "online.err.version": "Version différente : recharge la page",
   "online.err.closed": "Ton adversaire a coupé la connexion",
-  "online.err.room-gone": "Le salon n’existe plus",
   "online.err.room-expired": "Salon expiré : crées-en un nouveau",
   "online.err.queue-full": "Trop de monde : réessaie plus tard",
   "online.err.nobody": "Personne dans les parages pour l’instant",
