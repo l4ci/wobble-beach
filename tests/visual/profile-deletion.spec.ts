@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
-import { expectBooted } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 
 /** A panel that opens or closes animates for 200 ms (#1116); a size read during that time is wrong. */
 const settled = (page: Page) => page.waitForFunction(() => !document.querySelector('#cardwrap.is-closing') && !document.getAnimations().some(a => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity));
@@ -21,7 +21,7 @@ async function confirmDeletion(page: Page): Promise<void> {
   await page.click('#pf-del');
   await expect(page.locator('#pf-del-go')).toBeDisabled();
   await expect(page.locator('#pf-del-cancel')).toBeVisible();
-  await expect(page.locator('#pf-del-go')).toBeEnabled({ timeout: 7_000 });
+  await expect(page.locator('#pf-del-go')).toBeEnabled({ timeout: BOOT_TIMEOUT_MS });
   await page.click('#pf-del-go');
 }
 

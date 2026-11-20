@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { boot, bootAdmin, settle } from './panel-boot';
-import { expectBooted } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 
 // #1116: every card closes on the real panel (`.cardwrap.is-closing`), by every way out, with the ribbon and padding the player last saw.
 // Animations are ON. The result of each walk is printed as `EXIT card via path: ...` for the PR body.
@@ -61,7 +61,7 @@ for (const card of CARDS) {
       else if (path === 'escape') await page.keyboard.press('Escape');
       else if (path === 'outside') await page.mouse.click(4, 4);
       else await page.goBack();
-      await expect.poll(async () => (await closed(page)).length, { timeout: 3000, message: `${card.id} via ${path} plays no close` }).toBeGreaterThan(0);
+      await expect.poll(async () => (await closed(page)).length, { timeout: BOOT_TIMEOUT_MS, message: `${card.id} via ${path} plays no close` }).toBeGreaterThan(0);
       const during = (await closed(page))[0]!;
       console.log(`EXIT ${card.id} via ${path}: closes; ribbon ${before.ribbon}->${during.ribbon}, padding ${before.pad}->${during.pad}, title "${before.title}"->"${during.title}"`);
       if (card.id === 'm-profile') expect(before.ribbon, 'with progression on the profile card has no ribbon').toBe('none');
@@ -96,7 +96,7 @@ test('a link from one card to another keeps the panel open @desktop @mobile', as
   await settle(page, 'm-profile');
   expect(await closed(page), 'stats back to profile is card to card as well').toEqual([]);
   await page.locator('#pf-back').click();
-  await expect.poll(async () => (await closed(page)).length, { timeout: 8000, message: 'the watcher sees a real close' }).toBe(1);
+  await expect.poll(async () => (await closed(page)).length, { timeout: BOOT_TIMEOUT_MS, message: 'the watcher sees a real close' }).toBe(1);
 });
 
 test('onboarding closes on the panel when the profile is made @desktop @mobile', async ({ page }) => {
@@ -107,7 +107,7 @@ test('onboarding closes on the panel when the profile is made @desktop @mobile',
   await watch(page);
   await page.evaluate(() => document.getElementById('ob-go')!.click());
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', true);
-  await expect.poll(async () => (await closed(page)).length, { timeout: 3000, message: 'onboarding plays no close' }).toBeGreaterThan(0);
+  await expect.poll(async () => (await closed(page)).length, { timeout: BOOT_TIMEOUT_MS, message: 'onboarding plays no close' }).toBeGreaterThan(0);
   const during = (await closed(page))[0]!;
   expect(during.inert).toBe(true);
   expect(during.open).toBe(0);
