@@ -17,16 +17,17 @@ function fixture() {
     return () => {};
   });
   const profile = { id: 'p1', name: 'Ada' };
+  let sides = true;
   const ctx = {
     session: { profile, profiles: [profile] },
-    query: { features: { quests: true }, profileAt: () => profile },
+    query: { features: { quests: true }, profileAt: () => sides ? profile : null },
     router: { show: () => { el.hidden = false; } },
     quests: { view, subscribe },
   } as unknown as QuestsPorts;
   const back = vi.fn();
   const handle = mountQuests(dom.root, ctx, back);
   const opener = { isConnected: true, focus: vi.fn() };
-  return { dom, el, handle, opener, back, view, subscribe, update: () => listeners.forEach(listener => listener()) };
+  return { noSides: () => { sides = false; }, dom, el, handle, opener, back, view, subscribe, update: () => listeners.forEach(listener => listener()) };
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -52,4 +53,11 @@ it('leave restores the title and clears a stale opener without navigating back',
   f.handle.close();
   expect(f.back).not.toHaveBeenCalled();
   expect(f.opener.focus).not.toHaveBeenCalled();
+});
+
+it('falls back to the active profile when the match has no profile on either side', () => {
+  const f = fixture();
+  f.noSides();
+  f.handle.open('pause', f.opener as unknown as HTMLElement);
+  expect(f.view).toHaveBeenCalledWith('p1');
 });

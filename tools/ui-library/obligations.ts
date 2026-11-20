@@ -428,7 +428,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('quests-icons', ...QUEST_ICON_NAMES), kase('quests-saving-marks', 'clock', 'hourglass', 'dots'),
   kase('quests-home', 'entry'), kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'complete-pending', 'credited'].flatMap(phase => ['desktop', 'mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
-  ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated', 'normal-names'].map(state => kase(`quests-${state}`, state)),
+  ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated', 'normal-names', 'countdown-daily', 'countdown-daily-red', 'countdown-weekly', 'countdown-weekly-red'].map(state => kase(`quests-${state}`, state)),
 
   { id: 'online-event-status', states: ['event-search', 'event-no-opponent', 'event-found'] },
   { id: 'online-event-bar', states: ['event-background', 'event-accept'] },

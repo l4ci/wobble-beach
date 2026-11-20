@@ -501,3 +501,12 @@ test('home check waits for the last saved receipt and changes without reload', a
   await expect(frame.locator('#m-quests-badge .quest-check')).toBeVisible();
   await expect(frame.locator('#m-quests-badge .quest-saving')).toHaveCount(0);
 });
+
+for (const state of ['countdown-daily', 'countdown-daily-red', 'countdown-weekly', 'countdown-weekly-red']) {
+  test(`quest ${state}: pinned clock shows the live countdown, red only in the urgent window`, async ({ page }) => {
+    await page.goto(`/tools/ui-library/index.html?case=quests-${state}`);
+    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+    await expect(page.locator('#diagnostics')).toHaveText('');
+  });
+}
