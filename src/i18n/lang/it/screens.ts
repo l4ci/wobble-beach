@@ -345,6 +345,7 @@ export const itScreens = {
   'screens.item.dreadlocks': 'Dreadlocks',
   'screens.item.ponytail': 'Coda di cavallo',
   'screens.item.combover': 'Riporto',
+  'screens.item.lionmane': 'Criniera di leone',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

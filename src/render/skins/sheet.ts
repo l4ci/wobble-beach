@@ -6,7 +6,7 @@ import { drawPartPass, type PartBody } from './part-pass';
 import { buildBodyPath } from './body';
 import { bodyTransformPoint } from './body-transform';
 import { drawFace, type FaceKind } from './face';
-import { fitViolations, mirrorMetric, mirrorFails, colorChangeMetric, colorChangeFails, overlapMetric, faceOverlapFails, SLOT_FRAMES, fitFrameFor, type Box } from './fit';
+import { fitViolations, mirrorMetric, mirrorFails, colorChangeMetric, colorChangeFails, overlapMetric, faceOverlapFails, SLOT_FRAMES, fitFrameFor, PART_FRAME_ISSUE, type Box } from './fit';
 import { anchorFrames, blobGeometry } from './geometry';
 import { HEAD_SHAPES } from './head-shapes';
 import { eyesForItem, partForItem, PARTS, resolveSkin } from './registry';
@@ -260,7 +260,7 @@ function renderPartStrip(partId: string, items: Item[], report: Pick<SheetResult
   const W = PAD + cols * (size + PAD), metricY = HEAD_H + Math.ceil(tiles.length / cols) * rowH;
   const lines = reportLines(report);
   const anchor = PARTS[partId].anchor, frame = fitFrameFor(partId, anchor);
-  if (frame !== SLOT_FRAMES[anchor]) lines.splice(1, 0, `Teil-Hülle (#1067): x ${frame.x0}…${frame.x1}, y ${frame.y0}…${frame.y1}`);
+  if (frame !== SLOT_FRAMES[anchor]) lines.splice(1, 0, `Teil-Hülle (${PART_FRAME_ISSUE[partId] ?? '?'}): x ${frame.x0}…${frame.x1}, y ${frame.y0}…${frame.y1}`);
   const H = metricY + lines.length * LABEL_H + PAD, canvas = doc.createElement('canvas');
   canvas.width = W * S; canvas.height = H * S;
   const ctx = canvas.getContext('2d')!; ctx.scale(S, S);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HAIR_BASE, HAIR_TINTS, PALETTES } from '../../../src/data/colors';
 import { ITEMS, itemById } from '../../../src/data/items';
 import { PARTS, partForItem } from '../../../src/render/skins/registry';
+import { LIONMANE_BASE } from '../../../src/render/skins/parts/lionmane';
 import type { PartFrame } from '../../../src/render/skins/types';
 
 const HAIR = [
@@ -18,6 +19,7 @@ const HAIR = [
   'dreadlocks',
   'ponytail',
   'combover',
+  'lionmane',
 ] as const;
 const MUSTACHES = ['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'] as const;
 
@@ -74,6 +76,8 @@ describe.each([
     }
   });
 
+  /** Ruling 2026-11-21 (#1273): the lion mane defaults to warm golden-brown, not the shared hair brown. */
+  const OWN_BASE: Readonly<Record<string, string>> = { lionmane: LIONMANE_BASE.fill };
   it('Variantenfarbe ersetzt die Standardfarbe, Standard ist die gemeinsame Basisfarbe', () => {
     const tint = { fill: '#123456', edge: '#654321' };
     for (const id of ids) {
@@ -81,7 +85,7 @@ describe.each([
       expect(record(PARTS[id].draw, 1, tint).colors, id).toContain('#123456');
       const base = record(PARTS[id].draw, 1).colors;
       expect(base, id).not.toContain('#123456');
-      expect(base, id).toContain(HAIR_BASE.fill);
+      expect(base, id).toContain(OWN_BASE[id] ?? HAIR_BASE.fill);
     }
   });
 });

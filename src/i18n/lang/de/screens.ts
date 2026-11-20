@@ -356,6 +356,7 @@ export const deScreens = {
   'screens.item.dreadlocks': 'Dreadlocks',
   'screens.item.ponytail': 'Pferdeschwanz',
   'screens.item.combover': 'Sardellenfrisur',
+  'screens.item.lionmane': 'Löwenmähne',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',
