@@ -296,6 +296,7 @@ export const esScreens = {
   'screens.item.vikinghelmet': 'Casco vikingo',
   'screens.item.furvest': 'Chaleco de piel',
   'screens.item.divinghelmet': 'Casco de buzo',
+  'screens.item.divingsuit': 'Traje de buzo',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

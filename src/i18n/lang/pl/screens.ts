@@ -308,6 +308,7 @@ export const plScreens = {
   'screens.item.vikinghelmet': "Hełm wikinga",
   'screens.item.furvest': "Kamizelka z futra",
   'screens.item.divinghelmet': "Hełm nurka",
+  'screens.item.divingsuit': "Skafander nurka",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

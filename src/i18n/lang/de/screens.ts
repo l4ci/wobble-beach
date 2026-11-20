@@ -306,6 +306,7 @@ export const deScreens = {
   'screens.item.vikinghelmet': 'Wikingerhelm',
   'screens.item.furvest': 'Fellweste',
   'screens.item.divinghelmet': 'Taucherhelm',
+  'screens.item.divingsuit': 'Taucheranzug',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

@@ -295,6 +295,7 @@ export const itScreens = {
   'screens.item.vikinghelmet': 'Elmo vichingo',
   'screens.item.furvest': 'Gilet di pelliccia',
   'screens.item.divinghelmet': 'Elmo da palombaro',
+  'screens.item.divingsuit': 'Scafandro',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',
