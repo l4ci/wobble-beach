@@ -215,7 +215,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
       // Purist turns the gimmicks off: the chip shows off and cannot be changed; the stored choice returns with the mode.
       const locked = k === 'gimmicks' && !ctx.query.features.gimmicks, on = fx[k] && !locked;
       const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.textContent = (on ? '✓ ' : '') + label;
-      if (locked) { b.disabled = true; b.setAttribute('aria-disabled', 'true'); }
+      if (locked) { b.disabled = true; b.classList.add('fx-locked'); b.setAttribute('aria-disabled', 'true'); }
       b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettingsKeepingPlace(); }); fxEl.appendChild(b);
     }
   }
