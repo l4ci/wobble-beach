@@ -74,7 +74,7 @@ test('headline fit: in-game pause headline is capped at 360px and 450px height, 
 
 test('headline fit: running-tournament overlay headline (#t-title) is capped at 740x360 @desktop', async ({ page }) => {
   await boot(page, 'tournament', 740, 360);
-  await page.click('#m-playbig'); await page.click('[data-mode="tournament"]'); await page.click('#t-start');
+  await openPlay(page); await page.click('[data-mode="tournament"]'); await page.click('#t-start');
   await page.evaluate(() => window.__tick(10)); await finishAnimations(page);
   await page.evaluate(() => document.fonts.ready);
   expect(await fontOf(page, '#t-title')).toBeLessThanOrEqual(34);
@@ -82,7 +82,7 @@ test('headline fit: running-tournament overlay headline (#t-title) is capped at 
 
 test('headline fit: boundary, the cap applies at 450px height and not at 451px @desktop', async ({ page }) => {
   await boot(page, 'player', 740, 450);
-  await page.click('#m-playbig'); await page.click('[data-mode="online"]');
+  await openPlay(page); await page.click('[data-mode="online"]');
   await finishAnimations(page);
   expect(await fontOf(page, '#m-online .screentitle')).toBeLessThanOrEqual(34);
   await page.setViewportSize({ width: 740, height: 451 });

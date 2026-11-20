@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
+import { openPlay } from './menu-entry';
 
 const BUILD = '/dist/index.html';
 type PermissionState = { calls: number; activated: boolean; resolve?: (value: 'granted' | 'denied') => void };
@@ -153,7 +154,7 @@ test.describe('tournament permission', () => {
     });
     await boot(page);
     await page.fill('#ob-name', 'Tournament input'); await page.click('#ob-go');
-    await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="tournament"]').click();
+    await openPlay(page); await page.locator('.modebtn[data-mode="tournament"]').click();
     await page.click('#t-players > .slot.add'); // Starting needs at least 3 players.
     if (stage !== 'setup') await page.click('#t-start');
     if (stage === 'paused') {
@@ -217,7 +218,7 @@ test.describe('tournament permission', () => {
     await boot(page);
     await touch(page).click(); // Establish an explicit saved choice, rather than the implicit default.
     await page.fill('#ob-name', 'Solo input'); await page.click('#ob-go');
-    await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="bot"]').click();
+    await openPlay(page); await page.locator('.modebtn[data-mode="bot"]').click();
     await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#p-settings');
     await page.click('#settings-tab-input');
     await tilt(page, 'c-devs').click();

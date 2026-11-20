@@ -41,7 +41,7 @@ for (const mode of ['bot', '2p', 'tournament']) {
   test(`short landscape setup: ${mode} controls remain visible and operable @desktop @mobile`, async ({ page }, info) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await boot(page);
-    await page.click('#m-playbig');
+    await openPlay(page);
     await page.click(`.modebtn[data-mode="${mode}"]`);
     const root = page.locator(mode === 'tournament' ? '#m-tour' : '#m-step2');
     // Both pre-fix and fixed layouts are measured against their actual scrolling element.
@@ -193,7 +193,7 @@ test('header flow: visible content follows the complete title at every height @d
 
 test('match titles: desktop shares a size and fits long names without changing compact type @desktop @mobile', async ({ page }, info) => {
   await boot(page);
-  await page.click('#m-playbig');
+  await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');
   const measurements: object[] = [];
   for (const locale of ['de', 'en']) {
