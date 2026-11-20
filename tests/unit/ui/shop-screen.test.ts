@@ -30,8 +30,7 @@ it('opens on Featured: the gold balance and the newest release, with every wardr
   const m = mount(owning()); m.screen.open();
   expect(m.show).toHaveBeenCalledWith('m-shop');
   expect(m.d.get('shop-gold').textContent).toBe('1000');
-  const f = featuredShop();
-  expect(tiles(m)).toBe(shopGroups(f.onSale, []).length + shopGroups(f.newest?.items ?? [], []).length);
+  expect(tiles(m)).toBe(shopGroups(featuredShop().newest?.items ?? [], []).length);
   expect(chips(m)).toEqual(['featured', ...SHOP_CATEGORIES]);
   expect(m.d.get('shop-cats').innerHTML).toMatch(/class="chip on"[^>]*data-chip="featured"/);
 });

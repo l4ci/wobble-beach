@@ -3,7 +3,7 @@ import { COLOR_ITEMS, FREE_ITEMS, ITEMS, cosmeticById } from '../../../src/data/
 import { BALL_ITEMS } from '../../../src/data/balls';
 import { RELEASES, releaseOf } from '../../../src/data/releases';
 import { activeSeasons } from '../../../src/data/seasons';
-import { SHOP_CATEGORIES, featuredShop, shopCategoryItems, shopGroups, shopItems } from '../../../src/profile/shop';
+import { SHOP_CATEGORIES, featuredShop, seasonalShop, shopCategoryItems, shopGroups, shopItems } from '../../../src/profile/shop';
 
 const winter = activeSeasons(2026, 12, 1), summer = activeSeasons(2026, 7, 1);
 const sellable = [...ITEMS.filter(i => i.level === undefined), ...BALL_ITEMS, ...COLOR_ITEMS].filter(i => !FREE_ITEMS.includes(i.id));
@@ -38,19 +38,16 @@ describe('shopCategoryItems', () => {
 });
 
 describe('featuredShop', () => {
-  it('out of season: no on-sale section and the newest permanent release', () => {
+  it('out of season: the newest permanent release', () => {
     const f = featuredShop(summer);
-    expect(f.onSale).toEqual([]);
     expect(f.newest?.release).toBe('0.12.0');
     expect(f.newest?.items.map(i => i.id)).toEqual(expect.arrayContaining(['heartglasses', 'ball:disco', 'color:Magenta']));
     expect(f.newest?.items.map(i => i.id)).toContain('heartglasses:lila');
   });
-  it('in season: on-sale lists the seasonal offer with no overlap with newest', () => {
+  it('in season: the newest release stays permanent items only; the seasonal offer is in seasonalShop', () => {
     const f = featuredShop(winter);
-    expect(f.onSale.map(i => i.id)).toEqual(expect.arrayContaining(['santahat', 'ball:present', 'color:Schneemann']));
-    expect(f.onSale.every(i => 'season' in i && i.season)).toBe(true);
-    const sale = new Set(f.onSale.map(i => i.id));
-    expect(f.newest?.items.some(i => sale.has(i.id))).toBe(false);
+    expect(f.newest?.items.some(i => 'season' in i && i.season)).toBe(false);
+    expect(seasonalShop(winter).map(i => i.id)).toEqual(expect.arrayContaining(['santahat', 'ball:present', 'color:Schneemann']));
   });
 });
 

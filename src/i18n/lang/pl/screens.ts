@@ -187,6 +187,8 @@ export const plScreens = {
   'screens.shop.season.winter': "Tylko zimą",
   'screens.shop.owned': "Posiadasz",
   'screens.shop.featured': "Polecane",
+  'screens.shop.seasonal': 'Sezonowe',
+  'screens.shop.endsIn': 'Kończy się za {time}',
   'screens.shop.onSale': "Teraz w promocji",
   'screens.shop.newIn': "Nowość w wersji {version}",
   'screens.shop.short': "Brakujące złoto: {missing}",

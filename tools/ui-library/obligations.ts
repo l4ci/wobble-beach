@@ -354,8 +354,8 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball', 'wardrobe-tile-states']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile (none)', ['none-tile'], ['wardrobe-owned']),
   at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
-  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'tab-color', 'all-bought', 'rarity-help'], ['shop-featured-in-season', 'shop-cat-color', 'shop-empty', 'shop-rarity-help']),
-  at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['on-sale', 'season-label', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent', 'selected-tile', 'rarity-selected'], ['shop-rarity-help', 'shop-featured-in-season', 'shop-featured-out-of-season', 'shop-cat-eye-line', 'shop-selected']),
+  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'seasonal-tab', 'tab-color', 'all-bought', 'rarity-help'], ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-cat-color', 'shop-empty', 'shop-rarity-help']),
+  at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['seasonal-offer', 'season-label', 'countdown', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent', 'selected-tile', 'rarity-selected'], ['shop-rarity-help', 'shop-featured-in-season', 'shop-seasonal-in-season', 'shop-featured-out-of-season', 'shop-cat-eye-line', 'shop-selected']),
   at(`${U}shop.ts`, 'control:button#shop-buy', 'buy button in the footer', ['footer-buy', 'too-expensive', 'colour-choice'], ['shop-selected', 'shop-too-expensive', 'shop-variants-bought']),
 
   // --- Registries: one state per member in the registry case ---
@@ -498,8 +498,9 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
   kase('wardrobe-in-season', 'seasonal-in-season'), kase('wardrobe-out-of-season', 'seasonal-out-of-season'),
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
-  kase('shop-featured-in-season', 'featured-tab', 'on-sale', 'season-label', 'new-release', 'variants-bought', 'fully-owned-absent'),
-  kase('shop-featured-out-of-season', 'featured-tab', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent'),
+  kase('shop-featured-in-season', 'featured-tab', 'seasonal-chip', 'seasonal-apart', 'new-release', 'variants-bought', 'fully-owned-absent'),
+  kase('shop-seasonal-in-season', 'seasonal-tab', 'seasonal-offer', 'season-label', 'countdown'),
+  kase('shop-featured-out-of-season', 'featured-tab', 'new-release', 'winter-absent', 'seasonal-chip-absent', 'variants-bought', 'fully-owned-absent'),
   kase('shop-rarity-help', 'rarity-help', 'rarity-selected', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'),
   kase('shop-selected', 'selected-tile', 'footer-buy'), kase('shop-too-expensive', 'too-expensive'),
   kase('shop-variants-bought', 'variants-bought', 'colour-choice'), kase('shop-empty', 'all-bought'),

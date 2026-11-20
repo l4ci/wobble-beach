@@ -175,6 +175,8 @@ export const trScreens = {
   "screens.shop.season.winter": "Yalnızca kışın",
   "screens.shop.owned": "Sahip",
   "screens.shop.featured": "Öne çıkan",
+  "screens.shop.seasonal": "Mevsimlik",
+  "screens.shop.endsIn": "Bitmesine {time}",
   "screens.shop.onSale": "Şimdi indirimde",
   "screens.shop.newIn": "Yeni: sürüm {version}",
   "screens.shop.short": "{missing} altın eksik",

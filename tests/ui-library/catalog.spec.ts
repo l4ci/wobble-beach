@@ -546,11 +546,14 @@ test('monocle contact sheet shows every eye family in both directions', async ({
 
 for (const [lang, label] of [['de', 'Nur im Winter'], ['en', 'Winter only']] as const) {
   test(`seasonal shop shows its winter window and hides the offer in summer (${lang})`, async ({ page }) => {
-    let frame = await openCase(page, 'shop-featured-in-season', `&view=whole&locale=${lang}`);
+    let frame = await openCase(page, 'shop-seasonal-in-season', `&view=whole&locale=${lang}`);
     for (const id of ['santahat', 'ball:present', 'color:Schneemann']) {
       await expect(frame.locator(`.shopitem[data-part="${id}"] .shop-season`), id).toHaveText(label);
+      await expect(frame.locator(`.shopitem[data-part="${id}"] .shop-countdown`), id).toBeVisible();
       await expect(frame.locator(`.shopitem[data-part="${id}"]`), id).toBeEnabled();
     }
+    frame = await openCase(page, 'shop-featured-in-season', `&view=whole&locale=${lang}`);
+    await expect(frame.locator('.shopitem[data-part="santahat"]')).toHaveCount(0);
     await expect(frame.locator('.shopitem[data-part="heartglasses"]')).toBeVisible();
     frame = await openCase(page, 'shop-featured-out-of-season', `&view=whole&locale=${lang}`);
     for (const id of ['santahat', 'ball:present', 'color:Schneemann']) await expect(frame.locator(`.shopitem[data-part="${id}"]`), id).toHaveCount(0);

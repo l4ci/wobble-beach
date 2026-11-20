@@ -68,30 +68,36 @@ export function shopGroups(items: readonly CosmeticItem[], owned: readonly strin
   return [...groups].filter(([, g]) => g.some(i => !owned.includes(i.id))).map(([part, g]) => ({ part, items: g }));
 }
 
-export interface FeaturedShop { onSale: CosmeticItem[]; newest: { release: string; items: CosmeticItem[] } | null }
+export interface FeaturedShop { newest: { release: string; items: CosmeticItem[] } | null }
 
 /**
- * Featured view (#1061). `onSale`: every seasonal item on sale now. `newest`: the permanent items (variants included) of the
- * highest release among the permanent items on sale now; seasonal items stay out of it because `onSale` shows them.
+ * Featured view (#1061). `newest`: the permanent items (variants included) of the highest release among the permanent items
+ * on sale now. Seasonal items stay out of it: they have their own tab (`seasonalShop`, #1236).
  */
 export function featuredShop(seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): FeaturedShop {
-  const all = offer(seasons, catalog);
-  const permanent = all.filter(i => !seasonal(i));
+  const permanent = offer(seasons, catalog).filter(i => !seasonal(i));
   const release = permanent.map(releaseOf).filter((v): v is string => v !== undefined).reduce<string | null>((a, b) => a === null || compareRelease(b, a) > 0 ? b : a, null);
-  return { onSale: all.filter(seasonal), newest: release === null ? null : { release, items: permanent.filter(i => releaseOf(i) === release) } };
+  return { newest: release === null ? null : { release, items: permanent.filter(i => releaseOf(i) === release) } };
 }
 
 /** The Featured tab id; the other shop tabs are the `SHOP_CATEGORIES`. */
 export const FEATURED_TAB = 'featured';
-export type ShopTabId = typeof FEATURED_TAB | ShopCategory;
-const SHOP_TAB_ORDER: readonly ShopTabId[] = [FEATURED_TAB, ...SHOP_CATEGORIES];
+/** The Seasonal tab: every seasonal item that can be bought right now; absent while no season is active. */
+export const SEASONAL_TAB = 'seasonal';
+export type ShopTabId = typeof FEATURED_TAB | typeof SEASONAL_TAB | ShopCategory;
+const SHOP_TAB_ORDER: readonly ShopTabId[] = [FEATURED_TAB, SEASONAL_TAB, ...SHOP_CATEGORIES];
+
+/** Seasonal tab (#1236): the seasonal items on sale now, in shop order. */
+export function seasonalShop(seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): CosmeticItem[] {
+  return offer(seasons, catalog).filter(seasonal);
+}
 
 /** Tabs that still have something to buy, in display order. An empty tab has no chip (#1121). */
 export function shopTabs(owned: readonly string[], seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): ShopTabId[] {
   const f = featuredShop(seasons, catalog);
   const open = (items: readonly CosmeticItem[]) => shopGroups(items, owned).length > 0;
-  return SHOP_TAB_ORDER.filter(tab => tab === FEATURED_TAB
-    ? open(f.onSale) || open(f.newest?.items ?? [])
+  return SHOP_TAB_ORDER.filter(tab => tab === FEATURED_TAB ? open(f.newest?.items ?? [])
+    : tab === SEASONAL_TAB ? open(seasonalShop(seasons, catalog))
     : open(shopCategoryItems(tab, seasons, catalog)));
 }
 

@@ -203,6 +203,8 @@ export const ctxScreens = {
   'screens.shop.season.winter': SEASON + ' Period: winter season (not a single day).',
   'screens.shop.owned': 'Badge on a shop card the player already owns. Max ~14 characters.',
   'screens.shop.featured': 'Badge or section heading for items the shop recommends. Max ~16 characters.',
+  'screens.shop.seasonal': 'Tab for seasonal items that can be bought only now. Max ~16 characters.',
+  'screens.shop.endsIn': 'Live countdown under a seasonal item; {time} is a short duration like "3d 04:12:09". Max ~24 characters.',
   'screens.shop.onSale': 'Badge or heading for items currently discounted. Max ~20 characters.',
   'screens.shop.newIn': 'Badge for items added in a game version. {version} is a version number like 1.4. Max ~24 characters.',
   'screens.shop.short': 'Disabled-buy label: the player lacks gold. {missing} is the missing amount (whole number). Max ~18 characters.',
