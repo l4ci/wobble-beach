@@ -295,6 +295,7 @@ export const deScreens = {
   'screens.item.bowtie': 'Fliege',
   'screens.item.goldmedal': 'Goldmedaille',
   'screens.item.tophat': 'Zylinder',
+  'screens.item.blacksuit': 'Schwarzer Anzug',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

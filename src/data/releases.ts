@@ -25,6 +25,7 @@ export const RELEASES: readonly Release[] = [
   { version: '0.15.0', added: ['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'antlers', 'charcoaleyes', 'carrotnose', 'ball:present', 'color:Schneemann'] },
   { version: '0.17.0', added: [
     'tophat',
+    'blacksuit',
   ] },
 ];
 

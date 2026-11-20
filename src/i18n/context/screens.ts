@@ -313,6 +313,7 @@ export const ctxScreens = {
   'screens.item.bowtie': NECK + ' Bow tie.',
   'screens.item.goldmedal': NECK + ' Gold medal (the sports prize, here "gold" is the colour/prize, not currency).',
   'screens.item.tophat': HEAD + ' Top hat: tall black cylinder hat of a gentleman.',
+  'screens.item.blacksuit': NECK + ' Black suit: formal suit jacket with lapels over a white shirt (body slot).',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

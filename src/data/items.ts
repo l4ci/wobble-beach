@@ -26,6 +26,13 @@ const LEATHER_TINTS: Readonly<Record<string, Tint>> = {
   braun: { fill: '#7a4a22', edge: '#33200e' },
 };
 
+/** Anzugstoffe: gedeckte Töne statt Spielerpaletten; helle Kante zeichnet Revers auf dunklem Stoff. */
+const SUIT_TINTS: Readonly<Record<string, Tint>> = {
+  grau: { fill: '#5b6170', edge: '#a4abb8' },
+  blau: { fill: '#26365e', edge: '#7d8fbd' },
+  braun: { fill: '#5a3b26', edge: '#a87c5c' },
+};
+
 const METAL_TINTS: Readonly<Record<string, Tint>> = {
   silber: { fill: '#dce3ec', edge: '#667587' },
   roségold: { fill: '#e8aa96', edge: '#8d5147' },
@@ -105,6 +112,7 @@ export const ITEMS: readonly Item[] = [
   ...partItems('herocape', 'body', ['blau', 'lila', 'gelb']),
   ...([['santahat', 'head-top'], ['santabeard', 'mouth'], ['santaoutfit', 'body'], ['elfhat', 'head-top'], ['elfoutfit', 'body'], ['antlers', 'head-top'], ['charcoaleyes', 'eyes'], ['carrotnose', 'eye-line']] as const).flatMap(([part, slot]) => partItems(part, slot, []).map(item => ({ ...item, season: 'winter' as const }))),
   ...partItems('tophat', 'head-top', ['grau', 'braun', 'weiß']),
+  ...partItems('blacksuit', 'body', ['grau', 'blau', 'braun'], SUIT_TINTS),
   ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.slice(0, id.indexOf(':')), tint: GOLD_TINT, price: 0, level: Number(level) })),
 ];
 

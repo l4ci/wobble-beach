@@ -297,6 +297,7 @@ export const enScreens = {
   'screens.item.bowtie': 'Bow tie',
   'screens.item.goldmedal': 'Gold medal',
   'screens.item.tophat': 'Top hat',
+  'screens.item.blacksuit': 'Black suit',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

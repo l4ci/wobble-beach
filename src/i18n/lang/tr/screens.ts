@@ -285,6 +285,7 @@ export const trScreens = {
   "screens.item.bowtie": "Papyon",
   "screens.item.goldmedal": "Altın madalya",
   "screens.item.tophat": "Silindir şapka",
+  "screens.item.blacksuit": "Siyah takım elbise",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

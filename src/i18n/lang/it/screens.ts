@@ -284,6 +284,7 @@ export const itScreens = {
   'screens.item.bowtie': 'Papillon',
   'screens.item.goldmedal': 'Medaglia d’oro',
   'screens.item.tophat': 'Cilindro',
+  'screens.item.blacksuit': 'Abito nero',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

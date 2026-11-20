@@ -53,6 +53,7 @@ import { whistle } from './parts/whistle';
 import { bowtie } from './parts/bowtie';
 import { goldmedal } from './parts/goldmedal';
 import { tophat } from './parts/tophat';
+import { blacksuit } from './parts/blacksuit';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -69,6 +70,7 @@ export const PARTS: Record<string, SkinPart> = {
   lipstick, biggrin, tongue, lollipop, fangs,
   whistle, bowtie, goldmedal,
   tophat,
+  blacksuit,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
