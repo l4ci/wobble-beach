@@ -310,6 +310,7 @@ export const daScreens = {
   'screens.item.headmirror': "Pandespejl",
   'screens.item.whitecoat': "Lægekittel",
   'screens.item.stethoscope': "Stetoskop",
+  'screens.item.kabuto': "Kabuto",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

@@ -310,6 +310,7 @@ export const esScreens = {
   'screens.item.headmirror': 'Espejo frontal',
   'screens.item.whitecoat': 'Bata de médico',
   'screens.item.stethoscope': 'Estetoscopio',
+  'screens.item.kabuto': 'Kabuto',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

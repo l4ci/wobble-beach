@@ -309,6 +309,7 @@ export const itScreens = {
   'screens.item.headmirror': 'Specchio frontale',
   'screens.item.whitecoat': 'Camice da medico',
   'screens.item.stethoscope': 'Stetoscopio',
+  'screens.item.kabuto': 'Kabuto',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

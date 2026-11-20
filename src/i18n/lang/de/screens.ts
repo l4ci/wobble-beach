@@ -320,6 +320,7 @@ export const deScreens = {
   'screens.item.headmirror': 'Stirnspiegel',
   'screens.item.whitecoat': 'Arztkittel',
   'screens.item.stethoscope': 'Stethoskop',
+  'screens.item.kabuto': 'Kabuto',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

@@ -322,6 +322,7 @@ export const plScreens = {
   'screens.item.headmirror': "Lusterko czołowe",
   'screens.item.whitecoat': "Fartuch lekarski",
   'screens.item.stethoscope': "Stetoskop",
+  'screens.item.kabuto': "Kabuto",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

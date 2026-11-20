@@ -322,6 +322,7 @@ export const enScreens = {
   'screens.item.headmirror': 'Head mirror',
   'screens.item.whitecoat': 'White coat',
   'screens.item.stethoscope': 'Stethoscope',
+  'screens.item.kabuto': 'Kabuto',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',
