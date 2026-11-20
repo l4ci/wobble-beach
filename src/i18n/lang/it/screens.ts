@@ -342,6 +342,7 @@ export const itScreens = {
   'screens.item.afro': 'Afro',
   'screens.item.pigtails': 'Codini',
   'screens.item.mullet': 'Taglio mullet',
+  'screens.item.dreadlocks': 'Dreadlocks',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

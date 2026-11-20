@@ -83,6 +83,7 @@ export const RELEASES: readonly Release[] = [
     'afro',
     'pigtails',
     'mullet',
+    'dreadlocks',
   ] },
 ];
 

@@ -355,6 +355,7 @@ export const enScreens = {
   'screens.item.afro': 'Afro',
   'screens.item.pigtails': 'Pigtails',
   'screens.item.mullet': 'Mullet',
+  'screens.item.dreadlocks': 'Dreadlocks',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

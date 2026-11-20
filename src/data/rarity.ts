@@ -85,6 +85,7 @@ const PART_RARITY: Readonly<Record<string, Rarity>> = {
   afro: 'shell',
   pigtails: 'pebble',
   mullet: 'shell',
+  dreadlocks: 'shell',
 };
 
 const VARIANT_RARITY: Readonly<Record<string, Rarity>> = {

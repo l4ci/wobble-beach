@@ -371,6 +371,7 @@ export const ctxScreens = {
   'screens.item.afro': HAIR + ' Afro: big round, fluffy hairstyle.',
   'screens.item.pigtails': HAIR + ' Pigtails: two bunches of hair tied at the sides of the head; plural.',
   'screens.item.mullet': HAIR + ' Mullet: short at the front and sides, long at the back.',
+  'screens.item.dreadlocks': HAIR + ' Dreadlocks: thick rope-like locks of hair; plural.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

@@ -159,6 +159,7 @@ const BASE_DOT: Record<string, string> = {
   afro: HAIR_BASE.fill,
   pigtails: HAIR_BASE.fill,
   mullet: HAIR_BASE.fill,
+  dreadlocks: HAIR_BASE.fill,
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

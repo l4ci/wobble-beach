@@ -343,6 +343,7 @@ export const daScreens = {
   'screens.item.afro': "Afro",
   'screens.item.pigtails': "Rottehaler",
   'screens.item.mullet': "Hockeyfrisure",
+  'screens.item.dreadlocks': "Dreadlocks",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

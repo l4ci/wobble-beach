@@ -343,6 +343,7 @@ export const trScreens = {
   "screens.item.afro": "Afro",
   "screens.item.pigtails": "Çift at kuyruğu",
   "screens.item.mullet": "Mullet saç",
+  "screens.item.dreadlocks": "Rasta saç",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",
