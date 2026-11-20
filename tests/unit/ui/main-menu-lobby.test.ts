@@ -75,6 +75,17 @@ describe('1126 Lobby home', () => {
     expect(top).toContain('id="m-news-icon"'); expect(top).toContain('id="m-replays1"'); expect(top).toContain('id="m-gold"');
     expect(m.d.get('m-gold-n').textContent).toBe('245');
   });
+  it('opens the shop from the gold balance', () => {
+    const m = mount(); m.d.get('m-gold').fire('click');
+    expect(m.openShop).toHaveBeenCalledOnce();
+    expect(m.d.html()).toMatch(/<button[^>]*id="m-gold"/);
+  });
+  it('shows the version above the logo, copied from the page-level label (#1232)', () => {
+    const d = dom(); d.get('version').textContent = 'v9.9.9';
+    mountMainMenu(d.root, { session: { profile: null, stats: {} }, query: { features: {} }, actions: {}, router: { show: vi.fn() }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext);
+    expect(d.get('m-version').textContent).toBe('v9.9.9');
+    expect(d.html().indexOf('id="m-version"')).toBeLessThan(d.html().indexOf('class="logo'));
+  });
   it('opens the quest list from the Quests entry', () => {
     const m = mount(); m.d.get('m-quests').fire('click');
     expect(m.showQuests).toHaveBeenCalledWith('menu', expect.anything());

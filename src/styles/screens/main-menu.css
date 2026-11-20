@@ -3,6 +3,9 @@
   .menu-brand .logo{position:relative;left:auto;right:auto;top:auto;transform:none;animation:none;font-size:inherit}
   .menu-brand{width:auto;max-width:none;padding:0 24px;pointer-events:none}
   .menu-brand .logo{pointer-events:auto}
+  /* Version sticker above the logo, centred over it; out of flow so the brand keeps its height (#1232). Same ink outline as the logo letters. */
+  .menu-brand .menu-version{position:absolute;left:0;right:0;bottom:100%;display:block;width:max-content;margin:0 auto .5em;font:700 clamp(13px,1.2vw,16px)/1 Fredoka,sans-serif;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:#fff;-webkit-text-stroke:.22em var(--ink);paint-order:stroke fill;transform:rotate(-3deg);pointer-events:none}
+  .menu-brand .menu-version:empty{display:none}
   .purist-badge{pointer-events:auto;position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;margin:6px 0 0;padding:2px 10px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);font:700 12px/1.4 Fredoka,sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
   .menu-subtitle{font:600 clamp(15px,1.6vw,19px)/1.3 Fredoka,sans-serif;color:var(--ink);margin:20px 0 0;white-space:normal;text-wrap:balance}
   .menu-brand .menu-subtitle{max-width:28ch;min-height:2.6em;margin-left:auto;margin-right:auto}
@@ -54,7 +57,8 @@
   .home-top .pfpill-wrap{position:relative;display:flex;min-width:0;flex:0 1 auto}
   .home-top .pfpill{min-width:0;max-width:100%;box-shadow:0 4px 0 var(--ink)}
   /* The settings cog of #app-controls sits at the right edge; the gold chip clears it. */
-  .gold-chip{display:inline-flex;flex:none;align-items:center;gap:6px;box-sizing:border-box;height:var(--ctl-h);margin-right:calc(var(--ctl-h) + 8px);padding:0 12px 0 6px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 var(--ctl-font) Fredoka,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 4px 0 var(--ink)}
+  .gold-chip{display:inline-flex;flex:none;align-items:center;gap:6px;box-sizing:border-box;height:var(--ctl-h);margin-right:calc(var(--ctl-h) + 8px);padding:0 12px 0 6px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 var(--ctl-font) Fredoka,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 4px 0 var(--ink);cursor:pointer}
+  .gold-chip:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .gold-chip[hidden]{display:none}
   .gold-icon{display:block;width:20px;height:20px}
   .home-rail{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(var(--home-top) + var(--ctl-h) + 14px);display:flex;flex-direction:column;gap:8px}
@@ -79,11 +83,11 @@
   .home-quick button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   @media (hover:hover){.home-quick button:hover{background:#fff4dc}}
   .home-quick button .mode-icon{font-size:1.15em}
-  .home-quick .event-chip{grid-column:1/-1;grid-row:1;justify-content:flex-start;padding:0 16px 0 8px;background:linear-gradient(var(--pl),var(--p));text-align:left}
-  @media (hover:hover){.home-quick .event-chip:hover{background:linear-gradient(#ffc58a,#ff8a36)}}
+  .home-quick .event-chip{grid-column:1/-1;grid-row:1;justify-content:flex-start;padding:0 16px 0 8px;color:var(--ink);background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(#ffb066,#ff7a1a);text-align:left}
+  @media (hover:hover){.home-quick .event-chip:hover{background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(#ffc58a,#ff8a36)}}
   .event-chip[hidden]{display:none}
   .event-chip-icon{display:grid;place-items:center;flex:none}
-  .event-chip-icon .mode-icon{font-size:24px}
+  .event-chip-icon .mode-icon{box-sizing:content-box;width:24px;height:24px;padding:2px;border:2px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);font-size:24px}
   .event-chip-text{display:flex;flex-direction:column;gap:3px;min-width:0}
   .event-chip-text b{font:700 15px/1.1 Fredoka,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .event-chip-text small{font:600 12.5px/1.1 Fredoka,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
