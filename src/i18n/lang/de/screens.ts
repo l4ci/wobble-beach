@@ -325,6 +325,7 @@ export const deScreens = {
   'screens.item.mummywrap': 'Mumienkopf',
   'screens.item.mummybody': 'Mumienbinden',
   'screens.item.aviatorcap': 'Fliegerhaube',
+  'screens.item.whitescarf': 'Fliegerschal',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

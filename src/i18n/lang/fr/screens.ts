@@ -315,6 +315,7 @@ export const frScreens = {
   "screens.item.mummywrap": "Tête de momie",
   "screens.item.mummybody": "Bandelettes de momie",
   "screens.item.aviatorcap": "Casque d’aviateur",
+  "screens.item.whitescarf": "Écharpe d’aviateur",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

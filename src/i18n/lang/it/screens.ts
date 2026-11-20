@@ -314,6 +314,7 @@ export const itScreens = {
   'screens.item.mummywrap': 'Testa da mummia',
   'screens.item.mummybody': 'Bende da mummia',
   'screens.item.aviatorcap': 'Cuffia da aviatore',
+  'screens.item.whitescarf': 'Sciarpa da aviatore',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

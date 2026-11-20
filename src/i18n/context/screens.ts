@@ -343,6 +343,7 @@ export const ctxScreens = {
   'screens.item.mummywrap': HEAD + ' Mummy head wrap: linen bandages wound around the top of the head, with a loose end at the back; part of a mummy costume.',
   'screens.item.mummybody': NECK + ' Mummy bandages: linen strips wound around the whole body (body slot); goes with the mummy head wrap.',
   'screens.item.aviatorcap': HEAD + ' Aviator cap: close-fitting leather flying helmet of early pilots, with ear flaps and flight goggles pushed up onto the forehead.',
+  'screens.item.whitescarf': NECK + ' White pilot scarf: long white silk scarf of early aviators, its fringed ends flying out behind.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
