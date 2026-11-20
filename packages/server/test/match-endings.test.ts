@@ -649,10 +649,19 @@ describe('version, switch and sweep', () => {
   });
 });
 
-describe('decide on a finished log without its verified result', () => {
-  it('voids the ticket with a reason instead of throwing, so the sweep does not retry it for ever', () => {
-    // No path stores a finished log without its pending result; the rule must still end the ticket if one ever does.
-    const t = { ends: [{ finished: true, length: 100, at: 0 }, null], mutual: { tick: 90 }, pending: null, seen: [null, null], diverged: null } as unknown as StoredTicket;
-    expect(decide(t, 1_000_000, DEFAULT_ENDINGS)).toMatchObject({ closing: { status: 'void', reason: 'interrupted' } });
+describe('decide on a finished log whose verified result is not stored yet', () => {
+  const lim = DEFAULT_ENDINGS;
+  const ticket = (pending: unknown) => ({
+    ends: [{ finished: true, length: 100, at: 0 }, null], mutual: { tick: 90 }, pending, seen: [null, null], received: [[], []], diverged: null, evidenceAt: 0,
+  }) as unknown as StoredTicket;
+
+  it('leaves the ticket open while the cap is ahead, so a settle before the verifier stored the result retries instead of voiding', () => {
+    expect(decide(ticket(null), lim.objectionMs + 1_000, lim)).toBeNull();
+    // A result that belongs to another log (other tick count) is treated the same way.
+    expect(decide(ticket({ ticks: 99 }), lim.objectionMs + 1_000, lim)).toBeNull();
+  });
+
+  it('voids it as interrupted once the cap is reached, so an orphaned log does not stay open for ever', () => {
+    expect(decide(ticket(null), lim.decideMaxMs, lim)).toMatchObject({ closing: { status: 'void', reason: expect.any(String) } });
   });
 });
