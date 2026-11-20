@@ -67,13 +67,9 @@ test('colour, variant and category drags scroll without picking @mobile', async 
   await page.locator('[data-chip="hair"]').tap();
   await page.locator('.inv-main[data-part="shorthair"]').tap();
   before = await selection(page);
-  // Seven 32px swatches fit any phone bar, so narrow the bar to make it scroll.
+  // The variant row wraps instead of scrolling sideways (#1237), even in a narrow bar.
   await page.locator('#inv-vbar').evaluate(el => { el.style.maxWidth = '200px'; });
-  await expect.poll(() => page.locator('#inv-vbar').evaluate(el => el.scrollWidth > el.clientWidth), { message: 'the variant fixture must overflow' }).toBe(true);
-  const barStart = await page.locator('#inv-vbar').evaluate(el => el.scrollLeft);
-  await drag(page, page.locator('#inv-vbar .inv-sw').nth(3), -120, 0);
-  await expect.poll(() => page.locator('#inv-vbar').evaluate(el => el.scrollLeft)).toBeGreaterThan(barStart);
-  expect(await selection(page)).toEqual(before);
+  expect(await page.locator('#inv-vbar').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   const catsStart = await page.locator('#inv-cats').evaluate(el => el.scrollLeft);
   await drag(page, page.locator('[data-chip="hair"]'), -120, 0);
   await expect.poll(() => page.locator('#inv-cats').evaluate(el => el.scrollLeft)).toBeGreaterThan(catsStart);
@@ -85,7 +81,6 @@ test('touch policy and native taps preserve selection in both engines @mobile', 
   await page.locator('[data-chip="head-top"]').tap();
   await expect(page.locator('.inv-main[data-part="cap"] canvas')).toHaveCSS('touch-action', 'auto');
   await expect(page.locator('#inv-grid')).toHaveCSS('touch-action', 'pan-y');
-  await expect(page.locator('#inv-vbar')).toHaveCSS('touch-action', 'pan-x');
   await expect(page.locator('#inv-cats')).toHaveCSS('touch-action', 'pan-x');
   await expect(page.locator('#c')).toHaveCSS('touch-action', 'none');
   await page.locator('.inv-main[data-part="cap"]').tap();
@@ -94,6 +89,7 @@ test('touch policy and native taps preserve selection in both engines @mobile', 
   await expect(page.locator('#inv-vbar [data-id="cap:gelb"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-chip="color"]').tap();
   await page.locator('.inv-main[data-part="Rot"]').tap();
+  await page.locator('#inv-buy').tap();   // selecting only previews; Equip wears it (#1237)
   await expect(page.locator('.inv-main[data-part="Rot"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#m-inventory')).toBeVisible();
 });

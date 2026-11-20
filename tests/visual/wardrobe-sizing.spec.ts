@@ -36,6 +36,7 @@ for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366]
       expect(point.hit, `${width}x${height} target ${id} at ${horizontal},${vertical}`).toBe(id);
       await target.tap({ position: { x: point.x, y: point.y } });
       await expect(target, `${width}x${height} target ${id} at ${horizontal},${vertical}`).toHaveAttribute('aria-pressed', 'true');
+      await page.click('#inv-buy');   // the dot only previews the colour; Equip saves it (#1237)
       await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts))
         .toContain(id);
     }
