@@ -19,7 +19,7 @@ for (const locale of ['de-DE', 'en-US']) for (const viewport of ['desktop', 'mob
     };
     await expect(page.locator('#m-shop1')).toBeVisible();   // active profile (#1061)
     await act('#m-inv1'); await act('[data-chip="ball"]');
-    await expect(page.locator('#inv-grid .inv-main')).toHaveCount(21);   // Random + 20 balls, out-of-season present included (#577, #674, #1056)
+    await expect(page.locator('#inv-grid .inv-main')).toHaveCount(20);   // Random + 19 balls; the seasonal present is hidden until owned (#577, #674, #1056, #1236)
     await expect(page.locator('.inv-main[data-part="ball:logo"]')).toHaveAttribute('aria-pressed', 'true');
     const before = await page.evaluate(() => localStorage.getItem('bv.identities'));
     await act('.inv-main[data-part="ball:white"]');

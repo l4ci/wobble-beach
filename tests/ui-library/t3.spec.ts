@@ -311,7 +311,7 @@ test('shop: Featured is the default tab and every category tab opens its own off
   let frame = await openCase(page, 'shop-featured-in-season');
   await expect(frame.locator('#m-shop')).toBeVisible();
   await expect(frame.locator('#shop-cats [data-chip="featured"]')).toHaveClass(/\bon\b/);
-  await expect(frame.locator('#shop-cats [data-chip]')).toHaveCount(10);
+  await expect(frame.locator('#shop-cats [data-chip]')).toHaveCount(11);
   for (const cat of ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']) {
     frame = await openCase(page, `shop-cat-${cat}`);
     await expect(frame.locator(`#shop-cats [data-chip="${cat}"]`), cat).toHaveClass(/\bon\b/);
@@ -379,7 +379,7 @@ for (const viewport of ['390x844', '844x390', '1280x800']) {
 test('wardrobe: the colour category shows five free colours, the Zufall tile and a lock on every other tile', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-colors', '&verify=off');
   await expect(frame.locator('#inv-grid .inv-tile:not(.locked)')).toHaveCount(6);   // Zufall + five free colours
-  await expect(frame.locator('#inv-grid .inv-tile.locked .inv-lock')).toHaveCount(25);
+  await expect(frame.locator('#inv-grid .inv-tile.locked .inv-lock')).toHaveCount(24);   // the seasonal Schneemann is hidden until owned (#1236)
 });
 
 test('danger link: the box expands, arms the final button and collapses on cancel', async ({ page }) => {
@@ -560,23 +560,13 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
   });
 }
 
-for (const locale of ['de', 'en']) test(`Snowman swatch is distinct from White and previews show winter metadata (${locale})`, async ({ page }) => {
-  for (const state of ['in-season', 'out-of-season']) {
-    const frame = await openCase(page, `wardrobe-snowman-${state}`, `&locale=${locale}&verify=off`);
-    const snow = frame.locator('#inv-grid .inv-main[data-part="Schneemann"] .inv-color');
-    await expect(snow).toHaveCSS('background-image', /data:image\/svg/);
-    await expect(frame.locator('#inv-grid .inv-main[data-part="Weiß"] .inv-color')).toHaveCSS('background-image', 'none');
-    const label = locale === 'de' ? 'Nur im Winter' : 'Winter only';
-    if (state === 'in-season') {
-      await expect(frame.locator('#inv-buy-price')).toContainText(label);
-      await expect(frame.locator('#inv-buy')).toBeEnabled();
-    } else {
-      await expect(frame.locator('#inv-buy')).toHaveText(label);
-      await expect(frame.locator('#inv-buy')).toBeDisabled();
-    }
-  }
+test('Snowman swatch is distinct from White; an unowned Snowman is not listed (#1236)', async ({ page }) => {
+  let frame = await openCase(page, 'wardrobe-snowman-owned', '&verify=off');
+  await expect(frame.locator('#inv-grid .inv-main[data-part="Schneemann"] .inv-color')).toHaveCSS('background-image', /data:image\/svg/);
+  await expect(frame.locator('#inv-grid .inv-main[data-part="Weiß"] .inv-color')).toHaveCSS('background-image', 'none');
+  frame = await openCase(page, 'wardrobe-snowman-hidden', '&verify=off');
+  await expect(frame.locator('#inv-grid .inv-main[data-part="Schneemann"]')).toHaveCount(0);
 });
-
 
 test('home: empty, full and locked play histories render their declared states', async ({ page }) => {
   for (const [id, state] of [['home-history-empty', 'history-empty'], ['home-history-full', 'history-full'], ['home-history-locked', 'history-locked']]) {

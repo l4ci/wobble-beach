@@ -175,6 +175,8 @@ export const esScreens = {
   'screens.shop.season.winter': 'Solo en invierno',
   'screens.shop.owned': 'Ya lo tienes',
   'screens.shop.featured': 'Recomendados',
+  'screens.shop.seasonal': 'De temporada',
+  'screens.shop.endsIn': 'Termina en {time}',
   'screens.shop.onSale': 'En oferta',
   'screens.shop.newIn': 'Nuevo en la versión {version}',
   'screens.shop.short': 'Faltan {missing} de oro',

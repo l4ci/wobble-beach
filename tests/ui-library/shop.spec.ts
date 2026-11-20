@@ -16,6 +16,8 @@ test('the category chips are one scrolling row that the arrow keys, Home and End
   expect(await row.evaluate(el => el.scrollWidth > el.clientWidth), 'ten chips scroll on a phone').toBe(true);
   await frame.locator('#shop-cats [data-chip="featured"]').focus();
   await page.keyboard.press('ArrowRight');
+  await expect(frame.locator('#shop-cats [data-chip="seasonal"]')).toBeFocused();   // December: Seasonal follows Featured (#1236)
+  await page.keyboard.press('ArrowRight');
   await expect(frame.locator('#shop-cats [data-chip="color"]')).toBeFocused();
   await expect(frame.locator('#shop-cats [data-chip="color"]')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('End');

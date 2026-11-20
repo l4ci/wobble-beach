@@ -48,6 +48,8 @@ export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo
 export interface SessionQuery {
   /** Local calendar for acquiring cosmetics; independent of match scenery. */
   itemSeasons?(): readonly import('../data/seasons').SeasonId[];
+  /** Milliseconds until the season's sale ends, from the same local calendar; `undefined` when it is not on sale. */
+  itemSeasonRemaining?(id: import('../data/seasons').SeasonId): number | undefined;
   readonly matchOverview: MatchOverview;
   inputSelection(id?: string | null): InputSelection;
   readonly phase: string;

@@ -33,3 +33,20 @@ export function activeSeasons(y: number, m: number, d: number): SeasonId[] {
   if (m === 12 || m === 1 || m === 2) seasons.push('winter');
   return seasons;
 }
+
+export interface CalendarDay { y: number; m: number; d: number }
+
+const daysIn = (y: number, m: number): number => m === 2 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31;
+
+/** Last calendar day of the run of days on which season `id` is active, counted from the given day (which must be in season). */
+export function seasonLastDay(id: SeasonId, y: number, m: number, d: number): CalendarDay {
+  let day: CalendarDay = { y, m, d };
+  // The longest window is winter (Dec–Feb, about 90 days); the bound only guards against a day that is not in season.
+  for (let step = 0; step < 366; step++) {
+    const last = daysIn(day.y, day.m);
+    const next: CalendarDay = day.d < last ? { ...day, d: day.d + 1 } : day.m < 12 ? { y: day.y, m: day.m + 1, d: 1 } : { y: day.y + 1, m: 1, d: 1 };
+    if (!activeSeasons(next.y, next.m, next.d).includes(id)) return day;
+    day = next;
+  }
+  return day;
+}

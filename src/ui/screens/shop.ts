@@ -6,7 +6,7 @@ import { paletteFor } from '../../data/colors';
 import type { SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc, replay } from '../dom';
-import { FEATURED_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, shopCategoryItems, shopGroups, shopTabs, type BuyStatus, type ShopGroup, type ShopTabId } from '../../profile/shop';
+import { FEATURED_TAB, SEASONAL_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, seasonalShop, shopCategoryItems, shopGroups, shopTabs, type BuyStatus, type ShopGroup, type ShopTabId } from '../../profile/shop';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
 import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityHelpHtml, rarityLabel, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
@@ -15,6 +15,7 @@ import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, textKey } from '../../i18n';
 import { itemLabel, variantName } from '../item-label';
+import type { SeasonId } from '../../data/seasons';
 
 /** Select-then-buy (#1121): the tiles select, the sticky footer (`#shop-foot`, the card's own `.actions` row) holds the colours and the one buy button. */
 const HTML = `<div id="m-shop" class="cv" hidden>
@@ -28,12 +29,19 @@ const HTML = `<div id="m-shop" class="cv" hidden>
 
 export const SHOP_DEF: ScreenDef = { id: 'm-shop', group: 'menu', primary: 'shop-back' };
 
-/** Default tab: newest release and the seasonal offer (#1061). */
+/** Default tab: the newest release (#1061). The seasonal offer has its own tab (#1236). */
 export const FEATURED = FEATURED_TAB;
 export type ShopTab = ShopTabId;
-const tabOf = (v: string | undefined): ShopTab | undefined => v === FEATURED ? FEATURED : SHOP_CATEGORIES.find(c => c === v);
+const tabOf = (v: string | undefined): ShopTab | undefined => v === FEATURED || v === SEASONAL_TAB ? v : SHOP_CATEGORIES.find(c => c === v);
 
 export { itemLabel, variantName };
+
+/** "3d 04:12:09" from a day on, else "04:12:09". */
+export function countdownText(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000)), days = Math.floor(total / 86400), p = (n: number) => String(n).padStart(2, '0');
+  const clock = `${p(Math.floor(total % 86400 / 3600))}:${p(Math.floor(total % 3600 / 60))}:${p(total % 60)}`;
+  return days > 0 ? `${days}d ${clock}` : clock;
+}
 
 /** Button-Text und -Zustand je Kaufstatus. */
 export function shopButton(s: BuyStatus): { label: string; disabled: boolean; level?: number } {
@@ -58,7 +66,7 @@ export interface ShopHandle extends ScreenHandle { open(tab?: ShopTab): void }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ShopPorts {
-  query?: Partial<Pick<SessionQuery, 'itemSeasons' | 'blobColor'>>;
+  query?: Partial<Pick<SessionQuery, 'itemSeasons' | 'itemSeasonRemaining' | 'blobColor'>>;
   /** Optional catalog context for library samples; production uses ITEMS. */
   catalog?: readonly Item[];
   router: Pick<ScreenRouter, 'show'>;
@@ -98,16 +106,18 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const season = 'season' in item ? item.season : undefined;
     return `<button type="button" class="shopitem${on ? ' on' : ''}" data-part="${esc(group.part)}"${rarityAttributes(item.id)} aria-pressed="${on}">${thumbHtml(item)}${cosmeticNameHtml(itemLabel(item.id), item.id)}` +
       `<small class="shop-price">${t('screens.common.gold', { n: item.price })}</small>` +
-      (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') + dotsHtml(group, open) + '</button>';
+      (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') +
+      (season && tab === SEASONAL_TAB ? `<small class="shop-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</small>` : '') + dotsHtml(group, open) + '</button>';
   }
+  const countdownLabel = (season: SeasonId): string => t('screens.shop.endsIn', { time: countdownText(ctx.query?.itemSeasonRemaining?.(season) ?? 0) });
   const tiles = (items: readonly CosmeticItem[]): ShopGroup[] => shopGroups(items, s.profile!.inventory);
   const section = (heading: string, groups: readonly ShopGroup[]): string =>
     groups.length ? `<h2 class="shop-sec">${esc(heading)}</h2>${groups.map(tileHtml).join('')}` : '';
   /** The tiles of the active tab in display order. */
   function groupsOf(): ShopGroup[] {
+    if (tab === SEASONAL_TAB) return tiles(seasonalShop(seasons(), ctx.catalog));
     if (tab !== FEATURED) return tiles(shopCategoryItems(tab, seasons(), ctx.catalog));
-    const f = featuredShop(seasons(), ctx.catalog);
-    return [...tiles(f.onSale), ...tiles(f.newest?.items ?? [])];
+    return tiles(featuredShop(seasons(), ctx.catalog).newest?.items ?? []);
   }
   /** The footer: colours still on sale, name and price (warning colour when too dear), and the one buy button. */
   function footHtml(group: ShopGroup): string {
@@ -151,8 +161,8 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const cats = $('shop-cats');
     cats.hidden = visible.length === 0;
     cats.innerHTML = chipRowHtml(visible.map((id): ChipSpec => ({
-      id, icon: id === FEATURED ? 'achievement:star' : CATEGORY_TABS.find(c => c.slot === id)?.ic ?? '',
-      label: id === FEATURED ? t('screens.shop.featured') : t(textKey(`screens.inv.cat.${id}`)),
+      id, icon: id === FEATURED ? 'achievement:star' : id === SEASONAL_TAB ? 'achievement:clock' : CATEGORY_TABS.find(c => c.slot === id)?.ic ?? '',
+      label: id === FEATURED ? t('screens.shop.featured') : id === SEASONAL_TAB ? t('screens.shop.seasonal') : t(textKey(`screens.inv.cat.${id}`)),
     })), tab, 'shop-grid');
     if (visible.length) $('shop-grid').setAttribute('aria-labelledby', chipId('shop-grid', tab)); else $('shop-grid').removeAttribute('aria-labelledby');
     revealActiveChip(cats);
@@ -168,14 +178,26 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (!visible.length) $('shop-grid').innerHTML = `<p class="shop-empty" role="status">${esc(t('screens.shop.allBought'))}</p>`;
     else if (tab === FEATURED) {
       const f = featuredShop(seasons(), ctx.catalog);
-      $('shop-grid').innerHTML = section(t('screens.shop.onSale'), tiles(f.onSale)) +
-        (f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), tiles(f.newest.items)) : '');
+      $('shop-grid').innerHTML = f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), tiles(f.newest.items)) : '';
     } else $('shop-grid').innerHTML = groups.map(tileHtml).join('');
     paintThumbs();
+    syncCountdown();
     if (focus) for (const sel of focusCandidates(focus, tab)) {
       const target = el.querySelector<HTMLElement>(sel);
       if (target) { target.focus({ preventScroll: true }); break; }
     }
+  }
+  /** The Seasonal tab ticks every second while it shows; a season that ends meanwhile drops its tiles (and the tab) through a re-render. */
+  let ticker: ReturnType<typeof setInterval> | undefined;
+  function tick(): void {
+    if (el.hidden || tab !== SEASONAL_TAB) { syncCountdown(); return; }
+    if (seasonalShop(seasons(), ctx.catalog).length === 0) { render(); return; }
+    for (const c of el.querySelectorAll<HTMLElement>('#shop-grid .shop-countdown')) c.textContent = countdownLabel(c.dataset.season as SeasonId);
+  }
+  function syncCountdown(): void {
+    const want = !el.hidden && tab === SEASONAL_TAB && !!ctx.query?.itemSeasonRemaining;
+    if (want && ticker === undefined) ticker = setInterval(tick, 1000);
+    else if (!want && ticker !== undefined) { clearInterval(ticker); ticker = undefined; }
   }
   function paintThumbs(): void {
     const p = s.profile; if (!p) return;

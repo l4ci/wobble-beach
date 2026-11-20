@@ -2,6 +2,7 @@ import { BALL_ITEMS, ballById, DEFAULT_BALL } from '../../data/balls';
 import { ITEMS, itemById, cosmeticById, colorItemId, colorOfItem } from '../../data/items';
 import { COLOR_NAMES, FREE_COLORS } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
+import type { SeasonId } from '../../data/seasons';
 import { equippedIn, withItem } from '../../profile/inventory';
 import { buyStatus } from '../../profile/shop';
 import type { BuyBar, InventoryCategory, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryView, Swatch, TapTarget, Tile } from '../contracts/inventory';
@@ -10,14 +11,16 @@ const RANDOM_PART = 'random';
 
 /** Kacheln eines Slots in `ITEMS`-Reihenfolge; die Kategorie „hair“ listet erst die Kopfformen, dann die Frisuren (Kachel-`slot` bleibt der des Items). Besessen = irgendein Item des Teils im Inventar; „an“ = ein Item des Teils getragen. */
 export function tilesFor(slot: InventoryCategory, p: InventoryTileInput, labels: InventoryLabels): Tile[] {
+  /** Seasonal items (#1236) show only once owned: the wardrobe takes no calendar, and an owned one stays after its season. */
+  const visible = (item: { id: string; season?: SeasonId }): boolean => item.season === undefined || p.inventory.includes(item.id);
   /** Leading Random tile (#577): always owned and free; worn instead of the concrete pick while the flag is set. */
   const random = (kind: 'ball' | 'color', worn: boolean | undefined): Tile =>
     ({ part: RANDOM_PART, slot: kind, id: RANDOM_PART, name: labels.random, price: 0, swatches: [], owned: true, worn: !!worn });
-  if (slot === 'ball') return [random('ball', p.ballRandom), ...BALL_ITEMS.map(ball => ({
+  if (slot === 'ball') return [random('ball', p.ballRandom), ...BALL_ITEMS.filter(visible).map(ball => ({
     part: ball.id, slot, id: ball.id, name: labels.item(ball.id), price: ball.price, swatches: [],
     owned: p.inventory.includes(ball.id), worn: !p.ballRandom && ball.id === (p.ball ?? DEFAULT_BALL),
   }))];
-  if (slot === 'color') return [random('color', p.colorRandom), ...COLOR_NAMES.map(name => {
+  if (slot === 'color') return [random('color', p.colorRandom), ...COLOR_NAMES.filter(name => visible(cosmeticById(colorItemId(name))!)).map(name => {
     const id = colorItemId(name);
     return { part: name, slot, id, name: labels.color(name), price: cosmeticById(id)!.price, swatches: [],
       owned: FREE_COLORS.includes(name) || p.inventory.includes(id), worn: !p.colorRandom && name === p.color };
@@ -26,9 +29,10 @@ export function tilesFor(slot: InventoryCategory, p: InventoryTileInput, labels:
   return (slot === 'hair' ? ['headShape', 'hair'] as const : [slot]).flatMap(sl => {
     // Eine Kopfform gilt nur ohne Haar als getragen: Haar sitzt auf dem Standardkopf, der Standardkopf-Tipp ist „kein Haar“
     const worn = sl === 'headShape' && hairWorn ? null : equippedIn(p.skin, sl);
-    const parts = [...new Set(ITEMS.filter(i => i.slot === sl).map(i => i.part))];
+    const slotItems = ITEMS.filter(i => i.slot === sl && visible(i));
+    const parts = [...new Set(slotItems.map(i => i.part))];
     return parts.map((part): Tile => {
-      const items = ITEMS.filter(i => i.slot === sl && i.part === part), base = items[0];
+      const items = slotItems.filter(i => i.part === part), base = items[0];
       const swatches = items.length > 1
         ? items.map((i): Swatch => ({ id: i.id, tint: i.tint, owned: p.inventory.includes(i.id), on: i.id === worn, price: i.price, ...(i.level !== undefined ? { level: i.level } : {}) }))
         : [];
