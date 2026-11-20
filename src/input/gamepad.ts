@@ -1,5 +1,6 @@
 import { usesSource } from './devices';
 import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type MenuAction, type PlayerInput, type ReactionIntents, type SourceInputs } from './types';
+import { isMatchRunning } from '../sim/phase-class';
 
 export type PadList = () => ArrayLike<Gamepad | null>;
 export interface PadAdapter {
@@ -15,7 +16,6 @@ const BTN_JUMP = [0];           // Standard-Mapping: A / Kreuz
 const BTN_LEFT = 14, BTN_RIGHT = 15, BTN_UP = 12, BTN_DOWN = 13;   // D-Pad
 /** Y / Dreieck: hält das Reaktionsmenü offen (Standard-Mapping, sonst ungenutzt). */
 export const BTN_REACT = 3;
-const PLAYING = ['countdown', 'serve', 'play', 'point', 'setend'];
 const MENU_BUTTONS = [[9, 'pause'], [1, 'back'], [0, 'confirm'], [BTN_LEFT, 'left'], [BTN_RIGHT, 'right'], [BTN_UP, 'up'], [BTN_DOWN, 'down']] as const;
 const REPEAT_DELAY = 350, REPEAT_INTERVAL = 100;
 type MenuHeld = { held: Set<MenuAction>; repeat: Map<MenuAction, number> };
@@ -102,11 +102,11 @@ export function createGamepad(
       if (owner[i] !== null && gone.includes(owner[i]!)) lostPad = true;
     }
     owner = next;
-    if (lostPad && !host.menuOpen() && PLAYING.includes(host.phase())) host.pauseGame();
+    if (lostPad && !host.menuOpen() && isMatchRunning(host.phase())) host.pauseGame();
 
     let paused = false;
     if (menuOpen) { if (action && host.menuOpen()) host.menuAction?.(action); }
-    else if (action === 'pause' && !host.menuOpen() && PLAYING.includes(host.phase())) { (host.padPause ?? host.pauseGame)(); paused = true; }
+    else if (action === 'pause' && !host.menuOpen() && isMatchRunning(host.phase())) { (host.padPause ?? host.pauseGame)(); paused = true; }
     // The menu owns this entire poll, even when its action starts/resumes play.
     if (menuOpen || host.menuOpen() || paused) { release(0); release(1); }
     else {

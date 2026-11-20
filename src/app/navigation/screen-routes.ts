@@ -12,6 +12,7 @@ import type { NavigationSource } from './url-navigation';
 import type { Menu } from '../menu';
 import { screenMeta, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
+import { isMatchPaused, isMatchPresent } from '../../sim/phase-class';
 
 const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
 const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
@@ -48,8 +49,8 @@ interface RouteDeps {
 export function createScreenRoutes(d: RouteDeps) {
   const s = d.session;
   const matchRoute = () => `/match/${modeName(s.mode)}`;
-  const paused = () => s.mode === 'online' ? isPaused(s.online) : s.match.phase === 'paused';
-  const hasMatch = () => !['menu', 'tourney'].includes(s.match.phase);
+  const paused = () => s.mode === 'online' ? isPaused(s.online) : isMatchPaused(s.match.phase);
+  const hasMatch = () => isMatchPresent(s.match.phase);
   /** Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. */
   const playerPath = (path: string) => path.startsWith('/profile') || path === '/account';
   /** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto tab. */

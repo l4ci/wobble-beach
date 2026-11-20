@@ -14,6 +14,7 @@ import { applyLanguage } from './language';
 import { browserTabs, onAccountStoreWrite } from './tabs';
 import { ReplayStore } from '../storage/replay-store';
 import { ReplayService } from './replay-service';
+import { isIdleMenu } from '../sim/phase-class';
 
 // Host singletons: repository, canvas, the one AppState and the render assets. Everything else in src/app builds on these.
 // With VITE_API_ORIGIN the local repository is wrapped for cloud backup; without it nothing changes (pixel builds, dev).
@@ -32,13 +33,13 @@ export function onAccountCloudChange(listener: () => void): void { accountListen
 /** Bootstrap installs the handler once local state and screens are ready. */
 export function onAccountCollectionChange(handler: (reason: CollectionReason) => Promise<boolean> | boolean): void { collectionHandler = handler; }
 /** The app rests in the menu: no match, no running tournament, no replay viewer, no online game. Reloads and the conflict popup wait for it. */
-export const inIdleMenu = (): boolean => S.match.phase === 'menu' && S.tour.stage !== 'running' && !S.replayPlayer && ['idle', 'ended'].includes(S.online.phase);
+export const inIdleMenu = (): boolean => isIdleMenu(S.match.phase) && S.tour.stage !== 'running' && !S.replayPlayer && ['idle', 'ended'].includes(S.online.phase);
 export const accountCloud = apiOrigin && tabs ? createAccountCloud({
   guest: guestCloud, kv: localStorageKv(), exclusive: tabs.exclusive, genId: () => newId(mathRng),
   origin: apiOrigin, fetch: (...args) => globalThis.fetch(...args),
   schedule: (ms, fn) => { setTimeout(fn, ms); },
   hidden: () => document.hidden,
-  canApplyIncoming: () => S.match.phase === 'menu' && S.tour.stage !== 'running',
+  canApplyIncoming: () => isIdleMenu(S.match.phase) && S.tour.stage !== 'running',
   changed: () => { for (const listener of accountListeners) listener(); },
   canReloadNow: () => inIdleMenu(),
   onAccountStoreWrite,

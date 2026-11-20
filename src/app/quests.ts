@@ -5,6 +5,7 @@ import { S, repo } from './host';
 import { reportSave } from './persistence';
 import { createQuestService } from './quest-service';
 import { questInventory, questParticipants, questResult } from './quest-context';
+import { isMatchLive } from '../sim/phase-class';
 /** Subscribers can mount before bootstrap loads profiles. No activation or timer starts at module load. */
 export const quests = createQuestService({
   getStats: id => S.profiles.some(p => p.id === id) ? S.stats[id] : undefined,
@@ -90,7 +91,7 @@ export function observeQuestMatch(): void {
 }
 /** A match is live while it runs or is paused; the menu, the bracket and a finished game are not. Online, the link decides. */
 function matchLive(): boolean {
-  return S.mode === 'online' ? isLive(S.online.phase) : !['menu', 'tourney', 'over'].includes(S.match.phase);
+  return S.mode === 'online' ? isLive(S.online.phase) : isMatchLive(S.match.phase);
 }
 /** Call before removing/replacing stats; later activation must wait until the account write fence returns. */
 export function replaceQuestCollection(): void {
