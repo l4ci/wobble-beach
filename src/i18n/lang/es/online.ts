@@ -41,7 +41,6 @@ export const esOnline = {
   'online.err.no-direct': 'No se puede establecer una conexión directa',
   'online.err.version': 'Versiones distintas: recarga la página',
   'online.err.closed': 'El rival ha cerrado la conexión',
-  'online.err.room-gone': 'La sala ya no existe',
   'online.err.room-expired': 'La sala ha caducado: crea otra',
   'online.err.queue-full': 'Hay mucha demanda: inténtalo más tarde',
   'online.err.nobody': 'Ahora mismo no hay nadie',

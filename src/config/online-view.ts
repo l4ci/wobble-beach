@@ -9,8 +9,8 @@ export type DeepReadonly<T> = T extends (...a: never[]) => unknown ? T
 
 /** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
 export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
-/** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `room-gone` = a rematch found no room under the code any more, `room-expired` = the server dropped the room while it waited, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else. */
-export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'room-expired' | 'queue-full' | 'nobody' | 'other' | 'event-expired' | 'event-unavailable';
+/** `no-direct` = no link could be made: a connect timeout, an ICE failure, a signaling server that closed or cannot be reached, or the peer that left or changed during a reconnect (`failureOf` in `app/online-service.ts` folds all of these), `version` = the builds differ, `closed` = the other side left, `room-expired` = the server dropped the room while it waited, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else. */
+export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-expired' | 'queue-full' | 'nobody' | 'other' | 'event-expired' | 'event-unavailable';
 
 /** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
 export interface OnlineLook { name: string; color: string; /** Display-only peer claim; `XX` = unknown. */ country: string; /** null = unknown. */ level: number | null }
