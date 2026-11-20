@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
+import { assetPort } from './asset-port.mjs';
 import pixelmatch from 'pixelmatch';
 
 const server = await createServer({ configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 20000), strictPort: true, hmr: false,
+  host: '127.0.0.1', port: assetPort('logo-ball'), strictPort: true, hmr: false,
 }, optimizeDeps: { noDiscovery: true, entries: [] } });
 await server.listen();
 const browser = await chromium.launch();

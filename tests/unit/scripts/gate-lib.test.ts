@@ -83,12 +83,12 @@ describe('portPlan', () => {
     expect(new Set(plan.ports).size).toBe(plan.ports.length);
     expect(plan.steps.visual).toEqual({ PORT: '4173' });
     expect(plan.steps.engines).toEqual({ PORT: '4178' });
-    expect(plan.steps.assets).toEqual({ ROTA_PORT_BASE: '4186' });
+    expect(plan.steps.assets).toEqual({ ROTA_PORT_BASE: '4189' });
   });
 
   it('starts at the allocated base and refuses a block that is too small', () => {
-    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '20' })!.steps.accounts).toEqual({ PORT: '30012' });
-    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '10' })).toBeNull();
+    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '25' })!.steps.accounts).toEqual({ PORT: '30015' });
+    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '24' })).toBeNull();
     expect(portPlan({ PORT: '65530' })).toBeNull();
   });
 });
