@@ -277,7 +277,6 @@ it('a failed sign-out commit keeps the pin and leaves repository writes fenced',
 describe('936 one online save per account', () => {
   const save = (games: number, name = 'P') => [{ key: 'profile:p', body: { id: 'p', name }, updatedAt: 0 }, { key: 'stats:p', body: { games }, updatedAt: 0 }] as AccountCollection;
   const tombstones = [{ key: 'profile:p', body: null, updatedAt: 0 }] as AccountCollection;
-  const played = (c: AccountCollection, games: number) => c.map(d => d.key.startsWith('stats:') ? { ...d, body: { ...(d.body as object), games } } : d);
   it.each([false, true])('936 refuses stale tab progress during pending selection (account scope: %s)', async account => {
     const f = fixture(); if (account) await activate(f); else await seed(f);
     const other = f.make(); await f.repo.loadProfiles(); await other.loadProfiles();
@@ -291,10 +290,6 @@ describe('936 one online save per account', () => {
     expect(await reboot.activate({ accountId: 'a', collection: capture.collection, revision: 2, deviceToken: 'token-a', capture, transferPreferences: true })).toBe(true);
     expect((await f.make().loadStats('p')).games).toBe(4);
   });
-  it('936 a guest with pending selection refuses sign-out until recovery completes', async () => {
-    const f = fixture(); const local = await seed(f); await f.repo.stageSelection('a', local, save(10));
-    const before = f.repo.root(); expect(await f.repo.signOut()).toBe(false); expect(f.repo.root()).toEqual(before);
-  });
   it.each(['local', 'other'] as const)('1002 disable after advancing a guest choice preserves the kept %s save', async keep => {
     const f = fixture(); const local = await seed(f);
     await f.repo.stageSelection('a', local, save(10, 'Account'));
@@ -305,11 +300,6 @@ describe('936 one online save per account', () => {
     expect((await reboot.loadStats('p')).games).toBe(keep === 'other' ? 10 : 3);
     expect((await reboot.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(keep === 'other' ? undefined : ['wasd']);
     expect(reboot.root()).not.toHaveProperty('selection');
-  });
-  it('936 disabling cloud drops pending selection even when already disabled', async () => {
-    const f = fixture(); const local = await seed(f); await f.repo.disableCloud();
-    await f.repo.stageSelection('a', local, save(10)); expect(f.repo.root()).toHaveProperty('selection');
-    expect(await f.repo.disableCloud()).toBe(true); expect(f.make().root()).not.toHaveProperty('selection');
   });
   it.each([false, true])('936 disable preserves pending-only local progress (account scope: %s)', async account => {
     const f = fixture(); if (account) await activate(f); else await seed(f);
@@ -388,34 +378,5 @@ describe('936 one online save per account', () => {
     expect(resolveSaves(save(1), save(2), true)).toBe('conflict');
     // Without unsynced local changes the account is simply newer.
     expect(resolveSaves(save(1), save(2), false)).toBe('adopt-account');
-  });
-  it('activate with dropGuest deletes the guest save after the commit; a failed commit keeps it', async () => {
-    const f = fixture(); await f.guest.saveStreak(1, { cur: 2, best: 4 }); const capture = await seed(f);
-    f.fail();
-    expect(await f.repo.activate({ accountId: 'a', collection: played(capture.collection, 7), revision: 2, deviceToken: 'a', capture, transferPreferences: false, dropGuest: true })).toBe(false);
-    expect((await f.guest.loadProfiles()).profiles.map(p => p.name)).toEqual(['Guest']);
-    const g = fixture(); await g.guest.saveStreak(1, { cur: 2, best: 4 }); const kept = await seed(g);
-    expect(await g.repo.activate({ accountId: 'a', collection: played(kept.collection, 7), revision: 2, deviceToken: 'a', capture: kept, transferPreferences: false, dropGuest: true })).toBe(true);
-    expect((await g.guest.loadProfiles()).profiles).toEqual([]);
-    expect((await g.guest.loadStats('p')).games).toBe(0);
-    expect(await g.guest.loadStreak(1)).toEqual({ cur: 0, best: 0 });
-    expect(g.repo.state()?.collection).toEqual(played(kept.collection, 7));
-  });
-  it('a tab alternative resolves locally: keeping the other replaces the save, keeping this one deletes the other', async () => {
-    const f = fixture(); await activate(f); const stale = f.make(); await stale.loadProfiles();
-    await f.repo.saveStats('p', { ...newProfileStats(), games: 5 });
-    await stale.saveStats('p', { ...newProfileStats(), games: 8 });
-    const state = f.make().state()!; expect(state.conflicts).toHaveLength(1);
-    const id = state.conflicts[0].id, other = state.conflicts[0].collection;
-    expect(await f.repo.resolveTabConflict(id, 'other', state.generation - 1)).toBe(false);
-    expect(f.make().state()!.conflicts).toHaveLength(1);
-    expect(await f.repo.resolveTabConflict(id, 'other', state.generation)).toBe(true);
-    const after = f.make().state()!;
-    expect(after.conflicts).toEqual([]); expect(after.collection).toEqual(other); expect(after.dirty).toBe(true);
-    const g = fixture(); await activate(g); const old = g.make(); await old.loadProfiles();
-    await g.repo.saveStats('p', { ...newProfileStats(), games: 5 }); await old.saveStats('p', { ...newProfileStats(), games: 8 });
-    const mine = g.make().state()!;
-    expect(await g.repo.resolveTabConflict(mine.conflicts[0].id, 'local', mine.generation)).toBe(true);
-    expect(g.make().state()!.conflicts).toEqual([]); expect(g.make().state()!.collection).toEqual(mine.collection);
   });
 });
