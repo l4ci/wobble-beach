@@ -10,3 +10,24 @@ export const PRODUCTION_BUILD_DIR: string;
 export function withIsolatedProductionBuild(script: string): string[];
 export function portPlan(env: Record<string, string | undefined>): { base: number; steps: Record<string, Record<string, string>>; ports: number[] } | null;
 export function summaryLines(log: string): string[];
+export interface StepCounts { passed: number; failed: number; flaky: number; skipped: number }
+export interface StepResult { exit: number; seconds: number; counts: StepCounts | null; failed: string[]; flaky: string[] }
+export interface HistoryRecord {
+  time: string; sha: string; branch: string; steps: string[]; ok: boolean; wallSeconds: number;
+  changed: boolean; jobs: number; load1: number; cpus: number; results: Record<string, StepResult>;
+}
+export interface HistoryReport {
+  runs: number; redRuns: number; redShare: number; wallMedianSeconds: number | null; wallP90Seconds: number | null;
+  stepRed: Record<string, number>;
+  tests: { id: string; failedRuns: number; flakyRuns: number; first: string; last: string; steps: string[]; alsoPassedAtSameSha: boolean }[];
+}
+export function stripAnsi(text: string): string;
+export function failedCommand(log: string): string | null;
+export function parseStepLog(log: string, exitCode?: number): { counts: StepCounts | null; failed: string[]; flaky: string[] };
+export function historyRecord(input: {
+  time: string; sha: string; branch: string; steps: string[]; wallMs: number; changed: boolean; jobs: number; load1: number; cpus: number;
+  groups: { name: string; ok: boolean; code?: number; ms: number; log: string }[];
+}): HistoryRecord;
+export function parseHistory(text: string): HistoryRecord[];
+export function aggregateHistory(records: HistoryRecord[], options?: { since?: string }): HistoryReport;
+export function historyReportLines(report: HistoryReport): string[];

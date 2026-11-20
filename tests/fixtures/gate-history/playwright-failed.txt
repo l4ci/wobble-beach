@@ -1,0 +1,106 @@
+
+$ playwright test
+npm notice run wobble-beach@0.16.0 npx
+npm notice run 'playwright' test -c tmpfx/pw.config.ts
+
+[2mRunning [22m4[2m tests using [22m2[2m workers[22m
+
+  [31m✘[39m  [2m2 [22m[31m[mobile] › tmpfx/q.spec.ts:5:1 › flaky one @mobile[39m[2m (1ms)[22m
+  [31m✘[39m  [2m1 [22m[31m[desktop] › tmpfx/q.spec.ts:3:1 › boom happens @desktop[39m[2m (2ms)[22m
+  [32m✓[39m  [2m4 [22m[mobile] › tmpfx/q.spec.ts:5:1 › flaky one @mobile[33m (retry #1)[39m[2m (0ms)[22m
+  [31m✘[39m  [2m3 [22m[31m[desktop] › tmpfx/q.spec.ts:3:1 › boom happens @desktop[39m[33m (retry #1)[39m[2m (2ms)[22m
+  [31m✘[39m  [2m5 [22m[31m[mobile] › tmpfx/q.spec.ts:6:1 › mobile boom @mobile[39m[2m (2ms)[22m
+  [32m✓[39m  [2m7 [22m[desktop] › tmpfx/q.spec.ts:4:1 › fine @desktop[2m (2ms)[22m
+  [31m✘[39m  [2m6 [22m[31m[mobile] › tmpfx/q.spec.ts:6:1 › mobile boom @mobile[39m[33m (retry #1)[39m[2m (2ms)[22m
+
+
+[31m  1) [desktop] › tmpfx/q.spec.ts:3:1 › boom happens @desktop [2m───────────────────────────────────────[22m[39m
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m2[39m
+    Received: [31m1[39m
+
+    [0m [90m 1 |[39m [36mimport[39m { test[33m,[39m expect } [36mfrom[39m [32m'@playwright/test'[39m[33m;[39m
+     [90m 2 |[39m [36mimport[39m { existsSync[33m,[39m writeFileSync } [36mfrom[39m [32m'node:fs'[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 3 |[39m test([32m'boom happens @desktop'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([35m1[39m)[33m.[39mtoBe([35m2[39m)[33m;[39m })[33m;[39m
+     [90m   |[39m                                                       [31m[1m^[22m[39m
+     [90m 4 |[39m test([32m'fine @desktop'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([35m1[39m)[33m.[39mtoBe([35m1[39m)[33m;[39m })[33m;[39m
+     [90m 5 |[39m test([32m'flaky one @mobile'[39m[33m,[39m [36masync[39m () [33m=>[39m { [36mconst[39m f [33m=[39m [32m'/tmp/wbflaky-x'[39m[33m;[39m [36mif[39m ([33m![39mexistsSync(f)) { writeFileSync(f[33m,[39m [32m'1'[39m)[33m;[39m [36mthrow[39m [36mnew[39m [33mError[39m([32m'first try'[39m)[33m;[39m } })[33m;[39m
+     [90m 6 |[39m test([32m'mobile boom @mobile'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([36mtrue[39m)[33m.[39mtoBe([36mfalse[39m)[33m;[39m })[33m;[39m[0m
+    [2m    at /repo/tmpfx/q.spec.ts:3:55[22m
+
+[2m    Error Context: test-results/q-boom-happens-desktop-desktop/error-context.md[22m
+
+[90m    Retry #1 [2m───────────────────────────────────────────────────────────────────────────────────────[22m[39m
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m2[39m
+    Received: [31m1[39m
+
+    [0m [90m 1 |[39m [36mimport[39m { test[33m,[39m expect } [36mfrom[39m [32m'@playwright/test'[39m[33m;[39m
+     [90m 2 |[39m [36mimport[39m { existsSync[33m,[39m writeFileSync } [36mfrom[39m [32m'node:fs'[39m[33m;[39m
+    [31m[1m>[22m[39m[90m 3 |[39m test([32m'boom happens @desktop'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([35m1[39m)[33m.[39mtoBe([35m2[39m)[33m;[39m })[33m;[39m
+     [90m   |[39m                                                       [31m[1m^[22m[39m
+     [90m 4 |[39m test([32m'fine @desktop'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([35m1[39m)[33m.[39mtoBe([35m1[39m)[33m;[39m })[33m;[39m
+     [90m 5 |[39m test([32m'flaky one @mobile'[39m[33m,[39m [36masync[39m () [33m=>[39m { [36mconst[39m f [33m=[39m [32m'/tmp/wbflaky-x'[39m[33m;[39m [36mif[39m ([33m![39mexistsSync(f)) { writeFileSync(f[33m,[39m [32m'1'[39m)[33m;[39m [36mthrow[39m [36mnew[39m [33mError[39m([32m'first try'[39m)[33m;[39m } })[33m;[39m
+     [90m 6 |[39m test([32m'mobile boom @mobile'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([36mtrue[39m)[33m.[39mtoBe([36mfalse[39m)[33m;[39m })[33m;[39m[0m
+    [2m    at /repo/tmpfx/q.spec.ts:3:55[22m
+
+[2m    Error Context: test-results/q-boom-happens-desktop-desktop-retry1/error-context.md[22m
+
+[31m  2) [mobile] › tmpfx/q.spec.ts:6:1 › mobile boom @mobile [2m──────────────────────────────────────────[22m[39m
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32mfalse[39m
+    Received: [31mtrue[39m
+
+    [0m [90m 4 |[39m test([32m'fine @desktop'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([35m1[39m)[33m.[39mtoBe([35m1[39m)[33m;[39m })[33m;[39m
+     [90m 5 |[39m test([32m'flaky one @mobile'[39m[33m,[39m [36masync[39m () [33m=>[39m { [36mconst[39m f [33m=[39m [32m'/tmp/wbflaky-x'[39m[33m;[39m [36mif[39m ([33m![39mexistsSync(f)) { writeFileSync(f[33m,[39m [32m'1'[39m)[33m;[39m [36mthrow[39m [36mnew[39m [33mError[39m([32m'first try'[39m)[33m;[39m } })[33m;[39m
+    [31m[1m>[22m[39m[90m 6 |[39m test([32m'mobile boom @mobile'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([36mtrue[39m)[33m.[39mtoBe([36mfalse[39m)[33m;[39m })[33m;[39m
+     [90m   |[39m                                                        [31m[1m^[22m[39m
+     [90m 7 |[39m[0m
+    [2m    at /repo/tmpfx/q.spec.ts:6:56[22m
+
+[2m    Error Context: test-results/q-mobile-boom-mobile-mobile/error-context.md[22m
+
+[90m    Retry #1 [2m───────────────────────────────────────────────────────────────────────────────────────[22m[39m
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32mfalse[39m
+    Received: [31mtrue[39m
+
+    [0m [90m 4 |[39m test([32m'fine @desktop'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([35m1[39m)[33m.[39mtoBe([35m1[39m)[33m;[39m })[33m;[39m
+     [90m 5 |[39m test([32m'flaky one @mobile'[39m[33m,[39m [36masync[39m () [33m=>[39m { [36mconst[39m f [33m=[39m [32m'/tmp/wbflaky-x'[39m[33m;[39m [36mif[39m ([33m![39mexistsSync(f)) { writeFileSync(f[33m,[39m [32m'1'[39m)[33m;[39m [36mthrow[39m [36mnew[39m [33mError[39m([32m'first try'[39m)[33m;[39m } })[33m;[39m
+    [31m[1m>[22m[39m[90m 6 |[39m test([32m'mobile boom @mobile'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([36mtrue[39m)[33m.[39mtoBe([36mfalse[39m)[33m;[39m })[33m;[39m
+     [90m   |[39m                                                        [31m[1m^[22m[39m
+     [90m 7 |[39m[0m
+    [2m    at /repo/tmpfx/q.spec.ts:6:56[22m
+
+[2m    Error Context: test-results/q-mobile-boom-mobile-mobile-retry1/error-context.md[22m
+
+[31m  3) [mobile] › tmpfx/q.spec.ts:5:1 › flaky one @mobile [2m────────────────────────────────────────────[22m[39m
+
+    Error: first try
+
+    [0m [90m 3 |[39m test([32m'boom happens @desktop'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([35m1[39m)[33m.[39mtoBe([35m2[39m)[33m;[39m })[33m;[39m
+     [90m 4 |[39m test([32m'fine @desktop'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([35m1[39m)[33m.[39mtoBe([35m1[39m)[33m;[39m })[33m;[39m
+    [31m[1m>[22m[39m[90m 5 |[39m test([32m'flaky one @mobile'[39m[33m,[39m [36masync[39m () [33m=>[39m { [36mconst[39m f [33m=[39m [32m'/tmp/wbflaky-x'[39m[33m;[39m [36mif[39m ([33m![39mexistsSync(f)) { writeFileSync(f[33m,[39m [32m'1'[39m)[33m;[39m [36mthrow[39m [36mnew[39m [33mError[39m([32m'first try'[39m)[33m;[39m } })[33m;[39m
+     [90m   |[39m                                                                                                                        [31m[1m^[22m[39m
+     [90m 6 |[39m test([32m'mobile boom @mobile'[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([36mtrue[39m)[33m.[39mtoBe([36mfalse[39m)[33m;[39m })[33m;[39m
+     [90m 7 |[39m[0m
+    [2m    at /repo/tmpfx/q.spec.ts:5:120[22m
+
+[2m    Error Context: test-results/q-flaky-one-mobile-mobile/error-context.md[22m
+
+[31m  2 failed[39m
+[31m    [desktop] › tmpfx/q.spec.ts:3:1 › boom happens @desktop [2m────────────────────────────────────────[22m[39m
+[31m    [mobile] › tmpfx/q.spec.ts:6:1 › mobile boom @mobile [2m───────────────────────────────────────────[22m[39m
+[33m  1 flaky[39m
+[33m    [mobile] › tmpfx/q.spec.ts:5:1 › flaky one @mobile [2m─────────────────────────────────────────────[22m[39m
+[32m  1 passed[39m[2m (753ms)[22m
+
+exit 1

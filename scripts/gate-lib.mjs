@@ -103,3 +103,161 @@ export function summaryLines(log) {
   const wanted = /^\s*(\d[\d,]* (passed|failed|skipped|flaky|did not run)|Tests +\d|Test Files +\d|ℹ (tests|pass|fail|skipped) \d|Total: \d)/;
   return log.split('\n').filter(l => wanted.test(l)).map(l => l.trim());
 }
+
+// ---- Gate history: which tests failed in a run (parsing of the step logs, one record per run, the reader's aggregation). ----
+
+const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
+/** A log without colour codes. */
+export function stripAnsi(text) {
+  return text.replace(ANSI, '');
+}
+
+/** Playwright `[project] › file:line:col › title` (title may carry a trailing rule, `(retry #1)` or a duration) as `project › file:line › title`. */
+function playwrightId(line) {
+  const m = /^\s*(?:\d+\)\s+)?(?:\[([^\]]+)\] › )?(\S+?):(\d+):\d+ › (.*?)\s*$/.exec(line);
+  if (!m) return null;
+  const title = m[4].replace(/\s*─+\s*$/, '').replace(/\s*\((?:retry #\d+|\d+(?:\.\d+)?m?s)\)/g, '').trim();
+  return `${m[1] ? `${m[1]} › ` : ''}${m[2]}:${m[3]} › ${title}`;
+}
+
+/** The command the gate was running when a step log ends in `exit N` (the gate writes `\n$ <command>\n` before each command). */
+export function failedCommand(log) {
+  const lines = stripAnsi(log).split('\n');
+  if (!lines.some(l => /^exit [1-9]\d*$/.test(l))) return null;
+  let found = null;
+  lines.forEach((l, i) => { if (l.startsWith('$ ') && (i === 0 || lines[i - 1].trim() === '')) found = l.slice(2).trim(); });
+  return found;
+}
+
+/**
+ * What a step log says about its tests: counts (summed over every runner in the log, null when no runner printed any),
+ * the failed test ids (Playwright `project › file:line › title`, Vitest and node:test `file > name`) and the flaky ones
+ * (passed on retry). A failed step without an identified test gets `cmd: <command>` or `step failed, no test identified`.
+ */
+export function parseStepLog(rawLog, exitCode = 0) {
+  const lines = stripAnsi(rawLog).split('\n');
+  const failed = new Set(), flaky = new Set(), numbered = new Set();
+  const counts = { passed: 0, failed: 0, flaky: 0, skipped: 0 };
+  let counted = false;
+  const add = (key, n) => { counts[key] += Number(n); counted = true; };
+  let section = null, nodeFile = null, inNodeFailures = false;
+  const nodeStack = [];
+  for (const line of lines) {
+    // Playwright: `N failed` / `N flaky` open a list of indented `[project] › ...` lines.
+    const head = /^\s*(\d[\d,]*) (passed|failed|flaky|skipped)\b/.exec(line);
+    if (head) {
+      add(head[2], head[1].replace(/,/g, ''));
+      section = head[2] === 'failed' ? failed : head[2] === 'flaky' ? flaky : null;
+      continue;
+    }
+    if (section && /^\s+\S/.test(line) && / › /.test(line)) { const id = playwrightId(line); if (id) section.add(id); continue; }
+    if (section && line.trim() !== '') section = null;
+    if (/^\s+\d+\) .* › .*:\d+:\d+ › /.test(line)) { const id = playwrightId(line); if (id) numbered.add(id); }
+    // Vitest.
+    const vt = /^\s*FAIL\s+(\S.*?)\s*$/.exec(line);
+    if (vt) { failed.add(vt[1].replace(/\s*\[ .* \]$/, '').trim()); continue; }
+    const vtCount = /^\s*Tests\s+(\d.*)$/.exec(line);
+    if (vtCount) { for (const m of vtCount[1].matchAll(/(\d+) (failed|passed|skipped)/g)) add(m[2], m[1]); continue; }
+    // node:test, spec reporter.
+    const nodeCount = /^ℹ (pass|fail|skipped) (\d+)/.exec(line);
+    if (nodeCount) { add({ pass: 'passed', fail: 'failed', skipped: 'skipped' }[nodeCount[1]], nodeCount[2]); continue; }
+    if (/^✖ failing tests:/.test(line)) { inNodeFailures = true; continue; }
+    if (inNodeFailures) {
+      const at = /^test at (\S+?):\d+:\d+\s*$/.exec(line);
+      if (at) { nodeFile = at[1]; nodeStack.length = 0; continue; }
+      const bad = /^(\s*)✖ (.*?)(?: \(\d+(?:\.\d+)?ms\))?\s*$/.exec(line);
+      if (bad) {
+        nodeStack.length = Math.floor(bad[1].length / 2);
+        nodeStack.push(bad[2]);
+        failed.add(`${nodeFile ?? 'node:test'} > ${nodeStack.join(' > ')}`);
+      }
+      continue;
+    }
+    // node:test, TAP reporter.
+    const tap = /^not ok \d+ - (.+?)\s*(?:# .*)?$/.exec(line);
+    if (tap) failed.add(`node:test > ${tap[1]}`);
+  }
+  if (failed.size === 0) for (const id of numbered) if (!flaky.has(id)) failed.add(id);
+  const failedTests = [...failed];
+  if (exitCode !== 0 && failedTests.length === 0) {
+    const cmd = failedCommand(rawLog);
+    failedTests.push(cmd ? `cmd: ${cmd}` : 'step failed, no test identified');
+  }
+  return { counts: counted ? counts : null, failed: failedTests, flaky: [...flaky] };
+}
+
+/** One history line for a finished gate run. `groups` are `{ name, ok, code, ms, log }`. Pure: the caller supplies the environment. */
+export function historyRecord({ time, sha, branch, steps, groups, wallMs, changed, jobs, load1, cpus }) {
+  const results = {};
+  for (const g of groups) {
+    const exit = g.ok ? 0 : g.code || 1;
+    const parsed = parseStepLog(g.log, exit);
+    results[g.name] = { exit, seconds: Math.round(g.ms / 100) / 10, counts: parsed.counts, failed: parsed.failed, flaky: parsed.flaky };
+  }
+  return {
+    time, sha, branch, steps, ok: groups.length > 0 && Object.values(results).every(r => r.exit === 0),
+    wallSeconds: Math.round(wallMs / 100) / 10, changed, jobs, load1: Math.round(load1 * 100) / 100, cpus, results,
+  };
+}
+
+/** Records from a history file's text; lines that are not a JSON object with results are skipped. */
+export function parseHistory(text) {
+  const records = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    try { const r = JSON.parse(line); if (r && typeof r === 'object' && r.results) records.push(r); } catch { /* a torn or foreign line */ }
+  }
+  return records;
+}
+
+const percentile = (sorted, p) => sorted.length === 0 ? null : sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+
+/**
+ * Statistics over history records: red share, wall time, red runs per step and the failed tests ranked by count.
+ * `alsoPassedAtSameSha`: another run at the same HEAD sha had the test's step exit 0 (the test passed there); a strong flake signal.
+ */
+export function aggregateHistory(records, { since } = {}) {
+  const sel = (since ? records.filter(r => r.time >= since) : records).slice().sort((a, b) => (a.time < b.time ? -1 : 1));
+  const walls = sel.map(r => r.wallSeconds).filter(Number.isFinite).sort((a, b) => a - b);
+  const stepRed = {};
+  const tests = new Map();
+  for (const r of sel) {
+    for (const [step, res] of Object.entries(r.results)) {
+      if (res.exit !== 0) stepRed[step] = (stepRed[step] ?? 0) + 1;
+      for (const [list, key] of [[res.failed ?? [], 'failedRuns'], [res.flaky ?? [], 'flakyRuns']]) {
+        for (const id of list) {
+          const t = tests.get(id) ?? { id, failedRuns: 0, flakyRuns: 0, first: r.time, last: r.time, steps: new Set(), seen: [] };
+          t[key]++; t.last = r.time; t.steps.add(step);
+          if (r.sha && r.sha !== 'unknown') t.seen.push({ run: r, step });
+          tests.set(id, t);
+        }
+      }
+    }
+  }
+  const ranked = [...tests.values()].map(t => ({
+    id: t.id, failedRuns: t.failedRuns, flakyRuns: t.flakyRuns, first: t.first, last: t.last, steps: [...t.steps],
+    alsoPassedAtSameSha: t.seen.some(({ run, step }) => sel.some(r => r !== run && r.sha === run.sha && r.results[step]?.exit === 0)),
+  })).sort((a, b) => b.failedRuns - a.failedRuns || b.flakyRuns - a.flakyRuns || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || (a.id < b.id ? -1 : 1));
+  const red = sel.filter(r => !r.ok).length;
+  return {
+    runs: sel.length, redRuns: red, redShare: sel.length ? red / sel.length : 0,
+    wallMedianSeconds: percentile(walls, 0.5), wallP90Seconds: percentile(walls, 0.9), stepRed, tests: ranked,
+  };
+}
+
+/** The reader's text report. */
+export function historyReportLines(report) {
+  const s = v => v === null ? 'n/a' : `${Math.round(v)}s`;
+  const lines = [
+    `runs: ${report.runs}; red: ${report.redRuns} (${(report.redShare * 100).toFixed(1)}%)`,
+    `wall time: median ${s(report.wallMedianSeconds)}, p90 ${s(report.wallP90Seconds)}`,
+    `red runs per step: ${Object.entries(report.stepRed).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`,
+    '',
+    'failed tests (runs failed, runs flaky, first..last; [same-sha pass] = passed in another run at the same HEAD):',
+  ];
+  if (report.tests.length === 0) lines.push('  none');
+  for (const t of report.tests) {
+    lines.push(`  ${t.failedRuns}x${t.flakyRuns ? ` +${t.flakyRuns} flaky` : ''}  ${t.first.slice(0, 10)}..${t.last.slice(0, 10)}${t.alsoPassedAtSameSha ? '  [same-sha pass]' : ''}  ${t.id}`);
+  }
+  return lines;
+}
