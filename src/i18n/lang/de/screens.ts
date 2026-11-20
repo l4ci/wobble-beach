@@ -206,6 +206,8 @@ export const deScreens = {
   'screens.inv.note': 'Wird sofort gespeichert',
   'screens.inv.back': '← Zurück',
   'screens.inv.no': 'Abbrechen',
+  'screens.inv.equip': 'Anlegen',
+  'screens.inv.equipped': 'Angelegt',
   'screens.inv.none': 'Keins',
   'screens.inv.default': 'Standard',
   'screens.inv.categories': 'Kategorien',

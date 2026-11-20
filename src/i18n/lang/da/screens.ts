@@ -196,6 +196,8 @@ export const daScreens = {
   'screens.inv.note': "Gemmes med det samme",
   'screens.inv.back': "← Tilbage",
   'screens.inv.no': "Annuller",
+  'screens.inv.equip': 'Udstyr',
+  'screens.inv.equipped': 'Udstyret',
   'screens.inv.none': "Ingen",
   'screens.inv.default': "Standard",
   'screens.inv.categories': "Kategorier",

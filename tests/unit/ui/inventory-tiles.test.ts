@@ -48,11 +48,11 @@ describe('merged hair category', () => {
   it('marks only the hair, not the default head, while hair is worn', () => {
     expect(kinds(prof({ id: 'bumps', parts: ['shorthair'] }, ['bumps', 'shorthair'])).filter(t => t.worn).map(t => t.part)).toEqual(['shorthair']);
   });
-  it('taps: worn head shape = equip, worn hair = unequip hair, unworn head shape = equip', () => {
+  it('taps: worn head shape = equip, worn hair = unequip hair, unworn head shape = preview', () => {
     const p = prof({ id: 'bumps', parts: ['shorthair'] }, ['bumps', 'plain', 'shorthair']);
     expect(tapTarget(tile('hair', p, 'shorthair'))).toEqual({ kind: 'unequip', slot: 'hair' });
-    expect(tapTarget(tile('hair', p, 'plain'))).toEqual({ kind: 'equip', id: 'plain' });
-    expect(tapTarget(tile('hair', p, 'bumps'))).toEqual({ kind: 'equip', id: 'bumps' });
+    expect(tapTarget(tile('hair', p, 'plain'))).toEqual({ kind: 'preview', id: 'plain' });
+    expect(tapTarget(tile('hair', p, 'bumps'))).toEqual({ kind: 'preview', id: 'bumps' });
     expect(tapTarget(tile('hair', prof(bare, ['bumps']), 'bumps'))).toEqual({ kind: 'equip', id: 'bumps' });
   });
   it('previewing a locked hair style on a spiky head shows the default head', () => {
@@ -79,10 +79,10 @@ describe('colour tiles (#1122)', () => {
     expect(on.filter(x => x.worn).map(x => x.part)).toEqual(['random']);
     expect(tapTarget(on[0]!)).toEqual({ kind: 'random', slot: 'color' });
   });
-  it('a locked colour tries on, an owned one equips', () => {
+  it('a locked colour tries on, an owned one previews (#1237)', () => {
     const list = ct('Blau', ['bumps']);
     expect(tapTarget(list.find(x => x.part === 'Pink')!)).toMatchObject({ kind: 'locked', price: 60 });
-    expect(tapTarget(list.find(x => x.part === 'Rot')!)).toEqual({ kind: 'equip', id: 'color:Rot' });
+    expect(tapTarget(list.find(x => x.part === 'Rot')!)).toEqual({ kind: 'preview', id: 'color:Rot' });
   });
 });
 
@@ -108,11 +108,11 @@ describe('tilesFor', () => {
     expect(t.owned).toBe(true);
     expect(t.swatches[0]).toMatchObject({ id: 'cap', owned: false });
     expect(t.swatches[1]).toMatchObject({ id: 'cap:rot', owned: true, on: false });
-    expect(tapTarget(t)).toEqual({ kind: 'equip', id: 'cap:rot' });
+    expect(tapTarget(t)).toEqual({ kind: 'preview', id: 'cap:rot' });
   });
   it('Basis bevorzugt, wenn besessen', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap:rot', 'cap']), 'cap');
-    expect(tapTarget(t)).toEqual({ kind: 'equip', id: 'cap' });
+    expect(tapTarget(t)).toEqual({ kind: 'preview', id: 'cap' });
   });
   it('getragene Kachel antippen leert den Slot, egal welche Variante', () => {
     const t = tile('head-top', prof({ id: 'bumps', parts: ['cap:gelb'] }, ['bumps', 'cap:gelb']), 'cap');
@@ -123,7 +123,7 @@ describe('tilesFor', () => {
   it('Farbpunkt einer besessenen Variante zieht genau diese an, auch bei getragener Kachel', () => {
     const p = prof({ id: 'bumps', parts: ['cap:gelb'] }, ['bumps', 'cap:gelb', 'cap:rot']);
     const t = tile('head-top', p, 'cap');
-    expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:rot'))).toEqual({ kind: 'equip', id: 'cap:rot' });
+    expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:rot'))).toEqual({ kind: 'preview', id: 'cap:rot' });
   });
   it('Kopfform-Kachel liefert nie unequip', () => {
     const t = tilesFor('hair', prof(bare, ['bumps'])).find(x => x.part === 'bumps')!;
@@ -224,13 +224,17 @@ describe('colour', () => {
   });
 
 
-  it('equips an owned colour tile and leaves the preview empty', () => {
+  it('previews an owned colour tile; only the Equip button wears it (#1237)', () => {
     const m = mount({ color: 'Orange', inventory: owned });
     m.tap('Gold');
+    expect(m.equip).not.toHaveBeenCalled();
+    expect(m.screen.previewColor).toBe('Gold');
+    expect(m.get('inv-buy').textContent).toBe(t('screens.inv.equip'));
+    expect(m.get('inv-buy').disabled).toBe(false);
+    m.get('inv-buy').fire({});
     expect(m.equip).toHaveBeenCalledExactlyOnceWith('color:Gold');
     expect(m.screen.previewColor).toBeNull();
   });
-
   it('previews a locked colour only: no equip, colour or skin preview call; tapping it again or No clears it', () => {
     const m = mount({ color: 'Orange', inventory: owned });
     m.tap('Pink');
@@ -260,13 +264,14 @@ describe('variant bar action row (#671)', () => {
   const state = { color: 'Orange', inventory: ['bumps', 'cap'] };
   it('keeps the buy bar visible with an owned state when the first colour picked is owned, and in the same layout as for a locked one', () => {
     const m = mount(state, 'head-top');
-    m.tap('cap');   // base colour is owned: equips it, opens the variant bar
+    m.tap('cap');   // base colour is owned: previews it, opens the variant bar
     const bar = m.get('inv-buybar'), buy = m.get('inv-buy');
     expect(m.get('inv-vbar').hidden).toBe(false);
     expect(bar.hidden).toBe(false);
-    expect(buy.textContent).toBe(t('screens.shop.owned'));
-    expect(buy.disabled).toBe(true);
-    expect(m.get('inv-no').style).toMatchObject({ visibility: 'hidden' });   // Cancel keeps its cell, so nothing shifts
+    expect(buy.textContent).toBe(t('screens.inv.equip'));
+    expect(buy.disabled).toBe(false);
+    expect(m.equip).not.toHaveBeenCalled();
+    expect(m.get('inv-no').style).toMatchObject({ visibility: '' });
   });
 });
 

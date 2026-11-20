@@ -9,10 +9,11 @@ import { ITEMS, colorOfItem, type Item, type ItemSlot } from '../../data/items';
 import { colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 import type { InventoryCategory, InventoryLabels, InventoryTileInput, Swatch, Tile } from '../contracts/inventory';
+import type { FootAction } from '../item-foot-model';
 import { inventoryPreviewSkin, inventoryView, tapFor, tilesFor as modelTilesFor, variantBarFor } from './inventory-model';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, closestTarget, esc, replay } from '../dom';
-import { shopButton } from './shop';
+import { itemFootLineHtml, itemFootView } from '../item-foot';
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
@@ -28,7 +29,7 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
       </div>
       <div class="inv-foot">
         <div class="inv-vbar" id="inv-vbar" hidden></div>
-        <div class="inv-buybar" id="inv-buybar" hidden><span class="bn" id="inv-buy-name"></span><span class="bp" id="inv-buy-price"></span><button id="inv-buy" class="primary"></button><button id="inv-no" data-i18n="screens.inv.no"></button></div>
+        <div class="inv-buybar" id="inv-buybar" hidden><div class="item-foot-line" id="inv-buy-line"></div><button id="inv-buy" class="primary"></button><button id="inv-no" data-i18n="screens.inv.no"></button></div>
       </div>
       ${closeButton('inv-back', 'screens.inv.back')}
     </div>`;
@@ -131,6 +132,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       `${cosmeticNameHtml(tile.name, isRandom ? RANDOM_PART : thumb)}${tile.owned ? '' : `<span class="inv-lock">${icon('mark:lock', marks, { label: t('screens.ach.markLocked') })} ${tile.price}</span>`}${tile.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
       (dots ? `<div class="inv-dots${barred ? ' hint' : ''}"${barred ? ' aria-hidden="true"' : ''}>${dots}</div>` : '') + `</div>`;
   }
+  /** What the footer button does right now; set by render(). Equip wears the item, only then is the outfit saved (#1237). */
+  let footAction: { id: string; action: FootAction } | null = null;
   let previewOrigin: { part?: string; id?: string; none?: string } | null = null;
   const tileFocus = (button: HTMLElement) => ({ part: button.dataset.part, id: button.dataset.id, none: button.dataset.none });
   function focusTile(target: typeof previewOrigin): void {
@@ -151,15 +154,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const { barTile, variants, buyBar: barView } = view;
     const bar = $('inv-buybar'); bar.hidden = barView.hidden;
     bar.classList.toggle('bare', barView.bare);
+    footAction = null;
     if (barView.actionId && barView.status) {
-      const b = shopButton(barView.status);
-      $('inv-buy-name').textContent = itemLabel(barView.actionId);
-      const price = b.level !== undefined ? t('screens.inv.levelLocked', { n: b.level }) : t('screens.common.gold', { n: barView.price });
-      // Out of season the disabled button carries the season; during its sale the price does.
-      const season = barView.season && barView.status.kind !== 'season' ? t(textKey(`screens.shop.season.${barView.season}`)) : '';
-      $('inv-buy-price').textContent = season ? `${price} · ${season}` : price;
-      const buy = $<HTMLButtonElement>('inv-buy'); buy.textContent = b.label; buy.disabled = barView.disabled;
+      const foot = itemFootView({ id: barView.actionId, status: barView.status, action: barView.action, price: barView.price, season: barView.season });
+      $('inv-buy-line').innerHTML = itemFootLineHtml(foot, { name: 'inv-buy-name', price: 'inv-buy-price' });
+      const buy = $<HTMLButtonElement>('inv-buy'); buy.textContent = foot.label; buy.disabled = barView.disabled;
       $('inv-no').style.visibility = barView.cancelVisible ? '' : 'hidden';
+      footAction = { id: barView.actionId, action: barView.action };
     }
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined;
@@ -238,7 +239,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       const swatch = b.dataset.id ? tile.swatches.find(w => w.id === b.dataset.id) : undefined;
       const t = tapFor(tile, swatch, preview);
       if (t.kind === 'random') { dropPreview(); ctx.profileActions.equipRandom(t.slot); }
-      else if (t.kind === 'locked') { previewOrigin = tileFocus(b); preview = t.id; if (!colorOfItem(t.id)) ctx.profileActions.preview(t.id); }
+      else if (t.kind === 'locked' || t.kind === 'preview') { previewOrigin = tileFocus(b); preview = t.id; if (!colorOfItem(t.id)) ctx.profileActions.preview(t.id); }
       else {
         dropPreview();
         if (t.kind === 'equip') ctx.profileActions.equip(t.id);
@@ -251,7 +252,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   $('inv-grid').addEventListener('click', onPick);
   $('inv-vbar').addEventListener('click', onPick);
   $('inv-buy').addEventListener('click', () => {
-    const id = preview; if (!id) return;
+    const act = footAction; if (!act) return;
+    if (act.action === 'equip') {
+      // The only place an owned item is worn: selecting it before only previewed it (#1237).
+      preview = null; ctx.profileActions.equip(act.id); render(); focusTile(previewOrigin);
+      return;
+    }
+    const id = preview; if (!id || act.action !== 'buy') return;
     const bought = a.buyItem(id); preview = null;
     // Nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin).
     // Eine gekaufte Farbe zieht buyItem selbst an.

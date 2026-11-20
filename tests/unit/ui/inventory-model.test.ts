@@ -131,6 +131,6 @@ it('retains winter metadata for the Snowman colour preview and clears the label 
   });
   const p = profile(); p.inventory.push('color:Schneemann');
   expect(view({ ...input, profile: p, seasons: [] }).buyBar).toMatchObject({
-    season: undefined, disabled: true, status: { kind: 'owned' },
+    season: undefined, action: 'equip', disabled: false, status: { kind: 'owned' },
   });
 });

@@ -208,6 +208,8 @@ export const plScreens = {
   'screens.inv.note': "Zapisuje się od razu",
   'screens.inv.back': "← Wróć",
   'screens.inv.no': "Anuluj",
+  'screens.inv.equip': 'Załóż',
+  'screens.inv.equipped': 'Założone',
   'screens.inv.none': "Brak",
   'screens.inv.default': "Domyślne",
   'screens.inv.categories': "Kategorie",

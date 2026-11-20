@@ -1,10 +1,11 @@
 import { BALL_ITEMS, ballById, DEFAULT_BALL } from '../../data/balls';
 import { ITEMS, itemById, cosmeticById, colorItemId, colorOfItem } from '../../data/items';
 import { COLOR_NAMES, FREE_COLORS } from '../../data/colors';
-import type { SkinRef } from '../../config/types';
+import type { Profile, SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
 import { equippedIn, withItem } from '../../profile/inventory';
-import { buyStatus } from '../../profile/shop';
+import { footAction } from '../item-foot-model';
+import { buyStatus, type BuyStatus } from '../../profile/shop';
 import type { BuyBar, InventoryCategory, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryView, Swatch, TapTarget, Tile } from '../contracts/inventory';
 
 const RANDOM_PART = 'random';
@@ -52,10 +53,10 @@ export function variantBarFor(tile: Tile): Swatch[] | null {
 /** Was ein Tipp auf Kachel (oder ihren Punkt) bewirkt. */
 export function tapTarget(t: Tile, s?: Swatch): TapTarget {
   if (t.part === RANDOM_PART && (t.slot === 'ball' || t.slot === 'color')) return { kind: 'random', slot: t.slot };
-  if (s) return s.owned ? { kind: 'equip', id: s.id } : s.on ? { kind: 'clear' } : { kind: 'locked', id: s.id, price: s.price, ...(s.level !== undefined ? { level: s.level } : {}) };
+  if (s) return s.owned ? { kind: 'preview', id: s.id } : s.on ? { kind: 'clear' } : { kind: 'locked', id: s.id, price: s.price, ...(s.level !== undefined ? { level: s.level } : {}) };
   if (!t.owned) return t.worn ? { kind: 'clear' } : { kind: 'locked', id: t.id, price: t.price };
   if (t.worn) return t.slot === 'headShape' || t.slot === 'ball' || t.slot === 'color' ? { kind: 'equip', id: t.id } : { kind: 'unequip', slot: t.slot };
-  return { kind: 'equip', id: t.swatches.find(x => x.owned)?.id ?? t.id };   // Basis steht in der Liste vorn, sonst die erste besessene Variante
+  return { kind: 'preview', id: t.swatches.find(x => x.owned)?.id ?? t.id };   // Basis steht in der Liste vorn, sonst die erste besessene Variante
 }
 
 /**
@@ -78,6 +79,21 @@ export function inventoryPreviewSkin(skin: SkinRef, preview: string | null): Ski
   return preview && !ballById(preview) && !colorOfItem(preview) ? withItem(skin, preview) : skin;
 }
 
+/** Ownership as the tiles see it: free colours need no inventory entry. */
+function owns(p: Profile, id: string): boolean {
+  const color = colorOfItem(id);
+  return p.inventory.includes(id) || (!!color && FREE_COLORS.includes(color));
+}
+/** Whether the saved outfit (not the trial) wears the item; random mode wears no concrete ball or colour. */
+function wearsSaved(p: Profile, id: string): boolean {
+  if (ballById(id)) return !p.ballRandom && id === (p.ball ?? DEFAULT_BALL);
+  const color = colorOfItem(id);
+  if (color) return !p.colorRandom && color === p.color;
+  const slot = itemById(id)?.slot;
+  if (!slot) return false;
+  return equippedIn(p.skin, slot) === id && !(slot === 'headShape' && equippedIn(p.skin, 'hair') !== null);
+}
+
 /** Presentation decisions from explicit facts and labels; no DOM, session writes or language state. */
 export function inventoryView(f: InventoryFacts, labels: InventoryLabels): InventoryView {
   const { profile: p, stats, category, picked, preview } = f;
@@ -85,7 +101,9 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
   const tiles = tilesFor(category, { ...p, skin }, labels);
   const barTile = picked ? tiles.find(tile => tile.part === picked) : undefined;
   const bar = buyBarFor(preview, picked, barTile);
-  const status = bar.actionId && stats ? buyStatus(p, stats, bar.actionId, f.seasons, f.catalog) : null;
+  const raw = bar.actionId && stats ? buyStatus(p, stats, bar.actionId, f.seasons, f.catalog) : null;
+  const status: BuyStatus | null = raw && bar.actionId && owns(p, bar.actionId) ? { kind: 'owned' } : raw;
+  const action = footAction(status, !!bar.actionId && wearsSaved(p, bar.actionId));
   const trialItem = preview ? f.catalog?.find(item => item.id === preview) ?? cosmeticById(preview) : undefined;
   const season = preview && !p.inventory.includes(preview) && trialItem && 'season' in trialItem ? trialItem.season : undefined;
   return {
@@ -93,7 +111,8 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
     none: category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: equippedIn(skin, category) === null },
     barTile, variants: barTile ? variantBarFor(barTile) : null,
     buyBar: {
-      ...bar, bare: bar.bare && !season, season, status, disabled: status?.kind !== 'buyable' || !preview && !!bar.actionId && !p.inventory.includes(bar.actionId),
+      ...bar, bare: bar.bare && !season, season, status, action,
+      disabled: action === 'equipped' || action === 'blocked' || action === 'buy' && !preview && !!bar.actionId && !owns(p, bar.actionId),
       price: status && bar.actionId ? cosmeticById(bar.actionId)!.price : 0, cancelVisible: !!preview,
     },
   };

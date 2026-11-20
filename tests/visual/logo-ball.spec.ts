@@ -20,6 +20,7 @@ for (const locale of ['de-DE', 'en-US']) {
       expect(bounds!.width).toBeGreaterThan(0);
       expect(bounds!.height).toBeGreaterThan(0);
       await activate(logo);
+      await activate(page.locator('#inv-buy'));   // selecting only previews; Equip wears it (#1237)
       await expect(logo).toHaveAttribute('aria-pressed', 'true');
       const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].ball);
       await expect.poll(saved).toBe('ball:logo');

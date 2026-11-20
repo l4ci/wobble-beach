@@ -759,10 +759,14 @@ test('compact popups catalog states all verify', async ({ page }) => {
     });
   });
   await page.goto(`${route}?case=feedback-toast`);
-  // State frames mount in sequence; the queue-draining state includes its real four-second timer.
+  // State frames mount in sequence. The queue-draining state waits on the real four-second timer, so the test advances a controlled clock instead of polling real time.
+  await page.clock.install();
   const states = ['text-toast', 'achievement-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'three-stacked', 'queue-draining', 'dismissed'];
   for (const state of states) {
-    await expect.poll(() => page.evaluate(state => (Reflect.get(window, '__toastStates') as string[]).includes(state), state)).toBe(true);
+    await expect.poll(async () => {
+      await page.clock.fastForward(1000);
+      return page.evaluate(state => (Reflect.get(window, '__toastStates') as string[]).includes(state), state);
+    }).toBe(true);
   }
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   for (const state of states) {

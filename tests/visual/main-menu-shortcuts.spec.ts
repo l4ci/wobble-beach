@@ -148,6 +148,7 @@ test('bottom bar follows profile and Purist through settings and menu returns; i
   await cap.click(); // unequip
   await expect(cap.locator('..')).not.toHaveClass(/on/);
   await cap.click(); // equip owned item
+  await page.click('#inv-buy'); // selecting only previews; Equip wears it (#1237)
   await expect(cap.locator('..')).toHaveClass(/on/);
   await page.click('#inv-back');
   await shown(page, '#m-step1');
