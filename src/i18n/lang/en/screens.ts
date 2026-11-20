@@ -328,6 +328,7 @@ export const enScreens = {
   'screens.item.mummybody': 'Mummy bandages',
   'screens.item.aviatorcap': 'Aviator cap',
   'screens.item.whitescarf': 'Pilot scarf',
+  'screens.item.laurelwreath': 'Laurel wreath',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

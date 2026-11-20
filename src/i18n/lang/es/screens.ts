@@ -316,6 +316,7 @@ export const esScreens = {
   'screens.item.mummybody': 'Vendas de momia',
   'screens.item.aviatorcap': 'Gorro de aviador',
   'screens.item.whitescarf': 'Bufanda de piloto',
+  'screens.item.laurelwreath': 'Corona de laurel',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

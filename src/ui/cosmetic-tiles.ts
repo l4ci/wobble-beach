@@ -132,6 +132,7 @@ const BASE_DOT: Record<string, string> = {
   mummybody: '#efe6cf',
   aviatorcap: '#8a5a2b',
   whitescarf: '#f7f4ec',
+  laurelwreath: '#7fae3a',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

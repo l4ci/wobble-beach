@@ -316,6 +316,7 @@ export const daScreens = {
   'screens.item.mummybody': 'Mumiebind',
   'screens.item.aviatorcap': 'Flyverhue',
   'screens.item.whitescarf': 'Pilottørklæde',
+  'screens.item.laurelwreath': 'Laurbærkrans',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

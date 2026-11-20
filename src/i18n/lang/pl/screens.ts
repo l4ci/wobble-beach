@@ -328,6 +328,7 @@ export const plScreens = {
   'screens.item.mummybody': 'Bandaże mumii',
   'screens.item.aviatorcap': 'Pilotka lotnika',
   'screens.item.whitescarf': 'Szal pilota',
+  'screens.item.laurelwreath': 'Wieniec laurowy',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

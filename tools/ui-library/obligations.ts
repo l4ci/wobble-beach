@@ -384,6 +384,7 @@ export const ITEMS: readonly string[] = [
   'aviatorcap',
   'aviatorcap:schwarz',
   'whitescarf',
+  'laurelwreath',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

@@ -316,6 +316,7 @@ export const trScreens = {
   "screens.item.mummybody": "Mumya sargısı",
   "screens.item.aviatorcap": "Pilot başlığı",
   "screens.item.whitescarf": "Pilot atkısı",
+  "screens.item.laurelwreath": "Defne tacı",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

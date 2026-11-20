@@ -344,6 +344,7 @@ export const ctxScreens = {
   'screens.item.mummybody': NECK + ' Mummy bandages: linen strips wound around the whole body (body slot); goes with the mummy head wrap.',
   'screens.item.aviatorcap': HEAD + ' Aviator cap: close-fitting leather flying helmet of early pilots, with ear flaps and flight goggles pushed up onto the forehead.',
   'screens.item.whitescarf': NECK + ' White pilot scarf: long white silk scarf of early aviators, its fringed ends flying out behind.',
+  'screens.item.laurelwreath': HEAD + ' Laurel wreath: ring of green laurel leaves on a gold twig, worn on the head by ancient Greek and Roman victors.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
