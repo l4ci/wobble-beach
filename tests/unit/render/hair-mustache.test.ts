@@ -14,6 +14,7 @@ const HAIR = [
   'pompadour',
   'afro',
   'pigtails',
+  'mullet',
 ] as const;
 const MUSTACHES = ['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'] as const;
 

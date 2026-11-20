@@ -342,6 +342,7 @@ export const esScreens = {
   'screens.item.plungerhat': 'Desatascador',
   'screens.item.afro': 'Afro',
   'screens.item.pigtails': 'Coletas',
+  'screens.item.mullet': 'Corte mullet',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

@@ -352,6 +352,7 @@ export const deScreens = {
   'screens.item.plungerhat': 'Pömpel',
   'screens.item.afro': 'Afro',
   'screens.item.pigtails': 'Zöpfe',
+  'screens.item.mullet': 'Vokuhila',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

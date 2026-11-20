@@ -342,6 +342,7 @@ export const frScreens = {
   "screens.item.plungerhat": "Ventouse",
   "screens.item.afro": "Afro",
   "screens.item.pigtails": "Couettes",
+  "screens.item.mullet": "Coupe mulet",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

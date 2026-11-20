@@ -341,6 +341,7 @@ export const itScreens = {
   'screens.item.plungerhat': 'Sturalavandini',
   'screens.item.afro': 'Afro',
   'screens.item.pigtails': 'Codini',
+  'screens.item.mullet': 'Taglio mullet',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

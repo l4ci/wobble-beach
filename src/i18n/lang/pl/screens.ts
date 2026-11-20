@@ -354,6 +354,7 @@ export const plScreens = {
   'screens.item.plungerhat': 'Przepychacz',
   'screens.item.afro': "Afro",
   'screens.item.pigtails': "Kucyki",
+  'screens.item.mullet': "Mullet",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

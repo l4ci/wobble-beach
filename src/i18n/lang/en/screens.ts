@@ -354,6 +354,7 @@ export const enScreens = {
   'screens.item.plungerhat': 'Plunger',
   'screens.item.afro': 'Afro',
   'screens.item.pigtails': 'Pigtails',
+  'screens.item.mullet': 'Mullet',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

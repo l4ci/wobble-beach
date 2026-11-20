@@ -342,6 +342,7 @@ export const daScreens = {
   'screens.item.plungerhat': 'Svupper',
   'screens.item.afro': "Afro",
   'screens.item.pigtails': "Rottehaler",
+  'screens.item.mullet': "Hockeyfrisure",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",
