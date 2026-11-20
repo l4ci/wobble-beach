@@ -335,6 +335,7 @@ export const ctxScreens = {
   'screens.item.goldcollar': NECK + ' Gold collar: broad crescent-shaped Egyptian collar of gold with a row of coloured stones ("gold" is the metal, not currency).',
   'screens.item.firehelmet': HEAD + ' Firefighter helmet: red fire helmet with a long rear brim and a brass shield at the front.',
   'screens.item.firejacket': NECK + ' Firefighter jacket: heavy firefighter coat with reflective stripes (body slot).',
+  'screens.item.headmirror': HEAD + ' Head mirror: a doctor\'s headband with a round mirror on the forehead.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

@@ -123,6 +123,7 @@ const BASE_DOT: Record<string, string> = {
   goldcollar: '#f4c64e',
   firehelmet: '#d6342c',
   firejacket: '#c9a24e',
+  headmirror: '#9aa5b1',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

@@ -47,6 +47,7 @@ export const RELEASES: readonly Release[] = [
     'goldcollar',
     'firehelmet',
     'firejacket',
+    'headmirror',
   ] },
 ];
 

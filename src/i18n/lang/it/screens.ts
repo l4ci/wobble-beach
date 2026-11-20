@@ -306,6 +306,7 @@ export const itScreens = {
   'screens.item.goldcollar': "Collare d'oro",
   'screens.item.firehelmet': 'Elmetto da pompiere',
   'screens.item.firejacket': 'Giacca da pompiere',
+  'screens.item.headmirror': 'Specchio frontale',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

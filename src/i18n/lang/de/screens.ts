@@ -317,6 +317,7 @@ export const deScreens = {
   'screens.item.goldcollar': 'Goldkragen',
   'screens.item.firehelmet': 'Feuerwehrhelm',
   'screens.item.firejacket': 'Feuerwehrjacke',
+  'screens.item.headmirror': 'Stirnspiegel',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',
