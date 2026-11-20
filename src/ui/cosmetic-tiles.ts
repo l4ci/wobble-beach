@@ -117,6 +117,7 @@ const BASE_DOT: Record<string, string> = {
   apron: '#fbfaf6',
   lifeguardswimsuit: '#e0323c',
   ninjasuit: '#26232c',
+  deerstalker: '#c9a46a',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

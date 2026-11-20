@@ -41,6 +41,7 @@ export const RELEASES: readonly Release[] = [
     'apron',
     'lifeguardswimsuit',
     'ninjasuit',
+    'deerstalker',
   ] },
 ];
 
