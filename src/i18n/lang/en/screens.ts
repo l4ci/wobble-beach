@@ -309,6 +309,7 @@ export const enScreens = {
   'screens.item.furvest': 'Fur vest',
   'screens.item.divinghelmet': 'Diving helmet',
   'screens.item.divingsuit': 'Diving suit',
+  'screens.item.chefhat': 'Chef hat',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

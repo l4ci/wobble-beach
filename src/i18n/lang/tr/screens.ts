@@ -297,6 +297,7 @@ export const trScreens = {
   "screens.item.furvest": "Kürk yelek",
   "screens.item.divinghelmet": "Dalgıç kaskı",
   "screens.item.divingsuit": "Dalgıç giysisi",
+  "screens.item.chefhat": "Aşçı şapkası",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

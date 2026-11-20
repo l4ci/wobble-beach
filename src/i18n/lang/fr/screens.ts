@@ -297,6 +297,7 @@ export const frScreens = {
   "screens.item.furvest": "Gilet en fourrure",
   "screens.item.divinghelmet": "Casque de scaphandrier",
   "screens.item.divingsuit": "Scaphandre",
+  "screens.item.chefhat": "Toque de chef",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

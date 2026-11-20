@@ -325,6 +325,7 @@ export const ctxScreens = {
   'screens.item.furvest': NECK + ' Fur vest: open shaggy fur vest with a light fur trim (body slot).',
   'screens.item.divinghelmet': HEAD + ' Diving helmet: old brass deep-sea diving helmet with portholes; the face opening stays free.',
   'screens.item.divingsuit': NECK + ' Diving suit: old canvas deep-sea diving suit with a brass shoulder plate and a weight belt (body slot).',
+  'screens.item.chefhat': HEAD + ' Chef hat: tall white puffy chef\'s toque with a pleated band.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
