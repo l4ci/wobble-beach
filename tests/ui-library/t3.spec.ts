@@ -102,6 +102,20 @@ test('home: Purist hides the shop, inventory, replays and achievements docks and
   for (const id of ['m-shop1', 'm-inv1', 'm-replays1', 'm-ach1']) await expect(frame.locator(`#${id}`), id).toBeHidden();
   await expect(frame.locator('#m-account-nudge')).toBeHidden();
   await expect(frame.locator('#m-playbig')).toBeVisible();
+  await expect(frame.locator('#m-gold')).toBeHidden();
+  await frame.locator('#m-purist').click();
+  await expect(page.locator('#events')).toContainText('settings.open');
+});
+test('home: the Purist Edition label stays away outside Purist and the gold chip shows', async ({ page }) => {
+  const frame = await openCase(page, 'home-profile');
+  await expect(frame.locator('#m-purist')).toBeHidden();
+  await expect(frame.locator('#m-gold')).toBeVisible();
+});
+test('settings: Purist shows the gimmick chip off and disabled', async ({ page }) => {
+  const frame = await openCase(page, 'settings-purist');
+  const chip = frame.locator('#c-fx button.chip').first();
+  await expect(chip).toBeDisabled();
+  await expect(chip).not.toHaveClass(/\bon\b/);
 });
 
 test('home: account nudge shows and dismisses on a keystroke without leaving focus behind', async ({ page }) => {

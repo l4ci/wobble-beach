@@ -46,6 +46,7 @@ export const daMenu = {
   'menu.main.quickTour': "Turnering",
   'menu.main.online': "Online",
   'menu.main.credits': "Credits",
+  'menu.main.puristEdition': 'Purist-udgave',
   'menu.news.title': "Nyheder",
   'menu.news.panelLabel': "Seneste nyheder",
   'menu.news.icon': "Nyheder",

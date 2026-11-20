@@ -43,6 +43,7 @@ export const trMenu = {
   "menu.main.quickTour": "Turnuva",
   "menu.main.online": "Online",
   "menu.main.credits": "Jenerik",
+  "menu.main.puristEdition": "Püristler Sürümü",
   "menu.news.title": "Haberler",
   "menu.news.panelLabel": "Son haberler",
   "menu.news.icon": "Haberler",

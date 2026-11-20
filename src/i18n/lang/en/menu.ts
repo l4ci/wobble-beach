@@ -48,6 +48,7 @@ export const enMenu = {
   'menu.main.quickTour': 'Tournament',
   'menu.main.online': 'Online',
   'menu.main.credits': 'Credits',
+  'menu.main.puristEdition': 'Purist Edition',
 
   // news (#509)
   'menu.news.title': 'News',

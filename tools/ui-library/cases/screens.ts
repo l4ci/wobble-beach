@@ -17,7 +17,7 @@ const key = (target: EventTarget, name: string): void => { target.dispatchEvent(
 const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Home
-async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false): Promise<ScreenRouter> {
+async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false, brand = false): Promise<ScreenRouter> {
   const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
     import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), screenModel(fixture, options),
   ]);
@@ -28,15 +28,17 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
   const now = Date.now;
   if (newsClock) Date.now = () => NEWS_CLOCK;
   try { menu.render(); } finally { Date.now = now; }
+  // The logo and its Purist Edition label live in #m-brand, outside the routed screen.
+  if (brand) (await import('../../../src/ui/components/menu-brand')).createMenuBrand(document.getElementById('m-brand')!, menuRoot()).show('m-step1');
   return model.ctx.router;
 }
-const home = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], newsClock = false): LibraryCase => ({
+const home = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], newsClock = false, brand = false): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
   sources: [src('main-menu.ts', 'mountMainMenu / render()', '#m-step1 .home-nav / .home-quick / .pfpill'), { file: 'src/profile/features.ts', symbol: 'visibleFeatures' }],
   owners: ['m-step1'], states, expectations,
   obligations: ['The idle-scene backdrop behind the home screen is not part of this frame; the logo is shown by menu-brand.', 'The Konto tab the profile pill leads to is shown by the account-* cases.'],
   capabilities: 'Real main-menu factory and router. Taglines are random in production; the scene backdrop is the frozen noon fixture.',
-  mount: async fixture => { await mountHome(fixture, options, newsClock); },
+  mount: async fixture => { await mountHome(fixture, options, newsClock, brand); },
 });
 
 const homeCases: LibraryCase[] = [
@@ -91,15 +93,17 @@ const homeCases: LibraryCase[] = [
       { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
     ]),
   home('home-profile', 'Home · active profile', 'Profile chip with colour and name, gold balance, wardrobe entry unlocked, shop entry shown (#1061). Quick play shows Gegen Bot and Online beside the event chip (#1126).', { profile: true },
-    ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip'], [
+    ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip', 'purist-label-hidden'], [
+      { state: 'purist-label-hidden', selector: '#m-purist[hidden]' },
       ...['bot', 'online'].map(mode => ({ state: 'quick-icons', selector: `.home-quick [data-quick="${mode}"] > svg.mode-icon[aria-hidden="true"] :is(path, rect, circle)` })),
       { state: 'shop-visible', selector: '#m-shop1:not([hidden])' }, { state: 'gold-chip', selector: '#m-gold:not([hidden]) #m-gold-n', text: '120' },
       { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' },
-    ]),
-  home('home-purist', 'Home · Purist', 'Purist hides the shop, wardrobe, replays and achievements entries and suppresses the signed-out account nudge.',
-    { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, ['purist-dock-reduced', 'account-nudge-suppressed'], [
+    ], false, true),
+  home('home-purist', 'Home · Purist', 'Purist hides the shop, wardrobe, replays, achievements and gold entries, suppresses the signed-out account nudge and shows the Purist Edition label under the logo, which opens Settings.',
+    { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, ['purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label'], [
+      { state: 'gold-hidden', selector: '#m-gold[hidden]' }, { state: 'purist-label', selector: '#m-purist:not([hidden])', text: () => t('menu.main.puristEdition') },
       { state: 'purist-dock-reduced', selector: '#m-shop1[hidden]' }, { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
-    ]),
+    ], false, true),
   home('home-event', 'Home · weekly event chip', 'The event chip between Gegen Bot and Online shows the name and the time left of this week\'s event; it opens the play screen with the event details. The clock is pinned (fixture port).',
     { profile: true, weeklyEvent: true }, ['event-chip'], [
       { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-name:not(:empty)' }, { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-time:not(:empty)' },

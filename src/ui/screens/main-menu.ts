@@ -46,6 +46,7 @@ const COIN = '<svg class="gold-icon" viewBox="0 0 24 24" aria-hidden="true" focu
 const HTML = `<div id="m-brand" hidden>
     <div class="menu-brand fly">
       ${LOGO_HTML}
+      <button class="purist-badge" id="m-purist" type="button" hidden data-i18n="menu.main.puristEdition"></button>
       <p class="menu-subtitle" id="m-main-tagline"></p>
     </div>
   </div>
@@ -105,10 +106,10 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MainMenuPorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'secret' | 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
+  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void } };
-  session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'stats' | 'playCounts' | 'lastPlayedMode'>;
+  session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode'>;
   quests?: UiContext['quests'];
   account?: AccountUi;
   accountNudge?: UiContext['accountNudge'];
@@ -274,8 +275,9 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     for (const [id, on] of [['m-inv1', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
     // The gold balance belongs to the profile; without one (guest) the chip stays away.
     const gold = $('m-gold'), profile = ctx.session.profile;
-    gold.hidden = !profile;
-    if (profile) {
+    gold.hidden = !profile || !f.progression;   // Purist hides gold with the rest of the progression
+    $('m-purist').hidden = !ctx.session.purist;
+    if (profile && f.progression) {
       const n = String(ctx.session.stats[profile.id]?.gold ?? 0);
       if ($('m-gold-n').textContent !== n) $('m-gold-n').textContent = n;
       gold.setAttribute('aria-label', t('screens.common.gold', { n }));
@@ -288,6 +290,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     ctx.actions.openInventory();
   }
   $('m-inv1').addEventListener('click', openWardrobe);
+  $('m-purist').addEventListener('click', () => ctx.actions.showSettings());   // the way back out of the mode, on the General tab
   applyI18n(el); applyI18n($('m-brand')); render();
   const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };
   return handle;

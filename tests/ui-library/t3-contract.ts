@@ -13,10 +13,10 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'home-history-empty': ['history-empty'],
   'home-history-full': ['history-full'],
   'home-history-locked': ['history-locked'],
-  'home-profile': ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip'],
+  'home-profile': ['profile-active', 'inventory-unlocked', 'shop-visible', 'quick-icons', 'gold-chip', 'purist-label-hidden'],
   'home-event': ['event-chip'],
   // features.ts: Purist hides inventory, replays and achievements docks and suppresses the account nudge
-  'home-purist': ['purist-dock-reduced', 'account-nudge-suppressed'],
+  'home-purist': ['purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label'],
   // #m-shop1 shows for a profile outside Purist (#1061); guest and Purist keep it hidden; the m-shop screen is catalogued as shop-featured-* and shop-cat-*
   'home-account-signed-out': ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'],
   'home-account-signed-in': ['account-signed-in'],

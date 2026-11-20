@@ -38,6 +38,7 @@ export const ctxMenu = {
   'menu.main.quickTour': 'Quick-start button on the main menu: local tournament. Keep under 14 characters.',
   'menu.main.online': 'Quick-start button on the main menu: online match with a code. Keep under 14 characters.',
   'menu.main.credits': 'Main menu button that opens the credits screen. Keep under 14 characters.',
+  'menu.main.puristEdition': 'Small label under the main-menu logo while Purist mode is on; tapping it opens Settings. Keep under 20 characters.',
 
   // news
   'menu.news.title': 'Heading of the news panel on the main menu. Keep under 16 characters.',

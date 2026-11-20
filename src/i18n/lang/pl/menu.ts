@@ -48,6 +48,7 @@ export const plMenu = {
   'menu.main.quickTour': "Turniej",
   'menu.main.online': "Online",
   'menu.main.credits': "Twórcy",
+  'menu.main.puristEdition': 'Edycja purysty',
 
   // news (#509)
   'menu.news.title': "Aktualności",

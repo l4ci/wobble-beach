@@ -89,7 +89,7 @@ export interface SettingsPorts extends DevicePorts {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'returnFromSettings' | 'saveSettings' | 'secret' | 'setLanguage' | 'setPurist'>;
   profileActions: Pick<ProfileActions, 'setInputs'>;
-  query: Pick<SessionQuery, 'inputSelection' | 'matchOverview' | 'profileAt' | 'tiltDenied' | 'tiltReady' | 'twoHumans'>;
+  query: Pick<SessionQuery, 'features' | 'inputSelection' | 'matchOverview' | 'profileAt' | 'tiltDenied' | 'tiltReady' | 'twoHumans'>;
   session: SessionView;
   /** The admin entry lives here since the Lobby home (#1126); absent or not allowed hides it. */
   admin?: AdminUi;
@@ -192,7 +192,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     }
     $('settings-version').textContent = document.getElementById('version')?.textContent ?? '';
     $('r-admin').hidden = !ctx.admin?.view.allowed;
-    toggleSwitch($('c-purist'), s.purist, v => a.setPurist(v), { labelledBy: 'l-purist' });
+    toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-purist' });   // the gimmick chip follows Purist
     toggleSwitch($('c-sound'), !audio.muted, v => audio.muted = !v, { labelledBy: 'l-sound' });   // An = nicht stumm
     volume.render(audio.volume, t('screens.settings.volume'));
     dropdown<PointSoundStyle>($('c-point-sound'), [
@@ -212,7 +212,10 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     const fx = s.fx;
     for (const k of ['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'] as (keyof FxFlags)[]) {
       const label = t(textKey(`screens.settings.fx.${k}`));
-      const b = document.createElement('button'); b.className = 'chip' + (fx[k] ? ' on' : ''); b.textContent = (fx[k] ? '✓ ' : '') + label;
+      // Purist turns the gimmicks off: the chip shows off and cannot be changed; the stored choice returns with the mode.
+      const locked = k === 'gimmicks' && !ctx.query.features.gimmicks, on = fx[k] && !locked;
+      const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.textContent = (on ? '✓ ' : '') + label;
+      if (locked) { b.disabled = true; b.setAttribute('aria-disabled', 'true'); }
       b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettingsKeepingPlace(); }); fxEl.appendChild(b);
     }
   }
