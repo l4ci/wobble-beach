@@ -1,8 +1,8 @@
 # Visual regression harness
 
-183 pixel scenarios (138 desktop, 45 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
-The scenario matrix runs 366 comparisons (138 each in desktop and webkit, 45 each in mobile and webkit-mobile). `__refs__/` also holds the references of focused specs: 526 PNGs in all (193 desktop, 193 webkit, 140 mobile and webkit-mobile).
-Inventory: 2026-11-11. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
+199 pixel scenarios (146 desktop, 53 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
+The scenario matrix runs 396 comparisons (146 in desktop, 144 in webkit, 53 each in mobile and webkit-mobile; the two streak crops skip webkit). `__refs__/` also holds the references of focused specs: 556 PNGs in all (201 desktop, 199 webkit, 148 mobile and webkit-mobile).
+Inventory: 2026-11-20. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
 
 Loads the built app (`dist/index.html`) in the project's browser with deterministic stubs
 (fake clock, constant `Math.random`, preset localStorage) and pixel-compares each screenshot
@@ -168,3 +168,20 @@ Focused checks use the worker's allocated ports:
 `PORT=$ROTA_PORT_BASE pnpm test:visual --grep 'set progress|set break'`.
 The online engine test also checks the full-name semantic history and exactly one live announcement
 on both real peers through delayed input, pause, resume and the next-set transition.
+
+## Crop scenarios
+
+A full-frame capture protects a small icon weakly: PR #1222 swapped six shop category icons and still passed at ratio 0.000988 (limit 0.001). A scenario with `crop: '<selector>'` reuses a base scenario's state and compares only that element (`crop-*` names, own refs, no control-size walk). `cropOf(base, name, selector)` in `scenarios.ts` builds one. Tolerance and the 300-pixel cluster limit are the same as for full frames.
+
+| Surface | Crop | Base | Wrong icon (desktop ratio) |
+|---|---|---|---|
+| Shop category row | `#shop-cats` | `shop` | 0.002877 |
+| Wardrobe category row | `#inv-cats` | `inventory` | 0.005701 |
+| Lock mark | `.inv-lock` | `inventory-hats` | 0.096552 |
+| Dice mark | `.inv-tile:has(.inv-dice)` | `gold-wardrobe` | 0.042592 |
+| Award card (streak flame) | `#gameover .awline.streak` | bot match won (own run) | 0.031746 |
+| Toast icon | `#toast .toast-item .ic` | shop purchase (own run) | 0.347578 |
+| Home bottom bar (mode buttons) | `.home-quick [data-quick]` | `main-menu` | 0.020736 |
+| Home side rail (news, replays) | `.home-rail` | `main-menu` | 0.020399 |
+
+Add a crop when a new icon surface is small against its screen. The streak crops run in chromium only (`chromiumOnly`): the bot match takes 2.7 minutes in webkit.

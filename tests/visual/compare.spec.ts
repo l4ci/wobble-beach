@@ -24,7 +24,9 @@ async function screenshot(page: Page, errors: string[], s: Scenario, url: string
   // The browser logs the guest's expected 401 replies as resource errors; nothing else is tolerated.
   const guestReply = (e: string) => !!s.cloud && /^console\.error: Failed to load resource: .* (401 \(Unauthorized\)|503 \(Service Unavailable\))$/.test(e);
   expect(errors.filter(e => !guestReply(e)), `${s.name} ${url}`).toEqual([]);
-  const shot = await page.screenshot({ fullPage: false, animations: 'allow', caret: 'hide' });
+  const shot = s.crop
+    ? await page.locator(s.crop).first().screenshot({ animations: 'allow', caret: 'hide' })
+    : await page.screenshot({ fullPage: false, animations: 'allow', caret: 'hide' });
   // Give the page its real motion back: the control-size walk that follows waits for panel exits to end.
   await noMotion.evaluate(el => (el as HTMLElement).remove());
   return shot;
@@ -77,6 +79,7 @@ for (const s of SCENARIOS) {
     if (target.viewport !== s.viewport) throw new Error(`${s.name}: sameAs '${s.sameAs}' runs in another viewport project`);
   }
   test(`${s.name} @${s.viewport}`, async ({ browser }, info) => {
+    test.skip(!!s.chromiumOnly && info.project.name.startsWith('webkit'), 'bot match is too slow in webkit');
     const url = buildUrl(s);
     const { context, page, errors } = await openScenario(browser, info, s, url);
     const failures: { step: string; error: unknown }[] = [];
@@ -85,7 +88,7 @@ for (const s of SCENARIOS) {
     };
     try {
       await run('pixel compare', async () => comparePixels(info, s, await screenshot(page, errors, s, url)));
-      if (!info.project.name.startsWith('webkit')) await run('control sizes', () => checkControlSizes(page, s, info));
+      if (!s.crop && !info.project.name.startsWith('webkit')) await run('control sizes', () => checkControlSizes(page, s, info));
     } finally {
       await context.close();
     }
