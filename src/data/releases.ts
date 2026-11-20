@@ -76,6 +76,7 @@ export const RELEASES: readonly Release[] = [
     'pandahood',
     'chickencomb',
     'octopushat',
+    'crabclawhat',
   ] },
 ];
 

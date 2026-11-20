@@ -335,6 +335,7 @@ export const itScreens = {
   'screens.item.pandahood': 'Cappuccio da panda',
   'screens.item.chickencomb': 'Cresta di gallo',
   'screens.item.octopushat': 'Cappello polpo',
+  'screens.item.crabclawhat': 'Cappello granchio',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

@@ -152,6 +152,7 @@ const BASE_DOT: Record<string, string> = {
   pandahood: '#f6f4ef',
   chickencomb: '#e0302c',
   octopushat: '#e8628a',
+  crabclawhat: '#e2452f',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

@@ -336,6 +336,7 @@ export const daScreens = {
   'screens.item.pandahood': 'Pandahætte',
   'screens.item.chickencomb': 'Hanekam',
   'screens.item.octopushat': 'Blækspruttehat',
+  'screens.item.crabclawhat': 'Krabbehat',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

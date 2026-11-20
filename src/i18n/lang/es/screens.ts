@@ -336,6 +336,7 @@ export const esScreens = {
   'screens.item.pandahood': 'Capucha de panda',
   'screens.item.chickencomb': 'Cresta de gallo',
   'screens.item.octopushat': 'Gorro de pulpo',
+  'screens.item.crabclawhat': 'Gorro de cangrejo',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',
