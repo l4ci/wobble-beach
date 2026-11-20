@@ -28,7 +28,11 @@ const rowTicket = (r: Row): StoredTicket => ({
 });
 const SELECT = 'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = $1';
 async function load(client: Client, id: string, lock: boolean): Promise<StoredTicket | null> {
-  const res = await client.query<Row>(lock ? `${SELECT} FOR UPDATE OF t` : SELECT, [id]);
+  // Lock first, read second. `SELECT … FOR UPDATE OF t` with the result join re-reads only `t` after a lock wait: a ticket a
+  // concurrent transaction settled meanwhile came back `settled` with the join's old snapshot, i.e. without its result.
+  // A separate statement takes a fresh snapshot once the lock is held.
+  if (lock && !(await client.query('SELECT 1 FROM match_tickets WHERE id=$1 FOR UPDATE', [id])).rowCount) return null;
+  const res = await client.query<Row>(SELECT, [id]);
   return res.rows[0] ? rowTicket(res.rows[0]) : null;
 }
 
