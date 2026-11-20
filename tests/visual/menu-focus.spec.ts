@@ -23,7 +23,7 @@ test('a pointer click does not move focus into the new screen @desktop', async (
   await boot(page);
   await page.click('#m-playbig');
   await expect(page.locator('#m-sub')).toBeVisible();
-  await page.waitForTimeout(150);   // real wait: focus must not move, so there is no state to wait for
+  await page.waitForTimeout(150);   // negative, real wait: focus must not move, so there is no state to wait for
   expect(await focusInside(page, 'm-sub')).toBe(false);
 });
 

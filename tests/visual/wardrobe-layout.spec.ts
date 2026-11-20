@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { BOOT_TIMEOUT_MS } from './wait-for-state';
 
 for (const locale of ['de-DE', 'en-US']) {
   test.describe(locale, () => {
@@ -91,7 +92,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     }, PRESETS.playerGold);
     await page.addInitScript({ path: 'tests/visual/determinism.js' });
     await page.goto('/dist/index.html?wbdebug=1');
-    await expect.poll(() => page.evaluate(() => !!window.__wbDebug)).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
     await page.evaluate(() => window.__tick(5));
     await page.addStyleTag({ content: '*, *::before, *::after { animation:none !important; transition:none !important; }' });
     await page.click('#m-inv1');
@@ -159,7 +160,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     }, PRESETS.playerHats);
     await page.addInitScript({ path: 'tests/visual/determinism.js' });
     await page.goto('/dist/index.html?wbdebug=1');
-    await expect.poll(() => page.evaluate(() => !!window.__wbDebug)).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
     await page.evaluate(() => window.__tick(5));
     await page.click('#m-inv1');
     await page.evaluate(() => window.__tick(25));

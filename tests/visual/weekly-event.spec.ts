@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { decodeSettings, defaultSettings } from '../../src/storage/settings-codec';
 
 async function boot(page: Page) {
@@ -12,7 +13,7 @@ async function boot(page: Page) {
     socket.onMessage(() => socket.send(JSON.stringify({ t: 'error', code: 'bad-request' })));
   });
   await page.goto('/dist/en/index.html?wbdebug=1#/play');
-  await expect(page.locator('#weekly-event-toggle')).toBeVisible();
+  await expect(page.locator('#weekly-event-toggle')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
 }
 
 for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses the actual mode entry @desktop @mobile`, async ({ page }) => {

@@ -4,7 +4,7 @@ import { HOME_BLOB_X } from '../../src/game/camera';
 import { homeLayout } from './home-scene';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { waitForBuildBoot } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
 
 /** Browser projects: tagged @desktop, so it runs on the desktop and webkit projects (1280x800). The home-ball placement is mirrored in home-scene.ts. Random ball and colour (#577): wardrobe tiles, reroll clicks, persistence and the main-menu reroll targets. */
 const OWNED = ['ball:white', 'ball:donut', 'ball:disco', 'color:Pink', 'color:Gold'];
@@ -22,7 +22,7 @@ async function boot(page: Page, extra: Record<string, unknown> = {}) {
   }, { preset: PRESETS.playerGold, owned: OWNED, extra });
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist/index.html?wbdebug=1');
-  await waitForBuildBoot(page, 10_000);
+  await waitForBuildBoot(page, BOOT_TIMEOUT_MS);
   await page.evaluate(() => Promise.all([document.fonts.load('400 16px Fredoka'), document.fonts.load('700 16px Fredoka')]).then(() => document.fonts.ready));
   await finishAnimations(page);
   await page.evaluate(() => window.__tick(5));

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { BOOT_TIMEOUT_MS } from './wait-for-state';
 
 // The language and point sound dropdowns on the real Settings screen (#1092): the menu navigation, the gamepad,
 // the panel animation and the preview sound must all work with the list, not only the library case.
@@ -18,7 +19,7 @@ async function boot(page: Page): Promise<void> {
     }
   }, PRESETS.player);
   await page.goto('/dist/index.html');
-  await expect(page.locator('#m-playbig')).toBeVisible();
+  await expect(page.locator('#m-playbig')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
 }
 async function setPad(page: Page, buttons: number[]): Promise<void> {
   await page.evaluate(buttons => {
@@ -95,7 +96,7 @@ test('point sound: one preview per pick with sound on, none with sound off @desk
   const pickSound = async (name: string): Promise<void> => { await page.locator(sound).click(); await page.locator('#c-point-sound').getByRole('option', { name, exact: true }).click(); };
   await expect(page.locator('#c-sound .swt')).toHaveAttribute('aria-checked', 'false');
   await pickSound('Bell');
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(400);   // negative: no preview may start with sound off, so the elapsed time is the assertion
   expect(await nodes(page)).toBe(0);
   await expect(page.locator(sound)).toBeFocused();
   expect(await page.evaluate(() => JSON.stringify(localStorage))).toContain('bell');
@@ -105,7 +106,7 @@ test('point sound: one preview per pick with sound on, none with sound off @desk
   await pickSound('Whistle');
   await expect.poll(() => nodes(page)).toBeGreaterThan(before);
   const once = await nodes(page);
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(600);   // negative: the pick must not preview a second time, so the elapsed time is the assertion
   expect(await nodes(page)).toBe(once);
   await expect(page.locator(sound + ' .dd-val')).toHaveText('Whistle');
   expect(await page.evaluate(() => JSON.stringify(localStorage))).toContain('whistle');
@@ -122,8 +123,8 @@ test('the list opened while the panel animates stays under its button, and close
     return Math.max(Math.abs(list.left - btn.left), Math.min(Math.abs(list.top - btn.bottom - 4), Math.abs(list.bottom - btn.top + 4)));
   });
   expect(await gap()).toBeLessThan(6);
-  await page.waitForTimeout(500);
-  expect(await gap()).toBeLessThan(2);
+  // The panel animation ends (200 ms) and the list re-places itself on `animationend`: poll the very value asserted instead of sleeping.
+  await expect.poll(gap, { timeout: BOOT_TIMEOUT_MS }).toBeLessThan(2);
   await page.goBack();
   await expect(page.locator('#m-settings')).toBeHidden();
   await expect(page.locator('#c-lang .dd-list')).toHaveAttribute('hidden', '');
