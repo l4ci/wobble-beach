@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
+import { openPlay } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
@@ -10,7 +11,7 @@ test.use({ locale: 'de-DE' });
 test('settings opened from a pause leave the close X clear of the menu button @desktop @mobile', async ({ page }) => {
   await page.addInitScript(preset => { localStorage.clear(); for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v as string); }, PRESETS.player);
   await page.goto('/dist/index.html?wbdebug=1');
-  await page.click('#m-playbig');
+  await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);

@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { PRESETS } from './presets';
+import { openPlay } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 test.beforeEach(async ({ page }) => {
@@ -7,7 +8,7 @@ test.beforeEach(async ({ page }) => {
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
   }, PRESETS.player);
   await page.goto('/dist/index.html');
-  await page.locator('#m-playbig').click();
+  await openPlay(page);
   await page.locator('.modebtn[data-mode="bots"]').click();
 });
 

@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
+import { openPlay } from './menu-entry';
 
 async function boot(page: Page) {
   await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset; }, PRESETS.player);
@@ -40,7 +41,7 @@ for (const mode of ['bot', '2p', 'tournament']) {
   test(`short landscape setup: ${mode} controls remain visible and operable @desktop @mobile`, async ({ page }, info) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await boot(page);
-    await page.click('#m-playbig');
+    await openPlay(page);
     await page.click(`.modebtn[data-mode="${mode}"]`);
     const root = page.locator(mode === 'tournament' ? '#m-tour' : '#m-step2');
     // Both pre-fix and fixed layouts are measured against their actual scrolling element.
@@ -109,7 +110,7 @@ test('header flow: visible content follows the complete title at every height @d
     await page.goto('/dist/index.html?wbdebug=1');
     await waitForBuildBoot(page, test.info().timeout);
     await page.evaluate(() => window.__tick(1));
-    await page.click('#m-playbig');
+    await openPlay(page);
     if (screen.mode) await page.click(`.modebtn[data-mode="${screen.mode === 'status' ? 'online' : screen.mode}"]`);
     if (screen.mode === 'status') await page.click('#ol-quick');
     for (const width of [1280, 844, 390]) {
@@ -192,7 +193,7 @@ test('header flow: visible content follows the complete title at every height @d
 
 test('match titles: desktop shares a size and fits long names without changing compact type @desktop @mobile', async ({ page }, info) => {
   await boot(page);
-  await page.click('#m-playbig');
+  await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');
   const measurements: object[] = [];
   for (const locale of ['de', 'en']) {
