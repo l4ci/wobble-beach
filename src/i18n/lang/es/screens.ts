@@ -306,6 +306,7 @@ export const esScreens = {
   'screens.item.nemes': 'Tocado de faraón',
   'screens.item.goldcollar': 'Collar de oro',
   'screens.item.firehelmet': 'Casco de bombero',
+  'screens.item.firejacket': 'Chaqueta de bombero',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

@@ -122,6 +122,7 @@ const BASE_DOT: Record<string, string> = {
   nemes: '#2c4fa8',
   goldcollar: '#f4c64e',
   firehelmet: '#d6342c',
+  firejacket: '#c9a24e',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

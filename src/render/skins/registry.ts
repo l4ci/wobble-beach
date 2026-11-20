@@ -74,6 +74,7 @@ import { checkedcoat } from './parts/checkedcoat';
 import { nemes } from './parts/nemes';
 import { goldcollar } from './parts/goldcollar';
 import { firehelmet } from './parts/firehelmet';
+import { firejacket } from './parts/firejacket';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -111,6 +112,7 @@ export const PARTS: Record<string, SkinPart> = {
   nemes,
   goldcollar,
   firehelmet,
+  firejacket,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
