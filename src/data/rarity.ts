@@ -66,6 +66,7 @@ const PART_RARITY: Readonly<Record<string, Rarity>> = {
   bobblebeanie: 'pebble',
   partyhat: 'pebble',
   propellercap: 'pebble',
+  pineapplehat: 'shell',
 };
 
 const VARIANT_RARITY: Readonly<Record<string, Rarity>> = {

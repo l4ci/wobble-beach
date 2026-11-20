@@ -402,6 +402,7 @@ export const ITEMS: readonly string[] = [
   'propellercap:blau',
   'propellercap:grün',
   'propellercap:lila',
+  'pineapplehat',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

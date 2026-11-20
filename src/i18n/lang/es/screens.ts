@@ -324,6 +324,7 @@ export const esScreens = {
   'screens.item.bobblebeanie': 'Gorro de pompón',
   'screens.item.partyhat': 'Gorro de fiesta',
   'screens.item.propellercap': 'Gorra de hélice',
+  'screens.item.pineapplehat': 'Sombrero de piña',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

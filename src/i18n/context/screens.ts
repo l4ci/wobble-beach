@@ -352,6 +352,7 @@ export const ctxScreens = {
   'screens.item.bobblebeanie': HEAD + ' Bobble beanie: knitted winter cap with a ribbed turn-up and a wool pompom on top.',
   'screens.item.partyhat': HEAD + ' Party hat: pointed paper cone hat with dots, a frilly rim and a pompom at the tip, as worn at birthday parties.',
   'screens.item.propellercap': HEAD + ' Propeller cap: round beanie made of coloured panels with a small toy propeller spinning on top, a classic funny hat for kids.',
+  'screens.item.pineapplehat': HEAD + ' Pineapple hat: a pineapple worn as a hat, yellow fruit with a diamond pattern and a tuft of spiky green leaves on top.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

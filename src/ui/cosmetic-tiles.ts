@@ -140,6 +140,7 @@ const BASE_DOT: Record<string, string> = {
   bobblebeanie: '#3aa39a',
   partyhat: '#ff5a7a',
   propellercap: '#e8443a',
+  pineapplehat: '#f2b632',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

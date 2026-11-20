@@ -324,6 +324,7 @@ export const trScreens = {
   "screens.item.bobblebeanie": "Ponponlu bere",
   "screens.item.partyhat": "Parti şapkası",
   "screens.item.propellercap": "Pervaneli şapka",
+  "screens.item.pineapplehat": "Ananas şapka",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

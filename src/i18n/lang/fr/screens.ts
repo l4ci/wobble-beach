@@ -324,6 +324,7 @@ export const frScreens = {
   "screens.item.bobblebeanie": "Bonnet à pompon",
   "screens.item.partyhat": "Chapeau de fête",
   "screens.item.propellercap": "Casquette à hélice",
+  "screens.item.pineapplehat": "Chapeau ananas",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",
