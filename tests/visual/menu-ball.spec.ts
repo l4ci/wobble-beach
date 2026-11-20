@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { homeLayout } from './home-scene';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { waitForBuildBoot } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
 
 async function boot(page: Page) {
   await page.addInitScript(preset => {
@@ -14,7 +14,7 @@ async function boot(page: Page) {
   }, PRESETS.playerGold);
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist/index.html?wbdebug=1');
-  await waitForBuildBoot(page, 10_000);
+  await waitForBuildBoot(page, BOOT_TIMEOUT_MS);
   // The ball placement follows the Credits link width, so measure only once Fredoka has replaced the fallback font.
   await page.evaluate(() => Promise.all([document.fonts.load('400 16px Fredoka'), document.fonts.load('700 16px Fredoka')]).then(() => document.fonts.ready));
   await finishAnimations(page);
@@ -113,7 +113,7 @@ for (const [width, height] of [[1280, 800], [1024, 768], [1024, 1366], [844, 390
     expect(frames[0], 'home displays newly purchased ball').not.toBe(original.hash);
     await page.screenshot({ path: info.outputPath('equipped-menu-ball.png') });
     await page.reload();
-    await waitForBuildBoot(page, 10_000);
+    await waitForBuildBoot(page, BOOT_TIMEOUT_MS);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await finishAnimations(page);
     await expect.poll(async () => {

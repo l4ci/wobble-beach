@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
-import { waitForBuildBoot } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
 import { finishAnimations } from './scenarios';
 
 test('Gold wardrobe swatch carries the metallic treatment and the 1000 price @desktop @mobile', async ({ page }) => {
   await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.playerGold);
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist/index.html?wbdebug=1');
-  await waitForBuildBoot(page, 10_000);
+  await waitForBuildBoot(page, BOOT_TIMEOUT_MS);
   await page.evaluate(() => window.__tick(5));
   await page.locator('#m-inv1').click();
   await finishAnimations(page);

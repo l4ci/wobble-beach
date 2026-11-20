@@ -33,7 +33,7 @@ test('shared settings native Enter and Space preserve setup and restore focus @d
     await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
     await page.click('#m-settings-back');
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-    await page.waitForTimeout(60);   // real wait for the menu's 30 ms refocus timer: toBeFocused alone could pass before it moves focus away
+    await page.waitForTimeout(60);   // negative, real wait for the menu's 30 ms refocus timer: toBeFocused alone could pass before it moves focus away
     await expect(gear).toBeFocused();
   }
   await page.click('#m-playbig'); await finishAnimations(page);

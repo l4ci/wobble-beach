@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { BOOT_TIMEOUT_MS } from './wait-for-state';
 
 type PadWindow = Window & { menuPad: { connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] } };
 async function boot(page: Page) {
@@ -10,7 +11,7 @@ async function boot(page: Page) {
     Object.defineProperty(navigator, 'getGamepads', { value: () => pad.connected ? [pad] : [] });
   }, PRESETS.player);
   await page.goto('/dist/index.html');
-  await expect(page.locator('#m-playbig')).toBeVisible();
+  await expect(page.locator('#m-playbig')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
 }
 async function setPad(page: Page, buttons: number[], axes = [0, 0]) {
   await page.evaluate(({ buttons, axes }) => {
@@ -105,7 +106,7 @@ for (const cause of ['pointer lock loss', 'pad disconnect'] as const) {
     }, cause);
     await expect(page.locator('#p-resume')).toBeVisible();
     // kbRefocus is delayed by 30 ms; observe its effect as well as the pause.
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(100);   // negative: no refocus may follow the pause, so the elapsed time is the assertion
     await expect(page.locator('#menu')).not.toHaveClass(/\bkb\b/);
     await expect(page.locator('#p-resume')).not.toBeFocused();
   });

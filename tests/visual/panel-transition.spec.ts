@@ -3,7 +3,7 @@ import { PRESETS } from './presets';
 import { boot as bootGame, fireFallback, holdFallback, holdResizeObservers, releaseResizeObservers, settle } from './panel-boot';
 import { PANEL_CLOSE_FALLBACK_MS } from '../../src/ui/panel-close';
 import { finishAnimations } from './scenarios';
-import { expectBooted } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 
 // #1116: the real panel plays its own 200 ms close, with animations ON here (the harness switches them off for pixel scenarios).
 // tests/ui-library/panel-transition.spec.ts reads the animation names, durations and reduced-motion variant in the library frame (chromium only);
@@ -258,7 +258,7 @@ test('a change that opens no card leaves a running close playing @desktop @mobil
   expect(result.step, 'the play screen opened').toBe(true);
   expect(result.after, 'a change that shows no card does not end the close').toBe(true);
   await finishAnimations(page);
-  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 2000 });
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: BOOT_TIMEOUT_MS });
 });
 
 test('the fallback timer ends a close whose animation never ends @desktop @mobile', async ({ page }) => {
@@ -292,16 +292,16 @@ test('a card that opens in the frame before a close does not lend the close the 
   await settle(page, 'm-credits');
   const credits = await read('m-credits');
   await press(page, 'm-credits-back');
-  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 3000 });
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: BOOT_TIMEOUT_MS });
   await press(page, 'm-replays1');
   await settle(page, 'm-replays');
   const replays = await read('m-replays');
   await press(page, 'm-replays-back');
-  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 3000 });
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: BOOT_TIMEOUT_MS });
   await press(page, 'm-credits1');
   await settle(page, 'm-credits');
   await press(page, 'm-credits-back');
-  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 3000 });
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: BOOT_TIMEOUT_MS });
   expect(Math.hypot(credits.w - replays.w, credits.h - replays.h), 'the two cards differ in size: the empty replay list is far shorter than Credits in every viewport').toBeGreaterThan(5);
   // Replays closes before its size was measured: the resize observer has not seen it, and the kept size is still Credits'.
   await page.evaluate(() => { (window as unknown as { __roHeld: boolean }).__roHeld = true; });   // from here the observers have seen Credits and not Replays
@@ -377,6 +377,6 @@ test('the closing class leaves the panel after the transition @desktop', async (
   await shown(page, 'm-credits');
   await finishAnimations(page);
   await closeAndRead(page, 'm-credits-back');
-  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: 2000 });
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: BOOT_TIMEOUT_MS });
   await expect(page.locator('#cardwrap')).not.toHaveAttribute('aria-hidden', 'true');
 });

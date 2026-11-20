@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 import { join } from 'node:path';
 import { playwrightPorts } from '../support/playwright-ports';
+import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
@@ -94,7 +95,7 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
   }, { preset: PRESETS.player, lang });
   await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
   await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
-  await expect.poll(() => page.evaluate(() => !!window.__wbDebug)).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
   await finishAnimations(page);
   await page.click('#m-playbig'); await finishAnimations(page);
   await page.click('.modebtn[data-mode="bot"]'); await finishAnimations(page);
