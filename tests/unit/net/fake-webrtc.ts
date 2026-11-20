@@ -1,5 +1,10 @@
 import type { ClientMsg, ServerMsg } from '../../../packages/shared/src/protocol/signal';
 import type { Signaling } from '../../../src/net/signaling';
+import type { ConnectOptions } from '../../../src/net/webrtc';
+
+type ConnectDefaults = 'signaling' | 'iceServers' | 'timeoutMs';
+/** One role's `ConnectOptions` over a test's defaults: the role and its fields stay required, the defaults optional. */
+export type ConnectOverrides<O = ConnectOptions> = O extends ConnectOptions ? Omit<O, ConnectDefaults> & Partial<Pick<O, ConnectDefaults>> : never;
 
 export class FakeDataChannel extends EventTarget {
   readyState: 'connecting' | 'open' | 'closed' = 'connecting';
