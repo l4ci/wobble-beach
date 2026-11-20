@@ -293,6 +293,7 @@ export const trScreens = {
   "screens.item.robinhoodtunic": "Robin Hood tuniği",
   "screens.item.cowboyhat": "Kovboy şapkası",
   "screens.item.cowboyvest": "Kovboy yeleği",
+  "screens.item.vikinghelmet": "Viking miğferi",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

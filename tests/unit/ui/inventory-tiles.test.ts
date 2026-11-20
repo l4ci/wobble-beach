@@ -166,6 +166,7 @@ describe('tilesFor', () => {
       'knighthelmet',
       'robinhoodhat',
       'cowboyhat',
+      'vikinghelmet',
     ]);
     expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 3)).toEqual(['bumps', 'plain', 'spiky']);
   });

@@ -293,6 +293,7 @@ export const esScreens = {
   'screens.item.robinhoodtunic': 'Túnica de Robin Hood',
   'screens.item.cowboyhat': 'Sombrero vaquero',
   'screens.item.cowboyvest': 'Chaleco vaquero',
+  'screens.item.vikinghelmet': 'Casco vikingo',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

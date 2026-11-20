@@ -293,6 +293,7 @@ export const frScreens = {
   "screens.item.robinhoodtunic": "Tunique de Robin des Bois",
   "screens.item.cowboyhat": "Chapeau de cowboy",
   "screens.item.cowboyvest": "Gilet de cowboy",
+  "screens.item.vikinghelmet": "Casque viking",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

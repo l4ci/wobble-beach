@@ -292,6 +292,7 @@ export const itScreens = {
   'screens.item.robinhoodtunic': 'Tunica di Robin Hood',
   'screens.item.cowboyhat': 'Cappello da cowboy',
   'screens.item.cowboyvest': 'Gilet da cowboy',
+  'screens.item.vikinghelmet': 'Elmo vichingo',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

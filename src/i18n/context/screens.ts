@@ -321,6 +321,7 @@ export const ctxScreens = {
   'screens.item.robinhoodtunic': NECK + ' Robin Hood tunic: green medieval archer tunic with a brown belt (body slot).',
   'screens.item.cowboyhat': HEAD + ' Cowboy hat: wide-brimmed Western hat with a dented crown.',
   'screens.item.cowboyvest': NECK + ' Cowboy vest: open leather vest with fringes, Western style (body slot).',
+  'screens.item.vikinghelmet': HEAD + ' Viking helmet: round steel helmet with a bronze band and two curved horns.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
