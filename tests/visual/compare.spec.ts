@@ -27,7 +27,7 @@ async function screenshot(page: Page, errors: string[], s: Scenario, url: string
   expect(errors.filter(e => !guestReply(e)), `${s.name} ${url}`).toEqual([]);
   const shot = await page.screenshot({ fullPage: false, animations: 'allow', caret: 'hide' });
   // Give the page its real motion back: the control-size walk that follows waits for panel exits to end.
-  await noMotion.evaluate(el => el.remove());
+  await noMotion.evaluate(el => (el as HTMLElement).remove());
   return shot;
 }
 
