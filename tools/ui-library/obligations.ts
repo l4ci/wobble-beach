@@ -431,6 +431,7 @@ export const ITEMS: readonly string[] = [
   'catears:grau',
   'catears:braun',
   'pandahood',
+  'chickencomb',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

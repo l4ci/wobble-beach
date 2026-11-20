@@ -362,6 +362,7 @@ export const ctxScreens = {
   'screens.item.froghood': HEAD + ' Frog hood: a soft costume hood shaped like a frog head, with two big bulging eyes on top; the face stays free.',
   'screens.item.catears': HEAD + ' Cat ears: two pointed cat ears with pink insides on a headband, a costume accessory.',
   'screens.item.pandahood': HEAD + ' Panda hood: a white costume hood with round black panda ears and a small panda face on top; the face stays free.',
+  'screens.item.chickencomb': HEAD + ' Chicken comb: the red fleshy crest on top of the head of a rooster, worn as a costume piece.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

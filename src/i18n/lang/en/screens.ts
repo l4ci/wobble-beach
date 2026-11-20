@@ -346,6 +346,7 @@ export const enScreens = {
   'screens.item.froghood': 'Frog hood',
   'screens.item.catears': 'Cat ears',
   'screens.item.pandahood': 'Panda hood',
+  'screens.item.chickencomb': 'Chicken comb',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',
