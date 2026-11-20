@@ -1,8 +1,9 @@
 import type { SkinPart } from '../types';
+import { hatTransform } from './hat';
 export const elfhat: SkinPart = {
   id: 'elfhat', anchor: 'head-top',
   draw(ctx, f) {
-    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
+    ctx.save(); hatTransform(ctx, f, true);
     ctx.lineJoin = 'round'; ctx.lineWidth = 1.6; ctx.strokeStyle = f.tint?.edge ?? '#155c39'; ctx.fillStyle = f.tint?.fill ?? '#279655';
     ctx.beginPath(); ctx.moveTo(-24, 5); ctx.quadraticCurveTo(-13, -13, 15, -35);
     ctx.quadraticCurveTo(10, -15, 24, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
