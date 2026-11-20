@@ -327,6 +327,7 @@ export const deScreens = {
   'screens.item.aviatorcap': 'Fliegerhaube',
   'screens.item.whitescarf': 'Fliegerschal',
   'screens.item.laurelwreath': 'Lorbeerkranz',
+  'screens.item.toga': 'Toga',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

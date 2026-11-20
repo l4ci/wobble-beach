@@ -317,6 +317,7 @@ export const frScreens = {
   "screens.item.aviatorcap": "Casque d’aviateur",
   "screens.item.whitescarf": "Écharpe d’aviateur",
   "screens.item.laurelwreath": "Couronne de laurier",
+  "screens.item.toga": "Toge",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

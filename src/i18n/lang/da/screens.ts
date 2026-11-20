@@ -317,6 +317,7 @@ export const daScreens = {
   'screens.item.aviatorcap': 'Flyverhue',
   'screens.item.whitescarf': 'Pilottørklæde',
   'screens.item.laurelwreath': 'Laurbærkrans',
+  'screens.item.toga': 'Toga',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

@@ -316,6 +316,7 @@ export const itScreens = {
   'screens.item.aviatorcap': 'Cuffia da aviatore',
   'screens.item.whitescarf': 'Sciarpa da aviatore',
   'screens.item.laurelwreath': 'Corona d’alloro',
+  'screens.item.toga': 'Toga',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

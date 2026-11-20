@@ -329,6 +329,7 @@ export const plScreens = {
   'screens.item.aviatorcap': 'Pilotka lotnika',
   'screens.item.whitescarf': 'Szal pilota',
   'screens.item.laurelwreath': 'Wieniec laurowy',
+  'screens.item.toga': 'Toga',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

@@ -57,6 +57,7 @@ export const RELEASES: readonly Release[] = [
     'aviatorcap',
     'whitescarf',
     'laurelwreath',
+    'toga',
   ] },
 ];
 
