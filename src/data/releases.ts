@@ -62,6 +62,7 @@ export const RELEASES: readonly Release[] = [
     'beebody',
     'sombrero',
     'bobblebeanie',
+    'partyhat',
   ] },
 ];
 

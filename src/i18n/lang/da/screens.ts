@@ -322,6 +322,7 @@ export const daScreens = {
   'screens.item.beebody': 'Bikostume',
   'screens.item.sombrero': 'Sombrero',
   'screens.item.bobblebeanie': 'Hue med kvast',
+  'screens.item.partyhat': 'Festhat',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

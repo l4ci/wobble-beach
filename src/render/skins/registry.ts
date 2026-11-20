@@ -90,6 +90,7 @@ import { beeantennae } from './parts/beeantennae';
 import { beebody } from './parts/beebody';
 import { sombrero } from './parts/sombrero';
 import { bobblebeanie } from './parts/bobblebeanie';
+import { partyhat } from './parts/partyhat';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -143,6 +144,7 @@ export const PARTS: Record<string, SkinPart> = {
   beebody,
   sombrero,
   bobblebeanie,
+  partyhat,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

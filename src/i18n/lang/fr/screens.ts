@@ -322,6 +322,7 @@ export const frScreens = {
   "screens.item.beebody": "Costume d’abeille",
   "screens.item.sombrero": "Sombrero",
   "screens.item.bobblebeanie": "Bonnet à pompon",
+  "screens.item.partyhat": "Chapeau de fête",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

@@ -334,6 +334,7 @@ export const enScreens = {
   'screens.item.beebody': 'Bee costume',
   'screens.item.sombrero': 'Sombrero',
   'screens.item.bobblebeanie': 'Bobble beanie',
+  'screens.item.partyhat': 'Party hat',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

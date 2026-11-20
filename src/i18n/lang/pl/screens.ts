@@ -334,6 +334,7 @@ export const plScreens = {
   'screens.item.beebody': 'Strój pszczoły',
   'screens.item.sombrero': 'Sombrero',
   'screens.item.bobblebeanie': 'Czapka z pomponem',
+  'screens.item.partyhat': 'Czapeczka imprezowa',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",
