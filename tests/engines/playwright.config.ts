@@ -23,6 +23,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
   ],
+  // No trace (#1228): tracing slows every page action; the ui-library suite lost about a sixth of its speed (see tests/ui-library/playwright.config.ts). Not measured here: the tick-driven specs are time-sensitive.
   use: { baseURL: `http://localhost:${PORT}` },
   projects: [
     // Two contexts on one machine pair over plain host candidates: Chromium's mDNS names for local IPs
