@@ -9,7 +9,7 @@ import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVE
 import type { AppDeps } from '../app';
 import { authenticate } from '../http/auth';
 import { matchChain, matchDigest } from '../match-digest';
-import { DEFAULT_MATCH_LIMITS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
+import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
 import { DEFAULT_ENDINGS, allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from '../match-endings';
 import { storedVerdict, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
 import { AuthBudgets } from './accounts';
@@ -88,7 +88,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   const newSeed = cfg.newSeed ?? (() => randomInt(1, 2 ** 31));
   const verifier = createVerifier(limits, now, cfg.resimulate);
   const digestOf = cfg.digest ?? matchDigest;
-  const budgets = new AuthBudgets(10_000);
+  const budgets = new AuthBudgets(MATCH_BUDGET_BUCKETS);
   const store = deps.store.matches;
   const endings: EndingLimits = { ...DEFAULT_ENDINGS, ...cfg.endings };
   // Due online tickets are decided without waiting for a request (slice 3). Only with MATCH_VERIFY on, like the routes.
@@ -98,7 +98,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     const timer = setInterval(() => {
       if (sweeping) return;
       sweeping = true;
-      store.settleDue(now(), 100, serverVersion, endings)
+      store.settleDue(now(), 100, serverVersion, endings, now)
         .catch((e: unknown) => { app.log.error({ err: { name: e instanceof Error ? e.name : 'unknown' } }, 'match sweep failed'); })
         .finally(() => { sweeping = false; });
     }, sweepMs);
