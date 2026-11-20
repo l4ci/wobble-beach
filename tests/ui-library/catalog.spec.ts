@@ -599,27 +599,20 @@ for (const viewport of ['1280x800', '390x844']) {
   }
 }
 
-for (const [lang, label, name] of [['de', 'Nur im Winter', 'Geschenk'], ['en', 'Winter only', 'Wrapped Present']] as const) {
+for (const lang of ['de', 'en']) {
   for (const state of ['in-season', 'out-of-season', 'owned']) {
     test(`present ball wardrobe ${state} (${lang})`, async ({ page }) => {
       const frame = await openCase(page, `wardrobe-present-${state}`, `&view=whole&locale=${lang}`);
       const tile = frame.locator('#inv-grid .inv-main[data-part="ball:present"]');
-      await expect(tile).toBeVisible();
       if (state === 'owned') {
+        await expect(tile).toBeVisible();
         await expect(tile).toHaveAttribute('aria-pressed', 'true');
         await expect(frame.locator('#inv-buybar')).toBeHidden();
       } else {
-        await expect(frame.locator('#inv-buy-name')).toContainText(name);
-        await expect(frame.locator('#inv-buy-price')).toContainText('110');
-        if (state === 'in-season') {
-          await expect(frame.locator('#inv-buy-price')).toContainText(label);
-          await expect(frame.locator('#inv-buy')).toBeEnabled();
-          await frame.locator('#inv-buy').click();
-          await expect(tile).toHaveAttribute('aria-pressed', 'true');
-        } else {
-          await expect(frame.locator('#inv-buy')).toBeDisabled();
-          await expect(frame.locator('#inv-buy')).toHaveText(label);
-        }
+        // Unowned seasonal items are sold in the shop only (#1236).
+        await expect(frame.locator('#inv-grid .inv-main[data-part="ball:logo"]')).toBeVisible();
+        await expect(tile).toHaveCount(0);
+        await expect(frame.locator('#inv-buybar')).toBeHidden();
       }
     });
   }

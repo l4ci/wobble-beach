@@ -373,11 +373,13 @@ const seasonalWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const
 
 const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] as const).map(state => ({
   ...invMeta, id: `wardrobe-present-${state}`, title: `Wardrobe · present ball · ${state}`,
-  description: `The shipped present ball in the production wardrobe, with a fixed winter or summer date. ${NOTE}`,
+  description: state === 'owned'
+    ? `The shipped present ball, owned: it stays in the wardrobe, equipped, in any season (#1236). ${NOTE}`
+    : `The ball category with the present unowned, ${state === 'in-season' ? 'in December' : 'in July'}: the wardrobe lists no seasonal tile and offers no purchase; the shop's Seasonal tab sells it (#1236). ${NOTE}`,
   states: [`present-${state}`],
   expectations: state === 'owned'
     ? [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:present"][aria-pressed="true"]', absent: '#inv-buybar:not([hidden])' }]
-    : [{ state: `present-${state}`, selector: state === 'in-season' ? '#inv-buy-price' : '#inv-buy:disabled', text: () => t('screens.shop.season.winter') }],
+    : [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:logo"]', absent: '#inv-grid .inv-main[data-part="ball:present"], #inv-buybar:not([hidden])' }],
   async mount(fixture) {
     const [{ mountInventory }, { activeSeasons }, { buy, buyStatus }, { equipBall }, model] = await Promise.all([
       import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'), import('../../../src/profile/shop'), import('../../../src/profile/inventory'),
@@ -397,30 +399,32 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
       } },
     });
     model.ctx.router.register(inventory.def, inventory.el); inventory.show();
-    click('#inv-cats [data-chip="ball"]'); click('#inv-grid .inv-main[data-part="ball:present"]');
+    click('#inv-cats [data-chip="ball"]');
+    if (state === 'owned') click('#inv-grid .inv-main[data-part="ball:present"]');
   },
 }));
 
-const snowmanWardrobe: LibraryCase[] = (['in-season', 'out-of-season'] as const).map(state => ({
+const snowmanWardrobe: LibraryCase[] = (['owned', 'hidden'] as const).map(state => ({
   ...invMeta, id: `wardrobe-snowman-${state}`, title: `Wardrobe · Snowman · ${state}`,
-  description: `The shipped Snowman colour next to plain White, with its own snowflake swatch and the canonical winter purchase label. ${NOTE}`,
-  states: ['snow-marker', `snowman-${state}`],
-  expectations: [
-    { state: 'snow-marker', selector: '#inv-grid .inv-main[data-part="Schneemann"] .inv-color[style*="svg"]' },
-    state === 'in-season'
-      ? { state: `snowman-${state}`, selector: '#inv-buybar:not([hidden]) #inv-buy-price', text: () => t('screens.shop.season.winter') }
-      : { state: `snowman-${state}`, selector: '#inv-buybar:not([hidden]) #inv-buy:disabled', text: () => t('screens.shop.season.winter') },
-  ],
+  description: state === 'owned'
+    ? `The shipped Snowman colour, owned, next to plain White with its own snowflake swatch; it stays in the wardrobe out of season (#1236). ${NOTE}`
+    : `The colour category without the Snowman: unowned seasonal colours are not listed (#1236). ${NOTE}`,
+  states: state === 'owned' ? ['snow-marker', 'snowman-owned'] : ['snowman-hidden'],
+  expectations: state === 'owned'
+    ? [{ state: 'snow-marker', selector: '#inv-grid .inv-main[data-part="Schneemann"] .inv-color[style*="svg"]' },
+       { state: 'snowman-owned', selector: '#inv-grid .inv-main[data-part="Schneemann"][aria-pressed="true"]' }]
+    : [{ state: 'snowman-hidden', selector: '#inv-grid .inv-main[data-part="Weiß"]', absent: '#inv-grid .inv-main[data-part="Schneemann"]' }],
   async mount(fixture) {
     const [{ mountInventory }, { activeSeasons }, model] = await Promise.all([
       import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'),
-      screenModel(fixture, { profile: true, inventory: ['bumps'], gold: 500 }),
+      screenModel(fixture, { profile: true, inventory: ['bumps', ...(state === 'owned' ? ['color:Schneemann'] : [])], gold: 500 }),
     ]);
     const screen = mountInventory(cardRoot(), { ...model.ctx,
-      query: { ...model.ctx.query, itemSeasons: () => activeSeasons(2026, state === 'in-season' ? 12 : 7, 1) },
+      query: { ...model.ctx.query, itemSeasons: () => activeSeasons(2026, 7, 1) },
     });
     model.ctx.router.register(screen.def, screen.el); screen.show();
-    click('#inv-cats [data-chip="color"]'); click('#inv-grid .inv-main[data-part="Schneemann"]');
+    click('#inv-cats [data-chip="color"]');
+    if (state === 'owned') click('#inv-grid .inv-main[data-part="Schneemann"]');
   },
 }));
 
