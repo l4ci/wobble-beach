@@ -96,10 +96,11 @@ export function createMenu(d: MenuDeps): Menu {
     ...localInputCapabilities(),
     gamepads: deviceEnv().gamepads, twoHumans, applyProfileToPlayer1, applyCoopProfiles, applyColors, refreshHelp });
   const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, touchFixed: S.touchFixed, device0: devs[0], tiltDenied: d.tiltDenied() });
-  menuBtn.addEventListener('click', () => {
+  menuBtn.addEventListener('click', e => {
     if (match.phase === 'menu') openMenu('start');
     else if (!menuEl.classList.contains('hidden')) menuBack();   // X: Resume from the pause list, one level back from Settings
     else d.pauseGame();
+    if (e.detail > 0) menuBtn.blur();   // Maus/Touch: kein Fokus zurücklassen, sonst zeigt eine spätere Taste (Esc) den Fokusring
   });
   return { menuKey, menuAction, kbRefocus, noteInput, menuOpen, menuBack, openMenu, closeMenu, showMatchSetup, hideButton, tourOpen, syncButton, showContainer, applyModeDefaults, refreshHelp };
 }

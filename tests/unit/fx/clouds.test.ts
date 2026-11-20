@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { updateClouds, type Cloud } from '../../../src/fx/clouds';
+import { createClouds, updateClouds, type Cloud } from '../../../src/fx/clouds';
 import { drawClouds } from '../../../src/render/clouds';
 import { seededRng } from '../../../src/sim/rng';
 import { recordingCanvas, type Call } from './recording-canvas';
@@ -66,5 +66,16 @@ describe('cloud canvas calls', () => {
       'createRadialGradient', 'gradient.addColorStop', 'gradient.addColorStop', 'fillStyle', 'fillRect', 'globalCompositeOperation',
     ]);
     expect(threeTicks()).toEqual(result);
+  });
+
+  it('keeps every puff inside the sprite so no cloud has a clipped top edge', () => {
+    const sprites: ReturnType<typeof recordingCanvas>[] = [];
+    vi.stubGlobal('document', { createElement: () => { const sp = recordingCanvas('s'); sprites.push(sp); return sp.canvas; } });
+    for (let seed = 1; seed <= 40; seed++) createClouds(seededRng(seed));
+    const arcs = sprites.flatMap(sp => sp.calls.filter(([op]) => op === 'arc'));
+    expect(arcs.length).toBeGreaterThan(100);
+    for (const [, x, y, r] of arcs as [string, number, number, number][]) {
+      expect(y - r, `puff at (${x}, ${y}) r=${r} reaches above the sprite`).toBeGreaterThanOrEqual(0);
+    }
   });
 });

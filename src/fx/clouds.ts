@@ -19,7 +19,7 @@ function makeCloud(rng: Rng): HTMLCanvasElement {
     const t = i / (n - 1), x = 50 + t * (cw - 100) + (rng.next() - 0.5) * 20;
     const peak = Math.sin(t * Math.PI);                          // Mitte höher als die Ränder
     const r = 22 + peak * 34 + rng.next() * 14;
-    puffs.push({ x, y: base - r * 0.55 - peak * 12, r });
+    puffs.push({ x, y: Math.max(base - r * 0.55 - peak * 12, r + 1), r });   // nie über den Sprite-Rand: sonst flach abgeschnitten
   }
   // Körper: weiche Kugeln
   for (const q of puffs) {
