@@ -313,6 +313,7 @@ export const esScreens = {
   'screens.item.kabuto': 'Kabuto',
   'screens.item.samuraiarmor': 'Armadura samurái',
   'screens.item.mummywrap': 'Cabeza de momia',
+  'screens.item.mummybody': 'Vendas de momia',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

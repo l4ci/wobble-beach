@@ -312,6 +312,7 @@ export const itScreens = {
   'screens.item.kabuto': 'Kabuto',
   'screens.item.samuraiarmor': 'Armatura da samurai',
   'screens.item.mummywrap': 'Testa da mummia',
+  'screens.item.mummybody': 'Bende da mummia',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

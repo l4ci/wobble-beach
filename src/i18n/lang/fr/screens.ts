@@ -313,6 +313,7 @@ export const frScreens = {
   "screens.item.kabuto": "Kabuto",
   "screens.item.samuraiarmor": "Armure de samouraï",
   "screens.item.mummywrap": "Tête de momie",
+  "screens.item.mummybody": "Bandelettes de momie",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

@@ -129,6 +129,7 @@ const BASE_DOT: Record<string, string> = {
   kabuto: '#2b2b33',
   samuraiarmor: '#2b2b33',
   mummywrap: '#efe6cf',
+  mummybody: '#efe6cf',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

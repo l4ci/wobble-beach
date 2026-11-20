@@ -313,6 +313,7 @@ export const daScreens = {
   'screens.item.kabuto': "Kabuto",
   'screens.item.samuraiarmor': 'Samurairustning',
   'screens.item.mummywrap': 'Mumiehoved',
+  'screens.item.mummybody': 'Mumiebind',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",
