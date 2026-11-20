@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
+import { expectBooted } from './wait-for-state';
 
 // Regression for #55: on a small viewport the card overlays must stay fully reachable,
 // with the headline (.ptitle) and the .actions bar kept inside the viewport while the content scrolls.
@@ -12,7 +13,7 @@ async function load(page: Page): Promise<void> {
   await page.goto(BUILD);
   await page.evaluate((preset) => { localStorage.clear(); for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
   await page.reload();
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
 }
 
 /** The box lies fully inside the viewport right now (no scrolling): used for the pinned headline and button bar. */
@@ -94,7 +95,7 @@ test.describe('overlays on a small viewport @desktop', () => {
     await page.goto(BUILD);
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+    await expectBooted(page, '#m-onboard');
     await visible(page, '#ob-new');
     await visible(page, '#ob-login');
     await page.click('#ob-new');

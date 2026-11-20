@@ -1,5 +1,6 @@
 import { finishAnimations } from './scenarios';
 import { expect, test, type Page } from '@playwright/test';
+import { expectBooted } from './wait-for-state';
 
 test.use({ locale: 'de-DE' });
 
@@ -17,7 +18,7 @@ async function brandInk(page: Page) {
 
 test('welcome language preserves the draft and persists into Settings @desktop @mobile', async ({ page }) => {
   await page.goto('/dist/index.html');
-  await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  await expectBooted(page, '#m-onboard');
   await page.click('#ob-new');
   const language = page.getByRole('combobox', { name: 'Sprache', exact: true });
   await expect(language).toHaveValue('de');
@@ -76,7 +77,7 @@ test('welcome color previews the draft immediately without saving it @desktop @m
     localStorage.setItem('bv.settings', JSON.stringify({ playerColor: 'Blau', lang: 'en' }));
   });
   await page.goto('/dist/index.html');
-  await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  await expectBooted(page, '#m-onboard');
   await page.click('#ob-new');
   await expect(page.locator('#ob-lang')).toHaveValue('en');
   await expect(page.locator('#ob-country')).toHaveValue('DE');

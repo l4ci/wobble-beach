@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { playwrightPorts } from '../support/playwright-ports';
 import { PRESETS } from './presets';
 import { finishAnimations, SCENARIOS } from './scenarios';
+import { expectBooted } from './wait-for-state';
 
 let server: ViteDevServer, modulePort: number;
 test.beforeAll(async ({}, info) => {
@@ -17,7 +18,7 @@ async function boot(page: Page, preset = PRESETS.twoPlayers) {
   await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, preset);
   await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
   await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);
 }

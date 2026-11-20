@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { boot, bootAdmin, settle } from './panel-boot';
+import { expectBooted } from './wait-for-state';
 
 // #1116: every card closes on the real panel (`.cardwrap.is-closing`), by every way out, with the ribbon and padding the player last saw.
 // Animations are ON. The result of each walk is printed as `EXIT card via path: ...` for the PR body.
@@ -51,7 +52,7 @@ for (const card of CARDS) {
     if ((path === 'outside' && !card.outside) || (path === 'browser-back' && ['m-quests-screen', 'm-shop'].includes(card.id))) continue;   // no history entry / no outside tap
     test(`${card.id} closes on the panel by ${path} @desktop @mobile`, async ({ page }) => {
       await (card.boot ?? boot)(page);
-      await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+      await expectBooted(page);
       await card.open(page);
       await settle(page, card.id);
       const before = await snapshot(page);

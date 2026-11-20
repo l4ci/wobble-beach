@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { contrast, parseColor, type Rgb } from '../support/contrast';
+import { expectBooted } from './wait-for-state';
 
 // Text and control colours against their real backgrounds (#834). Computed styles of the production build, no pixels compared.
 const BUILD = '/dist/index.html';
@@ -14,7 +15,7 @@ async function home(page: Page): Promise<void> {
   await page.goto(BUILD + '?wbdebug=1');
   await page.waitForFunction(() => !!window.__wbDebug);
   await page.evaluate(() => window.__tick(5));
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
 }
 
 /** Computed text colour and background colour(s) of the element matching `selector`; gradients give every stop. */

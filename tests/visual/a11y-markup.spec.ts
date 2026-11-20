@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './errors';
 import { PRESETS } from './presets';
 import { contrast, parseColor } from '../support/contrast';
+import { expectBooted } from './wait-for-state';
 
 // Accessibility markup of the production build (#831, #833, #836, #837, #839, #841). No pixels are compared.
 const BUILD = '/dist/index.html';
@@ -13,7 +14,7 @@ async function home(page: Page): Promise<void> {
   await page.goto(BUILD + '?wbdebug=1');
   await page.waitForFunction(() => !!window.__wbDebug);
   await page.evaluate(() => window.__tick(5));
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
 }
 
 test('menu screens: zoom allowed, main landmark, h1 title, dialog card, hidden page behind (#831 #833 #839 #841) @desktop', async ({ page }) => {

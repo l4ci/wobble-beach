@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { expectBooted } from './wait-for-state';
 
 async function boot(page: Page, preset: keyof typeof PRESETS = 'player') {
   await page.addInitScript(p => { (window as unknown as { __preset: unknown }).__preset = p; }, PRESETS[preset]);
@@ -72,7 +73,7 @@ test('settings return remains usable after a direct Account link @desktop', asyn
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist-cloud/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
   await page.evaluate(() => { location.hash = 'account-token=pending-link'; });
   await expect(page.locator('#pf-account')).toBeVisible();
   await page.click('#pf-back');

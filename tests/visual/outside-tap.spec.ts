@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
-import { waitForBuildBoot } from './wait-for-state';
+import { expectBooted, waitForBuildBoot } from './wait-for-state';
 import { openReplayFixture } from './replay-viewer-helpers';
 
 async function boot(page: Page, preset?: Record<string, string>) {
@@ -48,7 +48,7 @@ test('a drag that starts inside the board and ends outside does not close it @de
 
 test('onboarding cannot be dismissed by an outside tap @desktop', async ({ page }) => {
   await boot(page);
-  await screenShown(page, 'm-onboard');
+  await expectBooted(page, '#m-onboard');
   await outside(page);
   await screenShown(page, 'm-onboard');
 });

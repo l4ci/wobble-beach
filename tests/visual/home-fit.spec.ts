@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { expectBooted } from './wait-for-state';
 
 /**
  * #1126 / #1096: the Lobby home fits every size without scrolling, cut-off entries or overlap.
@@ -28,7 +29,7 @@ async function openHome(page: Page, width: number, height: number, history: bool
   }, { preset: PRESETS.playerGold, history });
   await page.setViewportSize({ width, height });
   await page.goto('/dist/index.html?wbdebug=1');
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expectBooted(page);
   await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('#m-playbig')).toBeVisible();

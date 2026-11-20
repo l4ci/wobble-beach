@@ -3,6 +3,7 @@ import { PRESETS } from './presets';
 import { boot as bootGame, fireFallback, holdFallback, holdResizeObservers, releaseResizeObservers, settle } from './panel-boot';
 import { PANEL_CLOSE_FALLBACK_MS } from '../../src/ui/panel-close';
 import { finishAnimations } from './scenarios';
+import { expectBooted } from './wait-for-state';
 
 // #1116: the real panel plays its own 200 ms close, with animations ON here (the harness switches them off for pixel scenarios).
 // tests/ui-library/panel-transition.spec.ts reads the animation names, durations and reduced-motion variant in the library frame (chromium only);
@@ -12,7 +13,7 @@ test.use({ locale: 'en-US' });
 
 async function boot(page: Page) {
   await bootGame(page);
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);   // it has no box of its own
+  await expectBooted(page);   // it has no box of its own
 }
 const press = (page: Page, id: string) => page.evaluate(i => document.getElementById(i)!.click(), id);
 const shown = (page: Page, id: string) => expect(page.locator(`#${id}`)).toHaveJSProperty('hidden', false);
