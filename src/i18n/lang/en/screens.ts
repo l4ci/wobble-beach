@@ -326,6 +326,7 @@ export const enScreens = {
   'screens.item.samuraiarmor': 'Samurai armour',
   'screens.item.mummywrap': 'Mummy head wrap',
   'screens.item.mummybody': 'Mummy bandages',
+  'screens.item.aviatorcap': 'Aviator cap',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

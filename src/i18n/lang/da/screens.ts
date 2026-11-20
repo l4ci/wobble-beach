@@ -314,6 +314,7 @@ export const daScreens = {
   'screens.item.samuraiarmor': 'Samurairustning',
   'screens.item.mummywrap': 'Mumiehoved',
   'screens.item.mummybody': 'Mumiebind',
+  'screens.item.aviatorcap': 'Flyverhue',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

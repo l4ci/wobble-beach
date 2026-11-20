@@ -54,6 +54,7 @@ export const RELEASES: readonly Release[] = [
     'samuraiarmor',
     'mummywrap',
     'mummybody',
+    'aviatorcap',
   ] },
 ];
 

@@ -82,6 +82,7 @@ import { kabuto } from './parts/kabuto';
 import { samuraiarmor } from './parts/samuraiarmor';
 import { mummywrap } from './parts/mummywrap';
 import { mummybody } from './parts/mummybody';
+import { aviatorcap } from './parts/aviatorcap';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -127,6 +128,7 @@ export const PARTS: Record<string, SkinPart> = {
   samuraiarmor,
   mummywrap,
   mummybody,
+  aviatorcap,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

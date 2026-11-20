@@ -313,6 +313,7 @@ export const itScreens = {
   'screens.item.samuraiarmor': 'Armatura da samurai',
   'screens.item.mummywrap': 'Testa da mummia',
   'screens.item.mummybody': 'Bende da mummia',
+  'screens.item.aviatorcap': 'Cuffia da aviatore',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

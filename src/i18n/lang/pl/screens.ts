@@ -326,6 +326,7 @@ export const plScreens = {
   'screens.item.samuraiarmor': 'Zbroja samuraja',
   'screens.item.mummywrap': 'Głowa mumii',
   'screens.item.mummybody': 'Bandaże mumii',
+  'screens.item.aviatorcap': 'Pilotka lotnika',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

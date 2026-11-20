@@ -342,6 +342,7 @@ export const ctxScreens = {
   'screens.item.samuraiarmor': NECK + ' Samurai armour: dark lacquered Japanese chest armour of laced plates with a gold rim; matches the kabuto helmet.',
   'screens.item.mummywrap': HEAD + ' Mummy head wrap: linen bandages wound around the top of the head, with a loose end at the back; part of a mummy costume.',
   'screens.item.mummybody': NECK + ' Mummy bandages: linen strips wound around the whole body (body slot); goes with the mummy head wrap.',
+  'screens.item.aviatorcap': HEAD + ' Aviator cap: close-fitting leather flying helmet of early pilots, with ear flaps and flight goggles pushed up onto the forehead.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

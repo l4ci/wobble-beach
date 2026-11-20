@@ -314,6 +314,7 @@ export const trScreens = {
   "screens.item.samuraiarmor": "Samuray zırhı",
   "screens.item.mummywrap": "Mumya başlığı",
   "screens.item.mummybody": "Mumya sargısı",
+  "screens.item.aviatorcap": "Pilot başlığı",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",
