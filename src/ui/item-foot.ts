@@ -1,6 +1,7 @@
 import type { BuyStatus } from '../profile/shop';
 import type { SeasonId } from '../data/seasons';
-import { t, textKey } from '../i18n';
+import { t } from '../i18n';
+import { seasonKey } from './text-keys';
 import { esc } from './dom';
 import { cosmeticNameHtml } from './cosmetic-tiles';
 import { itemLabel } from './item-label';
@@ -9,7 +10,7 @@ import type { FootAction } from './item-foot-model';
 /** Button text and state per buy status. */
 export function shopButton(s: BuyStatus): { label: string; disabled: boolean; level?: number } {
   if (s.kind === 'owned') return { label: t('screens.shop.owned'), disabled: true };
-  if (s.kind === 'season') return { label: t(textKey(`screens.shop.season.${s.season}`)), disabled: true };
+  if (s.kind === 'season') return { label: t(seasonKey(s.season)), disabled: true };
   if (s.kind === 'level') return { label: t('screens.inv.levelLocked', { n: s.level }), disabled: true, level: s.level };
   if (s.kind === 'short') return { label: t('screens.shop.short', { missing: s.missing }), disabled: true };
   return { label: t('screens.shop.buy'), disabled: false };
@@ -34,7 +35,7 @@ export function itemFootView(i: ItemFootInput): ItemFootView {
   const b = shopButton(i.status);
   const price = i.status.kind === 'level' ? t('screens.inv.levelLocked', { n: i.status.level }) : t('screens.common.gold', { n: i.price });
   // Out of season the disabled button carries the season; during its sale the price does.
-  const season = i.season && i.status.kind !== 'season' && !owned ? t(textKey(`screens.shop.season.${i.season}`)) : '';
+  const season = i.season && i.status.kind !== 'season' && !owned ? t(seasonKey(i.season)) : '';
   return {
     id: i.id, nameHtml: cosmeticNameHtml(itemLabel(i.id), i.id),
     priceText: owned ? '' : season ? `${price} · ${season}` : price,

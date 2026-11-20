@@ -1,7 +1,8 @@
 import type { QuestInstance, QuestState } from '../../config/quests';
 import type { SessionQuery, SessionView } from '../context';
 import type { QuestUi } from '../contracts/quests';
-import { onLangChange, t, textKey } from '../../i18n';
+import { onLangChange, t } from '../../i18n';
+import { questGoalKey } from '../text-keys';
 import { esc } from '../dom';
 import { calendarAt, questCountdown } from '../../profile/quest-calendar';
 import { mountRichHelpTip } from './help-tip';
@@ -32,7 +33,7 @@ function tickCountdown(root: HTMLElement, ctx: QuestPorts): void {
   }
 }
 function goal(q: QuestInstance): string {
-  return t(textKey(`quests.goal.${q.typeId}`), { name: questParamName(q) });
+  return t(questGoalKey(q.typeId), { name: questParamName(q) });
 }
 function questPhase(q: QuestInstance, pending: readonly string[]) {
   return q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : q.progress >= q.target ? 'complete-pending' : q.progress > 0 ? 'in-progress' : 'open';

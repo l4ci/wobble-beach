@@ -19,7 +19,8 @@ import { closeButton } from '../components/close-button';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
-import { t, textKey } from '../../i18n';
+import { t } from '../../i18n';
+import { headShapeKey, inventoryCategoryKey, itemPartKey } from '../text-keys';
 
 const HTML = `<div id="m-inventory" class="cv" hidden>
       <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="inv-gold" aria-live="polite">0</b></div>
@@ -62,8 +63,8 @@ const visibleCategories = (): InventoryCategory[] =>
 
 /** Kachelname eines Teils; „Noppen/Glatt“ nur für Kopfformen, sonst der Item-Name (unbekannt: die Teil-ID). */
 function partLabel(part: string): string {
-  const key = part === 'bumps' || part === 'plain' ? `screens.part.${part}` : `screens.item.${part}`;
-  const v = t(textKey(key));
+  const key = part === 'bumps' || part === 'plain' ? headShapeKey(part) : itemPartKey(part);
+  const v = t(key);
   return v === key ? part : v;
 }
 
@@ -165,7 +166,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined;
     const visible = new Set(visibleCategories());
-    cats.innerHTML = chipRowHtml(SLOTS.filter(c => visible.has(c.slot)).map((c): ChipSpec => ({ id: c.slot, icon: c.ic, label: t(textKey(`screens.inv.cat.${c.slot}`)) })), cat, 'inv-grid');
+    cats.innerHTML = chipRowHtml(SLOTS.filter(c => visible.has(c.slot)).map((c): ChipSpec => ({ id: c.slot, icon: c.ic, label: t(inventoryCategoryKey(c.slot)) })), cat, 'inv-grid');
     $('inv-grid').setAttribute('aria-labelledby', chipId('inv-grid', cat));
     if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-chip="${focusedCat}"]`)?.focus({ preventScroll: true });
     cats.scrollLeft = scrollLeft;

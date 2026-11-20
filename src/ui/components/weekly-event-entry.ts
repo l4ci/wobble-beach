@@ -1,5 +1,6 @@
 import { sameEventPlaylist, weeklyEventAt, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
-import { getLang, t, textKey } from '../../i18n';
+import { getLang, t, type TextKey } from '../../i18n';
+import { diffKey, EVENT_ACTIONS, eventActionKey } from '../text-keys';
 import { modeIcon } from './mode-icons';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
 
@@ -33,7 +34,7 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   let displayed = weeklyEventAt(ports.now());
   let supported: WeeklyEventDescriptor | null = null;
   let pending = false, generation = 0, disposed = false;
-  let notice = 'event.offline';
+  let notice: TextKey = 'event.offline';
   function rules(event: WeeklyEventDescriptor): string {
     const r = event.rules;
     return [t('event.gravity', { value: r.gravity }), t('event.ball', { value: r.ball }), t('event.speed', { value: r.speed }), t('event.format')].join(' · ');
@@ -45,10 +46,10 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     const date = new Date(displayed.endsAt);
     write('[data-event-reset]', t('event.reset', { utc: date.toISOString().replace('T', ' ').slice(0, 16), local: date.toLocaleString(getLang(), { timeZoneName: 'short' }) }));
     write('[data-event-difficulty]', t('event.difficulty'));
-    for (const level of [0, 1, 2]) write(`[data-level="${level}"]`, t(textKey(`menu.diff.${level}`)));
-    for (const action of ['bot', 'quick', 'host', 'retry']) write(`#weekly-event-${action}`, t(textKey(`event.${action}`)));
+    for (const level of [0, 1, 2]) write(`[data-level="${level}"]`, t(diffKey(level)));
+    for (const action of EVENT_ACTIONS) write(`#weekly-event-${action}`, t(eventActionKey(action)));
     q('#weekly-event-close').setAttribute('aria-label', t('screens.common.close'));
-    write('[data-event-status]', t(textKey(pending ? 'event.probing' : notice)));
+    write('[data-event-status]', t(pending ? 'event.probing' : notice));
     const enabled = supported !== null && sameEventPlaylist(supported, displayed) && !pending;
     q<HTMLButtonElement>('#weekly-event-quick').disabled = !enabled; q<HTMLButtonElement>('#weekly-event-host').disabled = !enabled;
     q<HTMLButtonElement>('#weekly-event-retry').disabled = pending;

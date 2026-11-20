@@ -10,7 +10,7 @@ import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions 
 import type { SettingsReturnTarget } from '../settings-return';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { gameSounds } from '../../audio/game-sounds';
-import type { FxFlags, PointSoundStyle, TouchJump } from '../../config/types';
+import type { PointSoundStyle, TouchJump } from '../../config/types';
 import { audio, setVolume } from '../../audio/context';
 import { MAX_VOLUME } from '../../config/constants';
 import { $ } from '../dom';
@@ -24,7 +24,8 @@ import { closeButton } from '../components/close-button';
 import { tabRow } from '../components/tab-row';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
-import { LANGS, getLang, isLang, langName, t, textKey, type TextKey } from '../../i18n';
+import { LANGS, getLang, isLang, langName, t, type TextKey } from '../../i18n';
+import { FX_FLAG_ORDER, fxFlagKey } from '../text-keys';
 
 const inputsOnly = (ds: readonly Device[]): InputDevice[] => ds.filter((d): d is InputDevice => d !== 'auto');
 
@@ -210,8 +211,8 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     // Mehrfach-Schalter: jeder Chip an/aus
     const fxEl = $('c-fx'); fxEl.innerHTML = '';
     const fx = s.fx;
-    for (const k of ['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'] as (keyof FxFlags)[]) {
-      const label = t(textKey(`screens.settings.fx.${k}`));
+    for (const k of FX_FLAG_ORDER) {
+      const label = t(fxFlagKey(k));
       // Purist turns the gimmicks off: the chip shows off and cannot be changed; the stored choice returns with the mode.
       const locked = k === 'gimmicks' && !ctx.query.features.gimmicks, on = fx[k] && !locked;
       const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.textContent = (on ? '✓ ' : '') + label;

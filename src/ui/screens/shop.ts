@@ -13,7 +13,8 @@ import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } fro
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
-import { t, textKey } from '../../i18n';
+import { t } from '../../i18n';
+import { inventoryCategoryKey, seasonKey } from '../text-keys';
 import { itemLabel, variantName } from '../item-label';
 import { footAction } from '../item-foot-model';
 import { itemFootLineHtml, itemFootView, shopButton } from '../item-foot';
@@ -100,7 +101,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const season = 'season' in item ? item.season : undefined;
     return `<button type="button" class="shopitem${on ? ' on' : ''}" data-part="${esc(group.part)}"${rarityAttributes(item.id)} aria-pressed="${on}">${thumbHtml(item)}${cosmeticNameHtml(itemLabel(item.id), item.id)}` +
       `<small class="shop-price">${t('screens.common.gold', { n: item.price })}</small>` +
-      (season ? `<small class="shop-season">${esc(t(textKey(`screens.shop.season.${season}`)))}</small>` : '') +
+      (season ? `<small class="shop-season">${esc(t(seasonKey(season)))}</small>` : '') +
       (season && tab === SEASONAL_TAB ? `<small class="shop-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</small>` : '') + dotsHtml(group, open) + '</button>';
   }
   const countdownLabel = (season: SeasonId): string => t('screens.shop.endsIn', { time: countdownText(ctx.query?.itemSeasonRemaining?.(season) ?? 0) });
@@ -157,7 +158,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     cats.hidden = visible.length === 0;
     cats.innerHTML = chipRowHtml(visible.map((id): ChipSpec => ({
       id, icon: id === FEATURED ? 'achievement:star' : id === SEASONAL_TAB ? 'achievement:clock' : CATEGORY_TABS.find(c => c.slot === id)?.ic ?? '',
-      label: id === FEATURED ? t('screens.shop.featured') : id === SEASONAL_TAB ? t('screens.shop.seasonal') : t(textKey(`screens.inv.cat.${id}`)),
+      label: id === FEATURED ? t('screens.shop.featured') : id === SEASONAL_TAB ? t('screens.shop.seasonal') : t(inventoryCategoryKey(id)),
     })), tab, 'shop-grid');
     if (visible.length) $('shop-grid').setAttribute('aria-labelledby', chipId('shop-grid', tab)); else $('shop-grid').removeAttribute('aria-labelledby');
     revealActiveChip(cats);
