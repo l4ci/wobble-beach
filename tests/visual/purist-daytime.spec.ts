@@ -23,15 +23,15 @@ test('Purist toggles pinned night to menu noon during a paused match @desktop @m
   await waitForBuildBoot(page, test.info().timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   // The Lobby home zooms the camera on the wobble, so (5,5) is a different crop of the sky gradient there than in a match.
-  // Noon needs a baseline for the same camera as the match: the menu's Settings screen shows the unzoomed menu noon.
+  // Noon needs a baseline for the same camera as the match: the menu's Play screen shows the unzoomed menu noon (Settings keeps the home zoom, #1244).
   await page.evaluate(() => window.__tick(60));   // the home camera tween has settled
   const homeNoon = await sky(page);
   expect(homeNoon[3], 'the home baseline must be a painted frame').toBe(255);
-  await page.click('#settings-button');
+  await page.click('#m-playbig');
   await page.evaluate(() => window.__tick(60));
   const menuNoon = await sky(page);
   expect(menuNoon[3], 'the noon baseline must be a painted frame').toBe(255);
-  await page.click('#m-settings-back');
+  await page.click('#m-sub-back');
   await page.evaluate(() => window.__wbDebug!.pinDaytime('night'));
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="bot"]');

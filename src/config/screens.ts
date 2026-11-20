@@ -8,7 +8,7 @@ export interface ScreenMeta {
   readonly directBack?: true;
   /** Karte über dem Start: das Logo bleibt hinter dem Scrim sichtbar (#454). */
   readonly brand?: true;
-  /** Behält den Kamera-Zoom (Umkleide, Hauptmenü). */
+  /** Behält den Kamera-Zoom (Hauptmenü, seine Überlagerungen, Umkleide). */
   readonly zoom?: true;
   /** Einstellungs-Zahnrad sichtbar, und Ursprung, zu dem Einstellungen zurückkehren. */
   readonly toolbar?: true;
@@ -27,20 +27,20 @@ const SCREEN_META = {
   'm-tour': { path: '/play/tournament', backButton: 't-back', toolbar: true, deviceBound: true },
   'm-online': { path: '/play/online', backButton: 'ol-back', toolbar: true },
   'm-online-status': { path: '/play/online/status', backButton: 'os-back', toolbar: true },
-  'm-settings': { path: '/settings', backButton: 'm-settings-back', brand: true, deviceBound: true, rerender: true },
+  'm-settings': { path: '/settings', backButton: 'm-settings-back', brand: true, zoom: true, deviceBound: true, rerender: true },
   'm-admin': { path: '/admin', backButton: 'admin-back', rerender: true },
   'm-onboard': { path: '/onboarding', deviceBound: true, rerender: true },
   'm-inventory': { path: '/inventory', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
   'm-credits': { path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },
-  'm-replays': { path: '/replays', backButton: 'm-replays-back', brand: true, rerender: true },
+  'm-replays': { path: '/replays', backButton: 'm-replays-back', brand: true, zoom: true, rerender: true },
   'm-replay-viewer': { path: '/replays/view', backButton: 'replay-close', rerender: true },
   'm-profile': { backButton: 'pf-back', brand: true, rerender: true },
-  'm-quests-screen': { backButton: 'quest-close', directBack: true, brand: true, rerender: true },
-  'm-stats': { backButton: 'st-back', brand: true, rerender: true },
+  'm-quests-screen': { backButton: 'quest-close', directBack: true, brand: true, zoom: true, rerender: true },
+  'm-stats': { backButton: 'st-back', brand: true, zoom: true, rerender: true },
   'm-pause': {},
-  'm-news': { backButton: 'm-news-back', brand: true, rerender: true },
+  'm-news': { backButton: 'm-news-back', brand: true, zoom: true, rerender: true },
   'm-notfound': { backButton: 'm-notfound-back', directBack: true, rerender: true },
-  'm-shop': { backButton: 'shop-back', directBack: true, rerender: true },
+  'm-shop': { backButton: 'shop-back', directBack: true, zoom: true, rerender: true },
   'gameover': {},
   'online-end': {},
   'online-pause': {},
