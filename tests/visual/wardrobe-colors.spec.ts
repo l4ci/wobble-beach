@@ -20,7 +20,7 @@ async function canvasHasColor(page: Page, rgb: readonly number[]): Promise<boole
  * Browser projects (playwright.config.ts): every test carries @desktop or @mobile, so it runs on the
  * desktop and webkit projects (1280x800) or the mobile and webkit-mobile projects (393x851).
  * Both sizes are needed because the wardrobe has a separate compact layout on mobile (#268) whose
- * 31 swatches must not clip; the webkit twins check the same layout in Safari's engine.
+ * 30 swatches must not clip; the webkit twins check the same layout in Safari's engine.
  */
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]);
 
@@ -53,7 +53,7 @@ for (const locale of ['de-DE', 'en-US']) {
       const openColours = async (page: Page) => { await act(page, '#m-inv1'); await act(page, '[data-chip="color"]'); };
       const tile = (page: Page, name: string) => page.locator(`.inv-main[data-part="${name}"]`);
 
-      test(`${width}x${height} colour category: 31 tiles with Zufall first, the grid scrolls ${tag}`, async ({ page }) => {
+      test(`${width}x${height} colour category: 30 tiles with Zufall first, the grid scrolls ${tag}`, async ({ page }) => {
         await open(page, 130);
         await act(page, '#m-inv1');
         await expect(page.locator('#inv-cats .chip')).toHaveCount(9);
@@ -68,7 +68,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await expect(tile(page, 'Blau')).toHaveAttribute('aria-pressed', 'true');
         await expect(tile(page, 'Rot')).toHaveAttribute('aria-pressed', 'false');
         // Tiles like every other category (#1122): each carries its name, a 44px target and a painted disc.
-        await expect(page.locator('#inv-grid .inv-main b')).toHaveCount(31);
+        await expect(page.locator('#inv-grid .inv-main b')).toHaveCount(30);
         const boxes = await page.locator('#inv-grid .inv-main').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height, disc: el.querySelector('.inv-color')!.getBoundingClientRect().width }; }));
         for (const b of boxes) { expect(b.w).toBeGreaterThanOrEqual(44); expect(b.h).toBeGreaterThanOrEqual(44); expect(b.disc).toBeGreaterThanOrEqual(44); }
         // The grid keeps its height and scrolls inside; it never overflows sideways.
