@@ -304,6 +304,7 @@ export const esScreens = {
   'screens.item.deerstalker': 'Gorro de cazador',
   'screens.item.checkedcoat': 'Abrigo de cuadros',
   'screens.item.nemes': 'Tocado de faraón',
+  'screens.item.goldcollar': 'Collar de oro',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

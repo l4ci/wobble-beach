@@ -120,6 +120,7 @@ const BASE_DOT: Record<string, string> = {
   deerstalker: '#c9a46a',
   checkedcoat: '#c9a46a',
   nemes: '#2c4fa8',
+  goldcollar: '#f4c64e',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

@@ -304,6 +304,7 @@ export const trScreens = {
   "screens.item.deerstalker": "Dedektif şapkası",
   "screens.item.checkedcoat": "Ekose palto",
   "screens.item.nemes": "Firavun başlığı",
+  "screens.item.goldcollar": "Altın gerdanlık",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

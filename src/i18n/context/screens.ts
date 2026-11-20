@@ -332,6 +332,7 @@ export const ctxScreens = {
   'screens.item.deerstalker': HEAD + ' Deerstalker: checked tweed cap with a peak at the front and back and the ear flaps tied up on top, the hat of a classic detective.',
   'screens.item.checkedcoat': NECK + ' Checked coat: checked tweed coat with a short shoulder cape, the coat of a classic detective (body slot).',
   'screens.item.nemes': HEAD + ' Nemes: striped blue and gold royal headcloth of an Egyptian pharaoh, with a gold headband and a small cobra at the forehead.',
+  'screens.item.goldcollar': NECK + ' Gold collar: broad crescent-shaped Egyptian collar of gold with a row of coloured stones ("gold" is the metal, not currency).',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

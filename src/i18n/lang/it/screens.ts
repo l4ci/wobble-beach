@@ -303,6 +303,7 @@ export const itScreens = {
   'screens.item.deerstalker': 'Cappello da detective',
   'screens.item.checkedcoat': 'Cappotto a quadri',
   'screens.item.nemes': 'Copricapo da faraone',
+  'screens.item.goldcollar': "Collare d'oro",
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',
