@@ -338,6 +338,7 @@ export const itScreens = {
   'screens.item.crabclawhat': 'Cappello granchio',
   'screens.item.giraffehorns': 'Corna da giraffa',
   'screens.item.showercap': 'Cuffia da doccia',
+  'screens.item.plungerhat': 'Sturalavandini',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

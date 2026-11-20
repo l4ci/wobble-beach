@@ -351,6 +351,7 @@ export const enScreens = {
   'screens.item.crabclawhat': 'Crab hat',
   'screens.item.giraffehorns': 'Giraffe horns',
   'screens.item.showercap': 'Shower cap',
+  'screens.item.plungerhat': 'Plunger',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

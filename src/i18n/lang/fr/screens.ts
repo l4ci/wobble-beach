@@ -339,6 +339,7 @@ export const frScreens = {
   "screens.item.crabclawhat": "Chapeau crabe",
   "screens.item.giraffehorns": "Cornes de girafe",
   "screens.item.showercap": "Bonnet de douche",
+  "screens.item.plungerhat": "Ventouse",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

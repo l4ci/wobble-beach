@@ -339,6 +339,7 @@ export const esScreens = {
   'screens.item.crabclawhat': 'Gorro de cangrejo',
   'screens.item.giraffehorns': 'Cuernos de jirafa',
   'screens.item.showercap': 'Gorro de ducha',
+  'screens.item.plungerhat': 'Desatascador',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

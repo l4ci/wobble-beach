@@ -155,6 +155,7 @@ const BASE_DOT: Record<string, string> = {
   crabclawhat: '#e2452f',
   giraffehorns: '#ecbf52',
   showercap: '#f7a8c8',
+  plungerhat: '#d8322f',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */
