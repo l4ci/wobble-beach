@@ -322,6 +322,7 @@ export const deScreens = {
   'screens.item.stethoscope': 'Stethoskop',
   'screens.item.kabuto': 'Kabuto',
   'screens.item.samuraiarmor': 'Samurai-Rüstung',
+  'screens.item.mummywrap': 'Mumienkopf',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

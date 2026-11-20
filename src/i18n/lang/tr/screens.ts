@@ -312,6 +312,7 @@ export const trScreens = {
   "screens.item.stethoscope": "Steteskop",
   "screens.item.kabuto": "Kabuto",
   "screens.item.samuraiarmor": "Samuray zırhı",
+  "screens.item.mummywrap": "Mumya başlığı",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

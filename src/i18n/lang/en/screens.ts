@@ -324,6 +324,7 @@ export const enScreens = {
   'screens.item.stethoscope': 'Stethoscope',
   'screens.item.kabuto': 'Kabuto',
   'screens.item.samuraiarmor': 'Samurai armour',
+  'screens.item.mummywrap': 'Mummy head wrap',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',
