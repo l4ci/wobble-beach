@@ -407,6 +407,19 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(f.store.matches === m).toBe(true);
     });
 
+    it('the sweep reads the clock after the locks: a pending marker that ran out while it waited no longer holds the decision', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-sweep-clock');
+      await m.issue(f.proof, f.device, { ...ticket('sc1', 'online'), expiresAt: 10_000_000 }, limits);
+      await m.join(b, bd, 'sc1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      expect(await m.checkpoint(b, bd, 'sc1', { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      await m.commit(f.proof, f.device, 'sc1', input(1, ok('sc1', 'online'), { now: 300 }));
+      // The other seat's upload started at 90 000: its marker holds the finished log's objection end (90 300) until 120 000.
+      expect(await m.commit(b, bd, 'sc1', input(2, null, { digest: null, now: 90_000, receipt: 'r1' }))).toEqual({ kind: 'digest' });
+      // Selected at 90 300, decided at the time read under the lock.
+      expect(await m.settleDue(90_300, 10, 'v1', DEFAULT_ENDINGS, () => 120_001)).toBe(1);
+      expect(await m.read(f.proof, f.device, 'sc1')).toMatchObject({ status: 'settled', result: { ending: 'one-receipt' } });
+    });
     it('stores one result when two seats commit at the same time', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-r');
@@ -541,6 +554,24 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.commit(f.proof, f.device, 'ex9', input(1, null, { digest: null, now: 1099, receipt: 'r1', clock: () => 1200 }))).toEqual({ kind: 'expired' });
       expect(await m.checkpoint(b, bd, 'ex9', { tick: 30, digest: lk(1030), now: 1099, serverVersion: 'v1', clock: () => 1200 }, DEFAULT_ENDINGS)).toEqual({ kind: 'expired' });
       expect(await m.read(f.proof, f.device, 'ex9')).toMatchObject({ status: 'open', evidenceAt: null, received: [[], []] });
+    });
+
+    it('final expiry: a submit that waited behind a status read answered after the expiry reads the clock after the lock', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-final');
+      await m.issue(f.proof, f.device, ticket('fx1', 'online'), limits); // expires at 1100
+      await m.join(b, bd, 'fx1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      let t = 1099, submit!: ReturnType<typeof m.commit>;
+      // The status read takes the ticket first. Under its lock it reads the clock (after the expiry) and only then starts the submit,
+      // captured at 1099, so the submit really queues behind it in both stores; the clock then moves to 1200. The submit's clock reads
+      // `t` once it holds the lock, so it must see 1200 and never its captured 1099.
+      const status = m.status(b, bd, 'fx1', 1099, 'v1', DEFAULT_ENDINGS, () => {
+        submit = m.commit(f.proof, f.device, 'fx1', input(1, null, { digest: null, now: 1099, receipt: 'r1', clock: () => t }));
+        return (t = 1200);
+      });
+      expect(await status).toMatchObject({ status: 'open', evidenceAt: null, received: [[], []] });
+      expect(await submit).toEqual({ kind: 'expired' });
+      expect(await m.read(f.proof, f.device, 'fx1')).toMatchObject({ status: 'open', evidenceAt: null, received: [[], []] });
     });
 
     it('deletes the tickets an account issued or was opponent of, with their results, and keeps the others', async () => {
