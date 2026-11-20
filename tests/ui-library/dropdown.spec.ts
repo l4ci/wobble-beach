@@ -122,7 +122,7 @@ for (const viewport of ['1280x800', '390x844']) {
     const button = frame.locator('#c-lang .dd-btn');
     await button.click();
     const options = frame.locator('#c-lang [role=option]');
-    await expect(options).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français', 'Türkçe', 'Dansk']);
+    await expect(options).toHaveText(['German / Deutsch', 'English', 'Spanish / Español', 'Italian / Italiano', 'Polish / Polski', 'French / Français', 'Turkish / Türkçe', 'Danish / Dansk']);
     await button.press('End');
     await expect(button).toHaveAttribute('aria-activedescendant', /-o7$/);
     const list = frame.locator('#c-lang .dd-list');
@@ -138,7 +138,7 @@ for (const viewport of ['1280x800', '390x844']) {
     expect(bounds.right).toBeLessThanOrEqual(bounds.width);
     expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
     await button.press('Enter');
-    await expect(button.locator('.dd-val')).toHaveText('Dansk');
+    await expect(button.locator('.dd-val')).toHaveText('Danish / Dansk');
     await expect(page.locator('#events')).toContainText('settings.language.fixture: "da"');
     await expect(frame.locator('html')).toHaveAttribute('lang', 'de');
   });

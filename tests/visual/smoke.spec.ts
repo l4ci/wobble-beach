@@ -204,10 +204,10 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   }
   expect(shapes.some(shape => shape.palette)).toBe(true);
 
-  // Tab order is DOM order: news, replays, credits at the top; Umkleide, Shop, Spielen, Erfolge in the bar.
+  // Tab order is DOM order: news and replays at the top (credits live in the settings, #1233); Umkleide, Shop, Spielen, Erfolge in the bar.
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.locator('#m-news-icon').focus();
-  for (const next of ['#m-replays1', '#m-credits1']) {
+  for (const next of ['#m-replays1']) {
     await page.keyboard.press(tab);
     await expect(page.locator(next)).toBeFocused();
   }
@@ -238,7 +238,7 @@ test.describe('language', () => {
       }));
     }));
     try {
-      await pickLang(page, 'Deutsch');
+      await pickLang(page, 'German / Deutsch');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       await page.evaluate(() => (window as unknown as { releaseLanguageLock: () => void }).releaseLanguageLock());
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
@@ -262,7 +262,7 @@ test.describe('language', () => {
     await shown(page, '#m-step1');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
-    await pickLang(page, 'Deutsch');
+    await pickLang(page, 'German / Deutsch');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await expect(page).toHaveTitle(/Beach-Volleyball im Browser/);
     await expect(page.locator('#m-title')).toHaveText('Einstellungen');
@@ -288,7 +288,7 @@ test.describe('Spanish browser', () => {
     await shown(page, '#m-step1');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
-    await pickLang(page, 'Italiano');
+    await pickLang(page, 'Italian / Italiano');
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');
@@ -624,7 +624,7 @@ for (const available of [true, false]) {
       await pickLang(page, 'English');
       await page.click('#settings-tab-input');
       await expect(tiltSlider(page, 'Tilt sensitivity')).toHaveValue('8');
-      await pickLang(page, 'Deutsch');
+      await pickLang(page, 'German / Deutsch');
       await page.click('#settings-tab-input');
     }
     await page.click('#m-settings-back');

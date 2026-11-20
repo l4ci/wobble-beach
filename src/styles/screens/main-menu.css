@@ -70,8 +70,6 @@
   #menu .home-go:focus-visible,#menu.kb .home-go:focus{outline-offset:3px;box-shadow:0 0 0 2px #fff,0 6px 0 var(--ink)}
   .dock-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .news-badge{top:-8px;right:-8px}
-  .credlink{position:absolute;left:var(--home-edge);top:calc(var(--home-top) + var(--ctl-h) + 14px);font:inherit;font-weight:600;font-size:13px;color:var(--ink);opacity:.6;background:none;border:0;padding:0 2px;display:flex;align-items:center;box-sizing:border-box;height:var(--ctl-h);cursor:pointer;letter-spacing:.08em}
-  @media (hover:hover){.credlink:hover{opacity:.9;text-decoration:underline}}
   /* The nudge hangs under the profile chip and points up at it. */
   .account-nudge-live{position:absolute;left:0;top:calc(100% + 14px);z-index:3;width:min(270px,calc(100vw - 24px))}
   #m-account-nudge::after{content:"";position:absolute;left:22px;top:-10px;width:14px;height:14px;background:#fff;border-left:3px solid var(--ink);border-top:3px solid var(--ink);transform:rotate(45deg)}

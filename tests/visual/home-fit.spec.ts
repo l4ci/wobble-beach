@@ -16,7 +16,7 @@ const SIZES = [
   { name: 'narrow 320x568', width: 320, height: 568 },
 ];
 /** Every control of the home, in reading order. */
-const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '#m-credits1', '[data-quick="bot"]', '#m-event', '[data-quick="online"]', '#m-inv1', '#m-shop1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
+const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '[data-quick="bot"]', '#m-event', '[data-quick="online"]', '#m-inv1', '#m-shop1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
 
 async function openHome(page: Page, width: number, height: number, history: boolean | 'reverse' = false): Promise<void> {
   await page.addInitScript(({ preset, history }) => {

@@ -26,7 +26,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
     test('title and credits omit the version; footer keeps VERSION @desktop @mobile', async ({ page }) => {
       await expect(page.locator('#m-brand .logo')).toHaveAttribute('aria-label', 'Wobble Beach');
       await expect(page.locator('#version')).toHaveText(`v${readFileSync('VERSION', 'utf8').trim()}`);
-      await page.click('#m-credits1');
+      await page.click('#settings-button'); await page.click('#settings-credits');   // the credits live in the settings (#1233)
       await shown(page, '#m-credits');
       await expect(page.locator('#m-credits .big')).toHaveText('Wobble Beach');
     });

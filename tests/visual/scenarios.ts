@@ -590,7 +590,8 @@ export const SCENARIOS: Scenario[] = [
     viewport,
     compare: 'ref',
     run: async (page) => {
-      await click(page, '#m-credits1');
+      await click(page, '#settings-button'); await tick(page, 2);
+      await click(page, '#settings-credits');   // the credits live in the settings (#1233)
       await tick(page, 2);
     },
   })),

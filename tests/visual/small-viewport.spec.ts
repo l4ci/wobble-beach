@@ -38,7 +38,7 @@ test.describe('overlays on a small viewport @desktop', () => {
   test('credits: headline and back button stay visible', async ({ page }) => {
     const errors = collectErrors(page);
     await load(page);
-    await page.click('#m-credits1');
+    await page.click('#settings-button'); await page.click('#settings-credits');   // the credits live in the settings (#1233)
     await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
     await visible(page, '#m-title');
     await visible(page, '#m-credits-back');

@@ -24,7 +24,7 @@ import { closeButton } from '../components/close-button';
 import { tabRow } from '../components/tab-row';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
-import { LANGS, getLang, isLang, langName, t, type TextKey } from '../../i18n';
+import { LANGS, getLang, isLang, langLabel, t, type TextKey } from '../../i18n';
 import { FX_FLAG_ORDER, fxFlagKey } from '../text-keys';
 
 const inputsOnly = (ds: readonly Device[]): InputDevice[] => ds.filter((d): d is InputDevice => d !== 'auto');
@@ -42,6 +42,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row tipped"><span class="rl" id="l-purist" data-i18n="screens.settings.purist"></span><span id="h-purist"></span><span class="swhost" id="c-purist"></span></div>
         <div class="label" data-i18n="screens.settings.about"></div>
         <div class="row"><span class="rl" data-i18n="screens.settings.version"></span><span id="settings-version"></span></div>
+        <div class="row" id="r-credits"><button id="settings-credits" type="button" class="btn" data-i18n="menu.main.credits"></button></div>
         <div class="row" id="r-admin" hidden><button id="settings-admin" type="button" class="btn" data-i18n="admin.title"></button></div>
       </div>
       <div class="sect" id="s-input" role="tabpanel" aria-labelledby="settings-tab-input" hidden>
@@ -88,7 +89,7 @@ export interface SettingsHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface SettingsPorts extends DevicePorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'returnFromSettings' | 'saveSettings' | 'secret' | 'setLanguage' | 'setPurist'>;
+  actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'openCredits' | 'returnFromSettings' | 'saveSettings' | 'secret' | 'setLanguage' | 'setPurist'>;
   profileActions: Pick<ProfileActions, 'setInputs'>;
   query: Pick<SessionQuery, 'features' | 'inputSelection' | 'matchOverview' | 'profileAt' | 'tiltDenied' | 'tiltReady' | 'twoHumans'>;
   session: SessionView;
@@ -152,9 +153,9 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     renderBackLabel();
     renderTabs();
     if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
-    // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
+    // English and native name, never translated (#1233); the selected entry is the effective language
     const languages = ctx.languageChoices ?? {
-      options: LANGS.map(value => ({ value, label: langName(value) })), value: getLang,
+      options: LANGS.map(value => ({ value, label: langLabel(value) })), value: getLang,
       select: (code: string) => isLang(code) ? a.setLanguage(code) : Promise.resolve(false),
     };
     dropdown($('c-lang'), languages.options, languages.value(), code => { void languages.select(code).then(changed => { if (changed) a.secret('polyglot'); }); }, { labelledBy: 'l-lang' });   // the onboarding choice calls setLanguage too, but never counts
@@ -193,6 +194,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     }
     $('settings-version').textContent = document.getElementById('version')?.textContent ?? '';
     $('r-admin').hidden = !ctx.admin?.view.allowed;
+    $('r-credits').hidden = settingsFrom?.kind !== 'screen';   // over a match or tournament, leaving for the credits would abandon it
     toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-purist' });   // the gimmick chip follows Purist
     toggleSwitch($('c-sound'), !audio.muted, v => audio.muted = !v, { labelledBy: 'l-sound' });   // An = nicht stumm
     volume.render(audio.volume, t('screens.settings.volume'));
@@ -237,6 +239,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   }
   applyI18n(el);
   $('m-settings-back').addEventListener('click', settingsBack);
+  $('settings-credits').addEventListener('click', () => a.openCredits());
   $('settings-admin').addEventListener('click', () => { if (ctx.admin?.view.allowed) ctx.admin.open(); });
   return { el, def: SETTINGS_DEF, render: renderSettingsKeepingPlace, show,
     target: () => settingsFrom,

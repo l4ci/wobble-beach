@@ -14,15 +14,26 @@ test.use({ locale: 'en-US' });
 async function boot(page: Page) {
   await bootGame(page);
   await expectBooted(page);   // it has no box of its own
+  await page.evaluate(() => {
+    (window as unknown as CreditsWindow).__openCredits = () => new Promise<void>(resolve => {
+      location.hash = '#/credits';
+      const check = (): void => { if (document.getElementById('m-credits')!.hidden) requestAnimationFrame(check); else resolve(); };
+      check();
+    });
+  });
 }
 const press = (page: Page, id: string) => page.evaluate(i => document.getElementById(i)!.click(), id);
 const shown = (page: Page, id: string) => expect(page.locator(`#${id}`)).toHaveJSProperty('hidden', false);
+/** Credits left the home screen (#1233); its route still opens the home-backed card from home. `__openCredits` (installed by boot) resolves
+ * once the card shows, so a caller can pause the opening in the same task: getAnimations() flushes the style and the caller sets every currentTime. */
+type CreditsWindow = Window & { __openCredits(): Promise<void> };
+const openCredits = (page: Page) => page.evaluate(() => (window as unknown as CreditsWindow).__openCredits());
 
 test('a tap on a control while the panel opens counts @desktop @mobile', async ({ page }) => {
   await boot(page);
   // Pause the opening at 60 ms in the task that starts it, so no timer decides the window.
-  await page.evaluate(() => {
-    document.getElementById('m-credits1')!.click();
+  await page.evaluate(async () => {
+    await (window as unknown as CreditsWindow).__openCredits();
     for (const a of document.getElementById('cardwrap')!.getAnimations()) { a.pause(); a.currentTime = 60; }
   });
   await shown(page, 'm-credits');
@@ -89,7 +100,7 @@ test('a card without a title closes on the same panel @desktop @mobile', async (
 test('a scrolled card keeps its scroll position while it closes @desktop @mobile', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 300 });
   await boot(page);
-  await press(page, 'm-credits1');
+  await openCredits(page);
   await shown(page, 'm-credits');
   await finishAnimations(page);
   const top = await page.evaluate(() => { const card = document.getElementById('m-credits')!; card.scrollTop = card.scrollHeight; return card.scrollTop; });
@@ -147,11 +158,14 @@ const dimNow = (page: Page, kind: 'brand' | 'plain') => page.evaluate(k => {
   return Number(getComputedStyle(menu).backgroundColor.match(/[\d.]+/g)![3] ?? 1) / 0.55;
 }, kind);
 
-for (const [name, open, shownId, back, kind] of [['home-backed (Credits)', 'm-credits1', 'm-credits', 'm-credits-back', 'brand'], ['plain (Shop)', 'm-shop1', 'm-shop', 'shop-back', 'plain']] as const) {
+for (const [name, open, shownId, back, kind] of [['home-backed (Credits)', '#/credits', 'm-credits', 'm-credits-back', 'brand'], ['plain (Shop)', 'm-shop1', 'm-shop', 'shop-back', 'plain']] as const) {
   test(`the dim of a ${name} card fades in and out at a fixed time @desktop @mobile`, async ({ page }) => {
     await boot(page);
     await holdFallback(page);   // the close is paused at 100 ms: no real timer may end it first
-    await page.evaluate(id => { document.getElementById(id)!.click(); for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; } }, open);
+    await page.evaluate(async how => {
+      if (how === '#/credits') await (window as unknown as CreditsWindow).__openCredits(); else document.getElementById(how)!.click();
+      for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; }
+    }, open);
     await shown(page, shownId);
     const opening = await dimNow(page, kind);
     expect(opening, 'the dim is part way in at 100 ms of the opening').toBeGreaterThan(0.05);
@@ -196,8 +210,8 @@ test('with reduced motion the dim still fades in and out while the panel only cr
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await boot(page);
   await holdFallback(page);   // the close is paused at 100 ms: no real timer may end it first
-  const opening = await page.evaluate(() => {
-    document.getElementById('m-credits1')!.click();
+  const opening = await page.evaluate(async () => {
+    await (window as unknown as CreditsWindow).__openCredits();
     return { panel: document.getElementById('cardwrap')!.getAnimations().map(a => (a as CSSAnimation).animationName), all: document.getAnimations().map(a => (a as CSSAnimation).animationName) };
   });
   expect(opening.panel).toEqual(['panel-fade']);
@@ -230,7 +244,7 @@ test('with reduced motion the dim still fades in and out while the panel only cr
 
 test('a change that opens no card leaves a running close playing @desktop @mobile', async ({ page }) => {
   await boot(page);
-  await press(page, 'm-credits1');
+  await openCredits(page);
   await shown(page, 'm-credits');
   await finishAnimations(page);
   await holdFallback(page);
@@ -263,7 +277,7 @@ test('a change that opens no card leaves a running close playing @desktop @mobil
 
 test('the fallback timer ends a close whose animation never ends @desktop @mobile', async ({ page }) => {
   await boot(page);
-  await press(page, 'm-credits1');
+  await openCredits(page);
   await shown(page, 'm-credits');
   await finishAnimations(page);
   await holdFallback(page);
@@ -288,7 +302,7 @@ test('a card that opens in the frame before a close does not lend the close the 
   await holdResizeObservers(page);
   await boot(page);
   const read = (id: string) => page.evaluate(i => { const panel = document.getElementById('cardwrap')!; return { w: panel.offsetWidth, h: panel.offsetHeight, id: i }; }, id);
-  await press(page, 'm-credits1');
+  await openCredits(page);
   await settle(page, 'm-credits');
   const credits = await read('m-credits');
   await press(page, 'm-credits-back');
@@ -298,7 +312,7 @@ test('a card that opens in the frame before a close does not lend the close the 
   const replays = await read('m-replays');
   await press(page, 'm-replays-back');
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: BOOT_TIMEOUT_MS });
-  await press(page, 'm-credits1');
+  await openCredits(page);
   await settle(page, 'm-credits');
   await press(page, 'm-credits-back');
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0, { timeout: BOOT_TIMEOUT_MS });
@@ -373,7 +387,7 @@ test('a link from card to card keeps the carried dim level @desktop @mobile', as
 
 test('the closing class leaves the panel after the transition @desktop', async ({ page }) => {
   await boot(page);
-  await press(page, 'm-credits1');
+  await openCredits(page);
   await shown(page, 'm-credits');
   await finishAnimations(page);
   await closeAndRead(page, 'm-credits-back');

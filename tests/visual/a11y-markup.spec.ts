@@ -24,7 +24,7 @@ test('menu screens: zoom allowed, main landmark, h1 title, dialog card, hidden p
   await expect(page.locator('main#menu')).toHaveCount(1);
   for (const id of ['wrap', 'version']) await expect(page.locator('#' + id)).not.toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('#m-inv1')).not.toHaveAttribute('aria-describedby', /.+/);
-  await page.click('#m-credits1');
+  await page.click('#settings-button'); await page.click('#settings-credits');   // the credits live in the settings (#1233)
   await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
   await expect(page.locator('h1#m-title')).toBeVisible();
   await expect(page.locator('#m-credits')).toHaveAttribute('role', 'dialog');
