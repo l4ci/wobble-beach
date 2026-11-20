@@ -29,6 +29,13 @@ export interface MatchLimits {
   chunkTicks: number;
 }
 /**
+ * Buckets of the matches' budget table. One active account holds up to eight keys (minute and hour for issue and join,
+ * submit, checkpoint and status), and an hourly key lives for an hour: 100 000 buckets serve 12 500 accounts that use every
+ * route within one hour, 25 000 that only play (checkpoint and status), about 15 MB at most. A full table refuses a new
+ * key, and an honest seat would be refused (design 9.9, rule 24).
+ */
+export const MATCH_BUDGET_BUCKETS = 100_000;
+/**
  * Worst case these bounds allow. One job costs at most `deadlineMs` plus one slice past it: 2 s plus 4096 ticks, about
  * 4–19 ms on the measuring machine (`test/match-verify.measure.ts`). A job reaches a slot only for a ticket of the
  * submitting account that the row cannot answer alone: an open, unexpired one, or one where this seat already stored a
@@ -40,13 +47,6 @@ export interface MatchLimits {
  * per-account budget, the login needed for an account and the queue cap; the rest of the server keeps running because a
  * job yields to the event loop after every slice.
  */
-/**
- * Buckets of the matches' budget table. One active account holds up to eight keys (minute and hour for issue and join,
- * submit, checkpoint and status), and an hourly key lives for an hour: 100 000 buckets serve 12 500 accounts that use every
- * route within one hour, 25 000 that only play (checkpoint and status), about 15 MB at most. A full table refuses a new
- * key, and an honest seat would be refused (design 9.9, rule 24).
- */
-export const MATCH_BUDGET_BUCKETS = 100_000;
 export const DEFAULT_MATCH_LIMITS: MatchLimits = {
   maxOpenTickets: 20, issueJoinPerMinute: 10, issueJoinPerHour: 120, submitPerMinute: 6, submitPerHour: 60, checkpointPerMinute: 120, checkpointPerHour: 7200, statusPerMinute: 20, statusPerHour: 1200,
   maxVerifying: 1, maxQueued: 8, deadlineMs: 2000, chunkTicks: 4096,

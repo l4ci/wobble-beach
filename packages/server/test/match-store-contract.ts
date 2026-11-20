@@ -561,11 +561,14 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const b = await f.other(), bd = await f.store.createDevice('guest-final');
       await m.issue(f.proof, f.device, ticket('fx1', 'online'), limits); // expires at 1100
       await m.join(b, bd, 'fx1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
-      let t = 1099;
-      // The status read holds the ticket first and reads the clock under its lock, after the expiry; the submit was captured at 1099
-      // and queues behind it. Its clock reads `t` only once the submit holds the lock, so it must see 1200, not 1099.
-      const status = m.status(b, bd, 'fx1', 1099, 'v1', DEFAULT_ENDINGS, () => (t = 1200));
-      const submit = m.commit(f.proof, f.device, 'fx1', input(1, null, { digest: null, now: 1099, receipt: 'r1', clock: () => t }));
+      let t = 1099, submit!: ReturnType<typeof m.commit>;
+      // The status read takes the ticket first. Under its lock it reads the clock (after the expiry) and only then starts the submit,
+      // captured at 1099, so the submit really queues behind it in both stores; the clock then moves to 1200. The submit's clock reads
+      // `t` once it holds the lock, so it must see 1200 and never its captured 1099.
+      const status = m.status(b, bd, 'fx1', 1099, 'v1', DEFAULT_ENDINGS, () => {
+        submit = m.commit(f.proof, f.device, 'fx1', input(1, null, { digest: null, now: 1099, receipt: 'r1', clock: () => t }));
+        return (t = 1200);
+      });
       expect(await status).toMatchObject({ status: 'open', evidenceAt: null, received: [[], []] });
       expect(await submit).toEqual({ kind: 'expired' });
       expect(await m.read(f.proof, f.device, 'fx1')).toMatchObject({ status: 'open', evidenceAt: null, received: [[], []] });
