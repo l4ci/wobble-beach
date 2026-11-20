@@ -37,7 +37,8 @@
     "test:assets": "node --test --test-concurrency=4 tests/assets/*.test.mjs",
     "test:suites": "pnpm check:ui-library && pnpm test:ui-library && pnpm test:accounts && pnpm test:assets",
     "gate": "node scripts/gate.mjs",
-    "gate:changed": "node scripts/gate.mjs --changed"
+    "gate:changed": "node scripts/gate.mjs --changed",
+    "gate:history": "node scripts/gate-history.mjs"
   },
   "dependencies": {
     "@wobble/shared": "workspace:*"

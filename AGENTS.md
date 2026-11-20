@@ -20,6 +20,7 @@ pnpm test:assets  # node --test: Asset-Skripte und Teilbilder (nacheinander, tei
 pnpm test:suites  # check:ui-library, test:ui-library, test:accounts, test:assets; nach test:visual und test:engines, eigene Ports und Build-Ordner
 pnpm gate         # ganzes Gate in einem Lauf: baut dist und dist-cloud einmal, unabhängige Schritte parallel (--jobs N, --serial, --plan); Protokolle in tests/visual/__out__/gate
 pnpm gate:changed # wie gate, aber nur die Schritte, die die geänderten Pfade betreffen (Regeln in scripts/gate-lib.mjs; unbekannter Pfad: alles; --base REF)
+pnpm gate:history # Auswertung von gate-history.jsonl (jeder Gate-Lauf hängt eine Zeile an, in `$(rota git tmp-dir)`): rote Quote, Laufzeit, rote Schritte, fehlgeschlagene Tests nach Häufigkeit, Flake-Signal bei gleichem HEAD (--since DATUM, --json)
 pnpm asset:sheet <teil-id> [--out f.png]  # Kontaktbogen + Passform-Prüfung eines Cosmetic-Teils (Skill new-cosmetic)
 pnpm gen:golden   # Golden-Fixtures aus instrumentierter Legacy-Kopie neu erzeugen
 ```
