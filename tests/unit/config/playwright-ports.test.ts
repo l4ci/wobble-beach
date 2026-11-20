@@ -113,9 +113,9 @@ describe('Playwright listener reservations', () => {
 });
 
 describe('ui-library listener reservation', () => {
-  it('defaults to 57961 and uses one worker', () => {
+  it('defaults to 57961 and uses four workers', () => {
     const ports = playwrightPorts('ui-library', {});
-    expect([ports.port, ports.workers]).toEqual([57961, 1]);
+    expect([ports.port, ports.workers]).toEqual([57961, 4]);
   });
 
   it('takes the slot base from ROTA_PORT_BASE', () => {

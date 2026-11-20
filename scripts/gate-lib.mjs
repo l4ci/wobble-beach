@@ -64,8 +64,8 @@ export function withoutSharedBuilds(script) {
 }
 
 /** Ports a gate run reserves when browser steps run side by side: [offset from the base port, width]. */
-export const PORT_BLOCKS = { visual: [0, 5], engines: [5, 5], 'ui-library': [10, 2], accounts: [12, 1], assets: [13, 2] };
-export const PORT_SPAN = 15;
+export const PORT_BLOCKS = { visual: [0, 5], engines: [5, 5], 'ui-library': [10, 5], accounts: [15, 1], assets: [16, 9] };
+export const PORT_SPAN = 25;
 
 /**
  * Environment per step for parallel runs, plus every reserved port, or null when the ports do not
