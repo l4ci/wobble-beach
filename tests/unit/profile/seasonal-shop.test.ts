@@ -1,40 +1,45 @@
-import { describe, expect, it } from 'vitest';
-import { activeSeasons } from '../../../src/data/seasons';
-import { featuredShop, seasonalShop, shopCategoryItems, shopGroups, shopTabs } from '../../../src/profile/shop';
+import { afterEach, expect, it } from 'vitest';
+import { itemById, type Item } from '../../../src/data/items';
+import { activeSeasons, type SeasonId } from '../../../src/data/seasons';
+import { buy, buyStatus, shopItems } from '../../../src/profile/shop';
+import { newProfileStats } from '../../../src/profile/model';
+import { decodeProfiles, encodeProfiles } from '../../../src/storage/profile-codec';
+import { equip } from '../../../src/profile/inventory';
+import type { Profile } from '../../../src/config/types';
 
-const winter = activeSeasons(2026, 12, 1), summer = activeSeasons(2026, 7, 1);
+const cap = itemById('cap')! as Item & { season?: SeasonId };
+afterEach(() => { delete cap.season; });
+const profile = (): Profile => ({ id: 'p', name: 'Ada', color: 'Blau', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] });
 
-describe('seasonalShop', () => {
-  it('lists the winter items in winter and nothing in summer', () => {
-    const ids = seasonalShop(winter).map(i => i.id);
-    expect(ids).toEqual(expect.arrayContaining(['santahat', 'ball:present', 'color:Schneemann']));
-    expect(seasonalShop(summer)).toEqual([]);
-  });
-  it('holds only seasonal items', () => {
-    for (const i of seasonalShop(winter)) expect('season' in i && i.season).toBeTruthy();
-  });
+it('offers and sells a winter item only during the existing winter window', () => {
+  cap.season = 'winter';
+  for (const month of [12, 1, 2, 3, 7, 11]) {
+    const seasons = activeSeasons(2026, month, 1), winter = [12, 1, 2].includes(month);
+    expect(shopItems(seasons).some(i => i.id === 'cap'), `month ${month}`).toBe(winter);
+    const p = profile(), st = { ...newProfileStats(), gold: 500 };
+    if (winter) {
+      buy(p, st, 'cap', seasons);
+      expect(st.gold).toBe(440);
+      expect(p.inventory).toContain('cap');
+    } else {
+      expect(buyStatus(p, st, 'cap', seasons)).toEqual({ kind: 'season', season: 'winter' });
+      expect(() => buy(p, st, 'cap', seasons)).toThrow();
+      expect(st.gold).toBe(500);
+      expect(p.inventory).toEqual(['bumps']);
+    }
+  }
 });
 
-describe('featuredShop', () => {
-  it('no longer carries seasonal items: they have their own tab', () => {
-    const f = featuredShop(winter);
-    expect(f).not.toHaveProperty('onSale');
-    for (const i of f.newest?.items ?? []) expect('season' in i && i.season).toBeFalsy();
-  });
-});
-
-describe('shopTabs seasonal tab', () => {
-  it('sits right after Featured while a season has buyable items', () => {
-    expect(shopTabs([], winter).slice(0, 2)).toEqual(['featured', 'seasonal']);
-  });
-  it('is absent out of season', () => {
-    expect(shopTabs([], summer)).not.toContain('seasonal');
-  });
-  it('is absent once every seasonal item is owned', () => {
-    const owned = shopGroups(seasonalShop(winter), []).flatMap(g => g.items.map(i => i.id));
-    expect(shopTabs(owned, winter)).not.toContain('seasonal');
-  });
-  it('seasonal items stay in their category tab too', () => {
-    expect(shopCategoryItems('ball', winter).map(i => i.id)).toContain('ball:present');
-  });
+it('keeps an owned seasonal item usable outside its season', () => {
+  cap.season = 'winter';
+  const p = profile(); p.inventory.push('cap');
+  const summer = activeSeasons(2026, 7, 1);
+  expect(shopItems(summer).some(i => i.id === 'cap')).toBe(false);
+  expect(buyStatus(p, newProfileStats(), 'cap', summer)).toEqual({ kind: 'owned' });
+  p.skin = equip(p, 'cap');
+  expect(p.skin.parts).toEqual(['cap']);
+  expect(p.inventory).toEqual(['bumps', 'cap']);
+  const restored = decodeProfiles(encodeProfiles([p]), p.id, () => 'unused').profiles[0];
+  expect(restored.inventory).toContain('cap');
+  expect(restored.skin.parts).toEqual(['cap']);
 });
