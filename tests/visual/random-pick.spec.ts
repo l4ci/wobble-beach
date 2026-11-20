@@ -63,6 +63,7 @@ test.describe('wardrobe Random tiles @desktop', () => {
     await page.click('[data-chip="ball"]');
     await expect(page.locator('.inv-main[data-part="random"]')).toHaveAttribute('aria-pressed', 'true');
     await page.click('.inv-main[data-part="ball:white"]');
+    await page.click('#inv-buy');   // selecting only previews; Equip wears it (#1237)
     await expect.poll(async () => (await stored(page)).ballRandom).toBeUndefined();
     expect(await stored(page)).toMatchObject({ ball: 'ball:white' });
     await expect(page.locator('.inv-main[data-part="random"]')).toHaveAttribute('aria-pressed', 'false');
@@ -98,6 +99,7 @@ test.describe('wardrobe Random tiles @desktop', () => {
       expect(ownedColors).toContain(c); seen.add(c); }
     expect(seen.size).toBeGreaterThan(1);
     await page.click('.inv-main[data-part="Rot"]');
+    await page.click('#inv-buy');   // selecting only previews; Equip wears it (#1237)
     await expect.poll(async () => (await stored(page)).colorRandom).toBeUndefined();
     expect(await stored(page)).toMatchObject({ color: 'Rot' });
   });

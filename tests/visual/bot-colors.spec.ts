@@ -38,6 +38,7 @@ test('human profile and guest color pickers remain usable after bot setup @deskt
   await activate(page.locator('[data-chip="color"]'));
   const red = page.locator('.inv-main[data-part="Rot"]');
   await activate(red);
+  await activate(page.locator('#inv-buy'));   // selecting only previews; Equip wears it (#1237)
   await expect(red).toHaveAttribute('aria-pressed', 'true');
   await activate(page.locator('#inv-back'));
   await page.locator('#m-playbig').click();

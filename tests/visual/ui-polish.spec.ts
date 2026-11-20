@@ -72,6 +72,7 @@ test('inventory swatches have separate 32px targets and taps reach their edges @
   const before = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts.join(','));
   if (info.project.use.hasTouch) await target.tap({ position: { x: 3, y: 22 } });
   else await target.click({ position: { x: 3, y: 22 } });
+  await page.click('#inv-buy');   // the dot only previews the colour; Equip saves it (#1237)
   // The inventory rebuilds after selection; the chosen variant is persisted by the real handler.
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts.join(',')))
     .not.toBe(before);
