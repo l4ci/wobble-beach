@@ -82,6 +82,10 @@ Every scenario sets `compare: 'ref'` and compares the build against
 `tests/visual/__refs__/<scenario>-<project>.png` (project = `desktop`/`mobile`/`webkit`/`webkit-mobile`).
 A missing ref fails with `missing ref <path>; run pnpm test:visual:refs`.
 
+A scenario with `sameAs: '<other scenario>'` owns no PNG: it is compared against the other scenario's ref with the
+same tolerance, so it must render the same pixels in every project. `UPDATE_REFS` writes nothing for it. Use it only
+where two scenarios must look alike by design; compare.spec.ts rejects a missing target or a chained `sameAs`.
+
 Regenerate refs with `pnpm test:visual:refs` (builds, then runs Playwright with `UPDATE_REFS=1`).
 Per project: `pnpm test:visual:refs --project=webkit` (or `webkit-mobile`, `desktop`, `mobile`).
 With `UPDATE_REFS` set, scenarios write their ref and pass without comparing.
