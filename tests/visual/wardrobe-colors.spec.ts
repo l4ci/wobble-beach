@@ -60,9 +60,9 @@ for (const locale of ['de-DE', 'en-US']) {
         const cats = page.locator('#inv-cats');
         expect(await cats.evaluate(el => el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto')).toBe(true);
         await act(page, '[data-chip="color"]');
-        await expect(page.locator('#inv-grid .inv-main')).toHaveCount(31);   // Random + 30 colours, including Snowman (#1045)
-        await expect(page.locator('#inv-grid .inv-color')).toHaveCount(31);
-        await expect(page.locator('#inv-grid .inv-lock')).toHaveCount(25);
+        await expect(page.locator('#inv-grid .inv-main')).toHaveCount(30);   // Random + 29 colours; the seasonal Snowman is hidden until owned (#1045, #1236)
+        await expect(page.locator('#inv-grid .inv-color')).toHaveCount(30);
+        await expect(page.locator('#inv-grid .inv-lock')).toHaveCount(24);
         await expect(page.locator('#inv-grid .inv-main').first()).toHaveAttribute('data-part', 'random');
         await expect(page.locator('#inv-grid .inv-main').first().locator('b')).toHaveText(locale === 'de-DE' ? 'Zufall' : 'Random');
         await expect(tile(page, 'Blau')).toHaveAttribute('aria-pressed', 'true');
