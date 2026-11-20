@@ -301,6 +301,7 @@ export const plScreens = {
   'screens.item.pipe': "Fajka",
   'screens.item.knighthelmet': "Hełm rycerski",
   'screens.item.knightarmor': "Zbroja rycerska",
+  'screens.item.robinhoodhat': "Kapelusz Robin Hooda",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

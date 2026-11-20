@@ -57,6 +57,7 @@ import { blacksuit } from './parts/blacksuit';
 import { pipe } from './parts/pipe';
 import { knighthelmet } from './parts/knighthelmet';
 import { knightarmor } from './parts/knightarmor';
+import { robinhoodhat } from './parts/robinhoodhat';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -77,6 +78,7 @@ export const PARTS: Record<string, SkinPart> = {
   pipe,
   knighthelmet,
   knightarmor,
+  robinhoodhat,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

@@ -288,6 +288,7 @@ export const itScreens = {
   'screens.item.pipe': 'Pipa',
   'screens.item.knighthelmet': 'Elmo da cavaliere',
   'screens.item.knightarmor': 'Armatura da cavaliere',
+  'screens.item.robinhoodhat': 'Cappello di Robin Hood',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

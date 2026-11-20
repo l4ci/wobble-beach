@@ -289,6 +289,7 @@ export const frScreens = {
   "screens.item.pipe": "Pipe",
   "screens.item.knighthelmet": "Heaume de chevalier",
   "screens.item.knightarmor": "Armure de chevalier",
+  "screens.item.robinhoodhat": "Chapeau de Robin des Bois",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

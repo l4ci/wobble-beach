@@ -299,6 +299,7 @@ export const deScreens = {
   'screens.item.pipe': 'Pfeife',
   'screens.item.knighthelmet': 'Ritterhelm',
   'screens.item.knightarmor': 'Ritterrüstung',
+  'screens.item.robinhoodhat': 'Robin-Hood-Hut',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

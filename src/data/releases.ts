@@ -29,6 +29,7 @@ export const RELEASES: readonly Release[] = [
     'pipe',
     'knighthelmet',
     'knightarmor',
+    'robinhoodhat',
   ] },
 ];
 

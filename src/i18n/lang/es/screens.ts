@@ -289,6 +289,7 @@ export const esScreens = {
   'screens.item.pipe': 'Pipa',
   'screens.item.knighthelmet': 'Yelmo de caballero',
   'screens.item.knightarmor': 'Armadura de caballero',
+  'screens.item.robinhoodhat': 'Sombrero de Robin Hood',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

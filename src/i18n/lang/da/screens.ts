@@ -289,6 +289,7 @@ export const daScreens = {
   'screens.item.pipe': "Pibe",
   'screens.item.knighthelmet': "Ridderhjelm",
   'screens.item.knightarmor': "Ridderrustning",
+  'screens.item.robinhoodhat': "Robin Hood-hat",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

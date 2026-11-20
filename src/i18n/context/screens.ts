@@ -317,6 +317,7 @@ export const ctxScreens = {
   'screens.item.pipe': MOUTH + ' Tobacco pipe held in the mouth corner (detective look).',
   'screens.item.knighthelmet': HEAD + ' Knight helmet: steel knight helmet with the visor raised and a red plume.',
   'screens.item.knightarmor': NECK + ' Knight armour: steel breastplate of a knight (body slot).',
+  'screens.item.robinhoodhat': HEAD + ' Robin Hood hat: green pointed archer hat with a feather (the outlaw of English legend).',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
