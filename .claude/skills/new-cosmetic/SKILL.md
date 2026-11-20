@@ -105,6 +105,9 @@ ein Durchstich durch einen geschlossenen Hut braucht eine konkrete Entscheidung.
 Bestehende Kopfformen bei identischen Eingaben pixelgenau vergleichen.
 Für die bestehenden Konturen und `spiky` prüft
 `node scripts/check-head-shapes.mjs --sheet` echte Canvas-Pixel, radiale Spitzen,
-Füllung, UI-Namen und vollständige Kombinationsabdeckung. Der Test verwendet
-`ROTA_PORT_BASE`; die eingefrorenen Pixel-Hashes nur bei einer beabsichtigten
-Änderung der alten Konturen erneuern.
+Füllung und vollständige Kombinationsabdeckung (`pnpm test:assets` ruft das Skript
+über `tests/assets/head-shapes.test.mjs` auf; Kauf, Name und Ausrüsten prüfen
+Unit-Tests und die UI-Library). Das Skript verwendet `ROTA_PORT_BASE`; die
+eingefrorenen Pixel-Hashes nur bei einer beabsichtigten Änderung der alten
+Konturen erneuern. Der Cap-Sheet-Hash ist offen (`--cap-sheet`, TODO im Skript).
+`scripts/check-body-parts.mjs` läuft ebenfalls in `pnpm test:assets`.
