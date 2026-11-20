@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AccountRepository } from '../../../src/storage/account-repository';
-import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, resolveTabConflict, accountPosition, accountCloudState, accountDeviceToken, currentAccountDeviceToken, hasAccountDevice, pendingAccountSelection, disableCloudAt, guestCloudHeld, markCloudDisabled, readAccountRoot } from '../../../src/storage/account-root';
+import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, resolveTabConflict, accountPosition, accountCloudState, accountDeviceToken, currentAccountDeviceToken, hasAccountDevice, pendingAccountSelection, disableCloudAt, guestCloudHeld, markCloudDisabled, readAccountRoot, stageSelection, advanceSelection, cancelSelection } from '../../../src/storage/account-root';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { KEYS } from '../../../src/storage/keys';
@@ -306,5 +306,64 @@ describe('1134 transitions of the active account save', () => {
     expect(resolveTabConflict(keepLocal.kv, at, 'c', 'local', 0)).toBe(true);
     expect(env(keepLocal)).toMatchObject({ collection: mine, generation: 1, conflicts: [] });
     expect(readAccountRoot(keepLocal.kv).epoch).toBe(2);
+  });
+});
+
+describe('1134 pending recovery selection', () => {
+  const doc = (id: string, name: string) => ({ key: `profile:${id}`, body: { id, name }, updatedAt: 0 }) as never;
+  const capture = (collection: unknown[], patch: Record<string, unknown> = {}) => ({ collection, preferences: envelope.preferences, activeId: 'p', scope: null, epoch: 0, generation: 0, ...patch }) as never;
+  const guestAt = { scope: null, epoch: 0 };
+  const guestKv = () => { const f = memKv(root()); f.kv.keys = () => [...f.data.keys()]; return f; };
+
+  it('stages a guest pair once, then joins the same request and refuses a different one', () => {
+    const f = guestKv(); f.data.set(KEYS.activeProfile, 'p');
+    const local = capture([]), other = [doc('o', 'Other')];
+    expect(stageSelection(f.kv, guestAt, 'a', local, other, () => 'id')).toBe('created');
+    expect(readAccountRoot(f.kv).selection).toMatchObject({ accountId: 'a', local, other, guest: { [KEYS.activeProfile]: 'p' } });
+    expect(readAccountRoot(f.kv).selection?.shared).toBeUndefined();
+    expect(stageSelection(f.kv, guestAt, 'a', local, other, () => 'id')).toBe('joined');
+    expect(readAccountRoot(f.kv).selection?.shared).toBe(true);
+    expect(stageSelection(f.kv, guestAt, 'b', local, other, () => 'id')).toBe(false);
+    expect(f.writes).toHaveLength(2);
+  });
+  it('refuses when the position moved or the save changed since the capture, writing nothing', () => {
+    const f = guestKv();
+    expect(stageSelection(f.kv, { scope: null, epoch: 1 }, 'a', capture([]), null, () => 'id')).toBe(false);
+    expect(stageSelection(f.kv, guestAt, 'a', capture([], { generation: 4 }), null, () => 'id')).toBe(false);
+    expect(stageSelection(f.kv, guestAt, 'a', capture([doc('x', 'X')]), null, () => 'id')).toBe(false);
+    expect(f.writes).toHaveLength(0);
+  });
+  it('stages an account save without guest keys', () => {
+    const e = { ...envelope, collection: [doc('p', 'Mine')], base: [doc('p', 'Mine')], generation: 2 };
+    const f = memKv(root({ scope: 'a', epoch: 2, accounts: { a: e } }));
+    expect(stageSelection(f.kv, { scope: 'a', epoch: 2 }, 'a', capture(readAccountRoot(f.kv).accounts.a.collection, { scope: 'a', epoch: 2, generation: 2 }), null, () => 'id')).toBe('created');
+    expect(readAccountRoot(f.kv).selection?.guest).toBeNull();
+  });
+  it('advances: keeping the other save replaces the local candidate, keeping local only stages the next', () => {
+    const f = guestKv(); const local = capture([]);
+    stageSelection(f.kv, guestAt, 'a', local, [doc('o', 'Other')], () => 'id');
+    const next = [doc('o', 'Third')];
+    expect(advanceSelection(f.kv, guestAt, 'local', next)).toBe(true);
+    expect(readAccountRoot(f.kv).selection).toMatchObject({ other: next, local: { generation: 0 } });
+    expect(advanceSelection(f.kv, guestAt, 'other', next)).toBe(true);
+    const sel = readAccountRoot(f.kv).selection!;
+    expect(sel.local).toMatchObject({ collection: next, generation: 1, activeId: 'o' });
+    expect(sel.dropGuest).toBe(true); expect(sel.guest).toEqual({ [KEYS.identities]: expect.any(String), [KEYS.activeProfile]: 'o' });
+  });
+  it('refuses to advance without a selection or from another position', () => {
+    const f = guestKv(); expect(advanceSelection(f.kv, guestAt, 'local', [])).toBe(false);
+    stageSelection(f.kv, guestAt, 'a', capture([]), null, () => 'id');
+    expect(advanceSelection(f.kv, { scope: null, epoch: 3 }, 'local', [])).toBe(false);
+  });
+  it('cancels only an unshared selection of the same capture', () => {
+    const f = guestKv(); const local = capture([]);
+    stageSelection(f.kv, guestAt, 'a', local, null, () => 'id');
+    expect(cancelSelection(f.kv, guestAt, capture([], { generation: 9 }))).toBe(false);
+    expect(readAccountRoot(f.kv).selection).toBeDefined();
+    expect(cancelSelection(f.kv, guestAt, local)).toBe(true);
+    expect(readAccountRoot(f.kv)).not.toHaveProperty('selection');
+    stageSelection(f.kv, guestAt, 'a', local, null, () => 'id'); stageSelection(f.kv, guestAt, 'a', local, null, () => 'id');
+    expect(cancelSelection(f.kv, guestAt, local)).toBe(false);
+    expect(readAccountRoot(f.kv).selection?.shared).toBe(true);
   });
 });

@@ -149,14 +149,14 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         return result;
       });
     },
-    async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS) {
+    async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
       // Tickets with a seat inside a pending account deletion are left out of the selection, so they never starve the others.
       const due = await pool.query<{ id: string }>(
         `SELECT t.id FROM match_tickets t WHERE t.status='open' AND t.due_at IS NOT NULL AND t.due_at<=$1
           AND NOT EXISTS (SELECT 1 FROM pending_account_deletions p WHERE p.account_id = t.account_id OR p.account_id = t.opponent_account_id)
           ORDER BY t.due_at LIMIT $2`, [now, max]);
       let n = 0;
-      for (const { id } of due.rows) if (await settleOne(pool, id, now, serverVersion, endings)) n++;
+      for (const { id } of due.rows) if (await settleOne(pool, id, now, serverVersion, endings, clock)) n++;
       return n;
     },
     deleteAllForAccount(accountId) { return deleteAccountMatches(pool, accountId); },
@@ -168,7 +168,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
  * rows first (shared, `SKIP LOCKED`: a row a deletion or a request holds is skipped this round, never waited for), then the
  * ticket (`SKIP LOCKED` too). A seat inside a pending account deletion is left alone: the deletion removes the ticket.
  */
-async function settleOne(pool: pg.Pool, id: string, now: number, serverVersion: string, lim: EndingLimits): Promise<boolean> {
+async function settleOne(pool: pg.Pool, id: string, now: number, serverVersion: string, lim: EndingLimits, clock?: () => number): Promise<boolean> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -181,8 +181,10 @@ async function settleOne(pool: pg.Pool, id: string, now: number, serverVersion: 
     const fenced = await client.query('SELECT 1 FROM pending_account_deletions WHERE account_id = ANY($1::uuid[])', [accounts]);
     const locked = held.rowCount === accounts.length && !fenced.rowCount ? await client.query<Row>(`${SELECT} FOR UPDATE OF t SKIP LOCKED`, [id]) : null;
     const t = locked?.rows[0] ? rowTicket(locked.rows[0]) : null;
-    const due = t && t.dueAt !== null && t.dueAt <= now ? refreshStep(t, now, serverVersion, lim) : null;
-    if (t && due) await writePatch(client, t, due, now);
+    // The time is read once the row lock is held, like every request's (design 9.8, rule 20).
+    const at = clock?.() ?? now;
+    const due = t && t.dueAt !== null && t.dueAt <= at ? refreshStep(t, at, serverVersion, lim) : null;
+    if (t && due) await writePatch(client, t, due, at);
     await client.query('COMMIT');
     return !!due?.status;
   } catch (error) { await client.query('ROLLBACK').catch(() => undefined); throw error; } finally { client.release(); }

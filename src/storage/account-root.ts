@@ -5,14 +5,14 @@ import { decodeSettings, defaultSettings, encodeSettings } from './settings-code
 import type { KeyValueStore } from './kv-repository';
 import { KEYS } from './keys';
 import { docKey, parseDocKey } from './doc-keys';
-import { toDocs } from './sync-docs';
+import { fromDocs, toDocs } from './sync-docs';
 import { decodeProfiles } from './profile-codec';
 import { DIFF } from '../config/difficulty';
 
 /**
  * The stored account and cloud state of this device (`bv.accounts.v1`), its validation, and the transitions other layers
- * trigger: guest holds, cloud disabling, account activation, sign-out and active save transitions.
- * `AccountRepository` keeps locking, pinned scope and hydration fencing; selection and in-write persists remain there.
+ * trigger: guest holds, cloud disabling, account activation, sign-out, active save transitions and the staged recovery selection.
+ * `AccountRepository` keeps locking, pinned scope and hydration fencing; the in-write persists of save data remain there.
  * Everything goes through the injected key-value store; callers that race other tabs hold the shared storage lock.
  */
 export const ACCOUNT_STORE_KEY = 'bv.accounts.v1';
@@ -287,4 +287,56 @@ function dropGuestSave(kv: KeyValueStore, genId: () => string, original?: Record
   kv.set(KEYS.identities, '[]'); kv.remove(KEYS.activeProfile);
   const keys = new Set([...Object.keys(original ?? {}).filter(key => /^bv\.(stats|streak)\./.test(key)), ...(kv.keys?.() ?? []).filter(key => /^bv\.(stats|streak)\./.test(key)), ...ids.map(KEYS.stats), ...[...DIFF.keys()].map(KEYS.streak)]);
   for (const key of keys) kv.remove(key);
+}
+
+/**
+ * Applies `change` to the root of the position `at` (account scope or guest) and persists it. Refuses (false, nothing written)
+ * when the device left that scope or epoch meanwhile, or when `change` returns false; `unchanged` skips the write of a no-op.
+ * Caller holds the shared storage lock.
+ */
+function changeRoot<T extends string | boolean>(kv: KeyValueStore, at: AccountPosition, change: (r: AccountRoot) => T | false, unchanged: () => boolean = () => false): T | false {
+  const r = readAccountRoot(kv);
+  if (r.scope !== at.scope || r.epoch !== at.epoch) return false;
+  const result = change(r); if (result === false) return false;
+  if (!unchanged()) kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); return result;
+}
+/** Persists both candidates (this device's save and the account's) before any destructive request; the same request joins, another is refused. */
+export function stageSelection(kv: KeyValueStore, at: AccountPosition, accountId: string, local: LocalCapture, other: AccountCollection | null, genId: () => string): 'created' | 'joined' | false {
+  let already = false;
+  return changeRoot<'created' | 'joined'>(kv, at, r => {
+    if (local.scope !== at.scope || local.epoch !== at.epoch) return false;
+    if (r.selection) {
+      if (r.selection.accountId !== accountId || !collectionsEqual(r.selection.local.collection, local.collection)) return false;
+      already = r.selection.shared === true; r.selection.shared = true; return 'joined';
+    }
+    const current = at.scope === null ? captureGuestSave(kv, genId, at.epoch) : r.accounts[at.scope];
+    if (!current || !collectionsEqual(current.collection, local.collection) || current.generation !== local.generation) return false;
+    r.selection = { accountId, local: clone(local), other: clone(other), guest: at.scope === null ? guestSaveKeys(kv, genId) : null };
+    return 'created';
+  }, () => already);
+}
+/** Settles the interrupted pair before offering a third save that another device wrote meanwhile. */
+export function advanceSelection(kv: KeyValueStore, at: AccountPosition, keep: 'local' | 'other', next: AccountCollection): boolean {
+  return changeRoot<boolean>(kv, at, r => {
+    const selection = r.selection; if (!selection) return false;
+    if (keep === 'other') {
+      selection.local.collection = selection.other ?? [];
+      selection.local.preferences = clone(r.accounts[selection.accountId]?.preferences ?? freshPreferences());
+      selection.local.activeId = liveProfileIds(selection.local.collection)[0] ?? null;
+      selection.local.generation++;
+      selection.dropGuest = selection.local.scope === null;
+      if (selection.local.scope === null) {
+        const map = fromDocs(selection.local.collection); map[KEYS.activeProfile] = selection.local.activeId ?? '';
+        selection.guest = Object.fromEntries(Object.entries(map).filter(([key]) => isGuestKey(key)));
+      }
+    }
+    selection.other = next; return true;
+  });
+}
+/** A stale server revision did not commit anything; only then may the staged candidates be discarded. */
+export function cancelSelection(kv: KeyValueStore, at: AccountPosition, local: LocalCapture): boolean {
+  return changeRoot<boolean>(kv, at, r => {
+    if (!r.selection || r.selection.shared || JSON.stringify(r.selection.local) !== JSON.stringify(local)) return false;
+    delete r.selection; return true;
+  });
 }

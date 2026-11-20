@@ -113,7 +113,7 @@ export interface MatchStore {
   /** Stores a seat's checkpoint of an online ticket under the row lock (`checkpointStep`), after `refreshStep`. */
   checkpoint(proof: AccountProof, device: string, id: string, input: CheckpointInput, endings: EndingLimits): Promise<CheckpointResult>;
   /** Decides (or voids, on another version) up to `max` open online tickets whose deadline passed; the number closed. Background sweep, no session. */
-  settleDue(now: number, max: number, serverVersion: string, endings?: EndingLimits): Promise<number>;
+  settleDue(now: number, max: number, serverVersion: string, endings?: EndingLimits, clock?: () => number): Promise<number>;
   /** Called inside the account-deletion transaction/fence: the account's tickets, those it is the opponent of, and their results. */
   deleteAllForAccount(accountId: string): Promise<void>;
 }
@@ -450,13 +450,13 @@ export function memoryMatchStore(
       if (patch) applyPatch(t, patch);
       return result;
     },
-    async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS) {
+    async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
       let n = 0, looked = 0;
       for (const t of tickets.values()) {
         if (looked >= max) break;
         if (t.status !== 'open' || t.dueAt === null || t.dueAt > now) continue;
         looked++;
-        const patch = refreshStep(t, now, serverVersion, endings);
+        const patch = refreshStep(t, clock?.() ?? now, serverVersion, endings);
         if (patch) applyPatch(t, patch);
         if (patch?.status) n++;
       }
