@@ -186,7 +186,7 @@ test('start explains the game, translates the brand and carries language into th
   await page.screenshot({ path: info.outputPath('start.png') });
   await expect(page.locator('#m-brand .menu-brand')).toBeVisible();
   await expect(page.locator('#m-brand')).toHaveJSProperty('inert', true);
-  await expect(page.locator('#m-brand .menu-version')).toHaveCount(0);   // the version lives in Settings (#1126)
+  await expect(page.locator('#m-brand .menu-version')).toHaveCount(1);   // the version shows above the logo again (#1232)
   await expect(page.locator('#ob-explanation')).toContainText('Beachvolleyball');
   expect(metrics.explanationSentences).toBeGreaterThanOrEqual(1);
   expect(metrics.explanationSentences).toBeLessThanOrEqual(2);

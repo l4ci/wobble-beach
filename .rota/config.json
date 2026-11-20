@@ -47,7 +47,8 @@
       "w5",
       "w6",
       "w7"
-    ]
+    ],
+    "support": "adam"
   },
   "forge": {
     "provider": "github"
