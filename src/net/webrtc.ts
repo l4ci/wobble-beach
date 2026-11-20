@@ -42,23 +42,11 @@ export interface PeerLink {
   remoteFingerprint: string | null;
 }
 
-export interface ConnectOptions {
+/** What every role shares. The role-specific fields live on the variants of `ConnectOptions`. */
+export interface ConnectCommon {
   playlist?: EventPlaylist;
   /** Validated before SDP negotiation. Null denotes an ordinary room. */
   onPlaylist?(playlist: WeeklyEventDescriptor | null, serverTime?: number): void;
-  /**
-   * `quick`: the server decides which seat we get (`room` = host, `joined` = guest) once it paired us by build id; `quick` is required.
-   * The deadline starts at the pairing, not at the call: waiting for someone has no end here.
-   */
-  role: 'host' | 'guest' | 'quick';
-  /** Quick match: the build id the server pairs by, who we turned out to be, and the deadline from the pairing. */
-  quick?: { build: string; onSeat: (role: 'host' | 'guest', code: string) => void; pairedTimeoutMs: number };
-  /** Room to join; required for the guest. */
-  code?: string;
-  /** Host only: the display name and UI language the server keeps on the room for its link preview. */
-  card?: { name: string; lang: SignalLang };
-  /** The host's room code as soon as the server made the room: show it to the guest. */
-  onRoom?: (code: string) => void;
   signaling: Signaling;
   iceServers: readonly IceServer[];
   iceServerSource?: 'api' | 'signal' | 'fallback';
@@ -74,17 +62,49 @@ export interface ConnectOptions {
   timeoutMs: number;
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */
   keepSignaling?: boolean;
-  /**
-   * Find the other side again in a room that already exists (`code` is required). Nobody leaves the room, so it
-   * survives while one member is in it: `reuse` says the socket is a member of the room, otherwise it joins the code. The
-   * guest opens a new listener and names it (`ready`) at the start and whenever the host comes back on a new socket; the
-   * host offers to the listener it heard last, over any offer before. `peerReady`: the listener of a `ready` heard before
-   * the host started waiting, so it offers at once. It may be stale: that offer goes unanswered, the next `ready` replaces it.
-   */
-  rejoin?: { reuse: boolean; peerReady?: number; /** The seat token the server gave this client: the server holds a lost seat for it and refuses others. */ seat?: string };
   /** This page's certificate (`pageCertificate`): every connection of the session shows the same fingerprint. */
   certificate?: RTCCertificate;
 }
+
+/**
+ * Find the other side again in a room that already exists. Nobody leaves the room, so it survives while one member is in
+ * it: `reuse` says the socket is a member of the room, otherwise it joins the code. The guest opens a new listener and
+ * names it (`ready`) at the start and whenever the host comes back on a new socket; the host offers to the listener it
+ * heard last, over any offer before. `peerReady`: the listener of a `ready` heard before the host started waiting, so it
+ * offers at once. It may be stale: that offer goes unanswered, the next `ready` replaces it.
+ */
+export interface RejoinOptions {
+  reuse: boolean;
+  peerReady?: number;
+  /** The seat token the server gave this client: the server holds a lost seat for it and refuses others. */
+  seat?: string;
+}
+
+/** Quick match: the build id the server pairs by, who we turned out to be, and the deadline from the pairing. */
+export interface QuickOptions {
+  build: string;
+  onSeat: (role: 'host' | 'guest', code: string) => void;
+  pairedTimeoutMs: number;
+}
+
+/** A field the variant does not take. `?: undefined` keeps an explicit `undefined` (a caller's ternary) legal. */
+type Without<K extends string> = { [P in K]?: undefined };
+
+/**
+ * One shape per role, so a missing field fails at compile time:
+ * - `host` makes a room and hears its code (`onRoom`); `card` is the name and UI language the server keeps on the room
+ *   for its link preview.
+ * - `guest` joins the room `code`.
+ * - `quick`: the server decides which seat we get (`room` = host, `joined` = guest) once it paired us by build id. The
+ *   deadline starts at the pairing, not at the call: waiting for someone has no end here.
+ * - A rejoin (`rejoin` set) is a host or guest finding the other side again in the room `code`.
+ */
+export type ConnectOptions = ConnectCommon & (
+  | { role: 'host'; card?: { name: string; lang: SignalLang }; onRoom?: (code: string) => void } & Without<'code' | 'quick' | 'rejoin'>
+  | { role: 'guest'; code: string } & Without<'quick' | 'rejoin' | 'card' | 'onRoom'>
+  | { role: 'quick'; quick: QuickOptions } & Without<'code' | 'rejoin' | 'card' | 'onRoom'>
+  | { role: 'host' | 'guest'; code: string; rejoin: RejoinOptions } & Without<'quick' | 'card' | 'onRoom'>
+);
 
 const CHANNEL_LABEL = 'wobble';
 const TURN_REFRESH_BEFORE_MS = 150_000;
@@ -197,7 +217,8 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * closing the signaling first (it opens its channel before we do) does not count as a failure once both descriptions
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
-export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable }: ConnectOptions): Promise<PeerLink> {
+export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
+  const { role: wanted, quick, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable } = options;
   return new Promise<PeerLink>((resolve, reject) => {
     /** Settled by the server in a quick match; until then a quick seeker counts as host (nobody offers before `peer-joined`). */
     let role: 'host' | 'guest' = wanted === 'guest' ? 'guest' : 'host';
@@ -464,11 +485,9 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
       signaling.send({ t: 'turn', ...reuseHint, request: refreshRequest });
     }
     if (!isCurrent()) { fail('signaling-closed'); return; }
-    if (wanted === 'quick') {
-      if (!quick) fail('not-found'); else signaling.send({ t: 'quick', build: quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
-    } else if (rejoin) {
-      if (code === undefined) fail('not-found');
-      else if (!rejoin.reuse) signaling.send({ t: 'join', code, seat: rejoin.seat, ...reuseHint });
+    if (options.role === 'quick') signaling.send({ t: 'quick', build: options.quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
+    else if (options.rejoin) {
+      if (!options.rejoin.reuse) signaling.send({ t: 'join', code: options.code, seat: options.rejoin.seat, ...reuseHint });
       else {
         const expires = Number(turnUser?.split(':')[0]) * 1000;
         if (allowTurn && turn && (!cached || !Number.isFinite(expires) || expires - Date.now() < TURN_REFRESH_BEFORE_MS)) {
@@ -478,8 +497,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
           resumeMember();
         }
       }
-    } else if (role === 'host') signaling.send({ t: 'create', ...card, ...reuseHint, ...(playlist ? { playlist } : {}) });
-    else if (code === undefined) fail('not-found');
-    else signaling.send({ t: 'join', code, ...reuseHint });
+    } else if (options.role === 'host') signaling.send({ t: 'create', ...options.card, ...reuseHint, ...(playlist ? { playlist } : {}) });
+    else signaling.send({ t: 'join', code: options.code, ...reuseHint });
   });
 }

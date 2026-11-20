@@ -18,7 +18,8 @@ const usernames = new Set<string>();
 const received: number[] = [];
 
 const harness = {
-  start(role: 'host' | 'guest', room?: string): void {
+  /** `start('host')` makes a room; `start('guest', code)` joins it. */
+  start(...seat: ['host'] | ['guest', string]): void {
     const signaling = connectSignaling(`ws://${location.host}/signal`);
     signaling.onMessage(msg => {
       if ('ice' in msg && Array.isArray(msg.ice)) {
@@ -26,9 +27,8 @@ const harness = {
       }
     });
     const iceServers = direct ? [{ urls: `stun:203.0.113.2:${params.get('turnPort')}` }] : [];
-    void connectPeer({ role, code: room, signaling, iceServers, turn: {}, timeoutMs: 15_000,
-      keepSignaling: true, onRoom: room => { code = room; },
-    }).then(result => {
+    const common = { signaling, iceServers, turn: {}, timeoutMs: 15_000, keepSignaling: true };
+    void connectPeer(seat[0] === 'guest' ? { ...common, role: 'guest', code: seat[1] } : { ...common, role: 'host', onRoom: room => { code = room; } }).then(result => {
       link = result;
       result.channel.onMessage(msg => {
         if (msg.t === 'ping') { received.push(msg.n); result.channel.send({ t: 'pong', n: msg.n }); }
