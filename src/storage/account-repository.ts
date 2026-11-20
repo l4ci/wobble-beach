@@ -7,7 +7,7 @@ import type { InputCapabilities, InputSelection } from '../profile/input-selecti
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import { fromDocs, toDocs, projectProfile } from './sync-docs';
 import { KEYS } from './keys';
-import { ACCOUNT_STORE_KEY, stageSelection, advanceSelection, cancelSelection, activateAccount, signOutAccount, captureGuestSave, guestHash, freshPreferences, type AccountActivation, acknowledgePush, adoptIncoming, clone, resolveTabConflict, collectionsEqual, holdGuestCloud, isGuestKey, markCloudDisabled, readAccountRoot, type AccountEnvelope, type AccountPosition, type AccountRoot, type LocalCapture } from './account-root';
+import { stageSelection, commitSelectionWrite, reserveGuestGeneration, commitAccountWrite, advanceSelection, cancelSelection, activateAccount, signOutAccount, captureGuestSave, guestHash, freshPreferences, type AccountActivation, acknowledgePush, adoptIncoming, clone, resolveTabConflict, collectionsEqual, holdGuestCloud, markCloudDisabled, readAccountRoot, type AccountEnvelope, type AccountPosition, type AccountRoot, type LocalCapture } from './account-root';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 export type SaveResolution = 'equal' | 'adopt-local' | 'adopt-account' | 'conflict';
@@ -71,7 +71,6 @@ export class AccountRepository implements SaveRepository {
     const state = this.state(); return !!state && !collectionsEqual(state.collection, normalizeCollection(this.baseline)!);
   }
   fenceWrites(): void { this.writable = false; }
-  private persist(r: AccountRoot): void { this.d.kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); }
   inputsReady(): boolean {
     try { return !this.inputMigrationFailed && (this.scope === null ? decodeSettings(this.d.kv.get(KEYS.settings), defaultSettings()).inputPreferences.version : this.state()?.preferences.version) === 2; } catch { return false; }
   }
@@ -165,13 +164,8 @@ export class AccountRepository implements SaveRepository {
         const r = this.root(), selection = r.selection;
         if (!this.writable || !this.matches(r) || !selection || selection.local.generation !== this.baselineGeneration || !collectionsEqual(selection.local.collection, normalizeCollection(this.baseline)!)) return bad;
         const { repo, map } = this.virtual(selection.local), result = await run(repo); if (!result.ok) return result;
-        const collection = normalizeCollection(toDocs(map, 0)); if (!collection) return bad;
-        for (const doc of selection.local.collection) if (doc.body === null && !collection.some(next => next.key === doc.key)) collection.push(doc);
-        selection.local.collection = normalizeCollection(collection)!;
-        selection.local.preferences = decodeSettings(map[KEYS.settings], defaultSettings()).inputPreferences;
-        selection.local.activeId = map[KEYS.activeProfile] || null; selection.local.generation++;
-        if (selection.guest) selection.guest = Object.fromEntries(Object.entries(map).filter(([key]) => isGuestKey(key)));
-        this.persist(r); this.baseline = clone(selection.local.collection); this.baselineGeneration = selection.local.generation; this.d.onWrite(); return result;
+        const local = commitSelectionWrite(this.d.kv, r, map); if (!local) return bad;
+        this.baseline = clone(local.collection); this.baselineGeneration = local.generation; this.d.onWrite(); return result;
       });
       if (this.scope === null) {
         return await this.d.guest.withWriteLock(async writer => {
@@ -180,10 +174,10 @@ export class AccountRepository implements SaveRepository {
           const projectedResult = await run(projected.repo); if (!projectedResult.ok) return projectedResult;
           const intended = normalizeCollection(toDocs(projected.map, 0)); if (!intended) return bad;
           // Reserve the generation before mutating guest keys: a failed account-root write applies no guest edit.
-          r.guestGeneration = (r.guestGeneration ?? 0) + 1; this.persist(r);
+          const generation = reserveGuestGeneration(this.d.kv, r);
           const result = await run(writer); if (!result.ok) return result;
           const after = this.guestCapture();
-          this.trackWrite(before.collection, intended, r.guestGeneration, after.collection); return result;
+          this.trackWrite(before.collection, intended, generation, after.collection); return result;
         });
       }
       const result = await this.d.exclusive(async () => {
@@ -191,32 +185,11 @@ export class AccountRepository implements SaveRepository {
         const e = r.accounts[this.scope];
         const pending = e.conflicts.find(c => c.id === this.pendingId);
         const own = pending ? { ...e, collection: pending.collection } : e;
-        const before = own.collection;
         const { repo, map } = this.virtual(own);
         const result = await run(repo); if (!result.ok) return result;
-        const projected = toDocs(map, 0);
-        // Whole-collection snapshots may carry old tombstones. A settings/input save must not drop them and invent a dirty version.
-        for (const doc of own.collection) if (doc.body === null && !projected.some(next => next.key === doc.key)) projected.push(doc);
-        const collection = normalizeCollection(projected); if (!collection) return bad;
-        const oldDocs = new Map(own.collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
-        const baseline = new Map(this.baseline.map(doc => [doc.key, JSON.stringify(doc.body)]));
-        const nextDocs = new Map(collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
-        const touched = [...new Set([...oldDocs.keys(), ...nextDocs.keys()])].filter(key => oldDocs.get(key) !== nextDocs.get(key));
-        e.preferences = decodeSettings(map[KEYS.settings], defaultSettings()).inputPreferences;
-        e.activeId = map[KEYS.activeProfile] || null;
-        // A stale match result is a durable alternative, never a silent overwrite or a failed-save toast.
-        if (pending || touched.some(key => oldDocs.get(key) !== baseline.get(key))) {
-          const touchedKeys = new Set(touched);
-          const attempted = pending ? collection : normalizeCollection([...this.baseline.filter(doc => !touchedKeys.has(doc.key)), ...collection.filter(doc => touchedKeys.has(doc.key))])!;
-          const id = pending?.id ?? `${this.d.genId()}-${e.generation}`;
-          if (pending) pending.collection = attempted;
-          else e.conflicts.push({ id, collection: attempted });
-          e.generation++; this.persist(r); this.pendingId = id; this.baseline = clone(attempted);
-          return result;
-        }
-        if (!collectionsEqual(collection, e.collection)) { e.collection = collection; e.generation++; e.dirty = !collectionsEqual(collection, e.base); }
-        this.persist(r);
-        this.trackWrite(before, collection, e.generation);
+        const commit = commitAccountWrite(this.d.kv, r, this.scope, this.pendingId, map, this.baseline, this.d.genId); if (!commit) return bad;
+        if (commit.conflict) { this.pendingId = commit.id; this.baseline = clone(commit.attempted); return result; }
+        this.trackWrite(commit.before, commit.collection, commit.generation);
         return result;
       });
       if (result.ok) this.d.onWrite(); return result;

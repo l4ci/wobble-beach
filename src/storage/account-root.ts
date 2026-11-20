@@ -12,7 +12,7 @@ import { DIFF } from '../config/difficulty';
 /**
  * The stored account and cloud state of this device (`bv.accounts.v1`), its validation, and the transitions other layers
  * trigger: guest holds, cloud disabling, account activation, sign-out, active save transitions and the staged recovery selection.
- * `AccountRepository` keeps locking, pinned scope and hydration fencing; the in-write persists of save data remain there.
+ * `AccountRepository` keeps locking, pinned scope and hydration fencing; the in-write commits of save data are here too.
  * Everything goes through the injected key-value store; callers that race other tabs hold the shared storage lock.
  */
 export const ACCOUNT_STORE_KEY = 'bv.accounts.v1';
@@ -339,4 +339,49 @@ export function cancelSelection(kv: KeyValueStore, at: AccountPosition, local: L
     if (!r.selection || r.selection.shared || JSON.stringify(r.selection.local) !== JSON.stringify(local)) return false;
     delete r.selection; return true;
   });
+}
+const persistRoot = (kv: KeyValueStore, r: AccountRoot): void => kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r));
+/** Folds a save made through the repository into the staged local candidate while a recovery selection is pending. `r` is the root read before the write ran. */
+export function commitSelectionWrite(kv: KeyValueStore, r: AccountRoot, map: Record<string, string>): LocalCapture | false {
+  const selection = r.selection; if (!selection) return false;
+  const collection = normalizeCollection(toDocs(map, 0)); if (!collection) return false;
+  for (const doc of selection.local.collection) if (doc.body === null && !collection.some(next => next.key === doc.key)) collection.push(doc);
+  selection.local.collection = normalizeCollection(collection)!;
+  selection.local.preferences = decodeSettings(map[KEYS.settings] ?? null, defaultSettings()).inputPreferences;
+  selection.local.activeId = map[KEYS.activeProfile] || null; selection.local.generation++;
+  if (selection.guest) selection.guest = Object.fromEntries(Object.entries(map).filter(([key]) => isGuestKey(key)));
+  persistRoot(kv, r); return selection.local;
+}
+/** Reserves the next guest generation before guest keys change: a failed root write applies no guest edit. */
+export function reserveGuestGeneration(kv: KeyValueStore, r: AccountRoot): number {
+  r.guestGeneration = (r.guestGeneration ?? 0) + 1; persistRoot(kv, r); return r.guestGeneration;
+}
+export type AccountWriteCommit = { conflict: true; id: string; attempted: AccountCollection } | { conflict: false; before: AccountCollection; collection: AccountCollection; generation: number };
+/** Folds a save made through the repository into the active account's envelope, or parks it as a durable alternative. `baseline` is what this tab last loaded. */
+export function commitAccountWrite(kv: KeyValueStore, r: AccountRoot, scope: string, pendingId: string | null, map: Record<string, string>, baseline: AccountCollection, genId: () => string): AccountWriteCommit | false {
+  const e = r.accounts[scope]; if (!e) return false;
+  const pending = e.conflicts.find(c => c.id === pendingId);
+  const own = pending ? { ...e, collection: pending.collection } : e;
+  const before = own.collection;
+  const projected = toDocs(map, 0);
+  // Whole-collection snapshots may carry old tombstones. A settings/input save must not drop them and invent a dirty version.
+  for (const doc of own.collection) if (doc.body === null && !projected.some(next => next.key === doc.key)) projected.push(doc);
+  const collection = normalizeCollection(projected); if (!collection) return false;
+  const oldDocs = new Map(own.collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
+  const base = new Map(baseline.map(doc => [doc.key, JSON.stringify(doc.body)]));
+  const nextDocs = new Map(collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
+  const touched = [...new Set([...oldDocs.keys(), ...nextDocs.keys()])].filter(key => oldDocs.get(key) !== nextDocs.get(key));
+  e.preferences = decodeSettings(map[KEYS.settings] ?? null, defaultSettings()).inputPreferences;
+  e.activeId = map[KEYS.activeProfile] || null;
+  // A stale match result is a durable alternative, never a silent overwrite or a failed-save toast.
+  if (pending || touched.some(key => oldDocs.get(key) !== base.get(key))) {
+    const touchedKeys = new Set(touched);
+    const attempted = pending ? collection : normalizeCollection([...baseline.filter(doc => !touchedKeys.has(doc.key)), ...collection.filter(doc => touchedKeys.has(doc.key))])!;
+    const id = pending?.id ?? `${genId()}-${e.generation}`;
+    if (pending) pending.collection = attempted;
+    else e.conflicts.push({ id, collection: attempted });
+    e.generation++; persistRoot(kv, r); return { conflict: true, id, attempted };
+  }
+  if (!collectionsEqual(collection, e.collection)) { e.collection = collection; e.generation++; e.dirty = !collectionsEqual(collection, e.base); }
+  persistRoot(kv, r); return { conflict: false, before, collection, generation: e.generation };
 }

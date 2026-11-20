@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AccountRepository } from '../../../src/storage/account-repository';
-import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, resolveTabConflict, accountPosition, accountCloudState, accountDeviceToken, currentAccountDeviceToken, hasAccountDevice, pendingAccountSelection, disableCloudAt, guestCloudHeld, markCloudDisabled, readAccountRoot, stageSelection, advanceSelection, cancelSelection } from '../../../src/storage/account-root';
+import { ACCOUNT_STORE_KEY, acknowledgePush, adoptIncoming, resolveTabConflict, accountPosition, accountCloudState, accountDeviceToken, currentAccountDeviceToken, hasAccountDevice, pendingAccountSelection, disableCloudAt, guestCloudHeld, markCloudDisabled, readAccountRoot, stageSelection, advanceSelection, cancelSelection, commitSelectionWrite, reserveGuestGeneration, commitAccountWrite } from '../../../src/storage/account-root';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { KEYS } from '../../../src/storage/keys';
+import { fromDocs } from '../../../src/storage/sync-docs';
 import { activateAccount, captureGuestSave, signOutAccount, type AccountActivation } from '../../../src/storage/account-root';
 import type { Profile } from '../../../src/config/types';
 import { newProfileStats } from '../../../src/profile/model';
@@ -365,5 +366,63 @@ describe('1134 pending recovery selection', () => {
     stageSelection(f.kv, guestAt, 'a', local, null, () => 'id'); stageSelection(f.kv, guestAt, 'a', local, null, () => 'id');
     expect(cancelSelection(f.kv, guestAt, local)).toBe(false);
     expect(readAccountRoot(f.kv).selection?.shared).toBe(true);
+  });
+});
+
+describe('1134 commits of repository writes', () => {
+  const doc = (id: string, name: string) => ({ key: `profile:${id}`, body: { id, name }, updatedAt: 0 }) as never;
+  const mapOf = (docs: never[], active: string) => ({ ...fromDocs(docs), [KEYS.activeProfile]: active } as Record<string, string>);
+  const scoped = (env: Record<string, unknown> = {}) => memKv(root({ scope: 'a', epoch: 2, accounts: { a: { ...envelope, ...env } } }));
+
+  it('reserves guest generations one by one and persists each', () => {
+    const f = memKv(root({ guestGeneration: 4 }));
+    expect(reserveGuestGeneration(f.kv, readAccountRoot(f.kv))).toBe(5);
+    expect(reserveGuestGeneration(f.kv, readAccountRoot(f.kv))).toBe(6);
+    expect(readAccountRoot(f.kv).guestGeneration).toBe(6); expect(f.writes).toHaveLength(2);
+    expect(reserveGuestGeneration(memKv(root()).kv, readAccountRoot(memKv(root()).kv))).toBe(1);
+  });
+  it('folds a write into the staged local candidate and its guest mirror', () => {
+    const local = { collection: [], preferences: envelope.preferences, activeId: null, scope: null, epoch: 0, generation: 3 };
+    const f = memKv(root({ selection: { accountId: 'a', local, other: null, guest: { [KEYS.identities]: '[]' } } }));
+    const next = commitSelectionWrite(f.kv, readAccountRoot(f.kv), mapOf([doc('p', 'P')], 'p'));
+    expect(next).toMatchObject({ generation: 4, activeId: 'p' });
+    const sel = readAccountRoot(f.kv).selection!;
+    expect(sel.local).toMatchObject({ generation: 4, activeId: 'p', collection: [expect.objectContaining({ key: 'profile:p' })] });
+    expect(sel.guest).toMatchObject({ [KEYS.activeProfile]: 'p' }); expect(f.writes).toHaveLength(1);
+  });
+  it('keeps tombstones of the staged candidate that the write did not return', () => {
+    const tomb = { key: 'profile:gone', body: null, updatedAt: 1 } as never;
+    const local = { collection: [tomb], preferences: envelope.preferences, activeId: null, scope: 'a', epoch: 2, generation: 0 };
+    const f = memKv(root({ scope: 'a', epoch: 2, accounts: { a: envelope }, selection: { accountId: 'a', local, other: null, guest: null } }));
+    commitSelectionWrite(f.kv, readAccountRoot(f.kv), mapOf([doc('p', 'P')], 'p'));
+    expect(readAccountRoot(f.kv).selection!.local.collection.map(d => d.key)).toEqual(['profile:gone', 'profile:p']);
+  });
+  it('saves a changed collection into the account: new generation, dirty against the base', () => {
+    const f = scoped({ base: [], collection: [] });
+    const out = commitAccountWrite(f.kv, readAccountRoot(f.kv), 'a', null, mapOf([doc('p', 'P')], 'p'), [], () => 'id');
+    expect(out).toMatchObject({ conflict: false, before: [], generation: 1 });
+    expect(readAccountRoot(f.kv).accounts.a).toMatchObject({ generation: 1, dirty: true, activeId: 'p', collection: [expect.objectContaining({ key: 'profile:p' })] });
+  });
+  it('leaves generation and dirty alone when only preferences changed', () => {
+    const f = scoped();
+    const out = commitAccountWrite(f.kv, readAccountRoot(f.kv), 'a', null, mapOf([], 'q'), [], () => 'id');
+    expect(out).toMatchObject({ conflict: false, generation: 0 });
+    expect(readAccountRoot(f.kv).accounts.a).toMatchObject({ generation: 0, dirty: false, activeId: 'q' });
+  });
+  it('parks a write that touches documents the tab never loaded as a durable alternative', () => {
+    const f = scoped({ collection: [doc('p', 'Server')], base: [doc('p', 'Server')] });
+    const out = commitAccountWrite(f.kv, readAccountRoot(f.kv), 'a', null, mapOf([doc('p', 'Mine')], 'p'), [doc('p', 'Stale')], () => 'g');
+    expect(out).toMatchObject({ conflict: true, id: 'g-0' });
+    const e = readAccountRoot(f.kv).accounts.a;
+    expect(e).toMatchObject({ generation: 1, collection: [expect.objectContaining({ body: expect.objectContaining({ name: 'Server' }) })] });
+    expect(e.conflicts).toEqual([{ id: 'g-0', collection: [expect.objectContaining({ body: expect.objectContaining({ name: 'Mine' }) })] }]);
+  });
+  it('writes into an already pending alternative instead of the account save', () => {
+    const f = scoped({ collection: [doc('p', 'Server')], base: [doc('p', 'Server')], conflicts: [{ id: 'c', collection: [doc('p', 'Alt')] }] });
+    const out = commitAccountWrite(f.kv, readAccountRoot(f.kv), 'a', 'c', mapOf([doc('p', 'Alt2')], 'p'), [doc('p', 'Alt')], () => 'unused');
+    expect(out).toMatchObject({ conflict: true, id: 'c' });
+    const e = readAccountRoot(f.kv).accounts.a;
+    expect(e.conflicts).toHaveLength(1); expect(e.conflicts[0].collection[0]).toMatchObject({ body: { name: 'Alt2' } });
+    expect(e.collection[0]).toMatchObject({ body: { name: 'Server' } });
   });
 });
