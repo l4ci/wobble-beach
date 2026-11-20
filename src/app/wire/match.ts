@@ -19,7 +19,7 @@ import * as G from '../../game/session';
 import { mathRng } from '../../sim/rng';
 import { createBotIdentity } from '../../profile/bot-identity';
 import { newId } from '../../profile/model';
-import { shownDaytime, visibleFeatures } from '../../profile/features';
+import { shownDaytime, shownFx, visibleFeatures } from '../../profile/features';
 import { spawnParticles as fxSpawnParticles, sandSpray as fxSandSpray } from '../../fx/particles';
 import { burstConfetti as fxBurstConfetti } from '../../fx/confetti';
 import { reactToLanding, spawnGimmick } from '../../fx/gimmicks';
@@ -137,7 +137,7 @@ function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'r
   if (!__WB_DEBUG_HOOK__ && !import.meta.env.DEV) return;
   debug.install(createDebugApi(S, debug.setBuild, (type, x) => {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
-    spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
+    spawnGimmick(fxState, mathRng, { fx: shownFx(fx, visibleFeatures(S)), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
   }, () => h.online.online.service?.dropLink(), () => h.online.online.service?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => h.input.frame.draw(), scene: () => h.input.frame.buildScene() }, h.seasonCalendar.pin), window);
 }

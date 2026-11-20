@@ -174,6 +174,8 @@ export const itScreens = {
   'screens.shop.season.winter': 'Solo in inverno',
   'screens.shop.owned': 'Posseduto',
   'screens.shop.featured': 'In evidenza',
+  'screens.shop.seasonal': 'Stagionali',
+  'screens.shop.endsIn': 'Termina tra {time}',
   'screens.shop.onSale': 'In offerta',
   'screens.shop.newIn': 'Novità nella versione {version}',
   'screens.shop.short': 'Mancano {missing} oro',

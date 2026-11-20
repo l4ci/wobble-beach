@@ -6,6 +6,7 @@ import { en } from '../../src/i18n/lang/en';
 import { es } from '../../src/i18n/lang/es';
 import { pickLang } from './settings-lang';
 import { expectBooted } from './wait-for-state';
+import { openPlay } from './menu-entry';
 
 // Smoke flow on the production build with the real clock (no determinism script).
 // Fails on any uncaught page error or console error.
@@ -108,7 +109,7 @@ test('local setup starts valid, disables occupied choices and preserves solo pre
   await page.click('#ob-new'); await page.fill('#ob-name', 'Conflict');
   await page.click('#ob-go');
   const preferences = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences);
-  await page.click('#m-playbig');
+  await openPlay(page);
   await page.click('.modebtn[data-mode="2p"]');
   const first = page.locator('#m-slots .slot').first();
   const second = page.locator('#m-slots .slot').nth(1);
@@ -305,7 +306,7 @@ test.describe('language across screens', () => {
     await page.click('#ob-new'); await page.fill('#ob-name', 'Names');
     await page.click('#ob-go');
     await shown(page, '#m-step1');
-    await page.click('#m-playbig');
+    await openPlay(page);
     await page.click('.modebtn[data-mode="2p"]');
     await shown(page, '#m-step2');
     const german = new Set((['name.adj', 'name.noun', 'name.title', 'name.fixed'] as const).flatMap(k => de[k].flatMap(n => n.split(' '))));
@@ -671,7 +672,7 @@ test('tilt sensitivity changed in pause affects the running match @mobile', asyn
   await page.click('#ob-new'); await page.fill('#ob-name', 'Tilt');
   await page.locator('#ob-dev .chip', { hasText: 'Neigung' }).click();
   await page.click('#ob-go');
-  await page.click('#m-playbig');
+  await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await page.evaluate(() => window.__tick(220));

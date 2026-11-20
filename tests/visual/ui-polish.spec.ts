@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { PNG } from 'pngjs';
 import { finishAnimations } from './scenarios';
+import { openPlay } from './menu-entry';
 
 async function boot(page: Page) {
   await page.addInitScript(preset => {
@@ -15,7 +16,7 @@ async function boot(page: Page) {
 test.beforeEach(async ({ page }) => boot(page));
 
 test('focused mode cards retain their shape and interrupt hover transitions @desktop', async ({ page }) => {
-  await page.click('#m-playbig');
+  await openPlay(page);
   await finishAnimations(page);
   const card = page.locator('.modebtn[data-mode="bot"]');
   await page.keyboard.press('Tab');

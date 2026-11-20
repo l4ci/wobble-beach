@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { openPlay } from './menu-entry';
 
 async function boot(page: Page) {
   await page.addInitScript(p => { (window as unknown as { __preset: unknown }).__preset = p; }, PRESETS.player);
@@ -10,7 +11,7 @@ async function boot(page: Page) {
   await finishAnimations(page);
 }
 async function startBotMatch(page: Page) {
-  await page.click('#m-playbig'); await page.click('[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await page.click('[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(200));
 }
 /*

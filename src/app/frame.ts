@@ -13,7 +13,7 @@ import type { InputApi } from '../input';
 import { isNight } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import { COLORS, type ColorName } from '../data/colors';
-import { visibleFeatures, shownDaytime } from '../profile/features';
+import { visibleFeatures, shownDaytime, shownFx } from '../profile/features';
 import { mathRng, type Rng } from '../sim/rng';
 import { createFxRng } from './fx-rng';
 import { updateParticles } from '../fx/particles';
@@ -33,6 +33,7 @@ import { cameraForScreen } from './camera-policy';
 import { createBallServerTracker } from './ball-server';
 import { createBotReactions } from '../game/bot-reactions';
 import type { Side } from '../sim/types';
+import type { FxFlags } from '../config/types';
 
 const TICK_MS = 1000 / 60;
 
@@ -82,6 +83,8 @@ export interface FrameDeps {
 export function createFrame(d: FrameDeps) {
   const rng = d.rng ?? mathRng, fxRng = d.fxRng ?? createFxRng();
   const { app } = d, S = app.session, { fx, match, hud, fxState } = S;
+  /** Stored fx flags as the scene runs them: Purist forces gimmicks off, the stored choice stays. */
+  const shownFlags = (): FxFlags => shownFx(fx, visibleFeatures(S));
   const { clouds, glitter, sandTex } = d.scenery;
   const { particles, confetti, puffs, ripples, flagFlapT, gimmicks } = fxState;
   const liveBallServer = createBallServerTracker();
@@ -130,7 +133,7 @@ export function createFrame(d: FrameDeps) {
         const scenerySeed = S.mode === 'online' ? sceneryFrom(S.online.seed) : d.scenerySeed ?? fxState.scenery.seed;
         if (fxState.scenery.seed !== scenerySeed) resetScenery(fxState.scenery, scenerySeed);   // a new online match, a rematch or the way back to local play
         updateClouds(clouds, fxRng, view);
-        updateGimmicks(fxState, fxRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false }, S.mode === 'online' ? tickFrame : undefined);
+        updateGimmicks(fxState, fxRng, { fx: shownFlags(), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false }, S.mode === 'online' ? tickFrame : undefined);
         updateParticles(fxState);
         updateConfetti(fxState, fxRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs: match.blobs, faces: S.faces });
       },
@@ -162,7 +165,7 @@ export function createFrame(d: FrameDeps) {
     if (player && doc) {
       const cfg = configFromRules(doc.rules, doc.names);
       return {
-        view, match: shownMatch, trailIntensity, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
+        view, match: shownMatch, trailIntensity, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
         ballStyle: BALL_STYLES[doc.ballBySide ? ballStyleIndex(doc.ballBySide[replayServer(player)]) : doc.ballStyle] ?? BALL_STYLES[0], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(textKey(`menu.diff.${cfg.level}`)), level: cfg.level },
@@ -181,7 +184,7 @@ export function createFrame(d: FrameDeps) {
       : undefined;
     return {
       view, match: shownMatch, trailIntensity, menuBall, lobby,
-      resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[liveBallServer(shownMatch)])], look: d.input.look,
+      resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[liveBallServer(shownMatch)])], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(textKey(`menu.diff.${level}`)), level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())],

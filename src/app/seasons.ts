@@ -1,4 +1,4 @@
-import { activeSeasons, type SeasonId } from '../data/seasons';
+import { activeSeasons, seasonLastDay, type SeasonId } from '../data/seasons';
 
 interface Deps {
   /** The current date; the calendar season is derived from it. */
@@ -34,4 +34,11 @@ export function createSeasons(deps: Deps): Seasons {
 /** Fresh local calendar for acquisitions; online scenery and debug pins never extend a sale. */
 export function itemSeasons(date = new Date()): readonly SeasonId[] {
   return activeSeasons(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}
+
+/** Milliseconds until the local calendar day after the season's last day begins; `undefined` when the season is not active at `date`. */
+export function seasonRemainingMs(id: SeasonId, date = new Date()): number | undefined {
+  if (!activeSeasons(date.getFullYear(), date.getMonth() + 1, date.getDate()).includes(id)) return undefined;
+  const last = seasonLastDay(id, date.getFullYear(), date.getMonth() + 1, date.getDate());
+  return new Date(last.y, last.m - 1, last.d + 1).getTime() - date.getTime();
 }

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { openPlay } from './menu-entry';
 
 async function boot(page: Page) {
   await page.addInitScript(preset => {
@@ -21,7 +22,7 @@ test('Enter on a tabbed-to button moves focus into the new screen @desktop', asy
 
 test('a pointer click does not move focus into the new screen @desktop', async ({ page }) => {
   await boot(page);
-  await page.click('#m-playbig');
+  await openPlay(page);
   await expect(page.locator('#m-sub')).toBeVisible();
   await page.waitForTimeout(150);   // negative, real wait: focus must not move, so there is no state to wait for
   expect(await focusInside(page, 'm-sub')).toBe(false);

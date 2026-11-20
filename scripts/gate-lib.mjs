@@ -2,7 +2,7 @@
 // expansion and the port plan. No I/O here, so tests/unit/scripts/gate-lib.test.ts can cover them.
 
 /** Every step the gate knows. `check` always runs. */
-export const STEPS = ['check', 'visual', 'engines', 'ui-library', 'accounts', 'assets'];
+export const STEPS = ['check', 'visual', 'engines', 'ui-library', 'accounts', 'assets', 'deploy'];
 
 const BROWSER = ['visual', 'engines', 'ui-library', 'accounts'];
 
@@ -14,8 +14,10 @@ const BROWSER = ['visual', 'engines', 'ui-library', 'accounts'];
 export const RULES = [
   // Text only: nothing in a browser reads it. `check` still runs gen:docs --check.
   { name: 'docs', test: p => /^docs\//.test(p) || /^[^/]+\.md$/.test(p) || /^\.rota\//.test(p) || p === 'LICENSE', steps: [] },
-  // The server package and its deployment files. test:accounts runs the real server code with the memory store.
-  { name: 'server', test: p => /^packages\/server\//.test(p) || /^deploy\//.test(p), steps: ['accounts'] },
+  // The server package. test:accounts runs the real server code with the memory store.
+  { name: 'server', test: p => /^packages\/server\//.test(p), steps: ['accounts'] },
+  // The deployment files and the language entries: test:deploy runs the real Caddyfile over the built bytes, one entry per language of the registry.
+  { name: 'deploy', test: p => /^deploy\//.test(p) || /^tests\/deploy\//.test(p) || p === 'packages/shared/src/languages.ts' || /^build\/language-entries/.test(p), steps: ['accounts', 'deploy'] },
   // Unit tests and their fixtures run in `check`.
   { name: 'unit-tests', test: p => /^tests\/(unit|fixtures)\//.test(p), steps: [] },
   // The engine harness alone.
@@ -27,7 +29,8 @@ export const RULES = [
   // The simulation, the match loop and the network code move pixels too (frozen clock, online specs in the visual job), so they run engines and visual.
   { name: 'sim', test: p => /^src\/(sim|game|net)\//.test(p), steps: ['engines', 'visual'] },
   // Everything a player sees, and the specs that drive it.
-  { name: 'ui', test: p => /^src\/(render|ui|fx|audio|input|app|i18n|styles|config|data|storage|tournament|profile)\//.test(p) || p === 'src/main.ts' || p === 'index.html' || /^public\//.test(p) || /^tests\/(visual|accounts)\//.test(p), steps: BROWSER },
+  // The language catalogue (src/i18n) and the page shell also shape the language entries, so the deploy step runs with them.
+  { name: 'ui', test: p => /^src\/(render|ui|fx|audio|input|app|i18n|styles|config|data|storage|tournament|profile)\//.test(p) || p === 'src/main.ts' || p === 'index.html' || /^public\//.test(p) || /^tests\/(visual|accounts)\//.test(p), steps: [...BROWSER, 'deploy'] },
 ];
 
 /**

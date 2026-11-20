@@ -132,7 +132,7 @@ it.each([
   }
 });
 
-it('uses the effective daytime for subsequent automatic decorations without resetting existing ones', () => {
+it('1242 runs no gimmicks in Purist, restores them outside it and uses the effective daytime for new ones', () => {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session;
   s.match.phase = 'paused'; s.daytime = 'night'; s.daytimePin = 'night'; s.purist = true;
@@ -141,14 +141,13 @@ it('uses the effective daytime for subsequent automatic decorations without rese
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
-  queueDraw(s.fxState, 'gulls', { second: true }); frame.step();   // gulls by day, bats at night
-  expect(s.fxState.gimmicks.map(g => g.type)).toEqual(['gulls']);
-  const gulls = s.fxState.gimmicks[0];
+  queueDraw(s.fxState, 'gulls', { second: true }); frame.step();
+  expect(s.fxState.gimmicks).toEqual([]);   // Purist: gimmicks are off, whatever the stored switch says
+  expect(s.fx.gimmicks).toBe(true);   // the stored choice stays
   s.purist = false; queueDraw(s.fxState, 'gulls', { second: true }); frame.step();
-  expect(s.fxState.gimmicks.map(g => g.type)).toEqual(['gulls', 'bats']);
-  expect(s.fxState.gimmicks[0]).toBe(gulls);
+  expect(s.fxState.gimmicks.map(g => g.type)).toEqual(['bats']);   // gulls by day, bats at night
   s.purist = true; frame.step();
-  expect(s.fxState.gimmicks.map(g => g.type)).toEqual(['gulls', 'bats']);
+  expect(s.fxState.gimmicks).toEqual([]);
   expect([s.daytime, s.daytimePin]).toEqual(['night', 'night']);
 });
 

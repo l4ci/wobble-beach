@@ -342,7 +342,11 @@ const reachGameOver = async (page: Page, step = 100) => {
   await startMatch(page, '2p');
   await tick(page, 100);
   await page.evaluate(() => window.__wbDebug!.setScore([14, 0]));
-  for (let elapsed = 0; elapsed < 4000 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); elapsed += step) await tick(page, step);
+  // One page round trip: a per-tick Playwright call (step 1 means up to 4000 of them) outlasts the test timeout in a loaded WebKit.
+  await page.evaluate((step) => {
+    const over = document.getElementById('gameover')!;
+    for (let elapsed = 0; elapsed < 4000 && over.hidden; elapsed += step) window.__tick(step);
+  }, step);
   await expectShown(page, '#gameover');
 };
 /** Hold the real persistence fence after a real match credit, so no invalid save document or presentation hook is needed. */

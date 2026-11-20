@@ -25,7 +25,7 @@ function setup(allowed: boolean) {
   vi.stubGlobal('navigator', {});
   get('version').textContent = 'v1.2.3';
   const open = vi.fn();
-  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null }, query: { phase: 'menu', inputSelection: () => [] },
+  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [] },
     actions: { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn() }, admin: { view: { allowed }, open },
     screens: { matchSetup: { render() {} } } } as unknown as UiContext;
   const settings = mountSettings(node() as unknown as HTMLElement, ctx);

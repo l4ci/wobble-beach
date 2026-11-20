@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { openPlay } from './menu-entry';
 
 for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wraps long names and returns through Settings (${lang}) @desktop @mobile`, async ({ page }) => {
   const first = 'Alexandria'.repeat(2).slice(0,18), second = 'Maximilian'.repeat(2).slice(0,18);
@@ -12,7 +13,7 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
   }, { ...PRESETS.twoPlayers, 'bv.profiles': JSON.stringify(JSON.parse(PRESETS.twoPlayers['bv.profiles']).map((p: object) => ({ ...p, name: first }))), 'bv.settings': JSON.stringify(settings) });
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist/index.html?wbdebug=1');
-  await page.click('#m-playbig'); await page.click('[data-mode="2p"]');
+  await openPlay(page); await page.click('[data-mode="2p"]');
   const fine = await page.evaluate(() => matchMedia('(any-pointer:fine)').matches);
   for (const [i, label] of (fine ? ['WASD', '← ↑ →'] : ['Touch', 'Touch']).entries()) {
     await page.locator('#m-slots > .slot').nth(i).locator(':scope > .chips').last().getByRole('button', { name: new RegExp(label) }).click();

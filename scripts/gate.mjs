@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The merge gate in one command. It runs the same package scripts as before (`check`, `test:visual`,
 // `test:engines`) plus the suites that had no gate step (`check:ui-library`, `test:ui-library`,
-// `test:accounts`, `test:assets`), with three changes:
+// `test:accounts`, `test:assets`, `test:deploy`), with three changes:
 //   - `dist` and `dist-cloud` are built once, with the test hook (`pnpm build:test` / `pnpm build:cloud:test`); the chains drop their own builds,
 //     except the hook-free production build of `check`, which writes to its own folder (`PRODUCTION_BUILD_DIR`) so `dist` stays untouched.
 //   - independent steps run side by side (default two at a time, `--jobs N`), each on its own ports and
@@ -62,10 +62,14 @@ const builds = groups.map(g => g.name);
 add('visual', withoutSharedBuilds(script('test:visual')), builds, 'visual');
 add('engines', withoutSharedBuilds(script('test:engines')), builds, 'engines');
 add('check', withIsolatedProductionBuild(script('check')), [], 'check');
-for (const name of ['check:ui-library', 'test:ui-library', 'test:accounts', 'test:assets']) script(name);   // fail early when a script is gone
+for (const name of ['check:ui-library', 'test:ui-library', 'test:accounts', 'test:assets', 'test:deploy']) script(name);   // fail early when a script is gone
 add('ui-library', ['pnpm check:ui-library', 'pnpm test:ui-library'], [], 'ui-library');
 add('accounts', ['pnpm test:accounts'], [], 'accounts');
 add('assets', ['pnpm test:assets'], [], 'assets');
+// Serves the shared `dist` through the real Caddyfile. It reuses the accounts port (one port, no API port: the upstream probe takes any free one), so it waits for that step.
+add('deploy', ['pnpm test:deploy'], ['build-dist', ...(has('accounts') ? ['accounts'] : [])], 'deploy');
+const deployGroup = groups.find(g => g.name === 'deploy');
+if (deployGroup && ports) deployGroup.env = ports.steps.accounts;
 
 console.log(`gate: ${reason}`);
 console.log(`gate: steps ${steps.join(', ')}; ${concurrency} at a time${ports ? `; ports from ${ports.base}` : ''}`);

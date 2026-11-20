@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS, waitForStable } from './wait-for-state';
+import { openPlay } from './menu-entry';
 
 type PadWindow = Window & { menuPad: { connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] } };
 async function boot(page: Page) {
@@ -135,7 +136,7 @@ for (const cause of ['pointer lock loss', 'pad disconnect'] as const) {
 test('the tournament overlay receives pad focus and activation @desktop', async ({ page }) => {
   await boot(page);
   // The tournament quick button left the home (#1126): the play screen holds the mode card.
-  await page.click('#m-playbig');
+  await openPlay(page);
   await page.click('.modebtn[data-mode="tournament"]');
   await page.click('#m-tour .slot.add');
   await page.click('#t-start');

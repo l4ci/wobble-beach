@@ -24,7 +24,7 @@ for (const locale of ['de-DE', 'en-US']) {
         expect(x.x + x.width).toBeGreaterThan(panel.x + panel.width - 24);
         expect(x.y).toBeLessThan(panel.y + 16);
         await page.locator('[data-chip="ball"]').click();
-        const tile = page.locator('.inv-tile.locked .inv-main:not([data-part="ball:present"])').last(); // the out-of-season present cannot be bought
+        const tile = page.locator('.inv-tile.locked .inv-main').last(); // unowned seasonal items are not listed (#1236)
         const part = await tile.getAttribute('data-part');
         await tile.focus();
         await tile.press('Enter');
@@ -84,7 +84,7 @@ for (const [width, height] of [[393, 851], [844, 390]]) {
     await category.scrollIntoViewIfNeeded();
     await category.tap();
     await expect(category).toHaveAttribute('aria-selected', 'true');
-    const tile = page.locator('.inv-tile.locked .inv-main:not([data-part="ball:present"])').last(); // the out-of-season present cannot be bought
+    const tile = page.locator('.inv-tile.locked .inv-main').last(); // unowned seasonal items are not listed (#1236)
     const part = await tile.getAttribute('data-part');
     await tile.tap();
     const origin = page.locator(`.inv-main[data-part="${part}"]`);

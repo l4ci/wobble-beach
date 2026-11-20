@@ -65,6 +65,7 @@
   .inline-icon[data-icon="device:keyboard"]:not(.input-keyboard-icon){width:.586666667em}
   .inline-icon[data-icon="device:keyboard"]:not(.input-keyboard-icon)>svg{width:1em;transform:translateX(-.206666667em)}
   .inline-icon.input-keyboard-icon{width:24px;height:20px;margin-right:6px}
+  .chip.fx-locked{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .chips.locked .chip{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .chips.locked .chip.on{opacity:.9}
   .sw .chip{width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%}

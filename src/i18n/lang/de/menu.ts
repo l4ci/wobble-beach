@@ -46,6 +46,7 @@ export const deMenu = {
   'menu.main.quickTour': 'Turnier',
   'menu.main.online': 'Online',
   'menu.main.credits': 'Credits',
+  'menu.main.puristEdition': 'Puristen-Edition',
 
   // News (#509)
   'menu.news.title': 'News',

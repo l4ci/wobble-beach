@@ -40,7 +40,7 @@ function mount(profile: object | null = { id: 'p' }, quests?: UiContext['quests'
   }
   const showQuests = vi.fn(), openShop = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
   const ctx = { admin: undefined, router: { show: vi.fn() }, session: { profile, stats: { p: { gold: 245 } } },
-    query: { features: { inventory: true, replays: true, achievements: true, quests: true, shop: true } },
+    query: { features: { inventory: true, replays: true, achievements: true, quests: true, shop: true, progression: true } },
     quests, actions: { showQuests, openShop, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
   const handle = mountMainMenu(d.root, ctx);
   return { d, handle, showQuests, openShop, quickWrites: () => quickWrites };

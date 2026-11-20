@@ -22,14 +22,15 @@ function dom() {
   return { get, html: () => html, root: node() as unknown as HTMLElement };
 }
 
-function mount(opts: { enabled: boolean; signedIn?: boolean; previousVisit?: string; ready?: boolean; nudges?: boolean; label?: string; }) {
+const showSettings = vi.fn();
+function mount(opts: { enabled: boolean; signedIn?: boolean; previousVisit?: string; ready?: boolean; nudges?: boolean; label?: string; purist?: boolean; }) {
   const d = dom();
   const pill = d.get('m-profile1');
   const ctx = {
-    admin: undefined, router: { show: vi.fn() }, session: { profile: { id: 'p' }, newsRead: [], stats: {} },
+    admin: undefined, router: { show: vi.fn() }, session: { profile: { id: 'p' }, newsRead: [], stats: { p: { gold: 42 } }, purist: opts.purist ?? false },
     account: { ready: opts.ready ?? true, view: { enabled: opts.enabled, session: opts.signedIn ? { accountId: 'a', previousVisit: opts.previousVisit } : null }, open: vi.fn() },
-    query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, accountNudges: opts.nudges ?? true } },
-    actions: {}, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
+    query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: !opts.purist, accountNudges: opts.nudges ?? true } },
+    actions: { showSettings: showSettings }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
   } as unknown as UiContext;
   const handle = mountMainMenu(d.root, ctx);
   pill.dataset.label = opts.label ?? 'Volker · Level 1';
@@ -74,5 +75,21 @@ describe('523 account state on the profile pill', () => {
     const { pill } = mount({ enabled: false });
     expect(pill.classes.size).toBe(0);
     expect(pill.attrs.get('aria-label')).toBe('Volker · Level 1');
+  });
+});
+
+describe('1242 Purist edition on the main screen', () => {
+  it('shows the gold chip with the balance outside Purist', () => {
+    const { d } = mount({ enabled: false });
+    expect(d.get('m-gold').hidden).toBe(false);
+    expect(d.get('m-gold-n').textContent).toBe('42');
+  });
+  it('hides the gold chip in Purist even with a profile', () => {
+    expect(mount({ enabled: false, purist: true }).d.get('m-gold').hidden).toBe(true);
+  });
+  it('shows the Purist Edition label only in Purist', () => {
+    expect(mount({ enabled: false }).d.get('m-purist').hidden).toBe(true);
+    const d = mount({ enabled: false, purist: true }).d;
+    expect(d.get('m-purist').hidden).toBe(false);
   });
 });

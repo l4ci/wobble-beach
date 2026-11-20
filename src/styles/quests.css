@@ -41,3 +41,4 @@
 .quest-prog .quest-progress{order:2;flex:1 1 auto}
 .quest-prog .quest-count{order:3;min-width:3.4em;text-align:right}
 }
+.quest-footer .quest-reset-urgent{color:#b3261e;font-weight:600}

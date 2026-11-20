@@ -13,7 +13,8 @@
 
 # Default :80 (Klartext, jeder Host): TLS terminiert der Edge-Caddy des Hosts.
 {$SITE_ADDRESS::80} {
-	root * {$WEB_ROOT:/srv}
+	# In Anführungszeichen: ein Pfad mit Leerzeichen (Checkout für Tests) bleibt ein Argument.
+	root * "{$WEB_ROOT:/srv}"
 	encode gzip zstd
 
 	# Der Edge setzt dieselben Header. Die CSP wird durchgesetzt; Begründung in docs/deploy.md.

@@ -16,7 +16,7 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
     const singleSheet = atoms.filter(item => item.atomLayout === 'single-sheet').length;
     return { total: cases.length, atoms: atoms.length, stateFrames: atoms.length - singleSheet, singleSheet, compositions: cases.length - atoms.length };
   }, '/tools/ui-library/manifest.ts');
-  expect(classification).toEqual({ total: 252, atoms: 70, stateFrames: 47, singleSheet: 23, compositions: 182 });
+  expect(classification).toEqual({ total: 258, atoms: 70, stateFrames: 47, singleSheet: 23, compositions: 188 });
   const classificationPath = test.info().outputPath('catalog-classification.json');
   await writeFile(classificationPath, JSON.stringify(classification, null, 2));
   await test.info().attach('catalog-classification', { path: classificationPath, contentType: 'application/json' });

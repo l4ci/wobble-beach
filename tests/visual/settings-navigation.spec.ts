@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { expectBooted } from './wait-for-state';
+import { openPlay } from './menu-entry';
 
 async function boot(page: Page, preset: keyof typeof PRESETS = 'player') {
   await page.addInitScript(p => { (window as unknown as { __preset: unknown }).__preset = p; }, PRESETS[preset]);
@@ -21,7 +22,7 @@ async function settingsRoundTrip(page: Page, source: string) {
 test('settings return preserves Play, unfinished setup and tournament bracket @desktop @mobile', async ({ page }) => {
   await boot(page, 'tournament');
   await settingsRoundTrip(page, '#m-step1');
-  await page.click('#m-playbig'); await finishAnimations(page);
+  await openPlay(page); await finishAnimations(page);
   await settingsRoundTrip(page, '#m-sub');
   await page.click('[data-mode="bot"]'); await finishAnimations(page);
   await page.locator('#c-sets .chip').last().click();
@@ -45,7 +46,7 @@ test('settings return preserves Play, unfinished setup and tournament bracket @d
 
 test('settings return from live local play remains paused until Resume @desktop @mobile', async ({ page }) => {
   await boot(page);
-  await page.click('#m-playbig'); await page.click('[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await page.click('[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(200));
   await page.click('#menubtn'); await finishAnimations(page);
   await page.click('#p-settings');

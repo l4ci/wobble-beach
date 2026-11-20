@@ -60,3 +60,11 @@ export function calendarAt(now: number, zone: string) {
     nextWeekly: boundary(now, formatter, monday + 7),
   };
 }
+
+/** Remaining time as hh:mm, rounded up so the display shows 00:00 only at the reset. Urgent in the last 3 hours of a day, the last day of a week. */
+export function questCountdown(remainingMs: number, period: 'daily' | 'weekly'): { text: string; urgent: boolean } {
+  const ms = Math.max(0, remainingMs);
+  const minutes = Math.ceil(ms / 60000);
+  const text = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  return { text, urgent: ms <= (period === 'daily' ? 3 : 24) * 3600000 };
+}
