@@ -43,6 +43,7 @@ export const esMenu = {
   'menu.main.quickTour': 'Torneo',
   'menu.main.online': 'En línea',
   'menu.main.credits': 'Créditos',
+  'menu.main.puristEdition': 'Edición purista',
   'menu.news.title': 'Noticias',
   'menu.news.panelLabel': 'Últimas noticias',
   'menu.news.icon': 'Noticias',

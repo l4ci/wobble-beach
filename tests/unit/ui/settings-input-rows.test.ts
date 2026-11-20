@@ -37,7 +37,7 @@ function render(inputs: string[], caps: { hasTilt: boolean; hasCoarse: boolean }
   const d = dom();
   const ctx = {
     ...caps, hasFine: true, session: { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist },
-    query: { tiltReady: true, tiltDenied: false, inputSelection: () => inputs },
+    query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => inputs },
     actions: {}, profileActions: {}, router: { show() {} },
   } as unknown as UiContext;
   mountSettings(d.root, ctx).render();
@@ -84,7 +84,7 @@ describe('Settings reaction hint (#929)', () => {
     const session = { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist: false };
     const ctx = {
       ...caps, hasFine: true, session,
-      query: { tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
+      query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
       actions: {}, profileActions: {}, router: { show() {} },
     } as unknown as UiContext;
     const screen = mountSettings(d.root, ctx);
@@ -99,7 +99,7 @@ describe('Settings reaction hint (#929)', () => {
     const session = { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist: false };
     const ctx = {
       ...caps, hasFine: true, session,
-      query: { tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
+      query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
       actions: { setPurist: (v: boolean) => { session.purist = v; } }, profileActions: {}, router: { show() {} },
     } as unknown as UiContext;
     const screen = mountSettings(d.root, ctx);
@@ -130,7 +130,7 @@ describe('paused participant input rows', () => {
     const ctx = { hasFine: true, hasCoarse: true, hasTilt: true, deviceEnv: () => ({ gamepads: 0 }),
       session: { mode, devs: ['wasd', 'arrows'], playerNames: ['Guest A', 'Guest B'], coopProf: [null, 'p2'],
         tour: { cur }, profile: { id: 'unrelated' }, fx: {}, tiltSensitivity: 5 },
-      query: { twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
+      query: { features: { gimmicks: true }, twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
         matchOverview: { participants: [{ name: mode === '2p' ? 'Guest A' : cur.a.name }, { name: mode === '2p' ? 'Guest B' : cur.b.name }] },
         profileAt: (side: number) => side === 1 ? secondProfile : null },
       actions: { saveSettings }, profileActions: { setInputs },
@@ -175,7 +175,7 @@ describe('boolean settings rows are switches', () => {
     const ctx = {
       hasFine: true, hasCoarse: true, hasTilt: false,
       session: { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist: false, vibration: true, touchFixed: true, touchAutoHide: false },
-      query: { tiltReady: true, tiltDenied: false, inputSelection: () => ['touch'] },
+      query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => ['touch'] },
       actions: { setPurist, saveSettings }, profileActions: {}, router: { show() {} },
     } as unknown as UiContext;
     mountSettings(d.root, ctx).render();
@@ -220,7 +220,7 @@ describe('settings tabs (#1101)', () => {
     const d = dom();
     const ctx = { hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
       session: { mode: '2p', devs: ['wasd', 'arrows'], playerNames: ['A', 'B'], coopProf: [null, null], tour: { cur: null }, profile: null, fx: {}, tiltSensitivity: 5 },
-      query: { twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
+      query: { features: { gimmicks: true }, twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
         matchOverview: { participants: [{ name: 'A' }, { name: 'B' }] }, profileAt: () => null },
       actions: {}, profileActions: {}, router: { show() {} } } as unknown as UiContext;
     mountSettings(d.root, ctx).show({ kind: 'pause', mode: '2p', profileIdentity: null, matchIdentity: 1, runner: null, roomCode: '' });
@@ -232,7 +232,7 @@ describe('settings tabs (#1101)', () => {
     const d = dom();
     const ctx = { hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
       session: { mode: '2p', devs: ['wasd', 'arrows'], playerNames: ['A', 'B'], coopProf: [null, null], tour: { cur: null }, profile: null, fx: {}, tiltSensitivity: 5 },
-      query: { twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
+      query: { features: { gimmicks: true }, twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
         matchOverview: { participants: [{ name: 'A' }, { name: 'B' }] }, profileAt: () => null },
       actions: {}, profileActions: {}, router: { show() {} } } as unknown as UiContext;
     const screen = mountSettings(d.root, ctx);

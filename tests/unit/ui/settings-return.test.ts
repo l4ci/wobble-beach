@@ -25,7 +25,7 @@ function setup(extra: Record<string, unknown> = {}) {
   vi.stubGlobal('document', { getElementById: get, createElement: node, activeElement: null });
   vi.stubGlobal('navigator', {});
   const actions = { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), ...extra };
-  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null }, query: { phase: 'menu', inputSelection: () => [] },
+  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [] },
     actions, screens: { matchSetup: { render() {} } } } as unknown as UiContext;
   const settings = mountSettings(node() as unknown as HTMLElement, ctx);
   return { get, actions, settings };

@@ -5,7 +5,7 @@ import { t } from '../../../src/i18n';
 /** One state per tab after General (the default state): the tab, and a control only that tab holds. */
 const TAB_STATES = [['tab-input', 'input', '#c-devs'], ['tab-display', 'display', '#c-fx'], ['tab-sound', 'sound', '.volume-row']] as const;
 
-export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin', 'eight-languages', 'unpublished-locale'] as const).map(variant => ({
+export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin', 'eight-languages', 'unpublished-locale', 'purist'] as const).map(variant => ({
   id: `settings-${variant}`, title: `Settings · ${variant}`, group: 'Screens',
   description: (variant === 'eight-languages' ? 'Eight registered language names in the real Settings dropdown; this is now the real public set; the fixture selection stays in the frame and does not switch the page language. ' : variant === 'unpublished-locale' ? 'Review any complete catalogue: select a language in the catalog toolbar and compare desktop and phone sizes. The Settings dropdown uses fixture-only options. ' : '') + 'Production view + fixture ports. Real Settings template, handlers and router; changes stay in this frame. Inspect the existing title, row labels, action button, inputs, keyboard icons and settings cog in their owning composition.',
   sources: [
@@ -22,7 +22,8 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     ...TAB_STATES.map(([state, tab]): StateExpectation => ({ state, selector: `#m-settings #settings-tab-${tab}[aria-selected=true]`, role: 'tab', act: () => (document.getElementById(`settings-tab-${tab}`) as HTMLButtonElement).click() })),
     ...TAB_STATES.map(([state, tab, probe]): StateExpectation => ({ state, selector: `#m-settings #s-${tab}:not([hidden]) ${probe}`, absent: '#s-general:not([hidden])' })),
   ] : variant === 'unpublished-locale' ? [{ state: variant, selector: '#s-general:not([hidden]) #l-lang', text: () => t('screens.settings.language') }]
-    : variant === 'eight-languages' ? [{ state: variant, selector: '#c-lang [role=combobox]' }] : [variant === 'admin' ? { state: variant, selector: '#s-general:not([hidden]) #r-admin:not([hidden]) #settings-admin' }
+    : variant === 'eight-languages' ? [{ state: variant, selector: '#c-lang [role=combobox]' }]
+    : variant === 'purist' ? [{ state: variant, selector: '#m-settings #s-display:not([hidden]) #c-fx button.chip:disabled:not(.on)', text: () => t('screens.settings.fx.gimmicks') }] : [variant === 'admin' ? { state: variant, selector: '#s-general:not([hidden]) #r-admin:not([hidden]) #settings-admin' }
     : variant === 'tilt-permission' ? { state: variant, selector: '#s-input:not([hidden]) #settings-tilt-calibrate:disabled' }
     : { state: variant, selector: '#s-input:not([hidden]) #settings-player-inputs' }],
   capabilities: variant === 'tilt-permission'
@@ -32,7 +33,8 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     const [{ mountSettings }, { mountAppControls }, { settingsFixture }, { configureChips }] = await Promise.all([
       import('../../../src/ui/screens/settings'), import('../../../src/ui/components/app-controls'), import('../fixtures'), import('../../../src/ui/components/chips'),
     ]);
-    const model = settingsFixture(fixture, variant === 'eight-languages' || variant === 'unpublished-locale' ? 'default' : variant);
+    const model = settingsFixture(fixture, variant === 'eight-languages' || variant === 'unpublished-locale' || variant === 'purist' ? 'default' : variant);
+    if (variant === 'purist') model.ctx.session.purist = true;   // Purist: the gimmick chip shows off and disabled
     // The settings read the page-level version label (index.html); the library page carries one too.
     if (variant === 'paused-participants') {
       const { mountPause } = await import('../../../src/ui/screens/pause');
@@ -54,6 +56,7 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     settings.show(variant === 'paused-participants'
       ? { kind: 'pause', profileIdentity: null, mode: '2p', matchIdentity: 1, runner: null, roomCode: '' }
       : { kind: 'screen', screen: 'm-step1', profileIdentity: null });
+    if (variant === 'purist') (document.getElementById('settings-tab-display') as HTMLButtonElement).click();   // the fx chips live on the Display tab
     if (variant === 'tilt-permission') (document.getElementById('settings-tab-input') as HTMLButtonElement).click();   // the permission note lives on the Input tab
   },
 }));

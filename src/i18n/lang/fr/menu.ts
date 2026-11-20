@@ -43,6 +43,7 @@ export const frMenu = {
   "menu.main.quickTour": "Tournoi",
   "menu.main.online": "En ligne",
   "menu.main.credits": "Crédits",
+  "menu.main.puristEdition": "Édition puriste",
   "menu.news.title": "Actus",
   "menu.news.panelLabel": "Dernières actus",
   "menu.news.icon": "Actus",
