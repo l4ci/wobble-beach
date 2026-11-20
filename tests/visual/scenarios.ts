@@ -55,6 +55,27 @@ export const finishAnimations = (page: Page) =>
     }
   });
 
+/**
+ * Resize the viewport and let the app follow it in exactly one harness tick. The old poll ticked the clock on every
+ * attempt, and the number of attempts depends on real time: the menu character's animation ran one frame more or less
+ * from run to run (sunglasses highlight, 1 to 4 changed pixels). Only real-time waits poll now; the tick count is fixed.
+ */
+const setViewport = async (page: Page, size: { width: number; height: number }) => {
+  const willChange = await page.evaluate((z) => {
+    const w = window as unknown as { __resized?: boolean };
+    w.__resized = false;
+    addEventListener('resize', () => { w.__resized = true; }, { once: true });
+    return innerWidth !== z.width || innerHeight !== z.height;
+  }, size);
+  await page.setViewportSize(size);
+  // The app lays out by visualViewport, which WebKit updates after innerWidth.
+  await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight, visualViewport?.width ?? innerWidth, visualViewport?.height ?? innerHeight])).toEqual([size.width, size.height, size.width, size.height]);
+  // The resize event can come after the size changed; the app reads it in the next tick. A device that already had this size fires none.
+  if (willChange) await expect.poll(() => page.evaluate(() => (window as unknown as { __resized?: boolean }).__resized), { timeout: 1000 }).toBe(true).catch(() => {});
+  const followed = await page.evaluate(() => { window.__tick(1); return Math.abs(document.body.clientWidth - innerWidth) < 1; });
+  expect(followed, `the app follows a ${size.width}x${size.height} viewport in one tick`).toBe(true);
+};
+
 /** Header flow coverage at the same three sizes, with real rendered screen content. */
 const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 'tournament'] as const).flatMap(screen =>
   (screen === 'bot' || screen === '2p' || screen === 'tournament'
@@ -63,8 +84,7 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
     viewport: layout === 'portrait' ? 'mobile' : 'desktop', compare: 'ref',
     run: async (page: Page) => {
       // Navigate before shrinking: WebKit's automatic offscreen click scrolling needs a live rAF clock.
-      await page.setViewportSize({ width: 1280, height: 800 });
-      await expect.poll(() => page.evaluate(() => { window.__tick(1); return Math.abs(document.body.clientWidth - innerWidth) < 1; })).toBe(true);
+      await setViewport(page, { width: 1280, height: 800 });
       // Hold the signaling connection before a response so the room's waiting state is stable.
       if (screen === 'room') {
         await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
@@ -73,9 +93,8 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
       if (screen === 'modes') await openModes(page);
       else await openSetup(page, screen === 'room' ? 'online' : screen);
       if (screen === 'room') await click(page, '#ol-quick');
-      await page.setViewportSize(layout === 'desktop' ? { width: 1280, height: 800 }
+      await setViewport(page, layout === 'desktop' ? { width: 1280, height: 800 }
         : layout === 'compact' ? { width: 844, height: 390 } : layout === 'short' ? { width: 844, height: 240 } : { width: 390, height: 844 });
-      await expect.poll(() => page.evaluate(() => { window.__tick(1); return Math.abs(document.body.clientWidth - innerWidth) < 1; })).toBe(true);
       if (layout === 'short') {
         // Show the actual usable options after scrolling the title above the clip edge.
         await page.evaluate(() => document.fonts.ready);
@@ -293,8 +312,7 @@ const openQuests = (plan: { daily: QuestShape[]; weekly: QuestShape[] }, tab: 'd
 };
 /** Compact landscape and portrait phone sizes of the header scenarios, applied after opening the overlay. */
 const resizeTo = async (page: Page, layout: 'compact' | 'portrait') => {
-  await page.setViewportSize(layout === 'compact' ? { width: 844, height: 390 } : { width: 390, height: 844 });
-  await expect.poll(() => page.evaluate(() => { window.__tick(1); return Math.abs(document.body.clientWidth - innerWidth) < 1; })).toBe(true);
+  await setViewport(page, layout === 'compact' ? { width: 844, height: 390 } : { width: 390, height: 844 });
   await tick(page, 1);
 };
 
