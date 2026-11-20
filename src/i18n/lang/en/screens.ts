@@ -306,6 +306,7 @@ export const enScreens = {
   'screens.item.cowboyhat': 'Cowboy hat',
   'screens.item.cowboyvest': 'Cowboy vest',
   'screens.item.vikinghelmet': 'Viking helmet',
+  'screens.item.furvest': 'Fur vest',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

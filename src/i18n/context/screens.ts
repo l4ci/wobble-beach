@@ -322,6 +322,7 @@ export const ctxScreens = {
   'screens.item.cowboyhat': HEAD + ' Cowboy hat: wide-brimmed Western hat with a dented crown.',
   'screens.item.cowboyvest': NECK + ' Cowboy vest: open leather vest with fringes, Western style (body slot).',
   'screens.item.vikinghelmet': HEAD + ' Viking helmet: round steel helmet with a bronze band and two curved horns.',
+  'screens.item.furvest': NECK + ' Fur vest: open shaggy fur vest with a light fur trim (body slot).',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

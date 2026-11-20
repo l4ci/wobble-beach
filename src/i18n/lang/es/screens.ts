@@ -294,6 +294,7 @@ export const esScreens = {
   'screens.item.cowboyhat': 'Sombrero vaquero',
   'screens.item.cowboyvest': 'Chaleco vaquero',
   'screens.item.vikinghelmet': 'Casco vikingo',
+  'screens.item.furvest': 'Chaleco de piel',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

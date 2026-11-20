@@ -62,6 +62,7 @@ import { robinhoodtunic } from './parts/robinhoodtunic';
 import { cowboyhat } from './parts/cowboyhat';
 import { cowboyvest } from './parts/cowboyvest';
 import { vikinghelmet } from './parts/vikinghelmet';
+import { furvest } from './parts/furvest';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -87,6 +88,7 @@ export const PARTS: Record<string, SkinPart> = {
   cowboyhat,
   cowboyvest,
   vikinghelmet,
+  furvest,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

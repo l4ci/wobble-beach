@@ -294,6 +294,7 @@ export const frScreens = {
   "screens.item.cowboyhat": "Chapeau de cowboy",
   "screens.item.cowboyvest": "Gilet de cowboy",
   "screens.item.vikinghelmet": "Casque viking",
+  "screens.item.furvest": "Gilet en fourrure",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

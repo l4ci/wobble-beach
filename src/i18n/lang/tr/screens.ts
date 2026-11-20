@@ -294,6 +294,7 @@ export const trScreens = {
   "screens.item.cowboyhat": "Kovboy şapkası",
   "screens.item.cowboyvest": "Kovboy yeleği",
   "screens.item.vikinghelmet": "Viking miğferi",
+  "screens.item.furvest": "Kürk yelek",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",
