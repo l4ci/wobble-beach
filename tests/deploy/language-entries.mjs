@@ -1,4 +1,4 @@
-// NOTE: no gate runs this file yet (it needs Caddy or Docker); it was not run end to end in #1109 slice 6a.
+// Run by `pnpm test:deploy` (gate step `deploy`, also part of `pnpm test:suites`); needs Caddy or Docker.
 // Exercises actual built bytes through the repository's production Caddyfile.
 // Preview upstream is a routing probe; server/test/preview.test.ts tests real preview HTML.
 import assert from 'node:assert/strict';
@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from '@playwright/test';
+import { LANGS } from '../../packages/shared/src/languages.ts';
 
 /** Expected head values straight from the catalogue's meta file (no TS import in this script). */
 const metaValue = (lang, key) => {
@@ -16,11 +17,10 @@ const metaValue = (lang, key) => {
   assert(match, `${lang} meta has ${key}`);
   return match[3];
 };
-const LANGS = ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'];
-const port = Number(process.env.PORT);
-const apiPort = Number(process.env.SIGNAL_PORT);
+const port = Number(process.env.PORT ?? 20200);
 assert(Number.isInteger(port) && port > 0, 'Set PORT to an allocated worker port');
-assert(Number.isInteger(apiPort) && apiPort > 0 && apiPort !== port, 'Set SIGNAL_PORT to another allocated worker port');
+// CADDYFILE lets the mutation check (caddyfile-mutation.mjs) run the same assertions against a damaged copy.
+const caddyfile = resolve(process.env.CADDYFILE ?? 'deploy/Caddyfile');
 const root = resolve(process.env.LANGUAGE_DIST ?? 'dist');
 assert(existsSync(`${root}/en/index.html`), 'Run pnpm build first');
 const native = spawnSync('caddy', ['version'], { stdio: 'ignore' }).status === 0;
@@ -35,21 +35,25 @@ const api = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
   res.end('<!doctype html><title>preview routing probe</title>');
 });
-await new Promise(resolve => api.listen(apiPort, '0.0.0.0', resolve));
+// The upstream takes any free port, so the test needs one allocated port only.
+await new Promise(resolve => api.listen(0, '0.0.0.0', resolve));
+const apiPort = api.address().port;
 const name = `wobble-language-${process.pid}`;
 let caddy;
+let caddyLog = '';
 let dockerStarted = false;
 let browser;
 try {
   if (native) {
-    caddy = spawn('caddy', ['run', '--config', resolve('deploy/Caddyfile'), '--adapter', 'caddyfile'], {
+    caddy = spawn('caddy', ['run', '--config', caddyfile, '--adapter', 'caddyfile'], {
       env: { ...process.env, SITE_ADDRESS: `:${port}`, WEB_ROOT: root, API_UPSTREAM: `127.0.0.1:${apiPort}` },
       stdio: ['ignore', 'ignore', 'pipe'],
     });
+    caddy.stderr.on('data', chunk => { caddyLog += chunk; });
   } else {
     const result = spawnSync('docker', ['run', '--detach', '--rm', '--name', name,
       '-p', `127.0.0.1:${port}:80`, '-e', 'SITE_ADDRESS=:80', '-e', `API_UPSTREAM=host.docker.internal:${apiPort}`,
-      '-v', `${resolve('deploy/Caddyfile')}:/etc/caddy/Caddyfile:ro`, '-v', `${root}:/srv:ro`, 'caddy:2-alpine'], { encoding: 'utf8' });
+      '-v', `${caddyfile}:/etc/caddy/Caddyfile:ro`, '-v', `${root}:/srv:ro`, 'caddy:2-alpine'], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     dockerStarted = true;
   }
@@ -59,7 +63,7 @@ try {
     try { if ((await fetch(origin)).ok) { ready = true; break; } } catch { /* startup */ }
     await delay(100);
   }
-  assert(ready, 'Production Caddy starts successfully');
+  assert(ready, `Production Caddy starts successfully${caddyLog ? `:\n${caddyLog.split('\n').filter(l => /error/.test(l)).join('\n')}` : ''}`);
   browser = await chromium.launch();
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
@@ -70,9 +74,9 @@ try {
     const response = await page.goto(`${origin}/${lang}/?room=K7QD#/settings`);
     assert.equal(response.status(), 200);
     assert.equal(response.headers()['cache-control'], 'no-cache');
-    assert.equal(response.headers()['content-security-policy'], "frame-ancestors 'none'");
+    assert.match(response.headers()['content-security-policy'], /^default-src 'self'; script-src 'self' /);
+    assert.match(response.headers()['content-security-policy'], /; frame-ancestors 'none'$/);
     assert.equal(response.headers()['x-frame-options'], 'DENY');
-    assert.match(response.headers()['content-security-policy-report-only'], /^default-src 'self'; script-src 'self';/);
     // response.text inspects delivered bytes; the context cannot repair the head with JavaScript.
     const html = await response.text();
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
@@ -91,7 +95,7 @@ try {
     for (const asset of assets) {
       const res = await fetch(new URL(asset, `${origin}/${lang}/`));
       assert.equal(res.status, 200);
-      assert.match(res.headers.get('content-type'), asset.endsWith('.js') ? /javascript/ : /css/);
+      assert.match(res.headers.get('content-type'), asset.endsWith('.js') ? /javascript/ : asset.endsWith('.css') ? /css/ : /^font\//);
       assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable');
     }
     const index = await fetch(`${origin}/${lang}/index.html`);
