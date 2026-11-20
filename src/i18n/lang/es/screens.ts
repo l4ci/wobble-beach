@@ -325,6 +325,7 @@ export const esScreens = {
   'screens.item.partyhat': 'Gorro de fiesta',
   'screens.item.propellercap': 'Gorra de hélice',
   'screens.item.pineapplehat': 'Sombrero de piña',
+  'screens.item.beret': 'Boina',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

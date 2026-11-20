@@ -141,6 +141,7 @@ const BASE_DOT: Record<string, string> = {
   partyhat: '#ff5a7a',
   propellercap: '#e8443a',
   pineapplehat: '#f2b632',
+  beret: '#2a2630',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

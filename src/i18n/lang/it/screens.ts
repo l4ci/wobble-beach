@@ -324,6 +324,7 @@ export const itScreens = {
   'screens.item.partyhat': 'Cappellino da festa',
   'screens.item.propellercap': 'Cappellino a elica',
   'screens.item.pineapplehat': 'Cappello ananas',
+  'screens.item.beret': 'Basco',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

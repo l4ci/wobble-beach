@@ -325,6 +325,7 @@ export const frScreens = {
   "screens.item.partyhat": "Chapeau de fête",
   "screens.item.propellercap": "Casquette à hélice",
   "screens.item.pineapplehat": "Chapeau ananas",
+  "screens.item.beret": "Béret",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",
