@@ -6,7 +6,7 @@ Im Cloud-Build gibt es im Hauptmenü keinen eigenen Konto-Knopf. Das Profil-Pill
 
 ## Profil und Konto
 
-Profil und Konto liegen auf einem Bildschirm mit zwei Reitern: **Profil** (Name, Land, Profilwechsel, Profil löschen, Knopf **Statistik & Erfolge**) und **Konto**. Ohne konfigurierten Kontodienst entfällt die Reiterzeile; ohne Profil (Link vor der Begrüßung) gibt es nur den Reiter Konto. Statistik und Erfolge sind ein eigener Bildschirm mit zwei Chips; sein Zurück führt zum Profil. Adressen: `/profile`, `/profile/account`, `/profile/stats`, `/profile/achievements`; `/account` ist ein Alias für `/profile/account` und wird dorthin umgeschrieben.
+Profil und Konto liegen auf einem Bildschirm mit zwei Reitern: **Profil** (Name, Land, Profilwechsel, Profil löschen; Statistik und Erfolge öffnet der Pokal im Hauptmenü) und **Konto**. Ohne konfigurierten Kontodienst entfällt die Reiterzeile; ohne Profil (Link vor der Begrüßung) gibt es nur den Reiter Konto. Statistik und Erfolge sind ein eigener Bildschirm mit zwei Chips; sein Zurück führt zum Profil. Adressen: `/profile`, `/profile/account`, `/profile/stats`, `/profile/achievements`; `/account` ist ein Alias für `/profile/account` und wird dorthin umgeschrieben.
 
 Der Reiter Konto zeigt von oben nach unten:
 

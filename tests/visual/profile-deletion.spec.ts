@@ -27,9 +27,8 @@ async function confirmDeletion(page: Page): Promise<void> {
 
 for (const lang of ['de', 'en']) test(`stats and achievements keep navigation without a reset (${lang}) @desktop @mobile`, async ({ page }) => {
   await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS.player['bv.settings']), lang }) });
-  await page.click('#m-profile1');
-  await expect(page.locator('#pf-stats-open')).toBeVisible();
-  await page.click('#pf-stats-open');
+  await page.click('#m-ach1');
+  await page.click('#st-tabs [data-tab="stats"]');
   await expect(page.locator('#pf-stats .stat')).not.toHaveCount(0);
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
   await expect(page.locator('#pf-del')).toBeHidden();
@@ -37,7 +36,7 @@ for (const lang of ['de', 'en']) test(`stats and achievements keep navigation wi
   await expect(page.locator('#pf-ach .achr')).not.toHaveCount(0);
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
   await page.click('#st-back');
-  await expect(page.locator('#pf-name')).toBeVisible();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 });
 
 for (const cloud of [false, true]) test(`last profile deletion returns to a usable intro (${cloud ? 'signed in' : 'local'}) @desktop @mobile`, async ({ page }) => {
@@ -95,8 +94,8 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await page.click('#ob-go');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
-  await page.click('#m-profile1');
-  await page.click('#pf-stats-open');
+  await page.click('#m-ach1');
+  await page.click('#st-tabs [data-tab="stats"]');
   await expect(page.locator('#pf-stats .stat').first().locator('b')).toHaveText('0');
   await page.reload();
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');

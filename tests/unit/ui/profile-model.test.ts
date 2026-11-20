@@ -31,16 +31,16 @@ describe('profileTabs', () => {
 });
 
 describe('profileActionGroups', () => {
-  it('shows Stats and Delete on the settings tab', () => {
-    expect(profileActionGroups('settings', true)).toEqual({ stats: true, delete: true });
+  it('shows only Delete on the settings tab; stats open from the main menu', () => {
+    expect(profileActionGroups('settings', true)).toEqual({ delete: true });
   });
 
   it('hides Delete mid-game, where deleting would change the active player', () => {
-    expect(profileActionGroups('settings', false)).toEqual({ stats: true, delete: false });
+    expect(profileActionGroups('settings', false)).toEqual({ delete: false });
   });
 
-  it('shows neither on the account tab', () => {
-    expect(profileActionGroups('account', true)).toEqual({ stats: false, delete: false });
+  it('hides Delete on the account tab', () => {
+    expect(profileActionGroups('account', true)).toEqual({ delete: false });
   });
 });
 

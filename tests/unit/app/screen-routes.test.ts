@@ -120,13 +120,13 @@ describe('stats screen routes', () => {
     expect(f.visibleScreen()).toBe('m-step1');
     expect(f.notice).toHaveBeenCalledTimes(1);
   });
-  it('remembers the profile as opener and returns to it on /profile', () => {
+  it('opens stats from the profile with the menu as opener; the profile has no stats entry', () => {
     const f = routeFixture();
     f.routes.apply(at('/profile'), 'initial');
     f.routes.apply(at('/profile/stats'), 'history');
-    expect(f.stats.show).toHaveBeenCalledWith('profile', 'stats');
+    expect(f.stats.show).toHaveBeenCalledWith('menu', 'stats');
     f.routes.apply(at('/profile'), 'history');
-    expect(f.profile.reopen).toHaveBeenCalledWith('settings');
+    expect(f.profile.reopen).not.toHaveBeenCalled();
     expect(f.visibleScreen()).toBe('m-profile');
   });
 });

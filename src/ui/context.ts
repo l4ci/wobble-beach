@@ -100,7 +100,7 @@ export interface UiActions {
   /** Quests als Kartenansicht; Schließen kehrt zu `from` zurück und fokussiert `opener`. */
   showQuests(from: 'menu' | 'pause', opener: HTMLElement): void;
   /** Statistik/Erfolge als eigene Ansicht; `from` entscheidet, wohin „Schließen“ führt. */
-  showStats(from: 'menu' | 'profile' | 'pause', tab: 'stats' | 'ach'): void;
+  showStats(from: 'menu' | 'pause', tab: 'stats' | 'ach'): void;
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;

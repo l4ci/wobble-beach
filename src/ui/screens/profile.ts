@@ -29,7 +29,6 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
       </div>
       <div class="sect" data-sec="account" id="pf-account" hidden></div>
       <div class="actions">
-        <span class="left" id="pf-statsgrp"><button id="pf-stats-open"></button></span>
         <span class="left" id="pf-delgrp">${dangerLink('pf-del', 'screens.profile.delete', 'screens.profile.deleteText', 'screens.profile.deleteGo')}</span>
       </div>
       ${closeButton('pf-back', 'screens.common.close')}
@@ -84,9 +83,9 @@ export function profileTabs(hasProfile: boolean, accountEnabled: boolean): { id:
   ];
 }
 
-/** Which action groups the bottom row shows: Stats on the settings tab, Delete there too but never mid-game (the active player would change). */
-export function profileActionGroups(tab: ProfileTab, canSwitch: boolean): { stats: boolean; delete: boolean } {
-  return { stats: tab === 'settings', delete: canSwitch && tab === 'settings' };
+/** Which action groups the bottom row shows: Delete on the settings tab, never mid-game (the active player would change). Stats open from the main menu. */
+export function profileActionGroups(tab: ProfileTab, canSwitch: boolean): { delete: boolean } {
+  return { delete: canSwitch && tab === 'settings' };
 }
 
 /** Value of the "new profile" entry in the switcher. */
@@ -99,7 +98,7 @@ export function profileSwitchOptions(profiles: readonly { id: string; name: stri
 
 export interface ProfileHandle extends ScreenHandle {
   show(from: ProfileFrom, tab?: ProfileTab): void;
-  /** Show the still open profile again (back from the stats screen) without resetting its opener or edits. */
+  /** Show the still open profile again (the account tab after a sign-in link) without resetting its opener or edits. */
   reopen(tab?: ProfileTab): void;
   setTab(t: ProfileTab): void;
   tab(): ProfileTab;
@@ -117,7 +116,7 @@ export interface ProfileHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ProfilePorts extends AccountPorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'showStats'>;
+  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1'>;
   profileActions: Pick<ProfileActions, 'create' | 'deleteActive' | 'refreshButton' | 'setCountry' | 'setName' | 'switchTo'>;
   query: Pick<SessionQuery, 'features' | 'phase'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onboarding' | 'tournamentSetup'>;
@@ -133,9 +132,8 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   let pfTab: ProfileTab = 'settings', pfDirty = false, active = false;
   let profileFrom: ProfileFrom = 'step1';
 
-  /** Texte, die von der Sprache abhängen (Titel, Statistik-Knopf, Schließen-Knopf). */
+  /** Texte, die von der Sprache abhängen (Titel, Schließen-Knopf, Löschen-Satz). */
   function renderTabTexts(): void {
-    $('pf-stats-open').textContent = t(ctx.query.features.achievements ? 'screens.profile.statsAch' : 'screens.profile.tabStats');
     if (!el.hidden) $('m-title').textContent = playerTitle(ctx.query.features.progression);
     $('pf-back').textContent = t('screens.common.close');
     if (s.profile) $('pf-del-text').textContent = t('screens.profile.deleteText', { name: s.profile.name });
@@ -171,7 +169,6 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     }
     const groups = profileActionGroups(pfTab, canSwitch);
     $('pf-delgrp').style.display = groups.delete ? '' : 'none';
-    $('pf-statsgrp').style.display = groups.stats ? '' : 'none';
     renderTabTexts();
     if (document.activeElement !== $('pf-name')) $<HTMLInputElement>('pf-name').value = profile.name;
     renderCountrySelect($<HTMLSelectElement>('pf-country'), profile.country);
@@ -186,7 +183,6 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     renderTabs();
     el.querySelectorAll<HTMLElement>('[data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== next; });
     const groups = profileActionGroups(next, ctx.query.phase !== 'paused');
-    $('pf-statsgrp').style.display = groups.stats ? '' : 'none';
     $('pf-delgrp').style.display = groups.delete ? '' : 'none';
     renderTabTexts();
     resetConfirmIdle('pf-del');
@@ -209,8 +205,6 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     else { ctx.router.show('m-step1'); replay($('m-step1'), true); }
   }
 
-  // The profile stays open underneath the stats screen: its opener and pending edits survive the detour.
-  $('pf-stats-open').addEventListener('click', () => { resetConfirmIdle('pf-del'); ctx.actions.showStats('profile', 'stats'); });
   $('pf-back').addEventListener('click', () => (close ?? closeProfile)());
   function leaveProfile(): void {
     if (!active) return;

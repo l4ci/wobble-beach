@@ -24,16 +24,16 @@ const fastCountdown = (): Promise<void> => fastConfirm('#pf-del');
 
 export const profile: LibraryCase[] = [
   {
-    ...profileMeta, id: 'profile-settings', title: 'Profile · settings', description: `Name, colour and country editing with the stats button and the delete link. Without the account service there is no tab row. ${NOTE}`, sources: profileSources, obligations: profileObligations,
-    states: ['settings', 'tabs-hidden', 'delete-group', 'stats-button', 'next-milestone'], expectations: [
+    ...profileMeta, id: 'profile-settings', title: 'Profile · settings', description: `Name, colour and country editing with the delete link on the left; stats open from the main menu, not here. Without the account service there is no tab row. ${NOTE}`, sources: profileSources, obligations: profileObligations,
+    states: ['settings', 'tabs-hidden', 'delete-group', 'delete-left', 'next-milestone'], expectations: [
       { state: 'next-milestone', selector: '#pf-head .xpline.milestone' },
       { state: 'settings', selector: '.sect[data-sec="settings"]:not([hidden]) #pf-name' }, { state: 'tabs-hidden', selector: '#pf-tabs[hidden]' },
       { state: 'delete-group', selector: '#pf-delgrp:not([style*="display: none"]) #pf-del' },
-      { state: 'stats-button', selector: '#pf-statsgrp:not([style*="display: none"]) #pf-stats-open', text: () => t('screens.profile.statsAch') },
+      { state: 'delete-left', selector: '#m-profile .actions > #pf-delgrp.left:first-child #pf-del', absent: '#pf-stats-open' },
     ], mount: fixture => mountProfileScreen(fixture, 'settings'),
   },
   {
-    ...profileMeta, id: 'profile-tabs', title: 'Profile · Profil / Konto tabs', description: `With the account service the tab row switches between the profile settings and the Konto tab; the Konto tab hides the stats button and the delete link. ${NOTE}`, sources: profileSources, obligations: profileObligations,
+    ...profileMeta, id: 'profile-tabs', title: 'Profile · Profil / Konto tabs', description: `With the account service the tab row switches between the profile settings and the Konto tab; the Konto tab hides the delete link. ${NOTE}`, sources: profileSources, obligations: profileObligations,
     states: ['tabs-visible', 'settings', 'account'], expectations: [
       { state: 'tabs-visible', selector: '#pf-tabs:not([hidden]) #pf-tab-settings[aria-selected=true]' },
       { state: 'tabs-visible', selector: '#pf-tabs #pf-tab-account', text: () => t('account.title') },
@@ -43,10 +43,10 @@ export const profile: LibraryCase[] = [
     ], mount: fixture => mountProfileScreen(fixture, 'settings', { account: 'signed-out' }),
   },
   {
-    ...profileMeta, id: 'profile-purist', title: 'Profile · Purist', description: `Purist drops the level header and shortens the stats button (no achievements). ${NOTE}`, sources: profileSources, obligations: profileObligations,
-    states: ['no-level-head', 'stats-button-without-achievements'], expectations: [
+    ...profileMeta, id: 'profile-purist', title: 'Profile · Purist', description: `Purist drops the level header; like every profile it has no stats button. ${NOTE}`, sources: profileSources, obligations: profileObligations,
+    states: ['no-level-head', 'no-stats-button'], expectations: [
       { state: 'no-level-head', selector: '#pf-head[style*="display: none"]', absent: '#pf-head .xpline.milestone' },
-      { state: 'stats-button-without-achievements', selector: '#pf-stats-open', text: () => t('screens.profile.tabStats') },
+      { state: 'no-stats-button', selector: '#pf-delgrp #pf-del', absent: '#pf-stats-open' },
     ], mount: fixture => mountProfileScreen(fixture, 'settings', { purist: true }),
   },
   {

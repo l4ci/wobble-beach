@@ -43,3 +43,18 @@ export function recentFirst(defs: readonly AchievementDef[], recentIds: readonly
   const first = [...new Set(recentIds)].map(id => byId.get(id)).filter((a): a is AchievementDef => !!a && movable(a));
   return [...first, ...defs.filter(a => !first.includes(a))];
 }
+
+/** Filter of the achievements tab: the three row states (done, in progress, locked) plus All. */
+export type AchFilter = 'all' | 'done' | 'progress' | 'locked';
+export type AchStatus = Exclude<AchFilter, 'all'>;
+
+/** Row state of an achievement: every tier reached, some tiers reached, or none (a hidden, undiscovered one too). */
+export function achStatus(a: AchievementDef, st: ProfileStats, wardrobe = 0): AchStatus {
+  const tier = achTier(a, st, wardrobe);
+  return tier >= a.tiers.length ? 'done' : tier > 0 ? 'progress' : 'locked';
+}
+
+/** The achievements a filter keeps, in the given order. */
+export function filterAchievements(defs: readonly AchievementDef[], filter: AchFilter, st: ProfileStats, wardrobe = 0): AchievementDef[] {
+  return filter === 'all' ? [...defs] : defs.filter(a => achStatus(a, st, wardrobe) === filter);
+}
