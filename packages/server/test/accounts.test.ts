@@ -104,10 +104,9 @@ describe('223 email login and server role',()=>{
   it('shares confirmation IP attempts across tokens and session IP attempts across sessions',async()=>{
     const f=await fixture({AUTH_CONFIRM_PER_IP:'2'});
     expect((await f.confirm('wrong-a')).statusCode).toBe(401);expect((await f.confirm('wrong-b')).statusCode).toBe(401);expect((await f.confirm('wrong-c')).statusCode).toBe(429);await f.app.close();
-    const g=await fixture({AUTH_SESSION_PER_IP:'2'});const a=await g.login();const b=await g.login();
-    expect((await g.app.inject({url:'/account',headers:{cookie:a.cookie}})).statusCode).toBe(200);
-    expect((await g.app.inject({url:'/account',headers:{cookie:b.cookie}})).statusCode).toBe(200);
-    expect((await g.app.inject({method:'POST',url:'/account/logout',headers:{cookie:b.cookie,origin,'x-csrf-token':b.csrfToken}})).statusCode).toBe(429);await g.app.close();
+    const g=await fixture({AUTH_SESSION_PER_IP:'2'});
+    for (const c of ['a','b']) expect((await g.app.inject({url:'/account',headers:{cookie:'__Secure-wobble_session='+c}})).statusCode).toBe(401);
+    expect((await g.app.inject({url:'/account',headers:{cookie:'__Secure-wobble_session=c'}})).statusCode).toBe(429);await g.app.close();
   });
   it('keeps a live session when a replacement login grant has expired',async()=>{
     const f=await fixture({AUTH_LOGIN_TTL_MS:'100'});const a=await f.login();await f.request();f.advance(100);
@@ -129,6 +128,18 @@ describe('223 email login and server role',()=>{
       expect(expired.headers['set-cookie']).toBeUndefined();
       expect((await f.app.inject({url:'/account',headers:cookie?{cookie}:{}})).statusCode).toBe(signedIn?200:401);
     } finally {await f.app.close();}
+  });
+  it('1231 a flood of requests without valid credentials never refuses a valid session on the same IP',async()=>{
+    const f=await fixture({AUTH_SESSION_PER_IP:'3'});const a=await f.login();const b=await f.login();
+    const flood=[await f.app.inject({url:'/account'}),await f.app.inject({url:'/account',headers:{cookie:'__Secure-wobble_session=made-up'}}),
+      await f.app.inject({url:'/account'}),await f.app.inject({url:'/account'})];
+    expect(flood.map(r=>r.statusCode)).toEqual([401,401,401,429]);
+    // Both accounts share the IP and keep working although the IP's failure budget is spent.
+    for (const s of [a,b,a,b]) expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(200);
+    expect((await f.app.inject({method:'POST',url:'/account/heartbeat',headers:{cookie:a.cookie,origin,'x-csrf-token':a.csrfToken}})).statusCode).toBe(204);
+    // A login that rotates a live prior cookie is not charged to the IP either.
+    await f.request();expect((await f.confirm(undefined,b.cookie)).statusCode).toBe(200);
+    await f.app.close();
   });
   it('charges unknown session reads to the shared IP budget',async()=>{
     const f=await fixture({AUTH_SESSION_PER_IP:'2'});
