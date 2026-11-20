@@ -11,7 +11,7 @@ export interface MatchLimits {
   submitPerMinute: number;
   submitPerHour: number;
   /**
-   * Per account: online checkpoints (a client checkpoints every 2 s of play: 30 a minute) and, apart from them, ticket status
+   * Per account: online checkpoints (a client checkpoints every 2 s of play: 30 a minute; two matches at once leave half of the limit free) and, apart from them, ticket status
    * reads (one every 15 s while the link is down or the ticket is open: 4 a minute), so a checkpoint burst cannot starve
    * presence. Each hourly limit is 60 times its minute limit, so it never binds before the minute limit (design 9.9, rule 24).
    */
@@ -40,8 +40,15 @@ export interface MatchLimits {
  * per-account budget, the login needed for an account and the queue cap; the rest of the server keeps running because a
  * job yields to the event loop after every slice.
  */
+/**
+ * Buckets of the matches' budget table. One active account holds up to eight keys (minute and hour for issue and join,
+ * submit, checkpoint and status), and an hourly key lives for an hour: 100 000 buckets serve 12 500 accounts that use every
+ * route within one hour, 25 000 that only play (checkpoint and status), about 15 MB at most. A full table refuses a new
+ * key, and an honest seat would be refused (design 9.9, rule 24).
+ */
+export const MATCH_BUDGET_BUCKETS = 100_000;
 export const DEFAULT_MATCH_LIMITS: MatchLimits = {
-  maxOpenTickets: 20, issueJoinPerMinute: 10, issueJoinPerHour: 120, submitPerMinute: 6, submitPerHour: 60, checkpointPerMinute: 60, checkpointPerHour: 3600, statusPerMinute: 20, statusPerHour: 1200,
+  maxOpenTickets: 20, issueJoinPerMinute: 10, issueJoinPerHour: 120, submitPerMinute: 6, submitPerHour: 60, checkpointPerMinute: 120, checkpointPerHour: 7200, statusPerMinute: 20, statusPerHour: 1200,
   maxVerifying: 1, maxQueued: 8, deadlineMs: 2000, chunkTicks: 4096,
 };
 

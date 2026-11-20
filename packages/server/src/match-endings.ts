@@ -219,7 +219,8 @@ export function decide(t: StoredTicket, now: number, lim: EndingLimits): Decisio
   const f = oneFinished(t), tail = f === null ? null : tailOf(t, f);
   if (f !== null && t.mutual && tail !== null) {
     const o = otherOf(f), objEnd = t.ends[f]!.at + lim.objectionMs, result = t.pending;
-    if (!result || result.ticks !== t.ends[f]!.length) throw new Error('a finished log needs its verified result');
+    // No path stores a finished log without its verified result; if one ever does, end the ticket (R7's reason, no seat blamed) instead of throwing, which would make the sweep retry it for ever.
+    if (!result || result.ticks !== t.ends[f]!.length) return { closing: { status: 'void', reason: 'interrupted' }, record: recordOf(t, 7) };
     const wins: Closing = { status: 'settled', result: { ...result, ending: 'one-receipt' }, from: f };
     if (now >= objEnd && !pend(t, o, now, lim)) {
       if (tail <= lim.maxTailTicks) return { closing: wins, record: recordOf(t, 3) };

@@ -7,6 +7,10 @@ import { memoryAuthStore } from '../src/auth-store';
 import { memoryStore } from '../src/memory-store';
 import { MATCH_TICKET_TTL_MS } from '@wobble/shared';
 import { matchDigest } from '../src/match-digest';
+import { DEFAULT_ENDINGS, decide } from '../src/match-endings';
+import type { StoredTicket } from '../src/match-store';
+import { MATCH_BUDGET_BUCKETS } from '../src/match-verifier';
+import { AuthBudgets } from '../src/routes/accounts';
 import { authDeps, checksumOf, fixtureOf, joinBody, joinUrl, login, logOf, request, resultUrl, submissionOf, TICKETS, type Account } from './match-http';
 
 // Non-normal endings of an online ticket (#1078, slice 3): server checkpoints, evidence, one receipt, departure and AFK.
@@ -370,6 +374,26 @@ describe('relay 9: the limits never refuse an honest cadence', () => {
     }
     expect(Object.fromEntries(codes)).toEqual({ 204: 1830, 200: 244 });
   });
+
+  it('two online matches at once on one account keep half of the checkpoint limit free (design 9.9, rule 24)', async () => {
+    const r = await setup();
+    await r.join();
+    // Two matches checkpoint 60 a minute together, and a bursty minute may carry half as many again.
+    let refused = 0;
+    for (let i = 1; i <= 90; i++) if ((await r.junkCheckpoint(r.a, i * 120)).statusCode === 429) refused++;
+    expect(refused).toBe(0);
+  });
+
+  it('the budget table holds the checkpoint and status keys of 10 000 playing accounts within the hour', () => {
+    const budgets = new AuthBudgets(MATCH_BUDGET_BUCKETS), MINUTE = 60_000, HOUR = 3_600_000;
+    let refused = 0;
+    for (let a = 0; a < 10_000; a++) {
+      const id = `account-${a}`;
+      if (!budgets.take([[`m:c:m:${id}`, 120, MINUTE], [`m:c:h:${id}`, 7200, HOUR]], a)) refused++;
+      if (!budgets.take([[`m:st:m:${id}`, 20, MINUTE], [`m:st:h:${id}`, 1200, HOUR]], a)) refused++;
+    }
+    expect(refused).toBe(0);
+  });
 });
 
 describe('relay 6: a ticket that never held evidence ends at its expiry (orchestrator ruling, round 22)', () => {
@@ -622,5 +646,13 @@ describe('version, switch and sweep', () => {
     await new Promise(resolve => { setTimeout(resolve, 60); });
     expect(await r.store.matches.settleDue(r.now(), 50, CANONICAL_VERSION)).toBe(0);
     expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'one-receipt' } } });
+  });
+});
+
+describe('decide on a finished log without its verified result', () => {
+  it('voids the ticket with a reason instead of throwing, so the sweep does not retry it for ever', () => {
+    // No path stores a finished log without its pending result; the rule must still end the ticket if one ever does.
+    const t = { ends: [{ finished: true, length: 100, at: 0 }, null], mutual: { tick: 90 }, pending: null, seen: [null, null], diverged: null } as unknown as StoredTicket;
+    expect(decide(t, 1_000_000, DEFAULT_ENDINGS)).toMatchObject({ closing: { status: 'void', reason: 'interrupted' } });
   });
 });
