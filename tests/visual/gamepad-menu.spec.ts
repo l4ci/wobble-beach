@@ -22,6 +22,11 @@ async function setPad(page: Page, buttons: number[], axes = [0, 0]) {
   }, { buttons, axes });
 }
 async function tap(page: Page, button: number) { await setPad(page, [button]); await setPad(page, []); }
+/** Setup: put the focus on Play and prove it landed. The focus call alone does not prove that the focus landed. */
+async function focusPlay(page: Page) {
+  const play = page.locator('#m-playbig');
+  await expect(async () => { await play.focus(); await expect(play).toBeFocused({ timeout: 1000 }); }).toPass({ timeout: BOOT_TIMEOUT_MS });
+}
 
 test('B in settings returns to the main menu @desktop', async ({ page }) => {
   await boot(page);
@@ -37,10 +42,10 @@ test('B in settings returns to the main menu @desktop', async ({ page }) => {
 test('pad directions match arrows and pointer input hides the focus ring @desktop', async ({ page }) => {
   await boot(page);
   for (const [code, button] of [['ArrowDown', 13], ['ArrowUp', 12], ['ArrowLeft', 14], ['ArrowRight', 15]] as const) {
-    await page.locator('#m-playbig').focus();
+    await focusPlay(page);
     await page.keyboard.press(code);
     const expected = await page.evaluate(() => document.activeElement?.id);
-    await page.locator('#m-playbig').focus();
+    await focusPlay(page);
     await tap(page, button);
     expect(await page.evaluate(() => document.activeElement?.id)).toBe(expected);
   }
