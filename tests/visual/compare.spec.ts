@@ -1,13 +1,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { MAX_CLUSTER, diffPng } from './compare';
+import { MAX_CLUSTER, THRESHOLD, classify, diffPng } from './compare';
 import { checkControlSizes } from './control-size-lib';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
 import { buildUrl, openScenario } from './scenario-page';
 import { waitForRealFrames } from './wait-for-state';
 
-const THRESHOLD = 0.001; // measured noise floor is <= 3e-4
 const FONTS = ['64px "Luckiest Guy"', '500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'];
 
 /** Settle the page and take the screenshot the pixel compare uses. */
@@ -57,6 +56,11 @@ async function comparePixels(info: TestInfo, s: Scenario, build: Buffer): Promis
   console.log(`${s.name} @${info.project.name}: ratio ${ratio.toFixed(6)} cluster ${cluster.size} at ${cluster.x},${cluster.y}`);
   expect(ratio).toBeLessThanOrEqual(THRESHOLD);
   expect(cluster.size, `${s.name}: ${cluster.size} connected changed pixels at ${cluster.x},${cluster.y} (limit ${MAX_CLUSTER})`).toBeLessThanOrEqual(MAX_CLUSTER);
+  if (classify(ratio, cluster.size) === 'drift') {
+    // Machine-readable, parsed by scripts/gate-lib.mjs (parseDrift): `DRIFT <scenario> @<project> ratio R cluster N at X,Y`.
+    console.log(`DRIFT ${s.name} @${info.project.name} ratio ${ratio.toFixed(6)} cluster ${cluster.size} at ${cluster.x},${cluster.y}`);
+    info.annotations.push({ type: 'drift', description: `cluster ${cluster.size} at ${cluster.x},${cluster.y}, ratio ${ratio.toFixed(6)}; renew the reference in the round-end batch` });
+  }
 }
 
 /**

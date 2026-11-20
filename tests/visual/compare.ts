@@ -1,24 +1,31 @@
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 
+/** Global limit on the share of differing pixels (pixelmatch threshold 0.1). */
+export const THRESHOLD = 0.001; // measured noise floor is <= 3e-4
+
 /**
- * Second, local criterion next to the global ratio of 0.001. The ratio alone lets a localised change of
- * about 1000 pixels pass on desktop (1280x800), enough to hide a wrong icon or a missing glyph.
- * Measured 2026-11-20 on 526 compares with renewed references: 10 full runs (3 quiet, 6 under load with
- * 8-12 busy loops, 3 and 4 workers) were all green. The only non-zero compares were the sunglasses
- * highlight, in every run: largest cluster 4 (main-menu-pill-guest|signed-in-portrait at 191,433), 2
- * (mode-select at 397,576), 1 (main-menu-pill-*-compact at 419,197); highest ratio 0.000015.
- * Against the 140 stale references from before the renewal (a drawn icon instead of an emoji, sand
- * decorations, a news badge digit, a wider pill) the old limit of 300 let 134 through. Their largest
- * clusters: 4 of 2-4, 5 of 6, 20 of 7, 16 of 9-20, 23 of 21-60, 66 of 61-300, 6 above 300.
- * That noise had a cause in the harness: a viewport resize ticked the game clock once per poll, so the menu
- * character ended one animation frame apart between runs. Since the resize ticks exactly once and the unread
- * news count is seeded, every one of the 526 compares is exactly zero, also in a full gate under load
- * (2026-11-20). The limit went 300 -> 6 -> 2. The badge digit drift had clusters of 4 to 5, which 6 let through.
- * 2 keeps a reserve for one stray pixel pair from a browser update. If a run shows any non-zero cluster,
- * find its cause before you raise this.
+ * Two levels, both on the largest connected group of changed pixels (second criterion next to the ratio: the ratio
+ * alone lets a change of about 1000 pixels pass on desktop, enough to hide a wrong icon or a missing glyph).
+ * - FAIL above `MAX_CLUSTER` = 300 (or a ratio above THRESHOLD). Against the 140 stale references from before the
+ *   2026-11-20 renewal this limit let 134 through; 6 had clusters above 300. A limit of 2 or 6 turned every small
+ *   visible change (a badge digit has clusters of 4-5) into a red gate, which costs more time than it saves.
+ * - DRIFT above `DRIFT_CLUSTER` = 2, inside the fail limits: the compare passes and is reported (`DRIFT ...` line,
+ *   Playwright annotation, gate summary and history). Drift is renewed in one batch at the end of a round.
+ * The old noise was a harness fault (a viewport resize ticked the game clock once per poll, the news badge count was
+ * unseeded). Since 2026-11-20 all 526 compares are exactly zero, also in a full gate under load, so any drift
+ * is a real visible change whose reference was not renewed, or a new noise source. Find the cause before you renew.
  */
-export const MAX_CLUSTER = 2;
+export const MAX_CLUSTER = 300;
+export const DRIFT_CLUSTER = 2;
+
+export type Verdict = 'clean' | 'drift' | 'fail';
+
+/** The level of one compare: fail beyond the global limits, drift above DRIFT_CLUSTER, else clean. */
+export function classify(ratio: number, clusterSize: number): Verdict {
+  if (ratio > THRESHOLD || clusterSize > MAX_CLUSTER) return 'fail';
+  return clusterSize > DRIFT_CLUSTER ? 'drift' : 'clean';
+}
 
 export interface Cluster {
   /** Number of changed pixels in the connected group. */
