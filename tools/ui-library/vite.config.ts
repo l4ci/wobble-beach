@@ -28,6 +28,17 @@ function productionScaffold(): Plugin {
         if (/^\/api(?:\/|\?|$)/.test(request.url ?? '')) { response.writeHead(403); response.end('UI library has no service routes'); return; }
         next();
       });
+      // Every preview frame is a new document that imports the whole unbundled module graph; with Vite's
+      // `no-cache` each case cost 400–1,700 revalidation round trips to this one Node process, and under gate
+      // load cases stayed at "Loading" past 5 s (#1289). Sources do not change during a test run, so the
+      // browser may reuse its copies. Pages stay uncached; the maintainer's dev server keeps `no-cache`.
+      if (!process.env.UI_LIBRARY_TEST) return;
+      server.middlewares.use((request, response, next) => {
+        if (/\.html(?:\?|$)/.test(request.url ?? '')) { next(); return; }
+        const setHeader = response.setHeader.bind(response);
+        response.setHeader = (name, value) => setHeader(name, /^cache-control$/i.test(name) && value === 'no-cache' ? 'max-age=3600' : value);
+        next();
+      });
     },
     transformIndexHtml(html, context) {
       if (!context.filename.endsWith('frame.html')) return html;
