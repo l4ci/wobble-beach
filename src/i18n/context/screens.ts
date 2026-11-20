@@ -356,6 +356,7 @@ export const ctxScreens = {
   'screens.item.beret': HEAD + ' Beret: soft, flat, round wool cap worn tilted to one side, with a little stalk on top, as associated with French artists.',
   'screens.item.gradcap': HEAD + ' Graduation cap: academic mortarboard with a flat square board on top and a golden tassel, worn at graduation ceremonies.',
   'screens.item.visor': HEAD + ' Visor: tennis sun visor, a headband with a wide peak at the front and no crown, so the top of the head stays uncovered.',
+  'screens.item.halo': HEAD + ' Halo: a glowing golden ring floating above the head, as angels and saints wear it in pictures.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

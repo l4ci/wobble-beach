@@ -328,6 +328,7 @@ export const esScreens = {
   'screens.item.beret': 'Boina',
   'screens.item.gradcap': 'Birrete',
   'screens.item.visor': 'Visera',
+  'screens.item.halo': 'Aureola',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

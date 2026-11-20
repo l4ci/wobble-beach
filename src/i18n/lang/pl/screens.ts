@@ -340,6 +340,7 @@ export const plScreens = {
   'screens.item.beret': 'Beret',
   'screens.item.gradcap': 'Biret absolwenta',
   'screens.item.visor': 'Daszek tenisowy',
+  'screens.item.halo': 'Aureola',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

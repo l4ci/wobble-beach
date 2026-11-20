@@ -328,6 +328,7 @@ export const trScreens = {
   "screens.item.beret": "Bere",
   "screens.item.gradcap": "Mezuniyet kepi",
   "screens.item.visor": "Siperlik",
+  "screens.item.halo": "Hale",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

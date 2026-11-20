@@ -327,6 +327,7 @@ export const itScreens = {
   'screens.item.beret': 'Basco',
   'screens.item.gradcap': 'Tocco di laurea',
   'screens.item.visor': 'Visiera',
+  'screens.item.halo': 'Aureola',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

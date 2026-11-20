@@ -414,6 +414,7 @@ export const ITEMS: readonly string[] = [
   'visor:rot',
   'visor:blau',
   'visor:gelb',
+  'halo',
   'headband:gold',
   'cap:gold',
   'wizard:gold',
