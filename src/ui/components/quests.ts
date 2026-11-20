@@ -3,6 +3,7 @@ import type { SessionQuery, SessionView } from '../context';
 import type { QuestUi } from '../contracts/quests';
 import { onLangChange, t, textKey } from '../../i18n';
 import { esc } from '../dom';
+import { calendarAt, questCountdown } from '../../profile/quest-calendar';
 import { mountRichHelpTip } from './help-tip';
 import { QUEST_CHECK, QUEST_COIN, questIcon, questSavingMark, type QuestSavingMark } from './quest-icons';
 import { questHelpHtml, questParamName } from './quest-help';
@@ -12,11 +13,24 @@ export interface QuestPorts {
   session: Pick<SessionView, 'profile' | 'profiles'>;
   query: Pick<SessionQuery, 'features' | 'profileAt'>;
   quests?: QuestUi;
+  /** Clock for the reset countdown; the catalog pins it, the game uses the real one. */
+  now?: () => number;
 }
 interface PanelOptions { profileId(): string | null; period?: 'daily' | 'weekly'; pause?: boolean }
 type Period = 'daily' | 'weekly';
 let panelSequence = 0;
 
+const now = (ctx: QuestPorts): number => ctx.now?.() ?? Date.now();
+/** The countdown text is not part of the painted markup, so a minute tick never rebuilds the list. */
+function tickCountdown(root: HTMLElement, ctx: QuestPorts): void {
+  for (const el of root.querySelectorAll<HTMLElement>('[data-quest-reset]')) {
+    const period = el.dataset.questReset === 'weekly' ? 'weekly' : 'daily';
+    const { text, urgent } = questCountdown(Number(el.dataset.questNext) - now(ctx), period);
+    const message = t(period === 'daily' ? 'quests.dailyReset' : 'quests.weeklyReset', { time: text });
+    if (el.textContent !== message) el.textContent = message;
+    el.classList.toggle('quest-reset-urgent', urgent);
+  }
+}
 function goal(q: QuestInstance): string {
   return t(textKey(`quests.goal.${q.typeId}`), { name: questParamName(q) });
 }
@@ -48,7 +62,7 @@ function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boo
     return error || `<p role="status" data-quest-state="${status}">${esc(t(`quests.${status}`))}</p>`;
   }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return `${error}<div data-quest-tabs aria-label="${esc(t('quests.title'))}"></div><div id="${scope}-list" role="tabpanel" aria-labelledby="${scope}-tab-${period}"><ul class="quest-list${line ? ' quest-lines' : ''}" data-quest-period="${period}">${state[period].quests.map(q => (line ? questLineRow : row)(q, view.pendingReceiptIds)).join('')}</ul></div><footer class="quest-footer"><p>${esc(t(period === 'daily' ? 'quests.dailyReset' : 'quests.weeklyReset'))}</p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
+  return `${error}<div data-quest-tabs aria-label="${esc(t('quests.title'))}"></div><div id="${scope}-list" role="tabpanel" aria-labelledby="${scope}-tab-${period}"><ul class="quest-list${line ? ' quest-lines' : ''}" data-quest-period="${period}">${state[period].quests.map(q => (line ? questLineRow : row)(q, view.pendingReceiptIds)).join('')}</ul></div><footer class="quest-footer"><p class="quest-reset" data-quest-reset="${period}" data-quest-next="${calendarAt(now(ctx), state.zone)[period === 'daily' ? 'nextDaily' : 'nextWeekly']}"></p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
 }
 // tabRow mounts its own buttons after the template, so compare the source markup rather than innerHTML.
 const markup = new WeakMap<HTMLElement, string>();
@@ -112,7 +126,10 @@ function mountList(root: HTMLElement, ctx: QuestPorts, options: PanelOptions, he
     const profile = ctx.session.profiles.find(p => p.id === options.profileId());
     const title = heading ? `<h2>${esc(t('quests.title'))}${profile ? ` <span>· ${esc(profile.name)}</span>` : ''}</h2>` : '';
     paint(root, `${title}${contents(ctx, options.profileId(), period, options.pause ?? false, scope, !heading)}`, period, value => { period = value; render(); });
+    tickCountdown(root, ctx);
   }
+  // Quest cards are persistent or removed with their parent; stop once the root left the document.
+  const timer = setInterval(() => { if (root.isConnected === false) clearInterval(timer); else if (!root.hidden) tickCountdown(root, ctx); }, 10000);
   bind(root, ctx, options.profileId);
   return { render, setPeriod(value: Period): void { period = value; } };
 }

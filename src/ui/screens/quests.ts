@@ -41,7 +41,9 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
 
   function profiles(): Profile[] {
     const choices = from === 'menu' ? [ctx.session.profile] : [ctx.query.profileAt(0), ctx.query.profileAt(1)];
-    return choices.filter((p): p is Profile => !!p).filter((p, i, all) => all.findIndex(other => other.id === p.id) === i);
+    const found = choices.filter((p): p is Profile => !!p).filter((p, i, all) => all.findIndex(other => other.id === p.id) === i);
+    // A bot-vs-bot match seats no profile; Quests then show the active profile instead of "no profile".
+    return found.length || !ctx.session.profile ? found : [ctx.session.profile];
   }
   function leave(): void {
     if (!active) return;

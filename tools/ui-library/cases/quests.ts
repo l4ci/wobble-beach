@@ -3,6 +3,7 @@ import type { FixtureContext, LibraryCase } from '../types';
 import { screenModel, demoProfile } from '../screen-fixture';
 import { click } from '../acts';
 import { QUEST_ICONS, renderQuestIcon } from '../../../src/ui/components/quest-icons';
+import { calendarAt } from '../../../src/profile/quest-calendar';
 import { questLineRow } from '../../../src/ui/components/quests';
 import { QUEST_CATALOGUE, questDefinition } from '../../../src/profile/quest-catalogue';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES, QUEST_HELP_KINDS } from '../quest-contract';
@@ -22,6 +23,13 @@ function board(profile: string): QuestState {
 async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase: string, mobile: boolean, screen?: 'home' | 'pause'): Promise<void> {
   const [{ mountQuestPanel }, { mountQuests }, model] = await Promise.all([import('../../../src/ui/components/quests'), import('../../../src/ui/screens/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
   const ctx = model.ctx;
+  if (phase.startsWith('countdown-')) {
+    // Pinned clock: hours left before the daily or weekly reset, so the normal and red states are fixed.
+    const left = { 'countdown-daily': 5.5, 'countdown-daily-red': 2.5, 'countdown-weekly': 50.5, 'countdown-weekly-red': 10.5 }[phase]!;
+    period = phase.includes('weekly') ? 'weekly' : 'daily';
+    const reset = calendarAt(Date.UTC(2026, 10, 14, 12), 'Pacific/Auckland')[period === 'daily' ? 'nextDaily' : 'nextWeekly'];
+    (ctx as typeof ctx & { now?: () => number }).now = () => reset - left * 3600000;
+  }
   if (phase === 'home-long-name' && ctx.session.profile) ctx.session.profile.name = 'Alexandria von Volleyballstrand';
   const state = board('p-ada');
   const profileStates = new Map<string, QuestState>([['p-ada', state]]);
@@ -214,6 +222,7 @@ export const questCases: LibraryCase[] = [
             : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-help .helpbtn' }]
               : phase === 'normal-names' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-name' }]
               : phase === 'goal-updated' ? [{ state: phase, selector: '#m-quests-screen .quest-updated' }]
+                : phase.startsWith('countdown-') ? [{ state: phase, selector: `#m-quests-screen [data-quest-reset="${phase.includes('weekly') ? 'weekly' : 'daily'}"]${phase.endsWith('-red') ? '.quest-reset-urgent' : ':not(.quest-reset-urgent)'}`, text: phase.includes('weekly') ? (phase.endsWith('-red') ? 'in 10:30' : 'in 50:30') : (phase.endsWith('-red') ? 'in 02:30' : 'in 05:30') }]
                 : [{ state: phase, selector: `#m-quests-screen [data-quest-state="${phase}"]` }],
     mount: fixture => mount(fixture, 'daily', phase, true),
   })),
