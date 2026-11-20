@@ -305,6 +305,7 @@ export const frScreens = {
   "screens.item.checkedcoat": "Manteau à carreaux",
   "screens.item.nemes": "Coiffe de pharaon",
   "screens.item.goldcollar": "Collier d'or",
+  "screens.item.firehelmet": "Casque de pompier",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

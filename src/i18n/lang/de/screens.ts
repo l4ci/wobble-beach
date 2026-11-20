@@ -315,6 +315,7 @@ export const deScreens = {
   'screens.item.checkedcoat': 'Karomantel',
   'screens.item.nemes': 'Pharaonen\u00adkopftuch',
   'screens.item.goldcollar': 'Goldkragen',
+  'screens.item.firehelmet': 'Feuerwehrhelm',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

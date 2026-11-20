@@ -317,6 +317,7 @@ export const enScreens = {
   'screens.item.checkedcoat': 'Checked coat',
   'screens.item.nemes': 'Nemes',
   'screens.item.goldcollar': 'Gold collar',
+  'screens.item.firehelmet': 'Firefighter helmet',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

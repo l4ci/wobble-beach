@@ -304,6 +304,7 @@ export const itScreens = {
   'screens.item.checkedcoat': 'Cappotto a quadri',
   'screens.item.nemes': 'Copricapo da faraone',
   'screens.item.goldcollar': "Collare d'oro",
+  'screens.item.firehelmet': 'Elmetto da pompiere',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

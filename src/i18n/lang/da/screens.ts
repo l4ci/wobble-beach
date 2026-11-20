@@ -305,6 +305,7 @@ export const daScreens = {
   'screens.item.checkedcoat': "Ternet frakke",
   'screens.item.nemes': "Faraohovedklæde",
   'screens.item.goldcollar': "Guldkrave",
+  'screens.item.firehelmet': "Brandmandshjelm",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

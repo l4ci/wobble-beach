@@ -317,6 +317,7 @@ export const plScreens = {
   'screens.item.checkedcoat': "Płaszcz w kratę",
   'screens.item.nemes': "Nakrycie głowy faraona",
   'screens.item.goldcollar': "Złoty kołnierz",
+  'screens.item.firehelmet': "Hełm strażacki",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

@@ -333,6 +333,7 @@ export const ctxScreens = {
   'screens.item.checkedcoat': NECK + ' Checked coat: checked tweed coat with a short shoulder cape, the coat of a classic detective (body slot).',
   'screens.item.nemes': HEAD + ' Nemes: striped blue and gold royal headcloth of an Egyptian pharaoh, with a gold headband and a small cobra at the forehead.',
   'screens.item.goldcollar': NECK + ' Gold collar: broad crescent-shaped Egyptian collar of gold with a row of coloured stones ("gold" is the metal, not currency).',
+  'screens.item.firehelmet': HEAD + ' Firefighter helmet: red fire helmet with a long rear brim and a brass shield at the front.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
