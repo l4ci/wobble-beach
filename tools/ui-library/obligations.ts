@@ -37,6 +37,7 @@ export const BALLS: readonly string[] = [
   'ball:moon',
   'ball:easteregg',
   'ball:sun',
+  'ball:pumpkin',
 ];
 export const HAIR_TINTS: readonly string[] = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
 export const ITEMS: readonly string[] = [

@@ -69,4 +69,5 @@ export const deGame = {
   'ball.22': 'Mond',
   'ball.23': 'Osterei',
   'ball.24': 'Sonne',
+  'ball.25': 'Kürbis',
 } as const;

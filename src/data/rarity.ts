@@ -181,6 +181,7 @@ const BALL_RARITY: Readonly<Record<string, Rarity>> = {
   moon: 'shell',
   easteregg: 'shell',
   sun: 'shell',
+  pumpkin: 'shell',
 };
 
 /** Pure metadata lookup: no inventory migration or financial side effect. Unknown fixture IDs have no rarity. */

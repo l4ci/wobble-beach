@@ -315,6 +315,24 @@ const RAW_STYLES: readonly Pick<BallStyle, 'draw' | 'overlay' | 'overlayExtent'>
       ctx.strokeStyle = '#5a3210'; ctx.lineWidth = R * 0.07; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(0, R * 0.08, R * 0.26, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
     } },
+  { draw: (ctx, R) => {                   // Kürbislaterne: orange Rippen, Stiel oben, leuchtend ausgeschnittenes Gesicht
+      ctx.fillStyle = '#f07c1a'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#d9620f';
+      for (const x of [-0.62, 0, 0.62]) { ctx.beginPath(); ctx.ellipse(x * R, 0, R * 0.2, R * 1.05, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = '#a8460a'; ctx.lineWidth = R * 0.05;
+      for (const x of [-0.31, 0.31]) { ctx.beginPath(); ctx.ellipse(x * R * 1.6, 0, R * 0.42, R * 1.05, 0, x < 0 ? -Math.PI / 2 : Math.PI / 2, x < 0 ? Math.PI / 2 : Math.PI * 1.5); ctx.stroke(); }
+      ctx.fillStyle = '#4f7a24'; ctx.beginPath(); ctx.moveTo(-R * 0.1, -R * 0.8); ctx.lineTo(-R * 0.06, -R * 1.02); ctx.lineTo(R * 0.12, -R * 1.02); ctx.lineTo(R * 0.12, -R * 0.8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd53d';
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * R * 0.12, -R * 0.05); ctx.lineTo(s * R * 0.48, -R * 0.05); ctx.lineTo(s * R * 0.3, -R * 0.38); ctx.closePath(); ctx.fill(); }
+      ctx.beginPath(); ctx.moveTo(0, R * 0.02); ctx.lineTo(-R * 0.08, R * 0.16); ctx.lineTo(R * 0.08, R * 0.16); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-R * 0.55, R * 0.25);
+      ctx.quadraticCurveTo(0, R * 0.42, R * 0.55, R * 0.25);
+      ctx.quadraticCurveTo(R * 0.4, R * 0.68, 0, R * 0.7);
+      ctx.quadraticCurveTo(-R * 0.4, R * 0.68, -R * 0.55, R * 0.25); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f07c1a';
+      for (const x of [-0.22, 0.2]) { ctx.fillRect(x * R - R * 0.07, R * 0.3, R * 0.14, R * 0.14); }
+      ctx.fillRect(-R * 0.06, R * 0.54, R * 0.13, R * 0.18);
+    } },
 ];
 
 export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ ...b, get name() { return t(`ball.${i}` as TextKey); } }));
