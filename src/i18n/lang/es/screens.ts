@@ -351,6 +351,7 @@ export const esScreens = {
   'screens.item.eyepatch': 'Parche en el ojo',
   'screens.item.googlyeyes': 'Ojos locos',
   'screens.item.noseglasses': 'Gafas con nariz',
+  'screens.item.clownnose': 'Nariz de payaso',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

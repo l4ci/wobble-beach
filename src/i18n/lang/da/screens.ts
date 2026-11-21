@@ -351,6 +351,7 @@ export const daScreens = {
   'screens.item.eyepatch': 'Klap for øjet',
   'screens.item.googlyeyes': 'Vrikkeøjne',
   'screens.item.noseglasses': 'Næsebriller',
+  'screens.item.clownnose': 'Klovnenæse',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

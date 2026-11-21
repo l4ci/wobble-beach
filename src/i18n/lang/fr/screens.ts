@@ -351,6 +351,7 @@ export const frScreens = {
   "screens.item.eyepatch": "Cache-œil",
   "screens.item.googlyeyes": "Yeux rigolos",
   "screens.item.noseglasses": "Lunettes à nez",
+  "screens.item.clownnose": "Nez de clown",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

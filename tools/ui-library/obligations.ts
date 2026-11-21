@@ -512,6 +512,7 @@ export const ITEMS: readonly string[] = [
   'googlyeyes:braun',
   'googlyeyes:lila',
   'noseglasses',
+  'clownnose',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

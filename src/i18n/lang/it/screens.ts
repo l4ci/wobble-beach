@@ -350,6 +350,7 @@ export const itScreens = {
   'screens.item.eyepatch': 'Benda sull’occhio',
   'screens.item.googlyeyes': 'Occhi ballerini',
   'screens.item.noseglasses': 'Occhiali con naso',
+  'screens.item.clownnose': 'Naso da clown',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

@@ -379,6 +379,7 @@ export const ctxScreens = {
   'screens.item.eyepatch': GLASSES + ' Pirate eye patch over one eye, with a strap.',
   'screens.item.googlyeyes': EYES + ' Googly eyes: craft-style plastic eyes with a loose black pupil that wobbles around.',
   'screens.item.noseglasses': GLASSES + ' Joke disguise glasses with a big fake nose, bushy eyebrows and a moustache attached.',
+  'screens.item.clownnose': GLASSES + ' Red round clown nose (a foam ball on the nose).',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
