@@ -65,5 +65,6 @@ export const frGame = {
   "ball.17": "Boule à facettes",
   "ball.18": "Boule de billard noire",
   "ball.19": "Cadeau emballé",
-  "ball.20": "Pizza"
+  "ball.20": "Pizza",
+  "ball.21": "Globe oculaire"
 } as const satisfies Record<keyof typeof deGame, Msg>;

@@ -66,4 +66,5 @@ export const daGame = {
   'ball.18': "Billardkugle 8",
   'ball.19': "Gave",
   'ball.20': 'Pizza',
+  'ball.21': 'Øjeæble',
 } as const satisfies Record<keyof typeof deGame, Msg>;

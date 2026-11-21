@@ -248,6 +248,24 @@ const RAW_STYLES: readonly Pick<BallStyle, 'draw' | 'overlay' | 'overlayExtent'>
       ctx.strokeStyle = '#7d3b18'; ctx.lineWidth = R * 0.045;
       for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; ctx.beginPath(); ctx.moveTo(-Math.cos(a) * R * 0.8, -Math.sin(a) * R * 0.8); ctx.lineTo(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8); ctx.stroke(); }
     } },
+  { draw: (ctx, R) => {                   // Augapfel: weiß mit roten Äderchen, Iris leicht außermittig (rollt beim Drehen)
+      const ix = R * 0.16, iy = -R * 0.04;
+      ctx.fillStyle = '#f7f3ec'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.strokeStyle = '#d2394f'; ctx.lineCap = 'round';
+      for (let k = 0; k < 7; k++) {
+        const a = k * 0.9 + 2.1, c = Math.cos(a), s = Math.sin(a), bend = (k % 2 ? 1 : -1) * 0.22;
+        ctx.lineWidth = R * 0.05; ctx.beginPath(); ctx.moveTo(c * R, s * R);
+        ctx.quadraticCurveTo((c * 0.72 - s * bend) * R, (s * 0.72 + c * bend) * R, c * R * 0.5 + ix * 0.4, s * R * 0.5 + iy * 0.4); ctx.stroke();
+        ctx.lineWidth = R * 0.03; ctx.beginPath(); ctx.moveTo((c * 0.78 - s * bend * 0.6) * R, (s * 0.78 + c * bend * 0.6) * R);
+        ctx.lineTo((c * 0.64 - s * bend * 1.6) * R, (s * 0.64 + c * bend * 1.6) * R); ctx.stroke();
+      }
+      ctx.fillStyle = '#2f86d6'; ctx.beginPath(); ctx.arc(ix, iy, R * 0.46, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7cc3f2'; ctx.lineWidth = R * 0.04;
+      for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; ctx.beginPath(); ctx.moveTo(ix + Math.cos(a) * R * 0.24, iy + Math.sin(a) * R * 0.24); ctx.lineTo(ix + Math.cos(a) * R * 0.4, iy + Math.sin(a) * R * 0.4); ctx.stroke(); }
+      ctx.strokeStyle = '#174a86'; ctx.lineWidth = R * 0.06; ctx.beginPath(); ctx.arc(ix, iy, R * 0.44, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#111418'; ctx.beginPath(); ctx.arc(ix, iy, R * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ix - R * 0.1, iy - R * 0.1, R * 0.08, 0, Math.PI * 2); ctx.fill();
+    } },
 ];
 
 export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ ...b, get name() { return t(`ball.${i}` as TextKey); } }));
