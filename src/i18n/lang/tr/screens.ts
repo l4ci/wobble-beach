@@ -192,7 +192,7 @@ export const trScreens = {
   "rarity.starfish": "Deniz yıldızı",
   "rarity.pearl": "İnci",
   "rarity.help": "Nadirlikleri açıkla",
-  "rarity.helpNote": "Ücretsiz öğeler, seviye ödülleri ve Altın rengi nadirlik kademesi taşımaz.",
+  "rarity.caption": "Nadirlik",
   "screens.shop.colors": "Renk seç",
   "screens.shop.categories": "Kategoriler",
   "screens.shop.toastOwned": "Zaten sende",

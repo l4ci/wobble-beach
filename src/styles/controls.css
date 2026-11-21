@@ -7,6 +7,12 @@
   .helpbtn{position:relative;flex:none;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%;border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:var(--ctl-font);line-height:1;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
   .helpbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .helpbtn[aria-expanded=true]{background:var(--ink);color:#fff}
+  /* A help button with a visible word ("Rarity ?", #1238): a pill instead of the round "?". */
+  .helpbtn.captioned{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 12px;border-radius:var(--radius-pill);white-space:nowrap}
+  /* Gold balance (#1238): one chip and one coin in the main menu, the shop and the wardrobe. */
+  .gold-chip{display:inline-flex;flex:none;align-items:center;gap:6px;box-sizing:border-box;height:var(--ctl-h);padding:0 12px 0 6px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 var(--ctl-font) Fredoka,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 4px 0 var(--ink)}
+  .gold-chip[hidden]{display:none}
+  .gold-icon{display:block;width:20px;height:20px}
   .helppanel{position:absolute;left:0;top:calc(100% + 6px);z-index:20;box-sizing:border-box;width:100%;max-width:340px;padding:10px 12px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font-size:14px;font-weight:600;line-height:1.35;box-shadow:0 4px 0 var(--ink)}
   .helppanel[hidden]{display:none}
   .helppanel.up{top:auto;bottom:calc(100% + 6px)}

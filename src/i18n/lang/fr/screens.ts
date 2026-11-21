@@ -192,7 +192,7 @@ export const frScreens = {
   "rarity.starfish": "Étoile de mer",
   "rarity.pearl": "Perle",
   "rarity.help": "Expliquer les raretés",
-  "rarity.helpNote": "Les objets gratuits, les récompenses de niveau et la couleur Or n’ont pas de rareté.",
+  "rarity.caption": "Rareté",
   "screens.shop.colors": "Choisir une couleur",
   "screens.shop.categories": "Catégories",
   "screens.shop.toastOwned": "Tu l’as déjà",

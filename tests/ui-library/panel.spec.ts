@@ -123,7 +123,7 @@ test('onboarding has no X; the wardrobe sheet has the X and keeps its own frame'
 });
 
 // Secondary text sits directly on the sand: it must meet 4.5:1 on both stops of the board gradient (mockup --text-hint).
-const HINTS: Array<[string, string]> = [['credits', '#m-credits h3'], ['news', '#m-news-date'], ['shop-featured-in-season', '.shopgold'], ['stats-achievements', '#pf-achcount']];
+const HINTS: Array<[string, string]> = [['credits', '#m-credits h3'], ['news', '#m-news-date'], ['stats-achievements', '#pf-achcount']];
 for (const [id, selector] of HINTS) {
   test(`${id}: hint text ${selector} has 4.5:1 on both sand stops`, async ({ page }) => {
     const frame = await open(page, id, '1280x800');

@@ -192,7 +192,7 @@ export const daScreens = {
   'rarity.starfish': "Søstjerne",
   'rarity.pearl': "Perle",
   'rarity.help': "Forklar sjældenhed",
-  'rarity.helpNote': "Gratis ting, level-belønninger og farven guld har intet sjældenhedstrin.",
+  'rarity.caption': "Sjældenhed",
   'screens.shop.colors': "Vælg farve",
   'screens.shop.categories': "Kategorier",
   'screens.shop.toastOwned': "Ejes allerede",

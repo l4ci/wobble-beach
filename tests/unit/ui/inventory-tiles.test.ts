@@ -190,11 +190,12 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
     const own = new Map<string, (event: unknown) => void>();
     return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
       addEventListener: (type: string, fn: (event: unknown) => void) => own.set(type, fn), fire: (event: unknown) => own.get('click')?.(event),
-      contains: () => false, setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, focus() {} };
+      contains: () => false, setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, append() {}, focus() {} };
   };
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  vi.stubGlobal('document', { getElementById: get, activeElement: null, addEventListener: vi.fn() });
+  // createElement: the header's rarity legend (#1238) builds its button and panel.
+  vi.stubGlobal('document', { getElementById: get, createElement: node, activeElement: null, addEventListener: vi.fn() });
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('ResizeObserver', class { observe() {} });

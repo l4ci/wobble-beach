@@ -56,11 +56,9 @@
   .home-top>*{pointer-events:auto}
   .home-top .pfpill-wrap{position:relative;display:flex;min-width:0;flex:0 1 auto}
   .home-top .pfpill{min-width:0;max-width:100%;box-shadow:0 4px 0 var(--ink)}
-  /* The settings cog of #app-controls sits at the right edge; the gold chip clears it. */
-  .gold-chip{display:inline-flex;flex:none;align-items:center;gap:6px;box-sizing:border-box;height:var(--ctl-h);margin-right:calc(var(--ctl-h) + 8px);padding:0 12px 0 6px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 var(--ctl-font) Fredoka,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 4px 0 var(--ink);cursor:pointer}
-  .gold-chip:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-  .gold-chip[hidden]{display:none}
-  .gold-icon{display:block;width:20px;height:20px}
+  /* The settings cog of #app-controls sits at the right edge; the gold chip (controls.css) clears it and opens the shop. */
+  .home-top .gold-chip{margin-right:calc(var(--ctl-h) + 8px);cursor:pointer}
+  .home-top .gold-chip:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .home-rail{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(var(--home-top) + var(--ctl-h) + 14px);display:flex;flex-direction:column;gap:8px}
   .home-icon{position:relative;display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
   .home-icon .dock-icon{width:18px;height:18px}

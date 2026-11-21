@@ -204,7 +204,7 @@ export const enScreens = {
   'rarity.starfish': 'Starfish',
   'rarity.pearl': 'Pearl',
   'rarity.help': 'Explain rarities',
-  'rarity.helpNote': 'Free items, level rewards and the Gold colour have no rarity tier.',
+  'rarity.caption': 'Rarity',
   'screens.shop.colors': 'Choose colour',
   'screens.shop.categories': 'Categories',
   'screens.shop.toastOwned': 'Already owned',

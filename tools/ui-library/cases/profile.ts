@@ -212,19 +212,33 @@ const wardrobe: LibraryCase[] = [
     async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-chip="color"]'); },
   },
   {
-    ...invMeta, id: 'wardrobe-sheet', title: 'Wardrobe · sheet and side panel', description: `The wardrobe in the new look (#1122): sand fill, ink edge, title ribbon, close X and a small gold balance on the ribbon's left. Portrait phones (390×844) show the bottom sheet, landscape and desktop the side panel; the scene behind is not dimmed. Pick the viewport preset to compare. A worn, an owned and a locked tile are on show. ${NOTE}`,
+    ...invMeta, id: 'wardrobe-sheet', title: 'Wardrobe · sheet and side panel', description: `The wardrobe in the new look (#1122): sand fill, ink edge, title ribbon, close X, the gold balance on the ribbon's left and "Rarity ?" on its right (#1238); below 560px wide both become the sheet's first line. Portrait phones (390×844) show the bottom sheet, landscape and desktop the side panel; the scene behind is not dimmed. Pick the viewport preset to compare. A worn, an owned and a locked tile are on show. ${NOTE}`,
     states: ['sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'],
     obligations: ['Sheet versus side panel geometry and the 180px grid minimum are asserted in tests/ui-library/wardrobe-sheet.spec.ts at 390×844, 844×390 and 320×568.'],
     expectations: [
       { state: 'sheet-ribbon', selector: '.cardwrap > .ptitle #m-title', text: 'Wardrobe' },
       { state: 'sheet-close', selector: '#m-inventory > #inv-back.pclose' },
-      { state: 'sheet-gold', selector: '#m-inventory > .shopgold #inv-gold' },
+      { state: 'sheet-gold', selector: '#m-inventory > .ov-head > .gold-chip .gold-icon + #inv-gold' },
       { state: 'sheet-chips', selector: '#inv-cats.chip-row .chip.on[role="tab"]' },
       { state: 'sheet-worn', selector: '#inv-grid .inv-tile.on .inv-check' },
       { state: 'sheet-owned', selector: '#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part]' },
       { state: 'sheet-locked', selector: '#inv-grid .inv-tile.locked .inv-lock' },
     ],
     async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-chip="head-top"]'); },
+  },
+  {
+    ...invMeta, id: 'wardrobe-rarity-help', title: 'Wardrobe · rarity legend from an item badge',
+    description: `A click on an item's rarity badge opens the same legend as "Rarity ?" in the header (#1238): four tiers by icon and name, no prices; the tile is not picked. Pick 500×900 or 390×844 to see the header row inside the sheet. ${NOTE}`,
+    states: ['sheet-rarity-help', 'badge-opens-legend'],
+    expectations: [
+      { state: 'sheet-rarity-help', selector: '#m-inventory > .ov-head > #inv-rarity-help .helpbtn.captioned[aria-expanded="true"]' },
+      { state: 'badge-opens-legend', selector: '#inv-rarity-help .helppanel:not([hidden]) .rarity-help-row[data-rarity="pearl"]', absent: '#inv-rarity-help .helppanel .rarity-help-note' },
+    ],
+    async mount(fixture) {
+      await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 });
+      click('#inv-cats [data-chip="head-top"]');
+      click('#inv-grid .inv-tile[data-rarity="starfish"] .rarity-pill');
+    },
   },
 ];
 
@@ -322,10 +336,11 @@ const shopCategories: LibraryCase[] = (['in-season', 'out-of-season'] as const).
 const shopSelected: LibraryCase[] = [
   {
     ...shopMeta, id: 'shop-rarity-help', title: 'Shop · rarity legend',
-    description: 'The canonical tier pills, coloured borders, selected ring and gold-balance help explain the four prices.',
-    states: ['rarity-help', 'rarity-selected', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'],
+    description: 'The canonical tier pills, coloured borders and selected ring; "Rarity ?" at the right of the header opens the legend of the four tiers, without prices (#1238). Pick 500×900 or 390×844 for the header row and the three-column grid of narrow screens.',
+    states: ['rarity-help', 'rarity-header', 'rarity-selected', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'],
     expectations: [
       { state: 'rarity-help', selector: '#shop-rarity-help .helpbtn[aria-expanded="true"]' },
+      { state: 'rarity-header', selector: '#m-shop > .ov-head > .gold-chip + #shop-rarity-help .helpbtn.captioned', absent: '#shop-rarity-help .rarity-help-note' },
       { state: 'rarity-selected', selector: '#shop-grid .shopitem.on[data-rarity="pebble"] .rarity-pill' },
       ...(['pebble', 'shell', 'starfish', 'pearl'] as const).map(rarity => ({ state: `rarity-${rarity}`, selector: `#shop-rarity-help .rarity-help-row[data-rarity="${rarity}"]` })),
     ],

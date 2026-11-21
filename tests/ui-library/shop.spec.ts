@@ -71,21 +71,19 @@ test('everything bought: no chips, one empty state', async ({ page }) => {
   await expect(frame.locator('#shop-grid .shop-empty')).toHaveText('Alles gekauft');
 });
 
-test('rarity icons retain their border when selected and gold help explains all four prices', async ({ page }) => {
+test('rarity icons retain their border when selected and the header help names all four tiers without prices', async ({ page }) => {
   const frame = await open(page, 'shop-cat-head-top');
   const tile = frame.locator('#shop-grid .shopitem[data-part="cap"]');
   await expect(tile.locator('[role="img"][aria-label="Kiesel"]')).toHaveCount(1);
   await expect(tile).toHaveCSS('border-top-color', 'rgb(94, 107, 135)');
-  const help = frame.getByRole('button', { name: 'Seltenheiten erklären' });
+  const help = frame.getByRole('button', { name: 'Seltenheit, Seltenheiten erklären' });
   await help.evaluate(el => { el.setAttribute('data-persistent', 'true'); });
   await tile.click();
   await expect(tile).toHaveCSS('border-top-color', 'rgb(94, 107, 135)');
   await expect(help).toHaveAttribute('data-persistent', 'true');
-  await frame.getByRole('button', { name: 'Seltenheiten erklären' }).click();
+  await frame.getByRole('button', { name: 'Seltenheit, Seltenheiten erklären' }).click();
   const tip = frame.getByRole('tooltip');
-  for (const [name, price] of [['Kiesel', 60], ['Muschel', 110], ['Seestern', 200], ['Perle', 400]]) {
-    await expect(tip.locator('.rarity-help-row').filter({ hasText: String(name) })).toContainText(`${price} Gold`);
-  }
+  await expect(tip.locator('.rarity-help-row')).toHaveText(['Kiesel', 'Muschel', 'Seestern', 'Perle']);   // no prices (#1238)
   await page.keyboard.press('Escape');
   await expect(tip).toBeHidden();
 });
@@ -109,12 +107,12 @@ test('colour choices change the displayed tier in the shop and the owned wardrob
   await expect(frame.locator('.inv-tile:has([data-part="cap"])')).toHaveAttribute('data-rarity', 'pebble');
 });
 
-test('all four tier icons and prices are executable catalogue states', async ({ page }) => {
+test('all four tier icons are executable catalogue states', async ({ page }) => {
   await page.goto('/tools/ui-library/index.html?case=shop-rarity-help&viewport=390x844');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
-  await expect(page.locator('#expectations [data-status="pass"]')).toHaveCount(6);
+  await expect(page.locator('#expectations [data-status="pass"]')).toHaveCount(7);
   await expect(frame.getByRole('tooltip')).toBeVisible();
   await expect(frame.locator('.rarity-help-row')).toHaveCount(4);
 });
@@ -133,5 +131,5 @@ test('free items, level rewards and Gold have no tier, and the tier labels trans
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   frame = page.frameLocator('iframe[title="Production UI preview"]');
   await expect(frame.locator('#shop-grid [data-part="cap"] .rarity-pill')).toHaveAccessibleName('Pebble');
-  await expect(frame.getByRole('button', { name: 'Explain rarities' })).toBeVisible();
+  await expect(frame.getByRole('button', { name: 'Rarity, Explain rarities' })).toBeVisible();
 });

@@ -21,6 +21,7 @@ import { audioCtx } from '../../audio/context';
 import { NEWS, unreadCount } from '../../data/news';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { eventRemaining } from '../components/weekly-event-entry';
+import { GOLD_COIN } from '../components/gold-chip';
 import { escapeHtml as esc } from '@wobble/shared/text';
 
 /** Zustand der Inventar-Kachel: ohne aktives Profil gesperrt, mit Hinweis im Tooltip (#21 AC-2). */
@@ -37,7 +38,6 @@ const NAV_ICONS = {
   quests: ICON('', '<path d="M9 5h11M9 12h11M9 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/>'),
   achievements: ICON('<path class="ic-fill" style="fill:var(--sun)" d="M7 3h10v6a5 5 0 0 1-10 0z"/>', '<path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/>'),
 };
-const COIN = '<svg class="gold-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="var(--sun)" stroke="currentColor" stroke-width="2"/><path d="M12 7v10M9 10h5a2 2 0 0 1 0 4H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
 /**
  * Lobby home (#1126): thin top bar, the player's wobble on the canvas behind `.home-stage`, quick-play row above a
@@ -57,7 +57,7 @@ const HTML = `<div id="m-brand" hidden>
         <button class="pfpill" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>
         <div class="account-nudge-live" aria-live="polite" aria-atomic="true"><button id="m-account-nudge" hidden></button></div>
       </div>
-      <button type="button" class="gold-chip fly" id="m-gold" hidden>${COIN}<b id="m-gold-n">0</b></button>
+      <button type="button" class="gold-chip fly" id="m-gold" hidden>${GOLD_COIN}<b id="m-gold-n">0</b></button>
     </div>
     <div class="home-rail fly d1">
       <button class="home-icon" id="m-news-icon" type="button"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>

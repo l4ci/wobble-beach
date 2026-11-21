@@ -20,8 +20,9 @@ test('portrait: a bottom sheet with sand fill, ribbon, X and gold; the scene is 
   expect(await page.locator('.cardwrap').evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   await expect(page.locator('.cardwrap > .ptitle')).toBeVisible();
   await expect(page.locator('#inv-back.pclose')).toBeVisible();
-  const ribbon = await box(page, '.cardwrap > .ptitle'), gold = await box(page, '#m-inventory > .shopgold');
-  expect(gold.right, 'gold stays left of the ribbon').toBeLessThanOrEqual(ribbon.x + 1);
+  const ribbon = await box(page, '.cardwrap > .ptitle'), gold = await box(page, '#m-inventory > .ov-head > .gold-chip');
+  // #1238: below 560px the header row ("Rarity ?" beside the gold) has no room beside the ribbon and becomes the card's first line.
+  expect(gold.y >= ribbon.bottom - 1 || gold.right <= ribbon.x, 'gold is beside or below the ribbon').toBe(true);
   expect(gold.h, 'gold is small').toBeLessThanOrEqual(32);
 });
 
@@ -63,7 +64,7 @@ test('320px wide: nothing overflows sideways and the gold does not meet the ribb
   const card = await page.locator('#m-inventory').evaluate(el => ({ sw: el.scrollWidth, cw: el.clientWidth }));
   expect(card.sw).toBeLessThanOrEqual(card.cw);
   expect(await page.locator('#inv-grid').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  const ribbon = await box(page, '.cardwrap > .ptitle'), gold = await box(page, '#m-inventory > .shopgold');
+  const ribbon = await box(page, '.cardwrap > .ptitle'), gold = await box(page, '#m-inventory > .ov-head > .gold-chip');
   expect(gold.y >= ribbon.bottom - 1 || gold.right <= ribbon.x, 'gold is beside or below the ribbon').toBe(true);
   expect((await box(page, '#inv-grid')).h).toBeGreaterThanOrEqual(180);
   for (const tile of await page.locator('#inv-grid .inv-tile').all()) {
