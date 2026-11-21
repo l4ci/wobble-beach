@@ -376,6 +376,7 @@ export const plScreens = {
   'screens.item.volleyballjersey': 'Koszulka siatkarska',
   'screens.item.glittertophat': "Brokatowy cylinder",
   'screens.item.heartantennae': "Czułki z serduszkami",
+  'screens.item.leprechaunhat': "Kapelusz leprikona",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

@@ -376,6 +376,7 @@ export const enScreens = {
   'screens.item.volleyballjersey': 'Volleyball jersey',
   'screens.item.glittertophat': 'Glitter top hat',
   'screens.item.heartantennae': 'Heart antennae',
+  'screens.item.leprechaunhat': 'Leprechaun hat',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

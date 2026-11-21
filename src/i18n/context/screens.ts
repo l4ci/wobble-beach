@@ -392,6 +392,7 @@ export const ctxScreens = {
   'screens.item.volleyballjersey': NECK + ' Volleyball jersey: sleeveless team shirt with a big number on the chest, worn with shorts (body slot).',
   'screens.item.glittertophat': HEAD + ' New Year party top hat: tall violet top hat covered in glitter sparkles, gold band.',
   'screens.item.heartantennae': HEAD + ' Valentine headband: pink hair band with two springy antennae, each topped with a red heart.',
+  'screens.item.leprechaunhat': HEAD + ' St. Patrick\'s Day leprechaun hat: green hat narrowing to the top, black band with a gold buckle.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

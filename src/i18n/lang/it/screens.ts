@@ -363,6 +363,7 @@ export const itScreens = {
   'screens.item.volleyballjersey': 'Maglia da pallavolo',
   'screens.item.glittertophat': 'Cilindro glitterato',
   'screens.item.heartantennae': 'Antenne a cuore',
+  'screens.item.leprechaunhat': 'Cappello da folletto',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

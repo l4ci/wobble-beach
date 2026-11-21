@@ -374,6 +374,7 @@ export const deScreens = {
   'screens.item.volleyballjersey': 'Volleyball-Trikot',
   'screens.item.glittertophat': 'Glitzerzylinder',
   'screens.item.heartantennae': 'Herzfühler',
+  'screens.item.leprechaunhat': 'Koboldhut',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

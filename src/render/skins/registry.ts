@@ -131,6 +131,7 @@ import { tailcoat } from './parts/tailcoat';
 import { volleyballjersey } from './parts/volleyballjersey';
 import { glittertophat } from './parts/glittertophat';
 import { heartantennae } from './parts/heartantennae';
+import { leprechaunhat } from './parts/leprechaunhat';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -225,6 +226,7 @@ export const PARTS: Record<string, SkinPart> = {
   volleyballjersey,
   glittertophat,
   heartantennae,
+  leprechaunhat,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
