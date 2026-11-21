@@ -117,6 +117,20 @@ Beide Upload-Routen erlauben bis zu 524288 Bytes (512 KiB) JSON; größere Reque
 
 Freigaben laufen exakt 30 Tage nach ihrer Erstellung ab. Abgelaufene Freigaben liefern `404` und werden beim Lesen gelöscht; der Produktionsserver bereinigt zusätzlich beim Start und jede Stunde. Replay-Antworten verwenden `Cache-Control: no-store`. Kontolöschung entfernt die Kontoreplays innerhalb der bestehenden Löschtransaktion samt Journal-Wiederherstellung. Bereits geteilte Kopien bleiben bis zu ihrem Ablauf bestehen; das gilt auch beim Löschen eines Kontoreplays.
 
+## Bestenlisten-Eintrag und „Mich verstecken“ (#1342)
+
+Jedes Konto hat höchstens einen öffentlichen Eintrag für die Bestenliste (Tabelle `board_entries`, Migration 023): Profil-ID, Name und Land des Bestenlisten-Profils, `chosen` und das Flag `hidden`. Die Liste selbst liest noch niemand; Abfrage und Bildschirm folgen in #1333 und #1334.
+
+| Route | Zugriff | Antwort |
+| --- | --- | --- |
+| `GET /account/board-entry` | Sitzung und Geräteschlüssel | `{ profileId, name, country, chosen, hidden }`; ohne Eintrag sind die ersten drei `null` |
+| `PUT /account/board-entry` | Sitzung, Geräteschlüssel, Origin und CSRF | Body `{ profileId, name, country, chosen }`; schreibt nie `hidden`, ein mitgeschicktes `hidden` wird ignoriert |
+| `PUT /account/board-entry/hidden` | Sitzung, Geräteschlüssel, Origin und CSRF | Body `{ hidden }`; schreibt nur `hidden` |
+
+Beide `PUT` antworten mit dem gespeicherten Eintrag, nie mit E-Mail oder Konto-ID. Ungültige Bodys erhalten `400 invalid-board-entry`, der gespeicherte Eintrag bleibt dann unverändert. Gültig ist ein Name mit 1 bis 18 UTF-16-Einheiten nach Trim und NFC, ohne Steuer-, Zeilentrenn- und Formatzeichen (ZWJ und Emoji-Tag-Zeichen sind erlaubt), ein Land aus `BOARD_COUNTRIES` (`@wobble/shared`, gleich den Codes der Länderliste im Client, `XX` eingeschlossen) und eine Profil-ID nach `^[A-Za-z0-9_-]{1,64}$`.
+
+`hidden` gehört dem Server: Nur der Schalter „In der Bestenliste verstecken“ in den Profileinstellungen setzt es, jedes Gerät des Kontos liest denselben Wert, und ein neues Gerät setzt es beim Veröffentlichen nicht zurück. Der Client veröffentlicht erst, wenn die geladene Profilsammlung die des angemeldeten Kontos ist, nie ein Gastprofil. Bestenlisten-Profil ist das in den Profileinstellungen gewählte (`chosen`), solange es existiert, sonst das aktive Profil. Der Client sendet beim Start, nach jeder Profiländerung und bei einer Auswahl, aber nur, wenn sich Profil, Name oder Land gegenüber der letzten Serverantwort geändert haben. Der Eintrag gehört zum Konto und wird mit ihm gelöscht (Fremdschlüssel mit `ON DELETE CASCADE`).
+
 ## Match-Tickets und Ergebnisprüfung (#1078, Slice 2, dunkel)
 
 Der Server stellt Tickets für Matches aus und prüft eingereichte Eingabeprotokolle durch Nachsimulation. Die Routen sind dunkel: Ohne die Server-Umgebungsvariable `MATCH_VERIFY=1` sind sie nicht registriert und antworten `404`. Kein Client ruft sie auf; Spieler sehen und verdienen dadurch nichts. Es gibt weder Ledger noch Guthaben noch Gold- oder XP-Buchung, nur Tickets und geprüfte Ergebnisse. Alle Pfade liegen unter `/account/`, bleiben also hinter der Cloud-Bereitschaft verschlossen.
