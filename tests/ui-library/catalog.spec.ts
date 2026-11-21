@@ -554,10 +554,10 @@ for (const [lang, label] of [['de', 'Nur im Winter'], ['en', 'Winter only']] as 
     }
     frame = await openCase(page, 'shop-featured-in-season', `&view=whole&locale=${lang}`);
     await expect(frame.locator('.shopitem[data-part="santahat"]')).toHaveCount(0);
-    await expect(frame.locator('.shopitem[data-part="heartglasses"]')).toBeVisible();
+    await expect(frame.locator('.shopitem[data-part="knighthelmet"]')).toBeVisible();
     frame = await openCase(page, 'shop-featured-out-of-season', `&view=whole&locale=${lang}`);
     for (const id of ['santahat', 'ball:present', 'color:Schneemann']) await expect(frame.locator(`.shopitem[data-part="${id}"]`), id).toHaveCount(0);
-    await expect(frame.locator('.shopitem[data-part="heartglasses"]')).toBeVisible();
+    await expect(frame.locator('.shopitem[data-part="knighthelmet"]')).toBeVisible();
   });
 }
 

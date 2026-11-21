@@ -1177,6 +1177,9 @@ const cropOf = (base: string, name: string, crop: string): Scenario => {
 };
 const shopBuyToast = async (page: Page) => {
   await openShop(page);
+  // Featured lists the newest release, which changes with every catalog drop; buy an affordable colour from its own tab.
+  await click(page, '#shop-cats [data-chip="color"]');
+  await tick(page, 2);
   await click(page, '#shop-grid .shopitem[data-part="color:Pfirsich"]');
   await tick(page, 2);
   await click(page, '#shop-buy');
