@@ -2,7 +2,11 @@
 let sequence = 0;
 let closeActive: (() => void) | undefined;
 
-export function mountIconTooltip(trigger: HTMLElement, options: { text(): string; enabled?(): boolean }) {
+/**
+ * `placement: 'beside'` puts the label left (else right) of the trigger, for triggers stacked in a
+ * vertical rail: above or below, the hoverable label would cover the neighbouring control (#1322).
+ */
+export function mountIconTooltip(trigger: HTMLElement, options: { text(): string; enabled?(): boolean; placement?: 'beside' }) {
   let panel: HTMLDivElement | undefined;
   let hovered = false, focused = false, pointerFocus = false;
   let observer: MutationObserver | undefined;
@@ -16,6 +20,16 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
     const width = viewport?.width ?? window.innerWidth, height = viewport?.height ?? window.innerHeight;
     panel.style.maxWidth = `${Math.min(280, width - margin * 2)}px`;
     const button = trigger.getBoundingClientRect(), tip = panel.getBoundingClientRect();
+    delete panel.dataset.placement;
+    if (options.placement === 'beside' && tip.height <= height - margin * 2) {
+      const side = [button.left - gap - tip.width, button.right + gap].find(x => x >= left + margin && x + tip.width <= left + width - margin);
+      if (side !== undefined) {
+        panel.dataset.placement = 'beside';
+        panel.style.left = `${side}px`;
+        panel.style.top = `${Math.max(top + margin, Math.min(top + height - margin - tip.height, button.top + (button.height - tip.height) / 2))}px`;
+        return;
+      }
+    }
     const above = button.top - gap - tip.height;
     const y = above >= top + margin ? above : button.bottom + gap;
     const x = Math.max(left + margin, Math.min(left + width - margin - tip.width, button.left + (button.width - tip.width) / 2));
