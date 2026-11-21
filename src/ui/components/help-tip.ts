@@ -20,10 +20,17 @@ let seq = 0;
 /** Schließt den gerade offenen Tooltip: pro Seite ist höchstens einer offen (bindTip schluckt den Klick, der sonst als Außenklick schlösse). */
 let closeActive: (() => void) | null = null;
 
-/** Verdrahtet Auslöser und Panel zum Hilfe-Tooltip. `inside` sagt, ob ein Klickziel zum Tooltip gehört (sonst Außenklick). `attach` hängt das Panel vor dem Öffnen ein. */
-function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => void): void {
+/**
+ * Verdrahtet Auslöser und Panel zum Hilfe-Tooltip. `inside` sagt, ob ein Klickziel zum Tooltip gehört (sonst Außenklick). `attach` hängt das Panel vor dem Öffnen ein.
+ * `floating`: das Panel liegt fest über der Seite (`placeFloating`); bei Scrollen oder neuem Fenstermaß wird es neu gesetzt und schließt, sobald `place` false meldet.
+ */
+function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => boolean | void, floating = false): void {
   let state: TipState = CLOSED;
-  const unbind = () => { document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey); };
+  const unbind = () => {
+    document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey);
+    if (floating) { document.removeEventListener('scroll', onMove, true); window.removeEventListener('resize', onMove); }
+  };
+  const onMove = () => { if (!panel.isConnected) unbind(); else if (place?.() === false) send('outside-click'); };
   // Wurde das Panel durch ein Neuzeichnen entfernt, räumt der nächste Ereignisaufruf die Listener auf.
   const onDocClick = (ev: Event) => { if (!panel.isConnected) unbind(); else if (!inside(ev.target as Node)) send('outside-click'); };
   // stopPropagation: sonst springt der globale Escape-Handler (input/keyboard.ts) eine Menü-Ebene zurück
@@ -45,6 +52,7 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
         if (r.bottom > window.innerHeight && panel.getBoundingClientRect().height < r.top) panel.classList.add('up');
       }
       document.addEventListener('click', onDocClick); document.addEventListener('keydown', onDocKey);
+      if (floating) { document.addEventListener('scroll', onMove, { capture: true, passive: true }); window.addEventListener('resize', onMove); }
     } else if (!state.open && was) { unbind(); if (closeActive === close) closeActive = null; }
   }
   function close(): void { if (state.open) send('escape'); }
@@ -62,25 +70,57 @@ function makePanel(): HTMLDivElement {
   return panel;
 }
 
-/** Baut Symbol-Button und Panel in `host`. Das Panel richtet sich an `host.closest('.row')` aus (position:relative, siehe controls.css) und kippt nach oben, wenn unten kein Platz ist. */
+/** Baut Symbol-Button und Panel in `host`. Das Panel richtet sich an `host.closest('.row')` aus (position:relative, siehe controls.css) und schwebt über der Karte (`placeFloating`). */
 export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: TextKey }): void {
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'helpbtn'; btn.textContent = '?';
   const panel = makePanel(); panel.setAttribute('data-i18n', opts.text); panel.textContent = t(opts.text);
   btn.setAttribute('data-i18n-aria-label', opts.label); btn.setAttribute('aria-label', t(opts.label)); btn.setAttribute('aria-describedby', panel.id); btn.setAttribute('aria-expanded', 'false');
   host.append(btn, panel);
-  bindTip(btn, panel, n => host.contains(n), true);
+  bindTip(btn, panel, n => host.contains(n), true, undefined, () => placeFloating(panel), true);
 }
 
-/** Nächster Vorfahr, der seinen Inhalt beschneidet oder scrollt (sonst null): dort endet der sichtbare Platz eines absolut gesetzten Panels. */
+/** Nächster Vorfahr, der seinen Inhalt beschneidet oder scrollt (sonst null): dort endet der Platz, den das Panel bevorzugt. */
 function clipAncestor(el: HTMLElement): HTMLElement | null {
   for (let n = el.parentElement; n; n = n.parentElement) if (getComputedStyle(n).overflowY !== 'visible') return n;
   return null;
 }
 
+/** Abstand zwischen Zeile und Panel, wie `top:calc(100% + 6px)` in controls.css. */
+const TIP_GAP = 6;
+
+/**
+ * Setzt ein offenes Hilfe-Panel fest (position:fixed) an seine Zeile (`offsetParent`, die `.row`): so beschneidet die scrollende Karte es nicht
+ * und es verlängert ihren Scrollbereich nicht (#1234). Breite und linke Kante bleiben die der CSS-Lage in der Zeile.
+ * Meldet false, wenn die Zeile ganz aus der Karte gescrollt ist (dann schließt der Tooltip).
+ * Es steht unter der Zeile, wenn es dort in Karte und Fenster passt, sonst über ihr, wenn es dort passt; passt es auf keiner Seite in die Karte,
+ * gilt dasselbe für das Fenster allein, und passt es auch dort nirgends, nimmt es die Seite mit mehr Platz.
+ */
+function placeFloating(panel: HTMLElement): boolean {
+  const s = panel.style;
+  panel.classList.remove('up');
+  // Messen in der CSS-Lage, nach oben verankert: Überstand nach oben verlängert keinen Scrollbereich.
+  s.position = s.left = s.width = ''; s.top = 'auto'; s.bottom = '0';
+  const row = panel.offsetParent as HTMLElement | null;
+  if (!row) { s.top = s.bottom = ''; return false; }
+  const box = panel.getBoundingClientRect(), r = row.getBoundingClientRect();
+  const rowTop = r.top + row.clientTop, rowBottom = rowTop + row.clientHeight;
+  const clip = clipAncestor(row)?.getBoundingClientRect();
+  const floor = Math.min(window.innerHeight, clip?.bottom ?? Infinity), ceiling = Math.max(0, clip?.top ?? 0);
+  const below = rowBottom + TIP_GAP, above = rowTop - TIP_GAP - box.height;
+  const fits = (top: number, lo: number, hi: number) => top >= lo && top + box.height <= hi;
+  const up = !fits(below, ceiling, floor) && (fits(above, ceiling, floor)
+    || (!fits(below, 0, window.innerHeight) && (fits(above, 0, window.innerHeight) || rowTop > window.innerHeight - rowBottom)));
+  panel.classList.toggle('up', up);
+  s.position = 'fixed'; s.bottom = 'auto'; s.left = '0px'; s.top = '0px'; s.width = `${box.width}px`;
+  const origin = panel.getBoundingClientRect();   // the fixed frame is not always the viewport (a transformed ancestor)
+  s.left = `${box.left - origin.left}px`; s.top = `${(up ? above : below) - origin.top}px`;
+  return rowBottom > ceiling && rowTop < floor;
+}
+
 /**
  * Wie `mountHelpTip`, aber mit fertigem Text für `label` und Markup (bereits maskiert) als Panel-Inhalt, z. B. Symbolzeilen in der Quest-Hilfe.
- * Das Panel kippt nach oben, wenn es unten Fenster oder scrollende Karte überragt und oben Platz ist.
+ * Das Panel schwebt wie bei `mountHelpTip` über der Karte (`placeFloating`).
  */
 export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html: string }): void {
   const btn = document.createElement('button');
@@ -88,14 +128,7 @@ export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html:
   const panel = makePanel(); panel.innerHTML = opts.html;
   btn.setAttribute('aria-label', opts.label); btn.setAttribute('aria-describedby', panel.id); btn.setAttribute('aria-expanded', 'false');
   host.append(btn, panel);
-  const place = () => {
-    panel.classList.remove('up');
-    const r = panel.getBoundingClientRect(), clip = clipAncestor(panel)?.getBoundingClientRect();
-    const floor = Math.min(window.innerHeight, clip?.bottom ?? Infinity), ceiling = Math.max(0, clip?.top ?? 0);
-    const rowTop = (panel.offsetParent ?? panel).getBoundingClientRect().top;
-    if (r.bottom > floor && rowTop - r.height - 6 >= ceiling) panel.classList.add('up');
-  };
-  bindTip(btn, panel, n => host.contains(n), true, undefined, place);
+  bindTip(btn, panel, n => host.contains(n), true, undefined, () => placeFloating(panel), true);
 }
 
 /**
