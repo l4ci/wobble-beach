@@ -406,6 +406,7 @@ export const ctxScreens = {
   'screens.item.ghostsheet': NECK + ' Halloween ghost costume: a white bed sheet draped over the body, with folds and a wavy hem.',
   'screens.item.neckbolts': NECK + ' Halloween Frankenstein monster neck bolts: two metal bolts sticking out of the sides of the neck.',
   'screens.item.batwings': NECK + ' Halloween bat wings: two dark bat wings on the back, held by straps across the chest.',
+  'screens.item.treestar': HEAD + ' Christmas tree topper: a big gold star on a small fir tip, worn on a red headband.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

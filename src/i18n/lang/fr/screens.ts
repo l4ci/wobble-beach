@@ -378,6 +378,7 @@ export const frScreens = {
   "screens.item.ghostsheet": "Drap de fantôme",
   "screens.item.neckbolts": "Boulons de cou",
   "screens.item.batwings": "Ailes de chauve-souris",
+  "screens.item.treestar": "Étoile du sapin",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

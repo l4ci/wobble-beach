@@ -378,6 +378,7 @@ export const daScreens = {
   'screens.item.ghostsheet': "Spøgelseslagen",
   'screens.item.neckbolts': "Halsbolte",
   'screens.item.batwings': "Flagermusvinger",
+  'screens.item.treestar': "Juletræsstjerne",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

@@ -194,6 +194,7 @@ const BASE_DOT: Record<string, string> = {
   ghostsheet: '#f7f6fb',
   neckbolts: '#a3acb6',
   batwings: '#3b3050',
+  treestar: '#ffd23b',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

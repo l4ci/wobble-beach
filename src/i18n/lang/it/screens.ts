@@ -377,6 +377,7 @@ export const itScreens = {
   'screens.item.ghostsheet': 'Lenzuolo da fantasma',
   'screens.item.neckbolts': 'Bulloni al collo',
   'screens.item.batwings': 'Ali di pipistrello',
+  'screens.item.treestar': 'Puntale a stella',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

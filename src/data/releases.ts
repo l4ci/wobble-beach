@@ -121,6 +121,7 @@ export const RELEASES: readonly Release[] = [
     'ghostsheet',
     'neckbolts',
     'batwings',
+    'treestar',
   ] },
 ];
 

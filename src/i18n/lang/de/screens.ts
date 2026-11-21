@@ -388,6 +388,7 @@ export const deScreens = {
   'screens.item.ghostsheet': 'Gespensterlaken',
   'screens.item.neckbolts': 'Halsschrauben',
   'screens.item.batwings': 'Fledermausflügel',
+  'screens.item.treestar': 'Christbaumstern',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',
