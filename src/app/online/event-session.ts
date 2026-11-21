@@ -1,6 +1,7 @@
 import { sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import type { Signaling } from '../../net/signaling';
 import { canonicalEventDescriptor, EventConnectError } from '../../net/webrtc';
+import { eventAdmits, type EventAdmissionStage } from '../../net/event-admission';
 
 /** Server epoch time anchored to the existing monotonic clock, independent of wall-clock changes. */
 export function createEventSession(ports: { connect(): Signaling; now(): number; wallNow(): number }) {
@@ -10,11 +11,11 @@ export function createEventSession(ports: { connect(): Signaling; now(): number;
   function adopt(serverTime: number): void {
     anchor = { server: anchor ? Math.max(serverTime, now()) : serverTime, mono: ports.now() };
   }
-  function response(value: unknown, serverTime: number): WeeklyEventDescriptor {
+  function response(value: unknown, serverTime: number, stage: EventAdmissionStage = 'searching'): WeeklyEventDescriptor {
     const event = canonicalEventDescriptor(value);
     if (!event || !Number.isFinite(serverTime)) throw new EventConnectError('event-unavailable');
     adopt(serverTime);
-    if (now() < event.startsAt || now() >= event.endsAt) throw new EventConnectError('event-expired');
+    if (!eventAdmits(event, stage, now())) throw new EventConnectError('event-expired');
     return event;
   }
   function request(kind: 'event-info' | 'playlist', sig: Signaling, expected?: EventPlaylist, send = true, waitMs = 5000): Promise<WeeklyEventDescriptor> {
@@ -36,7 +37,7 @@ export function createEventSession(ports: { connect(): Signaling; now(): number;
         if (msg.t === 'error') { finish(new EventConnectError(msg.code === 'event-expired' ? 'event-expired' : 'event-unavailable')); return; }
         if (msg.t !== kind) return;
         try {
-          const event = response(msg.playlist, msg.serverTime);
+          const event = response(msg.playlist, msg.serverTime, kind === 'playlist' ? 'rematch' : 'searching');
           if (expected && !sameEventPlaylist(expected, event)) throw new EventConnectError('event-expired');
           finish(undefined, event);
         } catch (error) { finish(error); }
