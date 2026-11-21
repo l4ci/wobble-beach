@@ -133,9 +133,10 @@ for (const [id, selector] of HINTS) {
   });
 }
 
-// The profile card fits at 1280x800 and 900x600, so the footer would never have to stick there. With 32px controls
-// (#1114) the settings tab alone fits exactly at these sizes too; the tab row of profile-tabs makes it overflow by about 40px.
-for (const viewport of ['844x390', '320x568']) {
+// The profile card fits at 1280x800 and 900x600, so the footer would never have to stick there. Since #1235 (no stats
+// button, labels beside their controls) profile-tabs also fits at 320x568 (460/460px) and in portrait; it overflows by
+// 38px at 844x390 (372/334) and by 36px at 320x480 (460/424), so those are the sizes where the footer has work to do.
+for (const viewport of ['844x390', '320x480']) {
   test(`the sticky footer keeps the panel fill while the card scrolls, and nested rows stay in the flow at ${viewport}`, async ({ page }) => {
     const frame = await open(page, 'profile-tabs', viewport);
     const facts = await frame.locator('.cv:not([hidden])').evaluate(async cv => {

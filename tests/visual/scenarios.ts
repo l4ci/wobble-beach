@@ -285,12 +285,12 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
     await expect(page.locator('#account-del-go')).toBeEnabled();
   }) },
 ];
-/** The stats screen, opened from the profile on the requested chip. */
-const openStats = async (page: Page, tab: 'stats' | 'ach') => {
-  await openProfileTab(page);
-  await click(page, '#pf-stats-open');
+/** The stats screen on the requested chip, opened from the main-menu trophy; purist has no trophy, so it uses the address. */
+const openStats = async (page: Page, tab: 'stats' | 'ach', via: 'menu' | 'address' = 'menu') => {
+  if (via === 'address') await page.evaluate(path => { location.hash = path; }, tab === 'ach' ? '#/profile/achievements' : '#/profile/stats');
+  else await click(page, '#m-ach1');
   await tick(page, 2);
-  if (tab !== 'stats') { await click(page, `#st-tabs button[data-tab="${tab}"]`); await tick(page, 2); }
+  if (via === 'menu' && tab !== 'ach') { await click(page, `#st-tabs button[data-tab="${tab}"]`); await tick(page, 2); }
 };
 /**
  * The quest popup with a chosen board. The app activates a fresh board at boot; this rewrites its progress in storage and reloads,
@@ -470,11 +470,11 @@ export const SCENARIOS: Scenario[] = [
   { name: 'main-menu-signed-in', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
   { name: 'main-menu-signed-in-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
   { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
-  { name: 'stats-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, 'stats') },
+  { name: 'stats-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, 'stats', 'address') },
   { name: 'profile-settings-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },
   { name: 'profile-account-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', cloud: true, run: openAccountTab },
   { name: 'main-menu-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
-  { name: 'stats-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openStats(page, 'stats') },
+  { name: 'stats-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openStats(page, 'stats', 'address') },
   // Englisch (#150): Browser-Sprache en-US, gegen eigene Referenzbilder
   { name: 'main-menu-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: settleMenuScene },
   // The ring is the stylesheet's `.focus` helper: programmatic focus after a mouse click would not match :focus-visible.

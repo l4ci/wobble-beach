@@ -138,8 +138,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const profileScreen = mountProfile(cardwrap, uiCtx, () => h.navigation.closePlayer());
   const saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.account.saveConflictGate.later(conflict) });
   const statsScreen = mountStats(cardwrap, uiCtx, from => {
-    if (from === 'profile') profileScreen.reopen('settings');
-    else if (from === 'pause') { h.routing.router.show('m-pause'); h.menuScreens.pauseMenu.render(); h.menu.menu.syncButton(); replay($('m-pause'), true); $('p-stats').focus(); }
+    if (from === 'pause') { h.routing.router.show('m-pause'); h.menuScreens.pauseMenu.render(); h.menu.menu.syncButton(); replay($('m-pause'), true); $('p-stats').focus(); }
     else { h.routing.router.show('m-step1'); h.menuScreens.mainMenu.render(); replay($('m-step1'), true); }
   });
   const questScreen = mountQuests(cardwrap, uiCtx, from => {

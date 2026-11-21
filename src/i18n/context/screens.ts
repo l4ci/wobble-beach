@@ -159,7 +159,6 @@ export const ctxScreens = {
   'screens.profile.delete': 'Button that starts profile deletion (first step). Max ~18 characters.',
   'screens.profile.deleteGo': 'Button that confirms profile deletion (second step). Max ~18 characters.',
   'screens.profile.deleteText': 'Confirmation text before deleting a profile. {name} is the profile name, shown in quotes (use the target language quote marks). Warns that this is irreversible. Max ~120 characters.',
-  'screens.profile.statsAch': 'Heading/link joining statistics and achievements of the profile. Max ~28 characters.',
   'screens.profile.level': 'Player level shown in the profile header. {level} is a whole number. Max ~14 characters.',
   'screens.profile.xpLeft': 'Progress line to the next level. Contains HTML bold tags around "{left} XP"; keep tags and placeholders. {left} XP left, {next} next level number. XP = experience points. Max ~40 characters.',
   'screens.profile.toastNew': 'Toast after a new profile was created. {name} is the profile name, shown in quotes. Max ~50 characters.',
@@ -191,6 +190,12 @@ export const ctxScreens = {
   'screens.ach.hiddenTitle': 'Title of a hidden achievement card that is not unlocked yet. Max ~28 characters.',
   'screens.ach.hiddenSub': 'Sub line of a hidden achievement card; a teaser to find out what unlocks it. Max ~36 characters.',
   'screens.ach.secretUnlocked': 'Caption/toast marking a secret achievement that was just unlocked. Max ~36 characters.',
+  'screens.ach.filterLabel': 'Aria label (not visible) of the filter dropdown on the achievements tab. Max ~28 characters.',
+  'screens.ach.filterAll': 'Filter option on the achievements tab: show every achievement. One word, max ~14 characters.',
+  'screens.ach.filterDone': 'Filter option on the achievements tab: achievements with every tier reached. Max ~18 characters.',
+  'screens.ach.filterProgress': 'Filter option on the achievements tab: achievements with some tiers reached and more to go. Max ~18 characters.',
+  'screens.ach.filterLocked': 'Filter option on the achievements tab: achievements with no tier reached yet, including hidden ones. Max ~28 characters.',
+  'screens.ach.filterEmpty': 'Line shown on the achievements tab when the chosen filter matches no achievement. Max ~40 characters.',
 
   // ----- shop, wardrobe -----
   'screens.shop.season.newYear': SEASON + ' Event: New Year.',

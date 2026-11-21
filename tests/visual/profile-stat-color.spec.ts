@@ -6,8 +6,8 @@ test('profile stat numbers use the menu yellow with the ink outline @desktop', a
   await page.goto('/dist/index.html');
   await page.evaluate((preset) => { localStorage.clear(); for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
   await page.reload();
-  await page.click('#m-profile1');
-  await page.click('#pf-stats-open');
+  await page.click('#m-ach1');
+  await page.click('#st-tabs [data-tab="stats"]');
   const num = page.locator('#pf-stats .stat b').first();
   await expect(num).toBeVisible();
   const css = await num.evaluate((el) => { const cs = getComputedStyle(el); return { color: cs.color, stroke: cs.webkitTextStrokeColor }; });

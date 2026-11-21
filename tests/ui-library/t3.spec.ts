@@ -222,7 +222,7 @@ test('setup: tournament long names stay inside a narrow viewport', async ({ page
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('profile: Profil and Konto tabs, stats button, purist; delete confirmation arms, cancels and releases', async ({ page }) => {
+test('profile: Profil and Konto tabs, no stats button, purist; delete confirmation arms, cancels and releases', async ({ page }) => {
   let frame = await openCase(page, 'profile-tabs', '&verify=off');
   await expect(frame.locator('#pf-tabs')).toBeVisible();
   await expect(frame.locator('.sect[data-sec="settings"]')).toBeVisible();
@@ -233,8 +233,7 @@ test('profile: Profil and Konto tabs, stats button, purist; delete confirmation 
   await expect(frame.locator('#pf-delgrp')).toBeHidden();
   await frame.locator('#pf-tab-settings').click();
   await expect(frame.locator('#pf-delgrp')).toBeVisible();
-  await frame.locator('#pf-stats-open').click();
-  await expect(page.locator('#events')).toContainText('stats.show');
+  await expect(frame.locator('#pf-stats-open')).toHaveCount(0);
   frame = await openCase(page, 'profile-settings');
   await expect(frame.locator('.sect[data-sec="settings"]')).toBeVisible();
   await expect(frame.locator('#pf-name')).toBeVisible();
@@ -242,7 +241,7 @@ test('profile: Profil and Konto tabs, stats button, purist; delete confirmation 
   await expect(frame.locator('#pf-delgrp')).toBeVisible();
   frame = await openCase(page, 'profile-purist');
   await expect(frame.locator('#pf-head')).toBeHidden();
-  await expect(frame.locator('#pf-stats-open')).toHaveText(/^(Statistik|Stats)$/);
+  await expect(frame.locator('#pf-stats-open')).toHaveCount(0);
   frame = await openCase(page, 'profile-delete-confirm', '&verify=off');
   await frame.locator('#pf-del').click();
   await expect(frame.locator('#pf-del-box')).toBeVisible();

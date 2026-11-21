@@ -82,8 +82,8 @@ test('a link from one card to another keeps the panel open @desktop @mobile', as
   await page.evaluate(() => { location.hash = '#/profile'; });
   await settle(page, 'm-profile');
   await watch(page);
-  // Real clicks: WebKit skips history entries made without a user gesture, so a scripted click can make Back a no-op there.
-  await page.locator('#pf-stats-open').click();
+  // The profile has no link to stats any more (#1235); the address change is the card-to-card link.
+  await page.evaluate(() => { location.hash = '#/profile/stats'; });
   await settle(page, 'm-stats');
   // Positive signal after the change: the panel is open, not closing, and shows the new card.
   const linked = await page.evaluate(() => ({ closing: document.getElementById('cardwrap')!.classList.contains('is-closing'), open: [...document.querySelectorAll('.cv:not([hidden])')].map(card => card.id) }));
@@ -93,9 +93,6 @@ test('a link from one card to another keeps the panel open @desktop @mobile', as
   console.log('EXIT m-profile via link to m-stats: panel stays open, no close');
   // Control, same setup: the watcher does record a real close when the cards give way to the home screen.
   await page.locator('#st-back').click();
-  await settle(page, 'm-profile');
-  expect(await closed(page), 'stats back to profile is card to card as well').toEqual([]);
-  await page.locator('#pf-back').click();
   await expect.poll(async () => (await closed(page)).length, { timeout: BOOT_TIMEOUT_MS, message: 'the watcher sees a real close' }).toBe(1);
 });
 

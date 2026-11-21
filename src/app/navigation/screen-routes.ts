@@ -123,8 +123,6 @@ export function createScreenRoutes(d: RouteDeps) {
       if (tab === 'account' && !d.accountEnabled()) { unavailable(); return; }
       d.menu.showContainer();
       if (previous === 'm-profile') d.profile.setTab(tab);
-      // Back from the stats screen returns to the profile that opened it, with its opener and edits.
-      else if (previous === 'm-stats') d.profile.reopen(tab);
       else d.profile.show('step1', tab);
       return;
     }
@@ -133,7 +131,7 @@ export function createScreenRoutes(d: RouteDeps) {
       const tab = path.endsWith('/stats') ? 'stats' : 'ach';
       d.menu.showContainer();
       if (previous === 'm-stats') d.stats.setTab(tab);
-      else d.stats.show(previous === 'm-profile' ? 'profile' : previous === 'm-pause' ? 'pause' : 'menu', tab);
+      else d.stats.show(previous === 'm-pause' ? 'pause' : 'menu', tab);
       return;
     }
     if (path === '/inventory') {
