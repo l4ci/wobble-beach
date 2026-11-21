@@ -73,4 +73,5 @@ export const ctxGame = {
   'ball.24': ballName + ' A smiling cartoon sun: yellow face inside a ring of orange and yellow rays.',
   'ball.25': ballName + ' A jack-o-lantern: orange pumpkin with a green stem and a glowing carved face.',
   'ball.26': ballName + ' A faceted ice crystal: light blue facets with a white snowflake and sparkles.',
+  'ball.27': ballName + ' A packed snowball: white snow with bluish lumps and a few glittering ice specks.',
 } as const satisfies Record<keyof typeof deGame, string>;

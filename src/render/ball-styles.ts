@@ -358,6 +358,20 @@ const RAW_STYLES: readonly Pick<BallStyle, 'draw' | 'overlay' | 'overlayExtent'>
         ctx.beginPath(); ctx.moveTo((x - s) * R, y * R); ctx.lineTo(x * R, (y - s * 0.3) * R); ctx.lineTo((x + s) * R, y * R); ctx.lineTo(x * R, (y + s * 0.3) * R); ctx.closePath(); ctx.fill();
       }
     } },
+  { draw: (ctx, R) => {                   // Schneeball: gepresster Schnee aus weichen Klumpen mit bläulichem Schatten und Glitzer
+      const blob = (x: number, y: number, r: number) => { ctx.beginPath(); ctx.arc(x * R, y * R, r * R, 0, Math.PI * 2); ctx.fill(); };
+      const lumps = [[-0.5, -0.5, 0.22], [0.05, -0.62, 0.2], [0.55, -0.45, 0.2], [-0.72, 0.05, 0.18], [-0.2, -0.1, 0.24], [0.38, 0.0, 0.22],
+        [0.78, 0.2, 0.14], [-0.45, 0.45, 0.22], [0.1, 0.42, 0.22], [0.52, 0.6, 0.16], [-0.1, 0.82, 0.14], [-0.85, -0.4, 0.12], [0.3, -0.88, 0.12]];
+      ctx.fillStyle = '#dde7f2'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#b9cbe0';
+      for (const [x, y, r] of lumps) blob(x + 0.05, y + 0.06, r);
+      ctx.fillStyle = '#f7fafd';
+      for (const [x, y, r] of lumps) blob(x, y, r);
+      ctx.fillStyle = '#ffffff';
+      for (const [x, y, r] of lumps) blob(x - r * 0.3, y - r * 0.3, r * 0.45);
+      ctx.fillStyle = '#7fb0e6';
+      for (const [x, y] of [[-0.35, -0.3], [0.25, -0.3], [0.7, -0.1], [-0.6, 0.62], [0.32, 0.72], [-0.08, 0.2], [-0.9, -0.1]]) blob(x, y, 0.035);
+    } },
 ];
 
 export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ ...b, get name() { return t(`ball.${i}` as TextKey); } }));

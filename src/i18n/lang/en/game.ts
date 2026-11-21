@@ -73,4 +73,5 @@ export const enGame = {
   'ball.24': 'Sun',
   'ball.25': 'Pumpkin',
   'ball.26': 'Ice Crystal',
+  'ball.27': 'Snowball',
 } as const satisfies Record<keyof typeof deGame, Msg>;
