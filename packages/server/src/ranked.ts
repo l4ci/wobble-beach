@@ -40,7 +40,7 @@ export interface Ranked {
   pass(entry: Omit<RankedEntry, 'expiresAt'>): { pass: string; expiresAt: number };
   /** The entry behind `pass`, consumed; null for an unknown, used or expired pass. */
   redeem(pass: string): RankedEntry | null;
-  /** Issues one ranked ticket for `host` and binds `guest` to it. Never throws. */
+  /** Issues one ranked ticket for `host` with `guest` bound as seat 1, in one store step. Never throws. */
   issue(host: RankedEntry, guest: RankedEntry): Promise<RankedIssue>;
 }
 
@@ -73,17 +73,16 @@ export function createRanked({ now, store, newId, newSeed, serverVersion, maxOpe
     },
     async issue(host, guest) {
       try {
-        const at = now(), id = newId();
-        const issued = await store.issue(host.proof, host.device, {
-          id, ranked: true, mode: 'online', rules: RANKED_RULES, seed: newSeed(), initialFrame: 0, version: host.version,
-          issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS, profileId: host.profileId, declared: host.declared,
-        }, maxOpen);
+        const at = now();
+        // One store operation: a refusal of either seat (session, profile, cap) stores nothing, so no orphan ticket stays behind.
+        const issued = await store.issueRanked(
+          { proof: host.proof, device: host.device, profileId: host.profileId, declared: host.declared },
+          { proof: guest.proof, device: guest.device, profileId: guest.profileId, declared: guest.declared },
+          { id: newId(), ranked: true, mode: 'online', rules: RANKED_RULES, seed: newSeed(), initialFrame: 0, version: serverVersion,
+            issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS, profileId: host.profileId, declared: host.declared },
+          at, maxOpen);
         if (issued.kind !== 'ok') return failed(`issue ${issued.kind}`);
-        const joined = await store.join(guest.proof, guest.device, id, {
-          ranked: true, now: now(), version: guest.version, serverVersion, profileId: guest.profileId, declared: guest.declared,
-        });
-        if (joined.kind !== 'ok') return failed(`join ${joined.kind}`);
-        return { tickets: [ticketOf(joined.ticket, 0), ticketOf(joined.ticket, 1)] };
+        return { tickets: [ticketOf(issued.ticket, 0), ticketOf(issued.ticket, 1)] };
       } catch (e) {
         return failed(e instanceof Error ? `${e.name} ${(e as { code?: unknown }).code ?? ''}`.trim() : 'unknown');
       }

@@ -102,11 +102,22 @@ export type CommitResult =
   | { kind: 'verify'; ticket: StoredTicket }
   | { kind: 'verdict'; verdict: MatchVerdict };
 
+/** One seat of a ranked ticket: who acts, and the claim that seat stores. */
+export interface RankedSeat { proof: AccountProof; device: string; profileId: string | null; declared: MatchDeclared }
+
 export interface MatchStore {
   /** Stores a ticket; `too-many` when the account holds `maxOpen` open unexpired tickets, `unknown-profile` when `profileId` is no live profile of its collection. */
   issue(proof: AccountProof, device: string, ticket: NewTicket, maxOpen: number): Promise<IssueResult>;
   /** Binds seat 1 of an online ticket atomically. */
   join(proof: AccountProof, device: string, id: string, input: JoinInput): Promise<JoinResult>;
+  /**
+   * The ranked queue's ticket (#1330): stores `ticket` as `host` and binds `guest` as seat 1 in one step, under both
+   * accounts' session, device and fence checks. Anything that refuses either seat stores nothing, so a failed pairing
+   * leaves no open ticket on either account. `too-many` counts the host's open tickets only, as `issue` does.
+   */
+  issueRanked(host: RankedSeat, guest: RankedSeat, ticket: NewTicket, joinedAt: number, maxOpen: number): Promise<IssueResult | { kind: 'same-account' }>;
+  /** Whether `profileId` is a live profile of the account's synced collection, read under its session and device check. */
+  ownsProfile(proof: AccountProof, device: string, profileId: string): Promise<boolean>;
   /** One atomic step of a submit under the ticket's row lock; see `commitStep`. */
   commit(proof: AccountProof, device: string, id: string, input: CommitInput): Promise<CommitResult>;
   /** A ticket the account holds a seat of; null otherwise. */
@@ -423,6 +434,22 @@ export function memoryMatchStore(
       step.ticket.opponentDeclared = declaredCopy(input.declared);
       step.ticket.joinedAt = input.now;
       return { kind: 'ok', ticket: copyTicket(step.ticket) };
+    },
+    async issueRanked(host, guest, t, joinedAt, maxOpen) {
+      await guard(host.proof, host.device);
+      await guard(guest.proof, guest.device);
+      if (host.proof.accountId === guest.proof.accountId) return { kind: 'same-account' };
+      for (const seat of [host, guest]) if (seat.profileId !== null && !holdsProfile(collectionOf(seat.proof.accountId), seat.profileId)) return { kind: 'unknown-profile' };
+      let open = 0;
+      for (const row of tickets.values()) if (row.accountId === host.proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt) open++;
+      if (open >= maxOpen) return { kind: 'too-many' };
+      const row: StoredTicket = { ...t, ranked: true, profileId: host.profileId, declared: declaredCopy(host.declared), accountId: host.proof.accountId, opponentAccountId: guest.proof.accountId, opponentProfileId: guest.profileId, opponentDeclared: declaredCopy(guest.declared), status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
+      tickets.set(row.id, copyTicket(row));
+      return { kind: 'ok', ticket: copyTicket(row) };
+    },
+    async ownsProfile(proof, device, profileId) {
+      await guard(proof, device);
+      return holdsProfile(collectionOf(proof.accountId), profileId);
     },
     async commit(proof, device, id, input0) {
       await guard(proof, device);

@@ -146,6 +146,8 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     if (!isMatchRankedPassRequest(req.body)) return reply.code(400).send({ error: 'invalid-pass-request' });
     const body = req.body;
     if (body.version !== serverVersion) return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
+    // The same profile check as issue and join, so a pass never carries a claim the ticket would refuse.
+    if (body.profileId !== undefined && !(await store.ownsProfile(proof, device, body.profileId))) return reply.code(400).send({ error: 'unknown-profile' });
     return reply.code(201).send(ranked.pass({ accountId: proof.accountId, proof, device, profileId: body.profileId ?? null, declared: body.declared, version: body.version }));
   });
 

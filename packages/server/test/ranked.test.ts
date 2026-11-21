@@ -186,6 +186,59 @@ describe('ranked queue: refusals', () => {
   });
 });
 
+// A ranked pairing that fails leaves no open ticket behind (bounce 1 of #1357): issue and join are one store operation.
+describe('ranked queue: a failed pairing leaves no ticket', () => {
+  const ticketRequest = { version: CANONICAL_VERSION, declared: DECLARED, mode: 'online', rules: { mode: 'online', custom: STANDARD_RULES.custom, turbo: false, setsMode: 1 } };
+  /** Sets profile `id` of `a`'s synced collection live, or tombstones it with `body: null`. */
+  const setProfile = async (r: Rig, a: Account, id: string, live: boolean) => {
+    const read = await r.app.inject({ method: 'GET', url: ROUTES.accountSavesRead.path, headers: a.headers });
+    const body = live ? { id, name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] } : null;
+    const res = await r.post(a, ROUTES.accountSavesSelect.path, { local: [{ key: `profile:${id}`, body, updatedAt: live ? 1 : 2 }], accountRevision: read.json().account?.revision ?? 0, deviceRevision: read.json().device.revision, choice: 'local' });
+    expect(res.statusCode).toBe(200);
+  };
+  /** With one open-ticket slot, `a` can still take an ordinary ticket only while it holds no open one. */
+  const holdsNoTicket = async (r: Rig, a: Account) => expect((await r.post(a, ROUTES.matchTicket.path, ticketRequest)).statusCode).toBe(201);
+  const pairAndFail = async (r: Rig, a: Account, redeem: string) => {
+    const host = await queue(r, a);
+    expect(await host.next()).toMatchObject({ t: 'room' });
+    const guest = await r.connect();
+    guest.send({ t: 'ranked', build: BUILD, pass: redeem });
+    expect(await guest.next()).toMatchObject({ t: 'joined' });
+    expect(await host.next()).toMatchObject({ t: 'peer-joined' });
+    await expectError(host, 'ranked-failed');
+    await expectError(guest, 'ranked-failed');
+  };
+
+  it('refuses a pass for a profile id the account does not hold', async () => {
+    const r = await setup({ limits: { issueJoinPerMinute: 1000 } });
+    const a = await r.account('pass-profile');
+    const res = await r.post(a, RANKED, { version: CANONICAL_VERSION, declared: DECLARED, profileId: 'made-up' });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: 'unknown-profile' });
+    await setProfile(r, a, 'mine', true);
+    expect((await r.post(a, RANKED, { version: CANONICAL_VERSION, declared: DECLARED, profileId: 'mine' })).statusCode).toBe(201);
+  });
+
+  it('leaves the host no open ticket when the guest\'s profile is gone by the pairing (join: unknown-profile)', async () => {
+    const r = await setup({ limits: { issueJoinPerMinute: 1000, maxOpenTickets: 1 } });
+    const [a, b] = [await r.account('orphan-a'), await r.account('orphan-b')];
+    await setProfile(r, b, 'p-b', true);
+    const pass = await r.pass(b, { profileId: 'p-b' });
+    await setProfile(r, b, 'p-b', false);
+    await pairAndFail(r, a, pass);
+    await holdsNoTicket(r, a);
+  });
+
+  it('leaves the host no open ticket when the guest\'s session ended after it took its pass', async () => {
+    const r = await setup({ limits: { issueJoinPerMinute: 1000, maxOpenTickets: 1 } });
+    const [a, b] = [await r.account('dead-a'), await r.account('dead-b')];
+    const pass = await r.pass(b);
+    expect((await r.post(b, ROUTES.accountLogout.path, {})).statusCode).toBe(204);
+    await pairAndFail(r, a, pass);
+    await holdsNoTicket(r, a);
+  });
+});
+
 // These pins pass on the base by construction (the issue route never read a `ranked` field): they keep it that way.
 describe('ranked flag: guard pins (pass on the base by construction)', () => {
   const request = (over: Record<string, unknown> = {}) => ({

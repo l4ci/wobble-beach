@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
-import { withAccountTransaction } from './pg-account-transaction';
+import { withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { checkpointPatch, commitStep, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
@@ -115,6 +115,24 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
           [id, proof.accountId, input.profileId, JSON.stringify(d.loadout), JSON.stringify(d.questPeriod), input.now]);
         return { kind: 'ok' as const, ticket: (await load(client, id, false))! };
       });
+    },
+    issueRanked(host, guest, t, joinedAt, maxOpen) {
+      if (host.proof.accountId === guest.proof.accountId) return Promise.resolve({ kind: 'same-account' as const });
+      return withAccountsTransaction(pool, [host, guest], async client => {
+        for (const seat of [host, guest]) if (seat.profileId !== null && !(await holdsProfile(client, seat.proof.accountId, seat.profileId))) return { kind: 'unknown-profile' as const };
+        const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2", [host.proof.accountId, t.issuedAt]);
+        if (Number(open.rows[0]!.n) >= maxOpen) return { kind: 'too-many' as const };
+        const h = declaredCopy(host.declared), g = declaredCopy(guest.declared);
+        await client.query(
+          `INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,
+            opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period,joined_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,true,$13,$14,$15,$16,$17)`,
+          [t.id, host.proof.accountId, host.profileId, t.mode, JSON.stringify(t.rules), t.seed, t.initialFrame, t.version, t.issuedAt, t.expiresAt,
+            JSON.stringify(h.loadout), JSON.stringify(h.questPeriod), guest.proof.accountId, guest.profileId, JSON.stringify(g.loadout), JSON.stringify(g.questPeriod), joinedAt]);
+        return { kind: 'ok' as const, ticket: (await load(client, t.id, false))! };
+      });
+    },
+    ownsProfile(proof, device, profileId) {
+      return withAccountTransaction(pool, proof, device, client => holdsProfile(client, proof.accountId, profileId), 'share');
     },
     commit(proof, device, id, input0) {
       return withAccountTransaction(pool, proof, device, async client => {

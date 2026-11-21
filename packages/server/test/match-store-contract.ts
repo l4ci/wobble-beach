@@ -190,6 +190,29 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(f.proof, f.device, 'd1')).toMatchObject({ status: 'settled' });
     });
 
+    it('1330 issueRanked stores both seats in one step, and a refused seat leaves no ticket on either account', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('ranked-pair');
+      const host = { proof: f.proof, device: f.device, profileId: null, declared: declared() };
+      const guest = { proof: b, device: bd, profileId: null, declared: declared('spiky') };
+      const rt = (id: string) => ({ ...ticket(id, 'online'), ranked: true });
+      // refusals first, each with the host at one open slot: a stored orphan would make the last issue below `too-many`
+      expect(await m.issueRanked(host, { ...guest, profileId: 'missing' }, rt('rk1'), 150, 1)).toEqual({ kind: 'unknown-profile' });
+      await expect(m.issueRanked(host, { ...guest, proof: { ...b, sessionHash: 'ended' } }, rt('rk2'), 150, 1)).rejects.toMatchObject({ code: 'unauthorized' });
+      expect(await m.issueRanked(host, { ...guest, proof: f.proof, device: f.device }, rt('rk3'), 150, 1)).toEqual({ kind: 'same-account' });
+      for (const id of ['rk1', 'rk2', 'rk3']) { expect(await m.read(f.proof, f.device, id)).toBeNull(); expect(await m.read(b, bd, id)).toBeNull(); }
+      await withProfile(f, b, bd, 'theirs');
+      const done = await m.issueRanked(host, { ...guest, profileId: 'theirs' }, rt('rk4'), 150, 1);
+      expect(done).toMatchObject({ kind: 'ok', ticket: { id: 'rk4', ranked: true, status: 'open', accountId: f.proof.accountId, opponentAccountId: b.accountId, opponentProfileId: 'theirs', declared: declared(), opponentDeclared: declared('spiky'), joinedAt: 150 } });
+      expect(await m.read(b, bd, 'rk4')).toMatchObject({ ranked: true, opponentAccountId: b.accountId });
+      expect(await m.issueRanked(host, guest, rt('rk5'), 150, 1)).toEqual({ kind: 'too-many' });
+      expect(await m.read(b, bd, 'rk5')).toBeNull();
+      // the pass route's profile check
+      expect(await m.ownsProfile(b, bd, 'theirs')).toBe(true);
+      expect(await m.ownsProfile(b, bd, 'missing')).toBe(false);
+      expect(await m.ownsProfile(f.proof, f.device, 'theirs')).toBe(false);
+    });
+
     it('binds a profile id only when the account\'s stored collection holds that profile', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-q');
