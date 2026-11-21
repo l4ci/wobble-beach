@@ -10,7 +10,7 @@ import type { Cosmetics, NetMsg, RejectReason } from './protocol';
 /** What both sides know once the handshake is done; identical on host and guest. `cosmetics` is `[host, guest]`. */
 export interface HandshakeResult { rules: RuleInputs; seed: number; daytime: Daytime; seasons: SeasonId[]; delay: number; maxPredictionTicks: number; cosmetics: [Cosmetics, Cosmetics]; playlist?: EventPlaylist }
 /** What the guest may look at before the host starts the match. */
-export interface HandshakePreview { rules: RuleInputs; seed: number; daytime: Daytime; seasons: SeasonId[]; host: Cosmetics; invite?: string; playlist?: EventPlaylist }
+export interface HandshakePreview { rules: RuleInputs; seed: number; daytime: Daytime; seasons: SeasonId[]; host: Cosmetics; invite?: string; playlist?: EventPlaylist; ticket?: string }
 
 export class HandshakeError extends Error {
   constructor(readonly reason: RejectReason | 'closed') { super(`handshake: ${reason}`); }
@@ -18,6 +18,8 @@ export class HandshakeError extends Error {
 
 export const DELAY_MIN = 2, DELAY_MAX = 4, PING_COUNT = 5;
 const MAX_INVITE = 64;
+/** A server ticket id, as the match routes accept it. */
+const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_NAME = 18, MAX_COLOR = 24, MAX_SKIN_ID = 32, MAX_PARTS = 16;
 
 /** Input delay in frames for a measured round trip: half the rtt plus 8 ms of slack, rounded up to whole ticks. */
@@ -55,7 +57,7 @@ export const parseLevel = (v: unknown): number | null => typeof v === 'number' &
 
 const cloneRules = (r: RuleInputs): RuleInputs => ({ ...r, custom: { ...r.custom } });
 const cloneCosmetics = (c: Cosmetics): Cosmetics => ({ ball: c.ball, name: c.name, color: c.color, skin: { id: c.skin.id, parts: [...c.skin.parts] }, country: parseCountry(c.country), level: parseLevel(c.level) });
-const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, daytime: p.daytime, seasons: [...p.seasons], host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}), ...(p.playlist ? { playlist: { ...p.playlist } } : {}) });
+const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, daytime: p.daytime, seasons: [...p.seasons], host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}), ...(p.playlist ? { playlist: { ...p.playlist } } : {}), ...(p.ticket !== undefined ? { ticket: p.ticket } : {}) });
 
 /** Each season at most once, from the known list: a hand-made hello cannot smuggle a long or unknown list in. */
 function parseSeasons(v: unknown): SeasonId[] | null {
@@ -80,7 +82,9 @@ function validateHello(msg: unknown, ownBuild: string): { ok: true; preview: Han
     playlist = { kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId };
   }
   const invite = typeof msg.invite === 'string' && msg.invite.length >= 1 && msg.invite.length <= MAX_INVITE ? msg.invite : undefined;
-  return { ok: true, preview: { rules, seed: msg.seed, daytime: msg.daytime, seasons, host, ...(invite !== undefined ? { invite } : {}), ...(playlist ? { playlist } : {}) } };
+  if (msg.ticket !== undefined && !(typeof msg.ticket === 'string' && TICKET_ID.test(msg.ticket))) return { ok: false, reason: 'invalid' };
+  const ticket = msg.ticket as string | undefined;
+  return { ok: true, preview: { rules, seed: msg.seed, daytime: msg.daytime, seasons, host, ...(invite !== undefined ? { invite } : {}), ...(playlist ? { playlist } : {}), ...(ticket !== undefined ? { ticket } : {}) } };
 }
 
 /** A promise whose rejection is already handled here, so one nobody awaits cannot crash the process; awaiters still see it. */
@@ -106,6 +110,8 @@ export interface HostOptions {
   /** This host's invite token, offered to every guest in `hello`. */
   invite?: string;
   playlist?: EventPlaylist;
+  /** The server ticket of this match (#1329): `seed` must be its seed. */
+  ticket?: string;
 }
 
 export interface HandshakeHost {
@@ -153,7 +159,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
     }
   });
 
-  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, daytime, seasons: [...seasons], cosmetics: cloneCosmetics(own), ...(o.invite !== undefined ? { invite: o.invite } : {}), ...(playlist ? { playlist: { ...playlist } } : {}) });
+  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, daytime, seasons: [...seasons], cosmetics: cloneCosmetics(own), ...(o.invite !== undefined ? { invite: o.invite } : {}), ...(playlist ? { playlist: { ...playlist } } : {}), ...(o.ticket !== undefined ? { ticket: o.ticket } : {}) });
   return {
     result: result.promise,
     linkJoin: () => (ready ? guestLink : null),
@@ -175,6 +181,11 @@ export interface GuestOptions {
   /** Quick match and rematch: the only rules this guest accepts; any other hello is rejected as `invalid`. Code rooms leave it unset. */
   expectRules?: RuleInputs;
   expectPlaylist?: EventPlaylist;
+  /**
+   * Runs on a valid `hello` before `welcome` goes out (#1329: the guest joins the host's server ticket, so the join precedes
+   * `start`). Must settle on its own (bounded); a rejection counts as settled.
+   */
+  admit?(preview: HandshakePreview): Promise<void>;
 }
 
 const sameRules = (a: RuleInputs, b: RuleInputs): boolean =>
@@ -202,10 +213,15 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
       if (!v.ok) { o.channel.send({ t: 'reject', reason: v.reason }); fail(v.reason); return; }
       if (o.expectPlaylist ? !sameEventPlaylist(o.expectPlaylist, v.preview.playlist) : v.preview.playlist !== undefined) { o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid'); return; }
       if (o.expectRules && !sameRules(v.preview.rules, o.expectRules)) { o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid'); return; }
-      accepted = v.preview;
-      const link = o.linkJoin && accepted.invite !== undefined ? { id: inviteHash(o.linkJoin.profileId, accepted.invite) } : undefined;
-      o.channel.send({ t: 'welcome', cosmetics: cloneCosmetics(own), ...(link ? { linkJoin: link } : {}) });
-      preview.resolve(clonePreview(accepted));
+      const seen = accepted = v.preview;
+      const welcome = () => {
+        if (done || closed) return;
+        const link = o.linkJoin && seen.invite !== undefined ? { id: inviteHash(o.linkJoin.profileId, seen.invite) } : undefined;
+        o.channel.send({ t: 'welcome', cosmetics: cloneCosmetics(own), ...(link ? { linkJoin: link } : {}) });
+        preview.resolve(clonePreview(seen));
+      };
+      if (o.admit) void o.admit(clonePreview(seen)).catch(() => {}).then(welcome);
+      else welcome();
     } else if (msg.t === 'ping' && accepted) {
       o.channel.send({ t: 'pong', n: msg.n });
     } else if (msg.t === 'start' && accepted) {

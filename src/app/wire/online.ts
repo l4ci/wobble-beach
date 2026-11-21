@@ -15,6 +15,7 @@ import type { MenuGroup } from './menu';
 import type { MatchScreens, MenuScreens } from './screens';
 import type { NavigationGroup, DestinationState } from '../navigation/wire';
 import type { AppCore } from '../core';
+import type { AccountGroup } from './account';
 
 export interface OnlineGroup {
   online: { service: ReturnType<typeof createOnlineService> | null };
@@ -31,6 +32,7 @@ interface OnlineInputs {
   menuScreens: Pick<MenuScreens, 'onlineStatus'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: DestinationState };
+  account: Pick<AccountGroup, 'matchTickets'>;
 }
 
 /** Online area: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
@@ -54,6 +56,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasons, ballStyleCount: BALL_STYLES.length, now: () => performance.now(), wallNow: () => Date.now(),
     signalUrl: debug.signalUrl || signalUrlFor(location),
+    ...(h.account.matchTickets ? { tickets: h.account.matchTickets } : {}),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
       recordStartedPlay(S, savePlayHistory);
