@@ -1,5 +1,6 @@
 import type { AccountCollection, MatchDeclared, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
+import type { LedgerBooker } from './ledger';
 import {
   DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
   type Checkpoint, type CheckpointInput, type CheckpointResult, type ClosingRecord, type Closing, type Diverged, type EndingLimits, type Marker, type Mutual, type SeatEnd,
@@ -76,7 +77,10 @@ export type JoinResult =
 
 /** What the verifier found; `ok` carries the result a settlement stores. */
 export type Outcome =
-  | { ok: true; /** The finished result; null for an unfinished online log. */ result: VerifiedResult | null; /** Online: the seat's verified log. */ end: SeatEnd | null }
+  | {
+    ok: true; /** The finished result; null for an unfinished online log. */ result: VerifiedResult | null; /** Online: the seat's verified log. */ end: SeatEnd | null;
+    /** Local two-player: the sides that never sent input (`idleSides`), which the ledger pays nothing. */ idle?: [boolean, boolean];
+  }
   | { ok: false; reason: MatchRejectReason; detail: RejectDetail };
 export interface CommitInput {
   /** Null on the first, cheap call: the store answers every state that needs no log, else asks for the digest (`digest`). */
@@ -375,6 +379,9 @@ const copyTicket = (t: StoredTicket): StoredTicket => ({
   seen: [t.seen[0], t.seen[1]], received: structuredClone(t.received), diverged: t.diverged && { ...t.diverged }, closing: t.closing && structuredClone(t.closing),
 });
 
+/** The local two-player idle sides a commit's verified outcome carries; null otherwise. */
+export const idleOf = (input: Pick<CommitInput, 'outcome'>): [boolean, boolean] | null => (input.outcome?.ok && input.outcome.idle) || null;
+
 /** A request's input with the time read under the lock (`clock`), when it carries one. */
 export const underLock = <T extends { now: number; clock?: () => number }>(input: T): T => (input.clock ? { ...input, now: input.clock() } : input);
 
@@ -383,12 +390,18 @@ export function memoryMatchStore(
   authorize: (proof: AccountProof, device: string) => void,
   wait: () => Promise<void> | undefined = () => undefined,
   collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
+  ledger: LedgerBooker | null = null,
 ): MatchStore {
   const tickets = new Map<string, StoredTicket>();
+  /** Applies a patch; one that settles the ticket books it in the same step (the ledger, #1343). */
+  const write = (t: StoredTicket, patch: TicketPatch, now: number, idle: [boolean, boolean] | null = null): void => {
+    applyPatch(t, patch);
+    if (patch.status === 'settled' && patch.result) ledger?.book(t, patch.result, patch.closedAt ?? now, idle);
+  };
   /** `versionStep` before a request. */
   const version = (t: StoredTicket, now: number, serverVersion: string): void => {
     const patch = versionStep(t, now, serverVersion);
-    if (patch) applyPatch(t, patch);
+    if (patch) write(t, patch, now);
   };
   const guard = async (proof: AccountProof, device: string): Promise<void> => { const pending = wait(); if (pending) await pending; authorize(proof, device); };
   return {
@@ -405,7 +418,7 @@ export function memoryMatchStore(
     async join(proof, device, id, input) {
       await guard(proof, device);
       const t = tickets.get(id) ?? null, step = joinStep(t, proof.accountId, input);
-      if (step.kind === 'void-now') { applyPatch(step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!); return { kind: 'void' }; }
+      if (step.kind === 'void-now') { write(step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!, input.now); return { kind: 'void' }; }
       if (step.kind !== 'bind') return step.kind === 'ok' ? { kind: 'ok', ticket: copyTicket(step.ticket) } : step;
       if (input.profileId !== null && !holdsProfile(collectionOf(proof.accountId), input.profileId)) return { kind: 'unknown-profile' };
       step.ticket.opponentAccountId = proof.accountId;
@@ -422,7 +435,7 @@ export function memoryMatchStore(
       version(t, input.now, input.serverVersion);
       const step = commitStep(t, seat, input);
       if (step.result.kind === 'verify') return { kind: 'verify', ticket: copyTicket(t) };
-      if (step.act === 'write') applyPatch(t, step.patch);
+      if (step.act === 'write') write(t, step.patch, input.now, idleOf(input));
       return step.result;
     },
     async read(proof, device, id) {
@@ -437,7 +450,7 @@ export function memoryMatchStore(
       if (!t || seat === null) return null;
       version(t, now, serverVersion);
       const patch = statusPatch(t, seat, now, endings);
-      if (patch) applyPatch(t, patch);
+      if (patch) write(t, patch, now);
       return copyTicket(t);
     },
     async checkpoint(proof, device, id, input0, endings) {
@@ -447,7 +460,7 @@ export function memoryMatchStore(
       if (!t || seat === null) return { kind: 'not-found' };
       version(t, input.now, input.serverVersion);
       const { patch, result } = checkpointPatch(t, seat, input, endings);
-      if (patch) applyPatch(t, patch);
+      if (patch) write(t, patch, input.now);
       return result;
     },
     async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
@@ -456,8 +469,8 @@ export function memoryMatchStore(
         if (looked >= max) break;
         if (t.status !== 'open' || t.dueAt === null || t.dueAt > now) continue;
         looked++;
-        const patch = refreshStep(t, clock?.() ?? now, serverVersion, endings);
-        if (patch) applyPatch(t, patch);
+        const at = clock?.() ?? now, patch = refreshStep(t, at, serverVersion, endings);
+        if (patch) write(t, patch, at);
         if (patch?.status) n++;
       }
       return n;

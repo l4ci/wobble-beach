@@ -1,4 +1,4 @@
-import { customOn, effTarget, targetScore, type GameMode, type RuleInputs } from '../config/rules';
+import { customOn, effSets, effTarget, targetScore, type GameMode, type RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
 import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { cosmeticById, itemInSeason } from '../data/items';
@@ -83,6 +83,29 @@ export function afkAward(r: AfkResult): Award {
   const gold = goldPoints + goldSets + goldGame;
   if (won && gold < AFK_WINNER_MIN_GOLD) return { gold: AFK_WINNER_MIN_GOLD, xp };
   return { gold, xp, goldPoints, goldSets, goldGame };
+}
+
+/** The agreed score of an online match that ended early (AFK or departure): won sets, finished sets and the running set. */
+export interface EarlyEnd { sets: readonly [number, number]; setScores: readonly (readonly [number, number])[]; score: readonly [number, number]; smashes: readonly [number, number] }
+
+/** Base award of a scored AFK end for `side` (the client's `afk-settlement` and the server ledger). Online, so no bot factor. */
+export function afkBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: RuleInputs): Award {
+  return afkAward({
+    winner, side, sets: e.sets, setScores: e.setScores, score: e.score, smashes: e.smashes,
+    target: targetScore(!customOn(rules) && rules.turbo), pointsToWin: effTarget(rules), setsToWin: Math.floor(effSets(rules) / 2) + 1,
+  });
+}
+
+/**
+ * Base award of a departure end for `side`: the staying winner is paid the match so far as a played game, with `openScore`
+ * as the running set (0-0 during a set break, where `score` is already the last entry of `setScores`); the leaver nothing.
+ */
+export function departureBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: RuleInputs, openScore: readonly [number, number]): Award {
+  if (winner !== side) return { ...NONE };
+  return awardFor({
+    winner, side, sets: [e.sets[0], e.sets[1]], setScores: [...e.setScores, openScore], smashes: [e.smashes[0], e.smashes[1]],
+    target: targetScore(!customOn(rules) && rules.turbo), pointsToWin: effTarget(rules), mode: 'online', botLevel: 0,
+  });
 }
 
 /** Gutschriften beider Seiten; `null` für eine Seite ohne Profil. Eine `idle`e Seite (lokal zu zweit, nie Eingabe) erhält nichts. */
