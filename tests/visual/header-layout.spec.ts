@@ -18,12 +18,19 @@ async function boot(page: Page) {
 }
 
 async function settle(page: Page) {
-  // The visible-viewport host updates on the next native resize event and harness tick.
-  await expect.poll(() => page.evaluate(() => {
+  // The page reports the new size as soon as setViewportSize resolves, but Chromium fires the native
+  // resize event only in its next rendering frame, which a loaded gate delayed past 5 s (#1310).
+  // Wait for the reported size, then deliver the resize the app listens for and give it one tick.
+  const size = page.viewportSize()!;
+  await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight, visualViewport?.width ?? innerWidth, visualViewport?.height ?? innerHeight]))
+    .toEqual([size.width, size.height, size.width, size.height]);
+  const followed = await page.evaluate(() => {
+    dispatchEvent(new Event('resize'));
     window.__tick(1);
     const body = document.body.getBoundingClientRect();
     return Math.abs(body.width - innerWidth) < 1 && Math.abs(body.height - innerHeight) < 1;
-  })).toBe(true);
+  });
+  expect(followed, `the app follows a ${size.width}x${size.height} viewport in one tick`).toBe(true);
   await finishAnimations(page);
   await page.evaluate(() => document.fonts.ready);
 }
