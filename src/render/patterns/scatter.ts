@@ -13,16 +13,16 @@ export const BODY_BOX = { x0: -34, y0: -96, x1: 34, y1: 2 } as const;
 
 /**
  * Jittered grid over the body box: one candidate per cell, so spots spread evenly without clumps.
- * `gen` gets the jittered centre and a per-cell random source; it returns the shape(s) or null to skip.
+ * `jitter` is the share of a cell a centre may move. `gen` gets the jittered centre and a per-cell random source; it returns the shape(s) or null to skip.
  */
-export function jitterGrid(seed: number, cell: number, gen: (x: number, y: number, rnd: (k: number) => number) => Shape | readonly Shape[] | null): Shape[] {
+export function jitterGrid(seed: number, cell: number, gen: (x: number, y: number, rnd: (k: number) => number) => Shape | readonly Shape[] | null, jitter = 0.7): Shape[] {
   const out: Shape[] = [];
   let n = 0;
   for (let y = BODY_BOX.y0; y < BODY_BOX.y1; y += cell) {
     const row = Math.round((y - BODY_BOX.y0) / cell), shift = row % 2 ? cell / 2 : 0;   // offset rows: hex-like spacing
     for (let x = BODY_BOX.x0 - shift; x < BODY_BOX.x1; x += cell) {
       const id = n++, rnd = (k: number) => hash01(seed, id * 16 + k);
-      const shape = gen(x + cell / 2 + (rnd(0) - 0.5) * cell * 0.7, y + cell / 2 + (rnd(1) - 0.5) * cell * 0.7, rnd);
+      const shape = gen(x + cell / 2 + (rnd(0) - 0.5) * cell * jitter, y + cell / 2 + (rnd(1) - 0.5) * cell * jitter, rnd);
       if (shape) out.push(...(Array.isArray(shape) ? shape : [shape as Shape]));
     }
   }

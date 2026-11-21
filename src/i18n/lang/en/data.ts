@@ -59,4 +59,5 @@ export const enData = {
   'color.Zebra': "Zebra",
   'color.Leopard': "Leopard",
   'color.Pastellregenbogen': "Pastel Rainbow",
+  'color.Giraffe': "Giraffe",
 } as const satisfies Record<keyof typeof deData, Msg>;
