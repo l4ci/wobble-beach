@@ -350,6 +350,7 @@ export const frScreens = {
   "screens.item.spikyhair": "Cheveux hérissés",
   "screens.item.eyepatch": "Cache-œil",
   "screens.item.googlyeyes": "Yeux rigolos",
+  "screens.item.noseglasses": "Lunettes à nez",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

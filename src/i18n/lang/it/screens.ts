@@ -349,6 +349,7 @@ export const itScreens = {
   'screens.item.spikyhair': 'Capelli a punta',
   'screens.item.eyepatch': 'Benda sull’occhio',
   'screens.item.googlyeyes': 'Occhi ballerini',
+  'screens.item.noseglasses': 'Occhiali con naso',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

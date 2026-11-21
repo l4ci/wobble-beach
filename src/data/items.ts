@@ -183,6 +183,7 @@ export const ITEMS: readonly Item[] = [
   ...partItems('spikyhair', 'hair', HAIR_VARIANTS, HAIR_TINTS),
   ...partItems('eyepatch', 'eye-line', ['braun', 'rot']),
   ...partItems('googlyeyes', 'eyes', ['blau', 'grün', 'braun', 'lila']),
+  ...partItems('noseglasses', 'eye-line', []),
   ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.slice(0, id.indexOf(':')), tint: GOLD_TINT, price: 0, level: Number(level) })),
 ];
 

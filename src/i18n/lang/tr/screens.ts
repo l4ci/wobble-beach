@@ -350,6 +350,7 @@ export const trScreens = {
   "screens.item.spikyhair": "Diken diken saç",
   "screens.item.eyepatch": "Göz bandı",
   "screens.item.googlyeyes": "Oynar gözler",
+  "screens.item.noseglasses": "Burunlu gözlük",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

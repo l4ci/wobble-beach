@@ -362,6 +362,7 @@ export const plScreens = {
   'screens.item.spikyhair': "Nastroszone włosy",
   'screens.item.eyepatch': 'Przepaska na oko',
   'screens.item.googlyeyes': 'Ruchome oczka',
+  'screens.item.noseglasses': 'Okulary z nosem',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

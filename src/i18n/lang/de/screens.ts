@@ -360,6 +360,7 @@ export const deScreens = {
   'screens.item.spikyhair': 'Strubbelkopf',
   'screens.item.eyepatch': 'Augenklappe',
   'screens.item.googlyeyes': 'Wackelaugen',
+  'screens.item.noseglasses': 'Nasenbrille',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',
