@@ -66,4 +66,5 @@ export const plGame = {
   'ball.17': "Kula dyskotekowa",
   'ball.18': "Bilardowa ósemka",
   'ball.19': "Prezent",
+  'ball.20': 'Pizza',
 } as const satisfies Record<keyof typeof deGame, Msg>;

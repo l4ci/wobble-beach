@@ -231,6 +231,23 @@ const RAW_STYLES: readonly Pick<BallStyle, 'draw' | 'overlay' | 'overlayExtent'>
       }
       ctx.fillStyle = '#ffe58b'; ctx.beginPath(); ctx.ellipse(0, -R * 0.82, R * 0.13, R * 0.11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     } },
+  { draw: (ctx, R) => {                   // Pizza von oben: Rand, Soße, Käse, Salami, Basilikum, vier Schnitte
+      const disc = (x: number, y: number, r: number) => { ctx.beginPath(); ctx.arc(x * R, y * R, r * R, 0, Math.PI * 2); ctx.fill(); };
+      ctx.fillStyle = '#d88f3e'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#a8612a';
+      for (let k = 0; k < 10; k++) { const a = k * 0.63 + 0.2; disc(Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.04); }
+      ctx.fillStyle = '#c8322a'; disc(0, 0, 0.8);
+      ctx.fillStyle = '#ffd25e';
+      for (const [x, y, r] of [[-0.32, -0.3, 0.3], [0.3, -0.34, 0.27], [0.04, 0.06, 0.3], [-0.38, 0.34, 0.25], [0.38, 0.3, 0.27], [0, -0.62, 0.15], [0.02, 0.6, 0.16]]) disc(x, y, r);
+      for (const [x, y] of [[-0.42, -0.08], [0.2, -0.56], [0.5, -0.02], [-0.14, 0.44], [0.24, 0.48], [-0.5, -0.46]]) {
+        ctx.fillStyle = '#9b1e24'; disc(x, y, 0.15);
+        ctx.fillStyle = '#6e1218'; disc(x - 0.04, y + 0.03, 0.03); disc(x + 0.05, y - 0.02, 0.03);
+      }
+      ctx.fillStyle = '#3e9a3a';
+      for (const [x, y, a] of [[0.12, -0.18, 0.6], [-0.18, 0.16, -0.9], [0.46, 0.62, 2]]) { ctx.beginPath(); ctx.ellipse(x * R, y * R, R * 0.1, R * 0.05, a, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = '#7d3b18'; ctx.lineWidth = R * 0.045;
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; ctx.beginPath(); ctx.moveTo(-Math.cos(a) * R * 0.8, -Math.sin(a) * R * 0.8); ctx.lineTo(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8); ctx.stroke(); }
+    } },
 ];
 
 export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ ...b, get name() { return t(`ball.${i}` as TextKey); } }));

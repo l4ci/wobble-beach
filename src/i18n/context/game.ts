@@ -66,4 +66,5 @@ export const ctxGame = {
   'ball.17': ballName + ' Disco mirror ball design.',
   'ball.18': ballName + ' Billiard ball number 8.',
   'ball.19': ballName + ' A gift/present design.',
+  'ball.20': ballName + ' A whole pizza seen from above (crust, sauce, cheese, salami).',
 } as const satisfies Record<keyof typeof deGame, string>;
