@@ -24,4 +24,5 @@ export const ctxData: Record<string, string> = {
   'color.Pastellregenbogen': "Name of a patterned body skin in the wardrobe and shop: a smooth pastel rainbow gradient, soft pink at the head through yellow and mint to lavender at the feet. One to three words, max ~20 characters. The key (color.Pastellregenbogen) is a stable save id, never translate it.",
   'color.Giraffe': "Name of a patterned body skin in the wardrobe and shop: giraffe, angular brown patches with narrow cream lines between them. One to three words, max ~20 characters. The key (color.Giraffe) is a stable save id, never translate it.",
   'color.Kuh': "Name of a patterned body skin in the wardrobe and shop: cow, a few large black patches on white. One to three words, max ~20 characters. The key (color.Kuh) is a stable save id, never translate it.",
+  'color.Tiger': "Name of a patterned body skin in the wardrobe and shop: tiger, bold black stripes on orange with a cream belly. One to three words, max ~20 characters. The key (color.Tiger) is a stable save id, never translate it.",
 };
