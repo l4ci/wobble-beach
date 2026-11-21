@@ -157,6 +157,7 @@ const BALL_RARITY: Readonly<Record<string, Rarity>> = {
   rainbow: 'starfish', earth: 'starfish', pufferfish: 'starfish', disco: 'starfish',
   pizza: 'shell',
   eyeball: 'starfish',
+  moon: 'shell',
 };
 
 /** Pure metadata lookup: no inventory migration or financial side effect. Unknown fixture IDs have no rarity. */

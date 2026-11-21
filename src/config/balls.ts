@@ -6,6 +6,7 @@ export const BALL_IDS = [
   'ball:coconut', 'ball:pufferfish', 'ball:disco', 'ball:eight', 'ball:present',
   'ball:pizza',
   'ball:eyeball',
+  'ball:moon',
 ] as const;
 /** Frozen numeric choices of the historical save format; appended skins use owned string IDs. */
 export const LEGACY_BALL_COUNT = 19;

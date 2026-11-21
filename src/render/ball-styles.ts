@@ -266,6 +266,20 @@ const RAW_STYLES: readonly Pick<BallStyle, 'draw' | 'overlay' | 'overlayExtent'>
       ctx.fillStyle = '#111418'; ctx.beginPath(); ctx.arc(ix, iy, R * 0.2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ix - R * 0.1, iy - R * 0.1, R * 0.08, 0, Math.PI * 2); ctx.fill();
     } },
+  { draw: (ctx, R) => {                   // Vollmond: graue Oberfläche, dunkle Meere, Krater mit hellem und dunklem Rand
+      ctx.fillStyle = '#d4d0c4'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#a7a396';
+      for (const [x, y, rx, ry, a] of [[-0.3, -0.35, 0.42, 0.28, 0.4], [0.25, -0.1, 0.3, 0.22, -0.3], [-0.05, 0.3, 0.26, 0.18, 0.2], [0.5, 0.45, 0.22, 0.15, 0.9]]) {
+        ctx.beginPath(); ctx.ellipse(x * R, y * R, rx * R, ry * R, a, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const [x, y, r] of [[0.42, -0.55, 0.2], [-0.55, 0.38, 0.24], [0.1, 0.72, 0.14], [-0.7, -0.15, 0.13], [0.72, 0.05, 0.12], [-0.12, -0.7, 0.1], [0.05, -0.05, 0.11]]) {
+        const cx = x * R, cy = y * R, cr = r * R;
+        ctx.fillStyle = '#b3afa2'; ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = cr * 0.28;
+        ctx.strokeStyle = '#8c887c'; ctx.beginPath(); ctx.arc(cx, cy, cr * 0.86, -Math.PI * 1.25, -Math.PI * 0.25); ctx.stroke();
+        ctx.strokeStyle = '#eeebe2'; ctx.beginPath(); ctx.arc(cx, cy, cr * 0.86, -Math.PI * 0.25, Math.PI * 0.75); ctx.stroke();
+      }
+    } },
 ];
 
 export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ ...b, get name() { return t(`ball.${i}` as TextKey); } }));

@@ -68,4 +68,5 @@ export const ctxGame = {
   'ball.19': ballName + ' A gift/present design.',
   'ball.20': ballName + ' A whole pizza seen from above (crust, sauce, cheese, salami).',
   'ball.21': ballName + ' A big cartoon eyeball (white with red veins, blue iris).',
+  'ball.22': ballName + ' The full moon: grey with dark plains and craters.',
 } as const satisfies Record<keyof typeof deGame, string>;
