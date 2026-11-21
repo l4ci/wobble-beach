@@ -5,11 +5,11 @@
 -- The publish upsert never names `hidden`, so a publish from any device leaves it as it was. The row goes with the account (FK cascade).
 CREATE TABLE board_entries (
  account_id uuid PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
- profile_id text CHECK (profile_id ~ '^[A-Za-z0-9_-]{1,64}$'),
- name text CHECK (char_length(name) BETWEEN 1 AND 18),
- country text CHECK (country ~ '^[A-Z]{2}$'),
+ profile_id text CONSTRAINT board_entries_profile_id_format CHECK (profile_id ~ '^[A-Za-z0-9_-]{1,64}$'),
+ name text CONSTRAINT board_entries_name_length CHECK (char_length(name) BETWEEN 1 AND 18),
+ country text CONSTRAINT board_entries_country_format CHECK (country ~ '^[A-Z]{2}$'),
  chosen boolean NOT NULL DEFAULT false,
  hidden boolean NOT NULL DEFAULT false,
  updated_at bigint NOT NULL,
- CHECK ((profile_id IS NULL) = (name IS NULL) AND (name IS NULL) = (country IS NULL))
+ CONSTRAINT board_entries_published_together CHECK ((profile_id IS NULL) = (name IS NULL) AND (name IS NULL) = (country IS NULL))
 );
