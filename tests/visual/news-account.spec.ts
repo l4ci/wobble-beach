@@ -1,13 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PRESETS } from './presets';
-import { NEWEST_NEWS } from '../../tools/ui-library/news-contract';
+import { PRESETS, PRESET_NEWS_READ } from './presets';
+import { NEWS, newestFirst, unreadCount } from '../../src/data/news';
+import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../../tools/ui-library/news-contract';
 import { expectBooted } from './wait-for-state';
 
 type Visit = { previousVisit?: string } | null;
 const badges = ['#m-news-badge'];   // the desktop heading badge went with the panel (#1126)
 
 async function boot(page: Page, session: () => Promise<Visit>) {
-  await page.clock.setFixedTime(new Date('2026-11-19T12:00:00Z'));
+  await page.clock.setFixedTime(new Date(NEWS_CLOCK));
   await page.addInitScript(preset => {
     if (localStorage.getItem('bv.identities')) return;
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
@@ -41,18 +42,20 @@ test('account news waits for the session, excludes older posts on a fresh device
   await boot(page, () => pending);
   await expectCount(page, 0);
   await expect(page.locator('#m-news-icon')).toHaveAttribute('aria-label', 'News');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead ?? [])).toEqual([]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead ?? [])).toEqual(PRESET_NEWS_READ);   // only the preset's own read ids
 
-  // Four posts are in the guest window; only November 15 and the two of November 19 are on/after the previous visit's day.
-  release({ previousVisit: '2026-11-14T23:59:59Z' });
-  await expectCount(page, 3);
+  // Posts on or after the previous visit's day count; the clock sits the day after the newest post.
+  const visit = '2026-11-14T23:59:59Z';
+  const unread = newestFirst(NEWS).filter(post => unreadCount([post], [], NEWS_CLOCK, visit) === 1);   // newest first: the order the Older steps open them
+  expect(unread.length).toBeGreaterThan(1);
+  release({ previousVisit: visit });
+  await expectCount(page, unread.length);
   await page.click('#m-news-icon');
-  await expectCount(page, 2);
-  await page.click('#m-news-prev');
-  await expectCount(page, 1);
-  await page.click('#m-news-prev');
-  await expectCount(page, 0);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([NEWEST_NEWS.id, 'v0-16-0', 'v0-15-0']);
+  for (let left = unread.length - 1; left >= 0; left--) {
+    await expectCount(page, left);
+    if (left) await page.click('#m-news-prev');
+  }
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([...PRESET_NEWS_READ, ...unread.map(post => post.id)]);
   await page.reload();
   await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
   await expectCount(page, 0);
@@ -61,19 +64,19 @@ test('account news waits for the session, excludes older posts on a fresh device
 test('unopened posts seen on the home stop counting on a later visit @desktop', async ({ page }) => {
   let previousVisit = '2026-11-10T23:00:00Z';
   await boot(page, async () => ({ previousVisit }));
-  await expectCount(page, 6);
-  previousVisit = '2026-11-20T12:00:00Z';
+  await expectCount(page, unreadCount(NEWS, PRESET_NEWS_READ, NEWS_CLOCK, previousVisit));
+  previousVisit = new Date(NEWS_CLOCK).toISOString();
   await page.reload();
   await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
   await expectCount(page, 0);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead ?? [])).toEqual([]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead ?? [])).toEqual(PRESET_NEWS_READ);   // only the preset's own read ids
 });
 
 for (const [name, visit] of [['first sign-in', {}], ['guest', null]] as const) {
   test(`${name} keeps the guest news window @desktop @mobile`, async ({ page }) => {
     await boot(page, async () => visit);
-    await expectCount(page, 4);
-    await page.clock.setFixedTime(new Date('2026-11-27T12:00:00Z'));
+    await expectCount(page, Number(HOME_NEWS_UNREAD));
+    await page.clock.setFixedTime(new Date(NEWS_CLOCK + 7 * 86_400_000));
     await page.reload();
     await expectBooted(page);
     await expectCount(page, 0);
