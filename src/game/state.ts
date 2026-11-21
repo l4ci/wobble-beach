@@ -59,6 +59,10 @@ export interface OnlineConn {
   background: boolean;
   /** Background search, match found: whole seconds left to accept it; null otherwise. */
   acceptLeft: number | null;
+  /** Ranked search (#1330): signed-in only, no alternatives, no retries. */
+  ranked: boolean;
+  /** The monotonic `now()` the ranked search began at; 0 otherwise. */
+  searchSince: number;
 }
 
 /**
@@ -157,7 +161,7 @@ export function createOnlineState(): OnlineState {
     playlist: null,
     side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
-    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
+    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0, present: () => true, peerGone: () => false,
     control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, departureEnd: null, departure: null, forfeitWinner: null, forfeitRecorded: false,

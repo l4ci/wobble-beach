@@ -22,7 +22,7 @@ import { canonicalEventDescriptor, EventConnectError, ConnectError, connectPeer,
 import type { Rng } from '../sim/rng';
 import { sendConnectFailureReport, type ConnectAttempt } from './online/connect-report';
 import { createAttempts, type Attempt } from './online/attempt';
-import { createQuickMatch, QuickNobody, QuickUnanswered, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
+import { createQuickMatch, QuickNobody, QuickUnanswered, RankedFailed, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
 import { createSignalLifecycle } from './online/signal-lifecycle';
 import { createCosmetics, type InviteDeps } from './online/cosmetics';
 import { createReconnect } from './online/reconnect';
@@ -50,10 +50,12 @@ export function failureOf(e: unknown): OnlineFailure {
       case 'full': return 'full';
       case 'queue-full': return 'queue-full';
       case 'room-expired': return 'room-expired';
+      case 'ranked-pass': case 'ranked-failed': return 'ranked';
       default: return 'no-direct';   // timeout, ICE, or a signaling server that cannot be reached
     }
   }
   if (e instanceof QuickNobody) return 'nobody';
+  if (e instanceof RankedFailed) return 'ranked';
   if (e instanceof HandshakeError) return e.reason === 'version' ? 'version' : e.reason === 'closed' ? 'closed' : 'other';
   return 'other';
 }
@@ -136,6 +138,9 @@ interface OnlineAttemptState {
   report: ConnectAttempt | null;
   /** The server ticket of the next match: the host's issued one, the guest's joined one (#1329). Taken by `begin`. */
   ticket: MatchTicket | null;
+  /** Ranked (#1330): the ticket the server sent on the socket for this pairing, and who waits for it. */
+  rankedTicket: MatchTicket | null;
+  rankedWaiter: ((t: MatchTicket) => void) | null;
 }
 type OnlineAttempt = Attempt<OnlineAttemptState>;
 
@@ -240,12 +245,32 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (ticket.side !== side || ticket.seed !== result.seed) { seatLog.warn(`match ticket ${ticket.id}: not this match, not verified`); return null; }
     return createMatchSeat({ client: tickets, ticket, timers: seatTimers, log: seatLog });
   }
+  /** Ranked: the server's ticket for this pairing, within `TICKET_DEADLINE_MS` of asking; null when it did not come. */
+  function awaitRankedTicket(g: OnlineAttempt): Promise<MatchTicket | null> {
+    const have = g.run(r => r.rankedTicket);
+    if (have) return Promise.resolve(have);
+    return bounded(new Promise<MatchTicket>(resolve => { g.run(r => { r.rankedWaiter = resolve; }); }));
+  }
+  function rankedTicketIs(t: MatchTicket, side: 0 | 1, rules: RuleInputs): boolean {
+    return t.side === side && t.mode === 'online' && t.initialFrame === 0 && sameRules(t.rules, rules);
+  }
+  /** Ranked guest: the ticket is the server's; hello must name exactly it. A mismatch ends the pairing, never an unverified match. */
+  async function admitRanked(g: OnlineAttempt, preview: HandshakePreview): Promise<void> {
+    g.run(r => { r.ticket = null; });
+    const t = await awaitRankedTicket(g);
+    if (!g.isCurrent()) return;
+    if (!t || !rankedTicketIs(t, 1, preview.rules) || t.id !== preview.ticket || t.seed !== preview.seed || !sameRules(t.rules, QUICK_RULES)) {
+      seatLog.warn(`ranked ticket ${t?.id ?? '(none)'}: ${t ? 'differs from the host\'s hello' : 'did not come'}, the pairing is dropped`);
+      fail(g, new RankedFailed()); return;
+    }
+    g.run(r => { r.ticket = t; });
+  }
   /**
    * Every reset supersedes the attempt: a late promise of an earlier one sees it is not current and does nothing, and
    * cannot reach the state below. Superseding releases the old attempt's handshake, socket, link and inbox.
    */
   const attempts = createAttempts<OnlineAttemptState>({
-    fresh: () => ({ playlistChecked: false, rematchToken: 0, hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, report: null, ticket: null }),
+    fresh: () => ({ playlistChecked: false, rematchToken: 0, hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, report: null, ticket: null, rankedTicket: null, rankedWaiter: null }),
     release(r) {
       r.hs?.shake.close(); r.hs = null;
       closeSignal();
@@ -274,7 +299,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
   }
 
+  /** Ranked search: the status screen shows the elapsed time, so it is asked to redraw once a second until a pair is seated. */
+  let rankedTicker: ReturnType<typeof setInterval> | undefined;
+  const stopRankedTicker = (): void => { if (rankedTicker !== undefined) { clearInterval(rankedTicker); rankedTicker = undefined; } };
+
   function reset(): void {
+    stopRankedTicker();
     clearTimeout(eventExpiryTimer); eventExpiryTimer = undefined;
     events.cancel(); selectedEvent = null; roomEvent = null;
     quick.clearWatchdog();
@@ -290,10 +320,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     clearTimeout(eventExpiryTimer); eventExpiryTimer = undefined;
     if (quick.searching && selectedEvent && !eventAdmits(selectedEvent, 'searching', events.now())) e = new EventConnectError('event-expired');
     reportFailure(g, e);
+    stopRankedTicker();
+    if (c.ranked) e = new RankedFailed();   // whatever went wrong, the player taps Ranked again
     if (quick.searching) {
       const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired;
       const retry = !(e instanceof EventConnectError) && (!selectedEvent || eventAdmits(selectedEvent, 'searching', events.now()))
-        && !lonely && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
+        && !lonely && !c.ranked && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
       if (retry) { const next = attempts.supersede(); quick.clearWatchdog(); quick.clearAccepts(); startQuickAttempt(next); return; }
       if (lonely) e = new QuickNobody();
       quick.stopSearch(); quick.clearWatchdog();
@@ -379,6 +411,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       r.inbox?.clear();
     });
     match.conn.rematchAsked(false);
+    stopRankedTicker();
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     g.run(r => { r.pinned = l.remoteFingerprint; });
     const seat = seatFor(g, result, side);
@@ -433,7 +466,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
     if (!linked) { l.close(); return; }
     // The server re-simulates with the ticket's seed, so the ticket comes before `hello` (#1329).
-    const ticket = ticketWanted() ? await issueTicket(rules) : null;
+    const ranked = c.ranked;
+    const ticket = ranked ? await awaitRankedTicket(g) : ticketWanted() ? await issueTicket(rules) : null;
+    if (ranked && g.isCurrent() && (!ticket || !rankedTicketIs(ticket, 0, QUICK_RULES))) {
+      seatLog.warn(`ranked ticket ${ticket?.id ?? '(none)'}: ${ticket ? 'not for this seat or these rules' : 'did not come'}, the room never runs`);
+      l.close(); fail(g, new RankedFailed()); return;   // a ranked room never runs without its ticket
+    }
     const host = g.run(r => {
       if (r.link !== l) return undefined;   // the link closed while the ticket was asked for
       r.ticket = ticket;
@@ -467,7 +505,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       r.inbox = bufferHello(l.channel);
-      const guest = guestHandshake({ channel: r.inbox.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), admit: p => admitTicket(g, p),
+      const guest = guestHandshake({ channel: r.inbox.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(r.viaLink), admit: p => c.ranked ? admitRanked(g, p) : admitTicket(g, p),
         expectPlaylist: roomEvent ?? undefined, ...(roomEvent ? { expectRules: eventRuleInputs(roomEvent, 'online') } : quick.searching ? { expectRules: QUICK_RULES } : {}) });
       r.hs = { role: 'guest', shake: guest };
       return guest;
@@ -507,7 +545,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   /** One pairing try on a new socket: the server seats us, then it is an ordinary host or guest link. */
-  function startQuickAttempt(g: OnlineAttempt): void {
+  function startQuickAttempt(g: OnlineAttempt, pass?: string): void {
     if (selectedEvent && !eventAdmits(selectedEvent, 'searching', events.now())) { fail(g, new EventConnectError('event-expired')); return; }
     if (selectedEvent) armEventExpiry(g, selectedEvent);
     g.run(r => { r.report = { started: d.now(), role: 'quick', stage: 'transport', finished: false }; });
@@ -522,7 +560,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         playlist: selectedEvent ?? undefined, onPlaylist: (event, time) => learnPlaylist(g, event, time),
         quick: {
           build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
+          ...(pass !== undefined ? { ranked: { pass, onTicket: (t: MatchTicket) => { g.run(r => { r.rankedTicket = t; r.rankedWaiter?.(t); r.rankedWaiter = null; }); } } } : {}),
           onSeat: (role, code) => g.run(() => {
+            stopRankedTicker();
             match.conn.seated(role, code);
             announceMatch();
             d.changed();
@@ -586,8 +626,23 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         startQuickAttempt(g);
       });
     },
+    ranked() {
+      reset();
+      if (!tickets?.usable()) { match.conn.failed('signin'); d.changed(); return; }
+      const g = attempts.current();
+      match.conn.ranked(d.now()); quick.startSearch(false);   // no bot or share offer; a failed try ends the search (`fail`)
+      match.conn.searching();
+      rankedTicker = setInterval(() => d.changed(), 1000);
+      d.changed();
+      void bounded(tickets.rankedPass({ version: CANONICAL_VERSION, declared: declared() })).then(reply => {
+        if (!g.isCurrent()) return;
+        if (!reply?.ok) { fail(g, new RankedFailed()); return; }
+        match.preview({ rules: QUICK_RULES, cosmetics: [own(), own()], playlist: null });
+        startQuickAttempt(g, reply.body.pass);
+      });
+    },
     playBotWhileWaiting() {
-      if (!c.quick || !quick.searching || c.phase !== 'waiting' || c.background) return;
+      if (!c.quick || c.ranked || !quick.searching || c.phase !== 'waiting' || c.background) return;
       match.conn.background(true);
       d.startBot(selectedEvent ?? undefined);
       d.changed();
@@ -609,6 +664,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       startHost(g, s.result, s.host, s.link);
     },
     rematch(playlist) {
+      if (c.ranked) return;   // one pairing, one ticket: Ranked offers no rematch
       const g = attempts.current();
       const l = g.run(r => (r.linkAlive ? r.link : null));
       if (!l || o.phase !== 'ended' || c.rematch.mine || c.error) return;

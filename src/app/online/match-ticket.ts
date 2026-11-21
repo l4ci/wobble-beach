@@ -1,6 +1,6 @@
 import {
   ROUTES, routePath, MATCH_CHECKPOINT_STRIDE,
-  type MatchCheckpoint, type MatchJoinRequest, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict,
+  type MatchCheckpoint, type MatchJoinRequest, type MatchRankedPass, type MatchRankedPassRequest, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict,
 } from '@wobble/shared/protocol';
 import { createMatchChain } from '../../net/match-chain';
 import { encodeInputBody } from '../../storage/input-body';
@@ -22,6 +22,8 @@ export interface TicketClient {
   usable(): boolean;
   issue(req: MatchTicketRequest): Promise<Reply<MatchTicket>>;
   join(id: string, req: MatchJoinRequest): Promise<Reply<MatchTicket>>;
+  /** A single-use pass for the signal socket's ranked queue (#1330); the server issues the ticket itself once two accounts paired. */
+  rankedPass(req: MatchRankedPassRequest): Promise<Reply<MatchRankedPass>>;
   checkpoint(id: string, cp: MatchCheckpoint): Promise<Reply<null>>;
   /** 200 accepted, 202 pending and 422 rejected all carry a verdict. */
   submit(id: string, s: MatchSubmission): Promise<Reply<MatchVerdict>>;
@@ -60,6 +62,7 @@ export function createTicketClient(deps: { origin: string; fetch: typeof fetch; 
     usable,
     issue: req => call(ROUTES.matchTicket, {}, req, ROUTES.matchTicket.res),
     join: (id, req) => call(ROUTES.matchJoin, { id }, req, ROUTES.matchJoin.res),
+    rankedPass: req => call(ROUTES.matchRankedPass, {}, req, ROUTES.matchRankedPass.res),
     checkpoint: (id, cp) => call(ROUTES.matchCheckpoint, { id }, cp, null),
     submit: (id, s) => call(ROUTES.matchResult, { id }, s, ROUTES.matchResult.res, true),
     status: id => call(ROUTES.matchStatus, { id }, undefined, ROUTES.matchStatus.res),

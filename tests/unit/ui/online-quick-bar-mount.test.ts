@@ -9,7 +9,7 @@ vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
 const found: OnlineView = {
   side: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: [{ name: 'Ann', color: 'Orange', country: 'XX', level: null }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '', afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }],
-  conn: { phase: 'waiting', role: 'host', code: 'K7QD', error: null, pairType: null, rematch: { mine: false }, quick: true, alternatives: true, background: true, acceptLeft: 12 },
+  conn: { phase: 'waiting', role: 'host', code: 'K7QD', error: null, pairType: null, rematch: { mine: false }, quick: true, alternatives: true, background: true, acceptLeft: 12, ranked: false, searchSince: 0 },
 };
 
 /** Only the members `OnlineQuickBarPorts` declares. */

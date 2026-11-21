@@ -70,8 +70,9 @@ describe('OnlineMatch.conn', () => {
   it('reset is the one way back to the start', () => {
     const { c, conn } = setup();
     conn.quick(); conn.seated('guest', 'Q'); conn.pairType('host'); conn.failed('no-direct');
-    conn.turnUnavailable(); conn.rematchAsked(true); conn.alternatives(true); conn.background(true); conn.acceptLeft(9);
+    conn.turnUnavailable(); conn.rematchAsked(true); conn.alternatives(true); conn.background(true); conn.acceptLeft(9); conn.ranked(5000);
+    expect([c.ranked, c.quick, c.searchSince]).toEqual([true, true, 5000]);
     conn.reset();
-    expect(c).toEqual({ phase: 'idle', role: null, code: '', error: null, turnUnavailable: false, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null });
+    expect(c).toEqual({ phase: 'idle', role: null, code: '', error: null, turnUnavailable: false, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 });
   });
 });
