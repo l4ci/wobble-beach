@@ -35,5 +35,9 @@ const server = createServer(async (req, res) => {
     res.end(String(code));
   }
 });
-// Log the address the socket really got, so a test can check the bind without a second network interface.
-server.listen(PORT, HOST, () => console.log(`visual server on http://${server.address().address}:${PORT}`));
+// Log the address and port the socket really got, so a test can check the bind without a second network
+// interface and can ask for PORT=0 (any free port) without colliding with a parallel run.
+server.listen(PORT, HOST, () => {
+  const { address, port } = server.address();
+  console.log(`visual server on http://${address}:${port}`);
+});
