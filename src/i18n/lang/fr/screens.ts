@@ -362,6 +362,7 @@ export const frScreens = {
   "screens.item.wetsuit": "Combinaison néoprène",
   "screens.item.tailcoat": "Queue-de-pie",
   "screens.item.volleyballjersey": "Maillot de volley",
+  "screens.item.glittertophat": "Haut-de-forme pailleté",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

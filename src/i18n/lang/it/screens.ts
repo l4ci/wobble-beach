@@ -361,6 +361,7 @@ export const itScreens = {
   'screens.item.wetsuit': 'Muta da surf',
   'screens.item.tailcoat': 'Frac',
   'screens.item.volleyballjersey': 'Maglia da pallavolo',
+  'screens.item.glittertophat': 'Cilindro glitterato',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

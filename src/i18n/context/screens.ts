@@ -390,6 +390,7 @@ export const ctxScreens = {
   'screens.item.wetsuit': NECK + ' Wetsuit: close-fitting neoprene suit for surfing and swimming (body slot).',
   'screens.item.tailcoat': NECK + ' Tailcoat: formal black evening coat with long tails at the back, worn over a white waistcoat (body slot).',
   'screens.item.volleyballjersey': NECK + ' Volleyball jersey: sleeveless team shirt with a big number on the chest, worn with shorts (body slot).',
+  'screens.item.glittertophat': HEAD + ' New Year party top hat: tall violet top hat covered in glitter sparkles, gold band.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

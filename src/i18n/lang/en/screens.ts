@@ -374,6 +374,7 @@ export const enScreens = {
   'screens.item.wetsuit': 'Wetsuit',
   'screens.item.tailcoat': 'Tailcoat',
   'screens.item.volleyballjersey': 'Volleyball jersey',
+  'screens.item.glittertophat': 'Glitter top hat',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

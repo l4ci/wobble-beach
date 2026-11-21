@@ -362,6 +362,7 @@ export const trScreens = {
   "screens.item.wetsuit": "Dalış kıyafeti",
   "screens.item.tailcoat": "Frak",
   "screens.item.volleyballjersey": "Voleybol forması",
+  "screens.item.glittertophat": "Simli silindir şapka",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

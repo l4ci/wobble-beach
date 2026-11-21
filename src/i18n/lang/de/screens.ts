@@ -372,6 +372,7 @@ export const deScreens = {
   'screens.item.wetsuit': 'Neoprenanzug',
   'screens.item.tailcoat': 'Frack',
   'screens.item.volleyballjersey': 'Volleyball-Trikot',
+  'screens.item.glittertophat': 'Glitzerzylinder',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',
