@@ -46,7 +46,7 @@ export const esQuests = {
   'quests.help.W03': 'Juega contra bots de distintas dificultades. Cada dificultad cuenta una vez.',
   'quests.help.W04': 'Juega {n} partidos contra bots de cualquier dificultad y termínalos sin abandonar.',
   'quests.help.W05': 'Termina {n} partidos sin abandonar.',
-  'quests.summary': 'Misiones, hoy {daily} de 3, semana {weekly} de 2',
+  'quests.summary': 'Misiones, hoy {daily} de 3, semana {weekly} de {weeklyTotal}',
   'quests.notification': 'Misión completada: +{n} de oro recibido',
   'quests.goal.D01': 'Termina un partido',
   'quests.goal.D02': 'Consigue puntos',

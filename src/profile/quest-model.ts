@@ -3,10 +3,10 @@ import { itemById } from '../data/items';
 import { ballById } from '../data/balls';
 import type {
   QuestActivation, QuestState, QuestReduction, QuestPeriod, QuestInstance,
-  QuestInventory, QuestSlot, QuestCaptureInput, QuestMatchCapture, QuestMatchResult,
+  QuestInventory, QuestCaptureInput, QuestMatchCapture, QuestMatchResult,
 } from '../config/quests';
 import { calendarAt } from './quest-calendar';
-import { QUEST_CATALOGUE, QUEST_MODIFIERS, type QuestDefinition } from './quest-catalogue';
+import { DAILY_SLOTS, QUEST_CATALOGUE, QUEST_MODIFIERS, WEEKLY_SLOTS, questTier, type QuestDefinition } from './quest-catalogue';
 import { questIncrement } from './quest-progress';
 
 function randomFor(seed: string): () => number {
@@ -29,18 +29,22 @@ function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, r
     balls: [...new Set(input.inventory.balls)].sort(),
   };
   const quests: QuestInstance[] = [];
-  for (const slot of (kind === 'daily' ? ['A', 'B', 'C'] : ['R', 'V']) as QuestSlot[]) {
-    const family = slot === 'B'
+  for (const slot of kind === 'daily' ? DAILY_SLOTS : WEEKLY_SLOTS) {
+    const tier = questTier(slot);
+    const family = tier === 'B'
       ? (rng() < 0.8 ? 'ordinary' : 'custom')
-      : slot === 'R' ? (rng() < 0.75 ? 'ordinary' : 'custom') : 'ordinary';
-    let candidates = QUEST_CATALOGUE.filter(d =>
-      d.slot === slot && d.family === family
+      : tier === 'R' ? (rng() < 0.75 ? 'ordinary' : 'custom') : 'ordinary';
+    // One quest per type in a period; when the drawn family has nothing left, the other family fills the slot.
+    const allowed = QUEST_CATALOGUE.filter(d =>
+      d.slot === tier && !quests.some(q => q.typeId === d.id)
       && !(d.id === 'W01' && remaining < 3)
       && !(d.id === 'D05' && !inventory.colors.length)
       && !(d.id === 'D06' && !inventory.items.length)
       && !(d.id === 'D07' && !inventory.balls.length)
       && !(d.id === 'W02' && inventory.colors.length < 2));
-    if (slot === 'V' && today) {
+    let candidates = allowed.filter(d => d.family === family);
+    if (!candidates.length) candidates = allowed;
+    if (tier === 'V' && today) {
       const metric = QUEST_CATALOGUE.find(d => d.id === today.quests.find(q => q.slot === 'C')?.typeId)?.metric;
       const diverse = candidates.filter(d => d.metric !== metric);
       if (diverse.length) candidates = diverse;

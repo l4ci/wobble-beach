@@ -46,7 +46,7 @@ export const trQuests = {
   "quests.help.W03": "Farklı seviyelerdeki botlara karşı oyna. Her seviye bir kez sayılır.",
   "quests.help.W04": "Bota karşı {n} maç oyna, seviye fark etmez, ve normal şekilde bitir.",
   "quests.help.W05": "{n} maçı normal şekilde bitir.",
-  "quests.summary": "Görevler, bugün 3 üzerinden {daily}, hafta 2 üzerinden {weekly}",
+  "quests.summary": "Görevler, bugün 3 üzerinden {daily}, hafta {weeklyTotal} üzerinden {weekly}",
   "quests.notification": "Görev tamam: +{n} altın eklendi",
   "quests.goal.D01": "Bir maç bitir",
   "quests.goal.D02": "Puan kazan",
