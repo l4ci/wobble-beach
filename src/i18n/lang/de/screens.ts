@@ -391,6 +391,7 @@ export const deScreens = {
   'screens.item.treestar': 'Christbaumstern',
   'screens.item.christmassweater': 'Weihnachtspulli',
   'screens.item.earmuffs': 'Ohrenschützer',
+  'screens.item.skisuit': 'Skianzug',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

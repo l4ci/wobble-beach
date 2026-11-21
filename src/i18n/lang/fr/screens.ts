@@ -381,6 +381,7 @@ export const frScreens = {
   "screens.item.treestar": "Étoile du sapin",
   "screens.item.christmassweater": "Pull de Noël",
   "screens.item.earmuffs": "Cache-oreilles",
+  "screens.item.skisuit": "Combinaison de ski",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

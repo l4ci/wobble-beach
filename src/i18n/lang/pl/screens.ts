@@ -393,6 +393,7 @@ export const plScreens = {
   'screens.item.treestar': "Gwiazda na choinkę",
   'screens.item.christmassweater': "Świąteczny sweter",
   'screens.item.earmuffs': "Nauszniki",
+  'screens.item.skisuit': "Kombinezon narciarski",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",
