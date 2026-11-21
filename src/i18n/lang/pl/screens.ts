@@ -364,6 +364,7 @@ export const plScreens = {
   'screens.item.googlyeyes': 'Ruchome oczka',
   'screens.item.noseglasses': 'Okulary z nosem',
   'screens.item.clownnose': 'Nos klauna',
+  'screens.item.plaster': 'Plaster',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

@@ -148,6 +148,7 @@ describe('PARTS', () => {
       'eyepatch',
       'noseglasses',
       'clownnose',
+      'plaster',
     ].sort());
     for (const [id, part] of Object.entries(PARTS)) {
       expect(part.id).toBe(id);

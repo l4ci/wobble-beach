@@ -92,6 +92,7 @@ export const RELEASES: readonly Release[] = [
     'googlyeyes',
     'noseglasses',
     'clownnose',
+    'plaster',
   ] },
 ];
 

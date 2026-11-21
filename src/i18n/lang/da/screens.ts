@@ -352,6 +352,7 @@ export const daScreens = {
   'screens.item.googlyeyes': 'Vrikkeøjne',
   'screens.item.noseglasses': 'Næsebriller',
   'screens.item.clownnose': 'Klovnenæse',
+  'screens.item.plaster': 'Plaster',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

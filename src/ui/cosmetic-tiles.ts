@@ -168,6 +168,7 @@ const BASE_DOT: Record<string, string> = {
   googlyeyes: '#d9a400',
   noseglasses: '#f59aa2',
   clownnose: '#e8262e',
+  plaster: '#e6b98a',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */
