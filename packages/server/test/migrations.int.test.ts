@@ -217,3 +217,38 @@ describe('migration 020 (match endings: checkpoints, ends, mutual state, deadlin
     expect(await migrate(pool)).toEqual(files.slice(files.indexOf('020_match_endings.sql') + 1));
   });
 });
+
+describe('migration 023 (public board entries)', () => {
+  it('only adds its table: rows of the earlier tables stay, a second run applies nothing, the checks refuse partial rows and the row goes with the account', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('020_match_endings.sql');
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('b@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO account_replays(id,account_id,created_at,summary,body) VALUES('r',$1,1,'{}','{}')", [acc]);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const before = await tables();
+    const replaysBefore = (await pool.query('SELECT * FROM account_replays')).rows;
+    const accountsBefore = (await pool.query('SELECT * FROM accounts')).rows;
+
+    expect(await upTo('023_board_entries.sql')).toEqual(['023_board_entries.sql']);
+    expect((await tables()).filter(t => !before.includes(t))).toEqual(['board_entries']);
+    expect((await pool.query('SELECT * FROM account_replays')).rows).toEqual(replaysBefore);
+    expect((await pool.query('SELECT * FROM accounts')).rows).toEqual(accountsBefore);
+    expect(await upTo('023_board_entries.sql')).toEqual([]);
+    expect(await upTo('023_board_entries.sql')).toEqual([]);
+
+    const insert = (...[profile, name, country]: [string | null, string | null, string | null]) => pool.query(
+      'INSERT INTO board_entries(account_id,profile_id,name,country,updated_at) VALUES($1,$2,$3,$4,1) ON CONFLICT(account_id) DO UPDATE SET profile_id=excluded.profile_id,name=excluded.name,country=excluded.country', [acc, profile, name, country]);
+    // A row with only `hidden` (all three null) is fine; a partial row, a bad id, an empty or 19-unit name and a bad country are refused.
+    await pool.query('INSERT INTO board_entries(account_id,hidden,updated_at) VALUES($1,true,1)', [acc]);
+    for (const args of [['p', null, null], [null, 'N', 'DE'], ['p', 'N', null], ['a b', 'N', 'DE'], ['p', '', 'DE'], ['p', 'x'.repeat(19), 'DE'], ['p', 'N', 'de'], ['p', 'N', 'ZZZ']] as const)
+      await expect(insert(...(args as [string | null, string | null, string | null])), JSON.stringify(args)).rejects.toThrow();
+    await insert('p', 'x'.repeat(18), 'XX');
+    expect((await pool.query('SELECT hidden FROM board_entries WHERE account_id=$1', [acc])).rows).toEqual([{ hidden: true }]);
+
+    await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
+    expect((await pool.query('SELECT * FROM board_entries')).rowCount).toBe(0);
+  });
+});
+

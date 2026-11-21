@@ -1,6 +1,7 @@
 import { isAdminAccounts, isAdminStats } from './admin';
 import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply, isSessionReply } from './account';
 import { isIceReply } from './ice';
+import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite } from './board';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict } from './match';
 import { isConnectFailureReport } from './connect-failure';
@@ -42,6 +43,12 @@ export const ROUTES = {
   accountReplayRead: { method: 'GET', path: '/account/replays/:id' },
   accountReplayPut: { method: 'PUT', path: '/account/replays/:id' },
   accountReplayDelete: { method: 'DELETE', path: '/account/replays/:id' },
+  /** The signed-in account's own public board entry (profile id, name, flag, chosen, hidden). No e-mail, no account id. */
+  boardEntryRead: { method: 'GET', path: '/account/board-entry', res: isBoardEntry },
+  /** Publishes profile id, name, flag and `chosen`; never touches `hidden`. 400 `invalid-board-entry` for a refused body. */
+  boardEntryWrite: { method: 'PUT', path: '/account/board-entry', req: isBoardEntryWrite, res: isBoardEntry },
+  /** Sets only the server-owned `hidden` flag ("Hide me"); the same value on every device of the account. */
+  boardEntryHidden: { method: 'PUT', path: '/account/board-entry/hidden', req: isBoardHiddenWrite, res: isBoardEntry },
   /** Match tickets and verified results (#1078, slice 2); registered only when the server env `MATCH_VERIFY=1` is set. */
   matchTicket: { method: 'POST', path: '/account/matches/tickets', req: isMatchTicketRequest, res: isMatchTicket },
   matchJoin: { method: 'POST', path: '/account/matches/tickets/:id/join', req: isMatchJoinRequest, res: isMatchTicket },
