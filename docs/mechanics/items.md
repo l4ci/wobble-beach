@@ -211,6 +211,7 @@ Musterhäute zeichnen ein Muster auf den Körper; es verformt sich mit dem Körp
 | color:Frosch | frog | 200 | – | ![color:Frosch](../item-images/color%253AFrosch.png) |
 | color:Konfetti | confetti | 200 | newYear | ![color:Konfetti](../item-images/color%253AKonfetti.png) |
 | color:Herzen | heart | 200 | valentine | ![color:Herzen](../item-images/color%253AHerzen.png) |
+| color:Kleeblatt | clover | 200 | stPatrick | ![color:Kleeblatt](../item-images/color%253AKleeblatt.png) |
 
 ## Bälle
 
