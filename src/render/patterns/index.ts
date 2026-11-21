@@ -14,6 +14,7 @@ import { confetti } from './confetti';
 import { hearts } from './hearts';
 import { clover } from './clover';
 import { easterEggs } from './easter-eggs';
+import { skeleton } from './skeleton';
 
 /** Every body pattern (#1273), one file per pattern; `PALETTES[name].pattern` names the entry. */
 export const PATTERNS: Record<PatternId, PatternSpec> = {
@@ -31,6 +32,7 @@ export const PATTERNS: Record<PatternId, PatternSpec> = {
   heart: hearts,
   clover,
   easteregg: easterEggs,
+  skeleton,
 };
 
 /** Pattern of a palette, or undefined for plain colours. */

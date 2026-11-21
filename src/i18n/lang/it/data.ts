@@ -65,4 +65,5 @@ export const itData = {
   'color.Herzen': "Cuori",
   'color.Kleeblatt': "Trifoglio",
   'color.Ostereier': "Uova di Pasqua",
+  'color.Skelett': "Scheletro",
 } as const satisfies Record<keyof typeof deData, Msg>;

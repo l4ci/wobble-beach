@@ -184,6 +184,7 @@ const COLOR_RARITY: Readonly<Record<string, Rarity>> = {
   Herzen: 'starfish',
   Kleeblatt: 'starfish',
   Ostereier: 'starfish',
+  Skelett: 'starfish',
 };
 
 const BALL_RARITY: Readonly<Record<string, Rarity>> = {

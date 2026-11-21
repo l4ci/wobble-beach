@@ -213,6 +213,7 @@ Musterhäute zeichnen ein Muster auf den Körper; es verformt sich mit dem Körp
 | color:Herzen | heart | 200 | valentine | ![color:Herzen](../item-images/color%253AHerzen.png) |
 | color:Kleeblatt | clover | 200 | stPatrick | ![color:Kleeblatt](../item-images/color%253AKleeblatt.png) |
 | color:Ostereier | easteregg | 200 | easter | ![color:Ostereier](../item-images/color%253AOstereier.png) |
+| color:Skelett | skeleton | 200 | halloween | ![color:Skelett](../item-images/color%253ASkelett.png) |
 
 ## Bälle
 
