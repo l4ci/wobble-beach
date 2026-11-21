@@ -18,7 +18,7 @@ export const santabeard: SkinPart = {
     ctx.quadraticCurveTo(0, opening + 2, -10, opening); ctx.lineTo(-12, -4);
     ctx.closePath(); ctx.fill(); ctx.stroke();
     // A few soft fur folds describe volume without punching holes in the white mass.
-    ctx.strokeStyle = '#d4dee5'; ctx.lineWidth = 1.1;
+    ctx.strokeStyle = f.tint ? f.tint.edge : '#d4dee5'; ctx.lineWidth = 1.1;
     ctx.beginPath(); ctx.moveTo(-19, 13); ctx.quadraticCurveTo(-19, 21, -14, 24);
     ctx.moveTo(19, 13); ctx.quadraticCurveTo(19, 21, 14, 24);
     ctx.moveTo(-8, 23); ctx.quadraticCurveTo(-6, 30, -3, 32);
