@@ -483,16 +483,16 @@ test('223 same-origin completed matches and awards survive hydration and reload 
     const second = await context.newPage(); await second.goto('/');
     await expect(second.locator('#m-profile1')).toContainText('Both matches');
     await Promise.all([first, second].map(page => page.evaluate(() => {
-      const test = (window as unknown as { accountMatchTest: typeof import('./match-harness').accountMatchTest }).accountMatchTest;
+      const test = (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest;
       test.holdMatch();
     })));
-    const complete = (page: Page, winner: 0 | 1) => page.evaluate(w => (window as unknown as { accountMatchTest: typeof import('./match-harness').accountMatchTest }).accountMatchTest.complete(w), winner);
+    const complete = (page: Page, winner: 0 | 1) => page.evaluate(w => (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest.complete(w), winner);
     const won = await complete(first, 0), lost = await complete(second, 1);
     expect(won.games).toBe(1); expect(lost.games).toBe(1);
     expect(won.wins).toBe(1); expect(lost.losses).toBe(1);
     expect(won.xp).toBeGreaterThan(lost.xp); expect(won.gold).toBeGreaterThan(lost.gold);
     // Real menu hydration and a completely fresh tab must retain the completed losing-tab result too.
-    await second.evaluate(() => (window as unknown as { accountMatchTest: typeof import('./match-harness').accountMatchTest }).accountMatchTest.menu());
+    await second.evaluate(() => (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest.menu());
     await second.reload();
     await expect(second.locator('#m-profile1')).toContainText('Both matches');
     // The losing tab's finished result is a second save of this browser: the popup offers it against the saved one.
@@ -837,7 +837,7 @@ test('936 sign-in with guest progress opens the popup; a failed choice keeps bot
 test('936 a conflict that arises during a match waits for the menu', async ({ browser }) => {
   const a = await browser.newContext({ locale: 'en-US' });
   const b = await browser.newContext({ locale: 'en-US' });
-  type Harness = typeof import('./match-harness').accountMatchTest;
+  type Harness = import('./match-harness').AccountMatchTest;
   const harness = <T>(page: Page, run: (h: Harness) => T) => page.evaluate(`(${run.toString()})(window.accountMatchTest)`) as Promise<Awaited<T>>;
   try {
     const first = await a.newPage(), second = await b.newPage();

@@ -5,9 +5,6 @@ import { createScreenNav, createSetPurist, createTiltDenied, createRerenderVisib
 import { cameraForScreen } from '../camera-policy';
 import { late } from '../late';
 import { menuBallVisible } from '../match-phase';
-import { saveSettings } from '../persistence';
-import { profileAt, secret, refreshProfileButton, rerollRandomPicks } from '../profile-service';
-import { app, S, canvas, devs, fx, fxState, match, blobs, gimmicks, CLOUDS } from '../host';
 import { assignMenuSkins, assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
 import { view } from '../../render/view';
@@ -21,6 +18,7 @@ import type { bindReplayLinks } from '../replay-links';
 import type { MatchGroup } from './match';
 import type { MenuGroup } from './menu';
 import type { MenuScreens, ProfileScreens } from './screens';
+import type { AppCore } from '../core';
 
 type Slot<T extends object> = ReturnType<typeof late<T>>;
 
@@ -42,6 +40,7 @@ export interface RoutingGroup {
 }
 
 interface RoutingInputs {
+  core: AppCore;
   match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation'>;
   menu: Pick<MenuGroup, 'menu'>;
   menuScreens: Pick<MenuScreens, 'mainMenu'>;
@@ -50,6 +49,9 @@ interface RoutingInputs {
 
 /** Router, menu scene, screen navigation and the re-render lists. Screens register later (`mountScreens`); every read is lazy. */
 export function buildRouting(h: RoutingInputs): RoutingGroup {
+  const { app, S, canvas, devs, fx, fxState, match, blobs, gimmicks, CLOUDS } = h.core.host;
+  const { saveSettings } = h.core.persistence;
+  const { profileAt, secret, refreshProfileButton, rerollRandomPicks } = h.core.profiles;
   // Von onShow gelesen, aber erst später gebaut: ein zu früher Zugriff wirft, statt still nichts zu tun.
   const updateSettingsUiSlot = late<() => void>('settings UI');
   const menuBrandSlot = late<ReturnType<typeof createMenuBrand>>('menu brand');
@@ -90,6 +92,8 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
 }
 
 function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera'>, id: ScreenId): void {
+  const { app, S } = h.core.host;
+  const { profileAt } = h.core.profiles;
   // Direct match-driven screen changes also leave the card; route intake has the same idempotent cleanup.
   if (id !== 'm-quests-screen' && h.profileScreens.questScreen.el.hidden) h.profileScreens.questScreen.leave();
   if (h.match.navigationSlot.bound && id === 'm-step1' && !S.profile) { h.menu.menu.openMenu('start'); return; }

@@ -1,24 +1,22 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-// Host is the browser boundary; the account, admin and replay services stay real.
-vi.mock('../../../src/app/host', async () => {
-  const { createAppState } = await import('../../../src/game/state');
-  const { createFxState } = await import('../../../src/fx/state');
-  const { seededRng } = await import('../../../src/sim/rng');
-  const { ReplayStore } = await import('../../../src/storage/replay-store');
-  const { ReplayService } = await import('../../../src/app/replay-service');
-  const values = new Map<string, string>();
-  return {
-    S: createAppState({ createFxState, rng: seededRng(1) }).session,
-    accountCloud: null, inIdleMenu: () => true,
-    replayService: new ReplayService(new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } })),
-  };
-});
-
 import { buildAccount, startAccount } from '../../../src/app/wire/account';
 import { late } from '../../../src/app/late';
-import { replayService } from '../../../src/app/host';
 import { setLang } from '../../../src/i18n';
+import { createAppState } from '../../../src/game/state';
+import { createFxState } from '../../../src/fx/state';
+import { seededRng } from '../../../src/sim/rng';
+import { ReplayStore } from '../../../src/storage/replay-store';
+import { ReplayService } from '../../../src/app/replay-service';
+import type { AppCore } from '../../../src/app/core';
+
+// Host is the browser boundary: real state and replay service, no account cloud. The account, admin and replay services stay real.
+const values = new Map<string, string>();
+const replayService = new ReplayService(new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } }));
+const core = {
+  host: { S: createAppState({ createFxState, rng: seededRng(1) }).session, accountCloud: null, inIdleMenu: () => true, replayService },
+  persistence: { saveSettings: async () => ({ ok: true }) },
+} as unknown as AppCore;
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -35,7 +33,7 @@ it('constructs an independent account group, retaining a consumed grant without 
     replays: { el: { hidden: true }, render: vi.fn() },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
   };
-  const inputs = { visits, menuScreens, profileScreens };
+  const inputs = { core, visits, menuScreens, profileScreens };
   const group = buildAccount(inputs);
   expect(group).toBeDefined();
   expect(inputs).not.toHaveProperty('identity');
@@ -61,7 +59,7 @@ it('binds the later views before identity activation and resumes a deferred admi
   const menuScreens = late<Inputs['menuScreens']>('menu screens');
   const profileScreens = late<Inputs['profileScreens']>('profile screens');
   const registered = vi.fn();
-  const group = buildAccount({ visits: { visits: { registered, matchStart() {}, matchEnd() {} } }, menuScreens: menuScreens.ref, profileScreens: profileScreens.ref });
+  const group = buildAccount({ core, visits: { visits: { registered, matchStart() {}, matchEnd() {} } }, menuScreens: menuScreens.ref, profileScreens: profileScreens.ref });
   const renderMenu = vi.fn(), renderAccount = vi.fn();
   menuScreens.bind({ mainMenu: { render: renderMenu } });
   profileScreens.bind({
@@ -79,7 +77,7 @@ it('binds the later views before identity activation and resumes a deferred admi
     pendingDestination: null, offeredRoom: null, pendingAdmin: 'https://game.test/#/admin',
     discardRoomOnBack: false, pendingSharedReplay: null, resumedSource: null, initialLinks: group.accountLinks,
   };
-  await startAccount(group, { mainMenu: { render: renderMenu }, dest, navigation: { resume } });
+  await startAccount(group, { core, mainMenu: { render: renderMenu }, dest, navigation: { resume } });
   expect(group.account.ready).toBe(true);
   expect(dest.pendingAdmin).toBeNull();
   expect(replaceState).toHaveBeenLastCalledWith(null, '', 'https://game.test/#/admin');
@@ -96,6 +94,7 @@ it('passes the current UI language to each login email request', async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(JSON.stringify({ status: 'sent' }), { status: 202 }));
   vi.stubGlobal('fetch', fetch);
   const group = buildAccount({
+    core,
     visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } },
     menuScreens: { mainMenu: { render() {} } },
     profileScreens: {

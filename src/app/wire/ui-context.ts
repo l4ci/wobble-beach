@@ -1,12 +1,8 @@
-import { quests } from '../quests';
 import { itemSeasons, seasonRemainingMs } from '../seasons';
 import { createSetLanguage } from '../language';
-import { inputSelection, runningStats, profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, recentUnlocks } from '../profile-service';
 import { matchOverview } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearWeeklyEvent } from '../../game/weekly-event';
-import { saveSettings } from '../persistence';
-import { app, S, blobs, twoHumans, nameOf, applyColors, accountCloud, replayService } from '../host';
 import * as G from '../../game/session';
 import { onlineMatch } from '../../game/online-match';
 import { assignSkins } from '../../game/skins';
@@ -20,6 +16,7 @@ import type { RoutingGroup } from './routing';
 import type { MenuScreens, ProfileScreens, MatchScreens } from './screens';
 import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
+import type { AppCore } from '../core';
 
 export interface UiContextGroup {
   setLanguage: ReturnType<typeof createSetLanguage>;
@@ -28,6 +25,7 @@ export interface UiContextGroup {
 }
 
 interface UiContextInputs {
+  core: AppCore;
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'onlineActions'>;
@@ -42,6 +40,10 @@ interface UiContextInputs {
 
 /** Shared screen context: routing/account/session already exist; screen, menu and input callbacks close the bootstrap cycles. */
 export function buildUiContext(h: UiContextInputs): UiContextGroup {
+  const { app, S, blobs, twoHumans, nameOf, replayService } = h.core.host;
+  const { saveSettings } = h.core.persistence;
+  const { quests } = h.core.quests;
+  const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks } = h.core.profiles;
   const replayState = { loading: false };
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.navigation.replaceLanguage() });
   const weeklyEvent = createWeeklyEventPorts({
@@ -64,7 +66,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const uiCtx: UiContext = {
     weeklyEvent: weeklyEvent.ports,
     router: h.routing.router, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
-    replayViewer: replayViewerContext(replayState),
+    replayViewer: replayViewerContext(h.core, replayState),
     get hasFine() { return hasFine(); },
     get hasCoarse() { return hasCoarse(); },
     get hasTilt() { return hasTilt(); },
@@ -100,7 +102,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   return { setLanguage, replayState, uiCtx };
 }
 
-function replayViewerContext(replayState: UiContextGroup['replayState']): UiContext['replayViewer'] {
+function replayViewerContext(core: AppCore, replayState: UiContextGroup['replayState']): UiContext['replayViewer'] {
+  const { S } = core.host;
   return {
     get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: replayState.loading, doc: p?.doc ?? null }; },
     toggle: () => { const p = S.replayPlayer; if (p?.playing) p.pause(); else p?.play(); },
@@ -110,6 +113,7 @@ function replayViewerContext(replayState: UiContextGroup['replayState']): UiCont
 }
 
 function accountContext(h: UiContextInputs): UiContext['account'] {
+  const { accountCloud } = h.core.host;
   const { identity } = h.account;
   return {
     get ready() { return h.account.account.ready; },
@@ -125,6 +129,9 @@ function accountContext(h: UiContextInputs): UiContext['account'] {
 }
 
 function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLanguage']): UiContext['actions'] {
+  const { app, S, applyColors } = h.core.host;
+  const { saveSettings } = h.core.persistence;
+  const { profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, buyItem } = h.core.profiles;
   const { newGame, resumeGame, startMatch, toMainMenu, showTournament, leaveTournament, startOrRestart } = h.match.session;
   return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearWeeklyEvent(S); h.menu.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
     showProfile: (from: ProfileFrom) => h.profileScreens.profileScreen.show(from), showQuests: (from, opener) => h.profileScreens.questScreen.open(from, opener), showStats: (from, tab) => h.profileScreens.statsScreen.show(from, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
