@@ -30,13 +30,17 @@ async function openCase(page: Page, id: string, extra = '') {
   return preview(page);
 }
 
-test('every menu, profile, wardrobe and registry case renders and every declared state is verified from the frame DOM', async ({ page }) => {
+// One test per case (#1324): opening a case is almost all of the cost, so one test over every case grew toward its timeout with the catalog.
+test.describe('every menu, profile, wardrobe and registry case renders and every declared state is verified from the frame DOM', () => {
+  test.describe.configure({ mode: 'parallel' });
   for (const [id, states] of Object.entries(REQUIRED_CASES)) {
-    await openCase(page, id);
-    for (const state of states) {
-      await expect(page.locator(`#expectations li[data-state="${state}"]`), `${id}/${state}`).toHaveAttribute('data-status', 'pass');
-    }
-    await expect(page.locator('#diagnostics')).toHaveText('');
+    test(id, async ({ page }) => {
+      await openCase(page, id);
+      for (const state of states) {
+        await expect(page.locator(`#expectations li[data-state="${state}"]`), `${id}/${state}`).toHaveAttribute('data-status', 'pass');
+      }
+      await expect(page.locator('#diagnostics')).toHaveText('');
+    });
   }
 });
 
