@@ -8,13 +8,7 @@ import { createUrlNavigation } from '../navigation/url-navigation';
 import { createFxRng, randomFxSeed } from '../fx-rng';
 import { late } from '../late';
 import { recordStartedPlay } from '../play-history';
-import { reportSave, savePlayHistory } from '../persistence';
-import { startQuestMatch, refreshQuests } from '../quests';
-import {
-  profileAt, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileOnlineResult, trackOnlineStreak, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor,
-} from '../profile-service';
 import { createShowTournamentUi, releasePointerLock } from '../screen-actions';
-import { app, S, fx, fxState, hud, blobs, repo, buzz, nameOf, replayService } from '../host';
 import * as G from '../../game/session';
 import { mathRng } from '../../sim/rng';
 import { createBotIdentity } from '../../profile/bot-identity';
@@ -36,6 +30,7 @@ import type { MenuGroup } from './menu';
 import type { InputGroup } from './input';
 import type { OnlineGroup } from './online';
 import type { MatchScreens } from './screens';
+import type { AppCore } from '../core';
 
 type Slot<T extends object> = ReturnType<typeof late<T>>;
 
@@ -55,6 +50,7 @@ export interface MatchGroup {
 }
 
 interface MatchInputs {
+  core: AppCore;
   visits: Pick<VisitGroup, 'visits'>;
   menu: Pick<MenuGroup, 'menu'>;
   input: Pick<InputGroup, 'inputApi' | 'frame'>;
@@ -64,6 +60,10 @@ interface MatchInputs {
 
 /** Match area: effects seed, season calendar, the session facade, its deps, the effect sinks and the debug hook. */
 export function buildMatch(h: MatchInputs): MatchGroup {
+  const { app, S } = h.core.host;
+  const { savePlayHistory } = h.core.persistence;
+  const { startQuestMatch } = h.core.quests;
+  const { profileAt, rerollAfterQuit, refreshMenuBlobColor } = h.core.profiles;
   const fxSeed = randomFxSeed();
   const fxRng = createFxRng(fxSeed);
   const seasonCalendar = createSeasons({ now: () => new Date(), onlineSeasons: () => G.onlineSky(S)?.seasons });
@@ -88,6 +88,10 @@ export function buildMatch(h: MatchInputs): MatchGroup {
 }
 
 function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'>): SessionDeps {
+  const { S, fx, fxState, repo, buzz, replayService } = h.core.host;
+  const { reportSave } = h.core.persistence;
+  const { refreshQuests } = h.core.quests;
+  const { profileAt, tourRecord, recordProfileGame, recordBotWatchTime } = h.core.profiles;
   const botRng = createFxRng(h.debug.botSeed);
   const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
@@ -109,6 +113,10 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'>): Sessi
 
 /** Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest */
 function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seasonCalendar' | 'session'>): EffectSinks {
+  const { app, S, fx, fxState, hud, blobs, buzz, nameOf } = h.core.host;
+  const { savePlayHistory } = h.core.persistence;
+  const { startQuestMatch } = h.core.quests;
+  const { profileAt, recordProfileForfeit, recordProfileOnlineResult, trackOnlineStreak, rerollRandomPicks } = h.core.profiles;
   const { fxRng } = h;
   // An online result is recorded as a replay at the settled game-over callback, beside the local recorder in G.gameOver.
   const finishGame = (winner: Side): void => { if (S.mode === 'online') h.online.online.service?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, h.deps); };
@@ -132,6 +140,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
 
 /** Test-Hook für visuelle Szenarien (nur in Test-Builds, `pnpm build:test`, und mit ?wbdebug=1) */
 function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'reducedMotion' | 'seasonCalendar'>): void {
+  const { S, fx, fxState } = h.core.host;
   const { debug } = h;
   // Build-time gate: a production build drops the fixtures with this branch; no URL can bring them back.
   if (!__WB_DEBUG_HOOK__ && !import.meta.env.DEV) return;

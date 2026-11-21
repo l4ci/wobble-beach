@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../../src/app/host', () => ({ repo: {}, app: {}, S: {}, tour: {} }));
 vi.mock('../../../src/game/settings-store', () => ({ collectSettings: vi.fn() }));
 vi.mock('../../../src/audio/context', () => ({ audio: {} }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));

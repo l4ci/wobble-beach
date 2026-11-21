@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
+import { createAppState } from '../../../src/game/state';
+import { seededRng } from '../../../src/sim/rng';
+import { newProfileStats } from '../../../src/profile/model';
+import { createQuests } from '../../../src/app/quests';
 const api = vi.hoisted(() => ({
   activate: vi.fn(async () => { }),
   refresh: vi.fn(async () => { }),
@@ -13,14 +17,7 @@ const api = vi.hoisted(() => ({
   dispose: vi.fn()
 }));
 vi.mock('../../../src/app/quest-service', () => ({ createQuestService: () => api }));
-vi.mock('../../../src/app/host', async () => {
-  const { createAppState } = await import('../../../src/game/state');
-  const { seededRng } = await import('../../../src/sim/rng');
-  return { S: createAppState({ rng: seededRng(1), createFxState }).session, repo: { saveStats: vi.fn() } };
-});
-vi.mock('../../../src/app/persistence', () => ({ reportSave: vi.fn() }));
 beforeEach(() => {
-  vi.resetModules();
   vi.clearAllMocks();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -28,8 +25,8 @@ async function fixture() {
   const handlers = new Map<string, () => void>();
   const doc = { hidden: false, addEventListener: (name: string, run: () => void) => handlers.set(name, run) };
   vi.stubGlobal('document', doc);
-  const binding = await import('../../../src/app/quests'), { S } = await import('../../../src/app/host');
-  const { newProfileStats } = await import('../../../src/profile/model');
+  const S = createAppState({ rng: seededRng(1), createFxState }).session;
+  const binding = createQuests({ S, repo: { saveStats: vi.fn() }, reportSave: vi.fn() });
   S.profile = {
     id: 'p',
     name: 'P',

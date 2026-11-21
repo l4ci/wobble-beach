@@ -17,6 +17,7 @@ import type { MenuGroup } from './wire/menu';
 import type { InputGroup } from './wire/input';
 import type { OnlineGroup } from './wire/online';
 import type { NavigationGroup } from './navigation/wire';
+import type { AppCore } from './core';
 
 /** Was der Bootstrap vom aufgebauten Spiel braucht. */
 export interface Wired {
@@ -37,7 +38,7 @@ export interface Wired {
  * Baut Screens, Input und Spielschleifen-Callbacks zusammen. Nur Konstruktion; Verhalten lebt in den Modulen, die hier verdrahtet werden.
  * Jeder Bereich gibt seine fertige Gruppe zurück. Nur echte Rückbezüge auf später gebaute Bereiche laufen über benannte Slots.
  */
-export function wire(): Wired {
+export function wire(core: AppCore): Wired {
   const menuScreensSlot = late<MenuScreens>('menu screens');
   const profileScreensSlot = late<ProfileScreens>('profile screens');
   const matchScreensSlot = late<MatchScreens>('match screens');
@@ -46,37 +47,37 @@ export function wire(): Wired {
   const onlineSlot = late<OnlineGroup>('online');
   const navigationSlot = late<NavigationGroup>('navigation callbacks');
 
-  const visits = buildVisits();
+  const visits = buildVisits({ core });
   const account = buildAccount({
-    visits, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
+    core, visits, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
   });
   const dest = createDestinationState(account.accountLinks);
-  const match = buildMatch({ visits, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref });
+  const match = buildMatch({ core, visits, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref });
   const online = onlineSlot.bind(buildOnline({
-    match, visits, input: inputSlot.ref, menu: menuSlot.ref,
+    core, match, visits, input: inputSlot.ref, menu: menuSlot.ref,
     matchScreens: matchScreensSlot.ref, menuScreens: menuScreensSlot.ref,
     navigation: navigationSlot.ref, destination: { dest },
   }));
   const routing = buildRouting({
-    match, menu: menuSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
+    core, match, menu: menuSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
   });
   const context = buildUiContext({
-    account, match, online, routing, navigation: match, menu: menuSlot.ref,
+    core, account, match, online, routing, navigation: match, menu: menuSlot.ref,
     menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     matchScreens: matchScreensSlot.ref, input: inputSlot.ref,
   });
-  const menuScreens = menuScreensSlot.bind(mountMenuScreens({ context, match, routing }));
+  const menuScreens = menuScreensSlot.bind(mountMenuScreens({ core, context, match, routing }));
   const profileScreens = profileScreensSlot.bind(mountProfileScreens({
-    context, routing, account, menuScreens, match,
+    core, context, routing, account, menuScreens, match,
     menu: menuSlot.ref, navigation: navigationSlot.ref,
   }));
-  const matchScreens = matchScreensSlot.bind(mountMatchScreens({ context, input: inputSlot.ref }));
+  const matchScreens = matchScreensSlot.bind(mountMatchScreens({ core, context, input: inputSlot.ref }));
   const menu = menuSlot.bind(buildMenu({
-    routing, account, match, menuScreens, profileScreens, matchScreens, input: inputSlot.ref,
+    core, routing, account, match, menuScreens, profileScreens, matchScreens, input: inputSlot.ref,
   }));
-  const input = inputSlot.bind(buildInput({ match, menu, routing, menuScreens, profileScreens, matchScreens }));
+  const input = inputSlot.bind(buildInput({ core, match, menu, routing, menuScreens, profileScreens, matchScreens }));
   const h = {
-    ...visits, ...account, dest, ...match, ...online, ...routing, ...context,
+    core, ...visits, ...account, dest, ...match, ...online, ...routing, ...context,
     ...menuScreens, ...profileScreens, ...matchScreens, ...menu, ...input,
   };
   const navigation = navigationSlot.bind(buildNavigation(h));
@@ -99,7 +100,7 @@ export function wire(): Wired {
   return {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
     openRoomLink: () => { h.navigation.start(); },
-    startAccount: () => startAccount(account, { mainMenu: menuScreens.mainMenu, dest, navigation: match.navigation }),
+    startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, dest, navigation: match.navigation }),
     refreshAccountViews: () => { h.rerenderMenuCards(); h.rerenderAllVisible(); },
     prepareCollectionReload: () => {
       // Explicit collection choices keep their established return home; a deferred link wins.

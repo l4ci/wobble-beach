@@ -1,8 +1,8 @@
 import { ROUTES, VISIT_MODES, type VisitMessage, type VisitMode } from '@wobble/shared/protocol';
 import { accountApiOrigin } from '../account-service';
 import { requestDeadline } from '../request-deadline';
-import { S } from '../host';
 import { createVisitTracker, type VisitTrackerDeps } from '../visit-tracker';
+import type { AppCore } from '../core';
 
 export interface VisitGroup {
   visits: { matchStart(mode: string): void; matchEnd(mode: string): void; registered(): void };
@@ -34,7 +34,8 @@ function browserDeps(url: string): VisitTrackerDeps {
  * Anonymous visit tracking (#948). It is ON only with VITE_API_ORIGIN, the same switch that turns on the cloud backup and accounts:
  * the dev server and the Playwright pixel builds have none, so they never send anything. Nothing runs in a replay playback.
  */
-export function buildVisits(): VisitGroup {
+export function buildVisits(h: { core: AppCore }): VisitGroup {
+  const { S } = h.core.host;
   const origin = accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin);
   const tracker = origin === null ? null : createVisitTracker(browserDeps(`${origin}${ROUTES.visit.path}`));
   tracker?.start();

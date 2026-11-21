@@ -8,13 +8,12 @@ import { createMenuKeyboard, type MenuKeyboard } from '../ui/keyboard-nav';
 import { installScrollFade } from '../ui/components/scroll-fade';
 import { configureChips } from '../ui/components/chips';
 import type { ScreenHandle } from '../ui/screens/types';
-import { app, S, devs, tour, match, twoHumans, applyColors } from './host';
 import { inMatch } from './in-match';
-import { saveSettings } from './persistence';
-import { applyCoopProfiles, applyProfileToPlayer1 } from './profile-service';
+import type { AppCore } from './core';
 
 /** Was das Menü von der Verdrahtung braucht. Die Screens hängen erst nach dem Aufbau ein, daher Thunks. */
 export interface MenuDeps {
+  core: AppCore;
   router: ScreenRouter;
   screens: () => {
     onboarding: ScreenHandle; mainMenu: ScreenHandle; pauseMenu: ScreenHandle; profile: ScreenHandle;
@@ -49,6 +48,9 @@ export interface Menu extends MenuKeyboard {
 
 /** Menü (Start & Pause): Öffnen/Schließen, Esc-Ebene zurück, Tastaturführung, Moduswechsel-Defaults, Chip-Nachlauf. */
 export function createMenu(d: MenuDeps): Menu {
+  const { app, S, devs, tour, match, twoHumans, applyColors } = d.core.host;
+  const { saveSettings } = d.core.persistence;
+  const { applyCoopProfiles, applyProfileToPlayer1 } = d.core.profiles;
   const { router } = d;
   const { menuKey, menuAction, kbRefocus, noteInput } = createMenuKeyboard(menuEl, router, () => menuBack());
   installScrollFade(menuEl);

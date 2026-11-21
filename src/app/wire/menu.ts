@@ -2,8 +2,6 @@ import { installLanguageEffects } from '../language';
 import { createMenu } from '../menu';
 import { rendersGameOver } from '../match-phase';
 import { releasePointerLock } from '../screen-actions';
-import { match } from '../host';
-import { refreshQuests } from '../quests';
 import { applyI18n } from '../../ui/i18n-dom';
 import { screensWhere } from '../../config/screens';
 import type { ScreenDef, HiddenHost } from '../../ui/router';
@@ -12,6 +10,7 @@ import type { AccountGroup } from './account';
 import type { MatchGroup } from './match';
 import type { MenuScreens, ProfileScreens, MatchScreens } from './screens';
 import type { InputGroup } from './input';
+import type { AppCore } from '../core';
 
 export interface MenuGroup {
   menu: ReturnType<typeof createMenu>;
@@ -19,6 +18,7 @@ export interface MenuGroup {
 }
 
 interface MenuInputs {
+  core: AppCore;
   routing: Pick<RoutingGroup, 'router' | 'screenHandles' | 'rerenderAllVisible'>;
   account: Pick<AccountGroup, 'saveConflictGate'>;
   match: Pick<MatchGroup, 'session'>;
@@ -30,12 +30,15 @@ interface MenuInputs {
 
 /** Menu area: language effects, screen registration and the menu controller. Runs after every screen is mounted. */
 export function buildMenu(h: MenuInputs): MenuGroup {
+  const { match } = h.core.host;
+  const { refreshQuests } = h.core.quests;
   applyI18n(document);   // feste Texte der Screens und von index.html in der Startsprache
   // Menü-Karten, zu denen man ohne eigenes render() zurückkehrt (Zurück aus Einstellungen/Profil): auch versteckt neu zeichnen
   const rerenderMenuCards = (): void => { for (const s of [h.menuScreens.mainMenu, h.menuScreens.modeSelect, h.menuScreens.pauseMenu, h.menuScreens.matchSetup, h.menuScreens.tournamentSetup, h.menuScreens.onlineLobby, h.menuScreens.onlineStatus]) s.render(); };
   installLanguageEffects({ rerenderVisible: () => { h.menuScreens.matchStatus.render(); rerenderMenuCards(); h.routing.rerenderAllVisible(); if (rendersGameOver(match.phase)) h.matchScreens.gameOver.render(); menu.refreshHelp(); } });
   registerScreens(h);
   const menu = createMenu({
+    core: h.core,
     router: h.routing.router,
     screens: () => ({ onboarding: h.profileScreens.onboarding, mainMenu: h.menuScreens.mainMenu, pauseMenu: h.menuScreens.pauseMenu, profile: h.profileScreens.profileScreen, tournamentSetup: h.menuScreens.tournamentSetup, settings: h.profileScreens.settingsScreen, matchSetup: h.menuScreens.matchSetup, onlineLobby: h.menuScreens.onlineLobby }),
     resumeGame: h.match.session.resumeGame, pauseGame: h.match.session.pauseGame, releasePointerLock, resetInput: () => h.input.inputApi.resetAll(),
