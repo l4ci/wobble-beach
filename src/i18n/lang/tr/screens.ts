@@ -371,6 +371,7 @@ export const trScreens = {
   "screens.item.eastereggcostume": "Paskalya yumurtası kostümü",
   "screens.item.chickeggshellhat": "Kabuktaki civciv",
   "screens.item.bunnynose": "Tavşan burnu",
+  "screens.item.strawsunhat": "Hasır şapka",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

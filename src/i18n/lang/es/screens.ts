@@ -371,6 +371,7 @@ export const esScreens = {
   'screens.item.eastereggcostume': 'Disfraz de huevo de Pascua',
   'screens.item.chickeggshellhat': 'Pollito en cascarón',
   'screens.item.bunnynose': 'Nariz de conejo',
+  'screens.item.strawsunhat': 'Sombrero de paja',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

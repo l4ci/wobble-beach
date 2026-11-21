@@ -371,6 +371,7 @@ export const daScreens = {
   'screens.item.eastereggcostume': "Påskeægskostume",
   'screens.item.chickeggshellhat': "Kylling i æggeskal",
   'screens.item.bunnynose': "Kaninnæse",
+  'screens.item.strawsunhat': "Stråhat med blomster",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

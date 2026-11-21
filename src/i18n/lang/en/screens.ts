@@ -383,6 +383,7 @@ export const enScreens = {
   'screens.item.eastereggcostume': 'Easter egg costume',
   'screens.item.chickeggshellhat': 'Chick in eggshell',
   'screens.item.bunnynose': 'Bunny nose',
+  'screens.item.strawsunhat': 'Straw sun hat',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

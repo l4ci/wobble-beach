@@ -399,6 +399,7 @@ export const ctxScreens = {
   'screens.item.eastereggcostume': NECK + ' Easter egg costume: a painted Easter egg shell around the body, cracked open at the top, with a pink zigzag band, a light-blue wave and dots.',
   'screens.item.chickeggshellhat': HEAD + ' Easter hat: a yellow chick sitting in a cracked-open eggshell worn on the head.',
   'screens.item.bunnynose': GLASSES + ' Easter bunny nose: small pink rabbit nose with whiskers (worn in the glasses slot).',
+  'screens.item.strawsunhat': HEAD + ' Midsummer straw sun hat: low straw crown, light-blue ribbon, wide soft brim and a small bunch of flowers at the front.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
