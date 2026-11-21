@@ -98,6 +98,7 @@ export const RELEASES: readonly Release[] = [
     'camera',
     'necktie',
     'superherosuit',
+    'tracksuit',
   ] },
 ];
 

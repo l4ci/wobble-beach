@@ -358,6 +358,7 @@ export const frScreens = {
   "screens.item.camera": "Appareil photo",
   "screens.item.necktie": "Cravate",
   "screens.item.superherosuit": "Costume de super-héros",
+  "screens.item.tracksuit": "Survêtement",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

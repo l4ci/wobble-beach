@@ -357,6 +357,7 @@ export const itScreens = {
   'screens.item.camera': 'Fotocamera',
   'screens.item.necktie': 'Cravatta',
   'screens.item.superherosuit': 'Tuta da supereroe',
+  'screens.item.tracksuit': 'Tuta sportiva',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

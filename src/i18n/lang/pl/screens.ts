@@ -370,6 +370,7 @@ export const plScreens = {
   'screens.item.camera': 'Aparat',
   'screens.item.necktie': 'Krawat',
   'screens.item.superherosuit': 'Strój superbohatera',
+  'screens.item.tracksuit': 'Dres',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",
