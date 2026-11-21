@@ -402,6 +402,7 @@ export const ctxScreens = {
   'screens.item.strawsunhat': HEAD + ' Midsummer straw sun hat: low straw crown, light-blue ribbon, wide soft brim and a small bunch of flowers at the front.',
   'screens.item.sunflowerhat': HEAD + ' Midsummer sunflower hat: a big sunflower on a short stem, growing out of a green leaf cap worn on the head.',
   'screens.item.pumpkinhead': HEAD + ' Halloween pumpkin hat: a round orange pumpkin worn like a cap, with a small carved jack-o’-lantern face, stem and vine.',
+  'screens.item.witchhat': HEAD + ' Halloween witch hat: tall black pointed hat with a crooked tip, wide brim, purple band and a gold buckle.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

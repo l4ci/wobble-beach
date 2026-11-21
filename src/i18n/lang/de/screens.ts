@@ -384,6 +384,7 @@ export const deScreens = {
   'screens.item.strawsunhat': 'Strohhut mit Blumen',
   'screens.item.sunflowerhat': 'Sonnenblumenhut',
   'screens.item.pumpkinhead': 'Kürbishut',
+  'screens.item.witchhat': 'Hexenhut',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

@@ -374,6 +374,7 @@ export const esScreens = {
   'screens.item.strawsunhat': 'Sombrero de paja',
   'screens.item.sunflowerhat': 'Sombrero de girasol',
   'screens.item.pumpkinhead': 'Sombrero de calabaza',
+  'screens.item.witchhat': 'Sombrero de bruja',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

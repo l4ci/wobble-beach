@@ -208,6 +208,7 @@ export const ITEMS: readonly Item[] = [
   ...partItems('strawsunhat', 'head-top', []).map(item => ({ ...item, season: 'midsummer' as const })),
   ...partItems('sunflowerhat', 'head-top', []).map(item => ({ ...item, season: 'midsummer' as const })),
   ...partItems('pumpkinhead', 'head-top', []).map(item => ({ ...item, season: 'halloween' as const })),
+  ...partItems('witchhat', 'head-top', []).map(item => ({ ...item, season: 'halloween' as const })),
   ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.slice(0, id.indexOf(':')), tint: GOLD_TINT, price: 0, level: Number(level) })),
 ];
 

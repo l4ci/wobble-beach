@@ -386,6 +386,7 @@ export const plScreens = {
   'screens.item.strawsunhat': "Słomkowy kapelusz",
   'screens.item.sunflowerhat': "Kapelusz słonecznik",
   'screens.item.pumpkinhead': "Dyniowa czapka",
+  'screens.item.witchhat': "Kapelusz czarownicy",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

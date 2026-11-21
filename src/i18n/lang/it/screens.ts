@@ -373,6 +373,7 @@ export const itScreens = {
   'screens.item.strawsunhat': 'Cappello di paglia',
   'screens.item.sunflowerhat': 'Cappello girasole',
   'screens.item.pumpkinhead': 'Cappello zucca',
+  'screens.item.witchhat': 'Cappello da strega',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',
