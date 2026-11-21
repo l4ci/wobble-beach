@@ -6,7 +6,7 @@
   import { PARTS } from '/src/render/skins/registry.ts';
   window.__parts = () => Object.keys(PARTS);
   window.__sheet = (id) => {
-    try { const r = renderSheet(id); return { ok: true, issues: r.issues, box: r.box, metrics: r.metrics, tiles: r.tiles, warnings: r.warnings, combinations: r.combinations, observations: r.observations, png: r.canvas.toDataURL('image/png') }; }
+    try { const r = renderSheet(id); return { ok: true, issues: r.issues, box: r.box, metrics: r.metrics, tiles: r.tiles, warnings: r.warnings, combinations: r.combinations, observations: r.observations, patternMetrics: r.patternMetrics, png: r.canvas.toDataURL('image/png') }; }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   };
   window.__ready = true;

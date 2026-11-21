@@ -11,6 +11,9 @@ import { anchorFrames, blobGeometry } from './geometry';
 import { HEAD_SHAPES } from './head-shapes';
 import { eyesForItem, partForItem, PARTS, resolveSkin } from './registry';
 import { EYE_STYLES } from './eyes';
+import { patternOf } from '../patterns';
+import { drawPatternInk } from '../patterns/draw';
+import type { PatternSpec } from '../patterns/types';
 import type { Anchor, PartFrame } from './types';
 
 /** Verformungszustände des Blobs (Eingaben von `blobGeometry`): Ruhe, Streckung, Stauchung, Neigung, Schrumpfen, Mischung. */
@@ -110,6 +113,8 @@ export interface SheetResult {
   metrics?: SheetMetrics; tiles?: SheetTile[]; warnings?: string[];
   /** Head shapes use silhouette comparisons, never a SkinPart anchor frame. */
   combinations?: string[]; observations?: HeadShapeObservation[];
+  /** Pattern skins: worst face-window ink (px), worst mirror mismatch (fraction), least visible tile (px). */
+  patternMetrics?: { faceInk: number; mirror: number; visible: number };
 }
 
 /** Alle Items eines Teils (Basis zuerst, dann Varianten). */
@@ -351,20 +356,54 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
   return { canvas: cv, issues, box, metrics, warnings };
 }
 
+/** Pattern ink alone (no base, no face) on the body silhouette, at the colour sheet's raster position. */
+function patternRaster(ctx: Ctx, spec: PatternSpec, state: typeof SHEET_STATES[number], shape: string, idx: 0 | 1, faceOnly: boolean, mirrored = false): Uint8ClampedArray {
+  return worldRaster(ctx, c => {
+    const g = blobGeometry({ ...state, wobT: 0 }, 0, 0);
+    c.save();
+    if (mirrored) { c.translate(300, 0); c.scale(-1, 1); }
+    c.translate(150, 260); c.scale(g.sx * g.shr, g.sy * g.shr);
+    buildBodyPath(c, g, HEAD_SHAPES[shape]!); c.clip();
+    drawPatternInk(c, spec, g, idx === 0 ? 1 : -1, faceOnly);
+    c.restore();
+  });
+}
+
+/** Ink pixels of `a` and `b` that differ in presence or colour, over their union (pattern mirror check). */
+function colorMirrorFraction(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
+  let union = 0, diff = 0;
+  for (let p = 0; p < a.length; p += 4) {
+    const ia = a[p + 3]! > 128, ib = b[p + 3]! > 128;
+    if (!ia && !ib) continue;
+    union++;
+    if (ia !== ib || Math.max(...[0, 1, 2].map(k => Math.abs(a[p + k]! - b[p + k]!))) > 48) diff++;
+  }
+  return union ? diff / union : 0;
+}
+
+/** Most pattern pixels allowed in the face window (antialiased shape edges only). */
+const FACE_INK_LIMIT = 12;
+/** Fewest pixels by which a pattern body must differ from its Purist base. */
+const PATTERN_VISIBLE_MIN = 100;
+
 /** Body colours use the actual game renderer, without inventing a SkinPart slot.
  * Compare alpha against the same plain body to detect escaped material ink;
  * measure every deformation, head and facing on an unclipped full-figure raster.
+ * Patterns add three checks: face window free of pattern ink, side 1 the mirror of side 0, pattern visible.
  */
 function renderColorSheet(id: string, color: ColorName, doc: Document): SheetResult {
   const shapes = Object.keys(HEAD_SHAPES), size = 96, rowH = size + LABEL_H + PAD;
   const W = PAD + COLS * (size + PAD), rows = shapes.length * 2;
-  const metricY = HEAD_H + rows * rowH, H = metricY + 3 * LABEL_H + PAD;
+  const spec = patternOf(PALETTES[color]);
+  const metricY = HEAD_H + rows * rowH, H = metricY + (spec ? 6 : 3) * LABEL_H + PAD;
   const canvas = doc.createElement('canvas'); canvas.width = W * S; canvas.height = H * S;
   const ctx = canvas.getContext('2d')!; ctx.scale(S, S);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'top';
   ctx.fillText(`${id} · Körperfarbe · alle Kopfformen und Verformungen`, PAD, 3);
   const probe = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  // Pattern checks raster on their own canvas: `probe` still holds the tile image until it is copied
+  const inkProbe = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const issues: FitIssue[] = [], box: Record<string, Box | null> = {}, tiles: SheetTile[] = [];
   const draw = (c: Ctx, state: typeof SHEET_STATES[number], shape: string, idx: 0 | 1, effects: boolean) => {
     const palette = PALETTES[color], blob = mkBlob(150, palette.base, palette.shade, '');
@@ -375,7 +414,7 @@ function renderColorSheet(id: string, color: ColorName, doc: Document): SheetRes
       ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
     });
   };
-  let row = 0;
+  let row = 0, worstFace = 0, worstMirror = 0, worstVisible = Infinity;
   for (const shape of shapes) for (const idx of [0, 1] as const) {
     for (const [stateIndex, state] of SHEET_STATES.entries()) {
       const plain = worldRaster(probe, c => draw(c, state, shape, idx, false));
@@ -394,6 +433,24 @@ function renderColorSheet(id: string, color: ColorName, doc: Document): SheetRes
       if (!bounds) messages.push('leere Fläche');
       if (x0 <= 0 || y0 <= 0 || x1 >= 300 || y1 >= 300) messages.push('Körper berührt den Rasterrand');
       if (escaped) messages.push(`${escaped} Materialpixel außerhalb der Körperkontur`);
+      if (spec) {
+        let visible = 0;
+        for (let p = 0; p < painted.length; p += 4) if (Math.max(...[0, 1, 2].map(k => Math.abs(painted[p + k]! - plain[p + k]!))) > 16) visible++;
+        if (visible < PATTERN_VISIBLE_MIN) messages.push(`Muster kaum sichtbar (${visible} px)`);
+        worstVisible = Math.min(worstVisible, visible);
+        if (spec.layers.length) {
+          const face = patternRaster(inkProbe, spec, state, shape, idx, true);
+          let ink = 0;
+          for (let p = 3; p < face.length; p += 4) if (face[p]! > 64) ink++;
+          worstFace = Math.max(worstFace, ink);
+          if (ink > FACE_INK_LIMIT) messages.push(`${ink} Musterpixel im Gesichtsfenster`);
+          if (idx === 1 && state.sway === 0) {
+            const fraction = colorMirrorFraction(patternRaster(inkProbe, spec, state, shape, 0, false), patternRaster(inkProbe, spec, state, shape, 1, false, true));
+            worstMirror = Math.max(worstMirror, fraction);
+            if (mirrorFails(fraction)) messages.push(`Muster nicht gespiegelt (${(fraction * 100).toFixed(1)} %)`);
+          }
+        }
+      }
       if (messages.length) issues.push({ item: id, facing, box: bounds, messages: [`${shape}/${state.label}: ${messages.join('; ')}`] });
       if (stateIndex === 0 && shape === 'bumps') box[idx === 0 ? 'rechts' : 'links'] = bounds;
       const x = PAD + stateIndex * (size + PAD), y = HEAD_H + row * rowH;
@@ -410,7 +467,12 @@ function renderColorSheet(id: string, color: ColorName, doc: Document): SheetRes
   ctx.fillText(`${tiles.length} Körperraster · alpha > 0 · keine Randberührung`, PAD, metricY);
   ctx.fillText('Material-Clipping: Vergleich mit demselben Körper ohne Farbeffekte', PAD, metricY + LABEL_H);
   ctx.fillText(issues.length ? `${issues.length} Fehler; Details im Terminal` : 'Prüfung: ok · Material bleibt innerhalb der Körperkontur', PAD, metricY + 2 * LABEL_H);
-  return { canvas, issues, box, tiles };
+  if (spec) {
+    ctx.fillText(`Gesichtsfenster: max ${worstFace} Musterpixel (Grenze ${FACE_INK_LIMIT})`, PAD, metricY + 3 * LABEL_H);
+    ctx.fillText(`Spiegelung Seite 1 gegen Seite 0: max ${(worstMirror * 100).toFixed(1)} % (Grenze 3 %)`, PAD, metricY + 4 * LABEL_H);
+    ctx.fillText(`Sichtbarkeit gegen Purist: min ${worstVisible} px (Grenze ${PATTERN_VISIBLE_MIN})`, PAD, metricY + 5 * LABEL_H);
+  }
+  return { canvas, issues, box, tiles, ...(spec ? { patternMetrics: { faceInk: worstFace, mirror: +worstMirror.toFixed(4), visible: worstVisible } } : {}) };
 }
 
 /** Head contour alone, then every hat/hair base in every state and facing.

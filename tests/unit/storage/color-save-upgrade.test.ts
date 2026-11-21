@@ -39,7 +39,7 @@ describe('474 colour save upgrade', () => {
   });
   it('falls back to Orange for a malformed colour at version 2, without a grant', () => {
     const inventory = ['bumps', 'ball:logo', ...FREE_IDS];
-    const p = decode({ ...v1, ballEquipmentVersion: 2, ball: 'ball:logo', color: 'Zebra', inventory });
+    const p = decode({ ...v1, ballEquipmentVersion: 2, ball: 'ball:logo', color: 'Kariert', inventory });
     expect(p.color).toBe('Orange');
     expect(p.inventory).toEqual(inventory);
   });

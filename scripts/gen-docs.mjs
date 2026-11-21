@@ -19,8 +19,9 @@ try {
   const { LANGS, loadLang, t } = await load('i18n/index.ts');   // the texts come from t(): load the tables first
   await Promise.all(LANGS.map(loadLang));
   const [C, D, R, E, A, I, X, B, LR, Y] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts', 'data/level-rewards.ts', 'data/rarity.ts'].map(load));
-  files = build({ C, D, R, E, A, I, X, B, LR, Y, t });
-  items = [...I.ITEMS, I.cosmeticById('color:Schneemann'), ...B.BALL_ITEMS];
+  const K = await load('data/colors.ts');
+  files = build({ C, D, R, E, A, I, X, B, LR, Y, K, t });
+  items = [...I.ITEMS, ...I.COLOR_ITEMS.filter(c => K.texturedColor(c.color)), ...B.BALL_ITEMS];
 } finally {
   await server.close();
 }
@@ -53,6 +54,16 @@ if (check) {
 
 // ---------------------------------------------------------------------------
 
+/** Pattern skins (#1273): empty until the first one exists. */
+function patternSection(I, K) {
+  const skins = I.COLOR_ITEMS.filter(c => K.PALETTES[c.color].pattern);
+  if (!skins.length) return [];
+  return [
+    'Musterhäute zeichnen ein Muster auf den Körper; es verformt sich mit dem Körper und lässt das Gesicht frei. Farbeffekte aus zeigt die schlichte Grundfarbe. Saisonale Muster sind nur in ihrer Saison zu kaufen; Besitz und Ausrüstung bleiben erhalten.',
+    table(['ID', 'Muster', 'Preis', 'Saison', 'Bild'], skins.map(it => [it.id, K.PALETTES[it.color].pattern, it.price, it.season ?? '–', `![${it.id}](${itemImageMarkdownPath(it.id)})`])),
+  ];
+}
+
 function table(head, rows) {
   const line = (r) => `| ${r.join(' | ')} |`;
   return [line(head), line(head.map(() => '---')), ...rows.map((r) => line(r.map(String)))].join('\n');
@@ -63,7 +74,7 @@ function page(title, intro, ...parts) {
   return `<!-- Generiert von scripts/gen-docs.mjs (pnpm gen:docs). Nicht von Hand ändern. -->\n\n# ${title}\n\n${intro}\n\n${parts.join('\n\n')}\n`;
 }
 
-function build({ C, D, R, E, A, I, X, B, LR, Y, t }) {
+function build({ C, D, R, E, A, I, X, B, LR, Y, K, t }) {
   const out = {};
 
   // --- Wirtschaft
@@ -150,6 +161,7 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, t }) {
     '## Körperfarben',
     'Schneemann hat eine eigene körnige Schneeoberfläche; Farbeffekte aus zeigt die schlichte Grundfarbe. Kauf nur im Winter, Besitz und Ausrüstung bleiben erhalten.',
     table(['ID', 'Preis', 'Saison', 'Bild'], [I.cosmeticById('color:Schneemann')].map(it => [it.id, it.price, it.season, `![${it.id}](${itemImageMarkdownPath(it.id)})`])),
+    ...patternSection(I, K),
     '## Bälle',
     'Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.',
     'Die Ballbilder verwenden den Spielrenderer. Einzelbild erzeugen: `pnpm asset:item ball:present` (oder eine andere Ball-ID). Saisonale Bälle werden nur in ihrer Saison verkauft; Besitz und Ausrüstung bleiben ganzjährig erhalten.',

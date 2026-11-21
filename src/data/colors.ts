@@ -3,7 +3,25 @@ import { t, type TextKey } from '../i18n';
 
 export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' | 'Rot' | 'Türkis' | 'Weiß'
   | 'Hellblau' | 'Mint' | 'Rosa' | 'Koralle' | 'Gold' | 'Dunkelgrün' | 'Oliv' | 'Navy' | 'Beere' | 'Braun' | 'Grau' | 'Schwarz'
-  | 'Limette' | 'Lavendel' | 'Pfirsich' | 'Bordeaux' | 'Petrol' | 'Sand' | 'Magenta' | 'Senf' | 'Schneemann';
+  | 'Limette' | 'Lavendel' | 'Pfirsich' | 'Bordeaux' | 'Petrol' | 'Sand' | 'Magenta' | 'Senf' | 'Schneemann'
+  | 'Sonnenuntergang'
+  | 'Tarnfarbe'
+  | 'Zebra'
+  | 'Leopard'
+  | 'Pastellregenbogen'
+  | 'Giraffe'
+  | 'Kuh'
+  | 'Tiger'
+  | 'Dalmatiner'
+  | 'Frosch'
+  | 'Konfetti'
+  | 'Herzen'
+  | 'Kleeblatt'
+  | 'Ostereier'
+  | 'Skelett'
+  | 'Zombie'
+  | 'Lebkuchen'
+  | 'Raureif';
 
 // [Füllfarbe, helle Farbe]
 // Reihenfolge = Farbverlauf (Wardrobe, Shop, Zufall): Rot → Orange → Gelb → Grün → Blau → Violett → Pink, Neutrale zuletzt. Gespeichert wird der Name, nie der Index.
@@ -16,6 +34,24 @@ export const COLORS: Record<ColorName, readonly [string, string]> = {
   Lavendel: ['#a98bf0', '#d9ccfb'], Lila: ['#9b5cff', '#cdb0ff'], Beere: ['#8e2a6b', '#d070b4'], Magenta: ['#d6249f', '#f08ad0'],
   Pink: ['#ff4fa3', '#ffa3d1'], Rosa: ['#ffa6c9', '#ffd6e6'],
   Weiß: ['#e8e8e8', '#ffffff'], Schneemann: ['#f4f9fc', '#ffffff'], Grau: ['#8e9aa8', '#c9ced4'], Schwarz: ['#2a2d3a', '#5c6070'],
+  Sonnenuntergang: ['#ff8a4c', '#ffe2c8'],
+  Tarnfarbe: ['#8c9a5e', '#e6edc8'],
+  Zebra: ['#f5f5f0', '#ffffff'],
+  Leopard: ['#e9b350', '#fff1cf'],
+  Pastellregenbogen: ['#fff0a3', '#ffffff'],
+  Giraffe: ['#f4e2b6', '#fffaf0'],
+  Kuh: ['#f7f6f1', '#ffffff'],
+  Tiger: ['#f28c28', '#ffe6c4'],
+  Dalmatiner: ['#fafaf7', '#ffffff'],
+  Frosch: ['#5fbf3f', '#e9ffd6'],
+  Konfetti: ['#fff7e6', '#ffffff'],
+  Herzen: ['#ffd3e1', '#ffffff'],
+  Kleeblatt: ['#a7df8e', '#f0ffe6'],
+  Ostereier: ['#d8efff', '#ffffff'],
+  Skelett: ['#ece5d3', '#ffffff'],
+  Zombie: ['#9cbf7a', '#f2ffe0'],
+  Lebkuchen: ['#b87333', '#fff4e6'],
+  Raureif: ['#d6eef8', '#ffffff'],
 };
 
 /** Ausweichfarbe für unbekannte oder doppelte Namen (wie `paletteFor`); unabhängig von der Anzeigereihenfolge. */
@@ -45,7 +81,31 @@ export const FREE_COLORS: readonly ColorName[] = ['Rot', 'Blau', 'Grün', 'Gelb'
 /** Anzeigename in der aktiven Sprache. Die ID (`Blau`, …) bleibt der gespeicherte Wert und darf nie angezeigt werden. */
 export const colorLabel = (id: ColorName): string => t(`color.${id}` as TextKey);
 
-export interface Palette { base: string; line: string; shade: string; patch: string; gloss: boolean; material?: 'gold' | 'snow' }
+/** Body patterns (#1273). The shapes are render data in `render/patterns/`; data only names them. */
+export const PATTERN_IDS = [
+  'sunset',
+  'camouflage',
+  'zebra',
+  'leopard',
+  'pastelrainbow',
+  'giraffe',
+  'cow',
+  'tiger',
+  'dalmatian',
+  'frog',
+  'confetti',
+  'heart',
+  'clover',
+  'easteregg',
+  'skeleton',
+  'zombie',
+  'gingerbread',
+  'frostedice',
+] as const;
+export type PatternId = typeof PATTERN_IDS[number];
+
+/** `pattern`: a patterned skin; `base` stays its dominant colour, which Purist mode and `paletteFor` use. */
+export interface Palette { base: string; line: string; shade: string; patch: string; gloss: boolean; material?: 'gold' | 'snow'; pattern?: PatternId }
 
 // Comic-Paletten. line = HSL-Lightness von base −20 Punkte, Sättigung +8 (max 100); shade = Lightness −12 Punkte.
 // Von Hand berechnet und als Literale abgelegt. Weiß hat feste graue Kontur, Schwarz eine feste helle; Hellblau und Mint haben Lightness −30 statt −20, weil −20 unter dem Minimum bleibt. Pink-line liegt mit 1.61 knapp über dem Kontrastminimum 1.6.
@@ -80,6 +140,24 @@ export const PALETTES: Record<ColorName, Palette> = {
   Sand: { base: '#d9b77a', line: '#c28c2b', shade: '#cb9d4a', patch: '#f2deb4', gloss: true },
   Magenta: { base: '#d6249f', line: '#850f60', shade: '#a21b78', patch: '#f08ad0', gloss: true },
   Senf: { base: '#c49a12', line: '#6b5305', shade: '#8c6e0d', patch: '#ead27a', gloss: true },
+  Sonnenuntergang: { base: '#ff8a4c', line: '#7a2848', shade: '#e8692c', patch: '#ffe2c8', gloss: true, pattern: 'sunset' },
+  Tarnfarbe: { base: '#8c9a5e', line: '#3e4a1e', shade: '#71804a', patch: '#e6edc8', gloss: false, pattern: 'camouflage' },
+  Zebra: { base: '#f5f5f0', line: '#3d404a', shade: '#d9dbe0', patch: '#ffffff', gloss: false, pattern: 'zebra' },
+  Leopard: { base: '#e9b350', line: '#7a4a12', shade: '#cc9333', patch: '#fff1cf', gloss: true, pattern: 'leopard' },
+  Pastellregenbogen: { base: '#fff0a3', line: '#7b62b0', shade: '#efd772', patch: '#ffffff', gloss: true, pattern: 'pastelrainbow' },
+  Giraffe: { base: '#f4e2b6', line: '#8a5a22', shade: '#dcc596', patch: '#fffaf0', gloss: true, pattern: 'giraffe' },
+  Kuh: { base: '#f7f6f1', line: '#4a4a52', shade: '#dddcd6', patch: '#ffffff', gloss: false, pattern: 'cow' },
+  Tiger: { base: '#f28c28', line: '#7a3c06', shade: '#d46f12', patch: '#ffe6c4', gloss: true, pattern: 'tiger' },
+  Dalmatiner: { base: '#fafaf7', line: '#4b4c55', shade: '#dfe0dc', patch: '#ffffff', gloss: false, pattern: 'dalmatian' },
+  Frosch: { base: '#5fbf3f', line: '#2c6a16', shade: '#4a9e2c', patch: '#e9ffd6', gloss: true, pattern: 'frog' },
+  Konfetti: { base: '#fff7e6', line: '#6a5a8a', shade: '#eedfc2', patch: '#ffffff', gloss: true, pattern: 'confetti' },
+  Herzen: { base: '#ffd3e1', line: '#c2285a', shade: '#f5b0c6', patch: '#ffffff', gloss: true, pattern: 'heart' },
+  Kleeblatt: { base: '#a7df8e', line: '#2f6e22', shade: '#8cc673', patch: '#f0ffe6', gloss: true, pattern: 'clover' },
+  Ostereier: { base: '#d8efff', line: '#3f6c98', shade: '#b8d9f2', patch: '#ffffff', gloss: true, pattern: 'easteregg' },
+  Skelett: { base: '#ece5d3', line: '#3a3542', shade: '#d2c9b2', patch: '#ffffff', gloss: false, pattern: 'skeleton' },
+  Zombie: { base: '#9cbf7a', line: '#3f5a2a', shade: '#7fa15f', patch: '#f2ffe0', gloss: false, pattern: 'zombie' },
+  Lebkuchen: { base: '#b87333', line: '#5a3010', shade: '#9a5a22', patch: '#fff4e6', gloss: false, pattern: 'gingerbread' },
+  Raureif: { base: '#d6eef8', line: '#3d7ea6', shade: '#b7dbee', patch: '#ffffff', gloss: true, pattern: 'frostedice' },
 };
 
 export function paletteFor(fill: string): Palette {
@@ -101,3 +179,6 @@ export const HAIR_TINTS: Readonly<Record<string, HairTint>> = {
   blau: { fill: '#3f8ff0', edge: '#164a94' },
   rosa: { fill: '#ff7ab8', edge: '#a8306c' },
 };
+
+/** Colours with their own surface (snow, patterns): the catalogue shows them with an item image. */
+export const texturedColor = (name: ColorName): boolean => PALETTES[name].material === 'snow' || PALETTES[name].pattern !== undefined;

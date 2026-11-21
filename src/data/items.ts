@@ -228,7 +228,19 @@ export const itemById = (id: string): Item | undefined => BY_ID.get(id);
 export type ColorItemId = `color:${ColorName}`;
 export interface ColorItem { id: ColorItemId; kind: 'color'; color: ColorName; price: number; rarity?: Rarity; season?: SeasonId }
 export const colorItemId = (name: ColorName): ColorItemId => `color:${name}`;
-export const COLOR_ITEMS: readonly ColorItem[] = COLOR_NAMES.map((color) => ({ id: colorItemId(color), kind: 'color', color, ...rarityMetadata(colorItemId(color)), ...(color === 'Schneemann' ? { season: 'winter' as const } : {}) }));
+/** Seasonal body colours: sold only in their season; owning and wearing them stays possible all year. */
+const COLOR_SEASONS: Partial<Record<ColorName, SeasonId>> = {
+  Schneemann: 'winter',
+  Konfetti: 'newYear',
+  Herzen: 'valentine',
+  Kleeblatt: 'stPatrick',
+  Ostereier: 'easter',
+  Skelett: 'halloween',
+  Zombie: 'halloween',
+  Lebkuchen: 'christmas',
+  Raureif: 'winter',
+};
+export const COLOR_ITEMS: readonly ColorItem[] = COLOR_NAMES.map((color) => ({ id: colorItemId(color), kind: 'color', color, ...rarityMetadata(colorItemId(color)), ...(COLOR_SEASONS[color] ? { season: COLOR_SEASONS[color] } : {}) }));
 const COLOR_BY_ID = new Map<string, ColorItem>(COLOR_ITEMS.map((i) => [i.id, i]));
 export const colorOfItem = (id: string): ColorName | null => COLOR_BY_ID.get(id)?.color ?? null;
 

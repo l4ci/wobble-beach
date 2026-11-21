@@ -401,7 +401,7 @@ for (const viewport of ['390x844', '844x390', '1280x800']) {
 test('wardrobe: the colour category shows five free colours, the Zufall tile and a lock on every other tile', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-colors', '&verify=off');
   await expect(frame.locator('#inv-grid .inv-tile:not(.locked)')).toHaveCount(6);   // Zufall + five free colours
-  await expect(frame.locator('#inv-grid .inv-tile.locked .inv-lock')).toHaveCount(24);   // the seasonal Schneemann is hidden until owned (#1236)
+  await expect(frame.locator('#inv-grid .inv-tile.locked .inv-lock')).toHaveCount(34);   // seasonal colours (Schneemann, seasonal pattern skins) are hidden until owned (#1236)
 });
 
 test('danger link: the box expands, arms the final button and collapses on cancel', async ({ page }) => {

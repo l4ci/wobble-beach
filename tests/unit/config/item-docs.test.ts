@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { ITEMS } from '../../../src/data/items';
+import { COLOR_ITEMS, ITEMS } from '../../../src/data/items';
+import { texturedColor } from '../../../src/data/colors';
 import { BALL_ITEMS } from '../../../src/data/balls';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -43,7 +44,7 @@ it('generates base and variant image links in the catalog rows', () => {
 
 function imageFixtures(dir: string) {
   mkdirSync(join(dir, 'docs/item-images'), { recursive: true });
-  for (const item of [...ITEMS, { id: 'color:Schneemann' }, ...BALL_ITEMS]) {
+  for (const item of [...ITEMS, ...COLOR_ITEMS.filter(c => texturedColor(c.color)), ...BALL_ITEMS]) {
     // Deliberately not valid PNGs: the check promises existence, not pixel freshness.
     writeFileSync(join(dir, 'docs/item-images', `${encodeURIComponent(item.id)}.png`), 'existing image');
   }
