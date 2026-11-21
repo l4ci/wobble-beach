@@ -146,7 +146,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   s.match.frame = initialFrame;
   s.localRng = seededRng(Math.floor(deps.rng.next() * 0x100000000));
   const seed = s.localRng.state() >>> 0;
-  const recorder = deps.replay ? new ReplayRecorder() : null;
+  const recorder = deps.replay && !s.attract ? new ReplayRecorder() : null;   // the attract match records nothing
   // Metadata is completed below once skins and ball style have been assigned.
   const inputs = ruleInputs(s);
   const replayRules = { ...inputs, custom: { ...inputs.custom }, level: effectiveBotLevel(s), ballR: s.ballR, maxTouches: s.maxTouches };
@@ -194,7 +194,7 @@ export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOve
   deps.burstConfetti(blobs[idx].x, blobs[idx].y - 60, [blobs[idx].color, blobs[idx].light, '#ffffff'], 90);
   deps.buzz([60, 40, 60]);
   if (s.mode === 'tournament') deps.tourRecord(idx, ms);
-  deps.recordProfileGame(idx, ms);
+  if (!s.attract) deps.recordProfileGame(idx, ms);
   if (s.mode === 'bot') {
     const level = effectiveBotLevel(s), st = s.streaks[level];
     if (idx === 0) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
@@ -248,6 +248,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
 
 export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>, reason: PauseReason = 'menu'): void {
   const s = app.session;
+  if (s.attract) return;   // the attract match is scenery: nothing to pause
   if (s.mode === 'online') {   // a net event over the runner: `match.phase` stays, it is in the checksum
     if (!isMatchRunning(s.match.phase) || !isLive(s.online.phase)) return;
     onlineMatch(app).pause(reason); deps.openMenu('pause');
@@ -264,7 +265,7 @@ export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>):
 }
 
 export function startOrRestart(app: AppState, deps: StartOrRestartDeps): void {
-  if (app.session.mode === 'online') return;   // a rematch is a new handshake
+  if (app.session.mode === 'online' || app.session.attract) return;   // a rematch is a new handshake; the attract match restarts itself
   if (app.session.match.phase === 'over') { if (app.session.mode === 'tournament') showTournament(app, deps); else newGame(app, deps); }
 }
 export function startMatch(app: AppState, deps: StartMatchDeps): void {
@@ -289,13 +290,38 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }
 }
 export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
-  if (app.session.mode === 'bots') deps.recordBotWatchTime?.();
+  if (!endAttract(app.session) && app.session.mode === 'bots') deps.recordBotWatchTime?.();
   clearWeeklyEvent(app.session);
   applyCustomRules(app);
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
   app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);
   enterMenu(app);
   deps.openMenu('start');
+}
+/**
+ * Attract match behind onboarding (#1240): a normal bots match with fresh random bots that writes nothing. The saved
+ * mode stays in `attract.prevMode`, so settings never save 'bots'; liveness, pause and restart treat it as scenery.
+ */
+export function startAttract(app: AppState, deps: MatchStartDeps): void {
+  const s = app.session;
+  if (s.attract) return;
+  s.attract = { prevMode: s.mode };
+  s.mode = 'bots';
+  prepareBotIdentities(app, deps.generateBot);
+  newGame(app, deps);
+}
+/** Ends the attract match: the saved mode returns and the idle home scene shows, as after leaving a match. */
+export function stopAttract(app: AppState, rng: Rng): void {
+  if (!endAttract(app.session)) return;
+  app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
+  resetToIdle(app, 'menu', rng);
+  enterMenu(app);
+}
+/** Gives the saved mode back; true when an attract match was running. */
+function endAttract(s: Session): boolean {
+  if (!s.attract) return false;
+  s.mode = s.attract.prevMode; s.attract = null;
+  return true;
 }
 /** Spielplan zeigen (nach Turnier-Match oder Spielende im Turnier). */
 export function showTournament(app: AppState, deps: Pick<SessionDeps, 'rng' | 'showTournamentUi'>): void {

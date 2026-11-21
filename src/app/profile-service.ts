@@ -207,7 +207,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
   /** An account link (login, deletion) opens Settings first unless the menu or bracket already shows; a live or finished match needs it as the way back. */
   function accountLinkShowsSettings(): boolean {
-    return isMatchPresent(S.match.phase);
+    return !S.attract && isMatchPresent(S.match.phase);   // the attract match (#1240) is no match to return to
   }
   function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
   function setProfileDevice(device: Profile['device']): void {

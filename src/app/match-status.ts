@@ -9,7 +9,7 @@ export function matchStatusView(app: AppState): MatchStatusView {
   const s = app.session, m = s.match;
   return {
     identity: s.matchIdentity,
-    active: s.matchIdentity > 0 && m.phase !== 'menu' && m.phase !== 'tourney',
+    active: s.matchIdentity > 0 && !s.attract && m.phase !== 'menu' && m.phase !== 'tourney',   // the attract match announces no score
     maxSets: effSets(app), score: m.score, sets: m.sets, setScores: m.setScores,
     server: m.server, over: m.phase === 'over',
     names: [0, 1].map(i => isBot(app, i) ? accessibleBotLabel(nameOf(app, i), botDifficultyName(effectiveBotLevel(s))) : nameOf(app, i)) as [string, string],

@@ -199,6 +199,8 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
   /** Match-local cosmetics; prepared at deliberate setup entry, adopted by the first successful start. */
   botIdentities: [BotIdentity | null, BotIdentity | null];
   botsPrepared: boolean;
+  /** Attract match behind onboarding (#1240): a scenery bots match that writes nothing; `prevMode` is the saved mode it replaced. */
+  attract: { prevMode: GameMode } | null;
   /** Award des letzten Spiels je Seite für das Game-Over-Overlay; null = Seite ohne Profil/Award. Pro Spiel ein NEUES Tupel (Referenzvergleich). Nicht gespeichert. */
   lastAwards: [GameAwardView | null, GameAwardView | null];
   resolvedColor: [ColorName | null, ColorName | null];
@@ -249,7 +251,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
     playerCountries: [null, null],
-    botIdentities: [null, null], botsPrepared: false,
+    botIdentities: [null, null], botsPrepared: false, attract: null,
     lastAwards: [null, null],
     resolvedColor: [null, null],
     ballBySide: [DEFAULT_BALL, DEFAULT_BALL],

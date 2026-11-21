@@ -24,9 +24,12 @@ export interface LivenessSource {
   readonly pausedFrom: Session['pausedFrom'];
   readonly match: { readonly phase: string };
   readonly online: Pick<Session['online'], 'phase' | 'pauseLocal'>;
+  /** The attract match behind onboarding (#1240) is scenery, not a match. */
+  readonly attract?: Session['attract'];
 }
 
 export function matchLiveness(s: LivenessSource): MatchLiveness {
+  if (s.attract) return { present: false, live: false, paused: false, ended: false };
   const phase = s.match.phase, present = isMatchPresent(phase);
   if (s.mode === 'online') {
     const o = s.online;

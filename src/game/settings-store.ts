@@ -14,7 +14,7 @@ const fields = (): (keyof Settings)[] => Object.keys(defaultSettings()) as (keyo
 export function collectSettings(app: AppState, audio: MuteFlag): Settings {
   const s = app.session as unknown as Record<string, unknown>;
   const out: Record<string, unknown> = {};
-  for (const k of fields()) out[k] = k === 'muted' ? audio.muted : k === 'volume' ? audio.volume : k === 'tourFormat' ? app.session.tour.format : k === 'mode' && app.session.mode === 'online' ? app.session.online.prevMode : structuredClone(s[k]);   // 'online' is never saved
+  for (const k of fields()) out[k] = k === 'muted' ? audio.muted : k === 'volume' ? audio.volume : k === 'tourFormat' ? app.session.tour.format : k === 'mode' && app.session.attract ? app.session.attract.prevMode : k === 'mode' && app.session.mode === 'online' ? app.session.online.prevMode : structuredClone(s[k]);   // 'online' and the attract match's 'bots' are never saved
   return out as unknown as Settings;
 }
 

@@ -1,0 +1,49 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createFxState } from '../../../src/fx/state';
+import { createAppState } from '../../../src/game/state';
+import { ATTRACT_FADE_TICKS, createAttract } from '../../../src/app/attract';
+import { seededRng } from '../../../src/sim/rng';
+import type { ScreenId } from '../../../src/config/screens';
+import type { Profile } from '../../../src/config/types';
+
+function fixture() {
+  const app = createAppState({ createFxState, rng: seededRng(1) });
+  app.session.mode = 'bot';
+  let screen: ScreenId | null = 'm-onboard', view: 'start' | 'profile' | 'login' = 'start', serial = 0;
+  const generateBot = vi.fn(() => ({ name: `Bot ${++serial}`, skin: { id: 'plain', parts: [] } }));
+  const attract = createAttract({
+    app, rng: seededRng(3), deps: () => ({ rng: seededRng(9), profileOf: () => null, generateBot }),
+    visibleScreen: () => screen, onboardingView: () => view,
+  });
+  return { app, attract, generateBot, show: (s: ScreenId | null) => { screen = s; }, view: (v: typeof view) => { view = v; } };
+}
+
+describe('attract match lifecycle', () => {
+  it('runs behind the start and login views, fades to the home scene on the profile form, restarts on Back', () => {
+    const { app, attract, generateBot, view } = fixture();
+    attract.sync();
+    expect(app.session.attract).not.toBeNull();
+    view('login'); attract.sync();
+    expect(generateBot).toHaveBeenCalledTimes(2);   // the login view keeps the same match
+    view('profile'); attract.sync();
+    expect(app.session.attract).toBeNull();
+    expect(app.session.match.phase).toBe('menu');
+    expect(attract.veil()).toBe(1);
+    for (let i = 0; i < ATTRACT_FADE_TICKS; i++) attract.sync();
+    expect(attract.veil()).toBe(0);
+    view('start'); attract.sync();
+    expect(app.session.attract).not.toBeNull();
+    expect(generateBot).toHaveBeenCalledTimes(4);
+  });
+
+  it('stops without a fade when the onboarding closes, and never runs with a profile', () => {
+    const { app, attract, show } = fixture();
+    attract.sync();
+    show('m-step1'); app.session.profile = { id: 'p' } as Profile; attract.sync();
+    expect(app.session.attract).toBeNull();
+    expect(app.session.mode).toBe('bot');
+    expect(attract.veil()).toBe(0);
+    show('m-onboard'); attract.sync();
+    expect(app.session.attract).toBeNull();
+  });
+});
