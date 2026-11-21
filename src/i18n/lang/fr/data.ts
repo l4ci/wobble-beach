@@ -306,4 +306,5 @@ export const frData = {
   "color.Magenta": "Magenta",
   "color.Senf": "Moutarde",
   'color.Sonnenuntergang': "Soleil couchant",
+  'color.Tarnfarbe': "Camouflage",
 } as const satisfies Record<keyof typeof deData, Msg>;

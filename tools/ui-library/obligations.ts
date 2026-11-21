@@ -12,6 +12,7 @@ import type { CaseDecl, Obligation } from './types';
  */
 export const COLORS: readonly string[] = ['Bordeaux', 'Rot', 'Koralle', 'Pfirsich', 'Orange', 'Braun', 'Sand', 'Gold', 'Senf', 'Gelb', 'Oliv', 'Limette', 'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy', 'Lavendel', 'Lila', 'Beere', 'Magenta', 'Pink', 'Rosa', 'Weiß', 'Schneemann', 'Grau', 'Schwarz',
   'Sonnenuntergang',
+  'Tarnfarbe',
 ];
 export const BALLS: readonly string[] = [
   'ball:white',
@@ -586,6 +587,7 @@ export const ACHIEVEMENTS: readonly string[] = ['games', 'wins', 'points', 'touc
 /** Body patterns (#1273), as `PATTERN_IDS` in data/colors.ts: one `canvas-patterns` state each. */
 export const PATTERN_IDS: readonly string[] = [
   'sunset',
+  'camouflage',
 ];
 export const FREE_COLOR_NAMES: readonly string[] = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
 export const DEVICES: readonly string[] = ['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt'];

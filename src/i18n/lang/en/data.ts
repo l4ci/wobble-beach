@@ -55,4 +55,5 @@ export const enData = {
   'color.Hellblau': 'Light blue', 'color.Mint': 'Mint', 'color.Rosa': 'Rose', 'color.Koralle': 'Coral', 'color.Gold': 'Gold', 'color.Dunkelgrün': 'Dark green', 'color.Oliv': 'Olive', 'color.Navy': 'Navy', 'color.Beere': 'Berry', 'color.Braun': 'Brown', 'color.Grau': 'Gray', 'color.Schwarz': 'Black',
   'color.Limette': 'Lime', 'color.Lavendel': 'Lavender', 'color.Pfirsich': 'Peach', 'color.Bordeaux': 'Burgundy', 'color.Petrol': 'Petrol', 'color.Sand': 'Sand', 'color.Magenta': 'Magenta', 'color.Senf': 'Mustard',
   'color.Sonnenuntergang': "Sunset",
+  'color.Tarnfarbe': "Camouflage",
 } as const satisfies Record<keyof typeof deData, Msg>;

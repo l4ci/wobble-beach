@@ -54,4 +54,5 @@ export const plData = {
   'color.Hellblau': "Jasnoniebieski", 'color.Mint': "Miętowy", 'color.Rosa': "Różowy", 'color.Koralle': "Koralowy", 'color.Gold': "Złoty", 'color.Dunkelgrün': "Ciemnozielony", 'color.Oliv': "Oliwkowy", 'color.Navy': "Granatowy", 'color.Beere': "Jagodowy", 'color.Braun': "Brązowy", 'color.Grau': "Szary", 'color.Schwarz': "Czarny",
   'color.Limette': "Limonkowy", 'color.Lavendel': "Lawendowy", 'color.Pfirsich': "Brzoskwiniowy", 'color.Bordeaux': "Bordowy", 'color.Petrol': "Morski", 'color.Sand': "Piaskowy", 'color.Magenta': "Magenta", 'color.Senf': "Musztardowy",
   'color.Sonnenuntergang': "Zachód słońca",
+  'color.Tarnfarbe': "Moro",
 } as const satisfies Record<keyof typeof deData, Msg>;

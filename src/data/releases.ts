@@ -132,6 +132,7 @@ export const RELEASES: readonly Release[] = [
     'ball:icecrystal',
     'ball:snowball',
     'color:Sonnenuntergang',
+    'color:Tarnfarbe',
   ] },
 ];
 
