@@ -379,6 +379,7 @@ export const esScreens = {
   'screens.item.neckbolts': 'Tornillos del cuello',
   'screens.item.batwings': 'Alas de murciélago',
   'screens.item.treestar': 'Estrella del árbol',
+  'screens.item.christmassweater': 'Jersey navideño',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

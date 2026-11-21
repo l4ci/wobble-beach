@@ -378,6 +378,7 @@ export const itScreens = {
   'screens.item.neckbolts': 'Bulloni al collo',
   'screens.item.batwings': 'Ali di pipistrello',
   'screens.item.treestar': 'Puntale a stella',
+  'screens.item.christmassweater': 'Maglione natalizio',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

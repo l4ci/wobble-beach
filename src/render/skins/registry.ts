@@ -146,6 +146,7 @@ import { ghostsheet } from './parts/ghostsheet';
 import { neckbolts } from './parts/neckbolts';
 import { batwings } from './parts/batwings';
 import { treestar } from './parts/treestar';
+import { christmassweater } from './parts/christmassweater';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -255,6 +256,7 @@ export const PARTS: Record<string, SkinPart> = {
   neckbolts,
   batwings,
   treestar,
+  christmassweater,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

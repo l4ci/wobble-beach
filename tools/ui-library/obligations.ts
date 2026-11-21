@@ -563,6 +563,7 @@ export const ITEMS: readonly string[] = [
   'neckbolts',
   'batwings',
   'treestar',
+  'christmassweater',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

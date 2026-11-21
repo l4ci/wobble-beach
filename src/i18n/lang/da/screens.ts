@@ -379,6 +379,7 @@ export const daScreens = {
   'screens.item.neckbolts': "Halsbolte",
   'screens.item.batwings': "Flagermusvinger",
   'screens.item.treestar': "Juletræsstjerne",
+  'screens.item.christmassweater': "Julesweater",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",
