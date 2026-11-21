@@ -395,6 +395,7 @@ export const ctxScreens = {
   'screens.item.leprechaunhat': HEAD + ' St. Patrick\'s Day leprechaun hat: green hat narrowing to the top, black band with a gold buckle.',
   'screens.item.leprechaunsuit': NECK + ' St. Patrick\'s Day leprechaun suit: green jacket with gold buttons, black belt with gold buckle and a shamrock.',
   'screens.item.shamrockheadband': HEAD + ' St. Patrick\'s Day hair band: green band with two upright shamrocks (three-leaf clovers).',
+  'screens.item.bunnyears': HEAD + ' Easter bunny ears: long white rabbit ears with pink insides on a pink headband.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

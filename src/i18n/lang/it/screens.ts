@@ -366,6 +366,7 @@ export const itScreens = {
   'screens.item.leprechaunhat': 'Cappello da folletto',
   'screens.item.leprechaunsuit': 'Abito da folletto',
   'screens.item.shamrockheadband': 'Cerchietto con trifogli',
+  'screens.item.bunnyears': 'Orecchie da coniglio',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

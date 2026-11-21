@@ -367,6 +367,7 @@ export const esScreens = {
   'screens.item.leprechaunhat': 'Sombrero de duende',
   'screens.item.leprechaunsuit': 'Traje de duende',
   'screens.item.shamrockheadband': 'Diadema de tréboles',
+  'screens.item.bunnyears': 'Orejas de conejo',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',
