@@ -3,7 +3,7 @@ import type { AppDeps } from '../app';
 import type { AccountProof } from '../account-save-store';
 
 /** The route family an error is read in (see `errorReply`). */
-export type Surface = 'device' | 'saves' | 'replays' | 'matches' | 'deletion';
+export type Surface = 'device' | 'saves' | 'replays' | 'board' | 'matches' | 'deletion';
 
 /** A refused request: status and body code, plus headers such as `Retry-After`. */
 export class AuthError extends Error {

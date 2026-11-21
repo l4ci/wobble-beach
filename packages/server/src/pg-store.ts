@@ -1,5 +1,6 @@
 import { storedDoc } from './stored-save';
 import { pgReplayStore } from './pg-replay-store';
+import { pgBoardEntryStore } from './pg-board-entry-store';
 import { pgMatchStore } from './pg-match-store';
 import { pgAdminStore } from './pg-admin-store';
 import { wins } from '@wobble/shared';
@@ -28,6 +29,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
   return {
     admin: pgAdminStore(pool),
     replays: pgReplayStore(pool),
+    boardEntries: pgBoardEntryStore(pool),
     matches: pgMatchStore(pool),
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),

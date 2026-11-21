@@ -16,6 +16,7 @@ const replayService = new ReplayService(new ReplayStore({ get: k => values.get(k
 const core = {
   host: { S: createAppState({ createFxState, rng: seededRng(1) }).session, accountCloud: null, inIdleMenu: () => true, replayService },
   persistence: { saveSettings: async () => ({ ok: true }) },
+  boardHook: { run: null },
 } as unknown as AppCore;
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
@@ -29,7 +30,7 @@ it('constructs an independent account group, retaining a consumed grant without 
   const visits = { visits: { registered: vi.fn(), matchStart() {}, matchEnd() {} } };
   const menuScreens = { mainMenu: { render: vi.fn() } };
   const profileScreens = {
-    profileScreen: { renderAccount: vi.fn() }, adminScreen: { render: vi.fn() },
+    profileScreen: { renderAccount: vi.fn(), renderBoard() {} }, adminScreen: { render: vi.fn() },
     replays: { el: { hidden: true }, render: vi.fn() },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
   };
@@ -63,7 +64,7 @@ it('binds the later views before identity activation and resumes a deferred admi
   const renderMenu = vi.fn(), renderAccount = vi.fn();
   menuScreens.bind({ mainMenu: { render: renderMenu } });
   profileScreens.bind({
-    profileScreen: { renderAccount }, adminScreen: { render() {} },
+    profileScreen: { renderAccount, renderBoard() {} }, adminScreen: { render() {} },
     replays: { el: { hidden: true }, render() {} },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
   });
@@ -98,7 +99,7 @@ it('passes the current UI language to each login email request', async () => {
     visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } },
     menuScreens: { mainMenu: { render() {} } },
     profileScreens: {
-      profileScreen: { renderAccount() {} }, adminScreen: { render() {} },
+      profileScreen: { renderAccount() {}, renderBoard() {} }, adminScreen: { render() {} },
       replays: { el: { hidden: true }, render() {} },
       saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
     },
