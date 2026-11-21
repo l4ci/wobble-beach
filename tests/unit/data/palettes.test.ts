@@ -25,6 +25,7 @@ describe('palettes', () => {
       'Tarnfarbe',
       'Zebra',
       'Leopard',
+      'Pastellregenbogen',
     ]);
     expect(COLORS['Hellblau']).toEqual(['#7fd3ff', '#c6ecff']);
     expect(COLORS['Schwarz']).toEqual(['#2a2d3a', '#5c6070']);

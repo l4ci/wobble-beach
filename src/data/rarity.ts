@@ -174,6 +174,7 @@ const COLOR_RARITY: Readonly<Record<string, Rarity>> = {
   Tarnfarbe: 'starfish',
   Zebra: 'starfish',
   Leopard: 'starfish',
+  Pastellregenbogen: 'starfish',
 };
 
 const BALL_RARITY: Readonly<Record<string, Rarity>> = {
