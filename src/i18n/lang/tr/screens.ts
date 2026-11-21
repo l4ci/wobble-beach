@@ -359,6 +359,7 @@ export const trScreens = {
   "screens.item.necktie": "Kravat",
   "screens.item.superherosuit": "Süper kahraman kostümü",
   "screens.item.tracksuit": "Eşofman",
+  "screens.item.wetsuit": "Dalış kıyafeti",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

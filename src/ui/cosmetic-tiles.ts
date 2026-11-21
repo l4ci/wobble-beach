@@ -175,6 +175,7 @@ const BASE_DOT: Record<string, string> = {
   necktie: '#2f4a8a',
   superherosuit: '#2a5bd7',
   tracksuit: '#d6303c',
+  wetsuit: '#23262d',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

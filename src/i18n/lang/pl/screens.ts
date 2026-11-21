@@ -371,6 +371,7 @@ export const plScreens = {
   'screens.item.necktie': 'Krawat',
   'screens.item.superherosuit': 'Strój superbohatera',
   'screens.item.tracksuit': 'Dres',
+  'screens.item.wetsuit': 'Pianka',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

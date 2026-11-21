@@ -99,6 +99,7 @@ export const RELEASES: readonly Release[] = [
     'necktie',
     'superherosuit',
     'tracksuit',
+    'wetsuit',
   ] },
 ];
 

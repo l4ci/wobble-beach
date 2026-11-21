@@ -359,6 +359,7 @@ export const daScreens = {
   'screens.item.necktie': 'Slips',
   'screens.item.superherosuit': 'Superheltedragt',
   'screens.item.tracksuit': 'Træningsdragt',
+  'screens.item.wetsuit': 'Våddragt',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

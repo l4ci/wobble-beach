@@ -126,6 +126,7 @@ import { camera } from './parts/camera';
 import { necktie } from './parts/necktie';
 import { superherosuit } from './parts/superherosuit';
 import { tracksuit } from './parts/tracksuit';
+import { wetsuit } from './parts/wetsuit';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -215,6 +216,7 @@ export const PARTS: Record<string, SkinPart> = {
   necktie,
   superherosuit,
   tracksuit,
+  wetsuit,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

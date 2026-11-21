@@ -369,6 +369,7 @@ export const deScreens = {
   'screens.item.necktie': 'Krawatte',
   'screens.item.superherosuit': 'Superheldenanzug',
   'screens.item.tracksuit': 'Trainingsanzug',
+  'screens.item.wetsuit': 'Neoprenanzug',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',
