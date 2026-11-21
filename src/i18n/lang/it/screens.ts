@@ -369,6 +369,7 @@ export const itScreens = {
   'screens.item.bunnyears': 'Orecchie da coniglio',
   'screens.item.eastereggcostume': 'Costume da uovo di Pasqua',
   'screens.item.chickeggshellhat': 'Pulcino nel guscio',
+  'screens.item.bunnynose': 'Naso da coniglio',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

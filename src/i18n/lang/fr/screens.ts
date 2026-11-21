@@ -370,6 +370,7 @@ export const frScreens = {
   "screens.item.bunnyears": "Oreilles de lapin",
   "screens.item.eastereggcostume": "Costume d’œuf de Pâques",
   "screens.item.chickeggshellhat": "Poussin dans sa coquille",
+  "screens.item.bunnynose": "Nez de lapin",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

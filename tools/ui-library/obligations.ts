@@ -554,6 +554,7 @@ export const ITEMS: readonly string[] = [
   'bunnyears',
   'eastereggcostume',
   'chickeggshellhat',
+  'bunnynose',
   'headband:gold',
   'cap:gold',
   'wizard:gold',
