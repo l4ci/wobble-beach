@@ -116,9 +116,9 @@ const homeCases: LibraryCase[] = [
     ['news-loading'], [
       { state: 'news-loading', selector: '#m-news-badge[hidden]' },
     ], true),
-  home('home-news-account', 'Home · account news count', 'Only the two posts of the newest day are on or after the previous visit day. The badge shows the account count.',
+  home('home-news-account', 'Home · account news count', 'Only the newest post is on or after the previous visit day. The badge shows the account count.',
     { account: 'signed-in', previousVisit: `${NEWS[NEWS.length - 1].date}T23:59:59Z` }, ['news-account-count'], [
-      { state: 'news-account-count', selector: '#m-news-badge:not([hidden])', text: '2' },
+      { state: 'news-account-count', selector: '#m-news-badge:not([hidden])', text: '1' },
     ], true),
   home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
     { account: 'signed-out', nudgeDue: true }, ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'], [

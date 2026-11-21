@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.17.0 — 2026-11-21
+
+More than a hundred new cosmetics, 18 patterned skins, a Seasonal shop tab and a calmer Purist mode.
+
+### New
+
+- **107 new cosmetics.** Hats, hair, outfits, faces and eight new balls, from knight helmets and cowboy hats to a penguin costume and a pumpkin ball. Seasonal pieces show up in a new Seasonal shop tab only while they can be bought.
+- **Patterned skins.** 18 new body skins, from zebra, tiger and camouflage to a sunset and a pastel rainbow, 200 gold each. Bots and random picks wear them too.
+- **Equip button.** The wardrobe has an Equip button, and the shop and wardrobe share one footer.
+- **Purist mode** turns the beach gimmicks off, hides gold and shows the mode on the logo.
+- **A match behind onboarding.** New players see two bots play on the beach behind the welcome panel.
+- Quests show live reset countdowns.
+
+### Improved
+
+- **Gold** looks the same everywhere, and tapping it on the home screen opens the shop. The rarity legend sits in the shop header.
+- **Home screen.** The version sits above the logo and the weekly event chip is orange.
+- **Panels.** The close button is centred, panels have more room, and tooltips are clearer. Menus keep their zoom when a panel opens.
+- **Profile.** The profile panel is tidier, and achievements can be filtered.
+- Credits moved to Settings, under About. Languages show their name in your language and in their own.
+- Hats and hair follow the shape of the head when it stretches.
+
+### Fixed
+
+- The menu focus ring no longer sticks, and cloud tops are no longer cut off.
+- Paused online matches count in your stats, and a pause over a result no longer counts as playing for quests.
+- Security, performance and server optimisations.
+
+## Stats
+422 commits, 1423 files changed, +18388 −3440 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.16.0...v0.17.0
+
 ## v0.16.0 — 2026-11-19
 
 Six new languages, a new look for the home screen and panels, drawn icons in place of emoji, and week-long quests.

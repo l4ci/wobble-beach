@@ -47,7 +47,7 @@ it('942 hides the news badge until identity resolves, then uses the account visi
   account.view.session = { accountId: 'a', previousVisit: '2026-11-11T23:59:59Z' };
   account.ready = true;
   m.handle.render();
-  expect(badge.textContent).toBe('5');
+  expect(badge.textContent).toBe('6');
   expect(badge.hidden).toBe(false);
 });
 

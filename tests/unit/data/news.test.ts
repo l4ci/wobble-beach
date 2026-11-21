@@ -65,10 +65,9 @@ describe('newsIdFromPath', () => {
 });
 
 describe('NEWS content', () => {
-  it('announces the gold move as the newest post with the approved DE/EN body (#1202)', () => {
-    const post = newestFirst(NEWS)[0];
-    expect(post.id).toBe('gold-moves-to-server');
-    expect(NEWS.at(-1)).toBe(post);
+  it('announces the gold move on 2026-11-19 with the approved DE/EN body (#1202)', () => {
+    const post = NEWS.find(e => e.id === 'gold-moves-to-server')!;
+    expect(post).toBeDefined();
     expect(post.date).toBe('2026-11-19');
     expect(post.de.body).toBe('Gold und Belohnungen ziehen bald auf den Server um. Damit bleibt dein Fortschritt sicher und fair. Bis dahin ändert sich nichts. Melde dich an und synchronisiere dein Profil, damit nichts verloren geht.\n\nWer als Gast spielt: Gold und Gegenstände aus dem Gastspiel werden nach der Umstellung nicht mehr in ein neues Konto übernommen, melde dich also vorher an. Den genauen Termin geben wir rechtzeitig bekannt.');
     expect(post.en.body).toBe('Gold and rewards will soon move to the server. That keeps your progress safe and fair. Nothing changes until then. Sign in and sync your profile so that nothing gets lost.\n\nIf you play as a guest: gold and items from guest play will not be carried over to a new account after the change, so sign in before it. We will announce the exact date in good time.');

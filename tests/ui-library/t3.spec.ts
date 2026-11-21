@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { HOME_NEWS_UNREAD, NEWEST_NEWS } from '../../tools/ui-library/news-contract';
+import { NEWS, neighbours } from '../../src/data/news';
+import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
 import { REGISTRY_CASES, REQUIRED_CASES } from './t3-contract';
 
 const route = '/tools/ui-library/index.html';
@@ -442,12 +443,15 @@ test('news: the newest post has Newer disabled and Older enabled', async ({ page
 
 for (const locale of ['de', 'en'] as const) {
   test(`news: the gold announcement shows its approved copy and guest paragraph in ${locale} (#1202)`, async ({ page }) => {
+    const gold = NEWS.find(e => e.id === 'gold-moves-to-server')!;
     const frame = await openCase(page, 'news-newest', `&locale=${locale}&verify=off`);
-    await expect(frame.locator('#m-news-headline')).toHaveText(NEWEST_NEWS[locale].headline);
-    await expect(frame.locator('#m-news-date')).toHaveAttribute('datetime', '2026-11-19');
+    // The gold post is no longer the newest: step Older from the newest post until it shows.
+    for (let post = neighbours(NEWS, gold.id).next; post; post = neighbours(NEWS, post.id).next) await frame.locator('#m-news-prev').click();
+    await expect(frame.locator('#m-news-headline')).toHaveText(gold[locale].headline);
+    await expect(frame.locator('#m-news-date')).toHaveAttribute('datetime', gold.date);
     const paragraphs = frame.locator('#m-news-body p');
     await expect(paragraphs).toHaveCount(2);
-    for (const [i, paragraph] of NEWEST_NEWS[locale].body.split('\n\n').entries()) {
+    for (const [i, paragraph] of gold[locale].body.split('\n\n').entries()) {
       await expect(paragraphs.nth(i)).toHaveText(paragraph);
     }
     await expect(paragraphs.nth(1)).toContainText(locale === 'de' ? 'Wer als Gast spielt:' : 'If you play as a guest:');

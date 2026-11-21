@@ -10,7 +10,8 @@ import { NEWS } from '../../src/data/news';
  * Only scenarios whose subject is the news itself (the news overlay) follow the list.
  */
 export const NEWS_UNREAD = 8;
-const newsRead = NEWS.slice(0, Math.max(0, NEWS.length - NEWS_UNREAD)).map(e => e.id);
+/** Ids the presets store as read: everything but the newest `NEWS_UNREAD` posts. */
+export const PRESET_NEWS_READ = NEWS.slice(0, Math.max(0, NEWS.length - NEWS_UNREAD)).map(e => e.id);
 
 const profile = {
   id: 'prof0001',
@@ -42,7 +43,7 @@ function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2, pu
     touchAutoHide: true,
     purist,
     fx,
-    newsRead,
+    newsRead: PRESET_NEWS_READ,
     mode,
     playerNames: ['Volker', 'Gast'],
     tourFormat: 'single',
