@@ -131,6 +131,7 @@ export const RELEASES: readonly Release[] = [
     'ball:pumpkin',
     'ball:icecrystal',
     'ball:snowball',
+    'color:Sonnenuntergang',
   ] },
 ];
 

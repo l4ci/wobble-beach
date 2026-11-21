@@ -195,6 +195,12 @@ Schneemann hat eine eigene körnige Schneeoberfläche; Farbeffekte aus zeigt die
 | --- | --- | --- | --- |
 | color:Schneemann | 200 | winter | ![color:Schneemann](../item-images/color%253ASchneemann.png) |
 
+Musterhäute zeichnen ein Muster auf den Körper; es verformt sich mit dem Körper und lässt das Gesicht frei. Farbeffekte aus zeigt die schlichte Grundfarbe. Saisonale Muster sind nur in ihrer Saison zu kaufen; Besitz und Ausrüstung bleiben erhalten.
+
+| ID | Muster | Preis | Saison | Bild |
+| --- | --- | --- | --- | --- |
+| color:Sonnenuntergang | sunset | 200 | – | ![color:Sonnenuntergang](../item-images/color%253ASonnenuntergang.png) |
+
 ## Bälle
 
 Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.

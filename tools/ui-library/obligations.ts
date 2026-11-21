@@ -10,7 +10,9 @@ import type { CaseDecl, Obligation } from './types';
  * ITEMS is built by flatMap/spread, so its full list is only available at runtime; that is why it lives here.
  * Icon groups use the Node-compatible production metadata leaf imported above instead of a snapshot.
  */
-export const COLORS: readonly string[] = ['Bordeaux', 'Rot', 'Koralle', 'Pfirsich', 'Orange', 'Braun', 'Sand', 'Gold', 'Senf', 'Gelb', 'Oliv', 'Limette', 'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy', 'Lavendel', 'Lila', 'Beere', 'Magenta', 'Pink', 'Rosa', 'Weiß', 'Schneemann', 'Grau', 'Schwarz'];
+export const COLORS: readonly string[] = ['Bordeaux', 'Rot', 'Koralle', 'Pfirsich', 'Orange', 'Braun', 'Sand', 'Gold', 'Senf', 'Gelb', 'Oliv', 'Limette', 'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy', 'Lavendel', 'Lila', 'Beere', 'Magenta', 'Pink', 'Rosa', 'Weiß', 'Schneemann', 'Grau', 'Schwarz',
+  'Sonnenuntergang',
+];
 export const BALLS: readonly string[] = [
   'ball:white',
   'ball:swirl',
@@ -583,6 +585,7 @@ export const ACHIEVEMENTS: readonly string[] = ['games', 'wins', 'points', 'touc
 /** Colours owned from the start (FREE_COLORS); every other colour is a locked, priced colour swatch. */
 /** Body patterns (#1273), as `PATTERN_IDS` in data/colors.ts: one `canvas-patterns` state each. */
 export const PATTERN_IDS: readonly string[] = [
+  'sunset',
 ];
 export const FREE_COLOR_NAMES: readonly string[] = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
 export const DEVICES: readonly string[] = ['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt'];

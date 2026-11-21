@@ -51,4 +51,5 @@ export const itData = {
   'color.Orange': 'Arancione', 'color.Blau': 'Blu', 'color.Grün': 'Verde', 'color.Pink': 'Fucsia', 'color.Gelb': 'Giallo', 'color.Lila': 'Viola', 'color.Rot': 'Rosso', 'color.Türkis': 'Turchese', 'color.Schneemann': 'Pupazzo di neve', 'color.Weiß': 'Bianco',
   'color.Hellblau': 'Azzurro', 'color.Mint': 'Menta', 'color.Rosa': 'Rosa', 'color.Koralle': 'Corallo', 'color.Gold': 'Oro', 'color.Dunkelgrün': 'Verde scuro', 'color.Oliv': 'Oliva', 'color.Navy': 'Blu marino', 'color.Beere': 'Frutti di bosco', 'color.Braun': 'Marrone', 'color.Grau': 'Grigio', 'color.Schwarz': 'Nero',
   'color.Limette': 'Lime', 'color.Lavendel': 'Lavanda', 'color.Pfirsich': 'Pesca', 'color.Bordeaux': 'Bordeaux', 'color.Petrol': 'Petrolio', 'color.Sand': 'Sabbia', 'color.Magenta': 'Magenta', 'color.Senf': 'Senape',
+  'color.Sonnenuntergang': "Tramonto",
 } as const satisfies Record<keyof typeof deData, Msg>;

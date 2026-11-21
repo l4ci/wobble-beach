@@ -3,7 +3,8 @@ import { t, type TextKey } from '../i18n';
 
 export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' | 'Rot' | 'Türkis' | 'Weiß'
   | 'Hellblau' | 'Mint' | 'Rosa' | 'Koralle' | 'Gold' | 'Dunkelgrün' | 'Oliv' | 'Navy' | 'Beere' | 'Braun' | 'Grau' | 'Schwarz'
-  | 'Limette' | 'Lavendel' | 'Pfirsich' | 'Bordeaux' | 'Petrol' | 'Sand' | 'Magenta' | 'Senf' | 'Schneemann';
+  | 'Limette' | 'Lavendel' | 'Pfirsich' | 'Bordeaux' | 'Petrol' | 'Sand' | 'Magenta' | 'Senf' | 'Schneemann'
+  | 'Sonnenuntergang';
 
 // [Füllfarbe, helle Farbe]
 // Reihenfolge = Farbverlauf (Wardrobe, Shop, Zufall): Rot → Orange → Gelb → Grün → Blau → Violett → Pink, Neutrale zuletzt. Gespeichert wird der Name, nie der Index.
@@ -16,6 +17,7 @@ export const COLORS: Record<ColorName, readonly [string, string]> = {
   Lavendel: ['#a98bf0', '#d9ccfb'], Lila: ['#9b5cff', '#cdb0ff'], Beere: ['#8e2a6b', '#d070b4'], Magenta: ['#d6249f', '#f08ad0'],
   Pink: ['#ff4fa3', '#ffa3d1'], Rosa: ['#ffa6c9', '#ffd6e6'],
   Weiß: ['#e8e8e8', '#ffffff'], Schneemann: ['#f4f9fc', '#ffffff'], Grau: ['#8e9aa8', '#c9ced4'], Schwarz: ['#2a2d3a', '#5c6070'],
+  Sonnenuntergang: ['#ff8a4c', '#ffe2c8'],
 };
 
 /** Ausweichfarbe für unbekannte oder doppelte Namen (wie `paletteFor`); unabhängig von der Anzeigereihenfolge. */
@@ -46,7 +48,9 @@ export const FREE_COLORS: readonly ColorName[] = ['Rot', 'Blau', 'Grün', 'Gelb'
 export const colorLabel = (id: ColorName): string => t(`color.${id}` as TextKey);
 
 /** Body patterns (#1273). The shapes are render data in `render/patterns/`; data only names them. */
-export const PATTERN_IDS = [] as const;
+export const PATTERN_IDS = [
+  'sunset',
+] as const;
 export type PatternId = typeof PATTERN_IDS[number];
 
 /** `pattern`: a patterned skin; `base` stays its dominant colour, which Purist mode and `paletteFor` use. */
@@ -85,6 +89,7 @@ export const PALETTES: Record<ColorName, Palette> = {
   Sand: { base: '#d9b77a', line: '#c28c2b', shade: '#cb9d4a', patch: '#f2deb4', gloss: true },
   Magenta: { base: '#d6249f', line: '#850f60', shade: '#a21b78', patch: '#f08ad0', gloss: true },
   Senf: { base: '#c49a12', line: '#6b5305', shade: '#8c6e0d', patch: '#ead27a', gloss: true },
+  Sonnenuntergang: { base: '#ff8a4c', line: '#7a2848', shade: '#e8692c', patch: '#ffe2c8', gloss: true, pattern: 'sunset' },
 };
 
 export function paletteFor(fill: string): Palette {
