@@ -13,7 +13,8 @@ import { isLive, onlineMatch } from '../game/online-match';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import { summarizeConnectSuccess } from '../net/connect-diagnostics';
-import { EVENT_ADMISSION_GRACE_MS, eventForWeek, isEventPlaylist, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { eventAdmissionEndsAt, eventAdmits } from '../net/event-admission';
+import { eventForWeek, isEventPlaylist, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
@@ -222,11 +223,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function fail(g: OnlineAttempt, e: unknown): void {
     if (!g.isCurrent()) return;
     clearTimeout(eventExpiryTimer); eventExpiryTimer = undefined;
-    if (quick.searching && selectedEvent && events.now() >= selectedEvent.endsAt) e = new EventConnectError('event-expired');
+    if (quick.searching && selectedEvent && !eventAdmits(selectedEvent, 'searching', events.now())) e = new EventConnectError('event-expired');
     reportFailure(g, e);
     if (quick.searching) {
       const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired;
-      const retry = !(e instanceof EventConnectError) && (!selectedEvent || events.now() < selectedEvent.endsAt)
+      const retry = !(e instanceof EventConnectError) && (!selectedEvent || eventAdmits(selectedEvent, 'searching', events.now()))
         && !lonely && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
       if (retry) { const next = attempts.supersede(); quick.clearWatchdog(); quick.clearAccepts(); startQuickAttempt(next); return; }
       if (lonely) e = new QuickNobody();
@@ -322,7 +323,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** Decide once before sending start. The admitted guest follows this decision,
    * even when delivery crosses the boundary on its independently anchored clock. */
   function startHost(g: OnlineAttempt, result: HandshakeResult, host: HandshakeHost, link: PeerLink): boolean {
-    if (roomEvent && events.now() >= roomEvent.endsAt + EVENT_ADMISSION_GRACE_MS) {
+    if (roomEvent && !eventAdmits(roomEvent, 'host-start', events.now())) {
       fail(g, new EventConnectError('event-expired')); return false;
     }
     host.start();
@@ -434,7 +435,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
 
   /** One pairing try on a new socket: the server seats us, then it is an ordinary host or guest link. */
   function startQuickAttempt(g: OnlineAttempt): void {
-    if (selectedEvent && events.now() >= selectedEvent.endsAt) { fail(g, new EventConnectError('event-expired')); return; }
+    if (selectedEvent && !eventAdmits(selectedEvent, 'searching', events.now())) { fail(g, new EventConnectError('event-expired')); return; }
     if (selectedEvent) armEventExpiry(g, selectedEvent);
     g.run(r => { r.report = { started: d.now(), role: 'quick', stage: 'transport', finished: false }; });
     quick.countTry();
@@ -472,7 +473,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     clearTimeout(eventExpiryTimer);
     eventExpiryTimer = setTimeout(() => {
       if (g.isCurrent() && !signal.paired && !isLive(o.phase)) fail(g, new EventConnectError('event-expired'));
-    }, Math.max(0, event.endsAt - events.now()));
+    }, Math.max(0, eventAdmissionEndsAt(event, 'searching') - events.now()));
   }
   function preparePlaylist(g: OnlineAttempt, playlist: EventPlaylist | undefined, launch: () => void): void {
     if (playlist === undefined) { launch(); return; }
@@ -548,13 +549,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       }
       const desired = playlist ?? o.playlist;
       const expected = isEventPlaylist(desired) ? eventForWeek(desired.weekId) : null;
-      if (!expected || events.now() >= expected.endsAt) { match.conn.rematchFailed('event-expired'); d.changed(); return; }
+      if (!expected || !eventAdmits(expected, 'rematch', events.now())) { match.conn.rematchFailed('event-expired'); d.changed(); return; }
       clearTimeout(eventExpiryTimer);
       eventExpiryTimer = setTimeout(() => {
         if (!g.isCurrent() || g.run(r => r.rematchToken) !== token || o.phase !== 'ended') return;
         g.run(r => { r.rematchToken++; r.hs?.shake.close(); r.hs = null; });
         match.conn.rematchAsked(false); d.changed();
-      }, Math.max(0, expected.endsAt - events.now()));
+      }, Math.max(0, eventAdmissionEndsAt(expected, 'rematch') - events.now()));
       void events.current().then(async current => {
         if (!g.isCurrent() || g.run(r => r.rematchToken) !== token) return;
         if (!sameEventPlaylist(expected, current)) throw new EventConnectError('event-expired');
