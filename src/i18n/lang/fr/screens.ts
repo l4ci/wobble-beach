@@ -361,6 +361,7 @@ export const frScreens = {
   "screens.item.tracksuit": "Survêtement",
   "screens.item.wetsuit": "Combinaison néoprène",
   "screens.item.tailcoat": "Queue-de-pie",
+  "screens.item.volleyballjersey": "Maillot de volley",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

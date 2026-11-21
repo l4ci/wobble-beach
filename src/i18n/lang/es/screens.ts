@@ -361,6 +361,7 @@ export const esScreens = {
   'screens.item.tracksuit': 'Chándal',
   'screens.item.wetsuit': 'Traje de neopreno',
   'screens.item.tailcoat': 'Frac',
+  'screens.item.volleyballjersey': 'Camiseta de vóley',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

@@ -177,6 +177,7 @@ const BASE_DOT: Record<string, string> = {
   tracksuit: '#d6303c',
   wetsuit: '#23262d',
   tailcoat: '#1b1b22',
+  volleyballjersey: '#1d5fc4',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

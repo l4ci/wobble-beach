@@ -101,6 +101,7 @@ export const RELEASES: readonly Release[] = [
     'tracksuit',
     'wetsuit',
     'tailcoat',
+    'volleyballjersey',
   ] },
 ];
 

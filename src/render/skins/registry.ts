@@ -128,6 +128,7 @@ import { superherosuit } from './parts/superherosuit';
 import { tracksuit } from './parts/tracksuit';
 import { wetsuit } from './parts/wetsuit';
 import { tailcoat } from './parts/tailcoat';
+import { volleyballjersey } from './parts/volleyballjersey';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -219,6 +220,7 @@ export const PARTS: Record<string, SkinPart> = {
   tracksuit,
   wetsuit,
   tailcoat,
+  volleyballjersey,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

@@ -373,6 +373,7 @@ export const plScreens = {
   'screens.item.tracksuit': 'Dres',
   'screens.item.wetsuit': 'Pianka',
   'screens.item.tailcoat': 'Frak',
+  'screens.item.volleyballjersey': 'Koszulka siatkarska',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",
