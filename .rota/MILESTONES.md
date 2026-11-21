@@ -4,6 +4,6 @@ Wobble Beach soll vom lokalen Browser-Volleyball zum Spiel gegen Menschen im Net
 
 ## Active milestones
 
-_(none active — set with `/rota-vision`)_
+- M02 — Leaderboard for ranked online duels
 
 ## Milestones
