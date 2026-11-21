@@ -22,6 +22,37 @@ const profileObligations = ['The setup, tournament and paused origins of the pro
 /** Runs the five-second delete countdown fast, so `ready` is reached without a five second load. */
 const fastCountdown = (): Promise<void> => fastConfirm('#pf-del');
 
+// The leaderboard group (#1342): one case per variant of the fixture port, so every state has its own mount.
+const boardSources = [...profileSources, { file: 'src/ui/contracts/board.ts', symbol: 'BoardView' }];
+const boardObligations = [...profileObligations, 'The server round trips, the revert toast after a failed write and the publish rules are covered by tests/unit/app/board-entry.test.ts.'];
+const SWITCH = '#pf-board-hiddenrow #pf-board-hidden button[role=switch]';
+const boardCase = (id: string, title: string, description: string, states: string[], expectations: StateExpectation[], mount: LibraryCase['mount']): LibraryCase =>
+  ({ ...profileMeta, id, title: `Profile · leaderboard · ${title}`, description: `${description} The fixture port mutates its own view and emits \`board.*\` events. ${NOTE}`, sources: boardSources, obligations: boardObligations, states, expectations, mount });
+const boardMount = (board: NonNullable<ScreenOptions['board']> | undefined, account: ScreenOptions['account'] = 'signed-in') => (fixture: FixtureContext): Promise<void> =>
+  mountProfileScreen(fixture, 'settings', { account, ...(board ? { board } : {}) });
+const boardCases: LibraryCase[] = [
+  boardCase('profile-board', 'visible and picker', 'Signed-in account whose collection is in place: the board-profile picker lists both profiles with the board profile selected, and the "Hide me" switch is off with its hint.', ['board-visible', 'board-picker'], [
+    { state: 'board-visible', selector: SWITCH, attribute: ['aria-checked', 'false'] },
+    { state: 'board-visible', selector: '#l-board-hidden', text: () => t('screens.profile.boardHidden'), absent: `${SWITCH}:disabled` },
+    { state: 'board-visible', selector: '#pf-board-hint', text: () => t('screens.profile.boardHiddenHint') },
+    { state: 'board-picker', selector: '#pf-board-profilerow #pf-board-profile option[value="p-ada"]:checked', absent: '#pf-board-profile option:nth-child(3)' },
+    { state: 'board-picker', selector: '#pf-board-profile option[value="p-bo"]', text: 'Bo' },
+  ], boardMount({ status: 'ready' })),
+  boardCase('profile-board-hidden', 'hidden', 'The server says the account is hidden: the switch is on.', ['board-hidden'], [
+    { state: 'board-hidden', selector: SWITCH, attribute: ['aria-checked', 'true'], absent: `${SWITCH}:disabled` },
+  ], boardMount({ status: 'ready', hidden: true })),
+  boardCase('profile-board-loading', 'loading', 'The first read is pending: the switch and the picker are disabled.', ['board-loading'], [
+    { state: 'board-loading', selector: `${SWITCH}:disabled` }, { state: 'board-loading', selector: '#pf-board-profile:disabled' },
+  ], boardMount({ status: 'loading' })),
+  boardCase('profile-board-error', 'error', 'The last request failed: the controls stay disabled until the next sync succeeds.', ['board-error'], [
+    { state: 'board-error', selector: `${SWITCH}:disabled` },
+  ], boardMount({ status: 'error' })),
+  boardCase('profile-board-signed-out', 'signed out', 'A guest, or an account whose collection is not in place yet: no leaderboard group at all.', ['board-signed-out'], [
+    { state: 'board-signed-out', selector: '#pf-pane-settings #pf-name', absent: '#pf-board-hiddenrow:not([hidden])' },
+    { state: 'board-signed-out', selector: '#pf-board-headrow[hidden]' },
+  ], boardMount({ status: 'off' })),
+];
+
 export const profile: LibraryCase[] = [
   {
     ...profileMeta, id: 'profile-settings', title: 'Profile · settings', description: `Name, colour and country editing with the delete link on the left; stats open from the main menu, not here. Without the account service there is no tab row. ${NOTE}`, sources: profileSources, obligations: profileObligations,
@@ -32,6 +63,7 @@ export const profile: LibraryCase[] = [
       { state: 'delete-left', selector: '#m-profile .actions > #pf-delgrp.left:first-child #pf-del', absent: '#pf-stats-open' },
     ], mount: fixture => mountProfileScreen(fixture, 'settings'),
   },
+  ...boardCases,
   {
     ...profileMeta, id: 'profile-tabs', title: 'Profile · Profil / Konto tabs', description: `With the account service the tab row switches between the profile settings and the Konto tab; the Konto tab hides the delete link. ${NOTE}`, sources: profileSources, obligations: profileObligations,
     states: ['tabs-visible', 'settings', 'account'], expectations: [

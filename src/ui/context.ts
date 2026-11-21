@@ -20,6 +20,7 @@ import type { OnlineView } from '../config/online-view';
 import type { OnlineActions } from './contracts/online';
 import type { QuestUi } from './contracts/quests';
 import type { AccountUi } from './contracts/account';
+import type { BoardUi } from './contracts/board';
 import type { AdminUi } from './contracts/admin';
 import type { ReplayViewerUi } from './contracts/replay';
 
@@ -192,6 +193,8 @@ export interface UiContext {
   /** Achievements reached this page session (memory only); the stats list shows them first from the pause menu. */
   recentUnlocks?: Pick<RecentUnlocks, 'ids'>;
   account?: AccountUi;
+  /** The signed-in account's public leaderboard entry (settings controls); absent without the account service. */
+  board?: BoardUi;
   /** App-owned cadence; screens only consume it when the reminder becomes visible. */
   /** The stored stats of a profile plus the running game, as an unsaved copy; null when no game runs for it. */
   statsPreview?: { running(profileId: string): ProfileStats | null };

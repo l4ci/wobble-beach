@@ -37,7 +37,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // 0. Sprache des Browsers, bevor die Screens ihre Texte bauen; die gespeicherte Wahl folgt nach dem Laden der Einstellungen
   await applyLanguage(null, (navigator.languages?.length ? navigator.languages : navigator.language), languageFromPath(location.pathname));
   applyDocumentLanguage();
-  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible } = wireApp(core);
+  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard } = wireApp(core);
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
   const inputsReady = await repo.initializeInputs(localInputCapabilities());
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
@@ -96,6 +96,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
     tournamentSetup.syncProfiles();
     applyProfileToPlayer1(); refreshProfileButton(); applyColors(false);
     refreshAccountViews();
+    syncBoard();
     // Account hydration releases its write fence after this callback returns.
     setTimeout(activateQuestProfile, 0);
     return true;

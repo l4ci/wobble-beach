@@ -226,6 +226,19 @@ test('setup: tournament long names stay inside a narrow viewport', async ({ page
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test('profile: leaderboard group shows the picker and the hide switch, emits board events, and is absent signed out', async ({ page }) => {
+  let frame = await openCase(page, 'profile-board');   // verification on: board-visible and board-picker are checked against the DOM
+  await expect(frame.locator('#pf-board-profile option')).toHaveCount(2);
+  await expect(frame.locator('#pf-board-hidden button[role=switch]')).toHaveAttribute('aria-checked', 'false');
+  await frame.locator('#pf-board-hidden button[role=switch]').click();
+  await expect(frame.locator('#pf-board-hidden button[role=switch]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#events')).toContainText('board.setHidden');
+  await frame.locator('#pf-board-profile').selectOption('p-bo');
+  await expect(page.locator('#events')).toContainText('board.choose');
+  frame = await openCase(page, 'profile-board-signed-out');
+  await expect(frame.locator('#pf-board-hiddenrow')).toBeHidden();
+});
+
 test('profile: Profil and Konto tabs, no stats button, purist; delete confirmation arms, cancels and releases', async ({ page }) => {
   let frame = await openCase(page, 'profile-tabs', '&verify=off');
   await expect(frame.locator('#pf-tabs')).toBeVisible();

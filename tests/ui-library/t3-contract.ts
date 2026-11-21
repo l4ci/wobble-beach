@@ -34,6 +34,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'onboarding': ['start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
   'profile-settings': ['settings', 'tabs-hidden', 'delete-group', 'delete-left', 'next-milestone'],
   'profile-tabs': ['tabs-visible', 'settings', 'account'],
+  'profile-board': ['board-visible', 'board-picker'], 'profile-board-hidden': ['board-hidden'], 'profile-board-loading': ['board-loading'], 'profile-board-error': ['board-error'], 'profile-board-signed-out': ['board-signed-out'],
   'profile-purist': ['no-level-head', 'no-stats-button'],
   'profile-delete-confirm': ['idle', 'armed', 'ready', 'cancelled'],
   'stats-stats': ['stats', 'tabs-visible'],

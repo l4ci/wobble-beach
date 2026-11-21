@@ -1,4 +1,5 @@
 import type { AccountUi } from '../../src/ui/contracts/account';
+import type { BoardView } from '../../src/ui/contracts/board';
 import type { UiContext } from '../../src/ui/context';
 import type { GameMode } from '../../src/config/rules';
 import type { Device, Profile, ProfileStats, Settings } from '../../src/config/types';
@@ -21,6 +22,8 @@ export interface ScreenOptions {
   previousVisit?: string;
   nudgeDue?: boolean;
   admin?: boolean;
+  /** The leaderboard port of the profile settings (#1342); a profile is added so the picker has two. Actions mutate this view and emit `board.*` events. */
+  board?: { hidden?: boolean; status?: BoardView['status'] };
   /** The weekly event port with a pinned clock: the home shows the event chip (#1126). */
   weeklyEvent?: boolean;
   /** Phone-like environment: coarse pointer only, short side below the 2p lock threshold. */
@@ -118,6 +121,15 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     };
     ctx.account = ui;
     ctx.accountNudge = { due: !!options.nudgeDue, shown: () => emit('account.nudge.shown') };
+  }
+  if (options.board && profile) {
+    session.profiles.push({ ...demoProfile(), id: 'p-bo', name: 'Bo', color: 'Blau', country: 'AT' });
+    const view = { status: options.board.status ?? 'ready', hidden: !!options.board.hidden, boardProfileId: profile.id as string | null, saving: false } satisfies BoardView as Mutable<BoardView>;
+    ctx.board = {
+      view: () => ({ ...view }),
+      setHidden: async hidden => { emit('board.setHidden', hidden); view.hidden = hidden; },
+      choose: async id => { emit('board.choose', id); view.boardProfileId = id; },
+    };
   }
   if (options.weeklyEvent) {
     const clock = Date.parse('2026-11-12T12:00:00Z');
