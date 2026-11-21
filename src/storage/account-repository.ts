@@ -7,7 +7,7 @@ import type { InputCapabilities, InputSelection } from '../profile/input-selecti
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import { fromDocs, toDocs, projectProfile } from './sync-docs';
 import { KEYS } from './keys';
-import { stageSelection, commitSelectionWrite, reserveGuestGeneration, commitAccountWrite, advanceSelection, cancelSelection, activateAccount, signOutAccount, captureGuestSave, guestHash, freshPreferences, type AccountActivation, acknowledgePush, adoptIncoming, clone, resolveTabConflict, collectionsEqual, holdGuestCloud, markCloudDisabled, readAccountRoot, type AccountEnvelope, type AccountPosition, type AccountRoot, type LocalCapture } from './account-root';
+import { stageSelection, commitSelectionWrite, reserveGuestGeneration, commitAccountWrite, advanceSelection, cancelSelection, activateAccount, signOutAccount, captureGuestSave, guestHash, freshPreferences, type AccountActivation, acknowledgePush, adoptIncoming, clone, resolveTabConflict, collectionsEqual, holdGuestCloud, markCloudDisabled, disableCloudAt, readAccountRoot, type AccountEnvelope, type AccountPosition, type AccountRoot, type LocalCapture } from './account-root';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 export type SaveResolution = 'equal' | 'adopt-local' | 'adopt-account' | 'conflict';
@@ -75,6 +75,10 @@ export class AccountRepository implements SaveRepository {
     try { return !this.inputMigrationFailed && (this.scope === null ? decodeSettings(this.d.kv.get(KEYS.settings), defaultSettings()).inputPreferences.version : this.state()?.preferences.version) === 2; } catch { return false; }
   }
   disableCloud(): Promise<boolean> { return this.d.exclusive(async () => markCloudDisabled(this.d.kv)); }
+  /** `disableCloudAt` under the lock: null when the device left `at` before the lock was taken; false on a storage failure. */
+  async disableCloudAt(at: AccountPosition): Promise<boolean | null> {
+    try { return await this.d.exclusive(async () => disableCloudAt(this.d.kv, at)); } catch { return false; }
+  }
   async hold(): Promise<void> { await this.d.exclusive(async () => { holdGuestCloud(this.d.kv); }); }
   private guestCapture(): LocalCapture { return captureGuestSave(this.d.kv, this.d.genId, this.epoch); }
   capture(): Promise<LocalCapture> {
