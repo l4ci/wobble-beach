@@ -1004,18 +1004,16 @@ describe('AFK settlement wiring', () => {
   });
 });
 
-describe('runningStats over an online match (#1295)', () => {
-  afterEach(() => { S.mode = 'bot'; S.online.phase = 'idle'; });
+describe('runningStats over a live match', () => {
+  // Which phases are live is matchLiveness' table (tests/unit/game/match-liveness.test.ts); here only the wiring.
+  afterEach(() => { S.mode = 'bot'; S.online.phase = 'idle'; S.match.phase = 'menu'; });
   it.each([
-    { phase: 'playing', running: true },
-    { phase: 'paused-local', running: true },
-    { phase: 'paused-remote', running: true },
-    { phase: 'reconnecting', running: true },
-    { phase: 'ended', running: false },
-    { phase: 'idle', running: false },
-  ] as const)('$phase: running stats = $running', ({ phase, running }) => {
+    { mode: 'online', phase: 'paused-local', running: true },
+    { mode: 'online', phase: 'ended', running: false },
+    { mode: 'bot', phase: 'idle', running: true },
+  ] as const)('$mode $phase: running stats = $running', ({ mode, phase, running }) => {
     const mine = createProfile({ name: 'Run', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
-    S.mode = 'online'; S.online.side = 0; S.online.phase = phase;
+    S.mode = mode; S.online.side = 0; S.online.phase = phase; S.match.phase = mode === 'bot' ? 'paused' : 'play'; S.pausedFrom = 'play';
     S.match.stats = ST; S.match.score = [3, 1]; S.match.setScores = [];
     const stats = profileService.runningStats(mine.id);
     if (running) expect(stats?.points).toBe(S.stats[mine.id].points + 3);

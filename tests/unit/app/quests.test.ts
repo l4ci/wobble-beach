@@ -122,18 +122,17 @@ describe('abandon rule at the quest module seam', () => {
     vi.clearAllMocks();
     return f;
   }
-  it('keeps a running or paused match', async () => {
+  // Which phases are live is matchLiveness' table (tests/unit/game/match-liveness.test.ts); here only the wiring.
+  it('keeps a live match', async () => {
     const { binding, S } = await liveMatch();
-    for (const phase of ['countdown', 'serve', 'play', 'point', 'setend', 'paused'] as const) {
-      S.match.phase = phase;
-      binding.observeQuestMatch();
-      binding.refreshQuests(true);
-    }
+    S.match.phase = 'paused';
+    binding.observeQuestMatch();
+    binding.refreshQuests(true);
     expect(api.abandon).not.toHaveBeenCalled();
   });
-  it.each(['menu', 'tourney', 'over'] as const)('abandons when a local match falls to %s (menu, quit, reroll, spectator end)', async phase => {
+  it('abandons when the match is no longer live', async () => {
     const { binding, S } = await liveMatch();
-    S.match.phase = phase;
+    S.match.phase = 'over';
     binding.observeQuestMatch();
     expect(api.abandon).toHaveBeenCalledOnce();
   });

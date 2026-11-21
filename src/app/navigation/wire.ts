@@ -5,6 +5,7 @@ import { closeParent } from '../close-parent';
 import { bindReplayLinks } from '../replay-links';
 import { takeAccountLinks } from '../account-service';
 import { isSameRoom, leavesRoomOnNavigation } from '../match-phase';
+import { onlineView } from '../../game/online-match';
 import { mountNavigationLeave } from '../../ui/components/navigation-leave';
 import { roomFromSearch } from '../../ui/screens/online-status';
 import { $, replay } from '../../ui/dom';
@@ -68,7 +69,7 @@ export function buildNavigation(h: NavigationInputs): NavigationGroup {
   const syncRoomAddress = () => {
     const { dest } = h;
     const pendingCode = dest.pendingDestination ? roomFromSearch(new URL(dest.pendingDestination.url).search) : dest.offeredRoom;
-    updateRoomAddress(location, history, roomCodeForAddress(S.online.conn) ?? pendingCode);
+    updateRoomAddress(location, history, roomCodeForAddress(onlineView(S).conn) ?? pendingCode);
   };
   const group: NavigationGroup = { routes, confirmLeave, syncRoomAddress, closePlayer: () => closePlayer(context) };
   const context = { ...h, ...group };
@@ -153,7 +154,7 @@ function beforeIntake(h: NavigationContext, url: URL, source: NavigationSource):
     // A hash-only email link retains the current connection's room query.
     // That code describes its origin; a different code remains an invitation.
     const code = roomFromSearch(next.search);
-    const invitation = code !== null && code !== roomCodeForAddress(S.online.conn);
+    const invitation = code !== null && code !== roomCodeForAddress(onlineView(S).conn);
     const returnToOrigin = source === 'history' && !next.hash.startsWith('#/') && !invitation;
     if (!next.hash.startsWith('#/')) next.hash = invitation ? '/play/online' : source === 'initial' ? '' : h.routes.route();
     dest.pendingDestination ??= { url: next.href, source, returnToOrigin };
@@ -189,7 +190,7 @@ function applyDestination(h: NavigationContext, url: URL, intakeSource: Navigati
   const source = dest.resumedSource ?? intakeSource;
   dest.resumedSource = null;
   if (!S.profile) { routes.apply(url, source); return; }
-  const code = roomFromSearch(url.search), conn = S.online.conn;
+  const code = roomFromSearch(url.search), conn = onlineView(S).conn;
   const sameRoom = isSameRoom(code, conn);
   if (code && source === 'initial' && !sameRoom) {
     dest.offeredRoom = null;
@@ -273,7 +274,7 @@ function createReplayLinks(h: NavigationContext): ReturnType<typeof bindReplayLi
     },
     router: { show: () => {
       if (h.routes.requiresLeave(destination())) h.menu.openMenu('pause');
-      else if (S.online.conn.phase !== 'idle' && !S.online.runner) { h.menu.showContainer(); h.router.show('m-online-status'); h.onlineStatus.render(); }
+      else if (onlineView(S).conn.phase !== 'idle' && !S.online.runner) { h.menu.showContainer(); h.router.show('m-online-status'); h.onlineStatus.render(); }
       else h.menu.openMenu('start');
     } },
     notify: key => toast(t(key)),

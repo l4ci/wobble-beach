@@ -1,4 +1,5 @@
 import { screenMeta, type ScreenId } from '../../config/screens';
+import type { MatchLiveness } from '../../game/match-liveness';
 import type { SettingsOriginScreen, SettingsReturnTarget } from '../../ui/settings-return';
 
 export interface SettingsNavigationState {
@@ -6,10 +7,11 @@ export interface SettingsNavigationState {
   visibleScreen: ScreenId | null;
   tournamentVisible: boolean;
   mode: string;
-  phase: string;
+  /** `matchLiveness` of the session. */
+  match: MatchLiveness;
   matchIdentity: number;
   profileIdentity: object | null;
-  online: { runner: object | null; roomCode: string; phase: string; paused: boolean; controlLocked: boolean };
+  online: { runner: object | null; roomCode: string; phase: string; controlLocked: boolean };
 }
 export interface SettingsNavigationDeps {
   state(): SettingsNavigationState;
@@ -25,7 +27,11 @@ const isOrigin = (id: ScreenId | null): id is SettingsOriginScreen => id !== nul
 
 /** Presentation navigation only: all game mutations go through the existing pause action. */
 export function createSettingsNavigation(d: SettingsNavigationDeps) {
-  const ended = (s: SettingsNavigationState): boolean => s.mode === 'online' ? s.online.phase === 'ended' : s.phase === 'over';
+  /** The result screen shows. A pause over a finished match is the pause menu, not the result. */
+  const ended = (s: SettingsNavigationState): boolean => s.match.ended && !s.match.paused;
+  /** Online, the pause menu also needs a runner, an unlocked control and a link: control, not liveness. */
+  const pauseBlocked = (s: SettingsNavigationState): boolean =>
+    s.mode === 'online' && (!s.online.runner || s.online.controlLocked || s.online.phase === 'reconnecting');
   const matchTarget = (kind: 'pause' | 'result', s: SettingsNavigationState): SettingsReturnTarget => ({
     kind, mode: s.mode, matchIdentity: s.matchIdentity, profileIdentity: s.profileIdentity,
     runner: s.mode === 'online' ? s.online.runner : null, roomCode: s.mode === 'online' ? s.online.roomCode : '',
@@ -38,9 +44,7 @@ export function createSettingsNavigation(d: SettingsNavigationDeps) {
     if (target.mode !== s.mode) return false;
     if (target.mode === 'online' && (target.runner !== s.online.runner || target.roomCode !== s.online.roomCode)) return false;
     if (target.kind === 'result') return ended(s);
-    return !ended(s) && (s.mode === 'online'
-      ? s.online.paused && !s.online.controlLocked && s.online.phase !== 'reconnecting'
-      : s.phase === 'paused');
+    return !ended(s) && s.match.paused && !pauseBlocked(s);
   };
   // The status screen can open before Host/Quick receives its first room code.
   // Bind that pending origin once without replacing its source screen or focus.
@@ -53,11 +57,8 @@ export function createSettingsNavigation(d: SettingsNavigationDeps) {
   const yieldCurrent = (): void => { d.settings.clear(); d.yieldToCurrent(); };
   const pause = (): SettingsReturnTarget | null => {
     let s = d.state();
-    if (ended(s)) return null;
-    if (s.mode === 'online') {
-      if (!s.online.runner || s.online.controlLocked || s.online.phase === 'reconnecting') return null;
-      if (!s.online.paused) d.pauseGame('menu');
-    } else if (s.phase !== 'paused') d.pauseGame('menu');
+    if (ended(s) || pauseBlocked(s)) return null;
+    if (!s.match.paused) d.pauseGame('menu');
     s = d.state();
     const target = matchTarget('pause', s);
     return valid(target, s) ? target : null;
