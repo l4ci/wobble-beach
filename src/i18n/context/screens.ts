@@ -408,6 +408,7 @@ export const ctxScreens = {
   'screens.item.batwings': NECK + ' Halloween bat wings: two dark bat wings on the back, held by straps across the chest.',
   'screens.item.treestar': HEAD + ' Christmas tree topper: a big gold star on a small fir tip, worn on a red headband.',
   'screens.item.christmassweater': NECK + ' Christmas jumper: red knitted sweater with a green band of white snowflakes, zigzag rows and a small Christmas tree.',
+  'screens.item.earmuffs': HEAD + ' Winter earmuffs: a thin red band over the head with a fluffy white muff on each side.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

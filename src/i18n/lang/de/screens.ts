@@ -390,6 +390,7 @@ export const deScreens = {
   'screens.item.batwings': 'Fledermausflügel',
   'screens.item.treestar': 'Christbaumstern',
   'screens.item.christmassweater': 'Weihnachtspulli',
+  'screens.item.earmuffs': 'Ohrenschützer',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

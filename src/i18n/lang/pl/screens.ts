@@ -392,6 +392,7 @@ export const plScreens = {
   'screens.item.batwings': "Skrzydła nietoperza",
   'screens.item.treestar': "Gwiazda na choinkę",
   'screens.item.christmassweater': "Świąteczny sweter",
+  'screens.item.earmuffs': "Nauszniki",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

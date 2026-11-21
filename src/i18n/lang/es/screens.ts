@@ -380,6 +380,7 @@ export const esScreens = {
   'screens.item.batwings': 'Alas de murciélago',
   'screens.item.treestar': 'Estrella del árbol',
   'screens.item.christmassweater': 'Jersey navideño',
+  'screens.item.earmuffs': 'Orejeras',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

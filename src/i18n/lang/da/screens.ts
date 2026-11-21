@@ -380,6 +380,7 @@ export const daScreens = {
   'screens.item.batwings': "Flagermusvinger",
   'screens.item.treestar': "Juletræsstjerne",
   'screens.item.christmassweater': "Julesweater",
+  'screens.item.earmuffs': "Ørevarmere",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

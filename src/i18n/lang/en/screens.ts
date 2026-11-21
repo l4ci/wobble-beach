@@ -392,6 +392,7 @@ export const enScreens = {
   'screens.item.batwings': 'Bat wings',
   'screens.item.treestar': 'Tree-top star',
   'screens.item.christmassweater': 'Christmas sweater',
+  'screens.item.earmuffs': 'Earmuffs',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

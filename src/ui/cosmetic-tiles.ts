@@ -196,6 +196,7 @@ const BASE_DOT: Record<string, string> = {
   batwings: '#3b3050',
   treestar: '#ffd23b',
   christmassweater: '#c8263a',
+  earmuffs: '#f2f4f8',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

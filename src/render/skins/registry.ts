@@ -147,6 +147,7 @@ import { neckbolts } from './parts/neckbolts';
 import { batwings } from './parts/batwings';
 import { treestar } from './parts/treestar';
 import { christmassweater } from './parts/christmassweater';
+import { earmuffs } from './parts/earmuffs';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -257,6 +258,7 @@ export const PARTS: Record<string, SkinPart> = {
   batwings,
   treestar,
   christmassweater,
+  earmuffs,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
