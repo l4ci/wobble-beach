@@ -3,12 +3,14 @@ import type { PatternSpec } from './types';
 import { sunset } from './sunset';
 import { camouflage } from './camouflage';
 import { zebra } from './zebra';
+import { leopard } from './leopard';
 
 /** Every body pattern (#1273), one file per pattern; `PALETTES[name].pattern` names the entry. */
 export const PATTERNS: Record<PatternId, PatternSpec> = {
   sunset,
   camouflage,
   zebra,
+  leopard,
 };
 
 /** Pattern of a palette, or undefined for plain colours. */

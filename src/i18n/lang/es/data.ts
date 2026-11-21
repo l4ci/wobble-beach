@@ -55,4 +55,5 @@ export const esData = {
   'color.Sonnenuntergang': "Atardecer",
   'color.Tarnfarbe': "Camuflaje",
   'color.Zebra': "Cebra",
+  'color.Leopard': "Leopardo",
 } as const satisfies Record<keyof typeof deData, Msg>;

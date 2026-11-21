@@ -175,4 +175,5 @@ export const daData = {
   'color.Sonnenuntergang': "Solnedgang",
   'color.Tarnfarbe': "Camouflage",
   'color.Zebra': "Zebra",
+  'color.Leopard': "Leopard",
 } as const satisfies Record<keyof typeof deData, Msg>;

@@ -202,6 +202,7 @@ Musterhäute zeichnen ein Muster auf den Körper; es verformt sich mit dem Körp
 | color:Sonnenuntergang | sunset | 200 | – | ![color:Sonnenuntergang](../item-images/color%253ASonnenuntergang.png) |
 | color:Tarnfarbe | camouflage | 200 | – | ![color:Tarnfarbe](../item-images/color%253ATarnfarbe.png) |
 | color:Zebra | zebra | 200 | – | ![color:Zebra](../item-images/color%253AZebra.png) |
+| color:Leopard | leopard | 200 | – | ![color:Leopard](../item-images/color%253ALeopard.png) |
 
 ## Bälle
 
