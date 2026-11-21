@@ -46,4 +46,19 @@ describe('attract match lifecycle', () => {
     show('m-onboard'); attract.sync();
     expect(app.session.attract).toBeNull();
   });
+
+  it('leave() ends it at once on a screen change, so a pick made before the next tick survives; it never starts one', () => {
+    const { app, attract, show } = fixture();
+    attract.leave();
+    expect(app.session.attract).toBeNull();   // leave() does not start the match on the onboarding
+    attract.sync();
+    show('m-step1'); app.session.profile = { id: 'p' } as Profile;
+    attract.leave();
+    expect(app.session.attract).toBeNull();
+    expect(app.session.match.phase).toBe('menu');
+    app.session.mode = 'tournament';   // a mode picked on the next screen, before any tick
+    attract.sync();
+    expect(app.session.mode).toBe('tournament');
+    expect(attract.veil()).toBe(0);
+  });
 });

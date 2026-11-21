@@ -1,4 +1,6 @@
 import { createMenuSceneLayout } from '../menu-scene-layout';
+import { createAttract } from '../attract';
+import { mathRng } from '../../sim/rng';
 import { HOME_BLOB_X } from '../../game/camera';
 import { createHomeCamera, createSceneInteraction, createWardrobeCamera } from '../scene-interaction';
 import { createScreenNav, createSetPurist, createTiltDenied, createRerenderVisible } from '../screen-actions';
@@ -37,11 +39,13 @@ export interface RoutingGroup {
   rerenderDevicePanels: ReturnType<typeof createRerenderVisible>;
   rerenderAllVisible: ReturnType<typeof createRerenderVisible>;
   tiltDenied: ReturnType<typeof createTiltDenied>;
+  /** Attract match behind onboarding (#1240): the frame loop syncs it per tick, `onShow` ends it at once. */
+  attract: ReturnType<typeof createAttract>;
 }
 
 interface RoutingInputs {
   core: AppCore;
-  match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation'>;
+  match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation' | 'deps'>;
   menu: Pick<MenuGroup, 'menu'>;
   menuScreens: Pick<MenuScreens, 'mainMenu'>;
   profileScreens: Pick<ProfileScreens, 'shop' | 'inventory' | 'replays' | 'onboarding' | 'questScreen'>;
@@ -60,7 +64,8 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const menuSceneLayout = createMenuSceneLayout(canvas, () => { const open = router.visible(); if (open === 'm-inventory') wardrobe.reorient(); else if (open === 'm-step1') homeCamera.reorient(); });
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const homeCamera = createHomeCamera({ camera: S.camera, blobX: () => HOME_BLOB_X, layout: menuSceneLayout.home, reducedMotion });
-  const callbacks = { ...h, updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, homeCamera };
+  const attract = createAttract({ app, deps: () => h.match.deps, rng: mathRng, visibleScreen: () => router.visible(), onboardingView: () => h.profileScreens.onboarding.view });
+  const callbacks = { ...h, updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, homeCamera, attract };
   router.onShow = id => onShow(callbacks, id);
   router.transition = withPanelClose;
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion, home: homeCamera.target });
@@ -88,12 +93,13 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
   });
-  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, homeCamera, scene, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied };
+  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, homeCamera, scene, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract };
 }
 
-function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera'>, id: ScreenId): void {
+function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera' | 'attract'>, id: ScreenId): void {
   const { app, S } = h.core.host;
   const { profileAt } = h.core.profiles;
+  h.attract.leave();   // before any skin or mode work for the new screen: the attract match borrows mode and blobs
   // Direct match-driven screen changes also leave the card; route intake has the same idempotent cleanup.
   if (id !== 'm-quests-screen' && h.profileScreens.questScreen.el.hidden) h.profileScreens.questScreen.leave();
   if (h.match.navigationSlot.bound && id === 'm-step1' && !S.profile) { h.menu.menu.openMenu('start'); return; }
