@@ -12,9 +12,9 @@ const src = (file: string, symbol: string, selector?: string): SourceRef => ({ f
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
 const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
-const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable'];
+const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin'];
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
-const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null };
+const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 };
 
 /** Replaces the whole conn block so a state never inherits a flag from the previous one. */
 const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => {
@@ -27,12 +27,15 @@ const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => 
 // ---------------------------------------------------------------- Lobby
 const lobby: LibraryCase = {
   id: 'online-lobby', title: 'Online lobby · rules and join code', group: 'Screens',
-  description: `Quick match, create-with-rules and join-by-code cards; custom rules reveal the editor and no longer show a no-rewards notice (custom matches are rewarded); the join button needs a complete code. ${NOTE}`,
+  description: `Quick match, the Ranked card, create-with-rules and join-by-code cards; custom rules reveal the editor and no longer show a no-rewards notice (custom matches are rewarded); the join button needs a complete code. ${NOTE}`,
   sources: [src('online-lobby.ts', 'mountOnlineLobby / normalizeCode', '#m-online')], owners: ['m-online'],
   states: ['default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'], obligations,
   capabilities: 'Real lobby factory; typing and Enter are native.',
   expectations: [
     { state: 'default', selector: '#ol-quick' },
+    { state: 'default', selector: '#ol-ranked-card .label', text: key('online.ranked.title') },
+    { state: 'default', selector: '#ol-ranked-card .olhint', text: key('online.ranked.hint') },
+    { state: 'default', selector: '#ol-ranked', text: key('online.ranked.go') },
     { state: 'join-disabled', selector: '#ol-join:disabled' },
     { state: 'custom-rules', selector: '#ol-custom:not([hidden]) .row .inline-icon svg[aria-hidden="true"]', act: customOn },
     { state: 'no-rewards-notice', selector: '#ol-custom:not([hidden])', absent: '#ol-rewards', act: customOn },
@@ -82,6 +85,7 @@ const statusCases: LibraryCase[] = [
     FAILURES.flatMap((error): StateExpectation[] => [
       { state: error, selector: '#os-title', text: key(`online.err.${error}` as TextKey), act: setConn({ phase: 'failed', error }) },
       ...(error === 'version' ? [{ state: error, selector: '#os-reload:not([hidden])' }] : [{ state: error, selector: '#os-reload[hidden]' }]),
+      ...(error === 'signin' ? [{ state: error, selector: '#os-signin:not([hidden])', text: key('online.status.signIn') }] : [{ state: error, selector: '#os-signin[hidden]' }]),
     ])),
   status('online-status-views', 'Online status · quick, host, guest and found', 'Searching, alternatives (share and bot), hosting with room link, guest connecting and the found screen for both roles.',
     ['quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'], [
@@ -99,6 +103,17 @@ const statusCases: LibraryCase[] = [
       { state: 'found-guest', selector: '#os-start[hidden]' },
     ], { online: { phase: 'idle', conn: { phase: 'found', role: 'host', code: CODE, pairType: 'host' } } }),
 ];
+
+/** A Ranked search that has waited `ms` already (the status screen reads `performance.now()`). */
+const ranked = (ms: number) => setConn({ phase: 'waiting', quick: true, ranked: true, searchSince: performance.now() - ms });
+const rankedCase = status('online-status-ranked', 'Online status · Ranked search', 'A Ranked search shows the elapsed time and no bot or share offer; from 30 s it offers Quick match as an explicit choice.', ['ranked-waiting', 'ranked-waiting-30'], [
+  { state: 'ranked-waiting', selector: '#os-title', text: key('online.status.rankedSearching'), act: ranked(5_000) },
+  { state: 'ranked-waiting', selector: '#os-detail', text: '0:0' },
+  { state: 'ranked-waiting', selector: '#os-quick-instead[hidden]' },
+  { state: 'ranked-waiting', selector: '#os-bot[hidden]' },
+  { state: 'ranked-waiting-30', selector: '#os-quick-instead:not([hidden])', text: key('online.status.quickInstead'), act: ranked(65_000) },
+  { state: 'ranked-waiting-30', selector: '#os-detail', text: '1:0' },
+], { online: { conn: { phase: 'waiting', quick: true, ranked: true, searchSince: performance.now() - 65_000 } } });
 
 // ---------------------------------------------------------------- Overlays (over the canvas)
 async function mountOverlays(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions, which: readonly ('pause' | 'end' | 'bar')[]): Promise<void> {
@@ -145,8 +160,10 @@ const overlayCases: LibraryCase[] = [
       { state: 'can-end', selector: '#op-end:not([hidden]):not(:disabled)' },
     ], 'online-pause.ts'),
   overlay('online-end', 'Online end · rematch, lost link, error and custom rules', 'The end-of-match overlay: rematch available, requested (waiting), connection lost (new room), an error note; custom rules show no no-rewards notice.', ['end'],
-    { ...base, online: { phase: 'ended', connectionAlive: true } }, ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice'], [
+    { ...base, online: { phase: 'ended', connectionAlive: true } }, ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch'], [
       { state: 'rematch-available', selector: '#oe-rematch:not(:disabled):not([hidden])' },
+      { state: 'ranked-no-rematch', selector: '#oe-rematch:disabled', act: () => patchOnline({ connectionAlive: true }, { ranked: true, rematch: { mine: false }, error: null }) },
+      { state: 'ranked-no-rematch', selector: '#oe-note', text: key('online.end.rankedNote') },
       { state: 'rematch-requested', selector: '#oe-rematch:disabled', text: key('online.end.waiting'), act: () => patchOnline({}, { rematch: { mine: true } }) },
       { state: 'connection-lost', selector: '#oe-newroom:not([hidden])', act: () => patchOnline({ connectionAlive: false }, { rematch: { mine: false } }) },
       { state: 'error-note', selector: '#oe-note', text: key('online.err.room-expired'), act: () => patchOnline({ connectionAlive: true }, { error: 'room-expired' }) },
@@ -224,6 +241,6 @@ const eventCases: LibraryCase[] = [
     ], 'online-end.ts')),
 ];
 
-export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, ...overlayCases, ...afkOverlays, ...departureOverlays, ...eventCases];
+export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...afkOverlays, ...departureOverlays, ...eventCases];
 
 declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void } } }

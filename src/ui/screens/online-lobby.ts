@@ -19,6 +19,11 @@ const HTML = `<div id="m-online" hidden>
         <div class="olhint" data-i18n="online.quick.hint"></div>
         <button class="go" id="ol-quick" data-i18n="online.quick.go"></button>
       </div>
+      <div class="olcard" id="ol-ranked-card">
+        <div class="label" data-i18n="online.ranked.title"></div>
+        <div class="olhint" data-i18n="online.ranked.hint"></div>
+        <button class="go" id="ol-ranked" data-i18n="online.ranked.go"></button>
+      </div>
       <div class="olcard" id="ol-create-card">
         <div class="label" data-i18n="online.create.title"></div>
         <div class="row"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="ol-rules"><button class="chip" type="button"></button><button class="chip" type="button"></button></span></div>
@@ -111,6 +116,10 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const showStatus = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
   $('ol-quick').addEventListener('click', () => {
     ctx.actions.online.quick();
+    showStatus();
+  });
+  $('ol-ranked').addEventListener('click', () => {
+    ctx.actions.online.ranked();
     showStatus();
   });
   $('ol-create').addEventListener('click', () => {
