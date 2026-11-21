@@ -2,7 +2,8 @@ import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import { checkpointPatch, commitStep, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { bookSettled } from './pg-ledger';
+import { checkpointPatch, commitStep, idleOf, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Row {
@@ -49,8 +50,11 @@ export async function deleteAccountMatches(client: Client, accountId: string): P
   await client.query('DELETE FROM match_tickets WHERE account_id=$1 OR opponent_account_id=$1', [accountId]);
 }
 
-/** Writes one step's patch to the locked ticket row (only the fields it names), and the result row of a settlement. */
-async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: number): Promise<void> {
+/**
+ * Writes one step's patch to the locked ticket row (only the fields it names), and the result row of a settlement, which also
+ * books the ticket in the shadow ledger (#1343) in the same transaction. `idle`: the local two-player sides a commit re-simulated.
+ */
+async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: number, idle: readonly [boolean, boolean] | null = null): Promise<void> {
   const sets: string[] = [], values: unknown[] = [t.id];
   const put = (column: string, value: unknown, cast = ''): void => { values.push(value); sets.push(`${column}=$${values.length}${cast}`); };
   const json = (v: unknown): string | null => (v === null ? null : JSON.stringify(v));
@@ -75,6 +79,7 @@ async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: 
     await client.query(
       'INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
+    if (p.status === 'settled') await bookSettled(client, t, p.result, p.closedAt ?? now, idle);
   }
 }
 /** `versionStep` on the locked ticket before a request (R0 only); the ticket as it stands afterwards. */
@@ -122,7 +127,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         if (!locked || seat === null) return { kind: 'not-found' as const };
         const t = await version(client, locked, input.now, input.serverVersion);
         const step = commitStep(t, seat, input);
-        if (step.act === 'write') await writePatch(client, t, step.patch, input.now);
+        if (step.act === 'write') await writePatch(client, t, step.patch, input.now, idleOf(input));
         return step.result;
       });
     },

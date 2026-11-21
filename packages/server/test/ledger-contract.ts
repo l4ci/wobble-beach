@@ -1,0 +1,161 @@
+import { expect, it } from 'vitest';
+import type { MatchDeclared, MatchTicketMode, VerifiedResult } from '@wobble/shared';
+import { CANONICAL_VERSION, ECONOMY_VERSION } from '@wobble/shared/match';
+import { contractSuite } from './contract-guard';
+import type { accountHarness } from './account-saves-contract';
+import type { CommitInput, NewTicket, Outcome } from '../src/match-store';
+import { DEFAULT_ENDINGS, encodeTrail, type SeatEnd } from '../src/match-endings';
+import type { LedgerEntry } from '../src/ledger';
+
+// The shadow ledger (#1343) through the match store: a booking exists exactly when a ticket closes as settled, once per
+// (ticket, account, profile), whatever path closed it. Runs on memory (ledger.test.ts) and PostgreSQL (ledger.int.test.ts).
+type Harness = Awaited<ReturnType<typeof accountHarness>>;
+const V = CANONICAL_VERSION;
+const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-19', weekly: '2026-11-16' } };
+const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
+const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, version = V): NewTicket =>
+  ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version, issuedAt: 100, expiresAt: 10_000_000 });
+const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
+  ({ ticketId: id, mode, version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 });
+const facts = (tick = 100, score: [number, number] = [15, 3], sets: [number, number] = [1, 0], checksum = 123) =>
+  ({ tick, checksum, evidence: { sets, score, setScores: [[15, 3]] as [number, number][] }, smashes: [1, 2] as [number, number], playSeconds: 2, lastActive: [90, 95] as [number | null, number | null] });
+const lk = (n: number): string => { const b = Buffer.alloc(16); b.writeUInt32LE(n >>> 0); return b.toString('hex'); };
+const chainOf = (links: number, base = 1000): string => Buffer.concat(Array.from({ length: links }, (_, k) => Buffer.from(lk(base + (k + 1) * 30), 'hex'))).toString('base64');
+const seatEnd = (length: number, over: Partial<SeatEnd> = {}, base = 1000): SeatEnd => ({
+  at: 200, length, checksum: base + length, finished: false, end: facts(length, [15, 3], [1, 0], base + length),
+  trail: encodeTrail(Array.from({ length: Math.floor(length / 30) }, (_, k) => base + (k + 1) * 30)), chain: chainOf(Math.floor(length / 30), base), events: [facts(45, [1, 0], [0, 0], 0)], ...over,
+});
+const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome =>
+  ({ ok: true, result: verified(id, mode), end: mode === 'online' ? seatEnd(100, { finished: true, checksum: 123, end: facts() }) : null });
+const digest = (n: number) => Buffer.alloc(32, n);
+const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS, ...over });
+const limits = 20;
+
+async function withProfile(f: Harness, proof: Harness['proof'], device: string, id: string): Promise<void> {
+  const deviceRevision = (await f.store.accounts.read(proof, device)).device.revision;
+  const doc = { key: `profile:${id}` as const, body: { id, name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] }, updatedAt: 100 };
+  await f.store.accounts.select(proof, device, { local: [doc], accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
+}
+/** A second account with its own device and profile `profileId`. */
+async function opponent(f: Harness, name: string, profileId: string) {
+  const proof = await f.other(), device = await f.store.createDevice(name);
+  await withProfile(f, proof, device, profileId);
+  return { proof, device };
+}
+const ofTicket = (entries: LedgerEntry[], id: string) => entries.filter(e => e.ticketId === id);
+const sum = (entries: LedgerEntry[], k: 'gold' | 'xp') => entries.reduce((n, e) => n + e[k], 0);
+
+export function ledgerContract(name: string, make: () => Promise<Harness>): void {
+  contractSuite(`1343 ${name} shadow ledger contract`, () => {
+    it('books a settled bot ticket once on its profile; a replay, a repeat and a concurrent commit book nothing more', async () => {
+      const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await m.issue(f.proof, f.device, ticket('b1', 'bot', 'p1'), limits);
+      await Promise.all([m.commit(f.proof, f.device, 'b1', input(1, ok('b1'))), m.commit(f.proof, f.device, 'b1', input(1, ok('b1')))]);
+      await m.commit(f.proof, f.device, 'b1', input(1, ok('b1')));
+      await m.commit(f.proof, f.device, 'b1', input(1, null));
+      const entries = ofTicket(await l.entries(me), 'b1');
+      expect(entries.filter(e => e.source === 'match')).toHaveLength(1);
+      expect(entries[0]).toMatchObject({ ticketId: 'b1', accountId: me, profileId: 'p1', economyVersion: ECONOMY_VERSION, bookedAt: 200 });
+      const balance = await l.balance(me, 'p1');
+      expect(balance).toMatchObject({ gold: sum(entries, 'gold'), xp: sum(entries, 'xp'), rewardStreak: 1 });
+      expect(balance!.gold).toBeGreaterThan(0);
+    });
+
+    it('books nothing for a rejected, a void or a profile-less ticket', async () => {
+      const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await m.issue(f.proof, f.device, ticket('r1', 'bot', 'p1'), limits);
+      await m.commit(f.proof, f.device, 'r1', input(1, { ok: false, reason: 'checksum', detail: { ticks: 100, claimed: 1, computed: 2 } }));
+      await m.issue(f.proof, f.device, ticket('v1', 'bot', 'p1', 'sim-0.economy-0'), limits);
+      expect(await m.commit(f.proof, f.device, 'v1', input(1, ok('v1')))).toEqual({ kind: 'void', reason: 'version' });
+      await m.issue(f.proof, f.device, ticket('n1', 'bot', null), limits);
+      expect(await m.commit(f.proof, f.device, 'n1', input(1, ok('n1')))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect(await l.entries(me)).toEqual([]);
+      expect(await l.balance(me, 'p1')).toBeNull();
+    });
+
+    it('books both seats of an online ticket, also when their profile ids are alike, once when both commit at the same time', async () => {
+      const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-o', 'p1');
+      await m.issue(f.proof, f.device, ticket('o1', 'online', 'p1'), limits);
+      await m.join(b.proof, b.device, 'o1', { now: 200, version: V, serverVersion: V, profileId: 'p1', declared });
+      await Promise.all([m.commit(f.proof, f.device, 'o1', input(1, ok('o1', 'online'))), m.commit(b.proof, b.device, 'o1', input(1, ok('o1', 'online')))]);
+      expect(await m.read(f.proof, f.device, 'o1')).toMatchObject({ status: 'settled' });
+      const mine = ofTicket(await l.entries(me), 'o1'), theirs = ofTicket(await l.entries(b.proof.accountId), 'o1');
+      expect(mine.filter(e => e.source === 'match')).toHaveLength(1);
+      expect(theirs.filter(e => e.source === 'match')).toHaveLength(1);
+      // Seat 0 won 15-3, seat 1 lost: the winner earns more, the loser's streak is reset.
+      expect(sum(mine, 'gold')).toBeGreaterThan(sum(theirs, 'gold'));
+      expect(await l.balance(b.proof.accountId, 'p1')).toMatchObject({ rewardStreak: 0, gold: sum(theirs, 'gold'), xp: sum(theirs, 'xp') });
+    });
+
+    it('books a ticket the sweep and two status reads decide at the same time once per profile (one-receipt)', async () => {
+      const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-x', 'p2');
+      await m.issue(f.proof, f.device, ticket('cc1', 'online', 'p1'), limits);
+      await m.join(b.proof, b.device, 'cc1', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      expect(await m.checkpoint(b.proof, b.device, 'cc1', { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      await m.commit(f.proof, f.device, 'cc1', input(1, ok('cc1', 'online'), { now: 300 }));
+      const due = 300 + 90_000;
+      await Promise.all([m.status(f.proof, f.device, 'cc1', due, V, DEFAULT_ENDINGS), m.settleDue(due, 10, V), m.status(b.proof, b.device, 'cc1', due, V, DEFAULT_ENDINGS)]);
+      expect(await m.read(f.proof, f.device, 'cc1')).toMatchObject({ status: 'settled', result: { ending: 'one-receipt' } });
+      expect(ofTicket(await l.entries(me), 'cc1').filter(e => e.source === 'match')).toHaveLength(1);
+      expect(ofTicket(await l.entries(b.proof.accountId), 'cc1').filter(e => e.source === 'match')).toHaveLength(1);
+      expect(await m.settleDue(due + 1, 10, V)).toBe(0);
+      expect(ofTicket(await l.entries(me), 'cc1').filter(e => e.source === 'match')).toHaveLength(1);
+    });
+
+    it('books an agreed AFK end as `afk` and a departure as `departure`, the leaver with nothing but the loss', async () => {
+      const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-a', 'p2');
+      await m.issue(f.proof, f.device, ticket('af1', 'online', 'p1'), limits);
+      await m.join(b.proof, b.device, 'af1', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      const idle = seatEnd(3000, { at: 60_000, end: { ...facts(3000), lastActive: [2990, 100] } });
+      await m.commit(f.proof, f.device, 'af1', input(3, { ok: true, result: null, end: idle }, { now: 60_000 }));
+      expect(await m.commit(b.proof, b.device, 'af1', input(3, null, { now: 61_000 }))).toMatchObject({ verdict: { status: 'accepted', result: { ending: 'afk' } } });
+      expect(ofTicket(await l.entries(me), 'af1').map(e => e.source)).toContain('afk');
+      expect(ofTicket(await l.entries(b.proof.accountId), 'af1').map(e => e.source)).toContain('afk');
+
+      await m.issue(f.proof, f.device, ticket('dp1', 'online', 'p1'), limits);
+      await m.join(b.proof, b.device, 'dp1', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      expect(await m.checkpoint(b.proof, b.device, 'dp1', { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      const left = seatEnd(120, { end: { ...facts(120, [4, 2], [0, 0], 1120), evidence: { sets: [0, 0], score: [4, 2], setScores: [] } } });
+      await m.commit(f.proof, f.device, 'dp1', input(1, { ok: true, result: null, end: left }, { now: 300 }));
+      expect(await m.status(f.proof, f.device, 'dp1', 250 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject({ status: 'settled', result: { ending: 'departure', winner: 0 } });
+      const stayed = ofTicket(await l.entries(me), 'dp1'), leaver = ofTicket(await l.entries(b.proof.accountId), 'dp1');
+      expect(stayed.find(e => e.source === 'departure')!.gold).toBeGreaterThan(0);
+      expect(leaver).toEqual([expect.objectContaining({ source: 'departure', gold: 0, xp: 0 })]);
+    });
+
+    it('deletes an account\'s entries and balances; the other seat of a shared ticket keeps its own', async () => {
+      const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-d', 'p2');
+      await m.issue(f.proof, f.device, ticket('d1', 'online', 'p1'), limits);
+      await m.join(b.proof, b.device, 'd1', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.commit(f.proof, f.device, 'd1', input(1, ok('d1', 'online')));
+      await m.commit(b.proof, b.device, 'd1', input(1, ok('d1', 'online')));
+      expect((await l.entries(me)).length).toBeGreaterThan(0);
+      await l.deleteAllForAccount(me);
+      expect(await l.entries(me)).toEqual([]);
+      expect(await l.balance(me, 'p1')).toBeNull();
+      expect(ofTicket(await l.entries(b.proof.accountId), 'd1').length).toBeGreaterThan(0);
+      expect(await l.balance(b.proof.accountId, 'p2')).not.toBeNull();
+    });
+
+    it('settles the ticket even when its booking fails: the shadow ledger never blocks a verified result', async () => {
+      const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await m.issue(f.proof, f.device, ticket('x1', 'bot', 'p1'), limits);
+      // A result the settlement cannot read: the booking throws inside the ticket's write.
+      const broken = { ...verified('x1'), setScores: null } as unknown as VerifiedResult;
+      expect(await m.commit(f.proof, f.device, 'x1', input(1, { ok: true, result: broken, end: null }))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect(await m.read(f.proof, f.device, 'x1')).toMatchObject({ status: 'settled' });
+      expect(await l.entries(me)).toEqual([]);
+    });
+  });
+}

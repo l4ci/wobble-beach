@@ -217,3 +217,33 @@ describe('migration 020 (match endings: checkpoints, ends, mutual state, deadlin
     expect(await migrate(pool)).toEqual(files.slice(files.indexOf('020_match_endings.sql') + 1));
   });
 });
+
+describe('migration 024 (shadow economy ledger)', () => {
+  it('only adds its two tables; entries are append-only, unique per ticket, profile and source, and go with their account', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('020_match_endings.sql');
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('l@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,status) VALUES('t1',$1,'bot','{}',1,'v',1,2,'{}','{}','settled')", [acc]);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const before = await tables(), ticketsBefore = (await pool.query('SELECT * FROM match_tickets')).rows;
+
+    expect(await upTo('024_economy_ledger.sql')).toEqual(['024_economy_ledger.sql']);
+    expect((await tables()).filter(t => !before.includes(t))).toEqual(['ledger_balances', 'ledger_entries']);
+    expect((await pool.query('SELECT * FROM match_tickets')).rows).toEqual(ticketsBefore);
+    expect(await upTo('024_economy_ledger.sql')).toEqual([]);
+
+    const book = (source: string) => pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','t1',$2,5,10,1,3)", [acc, source]);
+    await book('match');
+    await expect(book('match')).rejects.toThrow();
+    await expect(book('bonus')).rejects.toThrow();
+    await expect(pool.query('UPDATE ledger_entries SET gold=999')).rejects.toThrow(/append-only/);
+    await pool.query("INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,'p1',5,10,5,1,1,3)", [acc]);
+    // The ticket may go (the other seat's account was deleted): the booking stays.
+    await pool.query("DELETE FROM match_tickets WHERE id='t1'");
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(1);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
+    expect((await one(pool, 'SELECT (SELECT count(*) FROM ledger_entries)::int + (SELECT count(*) FROM ledger_balances)::int AS n')).n).toBe(0);
+  });
+});
