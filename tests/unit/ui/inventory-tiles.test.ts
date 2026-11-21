@@ -96,12 +96,26 @@ describe('tilesFor', () => {
   it('shows six eye shapes and previews color ownership independently of glasses', () => {
     const p = prof({ id: 'bumps', parts: ['sunglasses:rosa', 'cateyes:grün'] }, ['bumps', 'sunglasses:rosa', 'cateyes:grün']);
     const eyes = tilesFor('eyes', p);
-    expect(eyes.map(t => t.part)).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops']);
+    expect(eyes.map(t => t.part)).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes']);
     const cat = eyes.find(t => t.part === 'cateyes')!;
     expect(cat).toMatchObject({ owned: true, worn: true, name: 'Katzenaugen' });
     expect(tapTarget(cat)).toEqual({ kind: 'unequip', slot: 'eyes' });
     expect(tapTarget(cat, cat.swatches.find(s => s.id === 'cateyes:lila'))).toEqual({ kind: 'locked', id: 'cateyes:lila', price: 110 });
-    expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([['sunglasses', true], ['nerdglasses', false], ['monocle', false], ['divingmask', false], ['heartglasses', false], ['starglasses', false], ['glasses3d', false], ['skigoggles', false]]);
+    expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([
+      ['sunglasses', true],
+      ['nerdglasses', false],
+      ['monocle', false],
+      ['divingmask', false],
+      ['heartglasses', false],
+      ['starglasses', false],
+      ['glasses3d', false],
+      ['skigoggles', false],
+      ['eyepatch', false],
+      ['noseglasses', false],
+      ['clownnose', false],
+      ['plaster', false],
+      ['freckles', false],
+    ]);
   });
   it('Besitz kommt nur über Varianten: nur cap:rot → Kachel besessen, Basis-Punkt gesperrt', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap:rot']), 'cap');
@@ -144,7 +158,52 @@ describe('tilesFor', () => {
     expect(tilesFor('hair', prof(bare, [])).filter(t => t.slot === 'headShape').every(t => t.swatches.length === 0)).toBe(true);
   });
   it('eine Kachel pro Teil in ITEMS-Reihenfolge', () => {
-    expect(tilesFor('head-top', prof(bare, [])).map(t => t.part)).toEqual(['cap', 'headband', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard']);
+    expect(tilesFor('head-top', prof(bare, [])).map(t => t.part)).toEqual([
+      'cap',
+      'headband',
+      'napoleon',
+      'crown',
+      'pirate',
+      'bikehelmet',
+      'soldierhelmet',
+      'wizard',
+      'tophat',
+      'knighthelmet',
+      'robinhoodhat',
+      'cowboyhat',
+      'vikinghelmet',
+      'divinghelmet',
+      'chefhat',
+      'deerstalker',
+      'nemes',
+      'firehelmet',
+      'headmirror',
+      'kabuto',
+      'mummywrap',
+      'aviatorcap',
+      'laurelwreath',
+      'beeantennae',
+      'sombrero',
+      'bobblebeanie',
+      'partyhat',
+      'propellercap',
+      'pineapplehat',
+      'beret',
+      'gradcap',
+      'visor',
+      'halo',
+      'devilhorns',
+      'flowercrown',
+      'froghood',
+      'catears',
+      'pandahood',
+      'chickencomb',
+      'octopushat',
+      'crabclawhat',
+      'giraffehorns',
+      'showercap',
+      'plungerhat',
+    ]);
     expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 3)).toEqual(['bumps', 'plain', 'spiky']);
   });
 });
@@ -167,7 +226,7 @@ describe('ball inventory', () => {
     const p = { ...prof(bare, ['bumps', 'ball:logo', 'ball:white']), ball: 'ball:white' as const };
     const before = structuredClone(p);
     const balls = tilesFor('ball', p);
-    expect(balls).toHaveLength(20);   // the seasonal present ball is hidden until owned (#1236)
+    expect(balls).toHaveLength(23);   // seasonal balls are hidden until owned (#1236)
     const white = balls.find(t => t.id === 'ball:white')!;
     expect(white).toMatchObject({ owned: true, worn: true, price: 60 });
     expect(tapTarget(white)).toEqual({ kind: 'equip', id: 'ball:white' });

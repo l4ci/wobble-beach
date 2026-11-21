@@ -68,7 +68,8 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
         gridHeight: rect.height, overflow: grid.scrollWidth > grid.clientWidth + 1 };
     });
     if (width === 390 || width === 1280) await page.screenshot({ path: info.outputPath(`colours-${width}.png`) });
-    await page.click('[data-chip="head-top"]');
+    // Eyes: a short category that still grows with the free area; the hat category is long enough to stay at the 64px minimum (#1273).
+    await page.click('[data-chip="eyes"]');
     // Native ResizeObserver work is allowed to settle after a category or viewport change: wait until what is read next holds still.
     await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-grid canvas, #inv-grid .inv-tile, #inv-grid .inv-dot, #inv-cats .chip, #inv-back, .ov-head')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, e instanceof HTMLCanvasElement ? e.width : 0]; }), `the items category at ${width}x${height}`);
     const items = await page.locator('#inv-grid').evaluate(grid => {
@@ -81,6 +82,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
         fits: tiles.every(r => r.left >= grid.getBoundingClientRect().left && r.right <= grid.getBoundingClientRect().right + 1) };
     });
     expect(await chrome(), 'category selection preserves wardrobe chrome').toEqual(before);
+    await page.click('[data-chip="head-top"]');
     await page.click('.inv-main[data-part="cap"]');
     await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-vbar .inv-sw, #inv-buybar')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, getComputedStyle(e).paddingLeft]; }), `the variant bar at ${width}x${height}`);
     const bar = await page.locator('#inv-vbar .inv-sw').first().evaluate(e => {
@@ -93,6 +95,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
   console.log(JSON.stringify(samples));
   await writeFile(info.outputPath('measurements.json'), JSON.stringify(samples, null, 2));
   // Rotate/resize the same mounted screen: the observer must repaint its backing store too.
+  await page.click('[data-chip="eyes"]');
   for (const [width, height] of [[390, 844], [768, 1024]]) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => page.locator('#inv-grid canvas').first().evaluate(cv => {

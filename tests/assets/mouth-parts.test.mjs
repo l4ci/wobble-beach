@@ -29,6 +29,13 @@ test('Mund-Teile kombinieren sich mit jedem Ausdruck ohne Dopplung', async () =>
     const count = (data, rgb) => { let n = 0; for (let i = 0; i < data.length; i += 4) if (rgb.every((v, k) => data[i + k] === v) && data[i + 3] === 255) n++; return n; };
     const palette = PALETTES.Orange;
     const kinds = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
+    // Teile, die den Mund geschlossen halten (face.ts CLOSED_MOUTH); ein Eintrag je Zeile.
+    const closed = [
+      'lollipop',
+      'pipe',
+      'snorkel',
+    ];
+    const ids = ['tongue', 'fangs', ...closed];
     const TONGUE = [255, 138, 160], TEETH = [255, 248, 238];
     const frame = (facing, expression) => ({ x: 48, y: 32, scale: 2, rot: 0, palette, gaze: facing === 1 ? 0 : Math.PI, facing, expression });
     const face = (kind, facing, mouthPart) => {
@@ -42,7 +49,7 @@ test('Mund-Teile kombinieren sich mit jedem Ausdruck ohne Dopplung', async () =>
       return cv;
     };
     let cells = 0;
-    for (const id of ['tongue', 'lollipop', 'fangs']) for (const kind of kinds) for (const facing of [1, -1]) {
+    for (const id of ids) for (const kind of kinds) for (const facing of [1, -1]) {
       const label = `${id}/${kind}/${facing}`;
       const plain = face(kind, facing);
       // Augen bleiben gleich, ein fremdes Teil ändert den Mund nicht.
@@ -62,10 +69,11 @@ test('Mund-Teile kombinieren sich mit jedem Ausdruck ohne Dopplung', async () =>
       const mouth = crop(face(kind, facing, id), 0, 55, 96, 41);
       if (id === 'tongue') check(count(mouth, TONGUE) === 0, `${label}: Gesicht zeichnet eigene Zunge`);
       if (id === 'fangs') check(count(mouth, TEETH) === 0, `${label}: Gesicht zeichnet eigene Zähne`);
-      if (id === 'lollipop' && kind !== 'lost') check(same(mouth, crop(face('neutral', facing), 0, 55, 96, 41)), `${label}: Mund nicht geschlossen`);
+      if (closed.includes(id) && kind !== 'lost') check(same(mouth, crop(face('neutral', facing), 0, 55, 96, 41)), `${label}: Mund nicht geschlossen`);
       cells++;
     }
-    return { cells };
+    return { cells, expected: ids.length * kinds.length * 2 };
   });
-  assert.equal(result.cells, 30);
+  assert.ok(result.expected >= 30);
+  assert.equal(result.cells, result.expected);
 });

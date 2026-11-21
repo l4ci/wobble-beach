@@ -65,4 +65,12 @@ export const esGame = {
   'ball.17': 'Bola de discoteca',
   'ball.18': 'Bola ocho',
   'ball.19': 'Regalo envuelto',
+  'ball.20': 'Pizza',
+  'ball.21': 'Globo ocular',
+  'ball.22': 'Luna',
+  'ball.23': 'Huevo de Pascua',
+  'ball.24': 'Sol',
+  'ball.25': 'Calabaza',
+  'ball.26': 'Cristal de hielo',
+  'ball.27': 'Bola de nieve',
 } as const satisfies Record<keyof typeof deGame, Msg>;

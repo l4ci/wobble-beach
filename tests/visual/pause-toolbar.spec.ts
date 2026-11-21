@@ -101,7 +101,13 @@ for (const how of ['button', 'Escape'] as const) {
 test('Stats over a paused match count the running game without saving it @desktop', async ({ page }) => {
   await boot(page);
   await startBotMatch(page);
-  await page.evaluate(() => window.__tick(3000));
+  // Play until the first point, the state this test reads, not a fixed 3000 frames: each frame renders,
+  // and on a loaded machine 3000 of them took up to 58 s of the 60 s budget in webkit (#1328). The cap
+  // keeps a match that never scores a failure.
+  await page.evaluate(() => {
+    const scored = () => window.__wbDebug!.online.world().score.some(points => points > 0);
+    for (let frame = 0; frame < 3000 && !scored(); frame++) window.__tick(1);
+  });
   await page.click('#menubtn'); await finishAnimations(page);
   const storage = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
   const before = await storage();

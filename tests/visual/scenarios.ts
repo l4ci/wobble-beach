@@ -439,7 +439,8 @@ export const SCENARIOS: Scenario[] = [
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
-    name: 'onboarding', preset: 'empty', viewport, compare: 'ref', run: async () => {},
+    // The attract match (#1240) at a fixed tick: past the countdown, mid-rally, no HUD.
+    name: 'onboarding', preset: 'empty', viewport, compare: 'ref', run: async page => { await tick(page, 300); },
   })),
   ...(['desktop', 'mobile'] as const).flatMap(viewport => (['profile', 'login', 'mail'] as const).map((view): Scenario => ({
     name: `onboarding-${view}`, preset: 'empty', viewport, compare: 'ref', cloud: true,
@@ -448,6 +449,7 @@ export const SCENARIOS: Scenario[] = [
     },
     async run(page) {
       await page.click(view === 'profile' ? '#ob-new' : '#ob-login');
+      if (view === 'profile') await tick(page, 20);   // past the 18-tick fade (ATTRACT_FADE_TICKS) from the attract match into the home scene
       if (view === 'mail') {
         await page.fill('#ob-email', 'a@b.test');
         await page.click('#ob-login-send');
@@ -1175,6 +1177,9 @@ const cropOf = (base: string, name: string, crop: string): Scenario => {
 };
 const shopBuyToast = async (page: Page) => {
   await openShop(page);
+  // Featured lists the newest release, which changes with every catalog drop; buy an affordable colour from its own tab.
+  await click(page, '#shop-cats [data-chip="color"]');
+  await tick(page, 2);
   await click(page, '#shop-grid .shopitem[data-part="color:Pfirsich"]');
   await tick(page, 2);
   await click(page, '#shop-buy');

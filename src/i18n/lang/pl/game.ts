@@ -66,4 +66,12 @@ export const plGame = {
   'ball.17': "Kula dyskotekowa",
   'ball.18': "Bilardowa ósemka",
   'ball.19': "Prezent",
+  'ball.20': 'Pizza',
+  'ball.21': 'Gałka oczna',
+  'ball.22': 'Księżyc',
+  'ball.23': 'Pisanka',
+  'ball.24': 'Słońce',
+  'ball.25': 'Dynia',
+  'ball.26': 'Kryształ lodu',
+  'ball.27': 'Śnieżka',
 } as const satisfies Record<keyof typeof deGame, Msg>;

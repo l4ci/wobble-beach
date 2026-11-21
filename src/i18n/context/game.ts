@@ -66,4 +66,12 @@ export const ctxGame = {
   'ball.17': ballName + ' Disco mirror ball design.',
   'ball.18': ballName + ' Billiard ball number 8.',
   'ball.19': ballName + ' A gift/present design.',
+  'ball.20': ballName + ' A whole pizza seen from above (crust, sauce, cheese, salami).',
+  'ball.21': ballName + ' A big cartoon eyeball (white with red veins, blue iris).',
+  'ball.22': ballName + ' The full moon: grey with dark plains and craters.',
+  'ball.23': ballName + ' An Easter egg pattern: pastel shell with zigzag, dot and wave bands.',
+  'ball.24': ballName + ' A smiling cartoon sun: yellow face inside a ring of orange and yellow rays.',
+  'ball.25': ballName + ' A jack-o-lantern: orange pumpkin with a green stem and a glowing carved face.',
+  'ball.26': ballName + ' A faceted ice crystal: light blue facets with a white snowflake and sparkles.',
+  'ball.27': ballName + ' A packed snowball: white snow with bluish lumps and a few glittering ice specks.',
 } as const satisfies Record<keyof typeof deGame, string>;

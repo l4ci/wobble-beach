@@ -1,0 +1,69 @@
+import { applyBodyTransform } from '../body-transform';
+import type { SkinPart } from '../types';
+
+const FILL = '#2b2b33', EDGE = '#0c0c10', GOLD = '#f4c64e', GOLD_EDGE = '#8a6015', LACE = '#d23a2a';
+
+/** Mischt eine Hex-Farbe mit Weiß (k = 0 … 1): Lackglanz für Grund- und Variantenfarbe. */
+function sheen(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16), mix = (c: number) => Math.round(c + (255 - c) * k).toString(16).padStart(2, '0');
+  return `#${mix(n >> 16)}${mix((n >> 8) & 255)}${mix(n & 255)}`;
+}
+
+/** Gewölbte Plattenkante bei Höhe y (Mitte höher als die Seiten). */
+const curve = (y: number, x: number): number => y + (x * x) / 400;
+
+/** Schnürknoten (gekreuzte Kordel) bei (x, y). */
+function knot(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.beginPath(); ctx.moveTo(x - 1.8, y - 1.8); ctx.lineTo(x + 1.8, y + 1.8); ctx.moveTo(x + 1.8, y - 1.8); ctx.lineTo(x - 1.8, y + 1.8); ctx.stroke();
+}
+
+/**
+ * Samurai-Rüstung (Dō) passend zum Kabuto: glatte Brustplatte mit Lackglanz und Goldrand, darunter zwei breite
+ * lackierte Lamellen mit heller Fase und roten Schnürknoten, Schulterplatten (Sode) an beiden Seiten, Goldgürtel
+ * und ein Schurz aus einzelnen Platten (Kusazuri). Symmetrisch; der tiefe Halsrand lässt das Gesicht frei.
+ */
+export const samuraiarmor: SkinPart = {
+  id: 'samuraiarmor', anchor: 'body', clipToBody: true,
+  draw(ctx, f) {
+    const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE, shine = sheen(fill, 0.28);
+    ctx.save(); applyBodyTransform(ctx, f);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.fillStyle = fill; ctx.fillRect(-42, -2, 84, 46);
+    // Lamellen: zwei breite lackierte Platten, jede mit heller Fase oben und dunkler Schattenkante unten
+    const BOW = (42 * 42) / 400;
+    const band = (y: number, h: number, style: string): void => {
+      ctx.fillStyle = style; ctx.beginPath(); ctx.moveTo(-42, curve(y, -42)); ctx.quadraticCurveTo(0, y - BOW, 42, curve(y, 42));
+      ctx.lineTo(42, curve(y + h, 42)); ctx.quadraticCurveTo(0, y + h - BOW, -42, curve(y + h, -42)); ctx.closePath(); ctx.fill();
+    };
+    for (const y of [14.5, 21.5]) { band(y, 2.2, shine); band(y + 5.4, 1.8, edge); }
+    ctx.strokeStyle = LACE; ctx.lineWidth = 1.3;
+    for (const y of [18, 25]) for (const x of [-12, 12]) knot(ctx, x, curve(y, x));
+    // Brustplatte: glatte Platte mit Glanzfleck und Goldrand
+    ctx.fillStyle = fill; ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-26, -2); ctx.lineTo(26, -2); ctx.quadraticCurveTo(29, 8, 25, 13);
+    ctx.quadraticCurveTo(0, 17, -25, 13); ctx.quadraticCurveTo(-29, 8, -26, -2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = shine; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-17, 6.5); ctx.quadraticCurveTo(-8, 10.5, 4, 10); ctx.stroke();
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 7, 22, -1); ctx.stroke();
+    // Schulterplatten (Sode): je Seite eine große Platte mit Goldrand, Glanzfase oben und einer Lamellenkante
+    for (const sx of [-1, 1]) {
+      const x = sx < 0 ? -42 : 21;
+      ctx.fillStyle = fill; ctx.strokeStyle = GOLD; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(x, -1, 21, 17, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = shine; ctx.fillRect(x + 1.5, 1, 18, 1.8);
+      ctx.strokeStyle = edge; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(x + 1, 8.5); ctx.lineTo(x + 20, 8.5); ctx.stroke();
+    }
+    // Gürtel
+    ctx.fillStyle = GOLD; ctx.strokeStyle = GOLD_EDGE; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.rect(-42, 29, 84, 3.2); ctx.fill(); ctx.stroke();
+    // Plattenschurz (Kusazuri): einzelne Platten mit Spalt und Glanzkante
+    for (const x of [-42, -21, 0, 21]) {
+      ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.rect(x + 0.8, 32.5, 19.4, 10.8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = shine; ctx.fillRect(x + 2, 34, 17, 1.6);
+    }
+    ctx.restore();
+  },
+};

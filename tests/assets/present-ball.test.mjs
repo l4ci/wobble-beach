@@ -96,10 +96,17 @@ test('the registry thumbnail is round and keeps the bow', async () => {
 
 test('existing ball catalog images stay pixel-identical', async () => {
   await page.waitForFunction(() => window.__ready === true);
-  const images = await page.evaluate(() => window.__items
-    .filter(item => item.id.startsWith('ball:') && item.id !== 'ball:present')
-    .map(item => ({ id: item.id, png: window.__itemImage(item.id) })));
-  assert.equal(images.length, 19);
+  const { images, others } = await page.evaluate(async () => {
+    const { BALL_IDS } = await import('/src/config/balls.ts');
+    return {
+      others: BALL_IDS.filter(id => id !== 'ball:present').length,
+      images: window.__items
+        .filter(item => item.id.startsWith('ball:') && item.id !== 'ball:present')
+        .map(item => ({ id: item.id, png: window.__itemImage(item.id) })),
+    };
+  });
+  assert.ok(others >= 19);
+  assert.equal(images.length, others);
   for (const { id, png } of images) {
     const actual = PNG.sync.read(Buffer.from(png.split(',')[1], 'base64'));
     const expected = PNG.sync.read(readFileSync(new URL(`../../docs/item-images/${itemImageFilename(id).replaceAll('%', '%25')}`, import.meta.url)));

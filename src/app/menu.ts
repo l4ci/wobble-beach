@@ -66,7 +66,7 @@ export function createMenu(d: MenuDeps): Menu {
   // Nach jedem Chip-Klick (nach onPick): speichern und die passende Ansicht neu zeichnen
   configureChips({ afterPick(el) { void saveSettings(); redrawAfterChipPick(d.screens(), el); } });
   function syncButton(): void {
-    const live = inMatch(match.phase);
+    const live = inMatch(match.phase) && !S.attract;   // the attract match behind onboarding (#1240) has no menu button
     menuBtn.classList.toggle('in-match', live);
     const open = live && !menuEl.classList.contains('hidden');
     menuBtn.classList.toggle('is-close', open);
@@ -81,7 +81,7 @@ export function createMenu(d: MenuDeps): Menu {
     if (menuBtn.getAttribute('data-i18n-title') !== titleKey) menuBtn.setAttribute('data-i18n-title', titleKey);
     if (menuBtn.title !== t(titleKey)) menuBtn.title = t(titleKey);
   }
-  function showContainer(): void { menuEl.classList.remove('hidden'); menuBtn.classList.toggle('hidden', !inMatch(match.phase)); syncButton(); $('help').style.display = 'none'; }
+  function showContainer(): void { menuEl.classList.remove('hidden'); menuBtn.classList.toggle('hidden', !inMatch(match.phase) || !!S.attract); syncButton(); $('help').style.display = 'none'; }
   function openMenu(kind: 'start' | 'pause'): void {
     const s = d.screens();
     app.ui.menuMode = kind; showContainer();

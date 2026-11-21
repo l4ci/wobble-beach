@@ -32,9 +32,23 @@ test('focused mode cards retain their shape and interrupt hover transitions @des
   expect.soft(focused.fill).toBe('backwards');
   expect.soft(focused.transition).toBe('0.15s, 0.15s');
   expect.soft(focused.easing).toBe('ease-out, ease-out');
+  // The hover transition lasts 0.15 s, shorter than one round trip on a loaded machine (#1328). So an
+  // inline pin holds the lift back until the pointer is in, and the step that drops the pin also pauses
+  // the transition it starts: the real :hover rule and transition run, but nothing can run out between steps.
+  await card.evaluate(el => {
+    const events: string[] = [];
+    (window as unknown as { __transformEvents: string[] }).__transformEvents = events;
+    for (const type of ['transitionrun', 'transitioncancel']) {
+      el.addEventListener(type, e => { if ((e as TransitionEvent).propertyName === 'transform') events.push(type); });
+    }
+    el.style.setProperty('transform', getComputedStyle(el).transform, 'important');
+  });
+  const transformEvents = () => page.evaluate(() => (window as unknown as { __transformEvents: string[] }).__transformEvents);
   await card.hover();
+  await expect.poll(() => card.evaluate(el => el.matches(':hover'))).toBe(true);
   // Set the real CSS transition halfway, then reverse it with a pointer exit.
   const halfway = await card.evaluate(el => {
+    el.style.removeProperty('transform');
     const transition = el.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'transform');
     if (!transition) return null;
     transition.pause(); transition.currentTime = 75;
@@ -43,9 +57,11 @@ test('focused mode cards retain their shape and interrupt hover transitions @des
   expect.soft(halfway).not.toBeNull();
   if (halfway !== null) {
     expect(halfway).toBeGreaterThan(-8); expect(halfway).toBeLessThan(0);
+    await expect.poll(transformEvents).toEqual(['transitionrun']);
     await page.mouse.move(0, 0);
-    const reverse = await card.evaluate(el => el.getAnimations().some(a => a instanceof CSSTransition));
-    expect(reverse).toBe(true);
+    // The exit cancels the paused hover transition and starts a reverse one. The events stay on record
+    // even if the reverse transition has already ended when the poll reads them.
+    await expect.poll(transformEvents).toEqual(['transitionrun', 'transitioncancel', 'transitionrun']);
   }
 });
 

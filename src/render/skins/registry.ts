@@ -52,6 +52,104 @@ import { fangs } from './parts/fangs';
 import { whistle } from './parts/whistle';
 import { bowtie } from './parts/bowtie';
 import { goldmedal } from './parts/goldmedal';
+import { tophat } from './parts/tophat';
+import { blacksuit } from './parts/blacksuit';
+import { pipe } from './parts/pipe';
+import { knighthelmet } from './parts/knighthelmet';
+import { knightarmor } from './parts/knightarmor';
+import { robinhoodhat } from './parts/robinhoodhat';
+import { robinhoodtunic } from './parts/robinhoodtunic';
+import { cowboyhat } from './parts/cowboyhat';
+import { cowboyvest } from './parts/cowboyvest';
+import { vikinghelmet } from './parts/vikinghelmet';
+import { furvest } from './parts/furvest';
+import { divinghelmet } from './parts/divinghelmet';
+import { divingsuit } from './parts/divingsuit';
+import { chefhat } from './parts/chefhat';
+import { apron } from './parts/apron';
+import { lifeguardswimsuit } from './parts/lifeguardswimsuit';
+import { ninjasuit } from './parts/ninjasuit';
+import { deerstalker } from './parts/deerstalker';
+import { checkedcoat } from './parts/checkedcoat';
+import { nemes } from './parts/nemes';
+import { goldcollar } from './parts/goldcollar';
+import { firehelmet } from './parts/firehelmet';
+import { firejacket } from './parts/firejacket';
+import { headmirror } from './parts/headmirror';
+import { whitecoat } from './parts/whitecoat';
+import { stethoscope } from './parts/stethoscope';
+import { kabuto } from './parts/kabuto';
+import { samuraiarmor } from './parts/samuraiarmor';
+import { mummywrap } from './parts/mummywrap';
+import { mummybody } from './parts/mummybody';
+import { aviatorcap } from './parts/aviatorcap';
+import { whitescarf } from './parts/whitescarf';
+import { laurelwreath } from './parts/laurelwreath';
+import { toga } from './parts/toga';
+import { beeantennae } from './parts/beeantennae';
+import { beebody } from './parts/beebody';
+import { sombrero } from './parts/sombrero';
+import { bobblebeanie } from './parts/bobblebeanie';
+import { partyhat } from './parts/partyhat';
+import { propellercap } from './parts/propellercap';
+import { pineapplehat } from './parts/pineapplehat';
+import { beret } from './parts/beret';
+import { gradcap } from './parts/gradcap';
+import { visor } from './parts/visor';
+import { halo } from './parts/halo';
+import { devilhorns } from './parts/devilhorns';
+import { flowercrown } from './parts/flowercrown';
+import { froghood } from './parts/froghood';
+import { catears } from './parts/catears';
+import { pandahood } from './parts/pandahood';
+import { chickencomb } from './parts/chickencomb';
+import { octopushat } from './parts/octopushat';
+import { crabclawhat } from './parts/crabclawhat';
+import { giraffehorns } from './parts/giraffehorns';
+import { showercap } from './parts/showercap';
+import { plungerhat } from './parts/plungerhat';
+import { afro } from './parts/afro';
+import { pigtails } from './parts/pigtails';
+import { mullet } from './parts/mullet';
+import { dreadlocks } from './parts/dreadlocks';
+import { ponytail } from './parts/ponytail';
+import { combover } from './parts/combover';
+import { lionmane } from './parts/lionmane';
+import { spikyhair } from './parts/spikyhair';
+import { eyepatch } from './parts/eyepatch';
+import { noseglasses } from './parts/noseglasses';
+import { clownnose } from './parts/clownnose';
+import { plaster } from './parts/plaster';
+import { freckles } from './parts/freckles';
+import { snorkel } from './parts/snorkel';
+import { camera } from './parts/camera';
+import { necktie } from './parts/necktie';
+import { superherosuit } from './parts/superherosuit';
+import { tracksuit } from './parts/tracksuit';
+import { wetsuit } from './parts/wetsuit';
+import { tailcoat } from './parts/tailcoat';
+import { volleyballjersey } from './parts/volleyballjersey';
+import { glittertophat } from './parts/glittertophat';
+import { heartantennae } from './parts/heartantennae';
+import { leprechaunhat } from './parts/leprechaunhat';
+import { leprechaunsuit } from './parts/leprechaunsuit';
+import { shamrockheadband } from './parts/shamrockheadband';
+import { bunnyears } from './parts/bunnyears';
+import { eastereggcostume } from './parts/eastereggcostume';
+import { chickeggshellhat } from './parts/chickeggshellhat';
+import { bunnynose } from './parts/bunnynose';
+import { strawsunhat } from './parts/strawsunhat';
+import { sunflowerhat } from './parts/sunflowerhat';
+import { pumpkinhead } from './parts/pumpkinhead';
+import { witchhat } from './parts/witchhat';
+import { ghostsheet } from './parts/ghostsheet';
+import { neckbolts } from './parts/neckbolts';
+import { batwings } from './parts/batwings';
+import { treestar } from './parts/treestar';
+import { christmassweater } from './parts/christmassweater';
+import { earmuffs } from './parts/earmuffs';
+import { skisuit } from './parts/skisuit';
+import { penguincostume } from './parts/penguincostume';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -67,6 +165,104 @@ export const PARTS: Record<string, SkinPart> = {
   nerdglasses, monocle, divingmask, heartglasses, starglasses, glasses3d, skigoggles,
   lipstick, biggrin, tongue, lollipop, fangs,
   whistle, bowtie, goldmedal,
+  tophat,
+  blacksuit,
+  pipe,
+  knighthelmet,
+  knightarmor,
+  robinhoodhat,
+  robinhoodtunic,
+  cowboyhat,
+  cowboyvest,
+  vikinghelmet,
+  furvest,
+  divinghelmet,
+  divingsuit,
+  chefhat,
+  apron,
+  lifeguardswimsuit,
+  ninjasuit,
+  deerstalker,
+  checkedcoat,
+  nemes,
+  goldcollar,
+  firehelmet,
+  firejacket,
+  headmirror,
+  whitecoat,
+  stethoscope,
+  kabuto,
+  samuraiarmor,
+  mummywrap,
+  mummybody,
+  aviatorcap,
+  whitescarf,
+  laurelwreath,
+  toga,
+  beeantennae,
+  beebody,
+  sombrero,
+  bobblebeanie,
+  partyhat,
+  propellercap,
+  pineapplehat,
+  beret,
+  gradcap,
+  visor,
+  halo,
+  devilhorns,
+  flowercrown,
+  froghood,
+  catears,
+  pandahood,
+  chickencomb,
+  octopushat,
+  crabclawhat,
+  giraffehorns,
+  showercap,
+  plungerhat,
+  afro,
+  pigtails,
+  mullet,
+  dreadlocks,
+  ponytail,
+  combover,
+  lionmane,
+  spikyhair,
+  eyepatch,
+  noseglasses,
+  clownnose,
+  plaster,
+  freckles,
+  snorkel,
+  camera,
+  necktie,
+  superherosuit,
+  tracksuit,
+  wetsuit,
+  tailcoat,
+  volleyballjersey,
+  glittertophat,
+  heartantennae,
+  leprechaunhat,
+  leprechaunsuit,
+  shamrockheadband,
+  bunnyears,
+  eastereggcostume,
+  chickeggshellhat,
+  bunnynose,
+  strawsunhat,
+  sunflowerhat,
+  pumpkinhead,
+  witchhat,
+  ghostsheet,
+  neckbolts,
+  batwings,
+  treestar,
+  christmassweater,
+  earmuffs,
+  skisuit,
+  penguincostume,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

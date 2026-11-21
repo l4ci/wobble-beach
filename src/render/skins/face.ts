@@ -71,10 +71,17 @@ function eye(ctx: Ctx, kind: FaceKind, s: number, gx: number, gy: number, f: Par
 /**
  * Mund-Teile (Anker mouth) ersetzen den passenden Teil des Ausdrucks-Munds, damit nichts doppelt
  * oder übereinander liegt: Zunge ersetzt die Zunge von cheer, Hauer ersetzen die Zähne von smash,
- * der Lutscher hält den Mund geschlossen. Ohne Teil bleibt jeder Ausdruck unverändert.
+ * Teile aus CLOSED_MOUTH (Lutscher u. a.) halten den Mund geschlossen. Ohne Teil bleibt jeder
+ * Ausdruck unverändert.
  */
+const CLOSED_MOUTH: ReadonlySet<string> = new Set([
+  'lollipop',
+  'pipe',
+  'snorkel',
+]);
+
 function mouth(ctx: Ctx, kind: FaceKind, ink: string, worn?: string): void {
-  if (worn === 'lollipop' && kind !== 'lost') kind = 'neutral';
+  if (worn !== undefined && CLOSED_MOUTH.has(worn) && kind !== 'lost') kind = 'neutral';
   switch (kind) {
     case 'neutral':
       ctx.beginPath(); ctx.moveTo(-5, 14); ctx.quadraticCurveTo(0, 19, 5, 14); line(ctx, ink, 2);

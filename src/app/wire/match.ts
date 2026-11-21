@@ -133,7 +133,8 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
     onOnlineAfk: outcome => { void recordProfileOnlineResult(outcome); releasePointerLock(); },
     onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock, matchEnded: mode => h.visits.visits.matchEnd(mode) }),
     onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
-    onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) { recordStartedPlay(S, savePlayHistory); startQuestMatch(profileAt); } },
+    onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before && !S.attract) {   // the attract match (#1240) records no play or quest
+      recordStartedPlay(S, savePlayHistory); startQuestMatch(profileAt); } },
     onTournamentDue: () => h.session.showTournament(),
   };
 }

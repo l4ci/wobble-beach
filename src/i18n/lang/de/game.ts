@@ -64,4 +64,12 @@ export const deGame = {
   'ball.17': 'Discokugel',
   'ball.18': 'Billardkugel 8',
   'ball.19': 'Geschenk',
+  'ball.20': 'Pizza',
+  'ball.21': 'Augapfel',
+  'ball.22': 'Mond',
+  'ball.23': 'Osterei',
+  'ball.24': 'Sonne',
+  'ball.25': 'Kürbis',
+  'ball.26': 'Eiskristall',
+  'ball.27': 'Schneeball',
 } as const;

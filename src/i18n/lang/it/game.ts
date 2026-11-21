@@ -64,4 +64,12 @@ export const itGame = {
   'ball.17': 'Palla da discoteca',
   'ball.18': 'Palla da biliardo 8',
   'ball.19': 'Pacco regalo',
+  'ball.20': 'Pizza',
+  'ball.21': 'Bulbo oculare',
+  'ball.22': 'Luna',
+  'ball.23': 'Uovo di Pasqua',
+  'ball.24': 'Sole',
+  'ball.25': 'Zucca',
+  'ball.26': 'Cristallo di ghiaccio',
+  'ball.27': 'Palla di neve',
 } as const satisfies Record<keyof typeof deGame, Msg>;

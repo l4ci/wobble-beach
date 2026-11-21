@@ -1,0 +1,33 @@
+import { HAIR_BASE } from '../../../data/colors';
+import type { SkinPart } from '../types';
+import { beginHat, fillStroke } from './hat';
+
+/**
+ * Mullet in Dreiviertelansicht: vorne (+x, Blickseite über `facing`) kurz mit stoppeligem Pony und kurzer Kotelette,
+ * hinten (−x) fällt das Haar lang über den Nacken und endet in Spitzen. Die Augen bleiben frei.
+ */
+export const mullet: SkinPart = {
+  id: 'mullet',
+  anchor: 'hair',
+  draw(ctx, f) {
+    const fill = f.tint?.fill ?? HAIR_BASE.fill, edge = f.tint?.edge ?? HAIR_BASE.edge;
+    beginHat(ctx, f, true, 1.6);
+    // Langes Nackenhaar hinten: vom Hinterkopf über den Nacken, unten in Spitzen
+    ctx.beginPath(); ctx.moveTo(-14, 4);
+    ctx.bezierCurveTo(-26, 4, -31, 16, -31, 26);
+    ctx.lineTo(-32, 35); ctx.lineTo(-27, 31); ctx.lineTo(-24, 37); ctx.lineTo(-20, 32); ctx.lineTo(-15, 36);
+    ctx.quadraticCurveTo(-13, 26, -12, 18); ctx.quadraticCurveTo(-11, 10, -14, 4); ctx.closePath();
+    fillStroke(ctx, fill, edge);
+    ctx.beginPath(); ctx.moveTo(-22, 12); ctx.quadraticCurveTo(-26, 22, -26, 31); ctx.moveTo(-17, 16); ctx.quadraticCurveTo(-19, 24, -19, 32); ctx.stroke();
+    // Kurze Kotelette vorne
+    ctx.beginPath(); ctx.moveTo(23, 6); ctx.lineTo(20, 7); ctx.lineTo(21, 13); ctx.quadraticCurveTo(23, 14, 24, 11); ctx.closePath();
+    fillStroke(ctx, fill, edge);
+    // Kurze Kappe oben, vorne stoppeliger Pony
+    ctx.beginPath(); ctx.moveTo(-22, 12);
+    ctx.bezierCurveTo(-25, -4, -10, -9, 0, -8); ctx.bezierCurveTo(10, -9, 23, -5, 23, 6);
+    ctx.lineTo(19, 3); ctx.lineTo(16, 6); ctx.lineTo(13, 2); ctx.lineTo(10, 5); ctx.lineTo(7, 1); ctx.lineTo(4, 4);
+    ctx.quadraticCurveTo(-10, 2, -22, 12); ctx.closePath();
+    fillStroke(ctx, fill, edge);
+    ctx.restore();
+  },
+};
