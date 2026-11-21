@@ -377,6 +377,7 @@ export const daScreens = {
   'screens.item.witchhat': "Heksehat",
   'screens.item.ghostsheet': "Spøgelseslagen",
   'screens.item.neckbolts': "Halsbolte",
+  'screens.item.batwings': "Flagermusvinger",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

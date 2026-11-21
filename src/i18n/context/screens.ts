@@ -405,6 +405,7 @@ export const ctxScreens = {
   'screens.item.witchhat': HEAD + ' Halloween witch hat: tall black pointed hat with a crooked tip, wide brim, purple band and a gold buckle.',
   'screens.item.ghostsheet': NECK + ' Halloween ghost costume: a white bed sheet draped over the body, with folds and a wavy hem.',
   'screens.item.neckbolts': NECK + ' Halloween Frankenstein monster neck bolts: two metal bolts sticking out of the sides of the neck.',
+  'screens.item.batwings': NECK + ' Halloween bat wings: two dark bat wings on the back, held by straps across the chest.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

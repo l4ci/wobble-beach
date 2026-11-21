@@ -389,6 +389,7 @@ export const plScreens = {
   'screens.item.witchhat': "Kapelusz czarownicy",
   'screens.item.ghostsheet': "Prześcieradło ducha",
   'screens.item.neckbolts': "Śruby w szyi",
+  'screens.item.batwings': "Skrzydła nietoperza",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",
