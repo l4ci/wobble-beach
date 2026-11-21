@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PRESETS } from './presets';
+import { PRESETS, PRESET_NEWS_READ } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
 import { NEWS, newestFirst } from '../../src/data/news';
@@ -73,7 +73,7 @@ test.describe('news icon on the home', () => {
     await expect(page.locator('#m-news-headline')).toHaveText('Second post');
     await page.click('#m-news-prev');
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);
-    await expect(page.locator('#m-news-date')).toHaveText('Nov 19, 2026');   // the date of that post
+    await expect(page.locator('#m-news-date')).toHaveText(new Date(`${NEWEST_POST.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }));   // the date of that post
     await page.click('#m-news-back');
     const overlaps = await page.evaluate(() => {
       const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
@@ -194,7 +194,7 @@ test.describe('phone icon and unread badge', () => {
     await expect(icon).toHaveAttribute('aria-label', 'News');
     await page.reload();
     await expect(page.locator('#m-news-badge')).toBeHidden();   // the read state is per device and survives reload
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual(POSTS.slice(0, UNREAD).map(p => p.id));
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([...PRESET_NEWS_READ, ...POSTS.slice(0, UNREAD).map(p => p.id)]);
   });
 
   test('entries older than 7 days raise no badge @desktop @mobile', async ({ page }) => {

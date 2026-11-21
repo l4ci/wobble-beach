@@ -946,7 +946,8 @@ export const obligations: readonly Obligation[] = [
   at('src/data/news.ts', 'registry:NEWS.v0-14-0', 'news entry', ['oldest-post'], ['news']),
   at('src/data/news.ts', 'registry:NEWS.v0-15-0', 'news entry', ['oldest-post'], ['news']),
   at('src/data/news.ts', 'registry:NEWS.v0-16-0', 'news entry', ['oldest-post'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.gold-moves-to-server', 'news entry', ['newest-post'], ['news-newest']),
+  at('src/data/news.ts', 'registry:NEWS.gold-moves-to-server', 'news entry', ['oldest-post'], ['news']),
+  at('src/data/news.ts', 'registry:NEWS.v0-17-0', 'news entry', ['newest-post'], ['news-newest']),
   at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
 
   // --- Wardrobe and shop ---
