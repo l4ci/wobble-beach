@@ -152,8 +152,7 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   await expect(page.locator('#p-quests')).toBeFocused();
   await expect(page.locator('#p-resume')).toBeVisible();
   expect(await page.evaluate(async () => {
-    const path = '/src/app/host.ts';
-    return (await import(path)).S.match.phase;
+    return window.__wbDebug!.core!.host.S.match.phase;
   })).toBe('paused');
 });
 
@@ -179,15 +178,12 @@ test('quests add fixed gold once through real settlement even in Purist @desktop
   await expect(page.locator('#m-quests')).not.toBeVisible();
   await expect(page.locator('#m-quest-card')).toHaveCount(0);
   await page.evaluate(async () => {
-    const hostPath = '/src/app/host.ts';
-    const questPath = '/src/app/quests.ts';
-    const { S, repo } = await import(hostPath);
-    const { quests } = await import(questPath);
+    const { host: { S, repo }, quests: { quests } } = window.__wbDebug!.core!;
     const cataloguePath = '/src/profile/quest-catalogue.ts';
     const { questDefinition } = await import(cataloguePath);
-    const st = S.stats[S.profile.id];
+    const st = S.stats[S.profile!.id];
     // One payable participation row; other rows require a second match or Turbo.
-    const q = structuredClone(st.quests);
+    const q = structuredClone(st.quests) as Record<'daily' | 'weekly', { quests: { id: string; slot: string }[] }>;
     q.daily.quests = q.daily.quests.map((old: {
       id: string;
       slot: string;
@@ -204,14 +200,13 @@ test('quests add fixed gold once through real settlement even in Purist @desktop
     });
     st.quests = q;
     st.rewardLevel = 999;
-    await repo.saveStats(S.profile.id, st);
+    await repo.saveStats(S.profile!.id, st);
     quests.replace();
-    await quests.activate(S.profile.id, false);
+    await quests.activate(S.profile!.id, false);
   });
   await startBot(page);
   await page.evaluate(async () => {
-    const path = '/src/app/host.ts';
-    const { S } = await import(path);
+    const { S } = window.__wbDebug!.core!.host;
     const m = S.match;
     m.phase = 'play';
     m.score = [14, 0];
@@ -224,10 +219,7 @@ test('quests add fixed gold once through real settlement even in Purist @desktop
   expect(paid.quests.daily.quests[0].receipt).toBe(`quest:${paid.quests.daily.quests[0].id}`);
   expect(paid.goldEarned).toBe(35);
   await page.evaluate(async () => {
-    const hostPath = '/src/app/host.ts';
-    const profilePath = '/src/app/profile-service.ts';
-    const { S } = await import(hostPath);
-    const { recordProfileGame } = await import(profilePath);
+    const { host: { S }, profiles: { recordProfileGame } } = window.__wbDebug!.core!;
     recordProfileGame(0, S.match.stats);
   });
   expect((await stored(page)).gold).toBe(35);
