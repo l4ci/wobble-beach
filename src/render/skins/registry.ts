@@ -123,6 +123,7 @@ import { plaster } from './parts/plaster';
 import { freckles } from './parts/freckles';
 import { snorkel } from './parts/snorkel';
 import { camera } from './parts/camera';
+import { necktie } from './parts/necktie';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -209,6 +210,7 @@ export const PARTS: Record<string, SkinPart> = {
   freckles,
   snorkel,
   camera,
+  necktie,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

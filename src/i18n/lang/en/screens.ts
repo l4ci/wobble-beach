@@ -368,6 +368,7 @@ export const enScreens = {
   'screens.item.freckles': 'Freckles',
   'screens.item.snorkel': 'Snorkel',
   'screens.item.camera': 'Camera',
+  'screens.item.necktie': 'Necktie',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

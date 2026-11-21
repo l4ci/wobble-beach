@@ -366,6 +366,7 @@ export const deScreens = {
   'screens.item.freckles': 'Sommersprossen',
   'screens.item.snorkel': 'Schnorchel',
   'screens.item.camera': 'Kamera',
+  'screens.item.necktie': 'Krawatte',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

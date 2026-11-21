@@ -189,6 +189,7 @@ export const ITEMS: readonly Item[] = [
   ...partItems('freckles', 'eye-line', []),
   ...partItems('snorkel', 'mouth', ['blau', 'grün', 'rosa']),
   ...partItems('camera', 'neck', ['rot', 'blau']),
+  ...partItems('necktie', 'neck', ['rot', 'grün', 'lila']),
   ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.slice(0, id.indexOf(':')), tint: GOLD_TINT, price: 0, level: Number(level) })),
 ];
 

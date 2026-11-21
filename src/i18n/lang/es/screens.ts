@@ -356,6 +356,7 @@ export const esScreens = {
   'screens.item.freckles': 'Pecas',
   'screens.item.snorkel': 'Tubo de buceo',
   'screens.item.camera': 'Cámara',
+  'screens.item.necktie': 'Corbata',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

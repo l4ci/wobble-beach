@@ -368,6 +368,7 @@ export const plScreens = {
   'screens.item.freckles': 'Piegi',
   'screens.item.snorkel': 'Fajka do nurkowania',
   'screens.item.camera': 'Aparat',
+  'screens.item.necktie': 'Krawat',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

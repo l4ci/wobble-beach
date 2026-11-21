@@ -96,6 +96,7 @@ export const RELEASES: readonly Release[] = [
     'freckles',
     'snorkel',
     'camera',
+    'necktie',
   ] },
 ];
 

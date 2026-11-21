@@ -356,6 +356,7 @@ export const frScreens = {
   "screens.item.freckles": "Taches de rousseur",
   "screens.item.snorkel": "Tuba",
   "screens.item.camera": "Appareil photo",
+  "screens.item.necktie": "Cravate",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

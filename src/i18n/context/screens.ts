@@ -384,6 +384,7 @@ export const ctxScreens = {
   'screens.item.freckles': GLASSES + ' Freckles: small brown dots on the nose and cheeks.',
   'screens.item.snorkel': MOUTH + ' Snorkel: a breathing tube held in the mouth for swimming underwater.',
   'screens.item.camera': NECK + ' Photo camera hanging from a strap around the neck (tourist look).',
+  'screens.item.necktie': NECK + ' Necktie (long tie) with a white shirt collar.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

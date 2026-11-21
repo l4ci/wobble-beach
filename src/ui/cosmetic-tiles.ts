@@ -172,6 +172,7 @@ const BASE_DOT: Record<string, string> = {
   freckles: '#8a3a14',
   snorkel: '#ffd23f',
   camera: '#2c2c33',
+  necktie: '#2f4a8a',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */
