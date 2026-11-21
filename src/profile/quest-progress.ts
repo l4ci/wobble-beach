@@ -59,7 +59,7 @@ export function questIncrement(q: QuestInstance, match: QuestMatchCapture, resul
     case 'points':
       return result.setScores.reduce((n, s) => n + s[side], 0);
     case 'sets':
-      return result.setScores.filter(s => s[side] > s[1 - side]).length;
+      return result.setScores.filter(s => s[side] > s[side === 0 ? 1 : 0]).length;
     case 'wins':
       return result.winner === side ? 1 : 0;
     case 'touches':

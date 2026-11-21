@@ -8,8 +8,11 @@ import type { StoredTicket } from './match-store';
  * stays authoritative until the cutover (slice 5) takes the client's balances as opening balances.
  */
 
-/** Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, or the gold of the levels reached. */
-export type LedgerSource = 'match' | 'afk' | 'departure' | 'streak' | 'level';
+/**
+ * Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, the gold of the levels reached, or a
+ * completed quest (#1345; its `ticketId` is the quest receipt `quest:<instance id>`, so the unique key pays it once).
+ */
+export type LedgerSource = 'match' | 'afk' | 'departure' | 'streak' | 'level' | 'quest';
 
 export interface LedgerEntry {
   ticketId: string;
@@ -79,8 +82,11 @@ export interface LedgerBooker { book(t: StoredTicket, result: VerifiedResult, at
 
 const key = (accountId: string, profileId: string): string => `${accountId}\u0000${profileId}`;
 
-/** In-memory twin of `pgLedgerStore`; `book` is the memory match store's write. */
-export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker {
+/** Books a completed quest's gold once per receipt (#1345); false when the receipt was booked before. */
+export interface QuestBooker { bookQuest(accountId: string, profileId: string, receipt: string, gold: number, at: number): boolean }
+
+/** In-memory twin of `pgLedgerStore`; `book` is the memory match store's write, `bookQuest` the memory quest store's. */
+export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & QuestBooker {
   const balances = new Map<string, LedgerBalance>(), entries: LedgerEntry[] = [];
   return {
     book(t, result, at, idle) {
@@ -90,6 +96,13 @@ export function memoryLedgerStore(onError: (error: unknown) => void = e => conso
           .filter(b => !entries.some(e => e.ticketId === t.id && e.accountId === b.accountId && e.profileId === b.profileId));
         for (const b of booked) { entries.push(...b.entries.map(e => ({ ...e }))); balances.set(key(b.accountId, b.profileId), { ...b.balance }); }
       } catch (e) { onError(e); }
+    },
+    bookQuest(accountId, profileId, receipt, gold, at) {
+      if (entries.some(e => e.ticketId === receipt && e.accountId === accountId && e.profileId === profileId && e.source === 'quest')) return false;
+      entries.push({ ticketId: receipt, accountId, profileId, source: 'quest', gold, xp: 0, economyVersion: ECONOMY_VERSION, bookedAt: at });
+      const b = balances.get(key(accountId, profileId)) ?? EMPTY_BALANCE;
+      balances.set(key(accountId, profileId), { ...b, gold: b.gold + gold, goldEarned: b.goldEarned + Math.max(0, gold) });
+      return true;
     },
     async balance(accountId, profileId) { const b = balances.get(key(accountId, profileId)); return b ? { ...b } : null; },
     async entries(accountId) { return entries.filter(e => e.accountId === accountId).map(e => ({ ...e })); },

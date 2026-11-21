@@ -44,7 +44,7 @@ function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<C
   return {
     ticketId: t.id, mode: t.mode, version: t.version, winner: o.finish.winner,
     score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
-    smashes: [s.stats.smashes[0], s.stats.smashes[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
+    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
   };
 }
 

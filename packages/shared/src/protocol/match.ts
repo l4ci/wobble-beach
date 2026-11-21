@@ -102,6 +102,11 @@ export interface VerifiedResult {
   sets: [number, number];
   setScores: [number, number][];
   smashes: [number, number];
+  /**
+   * Ball touches per side at the game over, for the touches quest (#1345). Absent on results of finished logs verified before
+   * it and on AFK and departure endings, which credit no quest.
+   */
+  touches?: [number, number];
   ticks: number;
   playSeconds: number;
   checksum: number;
@@ -183,7 +188,7 @@ const BASES: readonly unknown[] = ['sets', 'points', 'tiebreak'];
 const isResult = (v: unknown): v is VerifiedResult =>
   isObj(v) && typeof v.ticketId === 'string' && isMode(v.mode) && isVersion(v.version) && (v.winner === 0 || v.winner === 1)
   && isPair(v.score) && isPair(v.sets) && Array.isArray(v.setScores) && v.setScores.every(isPair) && isPair(v.smashes)
-  && isInt(v.ticks, 0, MATCH_LOG_TICKS) && isNum(v.playSeconds) && isInt(v.checksum, 0, 2 ** 32 - 1)
+  && (v.touches === undefined || isPair(v.touches)) && isInt(v.ticks, 0, MATCH_LOG_TICKS) && isNum(v.playSeconds) && isInt(v.checksum, 0, 2 ** 32 - 1)
   && (v.ending === undefined || ENDINGS.includes(v.ending)) && (v.basis === undefined || BASES.includes(v.basis));
 
 export const isMatchVerdict = (v: unknown): v is MatchVerdict =>
