@@ -59,11 +59,11 @@ test('keyboard: arrows keep the list open and move, letters jump, Enter picks, T
   await expect(page.locator('#m-settings')).toBeVisible();
   await expect(b).toBeFocused();
   await b.press('Space');
-  await b.press('t');   // 'd' now matches two entries (Deutsch, Dansk); 't' is unique (Türkçe)
+  await b.press('t');   // letters match the label start, the English name since #1233; 't' is unique (Turkish / Türkçe)
   await b.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
   await expect(page.locator(lang)).toBeFocused();
-  await expect(page.locator(lang + ' .dd-val')).toHaveText('Türkçe');
+  await expect(page.locator(lang + ' .dd-val')).toHaveText('Turkish / Türkçe');
 });
 
 test('gamepad: A opens, up and down move the highlight, A picks and B closes only the list @desktop', async ({ page }) => {
@@ -86,7 +86,7 @@ test('gamepad: A opens, up and down move the highlight, A picks and B closes onl
   await tap(page, 12);
   await tap(page, 0);
   await expect(page.locator(lang)).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator(lang + ' .dd-val')).toHaveText('Deutsch');
+  await expect(page.locator(lang + ' .dd-val')).toHaveText('German / Deutsch');
 });
 
 test('point sound: one preview per pick with sound on, none with sound off @desktop', async ({ page }) => {
@@ -154,7 +154,7 @@ for (const [preferences, expected] of [[['fr', 'de'], 'fr'], [['pl-PL', 'fr-FR',
     }
     await page.click('#settings-button');
     await page.locator(lang).click();
-    await expect(page.locator('#c-lang [role="option"]')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français', 'Türkçe', 'Dansk']);
+    await expect(page.locator('#c-lang [role="option"]')).toHaveText(['German / Deutsch', 'English', 'Spanish / Español', 'Italian / Italiano', 'Polish / Polski', 'French / Français', 'Turkish / Türkçe', 'Danish / Dansk']);
     await expect(page.locator('head link[rel="alternate"]')).toHaveCount(9);
     await expect(page.locator('head link[hreflang="es"], head link[hreflang="it"], head link[hreflang="fr"], head link[hreflang="pl"], head link[hreflang="tr"], head link[hreflang="da"]')).toHaveCount(6);
   });

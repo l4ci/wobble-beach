@@ -30,9 +30,9 @@ describe('language registry', () => {
     expect(detectLang(['sv-SE', 'nl'])).toBe('en');
     for (const code of ['es', 'it', 'fr', 'pl', 'tr', 'da']) expect(detectLang(`${code}-XX`)).toBe(code);
     const fixture = [
-      { code: 'fixture', name: 'Fixture', path: '/fixture/', complete: true, public: true },
-      { code: 'unpublished', name: 'Unpublished', path: '/unpublished/', complete: true, public: false },
-      { code: 'pending', name: 'Pending', path: '/pending/', complete: false, public: false },
+      { code: 'fixture', name: 'Fixture', english: 'Fixture', path: '/fixture/', complete: true, public: true },
+      { code: 'unpublished', name: 'Unpublished', english: 'Unpublished', path: '/unpublished/', complete: true, public: false },
+      { code: 'pending', name: 'Pending', english: 'Pending', path: '/pending/', complete: false, public: false },
     ];
     expect(findBrowserLanguage(['pending-AA', 'unpublished-AA', 'FIXTURE-BB'], fixture)?.code).toBe('fixture');
   });

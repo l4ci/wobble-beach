@@ -63,7 +63,6 @@ const HTML = `<div id="m-brand" hidden>
       <button class="home-icon" id="m-news-icon" type="button"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
       <button class="home-icon" id="m-replays1" type="button" data-i18n-aria-label="menu.main.replays"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4zM3 7h4M3 12h4M3 17h4M17 7h4M17 12h4M17 17h4"/></svg></button>
     </div>
-    <button class="credlink" id="m-credits1" data-i18n="menu.main.credits"></button>
     <div class="home-quick fly d1">
       <button type="button" data-quick="bot">${modeIcon('bot')}<span data-i18n="menu.main.quickBot"></span></button>
       <button type="button" class="event-chip" id="m-event" hidden><span class="event-chip-icon">${modeIcon('weekly')}</span><span class="event-chip-text"><b id="m-event-name"></b><small id="m-event-time"></small></span></button>
@@ -107,7 +106,7 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MainMenuPorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
+  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode'>;
@@ -210,7 +209,6 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
   $('m-ach1').addEventListener('click', () => ctx.actions.showStats('menu', 'ach'));
   $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
-  $('m-credits1').addEventListener('click', () => ctx.actions.openCredits());
   $('m-news-icon').addEventListener('click', () => ctx.actions.openNews());
   /** The unread badge on the news icon. */
   function renderNews(): void {

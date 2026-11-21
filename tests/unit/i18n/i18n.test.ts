@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { de } from '../../../src/i18n/lang/de';
 import { en } from '../../../src/i18n/lang/en';
 import { COMPLETE_LANGS } from '../../../src/i18n/registry';
-import { LANGS, loadLangWithFallback, detectLang, getLang, langName, onLangChange, setLang, t, tList } from '../../../src/i18n';
+import { LANGS, loadLangWithFallback, detectLang, getLang, langLabel, onLangChange, setLang, t, tList } from '../../../src/i18n';
 
 afterEach(() => setLang('de'));
 
@@ -40,8 +40,8 @@ describe('language state', () => {
     expect(cb).toHaveBeenCalledTimes(1);
   });
   it('names every language in itself', () => {
-    expect(langName('de')).toBe('Deutsch');
-    expect(langName('en')).toBe('English');
+    expect(langLabel('de')).toBe('German / Deutsch');
+    expect(langLabel('en')).toBe('English');
   });
 });
 
