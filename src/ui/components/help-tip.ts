@@ -84,10 +84,10 @@ export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: Te
 /** Nächster Vorfahr, der seinen Inhalt beschneidet oder scrollt (sonst null): dort endet der Platz, den das Panel bevorzugt. */
 function clipAncestor(el: HTMLElement): HTMLElement | null {
   for (let n: HTMLElement | null = el; n;) {
-    const pos = getComputedStyle(n).position;
+    const pos: string = getComputedStyle(n).position;
     if (pos === 'fixed') return null;
     // An absolutely placed box escapes the scrollers between it and its containing block, such as the shop header on the ribbon (#1238).
-    const up = pos === 'absolute' ? n.offsetParent as HTMLElement | null : n.parentElement;
+    const up: HTMLElement | null = pos === 'absolute' ? n.offsetParent as HTMLElement | null : n.parentElement;
     if (up && getComputedStyle(up).overflowY !== 'visible') return up;
     n = up;
   }
