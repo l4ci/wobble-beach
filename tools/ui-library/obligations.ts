@@ -546,6 +546,7 @@ export const ITEMS: readonly string[] = [
   'volleyballjersey:rot',
   'volleyballjersey:grün',
   'glittertophat',
+  'heartantennae',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

@@ -363,6 +363,7 @@ export const trScreens = {
   "screens.item.tailcoat": "Frak",
   "screens.item.volleyballjersey": "Voleybol forması",
   "screens.item.glittertophat": "Simli silindir şapka",
+  "screens.item.heartantennae": "Kalpli antenler",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

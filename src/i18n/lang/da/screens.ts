@@ -363,6 +363,7 @@ export const daScreens = {
   'screens.item.tailcoat': 'Kjole og hvidt',
   'screens.item.volleyballjersey': 'Volleyballtrøje',
   'screens.item.glittertophat': "Høj hat med glimmer",
+  'screens.item.heartantennae': "Hjertefølehorn",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",
