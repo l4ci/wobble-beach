@@ -1008,12 +1008,14 @@ describe('runningStats over a live match', () => {
   // Which phases are live is matchLiveness' table (tests/unit/game/match-liveness.test.ts); here only the wiring.
   afterEach(() => { S.mode = 'bot'; S.online.phase = 'idle'; S.match.phase = 'menu'; });
   it.each([
-    { mode: 'online', phase: 'paused-local', running: true },
-    { mode: 'online', phase: 'ended', running: false },
-    { mode: 'bot', phase: 'idle', running: true },
-  ] as const)('$mode $phase: running stats = $running', ({ mode, phase, running }) => {
+    { mode: 'online', phase: 'paused-local', sim: 'play', running: true },
+    { mode: 'online', phase: 'playing', sim: 'play', running: true },
+    { mode: 'online', phase: 'ended', sim: 'play', running: false },
+    { mode: 'bot', phase: 'idle', sim: 'paused', running: true },
+    { mode: 'bot', phase: 'idle', sim: 'play', running: false },
+  ] as const)('$mode $phase $sim: running stats = $running', ({ mode, phase, sim, running }) => {
     const mine = createProfile({ name: 'Run', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
-    S.mode = mode; S.online.side = 0; S.online.phase = phase; S.match.phase = mode === 'bot' ? 'paused' : 'play'; S.pausedFrom = 'play';
+    S.mode = mode; S.online.side = 0; S.online.phase = phase; S.match.phase = sim; S.pausedFrom = 'play';
     S.match.stats = ST; S.match.score = [3, 1]; S.match.setScores = [];
     const stats = profileService.runningStats(mine.id);
     if (running) expect(stats?.points).toBe(S.stats[mine.id].points + 3);
