@@ -85,7 +85,8 @@ export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
   const s = app.session, resolvedColor = s.resolvedColor, blobs = s.match.blobs;
   // Bot vs Bot: both bots roll at match start; the saved picks stay untouched (their pickers are hidden)
   const choice = s.mode === 'bots' ? ['random', 'random'] : [s.playerColor, s.botColorChoice];
-  // Local bot and two-player matches draw from the host profile's owned colours; bots, online and tournaments keep the catalogue
+  // Local bot and two-player matches draw from the host profile's owned colours; bots, online and tournaments keep the catalogue,
+  // pattern skins included (#1273, maintainer decision 2026-11-21)
   const keys = s.mode === 'bot' || s.mode === '2p' ? ownedColors(s.profile) : Object.keys(COLORS) as ColorName[];
   for (let i = 0; i < 2; i++) {   // fixed picks first; one outside the pool becomes the first unused pool colour
     if (choice[i] === 'random') continue;

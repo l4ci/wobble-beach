@@ -10,7 +10,26 @@ import type { CaseDecl, Obligation } from './types';
  * ITEMS is built by flatMap/spread, so its full list is only available at runtime; that is why it lives here.
  * Icon groups use the Node-compatible production metadata leaf imported above instead of a snapshot.
  */
-export const COLORS: readonly string[] = ['Bordeaux', 'Rot', 'Koralle', 'Pfirsich', 'Orange', 'Braun', 'Sand', 'Gold', 'Senf', 'Gelb', 'Oliv', 'Limette', 'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy', 'Lavendel', 'Lila', 'Beere', 'Magenta', 'Pink', 'Rosa', 'Weiß', 'Schneemann', 'Grau', 'Schwarz'];
+export const COLORS: readonly string[] = ['Bordeaux', 'Rot', 'Koralle', 'Pfirsich', 'Orange', 'Braun', 'Sand', 'Gold', 'Senf', 'Gelb', 'Oliv', 'Limette', 'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy', 'Lavendel', 'Lila', 'Beere', 'Magenta', 'Pink', 'Rosa', 'Weiß', 'Schneemann', 'Grau', 'Schwarz',
+  'Sonnenuntergang',
+  'Tarnfarbe',
+  'Zebra',
+  'Leopard',
+  'Pastellregenbogen',
+  'Giraffe',
+  'Kuh',
+  'Tiger',
+  'Dalmatiner',
+  'Frosch',
+  'Konfetti',
+  'Herzen',
+  'Kleeblatt',
+  'Ostereier',
+  'Skelett',
+  'Zombie',
+  'Lebkuchen',
+  'Raureif',
+];
 export const BALLS: readonly string[] = [
   'ball:white',
   'ball:swirl',
@@ -581,6 +600,27 @@ export const SLOTS: readonly string[] = ['headShape', 'hair', 'head-top', 'eyes'
 export const COUNTRIES: readonly string[] = ['DE', 'AT', 'CH', 'NL', 'BE', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'HU', 'GR', 'TR', 'UA', 'US', 'CA', 'MX', 'BR', 'AR', 'JP', 'KR', 'CN', 'IN', 'AU', 'NZ', 'ZA', 'XX'];
 export const ACHIEVEMENTS: readonly string[] = ['games', 'wins', 'points', 'touches', 'smashes', 'smashgame', 'rally', 'streak', 'bothard', 'shutouts', 'comebacks', 'turbo', 'bo3', 'clean', 'tours', 'reactions', 'replays', 'onlinewins', 'goldearned', 'wardrobe', 'invites', 'rematch', 'houserules', 'newsreader', 'sun', 'logoball', 'turtle', 'fish', 'post', 'deadball', 'owl', 'zero', 'credits', 'polyglot', 'time', 'screensaver'];
 /** Colours owned from the start (FREE_COLORS); every other colour is a locked, priced colour swatch. */
+/** Body patterns (#1273), as `PATTERN_IDS` in data/colors.ts: one `canvas-patterns` state each. */
+export const PATTERN_IDS: readonly string[] = [
+  'sunset',
+  'camouflage',
+  'zebra',
+  'leopard',
+  'pastelrainbow',
+  'giraffe',
+  'cow',
+  'tiger',
+  'dalmatian',
+  'frog',
+  'confetti',
+  'heart',
+  'clover',
+  'easteregg',
+  'skeleton',
+  'zombie',
+  'gingerbread',
+  'frostedice',
+];
 export const FREE_COLOR_NAMES: readonly string[] = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
 export const DEVICES: readonly string[] = ['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt'];
 
@@ -930,6 +970,7 @@ export const obligations: readonly Obligation[] = [
   at('src/data/colors.ts', 'state:Palette.material.gold', 'body material', ['Gold', 'Gold-purist'], ['canvas-gold']),
   at('src/data/colors.ts', 'state:Palette.material.snow', 'body material', ['snowman', 'snowman-purist'], ['canvas-winter']),
   ...members('src/data/colors.ts', ['registry:COLORS.*', 'registry:PALETTES.*', 'state:ColorName.*'], COLORS, 'colour', 'registry-colors'),
+  ...members('src/data/colors.ts', ['registry:PATTERN_IDS.*'], PATTERN_IDS, 'body pattern', 'canvas-patterns'),
   ...members('src/config/balls.ts', ['registry:BALL_IDS.*'], BALLS, 'ball', 'registry-balls'),
   ...members('src/data/countries.ts', ['registry:COUNTRY_FLAGS.*'], COUNTRIES, 'country', 'registry-countries'),
   ...members('src/data/achievements.ts', ['registry:ACH.*'], ACHIEVEMENTS, 'achievement', 'registry-achievements'),
@@ -1137,6 +1178,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('canvas-beards', 'beard-thumbnail', 'beard-court', 'beard-large'),
   kase('canvas-santa-beard', 'beard-thumbnail', 'beard-court', 'beard-large'),
   kase('canvas-winter', 'santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white'),
+  kase('canvas-patterns', 'reference', ...PATTERN_IDS),
   kase('canvas-gold', ...['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['tongue', 'fangs', 'whistle', 'sunglasses', 'buttoneyes', 'sleepyeyes'].flatMap(face => [`Gold-face-${face}`, `Gelb-face-${face}`]), ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])].flatMap(state => [state, `${state}-small`])),
   kase('canvas-faces', 'neutral', 'jump', 'smash', 'lost', 'cheer'),
   kase('canvas-present-ball', ...['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`))),

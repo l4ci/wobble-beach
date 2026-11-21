@@ -21,6 +21,10 @@ export function writeSheetResult(r, outFile, output = console) {
       output.log(`${name}: ${m ? `${(m.value * 100).toFixed(2)} % (${m.numerator}/${m.denominator} px), ${m.item}, ${m.state}, ${m.shape}, ${m.facing === 1 ? 'rechts' : 'links'}` : 'nicht anwendbar'}`);
     }
   }
+  if (r.patternMetrics) {
+    const m = r.patternMetrics;
+    output.log(`Muster: Gesichtsfenster max ${m.faceInk} px; Spiegelung max ${(m.mirror * 100).toFixed(2)} %; Sichtbarkeit min ${m.visible} px`);
+  }
   for (const warning of r.warnings ?? []) output.warn(`WARNUNG ${warning}`);
   for (const i of r.issues) output.error(`FEHLER ${i.item} (${i.facing === 1 ? 'blickt rechts' : 'blickt links'}): ${i.messages.join('; ')}`);
   if (!r.issues.length) output.log('Prüfung: ok');

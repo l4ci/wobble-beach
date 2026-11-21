@@ -195,6 +195,29 @@ Schneemann hat eine eigene körnige Schneeoberfläche; Farbeffekte aus zeigt die
 | --- | --- | --- | --- |
 | color:Schneemann | 200 | winter | ![color:Schneemann](../item-images/color%253ASchneemann.png) |
 
+Musterhäute zeichnen ein Muster auf den Körper; es verformt sich mit dem Körper und lässt das Gesicht frei. Farbeffekte aus zeigt die schlichte Grundfarbe. Saisonale Muster sind nur in ihrer Saison zu kaufen; Besitz und Ausrüstung bleiben erhalten.
+
+| ID | Muster | Preis | Saison | Bild |
+| --- | --- | --- | --- | --- |
+| color:Sonnenuntergang | sunset | 200 | – | ![color:Sonnenuntergang](../item-images/color%253ASonnenuntergang.png) |
+| color:Tarnfarbe | camouflage | 200 | – | ![color:Tarnfarbe](../item-images/color%253ATarnfarbe.png) |
+| color:Zebra | zebra | 200 | – | ![color:Zebra](../item-images/color%253AZebra.png) |
+| color:Leopard | leopard | 200 | – | ![color:Leopard](../item-images/color%253ALeopard.png) |
+| color:Pastellregenbogen | pastelrainbow | 200 | – | ![color:Pastellregenbogen](../item-images/color%253APastellregenbogen.png) |
+| color:Giraffe | giraffe | 200 | – | ![color:Giraffe](../item-images/color%253AGiraffe.png) |
+| color:Kuh | cow | 200 | – | ![color:Kuh](../item-images/color%253AKuh.png) |
+| color:Tiger | tiger | 200 | – | ![color:Tiger](../item-images/color%253ATiger.png) |
+| color:Dalmatiner | dalmatian | 200 | – | ![color:Dalmatiner](../item-images/color%253ADalmatiner.png) |
+| color:Frosch | frog | 200 | – | ![color:Frosch](../item-images/color%253AFrosch.png) |
+| color:Konfetti | confetti | 200 | newYear | ![color:Konfetti](../item-images/color%253AKonfetti.png) |
+| color:Herzen | heart | 200 | valentine | ![color:Herzen](../item-images/color%253AHerzen.png) |
+| color:Kleeblatt | clover | 200 | stPatrick | ![color:Kleeblatt](../item-images/color%253AKleeblatt.png) |
+| color:Ostereier | easteregg | 200 | easter | ![color:Ostereier](../item-images/color%253AOstereier.png) |
+| color:Skelett | skeleton | 200 | halloween | ![color:Skelett](../item-images/color%253ASkelett.png) |
+| color:Zombie | zombie | 200 | halloween | ![color:Zombie](../item-images/color%253AZombie.png) |
+| color:Lebkuchen | gingerbread | 200 | christmas | ![color:Lebkuchen](../item-images/color%253ALebkuchen.png) |
+| color:Raureif | frostedice | 200 | winter | ![color:Raureif](../item-images/color%253ARaureif.png) |
+
 ## Bälle
 
 Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.

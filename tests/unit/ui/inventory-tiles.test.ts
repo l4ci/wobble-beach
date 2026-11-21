@@ -2,9 +2,10 @@ import { setLang, t } from '../../../src/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountInventory, SLOTS, tapTarget, tilesFor, variantBarFor } from '../../../src/ui/screens/inventory';
 import { COLOR_NAMES as ALL_COLOR_NAMES } from '../../../src/data/colors';
+import { colorItemId, cosmeticById } from '../../../src/data/items';
 
-/** The wardrobe leaves out the seasonal colour until it is owned (#1236). */
-const COLOR_NAMES = ALL_COLOR_NAMES.filter(n => n !== 'Schneemann');
+/** The wardrobe leaves out seasonal colours until they are owned (#1236). */
+const COLOR_NAMES = ALL_COLOR_NAMES.filter(n => !cosmeticById(colorItemId(n))?.season);
 import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
 import { withItem } from '../../../src/profile/inventory';
@@ -274,10 +275,10 @@ describe('colour', () => {
   const FREE = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
   const owned = ['bumps', ...FREE.map(n => `color:${n}`), 'color:Gold'];
 
-  it('lists all 29 colours in catalogue order, locked unless free or owned, on for the profile colour', () => {
+  it('lists every unseasonal colour in catalogue order, locked unless free or owned, on for the profile colour', () => {
     const tiles = tilesFor('color', { ...prof(bare, owned), color: 'Gold' });
     expect(tiles.map(t => t.part)).toEqual(['random', ...COLOR_NAMES]);
-    expect(tiles).toHaveLength(30);
+    expect(tiles).toHaveLength(COLOR_NAMES.length + 1);
     expect(tiles.filter(t => !t.owned).map(t => t.part)).toEqual(COLOR_NAMES.filter(n => !FREE.includes(n) && n !== 'Gold'));
     expect(tiles.filter(t => t.worn).map(t => t.part)).toEqual(['Gold']);
     expect(tiles.find(t => t.part === 'Pink')).toMatchObject({ id: 'color:Pink', owned: false, price: 60 });
