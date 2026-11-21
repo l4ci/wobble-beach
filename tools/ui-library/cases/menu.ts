@@ -14,13 +14,18 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     { file: 'src/ui/components/range-number.ts', symbol: 'mountRangeNumber', selector: '.volume-row / #settings-tilt' },
     { file: 'src/ui/components/app-controls.ts', symbol: 'mountAppControls', selector: '#settings-button' },
   ],
-  owners: ['m-settings'], states: variant === 'default' ? [variant, ...TAB_STATES.map(([state]) => state)] : [variant],
+  owners: ['m-settings'], states: variant === 'default' ? [variant, ...TAB_STATES.map(([state]) => state), 'purist-help'] : [variant],
   expectations: variant === 'default' ? [
     { state: variant, selector: '#m-settings #settings-tab-general[aria-selected=true]', role: 'tab' },
     { state: variant, selector: '#m-settings #s-general:not([hidden]) #c-purist button', absent: '#s-input:not([hidden])' },
     { state: variant, selector: '#m-settings #s-general #settings-version:not(:empty)' }, { state: variant, selector: '#m-settings #s-general #r-admin[hidden]' },
     ...TAB_STATES.map(([state, tab]): StateExpectation => ({ state, selector: `#m-settings #settings-tab-${tab}[aria-selected=true]`, role: 'tab', act: () => (document.getElementById(`settings-tab-${tab}`) as HTMLButtonElement).click() })),
     ...TAB_STATES.map(([state, tab, probe]): StateExpectation => ({ state, selector: `#m-settings #s-${tab}:not([hidden]) ${probe}`, absent: '#s-general:not([hidden])' })),
+    // The Purist help floats over the card (#1234): open on the General tab, not clipped by the scrolling card.
+    { state: 'purist-help', selector: '#m-settings #h-purist .helppanel:not([hidden])', role: 'tooltip', act: () => {
+      (document.getElementById('settings-tab-general') as HTMLButtonElement).click();
+      if (document.querySelector('#h-purist .helpbtn[aria-expanded=false]')) (document.querySelector('#h-purist .helpbtn') as HTMLButtonElement).click();
+    } },
   ] : variant === 'unpublished-locale' ? [{ state: variant, selector: '#s-general:not([hidden]) #l-lang', text: () => t('screens.settings.language') }]
     : variant === 'eight-languages' ? [{ state: variant, selector: '#c-lang [role=combobox]' }]
     : variant === 'purist' ? [{ state: variant, selector: '#m-settings #s-display:not([hidden]) #c-fx button.chip:disabled:not(.on)', text: () => t('screens.settings.fx.gimmicks') }] : [variant === 'admin' ? { state: variant, selector: '#s-general:not([hidden]) #r-admin:not([hidden]) #settings-admin' }
