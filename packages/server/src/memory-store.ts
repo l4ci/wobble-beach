@@ -41,7 +41,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
   }
   const replays=memoryReplayStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   const ledger=memoryLedgerStore();
-  const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection);
+  const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,(proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   // A settled ticket books its awards, then credits its quests (#1345), in the same write.
   const booker={book:(...a:Parameters<typeof ledger.book>)=>{ledger.book(...a);quests.credit(a[0],a[1],a[2]);}};
   const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,booker);

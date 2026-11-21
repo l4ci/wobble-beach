@@ -4,7 +4,8 @@ import {
   type QuestInventory, type QuestMatchCapture, type QuestMatchResult, type QuestState,
 } from '@wobble/shared/match';
 import type { QuestBooker } from './ledger';
-import type { StoredTicket } from './match-store';
+import { holdsProfile, type StoredTicket } from './match-store';
+import type { AccountProof } from './account-save-store';
 
 /**
  * Server quests (#1341 slice 3, #1345), shadow: per (account, profile) the server assigns the daily and weekly quests from server
@@ -119,6 +120,11 @@ export function questVisitOf(previous: QuestState | null, profileId: string, doc
 export interface QuestStore {
   /** The server quest state of (account, profile); null before its first assignment. */
   state(accountId: string, profileId: string): Promise<QuestState | null>;
+  /**
+   * The visit event (`questVisitOf`) of a profile of the requesting account at server time `at`, in its own account transaction;
+   * `unknown-profile` when `profileId` is no live profile of the account's stored collection.
+   */
+  visit(proof: AccountProof, device: string, profileId: string, at: number): Promise<'ok' | 'unknown-profile'>;
 }
 
 /** Credits a ticket's seats inside the store's write (the ticket's settlement); a fault is reported, never thrown (shadow). */
@@ -127,6 +133,7 @@ export interface QuestCreditor { credit(t: StoredTicket, result: VerifiedResult,
 /** In-memory twin of the Postgres quest store; `credit` runs in the memory match store's settling write, after the ledger's `book`. */
 export function memoryQuestStore(
   ledger: QuestBooker, collectionOf: (accountId: string) => AccountCollection | undefined,
+  authorize: (proof: AccountProof, device: string) => void = () => {}, wait: () => Promise<void> | undefined = () => undefined,
   onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`),
 ): QuestStore & QuestCreditor & { deleteAllForAccount(accountId: string): Promise<void> } {
   const states = new Map<string, QuestState>();
@@ -148,6 +155,15 @@ export function memoryQuestStore(
       } catch (e) { onError(e); }
     },
     async state(accountId, profileId) { const s = states.get(key(accountId, profileId)); return s ? copy(s) : null; },
+    async visit(proof, device, profileId, at) {
+      const pending = wait();
+      if (pending) await pending;
+      authorize(proof, device);
+      const collection = collectionOf(proof.accountId);
+      if (!holdsProfile(collection, profileId)) return 'unknown-profile';
+      apply(proof.accountId, profileId, questVisitOf(states.get(key(proof.accountId, profileId)) ?? null, profileId, questDocsOf(collection, profileId), at), at);
+      return 'ok';
+    },
     async deleteAllForAccount(accountId) { for (const k of states.keys()) if (k.startsWith(`${accountId}\u0000`)) states.delete(k); },
   };
 }

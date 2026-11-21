@@ -3,7 +3,9 @@ import type { AccountCollection, VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, type QuestState } from '@wobble/shared/match';
 import { defaultLedgerError } from './pg-ledger';
 import type { StoredTicket } from './match-store';
-import { questCreditOf, questDocsOf, type QuestCredit, type QuestDocs, type QuestStore } from './quest-ledger';
+import { questCreditOf, questDocsOf, questVisitOf, type QuestCredit, type QuestDocs, type QuestStore } from './quest-ledger';
+import { withAccountTransaction } from './pg-account-transaction';
+import { holdsProfile } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 const pairKey = (a: string, p: string): string => `${a}\u0000${p}`;
@@ -12,12 +14,16 @@ const pairKey = (a: string, p: string): string => `${a}\u0000${p}`;
 const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03']);
 const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string);
 
-/** The zone and inventory documents of `profileId` in the account's stored collection, read in the caller's transaction. */
-export async function questDocs(client: Client, accountId: string, profileId: string): Promise<QuestDocs> {
+/** The `profile:<id>` and `stats:<id>` documents of the account's stored collection, read in the caller's transaction. */
+async function storedDocs(client: Client, accountId: string, profileId: string): Promise<AccountCollection> {
   const r = await client.query<{ d: AccountCollection[number] }>(
     `SELECT d FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d
       WHERE c.account_id=$1 AND d->>'key' = ANY($2::text[])`, [accountId, [`profile:${profileId}`, `stats:${profileId}`]]);
-  return questDocsOf(r.rows.map(row => row.d), profileId);
+  return r.rows.map(row => row.d);
+}
+/** The zone and inventory of `profileId` from the account's stored documents. */
+export async function questDocs(client: Client, accountId: string, profileId: string): Promise<QuestDocs> {
+  return questDocsOf(await storedDocs(client, accountId, profileId), profileId);
 }
 
 /**
@@ -105,5 +111,23 @@ export async function deleteAccountQuests(client: Client, accountId: string): Pr
 }
 
 export function pgQuestStore(pool: pg.Pool): QuestStore {
-  return { state: (accountId, profileId) => readQuestState(pool, accountId, profileId, false) };
+  return {
+    state: (accountId, profileId) => readQuestState(pool, accountId, profileId, false),
+    /**
+     * Lock order as a settlement's tail: (1) the requester's account row (`withAccountTransaction`), (4) the profile's balance row,
+     * (5) its quest state row. No ticket is held, and a settlement takes its balance rows before its quest rows too, so a visit
+     * and a settlement of one profile wait on the balance row, never on each other in a cycle.
+     */
+    visit(proof, device, profileId, at) {
+      return withAccountTransaction(pool, proof, device, async client => {
+        const docs = await storedDocs(client, proof.accountId, profileId);
+        if (!holdsProfile(docs, profileId)) return 'unknown-profile' as const;
+        const pair = [[proof.accountId, profileId]] as const, fresh = await lockBalances(client, pair, at);
+        const credit = questVisitOf(await readQuestState(client, proof.accountId, profileId, true), profileId, questDocsOf(docs, profileId), at);
+        const paid = credit && await writeQuestCredit(client, proof.accountId, profileId, credit, at);
+        await dropUnpaid(client, fresh, pair, paid ? new Set([pairKey(proof.accountId, profileId)]) : new Set());
+        return 'ok' as const;
+      });
+    },
+  };
 }

@@ -150,6 +150,12 @@ const isLoadout = (v: unknown): v is MatchDeclaredLoadout =>
   && Array.isArray(v.parts) && v.parts.length <= MATCH_DECLARED_MAX_PARTS && v.parts.every(isItemId);
 const isQuestPeriod = (v: unknown): v is MatchDeclaredQuestPeriod =>
   isObj(v) && hasOnly(v, ['daily', 'weekly']) && typeof v.daily === 'string' && DAY_KEY.test(v.daily) && typeof v.weekly === 'string' && DAY_KEY.test(v.weekly);
+/**
+ * Server quests (#1345): a signed-in device says that a profile of its account is in play. The server counts the day by its own
+ * clock in the profile's stored zone for the W01 visit quest; the body names only the profile.
+ */
+export interface QuestVisitRequest { profileId: string }
+export const isQuestVisitRequest = (v: unknown): v is QuestVisitRequest => isObj(v) && hasOnly(v, ['profileId']) && isProfileId(v.profileId);
 export const isMatchDeclared = (v: unknown): v is MatchDeclared => isObj(v) && hasOnly(v, ['loadout', 'questPeriod']) && isLoadout(v.loadout) && isQuestPeriod(v.questPeriod);
 const isPair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every(isNum);
 

@@ -39,3 +39,14 @@ it('rolls back only the quest credit on a fault: the ticket settles and its matc
   expect(entries.filter(e => e.source === 'quest')).toEqual([]);
   expect((await f.store.quests.state(me, pid)) as unknown).toEqual({ zone: ZONE, archived: 5 });
 });
+
+it('counts two concurrent visits of one profile on one server day once', async () => {
+  const monday = Date.UTC(2026, 10, 16, 10), f = await harness(), me = f.proof.accountId, pid = questClient.visitingProfile(monday);
+  const deviceRevision = (await f.store.accounts.read(f.proof, f.device)).device.revision;
+  await f.store.accounts.select(f.proof, f.device, { local: [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 100 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 100 }], accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
+  expect(await Promise.all([f.store.quests.visit(f.proof, f.device, pid, monday), f.store.quests.visit(f.proof, f.device, pid, monday + 1)])).toEqual(['ok', 'ok']);
+  const state = await f.store.quests.state(me, pid);
+  expect(state!.daily.key).toBe('2026-11-16');
+  expect(state!.weekly.quests.find(q => q.typeId === 'W01')!.distinct).toEqual(['2026-11-16']);
+  expect(await f.store.quests.visit(f.proof, f.device, 'nobody', monday)).toBe('unknown-profile');
+});

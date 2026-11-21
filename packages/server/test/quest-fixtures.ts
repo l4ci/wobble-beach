@@ -56,6 +56,15 @@ export const questClient = {
     return { state: state!, gold, receipts: [...receiptsOf(state)].filter(x => !had.has(x)) };
   },
   settle(id: string, m: ClientMatch, inventory: string[] = []): ClientCredit { return questClient.settleAll(id, [m], inventory); },
+  /** The first profile id whose week of `at` holds the W01 visit quest, by the client's own draw. */
+  visitingProfile(at: number): string {
+    for (let n = 0; n < 400; n++) {
+      const id = `v${n}`;
+      const week = activateQuests(undefined, { profileId: id, now: at, zone: ZONE, inventory: inventoryOf(id), intentional: false }).state.weekly;
+      if (week.quests.some(q => q.typeId === 'W01')) return id;
+    }
+    throw new Error('no visiting profile');
+  },
   /** The first profile id whose quests of 1970-01-01 a won default bot match pays, so a test sees a credit. */
   creditingProfile(): string {
     for (let n = 0; n < 200; n++) {
