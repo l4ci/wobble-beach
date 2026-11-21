@@ -333,6 +333,31 @@ const RAW_STYLES: readonly Pick<BallStyle, 'draw' | 'overlay' | 'overlayExtent'>
       for (const x of [-0.22, 0.2]) { ctx.fillRect(x * R - R * 0.07, R * 0.3, R * 0.14, R * 0.14); }
       ctx.fillRect(-R * 0.06, R * 0.54, R * 0.13, R * 0.18);
     } },
+  { draw: (ctx, R) => {                   // Eiskristall: hellblaue Facetten im Sechseck, weiße Schneeflocke, Glanzpunkte
+      const tones = ['#4fa6de', '#a9dcf6', '#74bdea', '#d0eefb', '#5fb0e4', '#b8e3f8'];
+      ctx.fillStyle = '#8ccdf0'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      for (let k = 0; k < 6; k++) {
+        const a = k * Math.PI / 3 - Math.PI / 2, b = a + Math.PI / 3;
+        ctx.fillStyle = tones[k]!; ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * R * 1.5, Math.sin(a) * R * 1.5); ctx.lineTo(Math.cos(b) * R * 1.5, Math.sin(b) * R * 1.5); ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = '#e9f8ff'; ctx.lineWidth = R * 0.03; ctx.beginPath();
+      for (let k = 0; k <= 6; k++) { const a = k * Math.PI / 3 - Math.PI / 2; const x = Math.cos(a) * R * 0.62, y = Math.sin(a) * R * 0.62; if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = R * 0.08; ctx.lineCap = 'round';
+      for (let k = 0; k < 6; k++) {
+        ctx.save(); ctx.rotate(k * Math.PI / 3);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -R * 0.78);
+        for (const [y, w] of [[0.38, 0.17], [0.6, 0.12]]) { ctx.moveTo(-w * R, -(y + w) * R); ctx.lineTo(0, -y * R); ctx.lineTo(w * R, -(y + w) * R); }
+        ctx.stroke(); ctx.restore();
+      }
+      ctx.fillStyle = '#2f8fd0'; ctx.beginPath(); ctx.arc(0, 0, R * 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      for (const [x, y, s] of [[-0.58, -0.5, 0.11], [0.62, 0.48, 0.08]]) {
+        ctx.beginPath(); ctx.moveTo(x * R, (y - s) * R); ctx.lineTo((x + s * 0.3) * R, y * R); ctx.lineTo(x * R, (y + s) * R); ctx.lineTo((x - s * 0.3) * R, y * R); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo((x - s) * R, y * R); ctx.lineTo(x * R, (y - s * 0.3) * R); ctx.lineTo((x + s) * R, y * R); ctx.lineTo(x * R, (y + s * 0.3) * R); ctx.closePath(); ctx.fill();
+      }
+    } },
 ];
 
 export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ ...b, get name() { return t(`ball.${i}` as TextKey); } }));

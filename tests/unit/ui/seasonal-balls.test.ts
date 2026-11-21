@@ -12,6 +12,7 @@ const SEASONAL_BALLS: readonly (readonly [string, SeasonId])[] = [
   ['ball:easteregg', 'easter'],
   ['ball:sun', 'midsummer'],
   ['ball:pumpkin', 'halloween'],
+  ['ball:icecrystal', 'winter'],
 ];
 
 const sold = (id: string, seasons: readonly SeasonId[]) => shopItems(seasons).some(item => item.id === id);

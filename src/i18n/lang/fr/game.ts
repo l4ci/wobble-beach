@@ -70,5 +70,6 @@ export const frGame = {
   "ball.22": "Lune",
   "ball.23": "Œuf de Pâques",
   "ball.24": "Soleil",
-  "ball.25": "Citrouille"
+  "ball.25": "Citrouille",
+  "ball.26": "Cristal de glace"
 } as const satisfies Record<keyof typeof deGame, Msg>;

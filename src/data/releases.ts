@@ -129,6 +129,7 @@ export const RELEASES: readonly Release[] = [
     'ball:easteregg',
     'ball:sun',
     'ball:pumpkin',
+    'ball:icecrystal',
   ] },
 ];
 

@@ -10,6 +10,7 @@ const BALL_SEASONS: Readonly<Partial<Record<BallId, SeasonId>>> = {
   'ball:easteregg': 'easter',
   'ball:sun': 'midsummer',
   'ball:pumpkin': 'halloween',
+  'ball:icecrystal': 'winter',
 };
 export const BALL_ITEMS: readonly BallItem[] = BALL_IDS.map((id, style) => {
   const season = BALL_SEASONS[id];
