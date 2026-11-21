@@ -345,6 +345,36 @@ const touchSticks: LibraryCase = {
   },
 };
 
+type WheelModule = typeof import('../../../src/ui/components/reaction-wheel');
+let picker: { wheel: ReturnType<WheelModule['mountReactionWheel']>; opener: HTMLElement; centreOf: WheelModule['centreOf'] } | null = null;
+const pickerState = (state: 'closed' | 'open' | 'locked') => (): void => {
+  const { wheel, opener, centreOf } = picker!;
+  const { x, y } = centreOf(opener);
+  wheel.render({ open: state !== 'closed', slot: state === 'open' ? 1 : null, waitMs: state === 'locked' ? 1500 : 0, x, y, touch: true });
+};
+const reactionPickerTouch: LibraryCase = {
+  id: 'reaction-picker-touch', presentation: 'atom', title: 'Touch controls · reaction picker', group: 'Controls',
+  description: 'The touch reaction opener above the jump button and the picker it opens: closed, open with an aimed emoji, and locked by the cooldown. The picker opens at the opener, so one thumb taps or slides to an emoji.',
+  sources: [src(`${U}touch-sticks.ts`, 'mountTouchSticks', '#react-btn'), src(`${C}reaction-wheel.ts`, 'mountReactionWheel (touch)', '.reaction-wheel.touch')],
+  owners: ['react-btn'], states: ['closed', 'open', 'locked'],
+  obligations: ['The press, slide and release gesture belongs to src/app/reaction-controller.ts and its unit tests; the catalog shows the resulting views.'],
+  capabilities: 'Real opener and real picker, anchored at the opener the way the reaction controller anchors it.',
+  expectations: [
+    { state: 'closed', selector: '#react-btn.reactbtn:not([hidden])', act: pickerState('closed') },
+    { state: 'open', selector: '.reaction-wheel.touch:not([hidden]) .reaction-slot.on', act: pickerState('open') },
+    { state: 'locked', selector: '.reaction-wheel.touch.locked .reaction-wait', act: pickerState('locked') },
+  ],
+  async mount({ card }) {
+    const { mountTouchSticks } = await import('../../../src/ui/screens/touch-sticks');
+    const wheelModule = await import('../../../src/ui/components/reaction-wheel');
+    mountTouchSticks(); hideMenu();
+    const opener = document.getElementById('react-btn')!;
+    opener.hidden = false;
+    picker = { wheel: wheelModule.mountReactionWheel(document.body, slot => { card.dataset.reaction = String(slot); }), opener, centreOf: wheelModule.centreOf };
+    pickerState('open')();
+  },
+};
+
 let hint: import('../../../src/ui/screens/control-hint').ControlHintHandle | null = null;
 const hintState = (state: { pad?: boolean; tilt?: boolean; stick?: boolean; fixed?: boolean; off?: boolean } = {}) => (): void => {
   const h = hint!;
@@ -459,5 +489,5 @@ let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').
 
 export const chrome: LibraryCase[] = [
   pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourDouble, tiltHud, gameOverButtons, gameOverAwards,
-  menuButton, touchSticks, controlHint, navigationLeave, bootError, levelRing, menuBrand,
+  menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, menuBrand,
 ];

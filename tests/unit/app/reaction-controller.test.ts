@@ -8,6 +8,7 @@ import type { WheelView } from '../../../src/ui/components/reaction-wheel';
 
 afterEach(() => vi.unstubAllGlobals());
 
+type Ev = { pointerId?: number; clientX?: number; clientY?: number; target?: unknown };
 function rig(touchSide = -1) {
   const sent = vi.fn();
   const win = new Map<string, (e: unknown) => void>();
@@ -16,12 +17,25 @@ function rig(touchSide = -1) {
   app.session.mode = 'bot'; app.session.match.phase = 'play';
   const intents: [ReturnType<typeof newReactionIntent>, ReturnType<typeof newReactionIntent>] = [newReactionIntent(), newReactionIntent()];
   const views: WheelView[][] = [[], []];
-  const wheels = [0, 1].map(i => ({ el: {} as HTMLElement, render: (v: WheelView) => { views[i].push(v); } })) as never;
-  let click = () => {};
-  const button = { hidden: true, addEventListener: (_: string, cb: () => void) => { click = cb; } } as unknown as HTMLElement;
+  // The fake picker has one emoji per 50 px column left of x = 300, at any height.
+  const slotAt = (x: number): number | null => x < 300 && x >= 0 ? Math.floor(x / 50) : null;
+  const wheels = [0, 1].map(i => ({ el: {} as HTMLElement, render: (v: WheelView) => { views[i].push(v); }, slotAt })) as never;
+  const on = new Map<string, (e: unknown) => void>();
+  const rect = { left: 300, top: 600, right: 348, bottom: 648, width: 48, height: 48 };
+  const button = { hidden: true, addEventListener: (n: string, cb: (e: unknown) => void) => on.set(n, cb), getBoundingClientRect: () => rect } as unknown as HTMLElement;
   let now = 0;
   const c = createReactionController({ app, intents, wheels, button, touchSide: () => touchSide, anchor: () => ({ x: 10, y: 20 }), now: () => now, onSent: sent });
-  return { sent, app, intents, views, button, c, click: () => click(), pointerdown: (target: unknown) => win.get('pointerdown')!({ target }), at: (ms: number) => { now = ms; } };
+  const opener = { closest: (s: string) => s.includes('#react-btn') ? {} : null };
+  const fire = (n: string, e: Ev): void => { win.get(n)?.({ pointerId: 1, ...e }); if (e.target === opener) on.get(n)?.({ pointerId: 1, ...e }); };
+  return {
+    sent, app, intents, views, button, c,
+    /** A tap on the opener: press and release on it. */
+    click: () => { fire('pointerdown', { target: opener, clientX: 324, clientY: 624 }); fire('pointerup', { target: opener, clientX: 324, clientY: 624 }); },
+    press: () => fire('pointerdown', { target: opener, clientX: 324, clientY: 624 }),
+    move: (x: number, y: number) => fire('pointermove', { target: opener, clientX: x, clientY: y }),
+    release: (x: number, y: number) => fire('pointerup', { target: opener, clientX: x, clientY: y }),
+    pointerdown: (target: unknown) => win.get('pointerdown')!({ target }), at: (ms: number) => { now = ms; },
+  };
 }
 
 describe('reaction controller', () => {
@@ -94,6 +108,35 @@ describe('reaction controller', () => {
     expect(t.app.session.reactions.bubble(0, 0)?.id).toBe('handshake');
     t.app.session.purist = true; t.c.update();
     expect(t.button.hidden).toBe(true);
+  });
+
+  it('touch: the picker opens around the opener the player touched, not at the blob (#1359)', () => {
+    const t = rig(0);
+    t.click(); t.c.update();
+    expect(t.views[0].at(-1)).toMatchObject({ open: true, touch: true, x: 324, y: 624 });
+  });
+
+  it('touch: press the opener, slide onto an emoji and release sends it with the same thumb (#1359)', () => {
+    const t = rig(0);
+    t.press(); t.c.update();
+    t.move(160, 500); t.c.update();
+    expect(t.views[0].at(-1)).toMatchObject({ open: true, slot: 3 });
+    t.move(400, 500); t.c.update();
+    expect(t.views[0].at(-1)).toMatchObject({ open: true, slot: null });
+    t.move(60, 500); t.release(60, 500); t.c.update();
+    expect(t.views[0].at(-1)).toMatchObject({ open: false });
+    expect(t.app.session.reactions.bubble(0, 0)?.id).toBe('laugh');
+  });
+
+  it('touch: a release on the opener keeps the picker open for a tap; a release off both cancels (#1359)', () => {
+    const t = rig(0);
+    t.press(); t.move(330, 630); t.release(330, 630); t.c.update();
+    expect(t.views[0].at(-1)).toMatchObject({ open: true, touch: true });
+    t.click(); t.c.update();   // a second tap on the opener closes it
+    expect(t.views[0].at(-1)).toMatchObject({ open: false });
+    t.press(); t.move(500, 100); t.release(500, 100); t.c.update();
+    expect(t.views[0].at(-1)).toMatchObject({ open: false });
+    expect(t.app.session.reactions.bubble(0, 0)).toBeNull();
   });
 
   it('reports each accepted send once and nothing for a cooldown-blocked one (#938)', () => {
