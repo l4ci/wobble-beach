@@ -10,20 +10,21 @@ const SERVER = resolve('tests/visual/serve.mjs');
 
 interface Started { child: ChildProcess; banner: string; port: number }
 
-// Resolves on the banner line; rejects as soon as the child fails to spawn or exits, with its stderr.
+// Resolves on the banner line; rejects as soon as the child exits or fails to spawn, with its stderr.
+// The child's stderr closes in both cases. (The root tsconfig has no Node types, so ChildProcess
+// exposes no 'exit'/'error' events here; its stdio streams do.)
 function start(cwd: string, port: number): Promise<Started> {
-  const child = spawn(process.execPath, [SERVER], { cwd, env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child: ChildProcess = spawn(process.execPath, [SERVER], { cwd, env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   let err = '';
   return new Promise((ok, fail) => {
     child.stderr!.on('data', (d) => { err += String(d); });
+    child.stderr!.on('close', () => fail(new Error(`serve.mjs ended before its banner (exit ${child.exitCode ?? child.signalCode}):\n${err}`)));
     child.stdout!.on('data', (d) => {
       out += String(d);
       const line = out.split('\n')[0];
       if (out.includes('\n')) ok({ child, banner: line, port: Number(/:(\d+)\s*$/.exec(line)?.[1] ?? 0) });
     });
-    child.once('error', fail);
-    child.once('exit', (code, signal) => fail(new Error(`serve.mjs exited (${code ?? signal}) before its banner:\n${err}`)));
   });
 }
 
