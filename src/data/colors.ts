@@ -19,7 +19,8 @@ export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' |
   | 'Kleeblatt'
   | 'Ostereier'
   | 'Skelett'
-  | 'Zombie';
+  | 'Zombie'
+  | 'Lebkuchen';
 
 // [Füllfarbe, helle Farbe]
 // Reihenfolge = Farbverlauf (Wardrobe, Shop, Zufall): Rot → Orange → Gelb → Grün → Blau → Violett → Pink, Neutrale zuletzt. Gespeichert wird der Name, nie der Index.
@@ -48,6 +49,7 @@ export const COLORS: Record<ColorName, readonly [string, string]> = {
   Ostereier: ['#d8efff', '#ffffff'],
   Skelett: ['#ece5d3', '#ffffff'],
   Zombie: ['#9cbf7a', '#f2ffe0'],
+  Lebkuchen: ['#b87333', '#fff4e6'],
 };
 
 /** Ausweichfarbe für unbekannte oder doppelte Namen (wie `paletteFor`); unabhängig von der Anzeigereihenfolge. */
@@ -95,6 +97,7 @@ export const PATTERN_IDS = [
   'easteregg',
   'skeleton',
   'zombie',
+  'gingerbread',
 ] as const;
 export type PatternId = typeof PATTERN_IDS[number];
 
@@ -150,6 +153,7 @@ export const PALETTES: Record<ColorName, Palette> = {
   Ostereier: { base: '#d8efff', line: '#3f6c98', shade: '#b8d9f2', patch: '#ffffff', gloss: true, pattern: 'easteregg' },
   Skelett: { base: '#ece5d3', line: '#3a3542', shade: '#d2c9b2', patch: '#ffffff', gloss: false, pattern: 'skeleton' },
   Zombie: { base: '#9cbf7a', line: '#3f5a2a', shade: '#7fa15f', patch: '#f2ffe0', gloss: false, pattern: 'zombie' },
+  Lebkuchen: { base: '#b87333', line: '#5a3010', shade: '#9a5a22', patch: '#fff4e6', gloss: false, pattern: 'gingerbread' },
 };
 
 export function paletteFor(fill: string): Palette {

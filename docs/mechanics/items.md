@@ -215,6 +215,7 @@ Musterhäute zeichnen ein Muster auf den Körper; es verformt sich mit dem Körp
 | color:Ostereier | easteregg | 200 | easter | ![color:Ostereier](../item-images/color%253AOstereier.png) |
 | color:Skelett | skeleton | 200 | halloween | ![color:Skelett](../item-images/color%253ASkelett.png) |
 | color:Zombie | zombie | 200 | halloween | ![color:Zombie](../item-images/color%253AZombie.png) |
+| color:Lebkuchen | gingerbread | 200 | christmas | ![color:Lebkuchen](../item-images/color%253ALebkuchen.png) |
 
 ## Bälle
 
