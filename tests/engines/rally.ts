@@ -17,3 +17,11 @@ export const rallyFrom = ({ config, inputs }: { config: GoldenConfig; inputs: [I
 export function delayedLog(log: InputLog, delay: number, ticks: number): InputLog {
   return { ...log, frames: Array.from({ length: ticks }, (_, t) => (t < delay ? [IDLE, IDLE] as const : log.frames[t - delay]!)) };
 }
+
+/**
+ * The log with the signed zeros a client can hold (#1329): every third frame's resting axis is `-0`, and every sixth also
+ * drags at `-0` px. Both must hash like `0` in the match chain on every engine (the wire and the server keep no sign).
+ */
+export function signedZeros(log: InputLog): InputLog {
+  return { ...log, frames: log.frames.map((pair, t) => pair.map(f => (t % 3 !== 0 ? f : { ...f, axis: f.axis === 0 ? -0 : f.axis, ...(t % 6 === 0 ? { dragX: -0 } : {}) })) as unknown as [InputFrame, InputFrame]) };
+}

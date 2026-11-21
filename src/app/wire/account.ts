@@ -6,6 +6,7 @@ import { bindIdentityConsumers, createIdentity } from '../identity';
 import { startHeartbeat } from '../account-heartbeat';
 import { attachReplayCloud } from '../replay-cloud';
 import { createBoardEntry } from '../board-entry';
+import { createTicketClient, type TicketClient } from '../online/match-ticket';
 import { createSaveConflictGate } from '../save-conflict-gate';
 import type { VisitGroup } from './visits';
 import type { DestinationState } from '../navigation/wire';
@@ -22,6 +23,8 @@ export interface AccountGroup {
   adminService: ReturnType<typeof createAdminService>;
   board: ReturnType<typeof createBoardEntry>;
   account: { ready: boolean };
+  /** The match ticket routes (#1329); null without an account API. */
+  matchTickets: TicketClient | null;
 }
 
 interface AccountInputs {
@@ -86,7 +89,11 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     account: () => identity.view, refreshAccount: () => identity.refresh(),
     changed: () => { h.menuScreens.mainMenu.render(); h.profileScreens.adminScreen.render(); },
   });
-  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, account };
+  const matchTickets = http.origin === null ? null : createTicketClient({
+    origin: http.origin, fetch: http.fetch,
+    auth: { identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null },
+  });
+  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, account, matchTickets };
 }
 
 /** Resolves the account once at startup; a pending admin link waits for it. */
