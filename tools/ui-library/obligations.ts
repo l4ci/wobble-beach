@@ -538,6 +538,7 @@ export const ITEMS: readonly string[] = [
   'wetsuit',
   'wetsuit:rot',
   'wetsuit:grau',
+  'tailcoat',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

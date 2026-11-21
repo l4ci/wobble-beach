@@ -360,6 +360,7 @@ export const daScreens = {
   'screens.item.superherosuit': 'Superheltedragt',
   'screens.item.tracksuit': 'Træningsdragt',
   'screens.item.wetsuit': 'Våddragt',
+  'screens.item.tailcoat': 'Kjole og hvidt',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

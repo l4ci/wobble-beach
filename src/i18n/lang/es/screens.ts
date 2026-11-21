@@ -360,6 +360,7 @@ export const esScreens = {
   'screens.item.superherosuit': 'Traje de superhéroe',
   'screens.item.tracksuit': 'Chándal',
   'screens.item.wetsuit': 'Traje de neopreno',
+  'screens.item.tailcoat': 'Frac',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

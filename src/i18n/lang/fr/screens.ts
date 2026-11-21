@@ -360,6 +360,7 @@ export const frScreens = {
   "screens.item.superherosuit": "Costume de super-héros",
   "screens.item.tracksuit": "Survêtement",
   "screens.item.wetsuit": "Combinaison néoprène",
+  "screens.item.tailcoat": "Queue-de-pie",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

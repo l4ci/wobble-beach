@@ -359,6 +359,7 @@ export const itScreens = {
   'screens.item.superherosuit': 'Tuta da supereroe',
   'screens.item.tracksuit': 'Tuta sportiva',
   'screens.item.wetsuit': 'Muta da surf',
+  'screens.item.tailcoat': 'Frac',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',
