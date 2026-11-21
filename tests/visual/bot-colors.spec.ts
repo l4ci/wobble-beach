@@ -20,12 +20,12 @@ test('bot setup hides both color pickers and the color heading @desktop @mobile'
 });
 
 test('both bots roll their color at match start @desktop @mobile', async ({ page }) => {
-  // Pin the boundary RNG after setup: the last available colors are black and gray.
+  // Pin the boundary RNG after setup: the last catalogue colours are the Gingerbread and Frosted Ice pattern skins (#1273).
   await page.evaluate(() => { Math.random = () => 0.999; });
   await page.locator('#m-play').click();
   await page.locator('#menubtn').click();
   const colors = await page.locator('#p-overview strong').evaluateAll(nodes => nodes.map(node => getComputedStyle(node, '::before').backgroundColor));
-  expect(new Set(colors)).toEqual(new Set(['rgb(42, 45, 58)', 'rgb(142, 154, 168)']));
+  expect(new Set(colors)).toEqual(new Set(['rgb(184, 115, 51)', 'rgb(214, 238, 248)']));
 });
 
 test('human profile and guest color pickers remain usable after bot setup @desktop @mobile', async ({ page, isMobile }) => {
