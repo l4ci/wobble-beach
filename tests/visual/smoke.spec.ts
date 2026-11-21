@@ -109,6 +109,10 @@ test('local setup starts valid, disables occupied choices and preserves solo pre
   await page.click('#ob-new'); await page.fill('#ob-name', 'Conflict');
   await page.click('#ob-go');
   const preferences = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences);
+  // The home nav flies in (160 ms delay, 500 ms slide from 60 px right). A click during the slide presses the play label
+  // and releases over #menu under load, so WebKit sends the click to #menu (#1301): wait until the entrance has finished.
+  await shown(page, '#m-step1');
+  await expect.poll(() => page.locator('#m-playbig').evaluate(play => play.closest('.fly')!.getAnimations().every(a => a.playState === 'finished'))).toBe(true);
   await openPlay(page);
   await page.click('.modebtn[data-mode="2p"]');
   const first = page.locator('#m-slots .slot').first();
