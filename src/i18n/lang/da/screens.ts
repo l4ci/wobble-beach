@@ -357,6 +357,7 @@ export const daScreens = {
   'screens.item.snorkel': 'Snorkel',
   'screens.item.camera': 'Kamera',
   'screens.item.necktie': 'Slips',
+  'screens.item.superherosuit': 'Superheltedragt',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

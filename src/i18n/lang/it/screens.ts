@@ -356,6 +356,7 @@ export const itScreens = {
   'screens.item.snorkel': 'Boccaglio',
   'screens.item.camera': 'Fotocamera',
   'screens.item.necktie': 'Cravatta',
+  'screens.item.superherosuit': 'Tuta da supereroe',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

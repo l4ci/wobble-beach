@@ -369,6 +369,7 @@ export const enScreens = {
   'screens.item.snorkel': 'Snorkel',
   'screens.item.camera': 'Camera',
   'screens.item.necktie': 'Necktie',
+  'screens.item.superherosuit': 'Superhero suit',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

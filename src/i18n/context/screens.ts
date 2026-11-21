@@ -385,6 +385,7 @@ export const ctxScreens = {
   'screens.item.snorkel': MOUTH + ' Snorkel: a breathing tube held in the mouth for swimming underwater.',
   'screens.item.camera': NECK + ' Photo camera hanging from a strap around the neck (tourist look).',
   'screens.item.necktie': NECK + ' Necktie (long tie) with a white shirt collar.',
+  'screens.item.superherosuit': NECK + ' Superhero suit: full-body hero costume with a star emblem on the chest, belt and trunks (body slot).',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',
