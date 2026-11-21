@@ -71,10 +71,11 @@ test('everything bought: no chips, one empty state', async ({ page }) => {
   await expect(frame.locator('#shop-grid .shop-empty')).toHaveText('Alles gekauft');
 });
 
-test('rarity icons retain their border when selected and the header help names all four tiers without prices', async ({ page }) => {
+test('rarity borders stay when selected and the header help names all four tiers without prices', async ({ page }) => {
   const frame = await open(page, 'shop-cat-head-top');
   const tile = frame.locator('#shop-grid .shopitem[data-part="cap"]');
-  await expect(tile.locator('[role="img"][aria-label="Kiesel"]')).toHaveCount(1);
+  await expect(tile.locator('[role="img"]'), 'no tier badge on the card (#1353)').toHaveCount(0);
+  await expect(tile).toHaveAccessibleName(/, Kiesel\b/);
   await expect(tile).toHaveCSS('border-top-color', 'rgb(94, 107, 135)');
   const help = frame.getByRole('button', { name: 'Seltenheit, Seltenheiten erklären' });
   await help.evaluate(el => { el.setAttribute('data-persistent', 'true'); });
@@ -102,7 +103,7 @@ test('colour choices change the displayed tier in the shop and the owned wardrob
   await frame.locator('#inv-grid [data-part="cap"]').click();
   await frame.locator('#inv-vbar [data-id="cap:lila"]').click();
   await expect(frame.locator('.inv-tile:has([data-part="cap"])')).toHaveAttribute('data-rarity', 'shell');
-  await expect(frame.locator('.inv-tile:has([data-part="cap"]) [role="img"]')).toHaveAccessibleName('Muschel');
+  await expect(frame.locator('#inv-grid .inv-main[data-part="cap"]')).toHaveAccessibleName(/, Muschel\b/);
   await frame.locator('#inv-no').click();
   await expect(frame.locator('.inv-tile:has([data-part="cap"])')).toHaveAttribute('data-rarity', 'pebble');
 });
@@ -130,6 +131,6 @@ test('free items, level rewards and Gold have no tier, and the tier labels trans
   await page.goto('/tools/ui-library/index.html?case=shop-cat-head-top&verify=off&locale=en');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   frame = page.frameLocator('iframe[title="Production UI preview"]');
-  await expect(frame.locator('#shop-grid [data-part="cap"] .rarity-pill')).toHaveAccessibleName('Pebble');
+  await expect(frame.locator('#shop-grid [data-part="cap"]')).toHaveAccessibleName(/, Pebble\b/);
   await expect(frame.getByRole('button', { name: 'Rarity, Explain rarities' })).toBeVisible();
 });

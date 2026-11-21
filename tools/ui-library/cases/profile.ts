@@ -154,7 +154,7 @@ const wardrobe: LibraryCase[] = [
     expectations: [
       { state: 'footer-equipped', selector: '#inv-buy:disabled', text: () => t('screens.inv.equipped'), act: () => click('#inv-grid .inv-main[data-part="cap"]') },
       { state: 'footer-owned', selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), act: () => click('#inv-grid .inv-main[data-part="headband"]') },
-      { state: 'footer-owned', selector: '#inv-buybar:not([hidden]) #inv-buy-line .item-foot-name .cosmetic-name' },
+      { state: 'footer-owned', selector: '#inv-buybar:not([hidden]) #inv-buy-line .item-foot-name .cosmetic-name .rarity-pill' },
       { state: 'footer-not-owned', selector: '#inv-buybar:not([hidden]) .item-foot-price:not(:empty)', act: () => click(`#inv-grid .inv-main[data-part="${footerParts.cheap}"]`) },
       { state: 'footer-affordable', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buy') },
       { state: 'footer-too-expensive', selector: '#inv-buybar .item-foot-price.short', act: () => click(`#inv-grid .inv-main[data-part="${footerParts.dear}"]`) },
@@ -227,17 +227,17 @@ const wardrobe: LibraryCase[] = [
     async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-chip="head-top"]'); },
   },
   {
-    ...invMeta, id: 'wardrobe-rarity-help', title: 'Wardrobe · rarity legend from an item badge',
-    description: `A click on an item's rarity badge opens the same legend as "Rarity ?" in the header (#1238): four tiers by icon and name, no prices; the tile is not picked. Pick 500×900 or 390×844 to see the header row inside the sheet. ${NOTE}`,
-    states: ['sheet-rarity-help', 'badge-opens-legend'],
+    ...invMeta, id: 'wardrobe-rarity-help', title: 'Wardrobe · rarity legend',
+    description: `"Rarity ?" in the header opens the legend (#1238): four tiers by icon and name, no prices. The cards show their tier by the border colour only, without a badge (#1353). Pick 500×900 or 390×844 to see the header row inside the sheet. ${NOTE}`,
+    states: ['sheet-rarity-help', 'header-opens-legend'],
     expectations: [
       { state: 'sheet-rarity-help', selector: '#m-inventory > .ov-head > #inv-rarity-help .helpbtn.captioned[aria-expanded="true"]' },
-      { state: 'badge-opens-legend', selector: '#inv-rarity-help .helppanel:not([hidden]) .rarity-help-row[data-rarity="pearl"]', absent: '#inv-rarity-help .helppanel .rarity-help-note' },
+      { state: 'header-opens-legend', selector: '#inv-rarity-help .helppanel:not([hidden]) .rarity-help-row[data-rarity="pearl"]', absent: '#inv-grid .rarity-pill' },
     ],
     async mount(fixture) {
       await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 });
       click('#inv-cats [data-chip="head-top"]');
-      click('#inv-grid .inv-tile[data-rarity="starfish"] .rarity-pill');
+      click('#inv-rarity-help .helpbtn');
     },
   },
 ];
@@ -344,12 +344,12 @@ const shopCategories: LibraryCase[] = (['in-season', 'out-of-season'] as const).
 const shopSelected: LibraryCase[] = [
   {
     ...shopMeta, id: 'shop-rarity-help', title: 'Shop · rarity legend',
-    description: 'The canonical tier pills, coloured borders and selected ring; "Rarity ?" at the right of the header opens the legend of the four tiers, without prices (#1238). Pick 500×900 or 390×844 for the header row and the three-column grid of narrow screens.',
+    description: 'The coloured borders (no badge on the cards, #1353), the tier pill in the footer name and the selected ring; "Rarity ?" at the right of the header opens the legend of the four tiers, without prices (#1238). Pick 500×900 or 390×844 for the header row and the three-column grid of narrow screens.',
     states: ['rarity-help', 'rarity-header', 'rarity-selected', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'],
     expectations: [
       { state: 'rarity-help', selector: '#shop-rarity-help .helpbtn[aria-expanded="true"]' },
       { state: 'rarity-header', selector: '#m-shop > .ov-head > .gold-chip + #shop-rarity-help .helpbtn.captioned', absent: '#shop-rarity-help .rarity-help-note' },
-      { state: 'rarity-selected', selector: '#shop-grid .shopitem.on[data-rarity="pebble"] .rarity-pill' },
+      { state: 'rarity-selected', selector: '#shop-grid .shopitem.on[data-rarity="pebble"]', absent: '#shop-grid .rarity-pill' },
       ...(['pebble', 'shell', 'starfish', 'pearl'] as const).map(rarity => ({ state: `rarity-${rarity}`, selector: `#shop-rarity-help .rarity-help-row[data-rarity="${rarity}"]` })),
     ],
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'head-top', select: 'cap', help: true }),
