@@ -178,4 +178,5 @@ export const deData = {
   'color.Dalmatiner': "Dalmatiner",
   'color.Frosch': "Frosch",
   'color.Konfetti': "Konfetti",
+  'color.Herzen': "Herzen",
 } as const;

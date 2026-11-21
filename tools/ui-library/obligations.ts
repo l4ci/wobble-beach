@@ -22,6 +22,7 @@ export const COLORS: readonly string[] = ['Bordeaux', 'Rot', 'Koralle', 'Pfirsic
   'Dalmatiner',
   'Frosch',
   'Konfetti',
+  'Herzen',
 ];
 export const BALLS: readonly string[] = [
   'ball:white',
@@ -606,6 +607,7 @@ export const PATTERN_IDS: readonly string[] = [
   'dalmatian',
   'frog',
   'confetti',
+  'heart',
 ];
 export const FREE_COLOR_NAMES: readonly string[] = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
 export const DEVICES: readonly string[] = ['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt'];

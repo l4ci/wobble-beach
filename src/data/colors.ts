@@ -14,7 +14,8 @@ export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' |
   | 'Tiger'
   | 'Dalmatiner'
   | 'Frosch'
-  | 'Konfetti';
+  | 'Konfetti'
+  | 'Herzen';
 
 // [Füllfarbe, helle Farbe]
 // Reihenfolge = Farbverlauf (Wardrobe, Shop, Zufall): Rot → Orange → Gelb → Grün → Blau → Violett → Pink, Neutrale zuletzt. Gespeichert wird der Name, nie der Index.
@@ -38,6 +39,7 @@ export const COLORS: Record<ColorName, readonly [string, string]> = {
   Dalmatiner: ['#fafaf7', '#ffffff'],
   Frosch: ['#5fbf3f', '#e9ffd6'],
   Konfetti: ['#fff7e6', '#ffffff'],
+  Herzen: ['#ffd3e1', '#ffffff'],
 };
 
 /** Ausweichfarbe für unbekannte oder doppelte Namen (wie `paletteFor`); unabhängig von der Anzeigereihenfolge. */
@@ -80,6 +82,7 @@ export const PATTERN_IDS = [
   'dalmatian',
   'frog',
   'confetti',
+  'heart',
 ] as const;
 export type PatternId = typeof PATTERN_IDS[number];
 
@@ -130,6 +133,7 @@ export const PALETTES: Record<ColorName, Palette> = {
   Dalmatiner: { base: '#fafaf7', line: '#4b4c55', shade: '#dfe0dc', patch: '#ffffff', gloss: false, pattern: 'dalmatian' },
   Frosch: { base: '#5fbf3f', line: '#2c6a16', shade: '#4a9e2c', patch: '#e9ffd6', gloss: true, pattern: 'frog' },
   Konfetti: { base: '#fff7e6', line: '#6a5a8a', shade: '#eedfc2', patch: '#ffffff', gloss: true, pattern: 'confetti' },
+  Herzen: { base: '#ffd3e1', line: '#c2285a', shade: '#f5b0c6', patch: '#ffffff', gloss: true, pattern: 'heart' },
 };
 
 export function paletteFor(fill: string): Palette {

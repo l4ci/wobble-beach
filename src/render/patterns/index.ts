@@ -11,6 +11,7 @@ import { tiger } from './tiger';
 import { dalmatian } from './dalmatian';
 import { frog } from './frog';
 import { confetti } from './confetti';
+import { hearts } from './hearts';
 
 /** Every body pattern (#1273), one file per pattern; `PALETTES[name].pattern` names the entry. */
 export const PATTERNS: Record<PatternId, PatternSpec> = {
@@ -25,6 +26,7 @@ export const PATTERNS: Record<PatternId, PatternSpec> = {
   dalmatian,
   frog,
   confetti,
+  heart: hearts,
 };
 
 /** Pattern of a palette, or undefined for plain colours. */
