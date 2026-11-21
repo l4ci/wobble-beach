@@ -334,12 +334,12 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   /**
    * The profile's stored stats plus the running game, for the stats screen over a paused match; never stored, never synced,
-   * no toast. Null (stored stats apply) unless an unfinished, not yet settled match of this profile is paused. Online, every
-   * live phase counts: opening stats from the online pause menu leaves this side in `paused-local`.
+   * no toast. Null (stored stats apply) unless an unfinished, not yet settled match of this profile is live (`matchLiveness`,
+   * the same answer in every mode). The stats screen asks only when opened from the pause menu, so offline the match is paused
+   * and online this side is in `paused-local`; a pause over the result is not live.
    */
   function runningStats(profileId: string): ProfileStats | null {
-    const m = matchLiveness(S);
-    if (!m.live || (S.mode !== 'online' && !m.paused) || afkSettlement.isSettled()) return null;
+    if (!matchLiveness(S).live || afkSettlement.isSettled()) return null;
     const side = ([0, 1] as const).find(i => profileAt(i)?.id === profileId);
     const st = S.stats[profileId];
     if (side === undefined || !st) return null;

@@ -48,10 +48,10 @@ export function createQuests({ S, repo, reportSave }: QuestsDeps) {
     void task.catch(error => console.warn('Quest update failed', error));
   };
   /**
-   * A match is live while it runs or is paused; the menu, the bracket and a finished game are not. A pause over the result
-   * still counts (as it did before `matchLiveness`); whether it should is a separate follow-up.
+   * A match is live while it runs or is paused; the menu, the bracket, a finished game and a pause over its result are not.
+   * The quest match has settled or been abandoned at `over` already, so abandoning again over the result is a no-op.
    */
-  const matchLive = (): boolean => { const m = matchLiveness(S); return m.live || m.paused; };
+  const matchLive = (): boolean => matchLiveness(S).live;
   /** Called every frame and before each refresh: the quest module itself decides when a match counts as abandoned. */
   function observeQuestMatch(): void {
     if (initialized && !matchLive()) {

@@ -130,11 +130,11 @@ describe('abandon rule at the quest module seam', () => {
     binding.refreshQuests(true);
     expect(api.abandon).not.toHaveBeenCalled();
   });
-  it('keeps the quest match over a pause on the result screen', async () => {
+  it('abandons over a pause on the result screen, which is not live', async () => {
     const { binding, S } = await liveMatch();
     S.match.phase = 'paused'; S.pausedFrom = 'over';
     binding.observeQuestMatch();
-    expect(api.abandon).not.toHaveBeenCalled();
+    expect(api.abandon).toHaveBeenCalledOnce();
   });
   it('abandons when the match is no longer live', async () => {
     const { binding, S } = await liveMatch();
