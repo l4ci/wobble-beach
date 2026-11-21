@@ -378,6 +378,7 @@ export const enScreens = {
   'screens.item.heartantennae': 'Heart antennae',
   'screens.item.leprechaunhat': 'Leprechaun hat',
   'screens.item.leprechaunsuit': 'Leprechaun suit',
+  'screens.item.shamrockheadband': 'Shamrock headband',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

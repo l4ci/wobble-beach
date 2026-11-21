@@ -366,6 +366,7 @@ export const trScreens = {
   "screens.item.heartantennae": "Kalpli antenler",
   "screens.item.leprechaunhat": "Cüce şapkası",
   "screens.item.leprechaunsuit": "Cüce kostümü",
+  "screens.item.shamrockheadband": "Yoncalı taç",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

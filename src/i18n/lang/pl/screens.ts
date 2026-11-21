@@ -378,6 +378,7 @@ export const plScreens = {
   'screens.item.heartantennae': "Czułki z serduszkami",
   'screens.item.leprechaunhat': "Kapelusz leprikona",
   'screens.item.leprechaunsuit': "Strój leprikona",
+  'screens.item.shamrockheadband': "Opaska z koniczynką",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

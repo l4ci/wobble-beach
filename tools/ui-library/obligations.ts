@@ -550,6 +550,7 @@ export const ITEMS: readonly string[] = [
   'leprechaunhat',
   'leprechaunsuit',
   'santabeard:rot',
+  'shamrockheadband',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

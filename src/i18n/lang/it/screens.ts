@@ -365,6 +365,7 @@ export const itScreens = {
   'screens.item.heartantennae': 'Antenne a cuore',
   'screens.item.leprechaunhat': 'Cappello da folletto',
   'screens.item.leprechaunsuit': 'Abito da folletto',
+  'screens.item.shamrockheadband': 'Cerchietto con trifogli',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',
