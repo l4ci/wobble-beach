@@ -1,15 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSettingsNavigation, type SettingsNavigationState } from '../../../src/app/navigation/settings-navigation';
+import { matchLiveness } from '../../../src/game/match-liveness';
+import type { OnlinePhase } from '../../../src/config/online-view';
 import type { SettingsReturnTarget, SettingsOriginScreen } from '../../../src/ui/settings-return';
 
+/** The session fields settings-ui reads, flat; `deps.state()` derives the snapshot the way settings-ui does. */
+type RawState = Omit<SettingsNavigationState, 'match' | 'online'> & { phase: string; online: SettingsNavigationState['online'] & { paused: boolean } };
+const snapshot = (s: RawState): SettingsNavigationState => ({
+  ...s, online: { runner: s.online.runner, roomCode: s.online.roomCode, phase: s.online.phase, controlLocked: s.online.controlLocked },
+  match: matchLiveness({ mode: s.mode, pausedFrom: null, match: { phase: s.phase }, online: { phase: s.online.phase as OnlinePhase, pauseLocal: s.online.paused ? 'menu' : null } }),
+});
+
 function fixture() {
-  const state: SettingsNavigationState = { menuVisible: true, visibleScreen: 'm-step1', tournamentVisible: false, mode: 'bot', phase: 'idle', matchIdentity: 1, profileIdentity: {}, online: {runner: null, roomCode: '', phase: 'idle', paused: false, controlLocked: false} };
+  const state: RawState = { menuVisible: true, visibleScreen: 'm-step1', tournamentVisible: false, mode: 'bot', phase: 'idle', matchIdentity: 1, profileIdentity: {}, online: {runner: null, roomCode: '', phase: 'idle', paused: false, controlLocked: false} };
   let token: SettingsReturnTarget | null = null;
   const show = vi.fn((target: SettingsReturnTarget) => { token = target; state.menuVisible = true; state.visibleScreen = 'm-settings'; });
   const retarget = vi.fn((target: SettingsReturnTarget) => { token = target; });
   const clear = vi.fn(() => { token = null; });
   const pauseGame = vi.fn(() => { if (state.mode === 'online') state.online.paused = true; else state.phase = 'paused'; });
-  const deps = {state: () => state, settings: {target: () => token, show, retarget, clear}, pauseGame, releaseInputs: vi.fn(), suspendTournament: vi.fn(), restore: vi.fn(), yieldToCurrent: vi.fn()};
+  const deps = {state: () => snapshot(state), settings: {target: () => token, show, retarget, clear}, pauseGame, releaseInputs: vi.fn(), suspendTournament: vi.fn(), restore: vi.fn(), yieldToCurrent: vi.fn()};
   return {state, deps, nav: createSettingsNavigation(deps), token: () => token};
 }
 

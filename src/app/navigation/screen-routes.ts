@@ -1,6 +1,7 @@
 import type { Session } from '../../game/state';
 import type { GameMode } from '../../config/rules';
-import { isPaused } from '../../game/online-match';
+import { onlineView } from '../../game/online-match';
+import { matchLiveness } from '../../game/match-liveness';
 import { t } from '../../i18n';
 import { visibleFeatures } from '../../profile/features';
 import type { ScreenRouter } from '../../ui/router';
@@ -12,7 +13,6 @@ import type { NavigationSource } from './url-navigation';
 import type { Menu } from '../menu';
 import { screenMeta, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
-import { isMatchPaused, isMatchPresent } from '../../sim/phase-class';
 
 const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
 const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
@@ -49,8 +49,8 @@ interface RouteDeps {
 export function createScreenRoutes(d: RouteDeps) {
   const s = d.session;
   const matchRoute = () => `/match/${modeName(s.mode)}`;
-  const paused = () => s.mode === 'online' ? isPaused(s.online) : isMatchPaused(s.match.phase);
-  const hasMatch = () => isMatchPresent(s.match.phase);
+  const paused = () => matchLiveness(s).paused;
+  const hasMatch = () => matchLiveness(s).present;
   /** Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. */
   const playerPath = (path: string) => path.startsWith('/profile') || path === '/account';
   /** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto tab. */
@@ -107,7 +107,7 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     if (path === '/play') { show('m-sub'); return; }
     if (path === '/play/online/status') {
-      if (s.online.conn.phase !== 'idle') show('m-online-status');
+      if (onlineView(s).conn.phase !== 'idle') show('m-online-status');
       else { show('m-online'); d.notice(t('screens.navigation.sessionExpired')); }
       return;
     }
@@ -176,8 +176,8 @@ export function createScreenRoutes(d: RouteDeps) {
     notFound(path);
   }
   function requiresLeave(url: URL): boolean {
-    const live = hasMatch() && (s.mode === 'online' ? s.online.phase !== 'ended' : s.match.phase !== 'over' && s.pausedFrom !== 'over');
-    if (!live) return false;
+    const m = matchLiveness(s);
+    if (!m.present || !m.live) return false;
     const path = url.hash.replace(/^#/, '');
     // Settings is a presentation transaction over a paused match; no destructive departure.
     if (path === '/settings' || (editorPath(path) && d.settings.target())) return false;
