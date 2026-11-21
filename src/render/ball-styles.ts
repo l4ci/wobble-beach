@@ -299,6 +299,22 @@ const RAW_STYLES: readonly Pick<BallStyle, 'draw' | 'overlay' | 'overlayExtent'>
       ctx.fillStyle = '#ffffff';
       for (const [x, y] of [[-0.4, 0.8], [0, 0.86], [0.38, 0.8], [0.68, 0.7], [-0.7, 0.68]]) { ctx.beginPath(); ctx.arc(x * R, y * R, R * 0.06, 0, Math.PI * 2); ctx.fill(); }
     } },
+  { draw: (ctx, R) => {                   // Sonne: oranger Strahlenkranz um eine gelbe Scheibe mit lachendem Gesicht
+      ctx.fillStyle = '#ff9a1f'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#ffd23a';
+      for (let k = 0; k < 12; k++) {
+        const a = k * Math.PI / 6, w = Math.PI / 14;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a - w) * R * 0.6, Math.sin(a - w) * R * 0.6);
+        ctx.lineTo(Math.cos(a) * R * 1.05, Math.sin(a) * R * 1.05); ctx.lineTo(Math.cos(a + w) * R * 0.6, Math.sin(a + w) * R * 0.6); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#ffe45c'; ctx.beginPath(); ctx.arc(0, 0, R * 0.64, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff8a6b';
+      for (const x of [-0.36, 0.36]) { ctx.beginPath(); ctx.ellipse(x * R, R * 0.12, R * 0.11, R * 0.07, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#5a3210';
+      for (const x of [-0.22, 0.22]) { ctx.beginPath(); ctx.ellipse(x * R, -R * 0.14, R * 0.065, R * 0.1, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = '#5a3210'; ctx.lineWidth = R * 0.07; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, R * 0.08, R * 0.26, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+    } },
 ];
 
 export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ ...b, get name() { return t(`ball.${i}` as TextKey); } }));

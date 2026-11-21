@@ -180,6 +180,7 @@ const BALL_RARITY: Readonly<Record<string, Rarity>> = {
   eyeball: 'starfish',
   moon: 'shell',
   easteregg: 'shell',
+  sun: 'shell',
 };
 
 /** Pure metadata lookup: no inventory migration or financial side effect. Unknown fixture IDs have no rarity. */

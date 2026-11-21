@@ -70,4 +70,5 @@ export const plGame = {
   'ball.21': 'Gałka oczna',
   'ball.22': 'Księżyc',
   'ball.23': 'Pisanka',
+  'ball.24': 'Słońce',
 } as const satisfies Record<keyof typeof deGame, Msg>;

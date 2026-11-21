@@ -69,4 +69,5 @@ export const trGame = {
   "ball.21": "Göz Küresi",
   "ball.22": "Dolunay",
   "ball.23": "Paskalya Yumurtası",
+  "ball.24": "Güneş",
 } as const satisfies Record<keyof typeof deGame, Msg>;

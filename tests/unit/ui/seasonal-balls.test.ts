@@ -10,6 +10,7 @@ vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 const SEASONAL_BALLS: readonly (readonly [string, SeasonId])[] = [
   ['ball:present', 'winter'],
   ['ball:easteregg', 'easter'],
+  ['ball:sun', 'midsummer'],
 ];
 
 const sold = (id: string, seasons: readonly SeasonId[]) => shopItems(seasons).some(item => item.id === id);
