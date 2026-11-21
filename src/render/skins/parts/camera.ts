@@ -1,0 +1,34 @@
+import { applyBodyTransform } from '../body-transform';
+import type { SkinPart } from '../types';
+import { fillStroke } from './hat';
+
+const FILL = '#2c2c33', EDGE = '#0e0e12', METAL = '#d6dbe2', METAL_EDGE = '#6b7380';
+
+/** Kamera am Tragegurt: V-Gurt um den Hals, Gehäuse in Variantenfarbe mit silberner Deckkappe, großes Objektiv, Auslöser und Blitzfenster. Gerichtet über `facing` (Auslöser vorn), um 3 Einheiten zur Blickseite versetzt, y −3…14. */
+export const camera: SkinPart = {
+  id: 'camera',
+  anchor: 'neck',
+  draw(ctx, f) {
+    const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
+    ctx.save(); applyBodyTransform(ctx, f);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.translate(f.facing * 3, 0); ctx.scale(f.facing, 1);
+    // Gurt
+    ctx.beginPath(); ctx.moveTo(-16, -3); ctx.lineTo(-7, 5); ctx.moveTo(15, -3); ctx.lineTo(7, 5);
+    ctx.strokeStyle = EDGE; ctx.lineWidth = 2.8; ctx.stroke();
+    ctx.strokeStyle = '#5a4636'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.lineWidth = 1.1;
+    // Deckkappe mit Auslöser
+    ctx.beginPath(); ctx.rect(4, 2.4, 3, 1.6); fillStroke(ctx, METAL, METAL_EDGE);
+    ctx.beginPath(); ctx.roundRect(-9, 3.6, 18, 3.4, 1.2); fillStroke(ctx, METAL, METAL_EDGE);
+    // Gehäuse
+    ctx.beginPath(); ctx.roundRect(-9, 6, 18, 7.6, 1.6); fillStroke(ctx, fill, edge);
+    // Objektiv
+    ctx.beginPath(); ctx.arc(0.5, 9.4, 4.4, 0, Math.PI * 2); fillStroke(ctx, METAL, METAL_EDGE);
+    ctx.beginPath(); ctx.arc(0.5, 9.4, 2.8, 0, Math.PI * 2); fillStroke(ctx, '#1d2a3a', '#0b0f15');
+    ctx.beginPath(); ctx.arc(-0.4, 8.4, 0.9, 0, Math.PI * 2); ctx.fillStyle = '#9fc4ea'; ctx.fill();
+    // Blitzfenster
+    ctx.beginPath(); ctx.rect(-7.6, 7.2, 3, 2); ctx.fillStyle = '#f4f1e6'; ctx.fill();
+    ctx.restore();
+  },
+};

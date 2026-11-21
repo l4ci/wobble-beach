@@ -354,6 +354,7 @@ export const itScreens = {
   'screens.item.plaster': 'Cerotto',
   'screens.item.freckles': 'Lentiggini',
   'screens.item.snorkel': 'Boccaglio',
+  'screens.item.camera': 'Fotocamera',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

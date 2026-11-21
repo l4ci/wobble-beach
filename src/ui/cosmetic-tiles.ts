@@ -171,6 +171,7 @@ const BASE_DOT: Record<string, string> = {
   plaster: '#e6b98a',
   freckles: '#8a3a14',
   snorkel: '#ffd23f',
+  camera: '#2c2c33',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

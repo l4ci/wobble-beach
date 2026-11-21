@@ -355,6 +355,7 @@ export const frScreens = {
   "screens.item.plaster": "Pansement",
   "screens.item.freckles": "Taches de rousseur",
   "screens.item.snorkel": "Tuba",
+  "screens.item.camera": "Appareil photo",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",
