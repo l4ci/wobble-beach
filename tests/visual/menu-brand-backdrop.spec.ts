@@ -73,6 +73,8 @@ test('logo stays behind the scrim without replaying while home-backed cards open
       await page.click('#m-settings-back');
     }
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    // The close X can sit over a home rail icon (Credits at 393x727): the parked pointer then opens that icon's tooltip, which covers the next opener.
+    await page.mouse.move(0, 0);
     expect((await brandState(page)).box).toEqual(home.box);
   }
   // animationstart delivery is delayed after the boot freeze in webkit/mobile, so the counter is only exact on desktop chromium; elsewhere the entry animation must stay finished
