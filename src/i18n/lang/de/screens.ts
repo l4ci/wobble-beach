@@ -378,6 +378,7 @@ export const deScreens = {
   'screens.item.leprechaunsuit': 'Koboldanzug',
   'screens.item.shamrockheadband': 'Kleeblatt-Haarreif',
   'screens.item.bunnyears': 'Hasenohren',
+  'screens.item.eastereggcostume': 'Osterei-Kostüm',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

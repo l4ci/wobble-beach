@@ -380,6 +380,7 @@ export const plScreens = {
   'screens.item.leprechaunsuit': "Strój leprikona",
   'screens.item.shamrockheadband': "Opaska z koniczynką",
   'screens.item.bunnyears': "Uszy królika",
+  'screens.item.eastereggcostume': "Strój pisanki",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

@@ -184,6 +184,7 @@ const BASE_DOT: Record<string, string> = {
   leprechaunsuit: '#2e9e48',
   shamrockheadband: '#5cc94a',
   bunnyears: '#f4f1f4',
+  eastereggcostume: '#fbe7a1',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

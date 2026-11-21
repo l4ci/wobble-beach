@@ -368,6 +368,7 @@ export const frScreens = {
   "screens.item.leprechaunsuit": "Costume de leprechaun",
   "screens.item.shamrockheadband": "Serre-tête trèfle",
   "screens.item.bunnyears": "Oreilles de lapin",
+  "screens.item.eastereggcostume": "Costume d’œuf de Pâques",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

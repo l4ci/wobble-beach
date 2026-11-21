@@ -135,6 +135,7 @@ import { leprechaunhat } from './parts/leprechaunhat';
 import { leprechaunsuit } from './parts/leprechaunsuit';
 import { shamrockheadband } from './parts/shamrockheadband';
 import { bunnyears } from './parts/bunnyears';
+import { eastereggcostume } from './parts/eastereggcostume';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -233,6 +234,7 @@ export const PARTS: Record<string, SkinPart> = {
   leprechaunsuit,
   shamrockheadband,
   bunnyears,
+  eastereggcostume,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
