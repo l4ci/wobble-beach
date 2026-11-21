@@ -317,10 +317,11 @@ export function recordBotWatchTime(): void {
 
 /**
  * The profile's stored stats plus the running game, for the stats screen over a paused match; never stored, never synced,
- * no toast. Null (stored stats apply) unless an unfinished, not yet settled match of this profile is paused.
+ * no toast. Null (stored stats apply) unless an unfinished, not yet settled match of this profile is paused. Online, every
+ * live phase counts (`isLive`): opening stats from the online pause menu leaves this side in `paused-local`.
  */
 export function runningStats(profileId: string): ProfileStats | null {
-  const unfinished = S.mode === 'online' ? S.online.phase === 'playing' : match.phase === 'paused' && S.pausedFrom !== 'over';
+  const unfinished = S.mode === 'online' ? isLive(S.online.phase) : match.phase === 'paused' && S.pausedFrom !== 'over';
   if (!unfinished || afkSettlement.isSettled()) return null;
   const side = ([0, 1] as const).find(i => profileAt(i)?.id === profileId);
   const st = S.stats[profileId];

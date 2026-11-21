@@ -1006,6 +1006,25 @@ describe('AFK settlement wiring', () => {
   });
 });
 
+describe('runningStats over an online match (#1295)', () => {
+  afterEach(() => { S.mode = 'bot'; S.online.phase = 'idle'; });
+  it.each([
+    { phase: 'playing', running: true },
+    { phase: 'paused-local', running: true },
+    { phase: 'paused-remote', running: true },
+    { phase: 'reconnecting', running: true },
+    { phase: 'ended', running: false },
+    { phase: 'idle', running: false },
+  ] as const)('$phase: running stats = $running', ({ phase, running }) => {
+    const mine = createProfile({ name: 'Run', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = 'online'; S.online.side = 0; S.online.phase = phase;
+    S.match.stats = ST; S.match.score = [3, 1]; S.match.setScores = [];
+    const stats = profileService.runningStats(mine.id);
+    if (running) expect(stats?.points).toBe(S.stats[mine.id].points + 3);
+    else expect(stats).toBeNull();
+  });
+});
+
 describe('Random ball and colour (#577)', () => {
   const owner = () => {
     const p = createProfile({ name: 'Rae', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
