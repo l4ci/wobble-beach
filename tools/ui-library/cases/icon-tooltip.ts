@@ -11,10 +11,10 @@ const close = () => {
 
 export const iconTooltip: LibraryCase = {
   id: 'icon-tooltip', group: 'Controls', presentation: 'atom', cellHeight: 240,
-  title: 'Icon tooltip · hover / focus / locked / touch',
-  description: 'Production tooltip with a plain specimen trigger. Immediate mouse hover and keyboard focus; Escape and touch dismiss. Text follows the catalog locale.',
+  title: 'Icon tooltip · hover / focus / locked / touch / beside',
+  description: 'Production tooltip with a plain specimen trigger. Immediate mouse hover and keyboard focus; Escape and touch dismiss. Text follows the catalog locale. The right-hand pair is a vertical rail: its tooltip opens beside the icon so the neighbour stays reachable (#1322).',
   sources: [{ file: 'src/ui/components/icon-tooltip.ts', symbol: 'mountIconTooltip', selector: '.icon-tooltip' }],
-  owners: ['m-step1'], states: ['closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed'],
+  owners: ['m-step1'], states: ['closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed', 'beside'],
   capabilities: 'Native pointer and keyboard; the main-screen composition verifies actual icon placement and activation.',
   expectations: [
     { state: 'closed', selector: '#tooltip-trigger', absent: '.icon-tooltip:not([hidden])', act: close },
@@ -23,6 +23,7 @@ export const iconTooltip: LibraryCase = {
     { state: 'locked', selector: '.icon-tooltip:not([hidden])', text: () => t('menu.main.inventoryLockedTitle'), also: '#tooltip-locked', act: () => { close(); document.getElementById('tooltip-locked')!.focus(); } },
     { state: 'escape', selector: '#tooltip-trigger', focused: true, absent: '.icon-tooltip:not([hidden])', act: () => { close(); trigger().focus(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); } },
     { state: 'touch-dismissed', selector: '#tooltip-trigger', absent: '.icon-tooltip:not([hidden])', act: () => { close(); trigger().dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' })); trigger().focus(); trigger().click(); } },
+    { state: 'beside', selector: '.icon-tooltip[data-placement="beside"]:not([hidden])', role: 'tooltip', text: () => t('menu.news.icon'), also: '#tooltip-rail-replays', act: () => { close(); document.getElementById('tooltip-rail-news')!.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })); } },
   ],
   async mount({ card }) {
     const { mountIconTooltip } = await import('../../../src/ui/components/icon-tooltip');
@@ -37,6 +38,16 @@ export const iconTooltip: LibraryCase = {
       if (locked) button.setAttribute('aria-disabled', 'true');
       root.append(button);
       mountIconTooltip(button, { text: () => t(locked ? 'menu.main.inventoryLockedTitle' : 'menu.main.inventory') });
+    }
+    // Two stacked rail icons, as on the home rail: the tooltip sits beside, never over the neighbour.
+    for (const [index, key] of (['menu.news.icon', 'menu.main.replays'] as const).entries()) {
+      const button = document.createElement('button');
+      button.id = index ? 'tooltip-rail-replays' : 'tooltip-rail-news';
+      button.style.cssText = `position:absolute;top:${40 + index * 48}px;right:0`;
+      button.className = 'chip'; button.textContent = index ? 'R' : 'N';
+      button.setAttribute('aria-label', t(key));
+      root.append(button);
+      mountIconTooltip(button, { placement: 'beside', text: () => t(key) });
     }
   },
 };
