@@ -9,30 +9,35 @@ import { view, resize } from '../render/view';
 import { drawFpsOverlay } from '../render/hud';
 import { audio } from '../audio/context';
 import { resolveActiveRef } from '../profile/player-slots';
-import { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, accountCloud, onAccountCollectionChange, applyColors, resetPositions } from './host';
-import { collectSettings, saveProfile } from './persistence';
-import { profileById, applyProfileToPlayer1, refreshProfileButton } from './profile-service';
+import { createHost } from './host';
+import { createCore, type AppCore } from './core';
 import { applyDocumentLanguage, applyLanguage, languageFromPath } from './language';
 import { reportBootFailure } from './boot-error';
 import { hideBootLoading } from './boot-loading';
 import type { Wired } from './wiring';
-import { initializeQuests, replaceQuestCollection, activateQuestProfile, observeQuestMatch } from './quests';
 
 /**
- * Bootstrap order (spec 6.9). Module evaluation only creates state and render assets (host.ts);
- * `wire()` mounts the screens and input listeners first, inside the error boundary.
+ * Bootstrap order (spec 6.9). `createHost()` builds state, repositories and render assets first;
+ * `wire()` mounts the screens and input listeners next, all inside the error boundary.
  * The statement order below is the observable order of the former app.js and must not change.
- * `wireApp` is injected (main.ts passes `wire`), so this module imports no DOM-bound screen code.
+ * `wireApp` is injected (main.ts passes `wire`), so this module imports no DOM-bound screen code;
+ * `makeCore` is injected for tests, which build state from `createAppState` and a memory repository.
  */
-export async function boot(wireApp: () => Wired): Promise<void> {
-  try { await bootSteps(wireApp); } catch (e) { reportBootFailure(e); }
+export async function boot(wireApp: (core: AppCore) => Wired, makeCore: () => Promise<AppCore> = async () => createCore(await createHost())): Promise<void> {
+  try { await bootSteps(wireApp, makeCore); } catch (e) { reportBootFailure(e); }
 }
 
-async function bootSteps(wireApp: () => Wired): Promise<void> {
+async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Promise<AppCore>): Promise<void> {
+  const core = await makeCore(), host = core.host;
+  const { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, accountCloud, onAccountCollectionChange, applyColors, resetPositions } = host;
+  const { collectSettings, saveProfile } = core.persistence;
+  const { profileById, applyProfileToPlayer1, refreshProfileButton } = core.profiles;
+  const { initializeQuests, replaceQuestCollection, activateQuestProfile, observeQuestMatch } = core.quests;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) accountCloud?.resume(); });
   // 0. Sprache des Browsers, bevor die Screens ihre Texte bauen; die gespeicherte Wahl folgt nach dem Laden der Einstellungen
   await applyLanguage(null, (navigator.languages?.length ? navigator.languages : navigator.language), languageFromPath(location.pathname));
   applyDocumentLanguage();
-  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible } = wireApp();
+  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible } = wireApp(core);
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
   const inputsReady = await repo.initializeInputs(localInputCapabilities());
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
@@ -51,7 +56,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   tournamentSetup.syncProfiles();
   if (S.profile) { applyProfileToPlayer1(); refreshProfileButton(); }
   await initializeQuests();
-  // 3. Render-Assets und Audio sind beim Modul-Laden entstanden (host.ts); Audio initialisiert lazy beim ersten Ton
+  // 3. Render-Assets sind in createHost() entstanden; Audio initialisiert lazy beim ersten Ton
   // 4. Farben, Startmenü (Screens sind in wire() gemountet)
   applyColors(true);
   menu.openMenu('start');

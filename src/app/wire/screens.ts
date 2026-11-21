@@ -1,5 +1,4 @@
 import { createMenuBrand } from '../../ui/components/menu-brand';
-import { secret } from '../profile-service';
 import { mountMatchStatus } from '../../ui/components/match-status';
 import { mountAppControls } from '../../ui/components/app-controls';
 import { matchStatusView } from '../match-status';
@@ -39,7 +38,6 @@ import { toast } from '../../ui/components/toast';
 import { mountSaveConflict } from '../../ui/components/save-conflict';
 import { menuEl } from '../../ui/device';
 import { attachCardDialog } from '../card-dialog';
-import { app, S, canvas, devs, twoHumans, onAccountCloudChange, accountCloud, replayService } from '../host';
 import type { UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
 import type { RoutingGroup } from './routing';
@@ -49,6 +47,7 @@ import type { MenuGroup } from './menu';
 import type { NavigationGroup } from '../navigation/wire';
 import type { InputGroup } from './input';
 import type { ReplayDoc } from '../../storage/replay-codec';
+import type { AppCore } from '../core';
 
 export interface MenuScreens {
   matchStatus: ReturnType<typeof mountMatchStatus>;
@@ -62,6 +61,7 @@ export interface MenuScreens {
 }
 
 interface MenuScreensInputs {
+  core: AppCore;
   context: Pick<UiContextGroup, 'uiCtx'>;
   match: Pick<MatchGroup, 'debug'>;
   routing: Pick<RoutingGroup, 'menuBrandSlot'>;
@@ -86,6 +86,7 @@ export interface ProfileScreens {
 }
 
 interface ProfileScreensInputs {
+  core: AppCore;
   context: Pick<UiContextGroup, 'uiCtx' | 'replayState'>;
   routing: Pick<RoutingGroup, 'router'>;
   account: Pick<AccountGroup, 'saveConflictGate' | 'identity'>;
@@ -108,12 +109,14 @@ export interface MatchScreens {
 }
 
 interface MatchScreensInputs {
+  core: AppCore;
   context: Pick<UiContextGroup, 'uiCtx'>;
   input: Pick<InputGroup, 'inputApi'>;
 }
 
 /** Menu area: the match-flow cards inside `#menu`, mounted in the DOM order of the old index.html. */
 export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
+  const { app, canvas } = h.core.host;
   const matchStatus = mountMatchStatus(canvas(), () => matchStatusView(app));
   // Touch-Sticks vor attachInput einhängen (der Input holt #stick/#stick2 per id)
   mountTouchSticks();
@@ -131,6 +134,7 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
 
 /** Profile area: the card screens in `#cardwrap` (profile, stats, shop, inventory, replays, settings, admin, news, credits). */
 export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
+  const { onAccountCloudChange, accountCloud, replayService } = h.core.host;
   // Karten-Screens in #cardwrap (bleibt samt .ptitle in index.html), dann die Body-Geschwister nach #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
   const cardwrap = $('cardwrap');
   const { uiCtx } = h.context;
@@ -138,8 +142,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const profileScreen = mountProfile(cardwrap, uiCtx, () => h.navigation.closePlayer());
   const saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.account.saveConflictGate.later(conflict) });
   const statsScreen = mountStats(cardwrap, uiCtx, from => {
-    if (from === 'profile') profileScreen.reopen('settings');
-    else if (from === 'pause') { h.routing.router.show('m-pause'); h.menuScreens.pauseMenu.render(); h.menu.menu.syncButton(); replay($('m-pause'), true); $('p-stats').focus(); }
+    if (from === 'pause') { h.routing.router.show('m-pause'); h.menuScreens.pauseMenu.render(); h.menu.menu.syncButton(); replay($('m-pause'), true); $('p-stats').focus(); }
     else { h.routing.router.show('m-step1'); h.menuScreens.mainMenu.render(); replay($('m-step1'), true); }
   });
   const questScreen = mountQuests(cardwrap, uiCtx, from => {
@@ -171,6 +174,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
 }
 
 async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {
+  const { S } = h.core.host;
+  const { secret } = h.core.profiles;
   const player = new ReplayPlayer(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
   S.replayPlayer = player; h.context.replayState.loading = true;
   h.routing.router.show('m-replay-viewer');
@@ -189,6 +194,7 @@ async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replay
 
 /** Match area: tournament overlay, control hint, game-over and the online overlays. */
 export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
+  const { S, devs, twoHumans } = h.core.host;
   const { uiCtx } = h.context;
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
   const controlHint = mountControlHint();

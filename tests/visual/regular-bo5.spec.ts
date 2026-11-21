@@ -1,3 +1,4 @@
+import type { QuestState } from '../../src/config/quests';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 import { join } from 'node:path';
@@ -102,10 +103,10 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
   await page.click('.modebtn[data-mode="bot"]'); await finishAnimations(page);
   await page.getByRole('button', { name: `Best of ${format}`, exact: true }).click();
   await page.evaluate(async () => {
-    const hostPath = '/src/app/host.ts', questsPath = '/src/app/quests.ts', colorsPath = '/src/profile/colors.ts', codecPath = '/src/storage/quest-codec.ts';
-    const { S, repo } = await import(hostPath), { quests } = await import(questsPath);
+    const colorsPath = '/src/profile/colors.ts', codecPath = '/src/storage/quest-codec.ts';
+    const { host: { S, repo }, quests: { quests } } = window.__wbDebug!.core!;
     const { ownedColors } = await import(colorsPath), { parseQuestState } = await import(codecPath);
-    const st = S.stats[S.profile.id], state = structuredClone(st.quests);
+    const st = S.stats[S.profile!.id], state = structuredClone(st.quests as QuestState);
     // Isolate ordinary match gold: these quests were already credited and their gold spent.
     // quests.spec.ts separately verifies the additive payout through this same match-end path.
     for (const q of [...state.daily.quests, ...state.weekly.quests]) {
@@ -119,28 +120,27 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
     if (!parseQuestState(state)) throw new Error('Invalid prepaid quest fixture');
     // UI subscribers read during replace(), so install the fixture before invalidating their cache.
     st.quests = state; quests.replace();
-    await repo.saveStats(S.profile.id, st); await quests.activate(S.profile.id, false);
+    await repo.saveStats(S.profile!.id, st); await quests.activate(S.profile!.id, false);
   });
   await page.click('#m-play');
   await page.evaluate(() => window.__tick(2));
   expect(await page.evaluate(async () => {
-    const path = '/src/app/host.ts'; const { S } = await import(path);
+    const { S } = window.__wbDebug!.core!.host;
     // These specs measure match gold only: level rewards (#943) are already paid, so a level-up adds none.
-    S.stats[S.profile.id].rewardLevel = 999;
+    S.stats[S.profile!.id].rewardLevel = 999;
     return { mode: S.mode, setsMode: S.setsMode, custom: S.custom.on };
   })).toEqual({ mode: 'bot', setsMode: format, custom: false });
 }
 
 async function winSet(page: Page, winner: 0 | 1, loserPoints = 0): Promise<{ phase: string; sets: number[]; rows: number; gold: number; games: number; wins: number; streak: number }> {
   return page.evaluate(async ({ winner, loserPoints }) => {
-    const hostPath = '/src/app/host.ts';
-    const { S } = await import(hostPath);
+    const { S } = window.__wbDebug!.core!.host;
     const m = S.match;
     // One deterministic ground contact enters the real frame/effect/profile path.
     m.phase = 'play'; m.score = winner === 0 ? [14, loserPoints] : [loserPoints, 14];
     Object.assign(m.ball, { x: winner === 0 ? 760 : 40, y: 480, vx: 0, vy: 5, grounded: false });
     window.__bo5Text = []; window.__tick(2);
-    const st = S.stats[S.profile.id];
+    const st = S.stats[S.profile!.id];
     return { phase: m.phase, sets: [...m.sets], rows: m.setScores.length, gold: st.gold, games: st.games, wins: st.wins, streak: st.streak };
   }, { winner, loserPoints });
 }
@@ -177,7 +177,7 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
       await paintedFits(page, announcement);
       await page.evaluate(() => window.__tick(40));
       expect(await page.evaluate(async () => {
-        const path = '/src/app/host.ts'; const { S } = await import(path);
+        const { S } = window.__wbDebug!.core!.host;
         return { phase: S.match.phase, score: [...S.match.score] };
       })).toEqual({ phase: 'serve', score: [0, 0] });
     }
@@ -201,7 +201,7 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
   await page.click('#m-playbig'); await finishAnimations(page);
   await page.click('.modebtn[data-mode="bot"]'); await finishAnimations(page);
   await page.getByRole('button', { name: 'Best of 3', exact: true }).click(); await page.click('#m-play');
-  const before = await page.evaluate(async () => { const path = '/src/app/host.ts'; const { S } = await import(path); delete S.stats[S.profile.id].rewardStreak; return S.stats[S.profile.id].gold; });  // comparable base: no streak multiplier (#297)
+  const before = await page.evaluate(async () => { const { S } = window.__wbDebug!.core!.host; delete S.stats[S.profile!.id].rewardStreak; return S.stats[S.profile!.id].gold; });  // comparable base: no streak multiplier (#297)
   await winSet(page, 0); const bo3 = await winSet(page, 0);
   expect(bo3.gold - before).toBe(50);
   await expect(page.locator('#gameover .award .gold')).toHaveText(lang === 'de' ? '+50 Gold' : '+50 gold');
@@ -211,16 +211,15 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
   // Transport/handshake agreement is covered by the targeted handshake integration test.
   for (const format of [3, 5] as const) {
     const credited = await page.evaluate(async format => {
-      const hostPath = '/src/app/host.ts', profilePath = '/src/app/profile-service.ts';
-      const { S } = await import(hostPath), { recordProfileGame } = await import(profilePath);
+      const { host: { S }, profiles: { recordProfileGame } } = window.__wbDebug!.core!;
       S.mode = 'online'; S.online.side = 0; S.online.phase = 'ended'; S.online.endReason = 'over';
       S.online.rules.setsMode = format; S.online.rules.custom.on = false;
       S.match.phase = 'over'; S.match.sets = [format === 3 ? 2 : 3, 0];
       S.match.setScores = Array.from({ length: S.match.sets[0] }, () => [15, 0]); S.match.score = [15, 0];
-      delete S.stats[S.profile.id].rewardStreak; S.matchIdentity++;   // base award only: no streak (#297), a new match
-      const before = S.stats[S.profile.id].gold;
+      delete S.stats[S.profile!.id].rewardStreak; S.matchIdentity++;   // base award only: no streak (#297), a new match
+      const before = S.stats[S.profile!.id].gold;
       recordProfileGame(0, S.match.stats); window.__tick(2);
-      return S.stats[S.profile.id].gold - before;
+      return S.stats[S.profile!.id].gold - before;
     }, format);
     expect(credited).toBe(format === 3 ? 50 : 70);
     await expect(page.locator('#online-end')).toBeVisible();
@@ -248,14 +247,13 @@ for (const lang of ['de', 'en'] as const) test(`close loss credits and persists 
   await finishAnimations(page);
   await fits(page.locator('#gameover .award'));
   const onlineGold = await page.evaluate(async () => {
-    const hostPath = '/src/app/host.ts', profilePath = '/src/app/profile-service.ts';
-    const { S } = await import(hostPath), { recordProfileGame } = await import(profilePath);
+    const { host: { S }, profiles: { recordProfileGame } } = window.__wbDebug!.core!;
     S.mode = 'online'; S.online.side = 0; S.online.phase = 'ended'; S.online.endReason = 'over';
     S.online.rules = { mode: 'online', setsMode: 3, turbo: false, custom: { ...S.custom, on: false } };
     S.matchIdentity++;
-    const before = S.stats[S.profile.id].gold;
+    const before = S.stats[S.profile!.id].gold;
     recordProfileGame(1, S.match.stats); window.__tick(2);
-    return S.stats[S.profile.id].gold - before;
+    return S.stats[S.profile!.id].gold - before;
   });
   expect(onlineGold).toBe(20);
   await expect(page.locator('#online-end .award .goldparts')).toHaveCount(0);

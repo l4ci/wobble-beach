@@ -111,8 +111,11 @@ function refreshPhase(o: Session['online']): void {
   o.phase = o.reconnectSince !== null ? 'reconnecting' : o.pauseLocal ? 'paused-local' : o.pauseRemote ? 'paused-remote' : 'playing';
 }
 
-/** Ends the match for a reason that is no result: the held game-over events are dropped, so nothing is recorded. */
-function endOnline(o: Session['online'], reason: Exclude<OnlineEnd, 'over'>, message = END_MESSAGES[reason]?.() ?? ''): void {
+/**
+ * The one transition to `ended`, for every reason. The held game-over events are dropped, so nothing is recorded:
+ * a settled `over` takes them before it ends the match.
+ */
+function endOnline(o: Session['online'], reason: OnlineEnd, message = END_MESSAGES[reason]?.() ?? ''): void {
   if (!isLive(o.phase)) return;
   o.phase = 'ended'; o.endReason = reason; o.message = message; o.held = [];
   if (reason !== 'afk') { o.terminal.cancelAfk(); o.afkRun = null; }
@@ -497,10 +500,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
       handleSimEvents(events.filter(e => e.kind !== 'gameOver'), o.tickDeps!.sinks);
     },
     onDesync: tick => {
-      if (!isLive(o.phase)) return;   // a late checksum after the result was settled is no news
-      o.phase = 'ended'; o.endReason = 'desync'; o.held = [];
-      o.terminal.cancelAfk(); o.afkRun = null;
-      o.message = t('online.msg.desync', { tick });
+      endOnline(o, 'desync', t('online.msg.desync', { tick }));   // a late checksum after the result was settled is no news: not live
     },
   });
 }
@@ -552,19 +552,25 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
   // frames and checksums (sim frozen), so a forged frame up to the last tick still ends in a desync, nothing recorded.
   // A desync reported by this very tick (a mismatching later checkpoint) has already ended the session: not 'over'.
   if (o.phase === 'playing' && o.settleAt !== null && o.runner.verifiedThrough >= o.settleAt) {
-    o.terminal.settle('over'); o.afkRun = null;
-    o.phase = 'ended'; o.endReason = 'over'; o.settledAt = o.now();
+    o.terminal.settle('over');
+    const held = o.held;
+    endOnline(o, 'over'); o.settledAt = o.now();
     o.channel?.send({ t: 'settled', match: o.seed });
-    const held = o.held; o.held = [];
     handleSimEvents(held, deps.sinks);
   }
   // Ended (result settled or desync): both sides have each other's last frames and checksums, and the channel is the
   // rematch handshake's from now on, so the runner must not swallow its messages.
-  if (o.phase === 'ended') o.runner.dispose();
+  if (!isLive(o.phase)) o.runner.dispose();
   return events;
 }
 
-/** The one module that writes online match state. Everything else reads `view()` and calls these. */
+/**
+ * The read path for code that holds the session but not the `OnlineMatch`: the same value as `view()`. Outside `game/`
+ * and `app/online*`, a raw `S.online` read is an exception listed in `tests/unit/architecture/online-reads.test.ts`.
+ */
+export const onlineView = (s: Pick<Session, 'online'>): OnlineView => s.online;
+
+/** The one module that writes online match state. Everything else reads `view()` (or `onlineView`, `matchLiveness`) and calls these. */
 export interface OnlineMatch {
   /** The live state as the deep-readonly view the screens read (live, not a copy); the pause figures are derived from the control on every read. */
   view(): OnlineView;
@@ -604,7 +610,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
   let m = matches.get(app);
   if (!m) {
     m = {
-      view: () => app.session.online,
+      view: () => onlineView(app.session),
       conn: onlineConn(app),
       start: opts => startOnline(app, opts),
       tick: deps => tick(app, deps),

@@ -5,6 +5,7 @@ import { screenModel, type ScreenOptions } from '../screen-fixture';
 import { t } from '../../../src/i18n';
 import type { ProfileStats } from '../../../src/config/types';
 import { ACH } from '../../../src/data/achievements';
+import { newProfileStats } from '../../../src/profile/model';
 import { FREE_ITEMS } from '../../../src/data/items';
 import { STAT_GROUP_ICON, STAT_ICON, STAT_ICON_PATHS, STAT_IDS, type StatGroupId } from '../../../src/ui/components/stat-icons';
 
@@ -27,6 +28,11 @@ async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: S
   handle.show(from, tab);
 }
 const reopen = (from: StatsFrom, tab: StatsTab) => (): void => handle!.show(from, tab);
+/** Picks a filter option the way a player does: the value changes, then the select fires `change`. */
+const pickFilter = (value: string) => (): void => {
+  const sel = document.getElementById('pf-achfilter') as HTMLSelectElement;
+  sel.value = value; sel.dispatchEvent(new Event('change'));
+};
 
 export const stats: LibraryCase[] = [
   {
@@ -46,8 +52,27 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', {}, stats => { stats.games = 5000; }),
   },
   {
+    ...meta, id: 'stats-achievement-filter', title: 'Stats · achievement filter',
+    description: `The dropdown above the list filters the rows: All (default), Completed (every tier), In progress (some tiers) and Locked or undiscovered (none, hidden ones too). The tier count stays; no repeated headline. ${NOTE}`,
+    states: ['filter-all', 'filter-done', 'filter-progress', 'filter-locked'], obligations: ['The row states themselves are shown by stats-achievement-rows; the empty result by stats-achievement-filter-empty.'], expectations: [
+      { state: 'filter-all', selector: '#pf-achfilter option[value="all"]:checked', text: () => t('screens.ach.filterAll') },
+      { state: 'filter-all', selector: '.ach-head #pf-achcount', absent: '#st-pane-ach .label' },
+      { state: 'filter-all', selector: '#pf-ach .achr.locked ~ .achr:not(.locked), #pf-ach .achr:not(.locked) ~ .achr.locked' },
+      { state: 'filter-done', selector: '#pf-ach .achr[data-ach="games"]', absent: '#pf-ach :is(.achr.locked, .pbar)', act: pickFilter('done') },
+      { state: 'filter-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pbar', absent: '#pf-ach :is(.achr.locked, [data-ach="games"])', act: pickFilter('progress') },
+      { state: 'filter-locked', selector: '#pf-ach .achr.locked[data-ach="replays"]', absent: '#pf-ach .achr:not(.locked)', act: pickFilter('locked') },
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', {}, stats => { stats.games = 5000; }),
+  },
+  {
+    ...meta, id: 'stats-achievement-filter-empty', title: 'Stats · achievement filter without matches',
+    description: `A fresh profile has nothing completed: the Completed filter shows a short line instead of an empty list. ${NOTE}`,
+    states: ['filter-empty'], obligations: [], expectations: [
+      { state: 'filter-empty', selector: '#pf-achempty:not([hidden])', text: () => t('screens.ach.filterEmpty'), absent: '#pf-ach .achr', act: pickFilter('done') },
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', {}, stats => { Object.assign(stats, newProfileStats()); }),
+  },
+  {
     ...meta, id: 'stats-stats', title: 'Stats · statistics tab', description: `Statistics grid with the tab row and the Close button. ${NOTE}`,
-    states: ['stats', 'tabs-visible'], obligations: ['The opener (main-menu trophy, profile stats button) is shown by home-profile and profile-settings.'], expectations: [
+    states: ['stats', 'tabs-visible'], obligations: ['The opener (main-menu trophy) is shown by home-profile.'], expectations: [
       { state: 'stats', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])' },
       { state: 'tabs-visible', selector: '#st-tabs:not([hidden]) button[data-tab="stats"][aria-selected=true]' },
       { state: 'tabs-visible', selector: '#st-tabs #st-tab-ach[aria-selected=false]' },
@@ -79,10 +104,9 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats', { purist: true }),
   },
   {
-    ...meta, id: 'stats-origin', title: 'Stats · opened from menu, profile or pause', description: `Close returns to the opener: from the main menu or the pause list the title is restored; from the profile it stays for the profile to repaint. ${NOTE}`,
-    states: ['from-menu', 'from-profile', 'from-pause'], obligations: ['The profile screen stays open underneath; its own state is shown by profile-settings.'], expectations: [
+    ...meta, id: 'stats-origin', title: 'Stats · opened from menu or pause', description: `Close returns to the opener and restores the title. ${NOTE}`,
+    states: ['from-menu', 'from-pause'], obligations: [], expectations: [
       { state: 'from-menu', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('menu', 'stats')(); click('#st-back'); } },
-      { state: 'from-profile', selector: '#m-title', text: () => t('screens.title.stats'), act: () => { reopen('profile', 'stats')(); click('#st-back'); } },
       { state: 'from-pause', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('pause', 'ach')(); click('#st-back'); } },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats'),
   },

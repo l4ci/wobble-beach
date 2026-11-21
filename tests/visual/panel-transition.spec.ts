@@ -375,7 +375,7 @@ test('a link from card to card keeps the carried dim level @desktop @mobile', as
     await wait(() => !document.getElementById('m-profile')!.hidden);
     pauseAt100();
     const carried = { level: level(), prop: menu.style.getPropertyValue('--dim-level') };
-    document.getElementById('pf-stats-open')!.click();   // card to card
+    location.hash = '#/profile/stats';   // card to card
     await wait(() => !document.getElementById('m-stats')!.hidden);
     return { carried, after: { level: level(), prop: menu.style.getPropertyValue('--dim-level') } };
   });

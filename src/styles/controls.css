@@ -96,8 +96,6 @@
   .actions .left{margin-right:auto;display:flex;gap:var(--ctl-gap);flex-wrap:wrap}
   /* Danger link: red text link that expands to a box; the box takes the whole row while open. */
   .actions .dz{box-sizing:border-box;padding:0 2px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--danger-text);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px;cursor:pointer}
-  #pf-statsgrp{margin-right:0}
-  .actions:has(.dzbox:not([hidden])) #pf-statsgrp{margin-right:auto}
   .actions .dz:active{transform:none;box-shadow:none}
   .actions .dz:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .actions .left:has(.dzbox:not([hidden])){flex:1 1 100%}

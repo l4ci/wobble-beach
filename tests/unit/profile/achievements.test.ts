@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ACH } from '../../../src/data/achievements';
-import { achTier, achTiers, unlocksBetween } from '../../../src/profile/achievements';
+import { achStatus, achTier, achTiers, filterAchievements, unlocksBetween, type AchFilter } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 
 const def = (id: string) => ACH.find(a => a.id === id)!;
@@ -45,5 +45,29 @@ describe('unlocksBetween', () => {
     const u = unlocksBetween(before, st, 'Ann', true);
     expect(u.find(x => x.id === 'owl')!.sub).toBe('Ann · Geheimer Erfolg freigeschaltet');
     expect(u.find(x => x.id === 'time')!.sub).toBe('Ann · Spielzeit · 1 h 0 min');
+  });
+});
+
+describe('filterAchievements', () => {
+  const st = Object.assign(newProfileStats(), { games: 5000, wins: 1 });
+  const ids = (filter: AchFilter) => filterAchievements(ACH, filter, st).map(a => a.id);
+
+  it('keeps the whole catalogue in its order for All', () => {
+    expect(ids('all')).toEqual(ACH.map(a => a.id));
+  });
+
+  it('splits the catalogue into completed, in progress and locked without overlap', () => {
+    const parts = [ids('done'), ids('progress'), ids('locked')];
+    expect(parts.flat().sort()).toEqual(ACH.map(a => a.id).sort());
+    expect(parts[0]).toContain('games');      // every tier reached
+    expect(parts[1]).toContain('wins');       // first tier reached, more to go
+    expect(parts[2]).toContain('replays');    // nothing reached
+    expect(parts[2]).toContain('sun');        // hidden and undiscovered counts as locked
+  });
+
+  it('reads the status from the reached tiers', () => {
+    expect(achStatus(def('games'), st)).toBe('done');
+    expect(achStatus(def('wins'), st)).toBe('progress');
+    expect(achStatus(def('replays'), st)).toBe('locked');
   });
 });

@@ -5,37 +5,40 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // das Repository ist ein echtes MemoryRepository, dessen Laden wir werfen lassen.
 const calls: string[] = [];
 vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: true }) }));
-vi.mock('../../../src/app/host', async () => {
-  const { createAppState } = await import('../../../src/game/state');
-  const { seededRng } = await import('../../../src/sim/rng');
-  const { MemoryRepository } = await import('../../../src/storage/memory-repository');
-  const app = createAppState({ createFxState, rng: seededRng(1) });
-  const repo = new MemoryRepository(() => 'id');
-  return {
-    app, S: app.session, repo, canvas: () => ({ style: {} }), ctx: () => ({}), fx: app.session.fx, streaks: app.session.streaks, tour: app.session.tour,
-    startCloud: vi.fn(async () => { calls.push('startCloud'); }),
-    accountCloud: { view: { scope: 'account:test', epoch: 1 } }, onAccountCollectionChange: vi.fn(),
-    applyColors: vi.fn(() => calls.push('applyColors')), resetPositions: vi.fn(),
-  };
-});
-vi.mock('../../../src/app/persistence', async () => {
-  const { defaultSettings } = await import('../../../src/storage/settings-codec');
-  return { collectSettings: defaultSettings, saveProfile: vi.fn() };
-});
-vi.mock('../../../src/app/profile-service', () => ({ profileById: () => null, applyProfileToPlayer1: vi.fn(), refreshProfileButton: vi.fn() }));
-vi.mock('../../../src/app/quests', () => ({ initializeQuests: vi.fn(async () => {}), replaceQuestCollection: vi.fn(), activateQuestProfile: vi.fn() }));
 vi.mock('../../../src/game/loop', () => ({ startLoop: vi.fn(() => calls.push('startLoop')) }));
 
-import { repo, S, accountCloud, onAccountCollectionChange } from '../../../src/app/host';
-import { initializeQuests, replaceQuestCollection, activateQuestProfile } from '../../../src/app/quests';
-import { saveProfile } from '../../../src/app/persistence';
+import { createAppState } from '../../../src/game/state';
+import { seededRng } from '../../../src/sim/rng';
+import { MemoryRepository } from '../../../src/storage/memory-repository';
+import { defaultSettings } from '../../../src/storage/settings-codec';
+import type { AppCore } from '../../../src/app/core';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
-import type { MemoryRepository } from '../../../src/storage/memory-repository';
 import { boot } from '../../../src/app/bootstrap';
 import type { Wired } from '../../../src/app/wiring';
 
-// Naht: boot() bekommt den Aufbau als Parameter; die echte Verdrahtung (DOM, Screens) läuft hier nicht.
+// Naht: boot() bekommt Kern und Aufbau als Parameter. Der Zustand ist echt (createAppState, MemoryRepository);
+// nur die Dienste, deren Aufrufe die Tests zählen, sind Attrappen. Die echte Verdrahtung (DOM, Screens) läuft hier nicht.
+let app: ReturnType<typeof createAppState>, S: ReturnType<typeof createAppState>['session'], repo: MemoryRepository;
+let accountCloud: { view: { scope: string; epoch: number } };
+const services = {
+  onAccountCollectionChange: vi.fn<(handler: (reason: 'explicit' | 'incoming' | 'scope') => Promise<boolean> | boolean) => void>(),
+  saveProfile: vi.fn(),
+  initializeQuests: vi.fn(async () => {}), replaceQuestCollection: vi.fn(), activateQuestProfile: vi.fn(), observeQuestMatch: vi.fn(),
+};
+const { onAccountCollectionChange, saveProfile, initializeQuests, replaceQuestCollection, activateQuestProfile } = services;
+const core = async (): Promise<AppCore> => ({
+  host: {
+    app, S, repo, canvas: () => ({ style: {} }), ctx: () => ({}), fx: S.fx, streaks: S.streaks, tour: S.tour,
+    startCloud: vi.fn(async () => { calls.push('startCloud'); }),
+    accountCloud, onAccountCollectionChange,
+    applyColors: vi.fn(() => calls.push('applyColors')), resetPositions: vi.fn(),
+  },
+  persistence: { collectSettings: defaultSettings, saveProfile },
+  profiles: { profileById: () => null, applyProfileToPlayer1: vi.fn(), refreshProfileButton: vi.fn() },
+  quests: { initializeQuests, replaceQuestCollection, activateQuestProfile, observeQuestMatch: services.observeQuestMatch },
+}) as unknown as AppCore;
+const start = (w: () => Wired) => boot(w, core);
 const wired = (): Wired => ({
   step: vi.fn(), draw: vi.fn(),
   tournamentSetup: { syncProfiles: vi.fn() } as unknown as Wired['tournamentSetup'],
@@ -49,13 +52,14 @@ interface FakeEl { id: string; textContent: string; role?: string; style: Record
 const shown: FakeEl[] = [];
 
 beforeEach(() => {
-  calls.length = 0; shown.length = 0; vi.mocked(initializeQuests).mockClear(); vi.mocked(replaceQuestCollection).mockClear(); vi.mocked(activateQuestProfile).mockClear();
-  vi.mocked(onAccountCollectionChange).mockClear(); vi.mocked(saveProfile).mockClear();
+  calls.length = 0; shown.length = 0; for (const f of Object.values(services)) f.mockClear();
+  app = createAppState({ createFxState, rng: seededRng(1) }); S = app.session; repo = new MemoryRepository(() => 'id');
+  accountCloud = { view: { scope: 'account:test', epoch: 1 } };
   S.match.phase = 'menu'; S.tour.stage = 'setup';
   vi.stubGlobal('location', { pathname: '/', reload: vi.fn() });
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('document', {
-    fonts: undefined, documentElement: {}, title: '', querySelector: () => null, getElementById: () => null,
+    addEventListener: () => {}, fonts: undefined, documentElement: {}, title: '', querySelector: () => null, getElementById: () => null,
     createElement: () => { const el: FakeEl = { id: '', textContent: '', style: {}, setAttribute(k, v) { if (k === 'role') this.role = v; } }; return el; },
     body: { append: (el: FakeEl) => shown.push(el) },
   });
@@ -66,7 +70,7 @@ describe('boot error boundary (#13 AC-3)', () => {
   it('waits for durable quest initialization before opening the usable menu', async () => {
     let release!: () => void;
     vi.mocked(initializeQuests).mockImplementationOnce(() => new Promise<void>(resolve => { release = resolve; }));
-    const w = wired(), booted = boot(() => w);
+    const w = wired(), booted = start(() => w);
     await vi.waitFor(() => expect(initializeQuests).toHaveBeenCalledOnce());
     expect(w.menu.openMenu).not.toHaveBeenCalled();
     release(); await booted;
@@ -75,7 +79,7 @@ describe('boot error boundary (#13 AC-3)', () => {
   it('invalidates captured quests before replacing stats and activates after the hydration callback returns', async () => {
     vi.useFakeTimers();
     try {
-      await boot(wired);
+      await start(wired);
       const old = S.stats;
       vi.mocked(replaceQuestCollection).mockImplementationOnce(() => { expect(S.stats).toBe(old); });
       const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
@@ -89,14 +93,14 @@ describe('boot error boundary (#13 AC-3)', () => {
   });
 
   it('prepares the routed destination before reloading an explicit account collection choice', async () => {
-    const w = wired(); await boot(() => w);
+    const w = wired(); await start(() => w);
     const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
     expect(await handler('explicit')).toBe(false);
     expect(w.prepareCollectionReload).toHaveBeenCalledOnce();
     expect(location.reload).toHaveBeenCalledOnce();
   });
   it('223 hydrates incoming account collections without saving stale session data back', async () => {
-    const w = wired(); await boot(() => w);
+    const w = wired(); await start(() => w);
     const incoming: Profile = { id: 'remote', name: 'Other device', color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['bumps', 'ball:logo', 'plain'] };
     await repo.saveProfiles([incoming], incoming.id);
     await repo.saveStats(incoming.id, { ...newProfileStats(), games: 7 });
@@ -111,10 +115,10 @@ describe('boot error boundary (#13 AC-3)', () => {
     expect(w.refreshAccountViews).toHaveBeenCalledOnce();
   });
   it('223 rejects hydration when the collection epoch changes during its reads', async () => {
-    await boot(wired);
+    await start(wired);
     const old = S.profiles;
     vi.spyOn(repo, 'loadProfiles').mockImplementationOnce(async () => {
-      Object.assign(accountCloud!.view, { epoch: accountCloud!.view.epoch + 1 });
+      Object.assign(accountCloud.view, { epoch: accountCloud.view.epoch + 1 });
       return { profiles: [], activeId: null };
     });
     const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
@@ -125,7 +129,7 @@ describe('boot error boundary (#13 AC-3)', () => {
     let release!: () => void;
     const appWiring = wired();
     appWiring.startAccount = () => new Promise<void>(resolve => { release = resolve; });
-    await boot(() => appWiring);
+    await start(() => appWiring);
     expect(calls).toContain('startLoop');
     expect(calls).not.toContain('startCloud');
     release();
@@ -133,13 +137,13 @@ describe('boot error boundary (#13 AC-3)', () => {
     expect(calls).toContain('startCloud');
   });
   it('223 refreshes account identity only after the local game is ready', async () => {
-    await boot(wired);
+    await start(wired);
     expect(calls.indexOf('startAccount')).toBeGreaterThan(calls.indexOf('startLoop'));
   });
   it('meldet einen Fehler beim Laden sichtbar und auf der Konsole, statt still zu hängen', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(repo, 'loadSettings').mockRejectedValue(new Error('storage kaputt'));
-    await expect(boot(wired)).resolves.toBeUndefined();
+    await expect(start(wired)).resolves.toBeUndefined();
     expect(err).toHaveBeenCalledOnce();
     expect(String(err.mock.calls[0][1] ?? err.mock.calls[0][0])).toContain('storage kaputt');
     expect(shown).toHaveLength(1);
@@ -150,8 +154,8 @@ describe('boot error boundary (#13 AC-3)', () => {
   });
 
   it('keeps the app usable but defers cloud work when local input migration is unfinished', async () => {
-    vi.spyOn(repo as MemoryRepository, 'initializeInputs').mockResolvedValue({ ok: false, reason: 'local' });
-    await boot(wired);
+    vi.spyOn(repo, 'initializeInputs').mockResolvedValue({ ok: false, reason: 'local' });
+    await start(wired);
     expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop', 'startAccount']);
     expect(shown).toHaveLength(0);
   });

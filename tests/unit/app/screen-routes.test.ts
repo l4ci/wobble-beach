@@ -25,6 +25,13 @@ describe('match route prerequisites', () => {
     f.app.session.match.phase = 'over';
     expect(f.routes.requiresLeave(new URL('https://game.test/de/#/credits'))).toBe(false);
   });
+  it('still asks in a new match after an earlier pause over a result (pausedFrom is never cleared)', () => {
+    const f = setup();
+    f.app.session.pausedFrom = 'over';
+    expect(f.routes.requiresLeave(new URL('https://game.test/de/#/credits'))).toBe(true);
+    f.app.session.match.phase = 'paused';
+    expect(f.routes.requiresLeave(new URL('https://game.test/de/#/credits'))).toBe(false);
+  });
 });
 
 describe('screen route presentation', () => {
@@ -120,13 +127,13 @@ describe('stats screen routes', () => {
     expect(f.visibleScreen()).toBe('m-step1');
     expect(f.notice).toHaveBeenCalledTimes(1);
   });
-  it('remembers the profile as opener and returns to it on /profile', () => {
+  it('opens stats from the profile with the menu as opener; the profile has no stats entry', () => {
     const f = routeFixture();
     f.routes.apply(at('/profile'), 'initial');
     f.routes.apply(at('/profile/stats'), 'history');
-    expect(f.stats.show).toHaveBeenCalledWith('profile', 'stats');
+    expect(f.stats.show).toHaveBeenCalledWith('menu', 'stats');
     f.routes.apply(at('/profile'), 'history');
-    expect(f.profile.reopen).toHaveBeenCalledWith('settings');
+    expect(f.profile.reopen).not.toHaveBeenCalled();
     expect(f.visibleScreen()).toBe('m-profile');
   });
 });

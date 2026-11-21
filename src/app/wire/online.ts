@@ -1,10 +1,6 @@
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { saveFile } from '../download';
-import { inviteToken, recordLinkJoin, secret, recordLocalDeparture, profileAt } from '../profile-service';
-import { S, app } from '../host';
 import { recordStartedPlay } from '../play-history';
-import { savePlayHistory } from '../persistence';
-import { startQuestMatch } from '../quests';
 import * as G from '../../game/session';
 import { clearWeeklyEvent, selectWeeklyEvent } from '../../game/weekly-event';
 import { mathRng } from '../../sim/rng';
@@ -18,6 +14,7 @@ import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { MatchScreens, MenuScreens } from './screens';
 import type { NavigationGroup, DestinationState } from '../navigation/wire';
+import type { AppCore } from '../core';
 
 export interface OnlineGroup {
   online: { service: ReturnType<typeof createOnlineService> | null };
@@ -25,6 +22,7 @@ export interface OnlineGroup {
 }
 
 interface OnlineInputs {
+  core: AppCore;
   match: Pick<MatchGroup, 'debug' | 'deps' | 'seasons' | 'session'>;
   visits: Pick<VisitGroup, 'visits'>;
   input: Pick<InputGroup, 'settingsUi'>;
@@ -43,6 +41,10 @@ export function buildOnline(h: OnlineInputs): OnlineGroup {
 }
 
 function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineService> {
+  const { S, app } = h.core.host;
+  const { savePlayHistory } = h.core.persistence;
+  const { startQuestMatch } = h.core.quests;
+  const { inviteToken, recordLinkJoin, secret, recordLocalDeparture, profileAt } = h.core.profiles;
   const { debug, deps } = h.match;
   return createOnlineService({
     leaving: recordLocalDeparture,

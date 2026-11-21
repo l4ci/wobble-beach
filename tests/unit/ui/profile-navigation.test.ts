@@ -45,13 +45,13 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
     query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show },
     recentUnlocks: { ids: () => ['wins'] },
     account: opts.account ? { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } } : undefined,
-    actions: { applyProfileToPlayer1, applyColors, showStats: (from: 'menu' | 'profile' | 'pause', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
+    actions: { applyProfileToPlayer1, applyColors, showStats: (from: 'menu' | 'pause', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render }, tournamentSetup: { render, syncProfiles } },
   } as unknown as UiContext;
   let stats: ReturnType<typeof mountStats> | undefined;
   const screen = mountProfile(node() as unknown as HTMLElement, ctx);
   const home = vi.fn(), pauseList = vi.fn();
-  stats = mountStats(node() as unknown as HTMLElement, ctx, from => { if (from === 'profile') screen.reopen('settings'); else if (from === 'pause') pauseList(); else home(); });
+  stats = mountStats(node() as unknown as HTMLElement, ctx, from => { if (from === 'pause') pauseList(); else home(); });
   return { screen, stats, home, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
 }
 
@@ -64,10 +64,10 @@ describe('stats preview', () => {
     expect(running).toHaveBeenCalledExactlyOnceWith('p1');
     expect(s.get('pf-stats').innerHTML).toContain('77');
   });
-  it.each(['menu', 'profile'] as const)('shows stored stats only when opened from %s', from => {
+  it('shows stored stats only when opened from the menu', () => {
     const running = vi.fn(() => previewed());
     const s = setup({ preview: { running } });
-    s.stats.show(from, 'stats');
+    s.stats.show('menu', 'stats');
     expect(running).not.toHaveBeenCalled();
     expect(s.get('pf-stats').innerHTML).not.toContain('77');
   });
@@ -171,22 +171,6 @@ describe('stats screen in purist mode', () => {
 });
 
 describe('stats screen close', () => {
-  it('returns to the profile on the settings tab when the profile opened it', () => {
-    const s = setup(); s.screen.show('step2');
-    s.get('pf-name').fire('input', 'Edited');
-    s.get('pf-stats-open').fire('click');
-    expect(s.show).toHaveBeenLastCalledWith('m-stats');
-    expect(s.stats.tab()).toBe('stats');
-    s.show.mockClear();
-    s.get('st-back').fire('click');
-    expect(s.show).toHaveBeenCalledExactlyOnceWith('m-profile');
-    expect(s.screen.tab()).toBe('settings');
-    expect(s.home).not.toHaveBeenCalled();
-    // The profile stayed open underneath: its opener and its pending save toast survive the detour.
-    s.get('pf-back').fire('click');
-    expect(s.show).toHaveBeenLastCalledWith('m-step2');
-    expect(toast).toHaveBeenCalledTimes(1);
-  });
   it('calls the menu-home callback when the menu opened it', () => {
     const s = setup();
     s.stats.show('menu', 'ach');
@@ -203,8 +187,6 @@ describe('achievement order by origin', () => {
     const s = setup();
     s.stats.show('menu', 'ach');
     const fixed = icons(s.get('pf-ach').innerHTML);
-    s.stats.show('profile', 'ach');
-    expect(icons(s.get('pf-ach').innerHTML)).toEqual(fixed);
     s.stats.show('pause', 'ach');
     const moved = icons(s.get('pf-ach').innerHTML);
     expect(moved[0]).toBe('wins');

@@ -13,35 +13,19 @@ import { FREE_ITEMS, ITEMS } from '../../../src/data/items';
 import { shopItems } from '../../../src/profile/shop';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// host.ts needs a canvas and the DOM; the real AppState + a MemoryRepository stand in for it.
-// Same technique as save-reporter.test.ts: only the DOM-bound leaves are mocked, profile-service itself is real.
-vi.mock('../../../src/app/host', async () => {
-  const { createAppState } = await import('../../../src/game/state');
-  const { seededRng } = await import('../../../src/sim/rng');
-  const { MemoryRepository } = await import('../../../src/storage/memory-repository');
-  const rng = seededRng(1);
-  const app = createAppState({ createFxState, rng });
-  const S = app.session;
-  return {
-    repo: new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8)),
-    app, S,
-    devs: S.devs, playerNames: S.playerNames, tour: S.tour, match: S.match,
-    applyColors: vi.fn(),
-    twoHumans: () => S.mode === '2p' || S.mode === 'tournament',
-  };
-});
-vi.mock('../../../src/app/quests', () => ({ activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn() }));
+// The real AppState, a MemoryRepository and real persistence stand in for the browser host; only the DOM-bound leaves are mocked.
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
 vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
 vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }) }));
 vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
-import { app, repo, S, tour, applyColors } from '../../../src/app/host';
-import { collectSettings, saveSettings } from '../../../src/app/persistence';
-import { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
-import { activateQuestProfile, settleQuestMatch } from '../../../src/app/quests';
-import * as profileService from '../../../src/app/profile-service';
+import { createAppState } from '../../../src/game/state';
+import * as G from '../../../src/game/session';
+import { MemoryRepository } from '../../../src/storage/memory-repository';
+import { createPersistence } from '../../../src/app/persistence';
+import { createProfileService } from '../../../src/app/profile-service';
+
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
 import { nextMatch, startRun } from '../../../src/tournament/run';
@@ -53,6 +37,20 @@ import type { MatchStats } from '../../../src/sim/types';
 import { achTiers } from '../../../src/profile/achievements';
 import { matchConfig, gameOver, newGame, pauseGame, toMainMenu } from '../../../src/game/session';
 import { stepMatch } from '../../../src/sim/match';
+
+const hostRng = seededRng(1);
+const app = createAppState({ createFxState, rng: hostRng });
+const S = app.session, tour = S.tour;
+const repo = new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8));
+const applyColors = vi.fn((reroll: boolean) => G.applyColors(app, reroll, hostRng));
+const { collectSettings, saveSettings, reportSave, saveProfile, saveStatsOf } = createPersistence({ app, repo, deviceRepo: repo });
+const activateQuestProfile = vi.fn(), settleQuestMatch = vi.fn<(winner: 0 | 1, stats: MatchStats) => void>();
+const profileService = createProfileService({
+  host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
+  persistence: { reportSave, saveProfile, saveStatsOf },
+  quests: { activateQuestProfile, settleQuestMatch },
+});
+const { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = profileService;
 
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 /** Lets the 600 ms toast timers run. */
@@ -1003,6 +1001,25 @@ describe('AFK settlement wiring', () => {
     expect(await profileService.recordProfileOnlineResult({ kind: 'scored', id: 'wiring:2', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } })).toBe(false);
     expect(S.stats[mine.id]).toEqual(forfeit);
     S.mode = 'bot'; S.online.phase = 'idle';
+  });
+});
+
+describe('runningStats over a live match', () => {
+  // Which phases are live is matchLiveness' table (tests/unit/game/match-liveness.test.ts); here only the wiring.
+  afterEach(() => { S.mode = 'bot'; S.online.phase = 'idle'; S.match.phase = 'menu'; });
+  it.each([
+    { mode: 'online', phase: 'paused-local', sim: 'play', running: true },
+    { mode: 'online', phase: 'playing', sim: 'play', running: true },
+    { mode: 'online', phase: 'ended', sim: 'play', running: false },
+    { mode: 'bot', phase: 'idle', sim: 'paused', running: true },
+    { mode: 'bot', phase: 'idle', sim: 'play', running: false },
+  ] as const)('$mode $phase $sim: running stats = $running', ({ mode, phase, sim, running }) => {
+    const mine = createProfile({ name: 'Run', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = mode; S.online.side = 0; S.online.phase = phase; S.match.phase = sim; S.pausedFrom = 'play';
+    S.match.stats = ST; S.match.score = [3, 1]; S.match.setScores = [];
+    const stats = profileService.runningStats(mine.id);
+    if (running) expect(stats?.points).toBe(S.stats[mine.id].points + 3);
+    else expect(stats).toBeNull();
   });
 });
 

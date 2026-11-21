@@ -1,9 +1,9 @@
-import { S, accountCloud } from '../../src/app/host';
-import { recordProfileGame } from '../../src/app/profile-service';
+import { wire as appWire } from '../../src/app/wiring';
+import type { AppCore } from '../../src/app/core';
 import type { MatchStats } from '../../src/sim/types';
 
 const stats: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
-export const accountMatchTest = {
+const harness = ({ host: { S, accountCloud }, profiles: { recordProfileGame } }: AppCore) => ({
   holdMatch() { S.match.phase = 'paused'; },
   async complete(winner: 0 | 1) {
     S.mode = 'bot'; S.level = 1; S.setsMode = 1;
@@ -18,5 +18,14 @@ export const accountMatchTest = {
   refresh() { return accountCloud?.refresh(); },
   /** A conflict is open in the account sync, whether or not the popup may show it yet. */
   conflictOpen() { return !!accountCloud?.view.conflict; },
-};
-Object.assign(window, { accountMatchTest });
+});
+export type AccountMatchTest = ReturnType<typeof harness>;
+
+/**
+ * Stands in for `src/app/wiring` in the accounts build (alias in tests/accounts/vite.config.ts): main.ts boots
+ * the real app with this `wire`, which publishes the harness on the core bootstrap built, then wires as usual.
+ */
+export function wire(core: AppCore): ReturnType<typeof appWire> {
+  Object.assign(window, { accountMatchTest: harness(core) });
+  return appWire(core);
+}

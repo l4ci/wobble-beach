@@ -2,7 +2,7 @@ import type { SessionQuery, SessionView, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { ACH } from '../../data/achievements';
 import { wardrobeOwned } from '../../data/items';
-import { achTier, recentFirst } from '../../profile/achievements';
+import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
@@ -19,8 +19,9 @@ const HTML = `<div id="m-stats" class="cv" hidden>
         <div id="pf-stats" class="sgs"></div>
       </div>
       <div class="sect" data-sec="ach" id="st-pane-ach" hidden>
-        <div class="label"><span data-i18n="screens.profile.tabAch"></span> <span id="pf-achcount" style="font-size:16px;-webkit-text-stroke:0;color:var(--text-hint);font-family:Fredoka"></span></div>
+        <div class="ach-head"><select id="pf-achfilter" data-i18n-aria-label="screens.ach.filterLabel"></select><span id="pf-achcount"></span></div>
         <div id="pf-ach" class="achlist"></div>
+        <p id="pf-achempty" class="ach-empty" data-i18n="screens.ach.filterEmpty" hidden></p>
       </div>
       ${closeButton('st-back', 'screens.common.close')}
     </div>`;
@@ -28,7 +29,9 @@ const HTML = `<div id="m-stats" class="cv" hidden>
 export const STATS_DEF: ScreenDef = { id: 'm-stats', group: 'menu', primary: 'st-back' };
 
 export type StatsTab = 'stats' | 'ach';
-export type StatsFrom = 'menu' | 'profile' | 'pause';
+/** Options of the achievements filter with their labels, All first (the default on every opening). */
+const ACH_FILTERS = [['all', 'screens.ach.filterAll'], ['done', 'screens.ach.filterDone'], ['progress', 'screens.ach.filterProgress'], ['locked', 'screens.ach.filterLocked']] as const satisfies readonly (readonly [AchFilter, string])[];
+export type StatsFrom = 'menu' | 'pause';
 
 export interface StatsHandle extends ScreenHandle {
   show(from: StatsFrom, tab: StatsTab): void;
@@ -56,7 +59,8 @@ export interface StatsPorts {
 export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: StatsFrom) => void): StatsHandle {
   const el = insertCard(root, STATS_DEF.id, HTML);
   const s = ctx.session;
-  let tab: StatsTab = 'stats', statsFrom: StatsFrom = 'menu';
+  let tab: StatsTab = 'stats', statsFrom: StatsFrom = 'menu', achFilter: AchFilter = 'all';
+  const filterSel = $<HTMLSelectElement>('pf-achfilter');
 
   function renderTitle(): void {
     if (!el.hidden) $('m-title').textContent = t(tab === 'stats' ? 'screens.title.stats' : 'screens.title.achievements');
@@ -69,6 +73,11 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     ];
     tabRow($('st-tabs'), tabs, tab, id => setTab(id as StatsTab));
   }
+  /** The filter options in the current language; the chosen filter stays selected. */
+  function renderFilter(): void {
+    filterSel.innerHTML = '';
+    for (const [f, key] of ACH_FILTERS) filterSel.add(new Option(t(key), f, false, f === achFilter));
+  }
   function render(): void {
     const profile = s.profile;
     if (!profile) return;
@@ -80,7 +89,10 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     $('pf-achcount').textContent = t('screens.profile.stages', { got, total });
     // Only the pause origin moves recent unlocks up; menu and profile keep the catalogue order.
     const ordered = statsFrom === 'pause' && ctx.recentUnlocks ? recentFirst(ACH, ctx.recentUnlocks.ids(profile.id), st, owned) : ACH;
-    $('pf-ach').innerHTML = ordered.map(ac => achievementRow(ac, st, owned)).join('');
+    const shown = filterAchievements(ordered, achFilter, st, owned);
+    $('pf-ach').innerHTML = shown.map(ac => achievementRow(ac, st, owned)).join('');
+    $('pf-achempty').hidden = shown.length > 0;
+    renderFilter();
     renderTitle();
   }
   function setTab(next: StatsTab): void {
@@ -94,13 +106,14 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     if (changed) handle.onTabChange?.(tab);
   }
   function show(from: StatsFrom, next: StatsTab): void {
-    statsFrom = from;
+    statsFrom = from; achFilter = 'all';
     ctx.router.show(STATS_DEF.id); render(); setTab(next);
   }
+  filterSel.addEventListener('change', () => { achFilter = filterSel.value as AchFilter; render(); });
   $('st-back').addEventListener('click', () => {
     const from = statsFrom;
     statsFrom = 'menu';
-    if (from !== 'profile') $('m-title').textContent = 'Wobble Beach';
+    $('m-title').textContent = 'Wobble Beach';
     back(from);
   });
   applyI18n(el);

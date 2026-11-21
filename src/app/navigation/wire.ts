@@ -5,8 +5,7 @@ import { closeParent } from '../close-parent';
 import { bindReplayLinks } from '../replay-links';
 import { takeAccountLinks } from '../account-service';
 import { isSameRoom, leavesRoomOnNavigation } from '../match-phase';
-import { profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings } from '../profile-service';
-import { S, accountCloud, replayService } from '../host';
+import { onlineView } from '../../game/online-match';
 import { mountNavigationLeave } from '../../ui/components/navigation-leave';
 import { roomFromSearch } from '../../ui/screens/online-status';
 import { $, replay } from '../../ui/dom';
@@ -23,6 +22,7 @@ import type { RoutingGroup } from '../wire/routing';
 import type { UiContextGroup } from '../wire/ui-context';
 import type { InputGroup } from '../wire/input';
 import type { NavigationSource } from './url-navigation';
+import type { AppCore } from '../core';
 
 export type PendingDestination = { url: string; source: NavigationSource; returnToOrigin?: boolean };
 
@@ -44,7 +44,7 @@ export interface NavigationGroup {
   closePlayer(): void;
 }
 
-type NavigationInputs = { dest: DestinationState } &
+type NavigationInputs = { core: AppCore; dest: DestinationState } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
   Pick<ProfileScreens, 'adminScreen' | 'credits' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'> &
@@ -63,12 +63,13 @@ export function createDestinationState(initialLinks: AccountLinks): DestinationS
 
 /** Navigation area: screen routes, the deferred link destination rules and the URL navigation they plug into. */
 export function buildNavigation(h: NavigationInputs): NavigationGroup {
+  const { S } = h.core.host;
   const routes = createRoutes(h);
   const confirmLeave = mountNavigationLeave(document.body);
   const syncRoomAddress = () => {
     const { dest } = h;
     const pendingCode = dest.pendingDestination ? roomFromSearch(new URL(dest.pendingDestination.url).search) : dest.offeredRoom;
-    updateRoomAddress(location, history, roomCodeForAddress(S.online.conn) ?? pendingCode);
+    updateRoomAddress(location, history, roomCodeForAddress(onlineView(S).conn) ?? pendingCode);
   };
   const group: NavigationGroup = { routes, confirmLeave, syncRoomAddress, closePlayer: () => closePlayer(context) };
   const context = { ...h, ...group };
@@ -83,6 +84,7 @@ export function buildNavigation(h: NavigationInputs): NavigationGroup {
 }
 
 function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes> {
+  const { S } = h.core.host;
   const { router, menu } = h;
   return createScreenRoutes({
     session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, quests: h.questScreen, settings: h.settingsScreen, settingsUi: h.settingsUi,
@@ -106,6 +108,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
 }
 
 function resumeDestination(h: NavigationContext): boolean {
+  const { S } = h.core.host;
   const { dest } = h;
   if (!dest.pendingDestination) return false;
   if (!S.profile) {
@@ -119,10 +122,11 @@ function resumeDestination(h: NavigationContext): boolean {
   return true;
 }
 
-const profileCloseInputs = (h: NavigationContext) => ({ pendingDestination: !!h.dest.pendingDestination, hasProfile: !!S.profile, settingsTarget: !!h.settingsScreen.target() });
+const profileCloseInputs = (h: NavigationContext) => ({ pendingDestination: !!h.dest.pendingDestination, hasProfile: !!h.core.host.S.profile, settingsTarget: !!h.settingsScreen.target() });
 
 /** Close rules shared by both profile tabs: a deferred link destination, onboarding, Settings, then the profile's opener. */
 function closePlayer(h: NavigationContext): void {
+  const { profileCloseTarget } = h.core.profiles;
   const { profileScreen } = h;
   switch (profileCloseTarget(profileCloseInputs(h))) {
     case 'destination': profileScreen.leave(); resumeDestination(h); return;
@@ -133,6 +137,8 @@ function closePlayer(h: NavigationContext): void {
 }
 
 function beforeIntake(h: NavigationContext, url: URL, source: NavigationSource): boolean {
+  const { S, accountCloud } = h.core.host;
+  const { accountLinkShowsSettings } = h.core.profiles;
   const { dest, identity, replayLinksSlot } = h;
   const replayLinks = replayLinksSlot.ref;
   if (dest.discardRoomOnBack) { dest.discardRoomOnBack = false; updateRoomAddress(location, history, null); }
@@ -148,7 +154,7 @@ function beforeIntake(h: NavigationContext, url: URL, source: NavigationSource):
     // A hash-only email link retains the current connection's room query.
     // That code describes its origin; a different code remains an invitation.
     const code = roomFromSearch(next.search);
-    const invitation = code !== null && code !== roomCodeForAddress(S.online.conn);
+    const invitation = code !== null && code !== roomCodeForAddress(onlineView(S).conn);
     const returnToOrigin = source === 'history' && !next.hash.startsWith('#/') && !invitation;
     if (!next.hash.startsWith('#/')) next.hash = invitation ? '/play/online' : source === 'initial' ? '' : h.routes.route();
     dest.pendingDestination ??= { url: next.href, source, returnToOrigin };
@@ -172,6 +178,7 @@ function beforeIntake(h: NavigationContext, url: URL, source: NavigationSource):
 }
 
 function applyDestination(h: NavigationContext, url: URL, intakeSource: NavigationSource): void {
+  const { S } = h.core.host;
   const { dest, routes } = h;
   h.replayLinksSlot.ref.cancel(true);
   if (dest.pendingSharedReplay && url.hash === '#/replays/view') {
@@ -183,7 +190,7 @@ function applyDestination(h: NavigationContext, url: URL, intakeSource: Navigati
   const source = dest.resumedSource ?? intakeSource;
   dest.resumedSource = null;
   if (!S.profile) { routes.apply(url, source); return; }
-  const code = roomFromSearch(url.search), conn = S.online.conn;
+  const code = roomFromSearch(url.search), conn = onlineView(S).conn;
   const sameRoom = isSameRoom(code, conn);
   if (code && source === 'initial' && !sameRoom) {
     dest.offeredRoom = null;
@@ -217,6 +224,7 @@ function applyDestination(h: NavigationContext, url: URL, intakeSource: Navigati
 
 /** Browser events that feed the URL navigation, plus the shared replay links. */
 export function bindNavigationEvents(h: NavigationContext): void {
+  const { S } = h.core.host;
   const { dest, navigation } = h;
   h.profileScreen.onTabChange = () => navigation.schedule();
   h.statsScreen.onTabChange = () => navigation.schedule();
@@ -233,6 +241,8 @@ export function bindNavigationEvents(h: NavigationContext): void {
 }
 
 function onBackClick(h: NavigationContext, event: MouseEvent, backButtons: string): void {
+  const { S } = h.core.host;
+  const { profileClosesToMenuOpener } = h.core.profiles;
   const { dest, navigation } = h;
   const button = (event.target as Element).closest?.(backButtons) as HTMLElement | null;
   if (!button || navigation.applying) return;
@@ -252,6 +262,7 @@ function onBackClick(h: NavigationContext, event: MouseEvent, backButtons: strin
 }
 
 function createReplayLinks(h: NavigationContext): ReturnType<typeof bindReplayLinks> {
+  const { S, replayService } = h.core.host;
   const destination = (): URL => { const url = new URL(location.href); url.hash = '/replays/view'; return url; };
   return bindReplayLinks({
     page: location, history, openShared: token => replayService.openShared(token),
@@ -263,7 +274,7 @@ function createReplayLinks(h: NavigationContext): ReturnType<typeof bindReplayLi
     },
     router: { show: () => {
       if (h.routes.requiresLeave(destination())) h.menu.openMenu('pause');
-      else if (S.online.conn.phase !== 'idle' && !S.online.runner) { h.menu.showContainer(); h.router.show('m-online-status'); h.onlineStatus.render(); }
+      else if (onlineView(S).conn.phase !== 'idle' && !S.online.runner) { h.menu.showContainer(); h.router.show('m-online-status'); h.onlineStatus.render(); }
       else h.menu.openMenu('start');
     } },
     notify: key => toast(t(key)),

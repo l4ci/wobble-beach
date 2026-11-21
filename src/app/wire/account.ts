@@ -5,12 +5,11 @@ import { accountApiOrigin, takeAccountLinks } from '../account-service';
 import { bindIdentityConsumers, createIdentity } from '../identity';
 import { startHeartbeat } from '../account-heartbeat';
 import { attachReplayCloud } from '../replay-cloud';
-import { saveSettings } from '../persistence';
 import { createSaveConflictGate } from '../save-conflict-gate';
-import { S, accountCloud, replayService, inIdleMenu } from '../host';
 import type { VisitGroup } from './visits';
 import type { DestinationState } from '../navigation/wire';
 import type { createUrlNavigation } from '../navigation/url-navigation';
+import type { AppCore } from '../core';
 
 export type AccountLinks = ReturnType<typeof takeAccountLinks>;
 
@@ -24,6 +23,7 @@ export interface AccountGroup {
 }
 
 interface AccountInputs {
+  core: AppCore;
   visits: Pick<VisitGroup, 'visits'>;
   menuScreens: { mainMenu: { render(): void } };
   profileScreens: {
@@ -34,6 +34,7 @@ interface AccountInputs {
   };
 }
 interface AccountStartInputs {
+  core: AppCore;
   mainMenu: { render(): void };
   dest: DestinationState;
   navigation: Pick<ReturnType<typeof createUrlNavigation>, 'resume'>;
@@ -41,6 +42,8 @@ interface AccountStartInputs {
 
 /** Account area: the identity, its consumers (profile, admin, menu, replays, cloud), the sign-in nudge and the admin service. */
 export function buildAccount(h: AccountInputs): AccountGroup {
+  const { S, accountCloud, replayService, inIdleMenu } = h.core.host;
+  const { saveSettings } = h.core.persistence;
   const accountLinks = takeAccountLinks(location, history);
   const account = { ready: false };
   const http = { origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: ((...args) => fetch(...args)) as typeof fetch };
@@ -77,6 +80,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
 
 /** Resolves the account once at startup; a pending admin link waits for it. */
 export async function startAccount(group: AccountGroup, h: AccountStartInputs): Promise<void> {
+  const { accountCloud } = h.core.host;
   const { identity, account } = group;
   if (identity.view.pendingConfirmation || identity.view.pendingDeletion) await accountCloud?.hold();
   await identity.refresh();

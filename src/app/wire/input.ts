@@ -5,7 +5,6 @@ import { attachViewport } from '../viewport';
 import { attachZoomLock } from '../zoom-lock';
 import { sceneryFrom } from '../../fx/scenery-plan';
 import { effectiveInputs } from '../../profile/input-selection';
-import { inputSelection, secret } from '../profile-service';
 import { createInputActions, createResizeHandler, createTiltPermissionHandler, releasePointerLock } from '../screen-actions';
 import { attachInput } from '../../input';
 import { usesSource } from '../../input/devices';
@@ -15,11 +14,11 @@ import { createFxRng } from '../fx-rng';
 import { mountReactionWheel } from '../../ui/components/reaction-wheel';
 import { resize, view } from '../../render/view';
 import { menuBtn, menuEl, localInputCapabilities } from '../../ui/device';
-import { app, S, canvas, ctx, devs, match, blobs, isBot, twoHumans, CLOUDS, GLITTER, sandTex } from '../host';
 import type { MatchGroup } from './match';
 import type { MenuGroup } from './menu';
 import type { RoutingGroup } from './routing';
 import type { MenuScreens, ProfileScreens, MatchScreens } from './screens';
+import type { AppCore } from '../core';
 
 export interface InputGroup {
   inputApi: ReturnType<typeof attachInput>;
@@ -28,6 +27,7 @@ export interface InputGroup {
 }
 
 interface InputInputs {
+  core: AppCore;
   match: Pick<MatchGroup, 'session' | 'seasons' | 'reducedMotion' | 'debug' | 'fxRng' | 'fxSeed' | 'sinks'>;
   menu: Pick<MenuGroup, 'menu'>;
   routing: Pick<RoutingGroup, 'tiltDenied' | 'scene' | 'router' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera'>;
@@ -38,6 +38,8 @@ interface InputInputs {
 
 /** Input, settings UI, the frame loop callbacks and the viewport handler. */
 export function buildInput(h: InputInputs): InputGroup {
+  const { app, S, canvas, devs, match, blobs, isBot, twoHumans } = h.core.host;
+  const { inputSelection, secret } = h.core.profiles;
   const { session } = h.match;
   const { menu } = h.menu;
   const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu: session.toMainMenu, pauseGame: session.pauseGame });
@@ -94,6 +96,7 @@ export function buildInput(h: InputInputs): InputGroup {
 }
 
 function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'settingsUi'>, reactionUi: { update(): void }): ReturnType<typeof createFrame> {
+  const { app, ctx, CLOUDS, GLITTER, sandTex } = h.core.host;
   const { menu } = h.menu;
   const { inputApi } = h;
   return createFrame({

@@ -109,6 +109,10 @@ test('local setup starts valid, disables occupied choices and preserves solo pre
   await page.click('#ob-new'); await page.fill('#ob-name', 'Conflict');
   await page.click('#ob-go');
   const preferences = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences);
+  // The home nav flies in (160 ms delay, 500 ms slide from 60 px right). A click during the slide presses the play label
+  // and releases over #menu under load, so WebKit sends the click to #menu (#1301): wait until the entrance has finished.
+  await shown(page, '#m-step1');
+  await expect.poll(() => page.locator('#m-playbig').evaluate(play => play.closest('.fly')!.getAnimations().every(a => a.playState === 'finished'))).toBe(true);
   await openPlay(page);
   await page.click('.modebtn[data-mode="2p"]');
   const first = page.locator('#m-slots .slot').first();
@@ -410,24 +414,24 @@ test.describe('smoke', () => {
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');
 
-    // give up -> main menu -> profile -> stats tab: no finished game yet
+    // give up -> main menu -> trophy -> stats tab: no finished game yet
     await page.click('#p-main');
     await shown(page, '#m-step1');
     await page.click('#m-profile1');
     await shown(page, '#m-profile');
     await expect(page.locator('#pf-stats')).toHaveCount(1);
     await expect(page.locator('#m-profile #pf-stats')).toHaveCount(0);   // Statistik ist ein eigener Screen (#520)
-    await page.click('#pf-stats-open');
+    await expect(page.locator('#pf-stats-open')).toHaveCount(0);   // nur der Pokal im Hauptmenü öffnet sie (#1235)
+    await page.click('#pf-back');   // Profil -> Menü
+    await shown(page, '#m-step1');
+    await page.click('#m-ach1');
     await shown(page, '#m-stats');
     await expect(page.locator('#st-tabs [role=tab]')).toHaveCount(2);
-    await page.click('#st-back');   // zurück ins Profil, nicht ins Menü
-    await shown(page, '#m-profile');
-    await page.click('#pf-stats-open');
+    await page.click('#st-tabs [data-tab="stats"]');
     const games = page.locator('#pf-stats .stat').first();
     await expect(games).toContainText('Spiele');
     await expect(games.locator('b')).toHaveText('0');
-    await page.click('#st-back');   // Statistik -> Profil
-    await page.click('#pf-back');   // Profil -> Menü
+    await page.click('#st-back');   // Statistik -> Menü
     await shown(page, '#m-step1');
 
     expect(errors, errors.join('\n')).toEqual([]);
