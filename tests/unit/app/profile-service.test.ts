@@ -1004,18 +1004,19 @@ describe('AFK settlement wiring', () => {
   });
 });
 
-describe('runningStats over an online match (#1295)', () => {
-  afterEach(() => { S.mode = 'bot'; S.online.phase = 'idle'; });
+describe('runningStats over a live match', () => {
+  // Which phases are live is matchLiveness' table (tests/unit/game/match-liveness.test.ts); here only the wiring.
+  afterEach(() => { S.mode = 'bot'; S.online.phase = 'idle'; S.match.phase = 'menu'; S.pausedFrom = null; });
   it.each([
-    { phase: 'playing', running: true },
-    { phase: 'paused-local', running: true },
-    { phase: 'paused-remote', running: true },
-    { phase: 'reconnecting', running: true },
-    { phase: 'ended', running: false },
-    { phase: 'idle', running: false },
-  ] as const)('$phase: running stats = $running', ({ phase, running }) => {
+    { mode: 'online', phase: 'paused-local', sim: 'play', from: 'play', running: true },
+    { mode: 'online', phase: 'playing', sim: 'play', from: 'play', running: true },
+    { mode: 'online', phase: 'ended', sim: 'play', from: 'play', running: false },
+    { mode: 'bot', phase: 'idle', sim: 'paused', from: 'play', running: true },
+    { mode: 'bot', phase: 'idle', sim: 'play', from: 'play', running: true },   // live alone decides, no offline pause branch (#1319)
+    { mode: 'bot', phase: 'idle', sim: 'paused', from: 'over', running: false },   // a pause over the result is not live
+  ] as const)('$mode $phase $sim from $from: running stats = $running', ({ mode, phase, sim, from, running }) => {
     const mine = createProfile({ name: 'Run', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
-    S.mode = 'online'; S.online.side = 0; S.online.phase = phase;
+    S.mode = mode; S.online.side = 0; S.online.phase = phase; S.match.phase = sim; S.pausedFrom = from;
     S.match.stats = ST; S.match.score = [3, 1]; S.match.setScores = [];
     const stats = profileService.runningStats(mine.id);
     if (running) expect(stats?.points).toBe(S.stats[mine.id].points + 3);

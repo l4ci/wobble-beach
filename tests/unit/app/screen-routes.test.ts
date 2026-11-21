@@ -25,6 +25,13 @@ describe('match route prerequisites', () => {
     f.app.session.match.phase = 'over';
     expect(f.routes.requiresLeave(new URL('https://game.test/de/#/credits'))).toBe(false);
   });
+  it('still asks in a new match after an earlier pause over a result (pausedFrom is never cleared)', () => {
+    const f = setup();
+    f.app.session.pausedFrom = 'over';
+    expect(f.routes.requiresLeave(new URL('https://game.test/de/#/credits'))).toBe(true);
+    f.app.session.match.phase = 'paused';
+    expect(f.routes.requiresLeave(new URL('https://game.test/de/#/credits'))).toBe(false);
+  });
 });
 
 describe('screen route presentation', () => {

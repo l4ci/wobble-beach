@@ -32,7 +32,8 @@ import { seasonKey } from '../ui/text-keys';
 import { updateProfileButton } from '../ui/screens/profile';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { ruleInputs } from '../game/session';
-import { onlineProfileAt, isLive } from '../game/online-match';
+import { onlineProfileAt } from '../game/online-match';
+import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
 import { equip, equipBall, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, wardrobeOwned, type ItemSlot } from '../data/items';
@@ -316,7 +317,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   /** Persist the local loss before leaving restores the previous mode and clears the match. */
   function recordLocalDeparture(): void {
     void afkSettlement.track();
-    if (S.mode !== 'online' || !isLive(S.online.phase)) return;
+    if (S.mode !== 'online' || !matchLiveness(S).live) return;
     const evidence = evidenceOf(match);
     if (!evidence.score.some(n => n > 0) && !evidence.sets.some(n => n > 0) && !evidence.setScores.some(p => p.some(n => n > 0))) return;
     void afkSettlement.record({ kind: 'departure', id: `${S.online.seed}:departure`, winner: S.online.side === 0 ? 1 : 0, evidence });
@@ -333,12 +334,12 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   /**
    * The profile's stored stats plus the running game, for the stats screen over a paused match; never stored, never synced,
-   * no toast. Null (stored stats apply) unless an unfinished, not yet settled match of this profile is paused. Online, every
-   * live phase counts (`isLive`): opening stats from the online pause menu leaves this side in `paused-local`.
+   * no toast. Null (stored stats apply) unless an unfinished, not yet settled match of this profile is live (`matchLiveness`,
+   * the same answer in every mode). The stats screen asks only when opened from the pause menu, so offline the match is paused
+   * and online this side is in `paused-local`; a pause over the result is not live.
    */
   function runningStats(profileId: string): ProfileStats | null {
-    const unfinished = S.mode === 'online' ? isLive(S.online.phase) : match.phase === 'paused' && S.pausedFrom !== 'over';
-    if (!unfinished || afkSettlement.isSettled()) return null;
+    if (!matchLiveness(S).live || afkSettlement.isSettled()) return null;
     const side = ([0, 1] as const).find(i => profileAt(i)?.id === profileId);
     const st = S.stats[profileId];
     if (side === undefined || !st) return null;

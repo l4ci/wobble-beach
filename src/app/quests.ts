@@ -1,11 +1,10 @@
 import type { Profile } from '../config/types';
 import type { MatchStats, Side } from '../sim/types';
-import { isLive } from '../game/online-match';
+import { matchLiveness } from '../game/match-liveness';
 import type { Session } from '../game/state';
 import type { SaveRepository, SaveResult } from '../storage/repository';
 import { createQuestService } from './quest-service';
 import { questInventory, questParticipants, questResult } from './quest-context';
-import { isMatchLive } from '../sim/phase-class';
 
 export interface QuestsDeps {
   S: Session;
@@ -48,8 +47,11 @@ export function createQuests({ S, repo, reportSave }: QuestsDeps) {
   const run = (task: Promise<void>): void => {
     void task.catch(error => console.warn('Quest update failed', error));
   };
-  /** A match is live while it runs or is paused; the menu, the bracket and a finished game are not. Online, the link decides. */
-  const matchLive = (): boolean => S.mode === 'online' ? isLive(S.online.phase) : isMatchLive(S.match.phase);
+  /**
+   * A match is live while it runs or is paused; the menu, the bracket, a finished game and a pause over its result are not.
+   * The quest match has settled or been abandoned at `over` already, so abandoning again over the result is a no-op.
+   */
+  const matchLive = (): boolean => matchLiveness(S).live;
   /** Called every frame and before each refresh: the quest module itself decides when a match counts as abandoned. */
   function observeQuestMatch(): void {
     if (initialized && !matchLive()) {

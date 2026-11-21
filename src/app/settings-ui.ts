@@ -9,7 +9,7 @@ import type { TournamentOverlayHandle } from '../ui/screens/tournament-overlay';
 import type { Menu } from './menu';
 import { createSettingsNavigation } from './navigation/settings-navigation';
 import { inMatch } from './in-match';
-import { isPaused } from '../game/online-match';
+import { matchLiveness } from '../game/match-liveness';
 import { isMatchPresent } from '../sim/phase-class';
 
 const TOOLBAR_SCREENS: readonly string[] = screensWhere('toolbar');
@@ -41,9 +41,8 @@ export function createSettingsUi(d: SettingsUiDeps) {
   const nav = createSettingsNavigation({
     state: () => ({
       menuVisible: menuVisible(), visibleScreen: d.router.visible(), tournamentVisible: tourVisible(),
-      mode: s.mode, phase: s.match.phase, matchIdentity: s.matchIdentity, profileIdentity: s.profile,
-      online: { runner: s.online.runner, roomCode: s.online.conn.code, phase: s.online.phase,
-        paused: isPaused(s.online), controlLocked: !!s.online.control?.locked },
+      mode: s.mode, match: matchLiveness(s), matchIdentity: s.matchIdentity, profileIdentity: s.profile,
+      online: { runner: s.online.runner, roomCode: s.online.conn.code, phase: s.online.phase, controlLocked: !!s.online.control?.locked },
     }),
     settings: { target: d.settings.target, retarget: d.settings.retarget, clear: d.settings.clear,
       show: target => { d.menu.showContainer(); d.settings.show(target); } },

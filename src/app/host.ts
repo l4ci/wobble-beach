@@ -1,6 +1,7 @@
 import { createFxState } from '../fx/state';
 import { createAppState } from '../game/state';
 import * as G from '../game/session';
+import { onlineView } from '../game/online-match';
 import { mathRng } from '../sim/rng';
 import { newId } from '../profile/model';
 import { createClouds, createGlitter } from '../fx/clouds';
@@ -37,7 +38,7 @@ export async function createHost() {
   const accountListeners = new Set<() => void>();
   let collectionHandler: (reason: CollectionReason) => Promise<boolean> | boolean = () => false;
   /** The app rests in the menu: no match, no running tournament, no replay viewer, no online game. Reloads and the conflict popup wait for it. */
-  const inIdleMenu = (): boolean => isIdleMenu(S.match.phase) && S.tour.stage !== 'running' && !S.replayPlayer && ['idle', 'ended'].includes(S.online.phase);
+  const inIdleMenu = (): boolean => isIdleMenu(S.match.phase) && S.tour.stage !== 'running' && !S.replayPlayer && ['idle', 'ended'].includes(onlineView(S).phase);
   const accountCloud = apiOrigin && tabs ? createAccountCloud({
     guest: guestCloud, kv: localStorageKv(), exclusive: tabs.exclusive, genId: () => newId(mathRng),
     origin: apiOrigin, fetch: (...args) => globalThis.fetch(...args),

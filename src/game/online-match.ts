@@ -564,7 +564,13 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
   return events;
 }
 
-/** The one module that writes online match state. Everything else reads `view()` and calls these. */
+/**
+ * The read path for code that holds the session but not the `OnlineMatch`: the same value as `view()`. Outside `game/`
+ * and `app/online*`, a raw `S.online` read is an exception listed in `tests/unit/architecture/online-reads.test.ts`.
+ */
+export const onlineView = (s: Pick<Session, 'online'>): OnlineView => s.online;
+
+/** The one module that writes online match state. Everything else reads `view()` (or `onlineView`, `matchLiveness`) and calls these. */
 export interface OnlineMatch {
   /** The live state as the deep-readonly view the screens read (live, not a copy); the pause figures are derived from the control on every read. */
   view(): OnlineView;
@@ -604,7 +610,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
   let m = matches.get(app);
   if (!m) {
     m = {
-      view: () => app.session.online,
+      view: () => onlineView(app.session),
       conn: onlineConn(app),
       start: opts => startOnline(app, opts),
       tick: deps => tick(app, deps),
