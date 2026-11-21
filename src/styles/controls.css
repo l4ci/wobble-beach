@@ -163,3 +163,4 @@
 .icon-tooltip[hidden]{display:none}
 /* Transparent hit area bridges the gap so the label can be hovered without a timer. */
 .icon-tooltip::before{content:"";position:absolute;inset:-12px -3px}
+.icon-tooltip[data-placement="beside"]::before{inset:-3px -12px}

@@ -4,9 +4,9 @@ import type { ProfileStats } from '../config/types';
 import { evidenceOf, type AfkEvidence } from '../sim/afk-decision';
 import { checksumMatch } from '../sim/checksum';
 import { createIntent, hasIntent, intentional } from '../sim/input-intent';
-import { configFromRules, replayCursor, type FramePair, type InputLog, type ReplayFinish, type ReplayHead } from '../sim/replay';
+import { configFromRules, replayCursor, type FramePair, type InputLog, type ReplayFinish, type ReplayHead, type ReplayRules } from '../sim/replay';
 import type { MatchState, MatchStats, Side } from '../sim/types';
-import { fullMatchOf, gameAwards, type Award, type GameResult } from './economy';
+import { afkBase, departureBase, fullMatchOf, gameAwards, type Award, type GameResult } from './economy';
 import { settleGame, type Settlement } from './settle';
 import type { MatchResult } from './stats';
 
@@ -99,9 +99,12 @@ function outcomeOf(head: ReplayHead, { state, ticks, winner }: ReplayFinish, act
   // The bot level the client pays on is the level its match config ran: the replay derives it the same way.
   const played: PlayedMatch = { mode: head.rules.mode, rules: head.rules, botLevel: configFromRules(head.rules).level };
   const f: FinishedMatch = { winner, state, stats: state.stats };
-  // Local two-player: a side that never sent input earns nothing, as the client settles it (#1048, profile-service `recordProfileGame`).
-  const idle: [boolean, boolean] = head.rules.mode === '2p' ? [!activity.seen[0], !activity.seen[1]] : [false, false];
+  const idle = idleSides(head.rules.mode, activity);
   return { ...outcome, finish: { winner, result: matchResultOf(f, played), awards: gameAwards(gameResultOf(f, played), [true, true], idle), full: fullMatchOf(head.rules) } };
+}
+/** Local two-player: a side that never sent input earns nothing, as the client settles it (#1048, profile-service `recordProfileGame`). */
+export function idleSides(mode: GameMode, activity: Pick<Activity, 'seen'>): [boolean, boolean] {
+  return mode === '2p' ? [!activity.seen[0], !activity.seen[1]] : [false, false];
 }
 const copyActivity = (a: Activity): Activity => ({ seen: [a.seen[0], a.seen[1]], lastActive: [a.lastActive[0], a.lastActive[1]] });
 const markOf = (state: MatchState, tick: number, a: Activity): Mark => ({
@@ -178,6 +181,52 @@ export function settleSide(st: ProfileStats, outcome: CanonicalOutcome, side: Si
   const f = outcome.finish, base = f?.awards[side];
   if (!f || !base || f.result.mode === 'bots') return null;
   return settleGame(st, { kind: 'game', name: ctx.name ?? '', side, result: f.result, base, full: f.full }, { hour: ctx.hour, inventory: ctx.inventory, seasons: ctx.seasons ?? [] });
+}
+
+/**
+ * What a server keeps of a settled ticket (`VerifiedResult` of `@wobble/shared`), as the settlement reads it: the end state's
+ * score and the online ending (none or `one-receipt`: played to the end; `afk`: agreed idle end; `departure`: a seat left).
+ */
+export interface VerifiedFacts {
+  winner: Side;
+  score: readonly [number, number];
+  sets: readonly [number, number];
+  setScores: readonly (readonly [number, number])[];
+  smashes: readonly [number, number];
+  playSeconds: number;
+  ending?: 'one-receipt' | 'afk' | 'departure';
+}
+
+/** Whether an early end was read during a set break: the running score is already the last finished set's (`afk-settlement`). */
+const atSetBreak = (v: VerifiedFacts): boolean => {
+  const last = v.setScores[v.setScores.length - 1];
+  return !!last && (v.score[0] !== 0 || v.score[1] !== 0) && last[0] === v.score[0] && last[1] === v.score[1];
+};
+
+/**
+ * Settles one side of a server-verified result into `st` (mutated) with the client's rules: a finished match like `settleSide`,
+ * an AFK end with `afkBase`, a departure with `departureBase`. `idle` is the local two-player rule (`idleSides`) when the
+ * caller re-simulated the log. The server keeps only the score facts, so the stats counters it passes on are the smashes; the
+ * economy fields (gold, XP, reward streak, reward level) come out as the client's. Null when nothing is settled (bot vs bot).
+ */
+export function settleVerified(st: ProfileStats, v: VerifiedFacts, rules: ReplayRules, side: Side, ctx: SettleContext & { idle?: readonly [boolean, boolean] }): Settlement | null {
+  if (rules.mode === 'bots') return null;
+  const full = fullMatchOf(rules), name = ctx.name ?? '', settle = { hour: ctx.hour, inventory: ctx.inventory, seasons: ctx.seasons ?? [] };
+  const stats: MatchStats = { longest: 0, rally: 0, smashes: [v.smashes[0], v.smashes[1]], faults: [0, 0], touches: [0, 0] };
+  const end = { sets: v.sets, setScores: v.setScores, score: v.score, smashes: v.smashes };
+  if (v.ending === 'afk' || v.ending === 'departure') {
+    const openScore: readonly [number, number] = v.ending === 'departure' && atSetBreak(v) ? [0, 0] : v.score;
+    const base = v.ending === 'departure' ? departureBase(end, v.winner, side, rules, openScore) : afkBase(end, v.winner, side, rules);
+    const points = [0, 1].map(i => v.setScores.reduce((n, s) => n + s[i]!, 0) + openScore[i]!) as [number, number];
+    return settleGame(st, { kind: v.ending, name, side, winner: v.winner, points, stats, playSeconds: v.playSeconds, base, receiptId: '', full }, settle);
+  }
+  const played: PlayedMatch = { mode: rules.mode, rules, botLevel: configFromRules(rules).level };
+  const f: FinishedMatch = {
+    winner: v.winner, stats,
+    state: { score: [v.score[0], v.score[1]], sets: [v.sets[0], v.sets[1]], setScores: v.setScores.map(p => [p[0], p[1]] as [number, number]), maxDeficit: [0, 0], playSeconds: v.playSeconds },
+  };
+  const base = gameAwards(gameResultOf(f, played), [true, true], ctx.idle ?? [false, false])[side]!;
+  return settleGame(st, { kind: 'game', name, side, result: matchResultOf(f, played), base, full }, settle);
 }
 
 export { newProfileStats } from './model';

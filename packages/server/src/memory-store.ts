@@ -2,6 +2,7 @@ import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { memoryBoardEntryStore } from './board-entry-store';
 import { memoryMatchStore } from './match-store';
+import { memoryLedgerStore } from './ledger';
 import { inWindow } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
 import { AccountSaveError, adoptAccountBases, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
@@ -40,11 +41,13 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
   }
   const replays=memoryReplayStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
   const boardEntries=memoryBoardEntryStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
-  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection);
+  const ledger=memoryLedgerStore();
+  const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger);
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
     await boardEntries.deleteAllForAccount(intent.accountId);
     await matches.deleteAllForAccount(intent.accountId);
+    await ledger.deleteAllForAccount(intent.accountId);
     for(const [hash,id]of devices)if(memberships.get(id)===intent.accountId||intent.deviceHashes.includes(hash)) {
       revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);memberships.delete(id);revisions.delete(id);
     }
@@ -55,6 +58,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
     replays,
     boardEntries,
     matches,
+    ledger,
     admin: {
       async stats(at){
         const active=[...rows].filter(([id])=>!pendingDeletions.has(memberships.get(id)??''));

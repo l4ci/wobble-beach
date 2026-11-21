@@ -1,7 +1,7 @@
 // The canonical match boundary for the server (#1078): the same deterministic sim and reward rules as the client, with their
 // version id. Re-exports only; the code stays in the client's src/profile/canonical-match.ts, src/sim and the input body grammar in src/storage/input-body.ts, esbuild bundles it.
-export { CANONICAL_VERSION, ECONOMY_VERSION, SIM_VERSION, gameResultOf, matchResultOf, newProfileStats, resimulate, settleSide, startResimulation } from '../../src/profile/canonical-match';
-export type { Activity, CanonicalOutcome, FinishedMatch, Mark, PlayedMatch, Resimulation, SettleContext } from '../../src/profile/canonical-match';
+export { CANONICAL_VERSION, ECONOMY_VERSION, SIM_VERSION, gameResultOf, idleSides, matchResultOf, newProfileStats, resimulate, settleSide, settleVerified, startResimulation } from '../../src/profile/canonical-match';
+export type { Activity, CanonicalOutcome, FinishedMatch, Mark, PlayedMatch, Resimulation, SettleContext, VerifiedFacts } from '../../src/profile/canonical-match';
 // The online AFK rule the server applies to an agreed idle log (#1078 slice 3), the same function the client ends a match with.
 export { decideAfk, untouched } from '../../src/sim/afk-decision';
 export type { AfkBasis, AfkEvidence, AfkOutcome } from '../../src/sim/afk-decision';

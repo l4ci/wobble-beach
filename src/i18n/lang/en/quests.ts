@@ -43,7 +43,7 @@ export const enQuests = {
   "quests.help.W03": "Play against bots of different levels. Each level counts once.",
   "quests.help.W04": "Play {n} matches against a bot, any level, and finish them normally.",
   "quests.help.W05": "Finish {n} matches normally.",
-  "quests.summary": "Quests, today {daily} of 3, week {weekly} of 2",
+  "quests.summary": "Quests, today {daily} of 3, week {weekly} of {weeklyTotal}",
   "quests.notification": "Quest complete: +{n} gold credited",
   "quests.goal.D01": "Finish a match",
   "quests.goal.D02": "Score points",

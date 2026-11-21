@@ -390,8 +390,8 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
       };
     });
     console.log('QUEST_ENTRY_METRIC', viewport, JSON.stringify(metrics));
-    await expect(frame.locator('#m-quests-badge')).toHaveText('3');
-    await expect(frame.locator('#m-quests')).toHaveAccessibleName(/3 (?:offene|open) Quests/i);
+    await expect(frame.locator('#m-quests-badge')).toHaveText('6');
+    await expect(frame.locator('#m-quests')).toHaveAccessibleName(/6 (?:offene|open) Quests/i);
     expect(metrics.quest.width).toBeGreaterThanOrEqual(44);
     expect(metrics.quest.height).toBeGreaterThanOrEqual(44);
     expect(metrics.gap).toBeGreaterThanOrEqual(0);   // right of the raised Spielen, never under it
@@ -405,7 +405,7 @@ test('quest entry states distinguish open goals, complete-pending, missing data 
     const frame = await openQuest(page, `quests-home-${state}`, '&viewport=390x844');
     await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     if (state === 'badge') {
-      await expect(frame.locator('#m-quests-badge')).toHaveText('3');
+      await expect(frame.locator('#m-quests-badge')).toHaveText('6');
       await expect(frame.locator('#m-quests-badge svg.quest-check')).toHaveCount(0);
     } else if (state === 'pending') {
       await expect(frame.locator('#m-quests-badge svg.quest-saving')).toHaveCount(1);
@@ -444,7 +444,7 @@ for (const viewport of ['320x568', '390x844', '844x400']) {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       const frame = await openQuest(page, `quests-home-${state}`, `&viewport=${viewport}`);
       await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-      await expect(frame.locator('#m-quests-badge')).toHaveText('5');
+      await expect(frame.locator('#m-quests-badge')).toHaveText('8');
       const facts = await frame.locator('#m-quests').evaluate(el => {
         const button = el.getBoundingClientRect();
         const badge = document.getElementById('m-quests-badge')!.getBoundingClientRect();
