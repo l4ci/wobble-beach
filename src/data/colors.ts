@@ -11,7 +11,8 @@ export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' |
   | 'Pastellregenbogen'
   | 'Giraffe'
   | 'Kuh'
-  | 'Tiger';
+  | 'Tiger'
+  | 'Dalmatiner';
 
 // [Füllfarbe, helle Farbe]
 // Reihenfolge = Farbverlauf (Wardrobe, Shop, Zufall): Rot → Orange → Gelb → Grün → Blau → Violett → Pink, Neutrale zuletzt. Gespeichert wird der Name, nie der Index.
@@ -32,6 +33,7 @@ export const COLORS: Record<ColorName, readonly [string, string]> = {
   Giraffe: ['#f4e2b6', '#fffaf0'],
   Kuh: ['#f7f6f1', '#ffffff'],
   Tiger: ['#f28c28', '#ffe6c4'],
+  Dalmatiner: ['#fafaf7', '#ffffff'],
 };
 
 /** Ausweichfarbe für unbekannte oder doppelte Namen (wie `paletteFor`); unabhängig von der Anzeigereihenfolge. */
@@ -71,6 +73,7 @@ export const PATTERN_IDS = [
   'giraffe',
   'cow',
   'tiger',
+  'dalmatian',
 ] as const;
 export type PatternId = typeof PATTERN_IDS[number];
 
@@ -118,6 +121,7 @@ export const PALETTES: Record<ColorName, Palette> = {
   Giraffe: { base: '#f4e2b6', line: '#8a5a22', shade: '#dcc596', patch: '#fffaf0', gloss: true, pattern: 'giraffe' },
   Kuh: { base: '#f7f6f1', line: '#4a4a52', shade: '#dddcd6', patch: '#ffffff', gloss: false, pattern: 'cow' },
   Tiger: { base: '#f28c28', line: '#7a3c06', shade: '#d46f12', patch: '#ffe6c4', gloss: true, pattern: 'tiger' },
+  Dalmatiner: { base: '#fafaf7', line: '#4b4c55', shade: '#dfe0dc', patch: '#ffffff', gloss: false, pattern: 'dalmatian' },
 };
 
 export function paletteFor(fill: string): Palette {
