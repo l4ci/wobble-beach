@@ -368,6 +368,7 @@ export const itScreens = {
   'screens.item.shamrockheadband': 'Cerchietto con trifogli',
   'screens.item.bunnyears': 'Orecchie da coniglio',
   'screens.item.eastereggcostume': 'Costume da uovo di Pasqua',
+  'screens.item.chickeggshellhat': 'Pulcino nel guscio',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

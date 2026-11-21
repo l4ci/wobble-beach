@@ -381,6 +381,7 @@ export const plScreens = {
   'screens.item.shamrockheadband': "Opaska z koniczynką",
   'screens.item.bunnyears': "Uszy królika",
   'screens.item.eastereggcostume': "Strój pisanki",
+  'screens.item.chickeggshellhat': "Kurczak w skorupce",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

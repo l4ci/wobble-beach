@@ -369,6 +369,7 @@ export const daScreens = {
   'screens.item.shamrockheadband': "Kløverhårbøjle",
   'screens.item.bunnyears': "Kaninøren",
   'screens.item.eastereggcostume': "Påskeægskostume",
+  'screens.item.chickeggshellhat': "Kylling i æggeskal",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

@@ -185,6 +185,7 @@ const BASE_DOT: Record<string, string> = {
   shamrockheadband: '#5cc94a',
   bunnyears: '#f4f1f4',
   eastereggcostume: '#fbe7a1',
+  chickeggshellhat: '#ffd93b',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

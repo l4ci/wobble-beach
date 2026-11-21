@@ -369,6 +369,7 @@ export const esScreens = {
   'screens.item.shamrockheadband': 'Diadema de tréboles',
   'screens.item.bunnyears': 'Orejas de conejo',
   'screens.item.eastereggcostume': 'Disfraz de huevo de Pascua',
+  'screens.item.chickeggshellhat': 'Pollito en cascarón',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

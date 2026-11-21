@@ -397,6 +397,7 @@ export const ctxScreens = {
   'screens.item.shamrockheadband': HEAD + ' St. Patrick\'s Day hair band: green band with two upright shamrocks (three-leaf clovers).',
   'screens.item.bunnyears': HEAD + ' Easter bunny ears: long white rabbit ears with pink insides on a pink headband.',
   'screens.item.eastereggcostume': NECK + ' Easter egg costume: a painted Easter egg shell around the body, cracked open at the top, with a pink zigzag band, a light-blue wave and dots.',
+  'screens.item.chickeggshellhat': HEAD + ' Easter hat: a yellow chick sitting in a cracked-open eggshell worn on the head.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

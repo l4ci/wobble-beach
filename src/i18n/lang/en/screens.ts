@@ -381,6 +381,7 @@ export const enScreens = {
   'screens.item.shamrockheadband': 'Shamrock headband',
   'screens.item.bunnyears': 'Bunny ears',
   'screens.item.eastereggcostume': 'Easter egg costume',
+  'screens.item.chickeggshellhat': 'Chick in eggshell',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',
