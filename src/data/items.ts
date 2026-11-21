@@ -236,6 +236,7 @@ const COLOR_SEASONS: Partial<Record<ColorName, SeasonId>> = {
   Kleeblatt: 'stPatrick',
   Ostereier: 'easter',
   Skelett: 'halloween',
+  Zombie: 'halloween',
 };
 export const COLOR_ITEMS: readonly ColorItem[] = COLOR_NAMES.map((color) => ({ id: colorItemId(color), kind: 'color', color, ...rarityMetadata(colorItemId(color)), ...(COLOR_SEASONS[color] ? { season: COLOR_SEASONS[color] } : {}) }));
 const COLOR_BY_ID = new Map<string, ColorItem>(COLOR_ITEMS.map((i) => [i.id, i]));
