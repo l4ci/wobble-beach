@@ -191,6 +191,7 @@ const BASE_DOT: Record<string, string> = {
   sunflowerhat: '#ffcb1f',
   pumpkinhead: '#f28a1e',
   witchhat: '#2f2a3d',
+  ghostsheet: '#f7f6fb',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

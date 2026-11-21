@@ -375,6 +375,7 @@ export const frScreens = {
   "screens.item.sunflowerhat": "Chapeau tournesol",
   "screens.item.pumpkinhead": "Chapeau citrouille",
   "screens.item.witchhat": "Chapeau de sorcière",
+  "screens.item.ghostsheet": "Drap de fantôme",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

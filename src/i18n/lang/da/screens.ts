@@ -375,6 +375,7 @@ export const daScreens = {
   'screens.item.sunflowerhat': "Solsikkehat",
   'screens.item.pumpkinhead': "Græskarhat",
   'screens.item.witchhat': "Heksehat",
+  'screens.item.ghostsheet': "Spøgelseslagen",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

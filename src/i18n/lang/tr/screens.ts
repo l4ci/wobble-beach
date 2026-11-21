@@ -375,6 +375,7 @@ export const trScreens = {
   "screens.item.sunflowerhat": "Ayçiçeği şapka",
   "screens.item.pumpkinhead": "Balkabağı şapka",
   "screens.item.witchhat": "Cadı şapkası",
+  "screens.item.ghostsheet": "Hayalet çarşafı",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

@@ -403,6 +403,7 @@ export const ctxScreens = {
   'screens.item.sunflowerhat': HEAD + ' Midsummer sunflower hat: a big sunflower on a short stem, growing out of a green leaf cap worn on the head.',
   'screens.item.pumpkinhead': HEAD + ' Halloween pumpkin hat: a round orange pumpkin worn like a cap, with a small carved jack-o’-lantern face, stem and vine.',
   'screens.item.witchhat': HEAD + ' Halloween witch hat: tall black pointed hat with a crooked tip, wide brim, purple band and a gold buckle.',
+  'screens.item.ghostsheet': NECK + ' Halloween ghost costume: a white bed sheet draped over the body, with folds and a wavy hem.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

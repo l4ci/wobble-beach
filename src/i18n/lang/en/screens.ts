@@ -387,6 +387,7 @@ export const enScreens = {
   'screens.item.sunflowerhat': 'Sunflower hat',
   'screens.item.pumpkinhead': 'Pumpkin hat',
   'screens.item.witchhat': 'Witch hat',
+  'screens.item.ghostsheet': 'Ghost sheet',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',
