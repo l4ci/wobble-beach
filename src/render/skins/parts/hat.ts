@@ -1,7 +1,7 @@
 import type { PartFrame } from '../types';
 
 /**
- * Rahmen eines Kopfscheitel-Teils ohne `save`: Anker, Kopfachsen (`bodyScale`, sonst skalar), Neigung, dann der
+ * Rahmen eines Kopfscheitel- oder Haar-Teils ohne `save`: Anker, Kopfachsen (`bodyScale`, sonst skalar), Neigung, dann der
  * Spiegel über die Blickrichtung (+x = vorne), wenn `directed`. Skalare Frames behalten die alte Abbildung.
  */
 export function hatTransform(ctx: CanvasRenderingContext2D, f: PartFrame, directed: boolean): void {

@@ -58,11 +58,12 @@ describe('Anker hair und mouth', () => {
 
   it('hair liegt wie head-top, aber als eigener Frame', () => {
     const f = anchorFrames(g, 100, 400, 0, pal, 0.5);
-    expect(f.hair).toEqual({ ...f['head-top'], bodyScale: undefined });
+    expect(f.hair).toEqual(f['head-top']);
     expect(f.hair).not.toBe(f['head-top']);
-    // Hats follow the head axes; hair keeps its scalar frame.
+    // Hats and hair follow the head axes, each with its own bodyScale object.
     expect(f['head-top'].bodyScale).toEqual({ x: g.sx * g.shr, y: g.sy * g.shr });
-    expect(f.hair.bodyScale).toBeUndefined();
+    expect(f.hair.bodyScale).toEqual(f['head-top'].bodyScale);
+    expect(f.hair.bodyScale).not.toBe(f['head-top'].bodyScale);
   });
 
   it('mouth liegt unter der Augenlinie, auf der Blickseite, und folgt Stauchung und Neigung', () => {
