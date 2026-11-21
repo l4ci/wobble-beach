@@ -373,6 +373,7 @@ export const daScreens = {
   'screens.item.bunnynose': "Kaninnæse",
   'screens.item.strawsunhat': "Stråhat med blomster",
   'screens.item.sunflowerhat': "Solsikkehat",
+  'screens.item.pumpkinhead': "Græskarhat",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

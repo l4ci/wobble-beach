@@ -116,6 +116,7 @@ export const RELEASES: readonly Release[] = [
     'bunnynose',
     'strawsunhat',
     'sunflowerhat',
+    'pumpkinhead',
   ] },
 ];
 
