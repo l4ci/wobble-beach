@@ -59,7 +59,7 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
 export const ONBOARDING_DEF: ScreenDef = { id: 'm-onboard', group: 'menu', primary: root => root.querySelector<HTMLElement>('#ob-start:not([hidden]) #ob-new, #ob-profile:not([hidden]) #ob-go') };
 
 /** The views inside the card: the start choice, the profile form, the e-mail login. */
-export type OnboardView = 'start' | 'profile' | 'login';
+type OnboardView = 'start' | 'profile' | 'login';
 
 /** The profile being set up; replaces the old window-global draft. */
 export interface OnboardDraft { name: string; color: ColorName; inputs: InputSelection; explicitInputs: boolean; country: string }
