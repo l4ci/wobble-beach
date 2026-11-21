@@ -133,3 +133,47 @@ test('free items, level rewards and Gold have no tier, and the tier labels trans
   await expect(frame.locator('#shop-grid [data-part="cap"] .rarity-pill')).toHaveAccessibleName('Pebble');
   await expect(frame.getByRole('button', { name: 'Rarity, Explain rarities' })).toBeVisible();
 });
+
+test.describe('shop-sets (#1282)', () => {
+  test('the Sets chip follows Seasonal, and buying a set takes the set price once and completes the card', async ({ page }) => {
+    await page.goto('/tools/ui-library/index.html?case=shop-sets&viewport=390x844');
+    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
+    // The verified run walks every state (set-bought buys Elf), so buy again on a fresh, unverified mount.
+    const frame = await open(page, 'shop-sets', '390x844');
+    await expect(frame.locator('#shop-cats [data-chip="sets"]')).toBeVisible();
+    const chips = await frame.locator('#shop-cats [data-chip]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip));
+    expect(chips.slice(0, 3)).toEqual(['featured', 'seasonal', 'sets']);
+    const elf = frame.locator('#shop-grid .shop-set[data-part="set:elf"]');
+    const price = Number((await elf.locator('.shop-price').textContent())!.replace(/\D/g, ''));
+    const full = Number((await elf.locator('.shop-set-full').textContent())!.replace(/\D/g, ''));
+    expect(price).toBe(Math.floor(full * 0.8));
+    const gold = Number(await frame.locator('#shop-gold').textContent());
+    await elf.click();
+    await expect(frame.locator('#shop-status')).toContainText(`${price} Gold`);
+    await frame.locator('#shop-buy').click();
+    await expect(frame.locator('#shop-gold')).toHaveText(String(gold - price));
+    await expect(frame.locator('#shop-grid .shop-set.complete[data-part="set:elf"] .shop-set-mark')).toHaveCount(2);
+    await expect(frame.locator('#shop-foot')).toBeHidden();
+    await expect(frame.locator('#shop-cats [data-chip="sets"]')).toBeFocused();
+    // Santa is still open, so the tab stays; the bought set offers no purchase.
+    await expect(frame.locator('#shop-grid button.shop-set[data-part="set:santa"]')).toBeVisible();
+    await expect(frame.locator('#shop-grid button.shop-set[data-part="set:elf"]')).toHaveCount(0);
+  });
+
+  test('the set cards fit a 320px phone without sideways scroll', async ({ page }) => {
+    const frame = await open(page, 'shop-sets', '320x568');
+    const overflow = await frame.locator('#shop-grid').evaluate(grid => { const card = grid.closest('.cv')!; return card.scrollWidth - card.clientWidth; });
+    expect(overflow).toBeLessThanOrEqual(1);
+    await expect(frame.locator('#shop-grid .shop-set[data-part="set:santa"] canvas')).toHaveCount(3);
+  });
+
+  for (const id of ['shop-sets-complete', 'shop-sets-too-expensive', 'shop-sets-out-of-season']) {
+    test(`${id} passes its expectations`, async ({ page }) => {
+      await page.goto(`/tools/ui-library/index.html?case=${id}&viewport=390x844`);
+      await expect(page.locator('#preview-state')).toHaveText('Rendered');
+      await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
+      await expect(page.locator('#expectations [data-status="pass"]').first()).toBeVisible();
+    });
+  }
+});
