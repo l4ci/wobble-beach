@@ -71,6 +71,18 @@ export interface MatchTicket {
   /** The requesting seat's own declared claim, as stored. */
   declared: MatchDeclared;
 }
+/**
+ * The rules of every ranked ticket: what quick match plays online (the client's `QUICK_RULES` with the default custom rules).
+ * Written out here because the wire contract cannot import the client; a server test pins `level` to `ONLINE_LEVEL`.
+ */
+export const RANKED_RULES: MatchStoredRules = {
+  mode: 'online', turbo: false, setsMode: 1, level: 1,
+  custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 },
+};
+/** The request of a ranked pass (#1330): the seat's own version, profile and declared claim, as a join carries them. */
+export interface MatchRankedPassRequest { version: string; profileId?: string; declared: MatchDeclared }
+/** A pass the signal socket's `ranked` message redeems once; `expiresAt` in milliseconds. */
+export interface MatchRankedPass { pass: string; expiresAt: number }
 export interface MatchJoinRequest { version: string; profileId?: string; declared: MatchDeclared }
 export interface MatchSubmission { length: number; body: string; checksum: number }
 
@@ -171,6 +183,12 @@ const isStoredRules = (v: unknown): v is MatchStoredRules => isObj(v) && isMode(
 export const isMatchTicket = (v: unknown): v is MatchTicket =>
   isObj(v) && typeof v.id === 'string' && v.id.length > 0 && (v.side === 0 || v.side === 1) && isMode(v.mode) && isInt(v.seed, 0, 2 ** 31 - 1)
   && isStoredRules(v.rules) && isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME) && isVersion(v.version) && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER) && isMatchDeclared(v.declared);
+
+export const isMatchRankedPassRequest = (v: unknown): v is MatchRankedPassRequest =>
+  isObj(v) && isVersion(v.version) && (v.profileId === undefined || isProfileId(v.profileId)) && isMatchDeclared(v.declared);
+
+export const isMatchRankedPass = (v: unknown): v is MatchRankedPass =>
+  isObj(v) && typeof v.pass === 'string' && v.pass.length >= 1 && v.pass.length <= 64 && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER);
 
 export const isMatchCheckpoint = (v: unknown): v is MatchCheckpoint =>
   isObj(v) && hasOnly(v, 'checksum' in v ? ['tick', 'digest', 'checksum'] : ['tick', 'digest']) && isInt(v.tick, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_TICKS) && v.tick % MATCH_CHECKPOINT_STRIDE === 0

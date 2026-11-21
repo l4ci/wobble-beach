@@ -10,7 +10,7 @@ const declared = (skin = 'plain', daily = '2026-11-19'): MatchDeclared =>
   ({ loadout: { skin, parts: ['headband:gold'], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily, weekly: '2026-11-16' } });
 const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
 const ticket = (id: string, mode: MatchTicketMode = 'bot', issuedAt = 100): NewTicket =>
-  ({ id, profileId: null, declared: declared(), mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: 'v1', issuedAt, expiresAt: issuedAt + 1000 });
+  ({ id, profileId: null, declared: declared(), mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: 'v1', issuedAt, expiresAt: issuedAt + 1000, ranked: false });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: 'v1', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 });
 /** The state facts of a verified log at `tick` (slice 3's ends). */
@@ -53,6 +53,21 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(f.proof, f.device, 'a1')).toMatchObject({ id: 'a1' });
       expect(await m.read(foreign, second, 'a1')).toBeNull();
       expect(await m.read(f.proof, f.device, 'missing')).toBeNull();
+    });
+
+    it('1330 stores the ranked flag at issue and lets only a ranked join bind a ranked ticket (and only an ordinary join an unranked one)', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('ranked-guest');
+      expect(await m.issue(f.proof, f.device, { ...ticket('r1', 'online'), ranked: true }, limits)).toMatchObject({ kind: 'ok', ticket: { id: 'r1', ranked: true } });
+      expect(await m.issue(f.proof, f.device, ticket('r2', 'online'), limits)).toMatchObject({ kind: 'ok', ticket: { id: 'r2', ranked: false } });
+      expect(await m.read(f.proof, f.device, 'r1')).toMatchObject({ ranked: true });
+      expect(await m.read(f.proof, f.device, 'r2')).toMatchObject({ ranked: false });
+      const join = { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') };
+      expect(await m.join(b, bd, 'r1', join)).toEqual({ kind: 'not-found' });
+      expect(await m.join(b, bd, 'r2', { ...join, ranked: true })).toEqual({ kind: 'not-found' });
+      expect(await m.join(b, bd, 'r1', { ...join, ranked: true })).toMatchObject({ kind: 'ok', ticket: { id: 'r1', ranked: true, opponentAccountId: b.accountId } });
+      expect(await m.join(b, bd, 'r2', join)).toMatchObject({ kind: 'ok', ticket: { id: 'r2', ranked: false } });
+      expect(await m.read(b, bd, 'r1')).toMatchObject({ ranked: true });
     });
 
     it('checks the session and the device like the other account stores', async () => {

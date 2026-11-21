@@ -2,7 +2,7 @@ import { isAdminAccounts, isAdminStats } from './admin';
 import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply, isSessionReply } from './account';
 import { isIceReply } from './ice';
 import { isReplayListReply, isShareReply } from './replay';
-import { isMatchCheckpoint, isMatchJoinRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict } from './match';
+import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict } from './match';
 import { isConnectFailureReport } from './connect-failure';
 import { isVisitMessage } from './visit';
 import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
@@ -48,6 +48,8 @@ export const ROUTES = {
   matchResult: { method: 'POST', path: '/account/matches/tickets/:id/result', req: isMatchSubmission, res: isMatchVerdict },
   matchCheckpoint: { method: 'POST', path: '/account/matches/tickets/:id/checkpoint', req: isMatchCheckpoint },
   matchStatus: { method: 'GET', path: '/account/matches/tickets/:id', res: isMatchTicketStatus },
+  /** A single-use pass for the signal socket's ranked queue (#1330); the account proves itself here, the socket carries no account. */
+  matchRankedPass: { method: 'POST', path: '/account/matches/ranked', req: isMatchRankedPassRequest, res: isMatchRankedPass },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },
   replayShared: { method: 'GET', path: '/replays/:shareId' },
   ice: { method: 'GET', path: '/ice', res: isIceReply },

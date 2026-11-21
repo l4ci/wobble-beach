@@ -1,4 +1,4 @@
-import type { AccountCollection, MatchDeclared, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
+import type { AccountCollection, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import {
   DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
@@ -20,6 +20,8 @@ export interface StoredTicket {
    */
   profileId: string | null;
   opponentAccountId: string | null;
+  /** Issued by the server's ranked queue (#1330): only `ranked.ts` sets it, and only a ranked join may bind such a ticket. */
+  ranked: boolean;
   opponentProfileId: string | null;
   /**
    * Each seat's claim at match start (loadout, quest period): DECLARED, shape-checked only, never verified or changed
@@ -66,10 +68,11 @@ export interface StoredTicket {
   /** Online: what closed the ticket (rule, tail, presence, divergence), for slice 4. */
   closing: ClosingRecord | null;
 }
-export type NewTicket = Pick<StoredTicket, 'id' | 'profileId' | 'declared' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'>;
+export type NewTicket = Pick<StoredTicket, 'id' | 'ranked' | 'profileId' | 'declared' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'>;
 
 export type IssueResult = { kind: 'ok'; ticket: StoredTicket } | { kind: 'too-many' | 'unknown-profile' };
-export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null; declared: MatchDeclared }
+export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null; declared: MatchDeclared;
+  /** Only the server's ranked queue passes true: a ranked ticket binds only a ranked join, any other ticket only an ordinary one. */ ranked?: boolean }
 export type JoinResult =
   | { kind: 'ok'; ticket: StoredTicket }
   | { kind: 'not-found' | 'same-account' | 'taken' | 'expired' | 'version' | 'unknown-profile' | 'void' };
@@ -121,6 +124,13 @@ export interface MatchStore {
 export const seatOf = (t: StoredTicket, accountId: string): 0 | 1 | null =>
   t.accountId === accountId ? 0 : t.opponentAccountId === accountId ? 1 : null;
 const digestOf = (t: StoredTicket, seat: 0 | 1): Buffer | null => (seat === 0 ? t.digest0 : t.digest1);
+/** What a seat reads of its ticket. */
+export const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket => ({
+  id: t.id, side, mode: t.mode, seed: t.seed, rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt,
+  // The seat's own claim exactly as stored at issue/join (a repeat never changes it).
+  declared: side === 0 ? t.declared : t.opponentDeclared ?? t.declared,
+});
+
 /** Whether a stored account collection holds a live (not tombstoned) profile document `id`. */
 export const holdsProfile = (collection: AccountCollection | undefined, id: string): boolean =>
   !!collection?.some(d => d.key === `profile:${id}` && d.body !== null);
@@ -136,7 +146,7 @@ export const declaredCopy = (d: MatchDeclared): MatchDeclared => ({
  * void first, because its version is no longer this server's (the same rule as a submit, before any seat question).
  */
 export function joinStep(t: StoredTicket | null, accountId: string, input: JoinInput): JoinResult | { kind: 'bind'; ticket: StoredTicket } | { kind: 'void-now'; ticket: StoredTicket } {
-  if (!t || t.mode !== 'online') return { kind: 'not-found' };
+  if (!t || t.mode !== 'online' || t.ranked !== (input.ranked === true)) return { kind: 'not-found' };
   if (t.status === 'void') return { kind: 'void' };
   if (t.status === 'open' && t.version !== input.serverVersion) return { kind: 'void-now', ticket: t };
   if (t.accountId === accountId) return { kind: 'same-account' };
