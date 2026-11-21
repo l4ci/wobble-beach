@@ -360,6 +360,7 @@ export const plScreens = {
   'screens.item.combover': "Zaczeska",
   'screens.item.lionmane': "Lwia grzywa",
   'screens.item.spikyhair': "Nastroszone włosy",
+  'screens.item.eyepatch': 'Przepaska na oko',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

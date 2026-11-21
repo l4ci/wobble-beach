@@ -348,6 +348,7 @@ export const trScreens = {
   "screens.item.combover": "Yana taranmış saç",
   "screens.item.lionmane": "Aslan yelesi",
   "screens.item.spikyhair": "Diken diken saç",
+  "screens.item.eyepatch": "Göz bandı",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

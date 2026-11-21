@@ -348,6 +348,7 @@ export const daScreens = {
   'screens.item.combover': "Overredning",
   'screens.item.lionmane': "Løvemanke",
   'screens.item.spikyhair': "Pigget hår",
+  'screens.item.eyepatch': 'Klap for øjet',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

@@ -110,6 +110,7 @@ describe('tilesFor', () => {
       ['starglasses', false],
       ['glasses3d', false],
       ['skigoggles', false],
+      ['eyepatch', false],
     ]);
   });
   it('Besitz kommt nur über Varianten: nur cap:rot → Kachel besessen, Basis-Punkt gesperrt', () => {

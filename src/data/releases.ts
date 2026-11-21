@@ -88,6 +88,7 @@ export const RELEASES: readonly Release[] = [
     'combover',
     'lionmane',
     'spikyhair',
+    'eyepatch',
   ] },
 ];
 
