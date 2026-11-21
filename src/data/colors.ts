@@ -45,7 +45,12 @@ export const FREE_COLORS: readonly ColorName[] = ['Rot', 'Blau', 'Grün', 'Gelb'
 /** Anzeigename in der aktiven Sprache. Die ID (`Blau`, …) bleibt der gespeicherte Wert und darf nie angezeigt werden. */
 export const colorLabel = (id: ColorName): string => t(`color.${id}` as TextKey);
 
-export interface Palette { base: string; line: string; shade: string; patch: string; gloss: boolean; material?: 'gold' | 'snow' }
+/** Body patterns (#1273). The shapes are render data in `render/patterns/`; data only names them. */
+export const PATTERN_IDS = [] as const;
+export type PatternId = typeof PATTERN_IDS[number];
+
+/** `pattern`: a patterned skin; `base` stays its dominant colour, which Purist mode and `paletteFor` use. */
+export interface Palette { base: string; line: string; shade: string; patch: string; gloss: boolean; material?: 'gold' | 'snow'; pattern?: PatternId }
 
 // Comic-Paletten. line = HSL-Lightness von base −20 Punkte, Sättigung +8 (max 100); shade = Lightness −12 Punkte.
 // Von Hand berechnet und als Literale abgelegt. Weiß hat feste graue Kontur, Schwarz eine feste helle; Hellblau und Mint haben Lightness −30 statt −20, weil −20 unter dem Minimum bleibt. Pink-line liegt mit 1.61 knapp über dem Kontrastminimum 1.6.
@@ -101,3 +106,6 @@ export const HAIR_TINTS: Readonly<Record<string, HairTint>> = {
   blau: { fill: '#3f8ff0', edge: '#164a94' },
   rosa: { fill: '#ff7ab8', edge: '#a8306c' },
 };
+
+/** Colours with their own surface (snow, patterns): the catalogue shows them with an item image. */
+export const texturedColor = (name: ColorName): boolean => PALETTES[name].material === 'snow' || PALETTES[name].pattern !== undefined;

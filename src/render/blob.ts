@@ -1,5 +1,7 @@
 import { goldBodyGradient } from './gold';
 import { drawSnowTexture } from './snow';
+import { drawPattern, patternGradient } from './patterns/draw';
+import { patternOf } from './patterns';
 import { GROUND } from '../config/constants';
 import type { Palette } from '../data/colors';
 import type { BallState, BlobState, Phase } from '../sim/types';
@@ -37,7 +39,9 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   ctx.scale(g.sx * g.shr, g.sy * g.shr);
   buildBodyPath(ctx, g, skin.headShape);
   const metal = env.colorEffects !== false && palette.material === 'gold';
-  ctx.fillStyle = metal ? goldBodyGradient(ctx, g.uy - 28) : palette.base; ctx.fill();
+  // Patterned skins (#1273); Purist mode paints the plain base like gold and snow
+  const pattern = env.colorEffects !== false ? patternOf(palette) : undefined;
+  ctx.fillStyle = metal ? goldBodyGradient(ctx, g.uy - 28) : pattern?.gradient ? patternGradient(ctx, g, pattern.gradient.fill) : palette.base; ctx.fill();
   // Schattenbahn und Glanz, auf den Körper geclippt
   // Ellipsen als Path2D, damit der aktuelle Pfad der Körper bleibt
   ctx.save(); ctx.clip();
@@ -47,7 +51,8 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
     ctx.strokeStyle = '#fff8dc'; ctx.lineWidth = 4.8; ctx.lineJoin = 'round'; ctx.stroke();
   } else {
     const band = new Path2D(); band.ellipse(g.mx + 6, -18, 40, 22, 0, 0, Math.PI * 2);
-    ctx.fillStyle = palette.shade; ctx.fill(band);
+    ctx.fillStyle = pattern?.gradient ? patternGradient(ctx, g, pattern.gradient.shade) : palette.shade; ctx.fill(band);
+    if (pattern) drawPattern(ctx, pattern, g, frames.body.facing, band);
   }
   if (!metal && env.colorEffects !== false && palette.gloss) {
     const gloss = new Path2D(); gloss.ellipse(g.ux - 8, g.uy - 12, 7, 4, -0.6, 0, Math.PI * 2);

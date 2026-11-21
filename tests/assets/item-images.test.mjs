@@ -20,8 +20,8 @@ let items;
 try {
   const { ITEMS } = await server.ssrLoadModule('/src/data/items.ts');
   const { BALL_ITEMS } = await server.ssrLoadModule('/src/data/balls.ts');
-  const { COLOR_NAMES, PALETTES } = await server.ssrLoadModule('/src/data/colors.ts');
-  items = [...ITEMS, ...COLOR_NAMES.filter(color => PALETTES[color].material === 'snow').map(color => ({ id: `color:${color}`, part: `color:${color}` })), ...BALL_ITEMS.map(ball => ({ ...ball, part: ball.id }))];
+  const { COLOR_NAMES, texturedColor } = await server.ssrLoadModule('/src/data/colors.ts');
+  items = [...ITEMS, ...COLOR_NAMES.filter(texturedColor).map(color => ({ id: `color:${color}`, part: `color:${color}` })), ...BALL_ITEMS.map(ball => ({ ...ball, part: ball.id }))];
 }
 finally { await server.close(); }
 

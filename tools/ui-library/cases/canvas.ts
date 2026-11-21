@@ -5,6 +5,7 @@ import type { FaceKind } from '../../../src/game/faces';
 import type { Scene } from '../../../src/render/draw';
 import type { View } from '../../../src/render/view';
 import { W, H } from '../../../src/config/constants';
+import { PATTERN_IDS } from '../obligations';
 
 /** White specimen sheet over the page: canvas atoms are isolated and labelled, never placed inside a game scene. */
 function sheet(title: string): HTMLElement {
@@ -445,6 +446,35 @@ export const canvasWinter: LibraryCase = {
   },
 };
 
+/** Pattern skins (#1273): `reference` is plain Orange; then one state per pattern id, drawn with the colour that wears it. */
+const PATTERN_STATES: readonly string[] = ['reference', ...PATTERN_IDS];
+export const canvasPatterns: LibraryCase = {
+  id: 'canvas-patterns', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · pattern skins', group: 'Canvas',
+  description: 'Patterned body colours: each pattern on all three head shapes (rest, squash, stretch), both directions, then the Purist base. The pattern deforms with the body, follows the lean, mirrors per side and keeps the face clear; shade band, gloss and outline stay on top.',
+  sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/patterns/draw.ts', symbol: 'drawPattern' }],
+  owners: ['blob'], states: [...PATTERN_STATES], capabilities: 'Canonical renderer and colour IDs; frozen geometry.',
+  expectations: PATTERN_STATES.map(state => ({ state, selector: `canvas[data-pattern="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBlob }, { mkBlob }, { PALETTES }, { resolveSkin }] = await Promise.all([
+      import('../../../src/render/blob'), import('../../../src/sim/blob'), import('../../../src/data/colors'), import('../../../src/render/skins/registry'),
+    ]);
+    const grid = sheet('Pattern skins · bumps / plain / spiky at rest, squash, stretch · both sides · Purist');
+    for (const state of PATTERN_STATES) {
+      const palette = state === 'reference' ? PALETTES.Orange : Object.values(PALETTES).find(p => (p.pattern as string | undefined) === state)!;
+      const poses = [...['bumps', 'plain', 'spiky'].entries()].flatMap(([i, head]) => [0, 1].map(idx => ({ head, idx, wob: [0, 0.3, -0.28][i]!, effects: true })));
+      for (const { head, idx, wob, effects } of [...poses, { head: 'bumps', idx: 0, wob: 0, effects: false }, { head: 'bumps', idx: 1, wob: 0, effects: false }]) {
+        const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0; blob.cos.wob = wob;
+        const { canvas, paint } = figure(grid, 'pattern', state, 160, 260);
+        paint.translate(80, 244); paint.scale(1.45, 1.45);
+        drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette, colorEffects: effects,
+          look: { x: idx === 0 ? 150 : -150, y: -70 }, ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+          skin: resolveSkin({ id: head, parts: [] }) });
+        drawn(canvas);
+      }
+    }
+  },
+};
+
 const BEARD_PARTS = ['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'] as const;
 const BEARD_SIZES = ['beard-thumbnail', 'beard-court', 'beard-large'] as const;
 async function mountBeards(parts: readonly string[], title: string) {
@@ -489,4 +519,4 @@ export const canvasBeards: LibraryCase = {
   mount: () => mountBeards(BEARD_PARTS, 'Beards · wardrobe, court and large preview'),
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSantaBeard, canvasBeards];
