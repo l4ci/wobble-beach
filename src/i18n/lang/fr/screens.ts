@@ -354,6 +354,7 @@ export const frScreens = {
   "screens.item.clownnose": "Nez de clown",
   "screens.item.plaster": "Pansement",
   "screens.item.freckles": "Taches de rousseur",
+  "screens.item.snorkel": "Tuba",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

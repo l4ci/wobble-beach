@@ -77,6 +77,7 @@ function eye(ctx: Ctx, kind: FaceKind, s: number, gx: number, gy: number, f: Par
 const CLOSED_MOUTH: ReadonlySet<string> = new Set([
   'lollipop',
   'pipe',
+  'snorkel',
 ]);
 
 function mouth(ctx: Ctx, kind: FaceKind, ink: string, worn?: string): void {

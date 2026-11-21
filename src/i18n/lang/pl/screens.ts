@@ -366,6 +366,7 @@ export const plScreens = {
   'screens.item.clownnose': 'Nos klauna',
   'screens.item.plaster': 'Plaster',
   'screens.item.freckles': 'Piegi',
+  'screens.item.snorkel': 'Fajka do nurkowania',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

@@ -354,6 +354,7 @@ export const trScreens = {
   "screens.item.clownnose": "Palyaço burnu",
   "screens.item.plaster": "Yara bandı",
   "screens.item.freckles": "Çiller",
+  "screens.item.snorkel": "Şnorkel",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

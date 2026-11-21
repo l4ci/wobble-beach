@@ -354,6 +354,7 @@ export const daScreens = {
   'screens.item.clownnose': 'Klovnenæse',
   'screens.item.plaster': 'Plaster',
   'screens.item.freckles': 'Fregner',
+  'screens.item.snorkel': 'Snorkel',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

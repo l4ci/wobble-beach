@@ -354,6 +354,7 @@ export const esScreens = {
   'screens.item.clownnose': 'Nariz de payaso',
   'screens.item.plaster': 'Tirita',
   'screens.item.freckles': 'Pecas',
+  'screens.item.snorkel': 'Tubo de buceo',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

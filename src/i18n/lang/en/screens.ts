@@ -366,6 +366,7 @@ export const enScreens = {
   'screens.item.clownnose': 'Clown nose',
   'screens.item.plaster': 'Plaster',
   'screens.item.freckles': 'Freckles',
+  'screens.item.snorkel': 'Snorkel',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

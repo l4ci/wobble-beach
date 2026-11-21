@@ -33,6 +33,7 @@ test('Mund-Teile kombinieren sich mit jedem Ausdruck ohne Dopplung', async () =>
     const closed = [
       'lollipop',
       'pipe',
+      'snorkel',
     ];
     const ids = ['tongue', 'fangs', ...closed];
     const TONGUE = [255, 138, 160], TEETH = [255, 248, 238];

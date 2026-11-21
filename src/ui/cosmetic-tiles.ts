@@ -170,6 +170,7 @@ const BASE_DOT: Record<string, string> = {
   clownnose: '#e8262e',
   plaster: '#e6b98a',
   freckles: '#8a3a14',
+  snorkel: '#ffd23f',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */
