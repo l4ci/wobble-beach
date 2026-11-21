@@ -173,16 +173,6 @@ describe('statistics (AC-4)', () => {
     expect([onlineProfileAt(host.app.session, 0), onlineProfileAt(host.app.session, 1)]).toEqual([prof, null]);
     expect([onlineProfileAt(guest.app.session, 0), onlineProfileAt(guest.app.session, 1)]).toEqual([null, prof]);
   });
-  it('a finished game is recorded once per side, with the same winner, and the match ends with reason over', () => {
-    const link = fakeLink({ seed: 5 });
-    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
-    for (const p of [host, guest]) { p.app.session.match.score = [9, 0]; }
-    play(link, [host, guest], ps => ps.every(p => p.app.session.online.phase === 'ended'));
-    expect(host.recorded).toHaveLength(1);
-    expect(guest.recorded).toEqual(host.recorded);
-    expect(host.app.session.online.endReason).toBe('over');
-    expect(host.app.session.match.phase).toBe('over');
-  });
 });
 
 describe('desync (AC-5)', () => {
@@ -198,6 +188,60 @@ describe('desync (AC-5)', () => {
       expect(p.app.session.online.message).not.toBe('');
       expect(p.recorded).toEqual([]);
     }
+  });
+});
+
+describe('every end goes through the one ended transition (#1296)', () => {
+  const pauseFields = (p: Peer) => {
+    const o = p.app.session.online;
+    return { phase: o.phase, endReason: o.endReason, pauseLocal: o.pauseLocal, pauseRemote: o.pauseRemote, pauseSince: o.pauseSince, reconnectSince: o.reconnectSince, held: o.held.length };
+  };
+  const cleared = (endReason: string) => ({ phase: 'ended', endReason, pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, held: 0 });
+
+  it('a desync reported while paused ends the match with the pause fields cleared on both sides', () => {
+    const [a, b] = [handChannel(), handChannel()];
+    const link = { ends: [a, b], advance() {} } as unknown as FakeLink;
+    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    const held: [NetMsg[], NetMsg[]] = [[], []];   // checksums from tick 59 on wait, so both sides keep a checkpoint to forge against
+    const sent = [0, 0];
+    const pump = () => {
+      for (const [from, to] of [[0, 1], [1, 0]] as const) {
+        const src = [a, b][from], dst = [a, b][to];
+        for (; sent[from] < src.sent.length; sent[from]++) {
+          const msg = src.sent[sent[from]];
+          if (msg.t === 'checksum' && msg.tick >= 59) held[from].push(msg); else dst.deliver(msg);
+        }
+      }
+    };
+    for (let i = 0; i < 3000 && !held.every(h => h.some(m => m.t === 'checksum' && m.tick === 59)); i++) {
+      pump(); tickGame(host.app, host.deps); tickGame(guest.app, guest.deps);
+    }
+    pauseGame(host.app, { openMenu() {} });
+    for (let i = 0; i < 50 && guest.app.session.online.phase !== 'paused-remote'; i++) { pump(); tickGame(host.app, host.deps); tickGame(guest.app, guest.deps); }
+    expect([host, guest].map(p => p.app.session.online.phase)).toEqual(['paused-local', 'paused-remote']);
+    const forged = (m: NetMsg): NetMsg => (m.t === 'checksum' ? { ...m, sum: m.sum + 1 } : m);
+    b.deliver(forged(held[0].find(m => m.t === 'checksum' && m.tick === 59)!));
+    a.deliver(forged(held[1].find(m => m.t === 'checksum' && m.tick === 59)!));
+    for (const p of [host, guest]) {
+      expect(pauseFields(p)).toEqual(cleared('desync'));
+      expect(p.app.session.online.message).not.toBe('');
+      expect(p.recorded).toEqual([]);
+    }
+  });
+
+  it('an over settle ends the match with the pause fields cleared and the same result recorded once per side', () => {
+    const link = fakeLink({ seed: 5 });
+    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    for (const p of [host, guest]) p.app.session.match.score = [9, 0];
+    play(link, [host, guest], ps => ps.every(p => p.app.session.online.phase === 'ended'));
+    for (const p of [host, guest]) {
+      expect(pauseFields(p)).toEqual(cleared('over'));
+      expect(p.app.session.online.message).toBe('');
+      expect(p.app.session.online.settledAt).not.toBeNull();
+      expect(p.recorded).toHaveLength(1);
+      expect(p.app.session.match.phase).toBe('over');
+    }
+    expect(guest.recorded).toEqual(host.recorded);
   });
 });
 
