@@ -6,6 +6,8 @@ import { memoryStore } from '../../../packages/server/src/memory-store';
 import { memoryAuthStore } from '../../../packages/server/src/auth-store';
 import { DECLARED, authDeps, checksumOf, fixtureOf, login, origin, request, type Account } from '../../../packages/server/test/match-http';
 import { decodeFrames } from '../../fixtures/conformance/conformance';
+import { checksumMatch } from '../../../src/sim/checksum';
+import { replayMatch } from '../../../src/sim/replay';
 import { createMatchSeat, createTicketClient, type MatchSeat, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 
 // The client half of #1078 slice 5 against the real match routes (#1329): seat 0 takes a ticket, seat 1 joins it, both feed
@@ -104,5 +106,34 @@ describe('match ticket client against the real match routes', () => {
     }
     expect(seats.map(s => s.state)).toEqual(['closed', 'closed']);
     expect(logs.filter(l => l.includes('settled'))).toHaveLength(2);
+  }, 60_000);
+
+  it('the other seat goes silent mid-match: the staying seat keeps reading, uploads its unfinished log and wins by departure', async () => {
+    const r = await rig();
+    const [host, guest] = [await r.seat('host'), await r.seat('guest')];
+    const rules = { ...request(r.fx).rules, mode: 'online' as const };
+    const t0 = ((await host.client.issue({ version: CANONICAL_VERSION, declared: DECLARED, mode: 'online', rules })) as { body: MatchTicket }).body;
+    const t1 = ((await guest.client.join(t0.id, { version: CANONICAL_VERSION, declared: DECLARED })) as { body: MatchTicket }).body;
+    const logs: string[] = [];
+    const log = { info: (l: string) => logs.push(l), warn: (l: string) => logs.push(l) };
+    const timers = manualTimers();
+    const stay = createMatchSeat({ client: host.client, ticket: t0, timers, log });
+    const gone = createMatchSeat({ client: guest.client, ticket: t1, timers: manualTimers(), log });
+    // Both play the first 6000 ticks (points were scored), then seat 1's tab dies: it never sends anything again.
+    const all = decodeFrames(r.fx.frames), cut = 6000, frames = all.slice(0, cut);
+    for (let tick = 0; tick < cut; tick++) {
+      stay.confirmed(tick, frames[tick]!); gone.confirmed(tick, frames[tick]!);
+      if ((tick + 1) % 30 === 0) { r.advance(400); await Promise.all([stay.flush(), gone.flush()]); }
+    }
+    // The link is down: reads every 15 s through the reconnect window, then the unfinished log, then reads until the verdict.
+    stay.idle(true);
+    for (let i = 0; i < 4; i++) { r.advance(15_000); timers.run(); await stay.flush(); }
+    stay.ended({ frames, checksum: checksumMatch(replayMatch({ seed: r.fx.seed, rules: r.fx.rules, frames })), leaving: false });
+    await stay.flush();
+    for (let i = 0; i < 12 && stay.state === 'ended'; i++) { r.advance(15_000); timers.run(); await stay.flush(); }
+
+    expect(stay.state).toBe('closed');
+    expect(await r.status(host.a, t0.id)).toMatchObject({ status: 'settled', verdict: { status: 'accepted', result: { winner: 0, ending: 'departure' } } });
+    expect(logs.filter(l => l.includes('departure'))).toHaveLength(1);
   }, 60_000);
 });
