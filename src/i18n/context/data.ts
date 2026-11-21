@@ -19,4 +19,5 @@ export const ctxData: Record<string, string> = {
   ...family(deData, k => k.startsWith('color.'), 'Name of a colour (skin, hair or cosmetic variant) in the wardrobe, shown under the swatch and in item names. One word, a common colour name, max ~14 characters. The key (for example color.Blau) is a stable save id, never translate it.'),
   'color.Sonnenuntergang': "Name of a patterned body skin in the wardrobe and shop: a smooth sunset sky gradient from evening pink at the head to warm yellow at the feet. One or two words, max ~16 characters. The key (color.Sonnenuntergang) is a stable save id, never translate it.",
   'color.Tarnfarbe': "Name of a patterned body skin in the wardrobe and shop: woodland camouflage, brown, dark green and black blotches on khaki green. One or two words, max ~16 characters. The key (color.Tarnfarbe) is a stable save id, never translate it.",
+  'color.Zebra': "Name of a patterned body skin in the wardrobe and shop: zebra, black stripes on white. One or two words, max ~16 characters. The key (color.Zebra) is a stable save id, never translate it.",
 };

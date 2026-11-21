@@ -173,4 +173,5 @@ export const trData = {
   "color.Senf": "Hardal",
   'color.Sonnenuntergang': "Gün Batımı",
   'color.Tarnfarbe': "Kamuflaj",
+  'color.Zebra': "Zebra",
 } as const satisfies Record<keyof typeof deData, Msg>;

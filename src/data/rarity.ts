@@ -172,6 +172,7 @@ const COLOR_RARITY: Readonly<Record<string, Rarity>> = {
   Schneemann: 'starfish',
   Sonnenuntergang: 'starfish',
   Tarnfarbe: 'starfish',
+  Zebra: 'starfish',
 };
 
 const BALL_RARITY: Readonly<Record<string, Rarity>> = {

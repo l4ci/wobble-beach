@@ -133,6 +133,7 @@ export const RELEASES: readonly Release[] = [
     'ball:snowball',
     'color:Sonnenuntergang',
     'color:Tarnfarbe',
+    'color:Zebra',
   ] },
 ];
 
