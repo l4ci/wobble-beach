@@ -226,6 +226,8 @@ describe('migration 024 (shadow economy ledger)', () => {
     await upTo('020_match_endings.sql');
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('l@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,status) VALUES('t1',$1,'bot','{}',1,'v',1,2,'{}','{}','settled')", [acc]);
+    // Migrations numbered between 020 and 024 land from other branches; apply them first so only 024 is measured.
+    await upTo(files[files.indexOf('024_economy_ledger.sql') - 1]!);
     const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
     const before = await tables(), ticketsBefore = (await pool.query('SELECT * FROM match_tickets')).rows;
 

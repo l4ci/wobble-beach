@@ -156,6 +156,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>): void
       expect(await m.commit(f.proof, f.device, 'x1', input(1, { ok: true, result: broken, end: null }))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
       expect(await m.read(f.proof, f.device, 'x1')).toMatchObject({ status: 'settled' });
       expect(await l.entries(me)).toEqual([]);
+      expect(await l.balance(me, 'p1')).toBeNull();
     });
   });
 }
