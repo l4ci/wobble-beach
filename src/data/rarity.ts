@@ -180,6 +180,7 @@ const COLOR_RARITY: Readonly<Record<string, Rarity>> = {
   Tiger: 'starfish',
   Dalmatiner: 'starfish',
   Frosch: 'starfish',
+  Konfetti: 'starfish',
 };
 
 const BALL_RARITY: Readonly<Record<string, Rarity>> = {

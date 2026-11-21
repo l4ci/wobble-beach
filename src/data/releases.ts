@@ -141,6 +141,7 @@ export const RELEASES: readonly Release[] = [
     'color:Tiger',
     'color:Dalmatiner',
     'color:Frosch',
+    'color:Konfetti',
   ] },
 ];
 

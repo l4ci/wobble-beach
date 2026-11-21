@@ -209,6 +209,7 @@ Musterhäute zeichnen ein Muster auf den Körper; es verformt sich mit dem Körp
 | color:Tiger | tiger | 200 | – | ![color:Tiger](../item-images/color%253ATiger.png) |
 | color:Dalmatiner | dalmatian | 200 | – | ![color:Dalmatiner](../item-images/color%253ADalmatiner.png) |
 | color:Frosch | frog | 200 | – | ![color:Frosch](../item-images/color%253AFrosch.png) |
+| color:Konfetti | confetti | 200 | newYear | ![color:Konfetti](../item-images/color%253AKonfetti.png) |
 
 ## Bälle
 

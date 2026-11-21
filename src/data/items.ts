@@ -231,6 +231,7 @@ export const colorItemId = (name: ColorName): ColorItemId => `color:${name}`;
 /** Seasonal body colours: sold only in their season; owning and wearing them stays possible all year. */
 const COLOR_SEASONS: Partial<Record<ColorName, SeasonId>> = {
   Schneemann: 'winter',
+  Konfetti: 'newYear',
 };
 export const COLOR_ITEMS: readonly ColorItem[] = COLOR_NAMES.map((color) => ({ id: colorItemId(color), kind: 'color', color, ...rarityMetadata(colorItemId(color)), ...(COLOR_SEASONS[color] ? { season: COLOR_SEASONS[color] } : {}) }));
 const COLOR_BY_ID = new Map<string, ColorItem>(COLOR_ITEMS.map((i) => [i.id, i]));

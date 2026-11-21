@@ -315,4 +315,5 @@ export const frData = {
   'color.Tiger': "Tigre",
   'color.Dalmatiner': "Dalmatien",
   'color.Frosch': "Grenouille",
+  'color.Konfetti': "Confettis",
 } as const satisfies Record<keyof typeof deData, Msg>;
