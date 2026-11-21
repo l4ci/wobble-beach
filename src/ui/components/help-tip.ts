@@ -24,7 +24,7 @@ let closeActive: (() => void) | null = null;
  * Verdrahtet Auslöser und Panel zum Hilfe-Tooltip. `inside` sagt, ob ein Klickziel zum Tooltip gehört (sonst Außenklick). `attach` hängt das Panel vor dem Öffnen ein.
  * `floating`: das Panel liegt fest über der Seite (`placeFloating`); bei Scrollen oder neuem Fenstermaß wird es neu gesetzt und schließt, sobald `place` false meldet.
  */
-function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => boolean | void, floating = false): void {
+function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => boolean | void, floating = false): (e: TipEvent) => void {
   let state: TipState = CLOSED;
   const unbind = () => {
     document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey);
@@ -62,6 +62,7 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
   }
   // Enter/Leertaste lösen auf einem <button> nativ `click` aus: kein eigener keydown-Handler (sonst doppelt)
   trigger.addEventListener('click', ev => { ev.stopImmediatePropagation(); send('click'); });
+  return send;
 }
 
 function makePanel(): HTMLDivElement {
@@ -82,9 +83,19 @@ export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: Te
 
 /** Nächster Vorfahr, der seinen Inhalt beschneidet oder scrollt (sonst null): dort endet der Platz, den das Panel bevorzugt. */
 function clipAncestor(el: HTMLElement): HTMLElement | null {
-  for (let n = el.parentElement; n; n = n.parentElement) if (getComputedStyle(n).overflowY !== 'visible') return n;
+  for (let n: HTMLElement | null = el; n;) {
+    const pos: string = getComputedStyle(n).position;
+    if (pos === 'fixed') return null;
+    // An absolutely placed box escapes the scrollers between it and its containing block, such as the shop header on the ribbon (#1238).
+    const up: HTMLElement | null = pos === 'absolute' ? n.offsetParent as HTMLElement | null : n.parentElement;
+    if (up && getComputedStyle(up).overflowY !== 'visible') return up;
+    n = up;
+  }
   return null;
 }
+
+/** Opens the same tooltip from another place, such as a rarity badge (#1238): the caller stops the click, or it would count as an outside click. */
+export interface RichHelpTip { send(e: Extract<TipEvent, 'hover-in' | 'hover-out' | 'click'>): void }
 
 /** Abstand zwischen Zeile und Panel, wie `top:calc(100% + 6px)` in controls.css. */
 const TIP_GAP = 6;
@@ -121,14 +132,17 @@ function placeFloating(panel: HTMLElement): boolean {
 /**
  * Wie `mountHelpTip`, aber mit fertigem Text für `label` und Markup (bereits maskiert) als Panel-Inhalt, z. B. Symbolzeilen in der Quest-Hilfe.
  * Das Panel schwebt wie bei `mountHelpTip` über der Karte (`placeFloating`).
+ * `caption` puts a visible word before the "?" (a wider button); the accessible name then starts with it.
  */
-export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html: string }): void {
+export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html: string; caption?: string }): RichHelpTip {
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'helpbtn'; btn.textContent = '?';
+  btn.type = 'button'; btn.className = opts.caption ? 'helpbtn captioned' : 'helpbtn';
+  if (opts.caption) { const word = document.createElement('span'); word.textContent = opts.caption; btn.append(word, '?'); }
+  else btn.textContent = '?';
   const panel = makePanel(); panel.innerHTML = opts.html;
-  btn.setAttribute('aria-label', opts.label); btn.setAttribute('aria-describedby', panel.id); btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-label', opts.caption ? `${opts.caption}, ${opts.label}` : opts.label); btn.setAttribute('aria-describedby', panel.id); btn.setAttribute('aria-expanded', 'false');
   host.append(btn, panel);
-  bindTip(btn, panel, n => host.contains(n), true, undefined, () => placeFloating(panel), true);
+  return { send: bindTip(btn, panel, n => host.contains(n), true, undefined, () => placeFloating(panel), true) };
 }
 
 /**

@@ -8,6 +8,7 @@ import { GOLD_CSS } from '../render/gold';
 import { COLORS, HAIR_BASE, PALETTES, type ColorName } from '../data/colors';
 import type { Tint } from '../data/items';
 import { esc } from './dom';
+import { mountRichHelpTip, type RichHelpTip } from './components/help-tip';
 import type { InventoryCategory } from './contracts/inventory';
 
 /** Category tabs of the wardrobe and the shop, in display order; labels are `screens.inv.cat.<slot>`. */
@@ -237,9 +238,32 @@ export function cosmeticNameHtml(name: string, id: string): string {
   const rarity = rarityOf(id);
   return `<span class="cosmetic-name"><b title="${esc(name)}">${esc(name)}</b>${rarity ? rarityPill(rarity) : ''}</span>`;
 }
+/** The rarity legend: the four tiers by icon and name, no prices (#1238). */
 export function rarityHelpHtml(): string {
-  return Object.entries(RARITIES).map(([key, tier]) => {
+  return Object.keys(RARITIES).map(key => {
     const rarity = key as Rarity;
-    return `<div class="rarity-help-row" data-rarity="${rarity}">${rarityPill(rarity)}<span>${esc(t(rarityKey(rarity)))}</span><span>${esc(t('screens.common.gold', { n: tier.price }))}</span></div>`;
-  }).join('') + `<p class="rarity-help-note">${esc(t('rarity.helpNote'))}</p>`;
+    return `<div class="rarity-help-row" data-rarity="${rarity}">${rarityPill(rarity)}<span>${esc(t(rarityKey(rarity)))}</span></div>`;
+  }).join('');
+}
+
+/**
+ * The rarity legend of an overlay header (#1238): "Rarity ?" in `host` opens it, and so does hover or a click on any item's badge in `grid`.
+ * A badge click only opens the legend; it does not pick the tile. `render()` mounts it and re-mounts it after a language change.
+ */
+export function rarityLegend(host: HTMLElement, grid: HTMLElement): { render(): void } {
+  let tip: RichHelpTip | null = null, mounted = '';
+  const pill = (n: EventTarget | null): Element | null => n instanceof Element ? n.closest('.rarity-pill') : null;
+  // Capture: the tile's own click handler and the tooltip's outside-click must not see this click.
+  grid.addEventListener('click', ev => { if (tip && pill(ev.target)) { ev.stopPropagation(); ev.preventDefault(); tip.send('click'); } }, true);
+  grid.addEventListener('mouseover', ev => { const p = pill(ev.target); if (tip && p && !p.contains(ev.relatedTarget as Node | null)) tip.send('hover-in'); });
+  grid.addEventListener('mouseout', ev => { const p = pill(ev.target); if (tip && p && !p.contains(ev.relatedTarget as Node | null)) tip.send('hover-out'); });
+  return {
+    render() {
+      const label = t('rarity.help'), caption = t('rarity.caption');
+      if (mounted === label + caption) return;
+      host.innerHTML = '';
+      tip = mountRichHelpTip(host, { label, caption, html: rarityHelpHtml() });
+      mounted = label + caption;
+    },
+  };
 }

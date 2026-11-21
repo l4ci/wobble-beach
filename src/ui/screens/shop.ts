@@ -1,4 +1,4 @@
-import { mountRichHelpTip } from '../components/help-tip';
+import { overlayHeadHtml } from '../components/gold-chip';
 import { ballById } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { drawItemThumb } from '../../render/skins/thumbnail';
@@ -8,7 +8,7 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc, replay } from '../dom';
 import { FEATURED_TAB, SEASONAL_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, seasonalShop, shopCategoryItems, shopGroups, shopTabs, type ShopGroup, type ShopTabId } from '../../profile/shop';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
-import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityHelpHtml, rarityLabel, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
@@ -22,7 +22,7 @@ import type { SeasonId } from '../../data/seasons';
 
 /** Select-then-buy (#1121): the tiles select, the sticky footer (`#shop-foot`, the card's own `.actions` row) holds the colours and the one buy button. */
 const HTML = `<div id="m-shop" class="cv" hidden>
-      <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="shop-gold" aria-live="polite">0</b><div id="shop-rarity-help" class="shop-rarity-help"></div></div>
+      ${overlayHeadHtml('shop')}
       <div class="chip-row" id="shop-cats" data-i18n-aria-label="screens.shop.categories"></div>
       <div class="shopgrid" id="shop-grid" role="tabpanel"></div>
       <div class="sr-only" id="shop-status" role="status" aria-live="polite"></div>
@@ -73,9 +73,9 @@ export interface ShopPorts {
 export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const el = insertCard(root, SHOP_DEF.id, HTML);
   const s = ctx.session;
-  let helpLabel: string | null = null;
   let tab: ShopTab = FEATURED;   // Screen-lokaler Zustand
   let sel: { part: string; id: string } | null = null;   // the selected tile and the colour Kaufen buys
+  const legend = rarityLegend($('shop-rarity-help'), $('shop-grid'));
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.shop'); }
   const seasons = () => ctx.query?.itemSeasons?.() ?? [];
   const owned = (i: CosmeticItem) => s.profile!.inventory.includes(i.id);
@@ -144,13 +144,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     title();
     const p = s.profile; if (!p) { $('shop-grid').innerHTML = ''; $('shop-foot').hidden = true; return; }
     $('shop-gold').textContent = String(s.stats[p.id].gold);
-    const label = t('rarity.help');
-    if (helpLabel !== label) {
-      const help = $('shop-rarity-help');
-      help.innerHTML = '';
-      mountRichHelpTip(help, { label, html: rarityHelpHtml() });
-      helpLabel = label;
-    }
+    legend.render();
     // Emptied categories lose their chip; an emptied active one hands over to its neighbour (#1121).
     const visible = shopTabs(p.inventory, seasons(), ctx.catalog), shown = nextShopTab(tab, visible);
     if (shown && shown !== tab) { tab = shown; sel = null; }

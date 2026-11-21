@@ -204,7 +204,7 @@ export const plScreens = {
   'rarity.starfish': "Rozgwiazda",
   'rarity.pearl': "Perła",
   'rarity.help': "Wyjaśnij rzadkość",
-  'rarity.helpNote': "Darmowe przedmioty, nagrody za poziomy i kolor Złoty nie mają stopnia rzadkości.",
+  'rarity.caption': "Rzadkość",
   'screens.shop.colors': "Wybierz kolor",
   'screens.shop.categories': "Kategorie",
   'screens.shop.toastOwned': "Już posiadasz",

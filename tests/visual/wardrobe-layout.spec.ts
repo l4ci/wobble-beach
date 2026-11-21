@@ -18,7 +18,7 @@ for (const locale of ['de-DE', 'en-US']) {
           const box = (e: Element) => e.getBoundingClientRect();
           const cats = [...document.querySelectorAll('#inv-cats .chip')];
           const ribbon = box(document.querySelector('.cardwrap > .ptitle')!), card = box(document.querySelector('#cardwrap')!);
-          const gold = box(document.querySelector('#m-inventory > .shopgold')!), grid = box(document.querySelector('#inv-grid')!);
+          const gold = box(document.querySelector('#m-inventory > .ov-head > .gold-chip')!), grid = box(document.querySelector('#inv-grid')!);
           return { rows: new Set(cats.map(c => Math.round(box(c).top))).size, count: cats.length,
             ribbonTop: ribbon.top, ribbonBottom: ribbon.bottom, ribbonX: ribbon.left, ribbonRight: ribbon.right, cardLeft: card.left, cardRight: card.right, cardTop: card.top,
             goldTop: gold.top, goldLeft: gold.left, goldRight: gold.right, goldBottom: gold.bottom, gridHeight: grid.height,

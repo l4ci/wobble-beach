@@ -1,6 +1,6 @@
 import { icon } from '../components/icon';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
@@ -18,12 +18,13 @@ import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { insertCard, type ScreenHandle } from './types';
+import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { headShapeKey, inventoryCategoryKey, itemPartKey } from '../text-keys';
 
 const HTML = `<div id="m-inventory" class="cv" hidden>
-      <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="inv-gold" aria-live="polite">0</b></div>
+      ${overlayHeadHtml('inv')}
       <div class="inv-body">
         <div class="chip-row inv-cats" id="inv-cats" data-i18n-aria-label="screens.inv.categories"></div>
         <div class="inv-grid" id="inv-grid" role="tabpanel"></div>
@@ -100,6 +101,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const s = ctx.session, a = ctx.actions;
   let cat: InventoryCategory = visibleCategories()[0];   // Screen-lokaler Zustand (D28)
   let picked: string | null = null;   // part whose variants the bar shows (#671); cleared with the category
+  const legend = rarityLegend($('inv-rarity-help'), $('inv-grid'));
   let preview: string | null = null;   // nicht besessenes Item, das die Figur gerade probeweise trägt; nie gespeichert
 
   /** Nur Teile werden an der Figur probeweise getragen; Ball und Farbe haben eigene Vorschauen. */
@@ -152,6 +154,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const p = s.profile; if (!p) return;
     const view = inventoryView({ profile: p, stats: s.stats[p.id], category: cat, picked, preview, seasons: ctx.query.itemSeasons?.(), catalog: ctx.catalog }, inventoryLabels());
     $('inv-gold').textContent = String(view.gold);
+    legend.render();
     const { barTile, variants, buyBar: barView } = view;
     const bar = $('inv-buybar'); bar.hidden = barView.hidden;
     bar.classList.toggle('bare', barView.bare);

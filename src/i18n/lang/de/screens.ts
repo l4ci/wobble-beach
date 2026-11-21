@@ -202,7 +202,7 @@ export const deScreens = {
   'rarity.starfish': 'Seestern',
   'rarity.pearl': 'Perle',
   'rarity.help': 'Seltenheiten erklären',
-  'rarity.helpNote': 'Freie Items, Level-Belohnungen und die Farbe Gold haben keine Seltenheitsstufe.',
+  'rarity.caption': 'Seltenheit',
   'screens.shop.colors': 'Farbe wählen',
   'screens.shop.categories': 'Kategorien',
   'screens.shop.toastOwned': 'Schon im Besitz',

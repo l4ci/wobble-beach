@@ -191,7 +191,7 @@ export const itScreens = {
   'rarity.starfish': 'Stella marina',
   'rarity.pearl': 'Perla',
   'rarity.help': 'Spiega le rarità',
-  'rarity.helpNote': 'Gli oggetti gratuiti, le ricompense di livello e il colore Oro non hanno un grado di rarità.',
+  'rarity.caption': 'Rarità',
   'screens.shop.colors': 'Scegli colore',
   'screens.shop.categories': 'Categorie',
   'screens.shop.toastOwned': 'Lo possiedi già',

@@ -40,10 +40,12 @@
   .achr.locked .mark{background:transparent;border-color:rgba(29,35,64,.5);color:var(--text-hint)}
   .achr.locked .pbar{border-color:rgba(29,35,64,.5)}
   /* Ende Erfolgszeilen */
-  .shopgold{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;font-weight:700;color:var(--text-hint);text-transform:uppercase;letter-spacing:.08em;font-size:.75rem}
-  .shopgold b{font-family:"Luckiest Guy",Impact,sans-serif;font-variant-numeric:tabular-nums;font-size:30px;letter-spacing:0;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   /* Shop (#1121): tiles select, the card's sticky footer buys. Three columns from 310px of card width (390px phones). */
   .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+  /* Up to 640px wide, three columns instead of four or five, so item names fit (#1238); two below 310px of grid width. */
+  @media (max-width:640px){
+    .shopgrid{grid-template-columns:repeat(auto-fill,minmax(max(98px,calc((100% - 17px) / 3)),1fr))}
+  }
   .shopitem{position:relative;min-width:0;box-sizing:border-box;background:#f1f3f8;border:3px solid var(--ink);border-radius:14px;padding:8px 6px 10px;box-shadow:0 3px 0 var(--ink);display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font:inherit;color:var(--ink);cursor:pointer;transition:transform .08s,box-shadow .08s}
   .shopitem:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .shopitem.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 3px 0 var(--o-fill)}
@@ -90,6 +92,7 @@
   .inv-body{display:flex;flex-direction:column;min-height:0}
   .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
   .inv-grid{flex:1;min-height:180px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:3px 3px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;align-content:start}
+  @media (max-width:640px){ .inv-grid{grid-template-columns:repeat(auto-fill,minmax(max(90px,calc((100% - 17px) / 3)),1fr))} }
   .inv-tile{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px 10px;border-radius:14px;border:3px solid var(--ink);background:#f1f3f8;box-shadow:0 3px 0 var(--ink)}
   .inv-tile.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 3px 0 var(--o-fill)}
   .inv-tile.picked{border-color:var(--o-fill)}
@@ -144,13 +147,17 @@
   .inv-buybar button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
   .inv-buybar button:disabled{opacity:.55;cursor:default}
 
-  /* Gold balance, small, on the ribbon's left (#1122); drawn coin. On a narrow card it drops into the card instead of meeting the ribbon. */
-  #m-inventory > .shopgold{position:absolute;top:-14px;left:var(--space-4);z-index:2;height:28px;box-sizing:border-box;margin:0;padding:0 12px 0 5px;align-items:center;gap:6px;border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);pointer-events:none}
-  #m-inventory > .shopgold span{display:none}
-  #m-inventory > .shopgold b{font-size:20px;line-height:1}
-  #m-inventory > .shopgold::before{content:"";width:20px;height:20px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23ffc83d' stroke='%23143f85' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23d9a400' stroke-width='2.5'/%3E%3Cpath d='M9 8a10 10 0 0 1 9-3' stroke='%23fff3b0' stroke-width='2.5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center/contain no-repeat}
-  @media (max-width:380px){
-    #m-inventory > .shopgold{position:static;justify-self:start;margin:0 0 6px}
+  /* Overlay header (#1238): gold at the ribbon's left, "Rarity ?" at its right, clear of the close X. */
+  #m-shop > .ov-head,#m-inventory > .ov-head{position:absolute;top:calc(var(--ctl-h) / -2);left:var(--space-4);right:calc(var(--ctl-h) + 16px);z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+  .ov-head > *{pointer-events:auto}
+  .ov-head .gold-chip{pointer-events:none}
+  .rarity-help{position:relative}
+  .rarity-help .helppanel{left:auto;right:0;width:220px;max-width:calc(100vw - 32px);text-align:left}
+  /* Below 560px of card width the ribbon leaves no room on its sides: the row becomes the card's first line.
+     The wardrobe's side panel is 43% of a landscape screen, so it reaches 560px only from 1260px. */
+  @media (max-width:560px){ #m-shop > .ov-head{position:static;margin:0 0 8px} }
+  @media (max-width:560px),(orientation:landscape) and (max-width:1259px){
+    #m-inventory > .ov-head{position:static;margin:0 0 8px}
     #m-inventory:not([hidden]){grid-template-rows:auto minmax(var(--inv-body-min),1fr) auto}
     .inv-foot{grid-row:3}
   }
@@ -230,13 +237,7 @@
   .cosmetic-name b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
   .rarity-pill{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;height:20px;padding:0 4px;border-radius:999px;border:2px solid var(--ink);box-shadow:0 1px 0 var(--ink);background:var(--rarity-pill)}
   .rarity-pill svg{display:block;width:13px;height:13px}
-  .shopgold{position:relative;align-items:center}
-  .shop-rarity-help{margin-left:2px}
-  .shop-rarity-help .helppanel{width:280px;max-width:100%;text-transform:none;letter-spacing:normal;text-align:left}
-  .shop-rarity-help .helpbtn{width:32px;height:32px;font-size:16px}
-  .rarity-help-row{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin:8px 0;font-size:14px;line-height:1.35;font-weight:600}
-  .rarity-help-row>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
-  .rarity-help-note{margin:10px 0 0;font-size:12px;line-height:1.35}
+  .rarity-help-row{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin:8px 0;font-size:14px;line-height:1.35;font-weight:600}
 
   .inv-lock svg,.vsw small svg{width:1em;height:1em;vertical-align:-.125em}
   .inv-dice svg{display:block;width:1em;height:1em}

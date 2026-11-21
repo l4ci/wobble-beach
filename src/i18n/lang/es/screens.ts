@@ -192,7 +192,7 @@ export const esScreens = {
   'rarity.starfish': 'Estrella de mar',
   'rarity.pearl': 'Perla',
   'rarity.help': 'Explicar rarezas',
-  'rarity.helpNote': 'Los artículos gratis, las recompensas de nivel y el color dorado no tienen categoría de rareza.',
+  'rarity.caption': 'Rareza',
   'screens.shop.colors': 'Elegir color',
   'screens.shop.categories': 'Categorías',
   'screens.shop.toastOwned': 'Ya lo tienes',

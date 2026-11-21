@@ -54,10 +54,10 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     await page.goto('/dist/index.html');
     await page.click('#m-inv1');
     await page.evaluate(() => document.fonts.ready);
-    await waitForStable(page, () => [...document.querySelectorAll('#m-inventory #inv-cats .chip, #m-inventory #inv-back, #m-inventory .shopgold, #inv-grid .inv-color, #inv-grid .inv-main')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), `the wardrobe at ${width}x${height}`);
+    await waitForStable(page, () => [...document.querySelectorAll('#m-inventory #inv-cats .chip, #m-inventory #inv-back, #m-inventory .ov-head, #inv-grid .inv-color, #inv-grid .inv-main')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), `the wardrobe at ${width}x${height}`);
     const chrome = () => page.locator('#m-inventory').evaluate(el => {
       const rect = (e: Element) => { const r = e.getBoundingClientRect(); return [r.x + (e.matches('#inv-cats .chip') ? e.parentElement!.scrollLeft : 0), r.y, r.width, r.height]; };
-      return [...el.querySelectorAll('#inv-cats .chip, #inv-back, .shopgold')].map(rect);
+      return [...el.querySelectorAll('#inv-cats .chip, #inv-back, .ov-head')].map(rect);
     });
     const before = await chrome();
     const colors = await page.locator('#inv-grid').evaluate(grid => {
@@ -71,7 +71,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     // Eyes: a short category that still grows with the free area; the hat category is long enough to stay at the 64px minimum (#1273).
     await page.click('[data-chip="eyes"]');
     // Native ResizeObserver work is allowed to settle after a category or viewport change: wait until what is read next holds still.
-    await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-grid canvas, #inv-grid .inv-tile, #inv-grid .inv-dot, #inv-cats .chip, #inv-back, .shopgold')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, e instanceof HTMLCanvasElement ? e.width : 0]; }), `the items category at ${width}x${height}`);
+    await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-grid canvas, #inv-grid .inv-tile, #inv-grid .inv-dot, #inv-cats .chip, #inv-back, .ov-head')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, e instanceof HTMLCanvasElement ? e.width : 0]; }), `the items category at ${width}x${height}`);
     const items = await page.locator('#inv-grid').evaluate(grid => {
       const cv = grid.querySelector<HTMLCanvasElement>('canvas')!;
       const box = cv.getBoundingClientRect();
