@@ -139,6 +139,7 @@ import { eastereggcostume } from './parts/eastereggcostume';
 import { chickeggshellhat } from './parts/chickeggshellhat';
 import { bunnynose } from './parts/bunnynose';
 import { strawsunhat } from './parts/strawsunhat';
+import { sunflowerhat } from './parts/sunflowerhat';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -241,6 +242,7 @@ export const PARTS: Record<string, SkinPart> = {
   chickeggshellhat,
   bunnynose,
   strawsunhat,
+  sunflowerhat,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

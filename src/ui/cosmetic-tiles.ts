@@ -188,6 +188,7 @@ const BASE_DOT: Record<string, string> = {
   chickeggshellhat: '#ffd93b',
   bunnynose: '#f58fb4',
   strawsunhat: '#f0d48a',
+  sunflowerhat: '#ffcb1f',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

@@ -384,6 +384,7 @@ export const plScreens = {
   'screens.item.chickeggshellhat': "Kurczak w skorupce",
   'screens.item.bunnynose': "Nosek królika",
   'screens.item.strawsunhat': "Słomkowy kapelusz",
+  'screens.item.sunflowerhat': "Kapelusz słonecznik",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

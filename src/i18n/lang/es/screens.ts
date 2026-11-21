@@ -372,6 +372,7 @@ export const esScreens = {
   'screens.item.chickeggshellhat': 'Pollito en cascarón',
   'screens.item.bunnynose': 'Nariz de conejo',
   'screens.item.strawsunhat': 'Sombrero de paja',
+  'screens.item.sunflowerhat': 'Sombrero de girasol',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

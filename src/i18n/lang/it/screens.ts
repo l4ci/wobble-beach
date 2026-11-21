@@ -371,6 +371,7 @@ export const itScreens = {
   'screens.item.chickeggshellhat': 'Pulcino nel guscio',
   'screens.item.bunnynose': 'Naso da coniglio',
   'screens.item.strawsunhat': 'Cappello di paglia',
+  'screens.item.sunflowerhat': 'Cappello girasole',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',
