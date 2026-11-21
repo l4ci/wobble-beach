@@ -8,11 +8,18 @@ import type { StoredTicket } from './match-store';
  * stays authoritative until the cutover (slice 5) takes the client's balances as opening balances.
  */
 
-/** Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, or the gold of the levels reached. */
-export type LedgerSource = 'match' | 'afk' | 'departure' | 'streak' | 'level';
+/**
+ * Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, the gold of the levels reached, or
+ * a shop purchase (#1344, negative gold).
+ */
+export type LedgerSource = 'match' | 'afk' | 'departure' | 'streak' | 'level' | 'purchase';
 
 export interface LedgerEntry {
-  ticketId: string;
+  /** The settled ticket; null for a purchase. */
+  ticketId: string | null;
+  /** A purchase's request id (unique per account) and the item it bought; absent on ticket entries. */
+  requestId?: string;
+  itemId?: string;
   accountId: string;
   profileId: string;
   source: LedgerSource;
@@ -79,8 +86,14 @@ export interface LedgerBooker { book(t: StoredTicket, result: VerifiedResult, at
 
 const key = (accountId: string, profileId: string): string => `${accountId}\u0000${profileId}`;
 
+/**
+ * Memory only: one synchronous step over an (account, profile): `run` reads the account's entries and the profile's balance and
+ * returns what to append and the new balance (nothing to write: leave both out). The memory shop's transaction (#1344).
+ */
+export type LedgerPost = <T>(accountId: string, profileId: string, run: (entries: readonly LedgerEntry[], balance: LedgerBalance | null) => { result: T; entries?: LedgerEntry[]; balance?: LedgerBalance }) => T;
+
 /** In-memory twin of `pgLedgerStore`; `book` is the memory match store's write. */
-export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker {
+export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & { post: LedgerPost } {
   const balances = new Map<string, LedgerBalance>(), entries: LedgerEntry[] = [];
   return {
     book(t, result, at, idle) {
@@ -90,6 +103,12 @@ export function memoryLedgerStore(onError: (error: unknown) => void = e => conso
           .filter(b => !entries.some(e => e.ticketId === t.id && e.accountId === b.accountId && e.profileId === b.profileId));
         for (const b of booked) { entries.push(...b.entries.map(e => ({ ...e }))); balances.set(key(b.accountId, b.profileId), { ...b.balance }); }
       } catch (e) { onError(e); }
+    },
+    post(accountId, profileId, run) {
+      const out = run(entries.filter(e => e.accountId === accountId).map(e => ({ ...e })), balances.has(key(accountId, profileId)) ? { ...balances.get(key(accountId, profileId))! } : null);
+      if (out.entries) entries.push(...out.entries.map(e => ({ ...e })));
+      if (out.balance) balances.set(key(accountId, profileId), { ...out.balance });
+      return out.result;
     },
     async balance(accountId, profileId) { const b = balances.get(key(accountId, profileId)); return b ? { ...b } : null; },
     async entries(accountId) { return entries.filter(e => e.accountId === accountId).map(e => ({ ...e })); },

@@ -1,4 +1,4 @@
-import type { SeasonId } from '../data/seasons';
+import { SEASON_IDS, type SeasonId } from '../data/seasons';
 import { BALL_ITEMS } from '../data/balls';
 import { COLOR_ITEMS, FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, cosmeticById, itemInSeason, type Item, type ItemSlot, type CosmeticItem } from '../data/items';
 import { compareRelease, releaseOf } from '../data/releases';
@@ -48,6 +48,11 @@ const seasonal = (item: CosmeticItem): boolean => 'season' in item && item.seaso
 /** Everything the shop sells today: paid colours, then `shopItems`. */
 function offer(seasons: readonly SeasonId[], catalog: readonly Item[]): CosmeticItem[] {
   return [...COLOR_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && itemInSeason(i, seasons)), ...shopItems(seasons, catalog)];
+}
+
+/** Every item the shop sells in some season, in shop order: the sale catalogue the server prices purchases from (#1344). */
+export function saleCatalogue(catalog: readonly Item[] = ITEMS): CosmeticItem[] {
+  return offer(SEASON_IDS, catalog);
 }
 
 /** Items of one shop tab, in catalog order. */

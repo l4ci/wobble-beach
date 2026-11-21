@@ -253,6 +253,13 @@ export function itemInSeason(item: CosmeticItem | undefined, seasons: readonly S
   return !item || !('season' in item) || item.season === undefined || seasons.includes(item.season);
 }
 
+/**
+ * Version of the sale catalogue: which cosmetics the shop sells, at what price, in which season. A server purchase names the
+ * version its price came from and is refused as stale on any other (#1344). Bump it with every change to a sold item's
+ * price, season or sale status; `tests/unit/profile/catalogue-version.test.ts` pins the table of each version.
+ */
+export const CATALOGUE_VERSION = 1;
+
 /** Immer besessen, nie im Shop. */
 export const FREE_ITEMS: readonly string[] = ['bumps', DEFAULT_BALL, ...FREE_COLORS.map(colorItemId)];
 
