@@ -514,8 +514,9 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
       await expect(frame.locator('#inv-grid')).toBeVisible();
       expect(await frame.locator('html').evaluate(() => `${innerWidth}x${innerHeight}`)).toBe(viewport);
       const side = await frame.locator(id === 'wardrobe-owned' ? '#inv-grid canvas' : '#inv-grid .inv-color').first().evaluate(node => node.getBoundingClientRect().width);
-      if (viewport === '390x844' || id === 'wardrobe-colors') expect(side).toBe(64);   // 31 colour tiles do not fit a roomy grid larger, so they scroll at the minimum
-      else expect(side).toBeGreaterThan(64);
+      // 31 colour tiles and the head-top tiles (over 40 since #1273) do not fit a roomy grid larger, so they scroll at the minimum;
+      // growth with the free area is measured on a short category in tests/visual/wardrobe-sizing.spec.ts.
+      expect(side).toBe(64);
     }
   });
 }

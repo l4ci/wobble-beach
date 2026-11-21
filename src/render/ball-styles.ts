@@ -231,6 +231,147 @@ const RAW_STYLES: readonly Pick<BallStyle, 'draw' | 'overlay' | 'overlayExtent'>
       }
       ctx.fillStyle = '#ffe58b'; ctx.beginPath(); ctx.ellipse(0, -R * 0.82, R * 0.13, R * 0.11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     } },
+  { draw: (ctx, R) => {                   // Pizza von oben: Rand, Soße, Käse, Salami, Basilikum, vier Schnitte
+      const disc = (x: number, y: number, r: number) => { ctx.beginPath(); ctx.arc(x * R, y * R, r * R, 0, Math.PI * 2); ctx.fill(); };
+      ctx.fillStyle = '#d88f3e'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#a8612a';
+      for (let k = 0; k < 10; k++) { const a = k * 0.63 + 0.2; disc(Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.04); }
+      ctx.fillStyle = '#c8322a'; disc(0, 0, 0.8);
+      ctx.fillStyle = '#ffd25e';
+      for (const [x, y, r] of [[-0.32, -0.3, 0.3], [0.3, -0.34, 0.27], [0.04, 0.06, 0.3], [-0.38, 0.34, 0.25], [0.38, 0.3, 0.27], [0, -0.62, 0.15], [0.02, 0.6, 0.16]]) disc(x, y, r);
+      for (const [x, y] of [[-0.42, -0.08], [0.2, -0.56], [0.5, -0.02], [-0.14, 0.44], [0.24, 0.48], [-0.5, -0.46]]) {
+        ctx.fillStyle = '#9b1e24'; disc(x, y, 0.15);
+        ctx.fillStyle = '#6e1218'; disc(x - 0.04, y + 0.03, 0.03); disc(x + 0.05, y - 0.02, 0.03);
+      }
+      ctx.fillStyle = '#3e9a3a';
+      for (const [x, y, a] of [[0.12, -0.18, 0.6], [-0.18, 0.16, -0.9], [0.46, 0.62, 2]]) { ctx.beginPath(); ctx.ellipse(x * R, y * R, R * 0.1, R * 0.05, a, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = '#7d3b18'; ctx.lineWidth = R * 0.045;
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; ctx.beginPath(); ctx.moveTo(-Math.cos(a) * R * 0.8, -Math.sin(a) * R * 0.8); ctx.lineTo(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8); ctx.stroke(); }
+    } },
+  { draw: (ctx, R) => {                   // Augapfel: weiß mit roten Äderchen, Iris leicht außermittig (rollt beim Drehen)
+      const ix = R * 0.16, iy = -R * 0.04;
+      ctx.fillStyle = '#f7f3ec'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.strokeStyle = '#d2394f'; ctx.lineCap = 'round';
+      for (let k = 0; k < 7; k++) {
+        const a = k * 0.9 + 2.1, c = Math.cos(a), s = Math.sin(a), bend = (k % 2 ? 1 : -1) * 0.22;
+        ctx.lineWidth = R * 0.05; ctx.beginPath(); ctx.moveTo(c * R, s * R);
+        ctx.quadraticCurveTo((c * 0.72 - s * bend) * R, (s * 0.72 + c * bend) * R, c * R * 0.5 + ix * 0.4, s * R * 0.5 + iy * 0.4); ctx.stroke();
+        ctx.lineWidth = R * 0.03; ctx.beginPath(); ctx.moveTo((c * 0.78 - s * bend * 0.6) * R, (s * 0.78 + c * bend * 0.6) * R);
+        ctx.lineTo((c * 0.64 - s * bend * 1.6) * R, (s * 0.64 + c * bend * 1.6) * R); ctx.stroke();
+      }
+      ctx.fillStyle = '#2f86d6'; ctx.beginPath(); ctx.arc(ix, iy, R * 0.46, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7cc3f2'; ctx.lineWidth = R * 0.04;
+      for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; ctx.beginPath(); ctx.moveTo(ix + Math.cos(a) * R * 0.24, iy + Math.sin(a) * R * 0.24); ctx.lineTo(ix + Math.cos(a) * R * 0.4, iy + Math.sin(a) * R * 0.4); ctx.stroke(); }
+      ctx.strokeStyle = '#174a86'; ctx.lineWidth = R * 0.06; ctx.beginPath(); ctx.arc(ix, iy, R * 0.44, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#111418'; ctx.beginPath(); ctx.arc(ix, iy, R * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ix - R * 0.1, iy - R * 0.1, R * 0.08, 0, Math.PI * 2); ctx.fill();
+    } },
+  { draw: (ctx, R) => {                   // Vollmond: graue Oberfläche, dunkle Meere, Krater mit hellem und dunklem Rand
+      ctx.fillStyle = '#d4d0c4'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#a7a396';
+      for (const [x, y, rx, ry, a] of [[-0.3, -0.35, 0.42, 0.28, 0.4], [0.25, -0.1, 0.3, 0.22, -0.3], [-0.05, 0.3, 0.26, 0.18, 0.2], [0.5, 0.45, 0.22, 0.15, 0.9]]) {
+        ctx.beginPath(); ctx.ellipse(x * R, y * R, rx * R, ry * R, a, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const [x, y, r] of [[0.42, -0.55, 0.2], [-0.55, 0.38, 0.24], [0.1, 0.72, 0.14], [-0.7, -0.15, 0.13], [0.72, 0.05, 0.12], [-0.12, -0.7, 0.1], [0.05, -0.05, 0.11]]) {
+        const cx = x * R, cy = y * R, cr = r * R;
+        ctx.fillStyle = '#b3afa2'; ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = cr * 0.28;
+        ctx.strokeStyle = '#8c887c'; ctx.beginPath(); ctx.arc(cx, cy, cr * 0.86, -Math.PI * 1.25, -Math.PI * 0.25); ctx.stroke();
+        ctx.strokeStyle = '#eeebe2'; ctx.beginPath(); ctx.arc(cx, cy, cr * 0.86, -Math.PI * 0.25, Math.PI * 0.75); ctx.stroke();
+      }
+    } },
+  { draw: (ctx, R) => {                   // Osterei: pastellblaue Schale mit Zickzack-, Punkt- und Wellenband
+      ctx.fillStyle = '#9fd8f2'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#f59cc2'; ctx.fillRect(-R, -R * 0.62, 2 * R, R * 0.34);
+      ctx.fillStyle = '#ffe066'; ctx.fillRect(-R, -R * 0.14, 2 * R, R * 0.28);
+      ctx.fillStyle = '#b99cf0'; ctx.fillRect(-R, R * 0.28, 2 * R, R * 0.34);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = R * 0.08; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let k = 0; k <= 10; k++) { const x = (-1 + k * 0.2) * R, y = (k % 2 ? -0.53 : -0.37) * R; if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-R, R * 0.45);
+      for (let k = 0; k < 4; k++) { const x = (-1 + k * 0.5) * R; ctx.quadraticCurveTo(x + R * 0.125, R * 0.33, x + R * 0.25, R * 0.45); ctx.quadraticCurveTo(x + R * 0.375, R * 0.57, x + R * 0.5, R * 0.45); }
+      ctx.stroke();
+      ctx.fillStyle = '#f2813a';
+      for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.arc(k * R * 0.38, 0, R * 0.075, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#5fbf6a';
+      for (const [x, y] of [[-0.3, -0.82], [0.1, -0.86], [0.45, -0.76], [-0.6, -0.7]]) { ctx.beginPath(); ctx.arc(x * R, y * R, R * 0.06, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#ffffff';
+      for (const [x, y] of [[-0.4, 0.8], [0, 0.86], [0.38, 0.8], [0.68, 0.7], [-0.7, 0.68]]) { ctx.beginPath(); ctx.arc(x * R, y * R, R * 0.06, 0, Math.PI * 2); ctx.fill(); }
+    } },
+  { draw: (ctx, R) => {                   // Sonne: oranger Strahlenkranz um eine gelbe Scheibe mit lachendem Gesicht
+      ctx.fillStyle = '#ff9a1f'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#ffd23a';
+      for (let k = 0; k < 12; k++) {
+        const a = k * Math.PI / 6, w = Math.PI / 14;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a - w) * R * 0.6, Math.sin(a - w) * R * 0.6);
+        ctx.lineTo(Math.cos(a) * R * 1.05, Math.sin(a) * R * 1.05); ctx.lineTo(Math.cos(a + w) * R * 0.6, Math.sin(a + w) * R * 0.6); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#ffe45c'; ctx.beginPath(); ctx.arc(0, 0, R * 0.64, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff8a6b';
+      for (const x of [-0.36, 0.36]) { ctx.beginPath(); ctx.ellipse(x * R, R * 0.12, R * 0.11, R * 0.07, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#5a3210';
+      for (const x of [-0.22, 0.22]) { ctx.beginPath(); ctx.ellipse(x * R, -R * 0.14, R * 0.065, R * 0.1, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = '#5a3210'; ctx.lineWidth = R * 0.07; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, R * 0.08, R * 0.26, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+    } },
+  { draw: (ctx, R) => {                   // Kürbislaterne: orange Rippen, Stiel oben, leuchtend ausgeschnittenes Gesicht
+      ctx.fillStyle = '#f07c1a'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#d9620f';
+      for (const x of [-0.62, 0, 0.62]) { ctx.beginPath(); ctx.ellipse(x * R, 0, R * 0.2, R * 1.05, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = '#a8460a'; ctx.lineWidth = R * 0.05;
+      for (const x of [-0.31, 0.31]) { ctx.beginPath(); ctx.ellipse(x * R * 1.6, 0, R * 0.42, R * 1.05, 0, x < 0 ? -Math.PI / 2 : Math.PI / 2, x < 0 ? Math.PI / 2 : Math.PI * 1.5); ctx.stroke(); }
+      ctx.fillStyle = '#4f7a24'; ctx.beginPath(); ctx.moveTo(-R * 0.1, -R * 0.8); ctx.lineTo(-R * 0.06, -R * 1.02); ctx.lineTo(R * 0.12, -R * 1.02); ctx.lineTo(R * 0.12, -R * 0.8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd53d';
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * R * 0.12, -R * 0.05); ctx.lineTo(s * R * 0.48, -R * 0.05); ctx.lineTo(s * R * 0.3, -R * 0.38); ctx.closePath(); ctx.fill(); }
+      ctx.beginPath(); ctx.moveTo(0, R * 0.02); ctx.lineTo(-R * 0.08, R * 0.16); ctx.lineTo(R * 0.08, R * 0.16); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-R * 0.55, R * 0.25);
+      ctx.quadraticCurveTo(0, R * 0.42, R * 0.55, R * 0.25);
+      ctx.quadraticCurveTo(R * 0.4, R * 0.68, 0, R * 0.7);
+      ctx.quadraticCurveTo(-R * 0.4, R * 0.68, -R * 0.55, R * 0.25); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f07c1a';
+      for (const x of [-0.22, 0.2]) { ctx.fillRect(x * R - R * 0.07, R * 0.3, R * 0.14, R * 0.14); }
+      ctx.fillRect(-R * 0.06, R * 0.54, R * 0.13, R * 0.18);
+    } },
+  { draw: (ctx, R) => {                   // Eiskristall: hellblaue Facetten im Sechseck, weiße Schneeflocke, Glanzpunkte
+      const tones = ['#4fa6de', '#a9dcf6', '#74bdea', '#d0eefb', '#5fb0e4', '#b8e3f8'];
+      ctx.fillStyle = '#8ccdf0'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      for (let k = 0; k < 6; k++) {
+        const a = k * Math.PI / 3 - Math.PI / 2, b = a + Math.PI / 3;
+        ctx.fillStyle = tones[k]!; ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * R * 1.5, Math.sin(a) * R * 1.5); ctx.lineTo(Math.cos(b) * R * 1.5, Math.sin(b) * R * 1.5); ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = '#e9f8ff'; ctx.lineWidth = R * 0.03; ctx.beginPath();
+      for (let k = 0; k <= 6; k++) { const a = k * Math.PI / 3 - Math.PI / 2; const x = Math.cos(a) * R * 0.62, y = Math.sin(a) * R * 0.62; if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = R * 0.08; ctx.lineCap = 'round';
+      for (let k = 0; k < 6; k++) {
+        ctx.save(); ctx.rotate(k * Math.PI / 3);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -R * 0.78);
+        for (const [y, w] of [[0.38, 0.17], [0.6, 0.12]]) { ctx.moveTo(-w * R, -(y + w) * R); ctx.lineTo(0, -y * R); ctx.lineTo(w * R, -(y + w) * R); }
+        ctx.stroke(); ctx.restore();
+      }
+      ctx.fillStyle = '#2f8fd0'; ctx.beginPath(); ctx.arc(0, 0, R * 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      for (const [x, y, s] of [[-0.58, -0.5, 0.11], [0.62, 0.48, 0.08]]) {
+        ctx.beginPath(); ctx.moveTo(x * R, (y - s) * R); ctx.lineTo((x + s * 0.3) * R, y * R); ctx.lineTo(x * R, (y + s) * R); ctx.lineTo((x - s * 0.3) * R, y * R); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo((x - s) * R, y * R); ctx.lineTo(x * R, (y - s * 0.3) * R); ctx.lineTo((x + s) * R, y * R); ctx.lineTo(x * R, (y + s * 0.3) * R); ctx.closePath(); ctx.fill();
+      }
+    } },
+  { draw: (ctx, R) => {                   // Schneeball: gepresster Schnee aus weichen Klumpen mit bläulichem Schatten und Glitzer
+      const blob = (x: number, y: number, r: number) => { ctx.beginPath(); ctx.arc(x * R, y * R, r * R, 0, Math.PI * 2); ctx.fill(); };
+      const lumps = [[-0.5, -0.5, 0.22], [0.05, -0.62, 0.2], [0.55, -0.45, 0.2], [-0.72, 0.05, 0.18], [-0.2, -0.1, 0.24], [0.38, 0.0, 0.22],
+        [0.78, 0.2, 0.14], [-0.45, 0.45, 0.22], [0.1, 0.42, 0.22], [0.52, 0.6, 0.16], [-0.1, 0.82, 0.14], [-0.85, -0.4, 0.12], [0.3, -0.88, 0.12]];
+      ctx.fillStyle = '#dde7f2'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#b9cbe0';
+      for (const [x, y, r] of lumps) blob(x + 0.05, y + 0.06, r);
+      ctx.fillStyle = '#f7fafd';
+      for (const [x, y, r] of lumps) blob(x, y, r);
+      ctx.fillStyle = '#ffffff';
+      for (const [x, y, r] of lumps) blob(x - r * 0.3, y - r * 0.3, r * 0.45);
+      ctx.fillStyle = '#7fb0e6';
+      for (const [x, y] of [[-0.35, -0.3], [0.25, -0.3], [0.7, -0.1], [-0.6, 0.62], [0.32, 0.72], [-0.08, 0.2], [-0.9, -0.1]]) blob(x, y, 0.035);
+    } },
 ];
 
 export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ ...b, get name() { return t(`ball.${i}` as TextKey); } }));

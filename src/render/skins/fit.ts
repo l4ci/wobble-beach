@@ -18,11 +18,16 @@ export const SLOT_FRAMES: Record<Anchor, Box> = {
   neck: { x0: -30, y0: -6, x1: 30, y1: 14 },
 };
 
-/** The explicitly requested full Santa beard (#1067) hangs onto the chest.
- * Its own envelope does not relax the shared moustache/mouth limits. */
+/** The explicitly requested full Santa beard (#1067) hangs onto the chest. Maintainer ruling 2026-11-21 (#1273):
+ * the lion mane is clearly bigger than the afro and frames the whole head from behind; the earmuffs sit on the head
+ * sides at eye height, below the hat frame. Their own envelopes do not relax the shared slot limits. */
 const PART_FRAMES: Readonly<Record<string, Box>> = {
   santabeard: { x0: -28, y0: -8, x1: 28, y1: 38 },
+  lionmane: { x0: -42, y0: -17, x1: 42, y1: 44 },
+  earmuffs: { x0: -48, y0: -42, x1: 48, y1: 30 },
 };
+/** Issue that asked for each own envelope; the contact sheet names it. */
+export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273' };
 export const fitFrameFor = (part: string, anchor: Anchor): Box => PART_FRAMES[part] ?? SLOT_FRAMES[anchor];
 
 /** Verständliche Meldungen, wenn `drawn` den Rahmen verlässt; leer = passt. `drawn === null`: Teil zeichnet nichts. */

@@ -140,6 +140,6 @@ test('every beard variant stays inside the canonical wardrobe thumbnail silhouet
     }
     return { cases, issues };
   });
-  assert.equal(result.cases, 72);
+  assert.equal(result.cases, 74);
   assert.deepEqual(result.issues, []);
 });

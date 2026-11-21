@@ -67,10 +67,10 @@ describe('Spieltexte in beiden Sprachen', () => {
     expect(BALL_STYLES[14].name).toBe('Wobble Beach');
     setLang('en');
     expect(BALL_STYLES[6].name).toBe('Soccer Ball');
-    expect(BALL_STYLES).toHaveLength(20);
+    expect(BALL_STYLES).toHaveLength(28);
     expect(BALL_STYLES[14].name).toBe('Wobble Beach');
-    expect(BALL_STYLES.slice(15).map(s => s.name)).toEqual(['Coconut', 'Pufferfish', 'Disco Ball', 'Eight Ball', 'Wrapped Present']);
+    expect(BALL_STYLES.slice(15).map(s => s.name)).toEqual(['Coconut', 'Pufferfish', 'Disco Ball', 'Eight Ball', 'Wrapped Present', 'Pizza', 'Eyeball', 'Moon', 'Easter Egg', 'Sun', 'Pumpkin', 'Ice Crystal', 'Snowball']);
     setLang('de');
-    expect(BALL_STYLES.slice(15).map(s => s.name)).toEqual(['Kokosnuss', 'Kugelfisch', 'Discokugel', 'Billardkugel 8', 'Geschenk']);
+    expect(BALL_STYLES.slice(15).map(s => s.name)).toEqual(['Kokosnuss', 'Kugelfisch', 'Discokugel', 'Billardkugel 8', 'Geschenk', 'Pizza', 'Augapfel', 'Mond', 'Osterei', 'Sonne', 'Kürbis', 'Eiskristall', 'Schneeball']);
   });
 });

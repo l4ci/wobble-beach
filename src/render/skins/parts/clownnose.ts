@@ -1,0 +1,16 @@
+import type { SkinPart } from '../types';
+import { fillStroke } from './hat';
+
+/** Rote Clownsnase am Augenlinien-Anker: glänzende Kugel unter und zwischen den Augen, leicht zur Blickseite versetzt (`PartFrame.facing`). */
+export const clownnose: SkinPart = {
+  id: 'clownnose',
+  anchor: 'eye-line',
+  draw(ctx, f) {
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(2.5, 3, 4.4, 0, Math.PI * 2);
+    fillStroke(ctx, f.tint?.fill ?? '#e8262e', f.tint?.edge ?? '#8a1016');
+    ctx.beginPath(); ctx.ellipse(1.2, 1.4, 1.6, 1.1, -0.5, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.restore();
+  },
+};

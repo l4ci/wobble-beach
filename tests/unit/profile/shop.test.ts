@@ -40,10 +40,10 @@ describe('shopItems', () => {
       'roundeyes', 'roundeyes:blau', 'roundeyes:grün', 'roundeyes:braun', 'roundeyes:lila',
     ]);
   });
-  it('sells all five eye shapes in blue, green, brown and purple', () => {
+  it('sells all six eye shapes in blue, green, brown and purple', () => {
     const eyes = bodyItems().filter(i => i.slot === 'eyes');
-    expect([...new Set(eyes.map(i => i.part))]).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops']);
-    for (const part of ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops']) {
+    expect([...new Set(eyes.map(i => i.part))]).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes']);
+    for (const part of ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes']) {
       expect(eyes.filter(i => i.part === part).map(i => i.id)).toEqual([
         part, ...['blau', 'grün', 'braun', 'lila'].map(v => `${part}:${v}`),
       ]);
@@ -136,9 +136,9 @@ describe('buy', () => {
   });
 });
 
-it('offers all eighteen paid balls through the shared purchase catalogue', () => {
+it('offers all twenty-one paid balls through the shared purchase catalogue', () => {
   const balls = shopItems().filter(i => i.id.startsWith('ball:'));
-  expect(balls).toHaveLength(18);
+  expect(balls).toHaveLength(21);
   expect([...new Set(balls.map(i => i.price))].sort((a, b) => a - b)).toEqual([60, 110, 200]);
   expect(balls.some(i => i.id === 'ball:logo')).toBe(false);
 });

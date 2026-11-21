@@ -167,6 +167,28 @@ function charcoal(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number
   ctx.restore();
 }
 
+/** Wackelaugen: weiße Kuppel mit farbigem Rand, lose schwarze Pupille. Die Pupille folgt dem Blick und rutscht je Ausdruck (Sprung unten, Smash vorn oben, verloren schielend unten, Jubel oben außen). */
+function googly(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
+  // Wie beim runden Auge: Kontur und Blick an facing registrieren (Raster-Spiegelsymmetrie); +x = Blickseite.
+  ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing; side *= f.facing;
+  const c = colors(f), r = kind === 'jump' ? 7.2 : 6.6;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fillStyle = '#fff8ee'; ctx.fill();
+  ctx.save(); ctx.clip();
+  const [px, py] = kind === 'jump' ? [gx * 0.6, 3.3]
+    : kind === 'smash' ? [2.8, -2]
+    : kind === 'lost' ? [-side * 2.2, 2.9]
+    : kind === 'cheer' ? [side * 1.4, -3.1]
+    : [gx * 1.6, gy * 1.6 + 0.6];
+  ctx.beginPath(); ctx.arc(px, py, 3.4, 0, TAU); ctx.fillStyle = INK; ctx.fill();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); stroke(ctx, c.fill, 2);
+  ctx.beginPath(); ctx.arc(0, 0, r + 1.1, 0, TAU); stroke(ctx, c.edge, 0.7);
+  // Glanz auf der Kunststoffkuppel bleibt fest, die Pupille wackelt darunter.
+  ctx.beginPath(); ctx.arc(-2.6, -3, 1.1, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+  // Keine Braue: sie läge auf dem Rand; den Ausdruck trägt die lose Pupille.
+  ctx.restore();
+}
+
 export const EYE_STYLES: Record<string, EyeStyle> = {
   charcoaleyes: { id: 'charcoaleyes', draw: charcoal },
   roundeyes: { id: 'roundeyes', draw: round },
@@ -174,4 +196,5 @@ export const EYE_STYLES: Record<string, EyeStyle> = {
   buttoneyes: { id: 'buttoneyes', draw: button },
   sleepyeyes: { id: 'sleepyeyes', draw: sleepy },
   cyclops: { id: 'cyclops', single: true, draw: cyclops },
+  googlyeyes: { id: 'googlyeyes', draw: googly },
 };
