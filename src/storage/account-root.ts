@@ -129,11 +129,12 @@ export interface AccountPosition { scope: string | null; epoch: number }
 export function accountPosition(kv: KeyValueStore): AccountPosition { const { scope, epoch } = readAccountRoot(kv); return { scope, epoch }; }
 /**
  * Disables the cloud after a deletion answer, but only while the device is still where the request started: another tab
- * may have signed out or switched account meanwhile, and that scope was not deleted. Caller holds the shared storage lock.
+ * may have signed out or switched account meanwhile, and that scope was not deleted. Null means the device moved on and
+ * nothing was written; otherwise the result of `markCloudDisabled`. Caller holds the shared storage lock.
  */
-export function disableCloudAt(kv: KeyValueStore, at: AccountPosition): boolean {
+export function disableCloudAt(kv: KeyValueStore, at: AccountPosition): boolean | null {
   const current = accountPosition(kv);
-  return current.scope === at.scope && current.epoch === at.epoch ? markCloudDisabled(kv) : false;
+  return current.scope === at.scope && current.epoch === at.epoch ? markCloudDisabled(kv) : null;
 }
 /** Stops the guest save from syncing for good on this device. Throws when the stored state is unreadable. Caller holds the shared storage lock. */
 export function holdGuestCloud(kv: KeyValueStore): void {

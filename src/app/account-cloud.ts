@@ -1,6 +1,6 @@
 import { ROUTES, knownQuery, type AccountSave, type AccountSaveCandidates } from '@wobble/shared/protocol';
 import { AccountRepository, resolveSaves } from '../storage/account-repository';
-import { accountCloudState, accountDeviceToken, currentAccountDeviceToken, hasAccountDevice, pendingAccountSelection, collectionsEqual, type LocalCapture } from '../storage/account-root';
+import { accountCloudState, accountDeviceToken, currentAccountDeviceToken, hasAccountDevice, pendingAccountSelection, collectionsEqual, type AccountPosition, type LocalCapture } from '../storage/account-root';
 import { normalizeCollection } from '../storage/account-protocol';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { Cloud } from './cloud';
@@ -106,7 +106,15 @@ export function createAccountCloud(d: Deps): AccountCloud {
   }
   async function prepareDeletion(): Promise<boolean> {
     reactivating = false;
-    const durable = await repo.disableCloud();
+    return fenceDeletion(await repo.disableCloud());
+  }
+  /** A deletion answer disables only while the device is still where the request left; the owner judges that under the lock. */
+  async function deletionAnswered(at: AccountPosition): Promise<void> {
+    const durable = await repo.disableCloudAt(at);
+    if (durable === null) return;
+    reactivating = false; await fenceDeletion(durable);
+  }
+  async function fenceDeletion(durable: boolean): Promise<boolean> {
     await d.guest.pause();
     holdFailed = !durable; status = durable ? 'disabled' : 'local-error'; changed();
     return durable;
@@ -122,7 +130,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
       });
       return { res, data: res.ok ? await res.json() as unknown : null };
     }, 15_000);
-    if (res.status === 410 && requestConnection === connection && accountCloudState(d.kv).scope === requestScope && accountCloudState(d.kv).epoch === requestEpoch) await prepareDeletion();
+    if (res.status === 410 && requestConnection === connection) await deletionAnswered({ scope: requestScope, epoch: requestEpoch });
     if (!res.ok) throw new ApiError(res.status, res.status === 429 ? retryAfterMs(res) : 0);
     if (!route.res(data)) throw new Error('invalid account save response');
     return data;
