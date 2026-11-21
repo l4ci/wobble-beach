@@ -50,3 +50,15 @@ it('counts two concurrent visits of one profile on one server day once', async (
   expect(state!.weekly.quests.find(q => q.typeId === 'W01')!.distinct).toEqual(['2026-11-16']);
   expect(await f.store.quests.visit(f.proof, f.device, 'nobody', monday)).toBe('unknown-profile');
 });
+
+// Migration 026 recreates the ledger source check after 025 (#1344) did: it must keep 'purchase' and add 'quest'.
+it('keeps every ledger source after 026 and accepts a quest row and, once 025 is applied, a purchase row', async ({ skip }) => {
+  const def = (await pool.query<{ d: string }>("SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname='ledger_entries_source_check'")).rows[0]!.d;
+  for (const source of ['match', 'afk', 'departure', 'streak', 'level', 'purchase', 'quest']) expect(def).toContain(`'${source}'`);
+  const f = await harness(), me = f.proof.accountId;
+  await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','quest:p1:daily:2026-11-16:A','quest',5,0,1,1)", [me]);
+  const has025 = (await pool.query("SELECT 1 FROM schema_migrations WHERE name LIKE '025_%'")).rowCount;
+  if (!has025) { skip('025 (#1344) is not on this branch yet; the purchase insert runs once it is'); return; }
+  await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1',NULL,'r1','hat:cap','purchase',-50,0,1,1)", [me]);
+  expect((await pool.query("SELECT source FROM ledger_entries WHERE account_id=$1 ORDER BY id", [me])).rows.map(r => r.source)).toEqual(['quest', 'purchase']);
+});

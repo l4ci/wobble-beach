@@ -10,7 +10,8 @@ CREATE TABLE quest_state (
  PRIMARY KEY (account_id, profile_id)
 );
 -- A completed quest books its gold in the ledger once: source 'quest', ticket_id = the quest receipt (`quest:<instance id>`),
--- under the ledger's unique key (ticket_id, account_id, profile_id, source). The check is recreated with the new source; a
--- source another migration added since 024 must be listed here too when both land.
+-- under the ledger's unique key (ticket_id, account_id, profile_id, source); ticket_id is never null for a quest, so that key
+-- fences it. The check is recreated with every source: 024's, 'purchase' from 025 (#1344, which also recreates it) and 'quest'.
+-- A quest row has no request or item, so it passes 025's shape checks (ticket sources, purchase).
 ALTER TABLE ledger_entries DROP CONSTRAINT ledger_entries_source_check;
-ALTER TABLE ledger_entries ADD CONSTRAINT ledger_entries_source_check CHECK (source IN ('match','afk','departure','streak','level','quest'));
+ALTER TABLE ledger_entries ADD CONSTRAINT ledger_entries_source_check CHECK (source IN ('match','afk','departure','streak','level','purchase','quest'));
