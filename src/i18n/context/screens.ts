@@ -393,6 +393,7 @@ export const ctxScreens = {
   'screens.item.glittertophat': HEAD + ' New Year party top hat: tall violet top hat covered in glitter sparkles, gold band.',
   'screens.item.heartantennae': HEAD + ' Valentine headband: pink hair band with two springy antennae, each topped with a red heart.',
   'screens.item.leprechaunhat': HEAD + ' St. Patrick\'s Day leprechaun hat: green hat narrowing to the top, black band with a gold buckle.',
+  'screens.item.leprechaunsuit': NECK + ' St. Patrick\'s Day leprechaun suit: green jacket with gold buttons, black belt with gold buckle and a shamrock.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

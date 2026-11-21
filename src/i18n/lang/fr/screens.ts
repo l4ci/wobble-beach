@@ -365,6 +365,7 @@ export const frScreens = {
   "screens.item.glittertophat": "Haut-de-forme pailleté",
   "screens.item.heartantennae": "Antennes cœur",
   "screens.item.leprechaunhat": "Chapeau de leprechaun",
+  "screens.item.leprechaunsuit": "Costume de leprechaun",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

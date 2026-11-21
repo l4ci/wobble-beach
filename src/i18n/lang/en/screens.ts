@@ -377,6 +377,7 @@ export const enScreens = {
   'screens.item.glittertophat': 'Glitter top hat',
   'screens.item.heartantennae': 'Heart antennae',
   'screens.item.leprechaunhat': 'Leprechaun hat',
+  'screens.item.leprechaunsuit': 'Leprechaun suit',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

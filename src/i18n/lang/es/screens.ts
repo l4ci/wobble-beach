@@ -365,6 +365,7 @@ export const esScreens = {
   'screens.item.glittertophat': 'Chistera con brillos',
   'screens.item.heartantennae': 'Antenas de corazón',
   'screens.item.leprechaunhat': 'Sombrero de duende',
+  'screens.item.leprechaunsuit': 'Traje de duende',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

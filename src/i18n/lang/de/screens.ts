@@ -375,6 +375,7 @@ export const deScreens = {
   'screens.item.glittertophat': 'Glitzerzylinder',
   'screens.item.heartantennae': 'Herzfühler',
   'screens.item.leprechaunhat': 'Koboldhut',
+  'screens.item.leprechaunsuit': 'Koboldanzug',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

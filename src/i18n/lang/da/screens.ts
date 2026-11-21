@@ -365,6 +365,7 @@ export const daScreens = {
   'screens.item.glittertophat': "Høj hat med glimmer",
   'screens.item.heartantennae': "Hjertefølehorn",
   'screens.item.leprechaunhat': "Leprechaun-hat",
+  'screens.item.leprechaunsuit': "Leprechaun-dragt",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",
