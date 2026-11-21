@@ -59,4 +59,5 @@ export const plData = {
   'color.Leopard': "Lampart",
   'color.Pastellregenbogen': "Pastelowa tęcza",
   'color.Giraffe': "Żyrafa",
+  'color.Kuh': "Krowa",
 } as const satisfies Record<keyof typeof deData, Msg>;
