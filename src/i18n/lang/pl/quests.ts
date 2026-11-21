@@ -43,7 +43,7 @@ export const plQuests = {
   "quests.help.W03": "Graj przeciw botom na różnych poziomach. Każdy poziom liczy się raz.",
   "quests.help.W04": "Graj przeciw botowi na dowolnym poziomie. Liczba meczów do ukończenia bez poddania się: {n}.",
   "quests.help.W05": "Ukończ mecze bez poddania się. Wymagana liczba: {n}.",
-  "quests.summary": "Zadania, dzisiaj {daily} z 3, w tym tygodniu {weekly} z 2",
+  "quests.summary": "Zadania, dzisiaj {daily} z 3, w tym tygodniu {weekly} z {weeklyTotal}",
   "quests.notification": "Zadanie wykonane: dopisano złoto +{n}",
   "quests.goal.D01": "Ukończ mecz",
   "quests.goal.D02": "Zdobywaj punkty",

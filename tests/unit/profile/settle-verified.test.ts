@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { settleVerified, type VerifiedFacts } from '../../../src/profile/canonical-match';
+import { levelFor, levelRewards } from '../../../src/profile/economy';
+import { newProfileStats } from '../../../src/profile/model';
+import type { ReplayRules } from '../../../src/sim/replay';
+
+// The server's settlement of a verified ticket result (#1343) pays what the client pays for the same end. The numbers mirror
+// the client's own AFK settlement cases (tests/unit/app/afk-settlement.test.ts): same rules, score and smashes.
+const online: ReplayRules = { mode: 'online', turbo: false, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: false } };
+const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
+const facts = (over: Partial<VerifiedFacts>): VerifiedFacts =>
+  ({ winner: 0, score: [0, 0], sets: [0, 0], setScores: [], smashes: [2, 1], playSeconds: 61, ...over });
+const ctx = { hour: 12, inventory: [] as string[] };
+
+describe('settleVerified: a server-verified result settled with the client rules', () => {
+  it('an AFK end pays the AFK award (20-gold floor at 8-3), not the finished-match award', () => {
+    const st = newProfileStats();
+    const s = settleVerified(st, facts({ ending: 'afk', score: [8, 3] }), online, 0, ctx);
+    expect(s?.award).toMatchObject({ xp: 100, gold: 20 });
+    expect(st).toMatchObject({ xp: 100, gold: 20 + lg(100), rewardStreak: 1 });
+  });
+
+  it('a departure win pays the score so far as a played game, with the streak on top', () => {
+    const st = { ...newProfileStats(), rewardStreak: 2 };
+    settleVerified(st, facts({ ending: 'departure', score: [1, 3] }), online, 0, ctx);
+    expect(st).toMatchObject({ xp: 112, gold: 54, rewardStreak: 3 });
+  });
+
+  it('a departure read during a set break does not count the finished set twice', () => {
+    const st = newProfileStats();
+    const s = settleVerified(st, facts({ ending: 'departure', score: [15, 8], sets: [1, 0], setScores: [[15, 8]] }), online, 0, ctx);
+    expect(s?.view).toMatchObject({ goldPoints: 15, goldSets: 5, goldGame: 10 });
+    expect(st).toMatchObject({ xp: 114, gold: 70 });
+  });
+
+  it('the leaver of a departure earns nothing and its reward streak breaks', () => {
+    const st = { ...newProfileStats(), rewardStreak: 4 };
+    const s = settleVerified(st, facts({ ending: 'departure', score: [1, 3] }), online, 1, ctx);
+    expect(s?.award).toMatchObject({ gold: 0, xp: 0 });
+    expect(st).toMatchObject({ gold: 0, xp: 0, rewardStreak: 0 });
+  });
+
+  it('a local two-player side that never sent input earns nothing; bot vs bot settles nothing', () => {
+    const local: ReplayRules = { mode: '2p', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: false } };
+    const result = facts({ score: [15, 3], sets: [1, 0], setScores: [[15, 3]] });
+    const idle = newProfileStats(), played = newProfileStats();
+    expect(settleVerified(idle, result, local, 0, { ...ctx, idle: [true, false] })?.award).toMatchObject({ gold: 0, xp: 0 });
+    expect(settleVerified(played, result, local, 0, ctx)?.award?.gold).toBeGreaterThan(0);
+    expect(settleVerified(newProfileStats(), result, { ...local, mode: 'bots' }, 0, ctx)).toBeNull();
+  });
+});

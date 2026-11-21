@@ -1,6 +1,6 @@
-import type { QuestInstance, QuestPeriod, QuestState, QuestTypeId } from '../config/quests';
+import type { QuestInstance, QuestPeriod, QuestSlot, QuestState, QuestTypeId } from '../config/quests';
 import { civilDay, dayKey } from '../profile/quest-calendar';
-import { questDefinition, QUEST_MODIFIERS } from '../profile/quest-catalogue';
+import { DAILY_SLOTS, LEGACY_WEEKLY_SLOTS, questDefinition, questTier, QUEST_MODIFIERS, WEEKLY_SLOTS } from '../profile/quest-catalogue';
 
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const integer = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -34,10 +34,10 @@ function params(q: Record<string, unknown>): boolean {
  * smallest old gold 30, so gold is at least 4 and a target at least 1 for every count.
  */
 const SCALED_WEEKLY_GOLD = { R: 30, V: 50 } as const;
-function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: string, profile: { id?: string }, scaled?: number): raw is QuestInstance {
+function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: QuestSlot, profile: { id?: string }, scaled?: number): raw is QuestInstance {
   if (!record(raw) || typeof raw.typeId !== 'string' || !text(raw.id) || raw.slot !== slot) return false;
   const def = questDefinition(raw.typeId as QuestTypeId);
-  if (!def || def.slot !== slot || !raw.typeId.startsWith(kind === 'daily' ? 'D' : 'W')) return false;
+  if (!def || def.slot !== questTier(slot) || !raw.typeId.startsWith(kind === 'daily' ? 'D' : 'W')) return false;
   const suffix = `:${kind}:${key}:${slot}`;
   if (!raw.id.endsWith(suffix)) return false;
   const owner = raw.id.slice(0, -suffix.length);
@@ -82,10 +82,14 @@ function frame(raw: unknown, kind: QuestPeriod['kind']): raw is Record<string, u
   const day = date(raw.key);
   return day !== null && (kind === 'daily' || ((day + 3) % 7 + 7) % 7 === 0);
 }
-/** Every slot holds exactly one row that passes `instance`; `scaled` selects the old scaled weekly rules. */
+/**
+ * Every slot holds exactly one row that passes `instance`; `scaled` selects the old scaled weekly rules.
+ * A weekly set has the five slots, or the two slots of a week assigned before #1352 (also the scaled shape).
+ */
 function rows(raw: Record<string, unknown> & { quests: unknown[] }, kind: QuestPeriod['kind'], profile: { id?: string }, scaled?: number): boolean {
-  const slots = kind === 'daily' ? ['A', 'B', 'C'] : ['R', 'V'];
-  return raw.quests.length === slots.length && slots.every(slot => {
+  const layouts = kind === 'daily' ? [DAILY_SLOTS] : scaled === undefined ? [WEEKLY_SLOTS, LEGACY_WEEKLY_SLOTS] : [LEGACY_WEEKLY_SLOTS];
+  const slots = layouts.find(l => l.length === raw.quests.length);
+  return !!slots && slots.every(slot => {
     const matches = raw.quests.filter(q => record(q) && q.slot === slot);
     return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, scaled);
   });

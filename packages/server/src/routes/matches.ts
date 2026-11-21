@@ -5,7 +5,7 @@ import {
   isMatchCheckpoint, isMatchJoinRequest, isMatchTicketRequest,
   type MatchRejectReason, type MatchStoredRules, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
-import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
 import { authenticate } from '../http/auth';
 import { matchChain, matchDigest } from '../match-digest';
@@ -65,7 +65,8 @@ function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: n
   if (reason) return { ok: false, reason, detail };
   const result = o.finish ? resultOf(t, { ...o, finish: o.finish }) : null;
   const end = online && { at: online.at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), trail: encodeTrail(o.trail), chain: online.chain.toString('base64'), events: o.events };
-  return { ok: true, result, end };
+  // Local two-player: the ledger pays a side that never sent input nothing, as the client settles it (#1343).
+  return { ok: true, result, end, ...(t.mode === '2p' ? { idle: idleSides('2p', o.activity) } : {}) };
 }
 
 /**

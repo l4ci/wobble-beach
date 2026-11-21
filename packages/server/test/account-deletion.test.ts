@@ -46,12 +46,13 @@ describe('223 deletion revokes all cloud copies',()=>{
    expect((await f.app.inject({method:'PUT',url:'/account/replays/replay',headers:f.headers,payload:{names:['A','B']}})).statusCode).toBe(204);
    const replayCleanup=vi.spyOn(f.store.replays,'deleteAllForAccount');
    const matchCleanup=vi.spyOn(f.store.matches,'deleteAllForAccount');
+   const ledgerCleanup=vi.spyOn(f.store.ledger,'deleteAllForAccount');
    await f.store.upsert(f.device,collection(1));await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});
    await f.store.createDevice(hash('device-two'));const h2={...f.headers,authorization:'Bearer device-two'};
    await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:h2,payload:{local:collection(3),accountRevision:1,deviceRevision:0,choice:'account'}});
    const other=await f.store.createDevice(hash('unrelated'));await f.store.upsert(other,collection(9));
    await f.request();const unused=f.links.at(-1)!.link.split('=')[1]!.split('&')[0];const extra=await f.link();const d=await f.link();
-   expect((await f.remove(d.token!)).statusCode).toBe(204);expect(replayCleanup).toHaveBeenCalledWith(f.a.accountId);expect(matchCleanup).toHaveBeenCalledWith(f.a.accountId);
+   expect((await f.remove(d.token!)).statusCode).toBe(204);expect(replayCleanup).toHaveBeenCalledWith(f.a.accountId);expect(matchCleanup).toHaveBeenCalledWith(f.a.accountId);expect(ledgerCleanup).toHaveBeenCalledWith(f.a.accountId);
    for(const authorization of ['Bearer device-one','Bearer device-two'])for(const [method,url,payload]of [['GET','/v3/sync',undefined],['POST','/v3/sync',{docs:collection(4)}],['GET','/v3/account/saves',undefined],['POST','/devices',undefined],['POST','/account/delete',{token:d.token,confirm:true}]] as const){
     const r=await f.app.inject({method,url,headers:{...f.headers,authorization},...(payload?{payload}:{})});expect(r.statusCode).toBe(410);expect(r.json()).toEqual({error:'cloud-deleted'});
    }
