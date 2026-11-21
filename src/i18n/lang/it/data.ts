@@ -60,4 +60,5 @@ export const itData = {
   'color.Kuh': "Mucca",
   'color.Tiger': "Tigre",
   'color.Dalmatiner': "Dalmata",
+  'color.Frosch': "Rana",
 } as const satisfies Record<keyof typeof deData, Msg>;

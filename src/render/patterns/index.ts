@@ -9,6 +9,7 @@ import { giraffe } from './giraffe';
 import { cow } from './cow';
 import { tiger } from './tiger';
 import { dalmatian } from './dalmatian';
+import { frog } from './frog';
 
 /** Every body pattern (#1273), one file per pattern; `PALETTES[name].pattern` names the entry. */
 export const PATTERNS: Record<PatternId, PatternSpec> = {
@@ -21,6 +22,7 @@ export const PATTERNS: Record<PatternId, PatternSpec> = {
   cow,
   tiger,
   dalmatian,
+  frog,
 };
 
 /** Pattern of a palette, or undefined for plain colours. */
