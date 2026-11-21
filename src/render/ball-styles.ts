@@ -280,6 +280,25 @@ const RAW_STYLES: readonly Pick<BallStyle, 'draw' | 'overlay' | 'overlayExtent'>
         ctx.strokeStyle = '#eeebe2'; ctx.beginPath(); ctx.arc(cx, cy, cr * 0.86, -Math.PI * 0.25, Math.PI * 0.75); ctx.stroke();
       }
     } },
+  { draw: (ctx, R) => {                   // Osterei: pastellblaue Schale mit Zickzack-, Punkt- und Wellenband
+      ctx.fillStyle = '#9fd8f2'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#f59cc2'; ctx.fillRect(-R, -R * 0.62, 2 * R, R * 0.34);
+      ctx.fillStyle = '#ffe066'; ctx.fillRect(-R, -R * 0.14, 2 * R, R * 0.28);
+      ctx.fillStyle = '#b99cf0'; ctx.fillRect(-R, R * 0.28, 2 * R, R * 0.34);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = R * 0.08; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let k = 0; k <= 10; k++) { const x = (-1 + k * 0.2) * R, y = (k % 2 ? -0.53 : -0.37) * R; if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-R, R * 0.45);
+      for (let k = 0; k < 4; k++) { const x = (-1 + k * 0.5) * R; ctx.quadraticCurveTo(x + R * 0.125, R * 0.33, x + R * 0.25, R * 0.45); ctx.quadraticCurveTo(x + R * 0.375, R * 0.57, x + R * 0.5, R * 0.45); }
+      ctx.stroke();
+      ctx.fillStyle = '#f2813a';
+      for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.arc(k * R * 0.38, 0, R * 0.075, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#5fbf6a';
+      for (const [x, y] of [[-0.3, -0.82], [0.1, -0.86], [0.45, -0.76], [-0.6, -0.7]]) { ctx.beginPath(); ctx.arc(x * R, y * R, R * 0.06, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#ffffff';
+      for (const [x, y] of [[-0.4, 0.8], [0, 0.86], [0.38, 0.8], [0.68, 0.7], [-0.7, 0.68]]) { ctx.beginPath(); ctx.arc(x * R, y * R, R * 0.06, 0, Math.PI * 2); ctx.fill(); }
+    } },
 ];
 
 export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ ...b, get name() { return t(`ball.${i}` as TextKey); } }));

@@ -67,4 +67,5 @@ export const itGame = {
   'ball.20': 'Pizza',
   'ball.21': 'Bulbo oculare',
   'ball.22': 'Luna',
+  'ball.23': 'Uovo di Pasqua',
 } as const satisfies Record<keyof typeof deGame, Msg>;

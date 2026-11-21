@@ -226,7 +226,7 @@ describe('ball inventory', () => {
     const p = { ...prof(bare, ['bumps', 'ball:logo', 'ball:white']), ball: 'ball:white' as const };
     const before = structuredClone(p);
     const balls = tilesFor('ball', p);
-    expect(balls).toHaveLength(23);   // the seasonal present ball is hidden until owned (#1236)
+    expect(balls).toHaveLength(23);   // seasonal balls are hidden until owned (#1236)
     const white = balls.find(t => t.id === 'ball:white')!;
     expect(white).toMatchObject({ owned: true, worn: true, price: 60 });
     expect(tapTarget(white)).toEqual({ kind: 'equip', id: 'ball:white' });
