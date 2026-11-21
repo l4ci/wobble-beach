@@ -30,7 +30,7 @@ interface InputInputs {
   core: AppCore;
   match: Pick<MatchGroup, 'session' | 'seasons' | 'reducedMotion' | 'debug' | 'fxRng' | 'fxSeed' | 'sinks'>;
   menu: Pick<MenuGroup, 'menu'>;
-  routing: Pick<RoutingGroup, 'tiltDenied' | 'scene' | 'router' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera'>;
+  routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus'>;
   profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'onboarding' | 'inventory'>;
   matchScreens: Pick<MatchScreens, 'controlHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'tiltHud'>;
@@ -110,6 +110,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     renderReplayViewer: () => { if (!h.profileScreens.replayViewer.el.hidden) h.profileScreens.replayViewer.render(); },
     onboardingColor: () => h.profileScreens.onboarding.previewColor, menuColorPreview: () => h.profileScreens.inventory.previewColor,
     menuBallPreview: () => h.profileScreens.inventory.previewBall, menuBallPlacement: h.routing.menuSceneLayout.ball,
+    attract: h.routing.attract,
     app, visibleScreen: () => h.routing.router.visible(), input: inputApi, sinks: h.match.sinks, renderGameOver: () => h.matchScreens.gameOver.render(), renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.settingsUi.update(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
     syncTiltUi() {

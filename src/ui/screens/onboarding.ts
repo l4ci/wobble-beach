@@ -67,6 +67,8 @@ export interface OnboardDraft { name: string; color: ColorName; inputs: InputSel
 export interface OnboardingHandle extends ScreenHandle {
   /** Render-only color of the local draft; never a saved profile preference. */
   readonly previewColor: ColorName | null;
+  /** The visible view inside the card; the attract match runs behind the start and login views (#1240). */
+  readonly view: OnboardView;
   /** Neigung wurde verweigert: ein Entwurf mit „Neigung“ wird zu Touch. */
   demoteTilt(): void;
 }
@@ -202,5 +204,5 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     toast(t('screens.onboard.toast', { name: profile.name }));
   });
   applyI18n(el);
-  return { el, def: ONBOARDING_DEF, render: renderOnboard, get previewColor() { return draft?.color ?? null; }, demoteTilt() { /* Permission rejection keeps the current draft selection. */ } };
+  return { el, def: ONBOARDING_DEF, render: renderOnboard, get previewColor() { return draft?.color ?? null; }, get view() { return view; }, demoteTilt() { /* Permission rejection keeps the current draft selection. */ } };
 }

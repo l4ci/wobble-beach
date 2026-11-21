@@ -79,6 +79,8 @@ export interface FrameDeps {
   reactionUi?: { update(): void };
   /** Cosmetic randomness for bot reactions, independent of the sim and the effects stream; absent = bots stay silent. */
   botReactionRand?: () => number;
+  /** Attract match behind onboarding (#1240): started or stopped once per tick, plus the fade veil after it. */
+  attract?: { sync(): void; veil(): number };
 }
 
 export function createFrame(d: FrameDeps) {
@@ -188,7 +190,7 @@ export function createFrame(d: FrameDeps) {
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[liveBallServer(shownMatch)])], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
-      reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())],
+      reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())], attract: !!S.attract, veil: d.attract?.veil(),
       hud, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
       names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[level],
       decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, shells: fxState.shells, clouds, glitter, sandTex },
@@ -200,6 +202,7 @@ export function createFrame(d: FrameDeps) {
       // Zoom gehört nur dem Hauptmenü samt Überlagerungen und der Umkleide; jede andere Ansicht und das Match sehen Zoom 1.
       // Ungeskalierte Zeit: Turbo/eigene Geschwindigkeit ändern die Tween-Dauer nicht.
       // (Beim Anzeigen einer Ansicht setzt `router.onShow` den Zoom schon vor dem nächsten Draw zurück; das hier fängt hide()/hideAll() ab.)
+      d.attract?.sync();
       const screen = d.visibleScreen();
       if (screen) cameraForScreen(S.camera, screen); else resetCamera(S.camera);
       stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyCamera(S.camera.cur);
