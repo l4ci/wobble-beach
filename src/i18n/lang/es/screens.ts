@@ -376,6 +376,7 @@ export const esScreens = {
   'screens.item.pumpkinhead': 'Sombrero de calabaza',
   'screens.item.witchhat': 'Sombrero de bruja',
   'screens.item.ghostsheet': 'Sábana de fantasma',
+  'screens.item.neckbolts': 'Tornillos del cuello',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

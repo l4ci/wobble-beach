@@ -118,6 +118,7 @@ const PART_RARITY: Readonly<Record<string, Rarity>> = {
   pumpkinhead: 'shell',
   witchhat: 'shell',
   ghostsheet: 'starfish',
+  neckbolts: 'pebble',
 };
 
 const VARIANT_RARITY: Readonly<Record<string, Rarity>> = {

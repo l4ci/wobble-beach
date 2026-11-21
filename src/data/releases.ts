@@ -119,6 +119,7 @@ export const RELEASES: readonly Release[] = [
     'pumpkinhead',
     'witchhat',
     'ghostsheet',
+    'neckbolts',
   ] },
 ];
 

@@ -375,6 +375,7 @@ export const itScreens = {
   'screens.item.pumpkinhead': 'Cappello zucca',
   'screens.item.witchhat': 'Cappello da strega',
   'screens.item.ghostsheet': 'Lenzuolo da fantasma',
+  'screens.item.neckbolts': 'Bulloni al collo',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

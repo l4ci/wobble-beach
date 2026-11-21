@@ -143,6 +143,7 @@ import { sunflowerhat } from './parts/sunflowerhat';
 import { pumpkinhead } from './parts/pumpkinhead';
 import { witchhat } from './parts/witchhat';
 import { ghostsheet } from './parts/ghostsheet';
+import { neckbolts } from './parts/neckbolts';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -249,6 +250,7 @@ export const PARTS: Record<string, SkinPart> = {
   pumpkinhead,
   witchhat,
   ghostsheet,
+  neckbolts,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

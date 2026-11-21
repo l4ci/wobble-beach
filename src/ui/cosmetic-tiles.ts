@@ -192,6 +192,7 @@ const BASE_DOT: Record<string, string> = {
   pumpkinhead: '#f28a1e',
   witchhat: '#2f2a3d',
   ghostsheet: '#f7f6fb',
+  neckbolts: '#a3acb6',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

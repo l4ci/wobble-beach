@@ -386,6 +386,7 @@ export const deScreens = {
   'screens.item.pumpkinhead': 'Kürbishut',
   'screens.item.witchhat': 'Hexenhut',
   'screens.item.ghostsheet': 'Gespensterlaken',
+  'screens.item.neckbolts': 'Halsschrauben',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

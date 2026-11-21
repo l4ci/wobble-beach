@@ -376,6 +376,7 @@ export const frScreens = {
   "screens.item.pumpkinhead": "Chapeau citrouille",
   "screens.item.witchhat": "Chapeau de sorcière",
   "screens.item.ghostsheet": "Drap de fantôme",
+  "screens.item.neckbolts": "Boulons de cou",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",
