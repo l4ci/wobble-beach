@@ -8,11 +8,11 @@ const input = {
   profileId: 'alice', now: 1794826800000, zone: 'Europe/Berlin', inventory: { colors: ['Blau'], items: ['bumps'], balls: ['ball:logo'] }
 };
 describe('quest assignment contract', () => {
-  it('assigns three daily and two weekly quests with fixed reward caps', () => {
+  it('assigns three daily and five weekly quests with fixed reward caps', () => {
     const { state } = activateQuests(undefined, input);
     expect(state.schemaVersion).toBe(1);
     expect(state.daily.quests).toHaveLength(3);
-    expect(state.weekly.quests).toHaveLength(2);
+    expect(state.weekly.quests).toHaveLength(5);
     expect(state.daily.quests.reduce((n, q) => n + q.gold, 0)).toBe(30);
   });
 });
@@ -28,7 +28,7 @@ it('keeps full weekly targets and gold in a late week and never rerolls on equip
   const sun = { ...input, now: Date.parse('2026-11-15T12:00:00Z') };
   const first = activateQuests(undefined, sun).state;
   expect(first.weekly.quests.map(q => q.typeId)).not.toContain('W01');
-  expect(first.weekly.quests.map(q => q.gold)).toEqual([100, 150]);
+  expect(first.weekly.quests.map(q => q.gold)).toEqual([100, 100, 100, 150, 150]);
   for (const q of first.weekly.quests) expect(questDefinition(q.typeId)!.targets).toContain(q.target);
   expect(activateQuests(first, { ...sun, inventory: { colors: ['Blau', 'Rot'], items: ['bumps', 'cap'], balls: ['ball:logo', 'ball:white'] } }).state).toEqual(first);
 });
@@ -65,10 +65,10 @@ it('redraws an emptied weekly list under its stored key, and never moves that ke
   state.weekly.quests = [];
   const same = activateQuests(state, sun).state.weekly;
   expect(same.key).toBe('2026-11-09');
-  expect(same.quests.map(q => q.gold)).toEqual([100, 150]);
+  expect(same.quests.map(q => q.gold)).toEqual([100, 100, 100, 150, 150]);
   const back = activateQuests(state, { ...sun, now: Date.parse('2026-11-02T12:00:00Z') }).state.weekly;
   expect(back.key).toBe('2026-11-09');
-  expect(back.quests).toHaveLength(2);
+  expect(back.quests).toHaveLength(5);
 });
 it('retains only captured old periods and credits their start equipment across reset', () => {
   const state = activateQuests(undefined, { ...input, now: Date.parse('2026-11-14T22:58:00Z') }).state;
@@ -93,7 +93,7 @@ it('has the approved catalogue size and fixed full-week budget', async () => {
   expect(QUEST_CATALOGUE.filter(q => q.id[0] === 'D')).toHaveLength(18);
   expect(QUEST_CATALOGUE.filter(q => q.id[0] === 'W')).toHaveLength(14);
   const monday = activateQuests(undefined, { ...input, now: Date.parse('2026-11-16T12:00:00Z') }).state;
-  expect(monday.weekly.quests.reduce((n, q) => n + q.gold, 0)).toBe(250);
+  expect(monday.weekly.quests.reduce((n, q) => n + q.gold, 0)).toBe(600);
 });
 it('never loses receipts or pays again when a removed cosmetic needs repair', () => {
   const state = activateQuests(undefined, input).state;

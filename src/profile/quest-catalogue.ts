@@ -1,8 +1,9 @@
-import type { QuestSlot, QuestTypeId } from '../config/quests';
+import type { QuestSlot, QuestTier, QuestTypeId } from '../config/quests';
 
 export interface QuestDefinition {
   id: QuestTypeId;
-  slot: QuestSlot;
+  /** Gold tier; a weekly instance may sit in any slot of this tier (`questTier`). */
+  slot: QuestTier;
   targets: readonly number[];
   gold: number;
   family: 'ordinary' | 'custom';
@@ -12,7 +13,7 @@ export interface QuestDefinition {
 
 const definition = (
   id: QuestTypeId,
-  slot: QuestSlot,
+  slot: QuestTier,
   targets: number[],
   metric: QuestDefinition['metric'],
   restriction: QuestDefinition['restriction'],
@@ -59,6 +60,15 @@ export const QUEST_MODIFIERS = [
   ['speed', 1.5],
   ['touches', 2],
 ] as const;
+
+export const DAILY_SLOTS: readonly QuestSlot[] = ['A', 'B', 'C'];
+export const WEEKLY_SLOTS: readonly QuestSlot[] = ['R', 'S', 'T', 'U', 'V'];
+/** The two weekly slots of a week assigned before #1352; such a week stays playable until it ends. */
+export const LEGACY_WEEKLY_SLOTS: readonly QuestSlot[] = ['R', 'V'];
+
+export function questTier(slot: QuestSlot): QuestTier {
+  return slot === 'S' || slot === 'T' ? 'R' : slot === 'U' ? 'V' : slot;
+}
 
 export function questDefinition(id: QuestTypeId): QuestDefinition | undefined {
   return QUEST_CATALOGUE.find(q => q.id === id);
