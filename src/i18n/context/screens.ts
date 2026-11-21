@@ -375,6 +375,7 @@ export const ctxScreens = {
   'screens.item.ponytail': HAIR + ' Ponytail: hair gathered at the back of the head and tied in one tail.',
   'screens.item.combover': HAIR + ' Comb-over: a few long strands combed sideways over a bald crown. Humorous.',
   'screens.item.lionmane': HAIR + ' Lion mane: a big shaggy mane of hair like a lion.',
+  'screens.item.spikyhair': HAIR + ' Spiky hair: shaggy hair standing up in pointed spikes that sweep backwards. A hairstyle item, not the head shape "Spiky".',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

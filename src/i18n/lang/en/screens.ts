@@ -359,6 +359,7 @@ export const enScreens = {
   'screens.item.ponytail': 'Ponytail',
   'screens.item.combover': 'Comb-over',
   'screens.item.lionmane': 'Lion mane',
+  'screens.item.spikyhair': 'Spiky hair',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

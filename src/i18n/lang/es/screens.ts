@@ -347,6 +347,7 @@ export const esScreens = {
   'screens.item.ponytail': 'Cola de caballo',
   'screens.item.combover': 'Cortinilla',
   'screens.item.lionmane': 'Melena de león',
+  'screens.item.spikyhair': 'Pelo de punta',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

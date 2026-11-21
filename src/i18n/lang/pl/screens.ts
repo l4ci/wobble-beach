@@ -359,6 +359,7 @@ export const plScreens = {
   'screens.item.ponytail': "Koński ogon",
   'screens.item.combover': "Zaczeska",
   'screens.item.lionmane': "Lwia grzywa",
+  'screens.item.spikyhair': "Nastroszone włosy",
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

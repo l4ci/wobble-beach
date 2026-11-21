@@ -180,6 +180,7 @@ export const ITEMS: readonly Item[] = [
   ...partItems('ponytail', 'hair', HAIR_VARIANTS, HAIR_TINTS),
   ...partItems('combover', 'hair', HAIR_VARIANTS, HAIR_TINTS),
   ...partItems('lionmane', 'hair', HAIR_VARIANTS, HAIR_TINTS),
+  ...partItems('spikyhair', 'hair', HAIR_VARIANTS, HAIR_TINTS),
   ...Object.entries(MILESTONE_ITEMS).map(([level, id]): Item => ({ id, slot: 'head-top', part: id.slice(0, id.indexOf(':')), tint: GOLD_TINT, price: 0, level: Number(level) })),
 ];
 

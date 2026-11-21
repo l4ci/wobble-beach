@@ -89,6 +89,7 @@ const PART_RARITY: Readonly<Record<string, Rarity>> = {
   ponytail: 'pebble',
   combover: 'pebble',
   lionmane: 'starfish',
+  spikyhair: 'starfish',
 };
 
 const VARIANT_RARITY: Readonly<Record<string, Rarity>> = {

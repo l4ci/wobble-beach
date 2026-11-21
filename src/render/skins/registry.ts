@@ -115,6 +115,7 @@ import { dreadlocks } from './parts/dreadlocks';
 import { ponytail } from './parts/ponytail';
 import { combover } from './parts/combover';
 import { lionmane } from './parts/lionmane';
+import { spikyhair } from './parts/spikyhair';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -193,6 +194,7 @@ export const PARTS: Record<string, SkinPart> = {
   ponytail,
   combover,
   lionmane,
+  spikyhair,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

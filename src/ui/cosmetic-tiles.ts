@@ -163,6 +163,7 @@ const BASE_DOT: Record<string, string> = {
   ponytail: HAIR_BASE.fill,
   combover: HAIR_BASE.fill,
   lionmane: '#b9782a',
+  spikyhair: HAIR_BASE.fill,
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */
