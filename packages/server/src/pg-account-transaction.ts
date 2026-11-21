@@ -9,9 +9,12 @@ export async function assertAccountNotFenced(client:Pick<pg.PoolClient,'query'>,
 }
 
 /** Owns account → device → session locking and cleanup. Callbacks must not end the transaction or release/retain the client.
- *  `lock` is the row lock on the account and device: 'update' for anything that writes, 'share' for a pure read, so readers of one account do not wait for each other (they still wait for a writer). */
+ *  `lock` is the row lock on the account and device: 'update' for anything that writes, 'share' for a pure read, so readers of one account do not wait for each other (they still wait for a writer).
+ *  A writer takes `FOR NO KEY UPDATE`, not `FOR UPDATE`: requests never change an account's key, and the weaker lock lets another
+ *  account's transaction take `FOR KEY SHARE` on this row (a foreign-key insert, the lock order of a shared ticket in pg-match-store)
+ *  without waiting for this request. Deleting the account still takes `FOR UPDATE` and waits for both. */
 export async function withAccountTransaction<T>(pool:pg.Pool,proof:AccountProof,device:string,run:(client:pg.PoolClient,deviceState:DeviceState)=>Promise<T>,lock:'update'|'share'='update'):Promise<T> {
- const mode=lock==='share'?'FOR SHARE':'FOR UPDATE';
+ const mode=lock==='share'?'FOR SHARE':'FOR NO KEY UPDATE';
  const client=await pool.connect();
  try {
   await client.query('BEGIN');

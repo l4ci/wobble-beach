@@ -17,12 +17,18 @@ const pairKey = (a: string, p: string): string => `${a}\u0000${p}`;
 
 export const defaultLedgerError = (e: unknown): void => { console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`); };
 
+/** Lock conflicts (deadlock, serialization failure, lock not available): transient, the whole settlement is retried. */
+const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03']);
+const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string);
+
 /**
  * Books a ticket that this transaction settles with `result` (the ledger, #1343), inside the ticket's transaction and under its
- * row lock, so two closings of one ticket cannot both book. Each seat's balance row is created if missing and locked in a fixed
- * order (two tickets of one profile book one after the other). A seat already booked for this ticket is skipped; the unique key
- * (ticket, account, profile, source) is the last fence. Under a savepoint: a fault is reported and rolled back, the ticket still
- * settles (shadow: the ledger must never block a verified result).
+ * row lock, so two closings of one ticket cannot both book. Lock order (see `lockTicket` in pg-match-store): the caller holds
+ * every seat's account row and the ticket; here each seat's balance row is created if missing and locked in (account, profile)
+ * order, so two tickets of one profile book one after the other. A seat already booked for this ticket is skipped; the unique
+ * key (ticket, account, profile, source) is the last fence. Under a savepoint: a fault is reported and rolled back, the ticket
+ * still settles (shadow: the ledger must never block a verified result). A lock conflict is not swallowed: it fails the whole
+ * transaction, so the ticket stays open and the next status read or sweep settles and books it together.
  */
 export async function bookSettled(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
   const seats = ([[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const)
@@ -61,6 +67,7 @@ export async function bookSettled(client: Client, t: StoredTicket, result: Verif
   } catch (e) {
     await client.query('ROLLBACK TO SAVEPOINT ledger_booking');
     await client.query('RELEASE SAVEPOINT ledger_booking');
+    if (isLockConflict(e)) throw e;
     onError(e);
   }
 }

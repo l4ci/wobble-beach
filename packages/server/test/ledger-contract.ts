@@ -45,8 +45,36 @@ async function opponent(f: Harness, name: string, profileId: string) {
 const ofTicket = (entries: LedgerEntry[], id: string) => entries.filter(e => e.ticketId === id);
 const sum = (entries: LedgerEntry[], k: 'gold' | 'xp') => entries.reduce((n, e) => n + e[k], 0);
 
-export function ledgerContract(name: string, make: () => Promise<Harness>): void {
+/** Holds a device row so that a request of its account parks after taking its account row lock; the returned call lets it go. */
+export type HoldDevice = (device: string) => Promise<() => Promise<void>>;
+
+export function ledgerContract(name: string, make: () => Promise<Harness>, holdDevice?: HoldDevice): void {
   contractSuite(`1343 ${name} shadow ledger contract`, () => {
+    // Row locks only exist on PostgreSQL. Seat A's request holds A's account row (as every account write does) and waits;
+    // seat B settles their shared ticket meanwhile. Its booking writes rows that reference A's account: it must not wait
+    // for A's request, which on the way to the same ticket would close a deadlock (ticket -> account A -> ticket).
+    it.runIf(!!holdDevice)('settles and books a shared ticket while the other seat\'s request holds its account row', async () => {
+      const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-h', 'p2');
+      await m.issue(f.proof, f.device, ticket('h1', 'online', 'p1'), limits);
+      await m.join(b.proof, b.device, 'h1', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      expect(await m.checkpoint(b.proof, b.device, 'h1', { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      await m.commit(f.proof, f.device, 'h1', input(1, ok('h1', 'online'), { now: 300 }));
+      const due = 300 + 90_000, release = await holdDevice!(f.device);
+      const parked = m.status(f.proof, f.device, 'h1', due, V, DEFAULT_ENDINGS);
+      try {
+        await new Promise(r => setTimeout(r, 200));
+        const settled = m.status(b.proof, b.device, 'h1', due, V, DEFAULT_ENDINGS);
+        const first = await Promise.race([settled.then(() => 'settled'), new Promise(r => setTimeout(() => r('waited for the other seat'), 3000))]);
+        expect(first).toBe('settled');
+      } finally { await release(); }
+      await parked;
+      expect(await m.read(f.proof, f.device, 'h1')).toMatchObject({ status: 'settled', result: { ending: 'one-receipt' } });
+      expect(ofTicket(await l.entries(me), 'h1').filter(e => e.source === 'match')).toHaveLength(1);
+      expect(ofTicket(await l.entries(b.proof.accountId), 'h1').filter(e => e.source === 'match')).toHaveLength(1);
+    });
+
     it('books a settled bot ticket once on its profile; a replay, a repeat and a concurrent commit book nothing more', async () => {
       const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
       await withProfile(f, f.proof, f.device, 'p1');

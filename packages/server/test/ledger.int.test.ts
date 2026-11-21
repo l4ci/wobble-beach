@@ -12,4 +12,12 @@ beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE
 afterAll(async () => { await pool.end(); });
 const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances CASCADE');
 
-ledgerContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); });
+// A device row held FOR SHARE parks a request of its account after the account row lock (account, then device).
+const holdDevice = async (device: string) => {
+  const c = await pool.connect();
+  await c.query('BEGIN');
+  await c.query('SELECT id FROM devices WHERE id=$1 FOR SHARE', [device]);
+  return async () => { try { await c.query('ROLLBACK'); } finally { c.release(); } };
+};
+
+ledgerContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); }, holdDevice);
