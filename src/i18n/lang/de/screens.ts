@@ -363,6 +363,7 @@ export const deScreens = {
   'screens.item.noseglasses': 'Nasenbrille',
   'screens.item.clownnose': 'Clownsnase',
   'screens.item.plaster': 'Pflaster',
+  'screens.item.freckles': 'Sommersprossen',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

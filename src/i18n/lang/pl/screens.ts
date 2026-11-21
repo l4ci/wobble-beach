@@ -365,6 +365,7 @@ export const plScreens = {
   'screens.item.noseglasses': 'Okulary z nosem',
   'screens.item.clownnose': 'Nos klauna',
   'screens.item.plaster': 'Plaster',
+  'screens.item.freckles': 'Piegi',
   'screens.variant.silber': "Srebrny",
   'screens.variant.roségold': "Różowe złoto",
   'screens.variant.rot': "Czerwony",

@@ -516,6 +516,7 @@ export const ITEMS: readonly string[] = [
   'plaster',
   'plaster:rosa',
   'plaster:blau',
+  'freckles',
   'headband:gold',
   'cap:gold',
   'wizard:gold',

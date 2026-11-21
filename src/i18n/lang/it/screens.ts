@@ -352,6 +352,7 @@ export const itScreens = {
   'screens.item.noseglasses': 'Occhiali con naso',
   'screens.item.clownnose': 'Naso da clown',
   'screens.item.plaster': 'Cerotto',
+  'screens.item.freckles': 'Lentiggini',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

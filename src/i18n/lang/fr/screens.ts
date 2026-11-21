@@ -353,6 +353,7 @@ export const frScreens = {
   "screens.item.noseglasses": "Lunettes à nez",
   "screens.item.clownnose": "Nez de clown",
   "screens.item.plaster": "Pansement",
+  "screens.item.freckles": "Taches de rousseur",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

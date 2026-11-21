@@ -120,6 +120,7 @@ import { eyepatch } from './parts/eyepatch';
 import { noseglasses } from './parts/noseglasses';
 import { clownnose } from './parts/clownnose';
 import { plaster } from './parts/plaster';
+import { freckles } from './parts/freckles';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -203,6 +204,7 @@ export const PARTS: Record<string, SkinPart> = {
   noseglasses,
   clownnose,
   plaster,
+  freckles,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

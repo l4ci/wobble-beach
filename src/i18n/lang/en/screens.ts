@@ -365,6 +365,7 @@ export const enScreens = {
   'screens.item.noseglasses': 'Nose glasses',
   'screens.item.clownnose': 'Clown nose',
   'screens.item.plaster': 'Plaster',
+  'screens.item.freckles': 'Freckles',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

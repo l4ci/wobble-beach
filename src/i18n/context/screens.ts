@@ -381,6 +381,7 @@ export const ctxScreens = {
   'screens.item.noseglasses': GLASSES + ' Joke disguise glasses with a big fake nose, bushy eyebrows and a moustache attached.',
   'screens.item.clownnose': GLASSES + ' Red round clown nose (a foam ball on the nose).',
   'screens.item.plaster': GLASSES + ' Sticking plaster (adhesive bandage) on the cheek.',
+  'screens.item.freckles': GLASSES + ' Freckles: small brown dots on the nose and cheeks.',
   'screens.variant.silber': COLOR + ' Colour: silver (also metal).',
   'screens.variant.roségold': COLOR + ' Colour: rose gold (pink-copper metal tone).',
   'screens.variant.rot': COLOR + ' Colour: red.',

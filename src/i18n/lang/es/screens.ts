@@ -353,6 +353,7 @@ export const esScreens = {
   'screens.item.noseglasses': 'Gafas con nariz',
   'screens.item.clownnose': 'Nariz de payaso',
   'screens.item.plaster': 'Tirita',
+  'screens.item.freckles': 'Pecas',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',
