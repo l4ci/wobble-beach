@@ -17,7 +17,7 @@ const weekly = (profile: string, typeId: QuestInstance['typeId'], slot: QuestIns
 const instance = (profile: string, typeId: QuestInstance['typeId'], slot: QuestInstance['slot'], target: number, gold: number): QuestInstance => ({ id: `${profile}:${typeId}:${slot}`, typeId, slot, target, gold, progress: 0, distinct: [], params: {} });
 
 function board(profile: string): QuestState {
-  return { schemaVersion: 1, settlementSequence: 0, zone: 'Pacific/Auckland', daily: { key: '2026-11-14', kind: 'daily', catalogueVersion: 1, quests: [instance(profile, 'D02', 'A', 15, 5), instance(profile, 'D13', 'B', 2, 10), instance(profile, 'D10', 'C', 3, 15)] }, weekly: { key: '2026-11-09', kind: 'weekly', catalogueVersion: 1, quests: [weekly(profile, 'W09', 'R'), weekly(profile, 'W07', 'V')] }, archived: [] };
+  return { schemaVersion: 1, settlementSequence: 0, zone: 'Pacific/Auckland', daily: { key: '2026-11-14', kind: 'daily', catalogueVersion: 1, quests: [instance(profile, 'D02', 'A', 15, 5), instance(profile, 'D13', 'B', 2, 10), instance(profile, 'D10', 'C', 3, 15)] }, weekly: { key: '2026-11-09', kind: 'weekly', catalogueVersion: 1, quests: [weekly(profile, 'W09', 'R'), weekly(profile, 'W03', 'S'), weekly(profile, 'W04', 'T'), weekly(profile, 'W05', 'U'), weekly(profile, 'W07', 'V')] }, archived: [] };
 }
 
 async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase: string, mobile: boolean, screen?: 'home' | 'pause'): Promise<void> {
@@ -199,7 +199,7 @@ export const questCases: LibraryCase[] = [
   ...['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map((state): LibraryCase => ({
     id: `quests-home-${state}`, title: `Quests · bottom-bar entry · ${state}`, group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'],
     description: NOTE, states: [state], capabilities: NOTE,
-    expectations: [{ state, selector: state === 'all-done' ? '#m-quests-badge svg.quest-check' : state === 'pending' ? '#m-quests-badge svg.quest-saving' : '#m-quests-badge', ...(state === 'badge' ? { text: '3' } : ['all-done', 'pending'].includes(state) ? {} : ['long-name', 'nudge'].includes(state) ? { text: '5' } : { attribute: ['hidden', ''] as const }) }],
+    expectations: [{ state, selector: state === 'all-done' ? '#m-quests-badge svg.quest-check' : state === 'pending' ? '#m-quests-badge svg.quest-saving' : '#m-quests-badge', ...(state === 'badge' ? { text: '6' } : ['all-done', 'pending'].includes(state) ? {} : ['long-name', 'nudge'].includes(state) ? { text: '8' } : { attribute: ['hidden', ''] as const }) }],
     mount: fixture => mount(fixture, 'daily', `home-${state}`, false, 'home'),
   })),
 

@@ -49,7 +49,7 @@ export const ctxQuests = {
   'quests.help.W03': HELP + ' Weekly quest: play against bots of different difficulty levels; each level counts once.',
   'quests.help.W04': HELP + ' Weekly quest: play {n} games against any bot and finish them normally.',
   'quests.help.W05': HELP + ' Weekly quest: finish {n} games normally.',
-  'quests.summary': 'Screen-reader summary of quest progress for the menu button. {daily} of 3 daily and {weekly} of 2 weekly quests are done; the totals 3 and 2 are fixed. Spoken text, keep under 60 characters.',
+  'quests.summary': 'Screen-reader summary of quest progress for the menu button. {daily} of 3 daily and {weekly} of {weeklyTotal} weekly quests are done; 3 is fixed, {weeklyTotal} is 5 (2 in a week assigned before the change). Spoken text, keep under 60 characters.',
   'quests.notification': 'Toast shown during or after a game when a quest is completed. {n} is the gold amount; "Gold" is the in-game currency. Keep under 45 characters.',
   'quests.goal.D01': GOAL + ' Daily quest: finish one game.',
   'quests.goal.D02': GOAL + ' Daily quest: score points over several games.',
