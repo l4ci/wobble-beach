@@ -149,6 +149,7 @@ import { treestar } from './parts/treestar';
 import { christmassweater } from './parts/christmassweater';
 import { earmuffs } from './parts/earmuffs';
 import { skisuit } from './parts/skisuit';
+import { penguincostume } from './parts/penguincostume';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -261,6 +262,7 @@ export const PARTS: Record<string, SkinPart> = {
   christmassweater,
   earmuffs,
   skisuit,
+  penguincostume,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

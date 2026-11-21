@@ -198,6 +198,7 @@ const BASE_DOT: Record<string, string> = {
   christmassweater: '#c8263a',
   earmuffs: '#f2f4f8',
   skisuit: '#2aa7d8',
+  penguincostume: '#262a35',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */

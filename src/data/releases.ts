@@ -125,6 +125,7 @@ export const RELEASES: readonly Release[] = [
     'christmassweater',
     'earmuffs',
     'skisuit',
+    'penguincostume',
   ] },
 ];
 

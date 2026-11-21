@@ -382,6 +382,7 @@ export const esScreens = {
   'screens.item.christmassweater': 'Jersey navideño',
   'screens.item.earmuffs': 'Orejeras',
   'screens.item.skisuit': 'Traje de esquí',
+  'screens.item.penguincostume': 'Disfraz de pingüino',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

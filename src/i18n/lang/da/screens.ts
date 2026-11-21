@@ -382,6 +382,7 @@ export const daScreens = {
   'screens.item.christmassweater': "Julesweater",
   'screens.item.earmuffs': "Ørevarmere",
   'screens.item.skisuit': "Skidragt",
+  'screens.item.penguincostume': "Pingvinkostume",
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

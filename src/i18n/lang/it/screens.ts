@@ -381,6 +381,7 @@ export const itScreens = {
   'screens.item.christmassweater': 'Maglione natalizio',
   'screens.item.earmuffs': 'Paraorecchie',
   'screens.item.skisuit': 'Tuta da sci',
+  'screens.item.penguincostume': 'Costume da pinguino',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

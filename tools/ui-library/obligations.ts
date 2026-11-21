@@ -566,6 +566,7 @@ export const ITEMS: readonly string[] = [
   'christmassweater',
   'earmuffs',
   'skisuit',
+  'penguincostume',
   'headband:gold',
   'cap:gold',
   'wizard:gold',
