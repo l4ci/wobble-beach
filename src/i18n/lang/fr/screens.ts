@@ -349,6 +349,7 @@ export const frScreens = {
   "screens.item.lionmane": "Crinière de lion",
   "screens.item.spikyhair": "Cheveux hérissés",
   "screens.item.eyepatch": "Cache-œil",
+  "screens.item.googlyeyes": "Yeux rigolos",
   "screens.variant.silber": "Argent",
   "screens.variant.roségold": "Or rose",
   "screens.variant.rot": "Rouge",

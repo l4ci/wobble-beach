@@ -59,7 +59,7 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
       drawFace(cv.getContext('2d'), { x: 48, y: 32, scale: 2, rot: 0, palette, gaze, facing }, kind, facing === 1 ? 0 : 1, eyes);
       return cv;
     };
-    const parts = ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops'];
+    const parts = ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes'];
     let matrix = 0, colorChecks = 0, gazeChecks = 0, consumers = 0;
     for (const part of parts) {
       const items = ITEMS.filter(i => i.part === part);

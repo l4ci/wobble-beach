@@ -361,6 +361,7 @@ export const enScreens = {
   'screens.item.lionmane': 'Lion mane',
   'screens.item.spikyhair': 'Spiky hair',
   'screens.item.eyepatch': 'Eye patch',
+  'screens.item.googlyeyes': 'Googly eyes',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',

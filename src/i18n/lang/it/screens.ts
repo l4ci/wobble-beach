@@ -348,6 +348,7 @@ export const itScreens = {
   'screens.item.lionmane': 'Criniera di leone',
   'screens.item.spikyhair': 'Capelli a punta',
   'screens.item.eyepatch': 'Benda sull’occhio',
+  'screens.item.googlyeyes': 'Occhi ballerini',
   'screens.variant.silber': 'Argento',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rosso',

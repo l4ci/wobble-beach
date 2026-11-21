@@ -349,6 +349,7 @@ export const esScreens = {
   'screens.item.lionmane': 'Melena de león',
   'screens.item.spikyhair': 'Pelo de punta',
   'screens.item.eyepatch': 'Parche en el ojo',
+  'screens.item.googlyeyes': 'Ojos locos',
   'screens.variant.silber': 'Plateado',
   'screens.variant.roségold': 'Oro rosa',
   'screens.variant.rot': 'Rojo',

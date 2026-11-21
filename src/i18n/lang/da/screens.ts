@@ -349,6 +349,7 @@ export const daScreens = {
   'screens.item.lionmane': "Løvemanke",
   'screens.item.spikyhair': "Pigget hår",
   'screens.item.eyepatch': 'Klap for øjet',
+  'screens.item.googlyeyes': 'Vrikkeøjne',
   'screens.variant.silber': "Sølv",
   'screens.variant.roségold': "Rosaguld",
   'screens.variant.rot': "Rød",

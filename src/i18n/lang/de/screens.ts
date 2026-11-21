@@ -359,6 +359,7 @@ export const deScreens = {
   'screens.item.lionmane': 'Löwenmähne',
   'screens.item.spikyhair': 'Strubbelkopf',
   'screens.item.eyepatch': 'Augenklappe',
+  'screens.item.googlyeyes': 'Wackelaugen',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',

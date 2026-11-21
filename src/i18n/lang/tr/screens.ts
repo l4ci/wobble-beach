@@ -349,6 +349,7 @@ export const trScreens = {
   "screens.item.lionmane": "Aslan yelesi",
   "screens.item.spikyhair": "Diken diken saç",
   "screens.item.eyepatch": "Göz bandı",
+  "screens.item.googlyeyes": "Oynar gözler",
   "screens.variant.silber": "Gümüş",
   "screens.variant.roségold": "Roze altın",
   "screens.variant.rot": "Kırmızı",

@@ -165,6 +165,7 @@ const BASE_DOT: Record<string, string> = {
   lionmane: '#b9782a',
   spikyhair: HAIR_BASE.fill,
   eyepatch: '#1f1d22',
+  googlyeyes: '#d9a400',
 };
 
 /** Fill and rim of a part's colour swatch; gold variants use the gold material. */
