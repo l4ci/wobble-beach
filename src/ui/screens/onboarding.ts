@@ -11,7 +11,7 @@ import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
 import { renderCountrySelect } from './profile';
 import { applyI18n } from '../i18n-dom';
-import { LANGS, getLang, isLang, langName, t } from '../../i18n';
+import { LANGS, getLang, isLang, langLabel, t } from '../../i18n';
 import { accountStatusHintKey, accountStatusKey } from '../text-keys';
 import { logoHtml } from '../components/logo';
 import type { AccountActions, AccountView } from '../contracts/account';
@@ -117,7 +117,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   }
   const languages = ['ob-start-lang', 'ob-lang'].map(id => $<HTMLSelectElement>(id));
   for (const language of languages) {
-    for (const lang of LANGS) language.add(new Option(langName(lang), lang));
+    for (const lang of LANGS) language.add(new Option(langLabel(lang), lang));
     language.addEventListener('change', () => { if (isLang(language.value)) void ctx.actions.setLanguage(language.value); });
   }
 

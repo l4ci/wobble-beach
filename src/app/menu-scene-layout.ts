@@ -72,7 +72,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       const m = metrics();
       if (home?.width === m.width && home.height === m.height && home.x === blobX) return home.placement;
       const root = element('#menu')!;   // the brand lives outside #m-step1 so it can stay behind home-backed cards
-      const obstacles = settled(root, () => ['#m-brand .menu-brand', '#m-step1 .home-top', '#m-step1 .home-rail', '#m-step1 .credlink', '#m-step1 .home-quick', '#m-step1 .home-nav'].flatMap(selector => {
+      const obstacles = settled(root, () => ['#m-brand .menu-brand', '#m-step1 .home-top', '#m-step1 .home-rail', '#m-step1 .home-quick', '#m-step1 .home-nav'].flatMap(selector => {
         const el = element(selector);
         const r = el && rect(el, m);
         return r && r.right > r.left && r.bottom > r.top ? [r] : [];

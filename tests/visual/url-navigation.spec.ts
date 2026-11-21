@@ -39,12 +39,12 @@ test('URL navigation tracer: localized entries retain destination when selecting
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   // index.html entry paths stay stable through selector changes and reload.
-  await pickLang(page, 'Deutsch');
+  await pickLang(page, 'German / Deutsch');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await expect(page).toHaveURL(/\/dist\/en\/index.html#\/settings$/);
   await page.goto('/dist/en/#/settings');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await pickLang(page, 'Deutsch');
+  await pickLang(page, 'German / Deutsch');
   await expect(page).toHaveURL(/\/dist\/de\/#\/settings$/);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
@@ -53,7 +53,7 @@ test('URL navigation tracer: localized entries retain destination when selecting
 
 for (const initial of ['en', 'de']) {
   const selected = initial === 'en' ? 'de' : 'en';
-  const label = selected === 'de' ? 'Deutsch' : 'English';
+  const label = selected === 'de' ? 'German / Deutsch' : 'English';
   test(`URL language selection ${initial} to ${selected} survives browser and screen history @desktop @mobile`, async ({ page }) => {
     await boot(page, '', initial);
     await page.goto(`/dist/${initial}/`);

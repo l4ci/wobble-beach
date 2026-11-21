@@ -136,7 +136,7 @@ for (const [random, en, de] of [
     const playBefore = await settledBox(page, '#m-playbig');
     // A setting update rerenders the main menu, while a language change reapplies DOM i18n.
     await page.click('#settings-button');
-    await pickLang(page, 'Deutsch');
+    await pickLang(page, 'German / Deutsch');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await page.click('#m-settings-back');
     await settle(page);
@@ -171,7 +171,7 @@ for (const [random, en, de] of [
     await settle(page);
     await expect(tagline).toHaveText(en);
     await page.click('#settings-button');
-    await pickLang(page, 'Deutsch');
+    await pickLang(page, 'German / Deutsch');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await page.click('#m-settings-back');
     await page.click('#m-playbig');
@@ -199,7 +199,7 @@ for (const lang of ['en', 'de'] as const) test.describe(`375×667 ${lang}`, () =
       const b = (sel: string) => [...document.querySelectorAll(sel)].filter(e => (e as HTMLElement).offsetParent !== null || getComputedStyle(e).position === 'fixed')
         .map(e => { const r = e.getBoundingClientRect(); return { sel, left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height }; });
       return [
-        ...b('#m-main-tagline'), ...b('#m-profile1'), ...b('#m-gold'), ...b('.home-rail button'), ...b('#m-credits1'),
+        ...b('#m-main-tagline'), ...b('#m-profile1'), ...b('#m-gold'), ...b('.home-rail button'),
         ...b('.home-quick button'), ...b('nav.home-nav button'),
         { vh: innerHeight },
       ];

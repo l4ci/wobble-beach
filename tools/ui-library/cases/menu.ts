@@ -1,5 +1,5 @@
 import type { LibraryCase, StateExpectation } from '../types';
-import { COMPLETE_LANGS, LANGUAGES } from '../../../src/i18n/registry';
+import { COMPLETE_LANGS, LANGUAGES, languageLabel } from '../../../src/i18n/registry';
 import { t } from '../../../src/i18n';
 
 /** One state per tab after General (the default state): the tab, and a control only that tab holds. */
@@ -48,7 +48,7 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     }
     let selectedLanguage = fixture.locale as string;
     const languageChoices = variant === 'eight-languages' || variant === 'unpublished-locale' ? {
-      options: LANGUAGES.filter(({ code }) => variant === 'eight-languages' || COMPLETE_LANGS.some(complete => complete === code)).map(({ code: value, name: label }) => ({ value, label })),
+      options: LANGUAGES.filter(({ code }) => variant === 'eight-languages' || COMPLETE_LANGS.some(complete => complete === code)).map(entry => ({ value: entry.code, label: languageLabel(entry) })),
       value: () => selectedLanguage,
       select: async (code: string) => { selectedLanguage = code; fixture.emit({ name: 'settings.language.fixture', value: code }); return false; },
     } : undefined;

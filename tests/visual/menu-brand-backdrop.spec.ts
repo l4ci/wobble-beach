@@ -21,10 +21,10 @@ test('logo stays behind the scrim without replaying while home-backed cards open
   await page.evaluate(() => { (window as any).__brandStarts = 0; document.addEventListener('animationstart', e => { if ((e.target as HTMLElement).closest('#m-brand')) (window as any).__brandStarts++; }, true); });
   const home = await brandState(page);
   expect(home.hidden).toBe(false);
-  for (const [open, card, close] of [['#m-credits1', '#m-credits', '#m-credits-back'], ['#m-replays1', '#m-replays', '#m-replays-back'], ['#m-ach1', '#m-stats', '#st-back'], ['#settings-button', '#m-settings', '#m-settings-back']] as const) {
-    await page.click(open);
+  for (const [open, card, close] of [['#settings-button #settings-credits', '#m-credits', '#m-credits-back'], ['#m-replays1', '#m-replays', '#m-replays-back'], ['#m-ach1', '#m-stats', '#st-back'], ['#settings-button', '#m-settings', '#m-settings-back']] as const) {
+    for (const step of open.split(' ')) await page.click(step);   // the credits open from the settings (#1233)
     await expect(page.locator(card)).toHaveJSProperty('hidden', false);
-    if (open === '#m-credits1') {
+    if (card === '#m-credits') {
       // This fixture has never read Credits: open() legitimately awards Credits Watcher.
       // Its dismissible button can cover the logo, so handle that foreground interaction
       // before checking which menu layer receives hits after the notice is gone.
@@ -68,6 +68,10 @@ test('logo stays behind the scrim without replaying while home-backed cards open
     expect(stack.scrim.content).not.toBe('none');
     expect(stack.scrim.blur || 'none').toBe('none');
     await page.click(close);
+    if (card === '#m-credits') {   // Close goes back through the history to the settings that opened the credits
+      await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+      await page.click('#m-settings-back');
+    }
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     // The close X can sit over a home rail icon (Credits at 393x727): the parked pointer then opens that icon's tooltip, which covers the next opener.
     await page.mouse.move(0, 0);

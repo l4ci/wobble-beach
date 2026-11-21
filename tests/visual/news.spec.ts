@@ -78,7 +78,7 @@ test.describe('news icon on the home', () => {
     const overlaps = await page.evaluate(() => {
       const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
       const icon = box('#m-news-icon');
-      return ['#m-profile1', '#m-gold', '#m-replays1', '#m-credits1', '.home-quick', '.home-nav'].filter(s => {
+      return ['#m-profile1', '#m-gold', '#m-replays1', '.home-quick', '.home-nav'].filter(s => {
         const r = box(s);
         return r.left < icon.right && r.right > icon.left && r.top < icon.bottom && r.bottom > icon.top;
       });
