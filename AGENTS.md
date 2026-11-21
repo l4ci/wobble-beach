@@ -95,10 +95,14 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 
 - Build & Tooling
 - Glossary
-- Rounds: Gates & review
+- Rounds: Gates & review: Reviews
+- Rounds: Gates & review: Landing and PR bodies
+- Rounds: Gates & review: Gate runs and proof
 - Rounds: Orchestration
 - UI & CSS
-- Visual Tests: Reference images
+- Visual Tests: Reference images: Renewing refs
+- Visual Tests: Reference images: Tolerance and drift
+- Visual Tests: Reference images: Scenario coverage
 - Visual Tests: Harness clock & geometry
 - Visual Tests: Online & input actions
 - Deploy
@@ -107,7 +111,9 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Networking
 - Storage & Sync
 - Testing: Running the suites
-- Testing: Browser spec traps
+- Testing: Browser spec traps: Timing and load
+- Testing: Browser spec traps: Accounts and live harness
+- Testing: Browser spec traps: Input and assertions
 - Testing: Fixtures & catalog cases
 - Match verification
 
