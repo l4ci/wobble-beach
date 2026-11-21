@@ -119,6 +119,16 @@ describe('1134 account activation and sign-out seam', () => {
     for (const [key, value] of before) if (key !== ACCOUNT_STORE_KEY) expect(f.data.get(key)).toBe(value);
   });
 
+  it('with dropGuest, removes the guest save only after the commit', async () => {
+    const f = await guestSave();
+    await f.guest.saveStreak(1, { cur: 2, best: 4 }); f.activation.capture = captureGuestSave(f.kv, context.genId, 0);
+    expect(activateAccount(f.kv, guestPosition, { ...f.activation, dropGuest: true }, context)).toEqual({ scope: 'a', epoch: 1 });
+    expect((await f.guest.loadProfiles()).profiles).toEqual([]);
+    expect((await f.guest.loadStats('p')).games).toBe(0);
+    expect(await f.guest.loadStreak(1)).toEqual({ cur: 0, best: 0 });
+    expect(readAccountRoot(f.kv).accounts.a.collection).toEqual(f.activation.collection);
+  });
+
   it('leaves the complete guest save unchanged if the atomic activation write fails', async () => {
     const f = await guestSave(), before = [...f.data];
     f.kv.set = () => { throw new Error('quota'); };
@@ -175,6 +185,8 @@ describe('1134 account activation and sign-out seam', () => {
     const local = { collection: [], preferences: envelope.preferences, activeId: null, scope: 'a', epoch: 2, generation: 0 };
     f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root({ scope: 'a', epoch: 2, accounts: { a: envelope }, selection: { accountId: 'a', local, other: [], guest: null } })));
     expect(signOutAccount(f.kv, { scope: 'a', epoch: 2 }, ports)).toBe(false);
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root({ selection: { accountId: 'a', local: { ...local, scope: null, epoch: 0 }, other: [], guest: {} } })));
+    expect(signOutAccount(f.kv, { scope: null, epoch: 0 }, ports)).toBe(false);
     f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root({ scope: 'a', epoch: 2, disabled: true, accounts: { a: envelope } })));
     expect(signOutAccount(f.kv, { scope: 'a', epoch: 2 }, ports)).toBeNull();
     expect(fenceWrites).not.toHaveBeenCalled(); expect(f.writes).toEqual([]);
@@ -214,6 +226,12 @@ describe('1134 disabling the cloud', () => {
   it('writes nothing when the root is already disabled and held without a pending selection', () => {
     const f = memKv(root({ disabled: true, holdGuest: true }));
     expect(markCloudDisabled(f.kv)).toBe(true); expect(f.writes).toHaveLength(0);
+  });
+  it('drops a pending selection even when already disabled and held', () => {
+    const local = { collection: [], preferences: envelope.preferences, activeId: null, scope: 'a', epoch: 2, generation: 0 };
+    const f = memKv(root({ scope: 'a', epoch: 2, disabled: true, holdGuest: true, accounts: { a: envelope }, selection: { accountId: 'a', local, other: [], guest: null } }));
+    expect(markCloudDisabled(f.kv)).toBe(true); expect(f.writes).toHaveLength(1);
+    expect(readAccountRoot(f.kv)).not.toHaveProperty('selection');
   });
   it('creates the root for a device that never had one', () => {
     const f = memKv();
@@ -256,8 +274,8 @@ describe('1134 disabling for the scope a request left with', () => {
   });
   it('leaves the root alone once the epoch or scope moved on', () => {
     const f = memKv(root({ epoch: 4 }));
-    expect(disableCloudAt(f.kv, { scope: null, epoch: 3 })).toBe(false);
-    expect(disableCloudAt(f.kv, { scope: 'a', epoch: 4 })).toBe(false);
+    expect(disableCloudAt(f.kv, { scope: null, epoch: 3 })).toBeNull();
+    expect(disableCloudAt(f.kv, { scope: 'a', epoch: 4 })).toBeNull();
     expect(f.writes).toHaveLength(0);
   });
 });

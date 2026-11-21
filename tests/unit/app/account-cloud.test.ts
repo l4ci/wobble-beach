@@ -686,27 +686,21 @@ describe('223 disabled account identity discovery', () => {
 });
 
 describe('223 stale revocation responses', () => {
-  it.each(['scope mismatch', 'epoch moved', 'unchanged'] as const)('1134 a 410 checks the live scope before separately checking the live epoch: %s', async change => {
-    const s = server(), c = await linked(s), raw = c.kv.get(ACCOUNT_STORE_KEY)!;
-    const root = JSON.parse(raw) as { scope: string; epoch: number };
-    const get = c.kv.get; c.pause.mockClear();
-    const reads: string[] = [];
-    // Start the fault only after the request left: earlier refresh/valid reads are unrelated.
+  it('1134 a 410 disables only where the request left, judged under the lock: another tab moving on first wins', async () => {
+    const s = server(), c = await linked(s); c.pause.mockClear();
+    let release!: () => void;
     s.fetch.mockImplementationOnce(async () => {
-      c.kv.get = key => {
-        if (key !== ACCOUNT_STORE_KEY) return get(key);
-        reads.push(key);
-        if (reads.length === 1 && change === 'scope mismatch') return JSON.stringify({ ...JSON.parse(raw), scope: null });
-        if (reads.length === 2 && change === 'epoch moved') return JSON.stringify({ ...root, epoch: root.epoch + 1 });
-        return get(key);
-      };
+      // Another tab takes the storage lock while the deletion answer is on its way, then moves the device on.
+      void c.exclusive(() => new Promise<void>(done => { release = done; }));
       return json({ error: 'cloud-deleted' }, 410);
     });
-    await c.cloud.refresh(); c.kv.get = get;
-    // The stable response is the positive control: the request really reaches deletion preparation.
-    expect(c.pause).toHaveBeenCalledTimes(change === 'unchanged' ? 1 : 0);
-    expect(c.cloud.repo.root().disabled).toBe(change === 'unchanged');
-    expect(reads.slice(0, change === 'scope mismatch' ? 1 : 2)).toEqual(Array(change === 'scope mismatch' ? 1 : 2).fill(ACCOUNT_STORE_KEY));
+    const refresh = c.cloud.refresh();
+    await vi.waitFor(() => expect(release).toBeDefined());
+    const root = JSON.parse(c.data.get(ACCOUNT_STORE_KEY)!) as { epoch: number };
+    c.data.set(ACCOUNT_STORE_KEY, JSON.stringify({ ...root, epoch: root.epoch + 1 }));
+    release(); await refresh;
+    expect(c.cloud.repo.root().disabled).toBe(false);
+    expect(c.pause).not.toHaveBeenCalled();
   });
   it('a delayed410 from an old scope cannot disable a newly selected account or supply its discovery bearer', async () => {
     const s = server(); const c = await linked(s);
