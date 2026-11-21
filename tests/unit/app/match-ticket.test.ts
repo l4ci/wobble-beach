@@ -1,0 +1,167 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { MatchTicket, MatchTicketStatus, MatchVerdict } from '@wobble/shared/protocol';
+import { createMatchSeat, STATUS_EVERY_MS, STATUS_READS_MAX, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { IDLE } from '../../../src/sim/input-frame';
+
+// #1329, design note 9.9 and 9.10 rule 26: the seat's presence, its log upload and how it reads the verdict.
+const TICKET: MatchTicket = {
+  id: 'T1', side: 0, mode: 'online', seed: 7, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, level: 1 }, initialFrame: 0, version: 'v', expiresAt: 0,
+  declared: { loadout: { skin: 'plain', parts: [], color: 'Blau', ball: 'standard' }, questPeriod: { daily: '2026-11-21', weekly: '2026-11-16' } },
+};
+const ok = <T>(body: T, status = 200): Reply<T> => ({ ok: true, status, body });
+const refused = (status: number, error: string | null = null, retryAfterMs: number | null = null, reason: string | null = null): Reply<never> => ({ ok: false, status, error, reason, retryAfterMs });
+const OPEN: MatchTicketStatus = { status: 'open', verdict: { status: 'pending' } };
+const SETTLED: MatchTicketStatus = { status: 'settled', verdict: { status: 'accepted', result: { ticketId: 'T1', mode: 'online', version: 'v', winner: 0, score: [0, 0], sets: [1, 0], setScores: [[15, 3]], smashes: [0, 0], ticks: 90, playSeconds: 1, checksum: 1, ending: 'departure' } } };
+const frames = (n: number) => Array.from({ length: n }, () => [IDLE, IDLE] as const);
+
+/** Timers run by hand, with the delay each was set for. */
+function timers(): SeatTimers & { delays: number[]; run(): Promise<void>; pending(): number } {
+  let id = 0;
+  const due = new Map<number, { fn: () => void; ms: number }>();
+  const delays: number[] = [];
+  return {
+    delays,
+    set(fn, ms) { delays.push(ms); due.set(++id, { fn, ms }); return id; },
+    clear(h) { due.delete(h as number); },
+    async run() { const all = [...due.values()]; due.clear(); for (const t of all) t.fn(); await Promise.resolve(); },
+    pending: () => due.size,
+  };
+}
+
+function rig(over: Partial<TicketClient> = {}) {
+  const client = {
+    usable: vi.fn(() => true), issue: vi.fn(), join: vi.fn(),
+    checkpoint: vi.fn(() => Promise.resolve(ok(null, 204))),
+    submit: vi.fn((): Promise<Reply<MatchVerdict>> => Promise.resolve(ok({ status: 'pending' }, 202))),
+    status: vi.fn((): Promise<Reply<MatchTicketStatus>> => Promise.resolve(ok(OPEN))),
+    ...over,
+  } as unknown as TicketClient & Record<'checkpoint' | 'submit' | 'status', ReturnType<typeof vi.fn>>;
+  const t = timers(), log = { info: vi.fn(), warn: vi.fn() };
+  const seat = createMatchSeat({ client, ticket: TICKET, timers: t, log });
+  /** Lets the seat's queued requests answer (a retry may be waiting on a timer, so not `flush`). */
+  const settle = () => new Promise<void>(resolve => { setTimeout(resolve, 0); });
+  /** Runs every due timer and lets the seat's requests answer. */
+  const step = async (n = 1) => { for (let i = 0; i < n; i++) { await settle(); await t.run(); } await settle(); };
+  /** Plays `n` ticks in real-time order: each stride's requests answer before the next stride (2 s of play apart). */
+  const play = async (n: number) => { for (let i = 0; i < n; i++) { seat.confirmed(i, frames(1)[0]!); if ((i + 1) % 30 === 0) await settle(); } await settle(); };
+  return { client, t, log, seat, step, play };
+}
+
+describe('presence while the match stands', () => {
+  it('reads status every 15 s while the link is down or the match paused, and stops when play resumes', async () => {
+    const r = rig();
+    r.seat.idle(true);
+    await r.step(4);
+    expect(r.client.status).toHaveBeenCalledTimes(4);
+    expect(r.t.delays.every(ms => ms === STATUS_EVERY_MS)).toBe(true);
+    r.seat.idle(false);
+    await r.step(4);
+    expect(r.client.status).toHaveBeenCalledTimes(4);
+  });
+
+  it('a refused read (429) is no presence and is never retried faster: the next waits for Retry-After', async () => {
+    const r = rig({ status: vi.fn(() => Promise.resolve(refused(429, 'rate-limit', 60_000))) });
+    r.seat.idle(true);
+    await r.step(2);
+    expect(r.client.status).toHaveBeenCalledTimes(2);
+    expect(r.t.delays).toEqual([STATUS_EVERY_MS, 60_000, 60_000]);
+  });
+
+  it('no reads while the match plays: the checkpoints keep the seat present', async () => {
+    const r = rig();
+    await r.play(240);
+    await r.step(3);
+    expect(r.client.status).not.toHaveBeenCalled();
+    expect(r.client.checkpoint.mock.calls.map(c => (c[1] as { tick: number }).tick)).toEqual([120, 240]);
+  });
+});
+
+describe('the log at the end', () => {
+  it('sends the last whole stride, uploads once, then reads until the ticket closes and logs the verdict once', async () => {
+    const r = rig({ status: vi.fn().mockResolvedValueOnce(ok(OPEN)).mockResolvedValue(ok(SETTLED)) });
+    await r.play(100);
+    r.seat.ended({ frames: frames(100), checksum: 5, leaving: false });
+    await r.step(0);
+    expect(r.client.checkpoint.mock.calls.map(c => (c[1] as { tick: number }).tick)).toEqual([90]);
+    expect(r.client.submit).toHaveBeenCalledTimes(1);
+    expect(r.client.submit.mock.calls[0]![1]).toMatchObject({ length: 100, checksum: 5 });
+    await r.step(3);
+    expect(r.client.status).toHaveBeenCalledTimes(2);
+    expect(r.seat.state).toBe('closed');
+    expect(r.log.info).toHaveBeenCalledTimes(1);
+    expect(r.log.info.mock.calls[0]![0]).toBe('match ticket T1: settled (winner 0, sets 1:0, 90 ticks, departure)');
+  });
+
+  it('a leaver uploads its log and then sends nothing more: its presence would hold the staying seat\'s win', async () => {
+    const r = rig();
+    await r.play(60);
+    r.seat.ended({ frames: frames(60), checksum: 5, leaving: true });
+    await r.seat.flush();
+    await r.step(10);
+    expect(r.client.submit).toHaveBeenCalledTimes(1);
+    expect(r.client.status).not.toHaveBeenCalled();
+    expect(r.t.pending()).toBe(0);
+  });
+
+  it('retries the upload after Retry-After on 503, and three times on a network error, then gives up', async () => {
+    const busy = rig({ submit: vi.fn().mockResolvedValueOnce(refused(503, 'verifier-busy', 5_000)).mockResolvedValue(ok({ status: 'accepted', result: (SETTLED as { verdict: { result: unknown } }).verdict.result })) });
+    busy.seat.ended({ frames: frames(30), checksum: 1, leaving: false });
+    await busy.step(1);
+    expect(busy.client.submit).toHaveBeenCalledTimes(2);
+    expect(busy.t.delays[0]).toBe(5_000);
+    expect(busy.seat.state).toBe('closed');
+
+    const net = rig({ submit: vi.fn(() => Promise.resolve(refused(0, 'network'))) });
+    net.seat.ended({ frames: frames(30), checksum: 1, leaving: false });
+    await net.step(5);
+    expect(net.client.submit).toHaveBeenCalledTimes(4);
+    expect(net.log.warn).toHaveBeenCalledWith('match ticket T1: log upload failed (network)');
+  });
+
+  it('logs a rejected log with its reason and keeps reading: a refusal never closes an online ticket', async () => {
+    const r = rig({ submit: vi.fn(() => Promise.resolve(ok({ status: 'rejected', reason: 'checksum' } as MatchVerdict, 422))) });
+    r.seat.ended({ frames: frames(30), checksum: 1, leaving: false });
+    await r.seat.flush();
+    expect(r.log.warn).toHaveBeenCalledWith('match ticket T1: rejected (checksum)');
+    await r.step(1);
+    expect(r.client.status).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs a void ticket with its one reason and stops', async () => {
+    const r = rig({ status: vi.fn(() => Promise.resolve(ok({ status: 'void', reason: 'diverged' } as MatchTicketStatus))) });
+    r.seat.ended({ frames: frames(30), checksum: 1, leaving: false });
+    await r.step(3);
+    expect(r.client.status).toHaveBeenCalledTimes(1);
+    expect(r.log.warn).toHaveBeenCalledWith('match ticket T1: void (diverged)');
+    expect(r.seat.state).toBe('closed');
+  });
+
+  it('gives up reading after the cap with a warning', async () => {
+    const r = rig();
+    r.seat.ended({ frames: frames(30), checksum: 1, leaving: false });
+    await r.step(STATUS_READS_MAX + 5);
+    expect(r.client.status).toHaveBeenCalledTimes(STATUS_READS_MAX);
+    expect(r.seat.state).toBe('closed');
+    expect(r.log.warn.mock.calls.at(-1)![0]).toContain('no verdict');
+  });
+});
+
+describe('refusals', () => {
+  it('a host whose guest never joined drops the ticket: no upload, no reads', async () => {
+    const r = rig({ checkpoint: vi.fn(() => Promise.resolve(refused(409, 'ticket-unjoined'))) });
+    await r.play(120);
+    r.seat.ended({ frames: frames(120), checksum: 1, leaving: false });
+    await r.step(3);
+    expect(r.seat.state).toBe('dropped');
+    expect(r.client.submit).not.toHaveBeenCalled();
+    expect(r.client.status).not.toHaveBeenCalled();
+  });
+
+  it('a refused checkpoint is logged and not retried; the next link supersedes it', async () => {
+    const r = rig({ checkpoint: vi.fn().mockResolvedValueOnce(refused(409, 'checkpoint-conflict')).mockResolvedValue(ok(null, 204)) });
+    await r.play(240);
+    expect(r.client.checkpoint).toHaveBeenCalledTimes(2);
+    expect(r.log.warn).toHaveBeenCalledWith('match ticket T1: checkpoint 120 refused (checkpoint-conflict)');
+  });
+});

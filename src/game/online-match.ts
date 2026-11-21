@@ -9,7 +9,8 @@ import { switchChannel } from '../net/switch-channel';
 import { checksumMatch } from '../sim/checksum';
 import { newMatchState, restartMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
-import type { MatchState, Side } from '../sim/types';
+import type { InputFrame, MatchState, Side } from '../sim/types';
+import type { InputLog } from '../sim/replay';
 import type { ReactionId } from '../config/reactions';
 import type { Profile } from '../config/types';
 import type { RuleInputs } from '../config/rules';
@@ -84,6 +85,38 @@ export interface OnlineStart {
   present?: () => boolean;
   /** Positive signaling evidence that the opponent left its seat. Unknown defaults to false. */
   peerGone?: () => boolean;
+  /** The seat of the match's server ticket (#1329), when it has one. */
+  verify?: OnlineVerify;
+}
+
+/**
+ * What a server ticket's seat hears of the match (#1078 slice 5): every confirmed frame pair that ran the sim, in order (frozen
+ * ticks after the game over never), whether the match stands (link down, paused), and once its end with the log.
+ */
+export interface OnlineVerify {
+  confirmed(tick: number, pair: readonly [InputFrame, InputFrame]): void;
+  idle(on: boolean): void;
+  ended(end: { frames: InputLog['frames']; checksum: number; leaving: boolean }): void;
+}
+interface VerifyState { port: OnlineVerify; idle: boolean; done: boolean }
+const verifies = new WeakMap<AppState, VerifyState>();
+
+/** The match stands while it is live but not playing: no frames flow, so the seat keeps its presence by status reads. */
+function syncVerifyIdle(app: AppState): void {
+  const v = verifies.get(app), o = app.session.online;
+  if (!v || v.done) return;
+  const idle = o.phase !== 'playing' || !o.control?.playing;
+  if (idle !== v.idle) { v.idle = idle; v.port.idle(idle); }
+}
+
+/** Hands the seat its log once: the frames of the ticks that ran the sim, the checksum of the confirmed state after them. */
+function endVerify(app: AppState, leaving: boolean): void {
+  const v = verifies.get(app), o = app.session.online;
+  if (!v || v.done) return;
+  v.done = true;
+  let frames: InputLog['frames'] = [];
+  try { if (o.lockstep && o.runner) frames = o.lockstep.framesThrough(o.runner.stepped); } catch { frames = []; }
+  v.port.ended({ frames, checksum: checksumMatch(app.session.match), leaving });
 }
 
 /** This side has paused (menu or lost focus): the single definition of "the player is paused". Settings and routing add their own conditions on top (e.g. a locked control, the match phase). */
@@ -412,8 +445,10 @@ function endForPause(app: AppState): void {
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
  * `result`, nothing from the local settings or `mathRng`, so both sides build the same sim and show each other's looks.
  */
-function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false }: OnlineStart): void {
+function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify }: OnlineStart): void {
   const s = app.session, o = s.online;
+  endVerify(app, false);
+  if (verify) verifies.set(app, { port: verify, idle: false, done: false }); else verifies.delete(app);
   o.runner?.dispose(); o.stopControl?.();
   if (s.mode !== 'online') o.prevMode = s.mode;
   s.mode = 'online';
@@ -481,10 +516,14 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
     held: () => o.phase !== 'playing' || !o.control?.playing || afkHold(o),
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
     frozen: () => s.match.phase === 'over',
-    // Only the host measures; both sides' confirmed frames are identical, so the guest's would add nothing.
-    onInputs: side === 0
-      ? (tick, inputs) => { observeActivity(o.afkState, 0, tick, inputs[0]); observeActivity(o.afkState, 1, tick, inputs[1]); }
-      : (tick, inputs) => { observeActivity(o.afkOwn, 0, tick, inputs[0]); observeActivity(o.afkOwn, 1, tick, inputs[1]); },   // the guest's own clock, never the host's word
+    onInputs: (tick, inputs) => {
+      // Only the host measures; both sides' confirmed frames are identical, so the guest's would add nothing. The guest keeps its own clock, never the host's word.
+      const afk = side === 0 ? o.afkState : o.afkOwn;
+      observeActivity(afk, 0, tick, inputs[0]); observeActivity(afk, 1, tick, inputs[1]);
+      // The ticket's chain takes the ticks that ran the sim: a frozen tick after the game over is no part of the log.
+      const v = verifies.get(app);
+      if (v && !v.done && o.runner && o.runner.stepped === tick + 1) v.port.confirmed(tick, inputs);
+    },
     onEvents: (events, tick) => {
       if ((tick + 1) % CHECKSUM_EVERY === 0) {
         o.checkpoints.set(tick, checksumMatch(s.match));
@@ -508,6 +547,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
 /** Back to the local game: stops listening, restores the mode from before. The channel is the caller's to close. */
 function leaveOnline(app: AppState): void {
   const s = app.session, o = s.online;
+  endVerify(app, isLive(o.phase));   // giving up mid-match: the seat uploads its log and then stays silent
   if (isLive(o.phase)) o.channel?.send({ t: 'leave', match: o.seed });   // giving up: the other side settles its own profile
   o.runner?.dispose(); o.stopControl?.();
   o.runner = null; o.rng = null; o.tickDeps = null; o.settleAt = null; o.settledAt = null; o.peerSettled = false; o.held = [];
@@ -540,11 +580,12 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
   };
   if (o.phase === 'ended') {
     if (o.reconnectSince !== null) checkDeadlines(app);   // replay a committed terminal without restarting its runner
+    endVerify(app, false);
     consume(); o.runner?.dispose(); return events;
   }   // a desync can arrive between two ticks; the channel belongs to the rematch handshake
   if (!isLive(o.phase) || !o.runner) return events;   // idle: nothing to run
   checkDeadlines(app);   // judged here, so a tab that was hidden (no rAF) finds its pause or reconnect deadline over at the next tick
-  if (!isLive(o.phase)) { consume(); o.runner.dispose(); return events; }   // a deadline just ended the match
+  if (!isLive(o.phase)) { endVerify(app, false); consume(); o.runner.dispose(); return events; }   // a deadline just ended the match
   serveSync(app);
   o.tickDeps = deps;
   o.runner.tick();   // holds itself while paused or reconnecting
@@ -560,7 +601,8 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
   }
   // Ended (result settled or desync): both sides have each other's last frames and checksums, and the channel is the
   // rematch handshake's from now on, so the runner must not swallow its messages.
-  if (!isLive(o.phase)) o.runner.dispose();
+  if (!isLive(o.phase)) { endVerify(app, false); o.runner.dispose(); }
+  else syncVerifyIdle(app);
   return events;
 }
 
