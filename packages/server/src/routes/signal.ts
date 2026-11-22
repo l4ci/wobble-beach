@@ -34,6 +34,36 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   const waitingRanked = new Map<Member, RankedEntry>();
   let nextConnection = 0;
 
+  /** Lists `member` in the ranked queue, or pairs it with the waiting host and issues their ticket. */
+  function enqueueRanked(ranked: Ranked, member: Member, build: string, entry: RankedEntry, turnUser?: string): void {
+    const r = rooms.ranked(member, build, entry.accountId, turnUser);
+    if ('error' in r) { member.send({ t: 'error', code: r.error }); return; }
+    if (r.waiting) { waitingRanked.set(member, entry); member.send({ t: 'room', code: r.code, seat: r.seat }); return; }
+    member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat, ...(r.ice ? { ice: r.ice } : {}) });
+    const hostEntry = waitingRanked.get(r.host);
+    waitingRanked.delete(r.host);
+    if (!hostEntry) { member.send({ t: 'error', code: 'ranked-failed' }); rooms.leave(member); return; }
+    // The ticket is issued here, outside the rooms (they stay synchronous); a room without its ticket must not run, so a failure closes it.
+    const pair: [Member, Member] = [r.host, member], entries = [hostEntry, entry];
+    void ranked.issue(hostEntry, entry).then(res => {
+      // Both seats must still be the sockets that were paired: a leave, a drop or a reconnect while the ticket was issued breaks the pairing.
+      const inRoom = pair.filter(m => rooms.codeOf(m) === r.code);
+      if ('tickets' in res && inRoom.length === 2) { pair.forEach((m, side) => m.send({ t: 'ticket', ticket: res.tickets[side]! })); return; }
+      if ('tickets' in res) {
+        // Nobody saw this ticket: void it, so it holds no open-ticket slot, and put the seat that stayed back on the queue (#1363).
+        void ranked.void(res.tickets[0].id);
+        const stray = [...sockets.keys()].filter(m => !pair.includes(m) && rooms.codeOf(m) === r.code);
+        for (const m of stray) m.send({ t: 'error', code: 'ranked-failed' });
+        for (const m of [...inRoom, ...stray]) rooms.leave(m);
+        inRoom.forEach(m => enqueueRanked(ranked, m, build, entries[pair.indexOf(m)]!));
+        return;
+      }
+      // Both hear it before either leaves, so neither reads the other's `peer-left` first.
+      for (const m of inRoom) m.send({ t: 'error', code: 'ranked-failed' });
+      for (const m of inRoom) rooms.leave(m);
+    });
+  }
+
   const timer = setInterval(() => {
     rooms.sweep();
     perIp.prune();
@@ -106,22 +136,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           if (!CLIENT_BUILD_ID.test(msg.build) || (clock.buildIds && !clock.buildIds.includes(msg.build))) { fail('bad-request'); break; }
           const entry = ranked?.redeem(msg.pass);
           if (!ranked || !entry) { fail('ranked-pass'); break; }
-          const r = rooms.ranked(member, msg.build, entry.accountId, msg.turnUser);
-          if ('error' in r) { fail(r.error); break; }
-          if (r.waiting) { waitingRanked.set(member, entry); member.send({ t: 'room', code: r.code, seat: r.seat }); break; }
-          member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat, ...(r.ice ? { ice: r.ice } : {}) });
-          const hostEntry = waitingRanked.get(r.host);
-          waitingRanked.delete(r.host);
-          if (!hostEntry) { fail('ranked-failed'); rooms.leave(member); break; }
-          // The ticket is issued here, outside the rooms (they stay synchronous); a room without its ticket must not run, so a failure closes it.
-          const pair: [Member, Member] = [r.host, member];
-          void ranked.issue(hostEntry, entry).then(res => {
-            const inRoom = pair.filter(m => rooms.codeOf(m) === r.code);
-            if ('tickets' in res && inRoom.length === 2) { pair.forEach((m, side) => m.send({ t: 'ticket', ticket: res.tickets[side]! })); return; }
-            // Both hear it before either leaves, so neither reads the other's `peer-left` first.
-            for (const m of inRoom) m.send({ t: 'error', code: 'ranked-failed' });
-            for (const m of inRoom) rooms.leave(m);
-          });
+          enqueueRanked(ranked, member, msg.build, entry, msg.turnUser);
           break;
         }
         case 'event-info':
