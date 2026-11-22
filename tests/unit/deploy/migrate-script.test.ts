@@ -26,7 +26,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 /** Seeds `backups/` with files, each `[name, ageInDays]`, then runs migrate.sh. */
-function run(fail: string, seed: [string, number][] = []) {
+function run(fail: string, seed: [string, number][] = [], extraEnv: Record<string, string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), `migrate-script${process.env.ROTA_DB_SUFFIX ?? ''}-`));
   dirs.push(dir);
   mkdirSync(join(dir, 'repo/deploy'), { recursive: true });
@@ -42,7 +42,7 @@ function run(fail: string, seed: [string, number][] = []) {
   }
   const migratedMarker = join(dir, 'migrated');
   const r = spawnSync('bash', [join(dir, 'repo/deploy/migrate.sh')], {
-    env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}`, BACKUP_DIR: backups, FAIL: fail, MIGRATED: migratedMarker },
+    env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}`, BACKUP_DIR: backups, FAIL: fail, MIGRATED: migratedMarker, ...extraEnv },
     encoding: 'utf8', timeout: 10_000,
   });
   const files = readdirSync(backups).sort();
@@ -71,23 +71,31 @@ const dump = (day: number) => `pre-deploy-202501${String(day).padStart(2, '0')}T
 const days = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => dump(from + i));
 
 describe('deploy/migrate.sh dump retention', { timeout: 30_000 }, () => {
-  it('keeps the newest 10 dumps and removes older ones past 14 days', () => {
-    const r = run('', days(1, 13).map((n) => [n, 30]));
-    // The new dump plus the 9 newest seeded ones make 10.
-    expect(r.kept).toEqual(days(5, 13));
-    expect(r.files).toHaveLength(10);
+  const aged = (names: string[], age: number) => names.map((n): [string, number] => [n, age]);
+
+  it('removes all ten of eleven old dumps that are older than 14 days and keeps the dump of this run', () => {
+    const r = run('', [...aged(days(1, 10), 30), ...aged([dump(11)], 13)]);
+    expect(r.kept).toEqual([dump(11)]);
+    expect(r.dumps).toBe(1);
+    expect(r.files).toHaveLength(2);
   });
 
-  it('keeps every dump younger than 14 days, also past the newest 10', () => {
-    const seed: [string, number][] = [...days(1, 3).map((n): [string, number] => [n, 13]), ...days(4, 13).map((n): [string, number] => [n, 30])];
-    // Day 4 to 13: the 9 newest stay by count (with the new dump), day 4 goes by age. Day 1 to 3 are young.
-    expect(run('', seed).kept).toEqual([...days(1, 3), ...days(5, 13)]);
+  it('removes a dump just past 14 days and keeps one just under', () => {
+    expect(run('', [...aged([dump(1)], 14.1), ...aged([dump(2)], 13.9)]).kept).toEqual([dump(2)]);
+  });
+
+  it('keeps the newest KEEP_DUMPS dumps regardless of age when the variable is raised', () => {
+    // The dump of this run counts as one of the three.
+    expect(run('', aged(days(1, 5), 30), { KEEP_DUMPS: '3' }).kept).toEqual(days(4, 5));
   });
 
   it('never removes files that do not match the dump name', () => {
     const others = ['env-20250101-120000-42', 'pre-deploy-manual.sql.gz', 'pre-deploy-20250101T120000Z.sql', 'notes.txt'];
-    const r = run('', [...days(1, 13).map((n): [string, number] => [n, 30]), ...others.map((n): [string, number] => [n, 30])]);
-    expect(r.kept).toEqual([...others, ...days(5, 13)].sort());
+    expect(run('', [...aged(days(1, 3), 30), ...aged(others, 30)]).kept).toEqual([...others].sort());
+  });
+
+  it('refuses KEEP_DUMPS=0 before dumping, so the dump of this run can never be pruned', () => {
+    expect(run('', aged(days(1, 3), 30), { KEEP_DUMPS: '0' })).toMatchObject({ status: 3, dumps: 0, migrated: false, kept: days(1, 3) });
   });
 
   it('removes nothing when this run wrote no dump', () => {

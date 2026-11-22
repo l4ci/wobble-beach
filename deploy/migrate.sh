@@ -7,14 +7,15 @@
 # migrated; other non-zero = the migration failed after a good dump (dist/migrate.mjs exits 1).
 #
 # Only the database is dumped. The deletion journal (a separate volume) is never touched by this script.
-# Retention: after a good dump, older pre-deploy dumps are removed, except the newest KEEP_DUMPS (10) and every
-# dump younger than KEEP_DUMP_DAYS (14) days. Other files in BACKUP_DIR (e.g. env-* copies) are never touched.
+# Retention: after a good dump, every other pre-deploy dump older than KEEP_DUMP_DAYS (14) days is removed; the
+# dump of this run always stays (KEEP_DUMPS=1: the newest dumps by name that are kept regardless of age). Deleted
+# accounts must leave the dumps after 14 days (#1378). Other files in BACKUP_DIR (e.g. env-* copies) are never touched.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 compose=(docker compose -f deploy/docker-compose.yml)
 backup_dir="${BACKUP_DIR:-/srv/wobble-beach/backups}"
-keep_dumps="${KEEP_DUMPS:-10}"
+keep_dumps="${KEEP_DUMPS:-1}"
 keep_dump_days="${KEEP_DUMP_DAYS:-14}"
 [[ "$keep_dumps" =~ ^[1-9][0-9]*$ && "$keep_dump_days" =~ ^[0-9]+$ ]] ||
   { echo "migrate.sh: KEEP_DUMPS must be 1 or more, KEEP_DUMP_DAYS 0 or more" >&2; exit 3; }
