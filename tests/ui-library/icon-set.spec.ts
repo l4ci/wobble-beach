@@ -18,7 +18,10 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
   }, '/tools/ui-library/manifest.ts');
   // 262/192: #1238 added the composition case `wardrobe-rarity-help` (a badge opens the rarity legend).
   // 263/71/24: #1337 added the single-sheet atom case `canvas-patterns` (the 18 pattern skins).
-  expect(classification).toEqual({ total: 263, atoms: 71, stateFrames: 47, singleSheet: 24, compositions: 192 });
+  // 265/194: #1241 added the composition cases `replays-one` and `replays-long`.
+  // 269/198: #1282 added the composition cases `shop-sets`, `shop-sets-complete`, `shop-sets-too-expensive` and `shop-sets-out-of-season`.
+  // 271/200: #1282 added the composition cases `wardrobe-sets` and `wardrobe-sets-none`.
+  expect(classification).toEqual({ total: 271, atoms: 71, stateFrames: 47, singleSheet: 24, compositions: 200 });
   const classificationPath = test.info().outputPath('catalog-classification.json');
   await writeFile(classificationPath, JSON.stringify(classification, null, 2));
   await test.info().attach('catalog-classification', { path: classificationPath, contentType: 'application/json' });

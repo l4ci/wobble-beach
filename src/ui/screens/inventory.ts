@@ -8,9 +8,11 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { ITEMS, colorOfItem, type Item, type ItemSlot } from '../../data/items';
 import { colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
-import type { InventoryCategory, InventoryLabels, InventoryTileInput, Swatch, Tile } from '../contracts/inventory';
+import type { InventoryCategory, InventoryLabels, InventoryTileInput, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
+import type { CosmeticSet } from '../../data/cosmetic-sets';
+import { SETS_TAB } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
-import { inventoryPreviewSkin, inventoryView, tapFor, tilesFor as modelTilesFor, variantBarFor } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSets } from './inventory-model';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, closestTarget, esc, replay } from '../dom';
 import { itemFootLineHtml, itemFootView } from '../item-foot';
@@ -21,7 +23,7 @@ import { insertCard, type ScreenHandle } from './types';
 import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
-import { headShapeKey, inventoryCategoryKey, itemPartKey } from '../text-keys';
+import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey } from '../text-keys';
 
 const HTML = `<div id="m-inventory" class="cv" hidden>
       ${overlayHeadHtml('inv')}
@@ -43,6 +45,9 @@ export const SLOTS = CATEGORY_TABS;
 
 /** Narrow a `data-` string back to its category or slot, without a cast; undefined when it names neither. */
 const categoryOf = (v: string | undefined): InventoryCategory | undefined => SLOTS.find(c => c.slot === v)?.slot;
+/** A chip of the category row: an item category, or the Sets tab (#1282) when the sets port is passed. */
+type InventoryTab = InventoryCategory | typeof SETS_TAB;
+const tabOf = (v: string | undefined): InventoryTab | undefined => v === SETS_TAB ? SETS_TAB : categoryOf(v);
 const itemSlotOf = (v: string | undefined): ItemSlot | undefined => ITEMS.find(i => i.slot === v)?.slot;
 
 /** Fit square previews into the actual drawer, reserving room for tile labels and borders.
@@ -93,13 +98,15 @@ export interface InventoryPorts {
   profileActions: Pick<ProfileActions, 'equip' | 'equipRandom' | 'preview' | 'clearPreview' | 'unequip'>;
   query: Pick<SessionQuery, 'blobColor' | 'itemSeasons'>;
   session: SessionView;
+  /** Cosmetic sets (#1282). Without this port the wardrobe has no Sets tab; the game passes it once the look is approved. */
+  sets?: { list: readonly CosmeticSet[]; equipSet(id: string): void };
 }
 
 /** Umkleide: Kategorien und Kachel-Raster; Anziehen wirkt sofort an der Menü-Figur und wird sofort gespeichert. */
 export function mountInventory(root: HTMLElement, ctx: InventoryPorts): InventoryHandle {
   const el = insertCard(root, INVENTORY_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  let cat: InventoryCategory = visibleCategories()[0];   // Screen-lokaler Zustand (D28)
+  let cat: InventoryTab = visibleCategories()[0];   // Screen-lokaler Zustand (D28)
   let picked: string | null = null;   // part whose variants the bar shows (#671); cleared with the category
   const legend = rarityLegend($('inv-rarity-help'), $('inv-grid'));
   let preview: string | null = null;   // nicht besessenes Item, das die Figur gerade probeweise trägt; nie gespeichert
@@ -135,6 +142,34 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       `${cosmeticNameHtml(tile.name, isRandom ? RANDOM_PART : thumb)}${tile.owned ? '' : `<span class="inv-lock">${icon('mark:lock', marks, { label: t('screens.ach.markLocked') })} ${tile.price}</span>`}${tile.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
       (dots ? `<div class="inv-dots${barred ? ' hint' : ''}"${barred ? ' aria-hidden="true"' : ''}>${dots}</div>` : '') + `</div>`;
   }
+  /** Sets with an owned part (#1282); empty without the sets port. */
+  const ownedSets = (): WardrobeSet[] => ctx.sets && s.profile ? wardrobeSets(s.profile, ctx.sets.list) : [];
+  /** One card per set (#1282): every part (missing ones dimmed, owned ones checked), "Set complete" when nothing is missing, and Wear set.
+   * Screen readers get the set name as the group name, then one line with each part and its state, then the button. */
+  function setCardHtml(w: WardrobeSet): string {
+    const name = t(cosmeticSetKey(w.id)), nameId = `inv-set-${esc(w.id)}`;
+    const parts = w.parts.map(part => `<span class="shop-set-part inv-set-part${part.owned ? '' : ' missing'}" title="${esc(itemLabel(part.id))}">` +
+      `<canvas width="64" height="64" data-thumb="${esc(part.id)}"></canvas>${part.owned ? '<span class="shop-set-mark"></span>' : ''}</span>`).join('');
+    const spoken = [...w.parts.map(part => `${itemLabel(part.id)}: ${t(part.owned ? 'screens.shop.owned' : 'screens.shop.notOwned')}`),
+      ...w.complete ? [t('screens.inv.setComplete')] : [], ...w.worn ? [t('screens.inv.equipped')] : []].join(', ');
+    return `<div class="inv-set${w.complete ? ' complete' : ''}${w.worn ? ' on' : ''}" data-set="${esc(w.id)}" role="group" aria-labelledby="${nameId}">` +
+      `<span class="shop-set-parts" aria-hidden="true">${parts}</span><b id="${nameId}" aria-hidden="true">${esc(name)}</b>` +
+      (w.complete ? `<small class="inv-set-done" aria-hidden="true">${esc(t('screens.inv.setComplete'))}</small>` : '') +
+      `<span class="sr-only">${esc(spoken)}</span>${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}` +
+      `<button type="button" class="primary inv-set-wear" data-wear-set="${esc(w.id)}" data-part="set:${esc(w.id)}">${esc(t('screens.inv.wearSet'))}</button></div>`;
+  }
+  /** The category chips; the Sets chip comes last, so the wardrobe still opens on its first category. */
+  function renderChips(withSets: boolean): void {
+    const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
+    const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined;
+    const visible = new Set(visibleCategories());
+    const chips = SLOTS.filter(c => visible.has(c.slot)).map((c): ChipSpec => ({ id: c.slot, icon: c.ic, label: t(inventoryCategoryKey(c.slot)) }));
+    if (withSets) chips.push({ id: SETS_TAB, icon: 'achievement:hat', label: t('screens.shop.sets') });
+    cats.innerHTML = chipRowHtml(chips, cat, 'inv-grid');
+    $('inv-grid').setAttribute('aria-labelledby', chipId('inv-grid', cat));
+    if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-chip="${focusedCat}"]`)?.focus({ preventScroll: true });
+    cats.scrollLeft = scrollLeft;
+  }
   /** What the footer button does right now; set by render(). Equip wears the item, only then is the outfit saved (#1237). */
   let footAction: { id: string; action: FootAction } | null = null;
   let previewOrigin: { part?: string; id?: string; none?: string } | null = null;
@@ -152,6 +187,20 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const gridScroll = $('inv-grid').scrollTop;
     title();
     const p = s.profile; if (!p) return;
+    const sets = ownedSets();
+    if (cat === SETS_TAB && !sets.length) cat = visibleCategories()[0];
+    if (cat === SETS_TAB) {
+      $('inv-gold').textContent = String(s.stats[p.id]?.gold ?? 0);
+      legend.render();
+      $('inv-buybar').hidden = true; footAction = null;
+      renderChips(true);
+      $('inv-grid').innerHTML = sets.map(setCardHtml).join('');
+      $('inv-grid').scrollTop = gridScroll;
+      $('inv-vbar').hidden = true; $('inv-vbar').innerHTML = '';
+      focusTile(focusedTile);
+      sizeGrid();
+      return;
+    }
     const view = inventoryView({ profile: p, stats: s.stats[p.id], category: cat, picked, preview, seasons: ctx.query.itemSeasons?.(), catalog: ctx.catalog }, inventoryLabels());
     $('inv-gold').textContent = String(view.gold);
     legend.render();
@@ -166,13 +215,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       $('inv-no').style.visibility = barView.cancelVisible ? '' : 'hidden';
       footAction = { id: barView.actionId, action: barView.action };
     }
-    const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
-    const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined;
-    const visible = new Set(visibleCategories());
-    cats.innerHTML = chipRowHtml(SLOTS.filter(c => visible.has(c.slot)).map((c): ChipSpec => ({ id: c.slot, icon: c.ic, label: t(inventoryCategoryKey(c.slot)) })), cat, 'inv-grid');
-    $('inv-grid').setAttribute('aria-labelledby', chipId('inv-grid', cat));
-    if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-chip="${focusedCat}"]`)?.focus({ preventScroll: true });
-    cats.scrollLeft = scrollLeft;
+    renderChips(sets.length > 0);
     const none = view.none ?
       `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
     $('inv-grid').innerHTML = none + view.tiles.map(tileHtml).join('');
@@ -224,13 +267,18 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     a.focusMenuFigure(true);
   }
   bindChipRow($('inv-cats'), id => {
-    const next = categoryOf(id); if (!next) return;
+    const next = tabOf(id); if (!next) return;
     dropPreview(); picked = null; cat = next; render();
     $('inv-grid').scrollTop = 0;
-    a.focusMenuFigure(true, cat === 'body' ? 'body' : 'head');
+    a.focusMenuFigure(true, cat === 'body' || cat === SETS_TAB ? 'body' : 'head');
   });
   const onPick = (e: Event): void => {
     const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
+    if (cat === SETS_TAB) {
+      const id = b.dataset.wearSet;
+      if (id && ctx.sets) { ctx.sets.equipSet(id); render(); focusTile(tileFocus(b)); }
+      return;
+    }
     const none = itemSlotOf(b.dataset.none);
     if (none) { picked = null; dropPreview(); ctx.profileActions.unequip(none); }
     else {
