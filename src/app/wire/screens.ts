@@ -28,6 +28,7 @@ import { mountReplayViewer } from '../../ui/screens/replay-viewer';
 import { mountTournamentOverlay } from '../../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../../ui/screens/touch-sticks';
 import { mountControlHint } from '../../ui/screens/control-hint';
+import { controlHintDue } from '../../profile/stats';
 import { mountTiltHud } from '../../ui/screens/tilt-hud';
 import { mountSettings } from '../../ui/screens/settings';
 import { NEWS, type NewsEntry } from '../../data/news';
@@ -198,8 +199,10 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const { uiCtx } = h.context;
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
   const controlHint = mountControlHint();
-  /** Sets the touch layout from the current settings and flashes the hint; shared by the session and online start paths. */
-  const showControlHint: MatchScreens['showControlHint'] = humans => { const hint = controlHint; hint.setSelectedDevice(!twoHumans() && devs[0] !== 'auto' ? devs[0] : null); hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans); };
+  /** Finished games of each profile on a seat; guest and bot seats have no profile and pass nothing (#1358). */
+  const seatGames = (): number[] => [0, 1].flatMap(i => { const p = h.core.profiles.profileAt(i); return p ? [S.stats[p.id]?.games ?? 0] : []; });
+  /** Sets the touch layout from the current settings and flashes the hint while a seated profile is below the game limit; shared by the session and online start paths. */
+  const showControlHint: MatchScreens['showControlHint'] = humans => { const hint = controlHint; hint.setSelectedDevice(!twoHumans() && devs[0] !== 'auto' ? devs[0] : null); hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans && controlHintDue(seatGames())); };
   const tiltHud = mountTiltHud(() => { void h.input.inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
   const onlineEnd = mountOnlineEnd(uiCtx);
