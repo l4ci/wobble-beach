@@ -79,9 +79,9 @@ export interface EndingLimits {
   allowanceTicks: number;
   /**
    * The suspicious-pair rule (#1339, `ending-counts.ts`): a pair of accounts is suspicious once at least `suspectMin` of its
-   * online endings are suspect (diverged, interrupted, unconfirmed, one-receipt or departure wins) and they make up at least
-   * `suspectShare` of all its endings. A ranked result between a suspicious pair changes no Elo. With 8 and 0.6 an honest pair
-   * whose endings are up to one in five suspect never trips it (AC-3, `test/ending-counts.test.ts`).
+   * ranked endings are suspect (diverged, interrupted, unconfirmed, one-receipt or departure wins) and they make up at least
+   * `suspectShare` of its ranked endings. A ranked result between a suspicious pair changes no Elo. With 8 and 0.6 an honest
+   * pair whose endings are up to one in five suspect never trips it (AC-3, `test/ending-counts.test.ts`).
    */
   suspectMin: number;
   suspectShare: number;

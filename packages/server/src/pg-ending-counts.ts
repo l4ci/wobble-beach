@@ -3,10 +3,11 @@ import { NO_ENDINGS, counted, pairOf, type EndingCountStore, type EndingCounts, 
 import type { StoredTicket } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
-interface Row { endings: number; diverged: number; interrupted: number; unconfirmed: number; one_receipt: number; departure: number }
-const COLUMNS = 'endings, diverged, interrupted, unconfirmed, one_receipt, departure';
-const ADD = 'endings=x.endings+1, diverged=x.diverged+EXCLUDED.diverged, interrupted=x.interrupted+EXCLUDED.interrupted, unconfirmed=x.unconfirmed+EXCLUDED.unconfirmed, one_receipt=x.one_receipt+EXCLUDED.one_receipt, departure=x.departure+EXCLUDED.departure, updated_at=EXCLUDED.updated_at';
-const rowCounts = (r: Row): EndingCounts => ({ endings: r.endings, diverged: r.diverged, interrupted: r.interrupted, unconfirmed: r.unconfirmed, oneReceipt: r.one_receipt, departure: r.departure });
+interface Row { endings: number; diverged: number; interrupted: number; unconfirmed: number; one_receipt: number; departure: number; ranked_endings: number; ranked_suspect: number }
+const COUNTERS = ['endings', 'diverged', 'interrupted', 'unconfirmed', 'one_receipt', 'departure', 'ranked_endings', 'ranked_suspect'] as const;
+const COLUMNS = COUNTERS.join(', ');
+const ADD = `${COUNTERS.map(c => `${c}=x.${c}+EXCLUDED.${c}`).join(', ')}, updated_at=EXCLUDED.updated_at`;
+const rowCounts = (r: Row): EndingCounts => ({ endings: r.endings, diverged: r.diverged, interrupted: r.interrupted, unconfirmed: r.unconfirmed, oneReceipt: r.one_receipt, departure: r.departure, ranked: r.ranked_endings, rankedSuspect: r.ranked_suspect });
 
 /**
  * Counts one closing of `kind` of the two-seat online ticket `t` this transaction closes (#1339): both seats' account rows, then
@@ -16,12 +17,12 @@ const rowCounts = (r: Row): EndingCounts => ({ endings: r.endings, diverged: r.d
  * open and its retry counts it once. A ticket closes once, so it is never counted twice.
  */
 export async function countEnding(client: Client, t: StoredTicket, kind: EndingKind, at: number): Promise<EndingCounts> {
-  const [lo, hi] = pairOf(t.accountId, t.opponentAccountId!), one = counted(NO_ENDINGS, kind);
-  const values = [one.diverged, one.interrupted, one.unconfirmed, one.oneReceipt, one.departure, at];
+  const [lo, hi] = pairOf(t.accountId, t.opponentAccountId!), one = counted(NO_ENDINGS, kind, t.ranked);
+  const values = [one.endings, one.diverged, one.interrupted, one.unconfirmed, one.oneReceipt, one.departure, one.ranked, one.rankedSuspect, at];
   for (const a of [lo, hi])
-    await client.query(`INSERT INTO account_endings AS x(account_id, ${COLUMNS}, updated_at) VALUES($1,1,$2,$3,$4,$5,$6,$7) ON CONFLICT (account_id) DO UPDATE SET ${ADD}`, [a, ...values]);
+    await client.query(`INSERT INTO account_endings AS x(account_id, ${COLUMNS}, updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (account_id) DO UPDATE SET ${ADD}`, [a, ...values]);
   const pair = await client.query<Row>(
-    `INSERT INTO pair_endings AS x(account_lo, account_hi, ${COLUMNS}, updated_at) VALUES($1,$2,1,$3,$4,$5,$6,$7,$8) ON CONFLICT (account_lo, account_hi) DO UPDATE SET ${ADD} RETURNING ${COLUMNS}`,
+    `INSERT INTO pair_endings AS x(account_lo, account_hi, ${COLUMNS}, updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (account_lo, account_hi) DO UPDATE SET ${ADD} RETURNING ${COLUMNS}`,
     [lo, hi, ...values]);
   return rowCounts(pair.rows[0]!);
 }

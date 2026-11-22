@@ -17,8 +17,9 @@ describe('1339 endingKind', () => {
   it('AC-1 reads the kind from the closing: the suspect voids and wins by name, every other closing as other', () => {
     for (const reason of ['diverged', 'interrupted', 'unconfirmed'] as const)
       expect(endingKind(online, { seat: 0, status: 'void', reason, closing: record })).toBe(reason);
+    // A void without a result that is not suspect counts nothing: a pair could make it without playing and dilute its share.
     for (const reason of ['version', 'unattested', 'untouched', 'simultaneous'] as const)
-      expect(endingKind(online, { seat: 0, status: 'void', reason, closing: record })).toBe('other');
+      expect(endingKind(online, { seat: 0, status: 'void', reason, closing: record })).toBeNull();
     expect(endingKind(online, { seat: 0, status: 'settled', result: result('one-receipt'), closing: record })).toBe('one-receipt');
     expect(endingKind(online, { seat: 0, status: 'settled', result: result('departure'), closing: record })).toBe('departure');
     expect(endingKind(online, { seat: 0, status: 'settled', result: result('afk'), closing: record })).toBe('other');
@@ -33,7 +34,7 @@ describe('1339 endingKind', () => {
 });
 
 describe('1339 suspicious-pair rule (thresholds in the ending limits)', () => {
-  const run = (kinds: EndingKind[]): EndingCounts => kinds.reduce(counted, NO_ENDINGS);
+  const run = (kinds: EndingKind[], ranked = true, from = NO_ENDINGS): EndingCounts => kinds.reduce((c, k) => counted(c, k, ranked), from);
   it('AC-2 trips at suspectMin suspect endings that are at least suspectShare of all, and only then', () => {
     const lim = { ...DEFAULT_ENDINGS, suspectMin: 3, suspectShare: 0.5 };
     expect(suspectPair(run(['one-receipt', 'departure']), lim)).toBe(false);
@@ -42,6 +43,10 @@ describe('1339 suspicious-pair rule (thresholds in the ending limits)', () => {
     expect(suspectPair(run(['one-receipt', 'departure', 'diverged', 'other', 'other', 'other', 'other']), lim)).toBe(false);
     expect(heldPair(run(['one-receipt', 'departure', 'diverged']), lim)).toBe('suspect-pair');
     expect(heldPair(null, lim)).toBeNull();
+    // Ranked only: unranked games between the two (normal or suspect) neither trip nor dilute it.
+    expect(suspectPair(run(['one-receipt', 'departure', 'diverged'], false), lim)).toBe(false);
+    expect(suspectPair(run(Array<EndingKind>(20).fill('other'), false, run(['one-receipt', 'departure', 'diverged'])), lim)).toBe(true);
+    expect(run(['one-receipt', 'other'], true, run(['other', 'departure'], false))).toEqual({ ...NO_ENDINGS, endings: 4, oneReceipt: 1, departure: 1, ranked: 2, rankedSuspect: 1 });
     // The defaults: 8 suspect endings, 60 % of the pair's.
     expect(suspectPair(run(Array<EndingKind>(7).fill('one-receipt')), DEFAULT_ENDINGS)).toBe(false);
     expect(suspectPair(run(Array<EndingKind>(8).fill('one-receipt')), DEFAULT_ENDINGS)).toBe(true);
@@ -57,7 +62,7 @@ describe('1339 suspicious-pair rule (thresholds in the ending limits)', () => {
         const r = mulberry(pair * 7919 + Math.round(share * 1000));
         let c = NO_ENDINGS;
         for (let game = 0; game < 300; game++) {
-          c = counted(c, r() < share ? SUSPECT_KINDS[Math.floor(r() * SUSPECT_KINDS.length)]! : 'other');
+          c = counted(c, r() < share ? SUSPECT_KINDS[Math.floor(r() * SUSPECT_KINDS.length)]! : 'other', true);
           if (suspectPair(c, DEFAULT_ENDINGS)) throw new Error(`honest pair ${pair} (share ${share}) marked after ${c.endings} endings`);
         }
       }

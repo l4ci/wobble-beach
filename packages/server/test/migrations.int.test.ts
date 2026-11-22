@@ -388,16 +388,18 @@ describe('migration 027 (online endings per account and per pair, #1339)', () =>
     expect((await pool.query('SELECT * FROM accounts ORDER BY id')).rows).toEqual(before.accounts);
     expect(await upTo('027_ending_counts.sql')).toEqual([]);
 
-    const pair = (a: string, b: string, endings: number, diverged = 0) => pool.query('INSERT INTO pair_endings(account_lo,account_hi,endings,diverged,interrupted,unconfirmed,one_receipt,departure,updated_at) VALUES($1,$2,$3,$4,0,0,0,0,1)', [a, b, endings, diverged]);
+    const pair = (a: string, b: string, endings: number, diverged = 0, ranked = 0, rankedSuspect = 0) => pool.query('INSERT INTO pair_endings(account_lo,account_hi,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_endings,ranked_suspect,updated_at) VALUES($1,$2,$3,$4,0,0,0,0,$5,$6,1)', [a, b, endings, diverged, ranked, rankedSuspect]);
     await expect(pair(hi, lo, 1)).rejects.toThrow(/pair_endings_check/);
     await expect(pair(lo, lo, 1)).rejects.toThrow(/pair_endings_check/);
     await expect(pair(lo, hi, 1, 2)).rejects.toThrow(/pair_endings_check/);
     await expect(pair(lo, hi, -1)).rejects.toThrow(/check constraint "pair_endings_/);
-    await expect(pool.query('INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,updated_at) VALUES($1,1,0,0,0,1,1,1)', [lo])).rejects.toThrow(/account_endings_check/);
-    await expect(pool.query("INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,updated_at) VALUES('00000000-0000-0000-0000-000000000000',1,0,0,0,0,0,1)")).rejects.toThrow(/account_endings_account_id_fkey/);
-    await pair(lo, hi, 3, 1);
+    await expect(pair(lo, hi, 3, 1, 4, 0)).rejects.toThrow(/check constraint "pair_endings_/);
+    await expect(pair(lo, hi, 3, 1, 2, 2)).rejects.toThrow(/check constraint "pair_endings_/);
+    await expect(pool.query('INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_endings,ranked_suspect,updated_at) VALUES($1,1,0,0,0,1,1,0,0,1)', [lo])).rejects.toThrow(/account_endings_check/);
+    await expect(pool.query("INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_endings,ranked_suspect,updated_at) VALUES('00000000-0000-0000-0000-000000000000',1,0,0,0,0,0,0,0,1)")).rejects.toThrow(/account_endings_account_id_fkey/);
+    await pair(lo, hi, 3, 1, 2, 1);
     await expect(pair(lo, hi, 1)).rejects.toThrow(/pair_endings_pkey/);
-    for (const a of [lo, hi]) await pool.query('INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,updated_at) VALUES($1,3,1,0,0,0,0,1)', [a]);
+    for (const a of [lo, hi]) await pool.query('INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_endings,ranked_suspect,updated_at) VALUES($1,3,1,0,0,0,0,2,1,1)', [a]);
     await pool.query('DELETE FROM accounts WHERE id=$1', [hi]);
     expect(await one(pool, 'SELECT (SELECT count(*)::int FROM account_endings) AS a, (SELECT count(*)::int FROM pair_endings) AS p')).toEqual({ a: 1, p: 0 });
     expect(await migrate(pool)).toEqual(files.slice(files.indexOf('027_ending_counts.sql') + 1));

@@ -71,7 +71,8 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       await unranked(f, 'en6', c);
       await normal(f, 'en6', c);
 
-      const ab = { ...NO_ENDINGS, endings: 3, oneReceipt: 1, diverged: 1 };
+      // en1 is unranked; en2 and en3 are ranked and both suspect.
+      const ab = { ...NO_ENDINGS, endings: 3, oneReceipt: 1, diverged: 1, ranked: 2, rankedSuspect: 2 };
       expect(await f.store.endings.pair(f.proof.accountId, b.proof.accountId)).toEqual(ab);
       expect(await f.store.endings.pair(b.proof.accountId, f.proof.accountId)).toEqual(ab);
       expect(await f.store.endings.pair(f.proof.accountId, c.proof.accountId)).toEqual({ ...NO_ENDINGS, endings: 1 });
@@ -92,6 +93,8 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       await ranked(f, 'sp1', b);
       await oneReceipt(f, 'sp1', b, 300, lim);
       expect(await ratingOf(f, a)).toEqual({ rating: 1020, games: 1 });
+      // Unranked normal games between the same two do not dilute the ranked share.
+      for (const id of ['su1', 'su2', 'su3', 'su4']) { await unranked(f, id, b); await normal(f, id, b, lim); }
       await ranked(f, 'sp2', b);
       await oneReceipt(f, 'sp2', b, 400, lim);
       // The second suspect ending makes the pair suspicious: the ticket settles with its result, but nobody's rating moves.
@@ -108,6 +111,7 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       expect(await ratingOf(f, c)).toMatchObject({ games: 1 });
       const logged = lines.map(l => JSON.parse(l) as { event: string; ticket: string; why: string }).filter(l => l.event === 'rating-unchanged');
       expect(logged).toEqual([
+        ...['su1', 'su2', 'su3', 'su4'].map(ticket => ({ event: 'rating-unchanged', ticket, why: 'unranked' })),
         { event: 'rating-unchanged', ticket: 'sp2', why: 'suspect-pair' },
         { event: 'rating-unchanged', ticket: 'sp3', why: 'suspect-pair' },
       ]);
