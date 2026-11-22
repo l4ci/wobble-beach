@@ -136,19 +136,22 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const gold = (n: number) => t('screens.common.gold', { n });
   const setName = (o: SetOffer) => t(cosmeticSetKey(o.set.id));
   const setOffers = (): SetOffer[] => setsShop(s.profile!.inventory, seasons(), ctx.sets?.list ?? [], ctx.catalog);
-  /** One card per offered set (#1282): every part with an owned mark, the set price and the struck-through single prices. A complete set offers nothing. */
+  /** One card per offered set (#1282): every part with an owned mark, the set price and the struck-through single prices. A complete set offers nothing.
+   * Screen readers get one line instead of the visual pieces: set name, each part with its state, then the price once. */
   function setCardHtml(o: SetOffer): string {
     const on = sel?.part === SET_PART + o.set.id;
     const parts = o.set.items.map(id => {
       const owned = o.owned.includes(id);
       return `<span class="shop-set-part${owned ? ' owned' : ''}" title="${esc(itemLabel(id))}"><canvas class="ic" width="64" height="64" data-thumb="${esc(id)}"></canvas>` +
-        (owned ? `<span class="shop-set-mark" role="img" aria-label="${esc(`${itemLabel(id)}: ${t('screens.shop.owned')}`)}"></span>` : '') + '</span>';
+        (owned ? '<span class="shop-set-mark"></span>' : '') + '</span>';
     }).join('');
-    const body = `<span class="shop-set-parts">${parts}</span><b>${esc(setName(o))}</b>`;
-    if (o.complete) return `<div class="shopitem shop-set complete" data-part="${SET_PART}${esc(o.set.id)}">${body}<small class="shop-set-done">${esc(t('screens.shop.owned'))}</small></div>`;
+    const spoken = [setName(o), ...o.set.items.map(id => `${itemLabel(id)}: ${t(o.owned.includes(id) ? 'screens.shop.owned' : 'screens.shop.notOwned')}`),
+      ...o.complete ? [] : [t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) })]].join(', ');
+    const body = `<span class="shop-set-parts" aria-hidden="true">${parts}</span><b aria-hidden="true">${esc(setName(o))}</b>`;
+    const sr = `<span class="sr-only">${esc(spoken)}</span>`;
+    if (o.complete) return `<div class="shopitem shop-set complete" data-part="${SET_PART}${esc(o.set.id)}">${body}<small class="shop-set-done" aria-hidden="true">${esc(t('screens.shop.owned'))}</small>${sr}</div>`;
     return `<button type="button" class="shopitem shop-set${on ? ' on' : ''}" data-part="${SET_PART}${esc(o.set.id)}" aria-pressed="${on}">${body}` +
-      `<span class="shop-set-prices"><small class="shop-price">${esc(gold(o.price))}</small><s class="shop-set-full" aria-hidden="true">${esc(gold(o.fullPrice))}</s></span>` +
-      `<span class="sr-only">${esc(t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) }))}</span></button>`;
+      `<span class="shop-set-prices" aria-hidden="true"><small class="shop-price">${esc(gold(o.price))}</small><s class="shop-set-full">${esc(gold(o.fullPrice))}</s></span>${sr}</button>`;
   }
   /** The footer of a selected set: its name and price (warning colour when too dear) and the one buy button. */
   function setFootHtml(o: SetOffer): string {

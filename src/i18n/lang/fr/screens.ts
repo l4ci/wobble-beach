@@ -179,6 +179,7 @@ export const frScreens = {
   "screens.shop.season.christmas": "À Noël seulement",
   "screens.shop.season.winter": "En hiver seulement",
   "screens.shop.owned": "Déjà possédé",
+  "screens.shop.notOwned": "Non possédé",
   "screens.shop.featured": "À la une",
   "screens.shop.seasonal": "De saison",
   "screens.shop.sets": "Ensembles",

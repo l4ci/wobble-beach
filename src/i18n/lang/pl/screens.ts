@@ -191,6 +191,7 @@ export const plScreens = {
   'screens.shop.season.christmas': "Tylko na Boże Narodzenie",
   'screens.shop.season.winter': "Tylko zimą",
   'screens.shop.owned': "Posiadasz",
+  'screens.shop.notOwned': 'Nieposiadane',
   'screens.shop.featured': "Polecane",
   'screens.shop.seasonal': 'Sezonowe',
   'screens.shop.sets': 'Zestawy',

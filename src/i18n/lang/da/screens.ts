@@ -179,6 +179,7 @@ export const daScreens = {
   'screens.shop.season.christmas': "Kun til jul",
   'screens.shop.season.winter': "Kun om vinteren",
   'screens.shop.owned': "Ejes",
+  'screens.shop.notOwned': 'Ikke ejet',
   'screens.shop.featured': "Anbefalet",
   'screens.shop.seasonal': 'Sæson',
   'screens.shop.sets': 'Sæt',

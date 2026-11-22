@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { focusCandidates, mountShop, type ShopPorts } from '../../../src/ui/screens/shop';
+import { focusCandidates, itemLabel, mountShop, type ShopPorts } from '../../../src/ui/screens/shop';
 import { SHOP_CATEGORIES, buySet, featuredShop, setBuyStatus, shopCategoryItems, shopGroups } from '../../../src/profile/shop';
 import { stubDom } from '../../support/dom-stub';
 import { activeSeasons } from '../../../src/data/seasons';
@@ -270,7 +270,9 @@ describe('Sets tab (#1282)', () => {
     m.screen.open('sets');
     const html = m.d.get('shop-grid').innerHTML, santa = setOffer(['santabeard'], COSMETIC_SETS[0]!, winter);
     expect(html.match(/class="shopitem shop-set/g)).toHaveLength(2);
-    expect(html).toContain(`<small class="shop-price">${santa.price} Gold</small><s class="shop-set-full" aria-hidden="true">${santa.fullPrice} Gold</s>`);
+    expect(html).toContain(`<span class="shop-set-prices" aria-hidden="true"><small class="shop-price">${santa.price} Gold</small><s class="shop-set-full">${santa.fullPrice} Gold</s></span>`);
+    // One spoken line: set name first, every part with its state, the price once (#1369 review).
+    expect(html).toContain(`<span class="sr-only">Weihnachtsmann, ${itemLabel('santahat')}: Nicht im Besitz, ${itemLabel('santabeard')}: Im Besitz, ${itemLabel('santaoutfit')}: Nicht im Besitz, ${santa.price} Gold statt ${santa.fullPrice} Gold</span>`);
     expect(html).toMatch(/shop-set-part owned" title="[^"]*"><canvas class="ic" width="64" height="64" data-thumb="santabeard">/);
   });
 

@@ -161,6 +161,16 @@ test.describe('shop-sets (#1282)', () => {
     await expect(frame.locator('#shop-grid button.shop-set[data-part="set:elf"]')).toHaveCount(0);
   });
 
+  test('a set card reads as one line: set name, each part with its state, the price once', async ({ page }) => {
+    const frame = await open(page, 'shop-sets');
+    // Each entry is quoted as a whole: the ": " after a part name would otherwise read as a YAML mapping.
+    await expect(frame.locator('#shop-grid')).toMatchAriaSnapshot(`
+      - tabpanel "Sets":
+        - 'button "Weihnachtsmann, Weihnachtsmütze: Nicht im Besitz, Weißer Weihnachtsbart: Im Besitz, Weihnachtsmannanzug: Nicht im Besitz, 408 Gold statt 510 Gold"'
+        - 'button "Weihnachtself, Elfenmütze: Nicht im Besitz, Elfenanzug: Nicht im Besitz, 408 Gold statt 510 Gold"'
+    `);
+  });
+
   test('the set cards fit a 320px phone without sideways scroll', async ({ page }) => {
     const frame = await open(page, 'shop-sets', '320x568');
     const overflow = await frame.locator('#shop-grid').evaluate(grid => { const card = grid.closest('.cv')!; return card.scrollWidth - card.clientWidth; });
