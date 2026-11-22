@@ -2,6 +2,7 @@ import type { AccountCollection, MatchDeclared, MatchTicket, MatchRejectReason, 
 import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
 import { logRatingSkip, ratingDecision, type RatingBooker } from './rating';
+import { endingKind, heldPair, type EndingCounter } from './ending-counts';
 import {
   DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
   type Checkpoint, type CheckpointInput, type CheckpointResult, type ClosingRecord, type Closing, type Diverged, type EndingLimits, type Marker, type Mutual, type SeatEnd,
@@ -416,6 +417,46 @@ export const logSweepSkip = (ticket: string, e: unknown, retry: boolean, log: (l
   log(JSON.stringify({ event: 'sweep-skipped', ticket, why: retry ? 'lock-conflict' : 'error', code }));
 };
 
+/**
+ * Whether a failed settlement is a fault of that one ticket (#1339, review of #1387): a value its rows cannot hold, a constraint
+ * its rows break (SQLSTATE classes 22 and 23, a rating at the integer ceiling, say) or a JavaScript fault while deciding it
+ * (`RangeError`, `TypeError`). The sweep skips such a ticket and goes on. Anything else (a lost connection, a server shutting
+ * down, an unknown error) is not the ticket's: it fails the run, which is logged once, instead of writing one skip line per ticket.
+ */
+export const isTicketFault = (e: unknown): boolean => {
+  if (e instanceof RangeError || e instanceof TypeError) return true;
+  const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined;
+  return typeof code === 'string' && /^2[23][0-9A-Z]{3}$/.test(code);
+};
+
+/** Runs in a row (30 s apart: 5 minutes) after which the sweep gives up a ticket that fails with a ticket fault every time. */
+export const SWEEP_MAX_FAILURES = 10;
+/** Tickets the failure count is kept for at once; the oldest goes first, so a burst of faulty tickets cannot grow it. */
+const SWEEP_TRACKED = 1000;
+
+/**
+ * The sweep's failure count per ticket (#1339, review of #1387). A ticket fault adds one; a lock conflict adds nothing (a later run
+ * settles it); a run without a fault on it clears it. At `max` failures in a row the ticket is given up: one `sweep-gave-up` line, and the sweep
+ * leaves it out from then on, so it no longer takes one of every run's slots. Kept in memory: a restart tries each ticket again,
+ * and a request on the ticket still settles it.
+ */
+export function sweepFailures(max = SWEEP_MAX_FAILURES, log: (line: string) => void = line => console.error(line)) {
+  const failures = new Map<string, number>();
+  return {
+    /** The tickets given up, for the sweep to leave out. */
+    givenUp(): string[] { return [...failures].filter(([, n]) => n >= max).map(([id]) => id); },
+    failed(ticket: string): void {
+      const n = (failures.get(ticket) ?? 0) + 1;
+      failures.delete(ticket);
+      failures.set(ticket, n);
+      if (failures.size > SWEEP_TRACKED) failures.delete(failures.keys().next().value!);
+      if (n === max) log(JSON.stringify({ event: 'sweep-gave-up', ticket, failures: n }));
+    },
+    /** A run that met no fault on the ticket: the count starts again. */
+    settled(ticket: string): void { failures.delete(ticket); },
+  };
+}
+
 /** The local two-player idle sides a commit's verified outcome carries; null otherwise. */
 export const idleOf = (input: Pick<CommitInput, 'outcome'>): [boolean, boolean] | null => (input.outcome?.ok && input.outcome.idle) || null;
 
@@ -429,23 +470,28 @@ export function memoryMatchStore(
   collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
   ledger: LedgerBooker | null = null,
   ratings: RatingBooker | null = null,
+  endings: EndingCounter | null = null,
 ): MatchStore {
-  const tickets = new Map<string, StoredTicket>();
+  const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
   /**
-   * Applies a patch; one that settles the ticket rates a ranked one (#1331) and books it (the ledger, #1343) in the same step.
-   * The rating comes first: a rating that throws leaves the ticket as it was, like the rolled-back PostgreSQL transaction.
+   * Applies a patch; a closing of a two-seat online ticket is counted (#1339), and one that settles the ticket rates a ranked
+   * one (#1331) unless the counted pair is suspicious under `lim`'s rule, and books it (the ledger, #1343) in the same step.
+   * The count is stored and the rating made first: a rating that throws leaves the ticket and the counts as they were, like
+   * the rolled-back PostgreSQL transaction.
    */
-  const write = (t: StoredTicket, patch: TicketPatch, now: number, idle: [boolean, boolean] | null = null): void => {
-    const rating = ratingDecision(t, patch);
+  const write = (t: StoredTicket, patch: TicketPatch, now: number, lim: EndingLimits, idle: [boolean, boolean] | null = null): void => {
+    const kind = endingKind(t, patch), count = kind && endings ? endings.count(t, kind) : null;
+    const rating = ratingDecision(t, patch, heldPair(count?.pair ?? null, lim));
     if (rating?.kind === 'rate') ratings?.rate(t, rating.result, patch.closedAt ?? now);
+    count?.commit();
     applyPatch(t, patch);
     if (rating?.kind === 'skip') logRatingSkip(t, rating.why);
     if (patch.status === 'settled' && patch.result) ledger?.book(t, patch.result, patch.closedAt ?? now, idle);
   };
   /** `versionStep` before a request. */
-  const version = (t: StoredTicket, now: number, serverVersion: string): void => {
+  const version = (t: StoredTicket, now: number, serverVersion: string, lim: EndingLimits): void => {
     const patch = versionStep(t, now, serverVersion);
-    if (patch) write(t, patch, now);
+    if (patch) write(t, patch, now, lim);
   };
   const guard = async (proof: AccountProof, device: string): Promise<void> => { const pending = wait(); if (pending) await pending; authorize(proof, device); };
   return {
@@ -462,7 +508,8 @@ export function memoryMatchStore(
     async join(proof, device, id, input) {
       await guard(proof, device);
       const t = tickets.get(id) ?? null, step = joinStep(t, proof.accountId, input);
-      if (step.kind === 'void-now') { write(step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!, input.now); return { kind: 'void' }; }
+      // A void (R0): it counts, but rates nothing, so the rule's thresholds are never read.
+      if (step.kind === 'void-now') { write(step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!, input.now, DEFAULT_ENDINGS); return { kind: 'void' }; }
       if (step.kind !== 'bind') return step.kind === 'ok' ? { kind: 'ok', ticket: copyTicket(step.ticket) } : step;
       if (input.profileId !== null && !holdsProfile(collectionOf(proof.accountId), input.profileId)) return { kind: 'unknown-profile' };
       step.ticket.opponentAccountId = proof.accountId;
@@ -486,7 +533,7 @@ export function memoryMatchStore(
     async voidOpen(id, now) {
       const t = tickets.get(id);
       if (!t || t.status !== 'open') return false;
-      write(t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now);
+      write(t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now, DEFAULT_ENDINGS);
       return true;
     },
     async ownsProfile(proof, device, profileId) {
@@ -498,10 +545,10 @@ export function memoryMatchStore(
       const input = underLock(input0);
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return { kind: 'not-found' };
-      version(t, input.now, input.serverVersion);
+      version(t, input.now, input.serverVersion, input.endings);
       const step = commitStep(t, seat, input);
       if (step.result.kind === 'verify') return { kind: 'verify', ticket: copyTicket(t) };
-      if (step.act === 'write') write(t, step.patch, input.now, idleOf(input));
+      if (step.act === 'write') write(t, step.patch, input.now, input.endings, idleOf(input));
       return step.result;
     },
     async read(proof, device, id) {
@@ -514,9 +561,9 @@ export function memoryMatchStore(
       const now = clock?.() ?? now0;
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return null;
-      version(t, now, serverVersion);
+      version(t, now, serverVersion, endings);
       const patch = statusPatch(t, seat, now, endings);
-      if (patch) write(t, patch, now);
+      if (patch) write(t, patch, now, endings);
       return copyTicket(t);
     },
     async checkpoint(proof, device, id, input0, endings) {
@@ -524,19 +571,27 @@ export function memoryMatchStore(
       const input = underLock(input0);
       const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
       if (!t || seat === null) return { kind: 'not-found' };
-      version(t, input.now, input.serverVersion);
+      version(t, input.now, input.serverVersion, endings);
       const { patch, result } = checkpointPatch(t, seat, input, endings);
-      if (patch) write(t, patch, input.now);
+      if (patch) write(t, patch, input.now, endings);
       return result;
     },
     async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
       let n = 0, looked = 0;
+      const givenUp = new Set(failures.givenUp());
       for (const t of tickets.values()) {
         if (looked >= max) break;
-        if (t.status !== 'open' || t.dueAt === null || t.dueAt > now) continue;
+        if (t.status !== 'open' || t.dueAt === null || t.dueAt > now || givenUp.has(t.id)) continue;
         looked++;
         const at = clock?.() ?? now, patch = refreshStep(t, at, serverVersion, endings);
-        try { if (patch) write(t, patch, at); } catch (e) { logSweepSkip(t.id, e, false); continue; }
+        // As on PostgreSQL: a fault of the ticket is skipped and counted; any other error fails the run.
+        try { if (patch) write(t, patch, at, endings); } catch (e) {
+          if (!isTicketFault(e)) throw e;
+          logSweepSkip(t.id, e, false);
+          failures.failed(t.id);
+          continue;
+        }
+        failures.settled(t.id);
         if (patch?.status) n++;
       }
       return n;

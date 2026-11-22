@@ -1,0 +1,137 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { contractSuite } from './contract-guard';
+import type { accountHarness } from './account-saves-contract';
+import { DEFAULT_ENDINGS, type EndingLimits } from '../src/match-endings';
+import { NO_ENDINGS } from '../src/ending-counts';
+import type { Outcome } from '../src/match-store';
+import { V, declared, input, limits, lk, ok, opponent, seatEnd, ticket, withProfile } from './ledger-contract';
+import { account } from './rating-contract';
+
+// Online endings per account and per pair of accounts (#1339) through the match store: every closing of a two-seat online
+// ticket is counted once, whatever path closes it; a ranked result between a pair the configured rule marks suspicious changes
+// no Elo and is logged. Runs on memory (ending-counts.test.ts) and PostgreSQL (ending-counts.int.test.ts).
+type Harness = Awaited<ReturnType<typeof accountHarness>>;
+type Seat = { proof: Harness['proof']; device: string };
+
+const me = (f: Harness): Seat => ({ proof: f.proof, device: f.device });
+const ratingOf = (f: Harness, s: Seat) => f.store.ratings.read(s.proof, s.device);
+/** A ranked ticket `id` of the harness account (seat 0, profile p1) against `guest` (seat 1, profile p2). */
+async function ranked(f: Harness, id: string, guest: Seat): Promise<void> {
+  expect(await f.store.matches.issueRanked({ proof: f.proof, device: f.device, profileId: 'p1', declared }, { proof: guest.proof, device: guest.device, profileId: 'p2', declared },
+    { ...ticket(id, 'online', 'p1'), ranked: true }, 200, limits)).toMatchObject({ kind: 'ok' });
+}
+/** An unranked online ticket `id` of the harness account, joined by `guest`. */
+async function unranked(f: Harness, id: string, guest: Seat): Promise<void> {
+  expect(await f.store.matches.issue(f.proof, f.device, ticket(id, 'online', 'p1'), limits)).toMatchObject({ kind: 'ok' });
+  expect(await f.store.matches.join(guest.proof, guest.device, id, { now: 200, version: V, serverVersion: V, profileId: 'p2', declared })).toMatchObject({ kind: 'ok' });
+}
+/** Both seats send the same finished log: settled at once (R1, a normal ending). */
+async function normal(f: Harness, id: string, guest: Seat, lim: EndingLimits = DEFAULT_ENDINGS): Promise<void> {
+  await f.store.matches.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { endings: lim }));
+  await f.store.matches.commit(guest.proof, guest.device, id, input(1, ok(id, 'online'), { endings: lim }));
+  expect(await f.store.matches.read(f.proof, f.device, id)).toMatchObject({ status: 'settled' });
+}
+/** Seat 1 confirms tick 90, seat 0 sends a finished log at `at`; the sweep settles it as a one-receipt win of seat 0 (R3). */
+async function oneReceipt(f: Harness, id: string, guest: Seat, at: number, lim: EndingLimits = DEFAULT_ENDINGS): Promise<void> {
+  const m = f.store.matches;
+  expect(await m.checkpoint(guest.proof, guest.device, id, { tick: 90, digest: lk(1090), now: at - 50, serverVersion: V }, lim)).toEqual({ kind: 'ok' });
+  await m.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { now: at, endings: lim }));
+  expect(await m.settleDue(at + lim.objectionMs, 10, V, lim)).toBe(1);
+  expect(await m.read(f.proof, f.device, id)).toMatchObject({ status: 'settled', result: { ending: 'one-receipt', winner: 0 } });
+}
+
+export function endingCountContract(name: string, make: () => Promise<Harness>): void {
+  contractSuite(`1339 ${name} ending count contract`, () => {
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it('AC-1 counts each closing of a two-seat online ticket once per account and per pair; local tickets and the queue void count nothing', async () => {
+      const f = await make(), m = f.store.matches, a = me(f);
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-b', 'p2'), c = await account(f, 'third-c');
+      expect(await f.store.endings.account(f.proof.accountId)).toBeNull();
+
+      await unranked(f, 'en1', b);
+      await normal(f, 'en1', b);
+      await ranked(f, 'en2', b);
+      await oneReceipt(f, 'en2', b, 300);
+      // diverged: seat 1 confirmed tick 90 with one link, seat 0's unfinished log has another there; void after the objection time.
+      await ranked(f, 'en3', b);
+      expect(await m.checkpoint(b.proof, b.device, 'en3', { tick: 90, digest: lk(5), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      await m.commit(a.proof, a.device, 'en3', input(1, { ok: true, result: null, end: seatEnd(120) } satisfies Outcome, { now: 300, length: 120 }));
+      await m.status(a.proof, a.device, 'en3', 300 + 90_000, V, DEFAULT_ENDINGS);
+      expect(await m.read(a.proof, a.device, 'en3')).toMatchObject({ status: 'void', reason: 'diverged' });
+      // Not counted: the ranked queue's void of a ticket that never started, and a local ticket.
+      await ranked(f, 'en4', b);
+      expect(await m.voidOpen('en4', 400)).toBe(true);
+      await m.issue(f.proof, f.device, ticket('en5', 'bot', 'p1'), limits);
+      await m.commit(f.proof, f.device, 'en5', input(1, ok('en5')));
+      // Repeats close nothing again.
+      await normal(f, 'en1', b);
+      expect(await m.settleDue(10_000_000, 10, V)).toBe(0);
+      await unranked(f, 'en6', c);
+      await normal(f, 'en6', c);
+
+      const ab = { ...NO_ENDINGS, endings: 3, oneReceipt: 1, diverged: 1 };
+      expect(await f.store.endings.pair(f.proof.accountId, b.proof.accountId)).toEqual(ab);
+      expect(await f.store.endings.pair(b.proof.accountId, f.proof.accountId)).toEqual(ab);
+      expect(await f.store.endings.pair(f.proof.accountId, c.proof.accountId)).toEqual({ ...NO_ENDINGS, endings: 1 });
+      expect(await f.store.endings.pair(b.proof.accountId, c.proof.accountId)).toBeNull();
+      expect(await f.store.endings.account(f.proof.accountId)).toEqual({ ...ab, endings: 4 });
+      expect(await f.store.endings.account(b.proof.accountId)).toEqual(ab);
+      expect(await f.store.endings.account(c.proof.accountId)).toEqual({ ...NO_ENDINGS, endings: 1 });
+    });
+
+    it('AC-2 a ranked result between a pair the configured rule marks suspicious changes no Elo and is logged; other pairs are rated', async () => {
+      const lines: string[] = [];
+      vi.spyOn(console, 'info').mockImplementation((line: unknown) => { lines.push(String(line)); });
+      const f = await make(), a = me(f);
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-b', 'p2'), c = await account(f, 'third-c');
+      // Lowered thresholds (config, not code): two suspect endings that are at least half of the pair's.
+      const lim: EndingLimits = { ...DEFAULT_ENDINGS, suspectMin: 2, suspectShare: 0.5 };
+      await ranked(f, 'sp1', b);
+      await oneReceipt(f, 'sp1', b, 300, lim);
+      expect(await ratingOf(f, a)).toEqual({ rating: 1020, games: 1 });
+      await ranked(f, 'sp2', b);
+      await oneReceipt(f, 'sp2', b, 400, lim);
+      // The second suspect ending makes the pair suspicious: the ticket settles with its result, but nobody's rating moves.
+      expect(await ratingOf(f, a)).toEqual({ rating: 1020, games: 1 });
+      expect(await ratingOf(f, b)).toEqual({ rating: 980, games: 1 });
+      // A normal result between the same pair keeps 2 of 3 suspect: still held.
+      await ranked(f, 'sp3', b);
+      await normal(f, 'sp3', b, lim);
+      expect(await ratingOf(f, a)).toEqual({ rating: 1020, games: 1 });
+      // Another pair is rated as usual.
+      await ranked(f, 'sp4', c);
+      await normal(f, 'sp4', c, lim);
+      expect(await ratingOf(f, a)).toMatchObject({ games: 2 });
+      expect(await ratingOf(f, c)).toMatchObject({ games: 1 });
+      const logged = lines.map(l => JSON.parse(l) as { event: string; ticket: string; why: string }).filter(l => l.event === 'rating-unchanged');
+      expect(logged).toEqual([
+        { event: 'rating-unchanged', ticket: 'sp2', why: 'suspect-pair' },
+        { event: 'rating-unchanged', ticket: 'sp3', why: 'suspect-pair' },
+      ]);
+      for (const s of [a, b, c]) expect(lines.join('\n')).not.toContain(s.proof.accountId);
+    });
+
+    it('AC-2 with the default rule the same two one-receipt wins are rated', async () => {
+      const f = await make(), a = me(f);
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-b', 'p2');
+      for (const [k, id] of ['dp1', 'dp2'].entries()) { await ranked(f, id, b); await oneReceipt(f, id, b, 300 + 100 * k); }
+      expect(await ratingOf(f, a)).toMatchObject({ games: 2 });
+    });
+
+    it('deletes an account\'s counts and its pairs; the other account keeps its own row', async () => {
+      const f = await make();
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-b', 'p2');
+      await unranked(f, 'dx1', b);
+      await normal(f, 'dx1', b);
+      await f.store.endings.deleteAllForAccount(f.proof.accountId);
+      expect(await f.store.endings.account(f.proof.accountId)).toBeNull();
+      expect(await f.store.endings.pair(f.proof.accountId, b.proof.accountId)).toBeNull();
+      expect(await f.store.endings.account(b.proof.accountId)).toEqual({ ...NO_ENDINGS, endings: 1 });
+    });
+  });
+}

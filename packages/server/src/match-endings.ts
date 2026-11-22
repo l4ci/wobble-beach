@@ -77,10 +77,18 @@ export interface EndingLimits {
   /** Ticks a client may have played: (server ms since the join) × `tickHz` / 1000 × `rateSlack` + `allowanceTicks`. */
   rateSlack: number;
   allowanceTicks: number;
+  /**
+   * The suspicious-pair rule (#1339, `ending-counts.ts`): a pair of accounts is suspicious once at least `suspectMin` of its
+   * online endings are suspect (diverged, interrupted, unconfirmed, one-receipt or departure wins) and they make up at least
+   * `suspectShare` of all its endings. A ranked result between a suspicious pair changes no Elo. With 8 and 0.6 an honest pair
+   * whose endings are up to one in five suspect never trips it (AC-3, `test/ending-counts.test.ts`).
+   */
+  suspectMin: number;
+  suspectShare: number;
 }
 export const DEFAULT_ENDINGS: EndingLimits = {
   objectionMs: 90_000, silenceMs: 90_000, pendingMaxMs: 30_000, decideMaxMs: 600_000, maxTailTicks: 240,
-  afkMs: 30_000, afkSlackMs: 1_000, rateSlack: 1.05, allowanceTicks: 300,
+  afkMs: 30_000, afkSlackMs: 1_000, rateSlack: 1.05, allowanceTicks: 300, suspectMin: 8, suspectShare: 0.6,
 };
 
 /** Ticks per second of the ticket's match: 60 × the rules' speed (turbo 1.25, custom 0.75 to 1.5). */

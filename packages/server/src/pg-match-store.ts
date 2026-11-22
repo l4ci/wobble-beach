@@ -5,8 +5,10 @@ import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled, isLockConflict } from './pg-ledger';
 import { creditQuests } from './pg-quest-ledger';
 import { rateSettled } from './pg-rating';
+import { countEnding } from './pg-ending-counts';
+import { endingKind, heldPair } from './ending-counts';
 import { logRatingSkip, ratingDecision } from './rating';
-import { checkpointPatch, commitStep, idleOf, logSweepSkip, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { checkpointPatch, commitStep, idleOf, isTicketFault, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Row {
@@ -39,9 +41,11 @@ const seatAccounts = (r: { account_id: string; opponent_account_id: string | nul
  *   1. the requester's own account row (`withAccountTransaction`, FOR NO KEY UPDATE; the sweep has none),
  *   2. every seat's account row in id order, FOR KEY SHARE (the sweep: FOR SHARE SKIP LOCKED),
  *   3. the ticket row, FOR UPDATE,
- *   4. a ranked settlement only: both seats' rating rows in account-id order, FOR UPDATE (`rateSettled`, #1331),
- *   5. the seats' ledger balance rows in (account, profile) order (`bookSettled`, again `creditQuests`),
- *   6. the seats' quest state rows in (account, profile) order (`creditQuests`, #1345).
+ *   4. a closing of a two-seat online ticket only: the ending counts (`countEnding`, #1339), both seats' account rows in id
+ *      order, then the pair's row (keyed lower id first), each locked by its upsert,
+ *   5. a ranked settlement only: both seats' rating rows in account-id order, FOR UPDATE (`rateSettled`, #1331),
+ *   6. the seats' ledger balance rows in (account, profile) order (`bookSettled`, again `creditQuests`),
+ *   7. the seats' quest state rows in (account, profile) order (`creditQuests`, #1345).
  * Step 2 is what the ledger's foreign keys to `accounts` take on insert. Taken after the ticket, it waited for the other seat's
  * request, which holds that account and waits for the ticket: a deadlock (#1343). KEY SHARE does not conflict with a request's
  * NO KEY UPDATE, so two seats' requests never wait on each other's account; only a deletion or a login (FOR UPDATE) makes step
@@ -95,11 +99,13 @@ async function committed<T>(run: (after: AfterCommit) => Promise<T>): Promise<T>
 }
 
 /**
- * Writes one step's patch to the locked ticket row (only the fields it names), and the result row of a settlement, which also
- * rates a ranked ticket's seats (#1331) and books the ticket in the shadow ledger (#1343) in the same transaction, in the lock
- * order of `lockTicket`. A closing that rates nothing (void, rejected, unranked) is logged after COMMIT (`after`). `idle`: the local two-player sides a commit re-simulated.
+ * Writes one step's patch to the locked ticket row (only the fields it names), and the result row of a settlement. A closing of a
+ * two-seat online ticket is counted per account and per pair (#1339); a settlement also rates a ranked ticket's seats (#1331)
+ * unless the counted pair is suspicious under `lim`'s rule, and books the ticket in the shadow ledger (#1343), all in the same
+ * transaction, in the lock order of `lockTicket`. A closing that rates nothing (void, rejected, unranked, a suspicious pair) is
+ * logged after COMMIT (`after`). `idle`: the local two-player sides a commit re-simulated.
  */
-async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p: TicketPatch, now: number, idle: readonly [boolean, boolean] | null = null): Promise<void> {
+async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p: TicketPatch, now: number, lim: EndingLimits, idle: readonly [boolean, boolean] | null = null): Promise<void> {
   const sets: string[] = [], values: unknown[] = [t.id];
   const put = (column: string, value: unknown, cast = ''): void => { values.push(value); sets.push(`${column}=$${values.length}${cast}`); };
   const json = (v: unknown): string | null => (v === null ? null : JSON.stringify(v));
@@ -125,7 +131,8 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
       'INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
   }
-  const rating = ratingDecision(t, p);
+  const kind = endingKind(t, p), pair = kind ? await countEnding(client, t, kind, p.closedAt ?? now) : null;
+  const rating = ratingDecision(t, p, heldPair(pair, lim));
   if (rating?.kind === 'rate') await rateSettled(client, t, rating.result, p.closedAt ?? now);
   else if (rating) after.push(() => logRatingSkip(t, rating.why));
   if (p.result && p.status === 'settled') {
@@ -134,14 +141,15 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
   }
 }
 /** `versionStep` on the locked ticket before a request (R0 only); the ticket as it stands afterwards. */
-async function version(client: Client, after: AfterCommit, t: StoredTicket, now: number, serverVersion: string): Promise<StoredTicket> {
+async function version(client: Client, after: AfterCommit, t: StoredTicket, now: number, serverVersion: string, lim: EndingLimits): Promise<StoredTicket> {
   const patch = versionStep(t, now, serverVersion);
   if (!patch) return t;
-  await writePatch(client, after, t, patch, now);
+  await writePatch(client, after, t, patch, now, lim);
   return (await load(client, t.id, false))!;
 }
 
 export function pgMatchStore(pool: pg.Pool): MatchStore {
+  const failures = sweepFailures();
   return {
     issue(proof, device, t, maxOpen) {
       return withAccountTransaction(pool, proof, device, async client => {
@@ -161,7 +169,8 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         const step = joinStep(await load(client, id, true), proof.accountId, input);
         if (step.kind === 'ok') return step;
         if (step.kind === 'void-now') {
-          await writePatch(client, after, step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!, input.now);
+          // A void (R0): it counts, but rates nothing, so the rule's thresholds are never read.
+          await writePatch(client, after, step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!, input.now, DEFAULT_ENDINGS);
           return { kind: 'void' as const };
         }
         if (step.kind !== 'bind') return step;
@@ -195,7 +204,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         await client.query('BEGIN');
         const t = await load(client, id, true);
         const open = !!t && t.status === 'open';
-        if (open) await writePatch(client, after, t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now);
+        if (open) await writePatch(client, after, t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now, DEFAULT_ENDINGS);
         await client.query('COMMIT');
         return open;
       } catch (error) { await client.query('ROLLBACK').catch(() => undefined); throw error; } finally { client.release(); }
@@ -208,9 +217,9 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return committed(after => withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null, input = underLock(input0);
         if (!locked || seat === null) return { kind: 'not-found' as const };
-        const t = await version(client, after, locked, input.now, input.serverVersion);
+        const t = await version(client, after, locked, input.now, input.serverVersion, input.endings);
         const step = commitStep(t, seat, input);
-        if (step.act === 'write') await writePatch(client, after, t, step.patch, input.now, idleOf(input));
+        if (step.act === 'write') await writePatch(client, after, t, step.patch, input.now, input.endings, idleOf(input));
         return step.result;
       }));
     },
@@ -224,10 +233,10 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return committed(after => withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null, now = clock?.() ?? now0;
         if (!locked || seat === null) return null;
-        const t = await version(client, after, locked, now, serverVersion);
+        const t = await version(client, after, locked, now, serverVersion, endings);
         const patch = statusPatch(t, seat, now, endings);
         if (!patch) return t;
-        await writePatch(client, after, t, patch, now);
+        await writePatch(client, after, t, patch, now, endings);
         return (await load(client, id, false))!;
       }));
     },
@@ -235,24 +244,35 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
       return committed(after => withAccountTransaction(pool, proof, device, async client => {
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null, input = underLock(input0);
         if (!locked || seat === null) return { kind: 'not-found' as const };
-        const t = await version(client, after, locked, input.now, input.serverVersion);
+        const t = await version(client, after, locked, input.now, input.serverVersion, endings);
         const { patch, result } = checkpointPatch(t, seat, input, endings);
-        if (patch) await writePatch(client, after, t, patch, input.now);
+        if (patch) await writePatch(client, after, t, patch, input.now, endings);
         return result;
       }));
     },
     async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
-      // Tickets with a seat inside a pending account deletion are left out of the selection, so they never starve the others.
+      // Tickets with a seat inside a pending account deletion are left out of the selection, so they never starve the others;
+      // so are the tickets the sweep gave up (`sweepFailures`).
       const due = await pool.query<{ id: string }>(
         `SELECT t.id FROM match_tickets t WHERE t.status='open' AND t.due_at IS NOT NULL AND t.due_at<=$1
           AND NOT EXISTS (SELECT 1 FROM pending_account_deletions p WHERE p.account_id = t.account_id OR p.account_id = t.opponent_account_id)
-          ORDER BY t.due_at LIMIT $2`, [now, max]);
+          AND t.id <> ALL($3::text[])
+          ORDER BY t.due_at LIMIT $2`, [now, max, failures.givenUp()]);
       // One ticket's failed settlement (rolled back, the ticket stays open) never stops the run: it is logged and the run goes
-      // on. A lock conflict (`isLockConflict`, a 57014 included) is retried by a later run or request; any other error is a
-      // persistent fault on that ticket, logged as such, which must not hold back the tickets due after it.
+      // on. A lock conflict (`isLockConflict`, a 57014 included) is retried by a later run or request; a fault of the ticket
+      // itself (`isTicketFault`) is logged as such and counted, and the ticket is given up after `SWEEP_MAX_FAILURES` runs in a
+      // row. Any other error (a lost connection) is not the ticket's: it fails the run, which the caller logs once.
       let n = 0;
       for (const { id } of due.rows) {
-        try { if (await committed(after => settleOne(pool, after, id, now, serverVersion, endings, clock))) n++; } catch (e) { logSweepSkip(id, e, isLockConflict(e)); }
+        try {
+          if (await committed(after => settleOne(pool, after, id, now, serverVersion, endings, clock))) n++;
+          failures.settled(id);
+        } catch (e) {
+          if (isLockConflict(e)) { logSweepSkip(id, e, true); continue; }
+          if (!isTicketFault(e)) throw e;
+          logSweepSkip(id, e, false);
+          failures.failed(id);
+        }
       }
       return n;
     },
@@ -282,7 +302,7 @@ async function settleOne(pool: pg.Pool, after: AfterCommit, id: string, now: num
     // The time is read once the row lock is held, like every request's (design 9.8, rule 20).
     const at = clock?.() ?? now;
     const due = t && t.dueAt !== null && t.dueAt <= at ? refreshStep(t, at, serverVersion, lim) : null;
-    if (t && due) await writePatch(client, after, t, due, at);
+    if (t && due) await writePatch(client, after, t, due, at, lim);
     await client.query('COMMIT');
     return !!due?.status;
   } catch (error) { await client.query('ROLLBACK').catch(() => undefined); throw error; } finally { client.release(); }

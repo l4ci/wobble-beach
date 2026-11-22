@@ -365,3 +365,41 @@ describe('migration 025 (shop purchases)', () => {
     expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(0);
   });
 });
+
+describe('migration 027 (online endings per account and per pair, #1339)', () => {
+  it('only adds its two tables: earlier columns, constraints and rows stay, a second run applies nothing, the checks hold and rows go with either account', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('026_quest_state.sql');
+    const acc = async (email: string) => (await one(pool, 'INSERT INTO accounts(email) VALUES($1) RETURNING id', [email])).id as string;
+    const [lo, hi] = [await acc('a@example.com'), await acc('b@example.com')].sort() as [string, string];
+    await pool.query("INSERT INTO match_tickets(id,account_id,opponent_account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,closing,opponent_declared_loadout,opponent_declared_quest_period) VALUES('t1',$1,$2,'online','{}',1,'v',1,2,'{}','{}',true,'{\"rule\":6}','{}','{}')", [lo, hi]);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const columns = async () => (await pool.query("SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema='public' AND table_name <> ALL($1) ORDER BY 1, 2", [['account_endings', 'pair_endings']])).rows;
+    const constraints = async () => (await pool.query("SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace='public'::regnamespace AND conrelid::regclass::text <> ALL($1) ORDER BY 1, 2", [['account_endings', 'pair_endings']])).rows;
+    const before = { tables: await tables(), columns: await columns(), constraints: await constraints(), tickets: (await pool.query('SELECT * FROM match_tickets')).rows, accounts: (await pool.query('SELECT * FROM accounts ORDER BY id')).rows };
+
+    expect(await upTo('027_ending_counts.sql')).toEqual(['027_ending_counts.sql']);
+    expect((await tables()).filter(t => !before.tables.includes(t))).toEqual(['account_endings', 'pair_endings']);
+    expect(await columns()).toEqual(before.columns);
+    expect(await constraints()).toEqual(before.constraints);
+    expect((await pool.query('SELECT * FROM match_tickets')).rows).toEqual(before.tickets);
+    expect((await pool.query('SELECT * FROM accounts ORDER BY id')).rows).toEqual(before.accounts);
+    expect(await upTo('027_ending_counts.sql')).toEqual([]);
+
+    const pair = (a: string, b: string, endings: number, diverged = 0) => pool.query('INSERT INTO pair_endings(account_lo,account_hi,endings,diverged,interrupted,unconfirmed,one_receipt,departure,updated_at) VALUES($1,$2,$3,$4,0,0,0,0,1)', [a, b, endings, diverged]);
+    await expect(pair(hi, lo, 1)).rejects.toThrow(/pair_endings_check/);
+    await expect(pair(lo, lo, 1)).rejects.toThrow(/pair_endings_check/);
+    await expect(pair(lo, hi, 1, 2)).rejects.toThrow(/pair_endings_check/);
+    await expect(pair(lo, hi, -1)).rejects.toThrow(/check constraint "pair_endings_/);
+    await expect(pool.query('INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,updated_at) VALUES($1,1,0,0,0,1,1,1)', [lo])).rejects.toThrow(/account_endings_check/);
+    await expect(pool.query("INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,updated_at) VALUES('00000000-0000-0000-0000-000000000000',1,0,0,0,0,0,1)")).rejects.toThrow(/account_endings_account_id_fkey/);
+    await pair(lo, hi, 3, 1);
+    await expect(pair(lo, hi, 1)).rejects.toThrow(/pair_endings_pkey/);
+    for (const a of [lo, hi]) await pool.query('INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,updated_at) VALUES($1,3,1,0,0,0,0,1)', [a]);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [hi]);
+    expect(await one(pool, 'SELECT (SELECT count(*)::int FROM account_endings) AS a, (SELECT count(*)::int FROM pair_endings) AS p')).toEqual({ a: 1, p: 0 });
+    expect(await migrate(pool)).toEqual(files.slice(files.indexOf('027_ending_counts.sql') + 1));
+  });
+});

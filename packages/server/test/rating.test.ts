@@ -9,13 +9,16 @@ import { accountHarness } from './account-saves-contract';
 import { authDeps, login } from './match-http';
 import { ratingContract } from './rating-contract';
 
-ratingContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()), async (f, accountId) => {
+/** Makes every later rating of a ticket of `accountId` throw `fault()`. */
+const breakRating = (fault: () => Error) => async (f: Awaited<ReturnType<typeof accountHarness>>, accountId: string) => {
   const booker = f.store.ratings as typeof f.store.ratings & RatingBooker, rate = booker.rate.bind(booker);
   vi.spyOn(booker, 'rate').mockImplementation((t, result, at) => {
-    if (t.accountId === accountId || t.opponentAccountId === accountId) throw new RangeError('poisoned rating');
+    if (t.accountId === accountId || t.opponentAccountId === accountId) throw fault();
     rate(t, result, at);
   });
-});
+};
+const make = () => accountHarness(memoryStore(), memoryAuthStore());
+ratingContract('memory', make, breakRating(() => new RangeError('poisoned rating')), { make, cut: breakRating(() => new Error('Connection terminated unexpectedly')) });
 
 describe('1331 Elo step (D5: start 1000, K 40 for the first 10 games, then 20)', () => {
   it('moves two equal provisional seats by 20 each, two equal settled seats by 10 each', () => {
