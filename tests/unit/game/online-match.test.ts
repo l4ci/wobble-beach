@@ -161,6 +161,38 @@ describe('OnlineMatch', () => {
     expect(m.tick(tickDeps)).toMatchObject([{ kind: 'departure', outcome: { winner: 1 } }]);
   });
 
+  // #1332 (D1 on #88): a ranked departure is a loss at any score, also 0:0, once the ticket holds a mutual checkpoint.
+  /** A ranked host at 0:0 whose lockstep verified through `verified`: the server's first checkpoint is at 120 ticks. */
+  function rankedHost(verified: number, present = () => true, peerGone = () => false) {
+    const h = host(present, peerGone), o = h.app.session.online;
+    o.conn.ranked = true;
+    Object.defineProperty(o.runner!, 'verifiedThrough', { get: () => verified });
+    return h;
+  }
+
+  it('1332 AC-3 a ranked 0:0 match counts a departure once the first server checkpoint is verified: the leaver loses', () => {
+    const left = rankedHost(120);
+    left.channel.deliver({ t: 'leave', match: HS.seed });
+    expect(left.m.view()).toMatchObject({ phase: 'ended', endReason: 'left', departureEnd: { winner: 0, sets: [0, 0], score: [0, 0] } });
+    expect(left.m.tick(left.tickDeps)).toEqual([{ kind: 'departure', outcome: { kind: 'departure', id: '4242:departure', winner: 0, evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } }]);
+    const lost = rankedHost(120, () => false);
+    lost.m.linkLost(); lost.clock.ms = RECONNECT_MS;
+    expect(lost.m.tick(lost.tickDeps)).toMatchObject([{ kind: 'departure', outcome: { winner: 1 } }]);
+    expect(lost.m.view()).toMatchObject({ phase: 'ended', endReason: 'disconnected', departureEnd: { winner: 1, score: [0, 0] } });
+  });
+
+  it('1332 AC-2 a ranked 0:0 departure before the first server checkpoint, and any unranked 0:0 departure, stay uncounted', () => {
+    for (const h of [rankedHost(119), host()]) {
+      h.channel.deliver({ t: 'leave', match: HS.seed });
+      expect(h.m.view()).toMatchObject({ phase: 'ended', endReason: 'left', departureEnd: null });
+      expect(h.m.tick(h.tickDeps)).toEqual([]);
+    }
+    const unranked = host(() => false);
+    Object.defineProperty(unranked.app.session.online.runner!, 'verifiedThrough', { get: () => 600 });
+    unranked.m.linkLost(); unranked.clock.ms = RECONNECT_MS;
+    expect(unranked.m.tick(unranked.tickDeps)).toEqual([]);
+  });
+
   it('a restored link sends sync and the match plays on', () => {
     const { m, channel, clock } = host();
     m.linkLost();

@@ -7,6 +7,7 @@ import { encodeInputBody } from '../../storage/input-body';
 import type { InputFrame } from '../../sim/types';
 import type { InputLog } from '../../sim/replay';
 import { requestDeadline } from '../request-deadline';
+import { CHECKPOINT_STRIDES } from '../../config/net';
 
 /**
  * The client of the match ticket routes (#1078 slice 5, #1329; design note 2026-11-15, 9.3 and 9.10 rule 26). The routes exist
@@ -87,8 +88,6 @@ export interface MatchSeat {
   readonly state: SeatState;
 }
 
-/** Every 4th stride: one checkpoint per 2 s of play at speed 1 (design 9.9). */
-export const CHECKPOINT_STRIDES = 4;
 /** One status read per 15 s while the link is down, the match paused or the ticket open after the match (design 9.9, rule 26). */
 export const STATUS_EVERY_MS = 15_000;
 /** Reads after the end before the seat gives up: 12 minutes, past the server's 10-minute decision cap. */

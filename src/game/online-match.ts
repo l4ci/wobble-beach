@@ -1,5 +1,5 @@
 import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../data/colors';
-import { OVER_GRACE_MS, PEER_CLOCK_SLACK_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
+import { FIRST_CHECKPOINT_TICKS, OVER_GRACE_MS, PEER_CLOCK_SLACK_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
@@ -422,13 +422,22 @@ function checkDeadlines(app: AppState): void {
   }
 }
 
+/**
+ * Whether a departure now counts as the leaver's loss: once a point was played, and in a ranked match also at 0:0 once both
+ * seats verified the first server checkpoint, so the ticket holds a mutual state and the server rates it (#1332, D1 on #88).
+ */
+export function departureCounts(o: Session['online'], match: MatchState): boolean {
+  const e = evidenceOf(match);
+  if (e.score.some(n => n > 0) || e.sets.some(n => n > 0) || e.setScores.some(p => p.some(n => n > 0))) return true;
+  return o.conn.ranked && (o.runner?.verifiedThrough ?? -1) >= FIRST_CHECKPOINT_TICKS;
+}
+
 /** Departure uses the local confirmed score, never a peer's reported score or a prediction. */
 function finishDeparture(app: AppState, reason: 'left' | 'disconnected', winner = app.session.online.side): void {
   const { online: o, match } = app.session;
   if (!isLive(o.phase)) return;
   const evidence = evidenceOf(match);
-  const played = evidence.score.some(n => n > 0) || evidence.sets.some(n => n > 0) || evidence.setScores.some(p => p.some(n => n > 0));
-  if (played && o.terminal.settle('departure')) {
+  if (departureCounts(o, match) && o.terminal.settle('departure')) {
     o.departure = { kind: 'departure', id: `${o.seed}:departure`, winner, evidence };
     o.departureEnd = { winner, sets: evidence.sets, score: evidence.score };
   }

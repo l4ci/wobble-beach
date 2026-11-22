@@ -173,6 +173,30 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       expect(lines.join('\n')).not.toContain(f.proof.accountId);
     });
 
+    // #1332 (D1 on #88): a ranked seat outlasted past the reconnect window loses, judged from the log verified up to the quit, also at 0:0.
+    it('1332 AC-1 a ranked seat outlasted at 0:0 after a mutual checkpoint loses: the ticket settles as its departure and its rating drops', async () => {
+      const f = await make(), m = f.store.matches, b = await ranked(f, 'rq1');
+      expect(await m.checkpoint(b.proof, b.device, 'rq1', { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      const scoreless = seatEnd(120, { end: { ...facts(120, [0, 0], [0, 0], 1120), evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } });
+      await m.commit(f.proof, f.device, 'rq1', input(1, { ok: true, result: null, end: scoreless }, { now: 300, length: 120 }));
+      expect(await m.read(f.proof, f.device, 'rq1')).toMatchObject({ status: 'open', mutual: { tick: 90 } });
+      expect(await m.status(f.proof, f.device, 'rq1', 250 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject({
+        status: 'settled', result: { ending: 'departure', winner: 0, score: [0, 0], sets: [0, 0], ticks: 120 }, closing: { rule: 5, outlasted: 1 },
+      });
+      expect(await ratingOf(f, me(f))).toEqual({ rating: 1020, games: 1 });
+      expect(await ratingOf(f, b)).toEqual({ rating: 980, games: 1 });
+    });
+
+    it('1332 AC-2 a ranked seat that leaves before any mutual checkpoint voids the ticket as before; no rating changes', async () => {
+      const f = await make(), m = f.store.matches, b = await ranked(f, 'rq2');
+      const scoreless = seatEnd(120, { end: { ...facts(120, [0, 0], [0, 0], 1120), evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } });
+      await m.commit(f.proof, f.device, 'rq2', input(1, { ok: true, result: null, end: scoreless }, { now: 300, length: 120 }));
+      expect(await m.status(f.proof, f.device, 'rq2', 300 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject({ status: 'open', mutual: null });
+      expect(await m.status(f.proof, f.device, 'rq2', 300 + 600_000, V, DEFAULT_ENDINGS)).toMatchObject({ status: 'void', reason: 'unattested' });
+      expect(await ratingOf(f, me(f))).toBeNull();
+      expect(await ratingOf(f, b)).toBeNull();
+    });
+
     it('AC-3 one account reads the same rating on two devices', async () => {
       const f = await make(), m = f.store.matches, b = await ranked(f, 'rd1');
       await m.commit(f.proof, f.device, 'rd1', input(1, ok('rd1', 'online')));
