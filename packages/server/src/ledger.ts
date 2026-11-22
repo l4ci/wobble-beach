@@ -9,10 +9,11 @@ import type { StoredTicket } from './match-store';
  */
 
 /**
- * Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, the gold of the levels reached, or
- * a shop purchase (#1344, negative gold).
+ * Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, the gold of the levels reached,
+ * a shop purchase (#1344, negative gold) or a completed quest (#1345; its `ticketId` is the quest receipt `quest:<instance id>`,
+ * so the unique key pays it once).
  */
-export type LedgerSource = 'match' | 'afk' | 'departure' | 'streak' | 'level' | 'purchase';
+export type LedgerSource = 'match' | 'afk' | 'departure' | 'streak' | 'level' | 'purchase' | 'quest';
 
 export interface LedgerEntry {
   /** The settled ticket; null for a purchase. */
@@ -86,14 +87,17 @@ export interface LedgerBooker { book(t: StoredTicket, result: VerifiedResult, at
 
 const key = (accountId: string, profileId: string): string => `${accountId}\u0000${profileId}`;
 
+/** Books a completed quest's gold once per receipt (#1345); false when the receipt was booked before. */
+export interface QuestBooker { bookQuest(accountId: string, profileId: string, receipt: string, gold: number, at: number): boolean }
+
 /**
  * Memory only: one synchronous step over an (account, profile): `run` reads the account's entries and the profile's balance and
  * returns what to append and the new balance (nothing to write: leave both out). The memory shop's transaction (#1344).
  */
 export type LedgerPost = <T>(accountId: string, profileId: string, run: (entries: readonly LedgerEntry[], balance: LedgerBalance | null) => { result: T; entries?: LedgerEntry[]; balance?: LedgerBalance }) => T;
 
-/** In-memory twin of `pgLedgerStore`; `book` is the memory match store's write. */
-export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & { post: LedgerPost } {
+/** In-memory twin of `pgLedgerStore`; `book` is the memory match store's write, `bookQuest` the memory quest store's, `post` the memory shop's. */
+export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & QuestBooker & { post: LedgerPost } {
   const balances = new Map<string, LedgerBalance>(), entries: LedgerEntry[] = [];
   return {
     book(t, result, at, idle) {
@@ -103,6 +107,13 @@ export function memoryLedgerStore(onError: (error: unknown) => void = e => conso
           .filter(b => !entries.some(e => e.ticketId === t.id && e.accountId === b.accountId && e.profileId === b.profileId));
         for (const b of booked) { entries.push(...b.entries.map(e => ({ ...e }))); balances.set(key(b.accountId, b.profileId), { ...b.balance }); }
       } catch (e) { onError(e); }
+    },
+    bookQuest(accountId, profileId, receipt, gold, at) {
+      if (entries.some(e => e.ticketId === receipt && e.accountId === accountId && e.profileId === profileId && e.source === 'quest')) return false;
+      entries.push({ ticketId: receipt, accountId, profileId, source: 'quest', gold, xp: 0, economyVersion: ECONOMY_VERSION, bookedAt: at });
+      const b = balances.get(key(accountId, profileId)) ?? EMPTY_BALANCE;
+      balances.set(key(accountId, profileId), { ...b, gold: b.gold + gold, goldEarned: b.goldEarned + Math.max(0, gold) });
+      return true;
     },
     post(accountId, profileId, run) {
       const out = run(entries.filter(e => e.accountId === accountId).map(e => ({ ...e })), balances.has(key(accountId, profileId)) ? { ...balances.get(key(accountId, profileId))! } : null);

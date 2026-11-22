@@ -11,6 +11,7 @@ import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
 import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
+import type { CosmeticSet } from '../data/cosmetic-sets';
 import type { ShopHandle } from './screens/shop';
 import type { TwoPlayerEnv } from './device-lock';
 import type { RecentUnlocks } from '../profile/recent-unlocks';
@@ -184,7 +185,18 @@ export interface ScreenRegistry {
 /** Device facts a picker or option list reads (capabilities plus the live environment). */
 export type DevicePorts = Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt' | 'hasGamepadApi' | 'deviceEnv'>;
 
+/** Cosmetic sets (#1282): the shop buys a set, the wardrobe wears one; app/profile-service.ts saves and announces. */
+export interface CosmeticSetUi {
+  list: readonly CosmeticSet[];
+  /** Buys every missing part for the set price; false (with the shop's toast) when the set is not buyable. */
+  buySet(id: string): boolean;
+  /** Equips every owned part of the set; other slots stay as they were. */
+  equipSet(id: string): void;
+}
+
 export interface UiContext {
+  /** Without it the shop and the wardrobe have no Sets tab. */
+  sets?: CosmeticSetUi;
   quests?: QuestUi;
   weeklyEvent?: WeeklyEventPorts;
   replayViewer?: ReplayViewerUi;

@@ -1,0 +1,62 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { resimulate, type QuestState } from '@wobble/shared/match';
+import type { MatchDeclared, VerifiedResult } from '@wobble/shared';
+import { decodeFrames } from '../../../tests/fixtures/conformance/conformance';
+import { buildApp, type AppDeps } from '../src/app';
+import { memoryStore } from '../src/memory-store';
+import { memoryAuthStore } from '../src/auth-store';
+import { questCreditOf, questDocsOf } from '../src/quest-ledger';
+import type { StoredTicket } from '../src/match-store';
+import { TICKETS, authDeps, fixtureOf, login, request, resultUrl, submissionOf } from './match-http';
+import { accountHarness } from './account-saves-contract';
+import { questLedgerContract } from './quest-ledger-contract';
+import { ZONE, profileBody, statsBody } from './quest-fixtures';
+
+// Server quests (#1345) on the memory store; the PostgreSQL half is quest-ledger.int.test.ts.
+questLedgerContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()));
+
+const closers: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const close of closers.splice(0)) await close(); });
+
+describe('server quests: the verified result of a played log', () => {
+  it('carries the ball touches of the game over, which the touches quest counts', async () => {
+    const now = 10_000_000, store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now), fx = fixtureOf('bot-hard-win');
+    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, now: () => now, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
+    closers.push(() => app.close());
+    const a = await login(app, store, auth.token, 'quest-touches');
+    const post = (url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
+    const issued = await post(TICKETS, request(fx));
+    const id = (issued.json() as { id: string }).id;
+    const verdict = (await post(resultUrl(id), submissionOf(fx))).json() as { status: string; result: VerifiedResult };
+    const outcome = resimulate({ seed: fx.seed, ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }), rules: fx.rules, frames: decodeFrames(fx.frames) });
+    expect(verdict.result.touches).toEqual([outcome.state.stats.touches[0], outcome.state.stats.touches[1]]);
+    expect(outcome.state.stats.touches[0]).toBeGreaterThan(0);
+  });
+});
+
+describe('server quests: credit of one ticket', () => {
+  const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } };
+  const ticketOf = (profileId: string): StoredTicket => ({
+    id: 't1', accountId: 'a', profileId, opponentAccountId: null, opponentProfileId: null, declared, opponentDeclared: null, mode: 'bot',
+    rules: { mode: 'bot', custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 }, turbo: false, setsMode: 1, level: 1 },
+    seed: 1, initialFrame: 0, version: 'v', status: 'settled', digest0: null, digest1: null, pending: null, reason: null, detail: null, issuedAt: 100, expiresAt: 1e9, ranked: false,
+    closedAt: 200, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []],
+    evidenceAt: null, diverged: null, closing: null,
+  });
+  const result = (touches?: [number, number]): VerifiedResult => ({ ticketId: 't1', mode: 'bot', version: 'v', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ...(touches ? { touches } : {}), ticks: 100, playSeconds: 2, checksum: 1 });
+  const docs = (id: string) => questDocsOf([{ key: `profile:${id}`, body: profileBody(id), updatedAt: 1 }, { key: `stats:${id}`, body: statsBody(id, ZONE), updatedAt: 1 }], id);
+  const touchesQuest = (s: QuestState) => s.daily.quests.find(q => q.typeId === 'D03');
+  /** A profile id whose daily board holds the touches quest. */
+  const pid = Array.from({ length: 300 }, (_, n) => `t${n}`).find(id => questCreditOf(null, ticketOf(id), 0, result(), docs(id), 200) && touchesQuest(questCreditOf(null, ticketOf(id), 0, result(), docs(id), 200)!.state))!;
+
+  it('counts the touches of a result that carries them and none of one verified before it did', () => {
+    expect(touchesQuest(questCreditOf(null, ticketOf(pid), 0, result([7, 30]), docs(pid), 200)!.state)!.progress).toBe(7);
+    expect(touchesQuest(questCreditOf(null, ticketOf(pid), 0, result(), docs(pid), 200)!.state)!.progress).toBe(0);
+  });
+
+  it('reads the zone from the stored stats document and nothing else', () => {
+    expect(docs(pid).zone).toBe(ZONE);
+    expect(questDocsOf([{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 1 }], pid).zone).toBeNull();
+    expect(questCreditOf(null, ticketOf(pid), 0, result(), questDocsOf(undefined, pid), 200)).toBeNull();
+  });
+});

@@ -1,0 +1,83 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+import { cosmeticSetById } from '../../src/data/cosmetic-sets';
+import { activeSeasons } from '../../src/data/seasons';
+import { setOffer } from '../../src/profile/cosmetic-sets';
+
+// #1282 T5: the game passes the sets ports, so the Sets tabs of shop and wardrobe work in the built game.
+const DECEMBER = new Date(2026, 11, 15, 12), NOVEMBER = new Date(2026, 10, 15, 12);
+const SANTA = cosmeticSetById('santa')!;
+
+async function boot(page: Page, at: Date, opts: { gold: number; purist?: boolean }): Promise<void> {
+  await page.clock.setFixedTime(at);
+  await page.addInitScript(({ preset, gold, purist }) => {
+    if (localStorage.getItem('bv.identities')) return;   // a reload keeps what the game saved
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
+    profiles[0].stats = { gold, goldEarned: gold };
+    profiles[0].skin = { id: 'bumps', parts: ['sunglasses'] };
+    profiles[0].inventory = ['bumps', 'plain', 'sunglasses'];
+    localStorage.setItem('bv.profiles', JSON.stringify(profiles));
+    const settings = JSON.parse(localStorage.getItem('bv.settings')!);
+    settings.lang = 'de'; settings.purist = purist;
+    localStorage.setItem('bv.settings', JSON.stringify(settings));
+  }, { preset: PRESETS.playerGold, gold: opts.gold, purist: !!opts.purist });
+  await page.goto('/dist/index.html');
+}
+
+/** What the game saved (the identity list and the stats document), else the seeded profile it has not rewritten yet. */
+const stored = (page: Page) => page.evaluate(() => {
+  const saved = localStorage.getItem('bv.identities');
+  const p = JSON.parse(saved ?? localStorage.getItem('bv.profiles')!)[0] as { id: string; inventory: string[]; skin: { parts: string[] }; stats?: { gold: number } };
+  const gold = saved ? (JSON.parse(localStorage.getItem(`bv.stats.${p.id}`)!) as { gold: number }).gold : p.stats!.gold;
+  return { inventory: p.inventory, skin: p.skin, gold };
+});
+const storedProfile = async (page: Page) => { const { inventory, skin } = await stored(page); return { inventory, skin }; };
+const storedGold = async (page: Page) => (await stored(page)).gold;
+
+test('1282 buy Santa as a set, keep it after reload and wear it @desktop', async ({ page }) => {
+  const { y, m, d } = { y: DECEMBER.getFullYear(), m: DECEMBER.getMonth() + 1, d: DECEMBER.getDate() };
+  const price = setOffer(['bumps', 'plain', 'sunglasses'], SANTA, activeSeasons(y, m, d)).price;
+  expect(price).toBeGreaterThan(0);
+  await boot(page, DECEMBER, { gold: 1000 });
+  await page.locator('#m-shop1').click();
+  await page.locator('#shop-cats [data-chip="sets"]').click();
+  await page.locator('#shop-grid .shopitem[data-part="set:santa"]').click();
+  await page.locator('#shop-foot [data-buy-set="santa"]').click();
+  await expect(page.locator('.toast-item[data-title="Komplett eingekleidet"]')).toHaveCount(1);   // the "1 set" step
+  await expect(page.locator('#shop-gold')).toHaveText(String(1000 - price));   // the set price, deducted once
+  expect((await storedProfile(page)).inventory).toEqual(expect.arrayContaining([...SANTA.items]));
+  expect(await storedGold(page)).toBe(1000 - price);
+
+  await page.reload();
+  expect((await storedProfile(page)).inventory).toEqual(expect.arrayContaining([...SANTA.items]));
+  await expect(page.locator('#m-gold')).toContainText(String(1000 - price));
+  await page.locator('#m-inv1').click();
+  await page.locator('#inv-cats [data-chip="sets"]').click();
+  await expect(page.locator('#inv-grid .inv-set-done')).toHaveCount(1);   // Santa complete; Elf has no owned part
+  await page.locator('#inv-grid [data-wear-set="santa"]').click();
+  await expect.poll(async () => (await storedProfile(page)).skin.parts).toEqual(expect.arrayContaining([...SANTA.items, 'sunglasses']));
+});
+
+test('1282 too little gold changes nothing and November shows no Sets chip @desktop', async ({ page }) => {
+  await boot(page, DECEMBER, { gold: 10 });
+  expect(await storedGold(page)).toBe(10);
+  await page.locator('#m-shop1').click();
+  await page.locator('#shop-cats [data-chip="sets"]').click();
+  await page.locator('#shop-grid .shopitem[data-part="set:santa"]').click();
+  await expect(page.locator('#shop-foot [data-buy-set="santa"]')).toBeDisabled();
+  for (const id of SANTA.items) expect((await storedProfile(page)).inventory).not.toContain(id);
+  expect(await storedGold(page)).toBe(10);
+
+  await page.clock.setFixedTime(NOVEMBER);
+  await page.reload();
+  await page.locator('#m-shop1').click();
+  await expect(page.locator('#shop-cats [data-chip="featured"]')).toBeVisible();
+  await expect(page.locator('#shop-cats [data-chip="sets"]')).toHaveCount(0);
+});
+
+test('1282 Purist hides the shop and wardrobe, and so every set price @desktop', async ({ page }) => {
+  await boot(page, DECEMBER, { gold: 1000, purist: true });
+  await expect(page.locator('#m-shop1')).toBeHidden();
+  await expect(page.locator('#m-inv1')).toBeHidden();
+});

@@ -14,7 +14,7 @@ const entryOf = (r: EntryRow): LedgerEntry => ({
   economyVersion: r.economy_version, bookedAt: Number(r.booked_at),
   ...(r.request_id === null ? {} : { requestId: r.request_id }), ...(r.item_id === null ? {} : { itemId: r.item_id }),
 });
-const pairKey = (a: string, p: string): string => `${a}\u0000${p}`;
+export const pairKey = (a: string, p: string): string => `${a}\u0000${p}`;
 
 export const defaultLedgerError = (e: unknown): void => { console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`); };
 

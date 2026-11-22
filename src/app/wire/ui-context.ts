@@ -7,6 +7,7 @@ import * as G from '../../game/session';
 import { onlineMatch } from '../../game/online-match';
 import { assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
+import { COSMETIC_SETS } from '../../data/cosmetic-sets';
 import { deviceEnv, hasFine, hasCoarse, hasTilt, hasGamepadApi } from '../../ui/device';
 import type { UiContext, ProfileFrom } from '../../ui/context';
 import type { AccountGroup } from './account';
@@ -43,7 +44,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const { app, S, blobs, twoHumans, nameOf, replayService } = h.core.host;
   const { saveSettings } = h.core.persistence;
   const { quests } = h.core.quests;
-  const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks } = h.core.profiles;
+  const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks, buySet, equipSet } = h.core.profiles;
   const replayState = { loading: false };
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.navigation.replaceLanguage() });
   const weeklyEvent = createWeeklyEventPorts({
@@ -99,6 +100,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     },
     actions: actionsContext(h, setLanguage),
     profileActions,
+    sets: { list: COSMETIC_SETS, buySet, equipSet },
   };
   return { setLanguage, replayState, uiCtx };
 }

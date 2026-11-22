@@ -200,9 +200,10 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       await withProfile(f, f.proof, f.device, 'p1');
       await m.issue(f.proof, f.device, ticket('s1', 'bot', 'p1'), limits);
       const release = await timeout!.holdBalance(me, 'p1');
-      let outcome: 'settled' | 'failed' = 'settled';
-      try { await m.commit(f.proof, f.device, 's1', input(1, ok('s1'))); } catch { outcome = 'failed'; } finally { await release(); }
-      expect(outcome).toBe('failed');
+      let failure: unknown = null;
+      try { await m.commit(f.proof, f.device, 's1', input(1, ok('s1'))); } catch (e) { failure = e; } finally { await release(); }
+      // Any other commit error would also leave the ticket open: only the statement timeout proves the wait was cut off.
+      expect(failure).toMatchObject({ code: '57014' });
       expect(await m.read(f.proof, f.device, 's1')).not.toMatchObject({ status: 'settled' });
       expect(ofTicket(await l.entries(me), 's1')).toEqual([]);
       expect(await m.commit(f.proof, f.device, 's1', input(1, ok('s1')))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });

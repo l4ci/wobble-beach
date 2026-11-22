@@ -16,7 +16,7 @@ import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../
 import { settleGame } from '../profile/settle';
 import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
-import { buy, buyStatus } from '../profile/shop';
+import { buy, buySet as buySetParts, buyStatus, setBuyStatus, type BuyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/item-label';
 import { applyAward, fullMatchOf, gameAwards, type GameAwardView } from '../profile/economy';
 import { tournamentAwards } from '../profile/tournament-awards';
@@ -28,16 +28,17 @@ import type { ProfileActions } from '../ui/context';
 import { localInputCapabilities } from '../ui/device';
 import { toast } from '../ui/components/toast';
 import { t } from '../i18n';
-import { seasonKey } from '../ui/text-keys';
+import { cosmeticSetKey, seasonKey } from '../ui/text-keys';
 import { updateProfileButton } from '../ui/screens/profile';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { ruleInputs } from '../game/session';
 import { onlineProfileAt } from '../game/online-match';
 import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
-import { equip, equipBall, rerollPick, unequip } from '../profile/inventory';
+import { equip, equipBall, equipSet as equipSetParts, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, type ItemSlot } from '../data/items';
 import { ownedCounts } from '../data/achievements';
+import { cosmeticSetById } from '../data/cosmetic-sets';
 import type { ColorName } from '../data/colors';
 import { evidenceOf } from '../game/online-terminal';
 import { createAfkSettlement } from './afk-settlement';
@@ -226,6 +227,11 @@ export function createProfileService(d: ProfileServiceDeps) {
     else equipSkin(app, S.profile, equip(S.profile, id));
     saveProfile();
   }
+  /** Wear set (#1282): every owned part of the set at once, other slots as they were; saved at once like `equipItem`. */
+  function equipSet(id: string): void {
+    if (!S.profile) return;
+    equipSkin(app, S.profile, equipSetParts(S.profile, id)); saveProfile();
+  }
   function unequipSlot(slot: ItemSlot): void {
     if (!S.profile) return;
     equipSkin(app, S.profile, unequip(S.profile, slot)); saveProfile();
@@ -253,20 +259,37 @@ export function createProfileService(d: ProfileServiceDeps) {
     for (const u of unlocks) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, show }), 600);
   }
 
+  /** A refused purchase: `buy`/`buySet` would throw here; the screen gets a toast instead of an error. */
+  function refusePurchase(status: Exclude<BuyStatus, { kind: 'buyable' }>, sub: string): false {
+    toast({ ic: 'mark:warning', title: status.kind === 'season' ? t(seasonKey(status.season)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub, show: () => visibleFeatures(S).inventory });
+    return false;
+  }
+  /** Runs one purchase on the active profile: saves profile AND stats once and announces the tiers it crossed. The snapshot is taken before `purchase`, else a completed set or wardrobe step is never toasted. */
+  function purchase(p: Profile, run: () => void): void {
+    const tiersBefore = achTiers(statsOf(p), ownedCounts(p.inventory));
+    run();
+    saveProfile(); saveStatsOf(p.id);
+    announceUnlocks(p.id, unlocksBetween(tiersBefore, statsOf(p), p.name, false, ownedCounts(p.inventory)));
+  }
+  const boughtToast = (sub: string) => toast({ ic: 'mark:shopping', title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory });
+
   /** Kauf im Shop: Gold abziehen, Item ins Inventar, Profil UND Statistik speichern, toasten. */
   function buyItem(id: string): boolean {
     const p = S.profile; if (!p) return false;
     const seasons = itemSeasons(), status = buyStatus(p, statsOf(p), id, seasons);
-    if (status.kind !== 'buyable') {   // `buy` würfe hier; der Screen soll Rückmeldung statt eines Fehlers bekommen
-      toast({ ic: 'mark:warning', title: status.kind === 'season' ? t(seasonKey(status.season)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
-      return false;
-    }
-    const tiersBefore = achTiers(statsOf(p), ownedCounts(p.inventory));
-    buy(p, statsOf(p), id, seasons);
-    saveProfile(); saveStatsOf(p.id);
-    announceUnlocks(p.id, unlocksBetween(tiersBefore, statsOf(p), p.name, false, ownedCounts(p.inventory)));
+    if (status.kind !== 'buyable') return refusePurchase(status, itemLabel(id));
+    purchase(p, () => buy(p, statsOf(p), id, seasons));
     if (colorOfItem(id)) equipItem(id);
-    toast({ ic: 'mark:shopping', title: t('screens.shop.toastBought'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
+    boughtToast(itemLabel(id));
+    return true;
+  }
+  /** Set purchase (#1282): one status check, the set price deducted once, every missing part added, one save; feedback like `buyItem`. */
+  function buySet(id: string): boolean {
+    const p = S.profile, set = cosmeticSetById(id); if (!p || !set) return false;
+    const seasons = itemSeasons(), status = setBuyStatus(p, statsOf(p), set, seasons), name = t(cosmeticSetKey(id));
+    if (status.kind !== 'buyable') return refusePurchase(status, name);
+    purchase(p, () => buySetParts(p, statsOf(p), id, seasons));
+    boughtToast(name);
     return true;
   }
 
@@ -398,7 +421,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     inputSelection, setInputs, profileById, refreshProfileButton, newProfile, switchProfile, deleteActiveProfile, createProfile, profileAt,
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, setProfileCountry, setProfileDevice,
-    equipItem, recentUnlocks, buyItem, xpOf, secret, inviteToken, recordLinkJoin, recordProfileForfeit, recordProfileOnlineResult,
+    equipItem, equipSet, recentUnlocks, buyItem, buySet, xpOf, secret, inviteToken, recordLinkJoin, recordProfileForfeit, recordProfileOnlineResult,
     trackOnlineStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, tourRecord, profileActions,
   };
 }

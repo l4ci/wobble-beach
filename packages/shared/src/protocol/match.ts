@@ -114,6 +114,11 @@ export interface VerifiedResult {
   sets: [number, number];
   setScores: [number, number][];
   smashes: [number, number];
+  /**
+   * Ball touches per side at the game over, for the touches quest (#1345). Absent on results of finished logs verified before
+   * it and on AFK and departure endings, which credit no quest.
+   */
+  touches?: [number, number];
   ticks: number;
   playSeconds: number;
   checksum: number;
@@ -157,6 +162,12 @@ const isLoadout = (v: unknown): v is MatchDeclaredLoadout =>
   && Array.isArray(v.parts) && v.parts.length <= MATCH_DECLARED_MAX_PARTS && v.parts.every(isItemId);
 const isQuestPeriod = (v: unknown): v is MatchDeclaredQuestPeriod =>
   isObj(v) && hasOnly(v, ['daily', 'weekly']) && typeof v.daily === 'string' && DAY_KEY.test(v.daily) && typeof v.weekly === 'string' && DAY_KEY.test(v.weekly);
+/**
+ * Server quests (#1345): a signed-in device says that a profile of its account is in play. The server counts the day by its own
+ * clock in the profile's stored zone for the W01 visit quest; the body names only the profile.
+ */
+export interface QuestVisitRequest { profileId: string }
+export const isQuestVisitRequest = (v: unknown): v is QuestVisitRequest => isObj(v) && hasOnly(v, ['profileId']) && isProfileId(v.profileId);
 export const isMatchDeclared = (v: unknown): v is MatchDeclared => isObj(v) && hasOnly(v, ['loadout', 'questPeriod']) && isLoadout(v.loadout) && isQuestPeriod(v.questPeriod);
 const isPair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every(isNum);
 
@@ -201,7 +212,7 @@ const BASES: readonly unknown[] = ['sets', 'points', 'tiebreak'];
 const isResult = (v: unknown): v is VerifiedResult =>
   isObj(v) && typeof v.ticketId === 'string' && isMode(v.mode) && isVersion(v.version) && (v.winner === 0 || v.winner === 1)
   && isPair(v.score) && isPair(v.sets) && Array.isArray(v.setScores) && v.setScores.every(isPair) && isPair(v.smashes)
-  && isInt(v.ticks, 0, MATCH_LOG_TICKS) && isNum(v.playSeconds) && isInt(v.checksum, 0, 2 ** 32 - 1)
+  && (v.touches === undefined || isPair(v.touches)) && isInt(v.ticks, 0, MATCH_LOG_TICKS) && isNum(v.playSeconds) && isInt(v.checksum, 0, 2 ** 32 - 1)
   && (v.ending === undefined || ENDINGS.includes(v.ending)) && (v.basis === undefined || BASES.includes(v.basis));
 
 export const isMatchVerdict = (v: unknown): v is MatchVerdict =>

@@ -3,7 +3,7 @@ import { selectWeeklyEvent, clearWeeklyEvent } from '../../../src/game/weekly-ev
 import { createFxState } from '../../../src/fx/state';
 import * as features from '../../../src/profile/features';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
-import { setLang } from '../../../src/i18n';
+import { setLang, t } from '../../../src/i18n';
 import { cardHtml } from '../../../src/ui/screens/game-over';
 import { levelFor, levelRewards, levelSegments } from '../../../src/profile/economy';
 
@@ -12,6 +12,8 @@ const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
 import { FREE_ITEMS, ITEMS } from '../../../src/data/items';
 import { ACH } from '../../../src/data/achievements';
 import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
+import { setOffer } from '../../../src/profile/cosmetic-sets';
+import { cosmeticSetKey } from '../../../src/ui/text-keys';
 import { shopItems } from '../../../src/profile/shop';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,7 +54,7 @@ const profileService = createProfileService({
   persistence: { reportSave, saveProfile, saveStatsOf },
   quests: { activateQuestProfile, settleQuestMatch },
 });
-const { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = profileService;
+const { profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = profileService;
 
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 /** Achievement toasts of one achievement: icon alone is ambiguous (wardrobe and sets share the hat), so match the name in the sub line too. */
@@ -250,6 +252,62 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     expect(sets[0]).toMatchObject({ ic: 'achievement:hat', title: ACH.find(a => a.id === 'sets')!.tiers[0]![1] });
     expect(achToasts('wardrobe')).toEqual([]);   // seasonal parts do not count toward the wardrobe (wardrobeOwned)
     expect(profileService.recentUnlocks.ids(buyer.id)).toContain('sets');
+  });
+
+  describe('1282 buying and wearing a cosmetic set through the service', () => {
+    const santa = () => cosmeticSetById('santa')!;
+    const winterBuyer = (gold: number, owned: readonly string[] = []) => {
+      vi.setSystemTime(new Date(2026, 11, 15));   // Santa parts are winter-only
+      const p = createProfile({ name: 'Nick', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+      p.inventory = [...FREE_ITEMS, ...owned];
+      S.stats[p.id].gold = gold; S.stats[p.id].goldEarned = gold;
+      return p;
+    };
+
+    it('a set purchase deducts the set price once, stores every part and announces the sets step', async () => {
+      const p = winterBuyer(1000);
+      const price = setOffer(p.inventory, santa(), ['winter']).price;
+      expect(price).toBeGreaterThan(0);
+      expect(buySet('santa')).toBe(true);
+      expect(S.stats[p.id].gold).toBe(1000 - price);
+      for (const id of santa().items) expect(p.inventory).toContain(id);
+      const { profiles } = await repo.loadProfiles();
+      expect(profiles.find(q => q.id === p.id)!.inventory).toEqual(expect.arrayContaining([...santa().items]));
+      expect((await repo.loadStats(p.id)).gold).toBe(1000 - price);
+      await afterToasts();
+      const sets = achToasts('sets');
+      expect(sets).toHaveLength(1);   // the snapshot before the purchase saw no complete set
+      expect(sets[0]).toMatchObject({ title: ACH.find(a => a.id === 'sets')!.tiers[0]![1] });
+      expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ ic: 'mark:shopping', title: t('screens.shop.toastBought'), sub: t(cosmeticSetKey('santa')) }));
+      expect(profileService.recentUnlocks.ids(p.id)).toContain('sets');
+    });
+
+    it('too little gold or out of season changes nothing and shows the existing feedback', () => {
+      const p = winterBuyer(10, ['santahat']);
+      const before = [...p.inventory];
+      expect(buySet('santa')).toBe(false);
+      expect(S.stats[p.id].gold).toBe(10);
+      expect(p.inventory).toEqual(before);
+      expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ ic: 'mark:warning', title: t('screens.shop.toastShort'), sub: t(cosmeticSetKey('santa')) }));
+      vi.setSystemTime(new Date(2026, 10, 15));   // November: Santa is not on sale
+      S.stats[p.id].gold = 100000;
+      expect(buySet('santa')).toBe(false);
+      expect(S.stats[p.id].gold).toBe(100000);
+      expect(p.inventory).toEqual(before);
+      expect(buySet('nope')).toBe(false);
+    });
+
+    it('wear set equips the owned parts on the profile and the menu figure, keeps other slots and saves', async () => {
+      const p = winterBuyer(0, ['santahat', 'santabeard']);
+      p.skin = { ...p.skin, parts: ['cap'] };
+      const save = vi.spyOn(repo, 'saveProfiles');
+      equipSet('santa');
+      expect(p.skin.parts).toEqual(expect.arrayContaining(['santahat', 'santabeard']));
+      expect(p.skin.parts).not.toContain('cap');   // the head-top slot takes the set's hat
+      expect(p.skin.parts).not.toContain('santaoutfit');   // not owned
+      expect(S.skins[0].parts).toEqual(p.skin.parts);
+      expect(save).toHaveBeenCalled();
+    });
   });
 
   it('tournament: last match advances bracket to done, profile gets tournament win and gold', async () => {

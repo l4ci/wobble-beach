@@ -1,35 +1,34 @@
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 import { ICON_GLYPH_GROUPS, ICON_SHEET_STATES } from '../../tools/ui-library/obligations';
 import { ACH } from '../../src/data/achievements';
 import { COUNTRY_FLAGS } from '../../src/data/countries';
 
+const LEDGER = new URL('./catalog-classification.txt', import.meta.url);
+
 test('icon-set contact sheet covers the inventory at all sizes and surfaces', async ({ page }) => {
   // Keep the complete iframe painted: WebKit throttles stability frames for offscreen SVG sheets.
   await page.setViewportSize({ width: 1600, height: 9000 });
   await page.goto('/tools/ui-library/index.html?case=icon-set&verify=on');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  const classification = await page.evaluate(async path => {
-    const { cases } = await import(path) as { cases: { presentation?: string; atomLayout?: string }[] };
-    const atoms = cases.filter(item => item.presentation === 'atom');
-    const singleSheet = atoms.filter(item => item.atomLayout === 'single-sheet').length;
-    return { total: cases.length, atoms: atoms.length, stateFrames: atoms.length - singleSheet, singleSheet, compositions: cases.length - atoms.length };
+  // Each case holds one line `<id> <class>` in the ledger, so two PRs that add cases edit different lines (and `merge=union` keeps both).
+  // A case added, removed or reclassified without a matching ledger edit fails here, naming the case.
+  const derived = await page.evaluate(async path => {
+    const { cases } = await import(path) as { cases: { id: string; presentation?: string; atomLayout?: string }[] };
+    return cases.map(item => `${item.id} ${item.presentation !== 'atom' ? 'composition' : item.atomLayout === 'single-sheet' ? 'single-sheet-atom' : 'per-state-atom'}`);
   }, '/tools/ui-library/manifest.ts');
-  // 262/192: #1238 added the composition case `wardrobe-rarity-help` (the header opens the rarity legend; a card badge opened it before #1353).
-  // 263/71/24: #1337 added the single-sheet atom case `canvas-patterns` (the 18 pattern skins).
-  // 264/193: #1330 added the status case `online-status-ranked` (the Ranked search, with its Quick match offer after 30 s).
-  // 269/198: #1342 added the composition cases `profile-board`, `profile-board-hidden`, `profile-board-loading`, `profile-board-error` and `profile-board-signed-out` (leaderboard rows in profile settings).
-  // 271/200: #1241 added the composition cases `replays-one` and `replays-long` (on main 265/194, without the #1342 cases).
-  // 265/194: #1241 added the composition cases `replays-one` and `replays-long`.
-  // 269/198: #1282 added the composition cases `shop-sets`, `shop-sets-complete`, `shop-sets-too-expensive` and `shop-sets-out-of-season`.
-  // 271/200: #1282 added the composition cases `wardrobe-sets` and `wardrobe-sets-none`.
-  // 272/72/48: #1359 added the atom case `reaction-picker-touch` (closed, open, locked).
-  // 278/206: merge of main into milestone/M02 after the ranked queue (#1330); counts taken from the real catalog.
-  expect(classification).toEqual({ total: 278, atoms: 72, stateFrames: 48, singleSheet: 24, compositions: 206 });
-  const classificationPath = test.info().outputPath('catalog-classification.json');
-  await writeFile(classificationPath, JSON.stringify(classification, null, 2));
-  await test.info().attach('catalog-classification', { path: classificationPath, contentType: 'application/json' });
+  const derivedPath = test.info().outputPath('catalog-classification.txt');
+  await writeFile(derivedPath, `${(await readFile(LEDGER, 'utf8')).split('\n').filter(line => line.startsWith('#')).join('\n')}\n${[...derived].sort().join('\n')}\n`);
+  await test.info().attach('catalog-classification', { path: derivedPath, contentType: 'text/plain' });
+  const ledger = (await readFile(LEDGER, 'utf8')).split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+  const ids = ledger.map(line => line.split(' ')[0]);
+  const drift = {
+    unlisted: derived.filter(line => !ledger.includes(line)),
+    absent: ledger.filter(line => !derived.includes(line)),
+    duplicates: ids.filter((id, index) => ids.indexOf(id) !== index),
+  };
+  expect(drift, 'catalog cases and tests/ui-library/catalog-classification.txt disagree: add `unlisted` lines, remove `absent` lines, keep one line per id (the attached catalog-classification.txt is the derived ledger)').toEqual({ unlisted: [], absent: [], duplicates: [] });
   await expect(page.locator('#expectations li')).toHaveCount(ICON_SHEET_STATES.length);
   await expect(page.locator('#expectations li:not([data-status="pass"])')).toHaveCount(0);
   const frame = page.frameLocator('iframe[title="Production UI preview"]');

@@ -4,7 +4,7 @@ import { isIceReply } from './ice';
 import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite } from './board';
 import { isAccountRating } from './rating';
 import { isReplayListReply, isShareReply } from './replay';
-import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict } from './match';
+import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
 import { isShopPurchaseReply, isShopPurchaseRequest } from './shop';
 import { isConnectFailureReport } from './connect-failure';
 import { isVisitMessage } from './visit';
@@ -61,6 +61,8 @@ export const ROUTES = {
   matchStatus: { method: 'GET', path: '/account/matches/tickets/:id', res: isMatchTicketStatus },
   /** A single-use pass for the signal socket's ranked queue (#1330); the account proves itself here, the socket carries no account. */
   matchRankedPass: { method: 'POST', path: '/account/matches/ranked', req: isMatchRankedPassRequest, res: isMatchRankedPass },
+  /** Server quests (#1345), shadow: the W01 visit event of a profile; registered with the match routes (`MATCH_VERIFY=1`). */
+  questVisit: { method: 'POST', path: '/account/quests/visit', req: isQuestVisitRequest },
   /** A shop purchase booked in the shadow ledger (#1344); registered only with `MATCH_VERIFY=1`, like the match routes. */
   shopPurchase: { method: 'POST', path: '/account/shop/purchases', req: isShopPurchaseRequest, res: isShopPurchaseReply },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },

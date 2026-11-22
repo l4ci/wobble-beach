@@ -13,6 +13,15 @@ export { DIFF } from '../../src/config/difficulty';
 // The grid helpers the server digest of an input log reads, so two encodings of the same frames digest alike.
 export { flagsOf } from '../../src/sim/input-frame';
 export { axisUnits, dragUnits } from '../../src/sim/input-grid';
+// Server quests (#1345): the client's quest assignment and credit reducers, the inventory they draw from and the codecs that
+// read a profile's stored documents, so the server assigns and credits exactly as the client does.
+export { activateQuests, settleQuestMatch } from '../../src/profile/quest-model';
+export { calendarAt } from '../../src/profile/quest-calendar';
+export { questInventory } from '../../src/profile/quest-inventory';
+export { parseQuestState } from '../../src/storage/quest-codec';
+export { decodeProfiles } from '../../src/storage/profile-codec';
+export { decodeStats } from '../../src/storage/stats-codec';
+export type { QuestInventory, QuestMatchCapture, QuestMatchResult, QuestState } from '../../src/config/quests';
 // The shop's sale catalogue and calendar (#1344): the server prices purchases from the client's own catalogue and version.
 export { CATALOGUE_VERSION } from '../../src/data/items';
 export type { CosmeticItem } from '../../src/data/items';
