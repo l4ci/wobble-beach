@@ -1,5 +1,6 @@
 import type { ReplayStore } from './replay-store';
 import type { MatchStore } from './match-store';
+import type { LedgerStore } from './ledger';
 import type { AdminStore } from './admin-store';
 import type { AccountDeletionStore } from './deletion-store';
 import type { AccountSaveStore } from './account-save-store';
@@ -27,6 +28,8 @@ export interface DocStore {
   replays: ReplayStore;
   /** Match tickets and verified results (#1078, slice 2). */
   matches: MatchStore;
+  /** The shadow economy ledger (#1343): bookings of settled tickets per (account, profile); written by the match store. */
+  ledger: LedgerStore;
   accounts: AccountSaveStore;
   deletions: AccountDeletionStore;
   /** `maxDevices`: refuse (QuotaError) when this many devices exist already. */

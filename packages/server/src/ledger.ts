@@ -1,0 +1,101 @@
+import type { VerifiedResult } from '@wobble/shared';
+import { ECONOMY_VERSION, newProfileStats, settleVerified } from '@wobble/shared/match';
+import type { StoredTicket } from './match-store';
+
+/**
+ * The shadow economy ledger (#1341 slice 1, #1343): every ticket the server settles as verified books its awards per
+ * (account, profile), append-only, with the client's own settlement rules. Shadow: it books, nothing serves it, the client
+ * stays authoritative until the cutover (slice 5) takes the client's balances as opening balances.
+ */
+
+/** Why an entry was booked: the base award of the ticket's ending, the reward-streak extra, or the gold of the levels reached. */
+export type LedgerSource = 'match' | 'afk' | 'departure' | 'streak' | 'level';
+
+export interface LedgerEntry {
+  ticketId: string;
+  accountId: string;
+  profileId: string;
+  source: LedgerSource;
+  gold: number;
+  xp: number;
+  /** The `ECONOMY_VERSION` the ticket pinned and the entry was computed under. */
+  economyVersion: number;
+  bookedAt: number;
+}
+
+/** The economy fields of one profile that a settlement reads and writes (`settleGame`), derived from its entries. */
+export interface LedgerBalance { gold: number; xp: number; goldEarned: number; rewardStreak: number; rewardLevel: number }
+
+export interface LedgerStore {
+  /** The derived balance of (account, profile); null before its first booking. */
+  balance(accountId: string, profileId: string): Promise<LedgerBalance | null>;
+  /** The account's entries in booking order. */
+  entries(accountId: string): Promise<LedgerEntry[]>;
+  /** Called inside the account-deletion purge: the account's entries and balances. */
+  deleteAllForAccount(accountId: string): Promise<void>;
+}
+
+/** One profile's share of a settled ticket: its new entries and the balance they leave. */
+export interface SideBooking { accountId: string; profileId: string; entries: LedgerEntry[]; balance: LedgerBalance }
+
+export const EMPTY_BALANCE: LedgerBalance = { gold: 0, xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 };
+
+/** The economy version a canonical version string (`sim-N.economy-M`) pins; null when it names none. */
+export function economyOf(version: string): number | null {
+  const m = /(?:^|\.)economy-(\d+)$/.exec(version);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * What a ticket settled with `result` books, per seat that holds an (account, profile): the shared settlement
+ * (`settleVerified`, the client's rules) run on the seat's current balance, split into the base award of the ending, the
+ * streak extra and the level gold. `idle`: the local two-player rule from the re-simulation (null for online tickets and
+ * whenever the caller did not re-simulate). Nothing for a ticket of another economy version: this server has only its own rules.
+ */
+export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (accountId: string, profileId: string) => LedgerBalance | null, at: number, idle: readonly [boolean, boolean] | null = null): SideBooking[] {
+  const economyVersion = economyOf(t.version);
+  if (economyVersion !== ECONOMY_VERSION) return [];
+  const seats = [[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const, out: SideBooking[] = [];
+  for (const side of [0, 1] as const) {
+    const [accountId, profileId] = seats[side];
+    if (accountId === null || profileId === null) continue;
+    const before = balanceOf(accountId, profileId) ?? EMPTY_BALANCE;
+    const st = { ...newProfileStats(), gold: before.gold, xp: before.xp, goldEarned: before.goldEarned, rewardStreak: before.rewardStreak, rewardLevel: before.rewardLevel };
+    // The hour feeds only a secret counter, the inventory only milestone items: neither is booked (gold and XP only).
+    const s = settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], ...(idle ? { idle } : {}) });
+    if (!s?.award) continue;
+    const view = s.view, extraGold = view?.streakExtraGold ?? 0, extraXp = view?.streakExtraXp ?? 0, levelGold = view?.levelGold ?? 0;
+    const entry = (source: LedgerSource, gold: number, xp: number): LedgerEntry => ({ ticketId: t.id, accountId, profileId, source, gold, xp, economyVersion, bookedAt: at });
+    const entries = [entry(result.ending === 'afk' || result.ending === 'departure' ? result.ending : 'match', s.award.gold - extraGold, s.award.xp - extraXp)];
+    if (extraGold || extraXp) entries.push(entry('streak', extraGold, extraXp));
+    if (levelGold) entries.push(entry('level', levelGold, 0));
+    out.push({ accountId, profileId, entries, balance: { gold: st.gold, xp: st.xp, goldEarned: st.goldEarned ?? 0, rewardStreak: st.rewardStreak ?? 0, rewardLevel: st.rewardLevel ?? 1 } });
+  }
+  return out;
+}
+
+/** Books a settled ticket inside the store's write (the ticket's transaction); a fault is reported, never thrown (shadow). */
+export interface LedgerBooker { book(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null): void }
+
+const key = (accountId: string, profileId: string): string => `${accountId}\u0000${profileId}`;
+
+/** In-memory twin of `pgLedgerStore`; `book` is the memory match store's write. */
+export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker {
+  const balances = new Map<string, LedgerBalance>(), entries: LedgerEntry[] = [];
+  return {
+    book(t, result, at, idle) {
+      try {
+        // Computed in full before anything is written, so a fault leaves no half booking.
+        const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle)
+          .filter(b => !entries.some(e => e.ticketId === t.id && e.accountId === b.accountId && e.profileId === b.profileId));
+        for (const b of booked) { entries.push(...b.entries.map(e => ({ ...e }))); balances.set(key(b.accountId, b.profileId), { ...b.balance }); }
+      } catch (e) { onError(e); }
+    },
+    async balance(accountId, profileId) { const b = balances.get(key(accountId, profileId)); return b ? { ...b } : null; },
+    async entries(accountId) { return entries.filter(e => e.accountId === accountId).map(e => ({ ...e })); },
+    async deleteAllForAccount(accountId) {
+      for (let i = entries.length - 1; i >= 0; i--) if (entries[i]!.accountId === accountId) entries.splice(i, 1);
+      for (const k of balances.keys()) if (k.startsWith(`${accountId}\u0000`)) balances.delete(k);
+    },
+  };
+}

@@ -1,0 +1,92 @@
+import type pg from 'pg';
+import type { VerifiedResult } from '@wobble/shared';
+import { bookingsOf, type LedgerBalance, type LedgerEntry, type LedgerSource, type LedgerStore } from './ledger';
+import type { StoredTicket } from './match-store';
+
+type Client = Pick<pg.PoolClient, 'query'>;
+interface BalanceRow { account_id: string; profile_id: string; gold: string; xp: string; gold_earned: string; reward_streak: string; reward_level: number }
+interface EntryRow { ticket_id: string; account_id: string; profile_id: string; source: LedgerSource; gold: string; xp: string; economy_version: number; booked_at: string }
+
+const balanceOf = (r: BalanceRow): LedgerBalance =>
+  ({ gold: Number(r.gold), xp: Number(r.xp), goldEarned: Number(r.gold_earned), rewardStreak: Number(r.reward_streak), rewardLevel: r.reward_level });
+const entryOf = (r: EntryRow): LedgerEntry => ({
+  ticketId: r.ticket_id, accountId: r.account_id, profileId: r.profile_id, source: r.source, gold: Number(r.gold), xp: Number(r.xp),
+  economyVersion: r.economy_version, bookedAt: Number(r.booked_at),
+});
+const pairKey = (a: string, p: string): string => `${a}\u0000${p}`;
+
+export const defaultLedgerError = (e: unknown): void => { console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`); };
+
+/** Lock conflicts (deadlock, serialization failure, lock not available): transient, the whole settlement is retried. */
+const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03']);
+const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string);
+
+/**
+ * Books a ticket that this transaction settles with `result` (the ledger, #1343), inside the ticket's transaction and under its
+ * row lock, so two closings of one ticket cannot both book. Lock order (see `lockTicket` in pg-match-store): the caller holds
+ * every seat's account row and the ticket; here each seat's balance row is created if missing and locked in (account, profile)
+ * order, so two tickets of one profile book one after the other. A seat already booked for this ticket is skipped; the unique
+ * key (ticket, account, profile, source) is the last fence. Under a savepoint: a fault is reported and rolled back, the ticket
+ * still settles (shadow: the ledger must never block a verified result). A lock conflict is not swallowed: it fails the whole
+ * transaction, so the ticket stays open and the next status read or sweep settles and books it together.
+ */
+export async function bookSettled(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
+  const seats = ([[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const)
+    .filter((s): s is readonly [string, string] => s[0] !== null && s[1] !== null);
+  if (!seats.length) return;
+  await client.query('SAVEPOINT ledger_booking');
+  try {
+    const pairs = [...new Map(seats.map(([a, p]) => [pairKey(a, p), [a, p] as const])).values()].sort(([a1, p1], [a2, p2]) => a1.localeCompare(a2) || p1.localeCompare(p2));
+    const balances = new Map<string, LedgerBalance>(), fresh = new Set<string>();
+    for (const [a, p] of pairs) {
+      const made = await client.query(
+        'INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,0,0,0,0,1,$3) ON CONFLICT DO NOTHING', [a, p, at]);
+      if (made.rowCount) fresh.add(pairKey(a, p));
+      const row = await client.query<BalanceRow>('SELECT * FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [a, p]);
+      balances.set(pairKey(a, p), balanceOf(row.rows[0]!));
+    }
+    const booked = new Set((await client.query<{ account_id: string; profile_id: string }>('SELECT DISTINCT account_id, profile_id FROM ledger_entries WHERE ticket_id=$1', [t.id]))
+      .rows.map(r => pairKey(r.account_id, r.profile_id)));
+    // A balance row this booking created reads as none: the settlement starts from the fresh profile, as the memory twin does.
+    const sides = bookingsOf(t, result, (a, p) => (fresh.has(pairKey(a, p)) ? null : balances.get(pairKey(a, p)) ?? null), at, idle)
+      .filter(b => !booked.has(pairKey(b.accountId, b.profileId)));
+    for (const b of sides) {
+      for (const e of b.entries) {
+        await client.query(
+          'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING',
+          [e.accountId, e.profileId, e.ticketId, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
+      }
+      const n = b.balance;
+      await client.query('UPDATE ledger_balances SET gold=$3, xp=$4, gold_earned=$5, reward_streak=$6, reward_level=$7, updated_at=$8 WHERE account_id=$1 AND profile_id=$2',
+        [b.accountId, b.profileId, n.gold, n.xp, n.goldEarned, n.rewardStreak, n.rewardLevel, at]);
+    }
+    // A balance row made for a seat that booked nothing (no settlement) is not kept.
+    const paid = new Set(sides.map(b => pairKey(b.accountId, b.profileId)));
+    for (const [a, p] of pairs) if (fresh.has(pairKey(a, p)) && !paid.has(pairKey(a, p))) await client.query('DELETE FROM ledger_balances WHERE account_id=$1 AND profile_id=$2', [a, p]);
+    await client.query('RELEASE SAVEPOINT ledger_booking');
+  } catch (e) {
+    await client.query('ROLLBACK TO SAVEPOINT ledger_booking');
+    await client.query('RELEASE SAVEPOINT ledger_booking');
+    if (isLockConflict(e)) throw e;
+    onError(e);
+  }
+}
+
+/** The account's ledger rows; called inside the account-deletion purge (the rows also cascade with the account row). */
+export async function deleteAccountLedger(client: Client, accountId: string): Promise<void> {
+  await client.query('DELETE FROM ledger_entries WHERE account_id=$1', [accountId]);
+  await client.query('DELETE FROM ledger_balances WHERE account_id=$1', [accountId]);
+}
+
+export function pgLedgerStore(pool: pg.Pool): LedgerStore {
+  return {
+    async balance(accountId, profileId) {
+      const r = await pool.query<BalanceRow>('SELECT * FROM ledger_balances WHERE account_id=$1 AND profile_id=$2', [accountId, profileId]);
+      return r.rows[0] ? balanceOf(r.rows[0]) : null;
+    },
+    async entries(accountId) {
+      return (await pool.query<EntryRow>('SELECT * FROM ledger_entries WHERE account_id=$1 ORDER BY id', [accountId])).rows.map(entryOf);
+    },
+    deleteAllForAccount(accountId) { return deleteAccountLedger(pool, accountId); },
+  };
+}
