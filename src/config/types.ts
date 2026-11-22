@@ -3,6 +3,7 @@ import type { ColorName } from '../data/colors';
 import type { CustomRules, GameMode } from './rules';
 import type { Lang } from '../i18n';
 import type { InputPreferences } from '../profile/input-selection';
+import type { Bindings } from './bindings';
 
 export type Device = 'auto' | 'mouse' | 'wasd' | 'arrows' | 'touch' | 'tilt' | 'gamepad';
 export type TouchJump = 'button' | 'stick';
@@ -51,6 +52,8 @@ export interface Settings {
   accountNudgeLastShown: number;
   /** News entry ids opened on this device (#509); never synced. */
   newsRead: string[];
+  /** Rebound controls (#838): device-local like the input preferences, never synced to a profile or account. */
+  bindings: Bindings;
   /** Gewählte Sprache; `null` = der Browser entscheidet (Erkennung in app/). */
   lang: Lang | null;
   fx: FxFlags;

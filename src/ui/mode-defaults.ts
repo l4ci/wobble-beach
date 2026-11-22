@@ -2,6 +2,8 @@ import { preferredInputs } from '../profile/input-selection';
 import { effectivePairing, resolveActiveRef } from '../profile/player-slots';
 import type { SessionView } from './context';
 import type { TouchJump } from '../config/types';
+import { DEFAULT_BINDINGS, type Bindings, type KeyBindings } from '../config/bindings';
+import { keyLabel } from '../config/binding-labels';
 import { t } from '../i18n';
 
 export interface ModeDefaultsEnv {
@@ -34,12 +36,27 @@ export function applyModeDefaults(e: ModeDefaultsEnv): void {
   e.refreshHelp();
 }
 
-export interface HelpEnv { mode: string; two: boolean; touchJump: TouchJump | string; touchFixed?: boolean; device0: string; tiltDenied: boolean }
+export interface HelpEnv { mode: string; two: boolean; touchJump: TouchJump | string; touchFixed?: boolean; device0: string; tiltDenied: boolean; bindings: Readonly<Bindings> }
+
+const sameKeys = (a: Readonly<KeyBindings>, b: Readonly<KeyBindings>): boolean => (Object.keys(b) as (keyof KeyBindings)[]).every(k => a[k] === b[k]);
+/** Move and jump keys of one keyboard set for the help line (#838): "A D" and "W Space". */
+const moveKeys = (k: Readonly<KeyBindings>): string => `${keyLabel(k.left!)} ${keyLabel(k.right!)}`;
+const jumpKeys = (k: Readonly<KeyBindings>): string => [k.jump, k.jump2].filter((c): c is string => c !== null).map(keyLabel).join(' ');
+
+/** The keyboard help line; with rebound keys (#838) the two- and one-player lines name the effective keys. */
+function keyboardHelp(e: HelpEnv): string {
+  if (e.mode === 'tournament') return t('menu.help.kb.tour');
+  if (e.mode === 'bots') return t('menu.help.kb.bots');
+  const { wasd, arrows } = e.bindings;
+  if (sameKeys(wasd, DEFAULT_BINDINGS.wasd) && sameKeys(arrows, DEFAULT_BINDINGS.arrows)) return t(e.two ? 'menu.help.kb.two' : 'menu.help.kb.solo');
+  const keys = { wasdMove: moveKeys(wasd), wasdJump: jumpKeys(wasd), arrowsMove: moveKeys(arrows), arrowsJump: jumpKeys(arrows) };
+  return t(e.two ? 'menu.help.kb.two.custom' : 'menu.help.kb.solo.custom', keys);
+}
 
 /** Steuerungshinweise nach Modus und tatsächlich gewähltem Gerät (nach verweigerter Neigung steht dort wieder Touch). */
 export function controlHelpText(e: HelpEnv): { kb: string; touch: string } {
   const bots2 = e.mode === 'bots';
-  const kb = t(e.mode === 'tournament' ? 'menu.help.kb.tour' : bots2 ? 'menu.help.kb.bots' : e.two ? 'menu.help.kb.two' : 'menu.help.kb.solo');
+  const kb = keyboardHelp(e);
   const touch = t(bots2 ? 'menu.help.touch.bots'
     : e.two ? (e.touchJump === 'stick' ? 'menu.help.touch.twoStick' : 'menu.help.touch.two')
     : e.device0 === 'tilt' && !e.tiltDenied ? 'menu.help.touch.tilt'

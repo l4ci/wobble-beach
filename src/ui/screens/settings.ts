@@ -6,7 +6,7 @@ import { canAssignInput } from '../../profile/player-slots';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import { mountRangeNumber } from '../components/range-number';
 import type { AdminUi } from '../contracts/admin';
-import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
+import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { SettingsReturnTarget } from '../settings-return';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { gameSounds } from '../../audio/game-sounds';
@@ -22,6 +22,7 @@ import { visibleFeatures } from '../../profile/features';
 import { toggleSwitch } from '../components/toggle-switch';
 import { closeButton } from '../components/close-button';
 import { tabRow } from '../components/tab-row';
+import { mountSettingsBindings, type SettingsBindingsHandle } from './settings-bindings';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, isLang, langLabel, t, type TextKey } from '../../i18n';
@@ -65,6 +66,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row" id="r-vib"><span class="rl" id="l-vib" data-i18n="screens.settings.haptics"></span><span class="swhost" id="c-vib"></span></div>
         <div class="row" id="r-tf"><span class="rl" id="l-tf" data-i18n="screens.settings.touchFixed"></span><span class="swhost" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" id="l-ta" data-i18n="screens.settings.touchAutoHide"></span><span class="swhost" id="c-ta"></span></div>
+        <div id="settings-bindings"></div>
       </div>
       <div class="sect" id="s-display" role="tabpanel" aria-labelledby="settings-tab-display" hidden>
         <div class="row"><span class="rl" data-i18n="screens.settings.extras"></span><span class="chips" id="c-fx"></span></div>
@@ -87,9 +89,9 @@ export interface SettingsHandle extends ScreenHandle {
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
-export interface SettingsPorts extends DevicePorts {
+export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad'> {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'openCredits' | 'returnFromSettings' | 'saveSettings' | 'secret' | 'setLanguage' | 'setPurist'>;
+  actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'openCredits' | 'returnFromSettings' | 'saveBindings' | 'saveSettings' | 'secret' | 'setLanguage' | 'setPurist'>;
   profileActions: Pick<ProfileActions, 'setInputs'>;
   query: Pick<SessionQuery, 'features' | 'inputSelection' | 'matchOverview' | 'profileAt' | 'tiltDenied' | 'tiltReady' | 'twoHumans'>;
   session: SessionView;
@@ -118,6 +120,11 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     onChange() { gameSounds.pointSound(s.pointSound); }, // committing either control previews the new level
   });
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
+  // Mounted on the first draw, not here: it reads the pad state, and the app wires the input layer after the screens.
+  let bindings: SettingsBindingsHandle | null = null;
+  const editBindings = (): SettingsBindingsHandle => bindings ??= mountSettingsBindings($('settings-bindings'), ctx, () => !el.hidden && tab === 'input', () => renderSettingsKeepingPlace());
+  // Leaving Settings, however it happens (Close, Escape, another screen), ends a capture.
+  new MutationObserver(() => { if (el.hidden) bindings?.cancel(); }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
 
   /** #455 AC-3: stepping back to the pause list keeps "Back"; leaving the overlay says "Close". */
   function renderBackLabel(): void {
@@ -146,7 +153,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   }
   /** Shows the panel of the active tab and repaints the tab row; the controls keep their state across tab changes. */
   function renderTabs(): void {
-    tabRow($('settings-tabs'), TABS.map(id => ({ id, label: t(TAB_LABEL[id]), controls: 's-' + id, elId: 'settings-tab-' + id })), tab, id => { tab = id as SettingsTab; renderTabs(); });
+    tabRow($('settings-tabs'), TABS.map(id => ({ id, label: t(TAB_LABEL[id]), controls: 's-' + id, elId: 'settings-tab-' + id })), tab, id => { tab = id as SettingsTab; bindings?.cancel(); renderTabs(); });
     for (const id of TABS) $('s-' + id).hidden = id !== tab;
   }
   function renderSettings(): void {
@@ -166,8 +173,9 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     const inputs = participants ? s.devs : effectiveInputs(ctx.query.inputSelection(), ctx, ctx.query.tiltDenied);
     const tiltSelected = inputs.includes('tilt');
     const reactions = visibleFeatures(s).reactions;
-    renderReactionHint($('r-react-hint'), $('c-react-hint'), participants ? [] : inputsOnly(inputs), reactions);
+    renderReactionHint($('r-react-hint'), $('c-react-hint'), participants ? [] : inputsOnly(inputs), reactions, s.bindings);
     sensitivity.render(tiltSelected);
+    editBindings().render();
     $('settings-tilt-calibration').hidden = !ctx.hasTilt || !tiltSelected;
     calibrate.disabled = !ctx.query.tiltReady;
     $('settings-tilt-permission').hidden = ctx.query.tiltReady;
@@ -177,7 +185,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
       const env = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: mode === '2p' });
       for (const side of [0, 1] as const) {
         const profile = ctx.query.profileAt(side);
-        renderReactionHint($('r-react-hint' + (side + 1)), $('c-react-hint' + (side + 1)), inputsOnly([s.devs[side]]), reactions);
+        renderReactionHint($('r-react-hint' + (side + 1)), $('c-react-hint' + (side + 1)), inputsOnly([s.devs[side]]), reactions, s.bindings);
         $('l-settings-dev' + (side + 1)).textContent = ctx.query.matchOverview.participants[side].name;
         const options = deviceOptions(ctx, side).map(o => ({ ...o, disabled: o.disabled || !canAssignInput(o.value, s.devs[1 - side], env()) }));
         deviceSelectionChips($('c-settings-dev' + (side + 1)), ctx, options, s.devs[side], v => {

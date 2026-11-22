@@ -99,7 +99,7 @@ export function createMenu(d: MenuDeps): Menu {
   const applyModeDefaults = (): void => uiApplyModeDefaults({ session: S,
     ...localInputCapabilities(),
     gamepads: deviceEnv().gamepads, twoHumans, applyProfileToPlayer1, applyCoopProfiles, applyColors, refreshHelp });
-  const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, touchFixed: S.touchFixed, device0: devs[0], tiltDenied: d.tiltDenied() });
+  const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, touchFixed: S.touchFixed, device0: devs[0], tiltDenied: d.tiltDenied(), bindings: S.bindings });
   menuBtn.addEventListener('click', e => {
     if (match.phase === 'menu') openMenu('start');
     else if (!menuEl.classList.contains('hidden')) menuBack();   // X: Resume from the pause list, one level back from Settings
