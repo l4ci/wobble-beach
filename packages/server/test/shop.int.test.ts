@@ -4,7 +4,7 @@ import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { accountHarness } from './account-saves-contract';
-import { shopContract } from './shop-contract';
+import { shopContract, type Held } from './shop-contract';
 
 // The shop purchase contract (#1344) on PostgreSQL: one transaction under the account row lock, then the balance row.
 let pool: pg.Pool;
@@ -20,13 +20,17 @@ const fund = async (accountId: string, profileId: string, gold: number): Promise
     ON CONFLICT (account_id,profile_id) DO UPDATE SET gold=ledger_balances.gold+EXCLUDED.gold`, [accountId, profileId, gold]);
 };
 
-/** A booking in flight: holds the balance row, then books 100 gold and commits when released. */
-const holdBalance = async (accountId: string, profileId: string) => {
+/** A booking in flight: holds the balance row, then books 100 gold and commits when released. `waiting` counts the backends blocked by it. */
+const holdBalance = async (accountId: string, profileId: string): Promise<Held> => {
   const c = await pool.connect();
   await c.query('BEGIN');
+  const { rows: [{ pid }] } = await c.query('SELECT pg_backend_pid() AS pid');
   await c.query('SELECT gold FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [accountId, profileId]);
-  return async () => {
-    try { await c.query('UPDATE ledger_balances SET gold=gold+100 WHERE account_id=$1 AND profile_id=$2', [accountId, profileId]); await c.query('COMMIT'); } finally { c.release(); }
+  return {
+    release: async () => {
+      try { await c.query('UPDATE ledger_balances SET gold=gold+100 WHERE account_id=$1 AND profile_id=$2', [accountId, profileId]); await c.query('COMMIT'); } finally { c.release(); }
+    },
+    waiting: async () => Number((await pool.query('SELECT count(*) AS n FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [pid])).rows[0].n),
   };
 };
 

@@ -1,1 +1,2 @@
 *.png binary
+tests/ui-library/catalog-classification.txt merge=union

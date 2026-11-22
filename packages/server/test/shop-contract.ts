@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { CATALOGUE_VERSION } from '@wobble/shared/match';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import type { PurchaseInput } from '../src/shop';
+import { input, limits, ok, ticket } from './ledger-contract';
 
 // Shop purchases (#1344) booked in the shadow ledger: priced from the sale catalogue, once per request id, never twice per
 // item. Runs on memory (shop.test.ts) and PostgreSQL (shop.int.test.ts).
@@ -24,8 +25,10 @@ async function withProfile(f: Harness, proof: Harness['proof'], device: string, 
   await f.store.accounts.select(proof, device, { local: docs, accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
 }
 
-/** Holds the (account, profile) balance row as a concurrent booking would; the returned call lets it go. */
-export type HoldBalance = (accountId: string, profileId: string) => Promise<() => Promise<void>>;
+/** A held balance row: `release` lets it go, `waiting` counts the backends parked behind it (pg_blocking_pids). */
+export interface Held { release: () => Promise<void>; waiting: () => Promise<number> }
+/** Holds the (account, profile) balance row as a concurrent booking would. */
+export type HoldBalance = (accountId: string, profileId: string) => Promise<Held>;
 
 export function shopContract(name: string, make: () => Promise<{ f: Harness; fund: Fund }>, holdBalance?: HoldBalance): void {
   contractSuite(`1344 ${name} shop purchase contract`, () => {
@@ -130,19 +133,39 @@ export function shopContract(name: string, make: () => Promise<{ f: Harness; fun
       expect(await l.balance(me, 'p1')).toBeNull();
     });
 
+    // The real settlement path (ticket row, every seat's account, the balance row) against a purchase of the same profile, in
+    // whatever order they take the locks: both complete, and the balance carries both.
+    it('settles a real ticket while the same profile buys: both book, no deadlock, the balance carries both', async () => {
+      const { f, fund } = await make(), s = f.store.shop, m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await fund(me, 'p1', 500);
+      await m.issue(f.proof, f.device, ticket('t1', 'bot', 'p1'), limits);
+      const [committed, bought] = await Promise.all([m.commit(f.proof, f.device, 't1', input(1, ok('t1'))), s.purchase(f.proof, f.device, buy())]);
+      expect(committed).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect(bought).toMatchObject({ kind: 'ok' });
+      expect(await m.read(f.proof, f.device, 't1')).toMatchObject({ status: 'settled' });
+      const entries = await l.entries(me), won = entries.filter(e => e.ticketId === 't1');
+      expect(won.length).toBeGreaterThan(0);
+      expect(entries.filter(e => e.source === 'purchase')).toHaveLength(1);
+      const earned = won.reduce((n, e) => n + e.gold, 0);
+      expect(earned).toBeGreaterThan(0);
+      expect(await l.balance(me, 'p1')).toMatchObject({ gold: 500 + earned - CAP_PRICE });
+    });
+
     // Row locks only exist on PostgreSQL: a booking that holds the profile's balance row (a ticket settling) makes the
     // purchase wait for it, then the purchase reads the booked balance; neither waits on a lock the other holds.
     it.runIf(!!holdBalance)('waits for a booking that holds the balance row and spends what it left', async () => {
       const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
       await withProfile(f, f.proof, f.device, 'p1');
       await fund(me, 'p1', 50);
-      const release = await holdBalance!(me, 'p1');
+      const held = await holdBalance!(me, 'p1');
       let done = false;
       const parked = s.purchase(f.proof, f.device, buy()).then(r => { done = true; return r; });
       try {
-        await new Promise(r => setTimeout(r, 200));
+        // Release only once the purchase is parked on the lock itself, not after a guessed delay.
+        await vi.waitFor(async () => { expect(await held.waiting()).toBe(1); }, { timeout: 10_000, interval: 25 });
         expect(done).toBe(false);
-      } finally { await release(); }
+      } finally { await held.release(); }
       expect(await parked).toMatchObject({ kind: 'ok' });
       expect(await l.balance(me, 'p1')).toMatchObject({ gold: 50 + 100 - CAP_PRICE });
     });
