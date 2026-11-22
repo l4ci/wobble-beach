@@ -123,6 +123,14 @@
   /* Worn mark: a sun disc with a check, drawn, on the tile corner. */
   .inv-check{position:absolute;top:-14px;right:-10px;width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:2px solid var(--ink);background:var(--sun)}
   .inv-check::after{content:"";position:absolute;left:6px;top:3px;width:5px;height:9px;box-sizing:border-box;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+  /* Set cards (#1282): one full-width card per set with an owned part; missing parts dimmed, owned parts carry the shop's check mark. */
+  .inv-set{grid-column:1/-1;position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px 12px;border-radius:14px;border:3px solid var(--ink);background:#f1f3f8;box-shadow:0 3px 0 var(--ink);font-size:13px;text-align:center}
+  .inv-set.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 3px 0 var(--o-fill)}
+  .inv-set b{max-width:100%;overflow-wrap:anywhere}
+  .inv-set canvas{position:static;display:block;width:56px;height:56px;touch-action:auto}
+  .inv-set-part.missing canvas{opacity:.55}
+  .inv-set-done{color:var(--ink);font-weight:700}
+  .inv-set .inv-check{top:8px;right:8px}
   .inv-dice{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:28px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 0 #fff)}
   /* Variant dots on the tile are a hint only; the colours are picked in the footer. */
   .inv-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
@@ -153,9 +161,9 @@
   /* A variant bar already names the part: drop the name line, keep the action at the right (#671). */
   .inv-buybar.bare .item-foot-line{display:none}
   .inv-buybar.bare{justify-content:flex-end}
-  .inv-buybar button{box-sizing:border-box;min-height:var(--ctl-h);transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
-  .inv-buybar button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-  .inv-buybar button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
+  .inv-buybar button,.inv-set .inv-set-wear{box-sizing:border-box;min-height:var(--ctl-h);transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .inv-buybar button:active,.inv-set .inv-set-wear:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+  .inv-buybar button.primary,.inv-set .inv-set-wear{background:linear-gradient(#ffe45c,#ffc61a)}
   .inv-buybar button:disabled{opacity:.55;cursor:default}
 
   /* Overlay header (#1238): gold at the ribbon's left, "Rarity ?" at its right, clear of the close X. */

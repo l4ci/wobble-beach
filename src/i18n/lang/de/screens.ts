@@ -215,6 +215,8 @@ export const deScreens = {
   'screens.inv.back': '← Zurück',
   'screens.inv.no': 'Abbrechen',
   'screens.inv.equip': 'Anlegen',
+  'screens.inv.wearSet': 'Set anlegen',
+  'screens.inv.setComplete': 'Set komplett',
   'screens.inv.equipped': 'Angelegt',
   'screens.inv.none': 'Keins',
   'screens.inv.default': 'Standard',
