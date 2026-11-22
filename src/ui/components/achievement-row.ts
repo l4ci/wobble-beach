@@ -1,4 +1,4 @@
-import type { AchievementDef } from '../../data/achievements';
+import type { AchievementDef, OwnedCounts } from '../../data/achievements';
 import type { ProfileStats } from '../../config/types';
 import { achTier } from '../../profile/achievements';
 import { t } from '../../i18n';
@@ -14,12 +14,12 @@ const LOCK = '<svg class="lk" viewBox="0 0 16 16" aria-hidden="true"><rect x="3"
  * its own label, so a reached row never relies on colour alone. A hidden, undiscovered row shows a question mark.
  * Returns markup; the caller sets it inside a `.achlist`.
  */
-export function achievementRow(ac: AchievementDef, st: ProfileStats, wardrobe: number): string {
-  const tier = achTier(ac, st, wardrobe), tiers = ac.tiers, maxed = tier >= tiers.length;
+export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: OwnedCounts): string {
+  const tier = achTier(ac, st, owned), tiers = ac.tiers, maxed = tier >= tiers.length;
   if (ac.hidden && tier === 0) {
     return `<div class="achr locked" data-ach="${ac.id}"><span class="aic">${ACH_QUESTION}</span><div class="ach-txt"><b>${t('screens.ach.hiddenTitle')}</b><small>${t('screens.ach.hiddenSub')}</small></div><span class="mark" role="img" aria-label="${t('screens.ach.markLocked')}">${LOCK}</span></div>`;
   }
-  const v = ac.val(st, wardrobe), f = ac.fmt ?? ((x: number) => x);
+  const v = ac.val(st, owned), f = ac.fmt ?? ((x: number) => x);
   const last = tiers[tiers.length - 1], next = tiers[tier] ?? last, prev = tier > 0 ? tiers[tier - 1] : undefined;
   const nextN = next?.[0] ?? 0, prevN = prev?.[0] ?? 0;
   const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));

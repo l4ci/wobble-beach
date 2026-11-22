@@ -2,6 +2,8 @@ import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { memoryMatchStore } from './match-store';
 import { memoryLedgerStore } from './ledger';
+import { memoryShopStore } from './shop';
+import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
 import { AccountSaveError, adoptAccountBases, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota, type AccountProof } from './account-save-store';
@@ -12,7 +14,8 @@ import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type Do
 
 interface Row { doc: SyncDoc; seq: number; base?: GrowthBase }
 
-export function memoryStore(now:()=>number=Date.now): DocStore {
+/** `ledger`: tests pass their own to fund balances through `post`. */
+export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore()): DocStore {
   const deviceCreatedAt=new Map<string,number>();
   const devices = new Map<string, string>(); // secretHash -> deviceId
   const rows = new Map<string, Map<DocKey, Row>>(); // deviceId -> key -> row
@@ -39,8 +42,8 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
     if(!collection)throw new Error('invalid stored device collection');return collection;
   }
   const replays=memoryReplayStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
-  const ledger=memoryLedgerStore();
   const matches=memoryMatchStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger);
+  const shop=memoryShopStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait(),accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     await replays.deleteAllForAccount(intent.accountId);
     await matches.deleteAllForAccount(intent.accountId);
@@ -55,6 +58,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
     replays,
     matches,
     ledger,
+    shop,
     admin: {
       async stats(at){
         const active=[...rows].filter(([id])=>!pendingDeletions.has(memberships.get(id)??''));

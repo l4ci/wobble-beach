@@ -35,6 +35,7 @@ export const enData = {
   'ach.onlinewins.name': 'Online wins', 'ach.onlinewins.t0': 'First Blood Online', 'ach.onlinewins.t1': 'Net Surfer', 'ach.onlinewins.t2': 'Global Smasher', 'ach.onlinewins.t3': 'Sand King of the Web',
   'ach.goldearned.name': 'Gold earned', 'ach.goldearned.t0': 'Pocket Change', 'ach.goldearned.t1': 'Beach Baron', 'ach.goldearned.t2': 'Sand Tycoon', 'ach.goldearned.t3': 'Scrooge McSandy',
   'ach.wardrobe.name': 'Cosmetics owned', 'ach.wardrobe.t0': 'Window Shopper', 'ach.wardrobe.t1': 'Fashionista', 'ach.wardrobe.t2': 'Walk-In Closet', 'ach.wardrobe.t3': 'Wardrobe Collector',
+  'ach.sets.name': 'Complete cosmetic sets', 'ach.sets.t0': 'Matching Outfit', 'ach.sets.t1': 'Set Collector', 'ach.sets.t2': 'Full Ensemble',
   'ach.invites.name': 'Friends who joined through your link', 'ach.invites.t0': 'Good Host',
   'ach.rematch.name': 'Played an online rematch', 'ach.rematch.t0': 'Again, Again!',
   'ach.houserules.name': 'Won with custom rules', 'ach.houserules.t0': 'Rule Bender',

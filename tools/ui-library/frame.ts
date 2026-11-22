@@ -25,6 +25,8 @@ async function mount(): Promise<void> {
   const card = mountScaffold();
   const { installScrollFade } = await import('../../src/ui/components/scroll-fade');
   installScrollFade(document.getElementById('menu')!);
+  const { installTextFit } = await import('../../src/ui/components/text-fit');
+  installTextFit(document.getElementById('menu')!);
   if (whiteSheet) installSheet();
   document.getElementById('menubtn')?.addEventListener('click', () => emit({ name: 'fixture.menu-request' }));
   const [{ loadLangWithFallback, setLang }, { applyI18n }, { findCase }, { isCompleteLang, DEFAULT_LANG }] = await Promise.all([

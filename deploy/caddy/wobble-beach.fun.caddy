@@ -16,7 +16,7 @@ wobble-beach.gg {
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
 		# Durchgesetzt. Die zwei sha256-Werte sind die Inline-Skripte in index.html und public/404.html; Begründung in docs/deploy.md.
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-CSI0AJkImNu+/fpHIDPQ42TIPloAEanoxod8fj4s2qM=' 'sha256-cUSgAtlfi90wT0zVCfIBcilox+B/5O79W6y/QvEqV3o='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss://wobble-beach.gg; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-OiGVYF+gcrW5Y8X9KlF3seQeilgb5A5kf1yxAkvV7kU=' 'sha256-cUSgAtlfi90wT0zVCfIBcilox+B/5O79W6y/QvEqV3o='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss://wobble-beach.gg; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), display-capture=()"
 		Cross-Origin-Opener-Policy same-origin
 		-Server

@@ -13,3 +13,9 @@ export { DIFF } from '../../src/config/difficulty';
 // The grid helpers the server digest of an input log reads, so two encodings of the same frames digest alike.
 export { flagsOf } from '../../src/sim/input-frame';
 export { axisUnits, dragUnits } from '../../src/sim/input-grid';
+// The shop's sale catalogue and calendar (#1344): the server prices purchases from the client's own catalogue and version.
+export { CATALOGUE_VERSION } from '../../src/data/items';
+export type { CosmeticItem } from '../../src/data/items';
+export { saleCatalogue } from '../../src/profile/shop';
+export { activeSeasons } from '../../src/data/seasons';
+export type { SeasonId } from '../../src/data/seasons';
