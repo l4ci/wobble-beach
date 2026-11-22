@@ -693,7 +693,7 @@ function account4(): Obligation[] {
   // The close X is one shared template; each card screen's case shows it (#1112). The wardrobe keeps its own back button.
   at(`${C}close-button.ts`, 'ui-module', 'close X module', ['default'], ['credits']),
   at(`${C}scroll-fade.ts`, 'ui-module', 'scroll fade', ['fade-top', 'fade-mid', 'fade-end'], ['panel-fade']),
-  at(`${C}text-fit.ts`, 'ui-module', 'label text fit', ['label-fit'], ['home-unpublished-locale']),
+  at(`${C}text-fit.ts`, 'ui-module', 'label text fit', ['label-fit'], ['home-locale-review']),
   at(`${C}close-button.ts`, 'control:button~ ', 'close X', ['default', 'paused-participants', 'tilt-permission', 'from-menu', 'from-pause'], ['credits', 'settings-default', 'settings-paused-participants', 'settings-tilt-permission', 'stats-origin']),
     at(R, 'screen:m-replays', 'replays screen', ['empty', 'one', 'long', 'playable'], ['replays-empty', 'replays-one', 'replays-long', 'replays-list']),
     at(R, 'control:button.btn', 'replay open button', ['playable', 'ok', 'checksum', 'invalid'], ['replays-list', 'replays-verdict']),
@@ -851,7 +851,7 @@ export const obligations: readonly Obligation[] = [
   at(`${C}app-controls.ts`, 'control:button#settings-button', 'icon button', ['default'], ['settings-default']),
 
   // --- Home (main-menu.ts) ---
-  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked', 'unpublished-locale'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked', 'home-unpublished-locale']),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked', 'locale-review'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked', 'home-locale-review']),
   at(`${U}main-menu.ts`, 'control:button#m-profile1', 'profile pill', ['profile-guest', 'profile-active', 'account-hidden', 'account-signed-out', 'account-signed-in'], [...HOME, 'home-account-signed-out', 'home-account-signed-in']),
   at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest'], ['home-guest']),
   ...['bot', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
@@ -921,7 +921,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}profile.ts`, 'control:select#pf-country', 'country select', ['settings'], ['profile-settings']),
 
   // --- Settings ---
-  at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default', 'eight-languages', 'unpublished-locale'], ['settings-default', 'settings-eight-languages', 'settings-unpublished-locale']),
+  at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default', 'eight-languages', 'locale-review'], ['settings-default', 'settings-eight-languages', 'settings-locale-review']),
   at(`${U}settings.ts`, 'control:button#settings-admin', 'button', ['admin'], ['settings-admin']),
   at(`${U}settings.ts`, 'control:button#settings-credits', 'button, opens the credits (#1233)', ['default'], ['settings-default']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
@@ -1069,7 +1069,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed', 'beside'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-unpublished-locale', 'unpublished-locale'), kase('settings-purist', 'purist'),
+  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-locale-review', 'locale-review'), kase('settings-purist', 'purist'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
   kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),
@@ -1083,7 +1083,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
   // home
   kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'),
-  kase('home-unpublished-locale', 'unpublished-locale', 'label-fit'),
+  kase('home-locale-review', 'locale-review', 'label-fit'),
   kase('home-history-empty', 'history-empty'),
   kase('home-history-full', 'history-full'),
   kase('home-history-locked', 'history-locked'),

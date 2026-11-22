@@ -21,11 +21,11 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
       await expect(frame.locator('html')).toHaveAttribute('lang', locale);
       await expect(frame.locator('#m-playbig .nav-label')).toHaveText(({ es: 'JUGAR', it: 'GIOCA', pl: 'GRAJ', fr: 'JOUER', tr: 'OYNA', da: 'SPIL' })[locale]);
 
-      for (const id of ['home-unpublished-locale', 'settings-unpublished-locale']) {
+      for (const id of ['home-locale-review', 'settings-locale-review']) {
         frame = await openCase(page, id, `&locale=${locale}&viewport=${viewport}`);
         await expect(page.locator('#case-list [aria-current]')).toHaveAttribute('data-case-id', id);
         await expect(frame.locator('html')).toHaveAttribute('lang', locale);
-        await expect(page.locator('#expectations li[data-state="unpublished-locale"]')).toHaveAttribute('data-status', 'pass');
+        await expect(page.locator('#expectations li[data-state="locale-review"]')).toHaveAttribute('data-status', 'pass');
         const selector = id.startsWith('home') ? '#m-playbig' : '#settings-tabs';
         await expect(frame.locator(selector)).toBeVisible();
         expect(await frame.locator(selector).evaluate(element => {
