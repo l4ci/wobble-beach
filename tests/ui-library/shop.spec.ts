@@ -121,13 +121,19 @@ test('all four tier icons are executable catalogue states', async ({ page }) => 
 test('free items, level rewards and Gold have no tier, and the tier labels translate', async ({ page }) => {
   let frame = await open(page, 'wardrobe-owned');
   await frame.locator('#inv-cats [data-chip="color"]').click();
-  for (const name of ['Rot', 'Gold']) {
-    await expect(frame.locator(`.inv-tile:has([data-part="${name}"]) .rarity-pill`)).toHaveCount(0);
-  }
+  // Cards show a tier by `data-rarity` (border colour) and screen-reader text, not by a badge (#1353): each card must exist and carry neither.
+  const noTier = async (part: string, name: string) => {
+    const tile = frame.locator(`#inv-grid .inv-tile:has(> .inv-main[data-part="${part}"])`);
+    await expect(tile, `${part} card`).toHaveCount(1);
+    await expect(tile, `${part} card has no tier`).not.toHaveAttribute('data-rarity');
+    // A tier would follow the name after a comma ("Kappe, Kiesel"); a locked card goes on with its lock and price instead.
+    await expect(tile.locator('.inv-main'), `${part} name has no tier`).toHaveAccessibleName(new RegExp(`^${name}(?!,)\\b`));
+  };
+  for (const name of ['Rot', 'Gold']) await noTier(name, name);
   await frame.locator('#inv-cats [data-chip="head-top"]').click();
   await frame.locator('#inv-grid [data-part="cap"]').click();
   await frame.locator('#inv-vbar [data-id="cap:gold"]').click();
-  await expect(frame.locator('.inv-tile:has([data-part="cap"]) .rarity-pill')).toHaveCount(0);
+  await noTier('cap', 'Kappe');
   await page.goto('/tools/ui-library/index.html?case=shop-cat-head-top&verify=off&locale=en');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   frame = page.frameLocator('iframe[title="Production UI preview"]');
