@@ -3,7 +3,7 @@
   *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   [hidden]{display:none !important}
   /* Echte Touch-Steuerung und Starthinweis teilen sich dieselben sicheren Anker. */
-  .stickbox,.jumpbtn,#ctrlhint{--touch-left:max(24px, calc(env(safe-area-inset-left) + 24px));--touch-right:max(24px, calc(env(safe-area-inset-right) + 24px));--touch-bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px))}
+  .stickbox,.jumpbtn,#ctrlhint,.reactbtn{--touch-left:max(24px, calc(env(safe-area-inset-left) + 24px));--touch-right:max(24px, calc(env(safe-area-inset-right) + 24px));--touch-bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px))}
   /* Maße der Touch-Grafiken: echte Steuerung und Starthinweis lesen dieselben Werte. */
   :root{--stick-w:170px;--stick-h:84px;--stick-pill:42px;--stick-round:212px;--knob-size:64px;--jump-size:90px}
   /* Schwebende Steuerung: erscheint dort, wo man tippt */
