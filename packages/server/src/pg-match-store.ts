@@ -3,6 +3,8 @@ import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, 
 import { withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled } from './pg-ledger';
+import { rateSettled } from './pg-rating';
+import { logRatingSkip, ratingDecision } from './rating';
 import { checkpointPatch, commitStep, idleOf, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
@@ -36,7 +38,8 @@ const seatAccounts = (r: { account_id: string; opponent_account_id: string | nul
  *   1. the requester's own account row (`withAccountTransaction`, FOR NO KEY UPDATE; the sweep has none),
  *   2. every seat's account row in id order, FOR KEY SHARE (the sweep: FOR SHARE SKIP LOCKED),
  *   3. the ticket row, FOR UPDATE,
- *   4. the seats' ledger balance rows in (account, profile) order (`bookSettled`).
+ *   4. a ranked settlement only: both seats' rating rows in account-id order, FOR UPDATE (`rateSettled`, #1331),
+ *   5. the seats' ledger balance rows in (account, profile) order (`bookSettled`).
  * Step 2 is what the ledger's foreign keys to `accounts` take on insert. Taken after the ticket, it waited for the other seat's
  * request, which holds that account and waits for the ticket: a deadlock (#1343). KEY SHARE does not conflict with a request's
  * NO KEY UPDATE, so two seats' requests never wait on each other's account; only a deletion or a login (FOR UPDATE) makes step
@@ -82,7 +85,8 @@ export async function deleteAccountMatches(client: Client, accountId: string): P
 
 /**
  * Writes one step's patch to the locked ticket row (only the fields it names), and the result row of a settlement, which also
- * books the ticket in the shadow ledger (#1343) in the same transaction. `idle`: the local two-player sides a commit re-simulated.
+ * rates a ranked ticket's seats (#1331) and books the ticket in the shadow ledger (#1343) in the same transaction, in the lock
+ * order of `lockTicket`. A closing that rates nothing (void, rejected, unranked) is logged. `idle`: the local two-player sides a commit re-simulated.
  */
 async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: number, idle: readonly [boolean, boolean] | null = null): Promise<void> {
   const sets: string[] = [], values: unknown[] = [t.id];
@@ -109,8 +113,11 @@ async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: 
     await client.query(
       'INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
-    if (p.status === 'settled') await bookSettled(client, t, p.result, p.closedAt ?? now, idle);
   }
+  const rating = ratingDecision(t, p);
+  if (rating?.kind === 'rate') await rateSettled(client, t, rating.result, p.closedAt ?? now);
+  else if (rating) logRatingSkip(t, rating.why);
+  if (p.result && p.status === 'settled') await bookSettled(client, t, p.result, p.closedAt ?? now, idle);
 }
 /** `versionStep` on the locked ticket before a request (R0 only); the ticket as it stands afterwards. */
 async function version(client: Client, t: StoredTicket, now: number, serverVersion: string): Promise<StoredTicket> {

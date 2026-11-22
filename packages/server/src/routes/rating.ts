@@ -1,0 +1,14 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { RATING_PROVISIONAL_GAMES, ROUTES, type AccountRating } from '@wobble/shared';
+import type { AppDeps } from '../app';
+import { authenticate } from '../http/auth';
+
+/** The signed-in account's own rating (#1331), the same on every device of the account. Built field by field: no account id. */
+export function ratingRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+  app.get(ROUTES.accountRating.path, { config: { surface: 'rating' as const } }, async (req, reply): Promise<AccountRating> => {
+    reply.header('Cache-Control', 'no-store');
+    const { proof, device } = await authenticate(app, req, deps, deviceOf);
+    const r = await deps.store.ratings.read(proof, device);
+    return r ? { rating: r.rating, games: r.games, provisional: r.games < RATING_PROVISIONAL_GAMES } : { rating: null };
+  });
+}

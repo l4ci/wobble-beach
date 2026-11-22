@@ -2,6 +2,7 @@ import type { ReplayStore } from './replay-store';
 import type { BoardEntryStore } from './board-entry-store';
 import type { MatchStore } from './match-store';
 import type { LedgerStore } from './ledger';
+import type { RatingStore } from './rating';
 import type { ShopStore } from './shop';
 import type { AdminStore } from './admin-store';
 import type { AccountDeletionStore } from './deletion-store';
@@ -34,6 +35,8 @@ export interface DocStore {
   matches: MatchStore;
   /** The shadow economy ledger (#1343): bookings of settled tickets per (account, profile); written by the match store. */
   ledger: LedgerStore;
+  /** Elo ratings from verified ranked results (#1331); written by the match store when a ranked ticket settles. */
+  ratings: RatingStore;
   /** Shop purchases (#1344), booked in the shadow ledger. */
   shop: ShopStore;
   accounts: AccountSaveStore;

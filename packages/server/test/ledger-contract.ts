@@ -10,34 +10,34 @@ import type { LedgerEntry } from '../src/ledger';
 // The shadow ledger (#1343) through the match store: a booking exists exactly when a ticket closes as settled, once per
 // (ticket, account, profile), whatever path closed it. Runs on memory (ledger.test.ts) and PostgreSQL (ledger.int.test.ts).
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
-const V = CANONICAL_VERSION;
-const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-19', weekly: '2026-11-16' } };
+export const V = CANONICAL_VERSION;
+export const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-19', weekly: '2026-11-16' } };
 const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
-const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, version = V): NewTicket =>
+export const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, version = V): NewTicket =>
   ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version, issuedAt: 100, expiresAt: 10_000_000, ranked: false });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 });
 const facts = (tick = 100, score: [number, number] = [15, 3], sets: [number, number] = [1, 0], checksum = 123) =>
   ({ tick, checksum, evidence: { sets, score, setScores: [[15, 3]] as [number, number][] }, smashes: [1, 2] as [number, number], playSeconds: 2, lastActive: [90, 95] as [number | null, number | null] });
-const lk = (n: number): string => { const b = Buffer.alloc(16); b.writeUInt32LE(n >>> 0); return b.toString('hex'); };
+export const lk = (n: number): string => { const b = Buffer.alloc(16); b.writeUInt32LE(n >>> 0); return b.toString('hex'); };
 const chainOf = (links: number, base = 1000): string => Buffer.concat(Array.from({ length: links }, (_, k) => Buffer.from(lk(base + (k + 1) * 30), 'hex'))).toString('base64');
 const seatEnd = (length: number, over: Partial<SeatEnd> = {}, base = 1000): SeatEnd => ({
   at: 200, length, checksum: base + length, finished: false, end: facts(length, [15, 3], [1, 0], base + length),
   trail: encodeTrail(Array.from({ length: Math.floor(length / 30) }, (_, k) => base + (k + 1) * 30)), chain: chainOf(Math.floor(length / 30), base), events: [facts(45, [1, 0], [0, 0], 0)], ...over,
 });
-const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome =>
+export const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome =>
   ({ ok: true, result: verified(id, mode), end: mode === 'online' ? seatEnd(100, { finished: true, checksum: 123, end: facts() }) : null });
 const digest = (n: number) => Buffer.alloc(32, n);
-const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS, ...over });
-const limits = 20;
+export const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS, ...over });
+export const limits = 20;
 
-async function withProfile(f: Harness, proof: Harness['proof'], device: string, id: string): Promise<void> {
+export async function withProfile(f: Harness, proof: Harness['proof'], device: string, id: string): Promise<void> {
   const deviceRevision = (await f.store.accounts.read(proof, device)).device.revision;
   const doc = { key: `profile:${id}` as const, body: { id, name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] }, updatedAt: 100 };
   await f.store.accounts.select(proof, device, { local: [doc], accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
 }
 /** A second account with its own device and profile `profileId`. */
-async function opponent(f: Harness, name: string, profileId: string) {
+export async function opponent(f: Harness, name: string, profileId: string) {
   const proof = await f.other(), device = await f.store.createDevice(name);
   await withProfile(f, proof, device, profileId);
   return { proof, device };

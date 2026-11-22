@@ -1,6 +1,7 @@
 import type { AccountCollection, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
+import { logRatingSkip, ratingDecision, type RatingBooker } from './rating';
 import {
   DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
   type Checkpoint, type CheckpointInput, type CheckpointResult, type ClosingRecord, type Closing, type Diverged, type EndingLimits, type Marker, type Mutual, type SeatEnd,
@@ -412,11 +413,15 @@ export function memoryMatchStore(
   wait: () => Promise<void> | undefined = () => undefined,
   collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
   ledger: LedgerBooker | null = null,
+  ratings: RatingBooker | null = null,
 ): MatchStore {
   const tickets = new Map<string, StoredTicket>();
-  /** Applies a patch; one that settles the ticket books it in the same step (the ledger, #1343). */
+  /** Applies a patch; one that settles the ticket rates a ranked one (#1331) and books it (the ledger, #1343) in the same step. */
   const write = (t: StoredTicket, patch: TicketPatch, now: number, idle: [boolean, boolean] | null = null): void => {
     applyPatch(t, patch);
+    const rating = ratingDecision(t, patch);
+    if (rating?.kind === 'rate') ratings?.rate(t, rating.result, patch.closedAt ?? now);
+    else if (rating) logRatingSkip(t, rating.why);
     if (patch.status === 'settled' && patch.result) ledger?.book(t, patch.result, patch.closedAt ?? now, idle);
   };
   /** `versionStep` before a request. */

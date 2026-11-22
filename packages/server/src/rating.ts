@@ -1,0 +1,99 @@
+import { RATING_PROVISIONAL_GAMES, type VerifiedResult } from '@wobble/shared';
+import type { AccountProof } from './account-save-store';
+import type { StoredTicket, TicketPatch } from './match-store';
+
+/**
+ * Elo ratings from verified ranked results (#1331, decision D5 on #88): every account starts at 1000; the step K is 40 while
+ * the account has played fewer than 10 rated games (provisional), then 20. Only a ranked ticket that settles with a verified
+ * result changes a rating, both seats once, inside the transaction (memory: the write) that settles the ticket.
+ */
+export const RATING_START = 1000;
+export const K_PROVISIONAL = 40;
+export const K_SETTLED = 20;
+
+/** One account's stored rating: an integer, and the number of rated games it counts. */
+export interface Rating { rating: number; games: number }
+
+export interface RatingStore {
+  /** The account's rating; null before its first rated game. Read under the session and device check. */
+  read(proof: AccountProof, device: string): Promise<Rating | null>;
+  /** Called inside the account-deletion purge (the PostgreSQL row also goes with the account row). */
+  deleteAllForAccount(accountId: string): Promise<void>;
+}
+
+const kOf = (games: number): number => (games < RATING_PROVISIONAL_GAMES ? K_PROVISIONAL : K_SETTLED);
+/** Rounds half away from zero, so a change and its negation round to opposite integers. */
+const rounded = (x: number): number => Math.sign(x) * Math.round(Math.abs(x));
+
+/**
+ * Both seats after one rated game that `winner` won. Seat 0's surprise (its score minus its expected score) is computed once;
+ * seat 1's is its exact negation, and each side's change is that surprise times its own K, rounded the same way. So with
+ * equal K the changes are exact opposites; a provisional seat moves twice as far as a settled one.
+ */
+export function eloStep(seats: readonly [Rating, Rating], winner: 0 | 1): [Rating, Rating] {
+  const [a, b] = seats;
+  const expected = 1 / (1 + 10 ** ((b.rating - a.rating) / 400));
+  const surprise = (winner === 0 ? 1 : 0) - expected;
+  return [
+    { rating: a.rating + rounded(kOf(a.games) * surprise), games: a.games + 1 },
+    { rating: b.rating - rounded(kOf(b.games) * surprise), games: b.games + 1 },
+  ];
+}
+
+/**
+ * The seam of #1339 (suspicious pairs): called before every Elo update of a settled ranked ticket. A reason (string) holds the
+ * change back and is logged like any other skip; null lets it through. Today every pair passes.
+ */
+export function heldPair(_t: StoredTicket): string | null {
+  return null;
+}
+
+export type RatingDecision = { kind: 'rate'; result: VerifiedResult } | { kind: 'skip'; why: string };
+
+/**
+ * What a step's patch means for the ratings: null when it closes nothing. A void, a rejected or an unranked ticket changes no
+ * rating (`skip`, logged); a ranked ticket that settles with its verified result rates both seats unless `heldPair` holds it.
+ * A ticket closes once (its row lock, and the result row's primary key on PostgreSQL), so a retried settle or a sweep racing a
+ * submit finds it closed and never rates it again.
+ */
+export function ratingDecision(t: StoredTicket, p: TicketPatch): RatingDecision | null {
+  if (!p.status) return null;
+  if (p.status !== 'settled') return { kind: 'skip', why: `${p.status} ${p.reason ?? 'unknown'}` };
+  if (!t.ranked) return { kind: 'skip', why: 'unranked' };
+  if (!p.result || t.opponentAccountId === null) return { kind: 'skip', why: 'no-result' };
+  const held = heldPair(t);
+  return held ? { kind: 'skip', why: held } : { kind: 'rate', result: p.result };
+}
+
+/** One line per closed ticket that changed no rating. The ticket id and the reason only: never an account id or address. */
+export const logRatingSkip = (t: StoredTicket, why: string, log: (line: string) => void = line => console.info(line)): void => {
+  log(JSON.stringify({ event: 'rating-unchanged', ticket: t.id, why }));
+};
+
+/** The memory match store's write: rates a settled ranked ticket once (`ratingDecision` decided it). */
+export interface RatingBooker { rate(t: StoredTicket, result: VerifiedResult, at: number): void }
+
+/** In-memory twin of `pgRatingStore`; `authorize` is the account-save store's session, device and fence check. */
+export function memoryRatingStore(authorize: (proof: AccountProof, device: string) => void, wait: () => Promise<void> | undefined = () => undefined): RatingStore & RatingBooker {
+  const rows = new Map<string, Rating & { updatedAt: number }>(), rated = new Set<string>();
+  const current = (accountId: string): Rating => { const r = rows.get(accountId); return r ? { rating: r.rating, games: r.games } : { rating: RATING_START, games: 0 }; };
+  return {
+    rate(t, result, at) {
+      // The memory twin of the pg fence: a ticket rates once, whichever path closes it.
+      if (rated.has(t.id) || t.opponentAccountId === null) return;
+      rated.add(t.id);
+      const seats = [t.accountId, t.opponentAccountId] as const;
+      const next = eloStep([current(seats[0]), current(seats[1])], result.winner);
+      rows.set(seats[0], { ...next[0], updatedAt: at });
+      rows.set(seats[1], { ...next[1], updatedAt: at });
+    },
+    async read(proof, device) {
+      const pending = wait();
+      if (pending) await pending;
+      authorize(proof, device);
+      const r = rows.get(proof.accountId);
+      return r ? { rating: r.rating, games: r.games } : null;
+    },
+    async deleteAllForAccount(accountId) { rows.delete(accountId); },
+  };
+}
