@@ -19,6 +19,7 @@ import type { AccountSaveLimits } from './account-save-store';
 import { replaysRoutes } from './routes/replays';
 import { boardEntryRoutes } from './routes/board-entry';
 import { ratingRoutes } from './routes/rating';
+import { leaderboardRoutes } from './routes/leaderboard';
 import { matchesRoutes } from './routes/matches';
 import { shopRoutes, type ShopLimits } from './routes/shop';
 import type { MatchLimits, StartResimulation } from './match-verifier';
@@ -142,6 +143,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);
   ratingRoutes(app, deps, deviceOf);
+  leaderboardRoutes(app, deps, deviceOf);
   shopRoutes(app, deps, deviceOf);
   previewRoutes(app, rooms, limits);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now));

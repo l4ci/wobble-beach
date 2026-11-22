@@ -18,20 +18,23 @@ export const emptyBoardEntry=():BoardEntry=>({profileId:null,name:null,country:n
 export function storedName(name:string):string {
   const stored=boardName(name);if(stored===null)throw new Error('invalid board name');return stored;
 }
-export function memoryBoardEntryStore(authorize:(proof:AccountProof,device:string)=>void, wait:()=>Promise<void>|undefined=()=>undefined):BoardEntryStore {
-  const rows=new Map<string,BoardEntry>();
+/** The memory store also lists every entry with its last write time, for the memory leaderboard (#1333). */
+export interface MemoryBoardEntries { entries():Iterable<[accountId:string,entry:BoardEntry,updatedAt:number]> }
+export function memoryBoardEntryStore(authorize:(proof:AccountProof,device:string)=>void, wait:()=>Promise<void>|undefined=()=>undefined):BoardEntryStore&MemoryBoardEntries {
+  const rows=new Map<string,BoardEntry>();const updatedAt=new Map<string,number>();
   const gate=async(proof:AccountProof,device:string)=>{const pending=wait();if(pending)await pending;authorize(proof,device);};
   return {
     async read(proof,device){await gate(proof,device);return {...(rows.get(proof.accountId)??emptyBoardEntry())};},
     async publish(proof,device,write){
       await gate(proof,device);const prior=rows.get(proof.accountId);
       const next:BoardEntry={profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,hidden:prior?.hidden??false};
-      rows.set(proof.accountId,next);return {...next};
+      rows.set(proof.accountId,next);updatedAt.set(proof.accountId,proof.now());return {...next};
     },
     async setHidden(proof,device,hidden){
       await gate(proof,device);const next={...(rows.get(proof.accountId)??emptyBoardEntry()),hidden};
-      rows.set(proof.accountId,next);return {...next};
+      rows.set(proof.accountId,next);updatedAt.set(proof.accountId,proof.now());return {...next};
     },
-    async deleteAllForAccount(id){rows.delete(id);},
+    async deleteAllForAccount(id){rows.delete(id);updatedAt.delete(id);},
+    *entries(){for(const [id,entry]of rows)yield [id,{...entry},updatedAt.get(id)!];},
   };
 }
