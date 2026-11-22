@@ -1,19 +1,12 @@
 import type { Profile } from '../config/types';
-import type { QuestInventory, QuestCaptureInput, QuestMatchResult } from '../config/quests';
+import type { QuestCaptureInput, QuestMatchResult } from '../config/quests';
 import type { Session } from '../game/state';
 import type { MatchStats, Side } from '../sim/types';
 import { ruleInputs } from '../game/session';
 import { effectiveBotLevel } from '../game/weekly-event';
-import { ownedColors } from '../profile/colors';
-import { itemById } from '../data/items';
-import { ballById, DEFAULT_BALL } from '../data/balls';
 import { COLORS, type ColorName } from '../data/colors';
 
-/** Only playable owned catalogue IDs enter assignment; unknown future inventory stays in the profile. */
-export function questInventory(profile: Profile | null): QuestInventory {
-  const owned = ['bumps', DEFAULT_BALL, ...(profile?.inventory ?? [])];
-  return { colors: ownedColors(profile), items: [...new Set(owned.filter(id => itemById(id)))].sort(), balls: [...new Set(owned.filter(id => ballById(id)))].sort() };
-}
+export { questInventory } from '../profile/quest-inventory';
 /** Snapshot logical equipment before renderer suppression, previews, Random rerolls or profile changes. */
 export function questParticipants(s: Session, profileAt: (side: Side) => Profile | null): QuestCaptureInput[] {
   if (s.mode === 'bots' || s.replayPlayer) return [];
