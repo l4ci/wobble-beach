@@ -27,6 +27,7 @@ import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, isLang, langLabel, t, type TextKey } from '../../i18n';
 import { FX_FLAG_ORDER, fxFlagKey } from '../text-keys';
+import { legalLinksHost, renderLegalLinks } from '../legal/links';
 
 const inputsOnly = (ds: readonly Device[]): InputDevice[] => ds.filter((d): d is InputDevice => d !== 'auto');
 
@@ -44,6 +45,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="label" data-i18n="screens.settings.about"></div>
         <div class="row"><span class="rl" data-i18n="screens.settings.version"></span><span id="settings-version"></span></div>
         <div class="row" id="r-credits"><button id="settings-credits" type="button" class="btn" data-i18n="menu.main.credits"></button></div>
+        <div class="row" id="r-legal">${legalLinksHost('settings-legal')}</div>
         <div class="row" id="r-admin" hidden><button id="settings-admin" type="button" class="btn" data-i18n="admin.title"></button></div>
       </div>
       <div class="sect" id="s-input" role="tabpanel" aria-labelledby="settings-tab-input" hidden>
@@ -202,6 +204,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     }
     $('settings-version').textContent = document.getElementById('version')?.textContent ?? '';
     $('r-admin').hidden = !ctx.admin?.view.allowed;
+    renderLegalLinks($('settings-legal'));   // also over a match: the pages open in a new tab (#1378)
     $('r-credits').hidden = settingsFrom?.kind !== 'screen';   // over a match or tournament, leaving for the credits would abandon it
     toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-purist' });   // the gimmick chip follows Purist
     toggleSwitch($('c-sound'), !audio.muted, v => audio.muted = !v, { labelledBy: 'l-sound' });   // An = nicht stumm
