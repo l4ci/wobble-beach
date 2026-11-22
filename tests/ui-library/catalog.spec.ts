@@ -69,7 +69,14 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
 
 /** Font size of every `data-fit` label and whether its text fits its box (#1338). */
 const fitReport = (frame: ReturnType<typeof preview>, selector: string) => frame.locator(selector).evaluateAll(elements => elements.filter(element => element.getClientRects().length > 0).map(element => ({
-  id: element.closest('[id]')?.id ?? '', fits: element.scrollWidth <= element.clientWidth + 1, size: getComputedStyle(element).fontSize,
+  // scrollWidth rounds to whole pixels; the ellipsis already shows when the text range is a fraction wider than the box
+  // (Danish "Garderobe" by 0.7 px). Text ranges carry up to about 0.15 px of noise, hence the 0.25 px allowance.
+  id: element.closest('[id]')?.id ?? '', size: getComputedStyle(element).fontSize, fits: (() => {
+    const range = document.createRange(); range.selectNodeContents(element);
+    const css = getComputedStyle(element), px = (name: string) => parseFloat(css.getPropertyValue(name)) || 0;
+    const inner = element.getBoundingClientRect().width - px('padding-left') - px('padding-right') - px('border-left-width') - px('border-right-width');
+    return element.scrollWidth <= element.clientWidth && range.getBoundingClientRect().width <= inner + 0.25;
+  })(),
 })));
 
 // #1338: long translations shrink their own label; a label that fits keeps the stylesheet size, so German pixels stay.

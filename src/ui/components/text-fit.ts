@@ -1,21 +1,32 @@
-/** Opt-in marker for one-line labels whose translation may be too long for their box (#1338). The value names the
+/** Opt-in marker for one-line labels capped by `max-width` whose translation may be too long for their box (#1338). The value names the
  *  property to shrink: empty for `font-size`, or a custom property such as `--ctl-font` that the children read. */
 export const TEXT_FIT_SELECTOR = '[data-fit]';
 const MIN_PX = 9, STEP_PX = 0.5;
 
-/** Shrinks the label in half-pixel steps until its content fits its box. A label that fits keeps the stylesheet size untouched. */
+/** Width the label would take without its `max-width` cap. A label that fits has the same width either way; comparing one
+ *  element under two constraints avoids the sub-pixel noise of text ranges and the whole-pixel rounding of `scrollWidth`. */
+function naturalWidth(el: HTMLElement): number {
+  const cap = el.style.maxWidth;
+  el.style.maxWidth = 'none';
+  const width = el.getBoundingClientRect().width;
+  el.style.maxWidth = cap;
+  return width;
+}
+
+/** Shrinks a label capped by `max-width` in half-pixel steps until its content fits the capped box. A label that fits keeps
+ *  the stylesheet size untouched. */
 export function fitText(el: HTMLElement): void {
   const property = el.dataset.fit || 'font-size';
   el.style.removeProperty(property);
-  const overflows = () => el.scrollWidth > el.clientWidth + 1;
-  if (el.clientWidth === 0 || !overflows()) return;
+  const box = el.getBoundingClientRect().width;
+  if (box === 0 || naturalWidth(el) <= box + 0.01) return;
   const css = getComputedStyle(el);
   let size = parseFloat(property === 'font-size' ? css.fontSize : css.getPropertyValue(property));
   if (!Number.isFinite(size)) return;
-  while (overflows() && size > MIN_PX) {
+  do {
     size = Math.max(MIN_PX, size - STEP_PX);
     el.style.setProperty(property, `${size}px`);
-  }
+  } while (naturalWidth(el) > box + 0.01 && size > MIN_PX);
 }
 
 /** Keeps every `data-fit` label under `root` fitted when its text, its screen or its box changes. Returns a disposer. */
@@ -36,6 +47,8 @@ export function installTextFit(root: HTMLElement): () => void {
   // A language switch or a re-render changes the text without resizing anything.
   const mutations = new MutationObserver(schedule);
   mutations.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+  // A fit measured with a fallback font is wrong once the web font arrives.
+  document.fonts.addEventListener('loadingdone', schedule);
   refresh();
-  return () => { mutations.disconnect(); resize.disconnect(); cancelAnimationFrame(queued); };
+  return () => { mutations.disconnect(); resize.disconnect(); cancelAnimationFrame(queued); document.fonts.removeEventListener('loadingdone', schedule); };
 }
