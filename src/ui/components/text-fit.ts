@@ -41,7 +41,8 @@ export function installTextFit(root: HTMLElement): () => void {
     for (const label of root.querySelectorAll<HTMLElement>(TEXT_FIT_SELECTOR)) {
       // The box is the parent: a fitted label shrinks with its text, so only the parent tells when room grows again.
       const box = label.parentElement;
-      if (box && !bound.has(box)) { bound.set(box, label); resize.observe(box); }
+      // A re-render (innerHTML) puts a new label into the same box: the box then maps to the new label.
+      if (box && bound.get(box) !== label) { if (!bound.has(box)) resize.observe(box); bound.set(box, label); }
       fitText(label);
     }
     for (const [box, label] of bound) if (!label.isConnected) { bound.delete(box); resize.unobserve(box); }

@@ -92,6 +92,24 @@ test('home bottom bar labels fit their buttons on a phone in every language', as
   }
 });
 
+// Quests re-render #m-quests and the quest root with innerHTML: the new label sits in the same box, and a later resize
+// with no other menu mutation must still refit it.
+test('a label re-rendered inside the same box still refits on resize', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/tools/ui-library/frame.html?case=home-profile&locale=da&verify=off');
+  const label = page.locator('#m-ach1 .nav-label');
+  await expect(label).toHaveText('Præstationer');
+  await expect(label).not.toHaveAttribute('style', /font-size/);   // fits at 1280: nothing to shrink yet
+  const size = await label.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+  await page.locator('#m-ach1').evaluate(button => { button.innerHTML = button.innerHTML; });
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  // Narrow only the box: an inline style is no menu mutation the fit listens to, so only the box observer can refit.
+  await page.locator('#m-ach1').evaluate(button => { button.style.maxWidth = '60px'; });
+  await expect.poll(() => label.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeLessThan(size);
+  const overflow = await label.evaluate(element => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect().width - element.getBoundingClientRect().width; });
+  expect(overflow).toBeLessThanOrEqual(0.25);
+});
+
 test('quest tab row fits its panel in every language', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1600 });
   for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
