@@ -213,6 +213,21 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.ownsProfile(f.proof, f.device, 'theirs')).toBe(false);
     });
 
+    it('1363 voidOpen closes an open ticket as void, frees its open slot, and leaves a closed or unknown one alone', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('ranked-void');
+      const host = { proof: f.proof, device: f.device, profileId: null, declared: declared() };
+      const guest = { proof: b, device: bd, profileId: null, declared: declared('spiky') };
+      const rt = (id: string) => ({ ...ticket(id, 'online'), ranked: true });
+      await m.issueRanked(host, guest, rt('vo1'), 150, 1);
+      expect(await m.issueRanked(host, guest, rt('vo2'), 150, 1)).toEqual({ kind: 'too-many' });
+      expect(await m.voidOpen('vo1', 160)).toBe(true);
+      expect(await m.read(f.proof, f.device, 'vo1')).toMatchObject({ status: 'void', reason: 'interrupted', closedAt: 160 });
+      expect(await m.voidOpen('vo1', 170)).toBe(false);
+      expect(await m.voidOpen('nope', 170)).toBe(false);
+      expect(await m.issueRanked(host, guest, rt('vo3'), 180, 1)).toMatchObject({ kind: 'ok' });
+    });
+
     it('binds a profile id only when the account\'s stored collection holds that profile', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-q');

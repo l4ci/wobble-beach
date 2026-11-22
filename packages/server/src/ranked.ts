@@ -42,6 +42,8 @@ export interface Ranked {
   redeem(pass: string): RankedEntry | null;
   /** Issues one ranked ticket for `host` with `guest` bound as seat 1, in one store step. Never throws. */
   issue(host: RankedEntry, guest: RankedEntry): Promise<RankedIssue>;
+  /** Voids a ticket `issue` returned whose pairing broke before either seat saw it (#1363). Never throws. */
+  void(ticketId: string): Promise<void>;
 }
 
 export function createRanked({ now, store, newId, newSeed, serverVersion, maxOpen, log }: RankedOptions): Ranked {
@@ -86,6 +88,9 @@ export function createRanked({ now, store, newId, newSeed, serverVersion, maxOpe
       } catch (e) {
         return failed(e instanceof Error ? `${e.name} ${(e as { code?: unknown }).code ?? ''}`.trim() : 'unknown');
       }
+    },
+    async void(ticketId) {
+      try { await store.voidOpen(ticketId, now()); } catch (e) { log(`ranked ticket void failed: ${e instanceof Error ? e.name : 'unknown'}`); }
     },
   };
 }
