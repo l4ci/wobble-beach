@@ -3,13 +3,12 @@ import { registry as marks } from '../../render/icons/mark-registry';
 import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
-import type { ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
+import type { CosmeticSetUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { ITEMS, colorOfItem, type Item, type ItemSlot } from '../../data/items';
 import { colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 import type { InventoryCategory, InventoryLabels, InventoryTileInput, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
-import type { CosmeticSet } from '../../data/cosmetic-sets';
 import { SETS_TAB } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import { inventoryPreviewSkin, inventoryView, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSets } from './inventory-model';
@@ -98,8 +97,8 @@ export interface InventoryPorts {
   profileActions: Pick<ProfileActions, 'equip' | 'equipRandom' | 'preview' | 'clearPreview' | 'unequip'>;
   query: Pick<SessionQuery, 'blobColor' | 'itemSeasons'>;
   session: SessionView;
-  /** Cosmetic sets (#1282). Without this port the wardrobe has no Sets tab; the game passes it once the look is approved. */
-  sets?: { list: readonly CosmeticSet[]; equipSet(id: string): void };
+  /** Cosmetic sets (#1282). Without this port the wardrobe has no Sets tab. */
+  sets?: Pick<CosmeticSetUi, 'list' | 'equipSet'>;
 }
 
 /** Umkleide: Kategorien und Kachel-Raster; Anziehen wirkt sofort an der Menü-Figur und wird sofort gespeichert. */
