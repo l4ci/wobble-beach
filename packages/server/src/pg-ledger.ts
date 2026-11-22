@@ -17,8 +17,8 @@ const pairKey = (a: string, p: string): string => `${a}\u0000${p}`;
 
 export const defaultLedgerError = (e: unknown): void => { console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`); };
 
-/** Lock conflicts (deadlock, serialization failure, lock not available): transient, the whole settlement is retried. */
-const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03']);
+/** Lock conflicts (deadlock, serialization failure, lock not available, statement timeout while waiting for a row): transient, the whole settlement is retried. */
+const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03', '57014']);
 const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string);
 
 /**
@@ -27,7 +27,7 @@ const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== n
  * every seat's account row and the ticket; here each seat's balance row is created if missing and locked in (account, profile)
  * order, so two tickets of one profile book one after the other. A seat already booked for this ticket is skipped; the unique
  * key (ticket, account, profile, source) is the last fence. Under a savepoint: a fault is reported and rolled back, the ticket
- * still settles (shadow: the ledger must never block a verified result). A lock conflict is not swallowed: it fails the whole
+ * still settles (shadow: the ledger must never block a verified result). A lock conflict (a statement timeout during the wait for a balance row included) is not swallowed: it fails the whole
  * transaction, so the ticket stays open and the next status read or sweep settles and books it together.
  */
 export async function bookSettled(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
