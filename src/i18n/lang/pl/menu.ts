@@ -205,6 +205,8 @@ export const plMenu = {
   'menu.help.kb.bots': "Bot kontra bot – usiądź wygodnie. Esc lub Menu wstrzymuje grę.",
   'menu.help.kb.two': "G1: A/D ruch, W/Spacja skok · G2: ← → ruch, ↑ skok · Esc = pauza",
   'menu.help.kb.solo': "Klawiatura: ← → / A D ruch, ↑ W Spacja skok · Mysz: kliknij, by przechwycić kursor, ruch = bieg, kliknięcie = skok · Esc = pauza",
+  'menu.help.kb.two.custom': 'G1: {wasdMove} ruch, {wasdJump} skok · G2: {arrowsMove} ruch, {arrowsJump} skok · Esc = pauza',
+  'menu.help.kb.solo.custom': 'Klawiatura: {arrowsMove} / {wasdMove} ruch, {arrowsJump} / {wasdJump} skok · Mysz: kliknij, by przechwycić kursor, ruch = bieg, kliknięcie = skok · Esc = pauza',
   'menu.help.touch.bots': "Bot kontra bot – przycisk Menu wstrzymuje grę.",
   'menu.help.touch.twoStick': "Lewa połowa = G1, prawa = G2: przeciągnij palcem = bieg, przeciągnij w górę lub szybko dotknij = skok",
   'menu.help.touch.two': "Lewa połowa = G1, prawa = G2: przeciągnij palcem = bieg · drugi palec lub szybkie dotknięcie = skok",

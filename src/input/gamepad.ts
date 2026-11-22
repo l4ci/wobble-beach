@@ -1,6 +1,7 @@
 import { usesSource } from './devices';
 import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type MenuAction, type PlayerInput, type ReactionIntents, type SourceInputs } from './types';
 import { isMatchRunning } from '../sim/phase-class';
+import { DEFAULT_BINDINGS } from '../config/bindings';
 
 export type PadList = () => ArrayLike<Gamepad | null>;
 export interface PadAdapter {
@@ -8,17 +9,26 @@ export interface PadAdapter {
   poll(): void;
   /** Wird Seite `side` gerade von einem Gamepad gesteuert? */
   has(side: number): boolean;
+  /**
+   * Rebinding (#838): waits until every button of every live standard pad is up, then reports the first fresh press
+   * once: B (1) cancels, any other index goes to `onButton`. Losing the last standard pad cancels. While active, no
+   * menu action, pause or play input. The returned function ends capture silently.
+   */
+  capture(onButton: (index: number) => void, onCancel: () => void): () => void;
+  /** connected: any live pad; standard: any live pad with the standard mapping. */
+  state(): { connected: boolean; standard: boolean };
 }
 
 const DEAD = 0.15;              // Totzone der linken Achse (wie beim Touch-Stick)
 const FULL = 0.7;               // ab hier volle Auslenkung
-const BTN_JUMP = [0];           // Standard-Mapping: A / Kreuz
+const BTN_BACK = 1;
 const BTN_LEFT = 14, BTN_RIGHT = 15, BTN_UP = 12, BTN_DOWN = 13;   // D-Pad
-/** Y / Dreieck: hält das Reaktionsmenü offen (Standard-Mapping, sonst ungenutzt). */
-export const BTN_REACT = 3;
-const MENU_BUTTONS = [[9, 'pause'], [1, 'back'], [0, 'confirm'], [BTN_LEFT, 'left'], [BTN_RIGHT, 'right'], [BTN_UP, 'up'], [BTN_DOWN, 'down']] as const;
+/** Menu navigation stays fixed; play reads the rebindable table (standard pads) or the defaults (other pads). */
+const MENU_BUTTONS = [[9, 'pause'], [BTN_BACK, 'back'], [0, 'confirm'], [BTN_LEFT, 'left'], [BTN_RIGHT, 'right'], [BTN_UP, 'up'], [BTN_DOWN, 'down']] as const;
 const REPEAT_DELAY = 350, REPEAT_INTERVAL = 100;
 type MenuHeld = { held: Set<MenuAction>; repeat: Map<MenuAction, number> };
+interface Capture { onButton(index: number): void; onCancel(): void; armed: boolean; ready: Set<number> }
+const anyDown = (p: Gamepad): boolean => Array.prototype.some.call(p.buttons, (b: GamepadButton | null) => !!b?.pressed);
 
 export function stickAxis(x: number): number {
   const a = Math.abs(x);
@@ -39,6 +49,31 @@ export function createGamepad(
   const menuHeld = new Map<number, MenuHeld>();
   /** Sides whose menu this pad holds open. */
   const padHeld = [false, false];
+  let capture: Capture | null = null;
+  function livePads(): Map<number, Gamepad> {
+    const list = getPads(), live = new Map<number, Gamepad>();
+    for (let k = 0; k < list.length; k++) { const p = list[k]; if (p) live.set(p.index, p); }
+    return live;
+  }
+  /** One capture step. The press that opened capture is ignored: nothing counts until all buttons were up once. */
+  function pollCapture(c: Capture, live: Map<number, Gamepad>): void {
+    const pads = [...live.values()].filter(p => p.mapping === 'standard');
+    for (const ix of c.ready) if (!pads.some(p => p.index === ix)) c.ready.delete(ix);
+    if (pads.length === 0) { capture = null; c.onCancel(); return; }
+    if (!c.armed) {
+      if (pads.some(anyDown)) return;
+      c.armed = true;
+    }
+    for (const p of pads) {
+      // A pad seen with a button down (it connected during capture) counts only after all its buttons were up.
+      if (!c.ready.has(p.index)) { if (!anyDown(p)) c.ready.add(p.index); continue; }
+      const ix = Array.prototype.findIndex.call(p.buttons, (b: GamepadButton | null) => !!b?.pressed);
+      if (ix < 0) continue;
+      capture = null;   // readMenu already saw this press as held: it is no menu edge on the next poll
+      if (ix === BTN_BACK) c.onCancel(); else c.onButton(ix);
+      return;
+    }
+  }
   function dropMenu(i: number, cancel: boolean): void {
     if (!padHeld[i]) return;
     padHeld[i] = false;
@@ -81,9 +116,7 @@ export function createGamepad(
   }
 
   function poll(): void {
-    const list = getPads();
-    const live = new Map<number, Gamepad>();
-    for (let k = 0; k < list.length; k++) { const p = list[k]; if (p) live.set(p.index, p); }
+    const live = livePads();
     const menuOpen = host.menuOpen(), action = readMenu(live, menuOpen);
     const gone = order.filter(ix => !live.has(ix));
     order = order.filter(ix => live.has(ix));
@@ -102,6 +135,9 @@ export function createGamepad(
       if (owner[i] !== null && gone.includes(owner[i]!)) lostPad = true;
     }
     owner = next;
+    const capturing = capture !== null;
+    if (capture) pollCapture(capture, live);
+    if (capturing) { release(0); release(1); setActive(); return; }   // capture owns this poll, also the one it ends in
     if (lostPad && !host.menuOpen() && isMatchRunning(host.phase())) host.pauseGame();
 
     let paused = false;
@@ -113,26 +149,42 @@ export function createGamepad(
       for (let i = 0; i < 2; i++) {
         const ix = owner[i]; if (ix === null) continue;
         const p = live.get(ix)!, inp = inputs[i];
-        const pressed = (b: number) => !!p.buttons[b]?.pressed;
+        const b = p.mapping === 'standard' ? host.bindings().pad : DEFAULT_BINDINGS.pad;   // other pads: fixed indices
+        const pressed = (btn: number | null) => btn !== null && !!p.buttons[btn]?.pressed;
         const react = core.reactions?.[i];
-        if (react && (host.reactionsOn?.() ?? true) && pressed(BTN_REACT)) {
+        if (react && (host.reactionsOn?.() ?? true) && pressed(b.trigger)) {
           // Menu open: stick or D-pad aim, the wobble gets neutral input.
           if (!padHeld[i]) { padHeld[i] = true; openReaction(react); }
-          const dx = (pressed(BTN_RIGHT) ? 1 : 0) - (pressed(BTN_LEFT) ? 1 : 0), dy = (pressed(BTN_DOWN) ? 1 : 0) - (pressed(BTN_UP) ? 1 : 0);
+          const dx = (pressed(b.aimRight) ? 1 : 0) - (pressed(b.aimLeft) ? 1 : 0), dy = (pressed(b.aimDown) ? 1 : 0) - (pressed(b.aimUp) ? 1 : 0);
           react.aim.x = dx || dy ? dx : p.axes[0] ?? 0; react.aim.y = dx || dy ? dy : p.axes[1] ?? 0;
           inp.axis = 0; inp.jump = false; inp.jumpPressed = false;
           continue;
         }
         dropMenu(i, false);
-        const dpad = (pressed(BTN_RIGHT) ? 1 : 0) - (pressed(BTN_LEFT) ? 1 : 0);
+        const dpad = (pressed(b.right) ? 1 : 0) - (pressed(b.left) ? 1 : 0);
         inp.axis = dpad !== 0 ? dpad : stickAxis(p.axes[0] ?? 0);
-        const jump = BTN_JUMP.some(pressed);
+        const jump = pressed(b.jump) || pressed(b.jump2);
         if (jump && !inp.jump) inp.jumpPressed = true;
         inp.jump = jump;
       }
     }
+    setActive();
+  }
+  function setActive(): void {
     const now = owner[0] !== null || owner[1] !== null;
     if (now !== active) { active = now; onActive(now); }
   }
-  return { poll, has: side => owner[side] !== null };
+  return {
+    poll,
+    has: side => owner[side] !== null,
+    capture(onButton, onCancel) {
+      const c: Capture = { onButton, onCancel, armed: false, ready: new Set() };
+      capture = c;
+      return () => { if (capture === c) capture = null; };
+    },
+    state() {
+      const pads = [...livePads().values()];
+      return { connected: pads.length > 0, standard: pads.some(p => p.mapping === 'standard') };
+    },
+  };
 }

@@ -6,6 +6,8 @@ import { backStep } from '../../../src/ui/menu-nav';
 import { setLang, t } from '../../../src/i18n';
 import type { UiContext } from '../../../src/ui/context';
 import type { AccountSaveView, AccountView } from '../../../src/ui/contracts/account';
+// The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
+vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
 // Screen behavior uses the same small DOM seam as other screen unit tests.
 
@@ -35,6 +37,7 @@ function dom() {
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
   function insert(_position: string, html: string) { for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
   vi.stubGlobal('document', { getElementById: get, createElement: node });
+  vi.stubGlobal('MutationObserver', class { observe() {} });   // Settings ends a capture when it is hidden
   const root = node();
   /** Click a delegated control inside the pane, described by its data attributes. */
   const press = (dataset: Record<string, string>) => root.fire('click', { closest: () => ({ dataset, hasAttribute: (name: string) => name === 'data-back' && 'back' in dataset }) });

@@ -205,6 +205,8 @@ export const enMenu = {
   'menu.help.kb.bots': 'Bot vs bot – sit back and relax. Esc or Menu pauses.',
   'menu.help.kb.two': 'P1: A/D move, W/Space jump · P2: ← → move, ↑ jump · Esc = Pause',
   'menu.help.kb.solo': 'Keyboard: ← → / A D move, ↑ W Space jump · Mouse: click to capture it, move = run, click = jump · Esc = Pause',
+  'menu.help.kb.two.custom': 'P1: {wasdMove} move, {wasdJump} jump · P2: {arrowsMove} move, {arrowsJump} jump · Esc = Pause',
+  'menu.help.kb.solo.custom': 'Keyboard: {arrowsMove} / {wasdMove} move, {arrowsJump} / {wasdJump} jump · Mouse: click to capture it, move = run, click = jump · Esc = Pause',
   'menu.help.touch.bots': 'Bot vs bot – the Menu button pauses.',
   'menu.help.touch.twoStick': 'Left half = P1, right half = P2: drag a finger = run, drag up or quick tap = jump',
   'menu.help.touch.two': 'Left half = P1, right half = P2: drag a finger = run · second finger or quick tap = jump',

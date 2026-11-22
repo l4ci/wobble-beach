@@ -202,7 +202,7 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   /** Finished games of each profile on a seat; guest and bot seats have no profile and pass nothing (#1358). */
   const seatGames = (): number[] => [0, 1].flatMap(i => { const p = h.core.profiles.profileAt(i); return p ? [S.stats[p.id]?.games ?? 0] : []; });
   /** Sets the touch layout from the current settings and flashes the hint while a seated profile is below the game limit; shared by the session and online start paths. */
-  const showControlHint: MatchScreens['showControlHint'] = humans => { const hint = controlHint; hint.setSelectedDevice(!twoHumans() && devs[0] !== 'auto' ? devs[0] : null); hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans && controlHintDue(seatGames())); };
+  const showControlHint: MatchScreens['showControlHint'] = humans => { const hint = controlHint; hint.setSelectedDevice(!twoHumans() && devs[0] !== 'auto' ? devs[0] : null, S.bindings); hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans && controlHintDue(seatGames())); };
   const tiltHud = mountTiltHud(() => { void h.input.inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
   const onlineEnd = mountOnlineEnd(uiCtx);

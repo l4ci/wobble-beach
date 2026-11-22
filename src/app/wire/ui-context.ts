@@ -18,6 +18,7 @@ import type { MenuScreens, ProfileScreens, MatchScreens } from './screens';
 import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { AppCore } from '../core';
+import type { Bindings } from '../../config/bindings';
 
 export interface UiContextGroup {
   setLanguage: ReturnType<typeof createSetLanguage>;
@@ -72,6 +73,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     get hasCoarse() { return hasCoarse(); },
     get hasTilt() { return hasTilt(); },
     get hasGamepadApi() { return hasGamepadApi(); },
+    // The input layer is wired after the screens: read it on use.
+    bindingPad: { capture: (onButton, onCancel) => h.input.inputApi.pad.capture(onButton, onCancel), state: () => h.input.inputApi.pad.state() },
     admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), open: () => h.profileScreens.adminScreen.show() },
     account: accountContext(h),
     quests,
@@ -135,7 +138,12 @@ function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLang
   const { saveSettings } = h.core.persistence;
   const { profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, buyItem } = h.core.profiles;
   const { newGame, resumeGame, startMatch, toMainMenu, showTournament, leaveTournament, startOrRestart } = h.match.session;
-  return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearWeeklyEvent(S); h.menu.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
+  const saveBindings = async (b: Bindings): Promise<boolean> => {
+    S.bindings = b;   // the input adapters read the session table on every event
+    h.menu.menu.refreshHelp();
+    return (await saveSettings()).ok;
+  };
+  return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, saveBindings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearWeeklyEvent(S); h.menu.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
     showProfile: (from: ProfileFrom) => h.profileScreens.profileScreen.show(from), showQuests: (from, opener) => h.profileScreens.questScreen.open(from, opener), showStats: (from, tab) => h.profileScreens.statsScreen.show(from, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
     returnFromSettings: target => { h.input.settingsUi.returnFromSettings(target); },
     openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openShop: h.routing.screenNav.openShop, openInventory: h.routing.screenNav.openInventory, openReplays: h.routing.screenNav.openReplays, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,

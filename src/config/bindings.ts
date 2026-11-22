@@ -1,7 +1,7 @@
 /**
  * Rebindable controls: pure types and the default tables (#838). Values are `KeyboardEvent.code` strings for the
- * two keyboard sets and standard-mapping button indices for the gamepad. The defaults equal the tables the input
- * adapters use today (src/input/keyboard.ts, src/input/gamepad.ts); a test pins that.
+ * two keyboard sets and standard-mapping button indices for the gamepad. The defaults are the keys the game had
+ * before #838; the input adapters read the live table (src/input/keyboard.ts, src/input/gamepad.ts).
  */
 
 export type KeyAction = 'left' | 'right' | 'jump' | 'jump2' | 'trigger' | 'aimUp' | 'aimDown' | 'aimLeft' | 'aimRight';

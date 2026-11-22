@@ -19,8 +19,9 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     { file: 'src/ui/components/range-number.ts', symbol: 'mountRangeNumber', selector: '.volume-row / #settings-tilt' },
     { file: 'src/ui/components/app-controls.ts', symbol: 'mountAppControls', selector: '#settings-button' },
     { file: 'src/ui/legal/links.ts', symbol: 'renderLegalLinks', selector: '#settings-legal' },
+    { file: 'src/ui/screens/settings-bindings.ts', symbol: 'mountSettingsBindings', selector: '#settings-bindings' },
   ],
-  owners: ['m-settings'], states: variant === 'default' ? [variant, ...TAB_STATES.map(([state]) => state), 'purist-help'] : [variant],
+  owners: ['m-settings'], states: variant === 'default' ? [variant, ...TAB_STATES.map(([state]) => state), 'purist-help', 'tab-input-bindings'] : [variant],
   expectations: variant === 'default' ? [
     { state: variant, selector: '#m-settings #settings-tab-general[aria-selected=true]', role: 'tab' },
     { state: variant, selector: '#m-settings #s-general:not([hidden]) #c-purist button', absent: '#s-input:not([hidden])' },
@@ -33,6 +34,15 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
       (document.getElementById('settings-tab-general') as HTMLButtonElement).click();
       if (document.querySelector('#h-purist .helpbtn[aria-expanded=false]')) (document.querySelector('#h-purist .helpbtn') as HTMLButtonElement).click();
     } },
+    // The binding editor (#838) closes the Input tab, after the touch rows; a row waits for a key in the real owner.
+    { state: 'tab-input-bindings', selector: '#m-settings #s-input:not([hidden]) #r-tj ~ #r-ta ~ #settings-bindings.bind-editor:last-child .bind-row[data-focus-id="row:jump"].capturing', role: 'button',
+      // The whole editor stays in the state frame: set tabs, rows, the status panel and Reset.
+      also: '#m-settings #settings-bindings *', act: () => {
+      (document.getElementById('settings-tab-input') as HTMLButtonElement).click();
+      (document.querySelector('#settings-bindings .bind-row[data-focus-id="row:jump"]') as HTMLButtonElement).click();
+    } },
+    { state: 'tab-input-bindings', selector: '#m-settings #settings-bindings [role=status]', text: () => t('screens.settings.bindings.capture.key') },
+    { state: 'tab-input-bindings', selector: '#m-settings #settings-bindings [role=status] [data-focus-id="cancel"]', role: 'button' },
   ] : variant === 'locale-review' ? [{ state: variant, selector: '#s-general:not([hidden]) #l-lang', text: () => t('screens.settings.language') }]
     : variant === 'eight-languages' ? [{ state: variant, selector: '#c-lang [role=combobox]' }]
     : variant === 'purist' ? [{ state: variant, selector: '#m-settings #s-display:not([hidden]) #c-fx button.chip:disabled:not(.on)', text: () => t('screens.settings.fx.gimmicks') }] : [variant === 'admin' ? { state: variant, selector: '#s-general:not([hidden]) #r-admin:not([hidden]) #settings-admin' }
@@ -40,7 +50,7 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     : { state: variant, selector: '#s-input:not([hidden]) #settings-player-inputs' }],
   capabilities: variant === 'tilt-permission'
     ? 'Fixture: coarse pointer + tilt available, permission not ready. Hardware sensors are not exercised.'
-    : 'Fixture: fine pointer, no coarse pointer/tilt/gamepads; paused case edits two active human slots.',
+    : 'Fixture: fine pointer, no coarse pointer/tilt/gamepads; paused case edits two active human slots. Bindings: real key capture in the frame (Escape cancels), the save always succeeds, no pad (the gamepad set is locked).',
   async mount(fixture) {
     const [{ mountSettings }, { mountAppControls }, { settingsFixture }, { configureChips }] = await Promise.all([
       import('../../../src/ui/screens/settings'), import('../../../src/ui/components/app-controls'), import('../fixtures'), import('../../../src/ui/components/chips'),
@@ -96,7 +106,7 @@ const BINDING_STATES = [
 const settingsInputBindings: LibraryCase = {
   id: 'settings-input-bindings', group: 'Controls', presentation: 'atom', owners: ['m-settings'], cellHeight: 420,
   title: 'Settings · input bindings · every state',
-  description: 'Real mountBindingEditor() from the production factory and controls.css, one frame per state; nothing in the game uses it yet. The fixture holds the model and answers the editor actions: a row starts capture, Cancel, Swap and Reset change the fixture model and redraw. States: '
+  description: 'Real mountBindingEditor() from the production factory and controls.css, one frame per state; the game shows it in Settings → Input (case settings-default, state tab-input-bindings) with the real owner. The fixture holds the model and answers the editor actions: a row starts capture, Cancel, Swap and Reset change the fixture model and redraw. States: '
     + BINDING_STATES.map(([state, note]) => `${state} (${note})`).join('; ') + '.',
   sources: [
     { file: 'src/ui/components/binding-editor.ts', symbol: 'mountBindingEditor', selector: '.bind-editor' },
@@ -104,7 +114,7 @@ const settingsInputBindings: LibraryCase = {
     { file: 'src/config/binding-labels.ts', symbol: 'keyLabel / buttonLabel', selector: '.keycap' },
   ],
   states: BINDING_STATES.map(([state]) => state),
-  capabilities: 'Native button keyboard and pointer. The fixture supplies the view model and safe action ports; real key and gamepad capture arrive with the Settings screen.',
+  capabilities: 'Native button keyboard and pointer. The fixture supplies the view model and safe action ports; real key and gamepad capture run in the Settings case (settings-default).',
   expectations: [
     ...BINDING_STATES.map(([state]): StateExpectation => ({
       // `also` keeps every part of the editor in the isolated state frame, whichever inner element another expectation reads.

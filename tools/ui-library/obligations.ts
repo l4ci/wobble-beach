@@ -930,6 +930,8 @@ export const obligations: readonly Obligation[] = [
   at(`${U}settings.ts`, 'control:button#settings-credits', 'button, opens the credits (#1233)', ['default'], ['settings-default']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
+  // The owner of the binding editor (#838): real key capture on the Input tab; every editor state has its own frame in settings-input-bindings.
+  at(`${U}settings-bindings.ts`, 'ui-module', 'binding editor owner in Settings → Input', ['tab-input-bindings'], ['settings-default']),
 
   // --- Credits ---
   at(`${U}credits.ts`, 'screen:m-credits', 'credits screen', ['default'], ['credits']),
@@ -1086,7 +1088,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed', 'beside'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
   kase('legal-page', 'imprint-de', 'privacy-de', 'imprint-en', 'privacy-en', 'phone-320'), kase('legal-links', 'de', 'en', 'es'),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-locale-review', 'locale-review'), kase('settings-purist', 'purist'),
+  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help', 'tab-input-bindings'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-locale-review', 'locale-review'), kase('settings-purist', 'purist'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
   kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),

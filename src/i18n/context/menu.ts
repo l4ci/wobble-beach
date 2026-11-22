@@ -196,6 +196,8 @@ export const ctxMenu = {
   'menu.help.kb.bots': 'Help line in bot-vs-bot mode on keyboard: relax, Esc or the menu pauses. Keep "Esc". Keep under 70 characters.',
   'menu.help.kb.two': 'Help line for two players on one keyboard. P1/P2 are player 1/2; A/D, W, arrow keys and Esc are key names. Keep the key names and the " · " separators. Keep under 100 characters.',
   'menu.help.kb.solo': 'Help line for one player on keyboard and mouse: keys to move and jump; a click captures the mouse (pointer lock). Keep key names. Long line, keep under 150 characters.',
+  'menu.help.kb.two.custom': 'Like menu.help.kb.two, shown when the player rebound keys in Settings (#838). {wasdMove}/{wasdJump} are the move and jump keys of player 1 (e.g. "A D", "W Space"), {arrowsMove}/{arrowsJump} those of player 2. Keep all four placeholders and the " · " separators. Keep under 110 characters.',
+  'menu.help.kb.solo.custom': 'Like menu.help.kb.solo, shown when the player rebound keys in Settings (#838). {arrowsMove}/{wasdMove} are the move keys and {arrowsJump}/{wasdJump} the jump keys of the two keyboard sets. Keep all four placeholders. Keep under 160 characters.',
   'menu.help.touch.bots': 'Help line in bot-vs-bot mode on touch: the menu button pauses. Keep under 50 characters.',
   'menu.help.touch.twoStick': 'Help line for two players on one touch screen with sticks: left half is P1, right half is P2; drag to walk, drag up or tap to jump. Keep under 130 characters.',
   'menu.help.touch.two': 'Help line for two players on one touch screen: left half P1, right half P2; drag to walk, a second finger or a tap to jump. Keep under 130 characters.',

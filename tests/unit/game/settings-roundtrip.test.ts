@@ -10,6 +10,7 @@ import { defaultSettings } from '../../../src/storage/settings-codec';
 import { seededRng } from '../../../src/sim/rng';
 import { CUSTOM_DEFAULT, effTarget, targetScore } from '../../../src/config/rules';
 import type { Settings } from '../../../src/config/types';
+import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 
 const newApp = () => createAppState({ createFxState, rng: seededRng(7) });
 
@@ -30,6 +31,7 @@ const CHANGED: Settings = {
   tourFormat: 'double',
   coopProf: ['p1', 'p2'],
   custom: { ...CUSTOM_DEFAULT, on: true, points: 7 },
+  bindings: { wasd: { ...DEFAULT_BINDINGS.wasd, jump: 'KeyJ' }, arrows: { ...DEFAULT_BINDINGS.arrows }, pad: { ...DEFAULT_BINDINGS.pad, jump: 2 } },
 };
 
 describe('Settings: eine Quelle, Round-Trip collect → encode → decode → apply', () => {
@@ -80,6 +82,17 @@ describe('Settings: eine Quelle, Round-Trip collect → encode → decode → ap
     expect(app.session.inputPreferences.choices).toEqual({ guest: ['arrows'] });
     app.session.inputPreferences.choices.guest = ['mouse'];
     expect(CHANGED.inputPreferences.choices.guest).toEqual(['arrows']);
+  });
+
+  it('copies the bindings table: editing the session never changes the applied settings (#838)', () => {
+    const app = newApp();
+    applySettings(app, CHANGED, { muted: false, volume: 10 });
+    expect(app.session.bindings).toEqual(CHANGED.bindings);
+    app.session.bindings.wasd.jump = 'KeyK';
+    expect(CHANGED.bindings.wasd.jump).toBe('KeyJ');
+    applySettings(app, defaultSettings(), { muted: false, volume: 10 });
+    app.session.bindings.pad.jump = 5;   // a frozen default table would throw here
+    expect(app.session.bindings.pad.jump).toBe(5);
   });
 });
 
