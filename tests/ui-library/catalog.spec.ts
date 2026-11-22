@@ -21,11 +21,11 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
       await expect(frame.locator('html')).toHaveAttribute('lang', locale);
       await expect(frame.locator('#m-playbig .nav-label')).toHaveText(({ es: 'JUGAR', it: 'GIOCA', pl: 'GRAJ', fr: 'JOUER', tr: 'OYNA', da: 'SPIL' })[locale]);
 
-      for (const id of ['home-unpublished-locale', 'settings-unpublished-locale']) {
+      for (const id of ['home-locale-review', 'settings-locale-review']) {
         frame = await openCase(page, id, `&locale=${locale}&viewport=${viewport}`);
         await expect(page.locator('#case-list [aria-current]')).toHaveAttribute('data-case-id', id);
         await expect(frame.locator('html')).toHaveAttribute('lang', locale);
-        await expect(page.locator('#expectations li[data-state="unpublished-locale"]')).toHaveAttribute('data-status', 'pass');
+        await expect(page.locator('#expectations li[data-state="locale-review"]')).toHaveAttribute('data-status', 'pass');
         const selector = id.startsWith('home') ? '#m-playbig' : '#settings-tabs';
         await expect(frame.locator(selector)).toBeVisible();
         expect(await frame.locator(selector).evaluate(element => {
@@ -66,6 +66,60 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
     });
   }
 }
+
+/** Font size of every `data-fit` label and whether its text fits its box (#1338). */
+const fitReport = (frame: ReturnType<typeof preview>, selector: string) => frame.locator(selector).evaluateAll(elements => elements.filter(element => element.getClientRects().length > 0).map(element => ({
+  // scrollWidth rounds to whole pixels; the ellipsis already shows when the text range is a fraction wider than the box
+  // (Danish "Garderobe" by 0.7 px). Text ranges carry up to about 0.15 px of noise, hence the 0.25 px allowance.
+  id: element.closest('[id]')?.id ?? '', size: getComputedStyle(element).fontSize, fits: (() => {
+    const range = document.createRange(); range.selectNodeContents(element);
+    const css = getComputedStyle(element), px = (name: string) => parseFloat(css.getPropertyValue(name)) || 0;
+    const inner = element.getBoundingClientRect().width - px('padding-left') - px('padding-right') - px('border-left-width') - px('border-right-width');
+    return element.scrollWidth <= element.clientWidth && range.getBoundingClientRect().width <= inner + 0.25;
+  })(),
+})));
+
+// #1338: long translations shrink their own label; a label that fits keeps the stylesheet size, so German pixels stay.
+// English "Achievements" was cut on phones too; it now shrinks like the six new languages.
+test('home bottom bar labels fit their buttons on a phone in every language', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1600 });
+  for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
+    const frame = await openCase(page, 'home-profile', `&locale=${locale}&viewport=390x844`);
+    const labels = await fitReport(frame, '.home-nav-side .nav-label');
+    expect(labels.length, locale).toBeGreaterThan(3);
+    for (const label of labels) expect(label, `${locale} ${label.id}`).toMatchObject({ fits: true });
+    if (locale === 'de') for (const label of labels) expect(label.size, `${locale} ${label.id}`).toBe('12.5px');
+  }
+});
+
+// Quests re-render #m-quests and the quest root with innerHTML: the new label sits in the same box, and a later resize
+// with no other menu mutation must still refit it.
+test('a label re-rendered inside the same box still refits on resize', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/tools/ui-library/frame.html?case=home-profile&locale=da&verify=off');
+  const label = page.locator('#m-ach1 .nav-label');
+  await expect(label).toHaveText('Præstationer');
+  await expect(label).not.toHaveAttribute('style', /font-size/);   // fits at 1280: nothing to shrink yet
+  const size = await label.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+  await page.locator('#m-ach1').evaluate(button => { button.innerHTML = button.innerHTML; });
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  // Narrow only the box: an inline style is no menu mutation the fit listens to, so only the box observer can refit.
+  await page.locator('#m-ach1').evaluate(button => { button.style.maxWidth = '60px'; });
+  await expect.poll(() => label.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeLessThan(size);
+  const overflow = await label.evaluate(element => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect().width - element.getBoundingClientRect().width; });
+  expect(overflow).toBeLessThanOrEqual(0.25);
+});
+
+test('quest tab row fits its panel in every language', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1600 });
+  for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
+    const frame = await openCase(page, 'quests-daily-open-desktop', `&view=whole&locale=${locale}&viewport=1280x800`);
+    const rows = await fitReport(frame, '[data-quest-tabs]');
+    expect(rows, locale).toHaveLength(1);
+    expect(rows[0], locale).toMatchObject({ fits: true });
+    if (locale === 'de' || locale === 'en') expect(await frame.locator('[data-quest-tabs] [role=tab]:visible').first().evaluate(tab => getComputedStyle(tab).fontSize), locale).toBe('15px');
+  }
+});
 
 test('home-pad-navigation uses the production focus ring and pointer dismissal', async ({ page }) => {
   await openCase(page, 'home-pad-navigation');
