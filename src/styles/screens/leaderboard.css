@@ -20,4 +20,3 @@
   .pf-rank:hover{text-decoration-thickness:2px}
   .pf-rank:is(:focus-visible,.focus),#menu.kb .pf-rank:focus{outline:3px solid var(--ink);outline-offset:2px}
   #ol-leaderboard{align-self:center}
-  #ol-leaderboard[hidden]{display:none}

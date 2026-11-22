@@ -52,11 +52,11 @@ describe('leaderboard opener (#1388)', () => {
     s.handle.show();
     expect(s.handle.from()).toBe('direct');
   });
-  it.each([false, null])('never opens while the account service is off (enabled: %s)', enabled => {
+  it.each([false, null])('opens with the sign-in hint while the account service is off (enabled: %s)', enabled => {
     const s = leaderboard(enabled);
-    s.handle.show('profile');
-    expect(s.show).not.toHaveBeenCalled();
-    expect(s.refresh).not.toHaveBeenCalled();
+    s.handle.show('lobby');
+    expect(s.show).toHaveBeenCalledWith('m-leaderboard');
+    expect(s.handle.from()).toBe('lobby');
   });
 });
 
@@ -74,13 +74,11 @@ describe('lobby leaderboard button (#1388)', () => {
     handle.render();
     return { ...dom, openLeaderboard };
   }
-  it('is shown with the account service and opens the leaderboard with the lobby as opener', () => {
-    const s = lobby(true);
+  // Same rule as the Ranked play button beside it, which shows without the account API too (orchestrator relay round 24).
+  it.each([true, false, null])('is shown and opens the leaderboard with the lobby as opener (account enabled: %s)', enabled => {
+    const s = lobby(enabled);
     expect(s.get('ol-leaderboard').hidden).toBe(false);
     s.get('ol-leaderboard').fire('click');
     expect(s.openLeaderboard).toHaveBeenCalledExactlyOnceWith('lobby');
-  });
-  it.each([false, null])('is hidden while the account service is off (enabled: %s)', enabled => {
-    expect(lobby(enabled).get('ol-leaderboard').hidden).toBe(true);
   });
 });

@@ -1,5 +1,4 @@
 import type { LeaderboardFrom } from '../context';
-import type { AccountUi } from '../contracts/account';
 import type { BoardUi } from '../contracts/board';
 import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardRow } from '../contracts/leaderboard-wire';
@@ -64,11 +63,9 @@ export interface LeaderboardPorts {
   router: Pick<ScreenRouter, 'show'>;
   leaderboard?: LeaderboardUi;
   board?: BoardUi;
-  /** `view.enabled`: the account API is configured; without it the screen never opens. */
-  account?: Pick<AccountUi, 'view'>;
 }
 export type LeaderboardHandle = ScreenHandle & {
-  /** Opens the screen and remembers `from` for Back; does nothing without the account service. */
+  /** Opens the screen and remembers `from` for Back; without the account service it shows the sign-in hint (`off`). */
   show(from?: LeaderboardFrom): void;
   /** The opener of the open screen. */
   from(): LeaderboardFrom;
@@ -102,7 +99,6 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
   }
   $('lb-back').addEventListener('click', () => back(opener));
   function show(from: LeaderboardFrom = 'direct'): void {
-    if (!ctx.account?.view.enabled) return;
     opener = from;
     ctx.router.show(LEADERBOARD_DEF.id); render(); refresh();
   }
