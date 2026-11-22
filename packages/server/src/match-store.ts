@@ -2,7 +2,8 @@ import type { AccountCollection, MatchDeclared, MatchTicket, MatchRejectReason, 
 import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
 import { logRatingSkip, ratingDecision, type RatingBooker } from './rating';
-import { endingKind, heldPair, type EndingCounter } from './ending-counts';
+import { endingOf, heldPair, type EndingCounter } from './ending-counts';
+import { isConnectionFault } from './pg-ledger';
 import {
   DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
   type Checkpoint, type CheckpointInput, type CheckpointResult, type ClosingRecord, type Closing, type Diverged, type EndingLimits, type Marker, type Mutual, type SeatEnd,
@@ -417,26 +418,15 @@ export const logSweepSkip = (ticket: string, e: unknown, retry: boolean, log: (l
   log(JSON.stringify({ event: 'sweep-skipped', ticket, why: retry ? 'lock-conflict' : 'error', code }));
 };
 
-/**
- * Whether a failed settlement is a fault of that one ticket (#1339, review of #1387): a value its rows cannot hold, a constraint
- * its rows break (SQLSTATE classes 22 and 23, a rating at the integer ceiling, say) or a JavaScript fault while deciding it
- * (`RangeError`, `TypeError`). The sweep skips such a ticket and goes on. Anything else (a lost connection, a server shutting
- * down, an unknown error) is not the ticket's: it fails the run, which is logged once, instead of writing one skip line per ticket.
- */
-export const isTicketFault = (e: unknown): boolean => {
-  if (e instanceof RangeError || e instanceof TypeError) return true;
-  const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined;
-  return typeof code === 'string' && /^2[23][0-9A-Z]{3}$/.test(code);
-};
-
-/** Runs in a row (30 s apart: 5 minutes) after which the sweep gives up a ticket that fails with a ticket fault every time. */
+/** Faults (runs 30 s apart: 5 minutes) after which the sweep gives up a ticket that never settles. */
 export const SWEEP_MAX_FAILURES = 10;
 /** Tickets the failure count is kept for at once; the oldest goes first, so a burst of faulty tickets cannot grow it. */
 const SWEEP_TRACKED = 1000;
 
 /**
- * The sweep's failure count per ticket (#1339, review of #1387). A ticket fault adds one; a lock conflict adds nothing (a later run
- * settles it); a run without a fault on it clears it. At `max` failures in a row the ticket is given up: one `sweep-gave-up` line, and the sweep
+ * The sweep's failure count per ticket (#1339, review of #1387). Every error of the ticket's settlement adds one, except a lock
+ * conflict (a later run settles it) and a connection fault (it fails the whole run); a settlement clears it. At `max` failures
+ * before a settlement the ticket is given up: one `sweep-gave-up` line, and the sweep
  * leaves it out from then on, so it no longer takes one of every run's slots. Kept in memory: a restart tries each ticket again,
  * and a request on the ticket still settles it.
  */
@@ -452,7 +442,7 @@ export function sweepFailures(max = SWEEP_MAX_FAILURES, log: (line: string) => v
       if (failures.size > SWEEP_TRACKED) failures.delete(failures.keys().next().value!);
       if (n === max) log(JSON.stringify({ event: 'sweep-gave-up', ticket, failures: n }));
     },
-    /** A run that met no fault on the ticket: the count starts again. */
+    /** The ticket settled: its count goes. */
     settled(ticket: string): void { failures.delete(ticket); },
   };
 }
@@ -480,8 +470,8 @@ export function memoryMatchStore(
    * the rolled-back PostgreSQL transaction.
    */
   const write = (t: StoredTicket, patch: TicketPatch, now: number, lim: EndingLimits, idle: [boolean, boolean] | null = null): void => {
-    const kind = endingKind(t, patch), count = kind && endings ? endings.count(t, kind) : null;
-    const rating = ratingDecision(t, patch, heldPair(count?.pair ?? null, lim));
+    const ending = endingOf(t, patch), count = ending && endings ? endings.count(t, ending) : null;
+    const rating = ratingDecision(t, patch, heldPair(count?.pair ?? null, t, patch, lim));
     if (rating?.kind === 'rate') ratings?.rate(t, rating.result, patch.closedAt ?? now);
     count?.commit();
     applyPatch(t, patch);
@@ -584,15 +574,14 @@ export function memoryMatchStore(
         if (t.status !== 'open' || t.dueAt === null || t.dueAt > now || givenUp.has(t.id)) continue;
         looked++;
         const at = clock?.() ?? now, patch = refreshStep(t, at, serverVersion, endings);
-        // As on PostgreSQL: a fault of the ticket is skipped and counted; any other error fails the run.
+        // As on PostgreSQL: a connection fault fails the run; any other error is the ticket's, skipped and counted.
         try { if (patch) write(t, patch, at, endings); } catch (e) {
-          if (!isTicketFault(e)) throw e;
+          if (isConnectionFault(e)) throw e;
           logSweepSkip(t.id, e, false);
           failures.failed(t.id);
           continue;
         }
-        failures.settled(t.id);
-        if (patch?.status) n++;
+        if (patch?.status) { failures.settled(t.id); n++; }
       }
       return n;
     },

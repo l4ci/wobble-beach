@@ -1,42 +1,49 @@
 import type pg from 'pg';
-import { NO_ENDINGS, counted, pairOf, type EndingCountStore, type EndingCounts, type EndingKind } from './ending-counts';
+import { NO_ENDINGS, NO_PAIR, countedFor, countedPair, pairFor, pairOf, type Ending, type EndingCountStore, type EndingCounts, type PairRow } from './ending-counts';
 import type { StoredTicket } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
-interface Row { endings: number; diverged: number; interrupted: number; unconfirmed: number; one_receipt: number; departure: number; ranked_endings: number; ranked_suspect: number }
-const COUNTERS = ['endings', 'diverged', 'interrupted', 'unconfirmed', 'one_receipt', 'departure', 'ranked_endings', 'ranked_suspect'] as const;
-const COLUMNS = COUNTERS.join(', ');
-const ADD = `${COUNTERS.map(c => `${c}=x.${c}+EXCLUDED.${c}`).join(', ')}, updated_at=EXCLUDED.updated_at`;
-const rowCounts = (r: Row): EndingCounts => ({ endings: r.endings, diverged: r.diverged, interrupted: r.interrupted, unconfirmed: r.unconfirmed, oneReceipt: r.one_receipt, departure: r.departure, ranked: r.ranked_endings, rankedSuspect: r.ranked_suspect });
+interface Kinds { endings: number; diverged: number; interrupted: number; unconfirmed: number; one_receipt: number; departure: number; ranked_results: number }
+const KINDS = ['endings', 'diverged', 'interrupted', 'unconfirmed', 'one_receipt', 'departure', 'ranked_results'] as const;
+const ACCOUNT = [...KINDS, 'ranked_suspect'] as const, PAIR = [...KINDS, 'suspect_lo', 'suspect_hi'] as const;
+const add = (columns: readonly string[]): string => `${columns.map(c => `${c}=x.${c}+EXCLUDED.${c}`).join(', ')}, updated_at=EXCLUDED.updated_at`;
+const kindsOf = (r: Kinds) => ({ endings: r.endings, diverged: r.diverged, interrupted: r.interrupted, unconfirmed: r.unconfirmed, oneReceipt: r.one_receipt, departure: r.departure, rankedResults: r.ranked_results });
+const accountCounts = (r: Kinds & { ranked_suspect: number }): EndingCounts => ({ ...kindsOf(r), rankedSuspect: r.ranked_suspect });
+const pairRow = (r: Kinds & { account_lo: string; account_hi: string; suspect_lo: number; suspect_hi: number }): PairRow =>
+  ({ ...kindsOf(r), rankedSuspect: [r.suspect_lo, r.suspect_hi], accounts: [r.account_lo, r.account_hi] });
 
 /**
- * Counts one closing of `kind` of the two-seat online ticket `t` this transaction closes (#1339): both seats' account rows, then
- * the pair's row; the pair's counts with this closing. Lock order (step 4 of `lockTicket` in pg-match-store): the caller holds
- * every seat's account row and the ticket; each upsert locks its row, the accounts in id order, then the pair (keyed lower id
- * first), all before the rating rows (`rateSettled`). Nothing is swallowed: any error fails the settlement, so the ticket stays
- * open and its retry counts it once. A ticket closes once, so it is never counted twice.
+ * Counts one closing `e` of the two-seat online ticket `t` this transaction closes (#1339): both seats' account rows, then the
+ * pair's row; the pair's row with this closing. Lock order (step 4 of `lockTicket` in pg-match-store): the caller holds every
+ * seat's account row and the ticket; each upsert locks its row, the accounts in id order, then the pair (keyed lower id first),
+ * all before the rating rows (`rateSettled`). Nothing is swallowed: any error fails the settlement, so the ticket stays open and
+ * its retry counts it once. A ticket closes once, so it is never counted twice.
  */
-export async function countEnding(client: Client, t: StoredTicket, kind: EndingKind, at: number): Promise<EndingCounts> {
-  const [lo, hi] = pairOf(t.accountId, t.opponentAccountId!), one = counted(NO_ENDINGS, kind, t.ranked);
-  const values = [one.endings, one.diverged, one.interrupted, one.unconfirmed, one.oneReceipt, one.departure, one.ranked, one.rankedSuspect, at];
-  for (const a of [lo, hi])
-    await client.query(`INSERT INTO account_endings AS x(account_id, ${COLUMNS}, updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (account_id) DO UPDATE SET ${ADD}`, [a, ...values]);
-  const pair = await client.query<Row>(
-    `INSERT INTO pair_endings AS x(account_lo, account_hi, ${COLUMNS}, updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (account_lo, account_hi) DO UPDATE SET ${ADD} RETURNING ${COLUMNS}`,
-    [lo, hi, ...values]);
-  return rowCounts(pair.rows[0]!);
+export async function countEnding(client: Client, t: StoredTicket, e: Ending, at: number): Promise<PairRow> {
+  const ids = pairOf(t.accountId, t.opponentAccountId!);
+  for (const a of ids) {
+    const c = countedFor(NO_ENDINGS, e, a);
+    await client.query(`INSERT INTO account_endings AS x(account_id, ${ACCOUNT.join(', ')}, updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (account_id) DO UPDATE SET ${add(ACCOUNT)}`,
+      [a, c.endings, c.diverged, c.interrupted, c.unconfirmed, c.oneReceipt, c.departure, c.rankedResults, c.rankedSuspect, at]);
+  }
+  const c = countedPair(NO_PAIR, e, ids);
+  const row = await client.query<Parameters<typeof pairRow>[0]>(
+    `INSERT INTO pair_endings AS x(account_lo, account_hi, ${PAIR.join(', ')}, updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (account_lo, account_hi) DO UPDATE SET ${add(PAIR)}
+      RETURNING account_lo, account_hi, ${PAIR.join(', ')}`,
+    [...ids, c.endings, c.diverged, c.interrupted, c.unconfirmed, c.oneReceipt, c.departure, c.rankedResults, c.rankedSuspect[0], c.rankedSuspect[1], at]);
+  return pairRow(row.rows[0]!);
 }
 
 /** The rows go with the account row (FK cascade), so the deletion store needs no explicit purge; `deleteAllForAccount` is the explicit twin. */
 export function pgEndingCountStore(pool: pg.Pool): EndingCountStore {
   return {
     async account(accountId) {
-      const r = (await pool.query<Row>(`SELECT ${COLUMNS} FROM account_endings WHERE account_id=$1`, [accountId])).rows[0];
-      return r ? rowCounts(r) : null;
+      const r = (await pool.query<Parameters<typeof accountCounts>[0]>(`SELECT ${ACCOUNT.join(', ')} FROM account_endings WHERE account_id=$1`, [accountId])).rows[0];
+      return r ? accountCounts(r) : null;
     },
     async pair(a, b) {
-      const r = (await pool.query<Row>(`SELECT ${COLUMNS} FROM pair_endings WHERE account_lo=$1 AND account_hi=$2`, pairOf(a, b))).rows[0];
-      return r ? rowCounts(r) : null;
+      const r = (await pool.query<Parameters<typeof pairRow>[0]>(`SELECT account_lo, account_hi, ${PAIR.join(', ')} FROM pair_endings WHERE account_lo=$1 AND account_hi=$2`, pairOf(a, b))).rows[0];
+      return r ? pairFor(pairRow(r), a) : null;
     },
     async deleteAllForAccount(accountId) {
       await pool.query('DELETE FROM pair_endings WHERE account_lo=$1 OR account_hi=$1', [accountId]);

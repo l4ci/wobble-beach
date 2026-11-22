@@ -18,7 +18,7 @@ const breakRating = (fault: () => Error) => async (f: Awaited<ReturnType<typeof 
   });
 };
 const make = () => accountHarness(memoryStore(), memoryAuthStore());
-ratingContract('memory', make, breakRating(() => new RangeError('poisoned rating')), { make, cut: breakRating(() => new Error('Connection terminated unexpectedly')) });
+ratingContract('memory', make, breakRating(() => new RangeError('poisoned rating')), { make, cut: (f, accountId, fault) => breakRating(fault)(f, accountId) });
 
 describe('1331 Elo step (D5: start 1000, K 40 for the first 10 games, then 20)', () => {
   it('moves two equal provisional seats by 20 each, two equal settled seats by 10 each', () => {

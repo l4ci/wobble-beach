@@ -35,14 +35,14 @@ const holdBalance = async (accountId: string, profileId: string) => {
 const poison = async (_f: unknown, accountId: string) => {
   await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,1000,2147483647,1) ON CONFLICT (account_id) DO UPDATE SET games=2147483647', [accountId]);
 };
-// A pool whose connections fail every rating insert of `cutAccount` like a lost connection (a plain Error, no SQLSTATE).
-let cutAccount: string | null = null;
+// A pool whose connections fail every rating insert of `cutAccount` with `cutFault()` (a lost connection, an unknown error class).
+let cutAccount: string | null = null, cutFault: () => Error = () => new Error('Connection terminated unexpectedly');
 const cutting = (p: pg.Pool): pg.Pool => new Proxy(p, { get(target, prop) {
   if (prop === 'connect') return async () => {
     const c = await target.connect();
     return new Proxy(c, { get(ct, cp) {
       if (cp === 'query') return (sql: unknown, params?: unknown[]) => (cutAccount && typeof sql === 'string' && sql.startsWith('INSERT INTO ratings') && params?.[0] === cutAccount
-        ? Promise.reject(new Error('Connection terminated unexpectedly')) : ct.query(sql as string, params));
+        ? Promise.reject(cutFault()) : ct.query(sql as string, params));
       const v: unknown = Reflect.get(ct, cp);
       return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(ct) : v;
     } });
@@ -51,6 +51,6 @@ const cutting = (p: pg.Pool): pg.Pool => new Proxy(p, { get(target, prop) {
   return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
 } });
 const cut = { make: async () => { await clean(); cutAccount = null; const p = cutting(pool); return accountHarness(pgStore(p), pgAuthStore(p)); },
-  cut: async (_f: unknown, accountId: string) => { cutAccount = accountId; } };
+  cut: async (_f: unknown, accountId: string, fault: () => Error) => { cutAccount = accountId; cutFault = fault; } };
 ratingContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); }, poison, cut,
   { make: async () => { await clean(); return accountHarness(pgStore(quick), pgAuthStore(quick)); }, holdRating, holdBalance });

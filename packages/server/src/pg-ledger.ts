@@ -23,6 +23,19 @@ const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03', '57014']);
 export const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string);
 
 /**
+ * Faults of the database connection or the server, not of one ticket (#1339): SQLSTATE class 08 (connection exception) and 53
+ * (insufficient resources: disk, memory, too many connections), 57P01 to 57P03 (shutdown, crash, cannot connect now), a Node
+ * socket error (`ECONNRESET`, `ECONNREFUSED`, …), and the driver's own errors that carry no SQLSTATE ("Connection terminated
+ * unexpectedly", "timeout exceeded when trying to connect"). The sweep fails its run on these; every other error stays the ticket's.
+ */
+const CONNECTION_STATE = /^(?:08|53)[0-9A-Z]{3}$|^57P0[1-3]$/;
+export const isConnectionFault = (e: unknown): boolean => {
+  const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined;
+  if (typeof code === 'string') return CONNECTION_STATE.test(code) || /^E[A-Z]+$/.test(code);
+  return e instanceof Error && /connection terminated|connection error|trying to connect|not queryable/i.test(e.message);
+};
+
+/**
  * Books a ticket that this transaction settles with `result` (the ledger, #1343), inside the ticket's transaction and under its
  * row lock, so two closings of one ticket cannot both book. Lock order (see `lockTicket` in pg-match-store): the caller holds
  * every seat's account row and the ticket; here each seat's balance row is created if missing and locked in (account, profile)

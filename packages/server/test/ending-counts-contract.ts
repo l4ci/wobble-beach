@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import { DEFAULT_ENDINGS, type EndingLimits } from '../src/match-endings';
-import { NO_ENDINGS } from '../src/ending-counts';
+import { NO_ENDINGS, NO_PAIR } from '../src/ending-counts';
 import type { Outcome } from '../src/match-store';
 import { V, declared, input, limits, lk, ok, opponent, seatEnd, ticket, withProfile } from './ledger-contract';
 import { account } from './rating-contract';
@@ -19,6 +19,19 @@ const ratingOf = (f: Harness, s: Seat) => f.store.ratings.read(s.proof, s.device
 async function ranked(f: Harness, id: string, guest: Seat): Promise<void> {
   expect(await f.store.matches.issueRanked({ proof: f.proof, device: f.device, profileId: 'p1', declared }, { proof: guest.proof, device: guest.device, profileId: 'p2', declared },
     { ...ticket(id, 'online', 'p1'), ranked: true }, 200, limits)).toMatchObject({ kind: 'ok' });
+}
+/** A ranked ticket `id` that `host` (seat 0, profile p2) issues against the harness account (seat 1, profile p1). */
+async function rankedBy(f: Harness, id: string, host: Seat): Promise<void> {
+  expect(await f.store.matches.issueRanked({ proof: host.proof, device: host.device, profileId: 'p2', declared }, { proof: f.proof, device: f.device, profileId: 'p1', declared },
+    { ...ticket(id, 'online', 'p2'), ranked: true }, 200, limits)).toMatchObject({ kind: 'ok' });
+}
+/** Seat 1 confirms tick 90 and goes silent; seat 0 sends its unfinished log and is still there 90 s later: seat 0 wins by departure (R5). */
+async function departure(f: Harness, id: string, leaver: Seat, at: number, lim: EndingLimits = DEFAULT_ENDINGS): Promise<void> {
+  const m = f.store.matches;
+  expect(await m.checkpoint(leaver.proof, leaver.device, id, { tick: 90, digest: lk(1090), now: at - 50, serverVersion: V }, lim)).toEqual({ kind: 'ok' });
+  await m.commit(f.proof, f.device, id, input(1, { ok: true, result: null, end: seatEnd(120) } satisfies Outcome, { now: at, length: 120, endings: lim }));
+  await m.status(f.proof, f.device, id, at - 50 + lim.silenceMs, V, lim);
+  expect(await m.read(f.proof, f.device, id)).toMatchObject({ status: 'settled', result: { ending: 'departure', winner: 0 } });
 }
 /** An unranked online ticket `id` of the harness account, joined by `guest`. */
 async function unranked(f: Harness, id: string, guest: Seat): Promise<void> {
@@ -71,14 +84,15 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       await unranked(f, 'en6', c);
       await normal(f, 'en6', c);
 
-      // en1 is unranked; en2 and en3 are ranked and both suspect.
-      const ab = { ...NO_ENDINGS, endings: 3, oneReceipt: 1, diverged: 1, ranked: 2, rankedSuspect: 2 };
-      expect(await f.store.endings.pair(f.proof.accountId, b.proof.accountId)).toEqual(ab);
-      expect(await f.store.endings.pair(b.proof.accountId, f.proof.accountId)).toEqual(ab);
-      expect(await f.store.endings.pair(f.proof.accountId, c.proof.accountId)).toEqual({ ...NO_ENDINGS, endings: 1 });
+      // en1 is unranked; en2 is a ranked one-receipt win of seat 0 (counted against its winner); en3 a no-blame void.
+      const ab = { ...NO_PAIR, endings: 3, oneReceipt: 1, diverged: 1, rankedResults: 1 };
+      expect(await f.store.endings.pair(f.proof.accountId, b.proof.accountId)).toEqual({ ...ab, rankedSuspect: [1, 0] });
+      expect(await f.store.endings.pair(b.proof.accountId, f.proof.accountId)).toEqual({ ...ab, rankedSuspect: [0, 1] });
+      expect(await f.store.endings.pair(f.proof.accountId, c.proof.accountId)).toEqual({ ...NO_PAIR, endings: 1 });
       expect(await f.store.endings.pair(b.proof.accountId, c.proof.accountId)).toBeNull();
-      expect(await f.store.endings.account(f.proof.accountId)).toEqual({ ...ab, endings: 4 });
-      expect(await f.store.endings.account(b.proof.accountId)).toEqual(ab);
+      const counts = { ...NO_ENDINGS, endings: 3, oneReceipt: 1, diverged: 1, rankedResults: 1 };
+      expect(await f.store.endings.account(f.proof.accountId)).toEqual({ ...counts, endings: 4, rankedSuspect: 1 });
+      expect(await f.store.endings.account(b.proof.accountId)).toEqual(counts);
       expect(await f.store.endings.account(c.proof.accountId)).toEqual({ ...NO_ENDINGS, endings: 1 });
     });
 
@@ -88,7 +102,7 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       const f = await make(), a = me(f);
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'guest-b', 'p2'), c = await account(f, 'third-c');
-      // Lowered thresholds (config, not code): two suspect endings that are at least half of the pair's.
+      // Lowered thresholds (config, not code): two suspect results against the winner, at least half of the pair's ranked results.
       const lim: EndingLimits = { ...DEFAULT_ENDINGS, suspectMin: 2, suspectShare: 0.5 };
       await ranked(f, 'sp1', b);
       await oneReceipt(f, 'sp1', b, 300, lim);
@@ -97,13 +111,16 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       for (const id of ['su1', 'su2', 'su3', 'su4']) { await unranked(f, id, b); await normal(f, id, b, lim); }
       await ranked(f, 'sp2', b);
       await oneReceipt(f, 'sp2', b, 400, lim);
-      // The second suspect ending makes the pair suspicious: the ticket settles with its result, but nobody's rating moves.
+      // The second one-receipt win makes its winner suspicious: the ticket settles with its result and books its awards for
+      // both seats, but nobody's rating moves.
       expect(await ratingOf(f, a)).toEqual({ rating: 1020, games: 1 });
       expect(await ratingOf(f, b)).toEqual({ rating: 980, games: 1 });
-      // A normal result between the same pair keeps 2 of 3 suspect: still held.
+      for (const s of [a, b]) expect((await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'sp2' && e.source === 'match'), 'sp2 booked').toHaveLength(1);
+      // A normal win of the same winner keeps 2 of 3 against it: still held, and still booked.
       await ranked(f, 'sp3', b);
       await normal(f, 'sp3', b, lim);
       expect(await ratingOf(f, a)).toEqual({ rating: 1020, games: 1 });
+      for (const s of [a, b]) expect((await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'sp3' && e.source === 'match'), 'sp3 booked').toHaveLength(1);
       // Another pair is rated as usual.
       await ranked(f, 'sp4', c);
       await normal(f, 'sp4', c, lim);
@@ -116,6 +133,35 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
         { event: 'rating-unchanged', ticket: 'sp3', why: 'suspect-pair' },
       ]);
       for (const s of [a, b, c]) expect(lines.join('\n')).not.toContain(s.proof.accountId);
+    });
+
+    it('AC-2 decision on #1339: a player who quits again and again never holds back the rating gains of the player who stays', async () => {
+      const lines: string[] = [];
+      vi.spyOn(console, 'info').mockImplementation((line: unknown) => { lines.push(String(line)); });
+      const f = await make(), a = me(f);
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-b', 'p2');
+      const lim: EndingLimits = { ...DEFAULT_ENDINGS, suspectMin: 2, suspectShare: 0.5 };
+      // b leaves three ranked games; a wins each by departure and gains every time.
+      for (const [k, id] of ['dq1', 'dq2', 'dq3'].entries()) {
+        await ranked(f, id, b);
+        await departure(f, id, b, 300 + 1000 * k, lim);
+        expect(await ratingOf(f, a), id).toMatchObject({ games: k + 1 });
+      }
+      expect(await f.store.endings.pair(a.proof.accountId, b.proof.accountId)).toMatchObject({ departure: 3, rankedResults: 3, rankedSuspect: [0, 3] });
+      // a's normal win is rated too.
+      await ranked(f, 'dq4', b);
+      await normal(f, 'dq4', b, lim);
+      expect(await ratingOf(f, a)).toMatchObject({ games: 4 });
+      const before = await ratingOf(f, b);
+      // b's own win against a is held: b is the suspicious one.
+      await rankedBy(f, 'dq5', b);
+      await normal(f, 'dq5', b, lim);
+      expect(await f.store.matches.read(f.proof, f.device, 'dq5')).toMatchObject({ status: 'settled', result: { winner: 0 } });
+      expect(await ratingOf(f, b)).toEqual(before);
+      expect(await ratingOf(f, a)).toMatchObject({ games: 4 });
+      const logged = lines.map(l => JSON.parse(l) as { event: string; ticket: string; why: string }).filter(l => l.event === 'rating-unchanged');
+      expect(logged).toEqual([{ event: 'rating-unchanged', ticket: 'dq5', why: 'suspect-pair' }]);
     });
 
     it('AC-2 with the default rule the same two one-receipt wins are rated', async () => {

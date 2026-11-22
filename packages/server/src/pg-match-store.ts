@@ -2,13 +2,13 @@ import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import { bookSettled, isLockConflict } from './pg-ledger';
+import { bookSettled, isConnectionFault, isLockConflict } from './pg-ledger';
 import { creditQuests } from './pg-quest-ledger';
 import { rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
-import { endingKind, heldPair } from './ending-counts';
+import { endingOf, heldPair } from './ending-counts';
 import { logRatingSkip, ratingDecision } from './rating';
-import { checkpointPatch, commitStep, idleOf, isTicketFault, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Row {
@@ -131,8 +131,8 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
       'INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
   }
-  const kind = endingKind(t, p), pair = kind ? await countEnding(client, t, kind, p.closedAt ?? now) : null;
-  const rating = ratingDecision(t, p, heldPair(pair, lim));
+  const ending = endingOf(t, p), pair = ending ? await countEnding(client, t, ending, p.closedAt ?? now) : null;
+  const rating = ratingDecision(t, p, heldPair(pair, t, p, lim));
   if (rating?.kind === 'rate') await rateSettled(client, t, rating.result, p.closedAt ?? now);
   else if (rating) after.push(() => logRatingSkip(t, rating.why));
   if (p.result && p.status === 'settled') {
@@ -259,17 +259,17 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
           AND t.id <> ALL($3::text[])
           ORDER BY t.due_at LIMIT $2`, [now, max, failures.givenUp()]);
       // One ticket's failed settlement (rolled back, the ticket stays open) never stops the run: it is logged and the run goes
-      // on. A lock conflict (`isLockConflict`, a 57014 included) is retried by a later run or request; a fault of the ticket
-      // itself (`isTicketFault`) is logged as such and counted, and the ticket is given up after `SWEEP_MAX_FAILURES` runs in a
-      // row. Any other error (a lost connection) is not the ticket's: it fails the run, which the caller logs once.
+      // on. A lock conflict (`isLockConflict`, a 57014 included) is retried by a later run or request. A connection or shutdown
+      // fault (`isConnectionFault`) is not the ticket's: it fails the run, which the caller logs once. Every other error is the
+      // ticket's, whatever its class: logged and counted, and the ticket is given up after `SWEEP_MAX_FAILURES` of them, so an
+      // unknown error on the oldest due ticket never holds back the tickets due after it.
       let n = 0;
       for (const { id } of due.rows) {
         try {
-          if (await committed(after => settleOne(pool, after, id, now, serverVersion, endings, clock))) n++;
-          failures.settled(id);
+          if (await committed(after => settleOne(pool, after, id, now, serverVersion, endings, clock))) { n++; failures.settled(id); }
         } catch (e) {
           if (isLockConflict(e)) { logSweepSkip(id, e, true); continue; }
-          if (!isTicketFault(e)) throw e;
+          if (isConnectionFault(e)) throw e;
           logSweepSkip(id, e, false);
           failures.failed(id);
         }
