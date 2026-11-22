@@ -42,7 +42,7 @@ export function revealActiveChip(row: HTMLElement): void {
 }
 
 /**
- * Wires a chip row: a click selects the chip, the arrow keys, Home and End select the neighbour and move focus to it.
+ * Wires a chip row: a click selects the chip and scrolls it fully into view, the arrow keys, Home and End select the neighbour and move focus to it.
  * `onSelect` should re-render the row (`chipRowHtml`); focus then lands on the re-rendered chip. Call once per row element.
  */
 export function bindChipRow(row: HTMLElement, onSelect: (id: string) => void): void {
@@ -50,7 +50,10 @@ export function bindChipRow(row: HTMLElement, onSelect: (id: string) => void): v
   const ids = () => [...row.querySelectorAll<HTMLElement>('[data-chip]')].map(b => b.dataset.chip!);
   row.addEventListener('click', e => {
     const id = (e.target as Element | null)?.closest?.<HTMLElement>('[data-chip]')?.dataset.chip;
-    if (id) onSelect(id);
+    if (!id) return;
+    onSelect(id);
+    // A tap can land on a chip half under the fade, and a scripted click() on one that is off screen (#1377).
+    revealActiveChip(row);
   });
   row.addEventListener('keydown', e => {
     const list = ids(), from = list.indexOf((e.target as Element | null)?.closest?.<HTMLElement>('[data-chip]')?.dataset.chip ?? '');
