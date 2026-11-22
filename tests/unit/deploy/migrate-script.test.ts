@@ -33,7 +33,7 @@ function run(fail: string) {
   return { status: r.status, dumps: readdirSync(backups).length };
 }
 
-describe('deploy/migrate.sh exit codes', () => {
+describe('deploy/migrate.sh exit codes', { timeout: 30_000 }, () => {
   it('exits 0 after dump and migration', () => expect(run('')).toEqual({ status: 0, dumps: 1 }));
   it('exits 3 when db is not running', () => expect(run('db')).toEqual({ status: 3, dumps: 0 }));
   it('exits 3 and removes the partial file when the dump fails', () => expect(run('dump')).toEqual({ status: 3, dumps: 0 }));

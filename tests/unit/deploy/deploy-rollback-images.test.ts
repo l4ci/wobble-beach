@@ -123,7 +123,11 @@ function setup(missingImages: string, scenario: DeployScenario = {}) {
 
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-describe('deploy with unresolvable running images', () => {
+// Each test runs the script and up to two dozen fake commands as real processes; under a loaded
+// `pnpm check` that took over 5 s. The limit matches two spawnSync calls of 10 s each.
+const SPAWN_TESTS = { timeout: 30_000 };
+
+describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
   it('prunes old build cache and only Wobble dangling images after both health checks', () => {
     const t = setup('');
     const r = t.run('--no-pull');
@@ -243,7 +247,7 @@ describe('deploy with unresolvable running images', () => {
   });
 });
 
-describe('deploy with a migration (#1392)', () => {
+describe('deploy with a migration (#1392)', SPAWN_TESTS, () => {
   const containerdStore = true;
   const order = (calls: string[], pattern: RegExp) => calls.findIndex(call => pattern.test(call));
 
