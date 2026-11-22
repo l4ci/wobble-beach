@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Pre-deploy step: dump the database, then apply pending migrations in a one-off container.
-# Run it after `docker compose build api` and before `up -d api`. If a migration fails, this script fails
-# and the running api container stays on the old image. Details: docs/deploy.md, "Datenbank-Migrationen".
+# deploy/deploy.sh runs it between its build and the recreate of `api` (skip with --no-migrate). Do not
+# build by hand before deploy.sh: the rollback images must be tagged first. If a migration fails, this
+# script fails and the running api container stays on the old image. Details: docs/deploy.md, "Datenbank-Migrationen".
 #
 # Only the database is dumped. The deletion journal (a separate volume) is never touched by this script.
 # Where dumps are kept and for how long is not decided here (BACKUP_DIR defaults to a host directory).

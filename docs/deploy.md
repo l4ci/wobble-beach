@@ -60,16 +60,11 @@ Regeln:
 - Daten in der Migration nur ändern, wenn es sein muss, und dann so, dass ein Wiederholen nach Rollback derselben Transaktion dasselbe Ergebnis liefert.
 - Migrationen dürfen das Löschjournal nie anlegen, ersetzen oder neu initialisieren. Das Journal liegt in einem eigenen Volume, nicht in der Datenbank.
 
-Ablauf bei einem Update mit neuer Migration:
+Ablauf bei einem Update mit neuer Migration: `deploy/deploy.sh`, wie bei jedem Update (siehe „Skriptgesteuertes Deployment“). Das Skript arbeitet in dieser Reihenfolge: laufende Images als Rollback-Ziel taggen, `api` und `web` bauen, `deploy/migrate.sh` ausführen, dann neu erstellen und die Gesundheit prüfen. `--no-migrate` überspringt nur den Migrationsschritt.
 
-```
-git pull
-docker compose -f deploy/docker-compose.yml build api web
-deploy/migrate.sh                                           # Dump, dann Migrationen in einem einmaligen Container
-docker compose -f deploy/docker-compose.yml up -d --no-deps api
-```
+Nicht vorher von Hand bauen. Mit dem containerd-Image-Store (Standard bei neuen Docker-29-Installationen) löscht ein Build, der `:latest` verschiebt, das Image des laufenden Containers, wenn es kein weiteres Tag trägt; der Container läuft weiter, aber `docker image inspect` und `docker tag` auf seine Image-ID scheitern („No such image“). Mit dem klassischen overlay2-Store bleibt das alte Image dagegen als ungetaggtes Image erhalten. Deshalb setzt `deploy.sh` die Rollback-Tags vor dem Build. Der frühere Ablauf hier (erst `docker compose build`, dann `deploy/migrate.sh`, dann `deploy.sh`) verlor auf Eve am 2026-11-13 und am 2026-11-22 so die Rollback-Images (#1392).
 
-`deploy/migrate.sh` schreibt zuerst einen gzip-Dump (`pg_dump`, nur die Datenbank) nach `${BACKUP_DIR:-/srv/wobble-beach/backups}` und prüft ihn. Danach führt es `node dist/migrate.mjs` im neuen `api`-Image aus (das Laufzeit-Image hat weder `tsx` noch Quelldateien; `pnpm migrate` gilt nur im Entwicklungs-Checkout). Das Skript verlangt eine laufende, gesunde `db` und bricht sonst mit einer klaren Meldung ab. Es legt `db` nie an und erstellt sie nie neu. Schlägt eine Migration fehl, endet das Skript mit Fehlercode und einer Zeile, die die Datei nennt; die Datenbank bleibt unverändert, und der laufende `api`-Container bleibt auf dem alten Image. Wie lange Dumps liegen bleiben und wohin sie sonst kopiert werden, regelt dieses Skript nicht.
+`deploy/migrate.sh` schreibt zuerst einen gzip-Dump (`pg_dump`, nur die Datenbank) nach `${BACKUP_DIR:-/srv/wobble-beach/backups}` und prüft ihn. Danach führt es `node dist/migrate.mjs` im neuen `api`-Image aus (das Laufzeit-Image hat weder `tsx` noch Quelldateien; `pnpm migrate` gilt nur im Entwicklungs-Checkout). Das Skript verlangt eine laufende, gesunde `db` und bricht sonst mit einer klaren Meldung ab. Es legt `db` nie an und erstellt sie nie neu. Schlägt eine Migration fehl, endet das Skript mit Fehlercode und einer Zeile, die die Datei nennt; die Datenbank bleibt unverändert, und der laufende `api`-Container bleibt auf dem alten Image. `deploy.sh` bricht dann ab, bevor es `deploy/.env` ändert oder einen Container neu erstellt; die Rollback-Tags bleiben stehen, `:latest` zeigt aber schon auf den neuen Build. Ein `docker compose up` von Hand würde ihn starten, deshalb erst die Migration reparieren und `deploy.sh` erneut ausführen. Wie lange Dumps liegen bleiben und wohin sie sonst kopiert werden, regelt dieses Skript nicht.
 
 Als eigener Schritt ist die Migration damit umgesetzt. Beim Start führt `api` `migrate()` weiter aus; nach dem Skript findet es nichts mehr zu tun. Wer das Skript überspringt und eine Migration schlägt fehl, sieht im Log `migration <datei>: failed, rolled back: …. The API does not start until this is fixed.`. Die Restart-Policy `unless-stopped` startet den Container dann weiter neu. Das ist bewusst nicht geändert: `on-failure` würde `api` nach einem Host-Neustart nicht zurückbringen.
 
@@ -94,6 +89,7 @@ cd /srv/wobble-beach/repo
 deploy/deploy.sh             # Standardablauf
 deploy/deploy.sh --no-pull   # den ausgecheckten Stand deployen
 deploy/deploy.sh --no-rollback  # bei Fehlschlag nichts zurücksetzen
+deploy/deploy.sh --no-migrate   # ohne Dump und Migrationsschritt (deploy/migrate.sh)
 deploy/deploy.sh rollback    # letztes Rollback-Image wieder starten (und Quick-Match-Liste dazu setzen)
 deploy/deploy.sh edge-diff   # Edge-Snippet gegen das Repository vergleichen
 ```
@@ -104,6 +100,7 @@ Ablauf von `deploy`:
 2. Setzt `git tag deploy-<UTC-Zeitstempel>` auf den laufenden Stand, dann `git fetch` und `git merge --ff-only origin/main`. Kein Checkout, kein losgelöster HEAD.
 3. Gibt den Images der laufenden `api`- und `web`-Container das zusätzliche Tag `rollback-<Zeitstempel>`. Die letzten 5 Tags je Image bleiben (`KEEP_ROLLBACK`).
 4. Baut `api` und `web`. Scheitert der Build, läuft noch alles unverändert.
+   Dann führt es `deploy/migrate.sh` aus (Dump, Migrationen im neuen `api`-Image; siehe „Datenbank-Migrationen“), außer mit `--no-migrate`. Scheitert die Migration, bricht es ab; die alten Container laufen weiter und `deploy/.env` bleibt unverändert.
    Danach liest das Skript die Build-ID des neuen Clients aus dem Web-Image (Datei `/etc/wobble-build-id`, gelesen mit `docker run --rm --entrypoint cat`; sie wird beim Build aus derselben `buildId()` in `vite.config.ts` erzeugt, kein zweiter Hash in der Shell) und schreibt sie als `SIGNAL_BUILD_IDS` in `deploy/.env`. Siehe „Quick-Match-Schutz bei Deployment und Rollback“ unten.
 5. Erstellt erst `api`, dann `web` mit `up -d --no-deps --no-build` neu und wartet je bis zu 120 s (`HEALTH_TIMEOUT`) auf Docker-Status `healthy` plus HTTP-Prüfung: API `GET /nope` antwortet 404 (derselbe Pfad wie der Compose-Healthcheck), Web `GET /` antwortet 200.
 6. Bei Fehlschlag setzt es die neu erstellten Dienste in umgekehrter Reihenfolge auf ihr `rollback-<Zeitstempel>`-Image zurück (`docker tag … :latest`, dann `up -d --no-deps --no-build --force-recreate`) und beendet sich mit Fehler. Vorher stellt es `SIGNAL_BUILD_IDS` auf die Build-ID des alten Web-Images zurück.
@@ -122,7 +119,7 @@ Grenzen:
 - Der Rollback hängt von den lokalen Docker-Images ab. `docker image prune -a` löscht auch getaggte Images, die kein Container nutzt; danach gibt es kein Rollback-Image mehr.
 - Die automatische Bereinigung verwendet kein `-a` und behält die aktuellen sowie die aufbewahrten Rollback-Images. Von Hand gesetzte Tags außerhalb von `rollback-*` werden nie automatisch entfernt; sie müssen bei Bedarf von Hand gelöscht werden. Der Projektname im Image-Filter entspricht `name: wobble-beach` in der Compose-Datei.
 
-Beim Deployment von v0.14.0 auf Eve am 2026-11-13 lieferten die laufenden Container Image-IDs, die Docker nach vorherigen Rebuilds nicht mehr als Images auflösen konnte. Das damalige Skript brach beim Rollback-Tagging ab, auch mit `--no-rollback`. Der manuelle Fallback schrieb die Build-ID des neu gebauten Web-Images als `SIGNAL_BUILD_IDS` in `deploy/.env` und erstellte danach zuerst `api`, dann `web` neu (`docker compose -f deploy/docker-compose.yml up -d --no-deps --no-build --force-recreate api`, anschließend derselbe Befehl für `web`). Vor dem jeweils nächsten Schritt die Gesundheit des Dienstes prüfen. Mit dem korrigierten Skript deckt `deploy/deploy.sh --no-pull --no-rollback` diesen Fall ab. Ein Image-Rollback nach destruktiven Migrationen bleibt ausgeschlossen; es gelten die Grenzen oben.
+Beim Deployment von v0.14.0 auf Eve am 2026-11-13 lieferten die laufenden Container Image-IDs, die Docker nach vorherigen Rebuilds nicht mehr als Images auflösen konnte. Das damalige Skript brach beim Rollback-Tagging ab, auch mit `--no-rollback`. Der manuelle Fallback schrieb die Build-ID des neu gebauten Web-Images als `SIGNAL_BUILD_IDS` in `deploy/.env` und erstellte danach zuerst `api`, dann `web` neu (`docker compose -f deploy/docker-compose.yml up -d --no-deps --no-build --force-recreate api`, anschließend derselbe Befehl für `web`). Vor dem jeweils nächsten Schritt die Gesundheit des Dienstes prüfen. Mit dem korrigierten Skript deckt `deploy/deploy.sh --no-pull --no-rollback` diesen Fall ab. Am 2026-11-22 trat derselbe Fall nach dem damals dokumentierten Migrationsablauf auf, der vor `deploy.sh` baute; Ursache ist der containerd-Image-Store (siehe „Datenbank-Migrationen“). Seitdem führt `deploy.sh` die Migration selbst aus, nach dem Tagging. Ein Image-Rollback nach destruktiven Migrationen bleibt ausgeschlossen; es gelten die Grenzen oben.
 
 ### Quick-Match-Schutz bei Deployment und Rollback
 
