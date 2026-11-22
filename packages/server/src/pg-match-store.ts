@@ -182,16 +182,19 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         return { kind: 'ok' as const, ticket: (await load(client, t.id, false))! };
       });
     },
-    async voidOpen(id, now) {
+    voidOpen(id, now) {
+      // The void line is logged after COMMIT, like every other closing (#1331).
+      return committed(async after => {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
         const t = await load(client, id, true);
         const open = !!t && t.status === 'open';
-        if (open) await writePatch(client, t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now);
+        if (open) await writePatch(client, after, t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now);
         await client.query('COMMIT');
         return open;
       } catch (error) { await client.query('ROLLBACK').catch(() => undefined); throw error; } finally { client.release(); }
+      });
     },
     ownsProfile(proof, device, profileId) {
       return withAccountTransaction(pool, proof, device, client => holdsProfile(client, proof.accountId, profileId), 'share');
