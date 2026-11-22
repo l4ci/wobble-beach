@@ -121,6 +121,11 @@ export interface MatchStore {
    * leaves no open ticket on either account. `too-many` counts the host's open tickets only, as `issue` does.
    */
   issueRanked(host: RankedSeat, guest: RankedSeat, ticket: NewTicket, joinedAt: number, maxOpen: number): Promise<IssueResult | { kind: 'same-account' }>;
+  /**
+   * Closes the open ticket `id` as void (`interrupted`, no penalty), without a session: the ranked queue calls it for a ticket whose pairing
+   * broke while it was issued (#1363). A void ticket counts toward no open-ticket limit. False when no open ticket `id` exists.
+   */
+  voidOpen(id: string, now: number): Promise<boolean>;
   /** Whether `profileId` is a live profile of the account's synced collection, read under its session and device check. */
   ownsProfile(proof: AccountProof, device: string, profileId: string): Promise<boolean>;
   /** One atomic step of a submit under the ticket's row lock; see `commitStep`. */
@@ -477,6 +482,12 @@ export function memoryMatchStore(
       const row: StoredTicket = { ...t, ranked: true, profileId: host.profileId, declared: declaredCopy(host.declared), accountId: host.proof.accountId, opponentAccountId: guest.proof.accountId, opponentProfileId: guest.profileId, opponentDeclared: declaredCopy(guest.declared), status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
       tickets.set(row.id, copyTicket(row));
       return { kind: 'ok', ticket: copyTicket(row) };
+    },
+    async voidOpen(id, now) {
+      const t = tickets.get(id);
+      if (!t || t.status !== 'open') return false;
+      write(t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now);
+      return true;
     },
     async ownsProfile(proof, device, profileId) {
       await guard(proof, device);

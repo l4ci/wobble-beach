@@ -286,3 +286,83 @@ describe('ranked wire contract', () => {
     for (const code of ['ranked-pass', 'ranked-failed']) expect(parseServerMsg(JSON.stringify({ t: 'error', code }))).toEqual({ t: 'error', code });
   });
 });
+
+/** Holds the ranked ticket issue until `release()`: the window in which a seat can leave or reconnect. `id` is the ticket it stored. */
+function holdIssue(r: Rig) {
+  const matches = r.store.matches, real = matches.issueRanked.bind(matches);
+  let release!: () => void, started!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; }), begun = new Promise<void>(resolve => { started = resolve; });
+  const held = { id: '', release: () => release(), begun };
+  let first = true;
+  matches.issueRanked = async (...args) => { if (first) { first = false; started(); await gate; } const res = await real(...args); if (res.kind === 'ok' && held.id === '') held.id = res.ticket.id; return res; };
+  return held;
+}
+const tick = () => new Promise(resolve => setTimeout(resolve, 200));
+
+describe('ranked queue: a seat that leaves while the ticket is issued (#1363)', () => {
+  it('voids the ticket when a seat leaves before the issue resolves, and queues the other seat again', async () => {
+    const r = await setup();
+    const held = holdIssue(r);
+    const [a, b, c] = [await r.account('orphan-a'), await r.account('orphan-b'), await r.account('orphan-c')];
+    const host = await queue(r, a), guest = await queue(r, b);
+    await host.next(); await guest.next(); await host.next();
+    await held.begun;
+    guest.send({ t: 'leave' });
+    await expect(host.next()).resolves.toEqual({ t: 'peer-left' });
+    held.release();
+    // the host is listed again, and a new account pairs with it at once
+    expect(await host.next()).toMatchObject({ t: 'room' });
+    expect(held.id).not.toBe('');
+    expect(await r.stored(a, held.id)).toMatchObject({ status: 'void', reason: 'interrupted' });
+    const third = await queue(r, c);
+    expect(await third.next()).toMatchObject({ t: 'joined', role: 'guest' });
+    expect(await host.next()).toMatchObject({ t: 'peer-joined' });
+    const t0 = ticketOf(await host.next());
+    expect(t0.id).not.toBe(held.id);
+    expect(await r.stored(a, t0.id)).toMatchObject({ status: 'open', ranked: true });
+  });
+
+  it('voids the ticket when a seat reconnects on a new socket during the issue', async () => {
+    const r = await setup();
+    const held = holdIssue(r);
+    const [a, b] = [await r.account('orphan-d'), await r.account('orphan-e')];
+    const host = await queue(r, a), guest = await queue(r, b);
+    const { code } = (await host.next()) as { code: string };
+    const { seat } = (await guest.next()) as { seat: string };
+    await host.next();
+    await held.begun;
+    guest.ws.terminate();
+    await expect(host.next()).resolves.toEqual({ t: 'peer-left' });
+    const back = await r.connect();
+    back.send({ t: 'join', code, seat });
+    expect(await back.next()).toMatchObject({ t: 'joined' });
+    await host.next();
+    held.release();
+    await expectError(back, 'ranked-failed');
+    expect(await host.next()).toMatchObject({ t: 'room' });
+    expect(await r.stored(a, held.id)).toMatchObject({ status: 'void' });
+    // the open-ticket limit of the host is not charged: it queues and pairs again
+    const fresh = await queue(r, await r.account('orphan-f'));
+    expect(await fresh.next()).toMatchObject({ t: 'joined', role: 'guest' });
+    expect(ticketOf(await host.next().then(async m => (m.t === 'peer-joined' ? host.next() : m)))).toMatchObject({ side: 0 });
+  });
+
+  it('takes a waiter off the queue when it leaves or drops before any pairing (#1363)', async () => {
+    const r = await setup();
+    const [a, b, c] = [await r.account('wait-a'), await r.account('wait-b'), await r.account('wait-c')];
+    const first = await queue(r, a);
+    expect(await first.next()).toMatchObject({ t: 'room' });
+    first.send({ t: 'leave' });
+    await tick();
+    // the account may queue again, and the next account finds an empty queue (it waits instead of pairing with the one that left)
+    const again = await queue(r, a);
+    expect(await again.next()).toMatchObject({ t: 'room' });
+    again.ws.terminate();
+    await tick();
+    const waiter = await queue(r, b);
+    expect(await waiter.next()).toMatchObject({ t: 'room' });
+    const other = await queue(r, c);
+    expect(await other.next()).toMatchObject({ t: 'joined', role: 'guest' });
+    expect(await waiter.next()).toMatchObject({ t: 'peer-joined' });
+  });
+});
