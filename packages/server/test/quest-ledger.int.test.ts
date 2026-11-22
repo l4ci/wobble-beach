@@ -8,7 +8,7 @@ import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
 import { accountHarness } from './account-saves-contract';
-import { questLedgerContract } from './quest-ledger-contract';
+import { input, limits, ok, questLedgerContract, ticket } from './quest-ledger-contract';
 import { ZONE, profileBody, questClient, statsBody } from './quest-fixtures';
 
 // Server quests (#1345) on PostgreSQL: credits in the ticket's transaction after its ledger booking, once per quest receipt.
@@ -87,8 +87,9 @@ it('does not settle a ticket whose quest credit a statement timeout cancelled; t
   expect((await f.store.quests.state(me, pid))!.settlementSequence).toBe(1);
 });
 
-// A visit and a settlement of one profile take (4) the balance row before (5) the quest row, so at the same time they queue
-// and neither loses the other's write.
+// A visit and a settlement of one profile that are both the account's own requests (a bot ticket) lock the same account row
+// first (step 1), so they always run one after the other: this test checks that neither loses the other's write, not the lock
+// order of steps 4 and 5. The order is tested by the duel test below.
 it('keeps both a visit and a settlement of one profile that run at the same time', async () => {
   const monday = Date.UTC(2026, 10, 16, 10), f = await harness(), me = f.proof.accountId, pid = questClient.visitingProfile(monday);
   await withDocs(f, pid);
@@ -104,6 +105,53 @@ it('keeps both a visit and a settlement of one profile that run at the same time
   const entries = await f.store.ledger.entries(me);
   expect(entries.filter(e => e.source === 'match')).toHaveLength(1);
   expect((await f.store.ledger.balance(me, pid))!.gold).toBe(entries.reduce((g, e) => g + e.gold, 0));
+});
+
+/** Polls `pg_stat_activity` until `n` other backends wait for a lock: the lock state itself, no fixed sleep. */
+async function waitForLockWaiters(n: number): Promise<void> {
+  for (let i = 0; i < 500; i++) {
+    const r = await pool.query<{ c: string }>("SELECT count(*) AS c FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND wait_event_type='Lock'");
+    if (Number(r.rows[0]!.c) >= n) return;
+    await new Promise(res => setTimeout(res, 20));
+  }
+  throw new Error(`fewer than ${n} backends waited for a lock`);
+}
+
+// The race the lock order exists for: the opponent's request settles a duel and, with the issuer's account only KEY SHARE locked
+// (step 2, which does not conflict with the issuer's own NO KEY UPDATE), takes the issuer's balance row (4) then quest row (5),
+// while the issuer's visit holds that account and takes the same two rows. Both rows are held outside until the visit waits for
+// the balance row and the settlement waits for a row of the profile; then they are released at once. Visit (balance, quest) and
+// settlement (balance, quest) queue behind each other. A visit that took the quest row first would hold it while the settlement
+// holds the balance row: a deadlock, and PostgreSQL aborts one of them (40P01).
+it('does not deadlock a visit with the settlement of a duel that the opponent closes', async () => {
+  const monday = Date.UTC(2026, 10, 16, 10), f = await harness(), me = f.proof.accountId, pid = questClient.visitingProfile(monday);
+  await withDocs(f, pid);
+  const other = await f.other(), device = await f.store.createDevice('guest-race'), m = f.store.matches;
+  const deviceRevision = (await f.store.accounts.read(other, device)).device.revision;
+  await f.store.accounts.select(other, device, { local: [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 100 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 100 }], accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
+  expect(await f.store.quests.visit(f.proof, f.device, pid, monday)).toBe('ok');
+  // Rows to hold: the visit may have dropped an unpaid balance row.
+  await pool.query('INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,0,0,0,0,1,1) ON CONFLICT DO NOTHING', [me, pid]);
+  await m.issue(f.proof, f.device, ticket('qd', 'online', pid, monday), limits);
+  await m.join(other, device, 'qd', { now: monday + 1, version: V, serverVersion: V, profileId: pid, declared });
+  expect(await m.commit(f.proof, f.device, 'qd', input(1, ok('qd', 'online'), monday + 2))).toMatchObject({ kind: 'verdict', verdict: { status: 'pending' } });
+  const c = await pool.connect();
+  let visit: Promise<string>, close: Promise<unknown>;
+  try {
+    await c.query('BEGIN');
+    await c.query('SELECT 1 FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [me, pid]);
+    await c.query('SELECT 1 FROM quest_state WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [me, pid]);
+    visit = f.store.quests.visit(f.proof, f.device, pid, monday + 3);
+    await waitForLockWaiters(1);
+    close = m.commit(other, device, 'qd', input(1, ok('qd', 'online'), monday + 4));
+    await waitForLockWaiters(2);
+  } finally { await c.query('ROLLBACK'); c.release(); }
+  expect(await visit).toBe('ok');
+  expect(await close).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+  expect(await m.read(f.proof, f.device, 'qd')).toMatchObject({ status: 'settled' });
+  const state = await f.store.quests.state(me, pid);
+  expect(state!.settlementSequence).toBe(1);
+  expect(state!.weekly.quests.find(q => q.typeId === 'W01')!.distinct).toEqual(['2026-11-16']);
 });
 
 // Migration 026 recreates the ledger source check after 025 (#1344) did: it must keep 'purchase' and add 'quest'. A quest row

@@ -55,6 +55,10 @@ function retained(s: QuestState | null, at: number): string[] {
   return periodsOf(s).filter(p => p.key >= (p.kind === 'daily' ? oldest.day : oldest.week)).flatMap(p => p.quests.map(q => q.id));
 }
 
+/**
+ * The zone is the server row's once it exists (#1385): the stored stats document only seeds the first assignment, and a zone the
+ * client writes after that is never read, so a claim or a save upload cannot move the profile into another zone's period.
+ */
 function activate(previous: QuestState | null, profileId: string, docs: QuestDocs, now: number, intentional: boolean, keep: readonly string[] = []): QuestState | null {
   const zone = previous?.zone ?? docs.zone;
   if (!zone) return null;
