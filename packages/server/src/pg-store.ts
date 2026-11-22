@@ -3,6 +3,7 @@ import { pgReplayStore } from './pg-replay-store';
 import { pgBoardEntryStore } from './pg-board-entry-store';
 import { pgMatchStore } from './pg-match-store';
 import { pgLedgerStore } from './pg-ledger';
+import { pgShopStore } from './pg-shop';
 import { pgAdminStore } from './pg-admin-store';
 import { wins } from '@wobble/shared';
 import type pg from 'pg';
@@ -33,6 +34,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     boardEntries: pgBoardEntryStore(pool),
     matches: pgMatchStore(pool),
     ledger: pgLedgerStore(pool),
+    shop: pgShopStore(pool),
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),
     async createDevice(secretHash, maxDevices) {

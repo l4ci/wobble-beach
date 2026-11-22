@@ -304,3 +304,37 @@ describe('migration 024 (shadow economy ledger)', () => {
     expect((await one(pool, 'SELECT (SELECT count(*) FROM ledger_entries)::int + (SELECT count(*) FROM ledger_balances)::int AS n')).n).toBe(0);
   });
 });
+
+describe('migration 025 (shop purchases)', () => {
+  it('keeps ticket entries; a purchase names its request and item, no ticket; one per request id and per profile item', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('024_economy_ledger.sql');
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('s@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','t1','match',5,10,1,3)", [acc]);
+    const entriesBefore = (await pool.query('SELECT * FROM ledger_entries')).rows;
+    // Migrations numbered between 024 and 025 land from other branches; apply them first so only 025 is measured.
+    await upTo(files[files.indexOf('025_shop_purchases.sql') - 1]!);
+    expect(await upTo('025_shop_purchases.sql')).toEqual(['025_shop_purchases.sql']);
+    expect((await pool.query('SELECT * FROM ledger_entries')).rows).toEqual(entriesBefore.map(r => ({ ...r, request_id: null, item_id: null })));
+    expect(await upTo('025_shop_purchases.sql')).toEqual([]);
+
+    const entry = (ticket: string | null, source: string, request: string | null, item: string | null, gold = -60, profile = 'p1') => pool.query(
+      'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,0,1,3)',
+      [acc, profile, ticket, request, item, source, gold]);
+    await entry(null, 'purchase', 'r1', 'cap:rot');
+    await expect(entry(null, 'purchase', 'r1', 'headband:rot')).rejects.toThrow(/ledger_entries_request/);
+    await expect(entry(null, 'purchase', 'r2', 'cap:rot')).rejects.toThrow(/ledger_entries_purchased_item/);
+    await entry(null, 'purchase', 'r2', 'cap:rot', -60, 'p2');
+    await expect(entry(null, 'purchase', null, 'cap:gelb')).rejects.toThrow(/ledger_entries_purchase/);
+    await expect(entry('t2', 'purchase', 'r3', 'cap:gelb')).rejects.toThrow(/ledger_entries_purchase/);
+    await expect(entry(null, 'purchase', 'r3', 'cap:gelb', 60)).rejects.toThrow(/ledger_entries_purchase/);
+    await expect(entry(null, 'match', null, null, 5)).rejects.toThrow(/ledger_entries_ticket_sources/);
+    await expect(entry('t2', 'level', 'r4', null, 5)).rejects.toThrow(/ledger_entries_ticket_sources/);
+    await expect(entry(null, 'refund', 'r5', 'cap:gelb')).rejects.toThrow(/ledger_entries_source_check/);
+    await expect(pool.query('UPDATE ledger_entries SET gold=999')).rejects.toThrow(/append-only/);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(0);
+  });
+});

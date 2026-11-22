@@ -15,6 +15,8 @@ export type TapTarget = { kind: 'random'; slot: 'ball' | 'color' } | { kind: 'pr
 /** The bottom action row: shown for a trial item or an open variant bar; `bare` drops the name and price the tile and bar already carry. */
 export interface BuyBar { hidden: boolean; bare: boolean; actionId: string | null }
 
+/** A cosmetic set in the wardrobe's Sets tab (#1282): its parts with owned and worn state. `worn`: every owned part is worn. */
+export interface WardrobeSet { id: string; parts: { id: string; owned: boolean; worn: boolean }[]; complete: boolean; worn: boolean }
 export interface InventoryTileInput { skin: SkinRef; inventory: readonly string[]; ball?: BallId; color?: ColorName; ballRandom?: boolean; colorRandom?: boolean }
 /** Labels are supplied by the caller; the model never reads the current language. */
 export interface InventoryLabels {

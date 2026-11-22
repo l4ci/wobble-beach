@@ -34,6 +34,7 @@ export const plData = {
   'ach.onlinewins.name': "Wygrane online", 'ach.onlinewins.t0': "Pierwsza krew online", 'ach.onlinewins.t1': "Surfer sieci", 'ach.onlinewins.t2': "Globalny atakujący", 'ach.onlinewins.t3': "Piaskowy król sieci",
   'ach.goldearned.name': "Zdobyte złoto", 'ach.goldearned.t0': "Drobniaki", 'ach.goldearned.t1': "Baron plaży", 'ach.goldearned.t2': "Piaskowy magnat", 'ach.goldearned.t3': "Sknerus Piaskus",
   'ach.wardrobe.name': "Posiadane dodatki", 'ach.wardrobe.t0': "Łowca wystaw", 'ach.wardrobe.t1': "Ikona stylu", 'ach.wardrobe.t2': "Garderoba bez końca", 'ach.wardrobe.t3': "Kolekcjoner z Szatni",
+  'ach.sets.name': "Kompletne zestawy", 'ach.sets.t0': "Dopasowany strój", 'ach.sets.t1': "Kolekcjoner zestawów", 'ach.sets.t2': "Pełna kolekcja",
   'ach.invites.name': "Znajomi, którzy dołączyli przez twój link", 'ach.invites.t0': "Dobry gospodarz",
   'ach.rematch.name': "Rozegrany rewanż online", 'ach.rematch.t0': "Jeszcze raz!",
   'ach.houserules.name': "Wygrana z własnymi zasadami", 'ach.houserules.t0': "Naginacz zasad",

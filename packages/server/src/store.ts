@@ -2,6 +2,7 @@ import type { ReplayStore } from './replay-store';
 import type { BoardEntryStore } from './board-entry-store';
 import type { MatchStore } from './match-store';
 import type { LedgerStore } from './ledger';
+import type { ShopStore } from './shop';
 import type { AdminStore } from './admin-store';
 import type { AccountDeletionStore } from './deletion-store';
 import type { AccountSaveStore } from './account-save-store';
@@ -33,6 +34,8 @@ export interface DocStore {
   matches: MatchStore;
   /** The shadow economy ledger (#1343): bookings of settled tickets per (account, profile); written by the match store. */
   ledger: LedgerStore;
+  /** Shop purchases (#1344), booked in the shadow ledger. */
+  shop: ShopStore;
   accounts: AccountSaveStore;
   deletions: AccountDeletionStore;
   /** `maxDevices`: refuse (QuotaError) when this many devices exist already. */

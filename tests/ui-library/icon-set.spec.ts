@@ -16,12 +16,17 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
     const singleSheet = atoms.filter(item => item.atomLayout === 'single-sheet').length;
     return { total: cases.length, atoms: atoms.length, stateFrames: atoms.length - singleSheet, singleSheet, compositions: cases.length - atoms.length };
   }, '/tools/ui-library/manifest.ts');
-  // 262/192: #1238 added the composition case `wardrobe-rarity-help` (a badge opens the rarity legend).
+  // 262/192: #1238 added the composition case `wardrobe-rarity-help` (the header opens the rarity legend; a card badge opened it before #1353).
   // 263/71/24: #1337 added the single-sheet atom case `canvas-patterns` (the 18 pattern skins).
   // 264/193: #1330 added the status case `online-status-ranked` (the Ranked search, with its Quick match offer after 30 s).
   // 269/198: #1342 added the composition cases `profile-board`, `profile-board-hidden`, `profile-board-loading`, `profile-board-error` and `profile-board-signed-out` (leaderboard rows in profile settings).
   // 271/200: #1241 added the composition cases `replays-one` and `replays-long` (on main 265/194, without the #1342 cases).
-  expect(classification).toEqual({ total: 271, atoms: 71, stateFrames: 47, singleSheet: 24, compositions: 200 });
+  // 265/194: #1241 added the composition cases `replays-one` and `replays-long`.
+  // 269/198: #1282 added the composition cases `shop-sets`, `shop-sets-complete`, `shop-sets-too-expensive` and `shop-sets-out-of-season`.
+  // 271/200: #1282 added the composition cases `wardrobe-sets` and `wardrobe-sets-none`.
+  // 272/72/48: #1359 added the atom case `reaction-picker-touch` (closed, open, locked).
+  // 278/206: merge of main into milestone/M02 after the ranked queue (#1330); counts taken from the real catalog.
+  expect(classification).toEqual({ total: 278, atoms: 72, stateFrames: 48, singleSheet: 24, compositions: 206 });
   const classificationPath = test.info().outputPath('catalog-classification.json');
   await writeFile(classificationPath, JSON.stringify(classification, null, 2));
   await test.info().attach('catalog-classification', { path: classificationPath, contentType: 'application/json' });

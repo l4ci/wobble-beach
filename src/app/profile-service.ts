@@ -36,7 +36,8 @@ import { onlineProfileAt } from '../game/online-match';
 import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
 import { equip, equipBall, rerollPick, unequip } from '../profile/inventory';
-import { colorOfItem, wardrobeOwned, type ItemSlot } from '../data/items';
+import { colorOfItem, type ItemSlot } from '../data/items';
+import { ownedCounts } from '../data/achievements';
 import type { ColorName } from '../data/colors';
 import { evidenceOf } from '../game/online-terminal';
 import { createAfkSettlement } from './afk-settlement';
@@ -260,10 +261,10 @@ export function createProfileService(d: ProfileServiceDeps) {
       toast({ ic: 'mark:warning', title: status.kind === 'season' ? t(seasonKey(status.season)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
       return false;
     }
-    const tiersBefore = achTiers(statsOf(p), wardrobeOwned(p.inventory));
+    const tiersBefore = achTiers(statsOf(p), ownedCounts(p.inventory));
     buy(p, statsOf(p), id, seasons);
     saveProfile(); saveStatsOf(p.id);
-    announceUnlocks(p.id, unlocksBetween(tiersBefore, statsOf(p), p.name, false, wardrobeOwned(p.inventory)));
+    announceUnlocks(p.id, unlocksBetween(tiersBefore, statsOf(p), p.name, false, ownedCounts(p.inventory)));
     if (colorOfItem(id)) equipItem(id);
     toast({ ic: 'mark:shopping', title: t('screens.shop.toastBought'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
     return true;

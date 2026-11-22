@@ -81,6 +81,7 @@ export function buildInput(h: InputInputs): InputGroup {
   const reactionUi = createReactionController({
     app, intents: inputApi.reactions, wheels, button: document.getElementById('react-btn')!,
     touchSide: () => [0, 1].find(i => usesSource(inputEnv, i, 'touch') || usesSource(inputEnv, i, 'tilt')) ?? -1,
+    twoHumans: inputEnv.twoHumans,
     anchor: side => {
       const rect = canvas().getBoundingClientRect(), b = blobs[side];
       return { x: rect.left + view.ox + b.x * view.s, y: rect.top + view.oy + (b.y - 70) * view.s };
