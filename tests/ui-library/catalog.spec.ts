@@ -1,5 +1,13 @@
 import { openVerifiedFrame } from './verified-frame';
 import { expect, test, type Page } from '@playwright/test';
+import { da } from '../../src/i18n/lang/da';
+import { de } from '../../src/i18n/lang/de';
+import { en } from '../../src/i18n/lang/en';
+import { es } from '../../src/i18n/lang/es';
+import { fr } from '../../src/i18n/lang/fr';
+import { it as itLang } from '../../src/i18n/lang/it';
+import { pl } from '../../src/i18n/lang/pl';
+import { tr } from '../../src/i18n/lang/tr';
 
 const route = '/tools/ui-library/index.html';
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
@@ -859,3 +867,48 @@ test('achievement glyph library shows all 37 drawings including the six proposal
   expect(new Set(drawings.slice(0, 6).map(d => d.html)).size).toBe(6);
   await frame.locator('.achlist').screenshot({ path: test.info().outputPath('achievement-glyph-proposals.png') });
 });
+
+// #1377: a chip selected without a keyboard (a fixture's click(), a tap on a chip half under the fade) scrolls into view.
+for (const id of ['wardrobe-preview-purchase', 'wardrobe-categories']) {
+  test(`${id}: every chip a click selects is fully in view (fr, 390x844)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 1600 });
+    const frame = await openCase(page, id, '&view=whole&locale=fr&viewport=390x844');
+    const row = frame.locator('#inv-cats');
+    const ids = await row.locator('[data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
+    expect(ids.length).toBeGreaterThan(4);
+    for (const chip of [...ids].reverse()) {
+      await row.evaluate((el, c) => el.querySelector<HTMLElement>(`[data-chip="${c}"]`)!.click(), chip);
+      const gap = await row.evaluate(el => {
+        const on = el.querySelector<HTMLElement>('[data-chip][aria-selected="true"]')!, r = el.getBoundingClientRect(), c = on.getBoundingClientRect();
+        return { chip: on.dataset.chip, left: c.left - r.left, right: r.right - c.right };
+      });
+      expect(gap.chip).toBe(chip);
+      expect(gap.left, `${chip} cut on the left`).toBeGreaterThanOrEqual(0);
+      expect(gap.right, `${chip} cut on the right`).toBeGreaterThanOrEqual(0);
+    }
+  });
+}
+
+// #1377: every card title fits the ribbon on one line in every language. The ribbon is 44px high, so a second line is cut.
+const TITLE_KEYS = ['admin.title', 'menu.news.title', 'quests.title'] as const;
+for (const [locale, dict] of Object.entries({ de, en, es, it: itLang, pl, fr, tr, da })) {
+  for (const viewport of ['390x844', '1280x800']) {
+    test(`card titles fit the ribbon on one line (${locale}, ${viewport})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1600, height: 1600 });
+      const frame = await openCase(page, 'stats-stats', `&view=whole&locale=${locale}&viewport=${viewport}`);
+      const titles = [...new Set(Object.entries(dict).filter(([key]) => key.startsWith('screens.title.') || (TITLE_KEYS as readonly string[]).includes(key)).map(([, text]) => String(text)))];
+      expect(titles.length).toBeGreaterThan(8);
+      for (const text of titles) {
+        const fit = await frame.locator('#m-title').evaluate(async (h1, value) => {
+          h1.textContent = value;
+          await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const ribbon = h1.parentElement!.getBoundingClientRect(), card = h1.closest('.cardwrap')!.getBoundingClientRect();
+          return { wide: h1.scrollWidth - h1.clientWidth, high: h1.scrollHeight - h1.clientHeight, out: Math.max(card.left - ribbon.left, ribbon.right - card.right) };
+        }, text);
+        expect(fit.wide, `${text}: cut on the right`).toBeLessThanOrEqual(0);
+        expect(fit.high, `${text}: wraps to a second line`).toBeLessThanOrEqual(0);
+        expect(fit.out, `${text}: ribbon leaves the card`).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+}

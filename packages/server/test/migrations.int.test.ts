@@ -237,6 +237,33 @@ describe('migration 021 (ranked tickets)', () => {
   });
 });
 
+describe('migration 022 (ratings)', () => {
+  it('only adds its table: rows of the earlier tables stay, a second run applies nothing, games cannot go negative and the row goes with the account', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('021_ranked_tickets.sql');
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('r@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked) VALUES('t1',$1,'online','{}',1,'v',1,2,'{}','{}',true)", [acc]);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const before = await tables(), ticketsBefore = (await pool.query('SELECT * FROM match_tickets')).rows, accountsBefore = (await pool.query('SELECT * FROM accounts')).rows;
+
+    expect(await upTo('022_ratings.sql')).toEqual(['022_ratings.sql']);
+    expect((await tables()).filter(t => !before.includes(t))).toEqual(['ratings']);
+    expect((await pool.query('SELECT * FROM match_tickets')).rows).toEqual(ticketsBefore);
+    expect((await pool.query('SELECT * FROM accounts')).rows).toEqual(accountsBefore);
+    expect(await upTo('022_ratings.sql')).toEqual([]);
+
+    await expect(pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,1000,-1,1)', [acc])).rejects.toThrow(/ratings_games_check/);
+    await expect(pool.query("INSERT INTO ratings(account_id,rating,games,updated_at) VALUES('00000000-0000-0000-0000-000000000000',1000,0,1)")).rejects.toThrow(/ratings_account_id_fkey/);
+    await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,1020,1,1)', [acc]);
+    await expect(pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,1000,0,1)', [acc])).rejects.toThrow(/ratings_pkey/);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM ratings')).n).toBe(0);
+    expect(await migrate(pool)).toEqual(files.slice(files.indexOf('022_ratings.sql') + 1));
+  });
+});
+
 describe('migration 023 (public board entries)', () => {
   it('only adds its table: rows of the earlier tables stay, a second run applies nothing, the checks refuse partial rows and the row goes with the account', async () => {
     const files = await realFiles();

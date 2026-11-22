@@ -2,8 +2,9 @@ import { isAdminAccounts, isAdminStats } from './admin';
 import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply, isSessionReply } from './account';
 import { isIceReply } from './ice';
 import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite } from './board';
+import { isAccountRating } from './rating';
 import { isReplayListReply, isShareReply } from './replay';
-import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict } from './match';
+import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
 import { isShopPurchaseReply, isShopPurchaseRequest } from './shop';
 import { isConnectFailureReport } from './connect-failure';
 import { isVisitMessage } from './visit';
@@ -50,6 +51,8 @@ export const ROUTES = {
   boardEntryWrite: { method: 'PUT', path: '/account/board-entry', req: isBoardEntryWrite, res: isBoardEntry },
   /** Sets only the server-owned `hidden` flag ("Hide me"); the same value on every device of the account. */
   boardEntryHidden: { method: 'PUT', path: '/account/board-entry/hidden', req: isBoardHiddenWrite, res: isBoardEntry },
+  /** The signed-in account's Elo rating from verified ranked results (#1331): `{ rating, games, provisional }`, or `{ rating: null }` before its first rated game. */
+  accountRating: { method: 'GET', path: '/account/rating', res: isAccountRating },
   /** Match tickets and verified results (#1078, slice 2); registered only when the server env `MATCH_VERIFY=1` is set. */
   matchTicket: { method: 'POST', path: '/account/matches/tickets', req: isMatchTicketRequest, res: isMatchTicket },
   matchJoin: { method: 'POST', path: '/account/matches/tickets/:id/join', req: isMatchJoinRequest, res: isMatchTicket },
@@ -58,6 +61,8 @@ export const ROUTES = {
   matchStatus: { method: 'GET', path: '/account/matches/tickets/:id', res: isMatchTicketStatus },
   /** A single-use pass for the signal socket's ranked queue (#1330); the account proves itself here, the socket carries no account. */
   matchRankedPass: { method: 'POST', path: '/account/matches/ranked', req: isMatchRankedPassRequest, res: isMatchRankedPass },
+  /** Server quests (#1345), shadow: the W01 visit event of a profile; registered with the match routes (`MATCH_VERIFY=1`). */
+  questVisit: { method: 'POST', path: '/account/quests/visit', req: isQuestVisitRequest },
   /** A shop purchase booked in the shadow ledger (#1344); registered only with `MATCH_VERIFY=1`, like the match routes. */
   shopPurchase: { method: 'POST', path: '/account/shop/purchases', req: isShopPurchaseRequest, res: isShopPurchaseReply },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },

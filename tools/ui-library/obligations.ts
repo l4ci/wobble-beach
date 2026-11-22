@@ -637,6 +637,8 @@ const U = 'src/ui/screens/', C = 'src/ui/components/';
 const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
 /** Mirrors QUEST_HELP_KINDS in quest-contract.ts (Node scripts cannot import it); the case ids are `quests-help-<kind>`. */
 const QUEST_HELP_KINDS = ['standard', 'bot', 'custom', 'completed'] as const;
+/** The states of `settings-input-bindings` (the binding editor, #838); the case in cases/menu.ts must declare exactly these. */
+const BINDING_STATES = ['default', 'arrows', 'pad-connected', 'pad-disconnected', 'pad-nonstandard', 'capture-key', 'capture-pad', 'conflict', 'conflict-multi', 'reserved', 'reset-confirm', 'not-saved', 'keyboard-focus', 'pad-focus'] as const;
 const QUEST_HELP_CASES = QUEST_HELP_KINDS.map(kind => `quests-help-${kind}`);
 /** One reviewed occurrence: candidate id (relative to its file) -> family -> required states -> cases that show them. */
 const at = (file: string, id: string, family: string, states: readonly string[], cases: readonly string[]): Obligation =>
@@ -852,6 +854,8 @@ export const obligations: readonly Obligation[] = [
   at(`${C}dropdown.ts`, 'control:create:button@dropdown', 'dropdown', ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label'], ['dropdown']),
   // Menu and pad actions act on the open list: the open state shows the list they drive.
   ...(['up', 'down', 'left', 'right', 'confirm', 'back', 'pause'] as const).map(action => at(`${C}dropdown.ts`, `state:DropdownAction.${action}`, 'open-list menu action', ['open'], ['dropdown'])),
+  at(`${C}binding-editor.ts`, 'ui-module', 'component module', [...BINDING_STATES], ['settings-input-bindings']),
+  at(`${C}binding-editor.ts`, 'control:create:button@button', 'binding row and panel button (row, Cancel, Swap, Reset, Retry)', [...BINDING_STATES], ['settings-input-bindings']),
   at(`${C}tab-row.ts`, 'control:create:button@tabRow', 'tab', ['first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'], ['tab-row']),
   at(tip, 'control:create:button@mountHelpTip', 'help-tip', ['closed', 'hover', 'sticky', 'escape'], ['help-tip']),
   at(tip, 'control:create:button@mountRichHelpTip', 'quest help button', ['closed', 'open'], [...QUEST_HELP_CASES]),
@@ -1082,6 +1086,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('controls-compact', 'buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'),
   kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
   kase('dropdown', 'closed', 'open', 'selected', 'disabled', 'long-list', 'long-label'),
+  kase('settings-input-bindings', ...BINDING_STATES),
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed', 'beside'),

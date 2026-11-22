@@ -59,3 +59,7 @@ Die metallische Körperfarbe Gold ist die Ausnahme von den vier Stufen; sie kost
 Bereits gekaufte Items bleiben besessen; Preisänderungen erstatten oder buchen nichts zurück. Einzelpreise stehen im Katalog unter Items.
 
 Saisonale Items werden nur während ihrer Saison im Shop angeboten und verkauft. Der Hinweis (z. B. „Nur im Winter“) steht am Angebot; Winter läuft von Dezember bis Februar. Besitz und Ausrüstung bleiben ganzjährig erhalten. Saisonale Meilenstein-Items werden außerhalb ihrer Saison zurückgehalten und beim nächsten Spiel in der Saison nachgereicht; Level-Gold wird sofort ausgezahlt. Die Zufallsauswahl der Umkleide zieht nur besessene Bälle und Farben. Für Erwerb und Belohnungen zählt der lokale Kalender, unabhängig von Online-Kulisse oder Debug-Saison.
+
+## Sets
+
+Teile, die zusammengehören, gibt es im Shop-Tab „Sets“ auch als Set: Weihnachtsmann (3 Teile), Weihnachtself (2 Teile). Das Set kostet die Summe der noch fehlenden Teile minus 20 %, auf ganzes Gold abgerundet; bereits besessene Teile senken den Preis. Der Kauf zieht den Set-Preis einmal ab und fügt alle fehlenden Teile hinzu, bei zu wenig Gold ändert er nichts. Einzelteile bleiben zum normalen Preis kaufbar. Ein Set wird nur angeboten, solange jedes Teil verkauft wird, ein saisonales Set also nur in seiner Saison. Komplette Sets zählen für den Erfolg „Komplette Kosmetik-Sets“.

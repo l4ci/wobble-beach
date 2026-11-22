@@ -18,6 +18,7 @@ import { accountDeletionRoutes, type AccountDeletionDeps } from './routes/accoun
 import type { AccountSaveLimits } from './account-save-store';
 import { replaysRoutes } from './routes/replays';
 import { boardEntryRoutes } from './routes/board-entry';
+import { ratingRoutes } from './routes/rating';
 import { matchesRoutes } from './routes/matches';
 import { shopRoutes, type ShopLimits } from './routes/shop';
 import type { MatchLimits, StartResimulation } from './match-verifier';
@@ -140,6 +141,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe, deps.turn, ranked);
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);
+  ratingRoutes(app, deps, deviceOf);
   shopRoutes(app, deps, deviceOf);
   previewRoutes(app, rooms, limits);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now));

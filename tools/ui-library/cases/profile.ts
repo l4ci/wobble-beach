@@ -323,7 +323,7 @@ async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopM
   const shop = mountShop(cardRoot(), { ...model.ctx,
     // A fixed remaining time keeps the countdown the same on every run: 3d 04:12:09.
     query: { itemSeasons: () => seasons, itemSeasonRemaining: () => SHOP_REMAINING_MS, blobColor: i => model.ctx.query.blobColor(i) },
-    // The sets port calls the real buySet on the fixture profile (#1282); the game passes no port until the look is approved.
+    // The sets port calls the real buySet on the fixture profile (#1282); the game passes app/profile-service.ts `buySet` through UiContext.sets.
     ...options.sets ? { sets: { list: COSMETIC_SETS, buySet(id: string) {
       const set = cosmeticSetById(id), stats = model.ctx.session.stats[p.id];
       if (!set || setBuyStatus(p, stats, set, seasons).kind !== 'buyable') return false;
@@ -460,7 +460,7 @@ const setFull = (id: string) => () => goldText(setOffers.get(id)!.fullPrice);
 const setCard = (id: string, tag = '') => `#shop-grid ${tag}.shop-set[data-part="set:${id}"]`;
 const setsMeta = {
   ...shopMeta, sources: [src('shop.ts', 'mountShop / setCardHtml', '#shop-grid .shop-set'), { file: 'src/profile/cosmetic-sets.ts', symbol: 'setOffer' }, { file: 'src/profile/shop.ts', symbol: 'setBuyStatus / buySet' }],
-  obligations: ['The game passes no sets port yet: the Sets tab shows only here until the maintainer approves the look (#1282 T4, T5). Buying runs the real buySet on the fixture profile. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
+  obligations: ['The game passes the same sets port through UiContext.sets (#1282). Buying runs the real buySet on the fixture profile. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
 } as const;
 const shopSets: LibraryCase[] = [
   {
@@ -603,7 +603,7 @@ async function mountWardrobeSets(fixture: FixtureContext, own: readonly string[]
   ]);
   const p = model.ctx.session.profile!;
   const screen = mountInventory(cardRoot(), { ...model.ctx,
-    // The sets port runs the real equipSet on the fixture profile; the game passes no port until the look is approved (#1282 T4, T5).
+    // The sets port runs the real equipSet on the fixture profile; the game passes app/profile-service.ts `equipSet` through UiContext.sets (#1282).
     sets: { list: COSMETIC_SETS, equipSet(id: string) { p.skin = equipSet(p, id); fixture.emit({ name: 'profile.equipSet', value: id }); } },
   });
   model.ctx.router.register(screen.def, screen.el); screen.show();
@@ -611,7 +611,7 @@ async function mountWardrobeSets(fixture: FixtureContext, own: readonly string[]
 }
 const wardrobeSetsMeta = {
   ...invMeta, sources: [src('inventory.ts', 'mountInventory / setCardHtml', '#inv-grid .inv-set'), src('inventory-model.ts', 'wardrobeSets'), { file: 'src/profile/inventory.ts', symbol: 'equipSet' }],
-  obligations: ['The game passes no sets port yet: the Sets tab shows only here until the maintainer approves the look (#1282 T4, T5). Wear set runs the real equipSet on the fixture profile; the menu figure it dresses is outside this frame. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
+  obligations: ['The game passes the same sets port through UiContext.sets (#1282). Wear set runs the real equipSet on the fixture profile; the menu figure it dresses is outside this frame. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
 } as const;
 const wardrobeSetCases: LibraryCase[] = [
   {

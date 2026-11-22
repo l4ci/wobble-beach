@@ -1,11 +1,16 @@
 import type { LibraryCase, StateExpectation } from '../types';
 import { COMPLETE_LANGS, LANGUAGES, languageLabel } from '../../../src/i18n/registry';
 import { t } from '../../../src/i18n';
+import type { TextKey } from '../../../src/i18n';
+import { keyLabel } from '../../../src/config/binding-labels';
+import type { BindSet, KeyAction } from '../../../src/config/bindings';
+import type { BindingEditorModel } from '../../../src/ui/components/binding-editor';
+import { specimen } from '../scaffold';
 
 /** One state per tab after General (the default state): the tab, and a control only that tab holds. */
 const TAB_STATES = [['tab-input', 'input', '#c-devs'], ['tab-display', 'display', '#c-fx'], ['tab-sound', 'sound', '.volume-row']] as const;
 
-export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin', 'eight-languages', 'locale-review', 'purist'] as const).map(variant => ({
+const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin', 'eight-languages', 'locale-review', 'purist'] as const).map(variant => ({
   id: `settings-${variant}`, title: `Settings · ${variant}`, group: 'Screens',
   description: (variant === 'eight-languages' ? 'Eight registered language names in the real Settings dropdown; this is now the real public set; the fixture selection stays in the frame and does not switch the page language. ' : variant === 'locale-review' ? 'Review any complete catalogue: select a language in the catalog toolbar and compare desktop and phone sizes. The Settings dropdown uses fixture-only options. ' : '') + 'Production view + fixture ports. Real Settings template, handlers and router; changes stay in this frame. Inspect the existing title, row labels, action button, inputs, keyboard icons and settings cog in their owning composition.',
   sources: [
@@ -65,3 +70,118 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     if (variant === 'tilt-permission') (document.getElementById('settings-tab-input') as HTMLButtonElement).click();   // the permission note lives on the Input tab
   },
 }));
+
+const BIND = 'screens.settings.bindings.';
+const bindText = (key: string) => (): string => t(`${BIND}${key}` as TextKey);
+/** Each library state of the binding editor: one line says what it shows. */
+const BINDING_STATES = [
+  ['default', 'the WASD set, Space as second jump, the note and the reset button'],
+  ['arrows', 'the arrow set; the second jump shows "Not assigned"'],
+  ['pad-connected', 'a connected standard pad; the stick note'],
+  ['pad-disconnected', 'no pad: saved buttons stay visible, capture is unavailable, the text says connect and press'],
+  ['pad-nonstandard', 'a pad without the standard layout: capture is unavailable, the fixed buttons are explained'],
+  ['capture-key', 'waiting for a key, with a visible Cancel'],
+  ['capture-pad', 'waiting for a pad button, with a visible Cancel'],
+  ['conflict', 'the key belongs to another action: owner listed, Swap with a preview of the result, Cancel'],
+  ['conflict-multi', 'several owners and no valid swap: owners listed, "choose another key"'],
+  ['reserved', 'a reserved key: the panel says why it cannot be bound'],
+  ['reset-confirm', 'reset all asks for confirmation'],
+  ['not-saved', 'saving failed: "Not saved" and Retry'],
+  ['keyboard-focus', 'keyboard focus ring on a row'],
+  ['pad-focus', 'pad focus ring on a gamepad-set row (a pad drives the same ring as the keyboard)'],
+] as const;
+
+const settingsInputBindings: LibraryCase = {
+  id: 'settings-input-bindings', group: 'Controls', presentation: 'atom', owners: ['m-settings'], cellHeight: 420,
+  title: 'Settings · input bindings · every state',
+  description: 'Real mountBindingEditor() from the production factory and controls.css, one frame per state; nothing in the game uses it yet. The fixture holds the model and answers the editor actions: a row starts capture, Cancel, Swap and Reset change the fixture model and redraw. States: '
+    + BINDING_STATES.map(([state, note]) => `${state} (${note})`).join('; ') + '.',
+  sources: [
+    { file: 'src/ui/components/binding-editor.ts', symbol: 'mountBindingEditor', selector: '.bind-editor' },
+    { file: 'src/ui/components/tab-row.ts', symbol: 'tabRow', selector: '.bind-editor .tabrow' },
+    { file: 'src/config/binding-labels.ts', symbol: 'keyLabel / buttonLabel', selector: '.keycap' },
+  ],
+  states: BINDING_STATES.map(([state]) => state),
+  capabilities: 'Native button keyboard and pointer. The fixture supplies the view model and safe action ports; real key and gamepad capture arrive with the Settings screen.',
+  expectations: [
+    ...BINDING_STATES.map(([state]): StateExpectation => ({
+      // `also` keeps every part of the editor in the isolated state frame, whichever inner element another expectation reads.
+      state, selector: `[data-state="${state}"] .bind-editor`, also: `[data-state="${state}"] .bind-editor *`, absent: `[data-state="${state}"] .bind-editor:empty`,
+    })),
+    { state: 'default', selector: '[data-state="default"] .bind-row[data-focus-id="row:jump2"] .keycap', text: () => keyLabel('Space') },
+    { state: 'default', selector: '[data-state="default"] .bind-note', text: bindText('note') },
+    { state: 'default', selector: '[data-state="default"] [data-focus-id="reset"]', role: 'button', text: bindText('reset') },
+    { state: 'arrows', selector: '[data-state="arrows"] .bind-row[data-focus-id="row:jump2"] .keycap.empty', text: bindText('unassigned') },
+    { state: 'pad-connected', selector: '[data-state="pad-connected"] .bind-row[data-focus-id="row:jump"] .keycap', text: 'A', absent: '[data-state="pad-connected"] .bind-row:disabled' },
+    { state: 'pad-disconnected', selector: '[data-state="pad-disconnected"] .bind-row:disabled[data-focus-id="row:jump"] .keycap', text: 'A' },
+    { state: 'pad-disconnected', selector: '[data-state="pad-disconnected"] .bind-note', text: bindText('pad.disconnected') },
+    { state: 'pad-nonstandard', selector: '[data-state="pad-nonstandard"] .bind-note', text: bindText('pad.nonstandard'), absent: '[data-state="pad-nonstandard"] .bind-row:not(:disabled)' },
+    { state: 'capture-key', selector: '[data-state="capture-key"] [role=status]', text: bindText('capture.key') },
+    { state: 'capture-key', selector: '[data-state="capture-key"] [data-focus-id="cancel"]', role: 'button' },
+    { state: 'capture-pad', selector: '[data-state="capture-pad"] [role=status]', text: bindText('capture.pad') },
+    { state: 'capture-pad', selector: '[data-state="capture-pad"] [data-focus-id="cancel"]', role: 'button' },
+    { state: 'conflict', selector: '[data-state="conflict"] [role=status] .bind-list li', text: () => `${t(`${BIND}set.wasd` as TextKey)} · ${t(`${BIND}action.right` as TextKey)}` },
+    { state: 'conflict', selector: '[data-state="conflict"] [data-focus-id="swap"]', role: 'button', text: bindText('swap') },
+    { state: 'conflict', selector: '[data-state="conflict"] [data-focus-id="cancel"]', role: 'button' },
+    { state: 'conflict-multi', selector: '[data-state="conflict-multi"] [role=status] .bind-warn', text: () => t(`${BIND}conflict.multi.key` as TextKey, { key: 'W' }), absent: '[data-state="conflict-multi"] [data-focus-id="swap"]' },
+    { state: 'conflict-multi', selector: '[data-state="conflict-multi"] [role=status] .bind-list li:nth-child(2)' },
+    { state: 'reserved', selector: '[data-state="reserved"] [role=status] .bind-warn', text: () => t(`${BIND}reserved.key` as TextKey, { key: 'Tab' }) },
+    { state: 'reset-confirm', selector: '[data-state="reset-confirm"] [role=status]', text: bindText('reset.confirm') },
+    { state: 'reset-confirm', selector: '[data-state="reset-confirm"] [data-focus-id="reset-go"]', role: 'button', text: bindText('reset.go') },
+    { state: 'not-saved', selector: '[data-state="not-saved"] [role=status] .bind-warn', text: bindText('notSaved') },
+    { state: 'not-saved', selector: '[data-state="not-saved"] [data-focus-id="retry"]', role: 'button', text: bindText('retry') },
+    { state: 'keyboard-focus', selector: '[data-state="keyboard-focus"] .bind-row[data-focus-id="row:jump"]', focused: true, act: () => focusRow('keyboard-focus', 'jump') },
+    { state: 'pad-focus', selector: '[data-state="pad-focus"] .bind-row[data-focus-id="row:left"]', focused: true, act: () => focusRow('pad-focus', 'left') },
+  ],
+  async mount({ card, emit }) {
+    const [{ mountBindingEditor }, { cloneBindings, DEFAULT_BINDINGS }, { conflictsOf, swapBinding }, { loadLang }] = await Promise.all([
+      import('../../../src/ui/components/binding-editor'), import('../../../src/config/bindings'), import('../../../src/profile/bindings-rules'), import('../../../src/i18n'),
+    ]);
+    await Promise.all([loadLang('de'), loadLang('en')]);
+    const root = specimen(card, 'mountBindingEditor()');
+    const grid = document.createElement('div'); Object.assign(grid.style, { display: 'flex', flexWrap: 'wrap', gap: '28px', padding: '12px' });
+    root.append(grid);
+    const add = (state: string, init: Partial<BindingEditorModel> & { set: BindSet }): void => {
+      const cell = document.createElement('div'); cell.dataset.state = state;
+      Object.assign(cell.style, { flex: '1 1 300px', maxWidth: '520px', minWidth: '0' });
+      const host = document.createElement('div'); cell.append(host); grid.append(cell);
+      const model: BindingEditorModel = { bindings: cloneBindings(DEFAULT_BINDINGS), pad: { connected: true, standard: true }, phase: { kind: 'idle' }, ...init };
+      // The fixture is the owner of the state: it answers each action the way the Settings screen will, minus real input.
+      let editor: ReturnType<typeof mountBindingEditor>;
+      const go = (next: Partial<BindingEditorModel>, event: string): void => { Object.assign(model, next); emit({ name: `binding.${event}` }); editor.update(model); };
+      editor = mountBindingEditor(host, model, {
+        selectSet: set => go({ set, phase: { kind: 'idle' } }, 'select-set'),
+        startCapture: action => go({ phase: { kind: 'capture', action } }, 'capture'),
+        cancel: () => go({ phase: { kind: 'idle' } }, 'cancel'),
+        swap: () => { const ph = model.phase; if (ph.kind === 'conflict' && ph.swap) go({ bindings: ph.swap, phase: { kind: 'idle' } }, 'swap'); },
+        requestReset: () => go({ phase: { kind: 'reset-confirm' } }, 'reset-request'),
+        confirmReset: () => go({ bindings: cloneBindings(DEFAULT_BINDINGS), phase: { kind: 'idle' } }, 'reset'),
+        retry: () => go({ phase: { kind: 'idle' } }, 'retry'),
+      });
+    };
+    const b = cloneBindings(DEFAULT_BINDINGS);
+    const conflict = (set: BindSet, action: KeyAction, value: string): BindingEditorModel['phase'] =>
+      ({ kind: 'conflict', action, value, owners: conflictsOf(b, set, action, value), swap: swapBinding(b, set, action, value) });
+    add('default', { set: 'wasd' });
+    add('arrows', { set: 'arrows' });
+    add('pad-connected', { set: 'pad' });
+    add('pad-disconnected', { set: 'pad', pad: { connected: false, standard: true } });
+    add('pad-nonstandard', { set: 'pad', pad: { connected: true, standard: false } });
+    add('capture-key', { set: 'wasd', phase: { kind: 'capture', action: 'jump' } });
+    add('capture-pad', { set: 'pad', phase: { kind: 'capture', action: 'jump' } });
+    add('conflict', { set: 'wasd', phase: conflict('wasd', 'left', 'KeyD') });
+    add('conflict-multi', { set: 'arrows', phase: conflict('arrows', 'jump', 'KeyW') });
+    add('reserved', { set: 'wasd', phase: { kind: 'reserved', action: 'jump', value: 'Tab' } });
+    add('reset-confirm', { set: 'wasd', phase: { kind: 'reset-confirm' } });
+    add('not-saved', { set: 'wasd', phase: { kind: 'not-saved' } });
+    add('keyboard-focus', { set: 'wasd' });
+    add('pad-focus', { set: 'pad' });
+  },
+};
+function focusRow(state: string, action: string): void {
+  // A keyboard or a pad drives the menu with the focus ring (#menu.kb); a script focus alone would not show it.
+  document.getElementById('menu')?.classList.add('kb');
+  document.querySelector<HTMLElement>(`[data-state="${state}"] .bind-row[data-focus-id="row:${action}"]`)?.focus();
+}
+
+export const menu: LibraryCase[] = [...settingsVariants, settingsInputBindings];

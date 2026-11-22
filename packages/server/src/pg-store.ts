@@ -3,6 +3,8 @@ import { pgReplayStore } from './pg-replay-store';
 import { pgBoardEntryStore } from './pg-board-entry-store';
 import { pgMatchStore } from './pg-match-store';
 import { pgLedgerStore } from './pg-ledger';
+import { pgRatingStore } from './pg-rating';
+import { pgQuestStore } from './pg-quest-ledger';
 import { pgShopStore } from './pg-shop';
 import { pgAdminStore } from './pg-admin-store';
 import { wins } from '@wobble/shared';
@@ -34,6 +36,8 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     boardEntries: pgBoardEntryStore(pool),
     matches: pgMatchStore(pool),
     ledger: pgLedgerStore(pool),
+    ratings: pgRatingStore(pool),
+    quests: pgQuestStore(pool),
     shop: pgShopStore(pool),
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),

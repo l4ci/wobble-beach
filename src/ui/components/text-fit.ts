@@ -1,5 +1,7 @@
-/** Opt-in marker for one-line labels capped by `max-width` whose translation may be too long for their box (#1338). The value names the
- *  property to shrink: empty for `font-size`, or a custom property such as `--ctl-font` that the children read. */
+/** Opt-in marker for labels whose translation may be too long for their box (#1338): one-line labels capped by `max-width`, and labels
+ *  clamped to a number of lines by `-webkit-line-clamp` (#1377). The value names the property to shrink: empty for `font-size`, or a custom
+ *  property such as `--ctl-font` that the children read. `data-fit-min` raises the smallest size in px; below it the label keeps its
+ *  ellipsis. */
 export const TEXT_FIT_SELECTOR = '[data-fit]';
 const MIN_PX = 9, STEP_PX = 0.5;
 
@@ -17,20 +19,24 @@ function naturalWidth(el: HTMLElement): number {
   return width;
 }
 
-/** Shrinks a label capped by `max-width` in half-pixel steps until its content fits the capped box. A label that fits keeps
- *  the stylesheet size untouched. */
+/** Shrinks a label in half-pixel steps until its content fits: a one-line label its capped box, a line-clamped label its lines.
+ *  A label that fits keeps the stylesheet size untouched. */
 export function fitText(el: HTMLElement): void {
   const property = el.dataset.fit || 'font-size';
   el.style.removeProperty(property);
   const box = layoutWidth(el);
-  if (box === 0 || naturalWidth(el) <= box + 0.01) return;
+  if (box === 0) return;
   const css = getComputedStyle(el);
+  // A clamped label keeps its width and hides the lines past the clamp, so the overflow shows in its height.
+  const overflows = css.webkitLineClamp !== 'none' ? () => el.scrollHeight > el.clientHeight : () => naturalWidth(el) > box + 0.01;
+  if (!overflows()) return;
+  const min = Number(el.dataset.fitMin) || MIN_PX;
   let size = parseFloat(property === 'font-size' ? css.fontSize : css.getPropertyValue(property));
   if (!Number.isFinite(size)) return;
   do {
-    size = Math.max(MIN_PX, size - STEP_PX);
+    size = Math.max(min, size - STEP_PX);
     el.style.setProperty(property, `${size}px`);
-  } while (naturalWidth(el) > box + 0.01 && size > MIN_PX);
+  } while (overflows() && size > min);
 }
 
 /** Keeps every `data-fit` label under `root` fitted when its text, its screen or its box changes. Returns a disposer. */
