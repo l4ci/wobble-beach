@@ -67,6 +67,35 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
   }
 }
 
+/** Font size of every `data-fit` label and whether its text fits its box (#1338). */
+const fitReport = (frame: ReturnType<typeof preview>, selector: string) => frame.locator(selector).evaluateAll(elements => elements.filter(element => element.getClientRects().length > 0).map(element => ({
+  id: element.closest('[id]')?.id ?? '', fits: element.scrollWidth <= element.clientWidth + 1, size: getComputedStyle(element).fontSize,
+})));
+
+// #1338: long translations shrink their own label; a label that fits keeps the stylesheet size, so German pixels stay.
+// English "Achievements" was cut on phones too; it now shrinks like the six new languages.
+test('home bottom bar labels fit their buttons on a phone in every language', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1600 });
+  for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
+    const frame = await openCase(page, 'home-profile', `&locale=${locale}&viewport=390x844`);
+    const labels = await fitReport(frame, '.home-nav-side .nav-label');
+    expect(labels.length, locale).toBeGreaterThan(3);
+    for (const label of labels) expect(label, `${locale} ${label.id}`).toMatchObject({ fits: true });
+    if (locale === 'de') for (const label of labels) expect(label.size, `${locale} ${label.id}`).toBe('12.5px');
+  }
+});
+
+test('quest tab row fits its panel in every language', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1600 });
+  for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
+    const frame = await openCase(page, 'quests-daily-open-desktop', `&view=whole&locale=${locale}&viewport=1280x800`);
+    const rows = await fitReport(frame, '[data-quest-tabs]');
+    expect(rows, locale).toHaveLength(1);
+    expect(rows[0], locale).toMatchObject({ fits: true });
+    if (locale === 'de' || locale === 'en') expect(await frame.locator('[data-quest-tabs] [role=tab]:visible').first().evaluate(tab => getComputedStyle(tab).fontSize), locale).toBe('15px');
+  }
+});
+
 test('home-pad-navigation uses the production focus ring and pointer dismissal', async ({ page }) => {
   await openCase(page, 'home-pad-navigation');
   for (const state of ['pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most']) {

@@ -693,6 +693,7 @@ function account4(): Obligation[] {
   // The close X is one shared template; each card screen's case shows it (#1112). The wardrobe keeps its own back button.
   at(`${C}close-button.ts`, 'ui-module', 'close X module', ['default'], ['credits']),
   at(`${C}scroll-fade.ts`, 'ui-module', 'scroll fade', ['fade-top', 'fade-mid', 'fade-end'], ['panel-fade']),
+  at(`${C}text-fit.ts`, 'ui-module', 'label text fit', ['label-fit'], ['home-unpublished-locale']),
   at(`${C}close-button.ts`, 'control:button~ ', 'close X', ['default', 'paused-participants', 'tilt-permission', 'from-menu', 'from-pause'], ['credits', 'settings-default', 'settings-paused-participants', 'settings-tilt-permission', 'stats-origin']),
     at(R, 'screen:m-replays', 'replays screen', ['empty', 'playable'], ['replays-empty', 'replays-list']),
     at(R, 'control:button.btn', 'replay open button', ['playable', 'ok', 'checksum', 'invalid'], ['replays-list', 'replays-verdict']),
@@ -1077,7 +1078,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
   // home
   kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'),
-  kase('home-unpublished-locale', 'unpublished-locale'),
+  kase('home-unpublished-locale', 'unpublished-locale', 'label-fit'),
   kase('home-history-empty', 'history-empty'),
   kase('home-history-full', 'history-full'),
   kase('home-history-locked', 'history-locked'),
