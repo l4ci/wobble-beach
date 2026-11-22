@@ -16,13 +16,14 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
     const singleSheet = atoms.filter(item => item.atomLayout === 'single-sheet').length;
     return { total: cases.length, atoms: atoms.length, stateFrames: atoms.length - singleSheet, singleSheet, compositions: cases.length - atoms.length };
   }, '/tools/ui-library/manifest.ts');
-  // 262/192: #1238 added the composition case `wardrobe-rarity-help` (a badge opens the rarity legend).
+  // 262/192: #1238 added the composition case `wardrobe-rarity-help` (the header opens the rarity legend; a card badge opened it before #1353).
   // 263/71/24: #1337 added the single-sheet atom case `canvas-patterns` (the 18 pattern skins).
   // 265/194: #1241 added the composition cases `replays-one` and `replays-long`.
   // 269/198: #1282 added the composition cases `shop-sets`, `shop-sets-complete`, `shop-sets-too-expensive` and `shop-sets-out-of-season`.
   // 271/200: #1282 added the composition cases `wardrobe-sets` and `wardrobe-sets-none`.
-  // 272/72/48: #838 added the per-state atom case `settings-input-bindings` (the binding editor, 14 state frames).
-  expect(classification).toEqual({ total: 272, atoms: 72, stateFrames: 48, singleSheet: 24, compositions: 200 });
+  // 272/72/48: #1359 added the atom case `reaction-picker-touch` (closed, open, locked).
+  // 273/73/49: #838 added the per-state atom case `settings-input-bindings` (the binding editor, 14 state frames).
+  expect(classification).toEqual({ total: 273, atoms: 73, stateFrames: 49, singleSheet: 24, compositions: 200 });
   const classificationPath = test.info().outputPath('catalog-classification.json');
   await writeFile(classificationPath, JSON.stringify(classification, null, 2));
   await test.info().attach('catalog-classification', { path: classificationPath, contentType: 'application/json' });
