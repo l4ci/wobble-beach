@@ -55,7 +55,6 @@ const HTML = `<div id="m-settings" class="cv" hidden>
           <div class="row react-hint" id="r-react-hint2" hidden><span class="rl" data-i18n="screens.settings.reactions"></span><span class="hint" id="c-react-hint2"></span></div>
         </div>
         <div class="row react-hint" id="r-react-hint" hidden><span class="rl" data-i18n="screens.settings.reactions"></span><span class="hint" id="c-react-hint"></span></div>
-        <div id="settings-bindings"></div>
         <div class="row" id="r-tj"><span class="rl" data-i18n="screens.settings.touchJump"></span><span class="chips" id="c-tj"></span></div>
         <div id="settings-tilt"></div>
         <div id="settings-tilt-calibration" hidden>
@@ -67,6 +66,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row" id="r-vib"><span class="rl" id="l-vib" data-i18n="screens.settings.haptics"></span><span class="swhost" id="c-vib"></span></div>
         <div class="row" id="r-tf"><span class="rl" id="l-tf" data-i18n="screens.settings.touchFixed"></span><span class="swhost" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" id="l-ta" data-i18n="screens.settings.touchAutoHide"></span><span class="swhost" id="c-ta"></span></div>
+        <div id="settings-bindings"></div>
       </div>
       <div class="sect" id="s-display" role="tabpanel" aria-labelledby="settings-tab-display" hidden>
         <div class="row"><span class="rl" data-i18n="screens.settings.extras"></span><span class="chips" id="c-fx"></span></div>

@@ -4,7 +4,7 @@ import { DEFAULT_TILT_SENSITIVITY, MAX_VOLUME } from '../config/constants';
 import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
 import { isLang } from '../i18n';
 import { BIND_SETS, DEFAULT_BINDINGS, KEY_ACTIONS, cloneBindings, type Bindings } from '../config/bindings';
-import { isReservedButton, isReservedKey, validateBindings } from '../profile/bindings-rules';
+import { validValue, validateBindings } from '../profile/bindings-rules';
 import { COLORS } from '../data/colors';
 import type { ColorName } from '../data/colors';
 import { PLAY_HISTORY_MODES, POINT_SOUND_STYLES } from '../config/types';
@@ -52,7 +52,7 @@ function decodeNewsRead(v: unknown): string[] {
 
 /**
  * Control bindings (#838): an old save without a table loads today's keys. Each action keeps a stored value of the
- * right type (non-empty, non-reserved key code; non-negative, non-reserved button index; null only for jump2) and
+ * right type (non-reserved key code of 1..32 chars; non-reserved standard button index 0..16; null only for jump2) and
  * otherwise falls back to its own default. A table that still collides as a whole loads the full defaults, so a
  * stored blob can never introduce a new collision. Always a fresh copy: the defaults are frozen.
  */
@@ -65,10 +65,7 @@ export function decodeBindings(raw: unknown): Bindings {
     const target = out[set] as Record<string, string | number | null>;
     for (const action of KEY_ACTIONS) {
       const v: unknown = (stored as Record<string, unknown>)[action];
-      const ok = v === null ? action === 'jump2'
-        : set === 'pad' ? typeof v === 'number' && Number.isInteger(v) && v >= 0 && !isReservedButton(v)
-        : typeof v === 'string' && v !== '' && !isReservedKey(v);
-      if (ok) target[action] = v as string | number | null;
+      if (v === null ? action === 'jump2' : validValue(set, v)) target[action] = v as string | number | null;
     }
   }
   return validateBindings(out) ? out : cloneBindings(DEFAULT_BINDINGS);

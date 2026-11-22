@@ -110,6 +110,7 @@ test('Settings → Input holds the real editor: a key binds, Escape cancels and 
   const results = await page.evaluate(() => Reflect.get(window, '__rendered').verification as StateVerification[]);
   expect(results).toEqual([{ state: 'tab-input-bindings', status: 'pass', failures: [] }]);
   const editor = page.locator('#s-input #settings-bindings');
+  await expect(page.locator('#s-input > #r-ta ~ #settings-bindings:last-child')).toHaveCount(1);   // after the touch rows
   await page.keyboard.press('KeyJ');
   await expect(editor.locator('[data-focus-id="row:jump"] .keycap')).toHaveText('J');
   await expect(editor.locator('[role=status]')).toBeEmpty();

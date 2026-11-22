@@ -32,8 +32,8 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
       (document.getElementById('settings-tab-general') as HTMLButtonElement).click();
       if (document.querySelector('#h-purist .helpbtn[aria-expanded=false]')) (document.querySelector('#h-purist .helpbtn') as HTMLButtonElement).click();
     } },
-    // The binding editor (#838) sits on the Input tab below the device choice; a row waits for a key in the real owner.
-    { state: 'tab-input-bindings', selector: '#m-settings #s-input:not([hidden]) #r-settings-device ~ #settings-bindings.bind-editor .bind-row[data-focus-id="row:jump"].capturing', role: 'button',
+    // The binding editor (#838) closes the Input tab, after the touch rows; a row waits for a key in the real owner.
+    { state: 'tab-input-bindings', selector: '#m-settings #s-input:not([hidden]) #r-tj ~ #r-ta ~ #settings-bindings.bind-editor:last-child .bind-row[data-focus-id="row:jump"].capturing', role: 'button',
       // The whole editor stays in the state frame: set tabs, rows, the status panel and Reset.
       also: '#m-settings #settings-bindings *', act: () => {
       (document.getElementById('settings-tab-input') as HTMLButtonElement).click();

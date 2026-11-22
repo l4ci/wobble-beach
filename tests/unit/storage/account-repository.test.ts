@@ -90,6 +90,28 @@ describe('223 atomic scoped account repository', () => {
     expect((await f.guest.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(['wasd']);
     expect(f.repo.state()!.generation).toBe(prior);
   });
+  it('control bindings stay in the device settings blob and never enter an account, profile or sync document (#838)', async () => {
+    const f = fixture(); await seed(f);
+    const custom = async (code: string) => {
+      const settings = (await f.repo.loadSettings()) ?? defaultSettings();
+      settings.bindings.wasd.trigger = code; settings.bindings.pad.trigger = 7;
+      expect((await f.repo.saveSettings(settings, [])).ok).toBe(true);
+    };
+    await custom('Numpad7');   // guest save: linking captures it into the account
+    const capture = await f.repo.capture();
+    expect(await f.repo.activate({ accountId: 'a', collection: capture.collection, revision: 1, deviceToken: 'token-a', capture, transferPreferences: true })).toBe(true);
+    f.repo.acknowledgeHydration(f.repo.scope, f.repo.epoch);
+    await custom('Numpad8');   // account-scoped save
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 4 });   // a fresh account write after it
+    expect(f.data.get(KEYS.settings)).toContain('"bindings"');
+    expect(f.data.get(KEYS.settings)).toContain('Numpad8');
+    const leaks = (v: unknown): boolean => { const j = JSON.stringify(v); return /bindings|Numpad[78]/.test(j); };
+    expect(leaks(capture)).toBe(false);
+    for (const [key, value] of f.data) if (key !== KEYS.settings) expect(leaks(value), key).toBe(false);
+    expect(leaks(f.repo.state())).toBe(false);
+    expect(leaks(await f.repo.capture())).toBe(false);
+    expect(leaks(await f.repo.loadProfiles())).toBe(false);
+  });
   it('loads persisted scope before bootstrap with its pending account copy', async () => {
     const f = fixture(); await activate(f); await f.repo.saveProfiles([profile('p', 'Account')], 'p');
     const reboot = f.make(); expect(reboot.scope).toBe('a'); expect((await reboot.loadProfiles()).profiles[0].name).toBe('Account');

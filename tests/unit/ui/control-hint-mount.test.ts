@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountControlHint } from '../../../src/ui/screens/control-hint';
 import { fakeDom } from './fake-dom';
-import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
+import { DEFAULT_BINDINGS, cloneBindings } from '../../../src/config/bindings';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
 
@@ -28,6 +28,19 @@ describe('control hint mount', () => {
     hint.setSelectedDevice('touch', DEFAULT_BINDINGS);
     expect(hint.el.classList.contains('dev-touch')).toBe(true);
     expect(hint.el.classList.contains('dev-kb')).toBe(false);
+  });
+  it('rebuilds the generic legend and the pad jump box from the bindings on every call', () => {
+    const d = fakeDom();
+    const hint = mountControlHint();
+    const b = cloneBindings(DEFAULT_BINDINGS);
+    b.arrows.left = 'KeyJ'; b.pad.jump = 2;
+    hint.setSelectedDevice(null, b);
+    expect(d.get('hintL .kbonly').innerHTML).toContain('<div class="key">J</div>');
+    expect(d.get('hintR .padonly').innerHTML).toContain(' X</div>');
+    expect(hint.el.classList.contains('dev-kb')).toBe(false);
+    hint.setSelectedDevice(null, DEFAULT_BINDINGS);
+    expect(d.get('hintL .kbonly').innerHTML).toContain('<div class="key">←</div>');
+    expect(d.get('hintR .padonly').innerHTML).toContain(' A</div>');
   });
   it('flash shows the hint and hides it for bot-vs-bot', () => {
     const d = fakeDom();

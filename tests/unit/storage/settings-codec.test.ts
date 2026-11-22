@@ -257,6 +257,18 @@ describe('control bindings (#838)', () => {
     expect(b.wasd).toMatchObject({ trigger: 'KeyQ', jump: 'KeyJ' });
     expect(b.pad).toMatchObject({ left: 14, jump: 2 });
   });
+  it('an overlong key code or a button outside the standard range 0..16 falls back to that action\'s default', () => {
+    const raw = custom() as unknown as Record<string, Record<string, unknown>>;
+    raw.wasd.trigger = 'K'.repeat(1000); raw.arrows.trigger = 'x'.repeat(33); raw.pad.left = 17; raw.pad.right = 99; raw.pad.aimUp = -1;
+    const b = dec({ bindings: raw }).bindings;
+    expect(b.wasd).toMatchObject({ trigger: 'KeyQ', jump: 'KeyJ' });
+    expect(b.arrows).toMatchObject({ trigger: 'Period' });
+    expect(b.pad).toMatchObject({ left: 14, right: 15, aimUp: 12, jump: 2 });
+  });
+  it('keeps a key code of exactly 32 chars', () => {
+    const raw = custom(); raw.arrows.trigger = 'Q'.repeat(32);
+    expect(dec({ bindings: raw }).bindings.arrows.trigger).toBe('Q'.repeat(32));
+  });
   it.each([[null], ['x'], [[]], [3]])('a non-object bindings value %j loads the defaults', bindings => {
     expect(dec({ bindings }).bindings).toEqual(DEFAULT_BINDINGS);
   });

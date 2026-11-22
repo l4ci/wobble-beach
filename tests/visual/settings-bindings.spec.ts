@@ -49,12 +49,12 @@ async function capture(page: Page, action: string): Promise<void> {
 test('rebinding WASD jump to J is saved, survives a reload and jumps in a match @desktop', async ({ page }) => {
   await boot(page);
   await openInput(page);
-  // The editor sits inside the Input tab, below the device choice.
-  const below = await page.evaluate(() => {
-    const device = document.getElementById('r-settings-device')!, ed = document.querySelector('#s-input .bind-editor');
-    return !!ed && !!(device.compareDocumentPosition(ed) & Node.DOCUMENT_POSITION_FOLLOWING);
+  // The editor closes the Input tab, after the touch rows (a touch device sees its own rows first).
+  const last = await page.evaluate(() => {
+    const ed = document.querySelector('#s-input > .bind-editor'), touch = ['r-tj', 'r-ta'].map(id => document.getElementById(id)!);
+    return !!ed && ed === ed.parentElement!.lastElementChild && touch.every(r => !!(r.compareDocumentPosition(ed) & Node.DOCUMENT_POSITION_FOLLOWING));
   });
-  expect(below).toBe(true);
+  expect(last).toBe(true);
   await expect(row(page, 'jump').locator('.keycap')).toHaveText('W');
   await capture(page, 'jump');
   await page.keyboard.press('KeyJ');
