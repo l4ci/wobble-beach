@@ -1,6 +1,7 @@
 import type { GameMode } from '../config/rules';
 import type { MatchStats } from '../sim/types';
 import type { ProfileStats } from '../config/types';
+import { CONTROL_HINT_GAME_LIMIT } from '../config/constants';
 
 export interface MatchResult {
   winner: 0 | 1;
@@ -119,4 +120,12 @@ export function recordProfileSide(st: ProfileStats, side: 0 | 1, r: MatchResult)
 export function recordTournament(st: ProfileStats, won: boolean): void {
   st.tournaments++;
   if (won) st.tournamentWins++;
+}
+
+/**
+ * Whether the start-of-match control hint shows, given the finished `games` of each profile on a seat.
+ * Guest and bot seats pass nothing; a match without any profile shows the hint, as does one with any profile below the limit.
+ */
+export function controlHintDue(seatGames: readonly number[]): boolean {
+  return seatGames.length === 0 || seatGames.some(games => games < CONTROL_HINT_GAME_LIMIT);
 }
