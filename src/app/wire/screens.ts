@@ -166,7 +166,11 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   replayService.setOpener(doc => { void openReplay(doc); });
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { h.menuScreens.mainMenu.render(); h.routing.router.show('m-step1'); });
-  const leaderboardScreen = mountLeaderboard(cardwrap, uiCtx, () => { h.routing.router.show('m-online'); h.menuScreens.onlineLobby.render(); replay($('m-online'), true); });
+  // Back without a history entry to step onto (direct entry): the profile when opened from its header, else the lobby.
+  const leaderboardScreen = mountLeaderboard(cardwrap, uiCtx, from => {
+    if (from === 'profile') { profileScreen.reopen(); return; }
+    h.routing.router.show('m-online'); h.menuScreens.onlineLobby.render(); replay($('m-online'), true);
+  });
   onAccountCloudChange(() => {
     profileScreen.renderAccount();
     h.account.saveConflictGate.check();

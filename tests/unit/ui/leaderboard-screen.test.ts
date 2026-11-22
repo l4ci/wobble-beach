@@ -22,8 +22,20 @@ const messages: Record<string, string> = {
 };
 
 describe('leaderboard screen body (#1334 AC-2)', () => {
-  it('every state has its own message', () => {
-    expect(new Set(Object.values(messages)).size).toBe(Object.keys(messages).length);
+  // Each state renders its own message and none of the other states' messages.
+  const rendered: Record<string, () => string> = {
+    signin: () => leaderboardBody({ status: 'signin', reply: null }),
+    loading: () => leaderboardBody({ status: 'loading', reply: null }),
+    error: () => leaderboardBody({ status: 'error', reply: null }),
+    empty: () => leaderboardBody(ready({ state: 'listed', row: row(1, 'X') }, [])),
+    hidden: () => leaderboardBody(ready({ state: 'hidden', rating: 1234, games: 12 }, others)),
+    noEntry: () => leaderboardBody(ready({ state: 'no-entry', rating: 1100, games: 12 }, others)),
+    unrated: () => leaderboardBody(ready({ state: 'unrated' }, others)),
+  };
+  it.each(Object.keys(rendered))('the %s state renders its message and no other', state => {
+    const html = rendered[state]();
+    expect(html).toContain(messages[state]);
+    for (const [other, text] of Object.entries(messages)) if (other !== state) expect(html, `${state} shows the ${other} message`).not.toContain(text);
   });
   it('signin shows the sign-in hint and no list', () => {
     const html = leaderboardBody({ status: 'signin', reply: null });
@@ -86,6 +98,17 @@ describe('leaderboard list (#1334 AC-1)', () => {
   });
   it('unrated asks to play Ranked', () => {
     expect(leaderboardBody(ready({ state: 'unrated' }, others))).toContain(messages.unrated);
+  });
+  it('keeps tied server ranks in order', () => {
+    const tied = [row(1, 'Ada'), row(2, 'Bo'), row(2, 'Cy'), row(4, 'Di')];
+    const html = leaderboardBody(ready({ state: 'unrated' }, tied));
+    expect([...html.matchAll(/<span class="lb-rank">(\d+)<\/span>/g)].map(m => m[1])).toEqual(['1', '2', '2', '4']);
+  });
+  it.each([['hidden', 'meHidden'], ['no-entry', 'meNoEntry']] as const)('%s marks a provisional rating (under 10 games)', (state, text) => {
+    const line = (games: number) => leaderboardBody(ready({ state, rating: 1100, games }, others)).match(/<p class="lb-me">.*?<\/p>/s)?.[0] ?? '';
+    expect(line(9)).toContain(t(`screens.leaderboard.${text}`, { rating: 1100 }));
+    expect(line(9)).toContain('class="lb-prov"');
+    expect(line(10)).not.toContain('lb-prov');
   });
   it('escapes names', () => {
     const html = leaderboardBody(ready({ state: 'unrated' }, [row(1, '<img src=x>')]));

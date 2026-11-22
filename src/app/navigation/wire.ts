@@ -96,7 +96,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     },
     replayScreen: (id, returning) => replay($(id), returning),
     openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays,
-    openAdmin: () => h.adminScreen.show(), openLeaderboard: () => h.leaderboardScreen.show(),
+    openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
     closeSettings: () => $('m-settings-back').click(),
     closeReplay: () => $('replay-close').click(), clearInventory: () => $('inv-back').click(),
@@ -256,7 +256,7 @@ function onBackClick(h: NavigationContext, event: MouseEvent, backButtons: strin
   }
   if (button.id === 'os-back') { dest.offeredRoom = null; dest.pendingDestination = null; dest.discardRoomOnBack = true; h.uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
   // Stats Close leaves the whole overlay: it returns to the entry it was opened from (profile or home), not to a sibling tab chip.
-  const parent = closeParent({ button: button.id, statsFrom: h.statsScreen.from(), profileFrom: h.profileScreen.from(), matchSetupRoute: `/play/${S.mode === '2p' ? 'local' : S.mode}`, pauseRoute: `/match/${S.mode === '2p' ? 'local' : S.mode}/pause`,
+  const parent = closeParent({ button: button.id, statsFrom: h.statsScreen.from(), profileFrom: h.profileScreen.from(), leaderboardFrom: h.leaderboardScreen.from(), matchSetupRoute: `/play/${S.mode === '2p' ? 'local' : S.mode}`, pauseRoute: `/match/${S.mode === '2p' ? 'local' : S.mode}/pause`,
     profileClosesToOpener: profileClosesToMenuOpener(profileCloseInputs(h)) });
   navigation.back(() => { dest.discardRoomOnBack = false; button.click(); }, parent);
 }

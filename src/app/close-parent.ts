@@ -1,5 +1,5 @@
 import { screenMeta } from '../config/screens';
-import type { ProfileFrom } from '../ui/context';
+import type { LeaderboardFrom, ProfileFrom } from '../ui/context';
 
 export interface CloseContext {
   /** Id of the Close/Back button that was pressed. */
@@ -11,18 +11,21 @@ export interface CloseContext {
   matchSetupRoute: string;
   /** Route of the pause list of the running match; stats opened from it return there. */
   pauseRoute: string;
+  /** Opener of the leaderboard card. */
+  leaderboardFrom: LeaderboardFrom;
   /** True while Close would end in the profile's own opener (no link, onboarding, Settings or live-match rule applies). */
   profileClosesToOpener: boolean;
 }
 
 /**
  * The route a Close button returns to, jumping over sibling tabs. `undefined` keeps the one-step browser Back.
- * Stats Close returns to its opener; news Close to the home entry; leaderboard Back to the online lobby; profile Close to the entry that opened the profile.
+ * Stats Close returns to its opener; news Close to the home entry; profile Close to the entry that opened the profile.
+ * Leaderboard Back opened from the profile steps back onto the profile entry (its tab included); from the lobby or a direct address it returns to the lobby.
  */
 export function closeParent(c: CloseContext): string | undefined {
   if (c.button === 'st-back') return c.statsFrom === 'profile' ? '/profile' : c.statsFrom === 'pause' ? c.pauseRoute : '';
   if (c.button === 'm-news-back') return '';
-  if (c.button === 'lb-back') return screenMeta('m-online').path;
+  if (c.button === 'lb-back') return c.leaderboardFrom === 'profile' ? undefined : screenMeta('m-online').path;
   // Profile Close leaves both tabs for the entry that opened the profile. Link, onboarding, Settings and live-match closes keep their own rules.
   if (c.button === 'pf-back' && c.profileClosesToOpener) {
     return c.profileFrom === 'step2' ? c.matchSetupRoute : c.profileFrom === 'tour' ? screenMeta('m-tour').path : '';

@@ -1,3 +1,5 @@
+import type { LeaderboardFrom } from '../context';
+import type { AccountUi } from '../contracts/account';
 import type { BoardUi } from '../contracts/board';
 import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardRow } from '../contracts/leaderboard-wire';
@@ -19,10 +21,13 @@ const HTML = `<div id="m-leaderboard" class="cv" hidden>
 export const LEADERBOARD_DEF: ScreenDef = { id: 'm-leaderboard', group: 'menu', primary: 'lb-back' };
 
 const rating = (n: number): string => String(Math.round(n));
+/** Below this many rated games a rating is provisional; the server marks rows itself, the own line uses this. */
+export const PROVISIONAL_GAMES = 10;
+const provMark = (): string => `<abbr class="lb-prov" title="${esc(t('screens.leaderboard.provisional'))}">?</abbr>`;
 
 /** One list row: rank, flag, name (two lines, then ellipsis) and rating; the own row is highlighted. */
 export function leaderboardRow(row: LeaderboardRow): string {
-  const prov = row.provisional ? `<abbr class="lb-prov" title="${esc(t('screens.leaderboard.provisional'))}">?</abbr>` : '';
+  const prov = row.provisional ? provMark() : '';
   return `<li class="lb-row${row.you ? ' you' : ''}"${row.you ? ' aria-current="true"' : ''}>`
     + `<span class="lb-rank">${row.rank}</span><span class="lb-flag">${flagOf(row.country)}</span>`
     + `<span class="lb-name">${esc(row.name)}</span><span class="lb-rating">${rating(row.rating)}${prov}</span></li>`;
@@ -30,11 +35,11 @@ export function leaderboardRow(row: LeaderboardRow): string {
 
 /** The own line under the list for an account that is not listed; empty when the own row is part of the list. */
 export function leaderboardMe(me: LeaderboardMe): string {
-  const line = (text: string) => `<p class="lb-me">${esc(text)}</p>`;
+  const line = (text: string, games?: number) => `<p class="lb-me">${esc(text)}${games !== undefined && games < PROVISIONAL_GAMES ? provMark() : ''}</p>`;
   switch (me.state) {
     case 'listed': return '';
-    case 'hidden': return line(t('screens.leaderboard.meHidden', { rating: rating(me.rating) }));
-    case 'no-entry': return line(t('screens.leaderboard.meNoEntry', { rating: rating(me.rating) }));
+    case 'hidden': return line(t('screens.leaderboard.meHidden', { rating: rating(me.rating) }), me.games);
+    case 'no-entry': return line(t('screens.leaderboard.meNoEntry', { rating: rating(me.rating) }), me.games);
     case 'unrated': return line(t('screens.leaderboard.meUnrated'));
   }
 }
@@ -59,10 +64,20 @@ export interface LeaderboardPorts {
   router: Pick<ScreenRouter, 'show'>;
   leaderboard?: LeaderboardUi;
   board?: BoardUi;
+  /** `view.enabled`: the account API is configured; without it the screen never opens. */
+  account?: Pick<AccountUi, 'view'>;
 }
+export type LeaderboardHandle = ScreenHandle & {
+  /** Opens the screen and remembers `from` for Back; does nothing without the account service. */
+  show(from?: LeaderboardFrom): void;
+  /** The opener of the open screen. */
+  from(): LeaderboardFrom;
+};
 
-export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back: () => void): ScreenHandle & { show(): void } {
+/** `back` receives the opener, so Back returns where the player came from. */
+export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back: (from: LeaderboardFrom) => void): LeaderboardHandle {
   const el = insertCard(root, LEADERBOARD_DEF.id, HTML);
+  let opener: LeaderboardFrom = 'direct';
   const refresh = (): void => { void ctx.leaderboard?.refresh(); };
   let shown: string | null = null;
   function render(): void {
@@ -85,10 +100,12 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
       void board.setHidden(v).then(refresh, () => { toast(t('screens.profile.boardError')); render(); });
     }, { labelledBy: 'l-lb-hidden', disabled: entry.saving });
   }
-  $('lb-back').addEventListener('click', back);
-  function show(): void {
+  $('lb-back').addEventListener('click', () => back(opener));
+  function show(from: LeaderboardFrom = 'direct'): void {
+    if (!ctx.account?.view.enabled) return;
+    opener = from;
     ctx.router.show(LEADERBOARD_DEF.id); render(); refresh();
   }
   render();
-  return { el, def: LEADERBOARD_DEF, render, show };
+  return { el, def: LEADERBOARD_DEF, render, show, from: () => opener };
 }

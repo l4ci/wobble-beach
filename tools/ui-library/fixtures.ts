@@ -44,7 +44,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     setPurist: value => { session.purist = value; emit('settings.purist', value); render(); },
     setLanguage: async value => { const changed = value !== getLang(); await loadLang(value); session.lang = value; setLang(value); applyI18n(document); emit('settings.language', value); render(); return changed; },
     returnFromSettings: target => { emit('settings.return', target.kind); if (target.kind === 'pause') router.show('m-pause'); },
-    showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: () => emit('leaderboard.open'),
+    showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: from => emit('leaderboard.open', from),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
     showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), showStats: (from, tab) => emit('stats.show', `${from}:${tab}`), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
     openShop: unsupported('openShop'), openInventory: unsupported('openInventory'), focusMenuFigure: unsupported('focusMenuFigure'),

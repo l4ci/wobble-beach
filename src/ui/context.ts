@@ -87,6 +87,8 @@ export interface MatchParticipant {
 }
 
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
+/** Opener of the leaderboard card: the profile header rank, the lobby's Ranked card, or a direct address. */
+export type LeaderboardFrom = 'profile' | 'lobby' | 'direct';
 
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */
 export interface UiActions {
@@ -108,8 +110,8 @@ export interface UiActions {
   openCredits(): void;
   /** News overlay on `id`, the newest entry when omitted. */
   openNews(id?: string): void;
-  /** Leaderboard card; its Back returns to the online lobby. */
-  openLeaderboard(): void;
+  /** Leaderboard card; Back returns to `from` (a direct address returns to the online lobby). Nothing opens without the account service. */
+  openLeaderboard(from: LeaderboardFrom): void;
   openReplays(): void;
   openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */

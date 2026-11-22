@@ -67,7 +67,7 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   };
   const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
   const quests = { leave: vi.fn() };
-  const notice = vi.fn(), focusPauseStats = vi.fn(), openLeaderboard = vi.fn();
+  const notice = vi.fn(), focusPauseStats = vi.fn(), openLeaderboard = vi.fn((_from: string) => { visible = 'm-leaderboard'; });
   let accountEnabled = true;
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, quests, settings: { target: () => null },
@@ -138,6 +138,29 @@ describe('stats screen routes', () => {
     g.routes.apply(at('/leaderboard'), 'initial');
     expect(g.openLeaderboard).not.toHaveBeenCalled();
     expect(g.notice).toHaveBeenCalledTimes(1);
+  });
+  it.each([['m-step1', 'direct'], ['m-online', 'lobby'], ['m-profile', 'profile']] as const)('from %s, /leaderboard opens with the opener %s (#1388)', (previous, from) => {
+    const f = routeFixture();
+    f.setVisible(previous);
+    f.routes.apply(at('/leaderboard'), 'history');
+    expect(f.openLeaderboard).toHaveBeenCalledExactlyOnceWith(from);
+  });
+  it('keeps the profile open under the leaderboard and returns to it as it was (#1388)', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile'), 'initial');
+    f.routes.apply(at('/leaderboard'), 'history');
+    expect(f.profile.leave).not.toHaveBeenCalled();
+    f.routes.apply(at('/profile'), 'history');
+    expect(f.profile.show).toHaveBeenCalledTimes(1);
+    expect(f.profile.reopen).toHaveBeenCalledExactlyOnceWith('settings');
+    expect(f.profile.leave).not.toHaveBeenCalled();
+  });
+  it('leaves the profile when the leaderboard opened from it goes elsewhere (#1388)', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile'), 'initial');
+    f.routes.apply(at('/leaderboard'), 'history');
+    f.routes.apply(at(''), 'history');
+    expect(f.profile.leave).toHaveBeenCalledTimes(1);
   });
   it('opens stats from the profile with the menu as opener; the profile has no stats entry', () => {
     const f = routeFixture();

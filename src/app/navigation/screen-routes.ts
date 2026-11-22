@@ -6,6 +6,7 @@ import { t } from '../../i18n';
 import { visibleFeatures } from '../../profile/features';
 import type { ScreenRouter } from '../../ui/router';
 import type { ProfileHandle } from '../../ui/screens/profile';
+import type { LeaderboardFrom } from '../../ui/context';
 import type { QuestsHandle } from '../../ui/screens/quests';
 import type { StatsHandle } from '../../ui/screens/stats';
 import type { SettingsHandle } from '../../ui/screens/settings';
@@ -31,7 +32,7 @@ interface RouteDeps {
   openInventory(): void;
   openReplays(): void;
   openAdmin(): void;
-  openLeaderboard(): void;
+  openLeaderboard(from: LeaderboardFrom): void;
   accountEnabled(): boolean;
   adminAllowed(): boolean;
   closeReplay(): void;
@@ -53,7 +54,7 @@ export function createScreenRoutes(d: RouteDeps) {
   const paused = () => matchLiveness(s).paused;
   const hasMatch = () => matchLiveness(s).present;
   /** Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. */
-  const playerPath = (path: string) => path.startsWith('/profile') || path === '/account';
+  const playerPath = (path: string) => path.startsWith('/profile') || path === '/account' || path === '/leaderboard';
   /** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto tab. */
   const editorPath = (path: string) => path === '/settings' || path === '/account' || path === '/profile' || path === '/profile/account';
   function route(): string {
@@ -85,7 +86,8 @@ export function createScreenRoutes(d: RouteDeps) {
     if (previous === 'm-replay-viewer' && path !== '/replays/view') d.closeReplay();
     if (previous === 'm-quests-screen') d.quests.leave();
     if (previous === 'm-stats' && !playerPath(path)) d.stats.leave();
-    if ((previous === 'm-profile' || previous === 'm-stats') && !playerPath(path)) d.profile.leave();
+    // The leaderboard opened from the profile header keeps the profile open underneath; leave() is a no-op when it is closed.
+    if ((previous === 'm-profile' || previous === 'm-stats' || previous === 'm-leaderboard') && !playerPath(path)) d.profile.leave();
     if (previous === 'm-inventory' && path !== '/inventory') d.clearInventory();
     if ((previous === 'm-settings' || previous === 'm-profile') && !editorPath(path)) {
       const target = d.settings.target();
@@ -124,6 +126,7 @@ export function createScreenRoutes(d: RouteDeps) {
       if (tab === 'account' && !d.accountEnabled()) { unavailable(); return; }
       d.menu.showContainer();
       if (previous === 'm-profile') d.profile.setTab(tab);
+      else if (previous === 'm-leaderboard') d.profile.reopen(tab);   // back from the leaderboard: the profile as it was
       else d.profile.show('step1', tab);
       return;
     }
@@ -155,7 +158,8 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === '/leaderboard') {
-      if (d.accountEnabled()) { d.menu.showContainer(); d.openLeaderboard(); } else unavailable();
+      const from = previous === 'm-profile' ? 'profile' : previous === 'm-online' ? 'lobby' : 'direct';
+      if (d.accountEnabled()) { d.menu.showContainer(); d.openLeaderboard(from); } else unavailable();
       return;
     }
     if (path === '/admin') {

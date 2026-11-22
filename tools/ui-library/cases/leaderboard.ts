@@ -59,7 +59,13 @@ const expectations: StateExpectation[] = [
   { state: 'outside', selector: '.lb-list .lb-gap + .lb-row.you .lb-rank', text: '140', act: ready(mine(140)) },
   { state: 'outside', selector: '.lb-list .lb-gap + .lb-row.you .lb-rating', text: '1180' },
   { state: 'no-entry', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meNoEntry', { rating: 1180 }), absent: '.lb-row.you', act: ready({ state: 'no-entry', rating: 1180, games: 9 }) },
+  { state: 'no-entry', selector: '#lb-body .lb-me .lb-prov[title]', text: '?' },
   { state: 'unrated', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meUnrated'), absent: '.lb-row.you', act: ready({ state: 'unrated' }) },
+  { state: 'tie', selector: '.lb-list .lb-row:nth-child(2) .lb-rank', text: '2', act: set('ready', reply({ state: 'unrated' }, [
+    row(1, 'Malik', 'TR', 1712), row(2, 'Ada', 'DE', 1688), row(2, 'Juno', 'XX', 1688), row(4, 'Bo', 'AT', 1604),
+  ])) },
+  { state: 'tie', selector: '.lb-list .lb-row:nth-child(3) .lb-rank', text: '2' },
+  { state: 'tie', selector: '.lb-list .lb-row:nth-child(4) .lb-rank', text: '4' },
   { state: 'long-name', selector: '.lb-row.you .lb-name', text: LONG, act: () => {
     const me: LeaderboardMe = { state: 'listed', row: row(3, LONG, 'XX', 1650, { you: true }) };
     set('ready', reply(me, TOP.map(r => r.rank === 3 ? me.row : r)))();
@@ -69,18 +75,19 @@ const expectations: StateExpectation[] = [
 export const leaderboardCases: LibraryCase[] = [
   {
     id: 'leaderboard', title: 'Leaderboard · every state', group: 'Screens', owners: ['m-leaderboard'],
-    description: `Sign-in hint (also without an account API), loading, error with Retry, empty board with the own line, the own row highlighted inside the top, the own row after a gap (rank 140), no entry, unrated and a long name that wraps to two lines. ${NOTE}`,
+    description: `Sign-in hint (also without an account API), loading, error with Retry, empty board with the own line, the own row highlighted inside the top, the own row after a gap (rank 140), no entry (provisional mark under 10 games), unrated, tied ranks as the server sent them (1, 2, 2, 4) and a long name that wraps to two lines. ${NOTE}`,
     sources, obligations, capabilities: 'Real leaderboard factory, flags, toggle switch and close X; the profile and board entry live in the fixture.',
-    states: ['off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'long-name'], expectations,
+    states: ['off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'tie', 'long-name'], expectations,
     mount: fixture => mount(fixture, false, { status: 'ready', reply: reply(mine(2), withMe(mine(2))) }),
   },
   {
     id: 'leaderboard-hidden', title: 'Leaderboard · hidden', group: 'Screens', owners: ['m-leaderboard'],
-    description: `"Hide me" is on: the switch is checked and the own line names the rating. ${NOTE}`,
+    description: `"Hide me" is on: the switch is checked and the own line names the rating (20 games, so no provisional mark). ${NOTE}`,
     sources, obligations, capabilities: 'Real leaderboard factory and toggle switch; the board entry port is the fixture one.',
     states: ['hidden'], expectations: [
       { state: 'hidden', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meHidden', { rating: 1234 }), absent: '.lb-row.you' },
       { state: 'hidden', selector: SWITCH, attribute: ['aria-checked', 'true'] },
+      { state: 'hidden', selector: '#lb-body .lb-me', absent: '.lb-me .lb-prov' },
     ],
     mount: fixture => mount(fixture, true, { status: 'ready', reply: reply({ state: 'hidden', rating: 1234, games: 20 }) }),
   },

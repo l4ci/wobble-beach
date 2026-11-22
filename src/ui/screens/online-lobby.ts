@@ -1,5 +1,6 @@
 import { ruleLabel } from '../components/rule-icons';
 import type { ScreenRegistry, UiActions } from '../context';
+import type { AccountUi } from '../contracts/account';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
 import { DEUCE_MARGIN } from '../../config/constants';
@@ -24,7 +25,7 @@ const HTML = `<div id="m-online" hidden>
         <div class="label" data-i18n="online.ranked.title"></div>
         <div class="olhint" data-i18n="online.ranked.hint"></div>
         <button class="go" id="ol-ranked" data-i18n="online.ranked.go"></button>
-        <button class="btn" id="ol-leaderboard" type="button" data-i18n="online.ranked.leaderboard"></button>
+        <button class="btn" id="ol-leaderboard" type="button" data-i18n="online.ranked.leaderboard" hidden></button>
       </div>
       </div>
       <div class="olcol">
@@ -66,6 +67,8 @@ export interface OnlineLobbyPorts {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'online' | 'openLeaderboard'>;
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
+  /** `view.enabled`: the account API is configured; the leaderboard link shows only then. */
+  account?: Pick<AccountUi, 'view'>;
 }
 
 /** Lobby ("Online"): the host's rules block and the code field. The rule draft is local to the screen (D28). */
@@ -84,6 +87,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   }));
 
   function render(): void {
+    $('ol-leaderboard').hidden = !ctx.account?.view.enabled;
     modeButtons.forEach((button, i) => {
       const selected = custom.on === (i === 1);
       renderChipLabel(button, ruleLabel(i === 1 ? 'menu.setup.custom' : 'menu.setup.standard'));
@@ -127,7 +131,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
     ctx.actions.online.ranked();
     showStatus();
   });
-  $('ol-leaderboard').addEventListener('click', () => ctx.actions.openLeaderboard());
+  $('ol-leaderboard').addEventListener('click', () => ctx.actions.openLeaderboard('lobby'));
   $('ol-create').addEventListener('click', () => {
     ctx.actions.online.host({ ...rules, custom: { ...custom } });
     showStatus();

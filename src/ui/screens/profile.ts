@@ -42,11 +42,11 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
     </div>`;
 
 /** Kopfzeile des Profils: Ring, Name, Fortschrittsbalken und Rest bis zum nächsten Level. */
-/** `rank`: the leaderboard position, shown only when given. */
+/** `rank`: the leaderboard position, shown only when given, as a button that opens the leaderboard. */
 export function profileHeader(profile: Profile, xp: number, rank?: number | null): string {
   const { level, into, span, left } = levelProgress(xp), pct = Math.round(1000 * into / span) / 10, m = nextMilestone(level);
   return `${levelRing(xp, 56)}<div class="meta"><span class="name">${esc(profile.name)} ${flagOf(profile.country)}</span>`
-    + (typeof rank === 'number' ? `<span class="pf-rank">${esc(t('screens.profile.rank', { rank }))}</span>` : '')
+    + (typeof rank === 'number' ? `<button type="button" id="pf-rank" class="pf-rank">${esc(t('screens.profile.rank', { rank }))}</button>` : '')
     + `<div class="xpbar"><i style="width:${pct}%"></i></div>`
     + `<div class="xpline"><span>${t('screens.profile.level', { level })}</span><span>${t('screens.profile.xpLeft', { left, next: level + 1 })}</span></div>`
     + `<div class="xpline milestone">${t('screens.profile.milestone', { level: m.level, reward: esc(m.item ? itemLabel(m.item) : t('screens.common.gold', { n: m.gold })) })}</div></div>`;
@@ -137,7 +137,7 @@ export interface ProfilePorts extends AccountPorts {
   board?: BoardUi;
   leaderboard?: LeaderboardUi;
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1'>;
+  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'openLeaderboard'>;
   profileActions: Pick<ProfileActions, 'create' | 'deleteActive' | 'refreshButton' | 'setCountry' | 'setName' | 'switchTo'>;
   query: Pick<SessionQuery, 'features' | 'phase'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onboarding' | 'tournamentSetup'>;
@@ -152,6 +152,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   const accountOn = () => !!ctx.account?.view.enabled;
   let pfTab: ProfileTab = 'settings', pfDirty = false, active = false;
   let profileFrom: ProfileFrom = 'step1';
+  let shownHead: string | null = null;
 
   /** Texte, die von der Sprache abhängen (Titel, Schließen-Knopf, Löschen-Satz). */
   function renderTabTexts(): void {
@@ -164,7 +165,9 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     $('pf-head').style.display = on ? '' : 'none';
     if (!on) return;
     const rank = profileRank(ctx.leaderboard?.view() ?? null, ctx.board?.view().boardProfileId ?? null, s.profile!.id);
-    $('pf-head').innerHTML = profileHeader(s.profile!, s.stats[s.profile!.id]?.xp ?? 0, rank);
+    const head = profileHeader(s.profile!, s.stats[s.profile!.id]?.xp ?? 0, rank);
+    // Identical markup keeps its nodes (a leaderboard refresh re-renders the header): WebKit drops a click whose pressed node was replaced.
+    if (head !== shownHead) { shownHead = head; $('pf-head').innerHTML = head; }
   }
   /** One tab per available pane; the row is repainted in place, so focus survives a tab switch. */
   function renderTabs(): void {
@@ -258,6 +261,8 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
   $('pf-country').addEventListener('change', e => ctx.profileActions.setCountry((e.target as HTMLSelectElement).value));
+  // The rank is re-rendered with the header, so the click is taken on the stable header element.
+  $('pf-head').addEventListener('click', e => { if ((e.target as Element | null)?.closest?.('#pf-rank')) ctx.actions.openLeaderboard('profile'); });
   $('pf-board-profile').addEventListener('change', e => {
     void ctx.board?.choose((e.target as HTMLSelectElement).value).catch(() => toast(t('screens.profile.boardError'))).finally(renderBoard);
   });

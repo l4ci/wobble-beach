@@ -118,11 +118,26 @@ describe('leaderboard service (#1334)', () => {
     await r.svc.refresh();
     expect(r.svc.view().status).toBe('error');
   });
-  it('an invalid body shows error', async () => {
-    const r = rig({ replies: [{ status: 200, body: { top: [{ rank: 'one' }], me: { state: 'listed' }, asOf: 1 } }] });
+  // Each malformed reply breaks exactly one part; the rest is a valid reply.
+  const valid = { top, me: { state: 'listed', row: top[1] }, asOf: 1000 };
+  const { rating: _rating, ...rowWithoutRating } = top[0];
+  const { asOf: _asOf, ...withoutAsOf } = valid;
+  it.each([
+    ['an unknown me.state', { ...valid, me: { state: 'banned' } }],
+    ['a row missing a field', { ...valid, top: [rowWithoutRating, ...top.slice(1)] }],
+    ['a row with an unknown country', { ...valid, top: [{ ...top[0], country: 'ZZ' }, ...top.slice(1)] }],
+    ['a missing asOf', withoutAsOf],
+  ])('%s shows error', async (_name, body) => {
+    const r = rig({ replies: [{ status: 200, body }] });
     await r.svc.refresh();
-    expect(r.svc.view()).toMatchObject({ status: 'error' });
-    expect(r.svc.view().reply).toBeNull();
+    expect(r.svc.view()).toEqual({ status: 'error', reply: null });
+  });
+  it('accepts tied ranks and keeps them as the server sent them', async () => {
+    const tied = [row(1, 'Ada'), row(2, 'Bo'), row(2, 'Cy'), row(4, 'Di')];
+    const r = rig({ replies: ok({ top: tied, me: { state: 'unrated' }, asOf: 1 }) });
+    await r.svc.refresh();
+    expect(r.svc.view().status).toBe('ready');
+    expect(r.svc.view().reply?.top.map(x => x.rank)).toEqual([1, 2, 2, 4]);
   });
   it('drops a stale reply after an identity change', async () => {
     const r = rig();
