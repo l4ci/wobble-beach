@@ -58,7 +58,7 @@ Ein Datenschutzbeauftragter ist nicht bestellt, weil keine gesetzliche Pflicht b
 
 ## 2. Kurzfassung
 
-Wobble Beach läuft ohne Konto. Auch ohne Konto hält der Server eine Kopie deines Profils unter einer zufälligen Geräte-ID (Abschnitt 4). Es gibt keine Werbung, kein Tracking, keine Analyse-Dienste und keine eingebetteten Inhalte Dritter. Schriftarten liegen auf meinem Server. Ich verarbeite personenbezogene Daten nur, soweit der Betrieb des Spiels es verlangt.
+Wobble Beach läuft ohne Konto. Auch ohne Konto hält der Server eine Kopie deines Profils, verknüpft mit einem zufälligen Geräteschlüssel (Abschnitt 4). Es gibt keine Werbung, kein Tracking, keine Analyse-Dienste und keine eingebetteten Inhalte Dritter. Schriftarten liegen auf meinem Server. Ich verarbeite personenbezogene Daten nur, soweit der Betrieb des Spiels es verlangt.
 
 ## 3. Aufruf der Website (Hosting und Server-Logs)
 
@@ -74,7 +74,7 @@ Hosting: Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Deutschland.
 
 Das Spiel legt Spielstand, Profil, Einstellungen und Wiederholungen im lokalen Speicher deines Browsers ab. Du kannst sie jederzeit in den Browser-Einstellungen löschen.
 
-Auch ohne Konto hält der Server eine Kopie von Profil, Statistiken und Serien unter einer zufälligen Geräte-ID. An der Kopie hängen keine E-Mail-Adresse und kein Name, außer du hast einen als Profilnamen eingetragen. Sie dient dazu, deinen Spielstand wiederherzustellen und Online-Partien fair zu halten. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Löschst du den Speicher deines Browsers, ist die Verbindung zu dieser Kopie getrennt.
+Auch ohne Konto hält der Server eine Kopie deines Profils (Name, Flagge, Inventar) und deiner Statistiken und Serien. Dein Gerät hält dafür einen zufälligen geheimen Geräteschlüssel. Der Server speichert davon nur einen Hashwert. An der Kopie hängt keine E-Mail-Adresse. Deinen echten Namen enthält sie nur, wenn du ihn als Profilnamen eingetragen hast. Sie dient dazu, deinen Spielstand wiederherzustellen und Online-Partien fair zu halten. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Löschst du den Speicher deines Browsers, ist die Verbindung zu dieser Kopie getrennt.
 
 Wenn du dich anmeldest, setzt der Server zwei Cookies. Während der Anmeldung gilt ein Anmelde-Cookie so lange wie der Anmeldelink. Danach hält dich ein Sitzungs-Cookie angemeldet, höchstens 30 Tage und 7 Tage ohne Nutzung. Die Cookies dienen nur dazu, dich anzumelden und angemeldet zu halten.
 
@@ -88,7 +88,11 @@ Ein Konto ist freiwillig. Wenn du eines anlegst, speichere ich:
 - eine interne Konto-ID und die Rolle des Kontos,
 - Metadaten zu Anmeldelinks und Sitzungen,
 - den Zeitpunkt deiner letzten Nutzung und den des Besuchs davor,
-- die mit dem Konto verknüpften Spieldaten (Spielstand, Sammlung, Käufe mit Spielwährung, Quests, Partieergebnisse und Wertung).
+- den mit dem Konto synchronisierten Spielstand und deine Sammlung,
+- je Profil die Spielwährung auf dem Server: Kontostand, Buchungen, Käufe mit Spielwährung und den Stand deiner Quests,
+- deine Partieergebnisse und deine Wertung.
+
+All diese Daten werden mit dem Konto gelöscht.
 
 Zur Anmeldung schicke ich dir eine E-Mail mit einem Link und einem Code. Beide gelten 15 Minuten und nur einmal. Die E-Mail-Adresse nutze ich nur für die Anmeldung und für Nachrichten, die dein Konto betreffen. Einen Newsletter gibt es nicht.
 
@@ -100,7 +104,7 @@ E-Mail-Versand: Die Anmeldemails versendet Resend (Plus Five Five, Inc., 2261 Ma
 
 Für Online-Partien vermittelt mein Server die Verbindung zwischen den Spielern. Die Partie selbst läuft, wenn möglich, direkt zwischen den beiden Browsern (WebRTC). Dabei erfährt das Gerät deines Gegners technisch bedingt deine IP-Adresse. Ist eine direkte Verbindung nicht möglich, läuft der Verkehr über einen Relay-Server auf meinem Server; dann sieht der Gegner nur dessen Adresse.
 
-Für gewertete Partien speichert der Server das Ergebnis, eine Prüfsumme und Prüfwerte des Spielverlaufs, um das Ergebnis zu prüfen und Betrug zu verhindern. Ein Protokoll deiner Eingaben speichert er nicht.
+Für gewertete Partien schickt dein Spiel dem Server das Protokoll deiner Eingaben. Der Server rechnet die Partie damit nach, um das Ergebnis zu prüfen und Betrug zu verhindern. Nach der Prüfung speichert er das Protokoll nicht. Er speichert das Ergebnis mit Prüfsumme und Prüfwerten, Konto und Profil deines Gegners, Zwischenstände der Partie, die Punkte im Spielverlauf, die getragene Ausrüstung, eingelöste Quests und die Zeitpunkte.
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO; für die Betrugsabwehr Art. 6 Abs. 1 lit. f DSGVO.
 
@@ -112,7 +116,9 @@ Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
 
 ## 8. Geteilte Wiederholungen
 
-Wenn du eine Wiederholung teilst, lädst du sie auf meinen Server. Jeder mit dem Link kann sie ansehen. Sie enthält die Profilnamen und das Aussehen der beteiligten Spieler. Der Server speichert sie 30 Tage, danach wird sie gelöscht.
+Wenn du eine Wiederholung teilst, lädst du sie auf meinen Server. Jeder mit dem Link kann sie ansehen. Der Link hängt an keinem Konto. Sie enthält die Profilnamen und das Aussehen der beteiligten Spieler. Der Server speichert sie 30 Tage, danach wird sie gelöscht.
+
+Bist du angemeldet, speichert der Server außerdem bis zu 20 Wiederholungen in deinem Konto. Sie werden mit dem Konto gelöscht.
 
 ## 9. Speicherdauer
 
@@ -123,7 +129,7 @@ Wenn du eine Wiederholung teilst, lädst du sie auf meinen Server. Jeder mit dem
 
 ## 10. Konto löschen
 
-Du kannst dein Konto im Spiel selbst löschen. Dafür bestätigst du die Löschung über einen frischen Anmeldelink. Gelöscht werden das Konto, alle Sitzungen, offene Anmeldelinks und die verknüpften Spieldaten. Eine geteilte Wiederholung bleibt bis zum Ende ihrer 30 Tage abrufbar, auch nach der Kontolöschung. Auf Anfrage entferne ich sie früher. Ich führe ein Löschprotokoll, damit eine eingespielte Sicherung gelöschte Konten nicht wiederherstellt. Es enthält die interne Konto-ID und Hashwerte der Geräteschlüssel, keine E-Mail-Adresse und keine Spieldaten.
+Du kannst dein Konto im Spiel selbst löschen. Dafür bestätigst du die Löschung über einen frischen Anmeldelink. Gelöscht werden das Konto, alle Sitzungen, offene Anmeldelinks und die verknüpften Spieldaten. Die Wiederholungen in deinem Konto werden mit gelöscht. Ein geteilter Link hängt an keinem Konto. Er bleibt bis zum Ende seiner 30 Tage abrufbar, auch nach der Kontolöschung. Auf Anfrage entferne ich ihn früher. Ich führe ein Löschprotokoll, damit eine eingespielte Sicherung gelöschte Konten nicht wiederherstellt. Es enthält die interne Konto-ID und Hashwerte der Geräteschlüssel, keine E-Mail-Adresse und keine Spieldaten. Außerdem behält die Datenbank ohne Frist die Hashwerte gesperrter Geräteschlüssel, damit ein gelöschtes Gerät nicht zurückkommt. Auch darin stehen keine E-Mail-Adresse und keine Spieldaten.
 
 ## 11. Empfänger
 

@@ -56,7 +56,7 @@ No data protection officer is appointed, because there is no legal obligation to
 
 ## 2. Summary
 
-Wobble Beach works without an account. Even without an account the server keeps a copy of your profile under a random device ID (section 4). There is no advertising, no tracking, no analytics services and no embedded third-party content. Fonts are hosted on my server. I process personal data only as far as running the game requires.
+Wobble Beach works without an account. Even without an account the server keeps a copy of your profile, linked to a random device key (section 4). There is no advertising, no tracking, no analytics services and no embedded third-party content. Fonts are hosted on my server. I process personal data only as far as running the game requires.
 
 ## 3. Visiting the website (hosting and server logs)
 
@@ -72,7 +72,7 @@ Hosting: Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Germany. Ser
 
 The game keeps save state, profile, settings and replays in your browser storage (local storage). You can delete it at any time in your browser settings.
 
-Even without an account the server keeps a copy of profile, statistics and streaks under a random device ID. No e-mail address and no name is attached to the copy, unless you entered one as your profile name. It serves to restore your progress and to keep online matches fair. Legal basis: Art. 6 (1) (f) GDPR. If you clear your browser storage, the link to this copy is cut.
+Even without an account the server keeps a copy of your profile (name, flag, inventory) and of your statistics and streaks. For this your device holds a random secret device key. The server stores only a hash value of it. No e-mail address is attached to the copy. It contains your real name only if you entered it as your profile name. It serves to restore your progress and to keep online matches fair. Legal basis: Art. 6 (1) (f) GDPR. If you clear your browser storage, the link to this copy is cut.
 
 When you sign in, the server sets two cookies. During sign-in a sign-in cookie lasts as long as the sign-in link. After that a session cookie keeps you signed in, for at most 30 days and 7 days without use. The cookies serve only to sign you in and keep you signed in.
 
@@ -86,7 +86,11 @@ An account is optional. If you create one, I store:
 - an internal account ID and the role of the account,
 - metadata about sign-in links and sessions,
 - the time of your last use and of the visit before it,
-- the game data linked to the account (save state, collection, purchases with in-game currency, quests, match results and rating).
+- the save state synced with the account and your collection,
+- per profile, the in-game currency on the server: balance, bookings, purchases with in-game currency and the state of your quests,
+- your match results and your rating.
+
+All of this data is deleted with the account.
 
 To sign in, I send you an e-mail with a link and a code. Both are valid for 15 minutes and only once. I use the e-mail address only for signing in and for messages about your account. There is no newsletter.
 
@@ -98,7 +102,7 @@ Sending e-mail: the sign-in e-mails are sent by Resend (Plus Five Five, Inc., 22
 
 For online matches my server brokers the connection between the players. Where possible, the match itself runs directly between the two browsers (WebRTC). For technical reasons your opponent's device then learns your IP address. If a direct connection is not possible, the traffic goes through a relay server on my server; the opponent then only sees its address.
 
-For ranked matches the server stores the result, a checksum and check values of the match, to verify the result and to prevent cheating. It does not store a log of your inputs.
+For ranked matches your game sends the server the log of your inputs. The server replays the match with it, to verify the result and to prevent cheating. After the check it does not keep the log. It stores the result with checksum and check values, your opponent's account and profile, interim states of the match, the points scored during play, the equipment worn, quests claimed and the times.
 
 Legal basis: Art. 6 (1) (b) GDPR; for preventing cheating Art. 6 (1) (f) GDPR.
 
@@ -110,7 +114,9 @@ Legal basis: Art. 6 (1) (b) GDPR.
 
 ## 8. Shared replays
 
-If you share a replay, you upload it to my server. Anyone with the link can watch it. It contains the profile names and the look of the players involved. The server stores it for 30 days, then it is deleted.
+If you share a replay, you upload it to my server. Anyone with the link can watch it. The link is not tied to an account. It contains the profile names and the look of the players involved. The server stores it for 30 days, then it is deleted.
+
+If you are signed in, the server also stores up to 20 replays in your account. They are deleted with the account.
 
 ## 9. Retention
 
@@ -121,7 +127,7 @@ If you share a replay, you upload it to my server. Anyone with the link can watc
 
 ## 10. Deleting your account
 
-You can delete your account yourself in the game. You confirm the deletion through a fresh sign-in link. The account, all sessions, open sign-in links and the linked game data are deleted. A shared replay stays available until its 30 days end, also after account deletion. On request I remove it earlier. I keep a deletion log, so that a restored backup does not bring deleted accounts back. It holds the internal account ID and hash values of the device keys, no e-mail address and no game data.
+You can delete your account yourself in the game. You confirm the deletion through a fresh sign-in link. The account, all sessions, open sign-in links and the linked game data are deleted. The replays in your account are deleted with it. A shared link is not tied to an account. It stays available until its 30 days end, also after account deletion. On request I remove it earlier. I keep a deletion log, so that a restored backup does not bring deleted accounts back. It holds the internal account ID and hash values of the device keys, no e-mail address and no game data. In addition, the database keeps the hash values of revoked device keys with no expiry, so that a deleted device cannot come back. They too contain no e-mail address and no game data.
 
 ## 11. Recipients
 
