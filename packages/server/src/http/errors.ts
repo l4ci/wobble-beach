@@ -19,6 +19,7 @@ const ACCOUNT_STATUS: Record<Surface, (code: AccountSaveError['code']) => ErrorR
   saves: accountStatus,
   replays: accountStatus,
   board: accountStatus,
+  rating: accountStatus,
   matches: accountStatus,
   deletion: code => code === 'unauthorized' ? { status: 401, body: { error: 'unauthorized' } } : { status: 400, body: { error: 'invalid-delete-link' } },
 };

@@ -1,6 +1,7 @@
 import type { AccountCollection, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
+import { logRatingSkip, ratingDecision, type RatingBooker } from './rating';
 import {
   DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
   type Checkpoint, type CheckpointInput, type CheckpointResult, type ClosingRecord, type Closing, type Diverged, type EndingLimits, type Marker, type Mutual, type SeatEnd,
@@ -405,6 +406,16 @@ const copyTicket = (t: StoredTicket): StoredTicket => ({
   seen: [t.seen[0], t.seen[1]], received: structuredClone(t.received), diverged: t.diverged && { ...t.diverged }, closing: t.closing && structuredClone(t.closing),
 });
 
+/**
+ * One line for a due ticket the sweep could not decide this run (#1331): its settlement failed and was rolled back, the ticket
+ * stays open, and the run goes on with the next ticket. `retry`: a lock conflict, decided by a later run or request. Otherwise a
+ * persistent fault (a rating that cannot be written, say) that needs a look. The ticket id and the error code only.
+ */
+export const logSweepSkip = (ticket: string, e: unknown, retry: boolean, log: (line: string) => void = line => console.error(line)): void => {
+  const code = typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : e instanceof Error ? e.name : 'unknown';
+  log(JSON.stringify({ event: 'sweep-skipped', ticket, why: retry ? 'lock-conflict' : 'error', code }));
+};
+
 /** The local two-player idle sides a commit's verified outcome carries; null otherwise. */
 export const idleOf = (input: Pick<CommitInput, 'outcome'>): [boolean, boolean] | null => (input.outcome?.ok && input.outcome.idle) || null;
 
@@ -417,11 +428,18 @@ export function memoryMatchStore(
   wait: () => Promise<void> | undefined = () => undefined,
   collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
   ledger: LedgerBooker | null = null,
+  ratings: RatingBooker | null = null,
 ): MatchStore {
   const tickets = new Map<string, StoredTicket>();
-  /** Applies a patch; one that settles the ticket books it in the same step (the ledger, #1343). */
+  /**
+   * Applies a patch; one that settles the ticket rates a ranked one (#1331) and books it (the ledger, #1343) in the same step.
+   * The rating comes first: a rating that throws leaves the ticket as it was, like the rolled-back PostgreSQL transaction.
+   */
   const write = (t: StoredTicket, patch: TicketPatch, now: number, idle: [boolean, boolean] | null = null): void => {
+    const rating = ratingDecision(t, patch);
+    if (rating?.kind === 'rate') ratings?.rate(t, rating.result, patch.closedAt ?? now);
     applyPatch(t, patch);
+    if (rating?.kind === 'skip') logRatingSkip(t, rating.why);
     if (patch.status === 'settled' && patch.result) ledger?.book(t, patch.result, patch.closedAt ?? now, idle);
   };
   /** `versionStep` before a request. */
@@ -518,7 +536,7 @@ export function memoryMatchStore(
         if (t.status !== 'open' || t.dueAt === null || t.dueAt > now) continue;
         looked++;
         const at = clock?.() ?? now, patch = refreshStep(t, at, serverVersion, endings);
-        if (patch) write(t, patch, at);
+        try { if (patch) write(t, patch, at); } catch (e) { logSweepSkip(t.id, e, false); continue; }
         if (patch?.status) n++;
       }
       return n;
