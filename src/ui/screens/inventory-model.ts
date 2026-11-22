@@ -6,7 +6,9 @@ import type { SeasonId } from '../../data/seasons';
 import { equippedIn, withItem } from '../../profile/inventory';
 import { footAction } from '../item-foot-model';
 import { buyStatus, type BuyStatus } from '../../profile/shop';
-import type { BuyBar, InventoryCategory, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryView, Swatch, TapTarget, Tile } from '../contracts/inventory';
+import type { CosmeticSet } from '../../data/cosmetic-sets';
+import { setOffer } from '../../profile/cosmetic-sets';
+import type { BuyBar, InventoryCategory, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryView, Swatch, TapTarget, Tile, WardrobeSet } from '../contracts/inventory';
 
 const RANDOM_PART = 'random';
 
@@ -77,6 +79,17 @@ export function tapFor(tile: Tile, swatch: Swatch | undefined, preview: string |
 /** Only body parts affect the trial skin; ball and colour previews are separate. */
 export function inventoryPreviewSkin(skin: SkinRef, preview: string | null): SkinRef {
   return preview && !ballById(preview) && !colorOfItem(preview) ? withItem(skin, preview) : skin;
+}
+
+/** The wardrobe's Sets tab (#1282): every set with at least one owned part, in list order. */
+export function wardrobeSets(p: Pick<Profile, 'skin' | 'inventory'>, sets: readonly CosmeticSet[]): WardrobeSet[] {
+  return sets.map(set => setOffer(p.inventory, set)).filter(o => o.owned.length > 0).map(o => {
+    const parts = o.set.items.map(id => {
+      const slot = itemById(id)?.slot;
+      return { id, owned: o.owned.includes(id), worn: !!slot && equippedIn(p.skin, slot) === id };
+    });
+    return { id: o.set.id, parts, complete: o.complete, worn: parts.every(part => !part.owned || part.worn) };
+  });
 }
 
 /** Ownership as the tiles see it: free colours need no inventory entry. */

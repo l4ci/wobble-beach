@@ -1032,6 +1032,8 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/text-keys.ts', 'registry:EVENT_ACTIONS.retry', 'weekly event start button', ['unsupported'], ['weekly-event-unsupported']),
   ...['rarity', 'season', 'cosmeticSet', 'inventoryCategory', 'headShape', 'itemPart', 'variant', 'ball', 'diff', 'setupSpeed', 'fxFlag', '*computed', 'visitMode', 'accountStatus', 'accountStatusHint', 'eventAction', 'questGoal', 'questHelp', 'questModifier']
     .map(name => exclusion(`src/ui/text-keys.ts#registry:TEXT_KEY_FAMILIES.${name}`, 'Test-only list of runtime-built text key families read by tests/unit/i18n/dynamic-keys.test.ts; it renders nothing, and each key is shown by the case of the screen that calls its builder.')),
+  // Wardrobe Sets tab (#1282): the chip, the set card and its Wear set button.
+  at(`${U}inventory.ts`, 'control:button[data-part=set: ]', 'wear set button (#1282)', ['set-worn'], ['wardrobe-sets']),
 ];
 
 const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
@@ -1192,4 +1194,5 @@ export const caseDecls: readonly CaseDecl[] = [
   // registry selectors: one state per live member
   kase('registry-colors', ...COLORS), kase('registry-balls', ...BALLS), kase('registry-items', ...ITEMS, 'computed-producers', 'hair-tint:base', ...HAIR_TINTS.map(t => `hair-tint:${t}`)),
   kase('registry-countries', ...COUNTRIES), kase('registry-achievements', ...ACHIEVEMENTS), kase('registry-devices', ...DEVICES),
+  kase('wardrobe-sets', 'wardrobe-sets-chip', 'set-card-parts', 'set-part-missing', 'set-complete-mark', 'set-worn'), kase('wardrobe-sets-none', 'wardrobe-sets-absent'),
 ];

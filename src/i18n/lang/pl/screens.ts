@@ -217,6 +217,8 @@ export const plScreens = {
   'screens.inv.back': "← Wróć",
   'screens.inv.no': "Anuluj",
   'screens.inv.equip': 'Załóż',
+  'screens.inv.wearSet': 'Załóż zestaw',
+  'screens.inv.setComplete': 'Zestaw kompletny',
   'screens.inv.equipped': 'Założone',
   'screens.inv.none': "Brak",
   'screens.inv.default': "Domyślne",

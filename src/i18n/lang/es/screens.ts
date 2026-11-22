@@ -205,6 +205,8 @@ export const esScreens = {
   'screens.inv.back': '← Volver',
   'screens.inv.no': 'Cancelar',
   'screens.inv.equip': 'Equipar',
+  'screens.inv.wearSet': 'Equipar conjunto',
+  'screens.inv.setComplete': 'Conjunto completo',
   'screens.inv.equipped': 'Equipado',
   'screens.inv.none': 'Nada',
   'screens.inv.default': 'Estándar',

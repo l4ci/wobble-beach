@@ -550,4 +550,49 @@ const snowmanWardrobe: LibraryCase[] = (['owned', 'hidden'] as const).map(state 
   },
 }));
 
-export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...shopCases, ...seasonalWardrobe, ...presentWardrobe, ...snowmanWardrobe];
+// ---------------------------------------------------------------- Wardrobe Sets tab (#1282)
+const SET_WORN = ['curls', 'cap', 'sunglasses', 'lei'] as const;
+const invSet = (id: string, more = '') => `#inv-grid .inv-set[data-set="${id}"]${more}`;
+async function mountWardrobeSets(fixture: FixtureContext, own: readonly string[]): Promise<void> {
+  const [{ mountInventory }, { COSMETIC_SETS }, { equipSet }, model] = await Promise.all([
+    import('../../../src/ui/screens/inventory'), import('../../../src/data/cosmetic-sets'), import('../../../src/profile/inventory'),
+    screenModel(fixture, { profile: true, inventory: [...OWNED, 'lei', 'curls', ...own], skinParts: SET_WORN, gold: 500 }),
+  ]);
+  const p = model.ctx.session.profile!;
+  const screen = mountInventory(cardRoot(), { ...model.ctx,
+    // The sets port runs the real equipSet on the fixture profile; the game passes no port until the look is approved (#1282 T4, T5).
+    sets: { list: COSMETIC_SETS, equipSet(id: string) { p.skin = equipSet(p, id); fixture.emit({ name: 'profile.equipSet', value: id }); } },
+  });
+  model.ctx.router.register(screen.def, screen.el); screen.show();
+  if (document.querySelector('#inv-cats [data-chip="sets"]')) click('#inv-cats [data-chip="sets"]');
+}
+const wardrobeSetsMeta = {
+  ...invMeta, sources: [src('inventory.ts', 'mountInventory / setCardHtml', '#inv-grid .inv-set'), src('inventory-model.ts', 'wardrobeSets'), { file: 'src/profile/inventory.ts', symbol: 'equipSet' }],
+  obligations: ['The game passes no sets port yet: the Sets tab shows only here until the maintainer approves the look (#1282 T4, T5). Wear set runs the real equipSet on the fixture profile; the menu figure it dresses is outside this frame. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
+} as const;
+const wardrobeSetCases: LibraryCase[] = [
+  {
+    ...wardrobeSetsMeta, id: 'wardrobe-sets', title: 'Wardrobe · Sets tab',
+    description: `The Sets chip after the item categories: one card per set the player owns a part of. Santa is part-owned (hat and beard; the outfit is dimmed), Elf is complete and shows "Set complete". The player wears curls, a cap, sunglasses and a lei; Wear set on Santa swaps the cap for the Santa hat, adds the beard and keeps the rest. ${NOTE}`,
+    states: ['wardrobe-sets-chip', 'set-card-parts', 'set-part-missing', 'set-complete-mark', 'set-worn'],
+    expectations: [
+      { state: 'wardrobe-sets-chip', selector: '#inv-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
+      { state: 'set-card-parts', selector: invSet('santa', ' b'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-card-parts', selector: invSet('elf', ' b'), text: () => t('screens.cosmeticSet.elf') },
+      { state: 'set-card-parts', selector: invSet('santa', ' .inv-set-part:not(.missing) canvas[data-thumb="santahat"] + .shop-set-mark') },
+      { state: 'set-part-missing', selector: invSet('santa', ' .inv-set-part.missing canvas[data-thumb="santaoutfit"]'), absent: invSet('elf', ' .inv-set-part.missing') },
+      { state: 'set-complete-mark', selector: invSet('elf', '.complete .inv-set-done'), text: () => t('screens.inv.setComplete'), absent: invSet('santa', ' .inv-set-done') },
+      { state: 'set-worn', selector: invSet('santa', '.on .inv-check'), absent: invSet('elf', '.on'), act: () => click(`${invSet('santa')} button[data-wear-set="santa"]`) },
+      { state: 'set-worn', selector: `${invSet('santa')} button.inv-set-wear`, text: () => t('screens.inv.wearSet') },
+    ],
+    mount: fixture => mountWardrobeSets(fixture, ['santahat', 'santabeard', 'elfhat', 'elfoutfit']),
+  },
+  {
+    ...wardrobeSetsMeta, id: 'wardrobe-sets-none', title: 'Wardrobe · no Sets tab without a set part',
+    description: `The player owns no part of any set, so the wardrobe has no Sets chip even with the sets port. ${NOTE}`,
+    states: ['wardrobe-sets-absent'],
+    expectations: [{ state: 'wardrobe-sets-absent', selector: '#inv-cats [data-chip="color"].on', absent: '#inv-cats [data-chip="sets"], #inv-grid .inv-set' }],
+    mount: fixture => mountWardrobeSets(fixture, []),
+  },
+];
+
+export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...shopCases, ...seasonalWardrobe, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases];
