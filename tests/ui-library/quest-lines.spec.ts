@@ -17,7 +17,7 @@ async function open(page: Page, id: string, viewport: string, locale?: Lang) {
   return page.frameLocator('iframe[title="Production UI preview"]');
 }
 
-type Facts = { need: number; have: number; line: number; spread: number; outside: boolean; clipped: boolean; ellipsis: string; text: string; hidden: string | null; under: boolean; barLeft: number; nameLeft: number; countRight: number; progRight: number };
+type Facts = { need: number; have: number; lines: number; font: number; line: number; spread: number; outside: boolean; clipped: boolean; ellipsis: string; text: string; hidden: string | null; under: boolean; barLeft: number; nameLeft: number; countRight: number; progRight: number };
 const measure = (frame: ReturnType<Page['frameLocator']>): Promise<Facts[]> => frame.locator('.quest-line').evaluateAll(rows => rows.map(row => {
   const q = <T extends HTMLElement>(s: string) => row.querySelector<T>(s)!, main = q('.quest-main'), name = q('.quest-name'), prog = q('.quest-prog'), bar = q('.quest-progress'), count = q('.quest-count');
   const box = main.getBoundingClientRect(), n = name.getBoundingClientRect(), p = prog.getBoundingClientRect();
@@ -25,9 +25,9 @@ const measure = (frame: ReturnType<Page['frameLocator']>): Promise<Facts[]> => f
   const first = [...main.children].filter(c => c !== prog).map(c => c.getBoundingClientRect());
   const centres = [...first, ...(p.top < n.bottom - 1 ? [p] : [])].map(r => r.top + r.height / 2);
   return {
-    need: name.scrollWidth, have: name.clientWidth, line: row.getBoundingClientRect().height, spread: Math.max(...centres) - Math.min(...centres),
+    need: name.scrollWidth, have: name.clientWidth, lines: Math.round(n.height / parseFloat(getComputedStyle(name).lineHeight)), font: parseFloat(getComputedStyle(name).fontSize), line: row.getBoundingClientRect().height, spread: Math.max(...centres) - Math.min(...centres),
     outside: [...main.children].some(c => { const r = c.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1; }),
-    clipped: name.scrollWidth > name.clientWidth, ellipsis: getComputedStyle(name).textOverflow, text: name.textContent ?? '', hidden: q('.quest-ico').getAttribute('aria-hidden'),
+    clipped: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight, ellipsis: getComputedStyle(name).textOverflow, text: name.textContent ?? '', hidden: q('.quest-ico').getAttribute('aria-hidden'),
     under: p.top >= n.bottom - 1, barLeft: bar.getBoundingClientRect().left, nameLeft: n.left, countRight: count.getBoundingClientRect().right, progRight: p.right,
   };
 }));
@@ -66,29 +66,34 @@ for (const viewport of ['390x844', '320x568']) {
   test(`phone ${viewport}: the names of normal quests at the viewport width`, async ({ page }) => {
     const frame = await open(page, 'quests-normal-names', viewport);
     const facts = await measure(frame);
-    expect(facts.map(f => f.text)).toEqual(['Punkte erzielen', 'Mit Sonnenbrille spielen', 'Schmetterbälle schlagen']);
-    if (viewport === '390x844') {
-      // The issue promises the fit at 390px.
-      for (const f of facts) expect(f.clipped, `${f.text}: needs ${f.need}px, has ${f.have}px`).toBe(false);
-      return;
-    }
-    // At 320px the two longest names shorten with an ellipsis (issue acceptance line 6); "Punkte erzielen" is the positive control.
-    expect(facts[0]!.clipped, 'Punkte erzielen fits').toBe(false);
+    expect(facts.map(f => f.text)).toEqual(['Punkte erzielen', 'Mit Taucherbrille mit Schnorchel (Rot) spielen', 'Schmetterbälle schlagen']);
+    // #1377 (maintainer decision, replacing #1128's one-line rule on phones): a long name wraps to two lines and shrinks to 12px
+    // before an ellipsis cuts it. "Punkte erzielen" is the control that stays one line at full size.
+    expect(facts[0]!.lines, 'Punkte erzielen stays one line').toBe(1);
+    expect(facts[0]!.font, 'Punkte erzielen keeps its size').toBe(15);
+    expect(facts[1]!.lines, `${facts[1]!.text} wraps`).toBe(2);
     for (const f of facts) {
+      expect(f.lines, f.text).toBeLessThanOrEqual(2);
+      expect(f.font, f.text).toBeGreaterThanOrEqual(12);
       expect(f.outside, f.text).toBe(false);
-      expect(f.ellipsis).toBe('ellipsis');
+      // At 390px every name fits; at 320px a name may end in the ellipsis, but only once it is down to 12px.
+      if (viewport === '390x844') expect(f.clipped, `${f.text}: cut at ${f.font}px`).toBe(false);
+      else if (f.clipped) expect(f.font, `${f.text}: cut before it shrank to 12px`).toBe(12);
     }
-    expect(facts.filter(f => f.clipped).length).toBeGreaterThan(0);
     // A cut name stays complete for assistive technology: the text node and the title both hold it.
     const titles = await frame.locator('.quest-name').evaluateAll(els => els.map(el => [el.textContent, el.getAttribute('title')]));
     for (const [text, title] of titles) expect(title).toBe(text);
   });
 }
 
-test('phone 320x568: a long Custom-rules name is cut with an ellipsis and stays complete in the DOM', async ({ page }) => {
+test('phone 320x568: a long Custom-rules name wraps to two lines and stays complete in the DOM', async ({ page }) => {
   const facts = await measure(await open(page, 'quests-custom-long', '320x568'));
-  expect(facts.some(f => f.clipped)).toBe(true);
-  for (const f of facts) expect(f.text.length).toBeGreaterThan(0);
+  expect(facts.some(f => f.lines === 2)).toBe(true);
+  for (const f of facts) {
+    expect(f.text.length).toBeGreaterThan(0);
+    expect(f.lines, f.text).toBeLessThanOrEqual(2);
+    if (f.clipped) expect(f.font, `${f.text}: cut before it shrank to 12px`).toBe(12);
+  }
 });
 
 /** Every quest name a language can produce: each goal with each name its parameter can take (#1377). */
@@ -101,7 +106,7 @@ async function questNames(lang: Lang): Promise<string[]> {
   return QUEST_CATALOGUE.flatMap(d => (names[d.id] ?? ['']).map(name => t(questGoalKey(d.id), { name })));
 }
 
-// #1377: #1128 promises the fit at 390px; the widest name of every language shrinks into the row instead of ending in an ellipsis.
+// #1377: the widest name of every language fits the 390px phone row in at most two lines at 12px or more, with no ellipsis.
 for (const lang of LANGS) {
   test(`phone 390x844: the widest quest name fits its row (${lang})`, async ({ page }) => {
     const names = await questNames(lang);
@@ -110,7 +115,7 @@ for (const lang of LANGS) {
     const fit = await frame.locator('.quest-name').first().evaluate(async (name, list) => {
       // Measure every candidate at the stylesheet size in an unconstrained copy, then show the widest in the real row.
       const probe = name.cloneNode() as HTMLElement;
-      probe.style.cssText = 'position:absolute;visibility:hidden;width:max-content;max-width:none';
+      probe.style.cssText = 'position:absolute;visibility:hidden;display:block;width:max-content;max-width:none;white-space:nowrap';
       probe.removeAttribute('data-fit');
       name.parentElement!.append(probe);
       const widths = list.map(text => { probe.textContent = text; return { text, width: probe.getBoundingClientRect().width }; });
@@ -118,8 +123,11 @@ for (const lang of LANGS) {
       const widest = widths.reduce((a, b) => (b.width > a.width ? b : a));
       name.textContent = widest.text;
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-      return { text: widest.text, natural: Math.round(widest.width), need: name.scrollWidth, have: name.clientWidth, font: getComputedStyle(name).fontSize };
+      const css = getComputedStyle(name);
+      return { text: widest.text, natural: Math.round(widest.width), cut: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight, lines: Math.round(name.getBoundingClientRect().height / parseFloat(css.lineHeight)), font: parseFloat(css.fontSize) };
     }, names);
-    expect(fit.need, `${fit.text} (${fit.natural}px at 15px) is cut at ${fit.font} in ${fit.have}px`).toBeLessThanOrEqual(fit.have);
+    expect(fit.cut, `${fit.text} (${fit.natural}px at 15px) is cut at ${fit.font}px`).toBe(false);
+    expect(fit.lines, fit.text).toBeLessThanOrEqual(2);
+    expect(fit.font, fit.text).toBeGreaterThanOrEqual(12);
   });
 }
