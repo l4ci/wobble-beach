@@ -203,6 +203,8 @@ export const deMenu = {
   'menu.help.kb.bots': 'Bot gegen Bot – lehn dich zurück. Esc oder Menü pausiert.',
   'menu.help.kb.two': 'P1: A/D bewegen, W/Leertaste springen · P2: ← → bewegen, ↑ springen · Esc = Pause',
   'menu.help.kb.solo': 'Tastatur: ← → / A D bewegen, ↑ W Leertaste springen · Maus: Klick fängt die Maus ein, bewegen = laufen, Klick = springen · Esc = Pause',
+  'menu.help.kb.two.custom': 'P1: {wasdMove} bewegen, {wasdJump} springen · P2: {arrowsMove} bewegen, {arrowsJump} springen · Esc = Pause',
+  'menu.help.kb.solo.custom': 'Tastatur: {arrowsMove} / {wasdMove} bewegen, {arrowsJump} / {wasdJump} springen · Maus: Klick fängt die Maus ein, bewegen = laufen, Klick = springen · Esc = Pause',
   'menu.help.touch.bots': 'Bot gegen Bot – Menü-Button pausiert.',
   'menu.help.touch.twoStick': 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen, nach oben ziehen oder kurz tippen = springen',
   'menu.help.touch.two': 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen · zweiter Finger oder kurz tippen = springen',

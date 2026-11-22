@@ -1,7 +1,8 @@
 import { emptyInputPreferences } from '../../../src/profile/input-selection';
 import { describe, expect, it, vi } from 'vitest';
 import { applyModeDefaults, controlHelpText } from '../../../src/ui/mode-defaults';
-import { setLang } from '../../../src/i18n';
+import { setLang, t } from '../../../src/i18n';
+import { DEFAULT_BINDINGS, cloneBindings } from '../../../src/config/bindings';
 
 function env(over: { mode?: string; two?: boolean; profile?: { id: string } | null; devs?: string[]; hasFine?: boolean; coop0?: unknown } = {}) {
   const session = { inputPreferences: emptyInputPreferences(), mode: over.mode ?? 'bot', profile: over.profile ?? null, coopProf: [over.coop0 ?? undefined, undefined], devs: over.devs ?? ['auto', 'auto'] };
@@ -57,7 +58,19 @@ describe('applyModeDefaults (#162 AC-2)', () => {
 });
 
 describe('controlHelpText', () => {
-  const base = { mode: 'bot', two: false, touchJump: 'tap', device0: 'auto', tiltDenied: false };
+  const base = { mode: 'bot', two: false, touchJump: 'tap', device0: 'auto', tiltDenied: false, bindings: DEFAULT_BINDINGS };
+  it('keeps the default lines while the keyboard sets are unchanged, names rebound keys otherwise (#838)', () => {
+    expect(controlHelpText(base).kb).toBe(t('menu.help.kb.solo'));
+    expect(controlHelpText({ ...base, two: true }).kb).toBe(t('menu.help.kb.two'));
+    const b = cloneBindings(DEFAULT_BINDINGS); b.wasd.jump = 'KeyJ';
+    const keys = { wasdMove: 'A D', wasdJump: `J ${t('menu.ctrl.space')}`, arrowsMove: '← →', arrowsJump: '↑' };
+    expect(controlHelpText({ ...base, bindings: b }).kb).toBe(t('menu.help.kb.solo.custom', keys));
+    expect(controlHelpText({ ...base, two: true, bindings: b }).kb).toBe(t('menu.help.kb.two.custom', keys));
+    expect(controlHelpText({ ...base, two: true, bindings: b }).kb).toContain('J');
+    // A rebound gamepad changes no keyboard line.
+    const pad = cloneBindings(DEFAULT_BINDINGS); pad.pad.jump = 2;
+    expect(controlHelpText({ ...base, bindings: pad }).kb).toBe(t('menu.help.kb.solo'));
+  });
   it('Turnier und Bot gegen Bot', () => {
     expect(controlHelpText({ ...base, mode: 'tournament' }).kb).toContain('Turnier');
     expect(controlHelpText({ ...base, mode: 'bots' }).touch).toBe('Bot gegen Bot – Menü-Button pausiert.');

@@ -42,6 +42,8 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
   const actions: UiActions = {
     requestTilt: async () => { emit('settings.requestTilt', false); return false; },
     recalibrateTilt: () => emit('settings.recalibrateTilt'), saveSettings: () => emit('settings.save'),
+    // The binding editor's table stays in this frame; the save always succeeds.
+    saveBindings: async value => { session.bindings = value; emit('settings.bindings.save'); return true; },
     setPurist: value => { session.purist = value; emit('settings.purist', value); render(); },
     setLanguage: async value => { const changed = value !== getLang(); await loadLang(value); session.lang = value; setLang(value); applyI18n(document); emit('settings.language', value); render(); return changed; },
     returnFromSettings: target => { emit('settings.return', target.kind); if (target.kind === 'pause') router.show('m-pause'); },
@@ -66,6 +68,8 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     ctx: { session, query, actions, profileActions, router,
       screens: unavailable<ScreenRegistry>('screens'), replays: unavailable<UiContext['replays']>('replays'),
       hasFine: !tilt, hasCoarse: tilt, hasTilt: tilt, hasGamepadApi: true,
+      // No pad in the frame: the gamepad set shows its saved buttons, locked; a capture never reports.
+      bindingPad: { capture: () => { emit('settings.bindings.padCapture'); return () => {}; }, state: () => ({ connected: false, standard: true }) },
       ...(variant === 'admin' ? { admin: { view: { allowed: true, status: 'idle' as const, stats: null, accounts: null, accountsStatus: 'idle' as const }, refresh: async () => {}, loadAccounts: async () => {}, open: () => emit('admin.open') } } : {}),
       deviceEnv: () => ({ coarseOnly: tilt, shortSide: Math.min(innerWidth, innerHeight), gamepads: 0 }),
     },

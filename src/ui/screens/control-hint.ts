@@ -1,6 +1,8 @@
 import { deviceLabel } from '../components/device-icons';
 import type { TextKey } from '../../i18n';
 import type { Device, TouchJump } from '../../config/types';
+import type { Bindings, KeyBindings } from '../../config/bindings';
+import { keyLabel } from '../../config/binding-labels';
 import { applyI18n } from '../i18n-dom';
 import { insertBefore } from './types';
 
@@ -26,17 +28,24 @@ const HTML = `<div id="ctrlhint" class="off">
   </div>
 </div>`;
 
-/** Keyboard/mouse legends per chosen device (left box = move, right box = jump); `null` keeps the generic markup. */
-const KEY_LEGEND: Partial<Record<Device, { left: string; right: string }>> = {
-  wasd: { left: '<div class="key">A</div><div class="key">D</div>', right: '<div class="key">W</div><div class="key" data-i18n="menu.ctrl.space"></div>' },
-  arrows: { left: '<div class="key">←</div><div class="key">→</div>', right: '<div class="key">↑</div>' },
-  mouse: { left: deviceKey('mouse', 'menu.ctrl.hold', 'menu.ctrl.holdLeftTitle'), right: deviceKey('mouse', 'menu.ctrl.leftClick', 'menu.ctrl.leftClickTitle') },
+const escapeHtml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** One keycap of a bound key (#838); Space keeps its translated span, so the default legend is unchanged. */
+const keycap = (code: string | null): string => code === null ? ''
+  : code === 'Space' ? '<div class="key" data-i18n="menu.ctrl.space"></div>' : `<div class="key">${escapeHtml(keyLabel(code))}</div>`;
+const setLegend = (k: Readonly<KeyBindings>): KeyLegend => ({ left: keycap(k.left) + keycap(k.right), right: keycap(k.jump) + keycap(k.jump2) });
+
+/** Devices with their own keyboard/mouse legend (left box = move, right box = jump); others keep the generic markup. */
+const KEY_LEGEND: Partial<Record<Device, (b: Readonly<Bindings>) => KeyLegend>> = {
+  wasd: b => setLegend(b.wasd),
+  arrows: b => setLegend(b.arrows),
+  mouse: () => ({ left: deviceKey('mouse', 'menu.ctrl.hold', 'menu.ctrl.holdLeftTitle'), right: deviceKey('mouse', 'menu.ctrl.leftClick', 'menu.ctrl.leftClickTitle') }),
 };
 
 export interface KeyLegend { left: string; right: string }
-/** Legend for the chosen device; any device without a keyboard/mouse legend (or none) gets the generic markup back. */
-export function keyLegend(device: Device | null, generic: KeyLegend): KeyLegend {
-  return (device && KEY_LEGEND[device]) || generic;
+/** Legend for the chosen device with its effective keys; any device without a keyboard/mouse legend (or none) gets the generic markup back. */
+export function keyLegend(device: Device | null, generic: KeyLegend, bindings: Readonly<Bindings>): KeyLegend {
+  const legend = device ? KEY_LEGEND[device] : undefined;
+  return legend ? legend(bindings) : generic;
 }
 
 export interface ControlHintHandle {
@@ -47,8 +56,8 @@ export interface ControlHintHandle {
   setGamepad(active: boolean): void;
   /** Neigungssteuerung (#132): „Kippen“/„Tippen“ statt Geister-Stick und Sprungpfeil. */
   setTilt(active: boolean): void;
-  /** Shows the legend of the one chosen device (solo, bot, online); `null` returns to the generic legend. */
-  setSelectedDevice(device: Device | null): void;
+  /** Shows the legend of the one chosen device (solo, bot, online) with its bound keys; `null` returns to the generic legend. */
+  setSelectedDevice(device: Device | null, bindings: Readonly<Bindings>): void;
   /** Touch-Variante des Sprungs (#131): bei „stick“ nennt der Hinweis zusätzlich Stick nach oben. */
   setTouchJump(mode: TouchJump): void;
   /** Feste Touch-Steuerung: Geister-Grafiken sitzen auch mit Auto-Ausblenden an den echten Ankern. */
@@ -62,8 +71,8 @@ export function mountControlHint(): ControlHintHandle {
   applyI18n(el);
   return {
     el,
-    setSelectedDevice(device) {
-      const legend = keyLegend(device, generic);
+    setSelectedDevice(device, bindings) {
+      const legend = keyLegend(device, generic, bindings);
       kbBoxes[0].innerHTML = legend.left; kbBoxes[1].innerHTML = legend.right; applyI18n(el);
       el.classList.toggle('dev-touch', device === 'touch');
       el.classList.toggle('dev-kb', !!device && !!KEY_LEGEND[device]);

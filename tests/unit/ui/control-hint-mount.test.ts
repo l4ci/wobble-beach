@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountControlHint } from '../../../src/ui/screens/control-hint';
 import { fakeDom } from './fake-dom';
+import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
 
@@ -21,10 +22,10 @@ describe('control hint mount', () => {
     const d = fakeDom();
     const hint = mountControlHint();
     const left = d.get('hintL .kbonly');
-    hint.setSelectedDevice('wasd');
+    hint.setSelectedDevice('wasd', DEFAULT_BINDINGS);
     expect(left.innerHTML).toContain('>A<');
     expect(hint.el.classList.contains('dev-kb')).toBe(true);
-    hint.setSelectedDevice('touch');
+    hint.setSelectedDevice('touch', DEFAULT_BINDINGS);
     expect(hint.el.classList.contains('dev-touch')).toBe(true);
     expect(hint.el.classList.contains('dev-kb')).toBe(false);
   });

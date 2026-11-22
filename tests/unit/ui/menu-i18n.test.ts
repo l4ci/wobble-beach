@@ -8,6 +8,7 @@ import { DEV_LABEL } from '../../../src/ui/labels';
 import { buildBracket, relabel } from '../../../src/tournament/bracket';
 import { newTournament } from '../../../src/tournament/model';
 import { seededRng } from '../../../src/sim/rng';
+import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 
 afterEach(() => setLang('de'));
 
@@ -34,7 +35,7 @@ describe('Menütexte folgen der Sprache', () => {
     expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 }).reason).toBe('2 players needs a tablet, a keyboard or a controller');
   });
   it('Steuerungshilfe und Gerätenamen', () => {
-    const base = { mode: 'bot', two: false, touchJump: 'tap', device0: 'auto', tiltDenied: false };
+    const base = { mode: 'bot', two: false, touchJump: 'tap', device0: 'auto', tiltDenied: false, bindings: DEFAULT_BINDINGS };
     expect(controlHelpText({ ...base, mode: 'bots' }).touch).toBe('Bot gegen Bot – Menü-Button pausiert.');
     expect(DEV_LABEL.mouse).toBe('Maus');
     setLang('en');

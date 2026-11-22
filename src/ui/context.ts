@@ -5,6 +5,7 @@ import type { SettingsReturnTarget } from './settings-return';
 import type { Lang } from '../i18n';
 import type { CustomRules } from '../config/rules';
 import type { Profile, ProfileRef, ProfileStats, Settings } from '../config/types';
+import type { Bindings } from '../config/bindings';
 import type { GameAwardView } from '../profile/economy';
 import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';
@@ -94,6 +95,8 @@ export interface UiActions {
   /** Sets the current holding angle as neutral, without changing permission or sensitivity. */
   recalibrateTilt(): void;
   saveSettings(): void;
+  /** Control bindings (#838): puts `b` into the session at once (input reads it live) and saves; false when the save failed. */
+  saveBindings(b: Bindings): Promise<boolean>;
   applyColors(reroll: boolean): void;
   applyCoopProfiles(): void;
   applyModeDefaults(): void;
@@ -193,6 +196,16 @@ export interface CosmeticSetUi {
   equipSet(id: string): void;
 }
 
+/**
+ * Gamepad capture for rebinding (#838), wrapping the input layer: `capture` reports the next fresh button press once
+ * (B and losing the pad call `onCancel`) and blocks menu and play input meanwhile; the returned function ends it silently.
+ */
+export interface BindingPadPort {
+  capture(onButton: (index: number) => void, onCancel: () => void): () => void;
+  /** connected: any live pad; standard: any live pad with the standard mapping. */
+  state(): { connected: boolean; standard: boolean };
+}
+
 export interface UiContext {
   /** Without it the shop and the wardrobe have no Sets tab. */
   sets?: CosmeticSetUi;
@@ -219,6 +232,7 @@ export interface UiContext {
   /** Touch-Gerät mit Orientierungssensor-API: „Neigung“ ist als Gerät wählbar (#132) */
   hasTilt: boolean;
   hasGamepadApi: boolean;
+  bindingPad: BindingPadPort;
   /** Live gelesene Geräte-Fakten (kein Cache): jede Auswertung sieht Tastatur, Rotation und Gamepad von jetzt. */
   deviceEnv(): TwoPlayerEnv;
 }
