@@ -16,7 +16,7 @@ type Harness = Awaited<ReturnType<typeof accountHarness>>;
 const V = CANONICAL_VERSION;
 const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } };
 const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
-const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, issuedAt = 100): NewTicket =>
+export const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, issuedAt = 100): NewTicket =>
   ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: V, issuedAt, expiresAt: issuedAt + MATCH_TICKET_TTL_MS });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], touches: [30, 12], ticks: 100, playSeconds: 2, checksum: 123 });
@@ -27,9 +27,9 @@ const seatEnd = (): SeatEnd => ({
   at: 200, length: 100, checksum: 123, finished: true, end: facts(), trail: encodeTrail([1030, 1060, 1090]),
   chain: Buffer.concat([1, 2, 3].map(k => Buffer.from(lk(1000 + k * 30), 'hex'))).toString('base64'), events: [],
 });
-const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome => ({ ok: true, result: verified(id, mode), end: mode === 'online' ? seatEnd() : null });
-const input = (n: number, outcome: Outcome | null, now = 200): CommitInput => ({ digest: Buffer.alloc(32, n), now, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS });
-const limits = 20;
+export const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome => ({ ok: true, result: verified(id, mode), end: mode === 'online' ? seatEnd() : null });
+export const input = (n: number, outcome: Outcome | null, now = 200): CommitInput => ({ digest: Buffer.alloc(32, n), now, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS });
+export const limits = 20;
 const quests = (entries: LedgerEntry[]) => entries.filter(e => e.source === 'quest');
 const gold = (entries: LedgerEntry[]) => entries.reduce((n, e) => n + e.gold, 0);
 const boards = (s: QuestState | null) => s && { daily: s.daily, weekly: s.weekly, archived: s.archived };
