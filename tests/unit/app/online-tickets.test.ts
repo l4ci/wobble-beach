@@ -27,6 +27,7 @@ function fakeTickets(over: Partial<TicketClient> = {}) {
     usable: vi.fn(() => true),
     issue: vi.fn(() => Promise.resolve(ok(ticket(0), 201))),
     join: vi.fn(() => Promise.resolve(ok(ticket(1)))),
+    rankedPass: vi.fn(() => Promise.resolve(ok({ pass: 'PASS1', expiresAt: 0 }, 201))),
     checkpoint: vi.fn(() => Promise.resolve(ok(null, 204))),
     submit: vi.fn(() => Promise.resolve(ok({ status: 'pending' as const }, 202))),
     status: vi.fn(() => Promise.resolve(ok({ status: 'open' as const, verdict: { status: 'pending' as const } }))),

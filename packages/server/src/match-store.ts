@@ -1,4 +1,4 @@
-import type { AccountCollection, MatchDeclared, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
+import type { AccountCollection, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import type { LedgerBooker } from './ledger';
 import {
@@ -21,6 +21,8 @@ export interface StoredTicket {
    */
   profileId: string | null;
   opponentAccountId: string | null;
+  /** Issued by the server's ranked queue (#1330): only `ranked.ts` sets it, and only a ranked join may bind such a ticket. */
+  ranked: boolean;
   opponentProfileId: string | null;
   /**
    * Each seat's claim at match start (loadout, quest period): DECLARED, shape-checked only, never verified or changed
@@ -67,10 +69,11 @@ export interface StoredTicket {
   /** Online: what closed the ticket (rule, tail, presence, divergence), for slice 4. */
   closing: ClosingRecord | null;
 }
-export type NewTicket = Pick<StoredTicket, 'id' | 'profileId' | 'declared' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'>;
+export type NewTicket = Pick<StoredTicket, 'id' | 'ranked' | 'profileId' | 'declared' | 'mode' | 'rules' | 'seed' | 'initialFrame' | 'version' | 'issuedAt' | 'expiresAt'>;
 
 export type IssueResult = { kind: 'ok'; ticket: StoredTicket } | { kind: 'too-many' | 'unknown-profile' };
-export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null; declared: MatchDeclared }
+export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null; declared: MatchDeclared;
+  /** Only the server's ranked queue passes true: a ranked ticket binds only a ranked join, any other ticket only an ordinary one. */ ranked?: boolean }
 export type JoinResult =
   | { kind: 'ok'; ticket: StoredTicket }
   | { kind: 'not-found' | 'same-account' | 'taken' | 'expired' | 'version' | 'unknown-profile' | 'void' };
@@ -103,11 +106,22 @@ export type CommitResult =
   | { kind: 'verify'; ticket: StoredTicket }
   | { kind: 'verdict'; verdict: MatchVerdict };
 
+/** One seat of a ranked ticket: who acts, and the claim that seat stores. */
+export interface RankedSeat { proof: AccountProof; device: string; profileId: string | null; declared: MatchDeclared }
+
 export interface MatchStore {
   /** Stores a ticket; `too-many` when the account holds `maxOpen` open unexpired tickets, `unknown-profile` when `profileId` is no live profile of its collection. */
   issue(proof: AccountProof, device: string, ticket: NewTicket, maxOpen: number): Promise<IssueResult>;
   /** Binds seat 1 of an online ticket atomically. */
   join(proof: AccountProof, device: string, id: string, input: JoinInput): Promise<JoinResult>;
+  /**
+   * The ranked queue's ticket (#1330): stores `ticket` as `host` and binds `guest` as seat 1 in one step, under both
+   * accounts' session, device and fence checks. Anything that refuses either seat stores nothing, so a failed pairing
+   * leaves no open ticket on either account. `too-many` counts the host's open tickets only, as `issue` does.
+   */
+  issueRanked(host: RankedSeat, guest: RankedSeat, ticket: NewTicket, joinedAt: number, maxOpen: number): Promise<IssueResult | { kind: 'same-account' }>;
+  /** Whether `profileId` is a live profile of the account's synced collection, read under its session and device check. */
+  ownsProfile(proof: AccountProof, device: string, profileId: string): Promise<boolean>;
   /** One atomic step of a submit under the ticket's row lock; see `commitStep`. */
   commit(proof: AccountProof, device: string, id: string, input: CommitInput): Promise<CommitResult>;
   /** A ticket the account holds a seat of; null otherwise. */
@@ -125,6 +139,13 @@ export interface MatchStore {
 export const seatOf = (t: StoredTicket, accountId: string): 0 | 1 | null =>
   t.accountId === accountId ? 0 : t.opponentAccountId === accountId ? 1 : null;
 const digestOf = (t: StoredTicket, seat: 0 | 1): Buffer | null => (seat === 0 ? t.digest0 : t.digest1);
+/** What a seat reads of its ticket. */
+export const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket => ({
+  id: t.id, side, mode: t.mode, seed: t.seed, rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt,
+  // The seat's own claim exactly as stored at issue/join (a repeat never changes it).
+  declared: side === 0 ? t.declared : t.opponentDeclared ?? t.declared,
+});
+
 /** Whether a stored account collection holds a live (not tombstoned) profile document `id`. */
 export const holdsProfile = (collection: AccountCollection | undefined, id: string): boolean =>
   !!collection?.some(d => d.key === `profile:${id}` && d.body !== null);
@@ -140,7 +161,7 @@ export const declaredCopy = (d: MatchDeclared): MatchDeclared => ({
  * void first, because its version is no longer this server's (the same rule as a submit, before any seat question).
  */
 export function joinStep(t: StoredTicket | null, accountId: string, input: JoinInput): JoinResult | { kind: 'bind'; ticket: StoredTicket } | { kind: 'void-now'; ticket: StoredTicket } {
-  if (!t || t.mode !== 'online') return { kind: 'not-found' };
+  if (!t || t.mode !== 'online' || t.ranked !== (input.ranked === true)) return { kind: 'not-found' };
   if (t.status === 'void') return { kind: 'void' };
   if (t.status === 'open' && t.version !== input.serverVersion) return { kind: 'void-now', ticket: t };
   if (t.accountId === accountId) return { kind: 'same-account' };
@@ -426,6 +447,22 @@ export function memoryMatchStore(
       step.ticket.opponentDeclared = declaredCopy(input.declared);
       step.ticket.joinedAt = input.now;
       return { kind: 'ok', ticket: copyTicket(step.ticket) };
+    },
+    async issueRanked(host, guest, t, joinedAt, maxOpen) {
+      await guard(host.proof, host.device);
+      await guard(guest.proof, guest.device);
+      if (host.proof.accountId === guest.proof.accountId) return { kind: 'same-account' };
+      for (const seat of [host, guest]) if (seat.profileId !== null && !holdsProfile(collectionOf(seat.proof.accountId), seat.profileId)) return { kind: 'unknown-profile' };
+      let open = 0;
+      for (const row of tickets.values()) if (row.accountId === host.proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt) open++;
+      if (open >= maxOpen) return { kind: 'too-many' };
+      const row: StoredTicket = { ...t, ranked: true, profileId: host.profileId, declared: declaredCopy(host.declared), accountId: host.proof.accountId, opponentAccountId: guest.proof.accountId, opponentProfileId: guest.profileId, opponentDeclared: declaredCopy(guest.declared), status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
+      tickets.set(row.id, copyTicket(row));
+      return { kind: 'ok', ticket: copyTicket(row) };
+    },
+    async ownsProfile(proof, device, profileId) {
+      await guard(proof, device);
+      return holdsProfile(collectionOf(proof.accountId), profileId);
     },
     async commit(proof, device, id, input0) {
       await guard(proof, device);

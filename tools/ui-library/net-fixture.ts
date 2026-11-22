@@ -67,7 +67,7 @@ export const onlineView = (over: OnlineOverride = {}): Writable<OnlineView> => {
     cosmetics: [{ name: 'Ada', color: 'Orange', country: 'DE', level: 4 }, { name: 'Bo', color: 'Blau', country: 'GB', level: 7 }],
     phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 0, pauseHeld: false, pauseBudgetLeft: [120, 120], afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }], canEndPause: false,
     connectionAlive: true, message: '',
-    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
+    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 },
   };
   const { conn, ...rest } = over;
   Object.assign(base, rest); Object.assign(base.conn, conn);
@@ -131,7 +131,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   const action = (name: string, effect?: () => void) => (...args: unknown[]): void => { emit(name, args.length > 1 ? args : args[0]); effect?.(); rerender(); };
   // The Settings fixture's `online` port is a throwing Proxy; replace it rather than assign into it.
   (ctx.actions as { online: UiContext['actions']['online'] }).online = {
-    host: action('online.host'), join: action('online.join'), quick: action('online.quick'), playBotWhileWaiting: action('online.playBotWhileWaiting'),
+    host: action('online.host'), join: action('online.join'), quick: action('online.quick'), ranked: action('online.ranked'), playBotWhileWaiting: action('online.playBotWhileWaiting'),
     eventNow: () => options.eventClock ?? 0, currentEvent: async () => weeklyEventAt(options.eventClock ?? 0),
     start: action('online.start'), rematch: action('online.rematch', () => { online.conn.rematch.mine = true; }),
     endPause: action('online.endPause'), leave: action('online.leave'),

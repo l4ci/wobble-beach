@@ -207,3 +207,37 @@ test('995 admin account paging uses the production action and UUIDs fit a narrow
   await event(page, 'admin.loadAccounts: "fixture-cursor"');
   expect(await frame.locator('body').evaluate(el => el.scrollWidth <= innerWidth)).toBe(true);
 });
+
+// #1330: Ranked.
+test('ranked: the lobby card starts the search; the status cases verify each visible text', async ({ page }) => {
+  const frame = await openCase(page, 'online-lobby', pristine);
+  await expect(frame.locator('#ol-ranked-card .label')).toHaveText('Ranked');
+  await expect(frame.locator('#ol-ranked-card .olhint')).toHaveText('Gewertetes Spiel, nur mit Konto. Normal, ein Satz.');
+  await expect(frame.locator('#ol-ranked')).toHaveText('RANKED SPIELEN');
+  await frame.locator('#ol-ranked').click();
+  await event(page, 'online.ranked');
+
+  for (const [id, states] of [['online-lobby', ['default']], ['online-status-ranked', ['ranked-waiting', 'ranked-waiting-30']], ['online-status-failures', ['signin', 'ranked']], ['online-end', ['ranked-no-rematch']]] as const) {
+    await openCase(page, id);
+    for (const state of states) {
+      await expect(page.locator(`#expectations li[data-state="${state}"]`).first(), `${id}/${state}`).toBeVisible();
+      await expect(page.locator(`#expectations li[data-state="${state}"]:not([data-status="pass"])`), `${id}/${state}`).toHaveCount(0);
+    }
+  }
+});
+
+test('ranked: from 30 s Quick match is a button the player presses; signing in opens the account screen', async ({ page }) => {
+  // Without the case's acts the fixture is the 65 s search: the offer is there and does nothing until pressed.
+  let frame = await openCase(page, 'online-status-ranked', pristine);
+  await expect(frame.locator('#os-title')).toHaveText('Suche einen Ranked-Gegner …');
+  await expect(frame.locator('#os-detail')).toContainText('1:');
+  await expect(frame.locator('#os-quick-instead')).toBeVisible();
+  await expect(page.locator('#events li', { hasText: 'online.quick' })).toHaveCount(0);
+  await frame.locator('#os-quick-instead').click();
+  await event(page, 'online.quick');
+  // The failures case ends on its last state, `signin`.
+  frame = await openCase(page, 'online-status-failures');
+  await expect(frame.locator('#os-title')).toHaveText('Für Ranked musst du angemeldet sein');
+  await frame.locator('#os-signin').click();
+  await event(page, 'account.open');
+});

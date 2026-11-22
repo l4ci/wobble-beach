@@ -2,8 +2,8 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
-  isMatchCheckpoint, isMatchJoinRequest, isMatchTicketRequest,
-  type MatchRejectReason, type MatchStoredRules, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
+  isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchTicketRequest,
+  type MatchRejectReason, type MatchStoredRules, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
@@ -11,7 +11,8 @@ import { authenticate } from '../http/auth';
 import { matchChain, matchDigest } from '../match-digest';
 import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
 import { DEFAULT_ENDINGS, allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from '../match-endings';
-import { storedVerdict, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
+import { storedVerdict, ticketOf, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
+import { createRanked, type Ranked } from '../ranked';
 import { AuthBudgets } from './accounts';
 
 const MINUTE = 60_000, HOUR = 3_600_000;
@@ -31,12 +32,6 @@ export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
     custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches },
   };
 }
-
-const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket => ({
-  id: t.id, side, mode: t.mode, seed: t.seed, rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt,
-  // The seat's own claim exactly as stored at issue/join (a repeat never changes it).
-  declared: side === 0 ? t.declared : t.opponentDeclared ?? t.declared,
-});
 
 /** The verified result of a finished log, from the state of its game-over tick. */
 function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<CanonicalOutcome['finish']> }): VerifiedResult {
@@ -79,9 +74,9 @@ function statusOf(t: StoredTicket, now: number): MatchTicketStatus {
   return { status: t.status, verdict: storedVerdict(t) };
 }
 
-export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): Ranked | undefined {
   const cfg = deps.matches;
-  if (!cfg?.enabled) return;
+  if (!cfg?.enabled) return undefined;
   const limits: MatchLimits = { ...DEFAULT_MATCH_LIMITS, ...cfg.limits };
   const now = cfg.now ?? deps.auth?.now ?? Date.now;
   const serverVersion = cfg.version ?? CANONICAL_VERSION;
@@ -132,7 +127,8 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     // initialFrame is the client's scene clock, fixed here before the client learns the seed, so it cannot be searched
     // against the bot's random draws; any value in range is one an honest client reaches by idling in the menus.
     const issued = await store.issue(proof, device, {
-      id: newId(), profileId: body.profileId ?? null, declared: body.declared, mode: body.mode, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
+      // Whatever the body holds: only the server's own ranked queue (`ranked.ts`) issues a ranked ticket.
+      id: newId(), ranked: false, profileId: body.profileId ?? null, declared: body.declared, mode: body.mode, rules, seed: newSeed(), initialFrame: body.initialFrame ?? 0,
       version: serverVersion, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS,
     }, limits.maxOpenTickets);
     switch (issued.kind) {
@@ -140,6 +136,20 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
       case 'unknown-profile': return reply.code(400).send({ error: 'unknown-profile' });
       case 'too-many': return reply.code(429).send({ error: 'too-many-tickets' });
     }
+  });
+
+  const ranked = createRanked({ now, store, newId, newSeed, serverVersion, maxOpen: limits.maxOpenTickets, log: line => { app.log.warn(line); } });
+  // The pass is how an account tells the signal socket (which carries none) who it is: single use, 60 s, one live per account.
+  app.post(ROUTES.matchRankedPass.path, small, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { proof, device } = await authenticate(app, req, deps, deviceOf);
+    if (!issueJoinBudget(proof.accountId)) return rateLimited(reply);
+    if (!isMatchRankedPassRequest(req.body)) return reply.code(400).send({ error: 'invalid-pass-request' });
+    const body = req.body;
+    if (body.version !== serverVersion) return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
+    // The same profile check as issue and join, so a pass never carries a claim the ticket would refuse.
+    if (body.profileId !== undefined && !(await store.ownsProfile(proof, device, body.profileId))) return reply.code(400).send({ error: 'unknown-profile' });
+    return reply.code(201).send(ranked.pass({ accountId: proof.accountId, proof, device, profileId: body.profileId ?? null, declared: body.declared, version: body.version }));
   });
 
   app.post<{ Params: { id: string } }>(ROUTES.matchJoin.path, small, async (req, reply) => {
@@ -255,4 +265,5 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     const t = await store.status(proof, device, req.params.id, at, serverVersion, endings, () => (at = now()));
     return t ? reply.code(200).send(statusOf(t, at)) : reply.code(404).send({ error: 'not-found' });
   });
+  return ranked;
 }

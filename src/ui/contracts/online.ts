@@ -9,6 +9,8 @@ export interface OnlineActions {
   join(code: string, viaLink?: boolean): void;
   /** Quick match: the server pairs us with whoever searches for the same build; the host starts the match by itself. */
   quick(playlist?: EventPlaylist): void;
+  /** Ranked (#1330): a signed-in account takes a pass and the server pairs two accounts; a guest ends in `failed('signin')`. Never switches to Quick match by itself. */
+  ranked(): void;
   currentEvent?(): Promise<WeeklyEventDescriptor>;
   eventNow?(): number;
   /** Quick match, while it waits: plays a bot match and lets the search go on; a match found then asks first (`start()`). */

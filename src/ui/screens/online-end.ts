@@ -39,6 +39,8 @@ function ordinaryEndModel(mode: string, v: OnlineView): OnlineEndModel {
   const departure = v.departureEnd;
   const departureNote = departure ? `${t(departure.winner === v.side ? 'online.end.departure.win' : 'online.end.departure.lose')} ${t('online.end.departure.score', { sets: `${departure.sets[0]}:${departure.sets[1]}`, score: `${departure.score[0]}:${departure.score[1]}` })}` : '';
   const note = departureNote || (v.afkEnd ? afkNote(v) : v.message || (error ? onlineErrorText(error) : ''));
+  // A ranked match is one pairing: no rematch (and no new room either, that would leave the queue behind); the way out stays.
+  if (v.conn.ranked) return { visible, note: [note, t('online.end.rankedNote')].filter(Boolean).join(' · '), rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: false };
   if (!v.connectionAlive || error) return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: true };
   if (rematch.mine) return { visible, note, rematchLabel: t('online.end.waiting'), rematchDisabled: true, newRoom: false};
   return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false};

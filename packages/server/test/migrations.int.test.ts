@@ -218,6 +218,25 @@ describe('migration 020 (match endings: checkpoints, ends, mutual state, deadlin
   });
 });
 
+describe('migration 021 (ranked tickets)', () => {
+  it('adds one boolean column: released rows read as unranked, and a second run applies nothing', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('020_match_endings.sql');
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('e@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES('t1',$1,'online','{}',1,'v',1,2,'{}','{}')", [acc]);
+    const columns = async () => (await pool.query("SELECT column_name FROM information_schema.columns WHERE table_name='match_tickets' ORDER BY ordinal_position")).rows.map(r => r.column_name as string);
+    const before = await columns();
+
+    expect(await upTo('021_ranked_tickets.sql')).toEqual(['021_ranked_tickets.sql']);
+    expect((await columns()).filter(c => !before.includes(c))).toEqual(['ranked']);
+    expect(await one(pool, "SELECT ranked FROM match_tickets WHERE id='t1'")).toEqual({ ranked: false });
+    expect(await upTo('021_ranked_tickets.sql')).toEqual([]);
+    expect(await migrate(pool)).toEqual(files.slice(files.indexOf('021_ranked_tickets.sql') + 1));
+  });
+});
+
 describe('migration 023 (public board entries)', () => {
   it('only adds its table: rows of the earlier tables stay, a second run applies nothing, the checks refuse partial rows and the row goes with the account', async () => {
     const files = await realFiles();
@@ -226,6 +245,8 @@ describe('migration 023 (public board entries)', () => {
     await upTo('020_match_endings.sql');
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('b@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO account_replays(id,account_id,created_at,summary,body) VALUES('r',$1,1,'{}','{}')", [acc]);
+    // Migrations numbered between 020 and 023 land from other branches (021 ranked tickets); apply them first so only 023 is measured.
+    await upTo(files[files.indexOf('023_board_entries.sql') - 1]!);
     const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
     const before = await tables();
     const replaysBefore = (await pool.query('SELECT * FROM account_replays')).rows;

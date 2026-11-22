@@ -16,8 +16,42 @@ import { linkLabel, roomFromSearch, roomLink, ruleLabels, statusModel } from '..
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: [{ name: 'Ann', color: 'Orange', country: 'DE', level: 4 }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '', afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }],
-  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ...over },
+  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0, ...over },
   ...rest,
+});
+
+describe('statusModel: Ranked (#1330)', () => {
+  const waiting = (since: number) => view({ phase: 'waiting', quick: true, ranked: true, searchSince: since });
+  it('waits with the elapsed m:ss and offers Quick match only from 30 s, never by itself', () => {
+    const early = statusModel(waiting(1000), true, 1000 + 29_999);
+    expect(early.title).toBe('Suche einen Ranked-Gegner …');
+    expect(early.detail).toBe('0:29');
+    expect(early.canQuickInstead).toBe(false);
+    expect(statusModel(waiting(1000), true, 1000 + 30_000).canQuickInstead).toBe(true);
+    expect(statusModel(waiting(0), true, 65_000).detail).toBe('1:05');
+    expect(statusModel(waiting(0), true, 65_000)).toMatchObject({ canBot: false, canShare: false });
+  });
+  it('an ordinary quick search never offers it', () => {
+    expect(statusModel(view({ phase: 'waiting', quick: true }), true, 99_000).canQuickInstead).toBe(false);
+  });
+  it('signed out: asks to sign in, with the sign-in way', () => {
+    const m = statusModel(view({ phase: 'failed', error: 'signin' }), true);
+    expect(m.title).toBe('Für Ranked musst du angemeldet sein');
+    expect(m.canSignIn).toBe(true);
+  });
+  it('a failed Ranked says so and offers no sign-in', () => {
+    const m = statusModel(view({ phase: 'failed', error: 'ranked', quick: true, ranked: true }), true);
+    expect(m.title).toBe('Ranked konnte nicht starten. Versuche es erneut.');
+    expect(m.canSignIn).toBe(false);
+  });
+});
+
+describe('endModel: Ranked (#1330)', () => {
+  it('offers no rematch and says so; an ordinary match still does', () => {
+    const ended = (ranked: boolean) => endModel('online', view({ ranked }, { phase: 'ended' }));
+    expect(ended(true)).toMatchObject({ rematchDisabled: true, newRoom: false, note: 'Ranked: keine Revanche möglich.' });
+    expect(ended(false).rematchDisabled).toBe(false);
+  });
 });
 
 describe('statusModel', () => {

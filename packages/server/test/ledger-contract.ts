@@ -14,7 +14,7 @@ const V = CANONICAL_VERSION;
 const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-19', weekly: '2026-11-16' } };
 const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
 const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, version = V): NewTicket =>
-  ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version, issuedAt: 100, expiresAt: 10_000_000 });
+  ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version, issuedAt: 100, expiresAt: 10_000_000, ranked: false });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 });
 const facts = (tick = 100, score: [number, number] = [15, 3], sets: [number, number] = [1, 0], checksum = 123) =>
@@ -117,6 +117,21 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       // Seat 0 won 15-3, seat 1 lost: the winner earns more, the loser's streak is reset.
       expect(sum(mine, 'gold')).toBeGreaterThan(sum(theirs, 'gold'));
       expect(await l.balance(b.proof.accountId, 'p1')).toMatchObject({ rewardStreak: 0, gold: sum(theirs, 'gold'), xp: sum(theirs, 'xp') });
+    });
+
+    it('1330 books both seats of a ranked ticket that issueRanked stored, when both commit at the same time', async () => {
+      const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-r', 'p2');
+      expect(await m.issueRanked({ proof: f.proof, device: f.device, profileId: 'p1', declared }, { proof: b.proof, device: b.device, profileId: 'p2', declared },
+        { ...ticket('rk1', 'online', 'p1'), ranked: true }, 200, limits)).toMatchObject({ kind: 'ok' });
+      await Promise.all([m.commit(f.proof, f.device, 'rk1', input(1, ok('rk1', 'online'))), m.commit(b.proof, b.device, 'rk1', input(1, ok('rk1', 'online')))]);
+      expect(await m.read(f.proof, f.device, 'rk1')).toMatchObject({ status: 'settled', ranked: true });
+      const mine = ofTicket(await l.entries(me), 'rk1'), theirs = ofTicket(await l.entries(b.proof.accountId), 'rk1');
+      expect(mine.filter(e => e.source === 'match')).toHaveLength(1);
+      expect(theirs.filter(e => e.source === 'match')).toHaveLength(1);
+      expect(await l.balance(me, 'p1')).toMatchObject({ gold: sum(mine, 'gold'), xp: sum(mine, 'xp') });
+      expect(await l.balance(b.proof.accountId, 'p2')).toMatchObject({ gold: sum(theirs, 'gold'), xp: sum(theirs, 'xp') });
     });
 
     it('books a ticket the sweep and two status reads decide at the same time once per profile (one-receipt)', async () => {

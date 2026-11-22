@@ -1,13 +1,13 @@
 import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
-import { withAccountTransaction } from './pg-account-transaction';
+import { withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled } from './pg-ledger';
 import { checkpointPatch, commitStep, idleOf, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Row {
-  id: string; account_id: string; profile_id: string | null; opponent_account_id: string | null; opponent_profile_id: string | null;
+  id: string; account_id: string; profile_id: string | null; opponent_account_id: string | null; ranked: boolean; opponent_profile_id: string | null;
   declared_loadout: MatchDeclaredLoadout; declared_quest_period: MatchDeclaredQuestPeriod;
   opponent_declared_loadout: MatchDeclaredLoadout | null; opponent_declared_quest_period: MatchDeclaredQuestPeriod | null;
   mode: StoredTicket['mode']; rules: MatchStoredRules; seed: number; initial_frame: number; version: string; status: StoredTicket['status'];
@@ -17,7 +17,7 @@ interface Row {
   joined_at: string | null; seen: StoredTicket['seen'] | null; received: StoredTicket['received'] | null; diverged: StoredTicket['diverged']; closing: StoredTicket['closing']; evidence_at: string | null;
 }
 const rowTicket = (r: Row): StoredTicket => ({
-  id: r.id, accountId: r.account_id, profileId: r.profile_id, opponentAccountId: r.opponent_account_id, opponentProfileId: r.opponent_profile_id,
+  id: r.id, accountId: r.account_id, profileId: r.profile_id, opponentAccountId: r.opponent_account_id, ranked: r.ranked, opponentProfileId: r.opponent_profile_id,
   declared: { loadout: r.declared_loadout, questPeriod: r.declared_quest_period },
   opponentDeclared: r.opponent_declared_loadout && r.opponent_declared_quest_period ? { loadout: r.opponent_declared_loadout, questPeriod: r.opponent_declared_quest_period } : null,
   mode: r.mode, rules: r.rules, seed: r.seed, initialFrame: r.initial_frame, version: r.version, status: r.status, digest0: r.digest0, digest1: r.digest1,
@@ -129,9 +129,9 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2", [proof.accountId, t.issuedAt]);
         if (Number(open.rows[0]!.n) >= maxOpen) return { kind: 'too-many' as const };
         await client.query(
-          'INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+          'INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
           [t.id, proof.accountId, t.profileId, t.mode, JSON.stringify(t.rules), t.seed, t.initialFrame, t.version, t.issuedAt, t.expiresAt,
-            JSON.stringify(declaredCopy(t.declared).loadout), JSON.stringify(declaredCopy(t.declared).questPeriod)]);
+            JSON.stringify(declaredCopy(t.declared).loadout), JSON.stringify(declaredCopy(t.declared).questPeriod), t.ranked]);
         return { kind: 'ok' as const, ticket: (await load(client, t.id, false))! };
       });
     },
@@ -150,6 +150,24 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
           [id, proof.accountId, input.profileId, JSON.stringify(d.loadout), JSON.stringify(d.questPeriod), input.now]);
         return { kind: 'ok' as const, ticket: (await load(client, id, false))! };
       });
+    },
+    issueRanked(host, guest, t, joinedAt, maxOpen) {
+      if (host.proof.accountId === guest.proof.accountId) return Promise.resolve({ kind: 'same-account' as const });
+      return withAccountsTransaction(pool, [host, guest], async client => {
+        for (const seat of [host, guest]) if (seat.profileId !== null && !(await holdsProfile(client, seat.proof.accountId, seat.profileId))) return { kind: 'unknown-profile' as const };
+        const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2", [host.proof.accountId, t.issuedAt]);
+        if (Number(open.rows[0]!.n) >= maxOpen) return { kind: 'too-many' as const };
+        const h = declaredCopy(host.declared), g = declaredCopy(guest.declared);
+        await client.query(
+          `INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,
+            opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period,joined_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,true,$13,$14,$15,$16,$17)`,
+          [t.id, host.proof.accountId, host.profileId, t.mode, JSON.stringify(t.rules), t.seed, t.initialFrame, t.version, t.issuedAt, t.expiresAt,
+            JSON.stringify(h.loadout), JSON.stringify(h.questPeriod), guest.proof.accountId, guest.profileId, JSON.stringify(g.loadout), JSON.stringify(g.questPeriod), joinedAt]);
+        return { kind: 'ok' as const, ticket: (await load(client, t.id, false))! };
+      });
+    },
+    ownsProfile(proof, device, profileId) {
+      return withAccountTransaction(pool, proof, device, client => holdsProfile(client, proof.accountId, profileId), 'share');
     },
     commit(proof, device, id, input0) {
       return withAccountTransaction(pool, proof, device, async client => {

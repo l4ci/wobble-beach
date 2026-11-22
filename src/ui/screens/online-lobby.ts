@@ -14,11 +14,19 @@ const HTML = `<div id="m-online" hidden>
     <button class="back btn" id="ol-back" data-i18n="menu.back"></button>
     <div class="screentitle head" data-i18n="online.title"></div>
     <div class="olwrap fly d1">
+      <div class="olcol">
       <div class="olcard" id="ol-quick-card">
         <div class="label" data-i18n="online.quick.title"></div>
         <div class="olhint" data-i18n="online.quick.hint"></div>
         <button class="go" id="ol-quick" data-i18n="online.quick.go"></button>
       </div>
+      <div class="olcard" id="ol-ranked-card">
+        <div class="label" data-i18n="online.ranked.title"></div>
+        <div class="olhint" data-i18n="online.ranked.hint"></div>
+        <button class="go" id="ol-ranked" data-i18n="online.ranked.go"></button>
+      </div>
+      </div>
+      <div class="olcol">
       <div class="olcard" id="ol-create-card">
         <div class="label" data-i18n="online.create.title"></div>
         <div class="row"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="ol-rules"><button class="chip" type="button"></button><button class="chip" type="button"></button></span></div>
@@ -31,6 +39,7 @@ const HTML = `<div id="m-online" hidden>
         <div class="label" data-i18n="online.join.title"></div>
         <input id="ol-code" maxlength="${ROOM_CODE_LENGTH}" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-placeholder="online.join.codePlaceholder" data-i18n-aria-label="online.join.codeAria">
         <button class="go" id="ol-join" data-i18n="online.join.go" disabled></button>
+      </div>
       </div>
     </div>
   </div>`;
@@ -111,6 +120,10 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const showStatus = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
   $('ol-quick').addEventListener('click', () => {
     ctx.actions.online.quick();
+    showStatus();
+  });
+  $('ol-ranked').addEventListener('click', () => {
+    ctx.actions.online.ranked();
     showStatus();
   });
   $('ol-create').addEventListener('click', () => {
