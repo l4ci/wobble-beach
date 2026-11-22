@@ -5,13 +5,14 @@ import type { StoredTicket } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface BalanceRow { account_id: string; profile_id: string; gold: string; xp: string; gold_earned: string; reward_streak: string; reward_level: number }
-interface EntryRow { ticket_id: string; account_id: string; profile_id: string; source: LedgerSource; gold: string; xp: string; economy_version: number; booked_at: string }
+interface EntryRow { ticket_id: string | null; request_id: string | null; item_id: string | null; account_id: string; profile_id: string; source: LedgerSource; gold: string; xp: string; economy_version: number; booked_at: string }
 
 const balanceOf = (r: BalanceRow): LedgerBalance =>
   ({ gold: Number(r.gold), xp: Number(r.xp), goldEarned: Number(r.gold_earned), rewardStreak: Number(r.reward_streak), rewardLevel: r.reward_level });
 const entryOf = (r: EntryRow): LedgerEntry => ({
   ticketId: r.ticket_id, accountId: r.account_id, profileId: r.profile_id, source: r.source, gold: Number(r.gold), xp: Number(r.xp),
   economyVersion: r.economy_version, bookedAt: Number(r.booked_at),
+  ...(r.request_id === null ? {} : { requestId: r.request_id }), ...(r.item_id === null ? {} : { itemId: r.item_id }),
 });
 const pairKey = (a: string, p: string): string => `${a}\u0000${p}`;
 
