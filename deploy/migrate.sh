@@ -3,16 +3,35 @@
 # deploy/deploy.sh runs it between its build and the recreate of `api` (skip with --no-migrate). Do not
 # build by hand before deploy.sh: the rollback images must be tagged first. If a migration fails, this
 # script fails and the running api container stays on the old image. Details: docs/deploy.md, "Datenbank-Migrationen".
-# Exit codes: 3 = no dump (db not running or healthy, or the dump failed), nothing migrated; other non-zero =
-# the migration failed after a good dump (dist/migrate.mjs exits 1).
+# Exit codes: 3 = no dump (db not running or healthy, or the dump failed, is empty or truncated), nothing
+# migrated; other non-zero = the migration failed after a good dump (dist/migrate.mjs exits 1).
 #
 # Only the database is dumped. The deletion journal (a separate volume) is never touched by this script.
-# Where dumps are kept and for how long is not decided here (BACKUP_DIR defaults to a host directory).
+# Retention: after a good dump, every other pre-deploy dump older than KEEP_DUMP_DAYS (14) days is removed; the
+# dump of this run always stays (KEEP_DUMPS=1: the newest dumps by name that are kept regardless of age). Deleted
+# accounts must leave the dumps after 14 days (#1378). Other files in BACKUP_DIR (e.g. env-* copies) are never touched.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 compose=(docker compose -f deploy/docker-compose.yml)
 backup_dir="${BACKUP_DIR:-/srv/wobble-beach/backups}"
+keep_dumps="${KEEP_DUMPS:-1}"
+keep_dump_days="${KEEP_DUMP_DAYS:-14}"
+[[ "$keep_dumps" =~ ^[1-9][0-9]*$ && "$keep_dump_days" =~ ^[0-9]+$ ]] ||
+  { echo "migrate.sh: KEEP_DUMPS must be 1 or more, KEEP_DUMP_DAYS 0 or more" >&2; exit 3; }
+
+# Removes old dumps: everything past the newest $keep_dumps by name (the name holds the UTC time) that is
+# also older than $keep_dump_days days. Only names this script writes are candidates.
+prune_dumps() {
+  local old
+  printf '%s\n' "$backup_dir"/pre-deploy-*.sql.gz |
+    grep -E '/pre-deploy-[0-9]{8}T[0-9]{6}Z\.sql\.gz$' | sort -r | tail -n +"$((keep_dumps + 1))" |
+    while read -r old; do
+      if [ -n "$(find "$old" -maxdepth 0 -type f -mmin +"$((keep_dump_days * 1440))")" ]; then
+        rm -f "$old" && echo "migrate.sh: old dump removed: $old"
+      fi
+    done
+}
 
 dump="$backup_dir/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
 trap 'rm -f "$dump"; exit 3' ERR
@@ -26,8 +45,13 @@ db_health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{el
 [ "$db_health" = healthy ] || { echo "migrate.sh: container db is not healthy (status: $db_health)" >&2; exit 3; }
 "${compose[@]}" exec -T db pg_dump -U wobble --no-owner --no-privileges wobble | gzip > "$dump"
 gzip -t "$dump"
-[ -s "$dump" ] || { echo "migrate.sh: dump is empty" >&2; rm -f "$dump"; exit 3; }
+# gzip of empty input is still about 20 bytes, so check the content: a complete plain-format dump carries
+# this comment near its end. Missing means pg_dump wrote nothing or stopped early. grep reads all input
+# (no -q), so gzip never gets SIGPIPE.
+gzip -dc "$dump" | grep -Fx -- '-- PostgreSQL database dump complete' >/dev/null ||
+  { echo "migrate.sh: dump is empty or incomplete (no completion line)" >&2; rm -f "$dump"; exit 3; }
 trap - ERR
 echo "migrate.sh: dump written to $dump"
+prune_dumps || echo "migrate.sh: WARNING: old dumps not pruned" >&2
 
 "${compose[@]}" run --rm --no-deps api node dist/migrate.mjs
