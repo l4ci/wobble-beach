@@ -10,9 +10,11 @@
   #ol-code{font:inherit;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(34px,8vw,52px);letter-spacing:.3em;text-align:center;text-transform:uppercase;border:3px solid var(--ink);border-radius:14px;padding:6px 8px;width:100%;box-sizing:border-box}
   #ol-join:disabled{opacity:.5;cursor:not-allowed}
   /* Lobby columns (#1330): Quick match and Ranked on the left, room and code on the right. Only where both columns and
-     their cards fit beside each other and in height; elsewhere a column is no box and the cards wrap as one row of four. */
+     their cards fit beside each other and in height; elsewhere a column is no box and the cards wrap as one row of four.
+     The right column is 556px tall and the frame starts near 170px and ends at 96vh, so the columns fit from about 760px;
+     780px leaves room for taller platform fonts. Below it the frame scrolls as before #1330 (960x600 cut the code card). */
   .olcol{display:contents}
-  @media (min-width:960px) and (min-height:600px){
+  @media (min-width:960px) and (min-height:780px){
     #m-online > .olwrap{flex-wrap:nowrap}
     #m-online .olcol{display:flex;flex-direction:column;gap:16px;min-width:0}
     /* The code card takes one row for field and button, so the right column stays inside the frame at 1280x800. */

@@ -111,9 +111,10 @@ for (const mode of ['bot', '2p', 'tournament']) {
 
 // #1330 review: with the Ranked card the desktop lobby's frame cut "Raum erstellen" through its button. Geometry, not pixels:
 // at 1280x800, without scrolling, every primary button of the lobby and the card around it are wholly inside the viewport and
-// inside the visible part of the cards' scroll frame, and a click at the button's centre reaches it.
-test('online lobby: every primary button and its card are fully inside the 1280x800 frame @desktop @mobile', async ({ page }, info) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+// inside the visible part of the cards' scroll frame, and a click at the button's centre reaches it. 960x780 is the smallest
+// viewport of the two-column layout (online.css), so its boundary is held too.
+for (const [width, height] of [[1280, 800], [960, 780]] as const) test(`online lobby: every primary button and its card are fully inside the ${width}x${height} frame @desktop @mobile`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height });
   await boot(page);
   await openPlay(page);
   await page.click('.modebtn[data-mode="online"]');
@@ -130,7 +131,7 @@ test('online lobby: every primary button and its card are fully inside the 1280x
       reached: hit === el || el.contains(hit),
     };
   }));
-  console.log(`LOBBY-BUTTONS ${info.project.name} ${JSON.stringify(buttons)}`);
+  console.log(`LOBBY-BUTTONS ${info.project.name} ${width}x${height} ${JSON.stringify(buttons)}`);
   expect(buttons.map(b => b.id)).toEqual(['ol-quick', 'ol-ranked', 'ol-create', 'ol-join']);
   for (const b of buttons) expect(b, `${b.id} inside the frame and reachable`).toMatchObject({ inside: true, reached: true });
 });
