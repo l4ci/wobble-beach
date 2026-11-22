@@ -61,6 +61,17 @@
   .shop-sec{grid-column:1/-1;margin:8px 0 0;font-size:1rem;font-weight:800;color:var(--ink);text-transform:uppercase;letter-spacing:.06em}
   .shop-sec:first-child{margin-top:0}
   .shop-empty{grid-column:1/-1;margin:24px 0;text-align:center;font-weight:800;font-size:1.1rem;color:var(--text-hint)}
+  /* Set cards (#1282): one full-width card per set; parts side by side, owned parts carry a check mark. */
+  .shopitem.shop-set{grid-column:1/-1;gap:4px}
+  .shopitem.shop-set.complete{cursor:default}
+  .shopitem.shop-set.complete:active{transform:none;box-shadow:0 3px 0 var(--ink)}
+  .shop-set-parts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+  .shop-set-part{position:relative;display:block}
+  .shop-set-part.owned canvas.ic{opacity:.55}
+  .shop-set-mark{position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:var(--ok-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.6 2.6L12 5.5' fill='none' stroke='%231d2340' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+  .shop-set-prices{display:flex;align-items:baseline;justify-content:center;gap:8px}
+  .shopitem .shop-set-full{color:var(--text-hint);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+  .shopitem .shop-set-done{color:var(--ink)}
   .shop-foot[hidden]{display:none}
   .shop-foot{align-items:center;justify-content:space-between}
   .shop-colors{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}

@@ -3,6 +3,8 @@ import { BALL_ITEMS } from '../data/balls';
 import { COLOR_ITEMS, FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, cosmeticById, itemInSeason, type Item, type ItemSlot, type CosmeticItem } from '../data/items';
 import { compareRelease, releaseOf } from '../data/releases';
 import type { Profile, ProfileStats } from '../config/types';
+import { cosmeticSetById, type CosmeticSet } from '../data/cosmetic-sets';
+import { setOffer, type SetOffer } from './cosmetic-sets';
 
 export type BuyStatus = { kind: 'owned' } | { kind: 'season'; season: SeasonId } | { kind: 'level'; level: number } | { kind: 'buyable' } | { kind: 'short'; missing: number };
 
@@ -36,6 +38,37 @@ export function buy(p: Profile, st: ProfileStats, id: string, seasons: readonly 
   if (status.kind === 'short') throw new Error(`Zu wenig Gold für ${id}: es fehlen ${status.missing}`);
   st.gold -= itemOrThrow(id).price;
   p.inventory.push(id);
+}
+
+/** Buy status of a set (#1282): `owned` when complete, `season` while a part is not on sale, else gold against the set price. */
+export function setBuyStatus(p: Profile, st: ProfileStats, set: CosmeticSet, seasons: readonly SeasonId[] = [], catalog?: readonly Item[]): BuyStatus {
+  const o = setOffer(p.inventory, set, seasons, catalog);
+  if (o.complete) return { kind: 'owned' };
+  if (!o.offered) {
+    // Not on sale: a part out of its season, else a level reward (never sold).
+    const parts = set.items.map(id => itemOrThrow(id, catalog));
+    const season = parts.find(i => !itemInSeason(i, seasons) && 'season' in i && i.season);
+    if (season && 'season' in season && season.season) return { kind: 'season', season: season.season };
+    const level = parts.find((i): i is Item => 'level' in i && i.level !== undefined);
+    return { kind: 'level', level: level?.level ?? 0 };
+  }
+  return st.gold >= o.price ? { kind: 'buyable' } : { kind: 'short', missing: o.price - st.gold };
+}
+
+/** Set purchase: deducts the set price once and adds every missing part in one step. Throws without change unless buyable. */
+export function buySet(p: Profile, st: ProfileStats, setId: string, seasons: readonly SeasonId[] = []): void {
+  const set = cosmeticSetById(setId);
+  if (!set) throw new Error(`Unbekanntes Set: ${setId}`);
+  const status = setBuyStatus(p, st, set, seasons);
+  if (status.kind !== 'buyable') throw new Error(`Set nicht kaufbar: ${setId} (${status.kind})`);
+  const o = setOffer(p.inventory, set, seasons);
+  st.gold -= o.price;
+  p.inventory.push(...o.missing);
+}
+
+/** The sets on sale now, in list order; complete sets stay as cards without a purchase. */
+export function setsShop(owned: readonly string[], seasons: readonly SeasonId[] = [], sets: readonly CosmeticSet[] = [], catalog?: readonly Item[]): SetOffer[] {
+  return sets.map(set => setOffer(owned, set, seasons, catalog)).filter(o => o.offered);
 }
 
 /** Shop tabs besides Featured: the wardrobe categories in wardrobe order (head shapes sit under hair). */
@@ -84,20 +117,23 @@ export function featuredShop(seasons: readonly SeasonId[] = [], catalog: readonl
 export const FEATURED_TAB = 'featured';
 /** The Seasonal tab: every seasonal item that can be bought right now; absent while no season is active. */
 export const SEASONAL_TAB = 'seasonal';
-export type ShopTabId = typeof FEATURED_TAB | typeof SEASONAL_TAB | ShopCategory;
-const SHOP_TAB_ORDER: readonly ShopTabId[] = [FEATURED_TAB, SEASONAL_TAB, ...SHOP_CATEGORIES];
+/** The Sets tab (#1282): shown while a set on sale still has a missing part. */
+export const SETS_TAB = 'sets';
+export type ShopTabId = typeof FEATURED_TAB | typeof SEASONAL_TAB | typeof SETS_TAB | ShopCategory;
+const SHOP_TAB_ORDER: readonly ShopTabId[] = [FEATURED_TAB, SEASONAL_TAB, SETS_TAB, ...SHOP_CATEGORIES];
 
 /** Seasonal tab (#1236): the seasonal items on sale now, in shop order. */
 export function seasonalShop(seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): CosmeticItem[] {
   return offer(seasons, catalog).filter(seasonal);
 }
 
-/** Tabs that still have something to buy, in display order. An empty tab has no chip (#1121). */
-export function shopTabs(owned: readonly string[], seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS): ShopTabId[] {
+/** Tabs that still have something to buy, in display order. An empty tab has no chip (#1121). Without `sets` there is no Sets tab. */
+export function shopTabs(owned: readonly string[], seasons: readonly SeasonId[] = [], catalog: readonly Item[] = ITEMS, sets: readonly CosmeticSet[] = []): ShopTabId[] {
   const f = featuredShop(seasons, catalog);
   const open = (items: readonly CosmeticItem[]) => shopGroups(items, owned).length > 0;
   return SHOP_TAB_ORDER.filter(tab => tab === FEATURED_TAB ? open(f.newest?.items ?? [])
     : tab === SEASONAL_TAB ? open(seasonalShop(seasons, catalog))
+    : tab === SETS_TAB ? setsShop(owned, seasons, sets, catalog).some(o => !o.complete)
     : open(shopCategoryItems(tab, seasons, catalog)));
 }
 

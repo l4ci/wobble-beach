@@ -7,6 +7,7 @@ import { RARITIES, type Rarity } from '../data/rarity';
 import { SEASON_IDS, type SeasonId } from '../config/sky';
 import { ITEMS } from '../data/items';
 import { BALL_ITEMS } from '../data/balls';
+import { COSMETIC_SETS } from '../data/cosmetic-sets';
 import { DIFF } from '../config/difficulty';
 import { CUSTOM_CHOICES } from '../config/rules';
 import type { FxFlags } from '../config/types';
@@ -24,6 +25,8 @@ export const headShapeKey = (p: 'bumps' | 'plain'): TextKey => `screens.part.${p
 export const itemPartKey = (part: string): TextKey => textKey(`screens.item.${part}`);
 export const variantKey = (variant: string): TextKey => textKey(`screens.variant.${variant}`);
 export const ballKey = (style: number): TextKey => textKey(`ball.${style}`);
+/** Name of a cosmetic set (#1282). */
+export const cosmeticSetKey = (id: string): TextKey => textKey(`screens.cosmeticSet.${id}`);
 /** Bot level index into `DIFF`. */
 export const diffKey = (level: number): TextKey => textKey(`menu.diff.${level}`);
 /** Index into `CUSTOM_CHOICES.speed`. */
@@ -82,6 +85,7 @@ const unique = <V>(vs: readonly V[]): V[] => [...new Set(vs)];
 export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
   family('rarity', () => Object.keys(RARITIES) as Rarity[], rarityKey),
   family('season', () => SEASON_IDS, seasonKey),
+  family('cosmeticSet', () => COSMETIC_SETS.map(s => s.id), cosmeticSetKey),
   family('inventoryCategory', () => CATEGORY_TABS.map(c => c.slot), inventoryCategoryKey),
   family('headShape', () => ['bumps', 'plain'] as const, headShapeKey),
   // `bumps` (the free default head shape) has no item name yet and shows its id in `itemLabel`; copy is a follow-up of #1251.
