@@ -1037,7 +1037,8 @@ export const obligations: readonly Obligation[] = [
 const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
 /**
  * Node-readable mirror of the browser manifest's cases (case modules import browser-only code).
- * The catalog compares this mirror with the manifest at load and reports any drift as a gap.
+ * tests/unit/ui-library/case-mirror.test.ts fails `pnpm test` on any drift from the manifest;
+ * the catalog also shows drift as a gap at load.
  */
 export const caseDecls: readonly CaseDecl[] = [
   kase('icon-set', ...ICON_SHEET_STATES),
