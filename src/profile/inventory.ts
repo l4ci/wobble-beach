@@ -4,6 +4,7 @@ import { defaultSkinRef } from '../config/skin';
 import type { Profile, SkinRef } from '../config/types';
 import type { ColorName } from '../data/colors';
 import { ownedColors } from './colors';
+import { cosmeticSetById } from '../data/cosmetic-sets';
 
 const slotOf = (id: string): ItemSlot | undefined => itemById(id)?.slot;
 
@@ -25,6 +26,13 @@ export function withItem(skin: SkinRef, itemId: string): SkinRef {
 export function equip(p: Pick<Profile, 'skin' | 'inventory'>, itemId: string): SkinRef {
   if (!itemById(itemId) || !p.inventory.includes(itemId)) throw new Error(`not owned: ${itemId}`);
   return withItem(p.skin, itemId);
+}
+
+/** Wears every owned part of a cosmetic set (#1282) through the `withItem` slot rules; unowned parts and other slots stay as they are. Throws on an unknown set. */
+export function equipSet(p: Pick<Profile, 'skin' | 'inventory'>, setId: string): SkinRef {
+  const set = cosmeticSetById(setId);
+  if (!set) throw new Error(`unknown set: ${setId}`);
+  return set.items.filter(id => p.inventory.includes(id)).reduce(withItem, p.skin);
 }
 
 /** Neuer Skin ohne Item im Slot. Die Kopfform fällt auf den freien Standard zurück. */

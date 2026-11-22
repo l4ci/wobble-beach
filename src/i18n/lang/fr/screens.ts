@@ -205,6 +205,8 @@ export const frScreens = {
   "screens.inv.back": "← Retour",
   "screens.inv.no": "Annuler",
   "screens.inv.equip": "Équiper",
+  "screens.inv.wearSet": "Équiper l’ensemble",
+  "screens.inv.setComplete": "Ensemble complet",
   "screens.inv.equipped": "Équipé",
   "screens.inv.none": "Aucun",
   "screens.inv.default": "Par défaut",

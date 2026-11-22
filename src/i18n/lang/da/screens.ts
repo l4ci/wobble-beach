@@ -205,6 +205,8 @@ export const daScreens = {
   'screens.inv.back': "← Tilbage",
   'screens.inv.no': "Annuller",
   'screens.inv.equip': 'Udstyr',
+  'screens.inv.wearSet': 'Udstyr sæt',
+  'screens.inv.setComplete': 'Sæt komplet',
   'screens.inv.equipped': 'Udstyret',
   'screens.inv.none': "Ingen",
   'screens.inv.default': "Standard",
