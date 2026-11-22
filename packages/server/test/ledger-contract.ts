@@ -48,7 +48,10 @@ const sum = (entries: LedgerEntry[], k: 'gold' | 'xp') => entries.reduce((n, e) 
 /** Holds a device row so that a request of its account parks after taking its account row lock; the returned call lets it go. */
 export type HoldDevice = (device: string) => Promise<() => Promise<void>>;
 
-export function ledgerContract(name: string, make: () => Promise<Harness>, holdDevice?: HoldDevice): void {
+/** Holds a balance row FOR UPDATE until the returned call lets it go; `make` builds a store whose statements time out quickly (#1364). */
+export interface BalanceTimeout { make: () => Promise<Harness>; holdBalance: (accountId: string, profileId: string) => Promise<() => Promise<void>> }
+
+export function ledgerContract(name: string, make: () => Promise<Harness>, holdDevice?: HoldDevice, timeout?: BalanceTimeout): void {
   contractSuite(`1343 ${name} shadow ledger contract`, () => {
     // Row locks only exist on PostgreSQL. Seat A's request holds A's account row (as every account write does) and waits;
     // seat B settles their shared ticket meanwhile. Its booking writes rows that reference A's account: it must not wait
@@ -173,6 +176,23 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       expect(await l.balance(me, 'p1')).toBeNull();
       expect(ofTicket(await l.entries(b.proof.accountId), 'd1').length).toBeGreaterThan(0);
       expect(await l.balance(b.proof.accountId, 'p2')).not.toBeNull();
+    });
+
+    // A statement timeout (57014) while the booking waits for a balance row cancels the booking; like the other lock errors it
+    // must fail the settlement, so the ticket never settles without its ledger rows (#1364).
+    it.runIf(!!timeout)('does not settle a ticket whose booking a statement timeout cancelled; the next read settles and books it', async () => {
+      const f = await timeout!.make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await m.issue(f.proof, f.device, ticket('s1', 'bot', 'p1'), limits);
+      const release = await timeout!.holdBalance(me, 'p1');
+      let outcome: 'settled' | 'failed' = 'settled';
+      try { await m.commit(f.proof, f.device, 's1', input(1, ok('s1'))); } catch { outcome = 'failed'; } finally { await release(); }
+      expect(outcome).toBe('failed');
+      expect(await m.read(f.proof, f.device, 's1')).not.toMatchObject({ status: 'settled' });
+      expect(ofTicket(await l.entries(me), 's1')).toEqual([]);
+      expect(await m.commit(f.proof, f.device, 's1', input(1, ok('s1')))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect(await m.read(f.proof, f.device, 's1')).toMatchObject({ status: 'settled' });
+      expect(ofTicket(await l.entries(me), 's1').length).toBeGreaterThan(0);
     });
 
     it('settles the ticket even when its booking fails: the shadow ledger never blocks a verified result', async () => {
