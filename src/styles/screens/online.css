@@ -9,6 +9,17 @@
   .olcard .go[hidden]{display:none}
   #ol-code{font:inherit;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(34px,8vw,52px);letter-spacing:.3em;text-align:center;text-transform:uppercase;border:3px solid var(--ink);border-radius:14px;padding:6px 8px;width:100%;box-sizing:border-box}
   #ol-join:disabled{opacity:.5;cursor:not-allowed}
+  /* Lobby columns (#1330): Quick match and Ranked on the left, room and code on the right. Only where both columns and
+     their cards fit beside each other and in height; elsewhere a column is no box and the cards wrap as one row of four. */
+  .olcol{display:contents}
+  @media (min-width:960px) and (min-height:600px){
+    #m-online > .olwrap{flex-wrap:nowrap}
+    #m-online .olcol{display:flex;flex-direction:column;gap:16px;min-width:0}
+    /* The code card takes one row for field and button, so the right column stays inside the frame at 1280x800. */
+    #ol-join-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px}
+    #ol-join-card > .label{grid-column:1 / -1}
+    #ol-join-card .go{margin-top:0}
+  }
   .ostitle{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(24px,5vw,34px);text-align:center}
   .osdetail{text-align:center;font-weight:600;color:#5a6280}
   .osdetail:empty{display:none}
