@@ -16,7 +16,7 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
     const singleSheet = atoms.filter(item => item.atomLayout === 'single-sheet').length;
     return { total: cases.length, atoms: atoms.length, stateFrames: atoms.length - singleSheet, singleSheet, compositions: cases.length - atoms.length };
   }, '/tools/ui-library/manifest.ts');
-  // 262/192: #1238 added the composition case `wardrobe-rarity-help` (a badge opens the rarity legend).
+  // 262/192: #1238 added the composition case `wardrobe-rarity-help` (the header opens the rarity legend; a card badge opened it before #1353).
   // 263/71/24: #1337 added the single-sheet atom case `canvas-patterns` (the 18 pattern skins).
   // 265/194: #1241 added the composition cases `replays-one` and `replays-long`.
   // 269/198: #1282 added the composition cases `shop-sets`, `shop-sets-complete`, `shop-sets-too-expensive` and `shop-sets-out-of-season`.

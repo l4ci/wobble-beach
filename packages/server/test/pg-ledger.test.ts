@@ -15,7 +15,7 @@ const failing = (error: unknown) => {
 };
 
 describe('1343 bookSettled faults', () => {
-  it.each([['deadlock', '40P01'], ['serialization failure', '40001'], ['lock not available', '55P03']])('rethrows a %s after rolling its savepoint back', async (_, code) => {
+  it.each([['deadlock', '40P01'], ['serialization failure', '40001'], ['lock not available', '55P03'], ['statement timeout', '57014']])('rethrows a %s after rolling its savepoint back', async (_, code) => {
     const { client, seen } = failing(Object.assign(new Error('conflict'), { code })), reported: unknown[] = [];
     await expect(bookSettled(client, ticket, result, 1, null, e => reported.push(e))).rejects.toMatchObject({ code });
     expect(seen).toContain('ROLLBACK TO SAVEPOINT ledger_booking');

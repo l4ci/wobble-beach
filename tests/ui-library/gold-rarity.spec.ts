@@ -53,23 +53,22 @@ for (const o of OVERLAYS) {
     await expect(frame.locator(`${o.card} .rarity-help .helpbtn`)).toHaveAccessibleName('Seltenheit, Seltenheiten erklären');
   });
 
-  test(`${o.id}: hover and click on an item's rarity badge open the legend`, async ({ page }) => {
+  test(`${o.id}: cards carry no rarity badge, screen readers still hear the tier, the footer keeps the badge (#1353)`, async ({ page }) => {
     const frame = await open(page, o.id);
-    const tip = frame.locator(`${o.card} .rarity-help .helppanel`);
-    const badge = frame.locator(`${o.grid} ${o.tile} .rarity-pill`).first();
-    await expect(tip).toBeHidden();
-    await badge.hover();
-    await expect(tip).toBeVisible();
-    await frame.locator(`${o.card} .chip-row`).hover();
-    await expect(tip).toBeHidden();
-    const pressed = await frame.locator(`${o.grid} [aria-pressed="true"]`).count();
-    await badge.click();
-    await expect(tip).toBeVisible();
-    await frame.locator(`${o.card} .chip-row`).hover();
-    await expect(tip, 'a click keeps it open').toBeVisible();
-    await expect(frame.locator(`${o.grid} [aria-pressed="true"]`), 'the badge click does not pick the tile').toHaveCount(pressed);
-    await page.keyboard.press('Escape');
-    await expect(tip).toBeHidden();
+    const tier = { pebble: 'Kiesel', shell: 'Muschel', starfish: 'Seestern', pearl: 'Perle' } as const;
+    // A part with colours opens the wardrobe's variant bar, whose footer leaves out the name; pick one without.
+    const card = frame.locator(`${o.grid} ${o.tile}[data-rarity]:not(.on):not(:has(.inv-dots))`).first();
+    await expect(card, 'the coloured border stays').toBeVisible();
+    await expect(frame.locator(`${o.grid} .rarity-pill`), 'no badge on any card').toHaveCount(0);
+    const rarity = (await card.getAttribute('data-rarity')) as keyof typeof tier;
+    const button = o.tile === '.shopitem' ? card : card.locator('.inv-main');
+    await expect(button).toHaveAccessibleName(new RegExp(`, ${tier[rarity]}\\b`));
+    await button.click();
+    const footBadge = frame.locator(`${o.card} :is(#shop-foot, .inv-foot) .rarity-pill`);
+    await expect(footBadge, 'the footer name keeps its badge').toBeVisible();
+    await expect(footBadge).toHaveAccessibleName(tier[rarity]);
+    await frame.locator(`${o.card} .rarity-help .helpbtn`).click();
+    await expect(frame.locator(`${o.card} .rarity-help .helppanel`), 'the legend still opens from the header').toBeVisible();
   });
 
   test(`${o.id}: the legend lists the four tiers without prices or note`, async ({ page }) => {
