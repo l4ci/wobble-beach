@@ -65,7 +65,7 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da']) {
   });
 }
 
-test('a row starts capture, Cancel returns focus to it, and the fixture swaps and resets', async ({ page }) => {
+test('a row starts capture, Cancel returns focus to it, and the Gamepad tab shows pad buttons', async ({ page }) => {
   await open(page, 'default', 'en', VIEWPORTS[0], false);
   const cell = page.locator('[data-state="default"]');
   await cell.locator('[data-focus-id="row:left"]').click();
@@ -75,10 +75,6 @@ test('a row starts capture, Cancel returns focus to it, and the fixture swaps an
   await expect(cell.locator('[data-focus-id="row:left"]')).toBeFocused();
   await cell.getByRole('tab', { name: 'Gamepad' }).click();
   await expect(cell.locator('[data-focus-id="row:jump"] .keycap')).toHaveText('A');
-  await cell.locator('[data-focus-id="reset"]').click();
-  await expect(cell.locator('[data-focus-id="reset-go"]')).toBeVisible();
-  await cell.locator('[data-focus-id="reset-go"]').click();
-  await expect(cell.locator('[role=status]')).toBeEmpty();
 });
 
 test('Swap in the conflict state applies the previewed result', async ({ page }) => {
@@ -89,4 +85,17 @@ test('Swap in the conflict state applies the previewed result', async ({ page })
   await expect(cell.locator('[role=status]')).toBeEmpty();
   await expect(cell.locator('[data-focus-id="row:left"] .keycap')).toHaveText('D');
   await expect(cell.locator('[data-focus-id="row:right"] .keycap')).toHaveText('A');
+});
+
+test('Reset after a Swap brings the default keys back', async ({ page }) => {
+  await open(page, 'conflict', 'en', VIEWPORTS[0], false);
+  const cell = page.locator('[data-state="conflict"]');
+  await cell.locator('[data-focus-id="swap"]').click();
+  await expect(cell.locator('[data-focus-id="row:left"] .keycap')).toHaveText('D');
+  await cell.locator('[data-focus-id="reset"]').click();
+  await expect(cell.locator('[data-focus-id="reset-go"]')).toBeVisible();
+  await cell.locator('[data-focus-id="reset-go"]').click();
+  await expect(cell.locator('[role=status]')).toBeEmpty();
+  await expect(cell.locator('[data-focus-id="row:left"] .keycap')).toHaveText('A');
+  await expect(cell.locator('[data-focus-id="row:right"] .keycap')).toHaveText('D');
 });
