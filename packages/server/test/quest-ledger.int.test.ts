@@ -1,8 +1,9 @@
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { MATCH_TICKET_TTL_MS, type MatchDeclared } from '@wobble/shared';
+import { MATCH_TICKET_TTL_MS, type MatchDeclared, type VerifiedResult } from '@wobble/shared';
 import { CANONICAL_VERSION } from '@wobble/shared/match';
 import { createPool, migrate } from '../src/db';
+import { DEFAULT_POOL_CONFIG } from '../src/config';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
@@ -11,13 +12,18 @@ import { questLedgerContract } from './quest-ledger-contract';
 import { ZONE, profileBody, questClient, statsBody } from './quest-fixtures';
 
 // Server quests (#1345) on PostgreSQL: credits in the ticket's transaction after its ledger booking, once per quest receipt.
-let pool: pg.Pool;
-beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required'); pool = createPool(process.env.DATABASE_URL); await migrate(pool); });
-afterAll(async () => { await pool.end(); });
+let pool: pg.Pool, quick: pg.Pool;
+beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required'); pool = createPool(process.env.DATABASE_URL); await migrate(pool); quick = createPool(process.env.DATABASE_URL, undefined, { ...DEFAULT_POOL_CONFIG, statementTimeoutMs: 1_500 }); });
+afterAll(async () => { await quick.end(); await pool.end(); });
 const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances,quest_state CASCADE');
-const harness = async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); };
+const harness = async (p: pg.Pool = pool) => { await clean(); return accountHarness(pgStore(p), pgAuthStore(p)); };
+type Harness = Awaited<ReturnType<typeof harness>>;
+const withDocs = async (f: Harness, pid: string) => {
+  const deviceRevision = (await f.store.accounts.read(f.proof, f.device)).device.revision;
+  await f.store.accounts.select(f.proof, f.device, { local: [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 100 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 100 }], accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
+};
 
-questLedgerContract('postgres', harness);
+questLedgerContract('postgres', () => harness());
 
 const V = CANONICAL_VERSION;
 const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } };
@@ -51,14 +57,67 @@ it('counts two concurrent visits of one profile on one server day once', async (
   expect(await f.store.quests.visit(f.proof, f.device, 'nobody', monday)).toBe('unknown-profile');
 });
 
-// Migration 026 recreates the ledger source check after 025 (#1344) did: it must keep 'purchase' and add 'quest'.
-it('keeps every ledger source after 026 and accepts a quest row and, once 025 is applied, a purchase row', async ({ skip }) => {
+const won = (id: string): VerifiedResult => ({ ticketId: id, mode: 'bot', version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], touches: [30, 12], ticks: 100, playSeconds: 2, checksum: 123 });
+const issueAt = (f: Harness, id: string, pid: string, at: number) =>
+  f.store.matches.issue(f.proof, f.device, { id, profileId: pid, declared, mode: 'bot', rules: { mode: 'bot', custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: V, issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS }, 20);
+const commitAt = (f: Harness, id: string, now: number) =>
+  f.store.matches.commit(f.proof, f.device, id, { digest: Buffer.alloc(32, 1), now, serverVersion: V, length: 100, endings: DEFAULT_ENDINGS, outcome: { ok: true, end: null, result: won(id) } });
+
+// A statement timeout (57014) while the quest credit waits for its quest_state row must fail the settlement, as it does for the
+// ledger booking (#1364): otherwise the ticket settles and the credit is lost. The retry settles and credits exactly once.
+it('does not settle a ticket whose quest credit a statement timeout cancelled; the retry credits once', async () => {
+  const f = await harness(quick), me = f.proof.accountId, pid = questClient.creditingProfile();
+  await withDocs(f, pid);
+  // A visit leaves a quest_state row to hold; held FOR UPDATE, it parks the credit after the booking took its balance row.
+  expect(await f.store.quests.visit(f.proof, f.device, pid, 100)).toBe('ok');
+  await issueAt(f, 'qt', pid, 100);
+  const c = await pool.connect();
+  await c.query('BEGIN');
+  await c.query('SELECT 1 FROM quest_state WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [me, pid]);
+  let outcome: 'settled' | 'failed' = 'settled';
+  try { await commitAt(f, 'qt', 200); } catch (e) { expect(e).toMatchObject({ code: '57014' }); outcome = 'failed'; } finally { await c.query('ROLLBACK'); c.release(); }
+  expect(outcome).toBe('failed');
+  expect(await f.store.matches.read(f.proof, f.device, 'qt')).not.toMatchObject({ status: 'settled' });
+  expect(await f.store.ledger.entries(me)).toEqual([]);
+  expect(await commitAt(f, 'qt', 200)).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+  await commitAt(f, 'qt', 200);
+  const paid = (await f.store.ledger.entries(me)).filter(e => e.source === 'quest');
+  expect(paid.length).toBeGreaterThan(0);
+  expect(new Set(paid.map(e => e.ticketId)).size).toBe(paid.length);
+  expect((await f.store.quests.state(me, pid))!.settlementSequence).toBe(1);
+});
+
+// A visit and a settlement of one profile take (4) the balance row before (5) the quest row, so at the same time they queue
+// and neither loses the other's write.
+it('keeps both a visit and a settlement of one profile that run at the same time', async () => {
+  const monday = Date.UTC(2026, 10, 16, 10), f = await harness(), me = f.proof.accountId, pid = questClient.visitingProfile(monday);
+  await withDocs(f, pid);
+  await issueAt(f, 'qv', pid, monday);
+  for (let n = 0; n < 3; n++) {
+    const [visit, verdict] = await Promise.all([f.store.quests.visit(f.proof, f.device, pid, monday + n), n === 0 ? commitAt(f, 'qv', monday + 300_000) : null]);
+    expect(visit).toBe('ok');
+    if (verdict) expect(verdict).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+  }
+  const state = await f.store.quests.state(me, pid);
+  expect(state!.settlementSequence).toBe(1);
+  expect(state!.weekly.quests.find(q => q.typeId === 'W01')!.distinct).toEqual(['2026-11-16']);
+  const entries = await f.store.ledger.entries(me);
+  expect(entries.filter(e => e.source === 'match')).toHaveLength(1);
+  expect((await f.store.ledger.balance(me, pid))!.gold).toBe(entries.reduce((g, e) => g + e.gold, 0));
+});
+
+// Migration 026 recreates the ledger source check after 025 (#1344) did: it must keep 'purchase' and add 'quest'. A quest row
+// needs its receipt (a null ticket_id would escape the unique key) and no purchase columns.
+it('keeps every ledger source after 025 and 026, accepts a purchase and a quest row, and refuses a quest row without receipt', async () => {
   const def = (await pool.query<{ d: string }>("SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname='ledger_entries_source_check'")).rows[0]!.d;
   for (const source of ['match', 'afk', 'departure', 'streak', 'level', 'purchase', 'quest']) expect(def).toContain(`'${source}'`);
+  expect((await pool.query("SELECT name FROM schema_migrations WHERE name LIKE '025_%' OR name LIKE '026_%' ORDER BY name")).rows.map(r => r.name as string)).toEqual(['025_shop_purchases.sql', '026_quest_state.sql']);
   const f = await harness(), me = f.proof.accountId;
-  await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','quest:p1:daily:2026-11-16:A','quest',5,0,1,1)", [me]);
-  const has025 = (await pool.query("SELECT 1 FROM schema_migrations WHERE name LIKE '025_%'")).rowCount;
-  if (!has025) { skip('025 (#1344) is not on this branch yet; the purchase insert runs once it is'); return; }
-  await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1',NULL,'r1','hat:cap','purchase',-50,0,1,1)", [me]);
-  expect((await pool.query("SELECT source FROM ledger_entries WHERE account_id=$1 ORDER BY id", [me])).rows.map(r => r.source)).toEqual(['quest', 'purchase']);
+  const insert = (ticket: string | null, request: string | null, item: string | null, source: string, gold: number) =>
+    pool.query('INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,0,1,1)', [me, 'p1', ticket, request, item, source, gold]);
+  await insert(null, 'r1', 'hat:cap', 'purchase', -50);
+  await insert('quest:p1:daily:2026-11-16:A', null, null, 'quest', 5);
+  expect((await pool.query('SELECT source FROM ledger_entries WHERE account_id=$1 ORDER BY id', [me])).rows.map(r => r.source as string)).toEqual(['purchase', 'quest']);
+  await expect(insert(null, null, null, 'quest', 5)).rejects.toMatchObject({ code: '23514', constraint: 'ledger_entries_quest' });
+  await expect(insert('quest:p1:daily:2026-11-16:B', 'r2', 'hat:cap', 'quest', 5)).rejects.toMatchObject({ code: '23514', constraint: 'ledger_entries_quest' });
 });

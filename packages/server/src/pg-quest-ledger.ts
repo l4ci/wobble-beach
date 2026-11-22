@@ -1,19 +1,13 @@
 import type pg from 'pg';
 import type { AccountCollection, VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, type QuestState } from '@wobble/shared/match';
-import { defaultLedgerError } from './pg-ledger';
+import { defaultLedgerError, isLockConflict, pairKey } from './pg-ledger';
 import type { StoredTicket } from './match-store';
 import { questCreditOf, questDocsOf, questVisitOf, type QuestCredit, type QuestDocs, type QuestStore } from './quest-ledger';
 import { withAccountTransaction } from './pg-account-transaction';
 import { holdsProfile } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
-const pairKey = (a: string, p: string): string => `${a}\u0000${p}`;
-
-/** Lock conflicts are transient: the whole transaction fails and is retried, as in `bookSettled`. */
-const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03']);
-const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string);
-
 /** The `profile:<id>` and `stats:<id>` documents of the account's stored collection, read in the caller's transaction. */
 async function storedDocs(client: Client, accountId: string, profileId: string): Promise<AccountCollection> {
   const r = await client.query<{ d: AccountCollection[number] }>(
@@ -78,7 +72,8 @@ export async function dropUnpaid(client: Client, fresh: Set<string>, pairs: read
  * Credits the quests of the seats of a ticket this transaction settles with `result` (#1345), after its ledger booking and under
  * the same locks: (1)-(3) as `lockTicket`, (4) the seats' balance rows in (account, profile) order, (5) their `quest_state` rows in
  * the same order. Under its own savepoint: a fault is reported and rolled back, the ticket and its match booking still commit
- * (shadow). A lock conflict fails the whole transaction, as in `bookSettled`.
+ * (shadow). A lock conflict or a statement timeout fails the whole transaction, as in `bookSettled`
+ * (`isLockConflict`), so the ticket stays open and its retry credits once.
  */
 export async function creditQuests(client: Client, t: StoredTicket, result: VerifiedResult, at: number, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
   const seats = ([[t.accountId, t.profileId, 0], [t.opponentAccountId, t.opponentProfileId, 1]] as const)
