@@ -166,7 +166,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
     const inputs = participants ? s.devs : effectiveInputs(ctx.query.inputSelection(), ctx, ctx.query.tiltDenied);
     const tiltSelected = inputs.includes('tilt');
     const reactions = visibleFeatures(s).reactions;
-    renderReactionHint($('r-react-hint'), $('c-react-hint'), participants ? [] : inputsOnly(inputs), reactions);
+    renderReactionHint($('r-react-hint'), $('c-react-hint'), participants ? [] : inputsOnly(inputs), reactions, s.bindings);
     sensitivity.render(tiltSelected);
     $('settings-tilt-calibration').hidden = !ctx.hasTilt || !tiltSelected;
     calibrate.disabled = !ctx.query.tiltReady;
@@ -177,7 +177,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
       const env = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: mode === '2p' });
       for (const side of [0, 1] as const) {
         const profile = ctx.query.profileAt(side);
-        renderReactionHint($('r-react-hint' + (side + 1)), $('c-react-hint' + (side + 1)), inputsOnly([s.devs[side]]), reactions);
+        renderReactionHint($('r-react-hint' + (side + 1)), $('c-react-hint' + (side + 1)), inputsOnly([s.devs[side]]), reactions, s.bindings);
         $('l-settings-dev' + (side + 1)).textContent = ctx.query.matchOverview.participants[side].name;
         const options = deviceOptions(ctx, side).map(o => ({ ...o, disabled: o.disabled || !canAssignInput(o.value, s.devs[1 - side], env()) }));
         deviceSelectionChips($('c-settings-dev' + (side + 1)), ctx, options, s.devs[side], v => {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import type { UiContext } from '../../../src/ui/context';
+import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 
 const chipCalls: { options: { value: unknown }[]; onPick: (v: string) => void }[] = [];
 vi.mock('../../../src/ui/components/chips', () => ({ chips: (_el: unknown, options: { value: unknown }[], _v: unknown, onPick: (v: string) => void) => { chipCalls.push({ options, onPick }); } }));
@@ -25,7 +26,7 @@ function setup(extra: Record<string, unknown> = {}) {
   vi.stubGlobal('document', { getElementById: get, createElement: node, activeElement: null });
   vi.stubGlobal('navigator', {});
   const actions = { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), ...extra };
-  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [] },
+  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null, bindings: DEFAULT_BINDINGS }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [] },
     actions, screens: { matchSetup: { render() {} } } } as unknown as UiContext;
   const settings = mountSettings(node() as unknown as HTMLElement, ctx);
   return { get, actions, settings };

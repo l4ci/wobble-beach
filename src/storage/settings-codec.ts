@@ -3,6 +3,8 @@ import { DIFF } from '../config/difficulty';
 import { DEFAULT_TILT_SENSITIVITY, MAX_VOLUME } from '../config/constants';
 import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
 import { isLang } from '../i18n';
+import { BIND_SETS, DEFAULT_BINDINGS, KEY_ACTIONS, cloneBindings, type Bindings } from '../config/bindings';
+import { isReservedButton, isReservedKey, validateBindings } from '../profile/bindings-rules';
 import { COLORS } from '../data/colors';
 import type { ColorName } from '../data/colors';
 import { PLAY_HISTORY_MODES, POINT_SOUND_STYLES } from '../config/types';
@@ -29,6 +31,7 @@ export function defaultSettings(): Settings {
     custom: { ...CUSTOM_DEFAULT },
     accountNudgeLastShown: 0,
     newsRead: [],
+    bindings: cloneBindings(DEFAULT_BINDINGS),
   };
 }
 
@@ -47,12 +50,37 @@ function decodeNewsRead(v: unknown): string[] {
   return ids.slice(-NEWS_READ_MAX);
 }
 
+/**
+ * Control bindings (#838): an old save without a table loads today's keys. Each action keeps a stored value of the
+ * right type (non-empty, non-reserved key code; non-negative, non-reserved button index; null only for jump2) and
+ * otherwise falls back to its own default. A table that still collides as a whole loads the full defaults, so a
+ * stored blob can never introduce a new collision. Always a fresh copy: the defaults are frozen.
+ */
+export function decodeBindings(raw: unknown): Bindings {
+  const out = cloneBindings(DEFAULT_BINDINGS);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const set of BIND_SETS) {
+    const stored: unknown = (raw as Record<string, unknown>)[set];
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) continue;
+    const target = out[set] as Record<string, string | number | null>;
+    for (const action of KEY_ACTIONS) {
+      const v: unknown = (stored as Record<string, unknown>)[action];
+      const ok = v === null ? action === 'jump2'
+        : set === 'pad' ? typeof v === 'number' && Number.isInteger(v) && v >= 0 && !isReservedButton(v)
+        : typeof v === 'string' && v !== '' && !isReservedKey(v);
+      if (ok) target[action] = v as string | number | null;
+    }
+  }
+  return validateBindings(out) ? out : cloneBindings(DEFAULT_BINDINGS);
+}
+
 /** Field-by-field validation as the legacy loadSettings did; invalid JSON or fields yield `defaults`. */
 export function decodeSettings(raw: string | null, defaults: Settings): Settings {
   // legacy: stored settings are untyped JSON; every field is validated below
   const st = parse(raw) as Record<string, any> | null;
   const out: Settings = { ...defaults, playCounts: { ...defaults.playCounts }, newsRead: [...defaults.newsRead], devs: [...defaults.devs], playerNames: [...defaults.playerNames], fx: { ...defaults.fx }, coopProf: [...defaults.coopProf], custom: { ...defaults.custom } };
   out.inputPreferences = decodeInputPreferences(st?.inputPreferences);
+  out.bindings = decodeBindings(st?.bindings);
   if (!st || typeof st !== 'object') return out;
   if (typeof st.level === 'number' && DIFF[st.level]) out.level = st.level;
   if (st.setsMode === 1 || st.setsMode === 3 || st.setsMode === 5) out.setsMode = st.setsMode;

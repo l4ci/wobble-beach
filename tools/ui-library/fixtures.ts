@@ -4,6 +4,7 @@ import { newTournament } from '../../src/tournament/model';
 import { emptyInputPreferences, type InputSelection } from '../../src/profile/input-selection';
 import { visibleFeatures } from '../../src/profile/features';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
+import { DEFAULT_BINDINGS, cloneBindings } from '../../src/config/bindings';
 import { getLang, loadLang, setLang } from '../../src/i18n';
 import { applyI18n } from '../../src/ui/i18n-dom';
 import type { FixtureContext } from './types';
@@ -24,7 +25,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
   const session: SessionView = {
     profile: null, profiles: [], stats: {}, mode: paused ? '2p' : 'bot', level: 1, setsMode: 3, turbo: false,
     playerColor: 'Orange', botColorChoice: 'Blau', devs: ['wasd', 'arrows'], playerNames: ['Ada', 'Bo'], coopProf: [null, null],
-    inputPreferences: emptyInputPreferences(), custom: { ...CUSTOM_DEFAULT }, tour: newTournament(),
+    inputPreferences: emptyInputPreferences(), bindings: cloneBindings(DEFAULT_BINDINGS), custom: { ...CUSTOM_DEFAULT }, tour: newTournament(),
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     vibration: true, pointSound: 'whistle', touchJump: 'button', touchFixed: false, touchAutoHide: false, tiltSensitivity: 5,
     purist: false, newsRead: [], playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0 }, lastPlayedMode: null, lang: fixture.locale, pausedFrom: paused ? 'play' : null, lastAwards: [null, null],

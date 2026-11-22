@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from '../../../src/storage/settings-codec';
 import { fixture } from './fixtures';
+import { DEFAULT_BINDINGS, cloneBindings, type Bindings } from '../../../src/config/bindings';
 
 const D = defaultSettings();
 const dec = (o: object) => decodeSettings(JSON.stringify(o), D);
@@ -52,7 +53,7 @@ describe('decodeSettings', () => {
   it('preserves historical settings while discarding the obsolete global ball override', () => {
     const raw = fixture('settings-current.json');
     const { ballChoice: _obsolete, ...retained } = JSON.parse(raw);
-    expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null });
+    expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null, bindings: D.bindings });   // the fixture predates #838: today's keys
   });
   it('coopUseProfile:false without coopProf keeps the default (legacy 2552)', () => {
     expect(decodeSettings(fixture('settings-v1-coopUseProfile-false.json'), D).coopProf).toEqual(D.coopProf);
@@ -215,5 +216,48 @@ describe('device play history (#1104)', () => {
     for (const playCounts of [null, [], 'bad', { bot: Number.MAX_SAFE_INTEGER + 1 }]) {
       expect(dec({ playCounts, lastPlayedMode: 'invalid' })).toMatchObject({ lastPlayedMode: null, playCounts: { bot: 0 } });
     }
+  });
+});
+
+describe('control bindings (#838)', () => {
+  const custom = (): Bindings => {
+    const b = cloneBindings(DEFAULT_BINDINGS);
+    b.wasd.jump = 'KeyJ'; b.wasd.jump2 = null; b.arrows.trigger = 'Slash'; b.pad.jump = 2; b.pad.trigger = 0;
+    return b;
+  };
+  it('an old save without bindings loads today\'s keys (W jump, Space jump2)', () => {
+    const b = dec({ level: 1 }).bindings;
+    expect(b).toEqual(DEFAULT_BINDINGS);
+    expect(b.wasd).toMatchObject({ jump: 'KeyW', jump2: 'Space' });
+    expect(decodeSettings('not json', D).bindings).toEqual(DEFAULT_BINDINGS);
+  });
+  it('a valid custom table round-trips and never aliases the frozen defaults', () => {
+    const b = decodeSettings(encodeSettings({ ...D, bindings: custom() }), D).bindings;
+    expect(b).toEqual(custom());
+    const plain = dec({}).bindings;
+    expect(plain).not.toBe(DEFAULT_BINDINGS);
+    expect(plain.wasd).not.toBe(DEFAULT_BINDINGS.wasd);
+    expect(Object.isFrozen(plain.wasd)).toBe(false);
+  });
+  it('one bad action falls back to its own default, the rest is kept', () => {
+    const raw = custom() as unknown as Record<string, Record<string, unknown>>;
+    raw.wasd.left = 7; raw.arrows.jump = ''; raw.pad.aimUp = -1; raw.pad.right = 1.5; raw.arrows.left = null;
+    const b = dec({ bindings: raw }).bindings;
+    expect(b.wasd).toMatchObject({ left: 'KeyA', jump: 'KeyJ', jump2: null });
+    expect(b.arrows).toMatchObject({ jump: 'ArrowUp', left: 'ArrowLeft', trigger: 'Slash' });
+    expect(b.pad).toMatchObject({ aimUp: 12, right: 15, jump: 2, trigger: 0 });
+  });
+  it('a table with a collision loads the full defaults', () => {
+    const raw = cloneBindings(DEFAULT_BINDINGS); raw.wasd.jump = 'KeyJ'; raw.arrows.left = 'KeyA';
+    expect(dec({ bindings: raw }).bindings).toEqual(DEFAULT_BINDINGS);
+  });
+  it('a reserved key or button falls back to that action\'s default', () => {
+    const raw = custom(); raw.wasd.trigger = 'Tab'; raw.pad.left = 9;
+    const b = dec({ bindings: raw }).bindings;
+    expect(b.wasd).toMatchObject({ trigger: 'KeyQ', jump: 'KeyJ' });
+    expect(b.pad).toMatchObject({ left: 14, jump: 2 });
+  });
+  it.each([[null], ['x'], [[]], [3]])('a non-object bindings value %j loads the defaults', bindings => {
+    expect(dec({ bindings }).bindings).toEqual(DEFAULT_BINDINGS);
   });
 });

@@ -50,6 +50,7 @@ export function buildInput(h: InputInputs): InputGroup {
     touchJump: () => S.touchJump,
     touchLayout: () => ({ fixed: S.touchFixed, autoHide: S.touchAutoHide }),
     tiltSensitivity: () => S.tiltSensitivity,
+    bindings: () => S.bindings,
     canvas: canvas(),
     menuOpen: menu.menuOpen,
     tourHidden: () => !menu.tourOpen(),

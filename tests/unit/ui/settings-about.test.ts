@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import type { UiContext } from '../../../src/ui/context';
+import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
 const dropdowns: { labels: string[] }[] = [];
@@ -26,7 +27,7 @@ function setup(allowed: boolean, from: object = { kind: 'screen', screen: 'm-ste
   vi.stubGlobal('navigator', {});
   get('version').textContent = 'v1.2.3';
   const open = vi.fn(), openCredits = vi.fn();
-  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [], twoHumans: () => false, matchOverview: { participants: [] } },
+  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null, bindings: DEFAULT_BINDINGS }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [], twoHumans: () => false, matchOverview: { participants: [] } },
     actions: { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), openCredits }, admin: { view: { allowed }, open },
     screens: { matchSetup: { render() {} } } } as unknown as UiContext;
   const settings = mountSettings(node() as unknown as HTMLElement, ctx);
