@@ -22,7 +22,8 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
   // 269/198: #1282 added the composition cases `shop-sets`, `shop-sets-complete`, `shop-sets-too-expensive` and `shop-sets-out-of-season`.
   // 271/200: #1282 added the composition cases `wardrobe-sets` and `wardrobe-sets-none`.
   // 272/72/48: #1359 added the atom case `reaction-picker-touch` (closed, open, locked).
-  expect(classification).toEqual({ total: 272, atoms: 72, stateFrames: 48, singleSheet: 24, compositions: 200 });
+  // 273/73/49: #838 added the per-state atom case `settings-input-bindings` (the binding editor, 14 state frames).
+  expect(classification).toEqual({ total: 273, atoms: 73, stateFrames: 49, singleSheet: 24, compositions: 200 });
   const classificationPath = test.info().outputPath('catalog-classification.json');
   await writeFile(classificationPath, JSON.stringify(classification, null, 2));
   await test.info().attach('catalog-classification', { path: classificationPath, contentType: 'application/json' });
