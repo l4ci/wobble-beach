@@ -311,6 +311,9 @@ describe('closeParent', () => {
     expect(closeParent({ ...base, button: 'st-back', statsFrom: 'pause' })).toBe('/match/bot/pause');
     expect(closeParent({ ...base, button: 'st-back', statsFrom: 'home' })).toBe('');
   });
+  it('sends leaderboard Back to the online lobby (#1334)', () => {
+    expect(closeParent({ ...base, button: 'lb-back' })).toBe('/play/online');
+  });
   it('keeps one-step Back when a profile close rule applies', () => {
     expect(closeParent({ ...base, button: 'pf-back', profileClosesToOpener: false })).toBeUndefined();
   });

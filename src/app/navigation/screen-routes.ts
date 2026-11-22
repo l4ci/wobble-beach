@@ -31,6 +31,7 @@ interface RouteDeps {
   openInventory(): void;
   openReplays(): void;
   openAdmin(): void;
+  openLeaderboard(): void;
   accountEnabled(): boolean;
   adminAllowed(): boolean;
   closeReplay(): void;
@@ -151,6 +152,10 @@ export function createScreenRoutes(d: RouteDeps) {
       const news = newsIdFromPath(path);
       if (news && NEWS.some(e => e.id === news)) { show('m-step1'); d.news.open(news); }
       else notFound(path);
+      return;
+    }
+    if (path === '/leaderboard') {
+      if (d.accountEnabled()) { d.menu.showContainer(); d.openLeaderboard(); } else unavailable();
       return;
     }
     if (path === '/admin') {

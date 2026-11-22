@@ -1,5 +1,6 @@
 import type { AccountUi } from '../../src/ui/contracts/account';
 import type { BoardView } from '../../src/ui/contracts/board';
+import type { LeaderboardView } from '../../src/ui/contracts/leaderboard';
 import type { UiContext } from '../../src/ui/context';
 import type { GameMode } from '../../src/config/rules';
 import type { Device, Profile, ProfileStats, Settings } from '../../src/config/types';
@@ -24,6 +25,8 @@ export interface ScreenOptions {
   admin?: boolean;
   /** The leaderboard port of the profile settings (#1342); a profile is added so the picker has two. Actions mutate this view and emit `board.*` events. */
   board?: { hidden?: boolean; status?: BoardView['status'] };
+  /** The public leaderboard port (#1334): `view()` returns this object, so a case may mutate it and re-render; `refresh()` emits `leaderboard.refresh`. */
+  leaderboard?: LeaderboardView;
   /** The weekly event port with a pinned clock: the home shows the event chip (#1126). */
   weeklyEvent?: boolean;
   /** Phone-like environment: coarse pointer only, short side below the 2p lock threshold. */
@@ -130,6 +133,10 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
       setHidden: async hidden => { emit('board.setHidden', hidden); view.hidden = hidden; },
       choose: async id => { emit('board.choose', id); view.boardProfileId = id; },
     };
+  }
+  if (options.leaderboard) {
+    const view = options.leaderboard;
+    ctx.leaderboard = { view: () => view, refresh: async () => emit('leaderboard.refresh') };
   }
   if (options.weeklyEvent) {
     const clock = Date.parse('2026-11-12T12:00:00Z');

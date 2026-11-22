@@ -26,7 +26,8 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
   // 271/200: #1282 added the composition cases `wardrobe-sets` and `wardrobe-sets-none`.
   // 272/72/48: #1359 added the atom case `reaction-picker-touch` (closed, open, locked).
   // 278/206: merge of main into milestone/M02 after the ranked queue (#1330); counts taken from the real catalog.
-  expect(classification).toEqual({ total: 278, atoms: 72, stateFrames: 48, singleSheet: 24, compositions: 206 });
+  // 281/209: #1334 added the composition cases `leaderboard`, `leaderboard-hidden` and `profile-rank`.
+  expect(classification).toEqual({ total: 281, atoms: 72, stateFrames: 48, singleSheet: 24, compositions: 209 });
   const classificationPath = test.info().outputPath('catalog-classification.json');
   await writeFile(classificationPath, JSON.stringify(classification, null, 2));
   await test.info().attach('catalog-classification', { path: classificationPath, contentType: 'application/json' });

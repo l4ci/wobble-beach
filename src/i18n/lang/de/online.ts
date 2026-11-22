@@ -14,6 +14,7 @@ export const deOnline = {
   'online.ranked.title': 'Ranked',
   'online.ranked.hint': 'Gewertetes Spiel, nur mit Konto. Normal, ein Satz.',
   'online.ranked.go': 'RANKED SPIELEN',
+  'online.ranked.leaderboard': 'Bestenliste',
   // ----- Status -----
   'online.status.searching': 'Suche Gegner …',
   'online.status.rankedSearching': 'Suche einen Ranked-Gegner …',

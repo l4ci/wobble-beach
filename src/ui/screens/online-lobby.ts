@@ -24,6 +24,7 @@ const HTML = `<div id="m-online" hidden>
         <div class="label" data-i18n="online.ranked.title"></div>
         <div class="olhint" data-i18n="online.ranked.hint"></div>
         <button class="go" id="ol-ranked" data-i18n="online.ranked.go"></button>
+        <button class="btn" id="ol-leaderboard" type="button" data-i18n="online.ranked.leaderboard"></button>
       </div>
       </div>
       <div class="olcol">
@@ -63,7 +64,7 @@ const pick = <T extends number | boolean>(options: readonly ChipOption<T>[], cur
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnlineLobbyPorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'online'>;
+  actions: Pick<UiActions, 'online' | 'openLeaderboard'>;
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
 }
 
@@ -126,6 +127,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
     ctx.actions.online.ranked();
     showStatus();
   });
+  $('ol-leaderboard').addEventListener('click', () => ctx.actions.openLeaderboard());
   $('ol-create').addEventListener('click', () => {
     ctx.actions.online.host({ ...rules, custom: { ...custom } });
     showStatus();

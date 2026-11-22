@@ -76,9 +76,10 @@ test('a card with an empty title shows no ribbon', async ({ page }) => {
 const CARD_CASES: Array<[string, string]> = [   // [screen, library case]
   ['stats', 'stats-stats'], ['settings', 'settings-default'], ['shop', 'shop-featured-in-season'], ['replays', 'replays-list'], ['credits', 'credits'],
   ['quests', 'quests-loading'], ['news', 'news'], ['profile', 'profile-settings'], ['admin', 'admin-status'], ['not-found', 'not-found'],
+  ['leaderboard', 'leaderboard'],
 ];
 const SCREEN_OF: Record<string, Parameters<typeof screenMeta>[0]> = {
-  stats: 'm-stats', settings: 'm-settings', shop: 'm-shop', replays: 'm-replays', credits: 'm-credits', quests: 'm-quests-screen', news: 'm-news', profile: 'm-profile', admin: 'm-admin', 'not-found': 'm-notfound',
+  stats: 'm-stats', settings: 'm-settings', shop: 'm-shop', replays: 'm-replays', credits: 'm-credits', quests: 'm-quests-screen', news: 'm-news', profile: 'm-profile', admin: 'm-admin', 'not-found': 'm-notfound', leaderboard: 'm-leaderboard',
 };
 for (const [name, id] of CARD_CASES) {
   test(`${name}: the X sits at the panel corner, has a name and is the only close control`, async ({ page }) => {
@@ -167,7 +168,7 @@ for (const [name, id] of CARD_CASES.filter(([n]) => ['credits', 'settings', 'new
 }
 
 test('no card state in the library fails its runtime expectations', async ({ page }) => {
-  for (const id of [...CARD_CASES.map(([, c]) => c), 'quests-pause', 'panel-short', 'panel-long', 'panel-no-title', 'panel-outside-tap', 'panel-transition', 'stats-origin', 'settings-paused-participants']) {
+  for (const id of [...CARD_CASES.map(([, c]) => c), 'quests-pause', 'panel-short', 'panel-long', 'panel-no-title', 'panel-outside-tap', 'panel-transition', 'stats-origin', 'settings-paused-participants', 'leaderboard-hidden', 'profile-rank', 'online-lobby']) {
     await page.goto(`/tools/ui-library/index.html?case=${id}`);
     await expect(page.locator('#preview-state')).toHaveText('Rendered');
     await expect(page.locator('#expectations li[data-status="fail"]'), `${id} has a failing expectation`).toHaveCount(0);

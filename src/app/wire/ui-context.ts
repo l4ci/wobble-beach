@@ -26,12 +26,12 @@ export interface UiContextGroup {
 
 interface UiContextInputs {
   core: AppCore;
-  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board'>;
+  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'onlineActions'>;
   routing: Pick<RoutingGroup, 'router' | 'screenNav' | 'wardrobe' | 'setPurist'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
-  profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'shop' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'news'>;
+  profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'shop' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'news' | 'leaderboardScreen'>;
   matchScreens: Pick<MatchScreens, 'gameOver'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
   navigation: Pick<MatchGroup, 'navigation'>;
@@ -74,6 +74,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), open: () => h.profileScreens.adminScreen.show() },
     account: accountContext(h),
     board: { view: () => h.account.board.view(), setHidden: v => h.account.board.setHidden(v), choose: id => h.account.board.choose(id) },
+    leaderboard: { view: () => h.account.leaderboard.view(), refresh: () => h.account.leaderboard.refresh() },
     quests,
     recentUnlocks,
     statsPreview: { running: runningStats },
@@ -137,6 +138,6 @@ function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLang
   return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearWeeklyEvent(S); h.menu.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
     showProfile: (from: ProfileFrom) => h.profileScreens.profileScreen.show(from), showQuests: (from, opener) => h.profileScreens.questScreen.open(from, opener), showStats: (from, tab) => h.profileScreens.statsScreen.show(from, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
     returnFromSettings: target => { h.input.settingsUi.returnFromSettings(target); },
-    openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openShop: h.routing.screenNav.openShop, openInventory: h.routing.screenNav.openInventory, openReplays: h.routing.screenNav.openReplays, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+    openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openLeaderboard: () => h.profileScreens.leaderboardScreen.show(), openShop: h.routing.screenNav.openShop, openInventory: h.routing.screenNav.openInventory, openReplays: h.routing.screenNav.openReplays, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: h.online.onlineActions };
 }

@@ -46,7 +46,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: DestinationState } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'adminScreen' | 'credits' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'credits' | 'news' | 'notFound' | 'onboarding' | 'openReplay' | 'profileScreen' | 'replayViewer' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'session'> &
@@ -96,7 +96,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     },
     replayScreen: (id, returning) => replay($(id), returning),
     openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays,
-    openAdmin: () => h.adminScreen.show(),
+    openAdmin: () => h.adminScreen.show(), openLeaderboard: () => h.leaderboardScreen.show(),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
     closeSettings: () => $('m-settings-back').click(),
     closeReplay: () => $('replay-close').click(), clearInventory: () => $('inv-back').click(),

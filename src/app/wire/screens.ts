@@ -23,6 +23,7 @@ import { mountNews } from '../../ui/screens/news';
 import { mountInventory } from '../../ui/screens/inventory';
 import { mountShop } from '../../ui/screens/shop';
 import { mountAdmin } from '../../ui/screens/admin';
+import { mountLeaderboard } from '../../ui/screens/leaderboard';
 import { mountReplays } from '../../ui/screens/replays';
 import { mountReplayViewer } from '../../ui/screens/replay-viewer';
 import { mountTournamentOverlay } from '../../ui/screens/tournament-overlay';
@@ -82,6 +83,7 @@ export interface ProfileScreens {
   replayViewer: ReturnType<typeof mountReplayViewer>;
   settingsScreen: ReturnType<typeof mountSettings>;
   adminScreen: ReturnType<typeof mountAdmin>;
+  leaderboardScreen: ReturnType<typeof mountLeaderboard>;
   shop: ReturnType<typeof mountShop>;
   openReplay(doc: ReplayDoc): Promise<void>;
 }
@@ -91,7 +93,7 @@ interface ProfileScreensInputs {
   context: Pick<UiContextGroup, 'uiCtx' | 'replayState'>;
   routing: Pick<RoutingGroup, 'router'>;
   account: Pick<AccountGroup, 'saveConflictGate' | 'identity'>;
-  menuScreens: Pick<MenuScreens, 'mainMenu' | 'pauseMenu'>;
+  menuScreens: Pick<MenuScreens, 'mainMenu' | 'pauseMenu' | 'onlineLobby'>;
   menu: Pick<MenuGroup, 'menu'>;
   navigation: Pick<NavigationGroup, 'closePlayer'>;
   match: Pick<MatchGroup, 'navigation'>;
@@ -164,6 +166,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   replayService.setOpener(doc => { void openReplay(doc); });
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { h.menuScreens.mainMenu.render(); h.routing.router.show('m-step1'); });
+  const leaderboardScreen = mountLeaderboard(cardwrap, uiCtx, () => { h.routing.router.show('m-online'); h.menuScreens.onlineLobby.render(); replay($('m-online'), true); });
   onAccountCloudChange(() => {
     profileScreen.renderAccount();
     h.account.saveConflictGate.check();
@@ -171,7 +174,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   const shop = mountShop(cardwrap, uiCtx);
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
-  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, notFound, news, inventory, replays, replayViewer, settingsScreen, adminScreen, shop, openReplay };
+  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, notFound, news, inventory, replays, replayViewer, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay };
 }
 
 async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {

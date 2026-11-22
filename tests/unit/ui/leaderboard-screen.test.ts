@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { leaderboardBody } from '../../../src/ui/screens/leaderboard';
+import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
+import type { LeaderboardMe, LeaderboardRow } from '../../../src/ui/contracts/leaderboard-wire';
+import { t } from '../../../src/i18n';
+
+const row = (rank: number, name: string, extra: Partial<LeaderboardRow> = {}): LeaderboardRow =>
+  ({ rank, name, country: 'DE', rating: 1600 - rank, games: 30, provisional: false, you: false, ...extra });
+const top = [row(1, 'Ada'), row(2, 'Bo', { you: true }), row(3, 'Cy', { provisional: true })];
+/** The same top when the own account is not part of it (the server marks `you` only on the own row). */
+const others = top.map(r => ({ ...r, you: false }));
+const ready = (me: LeaderboardMe, rows: LeaderboardRow[] = top): LeaderboardView => ({ status: 'ready', reply: { top: rows, me, asOf: 1000 } });
+
+const messages: Record<string, string> = {
+  signin: t('screens.leaderboard.signin'),
+  loading: t('screens.leaderboard.loading'),
+  error: t('screens.leaderboard.error'),
+  empty: t('screens.leaderboard.empty'),
+  hidden: t('screens.leaderboard.meHidden', { rating: 1234 }),
+  noEntry: t('screens.leaderboard.meNoEntry', { rating: 1100 }),
+  unrated: t('screens.leaderboard.meUnrated'),
+};
+
+describe('leaderboard screen body (#1334 AC-2)', () => {
+  it('every state has its own message', () => {
+    expect(new Set(Object.values(messages)).size).toBe(Object.keys(messages).length);
+  });
+  it('signin shows the sign-in hint and no list', () => {
+    const html = leaderboardBody({ status: 'signin', reply: null });
+    expect(html).toContain(messages.signin);
+    expect(html).not.toContain('lb-row');
+  });
+  it('loading shows the loading message', () => {
+    expect(leaderboardBody({ status: 'loading', reply: null })).toContain(messages.loading);
+  });
+  it('error shows the message and a Retry button', () => {
+    const html = leaderboardBody({ status: 'error', reply: null });
+    expect(html).toContain(messages.error);
+    expect(html).toContain('id="lb-retry"');
+  });
+  it('an empty board says so and still shows the own line', () => {
+    const html = leaderboardBody(ready({ state: 'unrated' }, []));
+    expect(html).toContain(messages.empty);
+    expect(html).toContain(messages.unrated);
+    expect(html).not.toContain('lb-row');
+  });
+});
+
+describe('leaderboard list (#1334 AC-1)', () => {
+  it('lists rank, flag, name and rating in tabular rows', () => {
+    const html = leaderboardBody(ready({ state: 'listed', row: top[1] }));
+    expect(html.match(/class="lb-row[ "]/g)).toHaveLength(3);
+    for (const r of top) { expect(html).toContain(r.name); expect(html).toContain(String(r.rating)); }
+    expect(html).toContain('lb-flag');
+  });
+  it('highlights the own row inside the top and adds no gap', () => {
+    const html = leaderboardBody(ready({ state: 'listed', row: top[1] }));
+    expect(html).toMatch(/<li class="lb-row you"[^>]*>(?:(?!<\/li>).)*Bo/s);
+    expect(html.match(/class="lb-row you"/g)).toHaveLength(1);
+    expect(html).not.toContain('lb-gap');
+  });
+  it('marks provisional ratings', () => {
+    const html = leaderboardBody(ready({ state: 'listed', row: top[1] }));
+    expect(html).toMatch(/<li class="lb-row[^"]*"[^>]*>(?:(?!<\/li>).)*Cy(?:(?!<\/li>).)*lb-prov/s);
+    expect(html.match(/lb-prov/g)).toHaveLength(1);
+  });
+  it('shows an own row outside the top after a gap', () => {
+    const me = row(140, 'Zed', { you: true, rating: 1012 });
+    const html = leaderboardBody(ready({ state: 'listed', row: me }, others));
+    const gap = html.indexOf('lb-gap'), own = html.indexOf('Zed');
+    expect(gap).toBeGreaterThan(html.indexOf('Cy'));
+    expect(own).toBeGreaterThan(gap);
+    expect(html).toContain('140');
+    expect(html).toMatch(/<li class="lb-row you"[^>]*>(?:(?!<\/li>).)*Zed/s);
+  });
+  it('hidden shows the rating', () => {
+    const html = leaderboardBody(ready({ state: 'hidden', rating: 1234, games: 12 }, others));
+    expect(html).toContain(messages.hidden);
+    expect(html).toContain('1234');
+    expect(html).not.toContain('lb-row you');
+  });
+  it('no-entry shows the rating', () => {
+    const html = leaderboardBody(ready({ state: 'no-entry', rating: 1100, games: 3 }, others));
+    expect(html).toContain(messages.noEntry);
+    expect(html).toContain('1100');
+  });
+  it('unrated asks to play Ranked', () => {
+    expect(leaderboardBody(ready({ state: 'unrated' }, others))).toContain(messages.unrated);
+  });
+  it('escapes names', () => {
+    const html = leaderboardBody(ready({ state: 'unrated' }, [row(1, '<img src=x>')]));
+    expect(html).toContain('&lt;img src=x&gt;');
+    expect(html).not.toContain('<img src=x>');
+  });
+});

@@ -67,12 +67,13 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   };
   const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
   const quests = { leave: vi.fn() };
-  const notice = vi.fn(), focusPauseStats = vi.fn();
+  const notice = vi.fn(), focusPauseStats = vi.fn(), openLeaderboard = vi.fn();
+  let accountEnabled = true;
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, quests, settings: { target: () => null },
-    render: vi.fn(), replayScreen: vi.fn(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => true, adminAllowed: () => false,
+    render: vi.fn(), replayScreen: vi.fn(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { app, routes, notice, focusPauseStats, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { app, routes, notice, focusPauseStats, openLeaderboard, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 
@@ -126,6 +127,17 @@ describe('stats screen routes', () => {
     f.routes.apply(at(path), 'initial');
     expect(f.visibleScreen()).toBe('m-step1');
     expect(f.notice).toHaveBeenCalledTimes(1);
+  });
+  it('opens the leaderboard on /leaderboard; without the account service it is unavailable (#1334)', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/leaderboard'), 'initial');
+    expect(f.openLeaderboard).toHaveBeenCalledTimes(1);
+    expect(f.notice).not.toHaveBeenCalled();
+    const g = routeFixture();
+    g.disableAccount();
+    g.routes.apply(at('/leaderboard'), 'initial');
+    expect(g.openLeaderboard).not.toHaveBeenCalled();
+    expect(g.notice).toHaveBeenCalledTimes(1);
   });
   it('opens stats from the profile with the menu as opener; the profile has no stats entry', () => {
     const f = routeFixture();

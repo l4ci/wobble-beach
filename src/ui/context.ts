@@ -21,6 +21,7 @@ import type { OnlineActions } from './contracts/online';
 import type { QuestUi } from './contracts/quests';
 import type { AccountUi } from './contracts/account';
 import type { BoardUi } from './contracts/board';
+import type { LeaderboardUi } from './contracts/leaderboard';
 import type { AdminUi } from './contracts/admin';
 import type { ReplayViewerUi } from './contracts/replay';
 
@@ -107,6 +108,8 @@ export interface UiActions {
   openCredits(): void;
   /** News overlay on `id`, the newest entry when omitted. */
   openNews(id?: string): void;
+  /** Leaderboard card; its Back returns to the online lobby. */
+  openLeaderboard(): void;
   openReplays(): void;
   openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
@@ -195,6 +198,8 @@ export interface UiContext {
   account?: AccountUi;
   /** The signed-in account's public leaderboard entry (settings controls); absent without the account service. */
   board?: BoardUi;
+  /** The public leaderboard (leaderboard screen, rank in the profile header); absent without the account service. */
+  leaderboard?: LeaderboardUi;
   /** App-owned cadence; screens only consume it when the reminder becomes visible. */
   /** The stored stats of a profile plus the running game, as an unsaved copy; null when no game runs for it. */
   statsPreview?: { running(profileId: string): ProfileStats | null };

@@ -2,6 +2,7 @@ import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, Session
 import type { ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import type { BoardUi } from '../contracts/board';
+import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
 import { COLORS } from '../../data/colors';
 import { countries } from '../../data/countries';
 import { levelProgress, nextMilestone } from '../../profile/economy';
@@ -41,12 +42,20 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
     </div>`;
 
 /** Kopfzeile des Profils: Ring, Name, Fortschrittsbalken und Rest bis zum nächsten Level. */
-export function profileHeader(profile: Profile, xp: number): string {
+/** `rank`: the leaderboard position, shown only when given. */
+export function profileHeader(profile: Profile, xp: number, rank?: number | null): string {
   const { level, into, span, left } = levelProgress(xp), pct = Math.round(1000 * into / span) / 10, m = nextMilestone(level);
   return `${levelRing(xp, 56)}<div class="meta"><span class="name">${esc(profile.name)} ${flagOf(profile.country)}</span>`
+    + (typeof rank === 'number' ? `<span class="pf-rank">${esc(t('screens.profile.rank', { rank }))}</span>` : '')
     + `<div class="xpbar"><i style="width:${pct}%"></i></div>`
     + `<div class="xpline"><span>${t('screens.profile.level', { level })}</span><span>${t('screens.profile.xpLeft', { left, next: level + 1 })}</span></div>`
     + `<div class="xpline milestone">${t('screens.profile.milestone', { level: m.level, reward: esc(m.item ? itemLabel(m.item) : t('screens.common.gold', { n: m.gold })) })}</div></div>`;
+}
+
+/** The leaderboard rank the profile header shows: only for the board profile while the account is listed. */
+export function profileRank(view: LeaderboardView | null, boardProfileId: string | null, profileId: string): number | null {
+  const me = view?.reply?.me;
+  return me?.state === 'listed' && boardProfileId === profileId ? me.row.rank : null;
 }
 
 /** Title of the player overlay: the pill header names the player; purist mode has no pill and shows "Spieler". */
@@ -117,6 +126,8 @@ export interface ProfileHandle extends ScreenHandle {
   renderAccount(): void;
   /** Repaint the leaderboard controls after the board entry changed, only while the settings tab is visible. */
   renderBoard(): void;
+  /** Repaint the header (level, rank) after the leaderboard changed, only while the profile is visible. */
+  renderHead(): void;
   /** Run close cleanup without navigating or rendering the originating setup. */
   leave(): void;
 }
@@ -124,6 +135,7 @@ export interface ProfileHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ProfilePorts extends AccountPorts {
   board?: BoardUi;
+  leaderboard?: LeaderboardUi;
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1'>;
   profileActions: Pick<ProfileActions, 'create' | 'deleteActive' | 'refreshButton' | 'setCountry' | 'setName' | 'switchTo'>;
@@ -150,7 +162,9 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   function renderHead(): void {
     const on = ctx.query.features.progression && !!s.profile;   // Puristen-Modus: keine Level-Kopfzeile
     $('pf-head').style.display = on ? '' : 'none';
-    if (on) $('pf-head').innerHTML = profileHeader(s.profile!, s.stats[s.profile!.id]?.xp ?? 0);
+    if (!on) return;
+    const rank = profileRank(ctx.leaderboard?.view() ?? null, ctx.board?.view().boardProfileId ?? null, s.profile!.id);
+    $('pf-head').innerHTML = profileHeader(s.profile!, s.stats[s.profile!.id]?.xp ?? 0, rank);
   }
   /** One tab per available pane; the row is repainted in place, so focus survives a tab switch. */
   function renderTabs(): void {
@@ -216,6 +230,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     profileFrom = from; pfDirty = false; active = true;
     if (s.profile) $<HTMLInputElement>('pf-name').value = s.profile.name;
     ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab, true);
+    void ctx.leaderboard?.refresh();   // the rank in the header; the server caches the board for 30 s
   }
   function reopenProfile(tab: ProfileTab = 'settings'): void {
     if (!active) { showProfile('step1', tab); return; }
@@ -261,6 +276,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   applyI18n(el);
   const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, reopen: reopenProfile, setTab: setProfileTab, tab: () => pfTab, from: () => profileFrom,
     close: closeProfile, leave: leaveProfile, renderAccount: () => { if (!el.hidden && pfTab === 'account') accountTab.render(); },
-    renderBoard: () => { if (!el.hidden && pfTab === 'settings') renderBoard(); } };
+    renderBoard: () => { if (!el.hidden && pfTab === 'settings') renderBoard(); },
+    renderHead: () => { if (!el.hidden) renderHead(); } };
   return handle;
 }

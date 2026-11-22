@@ -17,11 +17,12 @@ export interface CloseContext {
 
 /**
  * The route a Close button returns to, jumping over sibling tabs. `undefined` keeps the one-step browser Back.
- * Stats Close returns to its opener; news Close to the home entry; profile Close to the entry that opened the profile.
+ * Stats Close returns to its opener; news Close to the home entry; leaderboard Back to the online lobby; profile Close to the entry that opened the profile.
  */
 export function closeParent(c: CloseContext): string | undefined {
   if (c.button === 'st-back') return c.statsFrom === 'profile' ? '/profile' : c.statsFrom === 'pause' ? c.pauseRoute : '';
   if (c.button === 'm-news-back') return '';
+  if (c.button === 'lb-back') return screenMeta('m-online').path;
   // Profile Close leaves both tabs for the entry that opened the profile. Link, onboarding, Settings and live-match closes keep their own rules.
   if (c.button === 'pf-back' && c.profileClosesToOpener) {
     return c.profileFrom === 'step2' ? c.matchSetupRoute : c.profileFrom === 'tour' ? screenMeta('m-tour').path : '';

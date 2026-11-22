@@ -51,6 +51,16 @@ const boardCases: LibraryCase[] = [
     { state: 'board-signed-out', selector: '#pf-pane-settings #pf-name', absent: '#pf-board-hiddenrow:not([hidden])' },
     { state: 'board-signed-out', selector: '#pf-board-headrow[hidden]' },
   ], boardMount({ status: 'off' })),
+  // #1334: the header names the leaderboard rank while the board profile is listed.
+  { ...profileMeta, id: 'profile-rank', title: 'Profile · header with leaderboard rank', sources: [...profileSources, { file: 'src/ui/contracts/leaderboard.ts', symbol: 'LeaderboardView' }],
+    description: `The account is listed at rank 12 and the open profile is its board profile: the header shows the rank under the name. ${NOTE}`,
+    obligations: [...profileObligations, 'Which profile carries the rank (only the board profile, only while listed) is covered by tests/unit/ui/profile-rank.test.ts.'],
+    states: ['header-rank'], expectations: [
+      { state: 'header-rank', selector: '#pf-head .meta .pf-rank', text: () => t('screens.profile.rank', { rank: 12 }) },
+    ],
+    mount: fixture => mountProfileScreen(fixture, 'settings', { account: 'signed-in', board: { status: 'ready' }, leaderboard: { status: 'ready', reply: {
+      top: [], asOf: 0, me: { state: 'listed', row: { rank: 12, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true } },
+    } } }) },
 ];
 
 export const profile: LibraryCase[] = [
