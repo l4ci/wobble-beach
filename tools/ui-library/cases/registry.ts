@@ -98,7 +98,7 @@ export const registry: LibraryCase[] = [
     },
   },
   {
-    ...meta, id: 'registry-achievements', title: 'Registry · achievements', description: `All 36 achievement glyphs, including hidden achievements. The six new drawings come first, beside the existing ball and medal for comparison. ${NOTE}`,
+    ...meta, id: 'registry-achievements', title: 'Registry · achievements', description: `All 37 achievement glyphs, including hidden achievements. The six new drawings come first, beside the existing ball and medal for comparison. ${NOTE}`,
     sources: [{ file: 'src/data/achievements.ts', symbol: 'ACH' }, { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph', selector: '.ach-glyph' }],
     states: [...ACHIEVEMENTS], obligations: ['Tiers, locked, hidden and progress states render in profile-achievements from stats.'], capabilities: 'Live ACH registry.', expectations: ACHIEVEMENTS.map(member),
     async mount({ card }) {

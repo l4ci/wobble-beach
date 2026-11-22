@@ -7,6 +7,7 @@ import { levelSegments, type Award } from '../../../src/profile/economy';
 import { cardHtml } from '../../../src/ui/components/award-presenter';
 import type { MatchStats } from '../../../src/sim/types';
 import { FREE_ITEMS, itemById } from '../../../src/data/items';
+import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { shopItems } from '../../../src/profile/shop';
 import { achTiers, unlocksBetween } from '../../../src/profile/achievements';
 
@@ -141,9 +142,13 @@ describe('settleGame milestone items', () => {
       else item.season = previous;
     }
   });
+  it('sets: a set completed before this game is not announced by the next settlement (#1282)', () => {
+    const inventory = [...FREE_ITEMS, ...cosmeticSetById('santa')!.items];
+    expect(settleGame(newProfileStats(), game(), { hour: 12, inventory }).unlocks.map(u => u.id)).not.toContain('sets');
+  });
   it.each([['game', () => game()], ['afk', () => afk(0)]] as const)('%s announces a collector tier crossed by a milestone grant only once', (_kind, outcome) => {
     const st = at(1550, 4), inventory = [...FREE_ITEMS, ...shopItems().slice(0, 4).map(i => i.id)];
-    const purchaseUnlock = unlocksBetween(achTiers(st, 4), st, 'Ann', false, 5).filter(u => u.id === 'wardrobe');
+    const purchaseUnlock = unlocksBetween(achTiers(st, { wardrobe: 4, sets: 0 }), st, 'Ann', false, { wardrobe: 5, sets: 0 }).filter(u => u.id === 'wardrobe');
 
     const first = settleGame(st, outcome(), { hour: 12, inventory });
 

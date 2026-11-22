@@ -15,6 +15,8 @@ import type { Profile } from '../../../src/config/types';
 import type { MatchStats } from '../../../src/sim/types';
 
 const def = (id: string) => ACH.find(a => a.id === id)!;
+/** Owned counts with only paid cosmetics; no complete set. */
+const w = (wardrobe: number) => ({ wardrobe, sets: 0 });
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 const BASE = { gold: 100, xp: 100 };
 const game = (mode: 'online' | 'bot', winner: 0 | 1): Outcome => ({ kind: 'game', name: 'Ann', side: 0, base: BASE, full: true,
@@ -99,7 +101,7 @@ describe('wardrobe collector', () => {
     expect(wardrobeOwned([...permanent, ...seasonal, ...seasonal])).toBe(permanent.length);
     expect(WARDROBE_PAID_TOTAL).toBe(permanent.length);
     expect(def('wardrobe').tiers.every(([threshold]) => threshold <= permanent.length)).toBe(true);
-    expect(achTier(def('wardrobe'), newProfileStats(), wardrobeOwned(permanent))).toBe(4);
+    expect(achTier(def('wardrobe'), newProfileStats(), w(wardrobeOwned(permanent)))).toBe(4);
   });
   it('ends at the whole paid catalogue and the earlier tiers are 5 / 15 / 30', () => {
     const tiers = def('wardrobe').tiers.map(([n]) => n);
@@ -115,14 +117,14 @@ describe('wardrobe collector', () => {
   });
   it('a profile owning enough items has the tier on first load, no persisted counter needed', () => {
     const paid = shopItems().slice(0, 5).map(i => i.id);
-    const st = newProfileStats(), owned = wardrobeOwned([...FREE_ITEMS, ...paid]);
+    const st = newProfileStats(), owned = w(wardrobeOwned([...FREE_ITEMS, ...paid]));
     expect(achTier(def('wardrobe'), st, owned)).toBe(1);
-    expect(achTier(def('wardrobe'), st, wardrobeOwned([...FREE_ITEMS, ...paid.slice(0, 4)]))).toBe(0);
-    expect(achTier(def('wardrobe'), st, WARDROBE_PAID_TOTAL)).toBe(4);
+    expect(achTier(def('wardrobe'), st, w(wardrobeOwned([...FREE_ITEMS, ...paid.slice(0, 4)])))).toBe(0);
+    expect(achTier(def('wardrobe'), st, w(WARDROBE_PAID_TOTAL))).toBe(4);
   });
   it('a purchase that reaches 5 crosses the tier between two snapshots', () => {
     const st = newProfileStats();
-    const before = achTiers(st, 4), after = unlocksBetween(before, st, 'Ann', false, 5);
+    const before = achTiers(st, w(4)), after = unlocksBetween(before, st, 'Ann', false, w(5));
     expect(after.map(u => u.id)).toEqual(['wardrobe']);
   });
   it('ball variants count', () => {
