@@ -19,3 +19,5 @@ export const TILT_FULL_DEG = 15;
 /** Effects volume steps 0 (silent) to 10 (full); full is the loudness before the setting existed. */
 export const MAX_VOLUME = 10;
 export const DEFAULT_TILT_SENSITIVITY = 5;
+/** A profile that has finished this many games no longer sees the start-of-match control hint (#1358). */
+export const CONTROL_HINT_GAME_LIMIT = 10;

@@ -598,7 +598,7 @@ export const ITEMS: readonly string[] = [
 ];
 export const SLOTS: readonly string[] = ['headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
 export const COUNTRIES: readonly string[] = ['DE', 'AT', 'CH', 'NL', 'BE', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'HU', 'GR', 'TR', 'UA', 'US', 'CA', 'MX', 'BR', 'AR', 'JP', 'KR', 'CN', 'IN', 'AU', 'NZ', 'ZA', 'XX'];
-export const ACHIEVEMENTS: readonly string[] = ['games', 'wins', 'points', 'touches', 'smashes', 'smashgame', 'rally', 'streak', 'bothard', 'shutouts', 'comebacks', 'turbo', 'bo3', 'clean', 'tours', 'reactions', 'replays', 'onlinewins', 'goldearned', 'wardrobe', 'invites', 'rematch', 'houserules', 'newsreader', 'sun', 'logoball', 'turtle', 'fish', 'post', 'deadball', 'owl', 'zero', 'credits', 'polyglot', 'time', 'screensaver'];
+export const ACHIEVEMENTS: readonly string[] = ['games', 'wins', 'points', 'touches', 'smashes', 'smashgame', 'rally', 'streak', 'bothard', 'shutouts', 'comebacks', 'turbo', 'bo3', 'clean', 'tours', 'reactions', 'replays', 'onlinewins', 'goldearned', 'wardrobe', 'sets', 'invites', 'rematch', 'houserules', 'newsreader', 'sun', 'logoball', 'turtle', 'fish', 'post', 'deadball', 'owl', 'zero', 'credits', 'polyglot', 'time', 'screensaver'];
 /** Colours owned from the start (FREE_COLORS); every other colour is a locked, priced colour swatch. */
 /** Body patterns (#1273), as `PATTERN_IDS` in data/colors.ts: one `canvas-patterns` state each. */
 export const PATTERN_IDS: readonly string[] = [
@@ -637,6 +637,8 @@ const U = 'src/ui/screens/', C = 'src/ui/components/';
 const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
 /** Mirrors QUEST_HELP_KINDS in quest-contract.ts (Node scripts cannot import it); the case ids are `quests-help-<kind>`. */
 const QUEST_HELP_KINDS = ['standard', 'bot', 'custom', 'completed'] as const;
+/** The states of `settings-input-bindings` (the binding editor, #838); the case in cases/menu.ts must declare exactly these. */
+const BINDING_STATES = ['default', 'arrows', 'pad-connected', 'pad-disconnected', 'pad-nonstandard', 'capture-key', 'capture-pad', 'conflict', 'conflict-multi', 'reserved', 'reset-confirm', 'not-saved', 'keyboard-focus', 'pad-focus'] as const;
 const QUEST_HELP_CASES = QUEST_HELP_KINDS.map(kind => `quests-help-${kind}`);
 /** One reviewed occurrence: candidate id (relative to its file) -> family -> required states -> cases that show them. */
 const at = (file: string, id: string, family: string, states: readonly string[], cases: readonly string[]): Obligation =>
@@ -693,8 +695,9 @@ function account4(): Obligation[] {
   // The close X is one shared template; each card screen's case shows it (#1112). The wardrobe keeps its own back button.
   at(`${C}close-button.ts`, 'ui-module', 'close X module', ['default'], ['credits']),
   at(`${C}scroll-fade.ts`, 'ui-module', 'scroll fade', ['fade-top', 'fade-mid', 'fade-end'], ['panel-fade']),
+  at(`${C}text-fit.ts`, 'ui-module', 'label text fit', ['label-fit'], ['home-locale-review']),
   at(`${C}close-button.ts`, 'control:button~ ', 'close X', ['default', 'paused-participants', 'tilt-permission', 'from-menu', 'from-pause'], ['credits', 'settings-default', 'settings-paused-participants', 'settings-tilt-permission', 'stats-origin']),
-    at(R, 'screen:m-replays', 'replays screen', ['empty', 'playable'], ['replays-empty', 'replays-list']),
+    at(R, 'screen:m-replays', 'replays screen', ['empty', 'one', 'long', 'playable'], ['replays-empty', 'replays-one', 'replays-long', 'replays-list']),
     at(R, 'control:button.btn', 'replay open button', ['playable', 'ok', 'checksum', 'invalid'], ['replays-list', 'replays-verdict']),
     at(R, 'control:button.btn@2', 'replay share button', ['ok', 'checksum', 'invalid', 'clipboard-denied', 'too-large', 'try-later'], ['replays-verdict', 'replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']),
     at(R, 'control:button.btn@3', 'replay delete button', ['delete-armed', 'delete-cancelled'], ['replays-list']),
@@ -822,7 +825,7 @@ export const obligations: readonly Obligation[] = [
     ['toggle-switch', 'toggle-switch', 'off'],
   ] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   exclusion(`${C}sole-profile-save.ts#ui-module`, 'Account-save selection coordinator with no markup, styles or rendered output; its callers own the account/onboarding views.'),
-  exclusion(`${C}reaction-wheel.ts#ui-module`, 'Existing catalog limitation: the radial reaction menu is positioned on the live match canvas and covered by reaction-wheel visual scenarios, as its control obligation below records.'),
+  at(`${C}reaction-wheel.ts`, 'ui-module', 'component module', ['open'], ['reaction-picker-touch']),
   // --- stats groups and icons (#1129) ---
   at(`${C}stat-groups.ts`, 'ui-module', 'component module', ['groups'], ['stats-icons']),
   at(`${C}stat-icons.ts`, 'ui-module', 'component module', ['icon-net'], ['stats-icons']),
@@ -840,6 +843,8 @@ export const obligations: readonly Obligation[] = [
   at(`${C}dropdown.ts`, 'control:create:button@dropdown', 'dropdown', ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label'], ['dropdown']),
   // Menu and pad actions act on the open list: the open state shows the list they drive.
   ...(['up', 'down', 'left', 'right', 'confirm', 'back', 'pause'] as const).map(action => at(`${C}dropdown.ts`, `state:DropdownAction.${action}`, 'open-list menu action', ['open'], ['dropdown'])),
+  at(`${C}binding-editor.ts`, 'ui-module', 'component module', [...BINDING_STATES], ['settings-input-bindings']),
+  at(`${C}binding-editor.ts`, 'control:create:button@button', 'binding row and panel button (row, Cancel, Swap, Reset, Retry)', [...BINDING_STATES], ['settings-input-bindings']),
   at(`${C}tab-row.ts`, 'control:create:button@tabRow', 'tab', ['first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'], ['tab-row']),
   at(tip, 'control:create:button@mountHelpTip', 'help-tip', ['closed', 'hover', 'sticky', 'escape'], ['help-tip']),
   at(tip, 'control:create:button@mountRichHelpTip', 'quest help button', ['closed', 'open'], [...QUEST_HELP_CASES]),
@@ -850,7 +855,7 @@ export const obligations: readonly Obligation[] = [
   at(`${C}app-controls.ts`, 'control:button#settings-button', 'icon button', ['default'], ['settings-default']),
 
   // --- Home (main-menu.ts) ---
-  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked', 'unpublished-locale'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked', 'home-unpublished-locale']),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked', 'locale-review'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked', 'home-locale-review']),
   at(`${U}main-menu.ts`, 'control:button#m-profile1', 'profile pill', ['profile-guest', 'profile-active', 'account-hidden', 'account-signed-out', 'account-signed-in'], [...HOME, 'home-account-signed-out', 'home-account-signed-in']),
   at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest'], ['home-guest']),
   ...['bot', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
@@ -881,8 +886,8 @@ export const obligations: readonly Obligation[] = [
     at(`${U}match-setup.ts`, `control:button#n-rnd${i}`, 'random-name button', ['guest-slot', 'slots'], ['setup-bot', 'setup-local-two']),
   ]),
   at(`${U}match-setup.ts`, 'control:button#m-play', 'primary play button', ['regular-rules', 'input-free', 'play-disabled', 'paused-resume'], ['setup-bot', 'setup-local-two', 'setup-local-two-conflict', 'setup-paused']),
-  exclusion(`${U}touch-sticks.ts#control:button#react-btn`, 'In-match touch overlay button (hidden outside a running match for a touch player, hidden in purist mode); it sits on the live canvas like the sticks, so the match visual scenarios cover it, not the catalog.'),
-  exclusion(`${C}reaction-wheel.ts#control:create:button@mountReactionWheel`, 'Slots of the in-match radial reaction menu; positioned at the blob on the live canvas and driven by the match, so the reaction-wheel visual scenarios cover it, not the catalog.'),
+  at(`${U}touch-sticks.ts`, 'control:button#react-btn', 'touch reaction opener', ['closed', 'open'], ['reaction-picker-touch']),
+  at(`${C}reaction-wheel.ts`, 'control:create:button@mountReactionWheel', 'reaction slot', ['open', 'locked'], ['reaction-picker-touch']),
   exclusion(`${U}match-setup.ts#control:button#m-main`, 'Always `hidden` in the markup and no source ever unhides it; only its click handler exists, so it renders nothing.'),
   exclusion(`${U}match-setup.ts#control:button#m-resume`, 'Always `hidden` in the markup and no source ever unhides it; paused resume is the primary #m-play button.'),
   at(`${C}input-selection.ts`, 'control:create:button@deviceSelectionChips', 'device chips', ['default'], ['onboarding']),
@@ -920,7 +925,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}profile.ts`, 'control:select#pf-country', 'country select', ['settings'], ['profile-settings']),
 
   // --- Settings ---
-  at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default', 'eight-languages', 'unpublished-locale'], ['settings-default', 'settings-eight-languages', 'settings-unpublished-locale']),
+  at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default', 'eight-languages', 'locale-review'], ['settings-default', 'settings-eight-languages', 'settings-locale-review']),
   at(`${U}settings.ts`, 'control:button#settings-admin', 'button', ['admin'], ['settings-admin']),
   at(`${U}settings.ts`, 'control:button#settings-credits', 'button, opens the credits (#1233)', ['default'], ['settings-default']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
@@ -951,7 +956,7 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
 
   // --- Wardrobe and shop ---
-  at(`${U}inventory.ts`, 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview', 'inside-stays-open', 'outside-closes', 'close-x', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked', 'bar-level-lock', 'sheet-rarity-help', 'badge-opens-legend'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-dismiss', 'wardrobe-sheet', 'wardrobe-variant-bar', 'wardrobe-rarity-help']),
+  at(`${U}inventory.ts`, 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview', 'inside-stays-open', 'outside-closes', 'close-x', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked', 'bar-level-lock', 'sheet-rarity-help', 'header-opens-legend'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-dismiss', 'wardrobe-sheet', 'wardrobe-variant-bar', 'wardrobe-rarity-help']),
   at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable', 'seasonal-in-season', 'seasonal-out-of-season', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive', 'footer-owned', 'footer-equipped'], ['wardrobe-preview-purchase', 'wardrobe-in-season', 'wardrobe-out-of-season', 'wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.buy', 'footer primary action', ['footer-affordable'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.equip', 'footer primary action', ['footer-owned'], ['wardrobe-footer-states']),
@@ -963,9 +968,12 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball', 'wardrobe-tile-states']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile (none)', ['none-tile'], ['wardrobe-owned']),
   at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
-  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'seasonal-tab', 'tab-color', 'all-bought', 'rarity-help', 'rarity-header'], ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-cat-color', 'shop-empty', 'shop-rarity-help']),
+  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['featured-tab', 'seasonal-tab', 'sets-chip', 'sets-chip-absent', 'tab-color', 'all-bought', 'rarity-help', 'rarity-header'], ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-sets', 'shop-sets-out-of-season', 'shop-cat-color', 'shop-empty', 'shop-rarity-help']),
   at(`${U}shop.ts`, 'control:button.shopitem', 'shop tile', ['seasonal-offer', 'season-label', 'countdown', 'new-release', 'winter-absent', 'variants-bought', 'fully-owned-absent', 'selected-tile', 'rarity-selected'], ['shop-rarity-help', 'shop-featured-in-season', 'shop-seasonal-in-season', 'shop-featured-out-of-season', 'shop-cat-eye-line', 'shop-selected']),
   at(`${U}shop.ts`, 'control:button#shop-buy', 'buy button in the footer', ['footer-buy', 'too-expensive', 'colour-choice'], ['shop-selected', 'shop-too-expensive', 'shop-variants-bought']),
+  at(`${U}shop.ts`, 'control:button.shopitem@2', 'set card (#1282)', ['set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought', 'set-complete', 'set-too-expensive'], ['shop-sets', 'shop-sets-complete', 'shop-sets-too-expensive']),
+  at(`${U}shop.ts`, 'control:button#shop-buy@2', 'set buy button in the footer', ['set-selected', 'set-bought', 'set-too-expensive'], ['shop-sets', 'shop-sets-too-expensive']),
+  ...['santa', 'elf'].map(id => at('src/data/cosmetic-sets.ts', `registry:COSMETIC_SETS.${id}`, 'cosmetic set', ['set-cards', 'set-price'], ['shop-sets'])),
 
   // --- Registries: one state per member in the registry case ---
   at('src/data/colors.ts', 'state:Palette.material.gold', 'body material', ['Gold', 'Gold-purist'], ['canvas-gold']),
@@ -1027,8 +1035,10 @@ export const obligations: readonly Obligation[] = [
   ...['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'].map(flag => at('src/ui/text-keys.ts', `registry:FX_FLAG_ORDER.${flag}`, 'settings effect chip', ['tab-display'], ['settings-default'])),
   ...['bot', 'quick', 'host'].map(action => at('src/ui/text-keys.ts', `registry:EVENT_ACTIONS.${action}`, 'weekly event start button', ['supported'], ['weekly-event-supported'])),
   at('src/ui/text-keys.ts', 'registry:EVENT_ACTIONS.retry', 'weekly event start button', ['unsupported'], ['weekly-event-unsupported']),
-  ...['rarity', 'season', 'inventoryCategory', 'headShape', 'itemPart', 'variant', 'ball', 'diff', 'setupSpeed', 'fxFlag', '*computed', 'visitMode', 'accountStatus', 'accountStatusHint', 'eventAction', 'questGoal', 'questHelp', 'questModifier']
+  ...['rarity', 'season', 'cosmeticSet', 'inventoryCategory', 'headShape', 'itemPart', 'variant', 'ball', 'diff', 'setupSpeed', 'fxFlag', '*computed', 'visitMode', 'accountStatus', 'accountStatusHint', 'eventAction', 'questGoal', 'questHelp', 'questModifier']
     .map(name => exclusion(`src/ui/text-keys.ts#registry:TEXT_KEY_FAMILIES.${name}`, 'Test-only list of runtime-built text key families read by tests/unit/i18n/dynamic-keys.test.ts; it renders nothing, and each key is shown by the case of the screen that calls its builder.')),
+  // Wardrobe Sets tab (#1282): the chip, the set card and its Wear set button.
+  at(`${U}inventory.ts`, 'control:button[data-part=set: ]', 'wear set button (#1282)', ['set-worn'], ['wardrobe-sets']),
 ];
 
 const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
@@ -1059,11 +1069,12 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('controls-compact', 'buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'),
   kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
   kase('dropdown', 'closed', 'open', 'selected', 'disabled', 'long-list', 'long-label'),
+  kase('settings-input-bindings', ...BINDING_STATES),
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed', 'beside'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-unpublished-locale', 'unpublished-locale'), kase('settings-purist', 'purist'),
+  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-locale-review', 'locale-review'), kase('settings-purist', 'purist'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
   kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),
@@ -1077,7 +1088,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
   // home
   kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'gold-hidden', 'account-hidden'),
-  kase('home-unpublished-locale', 'unpublished-locale'),
+  kase('home-locale-review', 'locale-review', 'label-fit'),
   kase('home-history-empty', 'history-empty'),
   kase('home-history-full', 'history-full'),
   kase('home-history-locked', 'history-locked'),
@@ -1115,7 +1126,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-snowman-hidden', 'snowman-hidden'),
   kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),
   kase('wardrobe-tile-states', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'),
-  kase('wardrobe-rarity-help', 'sheet-rarity-help', 'badge-opens-legend'), kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
+  kase('wardrobe-rarity-help', 'sheet-rarity-help', 'header-opens-legend'), kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
   kase('wardrobe-in-season', 'seasonal-in-season'), kase('wardrobe-out-of-season', 'seasonal-out-of-season'),
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
   kase('shop-featured-in-season', 'featured-tab', 'seasonal-chip', 'seasonal-apart', 'new-release', 'variants-bought', 'fully-owned-absent'),
@@ -1124,6 +1135,8 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('shop-rarity-help', 'rarity-help', 'rarity-header', 'rarity-selected', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'),
   kase('shop-selected', 'selected-tile', 'footer-buy'), kase('shop-too-expensive', 'too-expensive'),
   kase('shop-variants-bought', 'variants-bought', 'colour-choice'), kase('shop-empty', 'all-bought'),
+  kase('shop-sets', 'sets-chip', 'set-cards', 'set-part-owned', 'set-price', 'set-selected', 'set-bought'), kase('shop-sets-complete', 'set-complete'),
+  kase('shop-sets-too-expensive', 'set-too-expensive'), kase('shop-sets-out-of-season', 'sets-chip-absent'),
   ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].flatMap(cat => {
     const own = cat === 'eye-line' ? ['variants-bought', 'fully-owned-absent'] : [];
     return [kase(`shop-cat-${cat}`, `tab-${cat}`, `offer-${cat}`, ...own), kase(`shop-cat-${cat}-out-of-season`, `tab-${cat}`, `offer-${cat}`, ...own)];
@@ -1140,7 +1153,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('account-save-status', 'disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'),
   kase('save-conflict', 'selection', 'confirm', 'tab'),
   kase('admin-accounts', 'ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied'), kase('admin-tracking', 'recorded', 'zero', 'unavailable', 'older-server'), kase('admin-status', 'idle', 'loading', 'ready', 'error', 'denied'), kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value'),
-  kase('replays-empty', 'empty'), kase('replays-list', 'playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'),
+  kase('replays-empty', 'empty'), kase('replays-one', 'one'), kase('replays-long', 'long'), kase('replays-list', 'playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'),
   kase('replays-verdict', 'ok', 'checksum', 'invalid'), kase('replays-share-denied', 'clipboard-denied'),
   kase('replays-share-too-large', 'too-large'), kase('replays-share-try-later', 'try-later'),
   kase('replay-viewer', 'paused', 'playing', 'loading', 'seeked', 'marks'),
@@ -1161,7 +1174,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('tilt-hud', 'permission-visible', 'hidden', 'granted-hidden'),
   kase('game-over-buttons', 'bot', '2p', 'tournament', 'hidden-bots', 'hidden-online', 'hidden-running'),
   kase('game-over-awards', 'one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'progression-off', 'no-awards'),
-  kase('menu-button', 'menu', 'in-match', 'close', 'hidden'), kase('touch-sticks', 'sticks', 'jump-button'),
+  kase('menu-button', 'menu', 'in-match', 'close', 'hidden'), kase('touch-sticks', 'sticks', 'jump-button'), kase('reaction-picker-touch', 'closed', 'open', 'locked'),
   kase('control-hint', 'keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'off'),
   kase('navigation-leave', 'open', 'stay', 'leave', 'closed'), kase('menu-brand', 'home', 'behind-card', 'hidden'),
   kase('boot-error', 'alert'), kase('level-ring', 'empty', 'partial', 'large'),
@@ -1187,4 +1200,5 @@ export const caseDecls: readonly CaseDecl[] = [
   // registry selectors: one state per live member
   kase('registry-colors', ...COLORS), kase('registry-balls', ...BALLS), kase('registry-items', ...ITEMS, 'computed-producers', 'hair-tint:base', ...HAIR_TINTS.map(t => `hair-tint:${t}`)),
   kase('registry-countries', ...COUNTRIES), kase('registry-achievements', ...ACHIEVEMENTS), kase('registry-devices', ...DEVICES),
+  kase('wardrobe-sets', 'wardrobe-sets-chip', 'set-card-parts', 'set-part-missing', 'set-complete-mark', 'set-worn'), kase('wardrobe-sets-none', 'wardrobe-sets-absent'),
 ];

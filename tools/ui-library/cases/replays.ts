@@ -17,6 +17,11 @@ function docs(count = 3): ReplayDoc[] {
   const marks = [{ tick: 60, side: 0 as const, score: [1, 0] as [number, number] }, { tick: 150, side: 1 as const, score: [1, 1] as [number, number] }];
   return ['r-ok', 'r-checksum', 'r-invalid'].slice(0, count).map((id, i) => ({ ...doc, id, createdAt: doc.createdAt - i * 3_600_000, marks, names: [['Sunny', 'Ocean'], ['Ada', 'Bo'], ['Cy', 'Di']][i] as [string, string] }));
 }
+/** The longest list the local store keeps (MAX_ENTRIES in storage/replay-store.ts): five playable entries an hour apart, taller than the panel. */
+function longDocs(count = 5): ReplayDoc[] {
+  const [base] = docs(1);
+  return Array.from({ length: count }, (_, i) => ({ ...base!, id: `r-long-${i}`, createdAt: base!.createdAt - i * 3_600_000 }));
+}
 const VERDICTS: Record<string, ReplayVerdict> = { 'r-ok': 'ok', 'r-checksum': 'checksum', 'r-invalid': 'invalid' };
 
 async function mountReplays(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions): Promise<void> {
@@ -41,6 +46,10 @@ const shareCase = (id: string, mode: 'ok' | 'too-large' | 'try-later', state: st
 
 const replayCases: LibraryCase[] = [
   listCase('replays-empty', 'Replays · empty', 'No recordings yet.', { docs: [] }, ['empty'], [{ state: 'empty', selector: '#replays-list p' }]),
+  listCase('replays-one', 'Replays · one replay', 'A single playable recording.', { docs: docs(1), verdicts: VERDICTS }, ['one'],
+    [{ state: 'one', selector: '#replays-list article:only-child [data-replay-open]:not(:disabled)' }]),
+  listCase('replays-long', 'Replays · long list', 'Five recordings, the most the device keeps: more than the panel holds, so the panel body scrolls to the last one.', { docs: longDocs(), verdicts: VERDICTS }, ['long'],
+    [{ state: 'long', selector: '#replays-list article:nth-child(5)' }]),
   listCase('replays-list', 'Replays · list, notices and delete confirmation', 'Playable entries with open, share and a delete that arms a countdown.', { docs: docs(2), verdicts: VERDICTS },
     ['playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'], [
       { state: 'playable', selector: '[data-replay-open]:not(:disabled)' },

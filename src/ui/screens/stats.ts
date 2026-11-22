@@ -1,7 +1,6 @@
 import type { SessionQuery, SessionView, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
-import { ACH } from '../../data/achievements';
-import { wardrobeOwned } from '../../data/items';
+import { ACH, ownedCounts } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { $ } from '../dom';
@@ -84,7 +83,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     const st = (statsFrom === 'pause' ? ctx.statsPreview?.running(profile.id) : null) ?? s.stats[profile.id];
     $('pf-stats').innerHTML = statGroupsHtml(st, { gold: ctx.query.features.progression });
     renderTabs();
-    const owned = wardrobeOwned(profile.inventory);
+    const owned = ownedCounts(profile.inventory);
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st, owned), 0);
     $('pf-achcount').textContent = t('screens.profile.stages', { got, total });
     // Only the pause origin moves recent unlocks up; menu and profile keep the catalogue order.

@@ -3,6 +3,7 @@ import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply,
 import { isIceReply } from './ice';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
+import { isShopPurchaseReply, isShopPurchaseRequest } from './shop';
 import { isConnectFailureReport } from './connect-failure';
 import { isVisitMessage } from './visit';
 import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
@@ -50,6 +51,8 @@ export const ROUTES = {
   matchStatus: { method: 'GET', path: '/account/matches/tickets/:id', res: isMatchTicketStatus },
   /** Server quests (#1345), shadow: the W01 visit event of a profile; registered with the match routes (`MATCH_VERIFY=1`). */
   questVisit: { method: 'POST', path: '/account/quests/visit', req: isQuestVisitRequest },
+  /** A shop purchase booked in the shadow ledger (#1344); registered only with `MATCH_VERIFY=1`, like the match routes. */
+  shopPurchase: { method: 'POST', path: '/account/shop/purchases', req: isShopPurchaseRequest, res: isShopPurchaseReply },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },
   replayShared: { method: 'GET', path: '/replays/:shareId' },
   ice: { method: 'GET', path: '/ice', res: isIceReply },

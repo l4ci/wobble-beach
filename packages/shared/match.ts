@@ -22,3 +22,9 @@ export { parseQuestState } from '../../src/storage/quest-codec';
 export { decodeProfiles } from '../../src/storage/profile-codec';
 export { decodeStats } from '../../src/storage/stats-codec';
 export type { QuestInventory, QuestMatchCapture, QuestMatchResult, QuestState } from '../../src/config/quests';
+// The shop's sale catalogue and calendar (#1344): the server prices purchases from the client's own catalogue and version.
+export { CATALOGUE_VERSION } from '../../src/data/items';
+export type { CosmeticItem } from '../../src/data/items';
+export { saleCatalogue } from '../../src/profile/shop';
+export { activeSeasons } from '../../src/data/seasons';
+export type { SeasonId } from '../../src/data/seasons';

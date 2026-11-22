@@ -33,6 +33,7 @@ export const esData = {
   'ach.onlinewins.name': 'Victorias en línea', 'ach.onlinewins.t0': 'Primera sangre en línea', 'ach.onlinewins.t1': 'Surfista de la red', 'ach.onlinewins.t2': 'Rematador mundial', 'ach.onlinewins.t3': 'Rey de la arena digital',
   'ach.goldearned.name': 'Oro ganado', 'ach.goldearned.t0': 'Calderilla', 'ach.goldearned.t1': 'Barón de la playa', 'ach.goldearned.t2': 'Magnate de la arena', 'ach.goldearned.t3': 'Tío Rico Arenoso',
   'ach.wardrobe.name': 'Cosméticos en propiedad', 'ach.wardrobe.t0': 'Mirando escaparates', 'ach.wardrobe.t1': 'A la moda', 'ach.wardrobe.t2': 'Vestidor de lujo', 'ach.wardrobe.t3': 'Coleccionista de moda',
+  'ach.sets.name': 'Conjuntos completos', 'ach.sets.t0': 'Bien conjuntado', 'ach.sets.t1': 'Coleccionista de conjuntos', 'ach.sets.t2': 'Colección completa',
   'ach.invites.name': 'Amigos que entraron con tu enlace', 'ach.invites.t0': 'Buen anfitrión',
   'ach.rematch.name': 'Revancha en línea jugada', 'ach.rematch.t0': '¡Otra, otra!',
   'ach.houserules.name': 'Victoria con reglas propias', 'ach.houserules.t0': 'Doblando las reglas',

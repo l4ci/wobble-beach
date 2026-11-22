@@ -4,7 +4,8 @@ import { setLang } from '../../../src/i18n';
 import type { Profile } from '../../../src/config/types';
 import { newProfileStats } from '../../../src/profile/model';
 import type { InventoryFacts, InventoryLabels } from '../../../src/ui/contracts/inventory';
-import { inventoryPreviewSkin, inventoryView } from '../../../src/ui/screens/inventory-model';
+import { inventoryPreviewSkin, inventoryView, wardrobeSets } from '../../../src/ui/screens/inventory-model';
+import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 
 const labels: InventoryLabels = {
   random: 'Random', item: id => `Item ${id}`, part: part => `Part ${part}`,
@@ -132,5 +133,21 @@ it('retains winter metadata for the Snowman colour preview and clears the label 
   const p = profile(); p.inventory.push('color:Schneemann');
   expect(view({ ...input, profile: p, seasons: [] }).buyBar).toMatchObject({
     season: undefined, action: 'equip', disabled: false, status: { kind: 'owned' },
+  });
+});
+
+describe('wardrobeSets (#1282)', () => {
+  it('lists only sets with an owned part, marks owned and worn parts, and a complete set', () => {
+    const sets = wardrobeSets({ skin: { id: 'bumps', parts: ['santahat'] }, inventory: ['bumps', 'santahat', 'santabeard', 'elfhat', 'elfoutfit'] }, COSMETIC_SETS);
+    expect(sets).toEqual([
+      { id: 'santa', complete: false, worn: false, parts: [
+        { id: 'santahat', owned: true, worn: true }, { id: 'santabeard', owned: true, worn: false }, { id: 'santaoutfit', owned: false, worn: false }] },
+      { id: 'elf', complete: true, worn: false, parts: [{ id: 'elfhat', owned: true, worn: false }, { id: 'elfoutfit', owned: true, worn: false }] },
+    ]);
+    expect(wardrobeSets({ skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'cap'] }, COSMETIC_SETS)).toEqual([]);
+  });
+  it('calls a set worn once every owned part is worn, even when parts are missing', () => {
+    const [santa] = wardrobeSets({ skin: { id: 'bumps', parts: ['santahat', 'santabeard'] }, inventory: ['bumps', 'santahat', 'santabeard'] }, COSMETIC_SETS);
+    expect(santa).toMatchObject({ id: 'santa', worn: true, complete: false });
   });
 });

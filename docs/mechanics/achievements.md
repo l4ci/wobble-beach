@@ -2,7 +2,7 @@
 
 # Erfolge
 
-36 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
+37 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
 
 Der Umkleide-Erfolg zählt nur dauerhaft verfügbare Kosmetik ohne Starter-Items. Saisonale oder Event-Items zählen weder zum Besitzfortschritt noch zur höchsten Schwelle; alle Stufen sind ohne saisonale Käufe erreichbar.
 
@@ -79,6 +79,8 @@ Der Umkleide-Erfolg zählt nur dauerhaft verfügbare Kosmetik ohne Starter-Items
 |  |  | 2 | 15 | Modebewusst |
 |  |  | 3 | 30 | Begehbarer Kleiderschrank |
 |  |  | 4 | 557 | Umkleide-Sammler |
+| Komplette Kosmetik-Sets | nein | 1 | 1 | Komplett eingekleidet |
+|  |  | 2 | 2 | Alle Sets beisammen |
 | Freunde, die über deinen Link beigetreten sind | nein | 1 | 5 | Gastgeber |
 | Online-Revanche gespielt | nein | 1 | 1 | Noch eine Runde! |
 | Mit eigenen Regeln gewonnen | nein | 1 | 1 | Regelbieger |

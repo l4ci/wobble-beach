@@ -70,13 +70,13 @@ const HTML = `<div id="m-brand" hidden>
     </div>
     <nav class="home-nav fly d2" data-i18n-aria-label="menu.main.nav">
       <div class="home-nav-side">
-      <button id="m-inv1" type="button">${NAV_ICONS.wardrobe}<span class="nav-label" data-i18n="menu.main.wardrobe"></span></button>
-      <button id="m-shop1" type="button" hidden>${NAV_ICONS.shop}<span class="nav-label" data-i18n="menu.main.shop"></span></button>
+      <button id="m-inv1" type="button">${NAV_ICONS.wardrobe}<span class="nav-label" data-fit data-i18n="menu.main.wardrobe"></span></button>
+      <button id="m-shop1" type="button" hidden>${NAV_ICONS.shop}<span class="nav-label" data-fit data-i18n="menu.main.shop"></span></button>
       </div>
       <button class="home-go" id="m-playbig" type="button"><span class="go-icon">${NAV_ICONS.play}</span><span class="nav-label" data-i18n="menu.main.play"></span></button>
       <div class="home-nav-side">
       <button id="m-quests" type="button" hidden><span id="m-quests-badge" hidden aria-hidden="true"></span></button>
-      <button id="m-ach1" type="button">${NAV_ICONS.achievements}<span class="nav-label" data-i18n="menu.main.achievements"></span></button>
+      <button id="m-ach1" type="button">${NAV_ICONS.achievements}<span class="nav-label" data-fit data-i18n="menu.main.achievements"></span></button>
       </div>
     </nav>
     <span class="sr-only" id="m-inv1-reason"></span>
@@ -134,7 +134,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       const saving = open === 0 && !credited;
       const summary = open === null ? t('quests.title') : `${questSummary(view?.state ?? null, view?.pendingReceiptIds ?? [])} · ${open === 0 ? t(saving ? 'quests.pending' : 'quests.allDone') : t('quests.openCount', { n: open })}`;
       trigger.setAttribute('aria-label', summary);
-      const html = `${NAV_ICONS.quests}<span class="nav-label">${esc(t('quests.title'))}</span><span id="m-quests-badge" aria-hidden="true"${open === null ? ' hidden' : open === 0 ? ` class="${saving ? 'saving' : 'done'}"` : ''}>${open === 0 ? saving ? questSavingMark() : QUEST_CHECK : open}</span>`;
+      const html = `${NAV_ICONS.quests}<span class="nav-label" data-fit>${esc(t('quests.title'))}</span><span id="m-quests-badge" aria-hidden="true"${open === null ? ' hidden' : open === 0 ? ` class="${saving ? 'saving' : 'done'}"` : ''}>${open === 0 ? saving ? questSavingMark() : QUEST_CHECK : open}</span>`;
       if (questTriggerHtml !== html) {
         trigger.innerHTML = html;
         questTriggerHtml = html;

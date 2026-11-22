@@ -5,7 +5,14 @@ import { pickLang } from './settings-lang';
 
 test.use({ locale: 'en-US' });
 
+/**
+ * The screens, and the tagline with them, are mounted before the boot has loaded storage and quests; only then does
+ * `openMenu` show the home and start its `fly` entrance. Under load the old wait (tagline attached) let this run in
+ * between, so the later read caught the hidden home or the first `fly` frame (rail 30.7 px, #1361). The boot marks
+ * `#boot-loading` done right after `openMenu`, so wait for that before finishing the entrance.
+ */
 async function settle(page: Page): Promise<void> {
+  await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
   await page.locator('#m-main-tagline').waitFor({ state: 'attached' });
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);

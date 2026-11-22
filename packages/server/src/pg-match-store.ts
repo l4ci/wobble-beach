@@ -70,7 +70,7 @@ async function load(client: Client, id: string, lock: boolean): Promise<StoredTi
 }
 
 /** Whether the account's stored collection holds a live (not tombstoned) profile document `id`. Read inside the caller's account transaction. */
-async function holdsProfile(client: Client, accountId: string, id: string): Promise<boolean> {
+export async function holdsProfile(client: Client, accountId: string, id: string): Promise<boolean> {
   const res = await client.query<{ ok: boolean }>(
     `SELECT EXISTS (SELECT 1 FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d
       WHERE c.account_id=$1 AND d->>'key'=$2 AND jsonb_typeof(d->'body') <> 'null') AS ok`, [accountId, `profile:${id}`]);
