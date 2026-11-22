@@ -92,6 +92,7 @@ const achievementEmoji: Readonly<Record<string, string>> = {
   "onlinewins": "🌐",
   "goldearned": "💰",
   "wardrobe": "👒",
+  "sets": "🧩",
   "invites": "🤝",
   "rematch": "🔁",
   "houserules": "📜",

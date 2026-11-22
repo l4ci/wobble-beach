@@ -32,6 +32,7 @@ export const itData = {
   'ach.onlinewins.name': 'Vittorie online', 'ach.onlinewins.t0': 'Prima preda online', 'ach.onlinewins.t1': 'Surfista della rete', 'ach.onlinewins.t2': 'Schiacciatore globale', 'ach.onlinewins.t3': 'Re della sabbia del web',
   'ach.goldearned.name': 'Oro guadagnato', 'ach.goldearned.t0': 'Spiccioli', 'ach.goldearned.t1': 'Barone della spiaggia', 'ach.goldearned.t2': 'Magnate della sabbia', 'ach.goldearned.t3': 'Paperon de’ Sabbioni',
   'ach.wardrobe.name': 'Oggetti estetici posseduti', 'ach.wardrobe.t0': 'Giro per vetrine', 'ach.wardrobe.t1': 'Alla moda', 'ach.wardrobe.t2': 'Cabina armadio', 'ach.wardrobe.t3': 'Collezionista di look',
+  'ach.sets.name': 'Set completi', 'ach.sets.t0': 'Look coordinato', 'ach.sets.t1': 'Collezionista di set', 'ach.sets.t2': 'Collezione completa',
   'ach.invites.name': 'Amici entrati dal tuo link', 'ach.invites.t0': 'Ottimo padrone di casa',
   'ach.rematch.name': 'Rivincita online giocata', 'ach.rematch.t0': 'Ancora un giro!',
   'ach.houserules.name': 'Vittoria con regole personalizzate', 'ach.houserules.t0': 'Le regole le faccio io',

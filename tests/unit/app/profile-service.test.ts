@@ -10,6 +10,8 @@ import { levelFor, levelRewards, levelSegments } from '../../../src/profile/econ
 /** Level-up gold a settlement pays on top of the match award: a profile without `rewardLevel` starts at level 1. */
 const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
 import { FREE_ITEMS, ITEMS } from '../../../src/data/items';
+import { ACH } from '../../../src/data/achievements';
+import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { shopItems } from '../../../src/profile/shop';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -53,6 +55,11 @@ const profileService = createProfileService({
 const { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = profileService;
 
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
+/** Achievement toasts of one achievement: icon alone is ambiguous (wardrobe and sets share the hat), so match the name in the sub line too. */
+const achToasts = (id: string) => {
+  const a = ACH.find(x => x.id === id)!;
+  return vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && c.ic === a.ic && c.sub?.startsWith(`${a.name} · `) ? [c] : []);
+};
 /** Lets the 600 ms toast timers run. */
 const afterToasts = () => vi.advanceTimersByTimeAsync(700);
 
@@ -210,7 +217,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     S.stats[buyer.id].gold = 100000; S.stats[buyer.id].goldEarned = 100000;
     expect(buyItem(paid[4])).toBe(true);
     await afterToasts();
-    const bought = vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && c.ic === 'achievement:hat' ? [c] : []);
+    const bought = achToasts('wardrobe');
     expect(bought).toHaveLength(1);
     expect(profileService.recentUnlocks.ids(buyer.id)).toContain('wardrobe');
     vi.mocked(toast).mockClear();
@@ -225,9 +232,24 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     expect(player.inventory).toContain('headband:gold');
     expect(profileService.recentUnlocks.ids(player.id)).toContain('wardrobe');
     await afterToasts();
-    const granted = vi.mocked(toast).mock.calls.flatMap(([c]) => typeof c !== 'string' && c.ic === 'achievement:hat' ? [c] : []);
+    const granted = achToasts('wardrobe');
     expect(granted).toHaveLength(1);
     expect(granted[0]).toMatchObject({ ic: bought[0].ic, title: bought[0].title, sub: bought[0].sub });
+  });
+
+  it('1282 a single purchase that completes a set toasts the first sets step, apart from the wardrobe toast', async () => {
+    vi.setSystemTime(new Date(2026, 11, 15));   // Santa parts are winter-only
+    const santa = cosmeticSetById('santa')!.items;
+    const buyer = createProfile({ name: 'Santa', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    buyer.inventory = [...FREE_ITEMS, ...santa.slice(0, -1)];
+    S.stats[buyer.id].gold = 100000; S.stats[buyer.id].goldEarned = 100000;
+    expect(buyItem(santa[santa.length - 1]!)).toBe(true);
+    await afterToasts();
+    const sets = achToasts('sets');
+    expect(sets).toHaveLength(1);
+    expect(sets[0]).toMatchObject({ ic: 'achievement:hat', title: ACH.find(a => a.id === 'sets')!.tiers[0]![1] });
+    expect(achToasts('wardrobe')).toEqual([]);   // seasonal parts do not count toward the wardrobe (wardrobeOwned)
+    expect(profileService.recentUnlocks.ids(buyer.id)).toContain('sets');
   });
 
   it('tournament: last match advances bracket to done, profile gets tournament win and gold', async () => {

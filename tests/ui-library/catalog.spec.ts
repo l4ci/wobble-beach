@@ -789,9 +789,9 @@ test('compact popups keep long text readable within two lines', async ({ page })
   expect(size.scroll).toBeLessThanOrEqual(size.height);
 });
 
-test('achievement glyph library shows all 36 drawings including the six proposals', async ({ page }) => {
+test('achievement glyph library shows all 37 drawings including the six proposals', async ({ page }) => {
   const frame = await openCase(page, 'registry-achievements', '&verify=on&view=whole');
-  await expect(frame.locator('.achr .ach-glyph')).toHaveCount(36);
+  await expect(frame.locator('.achr .ach-glyph')).toHaveCount(37);
   await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
   const drawings = await frame.locator('.achr .ach-glyph').evaluateAll(els => els.slice(0, 8).map(el => ({
     viewBox: el.getAttribute('viewBox'), stroke: getComputedStyle(el).strokeWidth, fill: getComputedStyle(el).fill, html: el.innerHTML,
