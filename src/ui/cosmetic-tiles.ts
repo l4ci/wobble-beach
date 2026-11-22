@@ -10,7 +10,7 @@ import { patternSwatchCss } from '../render/patterns/swatch';
 import { COLORS, HAIR_BASE, PALETTES, type ColorName } from '../data/colors';
 import type { Tint } from '../data/items';
 import { esc } from './dom';
-import { mountRichHelpTip, type RichHelpTip } from './components/help-tip';
+import { mountRichHelpTip } from './components/help-tip';
 import type { InventoryCategory } from './contracts/inventory';
 
 /** Category tabs of the wardrobe and the shop, in display order; labels are `screens.inv.cat.<slot>`. */
@@ -237,10 +237,14 @@ function rarityPill(rarity: Rarity): string {
   const name = t(rarityKey(rarity));
   return `<span class="rarity-pill" data-rarity="${rarity}" role="img" aria-label="${esc(name)}" title="${esc(name)}">${RARITY_ICONS[rarity]}</span>`;
 }
-/** Canonical name row shared by shop and wardrobe, including owned and previewed variants. */
-export function cosmeticNameHtml(name: string, id: string): string {
+/**
+ * Canonical name row shared by shop and wardrobe, including owned and previewed variants.
+ * A `card` shows its tier by the border colour alone, so the tier name is screen-reader text there; the `foot` row keeps the badge (#1353).
+ */
+export function cosmeticNameHtml(name: string, id: string, row: 'card' | 'foot'): string {
   const rarity = rarityOf(id);
-  return `<span class="cosmetic-name"><b title="${esc(name)}">${esc(name)}</b>${rarity ? rarityPill(rarity) : ''}</span>`;
+  const tier = !rarity ? '' : row === 'foot' ? rarityPill(rarity) : `<span class="sr-only">, ${esc(t(rarityKey(rarity)))}</span>`;
+  return `<span class="cosmetic-name"><b title="${esc(name)}">${esc(name)}</b>${tier}</span>`;
 }
 /** The rarity legend: the four tiers by icon and name, no prices (#1238). */
 export function rarityHelpHtml(): string {
@@ -251,22 +255,17 @@ export function rarityHelpHtml(): string {
 }
 
 /**
- * The rarity legend of an overlay header (#1238): "Rarity ?" in `host` opens it, and so does hover or a click on any item's badge in `grid`.
- * A badge click only opens the legend; it does not pick the tile. `render()` mounts it and re-mounts it after a language change.
+ * The rarity legend of an overlay header (#1238): "Rarity ?" in `host` opens it. Cards carry no badge since #1353, so nothing else does.
+ * `render()` mounts it and re-mounts it after a language change.
  */
-export function rarityLegend(host: HTMLElement, grid: HTMLElement): { render(): void } {
-  let tip: RichHelpTip | null = null, mounted = '';
-  const pill = (n: EventTarget | null): Element | null => n instanceof Element ? n.closest('.rarity-pill') : null;
-  // Capture: the tile's own click handler and the tooltip's outside-click must not see this click.
-  grid.addEventListener('click', ev => { if (tip && pill(ev.target)) { ev.stopPropagation(); ev.preventDefault(); tip.send('click'); } }, true);
-  grid.addEventListener('mouseover', ev => { const p = pill(ev.target); if (tip && p && !p.contains(ev.relatedTarget as Node | null)) tip.send('hover-in'); });
-  grid.addEventListener('mouseout', ev => { const p = pill(ev.target); if (tip && p && !p.contains(ev.relatedTarget as Node | null)) tip.send('hover-out'); });
+export function rarityLegend(host: HTMLElement): { render(): void } {
+  let mounted = '';
   return {
     render() {
       const label = t('rarity.help'), caption = t('rarity.caption');
       if (mounted === label + caption) return;
       host.innerHTML = '';
-      tip = mountRichHelpTip(host, { label, caption, html: rarityHelpHtml() });
+      mountRichHelpTip(host, { label, caption, html: rarityHelpHtml() });
       mounted = label + caption;
     },
   };

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENT_ICON_IDS } from '../../../src/config/icon-ids';
-import { ACH } from '../../../src/data/achievements';
+import { ACH, ownedCounts, setTiers } from '../../../src/data/achievements';
+import { COSMETIC_SETS, cosmeticSetById } from '../../../src/data/cosmetic-sets';
+import { wardrobeOwned } from '../../../src/data/items';
+import { t } from '../../../src/i18n';
 
 describe('ACH', () => {
   it('ids are unique', () => {
@@ -36,4 +39,25 @@ describe('ACH', () => {
 
 it('every achievement supplies a drawing id, including hidden unlocks', () => {
   for (const a of ACH) expect(ACHIEVEMENT_ICON_IDS, a.id).toContain(a.ic);
+});
+
+describe('sets achievement (#1282)', () => {
+  const sets = () => ACH.find(a => a.id === 'sets');
+  it('sets: steps are 1, 5 and all; the 5 step stays out while it is not below the total', () => {
+    expect(sets(), 'no achievement sets').toBeDefined();
+    expect([0, 1, 2, 5, 6, 10].map(n => setTiers(n))).toEqual([[], [1], [1, 2], [1, 5], [1, 5, 6], [1, 5, 10]]);
+  });
+  it('sets: the catalogue counts the existing cosmetic sets and the last step carries the "all sets" title', () => {
+    const a = sets();
+    expect(a, 'no achievement sets').toBeDefined();
+    expect(a!.tiers.map(([n]) => n)).toEqual(setTiers(COSMETIC_SETS.length));
+    expect(a!.tiers.map(([, title]) => title)).toEqual([t('ach.sets.t0'), t('ach.sets.t2')]);
+    expect(a!.val({} as never, { wardrobe: 7, sets: 2 })).toBe(2);
+  });
+  it('sets: ownedCounts reads paid cosmetics and complete sets from one inventory', () => {
+    const santa = cosmeticSetById('santa')!.items;
+    expect(ownedCounts([])).toEqual({ wardrobe: 0, sets: 0 });
+    expect(ownedCounts([...santa])).toEqual({ wardrobe: wardrobeOwned([...santa]), sets: 1 });
+    expect(ownedCounts(santa.slice(1)).sets).toBe(0);
+  });
 });

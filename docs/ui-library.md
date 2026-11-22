@@ -28,7 +28,9 @@ The HUD consumes a real `Scene` and `drawFrame()`/`drawHUD()`/`drawSetDiamonds()
 
 ## Coverage contract
 
-All eight languages are public. The catalog toolbar still lists every complete catalogue (a language that is complete but not yet public would carry a “preview” label). Any case accepts `locale=es` or `locale=it` in its URL. Review `home-unpublished-locale` and `settings-unpublished-locale` at 1280×800 and 390×844 for the canonical menu and Settings translations. The dedicated Settings case passes fixture-only dropdown options so the chosen language has a visible selection without switching the page; regular Settings cases use the real picker.
+All eight languages are public. The catalog toolbar still lists every complete catalogue (a language that is complete but not yet public would carry a “preview” label). Any case accepts `locale=es` or `locale=it` in its URL. Review `home-locale-review` and `settings-locale-review` at 1280×800 and 390×844 for the canonical menu and Settings translations. The dedicated Settings case passes fixture-only dropdown options so the chosen language has a visible selection without switching the page; regular Settings cases use the real picker.
+
+To find labels that do not fit in a language, run `node scripts/ui-library-overflow-scan.mjs scan --port <port> --out scan.json` against a running catalog (`UI_LIBRARY_TEST=1 UI_LIBRARY_PORT=<port> pnpm ui:library`), then `node scripts/ui-library-overflow-scan.mjs report scan.json --list`. It renders every case in Chromium and WebKit at 390×844 and 1280×800 and counts only the hits German does not also have (#1338).
 
 Coverage connects current source to executable evidence, not files to badges:
 

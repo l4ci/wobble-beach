@@ -55,6 +55,7 @@ export const GLYPH_OF: Readonly<Record<string, keyof typeof GLYPHS>> = {
   onlinewins: 'globe',
   goldearned: 'coin',
   wardrobe: 'hat',
+  sets: 'hat',
   invites: 'people',
   rematch: 'cycle',
   houserules: 'scroll',
