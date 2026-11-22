@@ -78,6 +78,7 @@ test('touch picker: press the opener, slide onto an emoji and release sends it @
   await startMatch(page, 'portrait', 'button');
   const o = (await box(page, '#react-btn'))!;
   await pointer(page, 'pointerdown', o.x + o.w / 2, o.y + o.h / 2);
+  await expect(page.locator('.reaction-wheel.touch:not([hidden])')).toBeVisible();   // the picker opens on the next frame
   const slot = (await box(page, '.reaction-wheel.touch:not([hidden]) .reaction-slot[data-slot="1"]'))!;
   await pointer(page, 'pointermove', slot.x + slot.w / 2, slot.y + slot.h / 2);
   await expect(page.locator('.reaction-wheel.touch:not([hidden]) .reaction-slot[data-slot="1"]')).toHaveClass(/\bon\b/);
