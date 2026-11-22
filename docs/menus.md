@@ -12,6 +12,8 @@ Das Film-Symbol im Hauptmenü öffnet die [lokalen Replays](replays.md).
 
 „Zurück“ oder ein Tipp auf die Szene außerhalb der Schublade schließt die Umkleide. Das gilt auch für die Spielerfigur. Eine ungekaufte Vorschau wird verworfen und die Kamera kehrt zur Hauptmenüansicht zurück. Aktionen in der Schublade sowie Ziehen oder Scrollen aus der Schublade heraus lassen sie geöffnet.
 
+Der Tab „Sets“ erscheint, sobald ein Teil eines Sets besessen wird. „Set anlegen“ legt alle besessenen Teile des Sets an und lässt die übrigen Slots, wie sie sind; ein vollständiges Set trägt die Marke „Set komplett“.
+
 ## Pausemenü
 
 Die Übersicht zeigt beide aktuellen Teilnehmer, Satzformat und effektives Tempo. Bei Bots steht die Schwierigkeit beim Namen. Online gelten die vereinbarten Raumregeln; im Turnier erscheinen die Teilnehmer der aktuellen Paarung. Diese Angaben lassen sich in der Pause nicht ändern. Auf schmalen Ansichten stehen Übersicht und Aktionen untereinander und lassen sich gemeinsam scrollen.
