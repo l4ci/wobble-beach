@@ -24,15 +24,17 @@ export const isLockConflict = (e: unknown): boolean => typeof e === 'object' && 
 
 /**
  * Faults of the database connection or the server, not of one ticket (#1339): SQLSTATE class 08 (connection exception) and 53
- * (insufficient resources: disk, memory, too many connections), 57P01 to 57P03 (shutdown, crash, cannot connect now), a Node
+ * (insufficient resources: disk, memory, too many connections), 57P01 to 57P04 (shutdown, crash, cannot connect now, database
+ * dropped), a Node
  * socket error (`ECONNRESET`, `ECONNREFUSED`, …), and the driver's own errors that carry no SQLSTATE ("Connection terminated
- * unexpectedly", "timeout exceeded when trying to connect"). The sweep fails its run on these; every other error stays the ticket's.
+ * unexpectedly", "timeout exceeded when trying to connect", "Cannot use a pool after calling end on the pool" while the server
+ * shuts down). The sweep fails its run on these; every other error stays the ticket's.
  */
-const CONNECTION_STATE = /^(?:08|53)[0-9A-Z]{3}$|^57P0[1-3]$/;
+const CONNECTION_STATE = /^(?:08|53)[0-9A-Z]{3}$|^57P0[1-4]$/;
 export const isConnectionFault = (e: unknown): boolean => {
   const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined;
   if (typeof code === 'string') return CONNECTION_STATE.test(code) || /^E[A-Z]+$/.test(code);
-  return e instanceof Error && /connection terminated|connection error|trying to connect|not queryable/i.test(e.message);
+  return e instanceof Error && /connection terminated|connection error|trying to connect|not queryable|pool after calling end/i.test(e.message);
 };
 
 /**

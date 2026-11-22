@@ -141,7 +141,8 @@ const pend = (t: Pick<StoredTicket, 'received'>, q: 0 | 1, now: number, lim: End
 /** The ticket's first evidence + `decideMaxMs`: stored once, so nothing a seat sends later moves or removes it; null without evidence. */
 const capOf = (t: Pick<StoredTicket, 'evidenceAt'>, lim: EndingLimits): number | null => (t.evidenceAt === null ? null : t.evidenceAt + lim.decideMaxMs);
 /** The one finished log, when exactly one seat sent one. */
-function oneFinished(t: Pick<StoredTicket, 'ends'>): 0 | 1 | null {
+/** The one seat whose stored log is finished; null with none or two. */
+export function oneFinished(t: Pick<StoredTicket, 'ends'>): 0 | 1 | null {
   const f0 = !!t.ends[0]?.finished, f1 = !!t.ends[1]?.finished;
   return f0 === f1 ? null : f0 ? 0 : 1;
 }

@@ -84,52 +84,55 @@ export function endingCountContract(name: string, make: () => Promise<Harness>):
       await unranked(f, 'en6', c);
       await normal(f, 'en6', c);
 
-      // en1 is unranked; en2 is a ranked one-receipt win of seat 0 (counted against its winner); en3 a no-blame void.
+      // en1 is unranked; en2 is a ranked one-receipt win of seat 0 (counted against seat 1, which sent no finished log); en3 a no-blame void.
       const ab = { ...NO_PAIR, endings: 3, oneReceipt: 1, diverged: 1, rankedResults: 1 };
-      expect(await f.store.endings.pair(f.proof.accountId, b.proof.accountId)).toEqual({ ...ab, rankedSuspect: [1, 0] });
-      expect(await f.store.endings.pair(b.proof.accountId, f.proof.accountId)).toEqual({ ...ab, rankedSuspect: [0, 1] });
+      expect(await f.store.endings.pair(f.proof.accountId, b.proof.accountId)).toEqual({ ...ab, rankedSuspect: [0, 1] });
+      expect(await f.store.endings.pair(b.proof.accountId, f.proof.accountId)).toEqual({ ...ab, rankedSuspect: [1, 0] });
       expect(await f.store.endings.pair(f.proof.accountId, c.proof.accountId)).toEqual({ ...NO_PAIR, endings: 1 });
       expect(await f.store.endings.pair(b.proof.accountId, c.proof.accountId)).toBeNull();
       const counts = { ...NO_ENDINGS, endings: 3, oneReceipt: 1, diverged: 1, rankedResults: 1 };
-      expect(await f.store.endings.account(f.proof.accountId)).toEqual({ ...counts, endings: 4, rankedSuspect: 1 });
-      expect(await f.store.endings.account(b.proof.accountId)).toEqual(counts);
+      expect(await f.store.endings.account(f.proof.accountId)).toEqual({ ...counts, endings: 4 });
+      expect(await f.store.endings.account(b.proof.accountId)).toEqual({ ...counts, rankedSuspect: 1 });
       expect(await f.store.endings.account(c.proof.accountId)).toEqual({ ...NO_ENDINGS, endings: 1 });
     });
 
-    it('AC-2 a ranked result between a pair the configured rule marks suspicious changes no Elo and is logged; other pairs are rated', async () => {
+    it('AC-2 a ranked win of an account the configured rule marks suspicious changes no Elo, still books, and is logged; other pairs are rated', async () => {
       const lines: string[] = [];
       vi.spyOn(console, 'info').mockImplementation((line: unknown) => { lines.push(String(line)); });
       const f = await make(), a = me(f);
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'guest-b', 'p2'), c = await account(f, 'third-c');
-      // Lowered thresholds (config, not code): two suspect results against the winner, at least half of the pair's ranked results.
+      // Lowered thresholds (config, not code): two suspect results against an account, at least half of the pair's ranked results.
       const lim: EndingLimits = { ...DEFAULT_ENDINGS, suspectMin: 2, suspectShare: 0.5 };
-      await ranked(f, 'sp1', b);
-      await oneReceipt(f, 'sp1', b, 300, lim);
-      expect(await ratingOf(f, a)).toEqual({ rating: 1020, games: 1 });
+      // Griefing case (relay 3): b plays two games to the end and never sends its finished log. a wins both one-receipt; each
+      // counts against b, the seat without a finished log, and a's gains stay rated.
+      for (const [k, id] of ['sp1', 'sp2'].entries()) {
+        await ranked(f, id, b);
+        await oneReceipt(f, id, b, 300 + 100 * k, lim);
+        expect(await ratingOf(f, a), id).toMatchObject({ games: k + 1 });
+      }
+      expect(await f.store.endings.pair(a.proof.accountId, b.proof.accountId)).toMatchObject({ oneReceipt: 2, rankedResults: 2, rankedSuspect: [0, 2] });
       // Unranked normal games between the same two do not dilute the ranked share.
       for (const id of ['su1', 'su2', 'su3', 'su4']) { await unranked(f, id, b); await normal(f, id, b, lim); }
-      await ranked(f, 'sp2', b);
-      await oneReceipt(f, 'sp2', b, 400, lim);
-      // The second one-receipt win makes its winner suspicious: the ticket settles with its result and books its awards for
-      // both seats, but nobody's rating moves.
-      expect(await ratingOf(f, a)).toEqual({ rating: 1020, games: 1 });
-      expect(await ratingOf(f, b)).toEqual({ rating: 980, games: 1 });
-      for (const s of [a, b]) expect((await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'sp2' && e.source === 'match'), 'sp2 booked').toHaveLength(1);
-      // A normal win of the same winner keeps 2 of 3 against it: still held, and still booked.
-      await ranked(f, 'sp3', b);
+      // b's own normal win keeps 2 of 3 against b: held for both seats, but the ticket settles and books its awards.
+      const before = [await ratingOf(f, a), await ratingOf(f, b)];
+      await rankedBy(f, 'sp3', b);
       await normal(f, 'sp3', b, lim);
-      expect(await ratingOf(f, a)).toEqual({ rating: 1020, games: 1 });
+      expect(await f.store.matches.read(f.proof, f.device, 'sp3')).toMatchObject({ status: 'settled', result: { winner: 0 } });
+      expect([await ratingOf(f, a), await ratingOf(f, b)]).toEqual(before);
       for (const s of [a, b]) expect((await f.store.ledger.entries(s.proof.accountId)).filter(e => e.ticketId === 'sp3' && e.source === 'match'), 'sp3 booked').toHaveLength(1);
+      // a's next win against b is rated: a is not suspicious.
+      await ranked(f, 'sp4', b);
+      await normal(f, 'sp4', b, lim);
+      expect(await ratingOf(f, a)).toMatchObject({ games: 3 });
       // Another pair is rated as usual.
-      await ranked(f, 'sp4', c);
-      await normal(f, 'sp4', c, lim);
-      expect(await ratingOf(f, a)).toMatchObject({ games: 2 });
+      await ranked(f, 'sp5', c);
+      await normal(f, 'sp5', c, lim);
+      expect(await ratingOf(f, a)).toMatchObject({ games: 4 });
       expect(await ratingOf(f, c)).toMatchObject({ games: 1 });
       const logged = lines.map(l => JSON.parse(l) as { event: string; ticket: string; why: string }).filter(l => l.event === 'rating-unchanged');
       expect(logged).toEqual([
         ...['su1', 'su2', 'su3', 'su4'].map(ticket => ({ event: 'rating-unchanged', ticket, why: 'unranked' })),
-        { event: 'rating-unchanged', ticket: 'sp2', why: 'suspect-pair' },
         { event: 'rating-unchanged', ticket: 'sp3', why: 'suspect-pair' },
       ]);
       for (const s of [a, b, c]) expect(lines.join('\n')).not.toContain(s.proof.accountId);

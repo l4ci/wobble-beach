@@ -12,12 +12,19 @@ endingCountContract('memory', () => accountHarness(memoryStore(), memoryAuthStor
 
 const ranked = { mode: 'online', accountId: 'a', opponentAccountId: 'b', ranked: true } as StoredTicket;
 const record = { rule: 3, tail: 10, seen: [1, 2], outlasted: null, diverged: null } satisfies TicketPatch['closing'];
-const settled = (winner: 0 | 1, ending?: 'one-receipt' | 'departure' | 'afk'): TicketPatch => ({ seat: 0, status: 'settled', result: { winner, ...(ending ? { ending } : {}) } as TicketPatch['result'], closing: record });
+const settled = (winner: 0 | 1, ending?: 'one-receipt' | 'departure' | 'afk', finished: 0 | 1 | null = null): TicketPatch => ({
+  seat: 0, status: 'settled', result: { winner, ...(ending ? { ending } : {}) } as TicketPatch['result'], closing: record,
+  ...(finished === null ? {} : { ends: [finished === 0 ? { finished: true } : null, finished === 1 ? { finished: true } : null] as TicketPatch['ends'] }),
+});
 
 describe('1339 endingOf', () => {
-  it('AC-1 reads the kind from the closing and counts a suspect result against one account: a one-receipt win its winner, a departure the leaver', () => {
-    expect(endingOf(ranked, settled(0, 'one-receipt'))).toEqual({ kind: 'one-receipt', rankedResult: true, against: 'a' });
-    expect(endingOf(ranked, settled(1, 'one-receipt'))).toEqual({ kind: 'one-receipt', rankedResult: true, against: 'b' });
+  it('AC-1 reads the kind from the closing and counts a suspect result against the seat that did not deliver: no finished log, or left', () => {
+    // One-receipt: against the seat without a finished log, whoever won (relay 3: withholding the log never marks the winner).
+    expect(endingOf(ranked, settled(0, 'one-receipt', 0))).toEqual({ kind: 'one-receipt', rankedResult: true, against: 'b' });
+    expect(endingOf(ranked, settled(1, 'one-receipt', 1))).toEqual({ kind: 'one-receipt', rankedResult: true, against: 'a' });
+    expect(endingOf(ranked, settled(1, 'one-receipt', 0))).toEqual({ kind: 'one-receipt', rankedResult: true, against: 'b' });
+    // The finished log may already be stored on the ticket (a status read or the sweep closes it).
+    expect(endingOf({ ...ranked, ends: [null, { finished: true }] } as StoredTicket, settled(1, 'one-receipt'))).toEqual({ kind: 'one-receipt', rankedResult: true, against: 'a' });
     // Seat 0 stayed and won: the departure counts against seat 1, the seat that left.
     expect(endingOf(ranked, settled(0, 'departure'))).toEqual({ kind: 'departure', rankedResult: true, against: 'b' });
     expect(endingOf(ranked, settled(1, 'departure'))).toEqual({ kind: 'departure', rankedResult: true, against: 'a' });
@@ -106,8 +113,9 @@ describe('1339 suspicious-account rule (thresholds in the ending limits)', () =>
 
 describe('1339 sweep faults (review of #1387, decision on #1339)', () => {
   it('fails the run only on a connection or shutdown fault; any other error is the ticket\'s', () => {
-    for (const e of [new Error('Connection terminated unexpectedly'), new Error('timeout exceeded when trying to connect'), Object.assign(new Error('reset'), { code: 'ECONNRESET' }),
-      Object.assign(new Error('x'), { code: '08006' }), Object.assign(new Error('x'), { code: '57P01' }), Object.assign(new Error('x'), { code: '53300' })])
+    for (const e of [new Error('Connection terminated unexpectedly'), new Error('timeout exceeded when trying to connect'), new Error('Cannot use a pool after calling end on the pool'),
+      Object.assign(new Error('reset'), { code: 'ECONNRESET' }), Object.assign(new Error('x'), { code: '08006' }), Object.assign(new Error('x'), { code: '57P01' }),
+      Object.assign(new Error('x'), { code: '57P04' }), Object.assign(new Error('x'), { code: '53300' })])
       expect(isConnectionFault(e), String(e)).toBe(true);
     for (const e of [Object.assign(new Error('out of range'), { code: '22003' }), Object.assign(new Error('fk'), { code: '23503' }), Object.assign(new Error('internal'), { code: 'XX000' }),
       Object.assign(new Error('x'), { code: '42P01' }), Object.assign(new Error('x'), { code: '40P01' }), new RangeError('x'), new TypeError('x'), new SyntaxError('x'), new Error('boom'), null, 'boom'])

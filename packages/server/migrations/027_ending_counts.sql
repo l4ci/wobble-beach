@@ -4,8 +4,8 @@
 -- bounded by accounts and pairs. Each counted closing of an online ticket with two seats (a settlement, or a suspect void) adds
 -- 1 to `endings` and, when it is suspect, 1 to its kind: diverged, interrupted, unconfirmed (voids, blamed on nobody),
 -- one_receipt and departure (wins). A settled ranked ticket adds 1 to `ranked_results`. A suspect ranked result counts against
--- one account only: a one-receipt win against its winner, a departure against the seat that left (maintainer decision on #1339,
--- 2026-11-22): `ranked_suspect` of that account's row and `suspect_lo` or `suspect_hi` of the pair's. The suspicious-pair rule
+-- one account only: a one-receipt win against the seat that sent no finished log, a departure against the seat that left
+-- (maintainer decision on #1339, 2026-11-22): `ranked_suspect` of that account's row and `suspect_lo` or `suspect_hi` of the pair's. The suspicious-pair rule
 -- weighs an account's suspect count against the pair's ranked results. Written only inside the transaction that closes the
 -- ticket. Times are epoch milliseconds (bigint). Rows go with either account (FK cascade).
 -- Personal data (#1403): which two accounts played each other, how often and how their games ended; it feeds an automated

@@ -1,4 +1,4 @@
-import type { EndingLimits } from './match-endings';
+import { oneFinished, type EndingLimits } from './match-endings';
 import type { StoredTicket, TicketPatch } from './match-store';
 
 /**
@@ -8,10 +8,12 @@ import type { StoredTicket, TicketPatch } from './match-store';
  * transaction (memory: the write) that closes it: one row per account and one per pair, counters only, so storage stays bounded
  * by the number of accounts and pairs, never by the number of tickets.
  *
- * A suspect result counts against one account only, the one it can be blamed on (maintainer decision on #1339, 2026-11-22): a
- * one-receipt win against its winner (its log decided alone), a departure against the seat that left. The no-blame voids
- * (diverged, interrupted, unconfirmed; design rule 15) are counted for the pair but against nobody. So a player who quits, or
- * cuts the link, makes only itself suspicious and never holds back the other player's rating gains.
+ * A suspect result counts against one account only, the seat that failed to deliver (maintainer decision on #1339, 2026-11-22):
+ * a one-receipt win against the seat that sent no finished log, a departure against the seat that left. The no-blame voids
+ * (diverged, interrupted, unconfirmed; design rule 15) are counted for the pair but against nobody. So a player who quits, cuts
+ * the link or plays to the end and sends no log makes only itself suspicious and never holds back the other player's gains.
+ * The other side of that choice: two colluders who pump wins through a silent partner look exactly like that partner quitting,
+ * so the partner is marked and the winner's gains stay rated.
  */
 export const SUSPECT_KINDS = ['diverged', 'interrupted', 'unconfirmed', 'one-receipt', 'departure'] as const;
 export type SuspectKind = typeof SUSPECT_KINDS[number];
@@ -60,7 +62,10 @@ export function endingOf(t: StoredTicket, p: TicketPatch): Ending | null {
   if (p.status === 'void') return isSuspect(p.reason) ? { kind: p.reason, rankedResult: false, against: null } : null;
   if (!p.result) return null;
   const kind = isSuspect(p.result.ending) ? p.result.ending : 'other', winner = p.result.winner;
-  const against = kind === 'one-receipt' ? accountOf(t, winner) : kind === 'departure' ? accountOf(t, winner === 0 ? 1 : 0) : null;
+  // One-receipt (R3, R4): the seat without a finished log, whoever won. Departure (R5): the loser, the seat that left.
+  const finished = kind === 'one-receipt' ? oneFinished({ ends: p.ends ?? t.ends }) : null;
+  const silent: 0 | 1 | null = kind === 'one-receipt' ? (finished === null ? null : finished === 0 ? 1 : 0) : kind === 'departure' ? (winner === 0 ? 1 : 0) : null;
+  const against = silent === null ? null : accountOf(t, silent);
   return { kind, rankedResult: t.ranked, against: t.ranked ? against : null };
 }
 
@@ -94,8 +99,10 @@ export const suspectAccount = (suspect: number, rankedResults: number, rule: Sus
   suspect >= rule.suspectMin && suspect >= rule.suspectShare * rankedResults;
 /**
  * The reason the ranked result `p` settles `t` with changes no Elo (logged as `rating-unchanged`), or null: its winner is
- * suspicious in `pair`, the pair's counts with this closing. Only the winner is judged, so the other seat's quitting or silence
- * never holds back the winner's gain; a suspicious account's own wins against that opponent are held, for both seats.
+ * suspicious in `pair`, the pair's counts with this closing. Only the winner is judged, and suspect results count against the
+ * seat that did not deliver, so the other seat's quitting or withheld log never holds back the winner's gain; a suspicious
+ * account's own wins against that opponent are held, for both seats. A pump through a silent partner therefore looks like
+ * that partner quitting: the partner is marked, the winner's gains stay rated (known limit, the price of that decision).
  */
 export const heldPair = (pair: PairRow | null, t: StoredTicket, p: TicketPatch, rule: SuspectRule): string | null => {
   if (!pair || !p.result) return null;
