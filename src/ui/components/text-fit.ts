@@ -3,12 +3,16 @@
 export const TEXT_FIT_SELECTOR = '[data-fit]';
 const MIN_PX = 9, STEP_PX = 0.5;
 
-/** Width the label would take without its `max-width` cap. A label that fits has the same width either way; comparing one
- *  element under two constraints avoids the sub-pixel noise of text ranges and the whole-pixel rounding of `scrollWidth`. */
+/** Layout width in CSS px. The used `width` is exact and ignores transforms: an entrance animation that scales the menu
+ *  put 0.02 px of noise into `getBoundingClientRect` (WebKit), and `offsetWidth`/`scrollWidth` round to whole pixels. */
+const layoutWidth = (el: HTMLElement): number => parseFloat(getComputedStyle(el).width) || 0;
+
+/** Width the label would take without its `max-width` cap. A label that fits has the same width either way, so comparing
+ *  one element under two constraints needs no allowance for text-range noise. */
 function naturalWidth(el: HTMLElement): number {
   const cap = el.style.maxWidth;
   el.style.maxWidth = 'none';
-  const width = el.getBoundingClientRect().width;
+  const width = layoutWidth(el);
   el.style.maxWidth = cap;
   return width;
 }
@@ -18,7 +22,7 @@ function naturalWidth(el: HTMLElement): number {
 export function fitText(el: HTMLElement): void {
   const property = el.dataset.fit || 'font-size';
   el.style.removeProperty(property);
-  const box = el.getBoundingClientRect().width;
+  const box = layoutWidth(el);
   if (box === 0 || naturalWidth(el) <= box + 0.01) return;
   const css = getComputedStyle(el);
   let size = parseFloat(property === 'font-size' ? css.fontSize : css.getPropertyValue(property));
