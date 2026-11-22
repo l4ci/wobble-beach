@@ -14,11 +14,24 @@ export interface WheelView {
   x: number; y: number;
   /** Opened by the touch button: the slots take taps. */
   touch: boolean;
+  /** One touch player: the slots sit in a grid above the centre, the opener (reactions.css); otherwise radial around it. */
+  grid: boolean;
 }
 
-export interface ReactionWheel { el: HTMLElement; render(v: WheelView): void }
+export interface ReactionWheel {
+  el: HTMLElement;
+  render(v: WheelView): void;
+  /** Slot under a client point while the wheel is open, or null. */
+  slotAt(x: number, y: number): number | null;
+}
 
-/** Radial menu of the six reactions. Drawn from the app's view each frame; writes the DOM only when a value changes. */
+/** Client-pixel centre of an element: where a touch-opened picker anchors to its opener. */
+export function centreOf(el: Element): { x: number; y: number } {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+/** Menu of the six reactions: radial around the blob, or a grid above the touch button. Drawn from the app's view each frame; writes the DOM only when a value changes. */
 export function mountReactionWheel(root: HTMLElement, onPick: (slot: number) => void): ReactionWheel {
   const el = document.createElement('div');
   el.className = 'reaction-wheel'; el.hidden = true; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', t('reaction.wheel'));
@@ -40,16 +53,22 @@ export function mountReactionWheel(root: HTMLElement, onPick: (slot: number) => 
     el,
     render(v) {
       const waitS = Math.ceil(v.waitMs / 1000);
-      const key = v.open ? `${v.slot}|${waitS}|${Math.round(v.x)}|${Math.round(v.y)}|${v.touch}` : 'closed';
+      const key = v.open ? `${v.slot}|${waitS}|${Math.round(v.x)}|${Math.round(v.y)}|${v.touch}|${v.grid}` : 'closed';
       if (key === last) return;
       last = key;
       el.hidden = !v.open;
       if (!v.open) return;
       el.style.left = `${Math.round(v.x)}px`; el.style.top = `${Math.round(v.y)}px`;
       el.classList.toggle('touch', v.touch);
+      el.classList.toggle('grid', v.grid);
       el.classList.toggle('locked', waitS > 0);
       slots.forEach((b, k) => { b.classList.toggle('on', k === v.slot); b.setAttribute('aria-disabled', String(waitS > 0)); });
       wait.textContent = waitS > 0 ? t('reaction.wait', { n: waitS }) : '';
+    },
+    slotAt(x, y) {
+      if (el.hidden) return null;
+      const k = slots.findIndex(b => { const r = b.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+      return k < 0 ? null : k;
     },
   };
 }
