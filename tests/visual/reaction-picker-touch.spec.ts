@@ -23,6 +23,12 @@ async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], 
     localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, { preset: PRESETS.player, mode: touchJump });
   await page.goto('/dist/index.html?wbdebug=1');
+  if (o.mode === '2p') {   // phones lock 2 players without a second device (#79); play the split screen as a tablet would, like scenarios.ts
+    await page.evaluate(() => {
+      const mm = window.matchMedia.bind(window);
+      window.matchMedia = q => q === '(any-hover:hover)' ? { ...mm(q), matches: true } as MediaQueryList : mm(q);
+    });
+  }
   await openPlay(page);
   await page.click(`.modebtn[data-mode="${o.mode ?? 'bot'}"]`);
   if (o.mode === '2p') {   // both players on touch: the left half is P1's, the right half P2's
@@ -129,7 +135,7 @@ test('local two-player touch: the opener stays on the centre line and the picker
   expect(Math.abs(opener.x + opener.w / 2 - width / 2)).toBeLessThanOrEqual(1);   // on the line between the halves, as before #1359
   await page.locator('#react-btn').tap();
   const wheel = page.locator('.reaction-wheel.touch:not([hidden])');
-  await expect(wheel).toBeVisible();
+  await expect(wheel.locator('.reaction-slot').first()).toBeVisible();   // the radial wheel itself is a 0 × 0 anchor
   await expect(wheel).not.toHaveClass(/\bgrid\b/);
   const picker = (await box(page, '.reaction-wheel.touch:not([hidden]) .reaction-slot'))!;
   expect(picker.x + picker.w, 'player 1\'s picker stays out of player 2\'s half').toBeLessThanOrEqual(width / 2);
