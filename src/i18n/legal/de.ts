@@ -74,9 +74,9 @@ Hosting: Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Deutschland.
 
 ## 4. Speicher in deinem Browser
 
-Das Spiel legt Spielstand, Profil, Einstellungen und Wiederholungen im lokalen Speicher deines Browsers ab. Diese Daten bleiben auf deinem Gerät, solange du kein Konto verbindest. Du kannst sie jederzeit in den Browser-Einstellungen löschen.
+Das Spiel legt Spielstand, Profil, Einstellungen und Wiederholungen im lokalen Speicher deines Browsers ab. Diese Daten bleiben auf deinem Gerät, solange du kein Konto verbindest. [PRÜFEN: Laut docs/accounts.md:53 gibt es eine Cloud-Sicherung eines Gastgeräts (Spielstände je Gerät auf dem Server, packages/server/migrations/001_init.sql); klären, ob ein Gerät ohne Konto Daten hochlädt.] Du kannst sie jederzeit in den Browser-Einstellungen löschen.
 
-Wenn du dich anmeldest, setzt der Server ein Sitzungs-Cookie. Es dient nur dazu, dich angemeldet zu halten.
+Wenn du dich anmeldest, setzt der Server ein Sitzungs-Cookie. Es dient nur dazu, dich angemeldet zu halten. [PRÜFEN: Der Code setzt zwei Cookies: \`wobble_session\` (höchstens 30 Tage, 7 Tage ohne Nutzung) und während der Anmeldung \`__Secure-wobble_login\` für die Laufzeit des Anmeldelinks (packages/server/src/routes/accounts.ts:81).]
 
 Beides ist für den von dir gewünschten Dienst unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Eine Einwilligung ist deshalb nicht nötig, und es gibt kein Cookie-Banner.
 
@@ -88,7 +88,7 @@ Ein Konto ist freiwillig. Wenn du eines anlegst, speichere ich:
 - eine interne Konto-ID und die Rolle des Kontos,
 - Metadaten zu Anmeldelinks und Sitzungen,
 - den Zeitpunkt deiner letzten Nutzung und den des Besuchs davor,
-- die mit dem Konto verknüpften Spieldaten (Spielstand, Sammlung, Käufe mit Spielwährung, Quests, Ranglistenwerte).
+- die mit dem Konto verknüpften Spieldaten (Spielstand, Sammlung, Käufe mit Spielwährung, Quests, Ranglistenwerte). [PRÜFEN: Eine Ranglistentabelle gibt es noch nicht (M02); gespeichert werden Partieergebnisse.]
 
 Zur Anmeldung schicke ich dir eine E-Mail mit einem Link und einem Code. Beide gelten 15 Minuten und nur einmal. Die E-Mail-Adresse nutze ich nur für die Anmeldung und für Nachrichten, die dein Konto betreffen. Einen Newsletter gibt es nicht.
 
@@ -100,7 +100,7 @@ E-Mail-Versand: Die Anmeldemails versendet Resend (Resend, Inc., USA [PRÜFEN: g
 
 Für Online-Partien vermittelt mein Server die Verbindung zwischen den Spielern. Die Partie selbst läuft, wenn möglich, direkt zwischen den beiden Browsern (WebRTC). Dabei erfährt das Gerät deines Gegners technisch bedingt deine IP-Adresse. Ist eine direkte Verbindung nicht möglich, läuft der Verkehr über einen Relay-Server auf meinem Server; dann sieht der Gegner nur dessen Adresse.
 
-Für gewertete Partien speichert der Server das Ergebnis und ein Protokoll der Eingaben, um das Ergebnis zu prüfen und Betrug zu verhindern.
+Für gewertete Partien speichert der Server das Ergebnis und ein Protokoll der Eingaben, um das Ergebnis zu prüfen und Betrug zu verhindern. [PRÜFEN: Die Tabellen speichern Ticket, Ergebnis, Prüfsumme und Digests; das Eingabeprotokoll wird nachgerechnet, eine Spalte dafür gibt es nicht (packages/server/migrations/019_match_verification.sql, 020_match_endings.sql).]
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO; für die Betrugsabwehr Art. 6 Abs. 1 lit. f DSGVO.
 
@@ -123,7 +123,7 @@ Wenn du eine Wiederholung teilst, lädst du sie auf meinen Server. Jeder mit dem
 
 ## 10. Konto löschen
 
-Du kannst dein Konto im Spiel selbst löschen. Dafür bestätigst du die Löschung über einen frischen Anmeldelink. Gelöscht werden das Konto, alle Sitzungen, offene Anmeldelinks und die verknüpften Spieldaten. Ich führe ein Löschprotokoll ohne Klardaten, damit eine eingespielte Sicherung gelöschte Konten nicht wiederherstellt. [PRÜFEN: Inhalt des Löschjournals genau beschreiben.]
+Du kannst dein Konto im Spiel selbst löschen. Dafür bestätigst du die Löschung über einen frischen Anmeldelink. Gelöscht werden das Konto, alle Sitzungen, offene Anmeldelinks und die verknüpften Spieldaten. [PRÜFEN: Eine geteilte Wiederholung bleibt nach der Kontolöschung bis zu ihrem Ablauf nach 30 Tagen abrufbar (docs/replays.md:35).] Ich führe ein Löschprotokoll ohne Klardaten, damit eine eingespielte Sicherung gelöschte Konten nicht wiederherstellt. [PRÜFEN: Das Journal enthält die Konto-ID (UUID) im Klartext und SHA-256-Hashes der Geräte-Geheimnisse, keine E-Mail und keine Spieldaten (packages/server/src/deletion-journal.ts:5).] [PRÜFEN: Inhalt des Löschjournals genau beschreiben.]
 
 ## 11. Empfänger
 

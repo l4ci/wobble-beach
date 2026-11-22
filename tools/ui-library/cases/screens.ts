@@ -269,7 +269,7 @@ function showOnboardingView(view: 'start' | 'profile' | 'login'): void {
 const onboardingCase: LibraryCase = {
   id: 'onboarding', title: 'Onboarding · start, login, draft, random name, tilt permission', group: 'Screens',
   description: `First-run card on a tilt-capable touch device: the start screen with both logos, a game explanation, language choice and two actions, the email login with its check-your-mail state, and the profile draft. Each inner view has its own label-style heading; its supporting copy uses the news body text size. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
-  sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), src('main-menu.ts', 'mountMainMenu', '#m-brand'), { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }, { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }],
+  sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), src('main-menu.ts', 'mountMainMenu', '#m-brand'), { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }, { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }, { file: 'src/ui/legal/links.ts', symbol: 'renderLegalLinks', selector: '#ob-legal' }],
   owners: ['m-onboard'], states: ['start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
   obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised.', 'The code check is a fixture port: 111111 answers wrong, 222222 answers expired. The real server check, the binding cookie and the profile load after a good code are not exercised.'],
   capabilities: 'Fixture: coarse pointer + tilt. The permission result is a controlled promise, not a sensor.',
@@ -278,6 +278,9 @@ const onboardingCase: LibraryCase = {
     { state: 'start', selector: '#ob-explanation', text: () => t('screens.onboard.explanation') },
     { state: 'start', selector: '#ob-start-lang', also: '#m-brand:not([hidden])[inert] .logo[role="img"]' },
     { state: 'login', selector: '#ob-loginview #ob-email', act: () => showOnboardingView('login'), also: '#ob-login-send, #ob-login-heading' },
+    // Imprint and privacy before any profile exists (#1378): the row sits outside the inner views, so every step shows it.
+    { state: 'start', selector: '#m-onboard > #ob-legal a[target="_blank"]', role: 'link', act: () => showOnboardingView('start') },
+    { state: 'login', selector: '#m-onboard > #ob-legal a[target="_blank"]', role: 'link', act: () => showOnboardingView('login') },
     { state: 'mail-sent', selector: '#ob-mail #ob-mail-text', text: 'a@b.test', act: async () => {
       showOnboardingView('login');
       (document.getElementById('ob-email') as HTMLInputElement).value = 'a@b.test';

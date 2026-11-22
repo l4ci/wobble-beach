@@ -55,7 +55,7 @@ export function legalPageHtml(page: LegalPage): string {
     + `<header class="legal-head"><a class="legal-home" href="/">${copy.home}</a>`
     + `<a class="legal-lang" href="${LEGAL_PAGES[otherLang][page.kind].path}" hreflang="${otherLang}" lang="${otherLang}">${copy.other}</a></header>`
     + notice
-    + `<article class="legal">${renderLegal(page.source)}</article>`
+    + `<main class="legal">${renderLegal(page.source)}</main>`
     + `<footer class="legal-foot"><nav aria-label="${copy.nav}">`
     + `${link(LEGAL_PAGES[page.lang].imprint, copy.labels['legal.imprint'])} · ${link(LEGAL_PAGES[page.lang].privacy, copy.labels['legal.privacy'])}`
     + `</nav></footer></div>`;

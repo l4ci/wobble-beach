@@ -66,6 +66,10 @@ describe('legal pages', () => {
     expect(legalPageHtml(LEGAL_PAGES.de.privacy)).not.toContain('class="legal-notice"');
   });
 
+  it('put the legal text in a main landmark', () => {
+    for (const page of pages) expect(legalPageHtml(page)).toMatch(/<main class="legal">[\s\S]*<h1>[\s\S]*<\/main>/);
+  });
+
   it('link each page to its other-language version and to the other legal page', () => {
     const html = legalPageHtml(LEGAL_PAGES.de.imprint);
     expect(html).toContain('href="/imprint/"');

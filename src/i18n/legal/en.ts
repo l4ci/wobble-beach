@@ -72,9 +72,9 @@ Hosting: Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Germany. [PR
 
 ## 4. Storage in your browser
 
-The game keeps save state, profile, settings and replays in your browser storage (local storage). This data stays on your device as long as you do not connect an account. You can delete it at any time in your browser settings.
+The game keeps save state, profile, settings and replays in your browser storage (local storage). This data stays on your device as long as you do not connect an account. [PRÜFEN: docs/accounts.md:53 describes a cloud backup of a guest device (per-device saves on the server, packages/server/migrations/001_init.sql); check whether a device uploads data without an account.] You can delete it at any time in your browser settings.
 
-When you sign in, the server sets a session cookie. Its only purpose is to keep you signed in.
+When you sign in, the server sets a session cookie. Its only purpose is to keep you signed in. [PRÜFEN: The code sets two cookies: \`wobble_session\` (at most 30 days, 7 days without use) and, during sign-in, \`__Secure-wobble_login\` for the lifetime of the sign-in link (packages/server/src/routes/accounts.ts:81).]
 
 Both are strictly necessary for the service you asked for (§ 25 (2) no. 2 TDDDG). Consent is therefore not required, and there is no cookie banner.
 
@@ -86,7 +86,7 @@ An account is optional. If you create one, I store:
 - an internal account ID and the role of the account,
 - metadata about sign-in links and sessions,
 - the time of your last use and of the visit before it,
-- the game data linked to the account (save state, collection, purchases with in-game currency, quests, ranking values).
+- the game data linked to the account (save state, collection, purchases with in-game currency, quests, ranking values). [PRÜFEN: There is no ranking table yet (M02); match results are stored.]
 
 To sign in, I send you an e-mail with a link and a code. Both are valid for 15 minutes and only once. I use the e-mail address only for signing in and for messages about your account. There is no newsletter.
 
@@ -98,7 +98,7 @@ Sending e-mail: the sign-in e-mails are sent by Resend (Resend, Inc., USA [PRÜF
 
 For online matches my server brokers the connection between the players. Where possible, the match itself runs directly between the two browsers (WebRTC). For technical reasons your opponent's device then learns your IP address. If a direct connection is not possible, the traffic goes through a relay server on my server; the opponent then only sees its address.
 
-For ranked matches the server stores the result and a log of the inputs, to verify the result and to prevent cheating.
+For ranked matches the server stores the result and a log of the inputs, to verify the result and to prevent cheating. [PRÜFEN: The tables store ticket, result, checksum and digests; the input log is re-simulated and has no column (packages/server/migrations/019_match_verification.sql, 020_match_endings.sql).]
 
 Legal basis: Art. 6 (1) (b) GDPR; for preventing cheating Art. 6 (1) (f) GDPR.
 
@@ -121,7 +121,7 @@ If you share a replay, you upload it to my server. Anyone with the link can watc
 
 ## 10. Deleting your account
 
-You can delete your account yourself in the game. You confirm the deletion through a fresh sign-in link. The account, all sessions, open sign-in links and the linked game data are deleted. I keep a deletion log without plain data, so that a restored backup does not bring deleted accounts back. [PRÜFEN: describe exactly what the deletion journal holds.]
+You can delete your account yourself in the game. You confirm the deletion through a fresh sign-in link. The account, all sessions, open sign-in links and the linked game data are deleted. [PRÜFEN: A shared replay stays available after account deletion until it expires after 30 days (docs/replays.md:35).] I keep a deletion log without plain data, so that a restored backup does not bring deleted accounts back. [PRÜFEN: The journal holds the account ID (UUID) in plain text and SHA-256 hashes of device secrets, no e-mail and no game data (packages/server/src/deletion-journal.ts:5).] [PRÜFEN: describe exactly what the deletion journal holds.]
 
 ## 11. Recipients
 

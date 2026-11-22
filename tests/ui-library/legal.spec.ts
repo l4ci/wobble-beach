@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // Imprint and privacy (#1378): both library cases and Settings verify their states, and the legal text stays readable at 320px.
 test('the legal cases pass their runtime expectations', async ({ page }) => {
-  for (const id of ['legal-page', 'legal-links', 'settings-default']) {
+  for (const id of ['legal-page', 'legal-links', 'settings-default', 'onboarding']) {
     await page.goto(`/tools/ui-library/index.html?case=${id}`);
     await expect(page.locator('#preview-state')).toHaveText('Rendered');
     await expect(page.locator('#expectations li[data-status="fail"]'), `${id} has a failing expectation`).toHaveCount(0);
