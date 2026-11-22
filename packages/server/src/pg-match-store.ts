@@ -3,6 +3,7 @@ import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, 
 import { withAccountTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled } from './pg-ledger';
+import { creditQuests } from './pg-quest-ledger';
 import { checkpointPatch, commitStep, idleOf, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
@@ -36,7 +37,8 @@ const seatAccounts = (r: { account_id: string; opponent_account_id: string | nul
  *   1. the requester's own account row (`withAccountTransaction`, FOR NO KEY UPDATE; the sweep has none),
  *   2. every seat's account row in id order, FOR KEY SHARE (the sweep: FOR SHARE SKIP LOCKED),
  *   3. the ticket row, FOR UPDATE,
- *   4. the seats' ledger balance rows in (account, profile) order (`bookSettled`).
+ *   4. the seats' ledger balance rows in (account, profile) order (`bookSettled`, again `creditQuests`),
+ *   5. the seats' quest state rows in (account, profile) order (`creditQuests`, #1345).
  * Step 2 is what the ledger's foreign keys to `accounts` take on insert. Taken after the ticket, it waited for the other seat's
  * request, which holds that account and waits for the ticket: a deadlock (#1343). KEY SHARE does not conflict with a request's
  * NO KEY UPDATE, so two seats' requests never wait on each other's account; only a deletion or a login (FOR UPDATE) makes step
@@ -109,7 +111,10 @@ async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: 
     await client.query(
       'INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
-    if (p.status === 'settled') await bookSettled(client, t, p.result, p.closedAt ?? now, idle);
+    if (p.status === 'settled') {
+      await bookSettled(client, t, p.result, p.closedAt ?? now, idle);
+      await creditQuests(client, t, p.result, p.closedAt ?? now);
+    }
   }
 }
 /** `versionStep` on the locked ticket before a request (R0 only); the ticket as it stands afterwards. */

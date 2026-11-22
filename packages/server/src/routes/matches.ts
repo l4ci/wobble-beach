@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
-  isMatchCheckpoint, isMatchJoinRequest, isMatchTicketRequest,
+  isMatchCheckpoint, isMatchJoinRequest, isMatchTicketRequest, isQuestVisitRequest,
   type MatchRejectReason, type MatchStoredRules, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, CUSTOM_CHOICES, DIFF, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
@@ -44,7 +44,7 @@ function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<C
   return {
     ticketId: t.id, mode: t.mode, version: t.version, winner: o.finish.winner,
     score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
-    smashes: [s.stats.smashes[0], s.stats.smashes[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
+    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
   };
 }
 
@@ -140,6 +140,17 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
       case 'unknown-profile': return reply.code(400).send({ error: 'unknown-profile' });
       case 'too-many': return reply.code(429).send({ error: 'too-many-tickets' });
     }
+  });
+
+  // Server quests (#1345), shadow: the W01 visit event. The day is the server's, in the profile's stored zone; the body names
+  // only the profile. Budget: the status read's, a cheap per-account write.
+  app.post(ROUTES.questVisit.path, small, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { proof, device } = await authenticate(app, req, deps, deviceOf);
+    if (!statusBudget(proof.accountId)) return rateLimited(reply);
+    if (!isQuestVisitRequest(req.body)) return reply.code(400).send({ error: 'invalid-visit' });
+    const res = await deps.store.quests.visit(proof, device, req.body.profileId, now());
+    return res === 'ok' ? reply.code(204).send() : reply.code(400).send({ error: 'unknown-profile' });
   });
 
   app.post<{ Params: { id: string } }>(ROUTES.matchJoin.path, small, async (req, reply) => {

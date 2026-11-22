@@ -13,7 +13,7 @@ type Harness = Awaited<ReturnType<typeof accountHarness>>;
 const V = CANONICAL_VERSION;
 const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-19', weekly: '2026-11-16' } };
 const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
-const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, version = V): NewTicket =>
+export const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, version = V): NewTicket =>
   ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version, issuedAt: 100, expiresAt: 10_000_000 });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 });
@@ -25,11 +25,11 @@ const seatEnd = (length: number, over: Partial<SeatEnd> = {}, base = 1000): Seat
   at: 200, length, checksum: base + length, finished: false, end: facts(length, [15, 3], [1, 0], base + length),
   trail: encodeTrail(Array.from({ length: Math.floor(length / 30) }, (_, k) => base + (k + 1) * 30)), chain: chainOf(Math.floor(length / 30), base), events: [facts(45, [1, 0], [0, 0], 0)], ...over,
 });
-const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome =>
+export const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome =>
   ({ ok: true, result: verified(id, mode), end: mode === 'online' ? seatEnd(100, { finished: true, checksum: 123, end: facts() }) : null });
 const digest = (n: number) => Buffer.alloc(32, n);
-const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS, ...over });
-const limits = 20;
+export const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS, ...over });
+export const limits = 20;
 
 async function withProfile(f: Harness, proof: Harness['proof'], device: string, id: string): Promise<void> {
   const deviceRevision = (await f.store.accounts.read(proof, device)).device.revision;
@@ -185,9 +185,10 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       await withProfile(f, f.proof, f.device, 'p1');
       await m.issue(f.proof, f.device, ticket('s1', 'bot', 'p1'), limits);
       const release = await timeout!.holdBalance(me, 'p1');
-      let outcome: 'settled' | 'failed' = 'settled';
-      try { await m.commit(f.proof, f.device, 's1', input(1, ok('s1'))); } catch { outcome = 'failed'; } finally { await release(); }
-      expect(outcome).toBe('failed');
+      let failure: unknown = null;
+      try { await m.commit(f.proof, f.device, 's1', input(1, ok('s1'))); } catch (e) { failure = e; } finally { await release(); }
+      // Any other commit error would also leave the ticket open: only the statement timeout proves the wait was cut off.
+      expect(failure).toMatchObject({ code: '57014' });
       expect(await m.read(f.proof, f.device, 's1')).not.toMatchObject({ status: 'settled' });
       expect(ofTicket(await l.entries(me), 's1')).toEqual([]);
       expect(await m.commit(f.proof, f.device, 's1', input(1, ok('s1')))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
