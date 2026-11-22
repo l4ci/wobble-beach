@@ -19,7 +19,8 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
   // 262/192: #1238 added the composition case `wardrobe-rarity-help` (a badge opens the rarity legend).
   // 263/71/24: #1337 added the single-sheet atom case `canvas-patterns` (the 18 pattern skins).
   // 268/197: #1342 added the composition cases `profile-board`, `profile-board-hidden`, `profile-board-loading`, `profile-board-error` and `profile-board-signed-out` (leaderboard rows in profile settings).
-  expect(classification).toEqual({ total: 268, atoms: 71, stateFrames: 47, singleSheet: 24, compositions: 197 });
+  // 270/199: #1241 added the composition cases `replays-one` and `replays-long` (on main 265/194, without the #1342 cases).
+  expect(classification).toEqual({ total: 270, atoms: 71, stateFrames: 47, singleSheet: 24, compositions: 199 });
   const classificationPath = test.info().outputPath('catalog-classification.json');
   await writeFile(classificationPath, JSON.stringify(classification, null, 2));
   await test.info().attach('catalog-classification', { path: classificationPath, contentType: 'application/json' });
