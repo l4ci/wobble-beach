@@ -81,7 +81,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const s = ctx.session;
   let tab: ShopTab = FEATURED;   // Screen-lokaler Zustand
   let sel: { part: string; id: string } | null = null;   // the selected tile and the colour Kaufen buys
-  const legend = rarityLegend($('shop-rarity-help'), $('shop-grid'));
+  const legend = rarityLegend($('shop-rarity-help'));
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.shop'); }
   const seasons = () => ctx.query?.itemSeasons?.() ?? [];
   const owned = (i: CosmeticItem) => s.profile!.inventory.includes(i.id);
@@ -105,7 +105,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     const open = unbought(group), on = sel?.part === group.part;
     const item = (on ? open.find(i => i.id === sel!.id) : undefined) ?? open[0]!;
     const season = 'season' in item ? item.season : undefined;
-    return `<button type="button" class="shopitem${on ? ' on' : ''}" data-part="${esc(group.part)}"${rarityAttributes(item.id)} aria-pressed="${on}">${thumbHtml(item)}${cosmeticNameHtml(itemLabel(item.id), item.id)}` +
+    return `<button type="button" class="shopitem${on ? ' on' : ''}" data-part="${esc(group.part)}"${rarityAttributes(item.id)} aria-pressed="${on}">${thumbHtml(item)}${cosmeticNameHtml(itemLabel(item.id), item.id, 'card')}` +
       `<small class="shop-price">${t('screens.common.gold', { n: item.price })}</small>` +
       (season ? `<small class="shop-season">${esc(t(seasonKey(season)))}</small>` : '') +
       (season && tab === SEASONAL_TAB ? `<small class="shop-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</small>` : '') + dotsHtml(group, open) + '</button>';

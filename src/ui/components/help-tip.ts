@@ -24,7 +24,7 @@ let closeActive: (() => void) | null = null;
  * Verdrahtet Auslöser und Panel zum Hilfe-Tooltip. `inside` sagt, ob ein Klickziel zum Tooltip gehört (sonst Außenklick). `attach` hängt das Panel vor dem Öffnen ein.
  * `floating`: das Panel liegt fest über der Seite (`placeFloating`); bei Scrollen oder neuem Fenstermaß wird es neu gesetzt und schließt, sobald `place` false meldet.
  */
-function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => boolean | void, floating = false): (e: TipEvent) => void {
+function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => boolean | void, floating = false): void {
   let state: TipState = CLOSED;
   const unbind = () => {
     document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey);
@@ -62,7 +62,6 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
   }
   // Enter/Leertaste lösen auf einem <button> nativ `click` aus: kein eigener keydown-Handler (sonst doppelt)
   trigger.addEventListener('click', ev => { ev.stopImmediatePropagation(); send('click'); });
-  return send;
 }
 
 function makePanel(): HTMLDivElement {
@@ -93,9 +92,6 @@ function clipAncestor(el: HTMLElement): HTMLElement | null {
   }
   return null;
 }
-
-/** Opens the same tooltip from another place, such as a rarity badge (#1238): the caller stops the click, or it would count as an outside click. */
-export interface RichHelpTip { send(e: Extract<TipEvent, 'hover-in' | 'hover-out' | 'click'>): void }
 
 /** Abstand zwischen Zeile und Panel, wie `top:calc(100% + 6px)` in controls.css. */
 const TIP_GAP = 6;
@@ -134,7 +130,7 @@ function placeFloating(panel: HTMLElement): boolean {
  * Das Panel schwebt wie bei `mountHelpTip` über der Karte (`placeFloating`).
  * `caption` puts a visible word before the "?" (a wider button); the accessible name then starts with it.
  */
-export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html: string; caption?: string }): RichHelpTip {
+export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html: string; caption?: string }): void {
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = opts.caption ? 'helpbtn captioned' : 'helpbtn';
   if (opts.caption) { const word = document.createElement('span'); word.textContent = opts.caption; btn.append(word, '?'); }
@@ -142,7 +138,7 @@ export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html:
   const panel = makePanel(); panel.innerHTML = opts.html;
   btn.setAttribute('aria-label', opts.caption ? `${opts.caption}, ${opts.label}` : opts.label); btn.setAttribute('aria-describedby', panel.id); btn.setAttribute('aria-expanded', 'false');
   host.append(btn, panel);
-  return { send: bindTip(btn, panel, n => host.contains(n), true, undefined, () => placeFloating(panel), true) };
+  bindTip(btn, panel, n => host.contains(n), true, undefined, () => placeFloating(panel), true);
 }
 
 /**
