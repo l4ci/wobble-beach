@@ -42,6 +42,11 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
   // presence, a marker, a divergence, a closing record): they go with the ticket rows.
   await pool.query("UPDATE match_tickets SET checkpoints='[[{\"tick\":30,\"digest\":\"00000000000000000000000000000001\",\"at\":1}],[{\"tick\":30,\"digest\":\"00000000000000000000000000000001\",\"at\":1}]]', ends='[{\"at\":1,\"length\":30,\"checksum\":1,\"finished\":false,\"trail\":\"AQAAAA==\",\"chain\":\"AAAAAAAAAAAAAAAAAAAAAQ==\",\"events\":[]},null]', mutual='{\"tick\":30,\"digest\":\"00000000000000000000000000000001\"}', due_at=5, joined_at=1, seen='[1,2]', received='[[{\"id\":\"r\",\"at\":2,\"length\":30}],[]]', evidence_at=2, diverged='{\"tick\":60,\"at\":2,\"firstSeat\":0}', closing='{\"rule\":6,\"tail\":null,\"seen\":[1,2],\"outlasted\":null,\"diverged\":null}' WHERE id=$1",[id]);
  }
+ // Shadow ledger (#1343): bookings of A's profile and of the bystander's from the ticket A was the opponent of. Only A's go.
+ for(const [owner,profile] of [[account.accountId,'p-a'],[bystander.accountId,'p-b']] as const){
+  await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,'t-opponent','match',5,10,1,2)",[owner,profile]);
+  await pool.query("INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,5,10,5,1,1,2)",[owner,profile]);
+ }
  const second=await store.createDevice(hash('device-two'));await store.upsert(second,collection(3));await store.accounts.select(proof,second,{local:collection(3),accountRevision:1,deviceRevision:1,choice:'account'},limits);await store.accounts.write(proof,first,collection(4),2,limits);
  const unrelated=await store.createDevice(hash('unrelated'));await store.upsert(unrelated,collection(9));
  await auth.issue({hash:hash('bound-unused'),email:'p@example.com',accountId:account.accountId,expiresAt:1000000,requestHash:'r'},now);
@@ -67,7 +72,9 @@ async function assertPurged(db:pg.Pool,id:string):Promise<void>{
  expect((await db.query("SELECT count(*)::int AS n FROM match_tickets WHERE id='t-bystander' AND checkpoints IS NOT NULL AND ends IS NOT NULL AND mutual IS NOT NULL AND due_at=5 AND joined_at=1 AND seen IS NOT NULL AND received IS NOT NULL AND diverged IS NOT NULL AND closing IS NOT NULL AND evidence_at=2")).rows[0].n,'bystander ticket with its slice 3 columns').toBe(1);
  expect((await db.query("SELECT count(*)::int AS n FROM match_tickets WHERE checkpoints IS NOT NULL AND id IN ('t-own','t-opponent')")).rows[0].n,'slice 3 rows').toBe(0);
  expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id='t-bystander'")).rows[0].n,'bystander result').toBe(1);
- for(const table of ['account_replays','accounts','account_collections','account_sessions','account_deletion_grants','account_redeemed_grants','pending_account_deletions']){
+ expect((await db.query("SELECT count(*)::int AS n FROM ledger_entries WHERE profile_id='p-b'")).rows[0].n,'bystander ledger entry').toBe(1);
+ expect((await db.query("SELECT count(*)::int AS n FROM ledger_balances WHERE profile_id='p-b'")).rows[0].n,'bystander ledger balance').toBe(1);
+ for(const table of ['account_replays','accounts','account_collections','account_sessions','account_deletion_grants','account_redeemed_grants','pending_account_deletions','ledger_entries','ledger_balances']){
   const key=table==='accounts'?'id':'account_id';expect((await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${key}=$1`,[id])).rows[0].n,table).toBe(0);
  }
  expect((await db.query("SELECT count(*)::int AS n FROM account_login_grants WHERE email='p@example.com'")).rows[0].n).toBe(0);

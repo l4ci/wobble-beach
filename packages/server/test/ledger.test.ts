@@ -1,0 +1,68 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { ECONOMY_VERSION, newProfileStats, resimulate, settleSide } from '@wobble/shared/match';
+import { ROUTES } from '@wobble/shared/protocol';
+import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
+import { buildApp, type AppDeps } from '../src/app';
+import { memoryStore } from '../src/memory-store';
+import { memoryAuthStore } from '../src/auth-store';
+import { TICKETS, authDeps, fixtureOf, login, request, resultUrl, submissionOf, type Account } from './match-http';
+import { accountHarness } from './account-saves-contract';
+import { ledgerContract } from './ledger-contract';
+
+// The shadow ledger (#1343): every ticket the server settles as verified books its awards per (account, profile), with the
+// client's own settlement rules. Nothing serves it yet; these tests read the store directly.
+ledgerContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()));
+
+const closers: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const close of closers.splice(0)) await close(); });
+
+async function setup() {
+  let now = 10_000_000, seed = 1;
+  const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, now: () => now, newSeed: () => seed, sweepMs: 0 } } as AppDeps);
+  closers.push(() => app.close());
+  const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
+  const account = async (name: string): Promise<Account & { id: string }> => {
+    const a = await login(app, store, auth.token, name);
+    const session = await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers });
+    return { ...a, id: (session.json() as { accountId: string }).accountId };
+  };
+  const addProfile = async (a: Account, id: string): Promise<void> => {
+    const read = await app.inject({ method: 'GET', url: ROUTES.accountSavesRead.path, headers: a.headers });
+    const doc = { key: `profile:${id}`, body: { id, name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] }, updatedAt: now };
+    const res = await app.inject({ method: 'POST', url: ROUTES.accountSavesSelect.path, headers: { ...a.headers, 'content-type': 'application/json' },
+      payload: JSON.stringify({ local: [doc], accountRevision: 0, deviceRevision: (read.json() as { device: { revision: number } }).device.revision, choice: 'local' }) });
+    expect(res.statusCode).toBe(200);
+  };
+  /** Issues a ticket for `fx` on `profileId` and submits the fixture's log; the verdict's HTTP status. */
+  const play = async (a: Account, fx: ConformanceFixture, profileId: string | null): Promise<{ status: number; id: string }> => {
+    seed = fx.seed;
+    const issued = await post(a, TICKETS, { ...request(fx), ...(profileId === null ? {} : { profileId }) });
+    expect(issued.statusCode).toBe(201);
+    const id = (issued.json() as { id: string }).id;
+    return { status: (await post(a, resultUrl(id), submissionOf(fx))).statusCode, id };
+  };
+  return { store, account, addProfile, play, post, advance: (ms: number) => { now += ms; } };
+}
+
+/** What the client's settlement leaves in a fresh profile after `fx` for `side`. */
+function clientSettles(fx: ConformanceFixture, side: 0 | 1) {
+  const outcome = resimulate({ seed: fx.seed, ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }), rules: fx.rules, frames: decodeFrames(fx.frames) });
+  const st = newProfileStats();
+  settleSide(st, outcome, side, { hour: 12, inventory: [] });
+  return { gold: st.gold, xp: st.xp, goldEarned: st.goldEarned ?? 0, rewardStreak: st.rewardStreak ?? 0, rewardLevel: st.rewardLevel ?? 1 };
+}
+
+describe('shadow ledger: a verified local ticket', () => {
+  it('books the award of a settled bot ticket on the ticket profile, as the client settles it', async () => {
+    const r = await setup(), a = await r.account('ledger-bot'), fx = fixtureOf('bot-hard-win');
+    await r.addProfile(a, 'p1');
+    const { status, id } = await r.play(a, fx, 'p1');
+    expect(status).toBe(200);
+    expect(await r.store.ledger.balance(a.id, 'p1')).toEqual(clientSettles(fx, 0));
+    const entries = await r.store.ledger.entries(a.id);
+    expect(entries.find(e => e.source === 'match')).toMatchObject({ ticketId: id, accountId: a.id, profileId: 'p1', economyVersion: ECONOMY_VERSION });
+    expect(entries.reduce((n, e) => n + e.gold, 0)).toBe(clientSettles(fx, 0).gold);
+    expect(entries.reduce((n, e) => n + e.xp, 0)).toBe(clientSettles(fx, 0).xp);
+  });
+});

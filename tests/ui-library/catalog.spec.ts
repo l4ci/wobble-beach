@@ -506,7 +506,7 @@ test('icon tooltip atom: native hover, focus, Escape, locked text and locales', 
 
 test('icon tooltip atom: every catalog state verifies', async ({ page }) => {
   await openCase(page, 'icon-tooltip');
-  for (const state of ['closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed']) {
+  for (const state of ['closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed', 'beside']) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
   }
 });

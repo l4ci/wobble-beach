@@ -1,7 +1,10 @@
 import type { CustomRules, RuleInputs } from './rules';
 
 export type QuestTypeId = `D${string}` | `W${string}`;
-export type QuestSlot = 'A' | 'B' | 'C' | 'R' | 'V';
+/** Gold tier of a catalogue entry: daily A, B, C; weekly R (100 gold) and V (150 gold). */
+export type QuestTier = 'A' | 'B' | 'C' | 'R' | 'V';
+/** Weekly slots R, S, T draw tier R and U, V draw tier V; a week saved before #1352 holds only R and V. */
+export type QuestSlot = QuestTier | 'S' | 'T' | 'U';
 export interface QuestInventory {
   colors: readonly string[];
   items: readonly string[];

@@ -46,7 +46,7 @@ export const daQuests = {
   'quests.help.W03': "Spil mod bots på forskellige niveauer. Hvert niveau tæller én gang.",
   'quests.help.W04': "Spil {n} kampe mod en bot, uanset niveau, og afslut dem normalt.",
   'quests.help.W05': "Afslut {n} kampe normalt.",
-  'quests.summary': "Missioner, i dag {daily} af 3, uge {weekly} af 2",
+  'quests.summary': "Missioner, i dag {daily} af 3, uge {weekly} af {weeklyTotal}",
   'quests.notification': "Mission klaret: +{n} guld tilskrevet",
   'quests.goal.D01': "Afslut en kamp",
   'quests.goal.D02': "Score point",

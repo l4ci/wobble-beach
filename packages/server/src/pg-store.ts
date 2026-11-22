@@ -1,6 +1,7 @@
 import { storedDoc } from './stored-save';
 import { pgReplayStore } from './pg-replay-store';
 import { pgMatchStore } from './pg-match-store';
+import { pgLedgerStore } from './pg-ledger';
 import { pgAdminStore } from './pg-admin-store';
 import { wins } from '@wobble/shared';
 import type pg from 'pg';
@@ -29,6 +30,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     admin: pgAdminStore(pool),
     replays: pgReplayStore(pool),
     matches: pgMatchStore(pool),
+    ledger: pgLedgerStore(pool),
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),
     async createDevice(secretHash, maxDevices) {

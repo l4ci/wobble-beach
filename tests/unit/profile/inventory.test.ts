@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buy, buyStatus } from '../../../src/profile/shop';
 import { newProfileStats } from '../../../src/profile/model';
-import { equip, equipBall, equippedIn, unequip, withItem } from '../../../src/profile/inventory';
+import { equip, equipBall, equipSet, equippedIn, unequip, withItem } from '../../../src/profile/inventory';
 
 const p = (skin: { id: string; parts: string[] }, inventory: string[]) => ({ skin, inventory });
 const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'lei'];
@@ -122,5 +122,31 @@ describe('level items', () => {
     const st = { ...newProfileStats(), gold: 99999 }, prof = { skin: { id: 'bumps', parts: [] }, inventory: [...OWNED] } as never;
     expect(buyStatus(prof, st, 'crown:gold')).toEqual({ kind: 'level', level: 20 });
     expect(() => buy(prof, st, 'crown:gold')).toThrow();
+  });
+});
+
+describe('equipSet (#1282)', () => {
+  const worn = { id: 'bumps', parts: ['cap', 'sunglasses', 'lei', 'tutu'] };
+  it('equips the owned parts of a set, replaces the worn head-top and leaves the other slots alone', () => {
+    const skin = equipSet(p(worn, ['bumps', 'cap', 'santahat', 'santabeard']), 'santa');
+    expect(equippedIn(skin, 'head-top')).toBe('santahat');
+    expect(equippedIn(skin, 'mouth')).toBe('santabeard');
+    expect(equippedIn(skin, 'eye-line')).toBe('sunglasses');
+    expect(equippedIn(skin, 'neck')).toBe('lei');
+    expect(equippedIn(skin, 'body')).toBe('tutu');   // the outfit is not owned
+    expect(skin.parts).not.toContain('santaoutfit');
+  });
+  it('keeps worn hair on the default head when the set brings a head-top', () => {
+    const skin = equipSet(p({ id: 'bumps', parts: ['curls'] }, ['bumps', 'curls', 'elfhat', 'elfoutfit']), 'elf');
+    expect(skin).toEqual({ id: 'bumps', parts: ['curls', 'elfhat', 'elfoutfit'] });
+  });
+  it('returns the skin unchanged when no part is owned, and never mutates the profile', () => {
+    const profile = p({ id: 'bumps', parts: ['cap'] }, ['bumps', 'cap']);
+    expect(equipSet(profile, 'santa')).toEqual({ id: 'bumps', parts: ['cap'] });
+    equipSet(p(profile.skin, [...profile.inventory, 'santahat']), 'santa');
+    expect(profile.skin).toEqual({ id: 'bumps', parts: ['cap'] });
+  });
+  it('throws on an unknown set', () => {
+    expect(() => equipSet(p(worn, ['bumps']), 'pirate')).toThrow('unknown set');
   });
 });

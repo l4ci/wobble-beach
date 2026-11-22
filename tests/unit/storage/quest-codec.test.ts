@@ -138,7 +138,7 @@ describe('quest codec', () => {
     // Activation draws the fresh full-week quests at the stored week and pays the full gold.
     const fresh = activateQuests(parsed, { profileId: 'p', now: Date.UTC(2026, 10, 11), zone: 'Europe/Berlin', intentional: false, inventory: { colors: [], items: [], balls: [] } }).state;
     expect(fresh.weekly.key).toBe('2026-11-09');
-    expect(fresh.weekly.quests.map(q => q.gold)).toEqual([100, 150]);
+    expect(fresh.weekly.quests.map(q => q.gold)).toEqual([100, 100, 100, 150, 150]);
     expect(fresh.daily).toEqual(s.daily);
     expect(parseQuestState(JSON.parse(JSON.stringify(fresh)))).toEqual(fresh);
   });
@@ -238,7 +238,7 @@ describe('quest codec', () => {
   });
   it('rejects a full-week weekly slot with a lowered target', () => {
     const s = board(Date.UTC(2026, 10, 11));
-    const v = s.weekly.quests[1]!;
+    const v = s.weekly.quests[3]!;
     Object.assign(v, { typeId: 'W05', target: 10, gold: 150, progress: 0, distinct: [], params: {} });
     expect(parseQuestState(s)).toEqual(s);
     v.target = 1;

@@ -134,3 +134,112 @@ test('free items, level rewards and Gold have no tier, and the tier labels trans
   await expect(frame.locator('#shop-grid [data-part="cap"]')).toHaveAccessibleName(/, Pebble\b/);
   await expect(frame.getByRole('button', { name: 'Rarity, Explain rarities' })).toBeVisible();
 });
+
+test.describe('shop-sets (#1282)', () => {
+  test('the Sets chip follows Seasonal, and buying a set takes the set price once and completes the card', async ({ page }) => {
+    await page.goto('/tools/ui-library/index.html?case=shop-sets&viewport=390x844');
+    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
+    // The verified run walks every state (set-bought buys Elf), so buy again on a fresh, unverified mount.
+    const frame = await open(page, 'shop-sets', '390x844');
+    await expect(frame.locator('#shop-cats [data-chip="sets"]')).toBeVisible();
+    const chips = await frame.locator('#shop-cats [data-chip]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip));
+    expect(chips.slice(0, 3)).toEqual(['featured', 'seasonal', 'sets']);
+    const elf = frame.locator('#shop-grid .shop-set[data-part="set:elf"]');
+    const price = Number((await elf.locator('.shop-price').textContent())!.replace(/\D/g, ''));
+    const full = Number((await elf.locator('.shop-set-full').textContent())!.replace(/\D/g, ''));
+    expect(price).toBe(Math.floor(full * 0.8));
+    const gold = Number(await frame.locator('#shop-gold').textContent());
+    await elf.click();
+    await expect(frame.locator('#shop-status')).toContainText(`${price} Gold`);
+    await frame.locator('#shop-buy').click();
+    await expect(frame.locator('#shop-gold')).toHaveText(String(gold - price));
+    await expect(frame.locator('#shop-grid .shop-set.complete[data-part="set:elf"] .shop-set-mark')).toHaveCount(2);
+    await expect(frame.locator('#shop-foot')).toBeHidden();
+    await expect(frame.locator('#shop-cats [data-chip="sets"]')).toBeFocused();
+    // Santa is still open, so the tab stays; the bought set offers no purchase.
+    await expect(frame.locator('#shop-grid button.shop-set[data-part="set:santa"]')).toBeVisible();
+    await expect(frame.locator('#shop-grid button.shop-set[data-part="set:elf"]')).toHaveCount(0);
+  });
+
+  test('a set card reads as one line: set name, each part with its state, the price once', async ({ page }) => {
+    const frame = await open(page, 'shop-sets');
+    // Each entry is quoted as a whole: the ": " after a part name would otherwise read as a YAML mapping.
+    await expect(frame.locator('#shop-grid')).toMatchAriaSnapshot(`
+      - tabpanel "Sets":
+        - 'button "Weihnachtsmann, Weihnachtsmütze: Nicht im Besitz, Weißer Weihnachtsbart: Im Besitz, Weihnachtsmannanzug: Nicht im Besitz, 408 Gold statt 510 Gold"'
+        - 'button "Weihnachtself, Elfenmütze: Nicht im Besitz, Elfenanzug: Nicht im Besitz, 408 Gold statt 510 Gold"'
+    `);
+  });
+
+  test('the set cards fit a 320px phone without sideways scroll', async ({ page }) => {
+    const frame = await open(page, 'shop-sets', '320x568');
+    const overflow = await frame.locator('#shop-grid').evaluate(grid => { const card = grid.closest('.cv')!; return card.scrollWidth - card.clientWidth; });
+    expect(overflow).toBeLessThanOrEqual(1);
+    await expect(frame.locator('#shop-grid .shop-set[data-part="set:santa"] canvas')).toHaveCount(3);
+  });
+
+  for (const id of ['shop-sets-complete', 'shop-sets-too-expensive', 'shop-sets-out-of-season']) {
+    test(`${id} passes its expectations`, async ({ page }) => {
+      await page.goto(`/tools/ui-library/index.html?case=${id}&viewport=390x844`);
+      await expect(page.locator('#preview-state')).toHaveText('Rendered');
+      await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
+      await expect(page.locator('#expectations [data-status="pass"]').first()).toBeVisible();
+    });
+  }
+});
+
+test.describe('wardrobe-sets (#1282)', () => {
+  test('Wear set dresses the owned parts of a set and leaves the other slots as they were', async ({ page }) => {
+    await page.goto('/tools/ui-library/index.html?case=wardrobe-sets&viewport=390x844');
+    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
+    // The verified run walks every state (set-worn wears Santa), so wear again on a fresh, unverified mount.
+    const frame = await open(page, 'wardrobe-sets', '390x844');
+    const chips = await frame.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip));
+    expect(chips.at(-1), 'the Sets chip comes after the item categories').toBe('sets');
+    const santa = frame.locator('#inv-grid .inv-set[data-set="santa"]');
+    await expect(santa).not.toHaveClass(/\bon\b/);
+    await santa.getByRole('button').click();
+    await expect(santa).toHaveClass(/\bon\b/);
+    await expect(santa.getByRole('button')).toBeFocused();
+    const worn = async (chip: string, part: string) => {
+      await frame.locator(`#inv-cats [data-chip="${chip}"]`).click();
+      await expect(frame.locator(`#inv-grid .inv-tile.on .inv-main[data-part="${part}"]`), `${chip} wears ${part}`).toHaveCount(1);
+    };
+    await worn('head-top', 'santahat');   // replaced the cap
+    await worn('mouth', 'santabeard');
+    await worn('hair', 'curls');          // kept: a head-top does not take the hair off
+    await worn('eye-line', 'sunglasses');
+    await worn('neck', 'lei');
+    await frame.locator('#inv-cats [data-chip="body"]').click();
+    await expect(frame.locator('#inv-grid .inv-tile.on .inv-main[data-none]'), 'the unowned outfit is not worn').toHaveCount(1);
+  });
+
+  test('a wardrobe set card reads as the set name, then each part with its state, then Wear set', async ({ page }) => {
+    const frame = await open(page, 'wardrobe-sets');
+    await expect(frame.locator('#inv-grid')).toMatchAriaSnapshot(`
+      - tabpanel "Sets":
+        - group "Weihnachtsmann":
+          - text: "Weihnachtsmütze: Im Besitz, Weißer Weihnachtsbart: Im Besitz, Weihnachtsmannanzug: Nicht im Besitz"
+          - button "Set anlegen"
+        - group "Weihnachtself":
+          - text: "Elfenmütze: Im Besitz, Elfenanzug: Im Besitz, Set komplett"
+          - button "Set anlegen"
+    `);
+  });
+
+  test('the wardrobe set cards fit a 320px phone without sideways scroll', async ({ page }) => {
+    const frame = await open(page, 'wardrobe-sets', '320x568');
+    const overflow = await frame.locator('#inv-grid').evaluate(grid => grid.scrollWidth - grid.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    await expect(frame.locator('#inv-grid .inv-set[data-set="santa"] canvas')).toHaveCount(3);
+  });
+
+  test('wardrobe-sets-none passes its expectations', async ({ page }) => {
+    await page.goto('/tools/ui-library/index.html?case=wardrobe-sets-none&viewport=390x844');
+    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
+    await expect(page.locator('#expectations [data-status="pass"]').first()).toBeVisible();
+  });
+});

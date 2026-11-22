@@ -46,7 +46,7 @@ export const frQuests = {
   "quests.help.W03": "Joue contre des bots de différents niveaux. Chaque niveau compte une fois.",
   "quests.help.W04": "Joue {n} matchs contre un bot, peu importe son niveau, et termine-les sans abandonner.",
   "quests.help.W05": "Termine {n} matchs sans abandonner.",
-  "quests.summary": "Quêtes : aujourd’hui {daily} sur 3, cette semaine {weekly} sur 2",
+  "quests.summary": "Quêtes : aujourd’hui {daily} sur 3, cette semaine {weekly} sur {weeklyTotal}",
   "quests.notification": "Quête terminée : +{n} or crédité",
   "quests.goal.D01": "Terminer un match",
   "quests.goal.D02": "Marquer des points",
