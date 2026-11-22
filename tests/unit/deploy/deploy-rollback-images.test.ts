@@ -18,6 +18,7 @@ const DOCKER = `#!/bin/sh
 printf '%s\n' "$*" >> "$DOCKER_LOG"
 state="\${DOCKER_LOG%/*}"
 missing() {
+  case "$1" in sha256:old-*) ;; *) return 1 ;; esac
   case " $MISSING_IMAGES " in *" \${1#sha256:old-} "*) return 0 ;; esac
   [ -n "$CONTAINERD_STORE" ] && [ -f "$state/built" ] && ! grep -qxF "$1" "$state/tagged" 2>/dev/null
 }
@@ -54,7 +55,7 @@ case "$1" in
     printf '%s\n' "\${3##*:}" >> "$ROLLBACK_TAGS" ;;
   images) cat "$ROLLBACK_TAGS" ;;
   builder) [ "$2" = prune ] && [ "$DEPLOY_TEST_FAIL_PRUNE" != builder ] ;;
-  rmi) exit 0 ;;
+  rmi) grep -vxF "\${2##*:}" "$ROLLBACK_TAGS" > "$ROLLBACK_TAGS.new" || true; mv "$ROLLBACK_TAGS.new" "$ROLLBACK_TAGS" ;;
   run) printf '${BUILD_ID}\n' ;;
   *) exit 94 ;;
 esac
@@ -63,12 +64,12 @@ esac
 // Stands in for deploy/migrate.sh (dump + migrate), which has its own checks in runtime-image-commands.test.ts.
 const MIGRATE = `#!/bin/sh
 printf 'migrate.sh\n' >> "$DOCKER_LOG"
-[ "$DEPLOY_TEST_FAIL_MIGRATE" != 1 ]
+exit "\${DEPLOY_TEST_FAIL_MIGRATE:-0}"
 `;
 
 interface DeployScenario {
   failBuild?: boolean; failUp?: string; unhealthy?: string; failPrune?: string; tags?: string[];
-  containerdStore?: boolean; failMigrate?: boolean;
+  containerdStore?: boolean; failMigrate?: number;
 }
 function setup(missingImages: string, scenario: DeployScenario = {}) {
   const dir = mkdtempSync(join(tmpdir(), `deploy-rollback${process.env.ROTA_DB_SUFFIX ?? ''}-`));
@@ -107,7 +108,7 @@ function setup(missingImages: string, scenario: DeployScenario = {}) {
         KEEP_ROLLBACK: '5', DEPLOY_TEST_FAIL_BUILD: scenario.failBuild ? '1' : '',
         DEPLOY_TEST_FAIL_UP: scenario.failUp ?? '', DEPLOY_TEST_UNHEALTHY: scenario.unhealthy ?? '',
         DEPLOY_TEST_FAIL_PRUNE: scenario.failPrune ?? '', CONTAINERD_STORE: scenario.containerdStore ? '1' : '',
-        DEPLOY_TEST_FAIL_MIGRATE: scenario.failMigrate ? '1' : '',
+        DEPLOY_TEST_FAIL_MIGRATE: String(scenario.failMigrate ?? 0),
       },
       encoding: 'utf8', timeout: 10_000,
     });
@@ -267,14 +268,28 @@ describe('deploy with a migration (#1392)', () => {
     expect(r.out).toContain('Deployment fertig');
   });
 
-  it('leaves the old containers and deploy/.env untouched when the migration fails', () => {
-    const t = setup('', { containerdStore, failMigrate: true });
+  it.each([[1, 'Migration fehlgeschlagen'], [3, 'Dump fehlgeschlagen']] as const)(
+    'leaves the old containers and deploy/.env untouched when migrate.sh exits %i', (failMigrate, message) => {
+      const t = setup('', { containerdStore, failMigrate, tags: ['rollback-20261101-000000'] });
+      const r = t.run('--no-pull');
+      expect(r.status).toBe(1);
+      expect(r.out).toContain(message);
+      expect(t.calls()).not.toMatch(/compose .* up |^(run|builder prune|image prune) /m);
+      expect(t.env()).toBe(BASE_ENV);
+      // :latest points at the running image again, and only this run's rollback tags are gone, so
+      // `deploy.sh rollback` still reaches the release before and the next deploy can tag again.
+      for (const svc of ['api', 'web']) {
+        expect(t.calls()).toMatch(new RegExp(`^tag wobble-beach-${svc}:rollback-\\d{8}-\\d{6} wobble-beach-${svc}:latest$`, 'm'));
+      }
+      expect(t.rollbackTags().match(/^rollback-.*/gm)).toEqual(['rollback-20261101-000000']);
+    },
+  );
+
+  it('says that applied migrations stay in the database after a health-check rollback', () => {
+    const t = setup('', { unhealthy: 'api' });
     const r = t.run('--no-pull');
     expect(r.status).toBe(1);
-    expect(r.out).toContain('Migration fehlgeschlagen');
-    expect(t.calls()).not.toMatch(/compose .* up |^(run|rmi|builder prune|image prune) /m);
-    expect(t.env()).toBe(BASE_ENV);
-    expect(t.rollbackTags().match(/^rollback-/gm)).toHaveLength(2);
+    expect(r.out).toMatch(/zurueckgerollt.*Migrationen bleiben in der Datenbank/);
   });
 
   it('skips the migration step with --no-migrate', () => {

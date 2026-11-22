@@ -239,10 +239,24 @@ cmd_deploy() {
   # Version und Commit des gebauten Stands werden Image-Labels und die Version in /healthz (docs/deploy.md, Image-Labels).
   APP_VERSION="$(tr -d '[:space:]' < "$REPO/VERSION")" GIT_SHA="$(git rev-parse HEAD)" dc build "${SERVICES[@]}"
 
-  # 3a. Dump und Migrationen im neuen api-Image, bevor ein Container neu erstellt wird. Scheitert die Migration,
-  # laufen die alten Container weiter und deploy/.env bleibt unveraendert.
+  # 3a. Dump und Migrationen im neuen api-Image, bevor ein Container neu erstellt wird. Scheitert der Schritt,
+  # laufen die alten Container weiter und deploy/.env bleibt unveraendert. :latest zeigt wieder auf das laufende
+  # Image, dann fallen die Rollback-Tags dieses Laufs weg: Sie zeigen auf die laufenden Images, und
+  # `deploy.sh rollback` soll das Release davor erreichen. Erst :latest, dann das Tag entfernen, sonst loescht
+  # der containerd-Image-Store das laufende Image und der naechste Lauf findet kein Rollback-Image.
   if [ "$migrate" -eq 1 ]; then
-    "$HERE/migrate.sh" || die "Migration fehlgeschlagen; alte Container laufen weiter (Dump und Ausgabe von migrate.sh oben)"
+    local rc=0 step
+    "$HERE/migrate.sh" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      if [ "$rc" -eq 3 ]; then step="Dump"; else step="Migration"; fi
+      for svc in "${SERVICES[@]}"; do
+        name="${prev_name[$svc]:-}"
+        [ -n "$name" ] || continue
+        { docker tag "$name:rollback-$stamp" "$name:latest" && docker rmi "$name:rollback-$stamp" >/dev/null; } ||
+          log "WARNUNG: $svc: $name:rollback-$stamp nicht aufgeraeumt"
+      done
+      die "$step fehlgeschlagen (migrate.sh Code $rc); alte Container laufen weiter (Ausgabe von migrate.sh oben)"
+    fi
   else
     log "Migration uebersprungen (--no-migrate)"
   fi
@@ -288,7 +302,7 @@ cmd_deploy() {
       wait_healthy "$svc" || log "$svc nach Rollback nicht gesund, manuell pruefen"
     fi
   done
-  die "Deployment zurueckgerollt auf Stand deploy-$stamp; Ursache in 'docker compose logs $failed' suchen"
+  die "Deployment zurueckgerollt auf Stand deploy-$stamp; angewendete Migrationen bleiben in der Datenbank. Ursache in 'docker compose logs $failed' suchen"
 }
 
 # Sourcebar fuer Tests (tests/unit/deploy); nur beim direkten Aufruf laufen die Befehle.
