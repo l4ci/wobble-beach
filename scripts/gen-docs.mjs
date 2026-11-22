@@ -20,7 +20,8 @@ try {
   await Promise.all(LANGS.map(loadLang));
   const [C, D, R, E, A, I, X, B, LR, Y] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts', 'data/level-rewards.ts', 'data/rarity.ts'].map(load));
   const K = await load('data/colors.ts');
-  files = build({ C, D, R, E, A, I, X, B, LR, Y, K, t });
+  const CS = await load('data/cosmetic-sets.ts');
+  files = build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, t });
   items = [...I.ITEMS, ...I.COLOR_ITEMS.filter(c => K.texturedColor(c.color)), ...B.BALL_ITEMS];
 } finally {
   await server.close();
@@ -74,7 +75,7 @@ function page(title, intro, ...parts) {
   return `<!-- Generiert von scripts/gen-docs.mjs (pnpm gen:docs). Nicht von Hand ändern. -->\n\n# ${title}\n\n${intro}\n\n${parts.join('\n\n')}\n`;
 }
 
-function build({ C, D, R, E, A, I, X, B, LR, Y, K, t }) {
+function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, t }) {
   const out = {};
 
   // --- Wirtschaft
@@ -116,6 +117,8 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, t }) {
     'Die metallische Körperfarbe Gold ist die Ausnahme von den vier Stufen; sie kostet mehr als jede andere Körperfarbe. Im Puristen-Modus bleiben die Grundfarben erhalten, Farbglanz und Metallreflexe werden ausgeblendet.',
     'Bereits gekaufte Items bleiben besessen; Preisänderungen erstatten oder buchen nichts zurück. Einzelpreise stehen im Katalog unter Items.',
     'Saisonale Items werden nur während ihrer Saison im Shop angeboten und verkauft. Der Hinweis (z. B. „Nur im Winter“) steht am Angebot; Winter läuft von Dezember bis Februar. Besitz und Ausrüstung bleiben ganzjährig erhalten. Saisonale Meilenstein-Items werden außerhalb ihrer Saison zurückgehalten und beim nächsten Spiel in der Saison nachgereicht; Level-Gold wird sofort ausgezahlt. Die Zufallsauswahl der Umkleide zieht nur besessene Bälle und Farben. Für Erwerb und Belohnungen zählt der lokale Kalender, unabhängig von Online-Kulisse oder Debug-Saison.',
+    '## Sets',
+    `Teile, die zusammengehören, gibt es im Shop-Tab „Sets“ auch als Set: ${CS.COSMETIC_SETS.map(set => `${t(`screens.cosmeticSet.${set.id}`)} (${set.items.length} Teile)`).join(', ')}. Das Set kostet die Summe der noch fehlenden Teile minus ${CS.SET_DISCOUNT_PERCENT} %, auf ganzes Gold abgerundet; bereits besessene Teile senken den Preis. Der Kauf zieht den Set-Preis einmal ab und fügt alle fehlenden Teile hinzu, bei zu wenig Gold ändert er nichts. Einzelteile bleiben zum normalen Preis kaufbar. Ein Set wird nur angeboten, solange jedes Teil verkauft wird, ein saisonales Set also nur in seiner Saison. Komplette Sets zählen für den Erfolg „${t('ach.sets.name')}“.`,
   );
 
   // --- Level-Kurve

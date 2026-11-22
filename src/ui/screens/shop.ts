@@ -3,12 +3,11 @@ import { ballById } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { paletteFor } from '../../data/colors';
-import type { SessionQuery, SessionView, UiActions } from '../context';
+import type { CosmeticSetUi, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, closestTarget, esc, replay } from '../dom';
 import { FEATURED_TAB, SEASONAL_TAB, SETS_TAB, SHOP_CATEGORIES, buyStatus, featuredShop, nextShopTab, seasonalShop, setBuyStatus, setsShop, shopCategoryItems, shopGroups, shopTabs, type ShopGroup, type ShopTabId } from '../../profile/shop';
 import type { SetOffer } from '../../profile/cosmetic-sets';
-import type { CosmeticSet } from '../../data/cosmetic-sets';
 import { colorOfItem, cosmeticById, type CosmeticItem, type Item } from '../../data/items';
 import { CATEGORY_TABS, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { bindChipRow, chipId, chipRowHtml, revealActiveChip, type ChipSpec } from '../components/chip-row';
@@ -71,8 +70,8 @@ export interface ShopPorts {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'buyItem'>;
   session: Pick<SessionView, 'profile' | 'stats'>;
-  /** Cosmetic sets (#1282). Without this port the shop has no Sets tab; the game passes it once the look is approved. */
-  sets?: { list: readonly CosmeticSet[]; buySet(id: string): boolean };
+  /** Cosmetic sets (#1282). Without this port the shop has no Sets tab. */
+  sets?: Pick<CosmeticSetUi, 'list' | 'buySet'>;
 }
 
 /** Shop: Featured first, then the wardrobe categories; select a tile, buy in the footer through the shared `buyItem` action. */
