@@ -18,12 +18,14 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     { file: 'src/ui/components/tilt-sensitivity.ts', symbol: 'mountTiltSensitivity', selector: '#settings-tilt' },
     { file: 'src/ui/components/range-number.ts', symbol: 'mountRangeNumber', selector: '.volume-row / #settings-tilt' },
     { file: 'src/ui/components/app-controls.ts', symbol: 'mountAppControls', selector: '#settings-button' },
+    { file: 'src/ui/legal/links.ts', symbol: 'renderLegalLinks', selector: '#settings-legal' },
   ],
   owners: ['m-settings'], states: variant === 'default' ? [variant, ...TAB_STATES.map(([state]) => state), 'purist-help'] : [variant],
   expectations: variant === 'default' ? [
     { state: variant, selector: '#m-settings #settings-tab-general[aria-selected=true]', role: 'tab' },
     { state: variant, selector: '#m-settings #s-general:not([hidden]) #c-purist button', absent: '#s-input:not([hidden])' },
     { state: variant, selector: '#m-settings #s-general #settings-version:not(:empty)' }, { state: variant, selector: '#m-settings #s-general #r-admin[hidden]' },
+    { state: variant, selector: '#m-settings #s-general #settings-legal a[target="_blank"]', role: 'link' },   // imprint and privacy (#1378)
     ...TAB_STATES.map(([state, tab]): StateExpectation => ({ state, selector: `#m-settings #settings-tab-${tab}[aria-selected=true]`, role: 'tab', act: () => (document.getElementById(`settings-tab-${tab}`) as HTMLButtonElement).click() })),
     ...TAB_STATES.map(([state, tab, probe]): StateExpectation => ({ state, selector: `#m-settings #s-${tab}:not([hidden]) ${probe}`, absent: '#s-general:not([hidden])' })),
     // The Purist help floats over the card (#1234): open on the General tab, not clipped by the scrolling card.
