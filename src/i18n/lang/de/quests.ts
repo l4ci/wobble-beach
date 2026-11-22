@@ -43,7 +43,7 @@ export const deQuests = {
   "quests.help.W03": "Spiele gegen Bots unterschiedlicher Stufen. Jede Stufe zählt einmal.",
   "quests.help.W04": "Spiele {n} Spiele gegen einen Bot, die Stufe ist egal, und beende sie regulär.",
   "quests.help.W05": "Beende {n} Spiele regulär.",
-  "quests.summary": "Quests, heute {daily} von 3, Woche {weekly} von 2",
+  "quests.summary": "Quests, heute {daily} von 3, Woche {weekly} von {weeklyTotal}",
   "quests.notification": "Quest geschafft: +{n} Gold gutgeschrieben",
   "quests.goal.D01": "Ein Spiel beenden",
   "quests.goal.D02": "Punkte erzielen",

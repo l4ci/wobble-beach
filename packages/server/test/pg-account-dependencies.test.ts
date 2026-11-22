@@ -21,6 +21,6 @@ it('keeps the PostgreSQL account transaction dependencies acyclic', () => {
       if (specifier.startsWith('.')) visit(resolve(dirname(file), `${specifier}.ts`), [...ancestors, file]);
     }
   }
-  for (const name of ['pg-account-saves', 'pg-replay-store', 'pg-deletion-store', 'pg-auth-store']) visit(resolve(root, `${name}.ts`), []);
+  for (const name of ['pg-account-saves', 'pg-replay-store', 'pg-board-entry-store', 'pg-deletion-store', 'pg-auth-store']) visit(resolve(root, `${name}.ts`), []);
   expect(cycles).toEqual([]);
 });

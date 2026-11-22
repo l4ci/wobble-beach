@@ -236,3 +236,71 @@ describe('migration 021 (ranked tickets)', () => {
     expect(await migrate(pool)).toEqual(files.slice(files.indexOf('021_ranked_tickets.sql') + 1));
   });
 });
+
+describe('migration 023 (public board entries)', () => {
+  it('only adds its table: rows of the earlier tables stay, a second run applies nothing, the checks refuse partial rows and the row goes with the account', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('020_match_endings.sql');
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('b@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO account_replays(id,account_id,created_at,summary,body) VALUES('r',$1,1,'{}','{}')", [acc]);
+    // Migrations numbered between 020 and 023 land from other branches (021 ranked tickets); apply them first so only 023 is measured.
+    await upTo(files[files.indexOf('023_board_entries.sql') - 1]!);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const before = await tables();
+    const replaysBefore = (await pool.query('SELECT * FROM account_replays')).rows;
+    const accountsBefore = (await pool.query('SELECT * FROM accounts')).rows;
+
+    expect(await upTo('023_board_entries.sql')).toEqual(['023_board_entries.sql']);
+    expect((await tables()).filter(t => !before.includes(t))).toEqual(['board_entries']);
+    expect((await pool.query('SELECT * FROM account_replays')).rows).toEqual(replaysBefore);
+    expect((await pool.query('SELECT * FROM accounts')).rows).toEqual(accountsBefore);
+    expect(await upTo('023_board_entries.sql')).toEqual([]);
+    expect(await upTo('023_board_entries.sql')).toEqual([]);
+
+    const insert = (...[profile, name, country]: [string | null, string | null, string | null]) => pool.query(
+      'INSERT INTO board_entries(account_id,profile_id,name,country,updated_at) VALUES($1,$2,$3,$4,1) ON CONFLICT(account_id) DO UPDATE SET profile_id=excluded.profile_id,name=excluded.name,country=excluded.country', [acc, profile, name, country]);
+    // A row with only `hidden` (all three null) is fine; a partial row, a bad id, an empty or 19-unit name and a bad country are refused.
+    await pool.query('INSERT INTO board_entries(account_id,hidden,updated_at) VALUES($1,true,1)', [acc]);
+    for (const args of [['p', null, null], [null, 'N', 'DE'], ['p', 'N', null], ['a b', 'N', 'DE'], ['p', '', 'DE'], ['p', 'x'.repeat(19), 'DE'], ['p', 'N', 'de'], ['p', 'N', 'ZZZ']] as const)
+      await expect(insert(...(args as [string | null, string | null, string | null])), JSON.stringify(args)).rejects.toThrow();
+    await insert('p', 'x'.repeat(18), 'XX');
+    expect((await pool.query('SELECT hidden FROM board_entries WHERE account_id=$1', [acc])).rows).toEqual([{ hidden: true }]);
+
+    await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
+    expect((await pool.query('SELECT * FROM board_entries')).rowCount).toBe(0);
+  });
+});
+
+describe('migration 024 (shadow economy ledger)', () => {
+  it('only adds its two tables; entries are append-only, unique per ticket, profile and source, and go with their account', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('020_match_endings.sql');
+    const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('l@example.com') RETURNING id")).id;
+    await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,status) VALUES('t1',$1,'bot','{}',1,'v',1,2,'{}','{}','settled')", [acc]);
+    // Migrations numbered between 020 and 024 land from other branches; apply them first so only 024 is measured.
+    await upTo(files[files.indexOf('024_economy_ledger.sql') - 1]!);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const before = await tables(), ticketsBefore = (await pool.query('SELECT * FROM match_tickets')).rows;
+
+    expect(await upTo('024_economy_ledger.sql')).toEqual(['024_economy_ledger.sql']);
+    expect((await tables()).filter(t => !before.includes(t))).toEqual(['ledger_balances', 'ledger_entries']);
+    expect((await pool.query('SELECT * FROM match_tickets')).rows).toEqual(ticketsBefore);
+    expect(await upTo('024_economy_ledger.sql')).toEqual([]);
+
+    const book = (source: string) => pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','t1',$2,5,10,1,3)", [acc, source]);
+    await book('match');
+    await expect(book('match')).rejects.toThrow();
+    await expect(book('bonus')).rejects.toThrow();
+    await expect(pool.query('UPDATE ledger_entries SET gold=999')).rejects.toThrow(/append-only/);
+    await pool.query("INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,'p1',5,10,5,1,1,3)", [acc]);
+    // The ticket may go (the other seat's account was deleted): the booking stays.
+    await pool.query("DELETE FROM match_tickets WHERE id='t1'");
+    expect((await one(pool, 'SELECT count(*)::int AS n FROM ledger_entries')).n).toBe(1);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [acc]);
+    expect((await one(pool, 'SELECT (SELECT count(*) FROM ledger_entries)::int + (SELECT count(*) FROM ledger_balances)::int AS n')).n).toBe(0);
+  });
+});

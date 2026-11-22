@@ -54,6 +54,8 @@ export interface ProfileServiceDeps {
   host: Pick<Host, 'app' | 'repo' | 'applyColors' | 'twoHumans'>;
   persistence: Pick<Persistence, 'reportSave' | 'saveProfile' | 'saveStatsOf'>;
   quests: Pick<Quests, 'activateQuestProfile' | 'settleQuestMatch'>;
+  /** Called after every profile save (rename, country, switch, create, delete); the public board entry follows from it. */
+  boardChanged?: () => void;
 }
 
 export type ProfileService = ReturnType<typeof createProfileService>;
@@ -63,7 +65,8 @@ export function createProfileService(d: ProfileServiceDeps) {
   const { app, repo, applyColors, twoHumans } = d.host;
   const S = app.session;
   const { devs, playerNames, tour, match } = S;
-  const { reportSave, saveProfile, saveStatsOf } = d.persistence;
+  const { reportSave, saveStatsOf } = d.persistence;
+  const saveProfile = (): void => { d.persistence.saveProfile(); d.boardChanged?.(); };
   const { activateQuestProfile, settleQuestMatch } = d.quests;
   // ---------- Profil, Statistiken, Erfolge ----------
   // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session

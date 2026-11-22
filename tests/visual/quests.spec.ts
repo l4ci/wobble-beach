@@ -92,7 +92,7 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await page.screenshot({ path: info.outputPath('quests-home-desktop.png') });
   const before = (await stored(page)).quests;
   expect(before.daily.quests).toHaveLength(3);
-  expect(before.weekly.quests).toHaveLength(2);
+  expect(before.weekly.quests).toHaveLength(5);
   await page.reload();
   await finishAnimations(page);
   await expect(page.locator('#m-quests')).toBeVisible();
@@ -195,7 +195,7 @@ test('quests add fixed gold once through real settlement even in Purist @desktop
       slot: string;
     }, i: number) => {
       // Full-week shape: catalogue gold and a catalogue target, so the save codec accepts the pair.
-      const typeId = i === 0 ? 'W03' : 'W05', def = questDefinition(typeId);
+      const typeId = ['W03', 'W04', 'W02', 'W05', 'W06'][i], def = questDefinition(typeId);
       return { id: old.id, slot: old.slot, gold: def.gold, typeId, target: def.targets[0], progress: 0, distinct: [], params: {} };
     });
     st.quests = q;

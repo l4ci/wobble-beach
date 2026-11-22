@@ -148,7 +148,7 @@ describe('quest runtime persistence', () => {
     const assignment = f.writes[0]!.quests as QuestState;
     expect(assignment).toMatchObject({ schemaVersion: 1, settlementSequence: 0 });
     expect(assignment.daily.quests).toHaveLength(3);
-    expect(assignment.weekly.quests).toHaveLength(2);
+    expect(assignment.weekly.quests).toHaveLength(5);
     expect([...assignment.daily.quests, ...assignment.weekly.quests].some(q => q.receipt)).toBe(false);
     finish({ ok: true });
     await activating;
@@ -289,7 +289,7 @@ describe('quest runtime persistence', () => {
     const state = saved.quests as QuestState;
     expect(state.daily).toEqual(old.daily);
     expect(state.weekly.key).toBe('2026-11-09');
-    expect(state.weekly.quests.map(q => q.gold)).toEqual([100, 150]);
+    expect(state.weekly.quests.map(q => q.gold)).toEqual([100, 100, 100, 150, 150]);
     expect(state.weekly.quests.every(q => q.progress === 0 && q.receipt === undefined)).toBe(true);
     expect(f.service.view('p').status).toBe('saved');
   });

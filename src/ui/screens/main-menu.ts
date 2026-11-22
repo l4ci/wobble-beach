@@ -147,7 +147,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   const visible = () => !el.hidden && !root.hidden && !root.classList.contains('hidden');
   const tooltips = [
     ...(['m-replays1', 'm-news-icon'] as const).map(id =>
-      mountIconTooltip($(id), { enabled: visible, text: () => t(id === 'm-replays1' ? 'menu.main.replays' : 'menu.news.icon') })),
+      mountIconTooltip($(id), { enabled: visible, placement: 'beside', text: () => t(id === 'm-replays1' ? 'menu.main.replays' : 'menu.news.icon') })),
     // The wardrobe entry has a visible label; only the lock reason needs a tooltip.
     mountIconTooltip($('m-inv1'), {
       enabled: () => visible() && inventoryTile(ctx.session.profile).locked,

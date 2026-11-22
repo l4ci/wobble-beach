@@ -44,7 +44,7 @@ export const itQuests = {
   'quests.help.W03': 'Gioca contro bot di livelli diversi. Ogni livello conta una volta.',
   'quests.help.W04': 'Gioca {n} partite contro un bot di qualsiasi livello e concludile regolarmente.',
   'quests.help.W05': 'Concludi regolarmente {n} partite.',
-  'quests.summary': 'Missioni, oggi {daily} su 3, settimana {weekly} su 2',
+  'quests.summary': 'Missioni, oggi {daily} su 3, settimana {weekly} su {weeklyTotal}',
   'quests.notification': 'Missione completata: +{n} oro accreditato',
   'quests.goal.D01': 'Concludi una partita',
   'quests.goal.D02': 'Segna punti',

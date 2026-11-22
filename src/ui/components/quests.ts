@@ -138,7 +138,7 @@ function mountList(root: HTMLElement, ctx: QuestPorts, options: PanelOptions, he
 /** Accessible compact entry summary; receipts still pending a save are excluded from its completed count. */
 export function questSummary(state: QuestState | null, pending: readonly string[]): string {
   const count = (kind: Period): number => state?.[kind].quests.filter(q => q.receipt && !pending.includes(q.receipt)).length ?? 0;
-  return t('quests.summary', { daily: count('daily'), weekly: count('weekly') });
+  return t('quests.summary', { daily: count('daily'), weekly: count('weekly'), weeklyTotal: state?.weekly.quests.length ?? 0 });
 }
 
 /** Current daily and weekly goals still below target; null means the board is not available. */

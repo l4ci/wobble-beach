@@ -102,6 +102,41 @@ test('main tooltip touch never sticks after a tap @mobile', async ({ page }, inf
   await expect(page.getByRole('tooltip')).toHaveCount(0);
 });
 
+test('home rail tooltip never covers the path to another rail icon @desktop', async ({ page }) => {
+  await boot(page);
+  for (const [width, height] of [[393, 727], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h && document.body.clientWidth === w && document.body.clientHeight === h, [width, height]);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const rail = page.locator('.home-rail button:visible');
+    const ids = await rail.evaluateAll(nodes => nodes.map(node => node.id));
+    expect(ids.length, `rail icons at ${width}×${height}`).toBeGreaterThan(1);
+    for (const from of ids) for (const to of ids.filter(id => id !== from)) {
+      const a = (await page.locator(`#${from}`).boundingBox())!, b = (await page.locator(`#${to}`).boundingBox())!;
+      const start = { x: a.x + a.width / 2, y: a.y + a.height / 2 }, end = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      await page.mouse.move(start.x, start.y);
+      await expect(page.getByRole('tooltip'), `${from} at ${width}×${height}`).toBeVisible();
+      await bounds(page, page.locator(`#${from}`));
+      // Every point on the straight pointer path, inside the target icon, hits the target and not the open tooltip.
+      const blocked = await page.evaluate(([s, e, target]) => {
+        const hits: string[] = [];
+        for (let i = 0; i <= 20; i++) {
+          const x = s.x + (e.x - s.x) * i / 20, y = s.y + (e.y - s.y) * i / 20;
+          const hit = document.elementFromPoint(x, y);
+          if (hit?.closest('.icon-tooltip')) hits.push(`tooltip at ${Math.round(x)},${Math.round(y)}`);
+        }
+        const last = document.elementFromPoint(e.x, e.y);
+        if (!last?.closest(`#${target}`)) hits.push(`target centre hits ${last?.className || last?.tagName}`);
+        return hits;
+      }, [start, end, to] as const);
+      expect(blocked, `${from} → ${to} at ${width}×${height}`).toEqual([]);
+      await page.mouse.move(end.x, end.y, { steps: 8 });
+      await expect(page.getByRole('tooltip'), `${to} after moving from ${from}`).toHaveText(to === 'm-news-icon' ? 'News' : (await page.locator(`#${to}`).getAttribute('aria-label'))!);
+    }
+    await page.mouse.move(0, 0);
+  }
+});
+
 test('main tooltip geometry survives narrow and short viewports @desktop @mobile', async ({ page }) => {
   await boot(page);
   for (const [width, height] of [[320, 568], [568, 320], [844, 240]]) {

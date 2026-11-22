@@ -2,7 +2,8 @@ import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import { checkpointPatch, commitStep, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { bookSettled } from './pg-ledger';
+import { checkpointPatch, commitStep, idleOf, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Row {
@@ -27,11 +28,41 @@ const rowTicket = (r: Row): StoredTicket => ({
   evidenceAt: r.evidence_at === null ? null : Number(r.evidence_at),
 });
 const SELECT = 'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = $1';
+const seatAccounts = (r: { account_id: string; opponent_account_id: string | null }): string[] =>
+  [r.account_id, r.opponent_account_id].filter((a): a is string => a !== null).sort();
+
+/**
+ * The lock order of every path that can settle a ticket (commit, status, checkpoint, join and the sweep's `settleOne`):
+ *   1. the requester's own account row (`withAccountTransaction`, FOR NO KEY UPDATE; the sweep has none),
+ *   2. every seat's account row in id order, FOR KEY SHARE (the sweep: FOR SHARE SKIP LOCKED),
+ *   3. the ticket row, FOR UPDATE,
+ *   4. the seats' ledger balance rows in (account, profile) order (`bookSettled`).
+ * Step 2 is what the ledger's foreign keys to `accounts` take on insert. Taken after the ticket, it waited for the other seat's
+ * request, which holds that account and waits for the ticket: a deadlock (#1343). KEY SHARE does not conflict with a request's
+ * NO KEY UPDATE, so two seats' requests never wait on each other's account; only a deletion or a login (FOR UPDATE) makes step
+ * 2 wait, and neither holds a ticket while it does.
+ */
+async function lockTicket(client: Client, id: string): Promise<boolean> {
+  for (;;) {
+    const seen = (await client.query<{ account_id: string; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1', [id])).rows[0];
+    if (!seen) return false;
+    const accounts = seatAccounts(seen);
+    await client.query('SELECT id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR KEY SHARE', [accounts]);
+    // A join may bind the opponent between the read above and the lock: the ticket lock is then given back (the savepoint
+    // releases it) and the new seat's account locked first, so step 2 never runs under the ticket lock.
+    await client.query('SAVEPOINT ticket_lock');
+    const held = (await client.query<{ account_id: string; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1 FOR UPDATE', [id])).rows[0];
+    if (!held || seatAccounts(held).every(a => accounts.includes(a))) { await client.query('RELEASE SAVEPOINT ticket_lock'); return !!held; }
+    await client.query('ROLLBACK TO SAVEPOINT ticket_lock');
+    await client.query('RELEASE SAVEPOINT ticket_lock');
+  }
+}
+
 async function load(client: Client, id: string, lock: boolean): Promise<StoredTicket | null> {
   // Lock first, read second. `SELECT … FOR UPDATE OF t` with the result join re-reads only `t` after a lock wait: a ticket a
   // concurrent transaction settled meanwhile came back `settled` with the join's old snapshot, i.e. without its result.
   // A separate statement takes a fresh snapshot once the lock is held.
-  if (lock && !(await client.query('SELECT 1 FROM match_tickets WHERE id=$1 FOR UPDATE', [id])).rowCount) return null;
+  if (lock && !(await lockTicket(client, id))) return null;
   const res = await client.query<Row>(SELECT, [id]);
   return res.rows[0] ? rowTicket(res.rows[0]) : null;
 }
@@ -49,8 +80,11 @@ export async function deleteAccountMatches(client: Client, accountId: string): P
   await client.query('DELETE FROM match_tickets WHERE account_id=$1 OR opponent_account_id=$1', [accountId]);
 }
 
-/** Writes one step's patch to the locked ticket row (only the fields it names), and the result row of a settlement. */
-async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: number): Promise<void> {
+/**
+ * Writes one step's patch to the locked ticket row (only the fields it names), and the result row of a settlement, which also
+ * books the ticket in the shadow ledger (#1343) in the same transaction. `idle`: the local two-player sides a commit re-simulated.
+ */
+async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: number, idle: readonly [boolean, boolean] | null = null): Promise<void> {
   const sets: string[] = [], values: unknown[] = [t.id];
   const put = (column: string, value: unknown, cast = ''): void => { values.push(value); sets.push(`${column}=$${values.length}${cast}`); };
   const json = (v: unknown): string | null => (v === null ? null : JSON.stringify(v));
@@ -75,6 +109,7 @@ async function writePatch(client: Client, t: StoredTicket, p: TicketPatch, now: 
     await client.query(
       'INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
       [t.id, t.mode, t.version, p.result.winner, JSON.stringify(p.result), p.result.ticks, p.result.checksum, p.resultDigest ?? p.digest, p.closedAt ?? now]);
+    if (p.status === 'settled') await bookSettled(client, t, p.result, p.closedAt ?? now, idle);
   }
 }
 /** `versionStep` on the locked ticket before a request (R0 only); the ticket as it stands afterwards. */
@@ -140,7 +175,7 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
         if (!locked || seat === null) return { kind: 'not-found' as const };
         const t = await version(client, locked, input.now, input.serverVersion);
         const step = commitStep(t, seat, input);
-        if (step.act === 'write') await writePatch(client, t, step.patch, input.now);
+        if (step.act === 'write') await writePatch(client, t, step.patch, input.now, idleOf(input));
         return step.result;
       });
     },
@@ -186,9 +221,10 @@ export function pgMatchStore(pool: pg.Pool): MatchStore {
 }
 
 /**
- * The sweep's settlement of one due ticket, without a session. Lock order as in an account transaction: both seats' account
- * rows first (shared, `SKIP LOCKED`: a row a deletion or a request holds is skipped this round, never waited for), then the
- * ticket (`SKIP LOCKED` too). A seat inside a pending account deletion is left alone: the deletion removes the ticket.
+ * The sweep's settlement of one due ticket, without a session. The lock order of `lockTicket`: both seats' account rows first
+ * (FOR SHARE, which covers the ledger's foreign keys; `SKIP LOCKED`: a row a deletion or a request holds is skipped this round,
+ * never waited for), then the ticket (`SKIP LOCKED` too), then the balance rows. A seat inside a pending account deletion is
+ * left alone: the deletion removes the ticket.
  */
 async function settleOne(pool: pg.Pool, id: string, now: number, serverVersion: string, lim: EndingLimits, clock?: () => number): Promise<boolean> {
   const client = await pool.connect();
