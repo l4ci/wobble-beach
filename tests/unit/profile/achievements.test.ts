@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ACH } from '../../../src/data/achievements';
+import { ACH, ownedCounts } from '../../../src/data/achievements';
+import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
+import { FREE_ITEMS } from '../../../src/data/items';
+import { t } from '../../../src/i18n';
+import { normProfile } from '../../../src/storage/profile-codec';
 import { achStatus, achTier, achTiers, filterAchievements, unlocksBetween, type AchFilter } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 
@@ -69,5 +73,21 @@ describe('filterAchievements', () => {
     expect(achStatus(def('games'), st)).toBe('done');
     expect(achStatus(def('wins'), st)).toBe('progress');
     expect(achStatus(def('replays'), st)).toBe('locked');
+  });
+});
+
+describe('sets achievement (#1282)', () => {
+  const NONE = { wardrobe: 0, sets: 0 };
+  it('sets: going from 0 to 2 complete sets of 2 unlocks "1 set" and then "all sets"', () => {
+    const st = newProfileStats();
+    const u = unlocksBetween(achTiers(st, NONE), st, 'Ann', false, { wardrobe: 0, sets: 2 }).filter(x => x.id === 'sets');
+    expect(u.map(x => [x.tier, x.title])).toEqual([[1, t('ach.sets.t0')], [2, t('ach.sets.t2')]]);
+    expect(achStatus(def('sets'), st, { wardrobe: 0, sets: 2 })).toBe('done');
+    expect(achStatus(def('sets'), st, { wardrobe: 0, sets: 1 })).toBe('progress');
+  });
+  it('sets: a stored profile that already owns every Santa part counts one set on load, with no migration', () => {
+    const stored = JSON.parse(JSON.stringify({ id: 'p1', name: 'Ann', inventory: [...FREE_ITEMS, ...cosmeticSetById('santa')!.items] })) as unknown;
+    const p = normProfile(stored, () => 'new')!;
+    expect(achTier(def('sets'), newProfileStats(), ownedCounts(p.inventory))).toBe(1);
   });
 });

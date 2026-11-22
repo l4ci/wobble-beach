@@ -42,8 +42,10 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
 });
 
 const homeCases: LibraryCase[] = [
-  home('home-unpublished-locale', 'Home · unpublished locale preview', 'Select any preview language in the catalog toolbar to review complete unpublished translations at desktop and phone sizes.',
-    { profile: true }, ['unpublished-locale'], [{ state: 'unpublished-locale', selector: '#m-playbig .nav-label', text: () => t('menu.main.play') }]),
+  home('home-locale-review', 'Home · locale review', 'Select any language in the catalog toolbar to review the home screen translation at desktop and phone sizes.',
+    { profile: true }, ['locale-review', 'label-fit'], [{ state: 'locale-review', selector: '#m-playbig .nav-label', text: () => t('menu.main.play') },
+      // #1338: a bottom-bar label too long for its button shrinks its own font (text-fit); review it in Danish or Polish at 390×844.
+      { state: 'label-fit', selector: '#m-ach1 .nav-label[data-fit]', text: () => t('menu.main.achievements') }]),
   {
     id: 'home-pad-navigation', title: 'Home · gamepad focus', group: 'Screens',
     description: 'The existing focus ring and spatial navigation on the production home screen.',
