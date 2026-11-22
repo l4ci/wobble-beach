@@ -21,6 +21,8 @@ export const REQUIRED_ACCOUNT_CASES: Readonly<Record<string, readonly string[]>>
   'admin-tracking': ['recorded', 'zero', 'unavailable', 'older-server'],
   'admin-figures': ['accounts', 'devices', 'storage', 'rooms', 'unavailable-value'],
   'replays-empty': ['empty'],
+  'replays-one': ['one'],
+  'replays-long': ['long'],
   'replays-list': ['playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'],
   'replays-verdict': ['ok', 'checksum', 'invalid'],
   'replays-share-denied': ['clipboard-denied'],
