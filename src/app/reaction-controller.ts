@@ -14,6 +14,8 @@ export interface ReactionControllerDeps {
   button: HTMLElement;
   /** Local player the touch button belongs to, or -1 without touch or tilt control. */
   touchSide(): number;
+  /** Two local humans share the screen (left half player 1, right half player 2): the button keeps the centre line and the picker opens around the own wobble. */
+  twoHumans(): boolean;
   /** Client-pixel centre of the wheel for a match side (keyboard, mouse and gamepad: around the blob). */
   anchor(side: 0 | 1): { x: number; y: number };
   now(): number;
@@ -39,10 +41,11 @@ export function createReactionController(d: ReactionControllerDeps): { update():
     if (touch[i]) { cancelReaction(d.intents[i]); drag = null; return; }
     openReaction(d.intents[i]); touch[i] = true; drag = pointerId === null ? null : { pointerId, i };
   };
-  // A press opens at once, so the same finger can slide on; a click without a press (keyboard, screen reader) still toggles.
-  let pressed = false;
-  d.button.addEventListener('pointerdown', e => { pressed = true; toggle(e.pointerId); });
-  d.button.addEventListener('click', () => { if (pressed) pressed = false; else toggle(null); });
+  // A press opens at once, so the same finger can slide on. A click from a pointer (detail ≥ 1) was that press; a click
+  // without one (detail 0: keyboard, screen reader) toggles on its own.
+  d.button.addEventListener('pointerdown', e => toggle(e.pointerId));
+  d.button.addEventListener('click', e => { if (e.detail === 0) toggle(null); });
+  const locked = (i: number): boolean => d.app.session.reactions.lockedFor(localSide(d.app, i), d.now()) > 0;
   const dragged = (e: Point): { i: number; slot: number | null } | null =>
     drag && e.pointerId === drag.pointerId && touch[drag.i] ? { i: drag.i, slot: d.wheels[drag.i].slotAt(e.clientX, e.clientY) } : null;
   addEventListener('pointermove', e => { const g = dragged(e); if (g) d.intents[g.i].pick = g.slot; });
@@ -50,34 +53,38 @@ export function createReactionController(d: ReactionControllerDeps): { update():
     const g = dragged(e);
     if (!g) return;
     drag = null;
+    // In the cooldown a release on an emoji does what a tap on it does: nothing; the picker keeps showing the wait.
+    if (g.slot !== null && locked(g.i)) { d.intents[g.i].pick = null; return; }
     if (g.slot !== null) { pick(g.i, g.slot); return; }
     const r = d.button.getBoundingClientRect();
     // Let go on the button: a tap, the picker stays open for a second tap. Anywhere else: the slide was abandoned.
     if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) d.intents[g.i].pick = null;
     else cancelReaction(d.intents[g.i]);
   });
-  addEventListener('pointercancel', e => { if (dragged(e)) drag = null; });
+  addEventListener('pointercancel', e => { const g = dragged(e); if (g) { drag = null; d.intents[g.i].pick = null; } });
   // A tap outside the wheel and the button cancels a touch-opened menu.
   addEventListener('pointerdown', e => {
     const tg = e.target as HTMLElement | null;
     if (tg?.closest?.('.reaction-wheel, #react-btn')) return;
     for (let i = 0; i < 2; i++) if (touch[i]) cancelReaction(d.intents[i]);
   }, true);
-  const close = (i: number): void => { open[i] = false; touch[i] = false; if (drag?.i === i) drag = null; d.wheels[i].render({ open: false, slot: null, waitMs: 0, x: 0, y: 0, touch: false }); };
+  const close = (i: number): void => { open[i] = false; touch[i] = false; if (drag?.i === i) drag = null; d.wheels[i].render({ open: false, slot: null, waitMs: 0, x: 0, y: 0, touch: false, grid: false }); };
   return {
     pick,
     update() {
       const available = reactionsAvailable(d.app), online = d.app.session.mode === 'online', now = d.now();
-      const ts = d.touchSide();
+      const ts = d.touchSide(), two = d.twoHumans();
       d.button.hidden = !(available && ts >= 0);
+      d.button.classList.toggle('two', two);
       for (let i = 0; i < 2; i++) {
         const r = d.intents[i];
         if (!available || (online && i > 0)) { if (open[i]) close(i); if (r.held) cancelReaction(r); r.released = false; continue; }
         const side = localSide(d.app, i);
         if (r.held) {
           open[i] = true;
-          const { x, y } = touch[i] ? centreOf(d.button) : d.anchor(side);
-          d.wheels[i].render({ open: true, slot: r.pick ?? aimToSlot(r.aim.x, r.aim.y), waitMs: d.app.session.reactions.lockedFor(side, now), x, y, touch: touch[i] });
+          const grid = touch[i] && !two;
+          const { x, y } = grid ? centreOf(d.button) : d.anchor(side);
+          d.wheels[i].render({ open: true, slot: r.pick ?? aimToSlot(r.aim.x, r.aim.y), waitMs: d.app.session.reactions.lockedFor(side, now), x, y, touch: touch[i], grid });
         } else if (open[i] || r.released) {
           const slot = r.pick ?? aimToSlot(r.aim.x, r.aim.y);
           close(i); r.aim.x = 0; r.aim.y = 0; r.pick = null; r.released = false;

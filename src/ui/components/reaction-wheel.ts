@@ -12,8 +12,10 @@ export interface WheelView {
   waitMs: number;
   /** Centre in client pixels. */
   x: number; y: number;
-  /** Opened by the touch button: the slots take taps and sit in a grid above the centre (reactions.css). */
+  /** Opened by the touch button: the slots take taps. */
   touch: boolean;
+  /** One touch player: the slots sit in a grid above the centre, the opener (reactions.css); otherwise radial around it. */
+  grid: boolean;
 }
 
 export interface ReactionWheel {
@@ -51,13 +53,14 @@ export function mountReactionWheel(root: HTMLElement, onPick: (slot: number) => 
     el,
     render(v) {
       const waitS = Math.ceil(v.waitMs / 1000);
-      const key = v.open ? `${v.slot}|${waitS}|${Math.round(v.x)}|${Math.round(v.y)}|${v.touch}` : 'closed';
+      const key = v.open ? `${v.slot}|${waitS}|${Math.round(v.x)}|${Math.round(v.y)}|${v.touch}|${v.grid}` : 'closed';
       if (key === last) return;
       last = key;
       el.hidden = !v.open;
       if (!v.open) return;
       el.style.left = `${Math.round(v.x)}px`; el.style.top = `${Math.round(v.y)}px`;
       el.classList.toggle('touch', v.touch);
+      el.classList.toggle('grid', v.grid);
       el.classList.toggle('locked', waitS > 0);
       slots.forEach((b, k) => { b.classList.toggle('on', k === v.slot); b.setAttribute('aria-disabled', String(waitS > 0)); });
       wait.textContent = waitS > 0 ? t('reaction.wait', { n: waitS }) : '';

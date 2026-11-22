@@ -9,8 +9,8 @@ type Box = { x: number; y: number; w: number; h: number };
 const ORIENTATIONS = ['portrait', 'landscape'] as const;
 const LAYOUTS = ['button', 'stick'] as const;
 
-async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], touchJump: typeof LAYOUTS[number]): Promise<void> {
-  const size = page.viewportSize()!;
+async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], touchJump: typeof LAYOUTS[number], o: { size?: { width: number; height: number }; mode?: 'bot' | '2p' } = {}): Promise<void> {
+  const size = o.size ?? page.viewportSize()!;
   const [short, long] = [Math.min(size.width, size.height), Math.max(size.width, size.height)];
   await page.setViewportSize(orientation === 'portrait' ? { width: short, height: long } : { width: long, height: short });
   await page.addInitScript(({ preset, mode }) => {
@@ -24,7 +24,11 @@ async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], 
   }, { preset: PRESETS.player, mode: touchJump });
   await page.goto('/dist/index.html?wbdebug=1');
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bot"]');
+  await page.click(`.modebtn[data-mode="${o.mode ?? 'bot'}"]`);
+  if (o.mode === '2p') {   // both players on touch: the left half is P1's, the right half P2's
+    const slots = page.locator('#m-slots > .slot');
+    for (let i = 0; i < 2; i++) await slots.nth(i).locator(':scope > .chips').last().getByRole('button', { name: /Touch/ }).click();
+  }
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await expect.poll(() => page.evaluate(() => window.__wbDebug!.online.world().phase), { timeout: 20_000 }).toBe('play');
@@ -42,13 +46,24 @@ async function box(page: Page, selector: string): Promise<Box | null> {
 
 const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-async function pointer(page: Page, type: string, x: number, y: number): Promise<void> {
-  await page.locator('#react-btn').dispatchEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true });
+/** One finger: a native touch where the engine lets the test drive it (CDP in chromium), else pointer events dispatched on the opener. */
+async function finger(page: Page, browserName: string): Promise<(type: 'down' | 'move' | 'up', x: number, y: number) => Promise<void>> {
+  if (browserName === 'chromium') {
+    const cdp = await page.context().newCDPSession(page);
+    const kind = { down: 'touchStart', move: 'touchMove', up: 'touchEnd' } as const;
+    return async (type, x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: kind[type], touchPoints: type === 'up' ? [] : [{ x, y, id: 7 }] }); };
+  }
+  return (type, x, y) => page.locator('#react-btn').dispatchEvent(`pointer${type}`, { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true });
 }
 
-for (const orientation of ORIENTATIONS) for (const layout of LAYOUTS) {
-  test(`touch picker opens at the opener and clears the controls and the score: ${orientation}, ${layout} jump @mobile`, async ({ page }, testInfo) => {
-    await startMatch(page, orientation, layout);
+// The device size, plus the narrow portrait phones where the round stick takes most of the width (360: common Android, 320: the catalog's narrow frame).
+const SIZES = [
+  ...ORIENTATIONS.map(orientation => ({ orientation, size: undefined, label: orientation as string })),
+  ...[360, 320].map(width => ({ orientation: 'portrait' as const, size: { width, height: width === 320 ? 568 : 740 }, label: `portrait ${width} px` })),
+];
+for (const { orientation, size, label } of SIZES) for (const layout of LAYOUTS) {
+  test(`touch picker opens at the opener and clears the controls and the score: ${label}, ${layout} jump @mobile`, async ({ page }, testInfo) => {
+    await startMatch(page, orientation, layout, { size });
     await page.locator('#react-btn').tap();
     await expect(page.locator('.reaction-wheel.touch:not([hidden])')).toBeVisible();
     const { width, height } = page.viewportSize()!;
@@ -57,8 +72,8 @@ for (const orientation of ORIENTATIONS) for (const layout of LAYOUTS) {
     // The score block is drawn on the canvas, top centre; score and names end about 75 px each side and 90 px down on a phone.
     const score: Box = { x: width / 2 - 130, y: 0, w: 260, h: 120 };
     const gap = Math.round(opener.y - (picker.y + picker.h));
-    await page.screenshot({ path: testInfo.outputPath(`picker-${orientation}-${layout}.png`) });   // evidence for review, never committed
-    console.log('touch picker geometry', JSON.stringify({ orientation, layout, width, height, opener, picker, stick, jump, gap }));
+    await page.screenshot({ path: testInfo.outputPath(`picker-${label.replace(/ /g, '-')}-${layout}.png`) });   // evidence for review, never committed
+    console.log('touch picker geometry', JSON.stringify({ label, layout, width, height, opener, picker, stick, jump, gap }));
     // AC-1: the picker sits right above the opener, its right edge flush with the opener's.
     expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThanOrEqual(16);
@@ -74,15 +89,16 @@ for (const orientation of ORIENTATIONS) for (const layout of LAYOUTS) {
   });
 }
 
-test('touch picker: press the opener, slide onto an emoji and release sends it @mobile', async ({ page }) => {
+test('touch picker: press the opener, slide onto an emoji and release sends it @mobile', async ({ page, browserName }) => {
   await startMatch(page, 'portrait', 'button');
+  const touch = await finger(page, browserName);
   const o = (await box(page, '#react-btn'))!;
-  await pointer(page, 'pointerdown', o.x + o.w / 2, o.y + o.h / 2);
+  await touch('down', o.x + o.w / 2, o.y + o.h / 2);
   await expect(page.locator('.reaction-wheel.touch:not([hidden])')).toBeVisible();   // the picker opens on the next frame
   const slot = (await box(page, '.reaction-wheel.touch:not([hidden]) .reaction-slot[data-slot="1"]'))!;
-  await pointer(page, 'pointermove', slot.x + slot.w / 2, slot.y + slot.h / 2);
+  await touch('move', slot.x + slot.w / 2, slot.y + slot.h / 2);
   await expect(page.locator('.reaction-wheel.touch:not([hidden]) .reaction-slot[data-slot="1"]')).toHaveClass(/\bon\b/);
-  await pointer(page, 'pointerup', slot.x + slot.w / 2, slot.y + slot.h / 2);
+  await touch('up', slot.x + slot.w / 2, slot.y + slot.h / 2);
   await expect(page.locator('.reaction-wheel.touch')).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.__wbDebug!.reactions()[0])).toBe('laugh');
 });
@@ -92,7 +108,8 @@ test('touch picker: tap opens, a tap outside cancels, the cooldown still shows @
   const btn = page.locator('#react-btn'), wheel = page.locator('.reaction-wheel.touch');
   await btn.tap();
   await expect(wheel).toBeVisible();
-  await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })));   // a tap outside
+  const { width, height } = page.viewportSize()!;
+  await page.touchscreen.tap(width / 2, height * 0.4);   // a native tap on the court, away from the controls and the picker
   await expect(wheel).toBeHidden();
   expect(await page.evaluate(() => window.__wbDebug!.reactions()[0])).toBeNull();
   for (let i = 0; i < 3; i++) {   // three sends fill the window; the next open shows the wait
@@ -102,4 +119,21 @@ test('touch picker: tap opens, a tap outside cancels, the cooldown still shows @
   }
   await btn.tap();
   await expect(page.locator('.reaction-wheel.touch.locked .reaction-wait')).toHaveText(/\d/);
+});
+
+test('local two-player touch: the opener stays on the centre line and the picker opens around player 1\'s wobble @mobile', async ({ page }) => {
+  await startMatch(page, 'landscape', 'button', { mode: '2p' });
+  const { width } = page.viewportSize()!;
+  await expect(page.locator('#react-btn')).toHaveClass(/\btwo\b/);
+  const opener = (await box(page, '#react-btn'))!;
+  expect(Math.abs(opener.x + opener.w / 2 - width / 2)).toBeLessThanOrEqual(1);   // on the line between the halves, as before #1359
+  await page.locator('#react-btn').tap();
+  const wheel = page.locator('.reaction-wheel.touch:not([hidden])');
+  await expect(wheel).toBeVisible();
+  await expect(wheel).not.toHaveClass(/\bgrid\b/);
+  const picker = (await box(page, '.reaction-wheel.touch:not([hidden]) .reaction-slot'))!;
+  expect(picker.x + picker.w, 'player 1\'s picker stays out of player 2\'s half').toBeLessThanOrEqual(width / 2);
+  await page.locator('.reaction-wheel.touch:not([hidden]) .reaction-slot[data-slot="0"]').tap();
+  await expect(wheel).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.reactions()[0])).toBe('thumbs');
 });

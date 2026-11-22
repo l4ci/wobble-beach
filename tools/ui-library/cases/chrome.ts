@@ -350,7 +350,7 @@ let picker: { wheel: ReturnType<WheelModule['mountReactionWheel']>; opener: HTML
 const pickerState = (state: 'closed' | 'open' | 'locked') => (): void => {
   const { wheel, opener, centreOf } = picker!;
   const { x, y } = centreOf(opener);
-  wheel.render({ open: state !== 'closed', slot: state === 'open' ? 1 : null, waitMs: state === 'locked' ? 1500 : 0, x, y, touch: true });
+  wheel.render({ open: state !== 'closed', slot: state === 'open' ? 1 : null, waitMs: state === 'locked' ? 1500 : 0, x, y, touch: true, grid: true });
 };
 const reactionPickerTouch: LibraryCase = {
   id: 'reaction-picker-touch', presentation: 'atom', title: 'Touch controls · reaction picker', group: 'Controls',

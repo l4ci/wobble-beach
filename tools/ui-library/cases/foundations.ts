@@ -256,7 +256,7 @@ export const foundations: LibraryCase[] = [
       root.append(mkChip(reduced ? 'Reduced motion' : 'Press me (animated)', () => {}));
       const { mountReactionWheel } = await import('../../../src/ui/components/reaction-wheel');
       const wheel = mountReactionWheel(root, slot => root.dataset.reaction = String(slot));
-      wheel.render({ open: true, slot: 0, waitMs: 0, x: 260, y: 150, touch: false });
+      wheel.render({ open: true, slot: 0, waitMs: 0, x: 260, y: 150, touch: false, grid: false });
       root.style.minHeight = '250px';
     },
   }),
