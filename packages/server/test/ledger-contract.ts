@@ -17,11 +17,11 @@ export const ticket = (id: string, mode: MatchTicketMode, profileId: string | nu
   ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version, issuedAt: 100, expiresAt: 10_000_000, ranked: false });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 });
-const facts = (tick = 100, score: [number, number] = [15, 3], sets: [number, number] = [1, 0], checksum = 123) =>
+export const facts = (tick = 100, score: [number, number] = [15, 3], sets: [number, number] = [1, 0], checksum = 123) =>
   ({ tick, checksum, evidence: { sets, score, setScores: [[15, 3]] as [number, number][] }, smashes: [1, 2] as [number, number], playSeconds: 2, lastActive: [90, 95] as [number | null, number | null] });
 export const lk = (n: number): string => { const b = Buffer.alloc(16); b.writeUInt32LE(n >>> 0); return b.toString('hex'); };
 const chainOf = (links: number, base = 1000): string => Buffer.concat(Array.from({ length: links }, (_, k) => Buffer.from(lk(base + (k + 1) * 30), 'hex'))).toString('base64');
-const seatEnd = (length: number, over: Partial<SeatEnd> = {}, base = 1000): SeatEnd => ({
+export const seatEnd = (length: number, over: Partial<SeatEnd> = {}, base = 1000): SeatEnd => ({
   at: 200, length, checksum: base + length, finished: false, end: facts(length, [15, 3], [1, 0], base + length),
   trail: encodeTrail(Array.from({ length: Math.floor(length / 30) }, (_, k) => base + (k + 1) * 30)), chain: chainOf(Math.floor(length / 30), base), events: [facts(45, [1, 0], [0, 0], 0)], ...over,
 });

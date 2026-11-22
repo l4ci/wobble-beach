@@ -20,7 +20,7 @@ export const defaultLedgerError = (e: unknown): void => { console.error(`ledger 
 
 /** Lock conflicts (deadlock, serialization failure, lock not available, statement timeout while waiting for a row): transient, the whole settlement is retried. */
 const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03', '57014']);
-const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string);
+export const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string);
 
 /**
  * Books a ticket that this transaction settles with `result` (the ledger, #1343), inside the ticket's transaction and under its

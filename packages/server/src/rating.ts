@@ -70,18 +70,17 @@ export const logRatingSkip = (t: StoredTicket, why: string, log: (line: string) 
   log(JSON.stringify({ event: 'rating-unchanged', ticket: t.id, why }));
 };
 
-/** The memory match store's write: rates a settled ranked ticket once (`ratingDecision` decided it). */
+/** The memory match store's write: rates a settled ranked ticket (`ratingDecision` decided it); called once per closing. */
 export interface RatingBooker { rate(t: StoredTicket, result: VerifiedResult, at: number): void }
 
 /** In-memory twin of `pgRatingStore`; `authorize` is the account-save store's session, device and fence check. */
 export function memoryRatingStore(authorize: (proof: AccountProof, device: string) => void, wait: () => Promise<void> | undefined = () => undefined): RatingStore & RatingBooker {
-  const rows = new Map<string, Rating & { updatedAt: number }>(), rated = new Set<string>();
+  const rows = new Map<string, Rating & { updatedAt: number }>();
   const current = (accountId: string): Rating => { const r = rows.get(accountId); return r ? { rating: r.rating, games: r.games } : { rating: RATING_START, games: 0 }; };
   return {
     rate(t, result, at) {
-      // The memory twin of the pg fence: a ticket rates once, whichever path closes it.
-      if (rated.has(t.id) || t.opponentAccountId === null) return;
-      rated.add(t.id);
+      // No fence of its own: the match store closes a ticket once, so a double settle there rates twice here, as on PostgreSQL.
+      if (t.opponentAccountId === null) return;
       const seats = [t.accountId, t.opponentAccountId] as const;
       const next = eloStep([current(seats[0]), current(seats[1])], result.winner);
       rows.set(seats[0], { ...next[0], updatedAt: at });

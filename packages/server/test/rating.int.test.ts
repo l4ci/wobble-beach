@@ -23,5 +23,17 @@ const holdRating = async (accountId: string) => {
   return async () => { try { await c.query('ROLLBACK'); } finally { c.release(); } };
 };
 
-ratingContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); },
-  { make: async () => { await clean(); return accountHarness(pgStore(quick), pgAuthStore(quick)); }, holdRating });
+const holdBalance = async (accountId: string, profileId: string) => {
+  await pool.query('INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,0,0,0,0,1,1) ON CONFLICT DO NOTHING', [accountId, profileId]);
+  const c = await pool.connect();
+  await c.query('BEGIN');
+  await c.query('SELECT 1 FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [accountId, profileId]);
+  return async () => { try { await c.query('ROLLBACK'); } finally { c.release(); } };
+};
+
+// A game count at the integer ceiling: the next rated game cannot be written (22003), a persistent fault, not a lock conflict.
+const poison = async (_f: unknown, accountId: string) => {
+  await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,1000,2147483647,1) ON CONFLICT (account_id) DO UPDATE SET games=2147483647', [accountId]);
+};
+ratingContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); }, poison,
+  { make: async () => { await clean(); return accountHarness(pgStore(quick), pgAuthStore(quick)); }, holdRating, holdBalance });
