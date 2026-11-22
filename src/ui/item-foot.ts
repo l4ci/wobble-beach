@@ -37,7 +37,7 @@ export function itemFootView(i: ItemFootInput): ItemFootView {
   // Out of season the disabled button carries the season; during its sale the price does.
   const season = i.season && i.status.kind !== 'season' && !owned ? t(seasonKey(i.season)) : '';
   return {
-    id: i.id, nameHtml: cosmeticNameHtml(itemLabel(i.id), i.id),
+    id: i.id, nameHtml: cosmeticNameHtml(itemLabel(i.id), i.id, 'foot'),
     priceText: owned ? '' : season ? `${price} · ${season}` : price,
     priceShort: i.status.kind === 'short', action: i.action,
     label: i.action === 'equip' ? t('screens.inv.equip') : i.action === 'equipped' ? t('screens.inv.equipped') : b.label,

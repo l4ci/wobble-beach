@@ -5,20 +5,21 @@ import type { StoredTicket } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface BalanceRow { account_id: string; profile_id: string; gold: string; xp: string; gold_earned: string; reward_streak: string; reward_level: number }
-interface EntryRow { ticket_id: string; account_id: string; profile_id: string; source: LedgerSource; gold: string; xp: string; economy_version: number; booked_at: string }
+interface EntryRow { ticket_id: string | null; request_id: string | null; item_id: string | null; account_id: string; profile_id: string; source: LedgerSource; gold: string; xp: string; economy_version: number; booked_at: string }
 
 const balanceOf = (r: BalanceRow): LedgerBalance =>
   ({ gold: Number(r.gold), xp: Number(r.xp), goldEarned: Number(r.gold_earned), rewardStreak: Number(r.reward_streak), rewardLevel: r.reward_level });
 const entryOf = (r: EntryRow): LedgerEntry => ({
   ticketId: r.ticket_id, accountId: r.account_id, profileId: r.profile_id, source: r.source, gold: Number(r.gold), xp: Number(r.xp),
   economyVersion: r.economy_version, bookedAt: Number(r.booked_at),
+  ...(r.request_id === null ? {} : { requestId: r.request_id }), ...(r.item_id === null ? {} : { itemId: r.item_id }),
 });
 const pairKey = (a: string, p: string): string => `${a}\u0000${p}`;
 
 export const defaultLedgerError = (e: unknown): void => { console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`); };
 
-/** Lock conflicts (deadlock, serialization failure, lock not available): transient, the whole settlement is retried. */
-const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03']);
+/** Lock conflicts (deadlock, serialization failure, lock not available, statement timeout while waiting for a row): transient, the whole settlement is retried. */
+const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03', '57014']);
 const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string);
 
 /**
@@ -27,7 +28,7 @@ const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== n
  * every seat's account row and the ticket; here each seat's balance row is created if missing and locked in (account, profile)
  * order, so two tickets of one profile book one after the other. A seat already booked for this ticket is skipped; the unique
  * key (ticket, account, profile, source) is the last fence. Under a savepoint: a fault is reported and rolled back, the ticket
- * still settles (shadow: the ledger must never block a verified result). A lock conflict is not swallowed: it fails the whole
+ * still settles (shadow: the ledger must never block a verified result). A lock conflict (a statement timeout during the wait for a balance row included) is not swallowed: it fails the whole
  * transaction, so the ticket stays open and the next status read or sweep settles and books it together.
  */
 export async function bookSettled(client: Client, t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, onError: (e: unknown) => void = defaultLedgerError): Promise<void> {
