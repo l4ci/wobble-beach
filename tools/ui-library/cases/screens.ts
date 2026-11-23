@@ -42,6 +42,11 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
 });
 
 const homeCases: LibraryCase[] = [
+  // #1406: the achievements entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
+  home('home-ach-claims', 'Home · achievement rewards to claim', 'The Achievements entry carries a badge with the number of achievements whose reward is not claimed yet; its accessible name says the count.',
+    { profile: true, openClaims: true }, ['claims-open'], [{ state: 'claims-open', selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '16' }]),
+  home('home-ach-claims-none', 'Home · no achievement rewards to claim', 'Every reached tier claimed: the Achievements entry shows no badge and only its visible label names it.',
+    { profile: true }, ['claims-none'], [{ state: 'claims-none', selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' }]),
   home('home-locale-review', 'Home · locale review', 'Select any language in the catalog toolbar to review the home screen translation at desktop and phone sizes.',
     { profile: true }, ['locale-review', 'label-fit'], [{ state: 'locale-review', selector: '#m-playbig .nav-label', text: () => t('menu.main.play') },
       // #1338: a bottom-bar label too long for its button shrinks its own font (text-fit); review it in Danish or Polish at 390×844.

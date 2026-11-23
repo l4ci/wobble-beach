@@ -216,6 +216,10 @@ export const enScreens = {
   'screens.ach.progress': '{pct} percent to the next tier',
   'screens.ach.markDone': 'reached',
   'screens.ach.markLocked': 'locked',
+  'screens.ach.claimAria': "Claim {gold} gold for {name}",
+  'screens.ach.claimedTitle': "+{gold} gold",
+  'screens.ach.rewardReady': "Reward ready: {gold} gold",
+  'screens.ach.openClaims': "{n} {n|reward|rewards} to claim",
 
   // ----- shop, wardrobe -----
   'screens.shop.season.newYear': 'New Year only',

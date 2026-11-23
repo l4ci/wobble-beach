@@ -19,6 +19,12 @@ export const GAME_EXTRA = 10;
 export const AFK_WINNER_MIN_GOLD = 20;
 /** Gold für Platz 1 eines Turniers. */
 export const GOLD_TOURNAMENT_WIN = 60;
+/** Gold of an achievement tier by its position (tier 1 to 4); a later tier pays the last value (#1406). */
+export const ACH_TIER_GOLD: readonly number[] = [20, 50, 100, 200];
+/** Gold of the one tier of a hidden achievement. */
+export const ACH_HIDDEN_GOLD = 50;
+/** Achievements that pay no gold: earning gold must not pay gold. */
+export const ACH_UNPAID: readonly string[] = ['goldearned'];
 /** Faktor auf Gold und XP je Bot-Stufe (Index in DIFF: Leicht, Mittel, Schwer). */
 export const BOT_FACTOR: readonly number[] = [0.5, 1, 1.5];
 /** Level L beginnt bei LEVEL_STEP · (L−1)² XP. */
