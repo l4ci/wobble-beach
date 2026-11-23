@@ -26,5 +26,9 @@ export type { QuestInventory, QuestMatchCapture, QuestMatchResult, QuestState } 
 export { CATALOGUE_VERSION } from '../../src/data/items';
 export type { CosmeticItem } from '../../src/data/items';
 export { saleCatalogue } from '../../src/profile/shop';
+// Cosmetic sets (#1433): part of the versioned sale catalogue; the server prices a set with the client's own rule.
+export { COSMETIC_SETS } from '../../src/data/cosmetic-sets';
+export type { CosmeticSet } from '../../src/data/cosmetic-sets';
+export { setPrice } from '../../src/profile/cosmetic-sets';
 export { activeSeasons } from '../../src/data/seasons';
 export type { SeasonId } from '../../src/data/seasons';
