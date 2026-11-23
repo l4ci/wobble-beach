@@ -37,7 +37,7 @@ class ElementFake {
 }
 
 function setupDom() {
-  const nodes = new Map<string, ElementFake>([['m-title', new ElementFake()]]);
+  const nodes = new Map<string, ElementFake>([['m-title', new ElementFake()], ['m-pause', new ElementFake()], ['m-sub', new ElementFake()]]);
   let markup = '';
   const root = Object.assign(new ElementFake(), {
     insertAdjacentHTML(_position: string, html: string) {
@@ -58,7 +58,7 @@ function setupDom() {
 
 afterEach(() => { configureChips({ afterPick: () => {} }); vi.unstubAllGlobals(); });
 
-function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start') {
+function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: string[] = []) {
   const dom = setupDom();
   const app = createAppState({ createFxState, rng: seededRng(7) }), s = app.session;
   const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] };
@@ -66,7 +66,8 @@ function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start') {
   s.stats = { p1: { ...newProfileStats(), xp: 1600 } };
   const ctx = {
     session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
-    query: { twoHumans: () => twoHumans(app), menuMode, tiltDenied: false, profileAt: (i: number) => (i === 0 ? profile : null), profileById: () => null, inputSelection: () => ['wasd'], botName: () => 'Bob', blobColor: (i: number) => s.match.blobs[i].color },
+    router: { show: (id: string) => { shown.push(id); } },
+    query: { phase: menuMode === 'pause' ? 'paused' : 'menu', twoHumans: () => twoHumans(app), menuMode, tiltDenied: false, profileAt: (i: number) => (i === 0 ? profile : null), profileById: () => null, inputSelection: () => ['wasd'], botName: () => 'Bob', blobColor: (i: number) => s.match.blobs[i].color },
     actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
   } as unknown as UiContext;
   mountMatchSetup(dom.root, ctx).render();
@@ -100,6 +101,16 @@ describe('Match-Setup als Board', () => {
     expect(dom.get('l-diff')?.html).toContain('class="lockmark"');
     expect(dom.get('m-locked-hint')?.hidden).toBe(false);
     expect(dom.get('m-locked-hint')?.textContent).toBe('Regeln lassen sich im laufenden Spiel nicht ändern.');
+  });
+  it('setzt beim Schließen das Band zurück, auch zurück in die Pause', () => {
+    for (const mode of ['pause', 'start'] as const) {
+      const shown: string[] = [];
+      const dom = mounted(false, mode, shown);
+      expect(dom.get('m-title').textContent).not.toBe('Wobble Beach');
+      dom.get('m-back').click();
+      expect(shown).toEqual([mode === 'pause' ? 'm-pause' : 'm-sub']);
+      expect(dom.get('m-title').textContent).toBe('Wobble Beach');
+    }
   });
   it('zeigt vor dem Spiel weder Schloss noch Hinweis', () => {
     const dom = mounted(false);

@@ -219,7 +219,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('m-back').hidden = false; $('m-play').hidden = false;
   }
 
-  $('m-back').addEventListener('click', () => { if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause'), true); } else { ctx.router.show('m-sub'); replay($('m-sub'), true); } });
+  // The ribbon belongs to the open card: leaving clears it, as credits and shop do, so the pause or mode list never shows the setup title.
+  $('m-back').addEventListener('click', () => { $('m-title').textContent = 'Wobble Beach'; if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause'), true); } else { ctx.router.show('m-sub'); replay($('m-sub'), true); } });
   $('m-play').addEventListener('click', () => {
     if (s.mode === '2p' && inputConflict(s.devs, inputEnv())) { renderStep2(); return; }
     a.startMatch();
