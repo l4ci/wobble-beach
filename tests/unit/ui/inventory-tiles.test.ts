@@ -239,7 +239,7 @@ describe('ball inventory', () => {
     setLang(lang);
     try {
       expect(t('screens.inv.cat.ball')).toBe(label);
-      expect(tilesFor('ball', { ...prof(bare, ['ball:logo']), ball: 'ball:logo' }).find(b => b.id === 'ball:logo')!.name).toBe(t('ball.14'));
+      expect(tilesFor('ball', { ...prof(bare, ['ball:logo']), ball: 'ball:logo' }).find(b => b.id === 'ball:logo')!.name).toBe(t('ball.logo'));
     } finally { setLang('de'); }
   });
 });

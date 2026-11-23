@@ -168,7 +168,7 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, t }) {
     '## Bälle',
     'Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.',
     'Die Ballbilder verwenden den Spielrenderer. Einzelbild erzeugen: `pnpm asset:item ball:present` (oder eine andere Ball-ID). Saisonale Bälle werden nur in ihrer Saison verkauft; Besitz und Ausrüstung bleiben ganzjährig erhalten.',
-    table(['ID', 'Renderer-Index', 'Preis', 'Stufe', 'Saison', 'Bild'], B.BALL_ITEMS.map(ball => [ball.id, ball.style, ball.price, rarityName(ball), ball.season ?? '–', `![${ball.id}](${itemImageMarkdownPath(ball.id)})`])),
+    table(['ID', 'Preis', 'Stufe', 'Saison', 'Bild'], B.BALL_ITEMS.map(ball => [ball.id, ball.price, rarityName(ball), ball.season ?? '–', `![${ball.id}](${itemImageMarkdownPath(ball.id)})`])),
   );
 
   // --- Bewegung
