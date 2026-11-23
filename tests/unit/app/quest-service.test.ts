@@ -234,7 +234,8 @@ describe('quest runtime persistence', () => {
     expect(events).toHaveLength(1);
     expect(events[0]!.kind).toBe('ready');
     f.save.mockResolvedValueOnce({ ok: false, reason: 'local' });
-    expect(await f.service.claim('p', id)).toBe(5);
+    // The claim is applied in memory but not saved: it resolves 0 until the retry saves it.
+    expect(await f.service.claim('p', id)).toBe(0);
     expect(f.service.view('p').status).toBe('error');
     expect(events).toHaveLength(1);
     expect(f.stats.p!.gold).toBe(105);

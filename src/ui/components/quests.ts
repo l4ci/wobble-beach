@@ -98,7 +98,8 @@ function paint(root: HTMLElement, html: string, period: Period, onTab: (period: 
       { id: 'weekly', label: t('quests.weekly'), controls: `${root.id}-list`, elId: `${root.id}-tab-weekly` },
     ], period, id => onTab(id as Period));
   }
-  if (changed && selector) (root.querySelector<HTMLElement>(selector) ?? root.querySelector<HTMLElement>('#quest-close'))?.focus();
+  // The close button belongs to the quest card around the list (the screen), not to the list root.
+  if (changed && selector) (root.querySelector<HTMLElement>(selector) ?? root.closest('.cv')?.querySelector<HTMLElement>('#quest-close'))?.focus();
 }
 function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null): void {
   root.addEventListener('click', event => {
@@ -109,7 +110,9 @@ function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null)
     const instanceId = control.dataset.questClaim;
     if (instanceId) {
       // One press per button: the row repaints once the claim is queued; a late press after the reset pays nothing and only repaints.
-      (control as HTMLButtonElement).disabled = true;
+      // Marked, not disabled: a disabled button drops keyboard focus before the repaint can hand it on.
+      if (control.dataset.claiming) return;
+      control.dataset.claiming = '1';
       void ctx.quests?.claim(id, instanceId).catch(() => { /* A failed save shows as status 'error' with its retry. */ });
       return;
     }

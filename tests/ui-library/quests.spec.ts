@@ -513,3 +513,18 @@ for (const state of ['countdown-daily', 'countdown-daily-red', 'countdown-weekly
     await expect(page.locator('#diagnostics')).toHaveText('');
   });
 }
+
+// #1408 review: a pressed claim button leaves with its row; keyboard focus moves to the next claim button, and after the last one to
+// the close button of the quest card, never to the page body.
+test('claim buttons hand keyboard focus to the next claim, then to the close button', async ({ page }) => {
+  const frame = await openQuest(page, 'quests-daily-claimable-mobile', '&verify=off');
+  const claims = frame.locator('#m-quests-screen [data-quest-claim]');
+  await expect(claims).toHaveCount(3);
+  await claims.first().focus();
+  for (let left = 2; left >= 0; left--) {
+    await page.keyboard.press('Enter');
+    await expect(claims).toHaveCount(left);
+    if (left) await expect(claims.first()).toBeFocused();
+  }
+  await expect(frame.locator('#quest-close')).toBeFocused();
+});

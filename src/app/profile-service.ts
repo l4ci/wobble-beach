@@ -274,7 +274,7 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   /**
    * Quest claim button (#1408): the quest service pays and saves through its own queue and toasts the gold; a lifetime-gold
-   * tier the payout crosses is announced as after an achievement claim.
+   * tier the payout crosses is announced as after an achievement claim, only when the claim was saved (the service resolves 0 otherwise).
    */
   async function claimQuest(profileId: string, instanceId: string): Promise<number> {
     const p = profileById(profileId);

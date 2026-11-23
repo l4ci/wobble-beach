@@ -416,7 +416,7 @@ export function createQuestService(deps: QuestServiceDeps) {
   /**
    * The claim button (#1408): pays a finished quest once through the save queue. The period and the receipt are checked again in
    * the queue: a reset that passed since the row was drawn rolls the board first, so a late press pays nothing and only repaints.
-   * Resolves with the gold paid.
+   * Resolves with the gold paid once it is saved; 0 when nothing was paid or the save failed (the retry then saves and confirms it).
    */
   async function claim(id: string, instanceId: string): Promise<number> {
     const entry = entryFor(id);
@@ -430,9 +430,8 @@ export function createQuestService(deps: QuestServiceDeps) {
       }
       update(entry, false);
       const reduction = claimQuest(entry.state!, instanceId, deps.now());
-      gold = reduction.gold;
       reduce(entry, reduction);
-      await flush(entry);
+      if (await flush(entry)) gold = reduction.gold;
     });
     armClock();
     return gold;

@@ -35,7 +35,7 @@ function fixture() {
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
   });
   service.subscribe(event => { if (event) events.push(event); });
-  return { service, stats, persisted, events, id: state.daily.quests[0]!.id, time: (value: number) => { now = value; } };
+  return { service, stats, persisted, events, save, id: state.daily.quests[0]!.id, time: (value: number) => { now = value; } };
 }
 const start: QuestCaptureInput = {
   matchId: 'm1', profileId: 'p', side: 1,
@@ -74,6 +74,20 @@ describe('quest claim service (#1408)', () => {
     expect(f.events.at(-1)).toEqual({ kind: 'credit', profileId: 'p', gold: 5, instanceIds: [f.id] });
     expect(await f.service.claim('p', f.id)).toBe(0);
     expect(f.persisted.p!.gold).toBe(105);
+  });
+
+  // #1408 review: the claim resolves with the gold only once its save went through, so achievements are announced after a durable claim.
+  it('resolves 0 while the claim is not saved, and confirms the gold once the retry saves it', async () => {
+    const f = fixture();
+    await finishQuest(f);
+    f.save.mockResolvedValueOnce({ ok: false, reason: 'local' });
+    expect(await f.service.claim('p', f.id)).toBe(0);
+    expect(f.service.view('p').status).toBe('error');
+    expect(f.events.some(e => e.kind === 'credit')).toBe(false);
+    await f.service.retry('p');
+    expect(f.persisted.p!.gold).toBe(105);
+    expect(f.events.filter(e => e.kind === 'credit')).toEqual([{ kind: 'credit', profileId: 'p', gold: 5, instanceIds: [f.id] }]);
+    expect(await f.service.claim('p', f.id)).toBe(0);
   });
 
   it('pays nothing for a press after the reset and shows no error', async () => {
