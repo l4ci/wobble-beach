@@ -110,9 +110,9 @@ For online matches between two accounts, the server counts how the matches end. 
 
 ## 7. Leaderboard and profile name
 
-Every account has a rating under the Elo system. It changes only through ranked online duels whose result the server has verified (section 6).
+From your first ranked match, your account has a rating under the Elo system. It changes only through ranked online duels whose result the server has verified (section 6).
 
-If you are signed in, the server stores an entry for the leaderboard: name and flag of the profile you choose for it in the profile settings, otherwise of your active profile. As soon as you have a rating, all signed-in players see on the leaderboard your rank, this name, this flag, your rating, the number of your ranked matches and whether your rating is still provisional. The leaderboard does not show your e-mail address, your account ID or your look in the game. Choose a name that does not identify you if you do not want to be recognised.
+If you are signed in, the server stores an entry for the leaderboard: name and flag of the profile you choose for it in the profile settings, otherwise of your active profile. If you are among the first 100, all signed-in players see on the leaderboard your rank, this name, this flag, your rating, the number of your ranked matches and whether your rating is still provisional. You always see your own entry with your rank there, also outside the first 100. The leaderboard does not show your e-mail address, your account ID or your look in the game. Choose a name that does not identify you if you do not want to be recognised.
 
 In the profile settings you can hide yourself from the leaderboard. Your entry then does not appear there. Your rating keeps counting; you see it and the number of your matches, but no rank. Rating and entry are deleted with the account.
 
@@ -159,7 +159,7 @@ Wobble Beach is not aimed at children under 16. If you are younger, ask your par
 
 ## 15. Automated decisions
 
-A fixed rule decides, without human review of the individual case, whether a ranked result changes your rating. It is based on the counters from section 6. If many suspicious results count against an account in its ranked matches against the same opponent, and they make up a large share of those matches, the account counts as suspicious for that pair. If it then wins a ranked match against that opponent, the rating of neither player changes. The rule does not block any account and restricts nothing else. If you think such a decision is wrong, write to [admin@volkerotto.net](mailto:admin@volkerotto.net). It is not a decision with legal or similarly significant effect within the meaning of Art. 22 GDPR.
+A fixed rule decides, without human review of the individual case, whether a ranked result changes your rating. It is based on the counters from section 6. If many suspicious results count against an account in its ranked matches against the same opponent, and they make up a large share of those matches, the account counts as suspicious for that pair. If it wins a ranked match against that opponent, the rating of neither player changes. The rule does not block any account and restricts nothing else. If you think such a decision is wrong, write to [admin@volkerotto.net](mailto:admin@volkerotto.net). It is not a decision with legal or similarly significant effect within the meaning of Art. 22 GDPR.
 
 ## 16. Changes
 
