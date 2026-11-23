@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sample } from '../../../src/input/sample';
 import { createGamepad } from '../../../src/input/gamepad';
-import { newPlayerInput, type InputHost } from '../../../src/input/types';
+import { newPlayerInput, newReactionIntent, type InputHost } from '../../../src/input/types';
+import { DEFAULT_BINDINGS, cloneBindings, type Bindings } from '../../../src/config/bindings';
 
 afterEach(() => vi.useRealTimers());
 
@@ -11,7 +12,7 @@ function pad(index: number, ax = 0, pressed: number[] = []): FakePad {
   return { index, mapping: 'standard', axes: [ax, 0], buttons };
 }
 
-function setup(opts: { bots?: [boolean, boolean]; two?: boolean; phase?: string; menu?: boolean } = {}) {
+function setup(opts: { bots?: [boolean, boolean]; two?: boolean; phase?: string; menu?: boolean; bindings?: Bindings } = {}) {
   let pads: (FakePad | null)[] = [];
   const bots = opts.bots ?? [false, true];
   const pauseGame = vi.fn();
@@ -22,11 +23,14 @@ function setup(opts: { bots?: [boolean, boolean]; two?: boolean; phase?: string;
     phase: () => opts.phase ?? 'play',
     pauseGame,
     menuAction,
+    bindings: () => bindings,
   } as unknown as InputHost;
+  const bindings = opts.bindings ?? cloneBindings(DEFAULT_BINDINGS);
   const inputs: [ReturnType<typeof newPlayerInput>, ReturnType<typeof newPlayerInput>] = [newPlayerInput(), newPlayerInput()];
+  const reactions: [ReturnType<typeof newReactionIntent>, ReturnType<typeof newReactionIntent>] = [newReactionIntent(), newReactionIntent()];
   const onActive = vi.fn();
-  const g = createGamepad({ host, inputs }, () => pads as unknown as Gamepad[], onActive);
-  return { g, inputs, host, pauseGame, menuAction, onActive, set(p: (FakePad | null)[]) { pads = p; g.poll(); } };
+  const g = createGamepad({ host, inputs, reactions }, () => pads as unknown as Gamepad[], onActive);
+  return { g, inputs, reactions, host, pauseGame, menuAction, onActive, set(p: (FakePad | null)[]) { pads = p; g.poll(); } };
 }
 
 describe('gamepad adapter', () => {
@@ -220,4 +224,125 @@ it('260 preserves a complete observed gamepad tap until the runner consumes one 
   for (let n = 0; n < 10; n++) t.g.poll();
   expect(sample(t.inputs)[0]).toMatchObject({ jump: false, jumpPressed: true });
   expect(sample(t.inputs)[0].jumpPressed).toBe(false);
+});
+
+describe('gamepad bindings (#838)', () => {
+  const rebind = (edit: (b: Bindings) => void) => { const b = cloneBindings(DEFAULT_BINDINGS); edit(b); return b; };
+  it('a standard pad jumps on the bound button, not on A', () => {
+    const t = setup({ bindings: rebind(b => { b.pad.jump = 2; }) });
+    t.set([pad(0, 0, [0])]);
+    expect(t.inputs[0]).toMatchObject({ jump: false, jumpPressed: false });
+    t.set([pad(0, 0, [2])]);
+    expect(t.inputs[0]).toMatchObject({ jump: true, jumpPressed: true });
+  });
+  it('jump2 jumps too', () => {
+    const t = setup({ bindings: rebind(b => { b.pad.jump2 = 5; }) });
+    t.set([pad(0, 0, [5])]);
+    expect(t.inputs[0]).toMatchObject({ jump: true, jumpPressed: true });
+  });
+  it('a non-standard pad keeps the fixed indices whatever the table says', () => {
+    const t = setup({ bindings: rebind(b => { b.pad.jump = 2; b.pad.left = 4; }) });
+    t.set([{ ...pad(0, 0, [0, 14]), mapping: '' }]);
+    expect(t.inputs[0]).toMatchObject({ axis: -1, jump: true, jumpPressed: true });
+  });
+  it('rebound left and right buttons move; the stick still moves', () => {
+    const t = setup({ bindings: rebind(b => { b.pad.left = 4; b.pad.right = 5; b.pad.aimLeft = 4; b.pad.aimRight = 5; }) });
+    t.set([pad(0, 0, [4])]);
+    expect(t.inputs[0].axis).toBe(-1);
+    t.set([pad(0, 0, [14])]);
+    expect(t.inputs[0].axis).toBe(0);
+    t.set([pad(0, 1)]);
+    expect(t.inputs[0].axis).toBe(1);
+  });
+  it('a rebound trigger holds the menu and the rebound aim buttons aim', () => {
+    const t = setup({ bindings: rebind(b => { b.pad.trigger = 2; b.pad.aimUp = 6; }) });
+    t.set([pad(0, 0, [3])]);
+    expect(t.reactions[0].held).toBe(false);
+    t.set([pad(0, 0, [2, 6])]);
+    expect(t.reactions[0].held).toBe(true);
+    expect(t.reactions[0].aim).toEqual({ x: 0, y: -1 });
+    t.set([pad(0)]);
+    expect(t.reactions[0].held).toBe(false);
+  });
+});
+
+describe('gamepad capture (#838)', () => {
+  function capturing() {
+    const t = setup({ menu: true });
+    t.set([pad(0, 0, [0])]);   // the press that opens capture
+    expect(t.menuAction.mock.calls).toEqual([['confirm']]);
+    t.menuAction.mockClear();
+    const onButton = vi.fn(), onCancel = vi.fn();
+    const stop = t.g.capture(onButton, onCancel);
+    return { ...t, onButton, onCancel, stop };
+  }
+  it('ignores the opening press until every button is up, then reports the next press once', () => {
+    const t = capturing();
+    t.set([pad(0, 0, [0])]);
+    t.set([pad(0, 0, [0, 2])]);
+    expect(t.onButton).not.toHaveBeenCalled();
+    t.set([pad(0)]);
+    t.set([pad(0, 0, [2])]);
+    expect(t.onButton.mock.calls).toEqual([[2]]);
+    t.set([pad(0)]); t.set([pad(0, 0, [4])]);
+    expect(t.onButton).toHaveBeenCalledTimes(1);
+    expect(t.onCancel).not.toHaveBeenCalled();
+    expect(t.menuAction).not.toHaveBeenCalled();
+  });
+  it('a captured A does not confirm on the next poll', () => {
+    const t = capturing();
+    t.set([pad(0)]); t.set([pad(0, 0, [0])]);
+    expect(t.onButton.mock.calls).toEqual([[0]]);
+    t.set([pad(0, 0, [0])]);
+    expect(t.menuAction).not.toHaveBeenCalled();
+    t.set([pad(0)]); t.set([pad(0, 0, [0])]);
+    expect(t.menuAction.mock.calls).toEqual([['confirm']]);
+  });
+  it('B cancels without a back action', () => {
+    const t = capturing();
+    t.set([pad(0)]); t.set([pad(0, 0, [1])]); t.set([pad(0, 0, [1])]);
+    expect(t.onCancel).toHaveBeenCalledTimes(1);
+    expect(t.onButton).not.toHaveBeenCalled();
+    expect(t.menuAction).not.toHaveBeenCalled();
+  });
+  it('losing the last standard pad cancels', () => {
+    const t = capturing();
+    t.set([pad(0)]); t.set([{ ...pad(1), mapping: '' }]);
+    expect(t.onCancel).toHaveBeenCalledTimes(1);
+    expect(t.onButton).not.toHaveBeenCalled();
+  });
+  it('a pad that connects with a button held counts only after that button is released', () => {
+    const t = capturing();
+    t.set([pad(0)]);
+    t.set([pad(0), pad(1, 0, [2])]);
+    expect(t.onButton).not.toHaveBeenCalled();
+    t.set([pad(0), pad(1)]); t.set([pad(0), pad(1, 0, [3])]);
+    expect(t.onButton.mock.calls).toEqual([[3]]);
+  });
+  it('no pause and no play input while capturing', () => {
+    const t = setup();
+    t.g.capture(vi.fn(), vi.fn());
+    t.set([pad(0, 1, [9])]);
+    expect(t.pauseGame).not.toHaveBeenCalled();
+    expect(t.inputs[0]).toMatchObject({ axis: 0, jump: false });
+  });
+  it('the stop function ends capture silently', () => {
+    const t = capturing();
+    t.set([pad(0)]);
+    t.stop();
+    t.set([pad(0, 0, [2])]);
+    expect(t.onButton).not.toHaveBeenCalled();
+    expect(t.onCancel).not.toHaveBeenCalled();
+    t.set([pad(0)]); t.set([pad(0, 0, [0])]);
+    expect(t.menuAction.mock.calls).toEqual([['confirm']]);
+  });
+  it('state() reports a live pad and a standard mapping', () => {
+    const t = setup();
+    t.set([]);
+    expect(t.g.state()).toEqual({ connected: false, standard: false });
+    t.set([{ ...pad(0), mapping: '' }]);
+    expect(t.g.state()).toEqual({ connected: true, standard: false });
+    t.set([{ ...pad(0), mapping: '' }, pad(1)]);
+    expect(t.g.state()).toEqual({ connected: true, standard: true });
+  });
 });

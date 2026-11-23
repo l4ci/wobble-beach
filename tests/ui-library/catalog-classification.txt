@@ -79,6 +79,8 @@ icon-set single-sheet-atom
 icon-tooltip per-state-atom
 leaderboard composition
 leaderboard-hidden composition
+legal-links single-sheet-atom
+legal-page single-sheet-atom
 level-ring per-state-atom
 menu-brand per-state-atom
 menu-button per-state-atom

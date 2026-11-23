@@ -1,0 +1,87 @@
+// Imprint and privacy pages (#1378): URLs per language, the safe markdown subset and German/English parity.
+import { describe, expect, it } from 'vitest';
+import { openPoints, renderLegal } from '../../../../src/ui/legal/render';
+import { LEGAL_PAGES, legalHref, legalPageHtml } from '../../../../src/ui/legal/pages';
+
+describe('legalHref', () => {
+  it('sends German to the binding German pages and every other language to the English ones', () => {
+    expect(legalHref('de', 'imprint')).toBe('/impressum/');
+    expect(legalHref('de', 'privacy')).toBe('/datenschutz/');
+    for (const lang of ['en', 'es', 'it', 'fr', 'pl', 'tr', 'da']) {
+      expect(legalHref(lang, 'imprint')).toBe('/imprint/');
+      expect(legalHref(lang, 'privacy')).toBe('/privacy/');
+    }
+  });
+});
+
+describe('renderLegal', () => {
+  it('turns the heading levels into real headings', () => {
+    expect(renderLegal('# Title\n\n## Section\n\n### Sub')).toBe('<h1>Title</h1><h2>Section</h2><h3>Sub</h3>');
+  });
+
+  it('keeps the line breaks of an address block inside one paragraph', () => {
+    expect(renderLegal('Street 1\n12345 Town')).toBe('<p>Street 1<br>12345 Town</p>');
+  });
+
+  it('renders lists, bold text and mail, phone, web and site links as real links', () => {
+    expect(renderLegal('- **a**\n- b')).toBe('<ul><li><strong>a</strong></li><li>b</li></ul>');
+    expect(renderLegal('[m](mailto:x@example.org) [p](tel:+491) [w](https://example.org) [s](/privacy/)')).toBe(
+      '<p><a href="mailto:x@example.org">m</a> <a href="tel:+491">p</a> <a href="https://example.org" rel="noopener noreferrer">w</a> <a href="/privacy/">s</a></p>');
+  });
+
+  it('escapes HTML and drops unsafe link targets', () => {
+    expect(renderLegal('<script>x</script> [a](javascript:alert(1))')).toBe('<p>&lt;script&gt;x&lt;/script&gt; a</p>');
+  });
+
+  it('marks every open point visibly', () => {
+    expect(renderLegal('Text [PRÜFEN: Frist.] und [Datum]')).toBe(
+      '<p>Text <mark class="legal-open">[PRÜFEN: Frist.]</mark> und <mark class="legal-open">[Datum]</mark></p>');
+    expect(openPoints('a [PRÜFEN: eins] b [PRÜFEN: zwei] [Datum]')).toEqual(['[PRÜFEN: eins]', '[PRÜFEN: zwei]', '[Datum]']);
+  });
+});
+
+describe('legal pages', () => {
+  const pages = [LEGAL_PAGES.de.imprint, LEGAL_PAGES.de.privacy, LEGAL_PAGES.en.imprint, LEGAL_PAGES.en.privacy];
+
+  it('serve each page on its own stable path', () => {
+    expect(pages.map(p => p.path)).toEqual(['/impressum/', '/datenschutz/', '/imprint/', '/privacy/']);
+  });
+
+  it('give every page exactly one h1 and section headings', () => {
+    for (const page of pages) {
+      const html = legalPageHtml(page);
+      expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+      expect(html).toMatch(/<h2>/);
+    }
+  });
+
+  it('keep the open points of the English translation at the same count as the German text', () => {
+    for (const kind of ['imprint', 'privacy'] as const) {
+      expect(openPoints(LEGAL_PAGES.en[kind].source)).toHaveLength(openPoints(LEGAL_PAGES.de[kind].source).length);
+    }
+  });
+
+  it('mark the English pages as a translation of the governing German text, and only them', () => {
+    expect(legalPageHtml(LEGAL_PAGES.en.privacy)).toContain('class="legal-notice"');
+    expect(legalPageHtml(LEGAL_PAGES.de.privacy)).not.toContain('class="legal-notice"');
+  });
+
+  it('put the legal text in a main landmark', () => {
+    for (const page of pages) expect(legalPageHtml(page)).toMatch(/<main class="legal">[\s\S]*<h1>[\s\S]*<\/main>/);
+  });
+
+  it('link each page to its other-language version and to the other legal page', () => {
+    const html = legalPageHtml(LEGAL_PAGES.de.imprint);
+    expect(html).toContain('href="/imprint/"');
+    expect(html).toContain('href="/datenschutz/"');
+  });
+
+  it('name what the game stores in the privacy text', () => {
+    for (const lang of ['de', 'en'] as const) {
+      const text = LEGAL_PAGES[lang].privacy.source;
+      for (const word of lang === 'de' ? ['E-Mail-Adresse', 'Sitzungs-Cookie', 'Speicher deines Browsers', 'Resend', 'Hetzner'] : ['e-mail address', 'session cookie', 'browser storage', 'Resend', 'Hetzner']) {
+        expect(text).toContain(word);
+      }
+    }
+  });
+});

@@ -184,6 +184,8 @@ export const itMenu = {
   'menu.help.kb.bots': 'Bot vs bot: mettiti comodo. Esc o Menu mette in pausa.',
   'menu.help.kb.two': 'P1: A/D muovi, W/Spazio salta · P2: ← → muovi, ↑ salta · Esc = Pausa',
   'menu.help.kb.solo': 'Tastiera: ← → / A D muovi, ↑ W Spazio salta · Mouse: clic per catturarlo, muovi = corri, clic = salta · Esc = Pausa',
+  'menu.help.kb.two.custom': 'P1: {wasdMove} muovi, {wasdJump} salta · P2: {arrowsMove} muovi, {arrowsJump} salta · Esc = Pausa',
+  'menu.help.kb.solo.custom': 'Tastiera: {arrowsMove} / {wasdMove} muovi, {arrowsJump} / {wasdJump} salta · Mouse: clic per catturarlo, muovi = corri, clic = salta · Esc = Pausa',
   'menu.help.touch.bots': 'Bot vs bot: il pulsante Menu mette in pausa.',
   'menu.help.touch.twoStick': 'Metà sinistra = P1, destra = P2: trascina un dito = corri, trascina in su o tocca brevemente = salta',
   'menu.help.touch.two': 'Metà sinistra = P1, destra = P2: trascina un dito = corri · secondo dito o tocco breve = salta',

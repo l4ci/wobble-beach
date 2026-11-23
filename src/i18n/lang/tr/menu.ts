@@ -184,6 +184,8 @@ export const trMenu = {
   "menu.help.kb.bots": "Bot vs Bot – arkana yaslan. Esc ya da Menü duraklatır.",
   "menu.help.kb.two": "P1: A/D hareket, W/Boşluk zıpla · P2: ← → hareket, ↑ zıpla · Esc = Duraklat",
   "menu.help.kb.solo": "Klavye: ← → / A D hareket, ↑ W Boşluk zıpla · Fare: tıkla ve yakala, hareket = koş, tık = zıpla · Esc = Duraklat",
+  "menu.help.kb.two.custom": "P1: {wasdMove} hareket, {wasdJump} zıpla · P2: {arrowsMove} hareket, {arrowsJump} zıpla · Esc = Duraklat",
+  "menu.help.kb.solo.custom": "Klavye: {arrowsMove} / {wasdMove} hareket, {arrowsJump} / {wasdJump} zıpla · Fare: tıkla ve yakala, hareket = koş, tık = zıpla · Esc = Duraklat",
   "menu.help.touch.bots": "Bot vs Bot – Menü düğmesi duraklatır.",
   "menu.help.touch.twoStick": "Sol yarı = P1, sağ yarı = P2: parmağı sürükle = koş, yukarı sürükle ya da hızlı dokun = zıpla",
   "menu.help.touch.two": "Sol yarı = P1, sağ yarı = P2: parmağı sürükle = koş · ikinci parmak ya da hızlı dokunuş = zıpla",

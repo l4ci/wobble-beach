@@ -17,9 +17,10 @@ import { leaderboardCases } from './cases/leaderboard';
 import { replays } from './cases/replays';
 import { online } from './cases/online';
 import { chrome } from './cases/chrome';
+import { legal } from './cases/legal';
 
 /** A declared case is an executable example, never a completeness badge for its source owner. */
-export const cases = [...questCases, ...weeklyEvents, ...foundations, ...controls, iconTooltip, ...registry, iconSet, iconInkComparison, ...feedback, ...screens, ...profileCases, ...stats, ...accountAdmin, ...leaderboardCases, ...replays, ...online, ...chrome, ...menu, ...canvas];
+export const cases = [...questCases, ...weeklyEvents, ...foundations, ...controls, iconTooltip, ...registry, iconSet, iconInkComparison, ...feedback, ...screens, ...profileCases, ...stats, ...accountAdmin, ...leaderboardCases, ...replays, ...online, ...chrome, ...menu, ...canvas, ...legal];
 export const findCase = (id: string | null) => cases.find(item => item.id === id);
 
 /** This protects only the original tracer set, not exhaustive production source coverage. */

@@ -99,3 +99,26 @@ test('Reset after a Swap brings the default keys back', async ({ page }) => {
   await expect(cell.locator('[data-focus-id="row:left"] .keycap')).toHaveText('A');
   await expect(cell.locator('[data-focus-id="row:right"] .keycap')).toHaveText('D');
 });
+
+test('Settings → Input holds the real editor: a key binds, Escape cancels and keeps Settings open, no pad locks the Gamepad set', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => window.addEventListener('message', event => {
+    if (event.source === window && event.data?.channel === 'wb-ui-library' && event.data.type === 'rendered') Reflect.set(window, '__rendered', event.data);
+  }));
+  await page.goto('/tools/ui-library/frame.html?case=settings-default&state=tab-input-bindings&locale=en&sheet=white&verify=on');
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, '__rendered')?.type)).toBe('rendered');
+  const results = await page.evaluate(() => Reflect.get(window, '__rendered').verification as StateVerification[]);
+  expect(results).toEqual([{ state: 'tab-input-bindings', status: 'pass', failures: [] }]);
+  const editor = page.locator('#s-input #settings-bindings');
+  await expect(page.locator('#s-input > #r-ta ~ #settings-bindings:last-child')).toHaveCount(1);   // after the touch rows
+  await page.keyboard.press('KeyJ');
+  await expect(editor.locator('[data-focus-id="row:jump"] .keycap')).toHaveText('J');
+  await expect(editor.locator('[role=status]')).toBeEmpty();
+  await editor.locator('[data-focus-id="row:left"]').click();
+  await expect(editor.locator('[role=status]')).toContainText('Press a key');
+  await page.keyboard.press('Escape');
+  await expect(editor.locator('[role=status]')).toBeEmpty();
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await editor.getByRole('tab', { name: 'Gamepad' }).click();
+  await expect(editor.locator('.bind-row:disabled')).toHaveCount(9);
+});

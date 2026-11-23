@@ -17,6 +17,7 @@ import { logoHtml } from '../components/logo';
 import type { AccountActions, AccountView } from '../contracts/account';
 import { pickSoleProfileSave, type SoleProfileSaves } from '../components/sole-profile-save';
 import { loginCodeHtml, mountLoginCode } from '../components/login-code';
+import { legalLinksHost, renderLegalLinks } from '../legal/links';
 
 const HTML = `<div id="m-onboard" class="cv" hidden>
       <div id="ob-start">
@@ -53,6 +54,7 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
         <p id="ob-login-status" class="kstatus" role="status" aria-live="polite"></p>
         <div class="actions"><button id="ob-login-back" data-i18n="screens.onboard.back"></button></div>
       </div>
+      ${legalLinksHost('ob-legal')}
     </div>`;
 
 /** Enter acts on the main control of the visible view: "New here" on the start view, the create button on the profile form. */
@@ -134,6 +136,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     }, () => draft === d && !el.hidden, () => d.inputs);
     renderCountrySelect($<HTMLSelectElement>('ob-country'), d.country);
     for (const language of languages) language.value = getLang();
+    renderLegalLinks($('ob-legal'));   // on every step, before any profile exists (#1378)
   }
   $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); $<HTMLInputElement>('ob-name').value = draft!.name; });
   $('ob-name').addEventListener('input', e => { draft!.name = (e.target as HTMLInputElement).value; });

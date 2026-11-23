@@ -1,5 +1,6 @@
 import type { DeviceEnv } from './devices';
 import type { TouchJump } from '../config/types';
+import type { Bindings } from '../config/bindings';
 import type { InputFrame } from '../sim/types';
 import { IDLE } from '../sim/input-frame';
 
@@ -42,6 +43,8 @@ export interface InputHost {
   touchLayout(): { fixed: boolean; autoHide: boolean };
   /** Gerätweite Neigungssensibilität, bei jedem Poll live gelesen. */
   tiltSensitivity(): number;
+  /** Rebound controls (#838); read live on every key event and pad poll. */
+  bindings(): Readonly<Bindings>;
   canvas: HTMLCanvasElement;
   menuOpen(): boolean;
   tourHidden(): boolean;
@@ -95,6 +98,11 @@ export interface InputApi {
   poll(): void;
   resetAll(): void;
   tilt: TiltControl;
+  /** Gamepad rebinding (#838): capture the next fresh standard-pad press; `state` tells the UI whether a pad can be bound. */
+  pad: {
+    capture(onButton: (index: number) => void, onCancel: () => void): () => void;
+    state(): { connected: boolean; standard: boolean };
+  };
 }
 
 /** Schmale Sicht der UI-Verdrahtung auf den Neigungs-Adapter. */

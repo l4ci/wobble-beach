@@ -945,11 +945,24 @@ export const obligations: readonly Obligation[] = [
   at(`${U}settings.ts`, 'control:button#settings-credits', 'button, opens the credits (#1233)', ['default'], ['settings-default']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
+  // The owner of the binding editor (#838): real key capture on the Input tab; every editor state has its own frame in settings-input-bindings.
+  at(`${U}settings-bindings.ts`, 'ui-module', 'binding editor owner in Settings → Input', ['tab-input-bindings'], ['settings-default']),
 
   // --- Credits ---
   at(`${U}credits.ts`, 'screen:m-credits', 'credits screen', ['default'], ['credits']),
   at(`${C}link-icon.ts`, 'ui-module', 'link icon module', ['default'], ['credits']),
   at(`${C}link-icon.ts`, 'control:a.link-icon', 'credits link icon', ['default'], ['credits']),
+
+  // --- Imprint and privacy (#1378) ---
+  at('src/ui/legal/links.ts', 'control:a', 'imprint/privacy link', ['de', 'en', 'es'], ['legal-links']),
+  at('src/ui/legal/render.ts', 'control:a', 'link in the legal text (mailto, tel)', ['imprint-de'], ['legal-page']),
+  ...(['control:a', 'control:a.legal-home', 'control:a.legal-lang'] as const).map(id => at('src/ui/legal/pages.ts', id, 'legal page link', ['imprint-de', 'privacy-de', 'imprint-en', 'privacy-en', 'phone-320'], ['legal-page'])),
+  at('src/ui/legal/pages.ts', 'state:LegalKind.imprint', 'legal page kind', ['imprint-de', 'imprint-en'], ['legal-page']),
+  at('src/ui/legal/pages.ts', 'state:LegalKind.privacy', 'legal page kind', ['privacy-de', 'privacy-en', 'phone-320'], ['legal-page']),
+  ...(['state:LegalLang', 'registry:LEGAL_PAGES'] as const).flatMap(id => [
+    at('src/ui/legal/pages.ts', `${id}.de`, 'legal page language', ['imprint-de', 'privacy-de'], ['legal-page']),
+    at('src/ui/legal/pages.ts', `${id}.en`, 'legal page language', ['imprint-en', 'privacy-en', 'phone-320'], ['legal-page']),
+  ]),
 
   // --- 404 ---
   at(`${U}not-found.ts`, 'screen:m-notfound', '404 screen', ['default'], ['not-found']),
@@ -1090,7 +1103,8 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed', 'beside'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-locale-review', 'locale-review'), kase('settings-purist', 'purist'),
+  kase('legal-page', 'imprint-de', 'privacy-de', 'imprint-en', 'privacy-en', 'phone-320'), kase('legal-links', 'de', 'en', 'es'),
+  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help', 'tab-input-bindings'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-locale-review', 'locale-review'), kase('settings-purist', 'purist'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
   kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),

@@ -184,6 +184,8 @@ export const frMenu = {
   "menu.help.kb.bots": "Bot contre bot : détends-toi. Esc ou Menu pour faire pause.",
   "menu.help.kb.two": "J1 : A/D pour bouger, W/Espace pour sauter · J2 : ← → pour bouger, ↑ pour sauter · Esc = pause",
   "menu.help.kb.solo": "Clavier : ← → / A D pour bouger, ↑ W Espace pour sauter · Souris : clic pour la capturer, bouge pour courir, clique pour sauter · Esc = pause",
+  "menu.help.kb.two.custom": "J1 : {wasdMove} pour bouger, {wasdJump} pour sauter · J2 : {arrowsMove} pour bouger, {arrowsJump} pour sauter · Esc = pause",
+  "menu.help.kb.solo.custom": "Clavier : {arrowsMove} / {wasdMove} pour bouger, {arrowsJump} / {wasdJump} pour sauter · Souris : clic pour la capturer, bouge pour courir, clique pour sauter · Esc = pause",
   "menu.help.touch.bots": "Bot contre bot : le bouton Menu met en pause.",
   "menu.help.touch.twoStick": "Moitié gauche = J1, moitié droite = J2 : glisse le doigt pour courir, glisse vers le haut ou touche brièvement pour sauter",
   "menu.help.touch.two": "Moitié gauche = J1, moitié droite = J2 : glisse le doigt pour courir · deuxième doigt ou toucher bref pour sauter",

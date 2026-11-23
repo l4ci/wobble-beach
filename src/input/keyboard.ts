@@ -1,15 +1,18 @@
 import { usesKeys } from './devices';
 import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputCore } from './types';
+import type { KeyBindings } from '../config/bindings';
 
-// Solo: nur der gewählte Tastensatz (WASD oder Pfeile) steuert dich. 2 Spieler: P1 = A/D/W (+ Leertaste), P2 = Pfeiltasten
-const KEYS1: Record<string, 'left' | 'right' | 'jump'> = { KeyA: 'left', KeyD: 'right', KeyW: 'jump', Space: 'jump' };
-const KEYS2: Record<string, 'left' | 'right' | 'jump'> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump' };
-const MOVE = { wasd: KEYS1, arrows: KEYS2 } as const;
-/** Reaction menu: trigger key per set, and the direction keys that aim it. Down is bound only while the menu is open. */
-export const TRIGGER = { wasd: 'KeyQ', arrows: 'Period' } as const;
-const AIM = { wasd: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' }, arrows: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' } } as const;
+// Solo: nur der gewählte Tastensatz (WASD oder Pfeile) steuert dich. 2 Spieler: P1 = WASD-Satz, P2 = Pfeil-Satz.
+// Die Tasten kommen live aus `host.bindings()` (#838): play = left/right/jump/jump2, das Reaktionsmenü = trigger +
+// die vier Zielrichtungen, die nur gelten, solange das Menü offen ist.
 type KeySet = 'wasd' | 'arrows';
 const SETS: readonly KeySet[] = ['wasd', 'arrows'];
+type Move = 'left' | 'right' | 'jump';
+const AIM_KEYS = ['aimUp', 'aimDown', 'aimLeft', 'aimRight'] as const;
+function moveOf(b: Readonly<KeyBindings>, code: string): Move | null {
+  return code === b.left ? 'left' : code === b.right ? 'right' : code === b.jump || code === b.jump2 ? 'jump' : null;
+}
+const isAim = (b: Readonly<KeyBindings>, code: string): boolean => AIM_KEYS.some(a => b[a] === code);
 
 export function attachKeyboard(core: InputCore): void {
   const { host } = core;
@@ -18,14 +21,15 @@ export function attachKeyboard(core: InputCore): void {
   const open: Record<KeySet, number> = { wasd: -1, arrows: -1 };
   const owner = (set: KeySet): number => { for (let i = 0; i < 2; i++) if (usesKeys(host.env, i, set)) return i; return -1; };
   const reactionsOn = () => !!core.reactions && (host.reactionsOn?.() ?? true);
+  const keys = (set: KeySet): Readonly<KeyBindings> => host.bindings()[set];
   /** Movement flags follow the held keys, except while the menu is open: then the wobble gets neutral input and the keys aim. */
   function sync(set: KeySet): void {
     const i = open[set] >= 0 ? open[set] : owner(set); if (i < 0) return;
-    const inp = sourceInputs(core, set)[i], map = MOVE[set];
-    for (const k of ['left', 'right', 'jump'] as const) inp[k] = open[set] < 0 && [...held[set]].some(code => map[code] === k);
+    const inp = sourceInputs(core, set)[i], b = keys(set);
+    for (const k of ['left', 'right', 'jump'] as const) inp[k] = open[set] < 0 && [...held[set]].some(code => moveOf(b, code) === k);
     if (open[set] >= 0 && core.reactions) {
-      const a = AIM[set], has = (code: string) => held[set].has(code) ? 1 : 0;
-      const x = has(a.right) - has(a.left), y = has(a.down) - has(a.up);
+      const has = (code: string | null) => code !== null && held[set].has(code) ? 1 : 0;
+      const x = has(b.aimRight) - has(b.aimLeft), y = has(b.aimDown) - has(b.aimUp);
       // Left or right alone points at the seam between two slots: no aim.
       core.reactions[open[set]].aim = y === 0 ? { x: 0, y: 0 } : { x: x * Math.SQRT1_2, y: y * (x === 0 ? 1 : Math.SQRT1_2) };
     }
@@ -40,8 +44,9 @@ export function attachKeyboard(core: InputCore): void {
     if (open[set] >= 0 && core.reactions) cancelReaction(core.reactions[open[set]]);
     open[set] = -1;
   };
+  /** The set a key belongs to: a play key of either set, or an aim key of a set whose menu is open. The two sets share no key. */
   function keyTarget(code: string): KeySet | null {
-    const set = KEYS1[code] ? 'wasd' : KEYS2[code] ? 'arrows' : null;
+    const set = SETS.find(s => moveOf(keys(s), code) !== null || (open[s] >= 0 && isAim(keys(s), code)));
     return set && owner(set) >= 0 ? set : null;
   }
   addEventListener('keydown', e => {
@@ -57,23 +62,24 @@ export function attachKeyboard(core: InputCore): void {
     if (tg?.closest?.('#app-controls')) return;
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') host.startOrRestart();   // Leertaste/Enter: nach Spielende neue Runde
     for (const set of SETS) {
-      if (e.code === TRIGGER[set] && reactionsOn() && owner(set) >= 0) {
+      if (e.code === keys(set).trigger && reactionsOn() && owner(set) >= 0) {
         e.preventDefault();
         if (open[set] < 0) { open[set] = owner(set); openReaction(core.reactions![open[set]]); sync(set); }
         return;
       }
-      if (open[set] >= 0 && e.code === AIM[set].down) { e.preventDefault(); held[set].add(e.code); sync(set); return; }
+      // Menu open: the aim keys aim, also those that are no movement keys.
+      if (open[set] >= 0 && isAim(keys(set), e.code)) { e.preventDefault(); held[set].add(e.code); sync(set); return; }
     }
     const set = keyTarget(e.code); if (!set) return; e.preventDefault();
     const i = open[set] >= 0 ? open[set] : owner(set), inp = sourceInputs(core, set)[i];
     held[set].add(e.code);
-    if (MOVE[set][e.code] === 'jump' && !inp.jump && open[set] < 0) inp.jumpPressed = true;
+    if (moveOf(keys(set), e.code) === 'jump' && !inp.jump && open[set] < 0) inp.jumpPressed = true;
     sync(set);
   });
   addEventListener('keyup', e => {
     for (const set of SETS) {
       held[set].delete(e.code);
-      if (e.code === TRIGGER[set]) release(set); else if (open[set] >= 0 || KEYS1[e.code] || KEYS2[e.code]) sync(set);
+      if (e.code === keys(set).trigger) release(set); else if (open[set] >= 0 || SETS.some(s => moveOf(keys(s), e.code) !== null)) sync(set);
     }
   });
   // Escape in Eingabefeldern: Feld verlassen statt Menü zu schließen

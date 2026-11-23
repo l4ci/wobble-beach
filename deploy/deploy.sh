@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Skriptgesteuertes Deployment fuer Eve (siehe docs/deploy.md, Abschnitt "Skriptgesteuertes Deployment").
 #
-#   deploy/deploy.sh [deploy] [--no-pull] [--no-rollback]
+#   deploy/deploy.sh [deploy] [--no-pull] [--no-rollback] [--no-migrate]
 #   deploy/deploy.sh rollback
 #   deploy/deploy.sh edge-diff
 #
@@ -171,11 +171,12 @@ cmd_rollback() {
 }
 
 cmd_deploy() {
-  local pull=1 rollback=1 arg
+  local pull=1 rollback=1 migrate=1 arg
   for arg in "$@"; do
     case "$arg" in
       --no-pull) pull=0 ;;
       --no-rollback) rollback=0 ;;
+      --no-migrate) migrate=0 ;;
       *) die "unbekannte Option: $arg" ;;
     esac
   done
@@ -204,7 +205,7 @@ cmd_deploy() {
     image="$(image_id_of "$cid")"
     if ! docker image inspect "$image" >/dev/null 2>&1; then
       log "$svc: kein Rollback-Image (laufendes Image $image nicht verfuegbar)"
-      [ "$rollback" -eq 0 ] || die "$svc: Deployment ohne Rollback-Image abgebrochen; bewusst --no-rollback verwenden"
+      [ "$rollback" -eq 0 ] || die "$svc: Deployment ohne Rollback-Image abgebrochen (vorher von Hand gebaut? Das Skript baut selbst); bewusst --no-rollback verwenden"
       continue
     fi
     rollback_image[$svc]="$image"
@@ -223,7 +224,9 @@ cmd_deploy() {
     log "Stand $(git rev-parse --short HEAD)"
   fi
 
-  # 2. Laufende Images als Rollback-Ziel festhalten (Tag am Image, kein Rebuild noetig).
+  # 2. Laufende Images als Rollback-Ziel festhalten (Tag am Image, kein Rebuild noetig). Muss vor dem Build
+  # geschehen: Mit dem containerd-Image-Store loescht ein Build, der :latest verschiebt, das laufende Image,
+  # wenn es kein weiteres Tag traegt (docs/deploy.md, "Datenbank-Migrationen").
   for svc in "${SERVICES[@]}"; do
     [ -n "${rollback_image[$svc]:-}" ] || continue
     name="${rollback_name[$svc]}"
@@ -235,6 +238,28 @@ cmd_deploy() {
   # 3. Bauen. Scheitert der Build, laeuft noch alles unveraendert.
   # Version und Commit des gebauten Stands werden Image-Labels und die Version in /healthz (docs/deploy.md, Image-Labels).
   APP_VERSION="$(tr -d '[:space:]' < "$REPO/VERSION")" GIT_SHA="$(git rev-parse HEAD)" dc build "${SERVICES[@]}"
+
+  # 3a. Dump und Migrationen im neuen api-Image, bevor ein Container neu erstellt wird. Scheitert der Schritt,
+  # laufen die alten Container weiter und deploy/.env bleibt unveraendert. :latest zeigt wieder auf das laufende
+  # Image, dann fallen die Rollback-Tags dieses Laufs weg: Sie zeigen auf die laufenden Images, und
+  # `deploy.sh rollback` soll das Release davor erreichen. Erst :latest, dann das Tag entfernen, sonst loescht
+  # der containerd-Image-Store das laufende Image und der naechste Lauf findet kein Rollback-Image.
+  if [ "$migrate" -eq 1 ]; then
+    local rc=0 step
+    "$HERE/migrate.sh" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      if [ "$rc" -eq 3 ]; then step="Dump"; else step="Migration"; fi
+      for svc in "${SERVICES[@]}"; do
+        name="${prev_name[$svc]:-}"
+        [ -n "$name" ] || continue
+        { docker tag "$name:rollback-$stamp" "$name:latest" && docker rmi "$name:rollback-$stamp" >/dev/null; } ||
+          log "WARNUNG: $svc: $name:rollback-$stamp nicht aufgeraeumt"
+      done
+      die "$step fehlgeschlagen (migrate.sh Code $rc); alte Container laufen weiter (Ausgabe von migrate.sh oben)"
+    fi
+  else
+    log "Migration uebersprungen (--no-migrate)"
+  fi
 
   # 3b. Quick-Match-Liste auf die Build-ID des neuen Clients stellen, bevor `api` neu erstellt wird.
   local web_image
@@ -277,7 +302,7 @@ cmd_deploy() {
       wait_healthy "$svc" || log "$svc nach Rollback nicht gesund, manuell pruefen"
     fi
   done
-  die "Deployment zurueckgerollt auf Stand deploy-$stamp; Ursache in 'docker compose logs $failed' suchen"
+  die "Deployment zurueckgerollt auf Stand deploy-$stamp; angewendete Migrationen bleiben in der Datenbank. Ursache in 'docker compose logs $failed' suchen"
 }
 
 # Sourcebar fuer Tests (tests/unit/deploy); nur beim direkten Aufruf laufen die Befehle.
@@ -287,6 +312,6 @@ case "${1:-deploy}" in
   deploy) shift || true; cmd_deploy "$@" ;;
   rollback) cmd_rollback ;;
   edge-diff) cmd_edge_diff ;;
-  --no-pull|--no-rollback) cmd_deploy "$@" ;;
-  *) die "Verwendung: deploy.sh [deploy] [--no-pull] [--no-rollback] | rollback | edge-diff" ;;
+  --no-pull|--no-rollback|--no-migrate) cmd_deploy "$@" ;;
+  *) die "Verwendung: deploy.sh [deploy] [--no-pull] [--no-rollback] [--no-migrate] | rollback | edge-diff" ;;
 esac
