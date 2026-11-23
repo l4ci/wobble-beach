@@ -19,6 +19,9 @@ const HTML = `<div id="m-leaderboard" class="cv" hidden>
 </div>`;
 export const LEADERBOARD_DEF: ScreenDef = { id: 'm-leaderboard', group: 'menu', primary: 'lb-back' };
 
+/** An open, visible leaderboard reloads itself this often, so a verified result shows within about a minute (#1414). */
+export const LEADERBOARD_RELOAD_MS = 60_000;
+
 const rating = (n: number): string => String(Math.round(n));
 /** Below this many rated games a rating is provisional; the server marks rows itself, the own line uses this. */
 export const PROVISIONAL_GAMES = 10;
@@ -76,7 +79,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
   const el = insertCard(root, LEADERBOARD_DEF.id, HTML);
   let opener: LeaderboardFrom = 'direct';
   const refresh = (): void => { void ctx.leaderboard?.refresh(); };
-  let shown: string | null = null;
+  let shown: string | null = null, shownHide: string | null = null;
   function render(): void {
     applyI18n(el);
     if (!el.hidden) $('m-title').textContent = t('screens.title.leaderboard');
@@ -92,15 +95,41 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     const board = ctx.board, entry = board?.view();
     const on = !!board && entry?.status === 'ready' && view.status !== 'off' && view.status !== 'signin';
     $('lb-hiddenrow').hidden = !on;
-    if (!on) return;
+    if (!on) { shownHide = null; return; }
+    // A rebuilt switch drops its focus, and a background reload re-renders (#1414 AC-4): rebuild only on a change.
+    const key = `${entry.hidden}|${entry.saving}`;
+    if (shownHide === key) return;
+    shownHide = key;
     toggleSwitch($('lb-hidden'), entry.hidden, v => {
-      void board.setHidden(v).then(refresh, () => { toast(t('screens.profile.boardError')); render(); });
+      // A failed save leaves the entry as it was, so the key does not change: force the rebuild to show the saved state.
+      void board.setHidden(v).then(refresh, () => { toast(t('screens.profile.boardError')); shownHide = null; render(); });
     }, { labelledBy: 'l-lb-hidden', disabled: entry.saving });
   }
   $('lb-back').addEventListener('click', () => back(opener));
+  /**
+   * The background reload runs only while the screen is open and the page visible; a tick that finds either closed stops it.
+   * A closed menu (`closeMenu` hides `#menu` by class) only skips the tick: the menu can open again on this screen.
+   */
+  let reloader: ReturnType<typeof setInterval> | undefined;
+  const open = (): boolean => !el.hidden && !document.hidden;
+  const visible = (): boolean => open() && !el.closest('.hidden');
+  const stopReload = (): void => { clearInterval(reloader); reloader = undefined; };
+  function startReload(): void {
+    stopReload();
+    if (!ctx.leaderboard) return;
+    reloader = setInterval(() => {
+      if (!open()) stopReload();
+      else if (visible()) void ctx.leaderboard?.refresh({ background: true });
+    }, LEADERBOARD_RELOAD_MS);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!open()) { stopReload(); return; }
+    if (visible()) void ctx.leaderboard?.refresh({ background: true });
+    startReload();
+  });
   function show(from: LeaderboardFrom = 'direct'): void {
     opener = from;
-    ctx.router.show(LEADERBOARD_DEF.id); render(); refresh();
+    ctx.router.show(LEADERBOARD_DEF.id); render(); refresh(); startReload();
   }
   render();
   return { el, def: LEADERBOARD_DEF, render, show, from: () => opener };

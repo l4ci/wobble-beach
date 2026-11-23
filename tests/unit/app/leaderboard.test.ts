@@ -168,3 +168,47 @@ describe('leaderboard service (#1334)', () => {
     expect(r.svc.view().reply).toBeNull();
   });
 });
+
+describe('leaderboard background reload (#1414)', () => {
+  const board = (name: string): LeaderboardReply => ({ top: [row(1, name)], me: { state: 'unrated' }, asOf: 1000 });
+  it('keeps the shown board while a background reload is in flight, then shows the new one (AC-1)', async () => {
+    const r = rig({ replies: [...ok(board('Ada')), ...ok(board('Bo'))] });
+    await r.svc.refresh();
+    const pending = r.svc.refresh({ background: true });
+    expect(r.svc.view()).toEqual({ status: 'ready', reply: board('Ada') });
+    await pending;
+    expect(r.requests).toHaveLength(2);
+    expect(r.svc.view()).toEqual({ status: 'ready', reply: board('Bo') });
+  });
+  it.each<[string, Reply]>([['500', { status: 500 }], ['network failure', 'throw']])(
+    'a failed background reload (%s) keeps the last good board and no error state (AC-3)', async (_, fail) => {
+      const r = rig({ replies: [...ok(board('Ada')), fail] });
+      await r.svc.refresh();
+      await r.svc.refresh({ background: true });
+      expect(r.svc.view()).toEqual({ status: 'ready', reply: board('Ada') });
+    });
+  it('a failed background reload without a board shows the error state', async () => {
+    const r = rig({ replies: [{ status: 500 }] });
+    await r.svc.refresh({ background: true });
+    expect(r.svc.view()).toEqual({ status: 'error', reply: null });
+  });
+  it('a sign-out during a read does not block later background reloads', async () => {
+    const r = rig();
+    const first = r.svc.refresh();
+    r.st.session = null;
+    await r.svc.refresh();
+    await first;
+    r.st.session = session;
+    await r.svc.refresh({ background: true });
+    expect(r.requests).toHaveLength(2);
+    expect(r.svc.view().status).toBe('ready');
+  });
+  it('a background reload does not start while a read is in flight', async () => {
+    const r = rig();
+    const first = r.svc.refresh();
+    await r.svc.refresh({ background: true });
+    await first;
+    expect(r.requests).toHaveLength(1);
+    expect(r.svc.view().status).toBe('ready');
+  });
+});

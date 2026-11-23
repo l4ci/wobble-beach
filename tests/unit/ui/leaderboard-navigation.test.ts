@@ -21,7 +21,7 @@ function fakeDom() {
   }
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  vi.stubGlobal('document', { getElementById: get, querySelectorAll: () => [], activeElement: null });
+  vi.stubGlobal('document', { getElementById: get, querySelectorAll: () => [], activeElement: null, hidden: false, addEventListener() {} });
   return { get, root: node() as unknown as HTMLElement };
 }
 
