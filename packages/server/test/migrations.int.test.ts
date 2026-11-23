@@ -366,6 +366,53 @@ describe('migration 025 (shop purchases)', () => {
   });
 });
 
+describe('migration 027 (online endings per account and per pair, #1339)', () => {
+  it('only adds its two tables: earlier columns, constraints and rows stay, a second run applies nothing, the checks hold and rows go with either account', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('026_quest_state.sql');
+    const acc = async (email: string) => (await one(pool, 'INSERT INTO accounts(email) VALUES($1) RETURNING id', [email])).id as string;
+    const [lo, hi] = [await acc('a@example.com'), await acc('b@example.com')].sort() as [string, string];
+    await pool.query("INSERT INTO match_tickets(id,account_id,opponent_account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,closing,opponent_declared_loadout,opponent_declared_quest_period) VALUES('t1',$1,$2,'online','{}',1,'v',1,2,'{}','{}',true,'{\"rule\":6}','{}','{}')", [lo, hi]);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const columns = async () => (await pool.query("SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema='public' AND table_name <> ALL($1) ORDER BY 1, 2", [['account_endings', 'pair_endings']])).rows;
+    const constraints = async () => (await pool.query("SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace='public'::regnamespace AND conrelid::regclass::text <> ALL($1) ORDER BY 1, 2", [['account_endings', 'pair_endings']])).rows;
+    const before = { tables: await tables(), columns: await columns(), constraints: await constraints(), tickets: (await pool.query('SELECT * FROM match_tickets')).rows, accounts: (await pool.query('SELECT * FROM accounts ORDER BY id')).rows };
+
+    expect(await upTo('027_ending_counts.sql')).toEqual(['027_ending_counts.sql']);
+    expect((await tables()).filter(t => !before.tables.includes(t))).toEqual(['account_endings', 'pair_endings']);
+    expect(await columns()).toEqual(before.columns);
+    expect(await constraints()).toEqual(before.constraints);
+    expect((await pool.query('SELECT * FROM match_tickets')).rows).toEqual(before.tickets);
+    expect((await pool.query('SELECT * FROM accounts ORDER BY id')).rows).toEqual(before.accounts);
+    expect(await upTo('027_ending_counts.sql')).toEqual([]);
+
+    const pair = (a: string, b: string, endings: number, diverged = 0, results = 0, departure = 0, suspectLo = 0, suspectHi = 0) =>
+      pool.query('INSERT INTO pair_endings(account_lo,account_hi,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_results,suspect_lo,suspect_hi,updated_at) VALUES($1,$2,$3,$4,0,0,0,$5,$6,$7,$8,1)',
+        [a, b, endings, diverged, departure, results, suspectLo, suspectHi]);
+    const account = (a: string, endings: number, departure: number, results: number, suspect: number) =>
+      pool.query('INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_results,ranked_suspect,updated_at) VALUES($1,$2,0,0,0,0,$3,$4,$5,1)', [a, endings, departure, results, suspect]);
+    await expect(pair(hi, lo, 1)).rejects.toThrow(/pair_endings_check/);
+    await expect(pair(lo, lo, 1)).rejects.toThrow(/pair_endings_check/);
+    await expect(pair(lo, hi, 1, 2)).rejects.toThrow(/pair_endings_check/);
+    await expect(pair(lo, hi, -1)).rejects.toThrow(/check constraint "pair_endings_/);
+    // More ranked results than endings; more suspect results than ranked results; more than the suspect wins.
+    await expect(pair(lo, hi, 3, 0, 4)).rejects.toThrow(/check constraint "pair_endings_/);
+    await expect(pair(lo, hi, 3, 0, 2, 3, 2, 1)).rejects.toThrow(/check constraint "pair_endings_/);
+    await expect(pair(lo, hi, 3, 0, 2, 1, 1, 1)).rejects.toThrow(/check constraint "pair_endings_/);
+    await expect(account(lo, 1, 1, 0, 1)).rejects.toThrow(/account_endings_check/);
+    await expect(account(lo, 2, 0, 1, 1)).rejects.toThrow(/account_endings_check/);
+    await expect(pool.query("INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_results,ranked_suspect,updated_at) VALUES('00000000-0000-0000-0000-000000000000',1,0,0,0,0,0,0,0,1)")).rejects.toThrow(/account_endings_account_id_fkey/);
+    await pair(lo, hi, 3, 1, 2, 1, 0, 1);
+    await expect(pair(lo, hi, 1)).rejects.toThrow(/pair_endings_pkey/);
+    for (const a of [lo, hi]) await account(a, 3, 1, 2, a === hi ? 1 : 0);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [hi]);
+    expect(await one(pool, 'SELECT (SELECT count(*)::int FROM account_endings) AS a, (SELECT count(*)::int FROM pair_endings) AS p')).toEqual({ a: 1, p: 0 });
+    expect(await migrate(pool)).toEqual(files.slice(files.indexOf('027_ending_counts.sql') + 1));
+  });
+});
+
 /** Columns, constraints, indexes and triggers of the public schema, ordered by name: equal schemas compare equal whatever order built them. */
 async function schemaOf(pool: pg.Pool) {
   const rows = async (sql: string) => (await pool.query(sql)).rows;
@@ -382,14 +429,15 @@ async function schemaOf(pool: pg.Pool) {
 // the result has the same schema as a database built in name order, and that rows from before survive.
 describe('migration order of milestone M02 on production (021 and 022 after 024-026)', () => {
   const held = {
-    'main today (024-026)': (f: string) => f < '021' || f >= '024',
-    'brief of #1333 (023-026)': (f: string) => f < '021' || f >= '023',
+    // 027 (#1339) ships with milestone M02, so production applies it with 021-023.
+    'main today (024-026)': (f: string) => f < '021' || (f >= '024' && f < '027'),
+    'brief of #1333 (023-026)': (f: string) => f < '021' || (f >= '023' && f < '027'),
   };
   it.each(Object.entries(held))('applies the missing files onto a database that holds %s and ends with the name-order schema', async (_label, holds) => {
     const files = await realFiles();
     const pool = await freshDatabase();
     const before = files.filter(holds), missing = files.filter(f => !holds(f));
-    expect(missing).toEqual(expect.arrayContaining(['021_ranked_tickets.sql', '022_ratings.sql']));
+    expect(missing).toEqual(expect.arrayContaining(['021_ranked_tickets.sql', '022_ratings.sql', '027_ending_counts.sql']));
     expect(await migrate(pool, await dirWith(before))).toEqual(before);
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('m@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES('t1',$1,'online','{}',1,'v',1,2,'{}','{}')", [acc]);

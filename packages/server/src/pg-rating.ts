@@ -9,7 +9,7 @@ interface Row { account_id: string; rating: number; games: number }
 
 /**
  * Rates both seats of a ranked ticket this transaction settles with `result` (#1331), under the ticket's row lock. Lock order
- * (step 4 of `lockTicket` in pg-match-store): the caller holds every seat's account row and the ticket; here each seat's rating
+ * (step 5 of `lockTicket` in pg-match-store): the caller holds every seat's account row, the ticket and the ending counts (step 4); here each seat's rating
  * row is created if missing and both are locked in account-id order, before the ledger's balance rows (`bookSettled`). Two
  * settlements that share an account therefore rate one after the other. Nothing is swallowed: any error, a lock conflict or a
  * statement timeout (57014) included, fails the whole settlement, so the ticket stays open and its retry (the next request or

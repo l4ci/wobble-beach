@@ -21,8 +21,8 @@ export async function questDocs(client: Client, accountId: string, profileId: st
 }
 
 /**
- * Creates (if missing) and locks the balance rows of `pairs` in (account, profile) order: step 4 of the settlement lock order, and
- * the lock every quest write of a profile takes before its `quest_state` row (step 5), so two writers of one profile's quests
+ * Creates (if missing) and locks the balance rows of `pairs` in (account, profile) order: step 6 of the settlement lock order, and
+ * the lock every quest write of a profile takes before its `quest_state` row (step 7), so two writers of one profile's quests
  * wait on the balance row and the state row is never inserted twice. The pairs whose row this call created.
  */
 export async function lockBalances(client: Client, pairs: readonly (readonly [string, string])[], at: number): Promise<Set<string>> {
@@ -70,8 +70,8 @@ export async function dropUnpaid(client: Client, fresh: Set<string>, pairs: read
 
 /**
  * Credits the quests of the seats of a ticket this transaction settles with `result` (#1345), after its ledger booking and under
- * the same locks: (1)-(3) as `lockTicket`, (4) the seats' balance rows in (account, profile) order, (5) their `quest_state` rows in
- * the same order. Under its own savepoint: a fault is reported and rolled back, the ticket and its match booking still commit
+ * the same locks: (1)-(5) as `lockTicket` (accounts, ticket, ending counts, ratings), (6) the seats' balance rows in (account, profile)
+ * order, (7) their `quest_state` rows in the same order. Under its own savepoint: a fault is reported and rolled back, the ticket and its match booking still commit
  * (shadow). A lock conflict or a statement timeout fails the whole transaction, as in `bookSettled`
  * (`isLockConflict`), so the ticket stays open and its retry credits once.
  */
@@ -109,8 +109,8 @@ export function pgQuestStore(pool: pg.Pool): QuestStore {
   return {
     state: (accountId, profileId) => readQuestState(pool, accountId, profileId, false),
     /**
-     * Lock order as a settlement's tail: (1) the requester's account row (`withAccountTransaction`), (4) the profile's balance row,
-     * (5) its quest state row. No ticket is held, and a settlement takes its balance rows before its quest rows too, so a visit
+     * Lock order as a settlement's tail: (1) the requester's account row (`withAccountTransaction`), (6) the profile's balance row,
+     * (7) its quest state row. No ticket is held, and a settlement takes its balance rows before its quest rows too, so a visit
      * and a settlement of one profile wait on the balance row, never on each other in a cycle.
      */
     visit(proof, device, profileId, at) {

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
-import type { Outcome } from '../src/match-store';
+import { SWEEP_MAX_FAILURES, type Outcome } from '../src/match-store';
 import { V, declared, facts, input, limits, lk, ok, opponent, seatEnd, ticket, withProfile } from './ledger-contract';
 
 // Elo ratings (#1331) through the match store: a ranked ticket that settles with a verified result rates both seats exactly
@@ -19,6 +19,8 @@ export interface RatingTimeout {
 }
 /** Makes every later rating update that involves `accountId` fail with a persistent (not lock-conflict) error. */
 export type RatingPoison = (f: Harness, accountId: string) => Promise<void>;
+/** A store (`make`) on which `cut` makes every later rating update that involves `accountId` throw `fault()`. */
+export interface RatingCut { make: () => Promise<Harness>; cut: (f: Harness, accountId: string, fault: () => Error) => Promise<void> }
 
 /** A ranked ticket `id` of the harness account (seat 0, profile p1) against a fresh second account (seat 1, profile p2). */
 async function ranked(f: Harness, id: string, version = V, guest?: Seat): Promise<Seat> {
@@ -31,7 +33,7 @@ async function ranked(f: Harness, id: string, version = V, guest?: Seat): Promis
 const ratingOf = (f: Harness, s: Seat) => f.store.ratings.read(s.proof, s.device);
 const me = (f: Harness): Seat => ({ proof: f.proof, device: f.device });
 /** Another signed-in account (`tag`) with its own device and profile p2, beside the harness's two. */
-async function account(f: Harness, tag: string): Promise<Seat> {
+export async function account(f: Harness, tag: string): Promise<Seat> {
   const now = f.proof.now();
   await f.auth.issue({ hash: `grant-${tag}`, email: `${tag}@example.com`, accountId: null, expiresAt: 1_000_000, requestHash: 'r' }, now);
   const a = (await f.auth.redeem(`grant-${tag}`, { hash: `session-${tag}`, csrfHash: 'csrf', now, idleMs: 100_000, absoluteMs: 200_000, requestHash: 'r' }))!;
@@ -40,7 +42,7 @@ async function account(f: Harness, tag: string): Promise<Seat> {
   return { proof, device };
 }
 
-export function ratingContract(name: string, make: () => Promise<Harness>, poison: RatingPoison, timeout?: RatingTimeout): void {
+export function ratingContract(name: string, make: () => Promise<Harness>, poison: RatingPoison, cut: RatingCut, timeout?: RatingTimeout): void {
   contractSuite(`1331 ${name} rating contract`, () => {
     afterEach(() => { vi.restoreAllMocks(); });
 
@@ -214,6 +216,65 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       const skipped = lines.map(l => JSON.parse(l) as { event: string }).filter(l => l.event === 'sweep-skipped');
       expect(skipped).toEqual([{ event: 'sweep-skipped', ticket: 'rp1', why: 'error', code: expect.any(String) }]);
       expect(lines.join('\n')).not.toContain(f.proof.accountId);
+    });
+
+    /** Three ranked one-receipt tickets of the harness account, due at 302 + 90 s; the first one's opponent's rating is broken by `breakIt`. */
+    const threeDue = async (f: Harness, breakIt: RatingPoison): Promise<Seat[]> => {
+      const m = f.store.matches, seats: Seat[] = [];
+      for (const [k, id] of ['rp1', 'rp2', 'rp3'].entries()) {
+        const b = k === 0 ? await ranked(f, id) : await ranked(f, id, V, await account(f, `third-${k}`));
+        seats.push(b);
+        expect(await m.checkpoint(b.proof, b.device, id, { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+        await m.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { now: 300 + k }));
+      }
+      await breakIt(f, seats[0]!.proof.accountId);
+      return seats;
+    };
+
+    it('1339 review of #1387: a ticket that fails every run is given up after SWEEP_MAX_FAILURES runs with one loud line, then left out', async () => {
+      const lines: string[] = [];
+      vi.spyOn(console, 'error').mockImplementation((line: unknown) => { lines.push(String(line)); });
+      const f = await make(), m = f.store.matches;
+      await threeDue(f, poison);
+      const due = 302 + 90_000;
+      expect(await m.settleDue(due, 10, V)).toBe(2);
+      for (let run = 1; run < SWEEP_MAX_FAILURES; run++) expect(await m.settleDue(due + run, 10, V)).toBe(0);
+      const events = () => lines.map(l => JSON.parse(l) as { event: string; ticket: string });
+      expect(events().filter(l => l.event === 'sweep-skipped')).toHaveLength(SWEEP_MAX_FAILURES);
+      expect(events().filter(l => l.event === 'sweep-gave-up')).toEqual([{ event: 'sweep-gave-up', ticket: 'rp1', failures: SWEEP_MAX_FAILURES }]);
+      // From now on the sweep leaves it out: no more lines, and it no longer takes a slot of the run (max 1 still reaches nothing else).
+      for (let run = 0; run < 3; run++) expect(await m.settleDue(due + 100 + run, 1, V)).toBe(0);
+      expect(lines).toHaveLength(SWEEP_MAX_FAILURES + 1);
+      expect(await m.read(f.proof, f.device, 'rp1')).toMatchObject({ status: 'open' });
+      expect(lines.join('\n')).not.toContain(f.proof.accountId);
+    });
+
+    it('1339 decision on #1339: an error of an unknown class on the oldest due ticket never blocks the next ones; the cap parks it', async () => {
+      const lines: string[] = [];
+      vi.spyOn(console, 'error').mockImplementation((line: unknown) => { lines.push(String(line)); });
+      const f = await cut.make(), m = f.store.matches;
+      // XX000 (internal error) is neither a lock conflict nor a connection fault: it is the ticket's.
+      await threeDue(f, (g, id) => cut.cut(g, id, () => Object.assign(new Error('unexpected'), { code: 'XX000' })));
+      const due = 302 + 90_000;
+      expect(await m.settleDue(due, 10, V).catch((e: unknown) => e)).toBe(2);
+      for (const id of ['rp2', 'rp3']) expect(await m.read(f.proof, f.device, id)).toMatchObject({ status: 'settled' });
+      for (let run = 1; run < SWEEP_MAX_FAILURES; run++) expect(await m.settleDue(due + run, 10, V)).toBe(0);
+      const events = lines.map(l => JSON.parse(l) as { event: string; ticket: string; why?: string; code?: string });
+      expect(events.filter(l => l.event === 'sweep-skipped')).toEqual(Array(SWEEP_MAX_FAILURES).fill({ event: 'sweep-skipped', ticket: 'rp1', why: 'error', code: 'XX000' }));
+      expect(events.filter(l => l.event === 'sweep-gave-up')).toEqual([{ event: 'sweep-gave-up', ticket: 'rp1', failures: SWEEP_MAX_FAILURES }]);
+      expect(await m.settleDue(due + 100, 1, V)).toBe(0);
+      expect(lines).toHaveLength(SWEEP_MAX_FAILURES + 1);
+      expect(await m.read(f.proof, f.device, 'rp1')).toMatchObject({ status: 'open' });
+    });
+
+    it('1339 review of #1387: a fault that is not the ticket\'s (a lost connection) fails the sweep run instead of skipping ticket after ticket', async () => {
+      const lines: string[] = [];
+      vi.spyOn(console, 'error').mockImplementation((line: unknown) => { lines.push(String(line)); });
+      const f = await cut.make(), m = f.store.matches;
+      await threeDue(f, (g, id) => cut.cut(g, id, () => new Error('Connection terminated unexpectedly')));
+      await expect(m.settleDue(302 + 90_000, 10, V)).rejects.toThrow(/Connection terminated/);
+      expect(lines.filter(l => l.includes('sweep-skipped'))).toEqual([]);
+      expect(await m.read(f.proof, f.device, 'rp1')).toMatchObject({ status: 'open' });
     });
 
     // A statement timeout (57014) while the settlement waits for a rating row must fail the settlement: the ticket stays open

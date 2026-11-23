@@ -3,6 +3,7 @@ import type { BoardEntryStore } from './board-entry-store';
 import type { MatchStore } from './match-store';
 import type { LedgerStore } from './ledger';
 import type { RatingStore } from './rating';
+import type { EndingCountStore } from './ending-counts';
 import type { LeaderboardStore } from './leaderboard';
 import type { QuestStore } from './quest-ledger';
 import type { ShopStore } from './shop';
@@ -39,6 +40,8 @@ export interface DocStore {
   ledger: LedgerStore;
   /** Elo ratings from verified ranked results (#1331); written by the match store when a ranked ticket settles. */
   ratings: RatingStore;
+  /** Online endings per account and per pair of accounts (#1339); written by the match store when an online ticket closes. */
+  endings: EndingCountStore;
   /** The ranked board (#1333): reads ratings and board entries of every account; writes nothing. */
   leaderboard: LeaderboardStore;
   /** Server quests (#1345), shadow: assignment and credit per (account, profile); written by the match store. */

@@ -40,28 +40,20 @@ export function eloStep(seats: readonly [Rating, Rating], winner: 0 | 1): [Ratin
   ];
 }
 
-/**
- * The seam of #1339 (suspicious pairs): called before every Elo update of a settled ranked ticket. A reason (string) holds the
- * change back and is logged like any other skip; null lets it through. Today every pair passes.
- */
-export function heldPair(_t: StoredTicket): string | null {
-  return null;
-}
-
 export type RatingDecision = { kind: 'rate'; result: VerifiedResult } | { kind: 'skip'; why: string };
 
 /**
  * What a step's patch means for the ratings: null when it closes nothing. A void, a rejected or an unranked ticket changes no
- * rating (`skip`, logged); a ranked ticket that settles with its verified result rates both seats unless `heldPair` holds it.
+ * rating (`skip`, logged); a ranked ticket that settles with its verified result rates both seats unless `held` holds it back: the
+ * reason the suspicious-pair rule gives (#1339, `heldPair` in ending-counts.ts), decided before the Elo update and logged like any other skip.
  * A ticket closes once (its row lock, and the result row's primary key on PostgreSQL), so a retried settle or a sweep racing a
  * submit finds it closed and never rates it again.
  */
-export function ratingDecision(t: StoredTicket, p: TicketPatch): RatingDecision | null {
+export function ratingDecision(t: StoredTicket, p: TicketPatch, held: string | null = null): RatingDecision | null {
   if (!p.status) return null;
   if (p.status !== 'settled') return { kind: 'skip', why: `${p.status} ${p.reason ?? 'unknown'}` };
   if (!t.ranked) return { kind: 'skip', why: 'unranked' };
   if (!p.result || t.opponentAccountId === null) return { kind: 'skip', why: 'no-result' };
-  const held = heldPair(t);
   return held ? { kind: 'skip', why: held } : { kind: 'rate', result: p.result };
 }
 
