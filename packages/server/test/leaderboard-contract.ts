@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { LEADERBOARD_TOP, isLeaderboardReply, type BoardEntryWrite, type LeaderboardReply } from '@wobble/shared';
+import { LEADERBOARD_CACHE_MS, leaderboardReader, type LeaderboardStore } from '../src/leaderboard';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import { declared, input, limits, ok, opponent, ticket, withProfile } from './ledger-contract';
@@ -34,7 +35,13 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       if (entry !== null) await f.store.boardEntries.publish(s.proof, s.device, write(s, entry));
       return s;
     }
-    const read = (f: Harness, s: Seat) => f.store.leaderboard.read(s.proof, s.device);
+    /** Uncached (`ttlMs` 0): every read ranks, so a write shows on the next read. The cache has its own cases below. */
+    const read = (f: Harness, s: Seat) => leaderboardReader(f.store.leaderboard, 0).read(s.proof, s.device);
+    /** The store with a count of its rankings. */
+    const counted = (store: LeaderboardStore) => {
+      const c = { rankings: 0, store: { listed: () => { c.rankings++; return store.listed(); }, own: store.own.bind(store) } as LeaderboardStore };
+      return c;
+    };
     const names = (b: LeaderboardReply) => b.top.map(r => r.name);
     /** Nothing in the serialised reply names an e-mail, an account id or a profile id of any seat. */
     const leaksNothing = (b: LeaderboardReply, seats: Seat[]) => {
@@ -123,12 +130,12 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
     });
 
     it('AC-1 shows a ranked match settled at t by t+59 s: both seats with their new ratings', async () => {
-      const f = await make(), m = f.store.matches, me = harnessSeat(f);
+      const f = await make(), m = f.store.matches, me = harnessSeat(f), cached = leaderboardReader(f.store.leaderboard);
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'guest-lb', 'p2');
       await f.store.boardEntries.publish(f.proof, f.device, write(me, 'Seat A'));
       await f.store.boardEntries.publish(b.proof, b.device, { profileId: 'p2', name: 'Seat B', country: 'FR', chosen: false });
-      expect((await read(f, me)).top).toEqual([]);
+      expect((await cached.read(me.proof, me.device)).top).toEqual([]);
       await m.issueRanked({ proof: f.proof, device: f.device, profileId: 'p1', declared }, { proof: b.proof, device: b.device, profileId: 'p2', declared },
         { ...ticket('lb1', 'online', 'p1'), ranked: true }, 200, limits);
       const t = f.proof.now();
@@ -136,7 +143,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       await m.commit(b.proof, b.device, 'lb1', input(1, ok('lb1', 'online')));
       expect(await m.read(f.proof, f.device, 'lb1')).toMatchObject({ status: 'settled', ranked: true });
       f.advance(59_000);
-      const board = await read(f, me);
+      const board = await cached.read(me.proof, me.device);
       expect(board.asOf).toBe(t + 59_000);
       expect(board.top.map(r => [r.rank, r.name, r.rating, r.games])).toEqual([[1, 'Seat A', 1020, 1], [2, 'Seat B', 980, 1]]);
       expect(board.me).toMatchObject({ state: 'listed', row: { rank: 1, you: true } });
@@ -159,7 +166,54 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
 
     it('refuses a caller without a live session, like every account read', async () => {
       const f = await make();
-      await expect(f.store.leaderboard.read({ ...f.proof, sessionHash: 'nope' }, f.device)).rejects.toMatchObject({ code: 'unauthorized' });
+      const c = counted(f.store.leaderboard);
+      await expect(leaderboardReader(c.store).read({ ...f.proof, sessionHash: 'nope' }, f.device)).rejects.toMatchObject({ code: 'unauthorized' });
+      expect(c.rankings).toBe(0);
+    });
+
+    it('1411 AC-1 ranks once per 30 s window for every caller, concurrent reads included; the next window ranks again', async () => {
+      const f = await make(), me = harnessSeat(f), c = counted(f.store.leaderboard), board = leaderboardReader(c.store);
+      const other = await rated(f, 'other', 1100, 3);
+      await Promise.all([board.read(me.proof, me.device), board.read(other.proof, other.device), board.read(me.proof, me.device)]);
+      f.advance(LEADERBOARD_CACHE_MS - 1);
+      expect((await board.read(other.proof, other.device)).me).toMatchObject({ state: 'listed', row: { name: 'other', you: true } });
+      expect(c.rankings).toBe(1);
+      f.advance(1);
+      await board.read(me.proof, me.device);
+      expect(c.rankings).toBe(2);
+    });
+
+    it('1411 AC-2 AC-3 a rating, a hide-me and a deletion of another account show by the end of the window, not before', async () => {
+      const f = await make(), me = harnessSeat(f), board = leaderboardReader(f.store.leaderboard);
+      const climber = await rated(f, 'climber', 1000, 3);
+      const hider = await rated(f, 'hider', 1100, 3);
+      const gone = await rated(f, 'gone', 1200, 3);
+      const view = async () => (await board.read(me.proof, me.device)).top.map(r => [r.rank, r.name, r.rating]);
+      expect(await view()).toEqual([[1, 'gone', 1200], [2, 'hider', 1100], [3, 'climber', 1000]]);
+      await seed(f, climber.proof.accountId, 1300, 4);
+      await f.store.boardEntries.setHidden(hider.proof, hider.device, true);
+      if (fence) await fence(gone.proof.accountId); else await f.store.boardEntries.deleteAllForAccount(gone.proof.accountId);
+      f.advance(LEADERBOARD_CACHE_MS - 1);
+      expect(await view()).toEqual([[1, 'gone', 1200], [2, 'hider', 1100], [3, 'climber', 1000]]);
+      f.advance(1);
+      expect(await view()).toEqual([[1, 'climber', 1300]]);
+    });
+
+    it('1411 builds `me` from the caller\'s own live state in the cached order, never from another caller\'s read', async () => {
+      const f = await make(), board = leaderboardReader(f.store.leaderboard);
+      const a = await rated(f, 'ann', 1300, 12), b = await rated(f, 'ben', 1200, 12), c = await rated(f, 'cid', 1100, 12);
+      expect((await board.read(a.proof, a.device)).me).toMatchObject({ state: 'listed', row: { rank: 1, name: 'ann', you: true } });
+      const ben = await board.read(b.proof, b.device);
+      expect(ben.me).toEqual({ state: 'listed', row: { rank: 2, name: 'ben', country: 'DE', rating: 1200, games: 12, provisional: false, you: true } });
+      expect(ben.top.map(r => [r.name, r.you])).toEqual([['ann', false], ['ben', true], ['cid', false]]);
+      // An own change shows at once to its owner, placed among the others as cached; nobody else's read moves.
+      await f.store.boardEntries.setHidden(b.proof, b.device, true);
+      const hidden = await board.read(b.proof, b.device);
+      expect(hidden.me).toEqual({ state: 'hidden', rating: 1200, games: 12 });
+      expect(hidden.top.map(r => [r.rank, r.name])).toEqual([[1, 'ann'], [2, 'cid']]);
+      await seed(f, c.proof.accountId, 1400, 13);
+      expect((await board.read(c.proof, c.device)).top.map(r => [r.rank, r.name, r.you])).toEqual([[1, 'cid', true], [2, 'ann', false], [3, 'ben', false]]);
+      expect((await board.read(a.proof, a.device)).top.map(r => [r.rank, r.name])).toEqual([[1, 'ann'], [2, 'ben'], [3, 'cid']]);
     });
   });
 }
