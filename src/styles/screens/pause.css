@@ -10,8 +10,9 @@
   #m-pause .pause-participant strong::before{content:"";display:inline-block;box-sizing:border-box;width:16px;height:16px;margin-right:6px;vertical-align:-2px;border-radius:50%;background:var(--participant-color);border:3px solid var(--ink)}
   #m-pause .pause-bot{font-size:12.5px;font-weight:700;color:var(--text-hint)}
   #m-pause .pause-vs{font:400 20px/1 "Luckiest Guy",Impact,sans-serif;color:#ff7a1a;-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
-  #m-pause .pause-rules{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:15px}
+  #m-pause .pause-rules{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:4px 12px;margin:0;font-size:15px}
   #m-pause .pause-rules > div{display:contents}
+  /* Label and value share a baseline (Luckiest Guy and Fredoka differ in height); a row with an icon takes the icon's bottom. */
   #m-pause .pause-rules dt{font-family:"Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
   #m-pause .pause-rules dd{display:flex;align-items:center;gap:6px;margin:0;font-weight:700;overflow-wrap:anywhere}
   /* Explicit icon-row metrics replace platform-dependent emoji fallback fonts (kept from the old pause). */
