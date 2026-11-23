@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { MatchTicket, MatchTicketStatus, MatchVerdict } from '@wobble/shared/protocol';
 import { createMatchSeat, STATUS_EVERY_MS, STATUS_READS_MAX, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
@@ -79,10 +79,16 @@ describe('presence while the match stands', () => {
 
 describe('the log at the end', () => {
   it('sends the last whole stride, uploads once, then reads until the ticket closes and logs the verdict once', async () => {
+    // The chain's digests resolve on Node's thread pool, not as microtasks: a busy machine answers them after the next
+    // timer turn. Slowing each digest past that turn makes the load case run every time.
+    const subtle = globalThis.crypto.subtle, digest = subtle.digest.bind(subtle);
+    const slow = vi.spyOn(subtle, 'digest').mockImplementation((...a: Parameters<SubtleCrypto['digest']>) =>
+      new Promise<ArrayBuffer>(resolve => { setTimeout(resolve, 5); }).then(() => digest(...a)));
+    onTestFinished(() => { slow.mockRestore(); });
     const r = rig({ status: vi.fn().mockResolvedValueOnce(ok(OPEN)).mockResolvedValue(ok(SETTLED)) });
     await r.play(100);
     r.seat.ended({ frames: frames(100), checksum: 5, leaving: false });
-    await r.step(0);
+    await r.seat.flush();   // waits for the final link's digest, the checkpoint and the upload, however late the digest answers
     expect(r.client.checkpoint.mock.calls.map(c => (c[1] as { tick: number }).tick)).toEqual([90]);
     expect(r.client.submit).toHaveBeenCalledTimes(1);
     expect(r.client.submit.mock.calls[0]![1]).toMatchObject({ length: 100, checksum: 5 });
