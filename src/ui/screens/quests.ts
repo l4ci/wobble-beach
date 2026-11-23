@@ -93,11 +93,12 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
   ctx.quests?.subscribe(event => {
     render();
     if (!event) return;
-    const key = `${event.profileId}:${[...event.instanceIds].sort().join(',')}`;
+    const key = `${event.kind}:${event.profileId}:${[...event.instanceIds].sort().join(',')}`;
     if (announced.has(key)) return;
     announced.add(key);
     if (ctx.query.features.quests) {
-      const message = t('quests.notification', { n: event.gold });
+      // A finished quest says its gold waits for the claim; the claim confirms the gold paid (#1408).
+      const message = t(event.kind === 'ready' ? 'quests.ready' : 'quests.claimed', { n: event.gold });
       noticeTexts.add(message);
       toast({ ic: 'quest:check', title: message, sub: '', show: () => ctx.query.features.quests });
     }

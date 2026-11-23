@@ -11,8 +11,13 @@ it('shows a saving mark for complete quests with a pending receipt', () => {
   expect(row).not.toContain('class="quest-check"');
 });
 
-it('shows saving for a complete goal without a receipt yet', () => {
-  expect(questLineRow(quest, [])).toContain('data-quest-status="complete-pending"');
+// #1408: a complete goal without a receipt waits for its claim; the row shows the claim button instead of the gold badge.
+it('shows the claim button for a complete goal without a receipt', () => {
+  const row = questLineRow(quest, []);
+  expect(row).toContain('data-quest-status="claimable"');
+  expect(row).toMatch(/<button type="button" class="ach-claim quest-claim" data-quest-claim="q1" aria-label="[^"]+">/);
+  expect(row).not.toContain('class="quest-gold"');
+  expect(row).not.toContain('class="quest-saving"');
 });
 
 it('replaces saving with the credited check when the pending receipt clears', () => {

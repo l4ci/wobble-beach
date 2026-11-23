@@ -8,7 +8,7 @@ import { backStep } from '../../../src/ui/menu-nav';
 import { toast } from '../../../src/ui/components/toast';
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 // The replay fixture omits quest content; dedicated browser cases exercise the quest screen.
-vi.mock('../../../src/ui/components/quests', () => ({ mountQuestPanel: () => ({ render() {} }), questSummary: () => 'Quests', questOpenCount: () => null, questsAllCredited: () => false }));
+vi.mock('../../../src/ui/components/quests', () => ({ mountQuestPanel: () => ({ render() {} }), questSummary: () => 'Quests', questOpenCount: () => null, questClaimCount: () => null, questsAllCredited: () => false }));
 import { setLang } from '../../../src/i18n';
 
 function dom() {

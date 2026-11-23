@@ -1,6 +1,8 @@
-import { runAfterPick } from './chips';
+import { runAfterPick, type ChipOption } from './chips';
+import { icon } from './icon';
 
-export interface DropdownOption<T> { value: T; label: string; disabled?: boolean }
+/** `icon` is a decorative drawing before the name, in the control and in the option row (#1204); the name stays the accessible text. */
+export interface DropdownOption<T> { value: T; label: string; disabled?: boolean; icon?: ChipOption<T>['icon'] }
 export interface DropdownOptions { labelledBy?: string; ariaLabel?: string; disabled?: boolean }
 
 const MARGIN = 8;
@@ -29,13 +31,24 @@ export function dropdownAction(action: DropdownAction): boolean {
  * gamepad actions while a list is open); focus stays on the button. An open list closes by itself when
  * its screen is hidden, its panel starts closing, it is detached, the page scrolls or focus leaves. The list is fixed
  * to the viewport, opens below or above the button, and scrolls when the space is short. A pick calls
- * `onPick` and then runs the chips' after-pick hook (save settings, redraw the view).
+ * `onPick` and then runs the chips' after-pick hook (save settings, redraw the view). When any option has an icon, the
+ * control and every row show icon and name and the current row carries a check; without icons the markup is plain text.
  */
 export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOption<T>[], value: unknown, onPick: (v: T) => void, opts: DropdownOptions = {}): HTMLButtonElement {
   closeOpen?.();
   el.innerHTML = '';
   const id = `dd${++uid}`;
   const wrap = document.createElement('span'); wrap.className = 'dd';
+  const withIcons = options.some(o => o.icon);
+  if (withIcons) wrap.classList.add('dd-icons');
+  /** Icon slot and name; an option without an icon keeps an empty slot so the names line up. */
+  const named = (o: DropdownOption<T>): HTMLSpanElement[] => {
+    const ic = document.createElement('span'); ic.className = 'inline-icon dd-ic'; ic.setAttribute('aria-hidden', 'true');
+    if (o.icon) { ic.dataset.icon = o.icon.id; ic.innerHTML = icon(o.icon.id, o.icon.registry); }
+    const txt = document.createElement('span'); txt.className = 'dd-txt'; txt.textContent = o.label;
+    return [ic, txt];
+  };
+  const checks: HTMLSpanElement[] = [];
   const b = document.createElement('button'); b.type = 'button'; b.className = 'dd-btn';
   b.setAttribute('role', 'combobox'); b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', `${id}-list`);
   if (opts.labelledBy) b.setAttribute('aria-labelledby', `${opts.labelledBy} ${id}-val`);
@@ -47,7 +60,11 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   if (opts.labelledBy) list.setAttribute('aria-labelledby', opts.labelledBy); else if (opts.ariaLabel) list.setAttribute('aria-label', opts.ariaLabel);
   list.addEventListener('pointerdown', e => e.preventDefault());   // keep focus on the button, also on the scroll bar
   const items = options.map((o, i) => {
-    const li = document.createElement('li'); li.className = 'dd-opt'; li.id = `${id}-o${i}`; li.setAttribute('role', 'option'); li.textContent = o.label; li.title = o.label;
+    const li = document.createElement('li'); li.className = 'dd-opt'; li.id = `${id}-o${i}`; li.setAttribute('role', 'option'); li.title = o.label;
+    if (withIcons) {
+      const check = document.createElement('span'); check.className = 'dd-check'; check.setAttribute('aria-hidden', 'true'); check.textContent = '\u2713'; check.hidden = true;
+      li.append(...named(o), check); checks.push(check);
+    } else li.textContent = o.label;
     if (o.disabled) li.setAttribute('aria-disabled', 'true');
     li.addEventListener('click', () => { if (!o.disabled) pick(i); });
     list.append(li);
@@ -55,8 +72,10 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   });
   let selected = -1;
   const mark = (i: number): void => {
-    selected = i; val.textContent = i >= 0 ? options[i].label : '';
+    selected = i;
+    if (withIcons) { val.textContent = ''; if (i >= 0) val.append(...named(options[i])); } else val.textContent = i >= 0 ? options[i].label : '';
     items.forEach((li, k) => li.setAttribute('aria-selected', k === i ? 'true' : 'false'));
+    checks.forEach((c, k) => { c.hidden = k !== i; });
   };
   mark(options.findIndex(o => o.value === value));
   wrap.append(b, list); el.append(wrap);
