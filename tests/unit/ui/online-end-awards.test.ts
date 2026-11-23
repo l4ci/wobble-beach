@@ -12,7 +12,7 @@ it.each([true, false])('presents online awards, refreshes language and hides pro
   const animate = vi.fn();
   const card = { querySelector: () => ({ animate }) };
   const awards = { replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn(), lastElementChild: card };
-  const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': leave, '#oe-note': note, '#oe-newroom': newRoom, '.awards': awards };
+  const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': leave, '#oe-note': note, '#oe-newroom': newRoom, '#oe-rating': { hidden: true, dataset: {}, innerHTML: '' }, '.awards': awards };
   const element = {
     hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [],
     querySelector: (selector: string) => nodes[selector],

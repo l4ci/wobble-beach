@@ -132,6 +132,8 @@ export interface OnlineState {
   /** Guest: the tick its own clock ran out and when it was last reported; resent until the host proposes. */
   afkCross: { tick: number; at: number } | null;
   departureEnd: OnlineView['departureEnd'];
+  /** The rating step of a ranked match once its ticket closed (#1424); null before, and reset at every match start. */
+  rating: OnlineView['rating'];
   departure: ScoredDeparture | null;
   forfeitWinner: Side | null;
   forfeitRecorded: boolean;
@@ -164,7 +166,7 @@ export function createOnlineState(): OnlineState {
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0 },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0, present: () => true, peerGone: () => false,
-    control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, departureEnd: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
+    control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, departureEnd: null, rating: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
     syncAt: -Infinity, syncPending: null, settledAt: null, peerSettled: false,
     get canEndPause() { return this.control?.canEnd ?? false; },

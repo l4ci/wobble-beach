@@ -21,6 +21,16 @@ export type OnlineAfkEnd = Readonly<
   | { kind: 'scored'; winner: 0 | 1; basis: 'sets' | 'points' | 'tiebreak'; sets: readonly [number, number]; score: readonly [number, number] }
   | { kind: 'unscored'; reason: 'untouched' | 'simultaneous' }
 >;
+/**
+ * What the end screen shows of a ranked match's rating step (#1424): `pending` until the ticket closes, `rated` with the seat's own
+ * step (`before` null = its first rating), `unrated` when the ticket changed no rating (the screen never says why), `unknown` for the
+ * seat that left or a server that sends no step.
+ */
+export type OnlineRating =
+  | Readonly<{ kind: 'pending' }>
+  | Readonly<{ kind: 'rated'; before: number | null; after: number; provisional: boolean }>
+  | Readonly<{ kind: 'unrated' }>
+  | Readonly<{ kind: 'unknown' }>;
 export interface OnlineView {
   readonly playlist?: DeepReadonly<WeeklyEventDescriptor> | null;
   /** 0 = host. */
@@ -46,6 +56,8 @@ export interface OnlineView {
   /** The agreed AFK end (winner and score, or why none); null for any other ending. */
   readonly afkEnd?: OnlineAfkEnd | null;
   readonly departureEnd?: Readonly<{ winner: 0 | 1; sets: readonly [number, number]; score: readonly [number, number] }> | null;
+  /** The rating step of a ranked match, once its ticket closed; null before (and in unranked matches). */
+  readonly rating?: OnlineRating | null;
   readonly connectionAlive: boolean;
   readonly message: string;
   readonly conn: {
