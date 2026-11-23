@@ -4,7 +4,8 @@ import type { OnlineFailure } from '../../../src/config/online-view';
 import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
 import { click } from '../acts';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
-import { t, type TextKey } from '../../../src/i18n';
+import { getLang, t, type TextKey } from '../../../src/i18n';
+import type { RatingRead } from '../../../src/ui/contracts/online';
 
 type Conn = Record<string, unknown>;
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
@@ -104,13 +105,19 @@ const statusCases: LibraryCase[] = [
 
 /** A Ranked search that has waited `ms` already (the status screen reads `performance.now()`). */
 const ranked = (ms: number) => setConn({ phase: 'waiting', quick: true, ranked: true, searchSince: performance.now() - ms });
-const rankedCase = status('online-status-ranked', 'Online status · Ranked search', 'A Ranked search shows the elapsed time and no bot or share offer; from 30 s it offers Quick match as an explicit choice.', ['ranked-waiting', 'ranked-waiting-30'], [
+/** A new Ranked search whose own-rating read answers `r` (the line appears once the read settles). */
+const rankedRating = (r: RatingRead, ms = 5_000) => (): void => { cur().setRating(r); ranked(ms)(); };
+const rankedCase = status('online-status-ranked', 'Online status · Ranked search', 'A Ranked search shows the elapsed time, the own rating under it (or "no rating yet"; hidden when the read fails) and no bot or share offer; from 30 s it offers Quick match as an explicit choice.', ['ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error'], [
   { state: 'ranked-waiting', selector: '#os-title', text: key('online.status.rankedSearching'), act: ranked(5_000) },
   { state: 'ranked-waiting', selector: '#os-detail', text: '0:0' },
   { state: 'ranked-waiting', selector: '#os-quick-instead[hidden]' },
   { state: 'ranked-waiting', selector: '#os-bot[hidden]' },
   { state: 'ranked-waiting-30', selector: '#os-quick-instead:not([hidden])', text: key('online.status.quickInstead'), act: ranked(65_000) },
   { state: 'ranked-waiting-30', selector: '#os-detail', text: '1:0' },
+  { state: 'ranked-rated', selector: '#os-rating:not([hidden])', text: () => t('online.rating.rated', { rating: (1012).toLocaleString(getLang()) }), act: rankedRating({ state: 'rated', rating: 1012, provisional: false }) },
+  { state: 'ranked-unrated', selector: '#os-rating:not([hidden])', text: key('online.rating.unrated'), act: rankedRating({ state: 'unrated' }) },
+  { state: 'ranked-rating-error', selector: '#os-rating[hidden]', act: rankedRating({ state: 'error' }) },
+  { state: 'ranked-rating-error', selector: '#os-title', text: key('online.status.rankedSearching') },
 ], { online: { conn: { phase: 'waiting', quick: true, ranked: true, searchSince: performance.now() - 65_000 } } });
 
 // ---------------------------------------------------------------- Overlays (over the canvas)

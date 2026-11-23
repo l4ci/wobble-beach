@@ -224,7 +224,7 @@ test('ranked: the Online card starts the search, signed out it opens sign-in; th
   await frame.locator('#oc-ranked').click();
   await event(page, 'account.open');
 
-  for (const [id, states] of [['online-card', ['default']], ['online-card-signed-out', ['signed-out']], ['online-card-accounts-off', ['accounts-off']], ['online-status-ranked', ['ranked-waiting', 'ranked-waiting-30']], ['online-status-failures', ['signin', 'ranked']], ['online-end', ['ranked-no-rematch']]] as const) {
+  for (const [id, states] of [['online-card', ['default']], ['online-card-signed-out', ['signed-out']], ['online-card-accounts-off', ['accounts-off']], ['online-status-ranked', ['ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error']], ['online-status-failures', ['signin', 'ranked']], ['online-end', ['ranked-no-rematch']]] as const) {
     await openCase(page, id);
     for (const state of states) {
       await expect(page.locator(`#expectations li[data-state="${state}"]`).first(), `${id}/${state}`).toBeVisible();

@@ -28,3 +28,11 @@ export interface OnlineActions {
   /** Closes the room or link and forgets the match; the screens decide where to go next. */
   leave(): void;
 }
+
+/** The own rating as the ranked search shows it: `unrated` before the first rated game; `error` hides the line (no session, network, 5xx, 401, timeout, invalid reply). */
+export type RatingRead = { state: 'rated'; rating: number; provisional: boolean } | { state: 'unrated' } | { state: 'error' };
+
+/** The signed-in account's rating (`GET /account/rating`, app/rating.ts); never rejects. An aborted read may still resolve: the caller ignores it. */
+export interface RatingPorts {
+  read(signal: AbortSignal): Promise<RatingRead>;
+}

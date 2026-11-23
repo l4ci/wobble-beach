@@ -11,7 +11,12 @@ import type { UiContext } from '../../../src/ui/context';
 import { endModel } from '../../../src/ui/screens/online-end';
 import { mountOnlinePause, pauseNote } from '../../../src/ui/screens/online-pause';
 import { isCompleteCode, normalizeCode } from '../../../src/ui/screens/online-lobby';
-import { linkLabel, roomFromSearch, roomLink, ruleLabels, statusModel } from '../../../src/ui/screens/online-status';
+import { linkLabel, mountOnlineStatus, roomFromSearch, roomLink, ruleLabels, statusModel, type OnlineStatusPorts } from '../../../src/ui/screens/online-status';
+import type { RatingRead } from '../../../src/ui/contracts/online';
+import { FakeDoc } from './play-screen-dom';
+
+vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
+vi.mock('../../../src/ui/components/spinner', async orig => ({ ...await orig<object>(), mountSpinner: () => ({ start() {}, stop() {} }) }));
 
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   reach: 'ok', side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
@@ -293,5 +298,99 @@ describe('room links', () => {
     expect(roomFromSearch('?room=ZZ')).toBeNull();
     expect(roomFromSearch('?room=ABC1')).toBeNull();
     expect(roomFromSearch('')).toBeNull();
+  });
+});
+
+describe('the own rating on the Ranked search (#1426)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const flush = () => new Promise(r => setTimeout(r, 0));
+  const rankedWaiting = (since: number) => view({ phase: 'waiting', quick: true, ranked: true, searchSince: since });
+  const de = (n: number) => n.toLocaleString('de');
+
+  /** The status screen in the tree DOM; every rating read waits until the test answers it. */
+  function screen(withRating = true) {
+    const doc = new FakeDoc();
+    vi.stubGlobal('document', doc);
+    const menu = doc.createElement('div'); menu.id = 'menu'; doc.index(menu);
+    menu.insertAdjacentHTML('beforeend', '<div id="m-online" hidden></div><div id="m-sub" hidden></div>');
+    let online = view();
+    const reads: { signal: AbortSignal; answer(r: RatingRead): void }[] = [];
+    const rating = { read: (signal: AbortSignal) => new Promise<RatingRead>(answer => { reads.push({ signal, answer }); }) };
+    const leave = vi.fn(() => { online = view(); });
+    const ctx = {
+      router: { show: vi.fn() }, query: { get online() { return online; } }, session: { purist: false },
+      actions: { online: { leave, quick: vi.fn(), retry: vi.fn(), start: vi.fn(), playBotWhileWaiting: vi.fn() } },
+      screens: { onlineLobby: { render: vi.fn() }, modeSelect: { render: vi.fn() } },
+      ...(withRating ? { rating } : {}),
+    } as unknown as OnlineStatusPorts;
+    const handle = mountOnlineStatus(menu as unknown as HTMLElement, ctx);
+    const line = () => doc.getElementById('os-rating')!;
+    const show = (v: OnlineView) => { online = v; handle.render(); };
+    return { reads, line, show, back: () => doc.getElementById('os-back')!.click(), title: () => doc.getElementById('os-title')!.textContent };
+  }
+
+  it('rated: "Deine Wertung" with the number in the language format, one read per search', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.show(rankedWaiting(1000));   // the timer ticks: the same search, no second read
+    expect(s.reads).toHaveLength(1);
+    expect(s.line().hidden).toBe(true);
+    s.reads[0].answer({ state: 'rated', rating: 1012, provisional: false });
+    await flush();
+    expect(s.line()).toMatchObject({ hidden: false, textContent: `Deine Wertung: ${de(1012)}` });
+  });
+  it('a provisional rating says so', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.reads[0].answer({ state: 'rated', rating: 1499.6, provisional: true });
+    await flush();
+    expect(s.line().textContent).toBe(`Deine vorläufige Wertung: ${de(1500)}`);
+  });
+  it('unrated: "Noch keine Wertung"', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.reads[0].answer({ state: 'unrated' });
+    await flush();
+    expect(s.line()).toMatchObject({ hidden: false, textContent: 'Noch keine Wertung' });
+  });
+  it('error: the line stays hidden and the search runs on', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.reads[0].answer({ state: 'error' });
+    await flush();
+    expect(s.line().hidden).toBe(true);
+    expect(s.title()).toBe('Suche einen Ranked-Gegner …');
+  });
+  it('Quick-Match never reads or shows the rating; without the port there is no line', () => {
+    const s = screen();
+    s.show(view({ phase: 'waiting', quick: true }));
+    expect(s.reads).toHaveLength(0);
+    expect(s.line().hidden).toBe(true);
+    const off = screen(false);
+    off.show(rankedWaiting(1000));
+    expect(off.line().hidden).toBe(true);
+  });
+  it('Cancel aborts the read; its late answer paints nothing', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.back();
+    expect(s.reads[0].signal.aborted).toBe(true);
+    s.reads[0].answer({ state: 'rated', rating: 1012, provisional: false });
+    await flush();
+    expect(s.line().hidden).toBe(true);
+  });
+  it('a late answer never paints into a later search ("Lieber Quick-Match", then Ranked again)', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.show(view({ phase: 'waiting', quick: true }));   // Quick match instead
+    expect(s.reads[0].signal.aborted).toBe(true);
+    s.show(rankedWaiting(9000));
+    expect(s.reads).toHaveLength(2);
+    s.reads[0].answer({ state: 'rated', rating: 1111, provisional: false });
+    await flush();
+    expect(s.line().hidden).toBe(true);
+    s.reads[1].answer({ state: 'unrated' });
+    await flush();
+    expect(s.line().textContent).toBe('Noch keine Wertung');
   });
 });

@@ -15,6 +15,7 @@ import { isCompleteCode } from './online-lobby';
 import { applyI18n } from '../i18n-dom';
 import { mountSpinner } from '../components/spinner';
 import type { AccountUi } from '../contracts/account';
+import type { RatingPorts, RatingRead } from '../contracts/online';
 import { insertScreen, type ScreenHandle } from './types';
 
 /** What a failed connection says; follows the active language. */
@@ -146,6 +147,7 @@ const HTML = `<div id="m-online-status" hidden>
       <div class="olcard">
         <div class="ostitle" id="os-title" role="status"></div>
         <div class="osdetail" id="os-detail"></div>
+        <div id="os-rating" hidden></div>
         <div class="oscode" id="os-code" hidden></div>
         <div class="osurl" id="os-url" hidden>
           <input id="os-url-box" type="text" readonly spellcheck="false" aria-labelledby="os-detail">
@@ -178,7 +180,19 @@ export interface OnlineStatusPorts {
   session: SessionView;
   /** Ranked without an account: the way to the account screen. Absent where accounts are off. */
   account?: Pick<AccountUi, 'open'>;
+  /** The own rating under the Ranked timer. Absent where accounts are off: no line. */
+  rating?: RatingPorts;
 }
+
+/** The rating line of a Ranked search; null hides it (a failed read never blocks the search). */
+export function ratingLine(r: RatingRead): string | null {
+  if (r.state === 'unrated') return t('online.rating.unrated');
+  if (r.state === 'error') return null;
+  return t(r.provisional ? 'online.rating.provisional' : 'online.rating.rated', { rating: Math.round(r.rating).toLocaleString(getLang()) });
+}
+
+/** The Ranked search a rating belongs to (its start time); null while no Ranked search waits. */
+const rankedSearch = (v: OnlineView): number | null => (v.conn.ranked && v.conn.phase === 'waiting' ? v.conn.searchSince : null);
 
 /** Where a search started: the play screen (`m-sub`: Online card, weekly event) or the lobby (`m-online`). */
 export type OnlineStatusOrigin = 'play' | 'lobby';
@@ -197,8 +211,24 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     const n = $(id); n.hidden = !text;
     if (html) n.innerHTML = text ?? ''; else n.textContent = text ?? '';
   };
+  /** One rating read per Ranked search: a new search, its end, Cancel or "Quick match instead" abort the read in flight. */
+  let ratingFor: number | null = null, ratingRead: AbortController | null = null;
+  function syncRating(): void {
+    const search = rankedSearch(ctx.query.online);
+    if (search === ratingFor) return;
+    ratingRead?.abort(); ratingRead = null;
+    ratingFor = search;
+    set('os-rating', null);
+    if (search === null || !ctx.rating) return;
+    const read = ratingRead = new AbortController();
+    // A late answer paints only into the search it was asked for, never into a later one.
+    void ctx.rating.read(read.signal).then(r => {
+      if (!read.signal.aborted && rankedSearch(ctx.query.online) === search) set('os-rating', ratingLine(r));
+    }, () => {});
+  }
   function render(): void {
     const m = statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now());
+    syncRating();
     set('os-title', m.title);
     set('os-detail', m.detail);
     set('os-code', m.code);
@@ -260,6 +290,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
   // Without an earlier history entry the app runs this handler; with one, Back pops to the screen the search started from.
   $('os-back').addEventListener('click', () => {
     ctx.actions.online.leave();
+    syncRating();
     const from = origin; origin = 'lobby';
     if (from === 'play') { ctx.router.show('m-sub'); ctx.screens.modeSelect.render(); replay($('m-sub'), true); }
     else { ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'), true); }

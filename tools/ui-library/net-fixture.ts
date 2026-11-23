@@ -2,6 +2,7 @@ import { weeklyEventAt } from '@wobble/shared/protocol';
 import type { AccountSaveCandidate, AccountSaveView, AccountView } from '../../src/ui/contracts/account';
 import type { AdminView } from '../../src/ui/contracts/admin';
 import type { OnlineView } from '../../src/config/online-view';
+import type { RatingRead } from '../../src/ui/contracts/online';
 import type { UiContext } from '../../src/ui/context';
 import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
 import type { AdminAccounts, AdminStats } from '../../packages/shared/admin';
@@ -24,6 +25,8 @@ export interface ServiceOptions extends Omit<ScreenOptions, 'account' | 'admin'>
   sessionMode?: 'online' | 'bot';
   length?: number;
   eventClock?: number;
+  /** What the own-rating read answers (the Ranked search line); default a settled rating of 1012. */
+  rating?: RatingRead;
 }
 
 /** The model of the case currently mounted in this frame, so state acts can mutate it and re-render. */
@@ -79,7 +82,7 @@ export const onlineView = (over: OnlineOverride = {}): Writable<OnlineView> => {
  * changes only the fixture view; nothing reaches a service. Deferred operations resolve immediately and are listed.
  */
 export async function serviceModel(fixture: FixtureContext, options: ServiceOptions = {}) {
-  const { account: accountMode, admin: _admin, accountView: _view, saves: _saves, docs: _docs, verdicts: _verdicts, replayFlags: _flags, online: _online, sessionMode: _mode, length: _length, ...screenOptions } = options;
+  const { account: accountMode, admin: _admin, accountView: _view, saves: _saves, docs: _docs, verdicts: _verdicts, replayFlags: _flags, online: _online, sessionMode: _mode, length: _length, rating: _rating, ...screenOptions } = options;
   const model = await screenModel(fixture, screenOptions);
   const { ctx } = model;
   const emit = (name: string, value?: unknown): void => fixture.emit({ name, value });
@@ -124,6 +127,9 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     },
   };
 
+  let rating: RatingRead = options.rating ?? { state: 'rated', rating: 1012, provisional: false };
+  ctx.rating = { read: async () => { emit('rating.read'); return rating; } };
+
   const online = onlineView(options.online);
   (ctx.query as { online: OnlineView }).online = online;
   if (options.sessionMode) ctx.session.mode = options.sessionMode;
@@ -141,5 +147,6 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   return {
     ctx: ctx as UiContext, accountView, saves, adminView, online, setRender: (fn: () => void) => { rerender = fn; },
     flags, emit, setDocs: (next: readonly ReplayDoc[]) => { docs = [...next]; }, setShare: (mode: NonNullable<ServiceOptions['replayFlags']>['share']) => { flags.share = mode; },
+    setRating: (next: RatingRead) => { rating = next; },
   };
 }
