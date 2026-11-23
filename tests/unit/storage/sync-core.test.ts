@@ -150,6 +150,26 @@ describe('decideServerDoc', () => {
   });
 });
 
+describe('decideServerDoc: claimed achievement tiers (#1406)', () => {
+  const S = 'stats:p1' as DocKey;
+  const doc = (b: unknown, updatedAt: number): SyncDoc => ({ key: S, body: b, updatedAt });
+  const stats = (gold: number, achClaims?: Record<string, number>) => ({ ...newProfileStats(), gold, goldEarned: gold, ...(achClaims ? { achClaims } : {}) });
+  it('a newer server doc without a claim made on this device keeps the claim: the higher tier wins per achievement', () => {
+    const local = stats(70, { games: 2, wins: 1 });
+    const d = decideServerDoc(doc(stats(0, { games: 1, sun: 1 }), 9), doc(local, 5), { body: local });
+    expect(d).toMatchObject({ kind: 'union', body: { gold: 0, achClaims: { games: 2, wins: 1, sun: 1 } } });
+  });
+  it('an older server doc with a claim the local doc lacks merges into the local body', () => {
+    const local = stats(5);
+    const d = decideServerDoc(doc(stats(20, { games: 1 }), 4), doc(local, 5), { body: local });
+    expect(d).toMatchObject({ kind: 'union', body: { gold: 5, achClaims: { games: 1 } } });
+  });
+  it('claims already covered by the winner: plain last write wins', () => {
+    const local = stats(5, { games: 1 });
+    expect(decideServerDoc(doc(stats(20, { games: 2 }), 9), doc(local, 5), { body: local }).kind).toBe('adopt');
+  });
+});
+
 describe('ackedMarks', () => {
   const table: { name: string; accepted: DocKey[]; sent: [DocKey, number][]; marks: [DocKey, number][]; out: DocKey[] }[] = [
     { name: 'mark unchanged: taken back', accepted: [K], sent: [[K, 3]], marks: [[K, 3]], out: [K] },

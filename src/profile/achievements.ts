@@ -2,11 +2,14 @@ import { ACH } from '../data/achievements';
 import type { AchievementDef, AchievementIconId, OwnedCounts } from '../data/achievements';
 import type { ProfileStats } from '../config/types';
 import { t } from '../i18n';
+import { ACH_HIDDEN_GOLD, ACH_TIER_GOLD, ACH_UNPAID } from '../data/economy';
+import { applyAward } from './economy';
 
 /** For callers whose action cannot change the inventory: both snapshots then read 0. */
 const NO_OWNED: OwnedCounts = { wardrobe: 0, sets: 0 };
 
-export interface AchievementUnlock { id: string; tier: number; title: string; icon: AchievementIconId; sub: string }
+/** `gold`: the claimable gold of the tier (0 for an achievement that pays none). */
+export interface AchievementUnlock { id: string; tier: number; title: string; icon: AchievementIconId; sub: string; gold: number }
 
 /** `owned`: inventory counts (data/achievements `ownedCounts`). Callers whose action cannot change the inventory may omit them: both snapshots then read 0. */
 export function achTier(a: AchievementDef, st: ProfileStats, owned: OwnedCounts = NO_OWNED): number {
@@ -30,7 +33,7 @@ export function unlocksBetween(before: Record<string, number>, st: ProfileStats,
       const [threshold, title] = a.tiers[tier]!;   // tier < reached <= tiers.length
       const who = withName ? name + ' · ' : '';
       const sub = who + (a.hidden ? t('screens.ach.secretUnlocked') : `${a.name} · ${a.fmt ? a.fmt(threshold) : threshold}`);
-      out.push({ id: a.id, tier: tier + 1, title, icon: a.ic, sub });
+      out.push({ id: a.id, tier: tier + 1, title, icon: a.ic, sub, gold: achTierGold(a, tier + 1) });
     }
   }
   return out;
@@ -60,4 +63,37 @@ export function achStatus(a: AchievementDef, st: ProfileStats, owned: OwnedCount
 /** The achievements a filter keeps, in the given order. */
 export function filterAchievements(defs: readonly AchievementDef[], filter: AchFilter, st: ProfileStats, owned: OwnedCounts = NO_OWNED): AchievementDef[] {
   return filter === 'all' ? [...defs] : defs.filter(a => achStatus(a, st, owned) === filter);
+}
+
+/** Gold of tier `tier` (1-based) of `a` (data/economy `ACH_TIER_GOLD`); an unpaid achievement pays 0. */
+export function achTierGold(a: AchievementDef, tier: number): number {
+  if (ACH_UNPAID.includes(a.id) || tier < 1 || tier > a.tiers.length) return 0;
+  return a.hidden ? ACH_HIDDEN_GOLD : ACH_TIER_GOLD[Math.min(tier, ACH_TIER_GOLD.length) - 1]!;
+}
+
+/** Claimed tier of `a`: the stored field, never above the tier count; absent reads 0, so an old save can claim every reached tier. */
+export function achClaimed(a: AchievementDef, st: ProfileStats): number {
+  return Math.min(st.achClaims?.[a.id] ?? 0, a.tiers.length);
+}
+
+/** Gold of every reached tier of `a` that was not claimed yet. */
+export function achOpenGold(a: AchievementDef, st: ProfileStats, owned: OwnedCounts = NO_OWNED): number {
+  let gold = 0;
+  for (let tier = achClaimed(a, st) + 1; tier <= achTier(a, st, owned); tier++) gold += achTierGold(a, tier);
+  return gold;
+}
+
+/** Achievements with gold to claim; one claim button each. */
+export function openClaimCount(st: ProfileStats, owned: OwnedCounts = NO_OWNED): number {
+  return ACH.filter(a => achOpenGold(a, st, owned) > 0).length;
+}
+
+/** Claims every open tier of achievement `id` at once: pays their sum through `applyAward` and stores the reached tier as claimed. Returns the gold paid. */
+export function claimAchievement(st: ProfileStats, id: string, owned: OwnedCounts = NO_OWNED): number {
+  const a = ACH.find(x => x.id === id);
+  const gold = a ? achOpenGold(a, st, owned) : 0;
+  if (!a || gold <= 0) return 0;
+  st.achClaims = { ...st.achClaims, [id]: achTier(a, st, owned) };
+  applyAward(st, { gold, xp: 0 });
+  return gold;
 }
