@@ -34,8 +34,9 @@
   .online-card .oc-art{display:flex;font-size:32px;line-height:1}
   .online-card .oc-title{margin:0;font:400 18px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
   .online-card .oc-acts{display:flex;flex-wrap:wrap;gap:var(--space-2);flex:1 1 200px}
-  /* Equal widths while the labels fit in one row; a label that does not fit ("Für Ranked anmelden") wraps its button to the next row. */
-  .online-card .btn{min-height:44px;flex:1 1 0;min-width:max-content;padding:3px var(--space-2)}
+  /* Equal widths in one row; a long label ("Für Ranked anmelden", "Freund einladen") wraps inside its 44 px button instead of
+     pushing a button to a second row, which made the play screen scroll at 844x390 and on portrait phones. */
+  .online-card .btn{min-height:44px;flex:1 1 0;min-width:0;padding:3px var(--space-2);line-height:1.05}
   .online-card [hidden]{display:none}
   .online-card .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
   .online-card .btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -47,11 +48,9 @@
   .online-card .oc-link{appearance:none;background:none;border:0;margin-left:auto;padding:0 var(--space-1);min-height:44px;border-radius:6px;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
   .online-card .oc-link:hover{text-decoration-thickness:2px}
   .online-card .oc-link:focus-visible,#menu.kb .online-card .oc-link:focus{outline:3px solid #fff;outline-offset:2px}
-  /* Portrait (two tile columns): icon, title and the Bestenliste link share the first row, the three buttons the second;
-     a long label ("Freund einladen") wraps inside its button instead of pushing a button to a third row.
+  /* Portrait (two tile columns): icon, title and the Bestenliste link share the first row, the three buttons the second.
      Only the visual order changes; the link stays last in the tab order. */
-  @media (max-width:639px){.online-card .oc-acts{order:1;flex-basis:100%}.online-card :is(.oc-status,#oc-retry){order:2}
-    .online-card .oc-acts .btn{min-width:0;line-height:1.1}}
+  @media (max-width:639px){.online-card .oc-acts{order:1;flex-basis:100%}.online-card :is(.oc-status,#oc-retry){order:2}}
   /* 320px: the icon names the card; the title stays as its accessible name. Smaller labels keep the three buttons at 44 px. */
   @media (max-width:360px){.online-card .oc-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .online-card .oc-acts .btn{padding:3px var(--space-1);font-size:13px}}
