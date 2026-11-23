@@ -1,4 +1,4 @@
-import { questSummary, questOpenCount, questsAllCredited } from '../components/quests';
+import { questSummary, questOpenCount, questClaimCount, questsAllCredited } from '../components/quests';
 import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import { quickPlayModes } from '../../profile/play-history';
 import { openClaimCount } from '../../profile/achievements';
@@ -132,11 +132,15 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     if (ctx.query.features.quests) {
       const view = ctx.session.profile ? ctx.quests?.view(ctx.session.profile.id) : undefined;
       const open = questOpenCount(view?.state ?? null);
+      // Gold to claim comes first (#1408): the badge counts claimable quests while there are any, else the open ones.
+      const claims = questClaimCount(view?.state ?? null) ?? 0;
       const credited = questsAllCredited(view?.state ?? null, view?.pendingReceiptIds ?? []);
-      const saving = open === 0 && !credited;
-      const summary = open === null ? t('quests.title') : `${questSummary(view?.state ?? null, view?.pendingReceiptIds ?? [])} · ${open === 0 ? t(saving ? 'quests.pending' : 'quests.allDone') : t('quests.openCount', { n: open })}`;
+      const saving = open === 0 && claims === 0 && !credited;
+      const count = claims > 0 ? t('quests.claimCount', { n: claims }) : open === 0 ? t(saving ? 'quests.pending' : 'quests.allDone') : t('quests.openCount', { n: open ?? 0 });
+      const summary = open === null ? t('quests.title') : `${questSummary(view?.state ?? null, view?.pendingReceiptIds ?? [])} · ${count}`;
       trigger.setAttribute('aria-label', summary);
-      const html = `${NAV_ICONS.quests}<span class="nav-label" data-fit>${esc(t('quests.title'))}</span><span id="m-quests-badge" aria-hidden="true"${open === null ? ' hidden' : open === 0 ? ` class="${saving ? 'saving' : 'done'}"` : ''}>${open === 0 ? saving ? questSavingMark() : QUEST_CHECK : open}</span>`;
+      const badge = claims > 0 ? claims : open;
+      const html = `${NAV_ICONS.quests}<span class="nav-label" data-fit>${esc(t('quests.title'))}</span><span id="m-quests-badge" aria-hidden="true"${badge === null ? ' hidden' : badge === 0 ? ` class="${saving ? 'saving' : 'done'}"` : ''}>${badge === 0 ? saving ? questSavingMark() : QUEST_CHECK : badge}</span>`;
       if (questTriggerHtml !== html) {
         trigger.innerHTML = html;
         questTriggerHtml = html;

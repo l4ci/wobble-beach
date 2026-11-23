@@ -324,9 +324,10 @@ const openStats = async (page: Page, tab: 'stats' | 'ach', via: 'menu' | 'addres
 };
 /**
  * The quest popup with a chosen board. The app activates a fresh board at boot; this rewrites its progress in storage and reloads,
- * so the popup renders the real quest rows. `state` per quest: open, partly (below the target; a one-step quest stays at 0) or credited (target reached and paid).
+ * so the popup renders the real quest rows. `state` per quest: open, partly (below the target; a one-step quest stays at 0), claimable
+ * (target reached, gold waiting for the claim button, #1408) or credited (target reached and claimed: a receipt).
  */
-type QuestShape = 'open' | 'partly' | 'credited';
+type QuestShape = 'open' | 'partly' | 'claimable' | 'credited';
 const openQuests = (plan: { daily: QuestShape[]; weekly: QuestShape[] }, tab: 'daily' | 'weekly' = 'daily') => async (page: Page) => {
   await page.evaluate((shape) => {
     const key = 'bv.stats.prof0001', stats = JSON.parse(localStorage.getItem(key)!);
@@ -334,6 +335,7 @@ const openQuests = (plan: { daily: QuestShape[]; weekly: QuestShape[] }, tab: 'd
       stats.quests[period].quests.forEach((q: { id: string; target: number; progress: number; receipt?: string }, i: number) => {
         const how = shape[period][i] ?? 'open';
         q.progress = how === 'open' ? 0 : how === 'partly' ? (q.target > 1 ? Math.floor(q.target / 2) : 0) : q.target;
+        // The receipt means claimed; a claimable quest is finished without one.
         if (how === 'credited') q.receipt = `quest:${q.id}`; else delete q.receipt;
       });
     }
@@ -387,7 +389,10 @@ const reachGameOver = async (page: Page, step = 100) => {
   }, step);
   await expectShown(page, '#gameover');
 };
-/** Hold the real persistence fence after a real match credit, so no invalid save document or presentation hook is needed. */
+/**
+ * A real match finishes a quest and its progress saves; then the real persistence fence is held and the claim button pressed,
+ * so the row shows the claim saving (#1408) without an invalid save document or presentation hook.
+ */
 const openSavingQuests = async (page: Page) => {
   await page.evaluate(() => {
     const key = 'bv.stats.prof0001', stats = JSON.parse(localStorage.getItem(key)!);
@@ -399,15 +404,18 @@ const openSavingQuests = async (page: Page) => {
   await page.reload(); await waitForBuildBoot(page, 30_000);
   await page.evaluate(() => window.__wbDebug!.pinDaytime('noon'));
   await tick(page, 5); await startMatch(page, '2p'); await tick(page, 100);
-  await page.evaluate(() => new Promise<void>(acquired => {
-    // Closing the capture context releases the fence; keeping it here preserves the actual saving state for the screenshot.
-    void navigator.locks.request('wobble-beach-storage', () => new Promise<void>(() => { acquired(); }));
-  }));
   await page.evaluate(() => window.__wbDebug!.setScore([14, 0]));
   for (let elapsed = 0; elapsed < 4000 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); elapsed += 100) await tick(page, 100);
   await expectShown(page, '#gameover');
   await click(page, '#go-exit'); await tick(page, 2);
   await click(page, '#m-quests'); await tick(page, 2);
+  await expect(page.locator('.quest-line').first()).toHaveAttribute('data-quest-status', 'claimable');
+  await page.evaluate(() => new Promise<void>(acquired => {
+    // Closing the capture context releases the fence; keeping it here preserves the actual saving state for the screenshot.
+    void navigator.locks.request('wobble-beach-storage', () => new Promise<void>(() => { acquired(); }));
+  }));
+  // The match can finish more than the first quest; the first row is the one-step quest set up above.
+  await click(page, '.quest-line:first-child [data-quest-claim]'); await tick(page, 2);
   await expect(page.locator('.quest-line').first()).toHaveAttribute('data-quest-status', 'complete-pending');
   await expect(page.locator('.quest-line').first().locator('.quest-saving')).toBeVisible();
 };
@@ -522,6 +530,7 @@ export const SCENARIOS: Scenario[] = [
       { name: `quests-daily${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['partly', 'open', 'open'], weekly: [] }) },
       { name: `quests-daily-pending${suffix}`, preset: 'player', viewport, compare: 'ref', run: openSavingQuests },
       { name: `quests-daily-credited${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['credited', 'open', 'partly'], weekly: [] }) },
+      { name: `quests-daily-claimable${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: ['claimable', 'credited', 'partly'], weekly: [] }) },
       { name: `quests-weekly${suffix}`, preset: 'player', viewport, compare: 'ref', run: openQuests({ daily: [], weekly: ['partly', 'credited'] }, 'weekly') },
     ];
   }),

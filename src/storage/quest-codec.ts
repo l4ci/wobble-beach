@@ -74,7 +74,8 @@ function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: Qu
     // W02's already counted colours survive repair, while new W04 matches add numeric progress.
     if (raw.distinct.length > raw.progress) return false;
   } else if (raw.distinct.length) return false;
-  return raw.progress === raw.target ? raw.receipt === `quest:${raw.id}` : raw.receipt === undefined;
+  // A finished quest is paid (its receipt) or waits for its claim (none, #1408); below the target it has no receipt.
+  return raw.progress === raw.target ? raw.receipt === undefined || raw.receipt === `quest:${raw.id}` : raw.receipt === undefined;
 }
 /** Frame of a period: kind, catalogue version, a quest list and a valid key (a Monday for a weekly one). */
 function frame(raw: unknown, kind: QuestPeriod['kind']): raw is Record<string, unknown> & { quests: unknown[] } {
