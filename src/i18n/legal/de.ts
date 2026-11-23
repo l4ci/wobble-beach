@@ -112,9 +112,9 @@ Für Online-Partien zwischen zwei Konten zählt der Server, wie die Partien ende
 
 ## 7. Rangliste und Profilname
 
-Jedes Konto hat eine Wertung nach dem Elo-System. Sie ändert sich nur durch gewertete Online-Duelle, deren Ergebnis der Server geprüft hat (Abschnitt 6).
+Ab deiner ersten gewerteten Partie hat dein Konto eine Wertung nach dem Elo-System. Sie ändert sich nur durch gewertete Online-Duelle, deren Ergebnis der Server geprüft hat (Abschnitt 6).
 
-Bist du angemeldet, speichert der Server einen Eintrag für die Rangliste: Name und Flagge des Profils, das du in den Profileinstellungen dafür wählst, sonst deines aktiven Profils. Sobald du eine Wertung hast, sehen alle angemeldeten Spieler in der Rangliste deinen Rang, diesen Namen, diese Flagge, deine Wertung, die Zahl deiner gewerteten Partien und ob deine Wertung noch vorläufig ist. Deine E-Mail-Adresse, deine Konto-ID und dein Aussehen im Spiel zeigt die Rangliste nicht. Wähle einen Namen, der dich nicht identifiziert, wenn du nicht erkannt werden willst.
+Bist du angemeldet, speichert der Server einen Eintrag für die Rangliste: Name und Flagge des Profils, das du in den Profileinstellungen dafür wählst, sonst deines aktiven Profils. Stehst du unter den ersten 100, sehen alle angemeldeten Spieler in der Rangliste deinen Rang, diesen Namen, diese Flagge, deine Wertung, die Zahl deiner gewerteten Partien und ob deine Wertung noch vorläufig ist. Deinen eigenen Eintrag mit Rang siehst du dort immer, auch außerhalb der ersten 100. Deine E-Mail-Adresse, deine Konto-ID und dein Aussehen im Spiel zeigt die Rangliste nicht. Wähle einen Namen, der dich nicht identifiziert, wenn du nicht erkannt werden willst.
 
 In den Profileinstellungen kannst du dich in der Rangliste verbergen. Dann erscheint dein Eintrag dort nicht. Deine Wertung zählt weiter; du siehst sie und die Zahl deiner Partien, aber keinen Rang. Wertung und Eintrag werden mit dem Konto gelöscht.
 
@@ -161,7 +161,7 @@ Wobble Beach richtet sich nicht an Kinder unter 16 Jahren. Bist du jünger, frag
 
 ## 15. Automatisierte Entscheidungen
 
-Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gewertetes Ergebnis deine Wertung ändert. Grundlage sind die Zähler aus Abschnitt 6. Zählen gegen ein Konto in den gewerteten Partien gegen denselben Gegner viele auffällige Ergebnisse, und machen sie einen großen Teil dieser Partien aus, gilt das Konto für dieses Paar als auffällig. Gewinnt es danach eine gewertete Partie gegen diesen Gegner, ändert sich die Wertung keines der beiden Spieler. Die Regel sperrt kein Konto und schränkt sonst nichts ein. Hältst du eine solche Entscheidung für falsch, schreib an [admin@volkerotto.net](mailto:admin@volkerotto.net). Eine Entscheidung mit rechtlicher oder ähnlich erheblicher Wirkung im Sinne von Art. 22 DSGVO ist das nicht.
+Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gewertetes Ergebnis deine Wertung ändert. Grundlage sind die Zähler aus Abschnitt 6. Zählen gegen ein Konto in den gewerteten Partien gegen denselben Gegner viele auffällige Ergebnisse, und machen sie einen großen Teil dieser Partien aus, gilt das Konto für dieses Paar als auffällig. Gewinnt es eine gewertete Partie gegen diesen Gegner, ändert sich die Wertung keines der beiden Spieler. Die Regel sperrt kein Konto und schränkt sonst nichts ein. Hältst du eine solche Entscheidung für falsch, schreib an [admin@volkerotto.net](mailto:admin@volkerotto.net). Eine Entscheidung mit rechtlicher oder ähnlich erheblicher Wirkung im Sinne von Art. 22 DSGVO ist das nicht.
 
 ## 16. Änderungen
 
