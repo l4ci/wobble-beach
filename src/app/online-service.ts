@@ -328,21 +328,22 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (quick.searching && selectedEvent && !eventAdmits(selectedEvent, 'searching', events.now())) e = new EventConnectError('event-expired');
     reportFailure(g, e);
     stopRankedTicker();
-    // The signalling server closed on us. A search with nobody seated is the queue that ran out (`QuickNobody`), not a lost server.
-    const unreachable = failureOf(e) === 'unreachable' && !(quick.searching && !signal.paired);
-    if (c.ranked) e = new RankedFailed();   // whatever went wrong, the player taps Ranked again
+    // The signalling server closed on us. A socket that never opened never reached the server: unreachable, in a search too.
+    // Only a search socket that opened and closed with nobody seated is the queue that ran out (`QuickNobody`).
+    const closed = failureOf(e) === 'unreachable', neverOpened = closed && !signal.opened;
+    const unreachable = closed && (!quick.searching || signal.paired || neverOpened);
+    if (unreachable) match.setReach('unreachable');
+    if (c.ranked && !unreachable) e = new RankedFailed();   // whatever else went wrong, the player taps Ranked again
     if (quick.searching) {
-      const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired;
+      const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !signal.paired && !neverOpened;
       const retry = !(e instanceof EventConnectError) && (!selectedEvent || eventAdmits(selectedEvent, 'searching', events.now()))
-        && !lonely && !c.ranked && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
+        && !lonely && !neverOpened && !c.ranked && !(e instanceof ConnectError && e.reason === 'queue-full') && quick.canRetry();
       if (retry) { const next = attempts.supersede(); quick.clearWatchdog(); quick.clearAccepts(); startQuickAttempt(next); return; }
       if (lonely) e = new QuickNobody();
       quick.stopSearch(); quick.clearWatchdog();
       attempts.supersede();   // the handshake closed by this release rejects: that late "closed" must not replace this error
-      if (unreachable) match.setReach('unreachable');
       if (c.background) { endBackground(e); return; }
     }
-    if (unreachable) match.setReach('unreachable');
     match.conn.failed(failureOf(e));
     g.release();   // nothing left to release when the search above superseded it
     d.changed();

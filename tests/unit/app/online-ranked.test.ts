@@ -9,7 +9,7 @@ import { createAppState, type AppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import type { NetMsg } from '../../../src/net/protocol';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
-import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
+import { connectingSignaling, fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 import { handChannel } from '../net/fake-channel';
 
 // #1330: Ranked is a quick-style pairing whose ticket is the server's: no issue, no join, a pass instead.
@@ -45,7 +45,8 @@ function fakeLink() {
   };
 }
 
-function setup(tickets: TicketClient | undefined) {
+/** `opens` false: signalling sockets never open, as against a server that is down. */
+function setup(tickets: TicketClient | undefined, opens = true) {
   const attempts: { opts: ConnectOptions; resolve(l: PeerLink): void; reject(e: unknown): void }[] = [];
   const sockets: FakeSignaling[] = [];
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
@@ -55,7 +56,7 @@ function setup(tickets: TicketClient | undefined) {
     app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14,
     openMatch() {}, changed, download() {}, startBot() {}, notify() {}, tickets, log,
     net: {
-      connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
+      connectSignaling: () => { const s = (opens ? fakeSignaling() : connectingSignaling()); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
     },
   });
@@ -170,6 +171,18 @@ describe('ranked(): the search', () => {
     t.attempts[0]!.reject(new ConnectError('signaling-closed'));
     await flush();
     expect(t.conn()).toMatchObject({ phase: 'failed', error: 'ranked' });
+    expect(t.app.session.online.reach).toBe('ok');
+  });
+
+  it('a socket that never opened is an unreachable server, not a generic ranked failure', async () => {
+    const t = setup(fakeTickets(), false);
+    t.svc.ranked();
+    await flush();
+    t.attempts[0]!.reject(new ConnectError('signaling-closed'));
+    await flush();
+    expect(t.conn()).toMatchObject({ phase: 'failed', error: 'unreachable' });
+    expect(t.app.session.online.reach).toBe('unreachable');
+    expect(t.attempts).toHaveLength(1);
   });
 
   it('offers no rematch to a ranked match', async () => {

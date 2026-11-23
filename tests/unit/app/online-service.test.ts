@@ -13,7 +13,7 @@ import { onlineMatch } from '../../../src/game/online-match';
 import { onlineSky } from '../../../src/game/session';
 import { onlineMatchLog } from '../../../src/game/online-log';
 import { fakeLink as fakeChannelLink, handChannel } from '../net/fake-channel';
-import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
+import { connectingSignaling, fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 
 interface Attempt { opts: ConnectOptions; resolve(l: PeerLink): void; reject(e: unknown): void }
 
@@ -43,15 +43,17 @@ function fakeLink(fingerprint: string | null = 'sha-256 PEER') {
 function setup(download: (name: string, text: string) => void = () => {}, profileChannel?: OnlineDeps['profileChannel'], leaving?: OnlineDeps['leaving']) {
   const attempts: Attempt[] = [];
   const sockets: FakeSignaling[] = [];
+  /** New signalling sockets open at once; false keeps them connecting, as against a server that is down. */
+  const signal = { opens: true };
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
   const svc: OnlineService = createOnlineService({
     app, profileChannel, leaving, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download, startBot() {}, notify() {},
     net: {
-      connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
+      connectSignaling: () => { const s = (signal.opens ? fakeSignaling() : connectingSignaling()); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
     },
   });
-  return { app, svc, attempts, sockets };
+  return { app, svc, attempts, sockets, signal };
 }
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
@@ -1118,9 +1120,30 @@ describe('failureOf: an unreachable signalling server (#1426 T3)', () => {
     await flush();
     expect(onlineMatch(app).view().reach).toBe('ok');
   });
-  it('a quick search whose socket closes with nobody keeps the server reachable', async () => {
+  it('a quick search whose socket opened and then closed with nobody keeps the server reachable', async () => {
     const { app, svc, attempts } = setup();
     svc.quick();
+    attempts[0]!.reject(new ConnectError('signaling-closed'));
+    await flush();
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'nobody' });
+    expect(onlineMatch(app).view().reach).toBe('ok');
+  });
+  it('a quick search whose socket never opened marks the server unreachable, not nobody, and tries no second socket', async () => {
+    const { app, svc, attempts, sockets, signal } = setup();
+    signal.opens = false;
+    svc.quick();
+    attempts[0]!.reject(new ConnectError('signaling-closed'));
+    await flush();
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'unreachable' });
+    expect(onlineMatch(app).view().reach).toBe('unreachable');
+    expect(sockets).toHaveLength(1);
+    expect(attempts).toHaveLength(1);
+  });
+  it('a quick search whose socket opened late, then closed with nobody, is still nobody', async () => {
+    const { app, svc, attempts, sockets, signal } = setup();
+    signal.opens = false;
+    svc.quick();
+    sockets[0]!.open();
     attempts[0]!.reject(new ConnectError('signaling-closed'));
     await flush();
     expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'nobody' });

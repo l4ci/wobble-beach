@@ -40,15 +40,23 @@ export class FakePeerConnection extends EventTarget {
   candidate(c: unknown): void { this.dispatchEvent(Object.assign(new Event('icecandidate'), { candidate: c })); }
 }
 
-export interface FakeSignaling extends Signaling { sent: ClientMsg[]; closeCalled: boolean; emit(msg: ServerMsg): void; end(): void }
+export interface FakeSignaling extends Signaling { sent: ClientMsg[]; closeCalled: boolean; emit(msg: ServerMsg): void; end(): void; open(): void }
 
-export function fakeSignaling(): FakeSignaling {
+/** A signalling socket that is open from the start. */
+export function fakeSignaling(): FakeSignaling { return signalingFake(true); }
+/** A signalling socket still connecting, as against a server that is down; `open()` opens it later. */
+export function connectingSignaling(): FakeSignaling { return signalingFake(false); }
+
+function signalingFake(opened: boolean): FakeSignaling {
   const messageCbs = new Set<(m: ServerMsg) => void>();
   const closeCbs = new Set<() => void>();
+  const openCbs = new Set<() => void>();
   const sig: FakeSignaling = {
     sent: [], closeCalled: false,
     send(msg) { sig.sent.push(msg); },
     onMessage(cb) { messageCbs.add(cb); return () => { messageCbs.delete(cb); }; },
+    onOpen(cb) { if (opened) { cb(); return () => {}; } openCbs.add(cb); return () => { openCbs.delete(cb); }; },
+    open() { opened = true; for (const cb of [...openCbs.values()]) { openCbs.delete(cb); cb(); } },
     onClose(cb) { closeCbs.add(cb); return () => { closeCbs.delete(cb); }; },
     close() { sig.closeCalled = true; sig.end(); },
     emit(msg) { for (const cb of [...messageCbs]) cb(msg); },
