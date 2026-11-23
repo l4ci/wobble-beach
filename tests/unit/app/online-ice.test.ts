@@ -16,7 +16,7 @@ function setup({ waitCertificate = false, allowTurn = true } = {}) {
   const connectSignaling = vi.fn(fakeSignaling);
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const svc = createOnlineService({ app, signalUrl: 'wss://example.test/api/signal', iceServers: ICE_SERVERS, allowTurn,
-    build: () => 'test', now: Date.now, rng: seededRng(2), ballStyleCount: 14,
+    build: () => 'test', now: Date.now, rng: seededRng(2),
     openMatch() {}, changed() {}, startBot() {}, notify() {}, download() {},
     net: { connectSignaling, connectPeer, ...(waitCertificate ? { certificate } : {}) } });
   return { svc, app, certificate, connectPeer, connectSignaling, resolve: (cert: RTCCertificate | null = null) => resolve(cert) };

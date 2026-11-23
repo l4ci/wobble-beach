@@ -89,7 +89,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   function thumbHtml(item: CosmeticItem): string {
     const ball = ballById(item.id), color = colorOfItem(item.id);
     if (color) return `<span class="ic shop-swatch" style="background:${colorBackground(color)}"></span>`;
-    if (ball) return `<img class="ic" width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">`;
+    if (ball) return `<img class="ic" width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.id])}">`;
     return `<canvas class="ic" width="64" height="64" data-thumb="${esc(item.id)}"></canvas>`;
   }
   const MAX_DOTS = 4;

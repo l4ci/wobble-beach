@@ -4,7 +4,6 @@ import { TEXT_KEY_FAMILIES } from '../../../src/ui/text-keys';
 import { COLOR_NAMES, colorLabel } from '../../../src/data/colors';
 import { ACH } from '../../../src/data/achievements';
 import { COUNTRY_CODES, countryName } from '../../../src/data/countries';
-import { BALL_STYLES } from '../../../src/render/ball-styles';
 
 // Every runtime-built key must resolve in every language, and from that language's own table, not via the fallback.
 type Table = Record<string, unknown>;
@@ -38,7 +37,6 @@ describe('data text key families', () => {
     achievementName: () => ACH.map((a): Row => [a.id, `ach.${a.id}.name`, () => a.name]),
     achievementTier: () => ACH.flatMap(a => a.tiers.map((_tier, i): Row => [`${a.id}#${i}`, `ach.${a.id}.t${i}`, () => a.tiers[i][1]])),
     country: () => COUNTRY_CODES.map((code): Row => [code, `country.${code}`, () => countryName(code)]),
-    ball: () => BALL_STYLES.map((b, i): Row => [String(i), `ball.${i}`, () => b.name]),
   };
   it.each(Object.entries(DATA))('%s resolves in every language', (_name, rows) => {
     expect(rows().length).toBeGreaterThan(0);
