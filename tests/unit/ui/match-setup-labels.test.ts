@@ -78,8 +78,9 @@ describe('Match-Setup: Kopfzeile mit Teilnehmerlabels', () => {
   const header = (purist: boolean): string => (mounted(purist).get('m-vs') as unknown as { html: string }).html;
   it('zeigt Flagge, Name, Level und den Bot mit Schwierigkeit', () => {
     const html = header(false);
-    expect(html).toMatch(/data-icon="flag:AT"[^]*Anna \(Lv 5\)/);
-    expect(html).toMatch(/data-icon="achievement:robot"[^]*Bob \(Schwer\)/);
+    // Two lines per plate (#1441): mark + name, then level or difficulty.
+    expect(html).toMatch(/<span class="pname"><span class="inline-icon flag-icon" data-icon="flag:AT">[^]*?<\/span><b>Anna<\/b><\/span><small>Lv 5<\/small>/);
+    expect(html).toMatch(/<span class="pname"><span class="inline-icon" data-icon="achievement:robot">[^]*?<\/span><b>Bob<\/b><\/span><small>Schwer<\/small>/);
     expect(html).not.toMatch(/[\u{1F1E6}-\u{1F1FF}\u{1F916}]/u);
     expect(html).toContain('aria-label="Anna, Land: Österreich, Stufe 5"');
   });

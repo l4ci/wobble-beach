@@ -226,7 +226,7 @@ const setupCases: LibraryCase[] = [
   { ...setup('setup-vs-bot-names', 'Setup · VS bar, long bot name', 'Each plate keeps the mark and the name on one line, a long name ends in an ellipsis, and the level or difficulty sits on its own line below.', { mode: 'bot', profile: true },
     ['vs-name-line', 'vs-detail-line'], [
       { state: 'vs-name-line', selector: '#m-vs .pl:last-child .pname > .inline-icon[data-icon="achievement:robot"] + b', text: 'Asynchroner Prakti' },
-      { state: 'vs-detail-line', selector: '#m-vs .pl:first-child .pn > .pname + small', text: () => t('participant.level', { n: 1 }) },
+      { state: 'vs-detail-line', selector: '#m-vs .pl:last-child .pn > .pname + small', text: () => t('menu.diff.1') },
     ]), mount: fixture => mountSetup(fixture, { mode: 'bot', profile: true }, api => {
       if (api.ctx.session.profile) api.ctx.session.profile.name = 'Volker';
       mutableQuery(api).botName = () => 'Asynchroner Prakti'; api.render();
