@@ -92,7 +92,8 @@ describe('Screensaver watching through the host path', () => {
     expect(S.stats[other.id]).toEqual(otherBefore);
     expect(S.lastAwards).toEqual([null, null]);
     await afterToasts();
-    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ sub: 'Screensaver · 10 min' }));
+    // The first screensaver tier pays 20 gold (#1406): the toast names the reward ready to claim.
+    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ sub: 'Screensaver · 10 min', note: 'Belohnung bereit: 20 Gold' }));
     S.profile = other;
     watchedMatch(12);
     expect(await repo.loadStats(other.id)).toMatchObject({ botWatchSeconds: 12, games: 0 });
@@ -1301,4 +1302,51 @@ it('uses the local season calendar for purchases and preserves owned seasonal eq
   } finally {
     if (previous === undefined) delete cap.season; else cap.season = previous;
   }
+});
+
+describe('1406 achievement claim through the profile service', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
+  const claimer = (wins: number, goldEarned: number) => {
+    const p = createProfile({ name: 'Cleo', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    Object.assign(S.stats[p.id], { wins, gold: goldEarned, goldEarned });
+    return p;
+  };
+
+  it('pays every open tier once into gold and lifetime gold, saves the stats and confirms with a toast', async () => {
+    const p = claimer(20, 100);   // wins tiers 1 and 2 reached: 20 + 50 gold
+    expect(profileActions.claimAchievement('wins')).toBe(70);
+    expect(S.stats[p.id]).toMatchObject({ gold: 170, goldEarned: 170, achClaims: { wins: 2 } });
+    expect(await repo.loadStats(p.id)).toMatchObject({ gold: 170, achClaims: { wins: 2 } });
+    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ ic: 'achievement:medal', title: t('screens.ach.claimedTitle', { gold: 70 }) }));
+    expect(profileActions.claimAchievement('wins')).toBe(0);
+    expect(S.stats[p.id].gold).toBe(170);
+  });
+
+  it('announces a lifetime-gold tier the payout crosses; goldearned itself pays nothing', async () => {
+    const p = claimer(1, 490);
+    expect(profileActions.claimAchievement('wins')).toBe(20);
+    await afterToasts();
+    expect(achToasts('goldearned')).toHaveLength(1);
+    const rewardWord = t('screens.ach.rewardReady', { gold: 1 }).split(':')[0]!;
+    expect(achToasts('goldearned')[0]!.sub).not.toContain(rewardWord);
+    expect(achToasts('goldearned')[0]!.note).toBeUndefined();
+    expect(profileActions.claimAchievement('goldearned')).toBe(0);
+    expect(S.stats[p.id].gold).toBe(510);
+  });
+
+  it('a paying unlock names its reward; purist mode drops the reward line', async () => {
+    const p = claimer(0, 0);   // the unlock path is the shared announceUnlocks; a hidden secret drives it
+    profileService.secret('sun', 10);
+    await afterToasts();
+    const sun = () => vi.mocked(toast).mock.calls.map(([c]) => c).filter(c => typeof c !== 'string' && c.ic === ACH.find(a => a.id === 'sun')!.ic);
+    expect(sun().at(-1)).toMatchObject({ note: t('screens.ach.rewardReady', { gold: 50 }) });
+    vi.mocked(toast).mockClear();
+    S.purist = true;
+    try {
+      S.stats[p.id].secret = {};
+      profileService.secret('sun', 10);
+      await afterToasts();
+      expect(sun().at(-1)).toMatchObject({ note: undefined });
+    } finally { S.purist = false; }
+  });
 });

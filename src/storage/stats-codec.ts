@@ -3,6 +3,9 @@ import type { ProfileStats } from '../config/types';
 import { clampStats } from './save-sanity';
 import { AFK_RECEIPT_CAP, AFK_RECEIPT_MAX_LEN, LINK_JOIN_CAP } from '../profile/stats';
 
+/** Bounds of the claimed-tier map: more ids, longer ids or higher tiers than any catalogue has. */
+const ACH_CLAIM_CAP = 128, ACH_CLAIM_ID_MAX_LEN = 64, ACH_CLAIM_MAX = 64;
+
 /** Whole number >= 0; anything else (negative, NaN, Infinity, non-numeric) becomes 0. */
 function wholeNonNeg(v: unknown): number { return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0; }
 
@@ -29,6 +32,12 @@ export function normStats(raw: unknown, clamp = true): ProfileStats {
     const ids = [...new Set(st.afkReceipts.filter((v): v is string => typeof v === 'string' && v.length > 0 && v.length <= AFK_RECEIPT_MAX_LEN))].slice(-AFK_RECEIPT_CAP);
     if (ids.length) st.afkReceipts = ids; else delete st.afkReceipts;
   } else delete st.afkReceipts;
+  // Optional claimed achievement tiers (#1406): short ids with a whole tier >= 1; absent until the first claim, so old documents keep their bytes.
+  if (st.achClaims && typeof st.achClaims === 'object' && !Array.isArray(st.achClaims)) {
+    const claims = Object.entries(st.achClaims as Record<string, unknown>).map(([k, v]) => [k, Math.min(wholeNonNeg(v), ACH_CLAIM_MAX)] as const)
+      .filter(([k, v]) => k.length > 0 && k.length <= ACH_CLAIM_ID_MAX_LEN && v > 0).slice(0, ACH_CLAIM_CAP);
+    if (claims.length) st.achClaims = Object.fromEntries(claims); else delete st.achClaims;
+  } else delete st.achClaims;
   // Edited saves: plausibility bounds clamp instead of rejecting, so an honest save is never lost (config/save-limits).
   if (clamp) clampStats(st);
   return st;

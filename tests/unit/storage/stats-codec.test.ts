@@ -83,4 +83,17 @@ describe('stats codec', () => {
     for (const bad of ['x', 5, null, [1], [1, 2, 3, 4], {}]) expect(decodeStats(JSON.stringify({ botWins: bad })).botWins, String(bad)).toEqual(Array.isArray(bad) && bad.length === 3 ? bad : [0, 0, 0]);
     for (const bad of ['x', 5, null, [1]]) expect(decodeStats(JSON.stringify({ secret: bad })).secret, String(bad)).toEqual({});
   });
+
+  it('1406 an old save without claimed tiers loads unchanged and keeps no field', () => {
+    const raw = JSON.stringify({ ...newProfileStats(), games: 10 });
+    const st = decodeStats(raw);
+    expect(st.achClaims).toBeUndefined();
+    expect(encodeStats(st)).toBe(raw);
+  });
+
+  it('1406 keeps whole positive claimed tiers and drops damaged entries', () => {
+    const st = decodeStats(JSON.stringify({ achClaims: { games: 2, wins: 1.7, bad: -1, nan: 'x', zero: 0, ['x'.repeat(65)]: 1 } }));
+    expect(st.achClaims).toEqual({ games: 2, wins: 1 });
+    for (const bad of ['x', 5, null, [1], { games: 0 }]) expect(decodeStats(JSON.stringify({ achClaims: bad })).achClaims, JSON.stringify(bad)).toBeUndefined();
+  });
 });

@@ -7,6 +7,8 @@ import type { Device, Profile, ProfileStats, Settings } from '../../src/config/t
 import type { ColorName } from '../../src/data/colors';
 import { defaultSkinRef } from '../../src/config/skin';
 import { DEFAULT_BALL } from '../../src/data/balls';
+import { ownedCounts } from '../../src/data/achievements';
+import { achTiers, claimAchievement } from '../../src/profile/achievements';
 import { newPlayerStats, type TourPlayer } from '../../src/tournament/model';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { settingsFixture } from './fixtures';
@@ -34,6 +36,8 @@ export interface ScreenOptions {
   /** Touch device with a tilt sensor. */
   tilt?: boolean;
   gold?: number;
+  /** Leave the reached achievement tiers unclaimed (#1406); by default the fixture profile has claimed every reached tier. */
+  openClaims?: boolean;
   inventory?: readonly string[];
   skinParts?: readonly string[];
   devs?: [Device, Device];
@@ -55,6 +59,11 @@ export const demoStats = (gold: number): ProfileStats => ({
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
+/** Marks every reached tier as claimed (#1406), so a case without `openClaims` shows neither claim buttons nor a badge. */
+export function settleClaims(stats: ProfileStats, profile: Profile): void {
+  stats.achClaims = achTiers(stats, ownedCounts(profile.inventory));
+}
+
 /**
  * A full UiContext for the menu-family screens, layered over the Settings fixture. Every port either mutates
  * the fixture session or emits a visible event; none reaches a service. Screens the catalog does not mount
@@ -71,6 +80,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     purist: !!options.purist, mode: options.mode ?? 'bot', devs: options.devs ?? ['wasd', 'arrows'], playerNames: options.names ?? ['Ada', 'Bo'],
     coopProf: [null, null], newsRead: [], ...options.playHistory,
   });
+  if (profile && !options.openClaims) settleClaims(session.stats[profile.id]!, profile);
   if (options.skinParts && profile) profile.skin = { id: 'bumps', parts: [...options.skinParts] } as Profile['skin'];
   if (options.custom) session.custom = { ...session.custom, on: true };
   const q = query as Mutable<typeof query>;
@@ -101,6 +111,12 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     setName: (name: string) => { if (session.profile) session.profile.name = name; emit('profile.setName', name); },
     setCountry: (code: string) => { if (session.profile) session.profile.country = code; emit('profile.setCountry', code); },
     setColor: event('profile.setColor'), setDevice: event('profile.setDevice'),
+    // The real profile-layer claim on the fixture stats; the game passes app/profile-service.ts `claimAchievement`.
+    claimAchievement: (id: string): number => {
+      const p = session.profile, st = p ? session.stats[p.id] : null;
+      emit('profile.claimAchievement', id);
+      return p && st ? claimAchievement(st, id, ownedCounts(p.inventory)) : 0;
+    },
   });
   const handle = (name: string) => new Proxy({}, {
     get: (_target, key) => typeof key === 'symbol' || key === 'then' ? undefined : (..._args: unknown[]) => { emit(`screens.${name}.${key}`); return undefined; },

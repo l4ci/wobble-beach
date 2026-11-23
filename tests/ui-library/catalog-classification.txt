@@ -62,6 +62,8 @@ help-tip per-state-atom
 help-tip-upward per-state-atom
 home-account-signed-in composition
 home-account-signed-out composition
+home-ach-claims composition
+home-ach-claims-none composition
 home-event composition
 home-guest composition
 home-history-empty composition
@@ -238,6 +240,7 @@ shop-sets-out-of-season composition
 shop-sets-too-expensive composition
 shop-too-expensive composition
 shop-variants-bought composition
+stats-achievement-claim composition
 stats-achievement-filter composition
 stats-achievement-filter-empty composition
 stats-achievement-rows composition

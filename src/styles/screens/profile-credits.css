@@ -41,6 +41,15 @@
   .achr.locked b{color:var(--text-hint)}
   .achr.locked .mark{background:transparent;border-color:rgba(29,35,64,.5);color:var(--text-hint)}
   .achr.locked .pbar{border-color:rgba(29,35,64,.5)}
+  /* Claim button (#1406): takes the mark's place on a row with gold to claim; a compact 32px control (coin and amount) so a phone row keeps the title whole. */
+  .achr.claimable{align-items:center}
+  .ach-claim{display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;height:var(--ctl-h);padding:0 10px 0 5px;border:var(--edge-w) solid var(--ink);border-radius:var(--radius-pill);background:var(--sun);color:var(--ink);font:700 var(--ctl-font) Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 0 var(--ink);cursor:pointer;transition:transform .1s ease-out,box-shadow .1s ease-out}
+  .ach-claim .gold-icon{flex:none;width:20px;height:20px}
+  /* Tier gold on the progress line: amount and a small coin, no word, so the line does not grow. */
+  .achr .ach-gold{white-space:nowrap}
+  .achr .ach-gold .gold-icon{display:inline-block;width:12px;height:12px;margin-left:2px;vertical-align:-1px}
+  .ach-claim:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+  .ach-claim:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   /* Ende Erfolgszeilen */
   /* Shop (#1121): tiles select, the card's sticky footer buys. Three columns from 310px of card width (390px phones). */
   .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}

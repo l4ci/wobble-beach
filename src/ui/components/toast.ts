@@ -9,7 +9,8 @@ const drawings = { ...achievements, ...marks, ...quests };
 export type ToastIconId = keyof typeof drawings;
 
 /** `show` is evaluated when a slot opens, and again when the UI context changes (Purist). */
-export type ToastMsg = string | { ic: ToastIconId; title: string; sub: string; show?: () => boolean };
+/** `note` is an optional third line, so a long `sub` never pushes it out of the fixed toast width (#1406 reward line). */
+export type ToastMsg = string | { ic: ToastIconId; title: string; sub: string; note?: string; show?: () => boolean };
 export const TOAST_LIMIT = 3;
 export const TOAST_DURATION_MS = 4000;
 export const TOAST_PENDING_LIMIT = 6;
@@ -78,12 +79,12 @@ function mountQueue(): ToastPresenter {
     if (root.classList.contains('achtoast') !== achievement) root.classList.toggle('achtoast', achievement);
   };
   const controller = createToastQueue((id, msg) => {
-    const structured = typeof msg !== 'string', title = structured ? msg.title : msg, sub = structured ? msg.sub : '';
+    const structured = typeof msg !== 'string', title = structured ? msg.title : msg, sub = structured ? msg.sub : '', note = structured ? msg.note ?? '' : '';
     const button = document.createElement('button'); button.type = 'button';
     button.className = `toast-item${structured ? ' achtoast' : ''}`; button.dataset.title = title;
-    button.title = [title, sub].filter(Boolean).join(' · ');
+    button.title = [title, sub, note].filter(Boolean).join(' · ');
     button.setAttribute('aria-label', `${button.title}. ${t('screens.common.close')}`);
-    button.innerHTML = `<span class="ic" aria-hidden="true">${icon(structured ? msg.ic : 'mark:info', drawings)}</span><span class="toast-copy"><span class="tt">${esc(title)}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}</span><span class="toast-close" aria-hidden="true">×</span>`;
+    button.innerHTML = `<span class="ic" aria-hidden="true">${icon(structured ? msg.ic : 'mark:info', drawings)}</span><span class="toast-copy"><span class="tt">${esc(title)}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}${note ? `<span class="ts tn">${esc(note)}</span>` : ''}</span><span class="toast-close" aria-hidden="true">×</span>`;
     // Native activation belongs to this button, not the menu primary action or the next round.
     button.addEventListener('keydown', event => {
       if (['Enter', 'NumpadEnter', 'Space'].includes(event.code)) event.stopPropagation();

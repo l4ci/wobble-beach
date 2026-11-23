@@ -1,0 +1,64 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { ACH, ownedCounts } from '../../../src/data/achievements';
+import { newProfileStats } from '../../../src/profile/model';
+import { setLang, t } from '../../../src/i18n';
+import { achievementRow, unlockToastNote } from '../../../src/ui/components/achievement-row';
+import type { ProfileStats } from '../../../src/config/types';
+
+afterEach(() => setLang('de'));
+
+const ach = (id: string) => ACH.find(a => a.id === id)!;
+const owned = ownedCounts([]);
+const stats = (patch: Partial<ProfileStats>): ProfileStats => ({ ...newProfileStats(), ...patch });
+const ON = { gold: true, claim: true } as const;
+
+describe('1406 achievement row: claim button and tier gold', () => {
+  it('a row with open tiers shows one claim button with the summed gold in place of the mark', () => {
+    const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, ON);
+    expect(html).toContain('class="achr claimable"');
+    expect(html).toContain('<button type="button" class="ach-claim" data-claim="wins"');
+    expect(html).toContain('<span aria-hidden="true">70</span></button>');   // compact: coin and amount, the label says the rest
+    expect(html).toContain(`aria-label="${t('screens.ach.claimAria', { gold: 70, name: ach('wins').name })}"`);
+    expect(html).not.toContain('class="mark"');
+  });
+
+  it('the progress line names the next tier gold; a claimed row keeps its check mark', () => {
+    const html = achievementRow(ach('wins'), stats({ wins: 20, achClaims: { wins: 2 } }), owned, ON);
+    expect(html).toContain('<span class="ach-gold"><span aria-hidden="true">+100</span>');
+    expect(html).toContain(`<span class="sr-only">${t('screens.common.gold', { n: 100 })}</span>`);
+    expect(html).not.toContain('ach-claim');
+    expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
+  });
+
+  it('goldearned shows neither an amount nor a claim', () => {
+    const html = achievementRow(ach('goldearned'), stats({ goldEarned: 600 }), owned, ON);
+    expect(html).not.toContain('ach-claim');
+    expect(html).not.toContain('ach-gold');
+  });
+
+  it('claiming disabled (pause preview) keeps the amount but drops the button', () => {
+    const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { gold: true, claim: false });
+    expect(html).not.toContain('ach-claim');
+    expect(html).toContain('ach-gold');
+  });
+
+  it('purist (no progression): no amount and no button, even with claim set', () => {
+    for (const opts of [{}, { gold: false, claim: true }]) {
+      const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, opts);
+      expect(html).not.toContain('ach-claim');
+      expect(html).not.toContain('ach-gold');
+    }
+  });
+
+  it('a hidden, undiscovered row shows nothing new', () => {
+    const html = achievementRow(ach('sun'), stats({}), owned, ON);
+    expect(html).not.toContain('ach-claim');
+    expect(html).not.toContain('+');
+  });
+
+  it('the unlock toast line appends the reward only for a paying tier', () => {
+    setLang('en');
+    expect(unlockToastNote(20)).toBe('Reward ready: 20 gold');
+    expect(unlockToastNote(0)).toBeUndefined();
+  });
+});

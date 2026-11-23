@@ -62,7 +62,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     setDevice: unsupported('profile.setDevice'), create: unsupported('profile.create'), switchTo: unsupported('profile.switchTo'),
     deleteActive: unsupported('profile.deleteActive'), createFromDraft: unsupported('profile.createFromDraft'),
     refreshButton: unsupported('profile.refreshButton'), equip: unsupported('profile.equip'), equipRandom: unsupported('profile.equipRandom'), preview: unsupported('profile.preview'),
-    clearPreview: unsupported('profile.clearPreview'), unequip: unsupported('profile.unequip'),
+    clearPreview: unsupported('profile.clearPreview'), unequip: unsupported('profile.unequip'), claimAchievement: unsupported('profile.claimAchievement'),
   };
   return {
     ctx: { session, query, actions, profileActions, router,

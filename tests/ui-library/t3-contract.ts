@@ -43,6 +43,11 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
     'group-match', 'group-play', 'group-foe', 'group-time', 'groups'],
   'stats-achievements': ['achievements', 'tab-switch'],
   'stats-achievement-rows': ['row-locked', 'row-in-progress', 'row-done'],
+  // #1406: claim button, tier amounts, unpaid lifetime gold, claim and focus hand-off; the pause preview never claims
+  'stats-achievement-claim': ['row-claimable', 'tier-gold', 'unpaid', 'claimed', 'claim-focus', 'pause-no-claim'],
+  // #1406: the home Achievements entry counts open rewards; none claimable, no badge
+  'home-ach-claims': ['claims-open'],
+  'home-ach-claims-none': ['claims-none'],
   'stats-purist': ['no-achievements-tab', 'ach-request-falls-back'],
   'stats-origin': ['from-menu', 'from-pause'],
   'stats-achievement-filter': ['filter-all', 'filter-done', 'filter-progress', 'filter-locked'],
