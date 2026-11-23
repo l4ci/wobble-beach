@@ -3,7 +3,7 @@ import { projectProfile, validateDoc, wins } from './sync-docs';
 import { parseDocKey } from './doc-keys';
 import { normStats } from './stats-codec';
 import { mergeLinkJoins } from '../profile/stats';
-import { achTierById, claimGoldBetween } from '../profile/achievements';
+import { claimCeiling, claimGoldBetween } from '../profile/achievements';
 import { applyAward } from '../profile/economy';
 import type { DocKey, SyncDoc } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats } from '../config/types';
@@ -256,8 +256,10 @@ export function unionedStats(server: SyncDoc, local: Raw, serverWins: boolean): 
   const merged = mergeLinkJoins(loser.linkJoins, winner.linkJoins);
   const known = new Set(winner.linkJoins);
   const joinsGrow = merged.some(h => !known.has(h)); // same set in any order, or a subset, adds nothing
-  // A loser's claim counts only up to the tier its own statistics reach (never above the tier count), so a crafted claim pays nothing.
-  const claimsGrow = Object.entries(loser.achClaims ?? {}).map(([id, tier]) => [id, Math.min(tier, achTierById(id, loser))] as const)
+  // A loser's claim counts only up to the tier its own statistics reach, so a crafted claim pays nothing. Wardrobe and sets
+  // are decided by the inventory, which this merge does not have: capping them by the statistics would drop a real claim
+  // and its gold, so they are capped by the tier count only (`claimCeiling`).
+  const claimsGrow = Object.entries(loser.achClaims ?? {}).map(([id, tier]) => [id, Math.min(tier, claimCeiling(id, loser))] as const)
     .filter(([id, tier]) => tier > (winner.achClaims?.[id] ?? 0));
   if (!joinsGrow && !claimsGrow.length) return null;
   const out: ProfileStats = {

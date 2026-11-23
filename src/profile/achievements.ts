@@ -83,10 +83,14 @@ export function achOpenGold(a: AchievementDef, st: ProfileStats, owned: OwnedCou
   return gold;
 }
 
-/** Reached tier of achievement `id` from the statistics alone (inventory counts read 0); 0 for an unknown id. */
-export function achTierById(id: string, st: ProfileStats): number {
+/**
+ * Highest tier of achievement `id` a claim stored in `st` may hold when only the statistics are known (the sync merge):
+ * the reached tier for an achievement the statistics decide, the tier count for one the inventory decides (`fromInventory`),
+ * because the inventory lives in the profile document and is not there to check. 0 for an unknown id.
+ */
+export function claimCeiling(id: string, st: ProfileStats): number {
   const a = ACH.find(x => x.id === id);
-  return a ? achTier(a, st) : 0;
+  return !a ? 0 : a.fromInventory ? a.tiers.length : achTier(a, st);
 }
 
 /** Gold of the tiers above `from` up to and including `to` of achievement `id`; 0 for an unknown id. The sync merge pays a claim made only on the losing device with it. */

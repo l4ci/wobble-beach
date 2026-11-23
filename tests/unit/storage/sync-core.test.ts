@@ -5,6 +5,7 @@ import {
 } from '../../../src/storage/sync-core';
 import type { Outbox, Stamp } from '../../../src/storage/sync-state-codec';
 import { newProfileStats } from '../../../src/profile/model';
+import { ACH } from '../../../src/data/achievements';
 import type { DocKey, SyncDoc } from '../../../packages/shared/src/protocol';
 import type { Profile } from '../../../src/config/types';
 
@@ -176,6 +177,15 @@ describe('decideServerDoc: claimed achievement tiers (#1406)', () => {
   it('a loser\'s claim counts only up to its reached tier, never above the tier count', () => {
     const loser = { ...newProfileStats(), games: 10, achClaims: { games: 99 } };
     expect(merge({ ...newProfileStats() }, 9, loser, 5)).toMatchObject({ kind: 'union', body: { gold: 20, goldEarned: 20, achClaims: { games: 1 } } });
+  });
+  it('a loser-only claim of an inventory achievement (wardrobe tier 2) pays with empty statistics: the merge has no inventory', () => {
+    const loser = { ...newProfileStats(), gold: 70, goldEarned: 70, achClaims: { wardrobe: 2 } };
+    expect(merge({ ...newProfileStats() }, 9, loser, 5)).toMatchObject({ kind: 'union', body: { gold: 70, goldEarned: 70, achClaims: { wardrobe: 2 } } });
+  });
+  it('an inventory achievement claim is still capped at the tier count', () => {
+    const tiers = ACH.find(a => a.id === 'wardrobe')!.tiers.length;
+    const loser = { ...newProfileStats(), achClaims: { wardrobe: 99 } };
+    expect(merge({ ...newProfileStats() }, 9, loser, 5)).toMatchObject({ kind: 'union', body: { gold: 370, achClaims: { wardrobe: tiers } } });
   });
   it('a second merge of the same pair adds nothing', () => {
     const first = merge(stats(20, { games: 1 }), 9, stats(50, { sun: 1 }), 5);

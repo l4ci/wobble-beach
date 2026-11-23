@@ -99,3 +99,12 @@ describe('unlocksBetween gold', () => {
     expect(unlocks.find(u => u.id === 'goldearned')?.gold).toBe(0);
   });
 });
+
+describe('fromInventory flag', () => {
+  it('marks exactly the achievements whose value reads the inventory counts', () => {
+    const st = newProfileStats(), many = { wardrobe: 999, sets: 999 };
+    const reads = ACH.filter(a => a.val(st, many) !== a.val(st)).map(a => a.id);
+    expect(ACH.filter(a => a.fromInventory).map(a => a.id)).toEqual(reads);
+    expect(reads).toEqual(['wardrobe', 'sets']);
+  });
+});
