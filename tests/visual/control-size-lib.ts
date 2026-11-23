@@ -34,6 +34,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '#weekly-event-toggle', reason: 'the event banner is one wide two-line button, a card and not a control' },
   { selector: '.tabrow [role=tab]', reason: 'measured through the .tabrow that holds them' },
   { selector: '.modebtn, .inv-tile, .inv-main, .shopitem, .news-item, #m-playbig, .logo, #m-purist', reason: 'card, tile and display-type buttons: layout, not menu controls (#m-purist is the badge under the logo, out of flow so the home camera stays put)' },
+  { selector: '.actions .big', reason: 'board call-to-action (Anpfiff!): 40px `.btn.big` in docs/design/2026-11-23-match-screens.html (#1441)' },
   { selector: '.go, .plist button, .slot.add', reason: 'display-type call-to-action and pause-list buttons (Luckiest Guy, 24 to 38px): not drawn in the mockup, maintainer decision pending' },
 ];
 
