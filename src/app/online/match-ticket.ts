@@ -2,6 +2,7 @@ import {
   ROUTES, routePath, MATCH_CHECKPOINT_STRIDE,
   type MatchCheckpoint, type MatchJoinRequest, type MatchRankedPass, type MatchRankedPassRequest, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict,
 } from '@wobble/shared/protocol';
+import { CHECKPOINT_STRIDES } from '../../config/net';
 import { createMatchChain } from '../../net/match-chain';
 import { encodeInputBody } from '../../storage/input-body';
 import type { InputFrame } from '../../sim/types';
@@ -87,8 +88,6 @@ export interface MatchSeat {
   readonly state: SeatState;
 }
 
-/** Every 4th stride: one checkpoint per 2 s of play at speed 1 (design 9.9). */
-export const CHECKPOINT_STRIDES = 4;
 /** One status read per 15 s while the link is down, the match paused or the ticket open after the match (design 9.9, rule 26). */
 export const STATUS_EVERY_MS = 15_000;
 /** Reads after the end before the seat gives up: 12 minutes, past the server's 10-minute decision cap. */

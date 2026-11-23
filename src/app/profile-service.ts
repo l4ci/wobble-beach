@@ -32,7 +32,7 @@ import { cosmeticSetKey, seasonKey } from '../ui/text-keys';
 import { updateProfileButton } from '../ui/screens/profile';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { ruleInputs } from '../game/session';
-import { onlineProfileAt } from '../game/online-match';
+import { departureCounts, onlineProfileAt } from '../game/online-match';
 import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
 import { equip, equipBall, equipSet as equipSetParts, rerollPick, unequip } from '../profile/inventory';
@@ -345,9 +345,8 @@ export function createProfileService(d: ProfileServiceDeps) {
   function recordLocalDeparture(): void {
     void afkSettlement.track();
     if (S.mode !== 'online' || !matchLiveness(S).live) return;
-    const evidence = evidenceOf(match);
-    if (!evidence.score.some(n => n > 0) && !evidence.sets.some(n => n > 0) && !evidence.setScores.some(p => p.some(n => n > 0))) return;
-    void afkSettlement.record({ kind: 'departure', id: `${S.online.seed}:departure`, winner: S.online.side === 0 ? 1 : 0, evidence });
+    if (!departureCounts(S.online, match, 'quit')) return;
+    void afkSettlement.record({ kind: 'departure', id: `${S.online.seed}:departure`, winner: S.online.side === 0 ? 1 : 0, evidence: evidenceOf(match) });
   }
 
   /** Credit only the unrecorded part: game over followed by End game must not count twice. */
