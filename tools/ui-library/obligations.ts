@@ -696,7 +696,7 @@ function account4(): Obligation[] {
   at(`${C}close-button.ts`, 'ui-module', 'close X module', ['default'], ['credits']),
   at(`${C}scroll-fade.ts`, 'ui-module', 'scroll fade', ['fade-top', 'fade-mid', 'fade-end'], ['panel-fade']),
   at(`${C}text-fit.ts`, 'ui-module', 'label text fit', ['label-fit'], ['home-locale-review']),
-  at(`${C}close-button.ts`, 'control:button~ ', 'close X', ['default', 'paused-participants', 'tilt-permission', 'from-menu', 'from-pause'], ['credits', 'settings-default', 'settings-paused-participants', 'settings-tilt-permission', 'stats-origin']),
+  at(`${C}close-button.ts`, 'control:button~ ', 'close X', ['default', 'paused-participants', 'tilt-permission', 'from-menu', 'from-pause', 'close-x', 'close-to-pause'], ['credits', 'settings-default', 'settings-paused-participants', 'settings-tilt-permission', 'stats-origin', 'setup-bot', 'setup-paused']),
     at(R, 'screen:m-replays', 'replays screen', ['empty', 'one', 'long', 'playable'], ['replays-empty', 'replays-one', 'replays-long', 'replays-list']),
     at(R, 'control:button.btn', 'replay open button', ['playable', 'ok', 'checksum', 'invalid'], ['replays-list', 'replays-verdict']),
     at(R, 'control:button.btn@2', 'replay share button', ['ok', 'checksum', 'invalid', 'clipboard-denied', 'too-large', 'try-later'], ['replays-verdict', 'replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']),
@@ -1122,10 +1122,10 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('home-account-signed-in', 'account-signed-in'),
   // mode select and setup
   kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online'), kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
-  kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'), kase('setup-bots', 'bots'),
+  kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x'), kase('setup-bots', 'bots'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
   kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
-  kase('setup-paused', 'paused-resume', 'locked-hint'),
+  kase('setup-paused', 'paused-resume', 'locked-hint', 'close-to-pause'),
   kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow', 'turbo'),
   kase('onboarding', 'start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
   // profile, credits, wardrobe, shop

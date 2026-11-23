@@ -93,6 +93,8 @@
   .actions button,.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:100%;min-height:var(--ctl-h);text-align:center;overflow-wrap:break-word;font:inherit;font-weight:700;font-size:var(--ctl-font);line-height:1.15;padding:3px var(--space-4);border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
   .actions button:active,.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   .actions .primary{background:linear-gradient(#fff09a,var(--sun))}
+  /* The large primary action of a board footer (Match-Setup kick-off, #1441). */
+  .actions .big{min-height:40px;padding:3px 22px;font-size:17px}
   .actions .danger,#replays-list .btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
   /* The shared confirmation toggles the idle Delete's hidden attribute on every reset path. */
   .replay-actions:has(.replay-delete[hidden]) > :is([data-replay-open],[data-replay-share]){display:none}

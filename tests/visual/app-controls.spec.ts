@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations, SCENARIOS } from './scenarios';
+import { openPlay } from './menu-entry';
 
 async function boot(page: Page, preset = PRESETS.player) {
   await page.addInitScript(preset => {
@@ -82,6 +83,37 @@ async function titleClear(page: Page, selector: string) {
     }).map(button => button.id);
   })).toEqual([]);
 }
+
+/** The card's X (#m-back) is clear of every shared app control and is the topmost element at its centre, so a tap closes the card. */
+async function closeClear(page: Page) {
+  await expect.poll(() => page.locator('#m-back').evaluate(el => {
+    const x = el.getBoundingClientRect();
+    const covered = [...document.querySelectorAll('#app-controls button')].filter(button => {
+      const r = button.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && x.left < r.right && x.right > r.left && x.top < r.bottom && x.bottom > r.top;
+    }).map(button => button.id);
+    const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
+    return { covered, topmost: !!hit && el.contains(hit) };
+  })).toEqual({ covered: [], topmost: true });
+}
+
+test('match setup on a tall phone keeps the X clear of the toolbar (two players, custom rules) @desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  await page.evaluate(() => {
+    const mm = window.matchMedia.bind(window);
+    window.matchMedia = q => q === '(any-hover:hover)' ? { ...mm(q), matches: true } as MediaQueryList : mm(q);
+  });
+  await openPlay(page);
+  await page.click('.modebtn[data-mode="2p"]'); await finishAnimations(page);
+  await expect(page.locator('#settings-button')).toBeVisible();
+  await titleClear(page, '#m-vs'); await titleClear(page, '#m-title'); await closeClear(page);
+  await page.click('#c-rules > :nth-child(2)'); await finishAnimations(page);
+  await expect(page.locator('#r-cu-touch')).toBeVisible();
+  await titleClear(page, '#m-vs'); await titleClear(page, '#m-title'); await closeClear(page);
+  await page.locator('#m-back').click();
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+});
 
 test('shared settings reserves the corner beside setup and pause titles in short landscape @desktop', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 240 });

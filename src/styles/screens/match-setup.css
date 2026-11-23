@@ -72,7 +72,9 @@
   #m-step2 .vsx{font:400 20px/1 "Luckiest Guy",Impact,sans-serif;color:var(--p);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
   #m-step2 .label{font-size:20px;margin:var(--space-4) 0 var(--space-2)}
   #m-step2 .sect:first-of-type > .label{margin-top:0}
-  #m-step2 .rl{display:inline-flex;align-items:center;gap:4px}
+  /* Board rows as in the mockup (16px labels); one label column wide enough for the long rule names, and a wider gap before the controls. */
+  #m-step2 .row{gap:var(--space-2) var(--space-3)}
+  #m-step2 .rl{display:inline-flex;align-items:center;gap:4px;font-size:16px;min-width:120px}
   #m-step2 .lockmark{display:inline-flex;width:18px;height:18px}
   #m-step2 :is(.lockmark,.ic) svg{display:block;width:100%;height:100%}
   #m-step2 .ic{display:inline-flex;flex:none;width:1.15em;height:1.15em}

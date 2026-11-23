@@ -72,9 +72,9 @@ const HTML = `<div id="m-step2" class="cv" hidden>
     <div class="actions">
       <button id="m-main" hidden data-i18n="menu.setup.mainMenu"></button>
       <button id="m-resume" hidden data-i18n="menu.setup.continue"></button>
-      <button class="primary" id="m-play" aria-describedby="m-input-conflict"></button>
+      <button class="primary big" id="m-play" aria-describedby="m-input-conflict"></button>
     </div>
-    ${closeButton('m-back', 'screens.common.close')}
+    ${closeButton('m-back', 'menu.back')}
   </div>`;
 
 export const MATCH_SETUP_DEF: ScreenDef = { id: 'm-step2', group: 'menu', primary: 'm-play' };
@@ -124,6 +124,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('m-locked-hint').hidden = !locked;
     $('m-locked-hint').textContent = locked ? t('menu.setup.lockedHint') : '';
     $('m-play').textContent = t(view.playKey);
+    // The X goes back where it came from (its click handler below); its text is its accessible name.
+    $('m-back').textContent = t(ctx.query.phase === 'paused' ? 'menu.setup.backToPause' : 'menu.back');
     // Eigener Modus (Lokal Coop und Bot)
     const custom = s.custom;
     $('r-rules').style.display = layout.rulesSwitch ? '' : 'none';

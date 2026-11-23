@@ -200,10 +200,11 @@ const setup = (id: string, title: string, description: string, options: ScreenOp
 });
 const setupCases: LibraryCase[] = [
   setup('setup-bot', 'Setup · vs bot', 'Single player: profile slot first, then the same screen with a guest name field.', { mode: 'bot', profile: true },
-    ['bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'], [
+    ['bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x'], [
       { state: 'bot', selector: '#m-vs.bot-vs' }, { state: 'profile-slot', selector: '#r-prof1:not([hidden])' },
       { state: 'guest-slot', selector: '#r-name1:not([hidden])', act: () => { const api = setupApi(); api.ctx.session.profile = null; api.render(); } },
-      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play', also: '#m-step2 > #m-back.pclose' },
+      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary.big' },
+      { state: 'close-x', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.back') },
     ]),
   setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, ['bots'], [{ state: 'bots', selector: '#m-vs.bot-vs' }]),
   setup('setup-local-two', 'Setup · local two players', 'Two human slots with distinct inputs (WASD and arrows).', { mode: '2p', devs: ['wasd', 'arrows'] },
@@ -222,7 +223,8 @@ const setupCases: LibraryCase[] = [
       { state: 'locked-controls', selector: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); } },
     ]),
   setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume, the rule chips are locked and each locked row carries the lock mark under the hint.', { mode: 'bot', paused: true, profile: true },
-    ['paused-resume', 'locked-hint'], [{ state: 'paused-resume', selector: '#c-sets.locked' }, { state: 'locked-hint', selector: '#m-locked-hint:not([hidden])', also: '#l-sets .lockmark svg' }]),
+    ['paused-resume', 'locked-hint', 'close-to-pause'], [{ state: 'paused-resume', selector: '#c-sets.locked' },
+      { state: 'close-to-pause', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.setup.backToPause') }, { state: 'locked-hint', selector: '#m-locked-hint:not([hidden])', also: '#l-sets .lockmark svg' }]),
 ];
 
 // ---------------------------------------------------------------- Tournament setup

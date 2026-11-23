@@ -18,8 +18,8 @@
   #menu.hidden,#menu.hidden:has(.cv:not([hidden])){display:none}
   /* The ribbon overlaps the panel's top edge, so the card area keeps 36px of room above it (12px elsewhere). */
   #menu:has(.cv:not([hidden])){background:rgba(var(--overlay-rgb),var(--overlay-alpha));overflow:hidden;overflow:clip;display:flex;align-items:center;justify-content:center;--panel-top:36px;padding:var(--panel-top) 12px 12px;animation:dim-in var(--motion-panel) ease}
-  /* While the shared app controls (menu button, 32px at 12px) are on screen the close X must clear them, else the controls cover it. */
-  body:not(.settings-online-pause):has(#app-controls #menubtn:not(.hidden)) #menu:has(.cv:not([hidden])){--panel-top:72px}
+  /* While any shared app control (menu button or settings gear, 32px at 12px) is on screen the close X must clear them, else the controls cover it. */
+  body:not(.settings-online-pause):has(#app-controls :is(#menubtn:not(.hidden),#settings-button:not([hidden]))) #menu:has(.cv:not([hidden])){--panel-top:72px}
   /* #cardwrap is the frame: it stays overflow:visible so the ribbon and the close X can overlap its edge. The visible .cv card scrolls inside it. */
   .cardwrap{display:none;position:relative;flex-direction:column;box-sizing:border-box;width:min(720px,100%);max-height:min(calc(var(--app-height,100vh) * .96),calc(var(--app-height,100dvh) - var(--panel-top,36px) - 12px));color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);padding:30px 0 0;font-size:16px;box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32)}
   .cardwrap.wide{width:min(980px,100%)}
