@@ -1,5 +1,6 @@
 import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
+import type { DropdownOption } from '../../../src/ui/components/dropdown';
 
 const chipsSource = [{ file: 'src/ui/components/chips.ts', symbol: 'chips', selector: '.chip' }];
 const tipButton = (): HTMLButtonElement => document.querySelector('.helpbtn') as HTMLButtonElement;
@@ -110,10 +111,10 @@ export const controls: LibraryCase[] = [
   },
   {
     id: 'dropdown', group: 'Controls', presentation: 'atom', atomLayout: 'single-sheet', owners: ['m-settings'],
-    title: 'Dropdown · 32px closed / open / selected / disabled / long list / long label',
-    description: 'Real dropdown() from the production factory and controls.css, one per state. The closed control is 32px high (--ctl-h) and draws the select chevron (--select-chevron). The open states are driven through the production click handler; Enter, Space, arrows, Home, End, typing, Escape and Tab run through the production key handler.',
+    title: 'Dropdown · 32px closed / open / selected / disabled / long list / long label / with icons',
+    description: 'Real dropdown() from the production factory and controls.css, one per state. The closed control is 32px high (--ctl-h) and draws the select chevron (--select-chevron). The open states are driven through the production click handler; Enter, Space, arrows, Home, End, typing, Escape and Tab run through the production key handler. With an icon per option (#1204) the closed control shows icon, name and chevron, and every row shows icon and name; the current row carries a check. Text-only options render as before.',
     sources: [{ file: 'src/ui/components/dropdown.ts', symbol: 'dropdown', selector: '.dd-btn' }],
-    states: ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label'],
+    states: ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open'],
     capabilities: 'Native button focus and pointer; select-only combobox (role="combobox", aria-expanded, aria-activedescendant) with a role="listbox" popup that is fixed to the viewport and scrolls in the room left.',
     expectations: [
       { state: 'closed', selector: '[data-state="closed"] .dd-btn[role="combobox"][aria-expanded="false"]', role: 'combobox', act: closeDropdowns },
@@ -122,16 +123,20 @@ export const controls: LibraryCase[] = [
       { state: 'disabled', selector: '[data-state="disabled"] .dd-btn:disabled', act: closeDropdowns },
       { state: 'long-list', selector: '[data-state="long-list"] .dd-btn[aria-expanded="true"]', also: '[data-state="long-list"] .dd-list [role="option"]:nth-child(20)', act: () => { closeDropdowns(); openDropdown('long-list'); } },
       { state: 'long-label', selector: '[data-state="long-label"] .dd-btn .dd-val', act: closeDropdowns },
+      { state: 'with-icons', selector: '[data-state="with-icons"] .dd.dd-icons .dd-btn .dd-val .dd-ic[data-icon="device:gamepad"] svg', act: closeDropdowns },
+      { state: 'with-icons-open', selector: '[data-state="with-icons-open"] .dd-btn[aria-expanded="true"]', also: '[data-state="with-icons-open"] .dd-list:not([hidden]) [role="option"][aria-selected="true"] .dd-check:not([hidden])', act: () => { closeDropdowns(); openDropdown('with-icons-open'); } },
     ],
     async mount({ card, emit }) {
       const { dropdown } = await import('../../../src/ui/components/dropdown');
+      const { registry: devices } = await import('../../../src/render/icons/device-registry');
       const root = specimen(card, 'dropdown()');
       const grid = document.createElement('div'); Object.assign(grid.style, { display: 'flex', flexWrap: 'wrap', gap: '24px 32px', padding: '12px' });
       root.append(grid);
       const short = [{ value: 'de', label: 'Deutsch' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'Français' }];
       const long = Array.from({ length: 30 }, (_, i) => ({ value: `o${i}`, label: `Option ${i + 1}` }));
       const longLabels = [{ value: 'a', label: 'Ein sehr langer Name, der nicht in die Auswahl passt und gekürzt werden muss' }, ...short];
-      const add = (state: string, options: { value: string; label: string }[], value: string, disabled = false): void => {
+      const withIcons: DropdownOption<string>[] = (['keyboard', 'gamepad', 'touch', 'mouse', 'tilt'] as const).map(d => ({ value: d, label: { keyboard: 'Tastatur', gamepad: 'Gamepad', touch: 'Touch', mouse: 'Maus', tilt: 'Neigen' }[d], icon: { id: `device:${d}`, registry: devices } }));
+      const add = (state: string, options: DropdownOption<string>[], value: string, disabled = false): void => {
         const cell = document.createElement('div'); cell.dataset.state = state;
         Object.assign(cell.style, { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', maxWidth: '260px' });
         const label = document.createElement('span'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });
@@ -142,6 +147,7 @@ export const controls: LibraryCase[] = [
       };
       add('closed', short, 'de'); add('open', short, 'en'); add('selected', short, 'de'); add('disabled', short, 'en', true);
       add('long-list', long, 'o3'); add('long-label', longLabels, 'a');
+      add('with-icons', withIcons, 'gamepad'); add('with-icons-open', withIcons, 'touch');
     },
   },
   {
