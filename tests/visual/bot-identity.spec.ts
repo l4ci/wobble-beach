@@ -23,7 +23,8 @@ for (const mode of ['bot', 'bots'] as const) {
     const assertTitleFits = async () => {
       const geometry = await page.evaluate(() => {
         const title = document.querySelector('#m-vs')!.getBoundingClientRect(), options = document.querySelector('#m-step2 #m-game')!.getBoundingClientRect();
-        const ink = [...document.querySelectorAll('#m-vs .pl b')].map(el => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); });
+        // The name's own box: a long name is clipped with an ellipsis (#1441), and a text range would still report the full, hidden width.
+        const ink = [...document.querySelectorAll('#m-vs .pl b')].map(el => el.getBoundingClientRect());
         return { titleBottom: title.bottom, optionsTop: options.top, left: Math.min(...ink.map(r => r.left)), right: Math.max(...ink.map(r => r.right)), width: innerWidth };
       });
       expect(geometry.titleBottom).toBeLessThanOrEqual(geometry.optionsTop - 4);
