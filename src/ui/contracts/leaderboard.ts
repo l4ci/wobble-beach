@@ -8,5 +8,6 @@ export interface LeaderboardView {
 }
 export interface LeaderboardUi {
   view(): LeaderboardView;
-  refresh(): Promise<void>;
+  /** Reads the board. `background`: an automatic reload that keeps the shown board while in flight and on failure. */
+  refresh(opts?: { background?: boolean }): Promise<void>;
 }

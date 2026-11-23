@@ -78,7 +78,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), open: () => h.profileScreens.adminScreen.show() },
     account: accountContext(h),
     board: { view: () => h.account.board.view(), setHidden: v => h.account.board.setHidden(v), choose: id => h.account.board.choose(id) },
-    leaderboard: { view: () => h.account.leaderboard.view(), refresh: () => h.account.leaderboard.refresh() },
+    leaderboard: { view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts) },
     quests,
     recentUnlocks,
     statsPreview: { running: runningStats },

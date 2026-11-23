@@ -22,12 +22,15 @@ class LeaderboardRequestError extends Error {
 /**
  * The public leaderboard for the signed-in account: a guest gets `signin` without a request; a 401 also reads as
  * `signin`. A reply that arrives after an identity change (`connect`) is dropped. A refresh keeps the last reply
- * visible while it is in flight.
+ * visible while it is in flight. A background refresh skips while a read is in flight, never shows `loading`, and on
+ * failure keeps the last board as it was (#1414).
  */
 export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
   let generation = 0;
   let status: LeaderboardView['status'] = 'signin';
   let reply: LeaderboardReply | null = null;
+  /** A read of the current generation is in flight. */
+  let reading = false;
 
   const set = (s: LeaderboardView['status'], r: LeaderboardReply | null): void => { status = s; reply = r; deps.changed(); };
 
@@ -46,23 +49,26 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
 
   return {
     view: () => deps.origin === null ? { status: 'off', reply: null } : { status, reply },
-    async refresh() {
-      const origin = deps.origin, device = deps.deviceToken();
-      if (origin === null) return;
+    async refresh(opts) {
+      const origin = deps.origin, device = deps.deviceToken(), background = opts?.background === true;
+      if (origin === null || (background && reading)) return;
       const gen = ++generation;
       if (!device || !deps.session()) { set('signin', null); return; }
-      set('loading', reply);
+      if (!background) set('loading', reply);
+      reading = true;
       try {
         const r = await read(device, origin);
         if (gen === generation) set('ready', r);
       } catch (e) {
         if (gen !== generation) return;
         if (e instanceof LeaderboardRequestError && e.status === 401) set('signin', null);
-        else set('error', reply);
+        else if (!background || reply === null) set('error', reply);
+      } finally {
+        if (gen === generation) reading = false;
       }
     },
     connect(session) {
-      generation++;
+      generation++; reading = false;
       set(session ? 'loading' : 'signin', null);
     },
   };
