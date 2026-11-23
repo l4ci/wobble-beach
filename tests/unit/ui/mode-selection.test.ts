@@ -15,21 +15,23 @@ function setup() {
     const paint = recordingCanvas(); paint.canvas.width = 384; paint.canvas.height = 296;
     return { paint, dataset: { mode }, classList: { toggle() {} }, style: {},
       addEventListener: (event: string, fn: () => void) => listeners.set(event, fn),
-      click: () => listeners.get('click')?.(), setAttribute() {}, removeAttribute() {},
+      click: () => listeners.get('click')?.(), setAttribute() {}, removeAttribute() {}, append() {}, hidden: false, disabled: false,
       querySelectorAll: () => [], querySelector: () => paint.canvas,
     };
   }
-  const cards = ['bot', 'bots', '2p', 'tournament', 'online'].map(node);
+  const cards = ['bot', 'bots', '2p', 'tournament'].map(node);
+  // The Online card mounts through createElement; its buttons are plain nodes.
+  const card = { ...node(), querySelector: () => node() };
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
   const el = { ...node(), querySelectorAll: () => cards, querySelector: () => cards[2] };
-  vi.stubGlobal('document', { getElementById: (id: string) => id === 'm-sub' ? el : get(id), documentElement: {} });
+  vi.stubGlobal('document', { getElementById: (id: string) => id === 'm-sub' ? el : get(id), createElement: () => card, documentElement: {} });
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => COLORS[name === '--p' ? 'Gold' : 'Gelb'][0] }));
   const session = { purist: false, mode: 'bot', profile: null, tour: { players: [] as unknown[] } };
   const applyModeDefaults = vi.fn(), saveSettings = vi.fn(), show = vi.fn(), render = vi.fn(), syncProfiles = vi.fn();
   const addPlayer = vi.fn((persist = true) => { session.tour.players.push({ name: 'guest' }); if (persist) saveSettings(); });
   const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
-  const ctx = { session, actions: { applyModeDefaults, saveSettings }, router: { show }, deviceEnv: () => env,
+  const ctx = { session, actions: { applyModeDefaults, saveSettings }, router: { show }, deviceEnv: () => env, query: { online: {} },
     screens: { matchSetup: { render }, onlineLobby: { render }, tournamentSetup: { render, syncProfiles, addPlayer } },
   } as unknown as UiContext;
   const screen = mountModeSelect({ querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement, ctx);

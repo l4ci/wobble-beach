@@ -311,7 +311,7 @@ describe('closeParent', () => {
     expect(closeParent({ ...base, button: 'st-back', statsFrom: 'pause' })).toBe('/match/bot/pause');
     expect(closeParent({ ...base, button: 'st-back', statsFrom: 'home' })).toBe('');
   });
-  it.each([['lobby', '/play/online'], ['direct', '/play/online'], ['profile', undefined]] as const)('sends leaderboard Back opened from %s to %s (#1388; undefined = one step back onto the profile entry)', (leaderboardFrom, route) => {
+  it.each([['play', '/play'], ['direct', '/play/online'], ['profile', undefined]] as const)('sends leaderboard Back opened from %s to %s (#1388, #1426; undefined = one step back onto the profile entry)', (leaderboardFrom, route) => {
     expect(closeParent({ ...base, button: 'lb-back', leaderboardFrom })).toBe(route);
   });
   it('keeps one-step Back when a profile close rule applies', () => {

@@ -15,19 +15,6 @@ const HTML = `<div id="m-online" hidden>
     <div class="screentitle head" data-i18n="online.title"></div>
     <div class="olwrap fly d1">
       <div class="olcol">
-      <div class="olcard" id="ol-quick-card">
-        <div class="label" data-i18n="online.quick.title"></div>
-        <div class="olhint" data-i18n="online.quick.hint"></div>
-        <button class="go" id="ol-quick" data-i18n="online.quick.go"></button>
-      </div>
-      <div class="olcard" id="ol-ranked-card">
-        <div class="label" data-i18n="online.ranked.title"></div>
-        <div class="olhint" data-i18n="online.ranked.hint"></div>
-        <button class="go" id="ol-ranked" data-i18n="online.ranked.go"></button>
-        <button class="btn" id="ol-leaderboard" type="button" data-i18n="online.ranked.leaderboard"></button>
-      </div>
-      </div>
-      <div class="olcol">
       <div class="olcard" id="ol-create-card">
         <div class="label" data-i18n="online.create.title"></div>
         <div class="row"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="ol-rules"><button class="chip" type="button"></button><button class="chip" type="button"></button></span></div>
@@ -45,7 +32,7 @@ const HTML = `<div id="m-online" hidden>
     </div>
   </div>`;
 
-export const ONLINE_LOBBY_DEF: ScreenDef = { id: 'm-online', group: 'menu', primary: 'ol-quick' };
+export const ONLINE_LOBBY_DEF: ScreenDef = { id: 'm-online', group: 'menu', primary: 'ol-create' };
 
 /** Turns what was typed into a room code: upper case, only characters the server hands out, at most `ROOM_CODE_LENGTH`. */
 export function normalizeCode(raw: string): string {
@@ -64,7 +51,7 @@ const pick = <T extends number | boolean>(options: readonly ChipOption<T>[], cur
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnlineLobbyPorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'online' | 'openLeaderboard'>;
+  actions: Pick<UiActions, 'online'>;
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
 }
 
@@ -118,16 +105,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const sync = (): void => { code.value = normalizeCode(code.value); join.disabled = !isCompleteCode(code.value); };
   code.addEventListener('input', sync);
   code.addEventListener('keydown', e => { if (e.key === 'Enter' && !join.disabled) join.click(); });
-  const showStatus = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
-  $('ol-quick').addEventListener('click', () => {
-    ctx.actions.online.quick();
-    showStatus();
-  });
-  $('ol-ranked').addEventListener('click', () => {
-    ctx.actions.online.ranked();
-    showStatus();
-  });
-  $('ol-leaderboard').addEventListener('click', () => ctx.actions.openLeaderboard('lobby'));
+  const showStatus = (): void => { ctx.screens.onlineStatus.openFrom('lobby'); ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
   $('ol-create').addEventListener('click', () => {
     ctx.actions.online.host({ ...rules, custom: { ...custom } });
     showStatus();

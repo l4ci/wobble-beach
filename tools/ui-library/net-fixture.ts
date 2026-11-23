@@ -2,6 +2,7 @@ import { weeklyEventAt } from '@wobble/shared/protocol';
 import type { AccountSaveCandidate, AccountSaveView, AccountView } from '../../src/ui/contracts/account';
 import type { AdminView } from '../../src/ui/contracts/admin';
 import type { OnlineView } from '../../src/config/online-view';
+import type { RatingRead } from '../../src/ui/contracts/online';
 import type { UiContext } from '../../src/ui/context';
 import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
 import type { AdminAccounts, AdminStats } from '../../packages/shared/admin';
@@ -13,7 +14,8 @@ export type OnlineOverride = Omit<Partial<Writable<OnlineView>>, 'conn'> & { con
 export type Writable<T> = { -readonly [K in keyof T]: Writable<T[K]> };
 
 export interface ServiceOptions extends Omit<ScreenOptions, 'account' | 'admin'> {
-  account?: 'signed-out' | 'signed-in' | 'admin';
+  /** `loading`: the first account lookup has not answered (`ready` false, no session yet). */
+  account?: 'signed-out' | 'signed-in' | 'admin' | 'loading';
   accountView?: Partial<Writable<AccountView>>;
   saves?: Partial<AccountSaveView> | null;
   admin?: Partial<Writable<AdminView>>;
@@ -24,6 +26,8 @@ export interface ServiceOptions extends Omit<ScreenOptions, 'account' | 'admin'>
   sessionMode?: 'online' | 'bot';
   length?: number;
   eventClock?: number;
+  /** What the own-rating read answers (the Ranked search line); default a settled rating of 1012. */
+  rating?: RatingRead;
 }
 
 /** The model of the case currently mounted in this frame, so state acts can mutate it and re-render. */
@@ -63,7 +67,7 @@ export const collection = (name: string, games: number): AccountSaveCandidate['c
 
 export const onlineView = (over: OnlineOverride = {}): Writable<OnlineView> => {
   const base: Writable<OnlineView> = {
-    side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 },
+    reach: 'ok', side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 },
     cosmetics: [{ name: 'Ada', color: 'Orange', country: 'DE', level: 4 }, { name: 'Bo', color: 'Blau', country: 'GB', level: 7 }],
     phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 0, pauseHeld: false, pauseBudgetLeft: [120, 120], afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }], canEndPause: false,
     connectionAlive: true, message: '',
@@ -79,21 +83,21 @@ export const onlineView = (over: OnlineOverride = {}): Writable<OnlineView> => {
  * changes only the fixture view; nothing reaches a service. Deferred operations resolve immediately and are listed.
  */
 export async function serviceModel(fixture: FixtureContext, options: ServiceOptions = {}) {
-  const { account: accountMode, admin: _admin, accountView: _view, saves: _saves, docs: _docs, verdicts: _verdicts, replayFlags: _flags, online: _online, sessionMode: _mode, length: _length, ...screenOptions } = options;
+  const { account: accountMode, admin: _admin, accountView: _view, saves: _saves, docs: _docs, verdicts: _verdicts, replayFlags: _flags, online: _online, sessionMode: _mode, length: _length, rating: _rating, ...screenOptions } = options;
   const model = await screenModel(fixture, screenOptions);
   const { ctx } = model;
   const emit = (name: string, value?: unknown): void => fixture.emit({ name, value });
   const signedIn = accountMode === 'signed-in' || accountMode === 'admin';
   const accountView: Writable<AccountView> = {
     enabled: true, session: signedIn ? { accountId: 'acct-7', isAdmin: accountMode === 'admin', csrfToken: 'fixture' } : null,
-    pendingConfirmation: false, busy: false, status: signedIn ? 'idle' : 'signed-out', ...options.accountView,
+    pendingConfirmation: false, busy: false, status: signedIn || accountMode === 'loading' ? 'idle' : 'signed-out', ...options.accountView,
   };
   const saves: Writable<AccountSaveView> | null = options.saves === null ? null : {
     scope: signedIn ? 'acct-7' : null, epoch: 1, busy: false, status: signedIn ? 'ready' : 'signed-out', conflict: null, ...(options.saves as object),
   };
   const note = (name: string) => async (...args: unknown[]): Promise<void> => { emit(name, args.length > 1 ? args : args[0]); };
   ctx.account = {
-    ready: true,
+    ready: accountMode !== 'loading',
     get view() { return accountView; },
     actions: {
       refresh: note('account.refresh'), requestLink: note('account.requestLink'), confirm: note('account.confirm'), submitCode: note('account.submitCode'), logout: note('account.logout'),
@@ -124,6 +128,9 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     },
   };
 
+  let rating: RatingRead = options.rating ?? { state: 'rated', rating: 1012, provisional: false };
+  ctx.rating = { read: async () => { emit('rating.read'); return rating; } };
+
   const online = onlineView(options.online);
   (ctx.query as { online: OnlineView }).online = online;
   if (options.sessionMode) ctx.session.mode = options.sessionMode;
@@ -132,6 +139,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   // The Settings fixture's `online` port is a throwing Proxy; replace it rather than assign into it.
   (ctx.actions as { online: UiContext['actions']['online'] }).online = {
     host: action('online.host'), join: action('online.join'), quick: action('online.quick'), ranked: action('online.ranked'), playBotWhileWaiting: action('online.playBotWhileWaiting'),
+    retry: action('online.retry'), retryReach: action('online.retryReach', () => { online.reach = 'ok'; }),
     eventNow: () => options.eventClock ?? 0, currentEvent: async () => weeklyEventAt(options.eventClock ?? 0),
     start: action('online.start'), rematch: action('online.rematch', () => { online.conn.rematch.mine = true; }),
     endPause: action('online.endPause'), leave: action('online.leave'),
@@ -140,5 +148,6 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   return {
     ctx: ctx as UiContext, accountView, saves, adminView, online, setRender: (fn: () => void) => { rerender = fn; },
     flags, emit, setDocs: (next: readonly ReplayDoc[]) => { docs = [...next]; }, setShare: (mode: NonNullable<ServiceOptions['replayFlags']>['share']) => { flags.share = mode; },
+    setRating: (next: RatingRead) => { rating = next; },
   };
 }

@@ -41,11 +41,12 @@ function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: UiC
     Object.defineProperty(d.get('m-step1'), 'querySelectorAll', { value: (selector: string) => selector === '.home-quick [data-quick]' ? buttons : [] });
   }
   const showQuests = vi.fn(), openShop = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
-  const ctx = { admin: undefined, router: { show: vi.fn() }, session: { profile, stats: { p: { ...newProfileStats(), gold: 245 } } },
+  const modeSelect = { render: vi.fn(), returnFocus: vi.fn() };
+  const ctx = { admin: undefined, router: { show: vi.fn() }, screens: { modeSelect }, session: { profile, stats: { p: { ...newProfileStats(), gold: 245 } } },
     query: { features: { inventory: true, replays: true, achievements: true, quests: true, shop: true, progression: true } },
     quests, actions: { showQuests, openShop, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
   const handle = mountMainMenu(d.root, ctx);
-  return { d, ctx, handle, showQuests, openShop, quickWrites: () => quickWrites };
+  return { d, ctx, handle, showQuests, openShop, modeSelect, quickWrites: () => quickWrites };
 }
 /** The markup of one container element: everything from its opening tag to the matching close. */
 function section(html: string, open: string): string {
@@ -66,6 +67,14 @@ describe('1126 Lobby home', () => {
     const html = mount().d.html();
     expect([...html.matchAll(/data-quick="([^"]+)"/g)].map(m => m[1])).toEqual(['bot', 'online']);
     expect(html).toContain('id="m-event"');
+  });
+  it('the online chip opens the play screen on the Online card\'s Quick-Match and starts no search (#1426)', () => {
+    const m = mount(undefined, undefined, true);
+    const online = m.d.get('quick-most');
+    expect(online.dataset).toMatchObject({ quick: 'online' });
+    online.fire('click');
+    expect(m.modeSelect.returnFocus).toHaveBeenCalledExactlyOnceWith('oc-quick');
+    expect(m.ctx.router.show).toHaveBeenCalledExactlyOnceWith('m-sub');
   });
   it('drops the old home furniture: admin dock, wardrobe link, desktop news panel and quest card', () => {
     const html = mount().d.html();

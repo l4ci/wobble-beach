@@ -8,13 +8,18 @@ import { ConnectError, EventConnectError } from '../../../src/net/webrtc';
 import { QuickNobody } from '../../../src/app/online/quick-match';
 import type { OnlineFailure, OnlineView } from '../../../src/config/online-view';
 import type { UiContext } from '../../../src/ui/context';
-import { endModel } from '../../../src/ui/screens/online-end';
+import { endModel, mountOnlineEnd } from '../../../src/ui/screens/online-end';
 import { mountOnlinePause, pauseNote } from '../../../src/ui/screens/online-pause';
 import { isCompleteCode, normalizeCode } from '../../../src/ui/screens/online-lobby';
-import { linkLabel, roomFromSearch, roomLink, ruleLabels, statusModel } from '../../../src/ui/screens/online-status';
+import { linkLabel, mountOnlineStatus, roomFromSearch, roomLink, ruleLabels, statusModel, type OnlineStatusPorts } from '../../../src/ui/screens/online-status';
+import type { RatingRead } from '../../../src/ui/contracts/online';
+import { FakeDoc } from './play-screen-dom';
+
+vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
+vi.mock('../../../src/ui/components/spinner', async orig => ({ ...await orig<object>(), mountSpinner: () => ({ start() {}, stop() {} }) }));
 
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
-  side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
+  reach: 'ok', side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: [{ name: 'Ann', color: 'Orange', country: 'DE', level: 4 }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '', afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }],
   conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ranked: false, searchSince: 0, ...over },
   ...rest,
@@ -51,6 +56,74 @@ describe('endModel: Ranked (#1330)', () => {
     const ended = (ranked: boolean) => endModel('online', view({ ranked }, { phase: 'ended' }));
     expect(ended(true)).toMatchObject({ rematchDisabled: true, newRoom: false, note: 'Ranked: keine Revanche möglich.' });
     expect(ended(false).rematchDisabled).toBe(false);
+  });
+});
+
+describe('endModel: Nochmal Ranked (#1425)', () => {
+  const ranked = (rest: Partial<OnlineView> = {}, conn: Partial<OnlineView['conn']> = {}) => view({ ranked: true, quick: true, ...conn }, { phase: 'ended', connectionAlive: true, ...rest });
+  it('where a ranked search can start, Nochmal Ranked takes the place of the locked Rematch and the no-rematch note goes', () => {
+    expect(endModel('online', ranked(), undefined, true)).toMatchObject({ rankedAgain: true, rematchLabel: 'Nochmal Ranked', rematchDisabled: false, newRoom: false, note: '' });
+    expect(endModel('online', ranked({ message: 'X' }), undefined, true).note).toBe('X');
+  });
+  it('offers it after a lost link too: the search goes to the server, not to the old opponent', () => {
+    expect(endModel('online', ranked({ connectionAlive: false }, { error: 'closed' }), undefined, true)).toMatchObject({ rankedAgain: true, rematchDisabled: false, newRoom: false });
+  });
+  it('where it cannot start, the screen stays as before: Rematch locked, no new room', () => {
+    expect(endModel('online', ranked(), undefined, false)).toMatchObject({ rankedAgain: false, rematchLabel: 'Rematch', rematchDisabled: true, newRoom: false, note: 'Ranked: keine Revanche möglich.' });
+    expect(endModel('online', ranked())).toMatchObject({ rankedAgain: false, rematchDisabled: true, note: 'Ranked: keine Revanche möglich.' });
+    expect(endModel('online', ranked({ message: 'X' }), undefined, false).note).toBe('X · Ranked: keine Revanche möglich.');
+  });
+  it('an unranked match is unchanged: Rematch as today, whether or not ranked could start', () => {
+    for (const ready of [true, false]) {
+      expect(endModel('online', view({}, { phase: 'ended', connectionAlive: true }), undefined, ready)).toMatchObject({ rankedAgain: false, rematchLabel: 'Rematch', rematchDisabled: false, newRoom: false });
+      expect(endModel('online', view({}, { phase: 'ended', connectionAlive: false }), undefined, ready)).toMatchObject({ rankedAgain: false, rematchDisabled: true, newRoom: true });
+    }
+  });
+  it('speaks the language of the screen', () => {
+    try { setLang('en'); expect(endModel('online', ranked(), undefined, true).rematchLabel).toBe('Ranked again'); } finally { setLang('de'); }
+  });
+});
+
+describe('mountOnlineEnd: Nochmal Ranked (#1425)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const SESSION = { accountId: 'a', isAdmin: false, csrfToken: 'x' };
+  function mount(account: { enabled?: boolean; ready?: boolean; signedIn: boolean }, reach: OnlineView['reach'] = 'ok') {
+    const listeners: Record<string, Record<string, () => void>> = {};
+    const button = (id: string) => ({ hidden: false, disabled: false, textContent: '', addEventListener: (type: string, fn: () => void) => { (listeners[id] ??= {})[type] = fn; } });
+    const rematch = button('rematch');
+    const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': button('leave'), '#oe-note': button('note'), '#oe-newroom': button('newroom'), '.awards': { replaceChildren: vi.fn() } };
+    const element = { hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [], querySelector: (selector: string) => nodes[selector] };
+    vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+    const calls: string[] = [];
+    const note = (name: string) => () => { calls.push(name); };
+    const ctx = {
+      session: { mode: 'online', lastAwards: [null, null] },
+      query: { features: { progression: true }, online: view({ ranked: true, quick: true }, { phase: 'ended', connectionAlive: true, reach }) },
+      actions: { exitToMenu: note('exitToMenu'), online: { rematch: note('rematch'), ranked: note('ranked'), leave: note('leave'), host: note('host') } },
+      router: { show: (id: string) => { calls.push(`show:${id}`); } },
+      screens: { onlineStatus: { render: note('status.render') } },
+      account: { ready: account.ready ?? true, view: { enabled: account.enabled ?? true, session: account.signedIn ? SESSION : null } },
+    } as unknown as UiContext;
+    mountOnlineEnd(ctx).render();
+    return { rematch, click: () => listeners.rematch.click(), calls };
+  }
+  it('signed in, server reachable: Nochmal Ranked starts a new ranked search, never a rematch', () => {
+    const { rematch, click, calls } = mount({ signedIn: true });
+    expect(rematch).toMatchObject({ textContent: 'Nochmal Ranked', disabled: false, hidden: false });
+    click();
+    expect(calls).toEqual(['leave', 'exitToMenu', 'ranked', 'show:m-online-status', 'status.render']);
+  });
+  it.each([
+    ['signed out', { signedIn: false }, 'ok'],
+    ['account lookup not settled', { signedIn: true, ready: false }, 'ok'],
+    ['accounts off', { signedIn: true, enabled: false }, 'ok'],
+    ['server unreachable', { signedIn: true }, 'unreachable'],
+    ['browser offline', { signedIn: true }, 'offline'],
+  ] as const)('%s: the locked Rematch of today, and a click does nothing', (_name, account, reach) => {
+    const { rematch, click, calls } = mount(account, reach);
+    expect(rematch).toMatchObject({ textContent: 'Rematch', disabled: true });
+    click();
+    expect(calls).toEqual([]);
   });
 });
 
@@ -98,9 +171,10 @@ describe('statusModel', () => {
     ['no-direct', 'Keine direkte Verbindung möglich'],
     ['room-expired', 'Raum abgelaufen – erstelle einen neuen'],
     ['version', 'Andere Version – Seite neu laden'],
+    ['unreachable', 'Server nicht erreichbar'],
   ])('shows %s as "%s"', (error, text) => {
     const m = statusModel(view({ phase: 'failed', error }), true);
-    expect([m.title, m.canReload]).toEqual([text, error === 'version']);
+    expect([m.title, m.canReload, m.canRetry]).toEqual([text, error === 'version', error === 'unreachable']);
   });
 });
 
@@ -114,8 +188,10 @@ describe('failureOf', () => {
   it('maps a connect timeout and an ICE failure to "no direct connection"', () => {
     expect(failureOf(new ConnectError('timeout'))).toBe('no-direct');
     expect(failureOf(new ConnectError('ice-failed'))).toBe('no-direct');
-    expect(failureOf(new ConnectError('signaling-closed'))).toBe('no-direct');
     expect(failureOf(new ConnectError('peer-left'))).toBe('no-direct');   // also what a changed peer fingerprint throws on reconnect
+  });
+  it('maps a signalling server that closed or cannot be reached to "unreachable", apart from no-direct', () => {
+    expect(failureOf(new ConnectError('signaling-closed'))).toBe('unreachable');
   });
   it('keeps the room errors apart', () => {
     expect(failureOf(new ConnectError('not-found'))).toBe('not-found');
@@ -290,5 +366,99 @@ describe('room links', () => {
     expect(roomFromSearch('?room=ZZ')).toBeNull();
     expect(roomFromSearch('?room=ABC1')).toBeNull();
     expect(roomFromSearch('')).toBeNull();
+  });
+});
+
+describe('the own rating on the Ranked search (#1426)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const flush = () => new Promise(r => setTimeout(r, 0));
+  const rankedWaiting = (since: number) => view({ phase: 'waiting', quick: true, ranked: true, searchSince: since });
+  const de = (n: number) => n.toLocaleString('de');
+
+  /** The status screen in the tree DOM; every rating read waits until the test answers it. */
+  function screen(withRating = true) {
+    const doc = new FakeDoc();
+    vi.stubGlobal('document', doc);
+    const menu = doc.createElement('div'); menu.id = 'menu'; doc.index(menu);
+    menu.insertAdjacentHTML('beforeend', '<div id="m-online" hidden></div><div id="m-sub" hidden></div>');
+    let online = view();
+    const reads: { signal: AbortSignal; answer(r: RatingRead): void }[] = [];
+    const rating = { read: (signal: AbortSignal) => new Promise<RatingRead>(answer => { reads.push({ signal, answer }); }) };
+    const leave = vi.fn(() => { online = view(); });
+    const ctx = {
+      router: { show: vi.fn() }, query: { get online() { return online; } }, session: { purist: false },
+      actions: { online: { leave, quick: vi.fn(), retry: vi.fn(), start: vi.fn(), playBotWhileWaiting: vi.fn() } },
+      screens: { onlineLobby: { render: vi.fn() }, modeSelect: { render: vi.fn() } },
+      ...(withRating ? { rating } : {}),
+    } as unknown as OnlineStatusPorts;
+    const handle = mountOnlineStatus(menu as unknown as HTMLElement, ctx);
+    const line = () => doc.getElementById('os-rating')!;
+    const show = (v: OnlineView) => { online = v; handle.render(); };
+    return { reads, line, show, back: () => doc.getElementById('os-back')!.click(), title: () => doc.getElementById('os-title')!.textContent };
+  }
+
+  it('rated: "Deine Wertung" with the number in the language format, one read per search', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.show(rankedWaiting(1000));   // the timer ticks: the same search, no second read
+    expect(s.reads).toHaveLength(1);
+    expect(s.line().hidden).toBe(true);
+    s.reads[0].answer({ state: 'rated', rating: 1012, provisional: false });
+    await flush();
+    expect(s.line()).toMatchObject({ hidden: false, textContent: `Deine Wertung: ${de(1012)}` });
+  });
+  it('a provisional rating says so', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.reads[0].answer({ state: 'rated', rating: 1499.6, provisional: true });
+    await flush();
+    expect(s.line().textContent).toBe(`Deine vorläufige Wertung: ${de(1500)}`);
+  });
+  it('unrated: "Noch keine Wertung"', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.reads[0].answer({ state: 'unrated' });
+    await flush();
+    expect(s.line()).toMatchObject({ hidden: false, textContent: 'Noch keine Wertung' });
+  });
+  it('error: the line stays hidden and the search runs on', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.reads[0].answer({ state: 'error' });
+    await flush();
+    expect(s.line().hidden).toBe(true);
+    expect(s.title()).toBe('Suche einen Ranked-Gegner …');
+  });
+  it('Quick-Match never reads or shows the rating; without the port there is no line', () => {
+    const s = screen();
+    s.show(view({ phase: 'waiting', quick: true }));
+    expect(s.reads).toHaveLength(0);
+    expect(s.line().hidden).toBe(true);
+    const off = screen(false);
+    off.show(rankedWaiting(1000));
+    expect(off.line().hidden).toBe(true);
+  });
+  it('Cancel aborts the read; its late answer paints nothing', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.back();
+    expect(s.reads[0].signal.aborted).toBe(true);
+    s.reads[0].answer({ state: 'rated', rating: 1012, provisional: false });
+    await flush();
+    expect(s.line().hidden).toBe(true);
+  });
+  it('a late answer never paints into a later search ("Lieber Quick-Match", then Ranked again)', async () => {
+    const s = screen();
+    s.show(rankedWaiting(1000));
+    s.show(view({ phase: 'waiting', quick: true }));   // Quick match instead
+    expect(s.reads[0].signal.aborted).toBe(true);
+    s.show(rankedWaiting(9000));
+    expect(s.reads).toHaveLength(2);
+    s.reads[0].answer({ state: 'rated', rating: 1111, provisional: false });
+    await flush();
+    expect(s.line().hidden).toBe(true);
+    s.reads[1].answer({ state: 'unrated' });
+    await flush();
+    expect(s.line().textContent).toBe('Noch keine Wertung');
   });
 });

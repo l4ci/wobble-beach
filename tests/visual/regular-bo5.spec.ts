@@ -35,7 +35,7 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
   await openPlay(page); await page.click('.modebtn[data-mode="bot"]');
   for (const id of ['c-sets', 't-sets', 'ol-sets']) {
     if (id === 't-sets') { await page.click('#m-back'); await page.click('.modebtn[data-mode="tournament"]'); }
-    if (id === 'ol-sets') { await page.click('#t-back'); await page.click('.modebtn[data-mode="online"]'); }
+    if (id === 'ol-sets') { await page.click('#t-back'); await page.click('#oc-friend'); }
     const picker = page.locator(`#${id}`);
     console.log(`MEASURE ${id}: options=${await picker.locator('button').count()}`);
     await expect(picker.locator('button')).toHaveText([lang === 'de' ? '1 Satz' : '1 set', 'Best of 3', 'Best of 5']);

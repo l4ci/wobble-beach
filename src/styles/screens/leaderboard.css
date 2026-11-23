@@ -20,4 +20,3 @@
   .pf-rank{align-self:flex-start;appearance:none;background:none;border:0;padding:2px 4px;margin:-2px -4px;border-radius:6px;font:inherit;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
   .pf-rank:hover{text-decoration-thickness:2px}
   .pf-rank:is(:focus-visible,.focus),#menu.kb .pf-rank:focus{outline:3px solid var(--ink);outline-offset:2px}
-  #ol-leaderboard{align-self:center}

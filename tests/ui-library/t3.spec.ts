@@ -135,11 +135,14 @@ test('home: account nudge shows and dismisses on a keystroke without leaving foc
   await expect(signedIn.locator('#m-account-nudge')).toBeHidden();
 });
 
-test('mode select: every tile is a native button and emits its mode', async ({ page }) => {
+test('mode select: every tile is a native button and emits its mode; the Online card holds Quick-Match and Freund einladen', async ({ page }) => {
   const frame = await openCase(page, 'mode-select');
-  for (const mode of ['bot', 'bots', '2p', 'tournament', 'online']) {
+  for (const mode of ['bot', 'bots', '2p', 'tournament']) {
     await expect(frame.locator(`button.modebtn[data-mode="${mode}"]`)).toBeVisible();
   }
+  for (const id of ['oc-quick', 'oc-friend']) await expect(frame.locator(`.online-card button#${id}`)).toBeVisible();
+  await frame.locator('#oc-quick').click();
+  await expect(page.locator('#events')).toContainText('online.quick');
   await frame.locator('button.modebtn[data-mode="bots"]').click();
   await expect(page.locator('#events')).toContainText('mode.pick: "bots"');
   const locked = await openCase(page, 'mode-select-two-player-locked');
@@ -161,7 +164,7 @@ for (const viewport of ['390x844', '375x667', '320x568']) {
       });
       const fit = await frame.locator('#m-sub .cards').evaluate(cards => {
         const area = cards.getBoundingClientRect();
-        const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle')].map(el => el.getBoundingClientRect());
+        const tiles = [...cards.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
         return { count: tiles.length, scrolls: cards.scrollHeight > cards.clientHeight + 1,
           usable: area.height > 0 && area.top >= 0 && area.bottom <= innerHeight + 1 && area.left >= 0 && area.right <= innerWidth + 1,
           cut: tiles.some(b => b.width === 0 || b.height === 0 || b.left < area.left || b.right > area.right || b.top < area.top - 1 || b.bottom > area.bottom + 1) };

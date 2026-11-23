@@ -20,12 +20,12 @@ export interface CloseContext {
 /**
  * The route a Close button returns to, jumping over sibling tabs. `undefined` keeps the one-step browser Back.
  * Stats Close returns to its opener; news Close to the home entry; profile Close to the entry that opened the profile.
- * Leaderboard Back opened from the profile steps back onto the profile entry (its tab included); from the lobby or a direct address it returns to the lobby.
+ * Leaderboard Back opened from the profile steps back onto the profile entry (its tab included); from the play screen it returns there, from a direct address to the lobby.
  */
 export function closeParent(c: CloseContext): string | undefined {
   if (c.button === 'st-back') return c.statsFrom === 'profile' ? '/profile' : c.statsFrom === 'pause' ? c.pauseRoute : '';
   if (c.button === 'm-news-back') return '';
-  if (c.button === 'lb-back') return c.leaderboardFrom === 'profile' ? undefined : screenMeta('m-online').path;
+  if (c.button === 'lb-back') return c.leaderboardFrom === 'profile' ? undefined : screenMeta(c.leaderboardFrom === 'play' ? 'm-sub' : 'm-online').path;
   // Profile Close leaves both tabs for the entry that opened the profile. Link, onboarding, Settings and live-match closes keep their own rules.
   if (c.button === 'pf-back' && c.profileClosesToOpener) {
     return c.profileFrom === 'step2' ? c.matchSetupRoute : c.profileFrom === 'tour' ? screenMeta('m-tour').path : '';
