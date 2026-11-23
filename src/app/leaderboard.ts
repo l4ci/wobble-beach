@@ -1,6 +1,6 @@
 import type { AccountSession } from '../ui/contracts/account';
 import type { LeaderboardUi, LeaderboardView } from '../ui/contracts/leaderboard';
-import { LEADERBOARD_ROUTE, isLeaderboardReply, type LeaderboardReply } from '../ui/contracts/leaderboard-wire';
+import { ROUTES, type LeaderboardReply } from '@wobble/shared/protocol';
 import { requestDeadline } from './request-deadline';
 
 export interface LeaderboardDeps {
@@ -33,14 +33,14 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
 
   async function read(device: string, origin: string): Promise<LeaderboardReply> {
     const body = await requestDeadline(async signal => {
-      const res = await deps.fetch(`${origin}${LEADERBOARD_ROUTE.path}`, {
-        method: LEADERBOARD_ROUTE.method, credentials: 'same-origin', cache: 'no-store', signal,
+      const res = await deps.fetch(`${origin}${ROUTES.leaderboard.path}`, {
+        method: ROUTES.leaderboard.method, credentials: 'same-origin', cache: 'no-store', signal,
         headers: { Authorization: `Bearer ${device}` },
       });
       if (!res.ok) throw new LeaderboardRequestError(res.status);
       return await res.json() as unknown;
     }, 15_000);
-    if (!isLeaderboardReply(body)) throw new Error('invalid leaderboard reply');
+    if (!ROUTES.leaderboard.res(body)) throw new Error('invalid leaderboard reply');
     return body;
   }
 

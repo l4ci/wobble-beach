@@ -1,4 +1,4 @@
-import type { LeaderboardReply } from './leaderboard-wire';
+import type { LeaderboardReply } from '@wobble/shared/protocol';
 
 /** The public leaderboard as the leaderboard screen and the profile header show it. */
 export interface LeaderboardView {

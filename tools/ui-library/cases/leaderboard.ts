@@ -1,6 +1,6 @@
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
-import type { LeaderboardMe, LeaderboardReply, LeaderboardRow } from '../../../src/ui/contracts/leaderboard-wire';
+import type { LeaderboardMe, LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
 import { screenModel } from '../screen-fixture';
 import { t, type TextKey } from '../../../src/i18n';
 
@@ -9,7 +9,7 @@ const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
 const NOTE = 'Production view + fixture ports: the leaderboard port returns a view the case sets per state, refresh and "Hide me" are emitted as events; nothing leaves the frame.';
 const sources: SourceRef[] = [
   { file: 'src/ui/screens/leaderboard.ts', symbol: 'mountLeaderboard / leaderboardBody / leaderboardRow / leaderboardMe', selector: '#m-leaderboard' },
-  { file: 'src/ui/contracts/leaderboard.ts', symbol: 'LeaderboardView' }, { file: 'src/ui/contracts/leaderboard-wire.ts', symbol: 'LeaderboardReply' },
+  { file: 'src/ui/contracts/leaderboard.ts', symbol: 'LeaderboardView' }, { file: 'packages/shared/src/protocol/leaderboard.ts', symbol: 'LeaderboardReply' },
 ];
 const obligations = ['The request, the 401/410/500 mapping and the stale-reply guard are covered by tests/unit/app/leaderboard.test.ts; the HTML per state by tests/unit/ui/leaderboard-screen.test.ts.'];
 

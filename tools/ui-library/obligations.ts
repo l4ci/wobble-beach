@@ -834,7 +834,6 @@ export const obligations: readonly Obligation[] = [
     ['tilt-sensitivity', 'settings-tilt-permission', 'tilt-permission'], ['toast', 'feedback-toast', 'text-toast'],
     ['toggle-switch', 'toggle-switch', 'off'],
   ] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
-  ...['method', 'path'].map(field => exclusion(`src/ui/contracts/leaderboard-wire.ts#registry:LEADERBOARD_ROUTE.${field}`, 'Wire route of GET /leaderboard (temporary client copy of the #1333 contract) read only by app/leaderboard.ts; it renders nothing.')),
   exclusion(`${C}sole-profile-save.ts#ui-module`, 'Account-save selection coordinator with no markup, styles or rendered output; its callers own the account/onboarding views.'),
   at(`${C}reaction-wheel.ts`, 'ui-module', 'component module', ['open'], ['reaction-picker-touch']),
   // --- stats groups and icons (#1129) ---

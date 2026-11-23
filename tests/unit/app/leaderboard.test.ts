@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createLeaderboard } from '../../../src/app/leaderboard';
 import type { AccountSession } from '../../../src/ui/contracts/account';
-import type { LeaderboardReply, LeaderboardRow } from '../../../src/ui/contracts/leaderboard-wire';
+import type { LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
 
 const session: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
 const row = (rank: number, name: string, extra: Partial<LeaderboardRow> = {}): LeaderboardRow =>
@@ -113,6 +113,11 @@ describe('leaderboard service (#1334)', () => {
     await r.svc.refresh();
     expect(r.svc.view().status).toBe('error');
   });
+  it('503 (cloud not ready, database timeout) shows error', async () => {
+    const r = rig({ replies: [{ status: 503 }] });
+    await r.svc.refresh();
+    expect(r.svc.view()).toEqual({ status: 'error', reply: null });
+  });
   it('a network failure shows error', async () => {
     const r = rig({ replies: ['throw'] });
     await r.svc.refresh();
@@ -127,10 +132,20 @@ describe('leaderboard service (#1334)', () => {
     ['a row missing a field', { ...valid, top: [rowWithoutRating, ...top.slice(1)] }],
     ['a row with an unknown country', { ...valid, top: [{ ...top[0], country: 'ZZ' }, ...top.slice(1)] }],
     ['a missing asOf', withoutAsOf],
+    ['a fractional asOf', { ...valid, asOf: 1000.5 }],
+    ['a fractional rating in a row', { ...valid, top: [{ ...top[0], rating: 1599.5 }, ...top.slice(1)] }],
+    ['a row with no games', { ...valid, top: [{ ...top[0], games: 0 }, ...top.slice(1)] }],
+    ['a hidden line with no games', { ...valid, me: { state: 'hidden', rating: 1200, games: 0 } }],
+    ['a no-entry line with a fractional rating', { ...valid, me: { state: 'no-entry', rating: 1200.5, games: 3 } }],
   ])('%s shows error', async (_name, body) => {
     const r = rig({ replies: [{ status: 200, body }] });
     await r.svc.refresh();
     expect(r.svc.view()).toEqual({ status: 'error', reply: null });
+  });
+  it('accepts a rating above 100000 (integer Elo has no upper bound)', async () => {
+    const r = rig({ replies: [{ status: 200, body: { ...valid, top: [{ ...top[0], rating: 100_001 }, ...top.slice(1)] } }] });
+    await r.svc.refresh();
+    expect(r.svc.view().status).toBe('ready');
   });
   it('accepts tied ranks and keeps them as the server sent them', async () => {
     const tied = [row(1, 'Ada'), row(2, 'Bo'), row(2, 'Cy'), row(4, 'Di')];

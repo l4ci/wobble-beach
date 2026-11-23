@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { leaderboardBody } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
-import type { LeaderboardMe, LeaderboardRow } from '../../../src/ui/contracts/leaderboard-wire';
+import type { LeaderboardMe, LeaderboardRow } from '@wobble/shared/protocol';
 import { t } from '../../../src/i18n';
 
 const row = (rank: number, name: string, extra: Partial<LeaderboardRow> = {}): LeaderboardRow =>

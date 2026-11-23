@@ -1,7 +1,7 @@
 import type { LeaderboardFrom } from '../context';
 import type { BoardUi } from '../contracts/board';
 import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
-import type { LeaderboardMe, LeaderboardRow } from '../contracts/leaderboard-wire';
+import type { LeaderboardMe, LeaderboardRow } from '@wobble/shared/protocol';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { closeButton } from '../components/close-button';
 import { flagOf } from '../components/slot';

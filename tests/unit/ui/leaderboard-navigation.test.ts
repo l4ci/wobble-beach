@@ -47,6 +47,12 @@ describe('leaderboard opener (#1388)', () => {
     s.get('lb-back').fire('click');
     expect(s.back).toHaveBeenCalledExactlyOnceWith(from);
   });
+  it('reads the board again on every open, so a settled match shows on the next visit', () => {
+    const s = leaderboard(true);
+    s.handle.show('lobby');
+    s.handle.show('profile');
+    expect(s.refresh).toHaveBeenCalledTimes(2);
+  });
   it('defaults to a direct opening', () => {
     const s = leaderboard(true);
     s.handle.show();

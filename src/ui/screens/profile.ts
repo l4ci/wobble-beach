@@ -233,7 +233,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     profileFrom = from; pfDirty = false; active = true;
     if (s.profile) $<HTMLInputElement>('pf-name').value = s.profile.name;
     ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab, true);
-    void ctx.leaderboard?.refresh();   // the rank in the header; the server caches the board for 30 s
+    void ctx.leaderboard?.refresh();   // the rank in the header; the server reads the board live, so a settled match shows here
   }
   function reopenProfile(tab: ProfileTab = 'settings'): void {
     if (!active) { showProfile('step1', tab); return; }

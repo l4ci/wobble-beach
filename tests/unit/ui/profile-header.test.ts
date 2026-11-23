@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { playerTitle, profileHeader, profileRank } from '../../../src/ui/screens/profile';
 import type { Profile } from '../../../src/config/types';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
-import type { LeaderboardMe } from '../../../src/ui/contracts/leaderboard-wire';
+import type { LeaderboardMe } from '@wobble/shared/protocol';
 import { t } from '../../../src/i18n';
 
 const p = { id: 'p1', name: 'Malik <b>', country: 'DE', color: 'Orange' } as Profile;
