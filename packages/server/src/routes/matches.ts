@@ -76,13 +76,15 @@ function statusOf(t: StoredTicket, now: number): MatchTicketStatus {
 }
 
 /**
- * The reading seat's own step in a settled ranked ticket (#1424): `rated` from the row the settlement wrote, `unrated` when the
- * ranked result changed no rating (the reason, a held pair say, stays in the server log). Undefined for an unranked ticket.
+ * The reading seat's own step in a settled ranked ticket (#1424), from the row its settlement wrote: `rated`, or `unrated` when
+ * the result changed no rating (the reason, a held pair, stays in the server log). Undefined for an unranked ticket and for one
+ * that kept no step (settled before #1424): the client then shows the step as unknown, never as "no change".
  */
 async function seatRating(deps: AppDeps, proof: AccountProof, device: string, t: Pick<StoredTicket, 'id' | 'ranked'>): Promise<MatchSeatRating | undefined> {
   if (!t.ranked) return undefined;
   const c = await deps.store.ratings.change(proof, device, t.id);
-  if (!c) return { kind: 'unrated' };
+  if (!c) return undefined;
+  if (c.kind === 'unrated') return c;
   return { kind: 'rated', before: c.games === 1 ? null : c.before, after: c.after, games: c.games, provisional: c.games < RATING_PROVISIONAL_GAMES };
 }
 /** `v` with the reading seat's `rating` when it is an accepted verdict of a ranked ticket. */

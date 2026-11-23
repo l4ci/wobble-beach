@@ -264,19 +264,19 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       const f = await make(), m = f.store.matches, b = await ranked(f, 'rc1');
       expect(await changeOf(f, me(f), 'rc1')).toBeNull();
       await Promise.all([m.commit(f.proof, f.device, 'rc1', input(1, ok('rc1', 'online'))), m.commit(b.proof, b.device, 'rc1', input(1, ok('rc1', 'online')))]);
-      expect(await changeOf(f, me(f), 'rc1')).toEqual({ before: 1000, after: 1020, games: 1 });
-      expect(await changeOf(f, b, 'rc1')).toEqual({ before: 1000, after: 980, games: 1 });
+      expect(await changeOf(f, me(f), 'rc1')).toEqual({ kind: 'rated', before: 1000, after: 1020, games: 1 });
+      expect(await changeOf(f, b, 'rc1')).toEqual({ kind: 'rated', before: 1000, after: 980, games: 1 });
       await m.commit(b.proof, b.device, 'rc1', input(1, ok('rc1', 'online')));
       expect(await m.settleDue(10_000_000, 10, V)).toBe(0);
       // The next ticket starts from the stored rating (1020 against 980: +18) and keeps its own step; the first stays as it was.
       await ranked(f, 'rc2', V, b);
       await m.commit(f.proof, f.device, 'rc2', input(2, ok('rc2', 'online')));
       await m.commit(b.proof, b.device, 'rc2', input(2, ok('rc2', 'online')));
-      expect(await changeOf(f, me(f), 'rc2')).toEqual({ before: 1020, after: 1038, games: 2 });
-      expect(await changeOf(f, b, 'rc2')).toEqual({ before: 980, after: 962, games: 2 });
-      expect(await changeOf(f, me(f), 'rc1')).toEqual({ before: 1000, after: 1020, games: 1 });
+      expect(await changeOf(f, me(f), 'rc2')).toEqual({ kind: 'rated', before: 1020, after: 1038, games: 2 });
+      expect(await changeOf(f, b, 'rc2')).toEqual({ kind: 'rated', before: 980, after: 962, games: 2 });
+      expect(await changeOf(f, me(f), 'rc1')).toEqual({ kind: 'rated', before: 1000, after: 1020, games: 1 });
       // Another device of the same account reads the same step.
-      expect(await changeOf(f, { proof: f.proof, device: await f.store.createDevice('device-two') }, 'rc2')).toEqual({ before: 1020, after: 1038, games: 2 });
+      expect(await changeOf(f, { proof: f.proof, device: await f.store.createDevice('device-two') }, 'rc2')).toEqual({ kind: 'rated', before: 1020, after: 1038, games: 2 });
     });
 
     it('1424 AC-1 keeps the step of a ranked ticket the sweep settles (one-receipt), with no request of either seat', async () => {
@@ -285,8 +285,8 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       await m.commit(f.proof, f.device, 'rc3', input(1, ok('rc3', 'online'), { now: 300 }));
       expect(await changeOf(f, me(f), 'rc3')).toBeNull();
       expect(await m.settleDue(300 + 90_000, 10, V)).toBe(1);
-      expect(await changeOf(f, me(f), 'rc3')).toEqual({ before: 1000, after: 1020, games: 1 });
-      expect(await changeOf(f, b, 'rc3')).toEqual({ before: 1000, after: 980, games: 1 });
+      expect(await changeOf(f, me(f), 'rc3')).toEqual({ kind: 'rated', before: 1000, after: 1020, games: 1 });
+      expect(await changeOf(f, b, 'rc3')).toEqual({ kind: 'rated', before: 1000, after: 980, games: 1 });
     });
 
     it('1424 AC-2 a void, an unranked, an open or an unknown ticket has no step; a third account reads none of another pair\'s ticket', async () => {
@@ -317,7 +317,7 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       expect(await m.read(f.proof, f.device, 'rp1')).toMatchObject({ status: 'open' });
       expect(await changeOf(f, me(f), 'rp1')).toBeNull();
       expect(await changeOf(f, seats[0]!, 'rp1')).toBeNull();
-      expect(await changeOf(f, me(f), 'rp2')).toMatchObject({ games: 1 });
+      expect(await changeOf(f, me(f), 'rp2')).toMatchObject({ kind: 'rated', games: 1 });
     });
 
     it('1424 deleting an account removes its steps; the other seat keeps its own', async () => {
@@ -326,7 +326,7 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       await m.commit(b.proof, b.device, 'rcd', input(1, ok('rcd', 'online')));
       await f.store.ratings.deleteAllForAccount(b.proof.accountId);
       expect(await changeOf(f, b, 'rcd')).toBeNull();
-      expect(await changeOf(f, me(f), 'rcd')).toEqual({ before: 1000, after: 1020, games: 1 });
+      expect(await changeOf(f, me(f), 'rcd')).toEqual({ kind: 'rated', before: 1000, after: 1020, games: 1 });
     });
 
     it('relay 1: one ticket whose rating cannot be written fails alone; the sweep logs it and settles and rates the tickets due after it', async () => {

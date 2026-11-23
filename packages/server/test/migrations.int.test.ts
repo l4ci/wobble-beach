@@ -413,6 +413,46 @@ describe('migration 027 (online endings per account and per pair, #1339)', () =>
   });
 });
 
+describe('migration 028 (each seat\'s rating step per ranked ticket, #1424)', () => {
+  it('only adds its table: earlier columns, constraints and rows stay, a second run applies nothing, the checks hold and rows go with the account', async () => {
+    const files = await realFiles();
+    const pool = await freshDatabase();
+    const upTo = async (last: string) => migrate(pool, await dirWith(files.slice(0, files.indexOf(last) + 1)));
+    await upTo('027_ending_counts.sql');
+    const acc = async (email: string) => (await one(pool, 'INSERT INTO accounts(email) VALUES($1) RETURNING id', [email])).id as string;
+    const [a, b] = [await acc('a@example.com'), await acc('b@example.com')];
+    await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,1020,1,1),($2,980,1,1)', [a, b]);
+    const tables = async () => (await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name")).rows.map(r => r.table_name as string);
+    const columns = async () => (await pool.query("SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema='public' AND table_name <> 'rating_changes' ORDER BY 1, 2")).rows;
+    const constraints = async () => (await pool.query("SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace='public'::regnamespace AND conrelid::regclass::text <> 'rating_changes' ORDER BY 1, 2")).rows;
+    const before = { tables: await tables(), columns: await columns(), constraints: await constraints(), ratings: (await pool.query('SELECT * FROM ratings ORDER BY account_id')).rows, accounts: (await pool.query('SELECT * FROM accounts ORDER BY id')).rows };
+
+    expect(await upTo('028_rating_changes.sql')).toEqual(['028_rating_changes.sql']);
+    expect((await tables()).filter(t => !before.tables.includes(t))).toEqual(['rating_changes']);
+    expect(await columns()).toEqual(before.columns);
+    expect(await constraints()).toEqual(before.constraints);
+    expect((await pool.query('SELECT * FROM ratings ORDER BY account_id')).rows).toEqual(before.ratings);
+    expect((await pool.query('SELECT * FROM accounts ORDER BY id')).rows).toEqual(before.accounts);
+    expect(await upTo('028_rating_changes.sql')).toEqual([]);
+
+    const step = (account: string, ticket: string, ratingBefore: number | null, after: number | null, games: number | null) =>
+      pool.query('INSERT INTO rating_changes(ticket_id,account_id,rating_before,rating_after,games,created_at) VALUES($1,$2,$3,$4,$5,1)', [ticket, account, ratingBefore, after, games]);
+    // A rated step has all three values, an unrated (held) step none; a partial row or a step without a game is refused.
+    await step(a, 't1', 1000, 1020, 1);
+    await step(b, 't1', 1000, 980, 1);
+    await step(a, 't2', null, null, null);
+    await expect(step(a, 't3', 1000, null, null)).rejects.toThrow(/rating_changes_check/);
+    await expect(step(a, 't3', null, null, 1)).rejects.toThrow(/rating_changes_check/);
+    await expect(step(a, 't3', 1000, 1020, 0)).rejects.toThrow(/rating_changes_games_check/);
+    await expect(step(a, 't1', 1000, 1020, 1)).rejects.toThrow(/rating_changes_pkey/);
+    await expect(step('00000000-0000-0000-0000-000000000000', 't1', 1000, 1020, 1)).rejects.toThrow(/rating_changes_account_id_fkey/);
+    // No foreign key to the ticket: deleting one account removes its steps, the other seat keeps its own.
+    await pool.query('DELETE FROM accounts WHERE id=$1', [a]);
+    expect((await pool.query('SELECT account_id, ticket_id FROM rating_changes')).rows).toEqual([{ account_id: b, ticket_id: 't1' }]);
+    expect(await migrate(pool)).toEqual(files.slice(files.indexOf('028_rating_changes.sql') + 1));
+  });
+});
+
 /** Columns, constraints, indexes and triggers of the public schema, ordered by name: equal schemas compare equal whatever order built them. */
 async function schemaOf(pool: pg.Pool) {
   const rows = async (sql: string) => (await pool.query(sql)).rows;
@@ -429,7 +469,7 @@ async function schemaOf(pool: pg.Pool) {
 // the result has the same schema as a database built in name order, and that rows from before survive.
 describe('migration order of milestone M02 on production (021 and 022 after 024-026)', () => {
   const held = {
-    // 027 (#1339) ships with milestone M02, so production applies it with 021-023.
+    // 027 (#1339) and 028 (#1424) ship with milestone M02, so production applies them with 021-023.
     'main today (024-026)': (f: string) => f < '021' || (f >= '024' && f < '027'),
     'brief of #1333 (023-026)': (f: string) => f < '021' || (f >= '023' && f < '027'),
   };
@@ -437,7 +477,7 @@ describe('migration order of milestone M02 on production (021 and 022 after 024-
     const files = await realFiles();
     const pool = await freshDatabase();
     const before = files.filter(holds), missing = files.filter(f => !holds(f));
-    expect(missing).toEqual(expect.arrayContaining(['021_ranked_tickets.sql', '022_ratings.sql', '027_ending_counts.sql']));
+    expect(missing).toEqual(expect.arrayContaining(['021_ranked_tickets.sql', '022_ratings.sql', '027_ending_counts.sql', '028_rating_changes.sql']));
     expect(await migrate(pool, await dirWith(before))).toEqual(before);
     const acc = (await one(pool, "INSERT INTO accounts(email) VALUES('m@example.com') RETURNING id")).id;
     await pool.query("INSERT INTO match_tickets(id,account_id,mode,rules,seed,version,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES('t1',$1,'online','{}',1,'v',1,2,'{}','{}')", [acc]);

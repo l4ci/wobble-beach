@@ -473,9 +473,10 @@ export function memoryMatchStore(
     const ending = endingOf(t, patch), count = ending && endings ? endings.count(t, ending) : null;
     const rating = ratingDecision(t, patch, heldPair(count?.pair ?? null, t, patch, lim));
     if (rating?.kind === 'rate') ratings?.rate(t, rating.result, patch.closedAt ?? now);
+    else if (rating?.kind === 'hold') ratings?.hold(t, patch.closedAt ?? now);
     count?.commit();
     applyPatch(t, patch);
-    if (rating?.kind === 'skip') logRatingSkip(t, rating.why);
+    if (rating && rating.kind !== 'rate') logRatingSkip(t, rating.why);
     if (patch.status === 'settled' && patch.result) ledger?.book(t, patch.result, patch.closedAt ?? now, idle);
   };
   /** `versionStep` before a request. */

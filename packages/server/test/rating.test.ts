@@ -129,12 +129,14 @@ describe('1424 the seat\'s rating step on a ranked ticket\'s status', () => {
     expect(await read(winner, 'rk2')).toEqual({ kind: 'rated', before: 1200, after: 1205, games: 31, provisional: false });
     expect(await read(loser, 'rk2')).toEqual({ kind: 'rated', before: 1000, after: 990, games: 10, provisional: false });
     // A ranked result that changed no rating (held pair): the same neutral answer for both seats, no reason.
-    settled('rk3', true);
+    booker.hold(settled('rk3', true), 3);
     expect(await read(winner, 'rk3')).toEqual({ kind: 'unrated' });
     expect(await read(loser, 'rk3')).toEqual({ kind: 'unrated' });
-    // Unranked, still open, or rejected: no rating field at all.
+    // A ranked ticket settled before #1424 kept no step: no rating field, so the client shows "unknown", never "no change".
+    // Unranked or still open: no rating field either.
+    settled('rk0', true);
     settled('ru1', false);
     settled('ro1', true, 'open');
-    for (const id of ['ru1', 'ro1']) expect(await read(winner, id), id).toBeUndefined();
+    for (const id of ['rk0', 'ru1', 'ro1']) expect(await read(winner, id), id).toBeUndefined();
   });
 });

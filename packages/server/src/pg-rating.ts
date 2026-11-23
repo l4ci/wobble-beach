@@ -31,6 +31,17 @@ export async function rateSettled(client: Client, t: StoredTicket, result: Verif
   }
 }
 
+/**
+ * Keeps an unrated step for both seats of a ranked ticket this transaction settles without changing a rating (#1424, held by
+ * the suspicious-pair rule): the end screen then says "no change" instead of waiting. Under the ticket's row lock, like
+ * `rateSettled`; the rating rows are not touched.
+ */
+export async function holdSettled(client: Client, t: StoredTicket, at: number): Promise<void> {
+  if (t.opponentAccountId === null) return;
+  for (const a of [t.accountId, t.opponentAccountId])
+    await client.query('INSERT INTO rating_changes(ticket_id,account_id,created_at) VALUES($1,$2,$3)', [t.id, a, at]);
+}
+
 /** The rows (rating and steps) go with the account row (FK cascade), so the deletion store needs no explicit purge; `deleteAllForAccount` is the explicit twin. */
 export function pgRatingStore(pool: pg.Pool): RatingStore {
   return {
@@ -42,9 +53,11 @@ export function pgRatingStore(pool: pg.Pool): RatingStore {
     },
     change(proof, device, ticketId) {
       return withAccountTransaction(pool, proof, device, async client => {
-        const r = (await client.query<{ rating_before: number; rating_after: number; games: number }>(
+        const r = (await client.query<{ rating_before: number | null; rating_after: number | null; games: number | null }>(
           'SELECT rating_before, rating_after, games FROM rating_changes WHERE account_id=$1 AND ticket_id=$2', [proof.accountId, ticketId])).rows[0];
-        return r ? ({ before: r.rating_before, after: r.rating_after, games: r.games } satisfies RatingChange) : null;
+        if (!r) return null;
+        return (r.rating_before === null || r.rating_after === null || r.games === null
+          ? { kind: 'unrated' } : { kind: 'rated', before: r.rating_before, after: r.rating_after, games: r.games }) satisfies RatingChange;
       }, 'share');
     },
     async deleteAllForAccount(accountId) {
