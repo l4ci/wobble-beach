@@ -94,7 +94,7 @@ const pauseActions: LibraryCase = {
     { state: 'leave', selector: '#p-main', text: key('menu.pause.leave'), act: phaseAndMode('over', 'bot') },
     { state: 'end-game', selector: '#p-main', text: key('menu.pause.endGame'), act: phaseAndMode(null, 'bots') },
     { state: 'resume', selector: '.actions #p-resume.primary', role: 'button', text: key('menu.pause.resume') },
-    { state: 'close', selector: '#m-pause > #p-close.pclose', role: 'button', text: key('menu.pause.resume') },
+    { state: 'close', selector: '#m-pause .board > #p-close.pclose', role: 'button', text: key('menu.pause.resume') },
     { state: 'settings', selector: '#p-settings', role: 'button', text: key('menu.pause.settings') },
     { state: 'stats', selector: '#p-stats', role: 'button', text: key('menu.pause.stats') },
   ],
@@ -464,18 +464,19 @@ const levelRing: LibraryCase = {
 };
 
 const boardHosts: LibraryCase = {
-  id: 'board-hosts', presentation: 'atom', title: 'Board · game overlay host beside the menu card', group: 'Screens',
+  id: 'board-hosts', presentation: 'atom', title: 'Board · game overlay host beside the menu card', group: 'Controls',
   description: 'The beach board of #1204 on the game overlay host, inside a menu card specimen so both hosts stand side by side: same panel, ribbon, X and footer rules (base.css, typography.css, controls.css share them between .cardwrap and .board). Narrow with the X (pause), default without an X (result, online end), wide without an X and without a footer (bracket body).',
   sources: [src(`${C}board.ts`, 'boardHtml', '.board-host > .board')], owners: ['board-hosts'],
-  states: ['narrow', 'default', 'wide'], obligations: ['On screen the host fills the viewport over a dim; the specimen places it in the flow to show all sizes at once.'],
-  capabilities: 'Production boardHtml() with sample body and footer markup.',
+  states: ['narrow', 'default', 'wide', 'title-text'], obligations: ['On screen the host fills the viewport over a dim; the specimen places it in the flow to show all sizes at once.'],
+  capabilities: 'Production boardHtml() and setBoardTitle() with sample body and footer markup.',
   expectations: [
-    { state: 'narrow', selector: '[data-board="narrow"] .board.narrow > .pclose', also: '[data-board="narrow"] .board > .board-foot .primary' },
+    { state: 'narrow', selector: '[data-board="narrow"] .board.narrow:has(> .board-foot .primary) > .pclose', role: 'button' },
     { state: 'default', selector: '[data-board="default"] .board:not(.narrow):not(.wide) > .board-foot', absent: '[data-board="default"] .pclose' },
     { state: 'wide', selector: '[data-board="wide"] .board.wide > .board-body', absent: '[data-board="wide"] .board-foot' },
+    { state: 'title-text', selector: '[data-board="title-text"] .board > .ptitle > h1:not([data-i18n])', text: 'Lena gewinnt!' },
   ],
   async mount({ card }) {
-    const [{ boardHtml }, { applyI18n }] = await Promise.all([import('../../../src/ui/components/board'), import('../../../src/ui/i18n-dom')]);
+    const [{ boardHtml, setBoardTitle }, { applyI18n }] = await Promise.all([import('../../../src/ui/components/board'), import('../../../src/ui/i18n-dom')]);
     const root = specimen(card, 'Board hosts');
     const body = '<p>Lorem ipsum: the scrolling body of the board.</p>';
     const foot = '<div class="left"><button class="danger" type="button">Aufgeben</button></div><button class="primary" type="button">Weiter</button>';
@@ -483,6 +484,7 @@ const boardHosts: LibraryCase = {
       ['narrow', boardHtml({ id: 'lib-board-narrow', titleKey: 'menu.pause.title', size: 'narrow', close: { id: 'lib-board-close', labelKey: 'menu.pause.resume' }, body, foot })],
       ['default', boardHtml({ id: 'lib-board-default', titleKey: 'menu.pause.title', body, foot })],
       ['wide', boardHtml({ id: 'lib-board-wide', titleKey: 'menu.pause.title', size: 'wide', body })],
+      ['title-text', boardHtml({ id: 'lib-board-title', titleKey: 'menu.pause.title', body, foot })],
     ] as const;
     for (const [name, html] of boards) {
       const cell = document.createElement('div'); cell.dataset.board = name; cell.style.margin = '40px 0'; cell.innerHTML = html;
@@ -491,6 +493,9 @@ const boardHosts: LibraryCase = {
       root.append(cell);
     }
     applyI18n(root);
+    // A title that changes per render (the result's winner, an online pause state) replaces the static key after the language pass.
+    setBoardTitle(root.querySelector<HTMLElement>('#lib-board-title')!, 'Lena gewinnt!');
+    applyI18n(root);   // a later language pass must keep it
   },
 };
 

@@ -14,6 +14,8 @@
   #m-pause .pause-rules > div{display:contents}
   #m-pause .pause-rules dt{font-family:"Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
   #m-pause .pause-rules dd{display:flex;align-items:center;gap:6px;margin:0;font-weight:700;overflow-wrap:anywhere}
+  /* Explicit icon-row metrics replace platform-dependent emoji fallback fonts (kept from the old pause). */
+  #m-pause .pause-rules dd:has(>.inline-icon){line-height:calc(1em + 10px);min-height:calc(1em + 10px)}
   #m-pause .pause-list{display:flex;flex-direction:column;gap:10px}
   #m-pause .pause-list .btn{width:100%}
   /* Online, the live pause note keeps its corner (a toast may hold the top); the board ends above it. Height: settings-ui.ts. */

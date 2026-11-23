@@ -35,3 +35,14 @@ export function boardHtml(o: BoardOptions): string {
     </section>
   </div>`;
 }
+
+/**
+ * Sets a ribbon title that changes per render (the result's "Lena gewinnt!", the online pause states; T6, T8, T11).
+ * The static key goes, so a later language pass (applyI18n) keeps the text; the screen writes it again on every render.
+ */
+export function setBoardTitle(host: HTMLElement, text: string): void {
+  const title = host.querySelector<HTMLElement>('.board > .ptitle > h1');
+  if (!title) return;
+  title.removeAttribute('data-i18n');
+  title.textContent = text;
+}

@@ -694,7 +694,7 @@ function account4(): Obligation[] {
     at(M, 'control:button#admin-accounts-next', 'next account page', ['ready', 'last-page', 'loading', 'denied'], ['admin-accounts']),
   // The close X is one shared template; each card screen's case shows it (#1112). The wardrobe keeps its own back button.
   at(`${C}close-button.ts`, 'ui-module', 'close X module', ['default'], ['credits']),
-  at(`${C}board.ts`, 'ui-module', 'board on the game overlay host', ['narrow', 'default', 'wide'], ['board-hosts']),
+  at(`${C}board.ts`, 'ui-module', 'board on the game overlay host', ['narrow', 'default', 'wide', 'title-text'], ['board-hosts']),
   ...same(`${C}board.ts`, 'BoardOptions.size', ['narrow', 'wide'], 'board size', 'board-hosts'),
   at(`${C}scroll-fade.ts`, 'ui-module', 'scroll fade', ['fade-top', 'fade-mid', 'fade-end'], ['panel-fade']),
   at(`${C}text-fit.ts`, 'ui-module', 'label text fit', ['label-fit'], ['home-locale-review']),
@@ -1204,7 +1204,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('menu-button', 'menu', 'in-match', 'close', 'hidden'), kase('touch-sticks', 'sticks', 'jump-button'), kase('reaction-picker-touch', 'closed', 'open', 'locked'),
   kase('control-hint', 'keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'off'),
   kase('navigation-leave', 'open', 'stay', 'leave', 'closed'), kase('menu-brand', 'home', 'behind-card', 'hidden'),
-  kase('boot-error', 'alert'), kase('level-ring', 'empty', 'partial', 'large'), kase('board-hosts', 'narrow', 'default', 'wide'),
+  kase('boot-error', 'alert'), kase('level-ring', 'empty', 'partial', 'large'), kase('board-hosts', 'narrow', 'default', 'wide', 'title-text'),
   kase('online-afk-warning', 'self', 'other', 'both', 'paused-owned', 'hidden'),
   kase('online-turn-unavailable', 'relay-unavailable'),
   kase('online-end-departure', 'departure-win', 'departure-loss'),

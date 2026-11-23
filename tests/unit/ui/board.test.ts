@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardHtml } from '../../../src/ui/components/board';
+import { boardHtml, setBoardTitle } from '../../../src/ui/components/board';
 
 // #1204: the overlay host carries the same board as a menu card: ribbon, body, X only where a neutral "go back" exists, footer.
 describe('board on the overlay host', () => {
@@ -16,5 +16,12 @@ describe('board on the overlay host', () => {
     expect(html).not.toContain('pclose');
     expect(html).not.toContain('board-foot');
     expect(html).toContain('<section class="board" role="dialog"');
+  });
+  it('takes a title text per render: the setter writes the ribbon and drops the static key so a language pass keeps it (T6, T8, T11)', () => {
+    const h1 = { textContent: '', removed: [] as string[], removeAttribute(name: string) { this.removed.push(name); } };
+    const host = { querySelector: (sel: string) => (sel === '.board > .ptitle > h1' ? h1 : null) } as unknown as HTMLElement;
+    setBoardTitle(host, 'Lena gewinnt!');
+    expect(h1.textContent).toBe('Lena gewinnt!');
+    expect(h1.removed).toEqual(['data-i18n']);
   });
 });
