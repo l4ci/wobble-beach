@@ -4,6 +4,7 @@ import { pgBoardEntryStore } from './pg-board-entry-store';
 import { pgMatchStore } from './pg-match-store';
 import { pgLedgerStore } from './pg-ledger';
 import { pgRatingStore } from './pg-rating';
+import { pgLeaderboardStore } from './pg-leaderboard';
 import { pgQuestStore } from './pg-quest-ledger';
 import { pgShopStore } from './pg-shop';
 import { pgAdminStore } from './pg-admin-store';
@@ -37,6 +38,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     matches: pgMatchStore(pool),
     ledger: pgLedgerStore(pool),
     ratings: pgRatingStore(pool),
+    leaderboard: pgLeaderboardStore(pool),
     quests: pgQuestStore(pool),
     shop: pgShopStore(pool),
     accounts: pgAccountSaves(pool,opts),

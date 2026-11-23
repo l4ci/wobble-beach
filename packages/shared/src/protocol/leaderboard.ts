@@ -1,0 +1,53 @@
+import { BOARD_NAME_MAX, isBoardCountry } from './board';
+import { bool, int, list, lit, obj, str, tagged, type Check } from './check';
+
+/** Rows `GET /leaderboard` lists at most (#1333). */
+export const LEADERBOARD_TOP = 100;
+
+/**
+ * One public row of `GET /leaderboard` (#1333, wire contract on #1333 of 2026-11-22). No e-mail, account id or profile id.
+ * `rank` is 1-based competition ranking: equal ratings share a rank (1, 2, 2, 4).
+ */
+export interface LeaderboardRow {
+  rank: number;
+  /** Board entry name, 1..18 characters. */
+  name: string;
+  /** Board entry flag, one of `BOARD_COUNTRIES` (`XX` = no flag). */
+  country: string;
+  /** Integer Elo. */
+  rating: number;
+  /** Settled ranked games; a listed account has at least one. */
+  games: number;
+  /** `games < RATING_PROVISIONAL_GAMES` (D5). */
+  provisional: boolean;
+  /** True only on the caller's own row. */
+  you: boolean;
+}
+
+/** The caller's own position. `listed` can rank beyond the top 100; the other states carry no rank. */
+export type LeaderboardMe =
+  | { state: 'listed'; row: LeaderboardRow }
+  | { state: 'hidden'; rating: number; games: number }
+  | { state: 'no-entry'; rating: number; games: number }
+  | { state: 'unrated' };
+
+export interface LeaderboardReply {
+  /** At most `LEADERBOARD_TOP` rows, sorted by rank; ties by games desc, then by entry update time. */
+  top: LeaderboardRow[];
+  me: LeaderboardMe;
+  /** Epoch ms of the snapshot both `top` and `me` were built from. */
+  asOf: number;
+}
+
+// The client puts `rank` and `rating` into innerHTML on the strength of this guard (#1334): every number is a finite integer.
+export const isLeaderboardRow: Check<LeaderboardRow> = obj<LeaderboardRow>({
+  rank: int(1), name: str(1, BOARD_NAME_MAX), country: isBoardCountry, rating: int(), games: int(1), provisional: bool, you: bool,
+});
+const standing = { rating: int(), games: int(1) };
+export const isLeaderboardMe: Check<LeaderboardMe> = tagged<LeaderboardMe, 'state'>('state', {
+  listed: obj<{ state: 'listed'; row: LeaderboardRow }>({ state: lit('listed'), row: isLeaderboardRow }),
+  hidden: obj<{ state: 'hidden'; rating: number; games: number }>({ state: lit('hidden'), ...standing }),
+  'no-entry': obj<{ state: 'no-entry'; rating: number; games: number }>({ state: lit('no-entry'), ...standing }),
+  unrated: obj<{ state: 'unrated' }>({ state: lit('unrated') }),
+});
+export const isLeaderboardReply: Check<LeaderboardReply> = obj<LeaderboardReply>({ top: list(isLeaderboardRow, LEADERBOARD_TOP), me: isLeaderboardMe, asOf: int(0) });
