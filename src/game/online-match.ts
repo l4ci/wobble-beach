@@ -1,5 +1,5 @@
 import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../data/colors';
-import { FIRST_CHECKPOINT_TICKS, OVER_GRACE_MS, PEER_CLOCK_SLACK_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
+import { OVER_GRACE_MS, PEER_CLOCK_SLACK_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
@@ -14,7 +14,7 @@ import type { InputLog } from '../sim/replay';
 import type { ReactionId } from '../config/reactions';
 import type { Profile } from '../config/types';
 import type { RuleInputs } from '../config/rules';
-import { eventForWeek, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { eventForWeek, MATCH_CHECKPOINT_STRIDE, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { resetCamera } from './camera';
 import { handleSimEvents } from './effects-bridge';
 import { resetFaces } from './faces';
@@ -424,12 +424,14 @@ function checkDeadlines(app: AppState): void {
 
 /**
  * Whether a departure now counts as the leaver's loss: once a point was played, and in a ranked match also at 0:0 once both
- * seats verified the first server checkpoint, so the ticket holds a mutual state and the server rates it (#1332, D1 on #88).
+ * seats verified the first stride. Each seat's final checkpoint then links tick `MATCH_CHECKPOINT_STRIDE` alike, so the
+ * ticket holds a mutual state and the server rates the departure (R5; #1332, D1 on #88). `verifiedThrough` is a tick index:
+ * the stride of ticks 0..29 is verified at 29.
  */
 export function departureCounts(o: Session['online'], match: MatchState): boolean {
   const e = evidenceOf(match);
   if (e.score.some(n => n > 0) || e.sets.some(n => n > 0) || e.setScores.some(p => p.some(n => n > 0))) return true;
-  return o.conn.ranked && (o.runner?.verifiedThrough ?? -1) >= FIRST_CHECKPOINT_TICKS;
+  return o.conn.ranked && (o.runner?.verifiedThrough ?? -1) >= MATCH_CHECKPOINT_STRIDE - 1;
 }
 
 /** Departure uses the local confirmed score, never a peer's reported score or a prediction. */

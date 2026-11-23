@@ -187,6 +187,20 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       expect(await ratingOf(f, b)).toEqual({ rating: 980, games: 1 });
     });
 
+    // The first stride is enough: each seat's final checkpoint links tick 30, and the client counts the quit from there too.
+    it('1332 a ranked 0:0 quit at tick 30 (before the first 120-tick checkpoint) already settles as the departure and is rated', async () => {
+      const f = await make(), m = f.store.matches, b = await ranked(f, 'rq3');
+      expect(await m.checkpoint(b.proof, b.device, 'rq3', { tick: 30, digest: lk(1030), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      const scoreless = seatEnd(45, { events: [], end: { ...facts(45, [0, 0], [0, 0], 1045), evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } });
+      await m.commit(f.proof, f.device, 'rq3', input(1, { ok: true, result: null, end: scoreless }, { now: 300, length: 45 }));
+      expect(await m.read(f.proof, f.device, 'rq3')).toMatchObject({ status: 'open', mutual: { tick: 30 } });
+      expect(await m.status(f.proof, f.device, 'rq3', 250 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject({
+        status: 'settled', result: { ending: 'departure', winner: 0, score: [0, 0], ticks: 45 }, closing: { rule: 5, outlasted: 1 },
+      });
+      expect(await ratingOf(f, me(f))).toEqual({ rating: 1020, games: 1 });
+      expect(await ratingOf(f, b)).toEqual({ rating: 980, games: 1 });
+    });
+
     it('1332 AC-2 a ranked seat that leaves before any mutual checkpoint voids the ticket as before; no rating changes', async () => {
       const f = await make(), m = f.store.matches, b = await ranked(f, 'rq2');
       const scoreless = seatEnd(120, { end: { ...facts(120, [0, 0], [0, 0], 1120), evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } });

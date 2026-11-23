@@ -162,7 +162,7 @@ describe('OnlineMatch', () => {
   });
 
   // #1332 (D1 on #88): a ranked departure is a loss at any score, also 0:0, once the ticket holds a mutual checkpoint.
-  /** A ranked host at 0:0 whose lockstep verified through `verified`: the server's first checkpoint is at 120 ticks. */
+  /** A ranked host at 0:0 whose lockstep verified through tick `verified` (29, 59, ...; -1 before the first stride). */
   function rankedHost(verified: number, present = () => true, peerGone = () => false) {
     const h = host(present, peerGone), o = h.app.session.online;
     o.conn.ranked = true;
@@ -170,19 +170,28 @@ describe('OnlineMatch', () => {
     return h;
   }
 
-  it('1332 AC-3 a ranked 0:0 match counts a departure once the first server checkpoint is verified: the leaver loses', () => {
-    const left = rankedHost(120);
+  it('1332 AC-3 a ranked 0:0 match counts a departure once the first stride (tick 30) is verified: the leaver loses', () => {
+    const left = rankedHost(29);
     left.channel.deliver({ t: 'leave', match: HS.seed });
     expect(left.m.view()).toMatchObject({ phase: 'ended', endReason: 'left', departureEnd: { winner: 0, sets: [0, 0], score: [0, 0] } });
     expect(left.m.tick(left.tickDeps)).toEqual([{ kind: 'departure', outcome: { kind: 'departure', id: '4242:departure', winner: 0, evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } }]);
-    const lost = rankedHost(120, () => false);
+    const lost = rankedHost(29, () => false);
     lost.m.linkLost(); lost.clock.ms = RECONNECT_MS;
     expect(lost.m.tick(lost.tickDeps)).toMatchObject([{ kind: 'departure', outcome: { winner: 1 } }]);
     expect(lost.m.view()).toMatchObject({ phase: 'ended', endReason: 'disconnected', departureEnd: { winner: 1, score: [0, 0] } });
   });
 
-  it('1332 AC-2 a ranked 0:0 departure before the first server checkpoint, and any unranked 0:0 departure, stay uncounted', () => {
-    for (const h of [rankedHost(119), host()]) {
+  // The server rates it from a mutual state at tick 30 (rating-contract "1332 a ranked 0:0 quit at tick 30"): both sides agree.
+  it('1332 a ranked 0:0 quit between tick 30 and 119 counts on the client, as the server rates it', () => {
+    for (const verified of [29, 59, 89]) {
+      const h = rankedHost(verified);
+      h.channel.deliver({ t: 'leave', match: HS.seed });
+      expect(h.m.tick(h.tickDeps), `verified ${verified}`).toMatchObject([{ kind: 'departure', outcome: { winner: 0, evidence: { score: [0, 0] } } }]);
+    }
+  });
+
+  it('1332 AC-2 a ranked 0:0 departure before the first stride is verified, and any unranked 0:0 departure, stay uncounted', () => {
+    for (const h of [rankedHost(-1), host()]) {
       h.channel.deliver({ t: 'leave', match: HS.seed });
       expect(h.m.view()).toMatchObject({ phase: 'ended', endReason: 'left', departureEnd: null });
       expect(h.m.tick(h.tickDeps)).toEqual([]);
