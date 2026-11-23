@@ -25,8 +25,9 @@ describe('online card model', () => {
   it.each([['no account service', null], ['accounts disabled', { enabled: false, session: null }]] as const)('accounts off (%s): no Ranked and no leaderboard link', (_name, account) => {
     expect(onlineCardModel(online(), acct(account))).toEqual({ state: 'accounts-off', signIn: false, quick: ON, ranked: OFF, friend: ON, leaderboard: OFF, retry: OFF });
   });
-  it('account lookup not settled: no session yet is not a guest, so Ranked stays the plain Ranked button', () => {
-    expect(onlineCardModel(online(), acct(SIGNED_OUT, false))).toEqual({ state: 'default', signIn: false, quick: ON, ranked: ON, friend: ON, leaderboard: ON, retry: OFF });
+  it('account lookup not settled: Ranked waits, disabled, until it is known whether to search or to ask for sign-in', () => {
+    expect(onlineCardModel(online(), acct(SIGNED_OUT, false))).toEqual({ state: 'default', signIn: false, quick: ON, ranked: DIMMED, friend: ON, leaderboard: ON, retry: OFF });
+    expect(onlineCardModel(online(), acct(SIGNED_IN, false))).toMatchObject({ ranked: DIMMED });
   });
   it.each(['offline', 'unreachable'] as const)('%s: Quick-Match, Ranked and Freund einladen are disabled, Retry shows, the leaderboard link stays', reach => {
     expect(onlineCardModel(online(reach), acct(SIGNED_IN))).toEqual({ state: reach, signIn: false, quick: DIMMED, ranked: DIMMED, friend: DIMMED, leaderboard: ON, retry: ON });
@@ -80,9 +81,12 @@ describe('online card: server unreachable (#1426 T3)', () => {
     t.$('oc-quick').click();
     expect(t.quick).not.toHaveBeenCalled();
   });
-  it('account lookup pending: Ranked reads Ranked, not "Für Ranked anmelden"', () => {
+  it('account lookup pending: Ranked reads Ranked, is disabled and starts no search a guest would fail', () => {
     const t = setup(SIGNED_OUT, { ready: false });
     expect(t.$('oc-ranked').textContent).toBe(t$('menu.online.ranked'));
+    expect(t.$('oc-ranked').disabled).toBe(true);
+    t.$('oc-ranked').click();
+    expect(t.ranked).not.toHaveBeenCalled();
   });
 });
 

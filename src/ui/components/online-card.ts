@@ -15,7 +15,7 @@ export interface OnlineCardAction { readonly shown: boolean; readonly disabled: 
  */
 export interface OnlineCardModel {
   readonly state: 'default' | 'signed-out' | 'accounts-off' | 'offline' | 'unreachable' | 'search-running';
-  /** Ranked opens sign-in: accounts on, the initial lookup settled, nobody signed in. Until it settles Ranked stays Ranked. */
+  /** Ranked opens sign-in: accounts on, the initial lookup settled, nobody signed in. Until it settles Ranked reads Ranked and is disabled. */
   readonly signIn: boolean;
   readonly quick: OnlineCardAction;
   readonly ranked: OnlineCardAction;
@@ -41,7 +41,7 @@ export function onlineCardModel(online: OnlineView, account: OnlineCardAccount |
   const act = blocked ? DISABLED : ENABLED;
   return {
     state: blocked ?? (off ? 'accounts-off' : signIn ? 'signed-out' : 'default'), signIn,
-    quick: act, ranked: off ? HIDDEN : act, friend: act, leaderboard: off ? HIDDEN : ENABLED,
+    quick: act, ranked: off ? HIDDEN : account.ready ? act : DISABLED, friend: act, leaderboard: off ? HIDDEN : ENABLED,
     retry: online.reach !== 'ok' ? ENABLED : HIDDEN,
   };
 }
