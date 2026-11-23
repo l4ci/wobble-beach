@@ -14,9 +14,14 @@ export const K_SETTLED = 20;
 /** One account's stored rating: an integer, and the number of rated games it counts. */
 export interface Rating { rating: number; games: number }
 
+/** One seat's step in one settled ranked ticket (#1424): the rating before and after it, and the rated games after it. */
+export interface RatingChange { before: number; after: number; games: number }
+
 export interface RatingStore {
   /** The account's rating; null before its first rated game. Read under the session and device check. */
   read(proof: AccountProof, device: string): Promise<Rating | null>;
+  /** The account's own step in ticket `ticketId`; null when that ticket rated it not (yet). Read under the session and device check. */
+  change(proof: AccountProof, device: string, ticketId: string): Promise<RatingChange | null>;
   /** Called inside the account-deletion purge (the PostgreSQL row also goes with the account row). */
   deleteAllForAccount(accountId: string): Promise<void>;
 }
@@ -88,6 +93,7 @@ export function memoryRatingStore(authorize: (proof: AccountProof, device: strin
       const r = rows.get(proof.accountId);
       return r ? { rating: r.rating, games: r.games } : null;
     },
+    async change() { return null; },
     async deleteAllForAccount(accountId) { rows.delete(accountId); },
     *all() { for (const [id, r] of rows) yield [id, { rating: r.rating, games: r.games }]; },
     seed(accountId, rating, at) { rows.set(accountId, { ...rating, updatedAt: at }); },

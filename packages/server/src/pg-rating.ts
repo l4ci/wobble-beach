@@ -36,6 +36,7 @@ export function pgRatingStore(pool: pg.Pool): RatingStore {
         return r ? ({ rating: r.rating, games: r.games } satisfies Rating) : null;
       }, 'share');
     },
+    async change() { return null; },
     async deleteAllForAccount(accountId) { await pool.query('DELETE FROM ratings WHERE account_id=$1', [accountId]); },
   };
 }
