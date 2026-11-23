@@ -83,6 +83,7 @@ export const trOnline = {
   "online.end.newRoom": "Yeni oda kur",
   "online.end.leave": "Çık",
   "online.end.rankedNote": "Ranked: rövanş yok.",
+  "online.end.rankedAgain": "Yine Ranked",
   "online.msg.afkWin": "Rakip çok uzun süre pasif kaldı. Maçı {name} kazandı.",
   "online.msg.afkNone": "Çok uzun süre giriş olmadı ve sayılacak bir şey yoktu. Maç sonuçsuz biter.",
   "online.msg.afkTie": "İkiniz de aynı anda pasif kaldınız, skor eşitti. Maç sonuçsuz biter.",

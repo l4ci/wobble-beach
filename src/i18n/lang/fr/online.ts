@@ -83,6 +83,7 @@ export const frOnline = {
   "online.end.newRoom": "Créer un nouveau salon",
   "online.end.leave": "Quitter",
   "online.end.rankedNote": "Pas de revanche en Ranked.",
+  "online.end.rankedAgain": "Rejouer en Ranked",
   "online.msg.afkWin": "L’autre joueur s’est absenté trop longtemps. {name} remporte le match.",
   "online.msg.afkNone": "L’autre joueur s’est absenté trop longtemps, sans score à départager. Le match se termine sans résultat.",
   "online.msg.afkTie": "Les deux joueurs se sont absentés en même temps à égalité. Le match se termine sans résultat.",

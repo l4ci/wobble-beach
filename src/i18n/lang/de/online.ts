@@ -88,6 +88,7 @@ export const deOnline = {
   'online.end.newRoom': 'Neuen Raum erstellen',
   'online.end.leave': 'Verlassen',
   'online.end.rankedNote': 'Ranked: keine Revanche möglich.',
+  'online.end.rankedAgain': 'Nochmal Ranked',
   'online.msg.afkWin': 'Der Gegner war zu lange inaktiv. {name} gewinnt das Spiel.',
   'online.msg.afkNone': 'Es war zu lange keine Eingabe da und es gab nichts zu werten. Das Spiel endet ohne Ergebnis.',
   'online.msg.afkTie': 'Beide waren im selben Moment inaktiv, bei gleichem Stand. Das Spiel endet ohne Ergebnis.',

@@ -83,6 +83,7 @@ export const daOnline = {
   'online.end.newRoom': "Opret nyt rum",
   'online.end.leave': "Forlad",
   'online.end.rankedNote': 'Ranked: ingen revanche.',
+  'online.end.rankedAgain': 'Ranked igen',
   'online.msg.afkWin': "Modstanderen var inaktiv for længe. {name} vinder kampen.",
   'online.msg.afkNone': "Der var ingen input i lang tid, og der var intet at give point for. Kampen slutter uden resultat.",
   'online.msg.afkTie': "Begge var inaktive på samme tid ved lige stilling. Kampen slutter uden resultat.",

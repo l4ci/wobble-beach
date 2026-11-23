@@ -672,6 +672,24 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 2);
     },
   },
+  // #1425: the online end after a ranked match, signed in: Nochmal Ranked in place of the locked Rematch.
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: viewport === 'desktop' ? 'online-end-ranked' : 'online-end-ranked-mobile', preset: 'player', viewport, compare: 'ref', cloud: true, signedIn: true,
+    run: async (page) => {
+      await startMatch(page, 'bot');
+      await tick(page, 30);
+      await page.evaluate(() => {
+        const { S } = window.__wbDebug!.core!.host;
+        S.match.phase = 'over';
+        S.mode = 'online'; S.online.side = 0; S.online.phase = 'ended'; S.online.endReason = 'over'; S.online.connectionAlive = true;
+        S.online.conn.ranked = true;
+        window.__tick(2);
+      });
+      await page.waitForFunction(() => document.querySelector<HTMLButtonElement>('#oe-rematch')?.disabled === false);
+      await finishAnimations(page);
+      await tick(page, 2);
+    },
+  })),
   {
     name: 'tournament-overlay',
     preset: 'tournament',

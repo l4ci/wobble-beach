@@ -83,6 +83,7 @@ export const esOnline = {
   'online.end.newRoom': 'Crear otra sala',
   'online.end.leave': 'Salir',
   'online.end.rankedNote': 'Ranked: sin revancha.',
+  'online.end.rankedAgain': 'Otra Ranked',
   'online.msg.afkWin': 'El rival ha estado inactivo demasiado tiempo. {name} gana el partido.',
   'online.msg.afkNone': 'Se ha superado el tiempo de inactividad sin nada que puntuar. El partido termina sin resultado.',
   'online.msg.afkTie': 'Ambos estaban inactivos a la vez y empatados. El partido termina sin resultado.',

@@ -82,6 +82,7 @@ export const itOnline = {
   'online.end.newRoom': 'Crea nuova stanza',
   'online.end.leave': 'Esci',
   'online.end.rankedNote': 'Ranked: nessuna rivincita.',
+  'online.end.rankedAgain': 'Ancora Ranked',
   'online.msg.afkWin': 'L’avversario è rimasto inattivo troppo a lungo. {name} vince la partita.',
   'online.msg.afkNone': 'Inattività troppo lunga e nessun punto da valutare. La partita termina senza risultato.',
   'online.msg.afkTie': 'Entrambi inattivi nello stesso momento, a parità di punti. La partita termina senza risultato.',

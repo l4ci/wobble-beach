@@ -217,13 +217,23 @@ test('ranked: the lobby card starts the search; the status cases verify each vis
   await frame.locator('#ol-ranked').click();
   await event(page, 'online.ranked');
 
-  for (const [id, states] of [['online-lobby', ['default']], ['online-status-ranked', ['ranked-waiting', 'ranked-waiting-30']], ['online-status-failures', ['signin', 'ranked']], ['online-end', ['ranked-no-rematch']]] as const) {
+  for (const [id, states] of [['online-lobby', ['default']], ['online-status-ranked', ['ranked-waiting', 'ranked-waiting-30']], ['online-status-failures', ['signin', 'ranked']], ['online-end', ['ranked-no-rematch']], ['online-end-ranked', ['ranked-again']]] as const) {
     await openCase(page, id);
     for (const state of states) {
       await expect(page.locator(`#expectations li[data-state="${state}"]`).first(), `${id}/${state}`).toBeVisible();
       await expect(page.locator(`#expectations li[data-state="${state}"]:not([data-status="pass"])`), `${id}/${state}`).toHaveCount(0);
     }
   }
+});
+
+test('ranked (#1425): after a ranked match, signed in, Nochmal Ranked leaves the pairing and starts a new ranked search', async ({ page }) => {
+  const frame = await openCase(page, 'online-end-ranked', pristine);
+  await expect(frame.locator('#oe-rematch')).toBeEnabled();
+  await expect(frame.locator('#oe-newroom')).toBeHidden();
+  await frame.locator('#oe-rematch').click();
+  await event(page, 'online.leave');
+  await event(page, 'online.ranked');
+  await expect(page.locator('#events li', { hasText: 'online.rematch' })).toHaveCount(0);
 });
 
 test('ranked: from 30 s Quick match is a button the player presses; signing in opens the account screen', async ({ page }) => {
