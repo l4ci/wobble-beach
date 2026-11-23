@@ -1,6 +1,8 @@
 import { questSummary, questOpenCount, questsAllCredited } from '../components/quests';
 import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import { quickPlayModes } from '../../profile/play-history';
+import { openClaimCount } from '../../profile/achievements';
+import { ownedCounts } from '../../data/achievements';
 import { twoPlayerLock } from '../device-lock';
 import type { TextKey } from '../../i18n';
 import { modeIcon } from '../components/mode-icons';
@@ -76,7 +78,7 @@ const HTML = `<div id="m-brand" hidden>
       <button class="home-go" id="m-playbig" type="button"><span class="go-icon">${NAV_ICONS.play}</span><span class="nav-label" data-i18n="menu.main.play"></span></button>
       <div class="home-nav-side">
       <button id="m-quests" type="button" hidden><span id="m-quests-badge" hidden aria-hidden="true"></span></button>
-      <button id="m-ach1" type="button">${NAV_ICONS.achievements}<span class="nav-label" data-fit data-i18n="menu.main.achievements"></span></button>
+      <button id="m-ach1" type="button">${NAV_ICONS.achievements}<span class="nav-label" data-fit data-i18n="menu.main.achievements"></span><span id="m-ach1-badge" hidden aria-hidden="true"></span></button>
       </div>
     </nav>
     <span class="sr-only" id="m-inv1-reason"></span>
@@ -140,6 +142,16 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
         questTriggerHtml = html;
       }
     }
+  }
+  /** Achievements entry (#1406): a badge counts the achievements with gold to claim; gone at 0, without a profile and in purist mode. */
+  function renderAchClaims(): void {
+    const profile = ctx.session.profile, st = profile ? ctx.session.stats[profile.id] : undefined;
+    const n = profile && st && ctx.query.features.progression ? openClaimCount(st, ownedCounts(profile.inventory)) : 0;
+    const badge = $('m-ach1-badge'), entry = $('m-ach1');
+    badge.hidden = n === 0;
+    if (badge.textContent !== String(n)) badge.textContent = String(n);
+    if (n > 0) entry.setAttribute('aria-label', `${t('menu.main.achievements')} · ${t('screens.ach.openClaims', { n })}`);
+    else entry.removeAttribute('aria-label');
   }
   $('m-quests').addEventListener('click', () => ctx.actions.showQuests('menu', $('m-quests')));
   ctx.quests?.subscribe(() => renderQuests());
@@ -286,6 +298,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       // The name carries the visible balance and the shop the button opens (#1232).
       gold.setAttribute('aria-label', `${t('screens.common.gold', { n })}, ${t('menu.main.shop')}`);
     }
+    renderAchClaims();
     renderQuests();
     tooltips.forEach(tip => tip.refresh());
   }

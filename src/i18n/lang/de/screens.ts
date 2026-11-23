@@ -214,6 +214,11 @@ export const deScreens = {
   'screens.ach.progress': '{pct} Prozent zur nächsten Stufe',
   'screens.ach.markDone': 'erreicht',
   'screens.ach.markLocked': 'gesperrt',
+  'screens.ach.claim': "{gold} holen",
+  'screens.ach.claimAria': "{gold} Gold für {name} holen",
+  'screens.ach.claimedTitle': "+{gold} Gold",
+  'screens.ach.rewardReady': "Belohnung bereit: {gold} Gold",
+  'screens.ach.openClaims': "{n} {n|Belohnung|Belohnungen} abzuholen",
 
   // ----- Shop, Umkleide -----
   'screens.shop.season.newYear': 'Nur zu Neujahr',

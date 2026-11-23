@@ -10,7 +10,7 @@ import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
-import { achTiers, unlocksBetween, type AchievementUnlock } from '../profile/achievements';
+import { achTiers, claimAchievement as payAchievement, unlocksBetween, type AchievementUnlock } from '../profile/achievements';
 import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { settleGame } from '../profile/settle';
@@ -27,6 +27,7 @@ import type { OnboardDraft } from '../ui/screens/onboarding';
 import type { ProfileActions } from '../ui/context';
 import { localInputCapabilities } from '../ui/device';
 import { toast } from '../ui/components/toast';
+import { unlockToastSub } from '../ui/components/achievement-row';
 import { t } from '../i18n';
 import { cosmeticSetKey, seasonKey } from '../ui/text-keys';
 import { updateProfileButton } from '../ui/screens/profile';
@@ -37,7 +38,7 @@ import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
 import { equip, equipBall, equipSet as equipSetParts, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, type ItemSlot } from '../data/items';
-import { ownedCounts } from '../data/achievements';
+import { ACH, ownedCounts } from '../data/achievements';
 import { cosmeticSetById } from '../data/cosmetic-sets';
 import type { ColorName } from '../data/colors';
 import { evidenceOf } from '../game/online-terminal';
@@ -253,7 +254,22 @@ export function createProfileService(d: ProfileServiceDeps) {
   function announceUnlocks(profileId: string, unlocks: readonly AchievementUnlock[]): void {
     recentUnlocks.record(profileId, unlocks.map(u => u.id));
     const show = () => visibleFeatures(S).achievements;
-    for (const u of unlocks) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, show }), 600);
+    // A paying tier names its reward (#1406); the text is read when the toast fires, so purist mode drops it then.
+    for (const u of unlocks) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: unlockToastSub(u.sub, visibleFeatures(S).progression ? u.gold : 0), show }), 600);
+  }
+
+  /** Claim button (#1406): pays every open tier of `id` through the profile layer, saves the stats once and confirms with a toast. Tiers the payout crosses (lifetime gold) are announced like any other. */
+  function claimAchievement(id: string): number {
+    const p = S.profile; if (!p) return 0;
+    const st = statsOf(p), owned = ownedCounts(p.inventory), before = achTiers(st, owned);
+    const gold = payAchievement(st, id, owned);
+    if (gold <= 0) return 0;
+    saveStatsOf(p.id);
+    const ac = ACH.find(a => a.id === id);
+    toast({ ic: ac?.ic ?? 'mark:info', title: t('screens.ach.claimedTitle', { gold }), sub: ac?.name ?? '', show: () => visibleFeatures(S).achievements });
+    announceUnlocks(p.id, unlocksBetween(before, st, p.name, false, owned));
+    refreshProfileButton();
+    return gold;
   }
 
   /** A refused purchase: `buy`/`buySet` would throw here; the screen gets a toast instead of an error. */
@@ -412,13 +428,14 @@ export function createProfileService(d: ProfileServiceDeps) {
     setInputs, setName: setProfileName, setColor: setProfileColor, setCountry: setProfileCountry, setDevice: setProfileDevice,
     create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
     equip: equipItem, equipRandom, unequip: unequipSlot, preview: previewItem, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,
+    claimAchievement,
   };
 
   return {
     inputSelection, setInputs, profileById, refreshProfileButton, newProfile, switchProfile, deleteActiveProfile, createProfile, profileAt,
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, setProfileCountry, setProfileDevice,
-    equipItem, equipSet, recentUnlocks, buyItem, buySet, xpOf, secret, inviteToken, recordLinkJoin, recordProfileForfeit, recordProfileOnlineResult,
+    equipItem, equipSet, recentUnlocks, buyItem, buySet, claimAchievement, xpOf, secret, inviteToken, recordLinkJoin, recordProfileForfeit, recordProfileOnlineResult,
     trackOnlineStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, tourRecord, profileActions,
   };
 }
