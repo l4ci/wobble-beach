@@ -11,7 +11,9 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     if (info.project.use.hasTouch) await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('/dist/index.html');
-    await page.locator('#m-step1 [data-i18n="menu.main.online"]').locator('..').click();
+    // The home Online chip opens the Play menu (#1426); the room settings live behind the Online card's Freund einladen.
+    await page.locator('#m-step1 [data-quick="online"]').click();
+    await page.locator('#oc-friend').click();
     await page.evaluate(() => document.fonts.ready);
     const selector = page.locator('#ol-rules');
     const standard = selector.locator('button').first(), custom = selector.locator('button').last();
