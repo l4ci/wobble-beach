@@ -677,10 +677,12 @@ export const SCENARIOS: Scenario[] = [
     name: viewport === 'desktop' ? 'online-end-ranked' : 'online-end-ranked-mobile', preset: 'player', viewport, compare: 'ref', cloud: true, signedIn: true,
     run: async (page) => {
       await startMatch(page, 'bot');
-      await tick(page, 30);
+      await tick(page, 240);   // past the countdown and the control hints
       await page.evaluate(() => {
         const { S } = window.__wbDebug!.core!.host;
-        S.match.phase = 'over';
+        S.match.phase = 'over'; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]]; S.match.score = [15, 9];
+        S.online.cosmetics[0].name = 'Ann'; S.online.cosmetics[1].name = 'Ben';
+        S.hud.zoomFx = null; S.hud.scoreFx = null;   // no serve banner over the end screen
         S.mode = 'online'; S.online.side = 0; S.online.phase = 'ended'; S.online.endReason = 'over'; S.online.connectionAlive = true;
         S.online.conn.ranked = true;
         window.__tick(2);
