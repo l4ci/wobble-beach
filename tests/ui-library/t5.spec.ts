@@ -46,6 +46,13 @@ test('pause: resume and settings emit their ports; leaving an offline match does
   await expect(frame.locator('#p-overview .pause-participant')).toHaveCount(2);
 });
 
+test('pause: the board X resumes like Escape and leaves nothing (#1204)', async ({ page }) => {
+  const frame = await openCase(page, 'pause-actions', pristine);
+  await frame.locator('#p-close').click();
+  await event(page, 'match.resume');
+  await expect(page.locator('#events li', { hasText: 'match.toMainMenu' })).toHaveCount(0);
+});
+
 test('pause: giving up an online match tells the other side before the link goes', async ({ page }) => {
   const frame = await openCase(page, 'pause-online', pristine);
   await frame.locator('#p-main').click();

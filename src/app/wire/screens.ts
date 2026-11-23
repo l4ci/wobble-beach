@@ -129,7 +129,7 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   const onlineLobby = mountOnlineLobby(menuEl, h.context.uiCtx);
   const onlineStatus = mountOnlineStatus(menuEl, h.context.uiCtx);
   const tournamentSetup = mountTournamentSetup(menuEl, h.context.uiCtx);
-  const pauseMenu = mountPause(menuEl, h.context.uiCtx);
+  const pauseMenu = mountPause($('cardwrap'), h.context.uiCtx);   // a card board in #cardwrap (#1204)
   return { matchStatus, mainMenu, modeSelect, matchSetup, onlineLobby, onlineStatus, tournamentSetup, pauseMenu };
 }
 

@@ -1,40 +1,27 @@
-  .pausebg{position:absolute;inset:0;background:linear-gradient(90deg,rgba(29,35,64,0),rgba(29,35,64,.55) 45%,rgba(29,35,64,.75))}
-  .pausehead{color:var(--sun);position:absolute;right:6vw;top:9vh;font-size:clamp(46px,10vw,116px);transform:rotate(-4deg);pointer-events:none}
+  /* Pause (#1204): a narrow card in #cardwrap, like every menu board. The ribbon is the shared title, the X resumes,
+     the footer holds Give up (left, red) and Resume. Overview and the three menu ways sit side by side from 640px. */
+  #menu:has(#m-pause:not([hidden])) .cardwrap{width:min(640px,100%)}
+  #m-pause .pause-board{display:grid;gap:var(--space-3) var(--space-5);align-items:start}
+  @media (min-width:640px){#m-pause .pause-board{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+  #m-pause .pause-participants{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:2px 0 var(--space-3);padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink)}
+  #m-pause .pause-participant{display:flex;flex-direction:column;gap:2px;min-width:0}
+  #m-pause .pause-participant:first-child{align-items:flex-end;text-align:right}
+  /* Names break between words; a single long word still breaks inside (max-width lets break-word act in the flex column). */
+  #m-pause .pause-participant strong{display:block;max-width:100%;font-size:16px;font-weight:700;line-height:1.2;overflow-wrap:break-word}
+  #m-pause .pause-participant strong::before{content:"";display:inline-block;box-sizing:border-box;width:16px;height:16px;margin-right:6px;vertical-align:-2px;border-radius:50%;background:var(--participant-color);border:3px solid var(--ink)}
+  #m-pause .pause-bot{font-size:12.5px;font-weight:700;color:var(--text-hint)}
+  #m-pause .pause-vs{font:400 20px/1 "Luckiest Guy",Impact,sans-serif;color:#ff7a1a;-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
+  #m-pause .pause-rules{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:15px}
+  #m-pause .pause-rules > div{display:contents}
+  #m-pause .pause-rules dt{font-family:"Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
+  #m-pause .pause-rules dd{display:flex;align-items:center;gap:6px;margin:0;font-weight:700;overflow-wrap:anywhere}
+  #m-pause .pause-list{display:flex;flex-direction:column;gap:10px}
+  #m-pause .pause-list .btn{width:100%}
+  /* Online, the live pause note keeps its corner (a toast may hold the top); the pause card ends above it. Height: settings-ui.ts. */
+  body.pause-online-note #menu:has(#m-pause:not([hidden])){--pause-note-room:calc(var(--settings-pause-height,72px) + max(24px,calc(env(safe-area-inset-bottom) + 24px)));padding-bottom:var(--pause-note-room)}
+  body.pause-online-note #menu:has(#m-pause:not([hidden])) .cardwrap{max-height:calc(var(--app-height,100dvh) - var(--panel-top,36px) - var(--pause-note-room))}
+  /* Button list of the result and the online end (still free over the scene until their own slices). */
   .plist{position:absolute;right:6vw;top:32vh;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-  #m-pause .pause-content{position:absolute;inset:30% 6vw 14%;display:flex;align-items:flex-start;gap:clamp(32px,6vw,96px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:16px;margin:-16px;scroll-padding:16px}
-  #m-pause #p-overview{flex:1;min-width:0;color:#fff;text-shadow:0 2px 3px var(--ink)}
-  #m-pause .pause-participant{display:flex;flex-direction:column;gap:4px;min-width:0}
-  #m-pause .pause-participant strong{color:#fff;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(28px,3.5vw,48px);font-weight:400;line-height:1.2;overflow-wrap:anywhere;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
-  #m-pause .pause-participant strong::before{content:"";display:inline-block;width:.45em;height:.45em;margin-right:.3em;vertical-align:.08em;border-radius:50%;background:var(--participant-color);border:2px solid #fff;box-shadow:0 0 0 2px var(--ink)}
-  #m-pause .pause-bot{font-size:18px;font-weight:600}
-  #m-pause .pause-vs{display:block;font-size:20px;font-weight:700;margin:8px 0}
-  #m-pause .pause-rules{display:flex;flex-wrap:wrap;gap:16px 32px;margin:24px 0 0;font-size:18px}
-  #m-pause .pause-rules dt{font-weight:500;opacity:.85}
-  #m-pause .pause-rules dd{margin:4px 0 0;font-weight:700;overflow-wrap:anywhere}
-  /* Explicit icon-row metrics replace platform-dependent emoji fallback fonts. */
-  #m-pause .pause-rules dd:has(>.inline-icon){line-height:calc(1em + 10px);min-height:calc(1em + 10px)}
-  #m-pause .plist{position:static;transform:none;flex:0 1 auto;min-width:0;max-width:50%;padding:8px;box-sizing:border-box}
-  #m-pause .plist button{overflow-wrap:anywhere;max-width:100%;text-align:right}
-  .viewport-constrained #m-pause .pausehead{top:9%;font-size:clamp(28px,calc(var(--app-height,100vh)*.13),116px)}
-  @media(max-height:500px){#m-pause .pausehead{font-size:clamp(28px,calc(var(--app-height,100vh)*.13),70px)}}
-  /* Same low-screen cap as the other page headlines (typography.css, #1096). */
-  @media(max-height:450px){#m-pause .pausehead,.viewport-constrained #m-pause .pausehead{font-size:min(34px,calc(var(--app-height,100vh)*.1))}}
-  /* Short landscape: the four-row list keeps the longest entry clear of the online pause note in the bottom-right corner. */
-  @media(max-height:500px){#m-pause .plist button:not(.dim){font-size:26px}}
-  /* Short landscape: both players on one line and tighter rules, so a custom game's extra rows fit without scrolling. */
-  @media(max-height:500px) and (min-width:761px){
-    #m-pause .pause-participants{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-    #m-pause .pause-vs{display:inline;margin:0}
-    #m-pause .pause-rules{margin-top:12px;gap:8px 20px;font-size:15px}
-    #m-pause .pause-rules dd{margin-top:0}
-  }
-  @media(max-width:760px){
-    #m-pause .pause-content{top:27%;bottom:5%;flex-direction:column;gap:28px}
-    #m-pause #p-overview{flex:none;width:100%}
-    #m-pause .plist{max-width:100%;width:100%;flex:none;align-items:flex-start}
-    #m-pause .plist button{text-align:left;transform:none}
-    #m-pause .pause-participant strong{font-size:30px}
-  }
   .plist button{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(26px,5vw,54px);letter-spacing:1px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);background:none;border:0;cursor:pointer;transform:rotate(-4deg);transition:transform .12s,color .12s;padding:4px 0}
   @media (hover:hover){.plist button:hover{color:#fff;transform:rotate(-4deg) translateX(-10px) scale(1.05)}}
   .plist button.dim{font-size:clamp(18px,3vw,32px);opacity:.9}

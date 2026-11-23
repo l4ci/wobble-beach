@@ -101,7 +101,10 @@ export function createSettingsUi(d: SettingsUiDeps) {
     const withNote = !!d.settings.target() && containerVisible && (id === 'm-settings' || id === 'm-profile')
       && s.mode === 'online' && ONLINE_PAUSE_PHASES.includes(s.online.phase);
     doc.body.classList.toggle('settings-online-pause', withNote);
-    if (withNote) {
+    // The pause card (#1204) leaves the note in its corner, where no toast lands, and ends above it.
+    const pauseNote = containerVisible && id === 'm-pause' && s.mode === 'online' && ONLINE_PAUSE_PHASES.includes(s.online.phase);
+    doc.body.classList.toggle('pause-online-note', pauseNote);
+    if (withNote || pauseNote) {
       d.onlinePause.render();
       const height = Math.ceil(d.onlinePause.el.getBoundingClientRect().height) + 'px';
       if (height !== pauseBannerHeight) { pauseBannerHeight = height; doc.body.style.setProperty('--settings-pause-height', height); }

@@ -35,9 +35,9 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
     await page.setViewportSize(size);
     await expect.poll(() => page.evaluate(() => { window.__tick(1); return [document.body.clientWidth, document.body.clientHeight]; })).toEqual([size.width, size.height]);
     const geometry = await page.evaluate(() => {
-      const overview = document.getElementById('p-overview')!, actions = document.querySelector('#m-pause .plist')!, content = document.querySelector('#m-pause .pause-content')!;
+      const overview = document.getElementById('p-overview')!, actions = document.querySelector('#m-pause .pause-list')!, content = document.getElementById('m-pause')!;
       const a = overview.getBoundingClientRect(), b = actions.getBoundingClientRect();
-      return { titleBottom: document.querySelector('#m-pause .pausehead')!.getBoundingClientRect().bottom, contentTop: content.getBoundingClientRect().top + 16, overlap: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+      return { titleBottom: document.querySelector('.cardwrap > .ptitle')!.getBoundingClientRect().bottom, contentTop: content.getBoundingClientRect().top + 16, overlap: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
         widths: [overview, content, ...overview.querySelectorAll('strong,dd')].map(el => [el.scrollWidth, el.clientWidth]), actionBounds: [...actions.querySelectorAll('button')].map(el => { const r = el.getBoundingClientRect(); return [r.left, r.right]; }), bodyWidth: document.body.scrollWidth, width: innerWidth };
     });
     expect(geometry.overlap).toBe(false);
@@ -54,6 +54,7 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
   await expect(page.locator('#p-resume')).toBeFocused();
   await expect(overview.locator('strong')).toHaveText([first, second]);
   await page.click('#p-resume'); await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('#menu')).toBeHidden();   // the pause card must not keep the closed menu on screen (#1204)
   await page.keyboard.press('Escape'); await page.click('#p-main');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 });

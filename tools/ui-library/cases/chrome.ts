@@ -55,7 +55,7 @@ const phaseAndMode = (pausedFrom: string | null, mode: 'bot' | 'bots'): StateExp
 async function mountPauseCase(fixture: FixtureContext, options: ServiceOptions): Promise<void> {
   const [{ mountPause }, svc] = await Promise.all([import('../../../src/ui/screens/pause'), serviceModel(fixture, { paused: true, ...options })]);
   wire(svc.ctx, fixture);
-  const handle = mountPause(menuRoot(), svc.ctx);
+  const handle = mountPause(fixture.card, svc.ctx);   // a card in #cardwrap, like production (#1204)
   svc.ctx.router.register(handle.def, handle.el);
   svc.ctx.router.show('m-pause');
   handle.render();
@@ -86,14 +86,15 @@ const pauseOverview: LibraryCase = {
 };
 const pauseActions: LibraryCase = {
   ...pauseMeta, id: 'pause-actions', title: 'Pause · resume, settings and leave labels',
-  description: `The four pause buttons. The leave button is labelled by what the player is doing: give up a running match, leave a finished one, end a bot-vs-bot watch. ${NOTE}`,
-  states: ['give-up', 'leave', 'end-game', 'resume', 'settings', 'stats'], obligations: [],
+  description: `The pause board (#1204): the X resumes like Escape, the footer holds the red leave button left of Resume, the body lists Settings, Stats and Quests. The leave button is labelled by what the player is doing: give up a running match, leave a finished one, end a bot-vs-bot watch. ${NOTE}`,
+  states: ['give-up', 'leave', 'end-game', 'resume', 'close', 'settings', 'stats'], obligations: [],
   capabilities: 'Real pause factory; clicks emit match.resume, settings.open, stats.show and match.toMainMenu.',
   expectations: [
-    { state: 'give-up', selector: '#p-main', text: key('menu.pause.giveUp') },
+    { state: 'give-up', selector: '.actions .left #p-main.danger', text: key('menu.pause.giveUp') },
     { state: 'leave', selector: '#p-main', text: key('menu.pause.leave'), act: phaseAndMode('over', 'bot') },
     { state: 'end-game', selector: '#p-main', text: key('menu.pause.endGame'), act: phaseAndMode(null, 'bots') },
-    { state: 'resume', selector: '#p-resume', role: 'button', text: key('menu.pause.resume') },
+    { state: 'resume', selector: '.actions #p-resume.primary', role: 'button', text: key('menu.pause.resume') },
+    { state: 'close', selector: '#m-pause > #p-close.pclose', role: 'button', text: key('menu.pause.resume') },
     { state: 'settings', selector: '#p-settings', role: 'button', text: key('menu.pause.settings') },
     { state: 'stats', selector: '#p-stats', role: 'button', text: key('menu.pause.stats') },
   ],

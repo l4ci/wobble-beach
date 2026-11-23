@@ -60,7 +60,7 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     // The settings read the page-level version label (index.html); the library page carries one too.
     if (variant === 'paused-participants') {
       const { mountPause } = await import('../../../src/ui/screens/pause');
-      const pause = mountPause(document.getElementById('menu')!, model.ctx);
+      const pause = mountPause(fixture.card, model.ctx);
       model.ctx.router.register(pause.def, pause.el); pause.render();
     }
     let selectedLanguage = fixture.locale as string;

@@ -21,13 +21,6 @@ body.settings-online-pause:has(#settings-button:not([hidden])) #online-pause{top
 @container app-viewport (min-width:901px){
   body:has(#settings-button:not([hidden])) #online-quick-bar{max-width:calc(100% - 360px)}
 }
-/* A short pause header can share the toolbar row; keep its painted edge clear. */
-@container app-viewport (min-width:701px){
-  @media (max-height:400px){
-    body:has(#app-controls #menubtn:not(.hidden)) #m-pause .pausehead{right:max(6vw,68px)}
-  }
-  body.viewport-constrained:has(#app-controls #menubtn:not(.hidden)) #m-pause .pausehead{right:max(6vw,68px)}
-}
 /* The separate sensor-permission action stays below the shared controls. */
 body:has(#settings-button:not([hidden])) #tilthud{top:max(68px,calc(env(safe-area-inset-top) + 68px));max-width:calc(100% - 24px)}
 /* Narrow award notices leave the shared control row visible. */
