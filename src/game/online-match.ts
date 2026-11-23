@@ -183,12 +183,16 @@ function holdsResult(o: Session['online']): boolean {
   return o.endReason === 'over' && o.settledAt !== null && !o.peerSettled && (o.reconnectSince !== null || o.now() - o.settledAt < OVER_GRACE_MS);
 }
 
-/** An ambiguous link loss freezes attributed pause time and opens the confirmed-scoreless or conservative window. */
+/**
+ * An ambiguous link loss freezes attributed pause time and opens the reconnect window. An unranked confirmed-scoreless pause
+ * has the short one: it ends without a result either way. A ranked 0:0 departure can count (#1332), so it waits as long as a
+ * match with a score (#1410).
+ */
 function linkLost(app: AppState): void {
   const o = app.session.online;
   if (!isLive(o.phase) && !holdsResult(o)) return;
   if (o.reconnectSince !== null) { setLink(o, false); o.control?.disconnect(); return; }
-  o.reconnectWindow = o.endReason === 'over' ? OVER_GRACE_MS : o.control?.confirmedScoreless ? SCORELESS_ABANDON_MS : RECONNECT_MS;
+  o.reconnectWindow = o.endReason === 'over' ? OVER_GRACE_MS : o.control?.confirmedScoreless && !o.conn.ranked ? SCORELESS_ABANDON_MS : RECONNECT_MS;
   o.reconnectSince = o.now(); o.reconnectLeft = Math.ceil(o.reconnectWindow / 1000);
   setLink(o, false); o.control?.disconnect();
   refreshPhase(o);

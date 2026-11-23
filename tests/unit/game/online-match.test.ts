@@ -1,7 +1,7 @@
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
-import { PAUSE_BUDGET_MS, RECONNECT_MS } from '../../../src/config/net';
+import { PAUSE_BUDGET_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../../../src/config/net';
 import { isPaused, onlineMatch, SYNC_RESEND_MS } from '../../../src/game/online-match';
 import { IDLE } from '../../../src/sim/input-frame';
 import { onlineSky, pickSetDaytime, type TickDeps } from '../../../src/game/session';
@@ -212,6 +212,39 @@ describe('OnlineMatch', () => {
     Object.defineProperty(unranked.app.session.online.runner!, 'verifiedThrough', { get: () => 600 });
     unranked.m.linkLost(); unranked.clock.ms = RECONNECT_MS;
     expect(unranked.m.tick(unranked.tickDeps)).toEqual([]);
+  });
+
+  /** Pauses `h`'s host side at 0:0 and lets the guest acknowledge it: a confirmed scoreless pause. */
+  function confirmScoreless(h: ReturnType<typeof host>) {
+    h.m.pause('menu');
+    const state = h.channel.sent.filter(x => x.t === 'pause-state').at(-1);
+    if (state?.t !== 'pause-state') throw new Error('no pause state sent');
+    h.channel.deliver({ t: 'pause-state-ack', match: HS.seed, rev: state.rev, seq: state.accounts[1].seq, point: false });
+    expect(h.app.session.online.control?.confirmedScoreless).toBe(true);
+  }
+
+  it('1410 AC-1 AC-3 a lost link in a confirmed scoreless pause waits RECONNECT_MS when ranked, 15 s when unranked', () => {
+    const ranked = rankedHost(-1), unranked = host();
+    for (const h of [ranked, unranked]) { confirmScoreless(h); h.clock.ms = 1_000; h.m.linkLost(); }
+    expect(ranked.m.reconnectDeadline()).toBe(1_000 + RECONNECT_MS);
+    expect(unranked.m.reconnectDeadline()).toBe(1_000 + SCORELESS_ABANDON_MS);
+    ranked.clock.ms = 1_000 + SCORELESS_ABANDON_MS + 1;
+    expect(ranked.m.tick(ranked.tickDeps)).toEqual([]);
+    expect(ranked.m.view().phase).toBe('reconnecting');   // a link back between 15 and 60 s still resumes
+  });
+
+  it('1410 AC-2 after the ranked 0:0 window both seats agree with the server: no result before tick 120, a result from it', () => {
+    const departures = (verified: number) => {
+      const stayer = rankedHost(verified, () => true, () => true), leaver = rankedHost(verified, () => false);
+      for (const h of [stayer, leaver]) { confirmScoreless(h); h.m.linkLost(); h.clock.ms = SCORELESS_ABANDON_MS; }
+      const early = [stayer.m.tick(stayer.tickDeps), leaver.m.tick(leaver.tickDeps)];
+      for (const h of [stayer, leaver]) h.clock.ms = RECONNECT_MS;
+      return { early, after: [stayer.m.tick(stayer.tickDeps), leaver.m.tick(leaver.tickDeps)] };
+    };
+    const before = departures(118), from = departures(119);
+    expect([before.early, from.early]).toEqual([[[], []], [[], []]]);
+    expect(before.after).toEqual([[], []]);   // the server voids a silent leaver before tick 120 as `unattested`
+    expect(from.after).toMatchObject([[{ kind: 'departure', outcome: { winner: 0 } }], [{ kind: 'departure', outcome: { winner: 1 } }]]);
   });
 
   it('a restored link sends sync and the match plays on', () => {
