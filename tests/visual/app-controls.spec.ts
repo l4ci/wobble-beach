@@ -84,9 +84,9 @@ async function titleClear(page: Page, selector: string) {
   })).toEqual([]);
 }
 
-/** The card's X (#m-back) is clear of every shared app control and is the topmost element at its centre, so a tap closes the card. */
-async function closeClear(page: Page) {
-  await expect.poll(() => page.locator('#m-back').evaluate(el => {
+/** The card's X (#m-back, or another close control) is clear of every shared app control and is the topmost element at its centre, so a tap closes the card. */
+async function closeClear(page: Page, selector = '#m-back') {
+  await expect.poll(() => page.locator(selector).evaluate(el => {
     const x = el.getBoundingClientRect();
     const covered = [...document.querySelectorAll('#app-controls button')].filter(button => {
       const r = button.getBoundingClientRect();
@@ -112,6 +112,18 @@ test('match setup on a tall phone keeps the X clear of the toolbar (two players,
   await expect(page.locator('#r-cu-touch')).toBeVisible();
   await titleClear(page, '#m-vs'); await titleClear(page, '#m-title'); await closeClear(page);
   await page.locator('#m-back').click();
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+});
+
+test('tournament setup on a tall phone keeps its close control clear of the toolbar @desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  await openPlay(page);
+  await page.click('.modebtn[data-mode="tournament"]'); await finishAnimations(page);
+  await expect(page.locator('#settings-button')).toBeVisible();
+  // In a tournament the match itself never opens match setup (input-assignments.ts goes back to the bracket); its setup is #m-tour.
+  await closeClear(page, '#t-back');
+  await page.locator('#t-back').click();
   await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
 });
 
