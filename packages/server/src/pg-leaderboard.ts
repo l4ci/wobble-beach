@@ -1,40 +1,39 @@
 import type pg from 'pg';
-import { LEADERBOARD_TOP } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
-import { boardReply, type LeaderboardStore, type PlacedRow } from './leaderboard';
+import type { LeaderboardStore, Listed } from './leaderboard';
 
-interface Row { rating: number | null; games: number | null; hidden: boolean; pos: number | null; rank: number | null; name: string | null; country: string | null; row_rating: number | null; row_games: number | null; you: boolean | null }
+interface Row { account_id: string; rating: number; games: number; at: string | number; name: string; country: string }
+interface OwnRow { rating: number | null; games: number | null; hidden: boolean | null; listed: Row | null }
+
+const LISTED = `
+SELECT r.account_id, r.rating, r.games, e.updated_at AS at, e.name, e.country
+FROM ratings r JOIN board_entries e ON e.account_id = r.account_id
+WHERE e.name IS NOT NULL AND NOT e.hidden
+  AND NOT EXISTS (SELECT 1 FROM pending_account_deletions p WHERE p.account_id = r.account_id)`;
+
+/** The caller's rating and entry, and its listing under the same conditions as `LISTED` (one row, nulls when it has none). */
+const OWN = `
+SELECT r.rating, r.games, e.hidden,
+  (SELECT row_to_json(l) FROM (${LISTED} AND r.account_id = a.id) l) AS listed
+FROM (SELECT $1::uuid AS id) a LEFT JOIN ratings r ON r.account_id = a.id LEFT JOIN board_entries e ON e.account_id = a.id`;
+
+/** `updated_at` is a bigint of epoch ms: a string from a column, a number from `row_to_json`. */
+const listed = (r: Row): Listed => ({ id: r.account_id, rating: r.rating, games: r.games, at: Number(r.at), name: r.name, country: r.country });
 
 /**
- * One statement, so the top rows and the caller's standing come from one snapshot. `me` always yields one row; the listed rows
- * join onto it, so an empty board still answers the caller's standing (with null row columns). Every listed account is ranked
- * on each read (no index, no cache): ratings and entries hold one row per account, and the board is signed-in only.
+ * Every listed account in one statement, without a caller: `leaderboardReader` ranks it and keeps it for at most 30 s (#1411), so
+ * the scan runs once per window, not once per read. The caller's own state is read on every call, by primary key, under the
+ * session and device check.
  */
-const BOARD = `
-WITH listed AS (
-  SELECT r.account_id, r.rating, r.games, e.name, e.country,
-    rank() OVER (ORDER BY r.rating DESC)::int AS rank,
-    row_number() OVER (ORDER BY r.rating DESC, r.games DESC, e.updated_at ASC, r.account_id ASC)::int AS pos
-  FROM ratings r JOIN board_entries e ON e.account_id = r.account_id
-  WHERE e.name IS NOT NULL AND NOT e.hidden
-    AND NOT EXISTS (SELECT 1 FROM pending_account_deletions p WHERE p.account_id = r.account_id)
-), me AS (
-  SELECT r.rating, r.games, coalesce(e.hidden, false) AS hidden
-  FROM (SELECT $1::uuid AS id) a LEFT JOIN ratings r ON r.account_id = a.id LEFT JOIN board_entries e ON e.account_id = a.id
-)
-SELECT me.rating, me.games, me.hidden, l.pos, l.rank, l.name, l.country, l.rating AS row_rating, l.games AS row_games, l.account_id = $1 AS you
-FROM me LEFT JOIN (SELECT * FROM listed WHERE pos <= $2 OR account_id = $1) l ON true
-ORDER BY l.pos`;
-
 export function pgLeaderboardStore(pool: pg.Pool): LeaderboardStore {
   return {
-    read(proof, device) {
+    async listed() {
+      return (await pool.query<Row>(LISTED)).rows.map(listed);
+    },
+    own(proof, device) {
       return withAccountTransaction(pool, proof, device, async client => {
-        const asOf = proof.now();
-        const rows = (await client.query<Row>(BOARD, [proof.accountId, LEADERBOARD_TOP])).rows;
-        const me = rows[0]!;
-        const placed = rows.flatMap((r): PlacedRow[] => r.pos === null ? [] : [{ pos: r.pos, rank: r.rank!, name: r.name!, country: r.country!, rating: r.row_rating!, games: r.row_games!, you: r.you === true }]);
-        return boardReply(placed, { rating: me.rating === null ? null : { rating: me.rating, games: me.games! }, hidden: me.hidden }, asOf);
+        const me = (await client.query<OwnRow>(OWN, [proof.accountId])).rows[0]!;
+        return { rating: me.rating === null ? null : { rating: me.rating, games: me.games! }, hidden: me.hidden ?? false, listed: me.listed && listed(me.listed) };
       }, 'share');
     },
   };

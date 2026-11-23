@@ -108,9 +108,15 @@ Für gewertete Partien schickt dein Spiel dem Server das Protokoll deiner Eingab
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO; für die Betrugsabwehr Art. 6 Abs. 1 lit. f DSGVO.
 
+Für Online-Partien zwischen zwei Konten zählt der Server, wie die Partien enden. Er führt Zähler je Konto und je Paar von Konten: wie oft die beiden gegeneinander gespielt haben, wie die Partien endeten (regulär oder auffällig, zum Beispiel weil ein Spieler die Partie verlassen oder kein vollständiges Eingabeprotokoll geschickt hat) und wie viele auffällige gewertete Ergebnisse gegen jeden der beiden zählen. Die Zähler dienen dazu, abgesprochene oder manipulierte Ergebnisse zu erkennen, damit die Wertungen fair bleiben (Abschnitt 15). Die Zähler eines Kontos werden mit dem Konto gelöscht, die Zähler eines Paares, sobald eines der beiden Konten gelöscht wird. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist eine faire Wertung ohne Betrug.
+
 ## 7. Rangliste und Profilname
 
-Wenn du an gewerteten Online-Duellen teilnimmst, erscheinen dein Profilname, dein Aussehen im Spiel und deine Wertung in der öffentlichen Rangliste. Wähle einen Namen, der dich nicht identifiziert, wenn du nicht erkannt werden willst. In den Profileinstellungen kannst du die Anzeige in der Rangliste abschalten.
+Jedes Konto hat eine Wertung nach dem Elo-System. Sie ändert sich nur durch gewertete Online-Duelle, deren Ergebnis der Server geprüft hat (Abschnitt 6).
+
+Bist du angemeldet, speichert der Server einen Eintrag für die Rangliste: Name und Flagge des Profils, das du in den Profileinstellungen dafür wählst, sonst deines aktiven Profils. Sobald du eine Wertung hast, sehen alle angemeldeten Spieler in der Rangliste deinen Rang, diesen Namen, diese Flagge, deine Wertung, die Zahl deiner gewerteten Partien und ob deine Wertung noch vorläufig ist. Deine E-Mail-Adresse, deine Konto-ID und dein Aussehen im Spiel zeigt die Rangliste nicht. Wähle einen Namen, der dich nicht identifiziert, wenn du nicht erkannt werden willst.
+
+In den Profileinstellungen kannst du dich in der Rangliste verbergen. Dann erscheint dein Eintrag dort nicht. Deine Wertung zählt weiter; du siehst sie und die Zahl deiner Partien, aber keinen Rang. Wertung und Eintrag werden mit dem Konto gelöscht.
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
 
@@ -133,7 +139,7 @@ Du kannst dein Konto im Spiel selbst löschen. Dafür bestätigst du die Löschu
 
 ## 11. Empfänger
 
-Deine Daten erhalten nur die genannten Auftragsverarbeiter (Hosting, E-Mail-Versand). Ich verkaufe keine Daten und gebe sie nicht zu Werbezwecken weiter.
+Deine Daten erhalten nur die genannten Auftragsverarbeiter (Hosting, E-Mail-Versand) und, wie in Abschnitt 7 und 8 beschrieben, andere Spieler. Ich verkaufe keine Daten und gebe sie nicht zu Werbezwecken weiter.
 
 ## 12. Deine Rechte
 
@@ -155,9 +161,9 @@ Wobble Beach richtet sich nicht an Kinder unter 16 Jahren. Bist du jünger, frag
 
 ## 15. Automatisierte Entscheidungen
 
-Es gibt keine automatisierte Entscheidungsfindung im Sinne von Art. 22 DSGVO.
+Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gewertetes Ergebnis deine Wertung ändert. Grundlage sind die Zähler aus Abschnitt 6. Zählen gegen ein Konto in den gewerteten Partien gegen denselben Gegner viele auffällige Ergebnisse, und machen sie einen großen Teil dieser Partien aus, gilt das Konto für dieses Paar als auffällig. Gewinnt es danach eine gewertete Partie gegen diesen Gegner, ändert sich die Wertung keines der beiden Spieler. Die Regel sperrt kein Konto und schränkt sonst nichts ein. Hältst du eine solche Entscheidung für falsch, schreib an [admin@volkerotto.net](mailto:admin@volkerotto.net). Eine Entscheidung mit rechtlicher oder ähnlich erheblicher Wirkung im Sinne von Art. 22 DSGVO ist das nicht.
 
 ## 16. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 22. November 2026.
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 23. November 2026.
 `;
