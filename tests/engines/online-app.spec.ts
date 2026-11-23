@@ -82,7 +82,7 @@ async function equipBallFixture(page: Page, ball: 'ball:earth' | 'ball:swirl') {
 const expectServingBall = async (page: Page) => {
   const w = await page.evaluate(() => window.__wbDebug!.online.world());
   expect(w.ballBySide).toEqual(['ball:earth', 'ball:swirl']);
-  expect(w.renderedBallStyle).toBe(w.server === 0 ? 11 : 1);
+  expect(w.renderedBall).toBe(w.server === 0 ? 'ball:earth' : 'ball:swirl');
 };
 const openLobby = async (page: Page) => {
   if (await page.locator('#m-online').evaluate(e => !(e as HTMLElement).hidden)) return;
@@ -1576,24 +1576,24 @@ test('273 serving equipment agrees on both apps through points, reconnect and re
   // 529: live phases render the current server's ball; point, set break and over keep the ball of the rally
   // that just ended, although the award already flipped `server`. Keyed by score, the held ball must match on both apps.
   const HELD = new Set(['point', 'setend', 'over', 'paused']);
-  const heldByScore: Map<string, number>[] = [];
+  const heldByScore: Map<string, string | null>[] = [];
   // Both checks run while the rally is live: after the end the ball holds the final rally's server (529).
   for (const p of [a.page, b.page]) await expectServingBall(p);
   for (const p of [a.page, b.page]) {
     await expect(p.locator('#online-end')).toBeVisible({ timeout: 120_000 });
-    const samples = await p.evaluate(() => (window as unknown as { __ballSamples: { server: number; renderedBallStyle: number; ballBySide: string[]; phase: string; score: number[] }[] }).__ballSamples);
+    const samples = await p.evaluate(() => (window as unknown as { __ballSamples: { server: number; renderedBall: string | null; ballBySide: string[]; phase: string; score: number[] }[] }).__ballSamples);
     expect(new Set(samples.map(s => s.server))).toEqual(new Set([0, 1]));
     expect(samples.some(s => s.phase === 'point')).toBe(true);
-    const held = new Map<string, number>();
+    const held = new Map<string, string | null>();
     let rallyServer: number | undefined;
     for (const s of samples) {
       expect(s.ballBySide).toEqual(['ball:earth', 'ball:swirl']);
       if (!HELD.has(s.phase)) rallyServer = s.server;
       const shown = HELD.has(s.phase) ? rallyServer ?? s.server : s.server;
-      expect(s.renderedBallStyle).toBe(shown === 0 ? 11 : 1);
-      if (HELD.has(s.phase)) held.set(s.score.join(':'), s.renderedBallStyle);
+      expect(s.renderedBall).toBe(shown === 0 ? 'ball:earth' : 'ball:swirl');
+      if (HELD.has(s.phase)) held.set(s.score.join(':'), s.renderedBall);
     }
-    expect(samples.some(s => s.phase === 'point' && s.renderedBallStyle !== (s.server === 0 ? 11 : 1))).toBe(true);
+    expect(samples.some(s => s.phase === 'point' && s.renderedBall !== (s.server === 0 ? 'ball:earth' : 'ball:swirl'))).toBe(true);
     heldByScore.push(held);
   }
   // One set, so a score names one rally end; a mispredicted score on one app cannot recur in the true sequence.

@@ -12,7 +12,7 @@ export const variantName = (v: string): string => known(variantKey(v), v);
 /** Anzeigename eines Items ("Kappe", "Kappe (Rot)"). */
 export function itemLabel(id: string): string {
   const ball = ballById(id);
-  if (ball) return t(ballKey(ball.style));
+  if (ball) return t(ballKey(ball.id));
   const color = colorOfItem(id);
   if (color) return colorLabel(color);
   const [part, variant] = id.split(':');

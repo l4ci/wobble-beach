@@ -176,7 +176,7 @@ async function match() {
   const make = (side: Side, seed: number) => {
     const app: AppState = createAppState({ createFxState, rng: seededRng(seed) });
     const svc: OnlineService = createOnlineService({
-      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), ballStyleCount: 14, openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
+      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
       net: { connectSignaling: () => net.connectSignaling(side), connectPeer, certificate: () => Promise.resolve({ print: side === 'host' ? '01' : '02' } as unknown as RTCCertificate) },
     });
     return { app, svc, o: app.session.online, c: app.session.online.conn };
