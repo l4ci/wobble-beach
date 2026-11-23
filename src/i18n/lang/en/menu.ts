@@ -81,8 +81,9 @@ export const enMenu = {
   'menu.mode.tour': 'Tournament',
   'menu.mode.tourSub': 'Single / Double Elimination',
   'menu.mode.soon': 'SOON',
-  'menu.mode.onlineMatch': 'Online Match',
-  'menu.mode.onlineSub': 'By code · LAN and internet',
+  'menu.online.title': 'Online',
+  'menu.online.quick': 'Quick match',
+  'menu.online.friend': 'Invite a friend',
 
   // match setup
   'menu.setup.settings': 'Settings',

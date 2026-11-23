@@ -114,7 +114,7 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
         });
       }
       await page.mouse.move(0, 0);
-      await page.addStyleTag({ content: '#m-sub .modebtn{opacity:1;transform:none}' });
+      await page.addStyleTag({ content: '#m-sub :is(.modebtn,.online-card){opacity:1;transform:none}' });
       await tick(page, 1);
     },
   })));
@@ -562,7 +562,7 @@ export const SCENARIOS: Scenario[] = [
     await openModes(page);
     await page.mouse.move(0, 0);
     // capture() disables animations; retain cardIn's final state rather than the initial opacity:0.
-    await page.addStyleTag({ content: '#m-sub .modebtn { opacity: 1; transform: none; }' });
+    await page.addStyleTag({ content: '#m-sub :is(.modebtn, .online-card) { opacity: 1; transform: none; }' });
   } },
   { ...setup('setup-bot', 'bot'), compare: 'ref' },
   { ...setup('setup-bot-custom', 'bot'), compare: 'ref', run: async page => {

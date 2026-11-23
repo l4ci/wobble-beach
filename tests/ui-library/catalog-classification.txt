@@ -97,6 +97,7 @@ news-steps composition
 not-found composition
 onboarding composition
 online-afk-warning composition
+online-card composition
 online-end composition
 online-end-afk composition
 online-end-departure composition

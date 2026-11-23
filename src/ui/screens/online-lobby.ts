@@ -118,7 +118,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const sync = (): void => { code.value = normalizeCode(code.value); join.disabled = !isCompleteCode(code.value); };
   code.addEventListener('input', sync);
   code.addEventListener('keydown', e => { if (e.key === 'Enter' && !join.disabled) join.click(); });
-  const showStatus = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
+  const showStatus = (): void => { ctx.screens.onlineStatus.openFrom('lobby'); ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
   $('ol-quick').addEventListener('click', () => {
     ctx.actions.online.quick();
     showStatus();

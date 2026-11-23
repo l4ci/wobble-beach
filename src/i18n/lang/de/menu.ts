@@ -79,8 +79,9 @@ export const deMenu = {
   'menu.mode.tour': 'Turnier',
   'menu.mode.tourSub': 'Single / Double Elimination',
   'menu.mode.soon': 'BALD',
-  'menu.mode.onlineMatch': 'Online Match',
-  'menu.mode.onlineSub': 'Per Code · LAN und Internet',
+  'menu.online.title': 'Online',
+  'menu.online.quick': 'Quick-Match',
+  'menu.online.friend': 'Freund einladen',
 
   // Match-Setup
   'menu.setup.settings': 'Einstellungen',

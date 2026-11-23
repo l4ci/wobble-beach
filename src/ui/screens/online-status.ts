@@ -171,14 +171,22 @@ export interface OnlineStatusPorts {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'online'>;
   query: Pick<SessionQuery, 'online'>;
-  screens: Pick<ScreenRegistry, 'onlineLobby'>;
+  screens: Pick<ScreenRegistry, 'onlineLobby' | 'modeSelect'>;
   session: SessionView;
   /** Ranked without an account: the way to the account screen. Absent where accounts are off. */
   account?: Pick<AccountUi, 'open'>;
 }
 
+/** Where a search started: the play screen (`m-sub`: Online card, weekly event) or the lobby (`m-online`). */
+export type OnlineStatusOrigin = 'play' | 'lobby';
+
+export interface OnlineStatusHandle extends ScreenHandle {
+  /** Records where the next search starts; the local Back returns there. Unset, Back returns to the lobby. */
+  openFrom(origin: OnlineStatusOrigin): void;
+}
+
 /** Waiting, connecting, "Match found" with both looks and the host's rules, and the errors. Reads `query.online`, writes nothing. */
-export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): ScreenHandle {
+export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): OnlineStatusHandle {
   const el = insertScreen(root, ONLINE_STATUS_DEF.id, HTML);
   applyI18n(el);
   const spinner = mountSpinner($('os-spinner'));
@@ -242,9 +250,13 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): Sc
   $('os-bot').addEventListener('click', () => ctx.actions.online.playBotWhileWaiting());
   $('os-start').addEventListener('click', () => ctx.actions.online.start());
   $('os-reload').addEventListener('click', () => location.reload());
+  let origin: OnlineStatusOrigin = 'lobby';
+  // Without an earlier history entry the app runs this handler; with one, Back pops to the screen the search started from.
   $('os-back').addEventListener('click', () => {
     ctx.actions.online.leave();
-    ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'), true);
+    const from = origin; origin = 'lobby';
+    if (from === 'play') { ctx.router.show('m-sub'); ctx.screens.modeSelect.render(); replay($('m-sub'), true); }
+    else { ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'), true); }
   });
-  return { el, def: ONLINE_STATUS_DEF, render };
+  return { el, def: ONLINE_STATUS_DEF, render, openFrom: next => { origin = next; } };
 }

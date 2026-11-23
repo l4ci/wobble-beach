@@ -66,7 +66,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await page.click('#ol-back');
       await shown(page, '#m-step1');
       await page.click('#m-playbig');
-      await page.click('.modebtn[data-mode="online"]');
+      await page.click('#oc-friend');
       await shown(page, '#m-online');
       expect(await page.locator('#m-online').innerText()).toBe(lobby);
       await page.click('#ol-back');

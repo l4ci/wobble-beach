@@ -76,8 +76,9 @@ export const daMenu = {
   'menu.mode.tour': "Turnering",
   'menu.mode.tourSub': "Single / Double Elimination",
   'menu.mode.soon': "SNART",
-  'menu.mode.onlineMatch': "Online kamp",
-  'menu.mode.onlineSub': "Med kode · LAN og internet",
+  'menu.online.title': 'Online',
+  'menu.online.quick': 'Hurtigkamp',
+  'menu.online.friend': 'Inviter en ven',
   // match setup
   'menu.setup.settings': "Indstillinger",
   'menu.setup.game': "Spil",

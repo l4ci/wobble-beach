@@ -36,7 +36,7 @@ async function settle(page: Page) {
 }
 
 const screens = [
-  { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '.modebtn[data-mode="online"]' },
+  { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '.online-card' },
   { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '#ol-join' },
   { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '.olcard' },
   { mode: 'bot', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-rules', last: '#c-diff' },
@@ -117,7 +117,7 @@ for (const [width, height] of [[1280, 800], [960, 780]] as const) test(`online l
   await page.setViewportSize({ width, height });
   await boot(page);
   await openPlay(page);
-  await page.click('.modebtn[data-mode="online"]');
+  await page.click('#oc-friend');
   await settle(page);
   const buttons = await page.locator('#m-online .olcard .go').evaluateAll(els => els.map(el => {
     const r = el.getBoundingClientRect(), frame = el.closest('.olwrap')!.getBoundingClientRect(), card = el.closest('.olcard')!.getBoundingClientRect();
@@ -145,8 +145,8 @@ test('header flow: visible content follows the complete title at every height @d
     await waitForBuildBoot(page, test.info().timeout);
     await page.evaluate(() => window.__tick(1));
     await openPlay(page);
-    if (screen.mode) await page.click(`.modebtn[data-mode="${screen.mode === 'status' ? 'online' : screen.mode}"]`);
-    if (screen.mode === 'status') await page.click('#ol-quick');
+    // The Online card starts Quick-Match (status) or opens the lobby (online); the other modes are tiles.
+    if (screen.mode) await page.click(screen.mode === 'status' ? '#oc-quick' : screen.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${screen.mode}"]`);
     for (const width of [1280, 844, 390]) {
       const gaps: number[] = [];
       for (const height of [480, 520, 600, 800, 1100, 1200]) {

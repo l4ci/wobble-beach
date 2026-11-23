@@ -72,8 +72,9 @@ export const ctxMenu = {
   'menu.mode.tour': 'Mode card title: local tournament. Keep under 16 characters.',
   'menu.mode.tourSub': 'Subtitle of the tournament card naming the bracket formats; keep the slash and the established "Elimination" terms. Keep under 34 characters.',
   'menu.mode.soon': 'Badge on a mode card that is not available yet ("coming soon"). Upper case. Keep under 8 characters.',
-  'menu.mode.onlineMatch': 'Mode card title: online match against a remote player. Keep under 18 characters.',
-  'menu.mode.onlineSub': 'Subtitle of the online card: join by code, over LAN or internet. Keep under 34 characters.',
+  'menu.online.title': 'Heading of the Online card on the play screen (Quick-Match, invite a friend). Keep under 16 characters.',
+  'menu.online.quick': 'Button on the Online card: starts the search for a random opponent right away. "Quick-Match" is a feature name; use the same term as the lobby heading. Keep under 18 characters.',
+  'menu.online.friend': 'Button on the Online card: opens the lobby to create a room or enter a friend\'s code. Keep under 20 characters.',
 
   // match setup
   'menu.setup.settings': 'Heading of the settings section of match setup (rules and speed). Keep under 20 characters.',

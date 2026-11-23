@@ -1,5 +1,6 @@
 import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
+import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS, newsText, type NewsEntry } from '../../../src/data/news';
 import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } from '../news-contract';
@@ -137,8 +138,9 @@ const homeCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Mode select
-async function mountModes(fixture: FixtureContext, options: ScreenOptions, event = false): Promise<void> {
-  const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), screenModel(fixture, options)]);
+async function mountModes(fixture: FixtureContext, options: ServiceOptions, event = false): Promise<void> {
+  // The service model gives the Online card its online view and emitting online actions.
+  const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, options)]);
   if (event) {
     const clock = Date.parse('2026-11-12T12:00:00Z');
     model.ctx.weeklyEvent = {
@@ -155,16 +157,29 @@ async function mountModes(fixture: FixtureContext, options: ScreenOptions, event
 const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { file: 'src/ui/device-lock.ts', symbol: 'twoPlayerLock' }];
 const modeCases: LibraryCase[] = [
   {
-    id: 'mode-select', title: 'Mode select · event banner and tiles', group: 'Screens', description: `The play screen: weekly event banner and five icon tiles, nothing scrolls. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
-    sources: modeSources, owners: ['m-sub'], states: ['all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online'],
+    id: 'mode-select', title: 'Mode select · event banner, tiles and Online card', group: 'Screens', description: `The play screen: weekly event banner, four icon tiles and the Online card, nothing scrolls. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], states: ['all-modes', 'event-banner', 'bot', 'bots', '2p', 'tournament', 'online-card'],
     obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
     capabilities: 'Real mode-select factory with a fixture weekly event port.',
     expectations: [
       { state: 'all-modes', selector: '#m-sub .cards' },
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
-      ...(['bot', 'bots', '2p', 'tournament', 'online'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
+      ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
+      { state: 'online-card', selector: '#m-sub .cards > .tiles + .online-card #oc-quick', role: 'button' },
     ],
     mount: fixture => mountModes(fixture, {}, true),
+  },
+  {
+    id: 'online-card', title: 'Online card · default', group: 'Screens', description: `The Online card under the mode tiles: Quick-Match starts the search (emits online.quick), Freund einladen opens the lobby. Ranked and the leaderboard link join it later. ${FIXTURE_NOTE}`,
+    sources: [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')],
+    owners: ['m-sub'], states: ['default'], obligations: ['Server-unreachable, ranked, signed-out and accounts-off states are not part of this card yet.'],
+    capabilities: 'Real mode-select factory; fixture online view and emitting online actions, no weekly event port.',
+    expectations: [
+      { state: 'default', selector: '.online-card[aria-labelledby="oc-title"] #oc-title', text: () => t('menu.online.title') },
+      { state: 'default', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'default', selector: '.online-card #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend') },
+    ],
+    mount: fixture => mountModes(fixture, {}),
   },
   {
     id: 'mode-select-two-player-locked', title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,

@@ -14,6 +14,7 @@ import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
 import type { CosmeticSet } from '../data/cosmetic-sets';
 import type { ShopHandle } from './screens/shop';
+import type { OnlineStatusHandle } from './screens/online-status';
 import type { TwoPlayerEnv } from './device-lock';
 import type { RecentUnlocks } from '../profile/recent-unlocks';
 import type { VisibleFeatures } from '../profile/features';
@@ -188,7 +189,7 @@ export interface ScreenRegistry {
   readonly shop: ShopHandle;
   readonly modeSelect: ScreenHandle;
   readonly onlineLobby: ScreenHandle;
-  readonly onlineStatus: ScreenHandle;
+  readonly onlineStatus: OnlineStatusHandle;
 }
 
 

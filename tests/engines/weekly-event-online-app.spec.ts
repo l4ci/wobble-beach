@@ -45,7 +45,7 @@ async function eventEntry(page: Page): Promise<string> {
   return (await page.locator('#weekly-event-toggle [data-event-name]').textContent())!.trim();
 }
 async function lobby(page: Page): Promise<void> {
-  await page.click('#m-playbig'); await page.click('.modebtn[data-mode="online"]');
+  await page.click('#m-playbig'); await page.click('#oc-friend');
   await expect(page.locator('#m-online')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#ol-quick')).toBeVisible();
 }
@@ -73,7 +73,7 @@ test('weekly event quick pair uses real capability/RTC and stays separate from a
   test.setTimeout(90_000);
   const standard = await openApp(browser, 'Standard');
   const a = await openApp(browser, 'Event A'), b = await openApp(browser, 'Event B');
-  await lobby(standard.page); await standard.page.click('#ol-quick');
+  await standard.page.click('#m-playbig'); await standard.page.click('#oc-quick');
   const name = await eventEntry(a.page); await a.page.click('#weekly-event-quick');
   await expect(a.page.locator('#os-title')).toContainText(name);
   await eventEntry(b.page); await b.page.click('#weekly-event-quick');

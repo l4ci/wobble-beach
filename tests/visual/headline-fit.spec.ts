@@ -24,8 +24,8 @@ for (const s of screens) {
       await waitForBuildBoot(page, test.info().timeout);
       await page.evaluate(() => window.__tick(1));
       await openPlay(page);
-      if (s.mode) await page.click(`.modebtn[data-mode="${s.mode === 'status' ? 'online' : s.mode}"]`);
-      if (s.mode === 'status') await page.click('#ol-quick');
+      // The Online card starts Quick-Match (status) or opens the lobby (online); the other modes are tiles.
+      if (s.mode) await page.click(s.mode === 'status' ? '#oc-quick' : s.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${s.mode}"]`);
       await finishAnimations(page);
       await page.evaluate(() => document.fonts.ready);
       const r = await page.locator(s.root).evaluate((root, sc) => {
@@ -82,7 +82,7 @@ test('headline fit: running-tournament overlay headline (#t-title) is capped at 
 
 test('headline fit: boundary, the cap applies at 450px height and not at 451px @desktop', async ({ page }) => {
   await boot(page, 'player', 740, 450);
-  await openPlay(page); await page.click('[data-mode="online"]');
+  await openPlay(page); await page.click('#oc-friend');
   await finishAnimations(page);
   expect(await fontOf(page, '#m-online .screentitle')).toBeLessThanOrEqual(34);
   await page.setViewportSize({ width: 740, height: 451 });

@@ -81,8 +81,9 @@ export const plMenu = {
   'menu.mode.tour': "Turniej",
   'menu.mode.tourSub': "Single / Double Elimination",
   'menu.mode.soon': "WKRÓTCE",
-  'menu.mode.onlineMatch': "Mecz online",
-  'menu.mode.onlineSub': "Na kod · przez LAN i internet",
+  'menu.online.title': 'Online',
+  'menu.online.quick': 'Szybki mecz',
+  'menu.online.friend': 'Zaproś znajomego',
 
   // match setup
   'menu.setup.settings': "Ustawienia",
