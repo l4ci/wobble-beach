@@ -3,7 +3,7 @@ import { LANGS, loadLangWithFallback, setLang, t, type Lang } from '../../../src
 import { TEXT_KEY_FAMILIES } from '../../../src/ui/text-keys';
 import { COLOR_NAMES, colorLabel } from '../../../src/data/colors';
 import { ACH } from '../../../src/data/achievements';
-import { COUNTRY_FLAGS, countryName } from '../../../src/data/countries';
+import { COUNTRY_CODES, countryName } from '../../../src/data/countries';
 
 // Every runtime-built key must resolve in every language, and from that language's own table, not via the fallback.
 type Table = Record<string, unknown>;
@@ -36,7 +36,7 @@ describe('data text key families', () => {
     color: () => COLOR_NAMES.map((c): Row => [c, `color.${c}`, () => colorLabel(c)]),
     achievementName: () => ACH.map((a): Row => [a.id, `ach.${a.id}.name`, () => a.name]),
     achievementTier: () => ACH.flatMap(a => a.tiers.map((_tier, i): Row => [`${a.id}#${i}`, `ach.${a.id}.t${i}`, () => a.tiers[i][1]])),
-    country: () => COUNTRY_FLAGS.map(([code]): Row => [code, `country.${code}`, () => countryName(code)]),
+    country: () => COUNTRY_CODES.map((code): Row => [code, `country.${code}`, () => countryName(code)]),
   };
   it.each(Object.entries(DATA))('%s resolves in every language', (_name, rows) => {
     expect(rows().length).toBeGreaterThan(0);

@@ -7,41 +7,56 @@ afterEach(() => setLang('de'));
 
 describe('participantLabel', () => {
   it('human: flag, raw name, level', () => {
-    expect(participantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, on)).toBe('🇩🇪 Volker (Lv 4)');
+    expect(participantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, on)).toEqual({ mark: { kind: 'flag', code: 'DE' }, text: 'Volker (Lv 4)' });
   });
   it('keeps the name case', () => {
-    expect(participantLabel({ kind: 'human', name: 'aNNa', country: 'AT', level: 1 }, on)).toBe('🇦🇹 aNNa (Lv 1)');
+    expect(participantLabel({ kind: 'human', name: 'aNNa', country: 'AT', level: 1 }, on)).toEqual({ mark: { kind: 'flag', code: 'AT' }, text: 'aNNa (Lv 1)' });
   });
   it('unknown country uses the neutral flag; unknown level is not invented', () => {
-    expect(participantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, on)).toBe('🏳️ Gast (Lv —)');
-    expect(participantLabel({ kind: 'human', name: 'Gast', country: 'ZZ', level: 3 }, on)).toBe('🏳️ Gast (Lv 3)');
+    expect(participantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, on)).toEqual({ mark: { kind: 'flag', code: 'XX' }, text: 'Gast (Lv —)' });
+    expect(participantLabel({ kind: 'human', name: 'Gast', country: 'ZZ', level: 3 }, on)).toEqual({ mark: { kind: 'flag', code: 'XX' }, text: 'Gast (Lv 3)' });
   });
   it('Purist hides the whole level suffix and keeps the flag', () => {
-    expect(participantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, purist)).toBe('🇩🇪 Volker');
-    expect(participantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, purist)).toBe('🏳️ Gast');
+    expect(participantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, purist)).toEqual({ mark: { kind: 'flag', code: 'DE' }, text: 'Volker' });
+    expect(participantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, purist)).toEqual({ mark: { kind: 'flag', code: 'XX' }, text: 'Gast' });
   });
   it('bot: robot and localized difficulty only', () => {
-    expect(participantLabel({ kind: 'bot', name: 'BeachBob', difficulty: 2 }, on)).toBe('🤖 BeachBob (Schwer)');
+    expect(participantLabel({ kind: 'bot', name: 'BeachBob', difficulty: 2 }, on)).toEqual({ mark: { kind: 'bot' }, text: 'BeachBob (Schwer)' });
     setLang('en');
-    expect(participantLabel({ kind: 'bot', name: 'BeachBob', difficulty: 2 }, purist)).toBe('🤖 BeachBob (Hard)');
+    expect(participantLabel({ kind: 'bot', name: 'BeachBob', difficulty: 2 }, purist)).toEqual({ mark: { kind: 'bot' }, text: 'BeachBob (Hard)' });
   });
   it('very large valid level still formats', () => {
-    expect(participantLabel({ kind: 'human', name: 'X', country: 'DE', level: 123456 }, on)).toBe('🇩🇪 X (Lv 123456)');
+    expect(participantLabel({ kind: 'human', name: 'X', country: 'DE', level: 123456 }, on)).toEqual({ mark: { kind: 'flag', code: 'DE' }, text: 'X (Lv 123456)' });
+  });
+});
+
+describe('no game-supplied emoji', () => {
+  // Regional indicators, pictographs and the variation selector of the old neutral flag.
+  const EMOJI = /[\u{1F1E6}-\u{1F1FF}\p{Extended_Pictographic}\u{FE0F}]/u;
+  it.each([
+    { kind: 'human', name: 'Volker', country: 'DE', level: 4 }, { kind: 'human', name: 'Gast', country: null, level: null },
+    { kind: 'human', name: 'Alt', country: '🇩🇪 Deutschland', level: 2 }, { kind: 'bot', name: 'BeachBob', difficulty: 1 },
+  ] as const)('%j', p => {
+    for (const policy of [on, purist]) expect(participantLabel(p, policy).text).not.toMatch(EMOJI);
+  });
+  it('legacy emoji country values still resolve to their flag code', () => {
+    expect(participantLabel({ kind: 'human', name: 'Alt', country: '🇩🇪 Deutschland', level: 2 }, on).mark).toEqual({ kind: 'flag', code: 'DE' });
+    expect(participantLabel({ kind: 'human', name: 'Alt', country: '🇯🇵', level: 2 }, on).mark).toEqual({ kind: 'flag', code: 'JP' });
   });
 });
 
 describe('showIdentity: false (lokal, ein Gast)', () => {
   const hidden = { showLevel: true, showIdentity: false };
   it('zeigt nur den Namen, ohne Flagge und Level-Platzhalter', () => {
-    expect(participantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, hidden)).toBe('Volker');
-    expect(participantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, hidden)).toBe('Gast');
+    expect(participantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, hidden)).toEqual({ mark: null, text: 'Volker' });
+    expect(participantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, hidden)).toEqual({ mark: null, text: 'Gast' });
   });
   it('gesprochen: kein „Land unbekannt“ und keine Stufe', () => {
     expect(accessibleParticipantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, hidden)).toBe('Gast');
     expect(accessibleParticipantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, hidden)).toBe('Volker');
   });
   it('Bots bleiben unverändert', () => {
-    expect(participantLabel({ kind: 'bot', name: 'BeachBob', difficulty: 2 }, hidden)).toBe('🤖 BeachBob (Schwer)');
+    expect(participantLabel({ kind: 'bot', name: 'BeachBob', difficulty: 2 }, hidden)).toEqual({ mark: { kind: 'bot' }, text: 'BeachBob (Schwer)' });
   });
 });
 

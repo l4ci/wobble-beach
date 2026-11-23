@@ -3,7 +3,7 @@ import type { IconId } from '../../../src/config/icon-ids';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ICON_GLYPH_GROUPS } from '../../../tools/ui-library/obligations';
-import { COUNTRY_FLAGS } from '../../../src/data/countries';
+import { COUNTRY_CODES } from '../../../src/data/countries';
 import { glyphDrawing } from '../../../src/ui/components/glyph-drawing';
 
 const modules = import.meta.glob('../../../src/ui/components/*-glyphs.ts', { eager: true }) as Record<string, { glyphs?: readonly { id: string; svg: string }[] }>;
@@ -24,7 +24,7 @@ describe('contact-sheet inventory', () => {
 
 it('covers the 33 country codes plus neutral fallback with self-contained licensed SVGs', () => {
   const flags = modules['../../../src/ui/components/flag-glyphs.ts']?.glyphs ?? [];
-  expect(flags.map(f => f.id)).toEqual(COUNTRY_FLAGS.map(([code]) => code));
+  expect(flags.map(f => f.id)).toEqual([...COUNTRY_CODES]);
   for (const flag of flags) {
     expect(flag.svg).toMatch(/viewBox="0 0 640 480"/);
     expect(flag.svg).not.toMatch(/<script|<foreignObject|(?:href|src)="https?:/);

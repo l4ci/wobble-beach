@@ -9,7 +9,7 @@ import { chips, type ChipOption } from '../components/chips';
 import { toast } from '../components/toast';
 import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
-import { renderCountrySelect } from './profile';
+import { renderCountrySelect, showFlagPreview } from './profile';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, isLang, langLabel, t } from '../../i18n';
 import { accountStatusHintKey, accountStatusKey } from '../text-keys';
@@ -17,6 +17,7 @@ import { logoHtml } from '../components/logo';
 import type { AccountActions, AccountView } from '../contracts/account';
 import { pickSoleProfileSave, type SoleProfileSaves } from '../components/sole-profile-save';
 import { loginCodeHtml, mountLoginCode } from '../components/login-code';
+import { diceIcon } from '../components/participant-mark';
 import { legalLinksHost, renderLegalLinks } from '../legal/links';
 
 const HTML = `<div id="m-onboard" class="cv" hidden>
@@ -31,10 +32,10 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
       </div>
       <div id="ob-profile" class="ob-body" hidden>
         <h1 id="ob-profile-heading" class="label ob-title" data-i18n="screens.onboard.welcome"></h1>
-        <div class="row prow"><label class="rl" for="ob-name" data-i18n="screens.common.name"></label><input id="ob-name" maxlength="18" spellcheck="false" data-i18n-placeholder="screens.onboard.namePlaceholder"><button class="chip" id="ob-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName"><span aria-hidden="true">🎲</span></button></div>
+        <div class="row prow"><label class="rl" for="ob-name" data-i18n="screens.common.name"></label><input id="ob-name" maxlength="18" spellcheck="false" data-i18n-placeholder="screens.onboard.namePlaceholder"><button class="chip" id="ob-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.color"></span><span class="chips sw" id="ob-color"></span></div>
         <div class="row" id="ob-devrow"><span class="rl" data-i18n="screens.common.input"></span><span class="chips" id="ob-dev"></span></div>
-        <div class="row"><label class="rl" for="ob-country" data-i18n="screens.common.country"></label><select id="ob-country"></select></div>
+        <div class="row"><label class="rl" for="ob-country" data-i18n="screens.common.country"></label><select id="ob-country"></select><span class="flag-preview" id="ob-flag" aria-hidden="true"></span></div>
         <div class="row"><label class="rl" for="ob-lang" data-i18n="screens.settings.language"></label><select id="ob-lang"></select></div>
         <p class="ob-note" data-i18n="screens.onboard.note"></p>
         <div class="actions"><button id="ob-back" data-i18n="screens.onboard.back"></button><button id="ob-go" class="primary" data-i18n="screens.onboard.go"></button></div>
@@ -134,13 +135,13 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     inputSelectionChips($('ob-dev'), ctx, d.inputs, value => {
       d.inputs = value; d.explicitInputs = true; renderOnboard();
     }, () => draft === d && !el.hidden, () => d.inputs);
-    renderCountrySelect($<HTMLSelectElement>('ob-country'), d.country);
+    renderCountrySelect($<HTMLSelectElement>('ob-country'), d.country, $('ob-flag'));
     for (const language of languages) language.value = getLang();
     renderLegalLinks($('ob-legal'));   // on every step, before any profile exists (#1378)
   }
   $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); $<HTMLInputElement>('ob-name').value = draft!.name; });
   $('ob-name').addEventListener('input', e => { draft!.name = (e.target as HTMLInputElement).value; });
-  $('ob-country').addEventListener('change', e => { draft!.country = (e.target as HTMLSelectElement).value; });
+  $('ob-country').addEventListener('change', e => { draft!.country = (e.target as HTMLSelectElement).value; showFlagPreview($('ob-flag'), draft!.country); });
   $('ob-new').addEventListener('click', () => showView('profile'));
   $('ob-login').addEventListener('click', () => showView('login'));
   $('ob-back').addEventListener('click', () => showView('start'));

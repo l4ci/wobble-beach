@@ -377,18 +377,18 @@ const onlineWithMeta = (app: ReturnType<typeof createAppState>) => onlineMatch(a
   cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'ball:earth', country: 'DE', level: 4 }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:swirl', country: 'FR', level: 9 }],
 } });
 
-it('HUD draws flag, name and level for both humans; Purist drops only the level', () => {
-  expect(labelTexts(onlineWithMeta)).toEqual(expect.arrayContaining(['🇩🇪 A (Lv 4)', '🇫🇷 B (Lv 9)']));
+it('HUD draws name and level (the flag is a drawn mark, not text) for both humans; Purist drops only the level', () => {
+  expect(labelTexts(onlineWithMeta)).toEqual(expect.arrayContaining(['A (Lv 4)', 'B (Lv 9)']));
   const purist = labelTexts(app => { onlineWithMeta(app); app.session.purist = true; });
-  expect(purist).toEqual(expect.arrayContaining(['🇩🇪 A', '🇫🇷 B']));
+  expect(purist).toEqual(expect.arrayContaining(['A', 'B']));
   expect(purist.some(t => t.includes('Lv'))).toBe(false);
 });
 
-it('HUD draws the robot and difficulty for a bot, with Purist on or off', () => {
+it('HUD draws name and difficulty (the robot is a drawn mark) for a bot, with Purist on or off', () => {
   for (const purist of [false, true]) {
     const texts = labelTexts(app => { app.session.mode = 'bot'; app.session.level = 2; app.session.purist = purist; app.session.playerLevels = [5, null]; app.session.playerCountries = ['AT', null]; });
-    expect(texts).toContain('🤖 BOT (Schwer)');
-    expect(texts).toContain(purist ? '🇦🇹 A' : '🇦🇹 A (Lv 5)');
+    expect(texts).toContain('BOT (Schwer)');
+    expect(texts).toContain(purist ? 'A' : 'A (Lv 5)');
   }
 });
 

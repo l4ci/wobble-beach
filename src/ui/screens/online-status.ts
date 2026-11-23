@@ -4,7 +4,7 @@ import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../co
 import type { ScreenDef, ScreenRouter } from '../router';
 import { getLang, t } from '../../i18n';
 import { languageFromPath, langPath } from '../../i18n/registry';
-import { accessibleParticipantLabel, participantLabel, type Participant } from '../../profile/participant-label';
+import { accessibleParticipantLabel, participantLabel, type Participant, type ParticipantLabel } from '../../profile/participant-label';
 import { visibleFeatures } from '../../profile/features';
 import { effDeuce, effSets, effTarget, customOn, type RuleInputs } from '../../config/rules';
 import { COLORS } from '../../data/colors';
@@ -13,6 +13,7 @@ import { $, esc, replay } from '../dom';
 import { toast } from '../components/toast';
 import { isCompleteCode } from './online-lobby';
 import { applyI18n } from '../i18n-dom';
+import { participantLabelHtml } from '../components/participant-mark';
 import { mountSpinner } from '../components/spinner';
 import { insertScreen, type ScreenHandle } from './types';
 
@@ -61,8 +62,8 @@ export interface StatusModel {
   detail: string;
   /** Room code to hand out (host, while waiting or found). */
   code: string | null;
-  /** `label` is the visible `🇩🇪 Name (Lv 4)`, `spoken` its emoji-free equivalent. */
-  players: { name: string; color: string; label: string; spoken: string }[];
+  /** `label` is the visible drawn mark plus text (`Name (Lv 4)`), `spoken` the full sentence for assistive technology. */
+  players: { name: string; color: string; label: ParticipantLabel; spoken: string }[];
   rules: string[];
   link: string | null;
   canStart: boolean;
@@ -172,7 +173,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): Sc
     set('os-title', m.title);
     set('os-detail', m.detail);
     set('os-code', m.code);
-    set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8'}" role="img" aria-label="${esc(p.spoken)}">${esc(p.label)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
+    set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8'}" role="img" aria-label="${esc(p.spoken)}">${participantLabelHtml(p.label)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
     set('os-rules', m.rules.length ? m.rules.map(r => `<span class="pill">${esc(r)}</span>`).join('') : null, true);
     set('os-link', m.link);
     $('os-spinner').hidden = !m.busy;

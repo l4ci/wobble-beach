@@ -1,12 +1,19 @@
 import type { Device } from '../../config/types';
 import { COLORS } from '../../data/colors';
-import { countryFlag } from '../../data/countries';
+import { countryName, flagCode } from '../../data/countries';
+import { registry as marks } from '../../render/icons/mark-registry';
 import { esc } from '../dom';
-import { chips, mkChip, type ChipOption } from './chips';
+import { chips, mkChip, renderChipLabel, type ChipOption } from './chips';
+import { flagIcon, personIcon } from './participant-mark';
 import { t } from '../../i18n';
 
 const COLORS_BY_KEY: Record<string, readonly [string, string]> = COLORS;
-export function flagOf(code: string): string { return countryFlag(code); }
+
+/** The profile's country as a drawn flag; the chip names no country in text, so the flag carries it (#1107). */
+export function flagOf(code: string): string { const flag = flagCode(code); return flagIcon(flag, countryName(flag)); }
+
+/** Chip label for a profile: the drawn person mark plus the literal name. */
+export const personOption = <T,>(value: T, name: string): ChipOption<T> => ({ value, label: name, icon: { id: 'mark:person', registry: marks } });
 
 export interface SlotOpts<C extends string> {
   label: string; profile?: { name: string; color: string; country: string } | null; color: C; name: string;
@@ -16,12 +23,12 @@ export interface SlotOpts<C extends string> {
   renderDevices?: (el: HTMLElement) => void;
 }
 
-/** The random-name button: the emoji is decoration, the name comes from the translated label (#883). */
+/** The random-name button: the drawn dice is decoration, the name comes from the translated label (#883). */
 function diceChip(onRnd: () => void): HTMLButtonElement {
   const label = t('screens.common.randomName');
   const b = mkChip('', onRnd, label);
-  const dice = document.createElement('span'); dice.setAttribute('aria-hidden', 'true'); dice.textContent = '🎲';
-  b.append(dice); b.setAttribute('aria-label', label);
+  renderChipLabel(b, { label: '', icon: { id: 'mark:dice', registry: marks } });
+  b.setAttribute('aria-label', label);
   return b;
 }
 
@@ -32,7 +39,7 @@ export function renderSlot<C extends string>(o: SlotOpts<C>): HTMLElement {
   if (o.profile) {
     const p = o.profile;
     const col = COLORS_BY_KEY[o.color] ? o.color : p.color;   // tatsächliche Spielfarbe (kann bei Farbkollision abweichen)
-    el.insertAdjacentHTML('beforeend', `<div class="pfchip"><i class="dot" style="background:${COLORS_BY_KEY[col][0]}"></i>👤 ${esc(p.name)} ${flagOf(p.country)}</div>`);
+    el.insertAdjacentHTML('beforeend', `<div class="pfchip"><i class="dot" style="background:${COLORS_BY_KEY[col][0]}"></i>${personIcon()} ${esc(p.name)} ${flagOf(p.country)}</div>`);
     const acts = document.createElement('div'); acts.className = 'chips';
     if (o.onEdit) acts.appendChild(mkChip(t('screens.slot.edit'), o.onEdit));
     acts.appendChild(mkChip(t('screens.slot.detach'), o.onDetach, t('screens.slot.detachTip')));
@@ -47,7 +54,7 @@ export function renderSlot<C extends string>(o: SlotOpts<C>): HTMLElement {
     const sw = document.createElement('div'); sw.className = 'chips sw'; chips(sw, o.colors, o.color, o.onColor); el.appendChild(sw);
     if (o.profiles && o.profiles.length) {
       el.insertAdjacentHTML('beforeend', `<div class="sl">${t('screens.slot.attach')}</div>`);
-      const pk = document.createElement('div'); pk.className = 'chips'; chips(pk, o.profiles.map(q => ({ value: q.id, label: '👤 ' + q.name })), null, o.onAttach); el.appendChild(pk);
+      const pk = document.createElement('div'); pk.className = 'chips'; chips(pk, o.profiles.map(q => personOption(q.id, q.name)), null, o.onAttach); el.appendChild(pk);
     }
   }
   if (o.devOpts && o.devOpts.length > 1) {

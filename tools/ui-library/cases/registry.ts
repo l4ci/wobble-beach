@@ -86,15 +86,17 @@ export const registry: LibraryCase[] = [
   },
   {
     ...meta, id: 'registry-countries', title: 'Registry · countries', description: `The production country select with every flag option. ${NOTE}`,
-    sources: [{ file: 'src/data/countries.ts', symbol: 'COUNTRY_FLAGS' }, { file: 'src/ui/screens/profile.ts', symbol: 'renderCountrySelect' }],
-    states: [...COUNTRIES], obligations: ['Country shown beside names in HUD and online lobby is a composition shown by the online and canvas cases.'], capabilities: 'Native select; platform flag glyphs may differ.', expectations: COUNTRIES.map(member),
+    sources: [{ file: 'src/data/countries.ts', symbol: 'COUNTRY_CODES' }, { file: 'src/ui/screens/profile.ts', symbol: 'renderCountrySelect' }],
+    states: [...COUNTRIES], obligations: ['Country shown beside names in HUD and online lobby is a composition shown by the online and canvas cases.'], capabilities: 'Native select with plain country names; the drawn flag of the selected country previews beside it.', expectations: COUNTRIES.map(member),
     async mount({ card }) {
-      const [{ renderCountrySelect }, { COUNTRY_FLAGS }] = await Promise.all([import('../../../src/ui/screens/profile'), import('../../../src/data/countries')]);
-      const root = specimen(card, 'COUNTRY_FLAGS');
+      const [{ renderCountrySelect, showFlagPreview }, { COUNTRY_CODES }] = await Promise.all([import('../../../src/ui/screens/profile'), import('../../../src/data/countries')]);
+      const root = specimen(card, 'COUNTRY_CODES');
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
       const select = document.createElement('select'); select.setAttribute('aria-label', 'Country'); row.append(select);
-      renderCountrySelect(select, 'DE');
-      COUNTRY_FLAGS.forEach(([code], i) => tag(select.options[i], code));
+      const preview = document.createElement('span'); preview.className = 'flag-preview'; preview.setAttribute('aria-hidden', 'true'); row.append(preview);
+      renderCountrySelect(select, 'DE', preview);
+      select.addEventListener('change', () => showFlagPreview(preview, select.value));
+      COUNTRY_CODES.forEach((code, i) => tag(select.options[i], code));
     },
   },
   {
