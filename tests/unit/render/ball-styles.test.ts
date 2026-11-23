@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { BALL_IDS } from '../../../src/config/balls';
+import { BALL_IDS, legacyReplayBall } from '../../../src/config/balls';
 import { setLang, t } from '../../../src/i18n';
 import { BALL_STYLES } from '../../../src/render/ball-styles';
-import { normProfile } from '../../../src/storage/profile-codec';
 import { ballKey } from '../../../src/ui/text-keys';
 
 describe('ball styles keyed by BallId', () => {
@@ -22,10 +21,9 @@ describe('ball styles keyed by BallId', () => {
     expect(t(ballKey('ball:snowball'))).toBe('Snowball');
   });
 
-  it('loads an old profile that saved its ball as a numeric index', () => {
-    const loaded = normProfile({ name: 'Old', ball: 6, inventory: ['bumps'] }, () => 'p')!;
-    expect(loaded.ball).toBe('ball:football');
-    expect(BALL_STYLES[loaded.ball as 'ball:football']).toBeDefined();
-    expect(t(ballKey('ball:football'))).toBe('Fußball');
+  it('reads an old replay ball index in the frozen id order, and an unknown index as the first ball', () => {
+    expect(legacyReplayBall(2)).toBe('ball:beach');
+    expect(legacyReplayBall(27)).toBe('ball:snowball');
+    for (const index of [BALL_IDS.length, 999, -1, 1.5]) expect(legacyReplayBall(index), String(index)).toBe('ball:white');
   });
 });
