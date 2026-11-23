@@ -120,7 +120,11 @@ test('shared settings reserves the corner beside setup and pause titles in short
   await boot(page);
   await page.click('[data-quick="bot"]'); await finishAnimations(page);
   // Match setup is a card (#1441): neither its VS bar nor its ribbon title sits under the toolbar or the card's X.
-  await titleClear(page, '#m-vs'); await titleClear(page, '#m-title');
+  await titleClear(page, '#m-vs'); await titleClear(page, '#m-title'); await closeClear(page);
+  // A short screen narrows the card instead of pushing it down: the X stays clear on a smaller landscape phone too.
+  await page.setViewportSize({ width: 667, height: 375 }); await finishAnimations(page);
+  await titleClear(page, '#m-title'); await closeClear(page);
+  await page.setViewportSize({ width: 844, height: 240 }); await finishAnimations(page);
   await page.click('#m-play');
   // In a match the toolbar is the single menu button; the cog moved into the pause list.
   await expect(page.locator('#settings-button')).toBeHidden();
