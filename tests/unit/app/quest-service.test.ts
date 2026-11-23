@@ -176,17 +176,17 @@ describe('quest runtime persistence', () => {
     expect(f.writes).toHaveLength(2);
     expect((f.writes[0]!.quests as QuestState).settlementSequence).toBe(0);
     const saved = f.persisted.p!;
+    expect(saved.goldEarned).toBeUndefined();
     expect(saved).toMatchObject({
-      gold: 105,
-      goldEarned: 5,
+      gold: 100,
       quests: { settlementSequence: 1 }
     });
     expect((saved.quests as QuestState).daily.quests[0]).toMatchObject({
       id: 'p:daily:2026-11-09:A',
       typeId: 'D01',
-      progress: 1,
-      receipt: 'quest:p:daily:2026-11-09:A'
+      progress: 1
     });
+    expect((saved.quests as QuestState).daily.quests[0]!.receipt).toBeUndefined();
     expect(saved.quests).toEqual(f.service.view('p').state);
     expect(saved).toEqual(f.stats.p);
     expect((f.writes[0]!.quests as QuestState).daily.quests[0]!.receipt).toBeUndefined();
@@ -199,17 +199,26 @@ describe('quest runtime persistence', () => {
         events.push(event);
       }
     });
+    const id = (f.stats.p!.quests as QuestState).daily.quests[0]!.id;
     f.service.start([start]);
     await f.service.settle(result);
+    expect(f.stats.p!.gold).toBe(100);
+    expect(f.stats.p!.goldEarned).toBeUndefined();
+    expect((f.writes.at(-1)?.quests as QuestState).daily.quests[0]).toMatchObject({ progress: 20 });
+    expect((f.writes.at(-1)?.quests as QuestState).daily.quests[0]!.receipt).toBeUndefined();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ kind: 'ready', profileId: 'p', gold: 5, instanceIds: [id] });
+    expect(await f.service.claim('p', id)).toBe(5);
     expect(f.stats.p!.gold).toBe(105);
     expect(f.stats.p!.goldEarned).toBe(5);
     expect(f.stats.p!.xp).toBe(0);
-    expect((f.writes.at(-1)?.quests as QuestState).daily.quests[0]).toMatchObject({ progress: 20, receipt: expect.any(String) });
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({ profileId: 'p', gold: 5 });
+    expect((f.writes.at(-1)?.quests as QuestState).daily.quests[0]).toMatchObject({ progress: 20, receipt: `quest:${id}` });
+    expect(events).toHaveLength(2);
+    expect(events[1]).toMatchObject({ kind: 'credit', profileId: 'p', gold: 5, instanceIds: [id] });
     await f.service.settle(result);
+    expect(await f.service.claim('p', id)).toBe(0);
     expect(f.stats.p!.gold).toBe(105);
-    expect(events).toHaveLength(1);
+    expect(events).toHaveLength(2);
   });
   it('retries the latest live balance and never reapplies a credited award', async () => {
     const f = fixture();
@@ -219,11 +228,16 @@ describe('quest runtime persistence', () => {
         events.push(event);
       }
     });
-    f.save.mockResolvedValueOnce({ ok: false, reason: 'local' });
+    const id = (f.stats.p!.quests as QuestState).daily.quests[0]!.id;
     f.service.start([start]);
     await f.service.settle(result);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.kind).toBe('ready');
+    f.save.mockResolvedValueOnce({ ok: false, reason: 'local' });
+    // The claim is applied in memory but not saved: it resolves 0 until the retry saves it.
+    expect(await f.service.claim('p', id)).toBe(0);
     expect(f.service.view('p').status).toBe('error');
-    expect(events).toHaveLength(0);
+    expect(events).toHaveLength(1);
     expect(f.stats.p!.gold).toBe(105);
     expect(f.service.view('p').pendingReceiptIds).toHaveLength(1);
     f.stats.p!.gold -= 40;
@@ -232,13 +246,16 @@ describe('quest runtime persistence', () => {
     await f.service.retry('p');
     expect(f.writes.at(-1)?.gold).toBe(72);
     expect(f.stats.p!.goldEarned).toBe(5);
-    expect(events).toHaveLength(1);
+    expect(events).toHaveLength(2);
+    expect(events[1]).toMatchObject({ kind: 'credit', profileId: 'p', gold: 5 });
     expect(f.service.view('p').pendingReceiptIds).toEqual([]);
     await f.service.retry('p');
-    expect(events).toHaveLength(1);
+    expect(events).toHaveLength(2);
+    expect(await f.service.claim('p', id)).toBe(0);
   });
   it('preserves the snapshot across rollover and settles old quest IDs after a synchronous abandon', async () => {
     const f = fixture();
+    const oldId = (f.stats.p!.quests as QuestState).daily.quests[0]!.id;
     const input = structuredClone(start);
     f.service.start([input]);
     input.loadout.color = 'Rot';
@@ -249,7 +266,9 @@ describe('quest runtime persistence', () => {
     const settling = f.service.settle(result);
     f.service.abandon();
     await settling;
-    expect(f.stats.p!.gold).toBe(105);
+    expect(f.stats.p!.gold).toBe(100);
+    expect(await f.service.claim('p', oldId)).toBe(0);
+    expect(f.stats.p!.gold).toBe(100);
     expect(f.service.view('p').state!.daily.quests.map(q => q.id)).toEqual(currentIds);
     expect(f.service.view('p').state!.daily.quests.every(q => q.progress === 0)).toBe(true);
   });
@@ -321,7 +340,7 @@ describe('quest runtime persistence', () => {
     for (let n = 0; n < 12 && !finish; n++) {
       await Promise.resolve();
     }
-    expect(f.stats.p!.gold).toBe(105);
+    expect(f.stats.p!.gold).toBe(100);
     f.service.replace();
     f.stats.p = { ...newProfileStats(), gold: 12 };
     finish({ ok: true });
@@ -359,11 +378,12 @@ it('freezes existing board IDs when a held start save finishes after midnight', 
     params: { color: 'Blau' },
     receipt: undefined
   });
+  const oldId = state.daily.quests[1]!.id;
   f.time(Date.parse('2026-11-09T22:59:59Z'));
   f.save.mockResolvedValueOnce({ ok: false, reason: 'local' });
   f.service.start([start]);
-  await f.service.settle({ ...result, setScores: [[15, 9]] }); // nine points, equipped-colour quest now pending
-  expect(f.stats.p!.gold).toBe(110);
+  await f.service.settle({ ...result, setScores: [[15, 9]] }); // nine points, equipped-colour quest now finished but unpaid
+  expect(f.stats.p!.gold).toBe(100);
   let finish!: (value: SaveResult) => void;
   f.save.mockImplementationOnce(() => new Promise(resolve => {
     finish = resolve;
@@ -376,7 +396,9 @@ it('freezes existing board IDs when a held start save finishes after midnight', 
   f.time(Date.parse('2026-11-09T23:00:01Z'));
   finish({ ok: true });
   await f.service.settle(result);
-  expect(f.stats.p!.gold).toBe(115);
+  expect(f.stats.p!.gold).toBe(100);
+  expect(await f.service.claim('p', oldId)).toBe(0);
+  expect(f.stats.p!.gold).toBe(100);
   const current = f.service.view('p').state!;
   expect(current.daily.key).toBe('2026-11-10');
   expect(current.daily.quests.every(q => q.progress === 0)).toBe(true);
@@ -411,6 +433,7 @@ it('serializes a new match behind pending credit without reusing its settlement 
     params: { color: 'Blau' },
     receipt: undefined
   });
+  const ids = [state.daily.quests[0]!.id, state.daily.quests[1]!.id];
   const events: QuestCreditEvent[] = [];
   f.service.subscribe(event => {
     if (event) {
@@ -426,15 +449,19 @@ it('serializes a new match behind pending credit without reusing its settlement 
   f.service.start([{ ...start, matchId: 'third' }]);
   const third = f.service.settle({ ...result, setScores: [[15, 9]] });
   await Promise.all([settling, second, third]);
-  expect(f.stats.p!.gold).toBe(115);
+  expect(f.stats.p!.gold).toBe(100);
   expect((f.stats.p!.quests as QuestState).settlementSequence).toBe(3);
-  expect(f.service.view('p').pendingReceiptIds).toHaveLength(2);
+  expect(f.service.view('p').pendingReceiptIds).toEqual([]);
   expect(events).toEqual([]);
   f.save.mockResolvedValue({ ok: true });
   await f.service.retry('p');
   expect(events).toHaveLength(1);
-  expect(events[0]!.gold).toBe(15);
+  expect(events[0]).toMatchObject({ kind: 'ready', gold: 15 });
+  expect(f.save.mock.calls.at(-1)![1].gold).toBe(100);
+  const paid = [await f.service.claim('p', ids[0]!), await f.service.claim('p', ids[1]!)];
+  expect(paid[0]! + paid[1]!).toBe(15);
   expect(f.save.mock.calls.at(-1)![1].gold).toBe(115);
+  expect(events.filter(e => e.kind === 'credit').reduce((n, e) => n + e.gold, 0)).toBe(15);
 });
 it('quarantines a valid board transplanted from another profile', async () => {
   const f = fixture();
@@ -469,7 +496,7 @@ it('does not resurrect deleted stats or publish a pending credit after deletion'
   for (let n = 0; n < 12 && !finish; n++) {
     await Promise.resolve();
   }
-  expect(f.stats.p!.gold).toBe(105);
+  expect(f.stats.p!.gold).toBe(100);
   delete f.stats.p;
   finish({ ok: true });
   await settling;
@@ -491,10 +518,24 @@ it('takes logical cosmetics before caller changes and preserves side distinction
     params: { item: 'bumps' },
     receipt: undefined
   });
+  const events: QuestCreditEvent[] = [];
+  f.service.subscribe(event => {
+    if (event) {
+      events.push(event);
+    }
+  });
   const input = structuredClone(start);
   f.service.start([input, { ...input, side: 0 }]);
   input.loadout.items = [];
   await f.service.settle(result);
+  expect(f.stats.p!.gold).toBe(100);
+  expect(events).toHaveLength(1);
+  expect(events[0]).toMatchObject({ kind: 'ready', gold: 10 });
+  let paid = 0;
+  for (const id of events[0]!.instanceIds) {
+    paid += await f.service.claim('p', id);
+  }
+  expect(paid).toBe(10);
   expect(f.stats.p!.gold).toBe(110);
   expect((f.stats.p!.quests as QuestState).settlementSequence).toBe(1);
 });

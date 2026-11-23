@@ -32,7 +32,7 @@ const measure = (frame: ReturnType<Page['frameLocator']>): Promise<Facts[]> => f
   };
 }));
 
-for (const id of ['quests-daily-in-progress-mobile', 'quests-weekly-credited-mobile', 'quests-custom-long']) {
+for (const id of ['quests-daily-in-progress-mobile', 'quests-daily-claimable-mobile', 'quests-weekly-credited-mobile', 'quests-custom-long']) {
   test(`desktop: every quest is one 36px line: ${id}`, async ({ page }) => {
     const facts = await measure(await open(page, id, '1280x800'));
     expect(facts.length).toBeGreaterThan(0);
@@ -48,7 +48,7 @@ for (const id of ['quests-daily-in-progress-mobile', 'quests-weekly-credited-mob
 }
 
 for (const viewport of ['390x844', '320x568']) {
-  for (const id of ['quests-daily-in-progress-mobile', 'quests-weekly-credited-mobile', 'quests-custom-long']) {
+  for (const id of ['quests-daily-in-progress-mobile', 'quests-daily-claimable-mobile', 'quests-weekly-credited-mobile', 'quests-custom-long']) {
     test(`phone ${viewport}: progress sits under the name: ${id}`, async ({ page }) => {
       const facts = await measure(await open(page, id, viewport));
       expect(facts.length).toBeGreaterThan(0);
