@@ -79,14 +79,20 @@ function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, r
   return { key, kind, catalogueVersion: 1, quests };
 }
 
-function credit(q: QuestInstance): number {
-  if (q.progress < q.target || q.receipt) return 0;
+/**
+ * How the reducers pay a finished quest. The client sets `claim` (#1408): a finished quest only moves to its target and waits for
+ * `claimQuest`. Without it a finished quest pays at completion, as the server's shadow ledger still books it.
+ */
+export interface QuestPayOptions { claim?: boolean }
+
+function credit(q: QuestInstance, opts: QuestPayOptions): number {
+  if (opts.claim || q.progress < q.target || q.receipt) return 0;
   q.receipt = `quest:${q.id}`;
   return q.gold;
 }
 
 /** No writes or clocks: persist the returned state and gold atomically with stats. */
-export function activateQuests(previous: QuestState | undefined, input: QuestActivation): QuestReduction {
+export function activateQuests(previous: QuestState | undefined, input: QuestActivation, opts: QuestPayOptions = {}): QuestReduction {
   const calendar = calendarAt(input.now, previous?.zone ?? input.zone);
   const retained = new Set(input.inFlightInstanceIds ?? []);
   const archived = (previous?.archived ?? []).filter(p => p.quests.some(q => retained.has(q.id)));
@@ -128,10 +134,10 @@ export function activateQuests(previous: QuestState | undefined, input: QuestAct
   // A backward clock never supplies a visit to a past or future assignment.
   if (input.intentional !== false && calendar.week === weekly.key && calendar.day >= daily.key) {
     for (const q of state.weekly.quests) {
-      if (q.typeId === 'W01' && !q.receipt && !q.distinct.includes(calendar.day)) {
+      if (q.typeId === 'W01' && !q.receipt && q.progress < q.target && !q.distinct.includes(calendar.day)) {
         q.distinct = [...q.distinct, calendar.day].sort().slice(0, 7);
         q.progress = Math.min(q.target, q.distinct.length);
-        gold += credit(q);
+        gold += credit(q, opts);
       }
     }
   }
@@ -160,7 +166,25 @@ export function captureQuestMatch(state: QuestState, input: QuestCaptureInput): 
   };
 }
 
-export function settleQuestMatch(previous: QuestState, capture: QuestMatchCapture, result: QuestMatchResult): QuestReduction {
+/**
+ * The claim button (#1408): pays a finished quest of the current daily or weekly period once, setting its receipt. `now` decides the
+ * period, so a press after the reset pays nothing, also for a quest a match finished across the reset (kept in `archived`).
+ */
+export function claimQuest(previous: QuestState, instanceId: string, now: number): QuestReduction {
+  const calendar = calendarAt(now, previous.zone);
+  const current = [
+    ...(previous.daily.key === calendar.day ? previous.daily.quests : []),
+    ...(previous.weekly.key === calendar.week ? previous.weekly.quests : []),
+  ];
+  const q = current.find(quest => quest.id === instanceId);
+  if (!q || q.receipt || q.progress < q.target) return { state: previous, gold: 0 };
+  const state: QuestState = { ...previous, daily: copyPeriod(previous.daily), weekly: copyPeriod(previous.weekly), archived: previous.archived.map(copyPeriod) };
+  const paid = [...state.daily.quests, ...state.weekly.quests].find(quest => quest.id === instanceId)!;
+  paid.receipt = `quest:${paid.id}`;
+  return { state, gold: paid.gold };
+}
+
+export function settleQuestMatch(previous: QuestState, capture: QuestMatchCapture, result: QuestMatchResult, opts: QuestPayOptions = {}): QuestReduction {
   if (!Number.isSafeInteger(capture.sequence) || capture.sequence <= previous.settlementSequence) {
     return { state: previous, gold: 0 };
   }
@@ -177,7 +201,8 @@ export function settleQuestMatch(previous: QuestState, capture: QuestMatchCaptur
   }
   for (const p of [state.daily, state.weekly, ...state.archived]) {
     for (const q of p.quests) {
-      if (!capture.instanceIds.includes(q.id) || q.receipt) continue;
+      // A finished quest stays at its target, paid or waiting for its claim.
+      if (!capture.instanceIds.includes(q.id) || q.receipt || q.progress >= q.target) continue;
       const increment = questIncrement(q, capture, result);
       if (typeof increment === 'string') {
         if (!q.distinct.includes(increment)) q.distinct.push(increment);
@@ -186,7 +211,7 @@ export function settleQuestMatch(previous: QuestState, capture: QuestMatchCaptur
       } else {
         q.progress = Math.min(q.target, q.progress + Math.max(0, increment));
       }
-      gold += credit(q);
+      gold += credit(q, opts);
     }
   }
   state.settlementSequence = capture.sequence;

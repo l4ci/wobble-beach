@@ -2,7 +2,7 @@ import type { ProfileStats } from '../config/types';
 import type { QuestInventory, QuestState, QuestCaptureInput, QuestMatchResult } from '../config/quests';
 import type { SaveResult } from '../storage/repository';
 import { parseQuestState } from '../storage/quest-codec';
-import { activateQuests, captureQuestMatch, settleQuestMatch } from '../profile/quest-model';
+import { activateQuests, captureQuestMatch, claimQuest, settleQuestMatch } from '../profile/quest-model';
 import { calendarAt } from '../profile/quest-calendar';
 import { applyAward } from '../profile/economy';
 import type { QuestInstance, QuestMatchCapture, QuestReduction } from '../config/quests';
@@ -13,7 +13,9 @@ export interface QuestView {
   status: QuestSaveStatus;
   pendingReceiptIds: string[];
 }
+/** `ready`: finished quests whose gold waits for the claim (#1408); `credit`: a claim paid and saved. Both only after a durable save. */
 export interface QuestCreditEvent {
+  kind: 'ready' | 'credit';
   profileId: string;
   gold: number;
   instanceIds: string[];
@@ -47,11 +49,16 @@ interface Entry {
   status: QuestSaveStatus;
   dirty: boolean;
   pending: Map<string, QuestInstance>;
+  /** Quests of the current periods that reached their target since the last save and wait for their claim. */
+  ready: Map<string, QuestInstance>;
   retained: Set<Participant>;
   retryTimer: (() => void) | null;
   tries: number;
 }
 const instances = (state: QuestState): QuestInstance[] => [state.daily, state.weekly, ...state.archived].flatMap(p => p.quests);
+const claimable = (state: QuestState): QuestInstance[] => [...state.daily.quests, ...state.weekly.quests].filter(q => q.progress >= q.target && !q.receipt);
+/** The client pays quest gold at the claim, never at completion (#1408). */
+const CLAIM = { claim: true } as const;
 const RETRY_MS = 2000, RETRY_MAX = 5;
 /** Browser-free orchestration: all clocks, scheduling, mutable stats and persistence are injected. */
 export function createQuestService(deps: QuestServiceDeps) {
@@ -95,6 +102,7 @@ export function createQuestService(deps: QuestServiceDeps) {
       status: unsupported ? 'unsupported' : state ? 'saved' : 'loading',
       dirty: false,
       pending: new Map(),
+      ready: new Map(),
       retained: new Set(),
       retryTimer: null,
       tries: 0
@@ -117,6 +125,14 @@ export function createQuestService(deps: QuestServiceDeps) {
     for (const q of instances(reduction.state)) {
       if (q.receipt && !before.has(q.receipt)) {
         entry.pending.set(q.receipt, q);
+        entry.ready.delete(q.id);
+      }
+    }
+    // A board seen for the first time announces nothing: only a quest that reaches its target here is new.
+    const waiting = new Set(entry.state ? claimable(entry.state).map(q => q.id) : []);
+    if (entry.state) {
+      for (const q of claimable(reduction.state)) {
+        if (!waiting.has(q.id)) entry.ready.set(q.id, q);
       }
     }
     const changed = JSON.stringify(entry.state) !== JSON.stringify(reduction.state);
@@ -139,7 +155,7 @@ export function createQuestService(deps: QuestServiceDeps) {
       inventory: deps.inventory(entry.id),
       intentional,
       inFlightInstanceIds
-    }));
+    }, CLAIM));
   }
   function scheduleRetry(entry: Entry): void {
     if (!valid(entry) || entry.retryTimer || entry.tries >= RETRY_MAX) {
@@ -194,18 +210,19 @@ export function createQuestService(deps: QuestServiceDeps) {
     entry.status = 'saved';
     entry.tries = 0;
     entry.readyIds = new Set(entry.state ? instances(entry.state).map(q => q.id) : []);
-    const newlyCredited = [...entry.pending.values()];
+    const newlyCredited = [...entry.pending.values()], newlyReady = [...entry.ready.values()];
     entry.pending.clear();
+    entry.ready.clear();
     releaseSettled(entry);
-    if (newlyCredited.length) {
-      emit({
-        profileId: entry.id,
-        gold: newlyCredited.reduce((n, q) => n + q.gold, 0),
-        instanceIds: newlyCredited.map(q => q.id)
-      });
-    } else {
-      emit();
-    }
+    const announce = (kind: QuestCreditEvent['kind'], quests: QuestInstance[]): void => emit({
+      kind,
+      profileId: entry.id,
+      gold: quests.reduce((n, q) => n + q.gold, 0),
+      instanceIds: quests.map(q => q.id)
+    });
+    if (newlyReady.length) announce('ready', newlyReady);
+    if (newlyCredited.length) announce('credit', newlyCredited);
+    if (!newlyReady.length && !newlyCredited.length) emit();
     // Once the credit is durable, a captured prior period can be retired safely.
     update(entry, false);
     if (entry.dirty) {
@@ -311,7 +328,7 @@ export function createQuestService(deps: QuestServiceDeps) {
           inventory: deps.inventory(entry.id),
           intentional: false,
           inFlightInstanceIds: [...entry.retained].flatMap(p => p.capture?.instanceIds ?? [])
-        }).state;
+        }, CLAIM).state;
         participant.capture = captureQuestMatch(startState, snapshot);
       }
       participants.push(participant);
@@ -363,7 +380,7 @@ export function createQuestService(deps: QuestServiceDeps) {
         return;
       }
       update(entry, false);
-      reduce(entry, settleQuestMatch(entry.state!, participant.capture, outcome));
+      reduce(entry, settleQuestMatch(entry.state!, participant.capture, outcome, CLAIM));
       participant.applied = true;
       await flush(entry);
     })));
@@ -395,6 +412,30 @@ export function createQuestService(deps: QuestServiceDeps) {
       await flush(entry);
     });
     armClock();
+  }
+  /**
+   * The claim button (#1408): pays a finished quest once through the save queue. The period and the receipt are checked again in
+   * the queue: a reset that passed since the row was drawn rolls the board first, so a late press pays nothing and only repaints.
+   * Resolves with the gold paid.
+   */
+  async function claim(id: string, instanceId: string): Promise<number> {
+    const entry = entryFor(id);
+    if (!entry) {
+      return 0;
+    }
+    let gold = 0;
+    await enqueue(entry, async () => {
+      if (entry.unsupported || !entry.state) {
+        return;
+      }
+      update(entry, false);
+      const reduction = claimQuest(entry.state!, instanceId, deps.now());
+      gold = reduction.gold;
+      reduce(entry, reduction);
+      await flush(entry);
+    });
+    armClock();
+    return gold;
   }
   function replace(): void {
     generation++;
@@ -442,6 +483,7 @@ export function createQuestService(deps: QuestServiceDeps) {
     settle,
     abandon,
     retry,
+    claim,
     replace,
     dispose
   };

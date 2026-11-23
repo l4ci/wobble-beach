@@ -56,7 +56,7 @@ export interface ProfileCloseInputs { pendingDestination: boolean; hasProfile: b
 export interface ProfileServiceDeps {
   host: Pick<Host, 'app' | 'repo' | 'applyColors' | 'twoHumans'>;
   persistence: Pick<Persistence, 'reportSave' | 'saveProfile' | 'saveStatsOf'>;
-  quests: Pick<Quests, 'activateQuestProfile' | 'settleQuestMatch'>;
+  quests: Pick<Quests, 'activateQuestProfile' | 'settleQuestMatch'> & { quests: Pick<Quests['quests'], 'claim'> };
 }
 
 export type ProfileService = ReturnType<typeof createProfileService>;
@@ -272,6 +272,21 @@ export function createProfileService(d: ProfileServiceDeps) {
     return gold;
   }
 
+  /**
+   * Quest claim button (#1408): the quest service pays and saves through its own queue and toasts the gold; a lifetime-gold
+   * tier the payout crosses is announced as after an achievement claim.
+   */
+  async function claimQuest(profileId: string, instanceId: string): Promise<number> {
+    const p = profileById(profileId);
+    const owned = p ? ownedCounts(p.inventory) : undefined, before = p && owned ? achTiers(statsOf(p), owned) : undefined;
+    const gold = await d.quests.quests.claim(profileId, instanceId);
+    if (gold > 0 && p && owned && before) {
+      announceUnlocks(p.id, unlocksBetween(before, statsOf(p), p.name, false, owned));
+      refreshProfileButton();
+    }
+    return gold;
+  }
+
   /** A refused purchase: `buy`/`buySet` would throw here; the screen gets a toast instead of an error. */
   function refusePurchase(status: Exclude<BuyStatus, { kind: 'buyable' }>, sub: string): false {
     toast({ ic: 'mark:warning', title: status.kind === 'season' ? t(seasonKey(status.season)) : t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub, show: () => visibleFeatures(S).inventory });
@@ -435,7 +450,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     inputSelection, setInputs, profileById, refreshProfileButton, newProfile, switchProfile, deleteActiveProfile, createProfile, profileAt,
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, setProfileCountry, setProfileDevice,
-    equipItem, equipSet, recentUnlocks, buyItem, buySet, claimAchievement, xpOf, secret, inviteToken, recordLinkJoin, recordProfileForfeit, recordProfileOnlineResult,
+    equipItem, equipSet, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, recordProfileForfeit, recordProfileOnlineResult,
     trackOnlineStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, tourRecord, profileActions,
   };
 }

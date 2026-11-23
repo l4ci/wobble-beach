@@ -33,9 +33,12 @@ describe('quest codec', () => {
     }
     expect(ids.size).toBe(32);
   });
-  it('requires atomic completed progress and a matching receipt', () => {
+  it('allows a receipt only at the target, and only the matching one', () => {
     const s = board(), q = s.daily.quests[0]!;
     q.progress = q.target;
+    // A finished quest without a receipt waits for its claim (#1408).
+    expect(parseQuestState(s)).toEqual(s);
+    q.receipt = `quest:${q.id}x`;
     expect(parseQuestState(s)).toBeNull();
     q.receipt = `quest:${q.id}`;
     expect(parseQuestState(s)).toEqual(s);

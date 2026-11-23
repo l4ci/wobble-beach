@@ -173,10 +173,8 @@ test('Escape with the pointer on a help button closes the help first, then the s
   await expect(dialog).not.toBeVisible();
 });
 
-test('quests add fixed gold once through real settlement even in Purist @desktop @mobile', async ({ page }) => {
-  await boot(page, true);
-  await expect(page.locator('#m-quests')).not.toBeVisible();
-  await expect(page.locator('#m-quest-card')).toHaveCount(0);
+/** One payable participation quest (D01, 5 gold) and a real bot match that finishes it; match gold is 30 at reward level 999. */
+async function finishParticipationQuest(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const { host: { S, repo }, quests: { quests } } = window.__wbDebug!.core!;
     const cataloguePath = '/src/profile/quest-catalogue.ts';
@@ -213,20 +211,78 @@ test('quests add fixed gold once through real settlement even in Purist @desktop
     Object.assign(m.ball, { x: 760, y: 480, vx: 0, vy: 5, grounded: false });
     window.__tick(2);
   });
-  await expect.poll(async () => (await stored(page)).gold).toBe(35);
-  const paid = await stored(page);
-  expect(paid.quests.daily.quests[0].progress).toBe(1);
-  expect(paid.quests.daily.quests[0].receipt).toBe(`quest:${paid.quests.daily.quests[0].id}`);
-  expect(paid.goldEarned).toBe(35);
+}
+
+// #1408: a finished quest no longer pays at the match end. The gold waits for the claim button; Purist shows none, so it is lost at the reset.
+test('quests pay their gold once at the claim @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await finishParticipationQuest(page);
+  await expect.poll(async () => (await stored(page)).quests.daily.quests[0].progress).toBe(1);
+  const finished = await stored(page);
+  expect(finished.gold).toBe(30);
+  expect(finished.quests.daily.quests[0].receipt).toBeUndefined();
   await page.evaluate(async () => {
     const { host: { S }, profiles: { recordProfileGame } } = window.__wbDebug!.core!;
     recordProfileGame(0, S.match.stats);
   });
-  expect((await stored(page)).gold).toBe(35);
   await page.reload();
   await finishAnimations(page);
+  expect((await stored(page)).gold).toBe(30);
+  // The home badge counts the gold to claim before the open quests.
+  await expect(page.locator('#m-quests-badge')).toHaveText('1');
+  await expect(page.locator('#m-quests')).toHaveAccessibleName(/1 reward to claim/);
+  await page.click('#m-quests');
+  await finishAnimations(page);
+  const row = page.locator('#m-quests-screen .quest-line').first();
+  await expect(row).toHaveAttribute('data-quest-status', 'claimable');
+  const claim = row.locator('button[data-quest-claim]');
+  await expect(claim).toHaveAccessibleName(/Claim 5 gold/);
+  await claim.click();
+  await expect(row).toHaveAttribute('data-quest-status', 'credited');
+  await expect(row.locator('button[data-quest-claim]')).toHaveCount(0);
+  await expect.poll(async () => (await stored(page)).gold).toBe(35);
+  const paid = await stored(page);
+  expect(paid.goldEarned).toBe(35);
+  expect(paid.quests.daily.quests[0].receipt).toBe(`quest:${paid.quests.daily.quests[0].id}`);
+  // A second claim of the same quest pays nothing, also after a reload.
+  await page.reload();
+  await finishAnimations(page);
+  expect(await page.evaluate(async id => {
+    const { host: { S }, quests: { quests } } = window.__wbDebug!.core!;
+    return quests.claim(S.profile!.id, id);
+  }, paid.quests.daily.quests[0].id)).toBe(0);
   expect((await stored(page)).gold).toBe(35);
+  // A quest finished in a period that has reset pays nothing: its day moves one back, so activation drops it with its period.
+  const late = await page.evaluate(async () => {
+    const { host: { S, repo }, quests: { quests } } = window.__wbDebug!.core!;
+    const st = S.stats[S.profile!.id], daily = (st.quests as { daily: { key: string; quests: { id: string; slot: string; target: number; progress: number; receipt?: string }[] } }).daily;
+    const day = new Date(`${daily.key}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - 1);
+    const key = day.toISOString().slice(0, 10);
+    daily.key = key;
+    for (const q of daily.quests) { q.id = `${S.profile!.id}:daily:${key}:${q.slot}`; q.progress = q.target; delete q.receipt; }
+    await repo.saveStats(S.profile!.id, st);
+    quests.replace();
+    return quests.claim(S.profile!.id, daily.quests[1]!.id);
+  });
+  expect(late).toBe(0);
+  expect((await stored(page)).gold).toBe(35);
+});
+
+test('quests finished in Purist show no claim button and pay no quest gold @desktop', async ({ page }) => {
+  await boot(page, true);
   await expect(page.locator('#m-quests')).not.toBeVisible();
+  await expect(page.locator('#m-quest-card')).toHaveCount(0);
+  await finishParticipationQuest(page);
+  await expect.poll(async () => (await stored(page)).quests.daily.quests[0].progress).toBe(1);
+  const finished = await stored(page);
+  expect(finished.quests.daily.quests[0].receipt).toBeUndefined();
+  expect(finished.gold).toBe(30);
+  expect(finished.goldEarned).toBe(30);
+  await page.reload();
+  await finishAnimations(page);
+  expect((await stored(page)).gold).toBe(30);
+  await expect(page.locator('#m-quests')).not.toBeVisible();
+  await expect(page.locator('[data-quest-claim]')).toHaveCount(0);
 });
 
 test('quests compact desktop entry leaves menu controls usable @desktop', async ({ page }) => {
