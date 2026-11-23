@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import type { UiContext } from '../../../src/ui/context';
 import type { QuestState } from '../../../src/config/quests';
+import { newProfileStats } from '../../../src/profile/model';
+import { t } from '../../../src/i18n';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
@@ -23,7 +25,7 @@ function dom() {
   vi.stubGlobal('document', { addEventListener() {}, getElementById: get, querySelector: () => null });
   return { get, html: () => html, root: node() as unknown as HTMLElement };
 }
-function mount(profile: object | null = { id: 'p' }, quests?: UiContext['quests'], quickButtons = false) {
+function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: UiContext['quests'], quickButtons = false) {
   const d = dom();
   let quickWrites = 0;
   if (quickButtons) {
@@ -39,11 +41,11 @@ function mount(profile: object | null = { id: 'p' }, quests?: UiContext['quests'
     Object.defineProperty(d.get('m-step1'), 'querySelectorAll', { value: (selector: string) => selector === '.home-quick [data-quick]' ? buttons : [] });
   }
   const showQuests = vi.fn(), openShop = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
-  const ctx = { admin: undefined, router: { show: vi.fn() }, session: { profile, stats: { p: { gold: 245 } } },
+  const ctx = { admin: undefined, router: { show: vi.fn() }, session: { profile, stats: { p: { ...newProfileStats(), gold: 245 } } },
     query: { features: { inventory: true, replays: true, achievements: true, quests: true, shop: true, progression: true } },
     quests, actions: { showQuests, openShop, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
   const handle = mountMainMenu(d.root, ctx);
-  return { d, handle, showQuests, openShop, quickWrites: () => quickWrites };
+  return { d, ctx, handle, showQuests, openShop, quickWrites: () => quickWrites };
 }
 /** The markup of one container element: everything from its opening tag to the matching close. */
 function section(html: string, open: string): string {
@@ -102,7 +104,7 @@ describe('1126 Lobby home', () => {
     };
     let pending = ['quest:q'];
     let update = () => {};
-    const m = mount({ id: 'p' }, {
+    const m = mount({ id: 'p', inventory: [] }, {
       view: () => ({ state, status: 'saved', pendingReceiptIds: pending }),
       subscribe: listener => { update = () => listener(); return () => {}; },
       refresh: async () => {}, retry: async () => {},
@@ -123,4 +125,25 @@ it('keeps quick-chip children during an unchanged rerender even when the browser
   expect(writes).toBe(2);
   m.handle.render();
   expect(m.quickWrites()).toBe(writes);
+});
+
+describe('1406 achievement claims on the home entry', () => {
+  it('badges the number of achievements with gold to claim and names it; hidden at 0, without a profile and in purist mode', () => {
+    const m = mount();
+    const st = (m.ctx.session.stats as Record<string, ReturnType<typeof newProfileStats>>).p!;
+    const badge = m.d.get('m-ach1-badge'), entry = m.d.get('m-ach1');
+    m.handle.render();
+    expect(badge.hidden).toBe(true);
+    Object.assign(st, { wins: 20, games: 10 });   // wins and games each have open tiers
+    m.handle.render();
+    expect(badge.hidden).toBe(false);
+    expect(badge.textContent).toBe('2');
+    expect(entry.attrs.get('aria-label')).toBe(`${t('menu.main.achievements')} · ${t('screens.ach.openClaims', { n: 2 })}`);
+    st.achClaims = { wins: 2 };
+    m.handle.render();
+    expect(badge.textContent).toBe('1');
+    (m.ctx.query.features as { progression: boolean }).progression = false;
+    m.handle.render();
+    expect(badge.hidden).toBe(true);
+  });
 });

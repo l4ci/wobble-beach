@@ -28,6 +28,8 @@ export function setTiers(total: number): number[] {
 
 export interface AchievementDef {
   id: string; ic: AchievementIconId; hidden?: boolean;
+  /** The value comes from the inventory (`owned`), not from the statistics: code that has only the stats document cannot tell the reached tier. */
+  fromInventory?: boolean;
   /** Name in der aktiven Sprache (Getter, liest bei jedem Zugriff). */
   readonly name: string;
   /** Stufen als [Schwelle, Titel in der aktiven Sprache] (Getter). */
@@ -42,7 +44,7 @@ export interface AchievementDef {
  * Erfolg anlegen: Name und Stufentitel kommen als Getter aus dem Wörterbuch (`ach.<id>.name`, `ach.<id>.t<n>`).
  * `titleOf` picks the title key per step when steps can drop out (sets); by default step i reads `t<i>`.
  */
-function def(id: string, ic: AchievementIconId, thresholds: readonly number[], val: (st: ProfileStats, owned: OwnedCounts) => number, extra: { hidden?: boolean; titleOf?: (n: number, i: number) => number } = {}, fmt?: (v: number) => string): AchievementDef {
+function def(id: string, ic: AchievementIconId, thresholds: readonly number[], val: (st: ProfileStats, owned: OwnedCounts) => number, extra: { hidden?: boolean; fromInventory?: boolean; titleOf?: (n: number, i: number) => number } = {}, fmt?: (v: number) => string): AchievementDef {
   const { titleOf = (_n: number, i: number) => i, ...flags } = extra;
   return {
     id, ic, ...flags, val: (st, owned = NO_OWNED) => val(st, owned), ...(fmt ? { fmt } : {}),
@@ -72,9 +74,9 @@ export const ACH: readonly AchievementDef[] = [
   def('replays', 'achievement:film', [1, 10, 50, 200], (st) => (st.secret || {}).replays || 0),
   def('onlinewins', 'achievement:globe', [1, 10, 50, 200], (st) => st.onlineWins ?? 0),
   def('goldearned', 'achievement:coin', [500, 5000, 25000, 100000], (st) => st.goldEarned ?? 0),
-  def('wardrobe', 'achievement:hat', [5, 15, 30, WARDROBE_PAID_TOTAL], (_st, owned) => owned.wardrobe),
+  def('wardrobe', 'achievement:hat', [5, 15, 30, WARDROBE_PAID_TOTAL], (_st, owned) => owned.wardrobe, { fromInventory: true }),
   // Titles: t0 the first set, t1 five sets, t2 all sets (the last step, whatever its count).
-  def('sets', 'achievement:hat', setTiers(COSMETIC_SETS.length), (_st, owned) => owned.sets, { titleOf: n => n === COSMETIC_SETS.length ? 2 : n === 1 ? 0 : 1 }),
+  def('sets', 'achievement:hat', setTiers(COSMETIC_SETS.length), (_st, owned) => owned.sets, { fromInventory: true, titleOf: n => n === COSMETIC_SETS.length ? 2 : n === 1 ? 0 : 1 }),
   def('invites', 'achievement:people', [5], (st) => (st.linkJoins || []).length),
   def('rematch', 'achievement:cycle', [1], (st) => (st.secret || {}).rematch || 0),
   def('houserules', 'achievement:scroll', [1], (st) => (st.secret || {}).houserules || 0),

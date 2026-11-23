@@ -160,6 +160,8 @@ export interface ProfileActions {
   createFromDraft(draft: OnboardDraft): Profile;
   /** Profil-Button (Farbe, Name, Flagge, Level-Badge) neu zeichnen; ohne Level im Puristen-Modus. */
   refreshButton(): void;
+  /** Achievements (#1406): pays every open tier of achievement `id` to the active profile, saves its stats and toasts; returns the gold paid (0: nothing open). */
+  claimAchievement(id: string): number;
   /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
   equip(id: string): void;
   /** Inventar: Item probeweise an der Menüfigur zeigen (nur Session, nie gespeichert, kein Besitz nötig). */

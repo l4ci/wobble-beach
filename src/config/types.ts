@@ -98,6 +98,8 @@ export interface ProfileStats {
   goldEarned?: number;
   /** Highest level whose reward was paid (profile/economy `levelRewards`); absent until the first payment, read as 1. */
   rewardLevel?: number;
+  /** Highest tier whose gold was claimed, per achievement id (#1406); absent until the first claim, a missing id reads as 0. */
+  achClaims?: Record<string, number>;
   /** Optional quest payload; preserve opaque future or malformed data and parse before use. */
   quests?: unknown;
 }

@@ -1,9 +1,9 @@
-import type { SessionQuery, SessionView, UiContext } from '../context';
+import type { ProfileActions, SessionQuery, SessionView, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { ACH, ownedCounts } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
-import { $ } from '../dom';
+import { $, closestTarget } from '../dom';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -52,6 +52,8 @@ export interface StatsPorts {
   recentUnlocks?: Pick<RecentUnlocks, 'ids'>;
   /** Stored stats plus the running game; read only when opened from the pause list. */
   statsPreview?: UiContext['statsPreview'];
+  /** Pays an achievement's open tiers (#1406); absent means rows show no claim button. */
+  profileActions?: Pick<ProfileActions, 'claimAchievement'>;
 }
 
 /** Statistik und Erfolge des aktiven Profils als eigene Ansicht: gelber Titel statt Kopfzeile, Rückkehr zum Öffner. */
@@ -89,7 +91,9 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     // Only the pause origin moves recent unlocks up; menu and profile keep the catalogue order.
     const ordered = statsFrom === 'pause' && ctx.recentUnlocks ? recentFirst(ACH, ctx.recentUnlocks.ids(profile.id), st, owned) : ACH;
     const shown = filterAchievements(ordered, achFilter, st, owned);
-    $('pf-ach').innerHTML = shown.map(ac => achievementRow(ac, st, owned)).join('');
+    // Claims pay from stored stats; the pause list shows a running preview, so it never offers one.
+    const rowOpts = { gold: ctx.query.features.progression, claim: statsFrom !== 'pause' && !!ctx.profileActions };
+    $('pf-ach').innerHTML = shown.map(ac => achievementRow(ac, st, owned, rowOpts)).join('');
     $('pf-achempty').hidden = shown.length > 0;
     renderFilter();
     renderTitle();
@@ -109,6 +113,16 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     ctx.router.show(STATS_DEF.id); render(); setTab(next);
   }
   filterSel.addEventListener('change', () => { achFilter = filterSel.value as AchFilter; render(); });
+  /** One delegated handler for every claim button. The pressed button leaves with the re-render, so a focused one hands focus to the claim button now in its place, else the one before it, else the filter. */
+  $('pf-ach').addEventListener('click', e => {
+    const btn = closestTarget<HTMLButtonElement>(e, 'button[data-claim]'), id = btn?.dataset.claim;
+    if (!btn || !id || statsFrom === 'pause' || !ctx.profileActions) return;
+    const claims = () => [...$('pf-ach').querySelectorAll<HTMLButtonElement>('button[data-claim]')];
+    const at = claims().indexOf(btn), hadFocus = document.activeElement === btn;
+    ctx.profileActions.claimAchievement(id);
+    render();
+    if (hadFocus) { const left = claims(); (left[at] ?? left[at - 1] ?? filterSel).focus(); }
+  });
   $('st-back').addEventListener('click', () => {
     const from = statsFrom;
     statsFrom = 'menu';
