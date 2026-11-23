@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import type { VerifiedResult } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
-import { RATING_START, eloStep, type Rating, type RatingStore } from './rating';
+import { RATING_START, eloStep, type Rating, type RatingChange, type RatingStore } from './rating';
 import type { StoredTicket } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
@@ -23,11 +23,15 @@ export async function rateSettled(client: Client, t: StoredTicket, result: Verif
   const rows = await client.query<Row>('SELECT account_id, rating, games FROM ratings WHERE account_id = ANY($1::uuid[]) ORDER BY account_id FOR UPDATE', [ordered]);
   const before = new Map(rows.rows.map(r => [r.account_id, { rating: r.rating, games: r.games }]));
   const next = eloStep([before.get(seats[0])!, before.get(seats[1])!], result.winner);
-  for (const side of [0, 1] as const)
+  for (const side of [0, 1] as const) {
     await client.query('UPDATE ratings SET rating=$2, games=$3, updated_at=$4 WHERE account_id=$1', [seats[side], next[side].rating, next[side].games, at]);
+    // The seat's step (#1424), from the row this transaction holds FOR UPDATE: it rolls back with the settlement.
+    await client.query('INSERT INTO rating_changes(ticket_id,account_id,rating_before,rating_after,games,created_at) VALUES($1,$2,$3,$4,$5,$6)',
+      [t.id, seats[side], before.get(seats[side])!.rating, next[side].rating, next[side].games, at]);
+  }
 }
 
-/** The row goes with the account row (FK cascade), so the deletion store needs no explicit purge; `deleteAllForAccount` is the explicit twin. */
+/** The rows (rating and steps) go with the account row (FK cascade), so the deletion store needs no explicit purge; `deleteAllForAccount` is the explicit twin. */
 export function pgRatingStore(pool: pg.Pool): RatingStore {
   return {
     read(proof, device) {
@@ -36,7 +40,16 @@ export function pgRatingStore(pool: pg.Pool): RatingStore {
         return r ? ({ rating: r.rating, games: r.games } satisfies Rating) : null;
       }, 'share');
     },
-    async change() { return null; },
-    async deleteAllForAccount(accountId) { await pool.query('DELETE FROM ratings WHERE account_id=$1', [accountId]); },
+    change(proof, device, ticketId) {
+      return withAccountTransaction(pool, proof, device, async client => {
+        const r = (await client.query<{ rating_before: number; rating_after: number; games: number }>(
+          'SELECT rating_before, rating_after, games FROM rating_changes WHERE account_id=$1 AND ticket_id=$2', [proof.accountId, ticketId])).rows[0];
+        return r ? ({ before: r.rating_before, after: r.rating_after, games: r.games } satisfies RatingChange) : null;
+      }, 'share');
+    },
+    async deleteAllForAccount(accountId) {
+      await pool.query('DELETE FROM rating_changes WHERE account_id=$1', [accountId]);
+      await pool.query('DELETE FROM ratings WHERE account_id=$1', [accountId]);
+    },
   };
 }

@@ -76,15 +76,21 @@ export interface MemoryRatings { all(): Iterable<[accountId: string, rating: Rat
 /** In-memory twin of `pgRatingStore`; `authorize` is the account-save store's session, device and fence check. */
 export function memoryRatingStore(authorize: (proof: AccountProof, device: string) => void, wait: () => Promise<void> | undefined = () => undefined): RatingStore & RatingBooker & MemoryRatings {
   const rows = new Map<string, Rating & { updatedAt: number }>();
+  /** Each seat's step per ticket (#1424), keyed by account id, then ticket id. */
+  const changes = new Map<string, Map<string, RatingChange>>();
   const current = (accountId: string): Rating => { const r = rows.get(accountId); return r ? { rating: r.rating, games: r.games } : { rating: RATING_START, games: 0 }; };
   return {
     rate(t, result, at) {
       // No fence of its own: the match store closes a ticket once, so a double settle there rates twice here, as on PostgreSQL.
       if (t.opponentAccountId === null) return;
       const seats = [t.accountId, t.opponentAccountId] as const;
-      const next = eloStep([current(seats[0]), current(seats[1])], result.winner);
-      rows.set(seats[0], { ...next[0], updatedAt: at });
-      rows.set(seats[1], { ...next[1], updatedAt: at });
+      const before = [current(seats[0]), current(seats[1])] as const, next = eloStep(before, result.winner);
+      for (const side of [0, 1] as const) {
+        rows.set(seats[side], { ...next[side], updatedAt: at });
+        const own = changes.get(seats[side]) ?? new Map<string, RatingChange>();
+        own.set(t.id, { before: before[side].rating, after: next[side].rating, games: next[side].games });
+        changes.set(seats[side], own);
+      }
     },
     async read(proof, device) {
       const pending = wait();
@@ -93,8 +99,14 @@ export function memoryRatingStore(authorize: (proof: AccountProof, device: strin
       const r = rows.get(proof.accountId);
       return r ? { rating: r.rating, games: r.games } : null;
     },
-    async change() { return null; },
-    async deleteAllForAccount(accountId) { rows.delete(accountId); },
+    async change(proof, device, ticketId) {
+      const pending = wait();
+      if (pending) await pending;
+      authorize(proof, device);
+      const c = changes.get(proof.accountId)?.get(ticketId);
+      return c ? { ...c } : null;
+    },
+    async deleteAllForAccount(accountId) { rows.delete(accountId); changes.delete(accountId); },
     *all() { for (const [id, r] of rows) yield [id, { rating: r.rating, games: r.games }]; },
     seed(accountId, rating, at) { rows.set(accountId, { ...rating, updatedAt: at }); },
   };
