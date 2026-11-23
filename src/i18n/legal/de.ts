@@ -161,9 +161,9 @@ Wobble Beach richtet sich nicht an Kinder unter 16 Jahren. Bist du jünger, frag
 
 ## 15. Automatisierte Entscheidungen
 
-Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gewertetes Ergebnis deine Wertung ändert. Grundlage sind die Zähler aus Abschnitt 6. Zählen gegen ein Konto in den gewerteten Partien gegen denselben Gegner viele auffällige Ergebnisse, und machen sie einen großen Teil dieser Partien aus, gilt das Konto für dieses Paar als auffällig. Gewinnt es danach eine gewertete Partie gegen diesen Gegner, ändert sich die Wertung keines der beiden Spieler. Die Regel sperrt kein Konto und schränkt sonst nichts ein. Hältst du eine solche Entscheidung für falsch, schreib an [admin@volkerotto.net](mailto:admin@volkerotto.net). [PRÜFEN: Ob diese Regel eine automatisierte Entscheidung im Sinne von Art. 22 DSGVO ist, entscheidet der Betreiber. Davon hängt ab, ob hier ein Recht auf Eingreifen einer Person, auf Darlegung des eigenen Standpunkts und auf Anfechtung (Art. 22 Abs. 3 DSGVO) zugesagt werden muss.]
+Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gewertetes Ergebnis deine Wertung ändert. Grundlage sind die Zähler aus Abschnitt 6. Zählen gegen ein Konto in den gewerteten Partien gegen denselben Gegner viele auffällige Ergebnisse, und machen sie einen großen Teil dieser Partien aus, gilt das Konto für dieses Paar als auffällig. Gewinnt es danach eine gewertete Partie gegen diesen Gegner, ändert sich die Wertung keines der beiden Spieler. Die Regel sperrt kein Konto und schränkt sonst nichts ein. Hältst du eine solche Entscheidung für falsch, schreib an [admin@volkerotto.net](mailto:admin@volkerotto.net). Eine Entscheidung mit rechtlicher oder ähnlich erheblicher Wirkung im Sinne von Art. 22 DSGVO ist das nicht.
 
 ## 16. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: [Datum].
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 23. November 2026.
 `;

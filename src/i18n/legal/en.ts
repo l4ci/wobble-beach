@@ -159,9 +159,9 @@ Wobble Beach is not aimed at children under 16. If you are younger, ask your par
 
 ## 15. Automated decisions
 
-A fixed rule decides, without human review of the individual case, whether a ranked result changes your rating. It is based on the counters from section 6. If many suspicious results count against an account in its ranked matches against the same opponent, and they make up a large share of those matches, the account counts as suspicious for that pair. If it then wins a ranked match against that opponent, the rating of neither player changes. The rule does not block any account and restricts nothing else. If you think such a decision is wrong, write to [admin@volkerotto.net](mailto:admin@volkerotto.net). [PRÜFEN: Whether this rule is an automated decision within the meaning of Art. 22 GDPR is for the operator to decide. It determines whether a right to human intervention, to express one's point of view and to contest the decision (Art. 22 (3) GDPR) must be promised here.]
+A fixed rule decides, without human review of the individual case, whether a ranked result changes your rating. It is based on the counters from section 6. If many suspicious results count against an account in its ranked matches against the same opponent, and they make up a large share of those matches, the account counts as suspicious for that pair. If it then wins a ranked match against that opponent, the rating of neither player changes. The rule does not block any account and restricts nothing else. If you think such a decision is wrong, write to [admin@volkerotto.net](mailto:admin@volkerotto.net). It is not a decision with legal or similarly significant effect within the meaning of Art. 22 GDPR.
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: [Datum].
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 23 November 2026.
 `;
