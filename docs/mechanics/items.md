@@ -224,33 +224,33 @@ Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für histo
 
 Die Ballbilder verwenden den Spielrenderer. Einzelbild erzeugen: `pnpm asset:item ball:present` (oder eine andere Ball-ID). Saisonale Bälle werden nur in ihrer Saison verkauft; Besitz und Ausrüstung bleiben ganzjährig erhalten.
 
-| ID | Renderer-Index | Preis | Stufe | Saison | Bild |
-| --- | --- | --- | --- | --- | --- |
-| ball:white | 0 | 60 | Kiesel | – | ![ball:white](../item-images/ball%253Awhite.png) |
-| ball:swirl | 1 | 60 | Kiesel | – | ![ball:swirl](../item-images/ball%253Aswirl.png) |
-| ball:beach | 2 | 60 | Kiesel | – | ![ball:beach](../item-images/ball%253Abeach.png) |
-| ball:panels | 3 | 60 | Kiesel | – | ![ball:panels](../item-images/ball%253Apanels.png) |
-| ball:leather | 4 | 60 | Kiesel | – | ![ball:leather](../item-images/ball%253Aleather.png) |
-| ball:sunset | 5 | 110 | Muschel | – | ![ball:sunset](../item-images/ball%253Asunset.png) |
-| ball:football | 6 | 60 | Kiesel | – | ![ball:football](../item-images/ball%253Afootball.png) |
-| ball:basketball | 7 | 60 | Kiesel | – | ![ball:basketball](../item-images/ball%253Abasketball.png) |
-| ball:tennis | 8 | 60 | Kiesel | – | ![ball:tennis](../item-images/ball%253Atennis.png) |
-| ball:watermelon | 9 | 110 | Muschel | – | ![ball:watermelon](../item-images/ball%253Awatermelon.png) |
-| ball:rainbow | 10 | 200 | Seestern | – | ![ball:rainbow](../item-images/ball%253Arainbow.png) |
-| ball:earth | 11 | 200 | Seestern | – | ![ball:earth](../item-images/ball%253Aearth.png) |
-| ball:smiley | 12 | 110 | Muschel | – | ![ball:smiley](../item-images/ball%253Asmiley.png) |
-| ball:donut | 13 | 110 | Muschel | – | ![ball:donut](../item-images/ball%253Adonut.png) |
-| ball:logo | 14 | 0 | – | – | ![ball:logo](../item-images/ball%253Alogo.png) |
-| ball:coconut | 15 | 110 | Muschel | – | ![ball:coconut](../item-images/ball%253Acoconut.png) |
-| ball:pufferfish | 16 | 200 | Seestern | – | ![ball:pufferfish](../item-images/ball%253Apufferfish.png) |
-| ball:disco | 17 | 200 | Seestern | – | ![ball:disco](../item-images/ball%253Adisco.png) |
-| ball:eight | 18 | 110 | Muschel | – | ![ball:eight](../item-images/ball%253Aeight.png) |
-| ball:present | 19 | 110 | Muschel | winter | ![ball:present](../item-images/ball%253Apresent.png) |
-| ball:pizza | 20 | 110 | Muschel | – | ![ball:pizza](../item-images/ball%253Apizza.png) |
-| ball:eyeball | 21 | 200 | Seestern | – | ![ball:eyeball](../item-images/ball%253Aeyeball.png) |
-| ball:moon | 22 | 110 | Muschel | – | ![ball:moon](../item-images/ball%253Amoon.png) |
-| ball:easteregg | 23 | 110 | Muschel | easter | ![ball:easteregg](../item-images/ball%253Aeasteregg.png) |
-| ball:sun | 24 | 110 | Muschel | midsummer | ![ball:sun](../item-images/ball%253Asun.png) |
-| ball:pumpkin | 25 | 110 | Muschel | halloween | ![ball:pumpkin](../item-images/ball%253Apumpkin.png) |
-| ball:icecrystal | 26 | 200 | Seestern | winter | ![ball:icecrystal](../item-images/ball%253Aicecrystal.png) |
-| ball:snowball | 27 | 60 | Kiesel | winter | ![ball:snowball](../item-images/ball%253Asnowball.png) |
+| ID | Preis | Stufe | Saison | Bild |
+| --- | --- | --- | --- | --- |
+| ball:white | 60 | Kiesel | – | ![ball:white](../item-images/ball%253Awhite.png) |
+| ball:swirl | 60 | Kiesel | – | ![ball:swirl](../item-images/ball%253Aswirl.png) |
+| ball:beach | 60 | Kiesel | – | ![ball:beach](../item-images/ball%253Abeach.png) |
+| ball:panels | 60 | Kiesel | – | ![ball:panels](../item-images/ball%253Apanels.png) |
+| ball:leather | 60 | Kiesel | – | ![ball:leather](../item-images/ball%253Aleather.png) |
+| ball:sunset | 110 | Muschel | – | ![ball:sunset](../item-images/ball%253Asunset.png) |
+| ball:football | 60 | Kiesel | – | ![ball:football](../item-images/ball%253Afootball.png) |
+| ball:basketball | 60 | Kiesel | – | ![ball:basketball](../item-images/ball%253Abasketball.png) |
+| ball:tennis | 60 | Kiesel | – | ![ball:tennis](../item-images/ball%253Atennis.png) |
+| ball:watermelon | 110 | Muschel | – | ![ball:watermelon](../item-images/ball%253Awatermelon.png) |
+| ball:rainbow | 200 | Seestern | – | ![ball:rainbow](../item-images/ball%253Arainbow.png) |
+| ball:earth | 200 | Seestern | – | ![ball:earth](../item-images/ball%253Aearth.png) |
+| ball:smiley | 110 | Muschel | – | ![ball:smiley](../item-images/ball%253Asmiley.png) |
+| ball:donut | 110 | Muschel | – | ![ball:donut](../item-images/ball%253Adonut.png) |
+| ball:logo | 0 | – | – | ![ball:logo](../item-images/ball%253Alogo.png) |
+| ball:coconut | 110 | Muschel | – | ![ball:coconut](../item-images/ball%253Acoconut.png) |
+| ball:pufferfish | 200 | Seestern | – | ![ball:pufferfish](../item-images/ball%253Apufferfish.png) |
+| ball:disco | 200 | Seestern | – | ![ball:disco](../item-images/ball%253Adisco.png) |
+| ball:eight | 110 | Muschel | – | ![ball:eight](../item-images/ball%253Aeight.png) |
+| ball:present | 110 | Muschel | winter | ![ball:present](../item-images/ball%253Apresent.png) |
+| ball:pizza | 110 | Muschel | – | ![ball:pizza](../item-images/ball%253Apizza.png) |
+| ball:eyeball | 200 | Seestern | – | ![ball:eyeball](../item-images/ball%253Aeyeball.png) |
+| ball:moon | 110 | Muschel | – | ![ball:moon](../item-images/ball%253Amoon.png) |
+| ball:easteregg | 110 | Muschel | easter | ![ball:easteregg](../item-images/ball%253Aeasteregg.png) |
+| ball:sun | 110 | Muschel | midsummer | ![ball:sun](../item-images/ball%253Asun.png) |
+| ball:pumpkin | 110 | Muschel | halloween | ![ball:pumpkin](../item-images/ball%253Apumpkin.png) |
+| ball:icecrystal | 200 | Seestern | winter | ![ball:icecrystal](../item-images/ball%253Aicecrystal.png) |
+| ball:snowball | 60 | Kiesel | winter | ![ball:snowball](../item-images/ball%253Asnowball.png) |

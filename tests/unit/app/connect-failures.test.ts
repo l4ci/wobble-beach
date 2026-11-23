@@ -17,7 +17,7 @@ function setup(build = '012345abcdef') {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const attempts: { opts: ConnectOptions; resolve: (l: PeerLink) => void; reject: (e: unknown) => void }[] = [];
   const svc = createOnlineService({ app, signalUrl: 'wss://beach.test/api/signal', iceServers: [],
-    build: () => build, now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14,
+    build: () => build, now: () => Date.now(), rng: seededRng(2),
     openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
     net: { connectSignaling: fakeSignaling, connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }) },
   });

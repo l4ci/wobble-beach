@@ -2,7 +2,7 @@ import { effectiveBotLevel } from '../game/weekly-event';
 import { BALL_R0 } from '../config/constants';
 import { screenMeta, type ScreenId } from '../config/screens';
 import { restingMenuBall, type MenuBallPlacement } from '../render/menu-ball';
-import { ballStyleIndex, equippedBall, type BallId } from '../data/balls';
+import { equippedBall, legacyReplayBall, type BallId } from '../data/balls';
 import { configFromRules } from '../sim/replay';
 import { t } from '../i18n';
 import { diffKey } from '../ui/text-keys';
@@ -169,7 +169,7 @@ export function createFrame(d: FrameDeps) {
       const cfg = configFromRules(doc.rules, doc.names);
       return {
         view, match: shownMatch, trailIntensity, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
-        ballStyle: BALL_STYLES[doc.ballBySide ? ballStyleIndex(doc.ballBySide[replayServer(player)]) : doc.ballStyle] ?? BALL_STYLES[0], look: d.input.look,
+        ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
         hud: player.hud, hudSize: d.hudSize?.() ?? 'full',
@@ -183,11 +183,11 @@ export function createFrame(d: FrameDeps) {
     const ballKind = screen ? screenMeta(screen).ball : undefined;
     const menuBall = match.phase === 'menu' && screen && ballKind
       ? { ...(d.menuBallPlacement?.(screen, shownMatch.blobs[0].x) ?? restingMenuBall(shownMatch.blobs[0].x - 94)),
-        radius: BALL_R0, style: BALL_STYLES[ballStyleIndex(ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile))] }
+        radius: BALL_R0, style: BALL_STYLES[ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile)] }
       : undefined;
     return {
       view, match: shownMatch, trailIntensity, menuBall, lobby,
-      resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[liveBallServer(shownMatch)])], look: d.input.look,
+      resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())], attract: !!S.attract, veil: d.attract?.veil(),
