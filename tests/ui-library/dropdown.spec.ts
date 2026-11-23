@@ -92,7 +92,7 @@ test('the long list stays inside a phone in landscape and scrolls', async ({ pag
 test('every declared state verifies with verification on', async ({ page }) => {
   await open(page, '1280x800', true);
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  await expect(page.locator('[data-status="pass"]')).toHaveCount(6);
+  await expect(page.locator('[data-status="pass"]')).toHaveCount(8);
 });
 
 test('the closed control is 32px high and draws the select chevron from the shared property', async ({ page }) => {
@@ -110,6 +110,25 @@ test('the closed control is 32px high and draws the select chevron from the shar
   expect(caret).toBe(shared);
   expect(size).toBe('12px 8px');
   expect(await b.evaluate(el => getComputedStyle(el).fontSize)).toBe('15px');
+});
+
+test('with icons the closed control stays 32px with icon, name and chevron; the open list checks only the current row (#1204)', async ({ page }) => {
+  const frame = await open(page);
+  const b = btn(frame, 'with-icons');
+  expect((await b.boundingBox())?.height).toBe(32);
+  const order = await b.evaluate(el => ['.dd-ic', '.dd-txt', '.dd-caret'].map(s => (el.querySelector(s) as HTMLElement).getBoundingClientRect().left));
+  expect(order[0]).toBeLessThan(order[1]); expect(order[1]).toBeLessThan(order[2]);
+  await expect(b.locator('.dd-txt')).toHaveText('Gamepad');
+  await btn(frame, 'with-icons-open').click();
+  const rows = frame.locator('[data-state="with-icons-open"] [role="option"]');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.locator('.dd-ic svg')).toHaveCount(5);
+  // One icon width in every row (the keyboard drawing too), so the names line up.
+  const lefts = await rows.locator('.dd-txt').evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().left)));
+  expect(new Set(lefts).size).toBe(1);
+  await expect(frame.locator('[data-state="with-icons-open"] .dd-check:visible')).toHaveCount(1);
+  await expect(frame.locator('[data-state="with-icons-open"] [aria-selected="true"] .dd-check')).toBeVisible();
+  await expect(frame.locator('[data-state="with-icons-open"] [aria-selected="true"] .dd-txt')).toHaveText('Touch');
 });
 
 for (const viewport of ['1280x800', '390x844']) {
