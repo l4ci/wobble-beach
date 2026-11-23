@@ -822,9 +822,10 @@ export const obligations: readonly Obligation[] = [
     ['range-number', 'foundation-range-number', 'volume'],
     ['spinner', 'feedback-spinner', 'boot-screen'], ['tab-row', 'tab-row', 'first-active'], ['chip-row', 'chip-row', 'first-active'],
     ['tilt-sensitivity', 'settings-tilt-permission', 'tilt-permission'], ['toast', 'feedback-toast', 'text-toast'],
-    ['toggle-switch', 'toggle-switch', 'off'], ['participant-mark', 'online-status-phases', 'found'],
+    ['toggle-switch', 'toggle-switch', 'off'],
   ] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   exclusion(`${C}sole-profile-save.ts#ui-module`, 'Account-save selection coordinator with no markup, styles or rendered output; its callers own the account/onboarding views.'),
+  at(`${C}participant-mark.ts`, 'ui-module', 'component module', ['found-host', 'bot'], ['online-status-views', 'setup-bot']),
   at(`${C}reaction-wheel.ts`, 'ui-module', 'component module', ['open'], ['reaction-picker-touch']),
   // --- stats groups and icons (#1129) ---
   at(`${C}stat-groups.ts`, 'ui-module', 'component module', ['groups'], ['stats-icons']),

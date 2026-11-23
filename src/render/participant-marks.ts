@@ -9,18 +9,26 @@ import type { LabelMark } from './text';
 const images = new Map<string, HTMLImageElement>();
 let ready: Promise<void> | null = null;
 
+/** Longest the boot waits for the decodes; a drawing that is not ready by then draws as reserved space until it is. */
+export const MARKS_TIMEOUT_MS = 1500;
+
 const keyOf = (mark: ParticipantMark): string => mark.kind === 'flag' ? `flag:${mark.code}` : 'bot';
 
 /**
  * Decodes all 34 flags and the robot. Idempotent; never rejects, a drawing that fails to decode is left out.
  * The boot awaits it, so the first HUD frame (and every pixel capture) already has the drawings.
+ * Settles after `MARKS_TIMEOUT_MS` at the latest, so a stalled decode never keeps the start menu closed.
  */
 export function prepareParticipantMarks(): Promise<void> {
-  ready ??= Promise.all([
+  ready ??= Promise.race([decodeAll(), new Promise<void>(resolve => { setTimeout(resolve, MARKS_TIMEOUT_MS); })]);
+  return ready;
+}
+
+function decodeAll(): Promise<void> {
+  return Promise.all([
     ...COUNTRY_CODES.map(code => prepareCanvasIcon(`flag:${code}`, flags).then(image => { images.set(`flag:${code}`, image); })),
     prepareCanvasIcon('achievement:robot', marks).then(image => { images.set('bot', image); }),
   ].map(job => job.catch(() => undefined))).then(() => undefined);
-  return ready;
 }
 
 /** Layout of a mark in em of the label font: flags 4:3 with an ink edge, the robot square. */

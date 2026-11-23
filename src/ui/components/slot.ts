@@ -10,7 +10,7 @@ import { t } from '../../i18n';
 const COLORS_BY_KEY: Record<string, readonly [string, string]> = COLORS;
 
 /** The profile's country as a drawn flag; the chip names no country in text, so the flag carries it (#1107). */
-export function flagOf(code: string): string { return flagIcon(flagCode(code), countryName(code)); }
+export function flagOf(code: string): string { const flag = flagCode(code); return flagIcon(flag, countryName(flag)); }
 
 /** Chip label for a profile: the drawn person mark plus the literal name. */
 export const personOption = <T,>(value: T, name: string): ChipOption<T> => ({ value, label: name, icon: { id: 'mark:person', registry: marks } });
