@@ -241,7 +241,8 @@ export function decide(t: StoredTicket, now: number, lim: EndingLimits): Decisio
     for (const s of [0, 1] as const) {
       const o = otherOf(s), e = t.ends[s];
       if (!e || !outlasted(t, o, lim) || pend(t, o, now, lim)) continue;
-      const closing: Closing = untouched(e.end.evidence) ? { status: 'void', reason: 'untouched' } : { status: 'settled', result: resultAt(t, e.end, s, { ending: 'departure' }), from: s };
+      // A ranked departure is a loss at any score, also 0:0 (#1332, D1 on #88); other tickets void a scoreless one.
+      const closing: Closing = untouched(e.end.evidence) && !t.ranked ? { status: 'void', reason: 'untouched' } : { status: 'settled', result: resultAt(t, e.end, s, { ending: 'departure' }), from: s };
       return { closing, record: recordOf(t, 5, o) };
     }
   }

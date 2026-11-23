@@ -1,5 +1,5 @@
 import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../data/colors';
-import { OVER_GRACE_MS, PEER_CLOCK_SLACK_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
+import { DEPARTURE_VERIFIED, OVER_GRACE_MS, PEER_CLOCK_SLACK_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
@@ -237,7 +237,7 @@ function receive(app: AppState, msg: NetMsg): void {
       break;
     case 'leave':
       if (msg.match !== o.seed) break;
-      finishDeparture(app, msg.lapsed === true ? 'disconnected' : 'left');
+      finishDeparture(app, msg.lapsed === true ? 'disconnected' : 'left', 'quit');
       break;
     case 'sync': {
       if (msg.match !== o.seed || !o.lockstep) break;
@@ -414,21 +414,33 @@ function checkDeadlines(app: AppState): void {
     const left = o.reconnectWindow - (now - o.reconnectSince);
     if (left <= 0) {
       if (o.phase === 'ended') { o.reconnectSince = null; o.control?.disconnect(); }
-      else if (!o.present()) finishDeparture(app, 'disconnected', (1 - o.side) as Side);
-      else if (o.peerGone()) finishDeparture(app, 'disconnected');
+      else if (!o.present()) finishDeparture(app, 'disconnected', 'silent', (1 - o.side) as Side);
+      else if (o.peerGone()) finishDeparture(app, 'disconnected', 'silent');
       else endOnline(o, 'disconnected');   // P2P-only failure with both seats present identifies no leaver
     } else o.reconnectLeft = Math.ceil(left / 1000);
     return;
   }
 }
 
+/**
+ * Whether a departure now counts as the leaver's loss: once a point was played, and in a ranked match also at 0:0 once the
+ * server holds a mutual state and rates it (R5; #1332, D1 on #88). How the seat left decides which link the server has from
+ * the leaver: a `quit` (menu leave, or a received `leave`) uploads its final checkpoint, which links the first stride; a
+ * `silent` leaver (closed tab, lost network) has sent only its periodic checkpoints, the first one after tick 119. Both seats
+ * ran a tick once `verifiedThrough` (a tick index) reached it, so the leaver could commit that link.
+ */
+export function departureCounts(o: Session['online'], match: MatchState, how: 'quit' | 'silent'): boolean {
+  const e = evidenceOf(match);
+  if (e.score.some(n => n > 0) || e.sets.some(n => n > 0) || e.setScores.some(p => p.some(n => n > 0))) return true;
+  return o.conn.ranked && (o.runner?.verifiedThrough ?? -1) >= DEPARTURE_VERIFIED[how];
+}
+
 /** Departure uses the local confirmed score, never a peer's reported score or a prediction. */
-function finishDeparture(app: AppState, reason: 'left' | 'disconnected', winner = app.session.online.side): void {
+function finishDeparture(app: AppState, reason: 'left' | 'disconnected', how: 'quit' | 'silent', winner = app.session.online.side): void {
   const { online: o, match } = app.session;
   if (!isLive(o.phase)) return;
   const evidence = evidenceOf(match);
-  const played = evidence.score.some(n => n > 0) || evidence.sets.some(n => n > 0) || evidence.setScores.some(p => p.some(n => n > 0));
-  if (played && o.terminal.settle('departure')) {
+  if (departureCounts(o, match, how) && o.terminal.settle('departure')) {
     o.departure = { kind: 'departure', id: `${o.seed}:departure`, winner, evidence };
     o.departureEnd = { winner, sets: evidence.sets, score: evidence.score };
   }
