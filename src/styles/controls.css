@@ -67,6 +67,11 @@
   .inline-icon{display:inline-block;width:1.25em;height:1em;vertical-align:-.125em;flex:none}
   .inline-icon>svg{display:block;width:100%;height:100%}
   .chip>.inline-icon{margin-right:.25em}
+  /* Flags are 4:3 images (one SVG document each); the 1px ink edge keeps white fields apart from light panels, as on the approved sheet. */
+  .inline-icon.flag-icon{width:1em;height:.75em;vertical-align:-.0625em}
+  .inline-icon.flag-icon>img{display:block;width:100%;height:100%;box-shadow:0 0 0 1px var(--ink)}
+  /* Picker preview of the selected flag: 24×18, the size approved on the contact sheet. */
+  .flag-preview{display:inline-flex;align-items:center;flex:none;margin-left:8px;font-size:24px;line-height:1}
   /* Keep the old keyboard text advance; paint the 15px drawing into the adjacent whitespace. */
   .inline-icon[data-icon="device:keyboard"]:not(.input-keyboard-icon){width:.586666667em}
   .inline-icon[data-icon="device:keyboard"]:not(.input-keyboard-icon)>svg{width:1em;transform:translateX(-.206666667em)}

@@ -5,8 +5,8 @@ import { accessibleBotLabel, botDifficultyName, botLabel } from '../../../src/pr
 afterEach(() => setLang('de'));
 
 describe('bot labels', () => {
-  it('preserves the raw name and uses only robot marker and difficulty', () => {
-    expect(botLabel('BeachBob', 'Schwer')).toBe('🤖 BeachBob (Schwer)');
+  it('preserves the raw name and adds only the difficulty; the robot is a drawn mark', () => {
+    expect(botLabel('BeachBob', 'Schwer')).toBe('BeachBob (Schwer)');
     expect(accessibleBotLabel('BeachBob', 'Schwer')).toBe('Bot, BeachBob, Schwer');
   });
 
@@ -14,7 +14,7 @@ describe('bot labels', () => {
     expect([0, 1, 2].map(botDifficultyName)).toEqual(['Leicht', 'Mittel', 'Schwer']);
     setLang('en');
     expect([0, 1, 2].map(botDifficultyName)).toEqual(['Easy', 'Medium', 'Hard']);
-    expect(botLabel('Sandkönig', botDifficultyName(2))).toBe('🤖 Sandkönig (Hard)');
+    expect(botLabel('Sandkönig', botDifficultyName(2))).toBe('Sandkönig (Hard)');
     expect(accessibleBotLabel('Sandkönig', botDifficultyName(2))).toBe('Bot, Sandkönig, Hard');
   });
 

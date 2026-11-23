@@ -2,16 +2,17 @@ import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, Session
 import type { ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import { COLORS } from '../../data/colors';
-import { countries } from '../../data/countries';
+import { countries, flagCode } from '../../data/countries';
 import { levelProgress, nextMilestone } from '../../profile/economy';
 import { itemLabel } from '../item-label';
 import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
-import { chips } from '../components/chips';
+import { chips, renderChipLabel, type ChipOption } from '../components/chips';
 import { tabRow } from '../components/tab-row';
 import { toast } from '../components/toast';
 import { setupConfirm, resetConfirmIdle, dangerLink } from '../components/confirm';
-import { flagOf } from '../components/slot';
+import { flagOf, personOption } from '../components/slot';
+import { flagIcon, diceIcon } from '../components/participant-mark';
 import { levelRing } from '../components/level-ring';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
@@ -24,8 +25,8 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
       <div id="pf-tabs"></div>
       <div class="sect" data-sec="settings" id="pf-pane-settings">
         <div class="row" id="pf-switchrow"><span class="rl" data-i18n="screens.profile.profiles"></span><span class="chips" id="pf-switch"></span></div>
-        <div class="row prow"><label class="rl" for="pf-name" data-i18n="screens.common.name"></label><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName"><span aria-hidden="true">🎲</span></button></div>
-        <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="pf-country"></select></div>
+        <div class="row prow"><label class="rl" for="pf-name" data-i18n="screens.common.name"></label><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
+        <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="pf-country"></select><span class="flag-preview" id="pf-flag" aria-hidden="true"></span></div>
       </div>
       <div class="sect" data-sec="account" id="pf-account" hidden></div>
       <div class="actions">
@@ -50,9 +51,14 @@ export function playerTitle(progression: boolean): string {
 
 export const PROFILE_DEF: ScreenDef = { id: 'm-profile', group: 'menu', primary: 'pf-back' };
 
-export function renderCountrySelect(sel: HTMLSelectElement, value: string): void {
+/** Native options (plain country names) plus a drawn preview of the selected flag; the select's own text says the country, so the preview is decoration. */
+export function renderCountrySelect(sel: HTMLSelectElement, value: string, preview?: HTMLElement): void {
   sel.innerHTML = ''; for (const [c, l] of countries()) sel.add(new Option(l, c, false, c === value));
+  if (preview) showFlagPreview(preview, value);
 }
+
+/** The drawn flag of the selected country next to the picker. */
+export function showFlagPreview(preview: HTMLElement, code: string): void { preview.innerHTML = flagIcon(flagCode(code)); }
 
 /** Main-menu profile button and the `--p`/`--pl` accent colours; `xp` null = ohne Level-Ring (Puristen-Modus). */
 export function updateProfileButton(profile: Profile | null, xp: number | null): void {
@@ -92,8 +98,8 @@ export function profileActionGroups(tab: ProfileTab, canSwitch: boolean): { dele
 const NEW_PROFILE = '__new';
 
 /** The profile switcher chips: every profile, then the "new" entry. */
-export function profileSwitchOptions(profiles: readonly { id: string; name: string }[], newLabel: string): { value: string; label: string }[] {
-  return profiles.map(p => ({ value: p.id, label: '👤 ' + p.name })).concat([{ value: NEW_PROFILE, label: newLabel }]);
+export function profileSwitchOptions(profiles: readonly { id: string; name: string }[], newLabel: string): ChipOption<string>[] {
+  return [...profiles.map(p => personOption(p.id, p.name)), { value: NEW_PROFILE, label: newLabel }];
 }
 
 export interface ProfileHandle extends ScreenHandle {
@@ -171,7 +177,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     $('pf-delgrp').style.display = groups.delete ? '' : 'none';
     renderTabTexts();
     if (document.activeElement !== $('pf-name')) $<HTMLInputElement>('pf-name').value = profile.name;
-    renderCountrySelect($<HTMLSelectElement>('pf-country'), profile.country);
+    renderCountrySelect($<HTMLSelectElement>('pf-country'), profile.country, $('pf-flag'));
     renderHead();
   }
   /** `entered`: the overlay was just shown, so an account tab reads its session even without a tab change. */
@@ -217,9 +223,9 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     else if (profileFrom === 'tour') ctx.screens.tournamentSetup.syncProfiles();
     ctx.profileActions.refreshButton();
   }
-  $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; } });
+  $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector<HTMLButtonElement>('.chip.on'); if (on) renderChipLabel(on, personOption(s.profile!.id, s.profile!.name)); pfDirty = true; } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
-  $('pf-country').addEventListener('change', e => ctx.profileActions.setCountry((e.target as HTMLSelectElement).value));
+  $('pf-country').addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; showFlagPreview($('pf-flag'), v); ctx.profileActions.setCountry(v); });
   // The sentence names the profile as it is now, so a rename without a re-render is covered.
   $('pf-del').addEventListener('click', renderTabTexts);
   setupConfirm('pf-del', 'screens.profile.deleteGo', () => {

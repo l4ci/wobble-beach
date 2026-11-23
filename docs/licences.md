@@ -4,20 +4,21 @@
 
 Der Code und die selbst erstellten Assets stehen unter der MIT-Lizenz, siehe `LICENSE`. Die Audioeffekte werden zur Laufzeit synthetisiert (`src/audio/`); es gibt keine eingebundenen Audiodateien.
 
-## Flaggenvorschlag für den Icon-Kontaktbogen
+## Länderflaggen
 
-Der Katalogfall `icon-set` enthält 33 Länderflaggen plus die neutrale Flagge aus
+Das Spiel zeigt 33 Länderflaggen plus die neutrale Flagge aus
 [lipis/flag-icons](https://github.com/lipis/flag-icons/tree/ac7e0eb3259eb62aa6100c435607e2fe03896a97/flags/4x3),
 Commit `ac7e0eb3259eb62aa6100c435607e2fe03896a97`, jeweils aus `flags/4x3/<code>.svg`.
 Die unveränderten SVG-Inhalte liegen als Zeichenketten in
 `src/render/icons/flag-registry.ts`; es gibt keine neue Paketabhängigkeit und keinen Laufzeitabruf.
+Im DOM ist jede Flagge ein eigenes `<img>` (Data-URI), auf dem Canvas-HUD ein einmal dekodiertes Bild;
+so kollidieren die IDs der SVGs (`flag-icons-de`, `kr-a` …) nie.
 
 Lizenz: **MIT**, Copyright (c) 2013 Panayiotis Lipiridis. Der vollständige Copyright-
-und Erlaubnistext bleibt in `src/ui/components/FLAG-ICONS-LICENSE.txt` und im
-Modul erhalten. Diese Hinweise müssen bei einer späteren Auslieferung mit den
-Flaggen erhalten bleiben; eine sichtbare Namensnennung im Spiel fordert die Lizenz nicht.
-Der Kontaktbogen schlägt 24×18 px für die Picker-Vorschau und 16×12 px für das HUD vor.
-Die Flaggen und die übrigen neuen Glyphen sind noch in keinem Spielscreen eingebunden.
+und Erlaubnistext steht in `src/ui/components/FLAG-ICONS-LICENSE.txt`. Der Minifier entfernt den
+`@license`-Kommentar des Moduls, darum legt der Build den Hinweis als `licenses/flag-icons.txt`
+neben das Spiel (Plugin `wobble-third-party-notices` in `vite.config.ts`, geprüft von
+`tests/deploy/third-party-notices.mjs` in `pnpm test:deploy`). Eine sichtbare Namensnennung im Spiel fordert die Lizenz nicht.
 
 ## Material von Dritten (nicht MIT)
 

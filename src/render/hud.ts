@@ -4,7 +4,8 @@ import { GROUND, W } from '../config/constants';
 import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
 import { t } from '../i18n';
-import { participantLabel, showLocalIdentity, type Participant } from '../profile/participant-label';
+import { participantLabel, showLocalIdentity, type Participant, type ParticipantLabel } from '../profile/participant-label';
+import { labelMark } from './participant-marks';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
@@ -26,11 +27,11 @@ export interface HudScene {
   hudSize?: HudSize;
 }
 
-/** HUD-Beschriftung je Seite: `🇩🇪 Name (Lv 4)` für Menschen, `🤖 Name (Schwer)` für Bots (Namen unverändert). */
-export function hudLabels(names: [string, string], levels: [number | null, number | null], countries: [string | null, string | null], rules: Pick<HudRules, 'mode' | 'twoHumans' | 'level'>, showLevel: boolean, replay = false): [string, string] {
+/** HUD-Beschriftung je Seite: Flagge + `Name (Lv 4)` für Menschen, Roboter + `Name (Schwer)` für Bots (Namen unverändert). */
+export function hudLabels(names: [string, string], levels: [number | null, number | null], countries: [string | null, string | null], rules: Pick<HudRules, 'mode' | 'twoHumans' | 'level'>, showLevel: boolean, replay = false): [ParticipantLabel, ParticipantLabel] {
   const humans = ([0, 1] as const).filter(i => !(rules.mode === 'bots' || (i === 1 && !rules.twoHumans)));
   const showIdentity = replay || showLocalIdentity(rules.mode, humans.map(i => levels[i] !== null));
-  const side = (i: 0 | 1): string => {
+  const side = (i: 0 | 1): ParticipantLabel => {
     const bot = rules.mode === 'bots' || (i === 1 && !rules.twoHumans);
     const p: Participant = bot ? { kind: 'bot', name: names[i], difficulty: rules.level } : { kind: 'human', name: names[i], country: countries[i], level: levels[i] };
     return participantLabel(p, { showLevel, showIdentity });
@@ -93,7 +94,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = blobs[i].color;
     if (badges) drawParticipantBadge(ctx, i, cols[i] + (i === 0 ? -64 : 64), m.nameY);
-    labelH = Math.max(labelH, drawFittedLabel(ctx, labels[i], cols[i], m.nameY, m.nameMaxW, m.label));
+    labelH = Math.max(labelH, drawFittedLabel(ctx, labels[i].text, cols[i], m.nameY, m.nameMaxW, m.label, labelMark(labels[i].mark)));
   }
 
   if (reasonTimer > 0) {
