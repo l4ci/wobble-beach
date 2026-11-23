@@ -83,6 +83,12 @@ export function achOpenGold(a: AchievementDef, st: ProfileStats, owned: OwnedCou
   return gold;
 }
 
+/** Reached tier of achievement `id` from the statistics alone (inventory counts read 0); 0 for an unknown id. */
+export function achTierById(id: string, st: ProfileStats): number {
+  const a = ACH.find(x => x.id === id);
+  return a ? achTier(a, st) : 0;
+}
+
 /** Gold of the tiers above `from` up to and including `to` of achievement `id`; 0 for an unknown id. The sync merge pays a claim made only on the losing device with it. */
 export function claimGoldBetween(id: string, from: number, to: number): number {
   const a = ACH.find(x => x.id === id);

@@ -153,7 +153,8 @@ describe('decideServerDoc', () => {
 describe('decideServerDoc: claimed achievement tiers (#1406)', () => {
   const S = 'stats:p1' as DocKey;
   const doc = (b: unknown, updatedAt: number): SyncDoc => ({ key: S, body: b, updatedAt });
-  const stats = (gold: number, achClaims?: Record<string, number>) => ({ ...newProfileStats(), gold, goldEarned: gold, ...(achClaims ? { achClaims } : {}) });
+  // Statistics that reach every games tier and the secret sun, so the claims below are earned ones.
+  const stats = (gold: number, achClaims?: Record<string, number>) => ({ ...newProfileStats(), games: 5000, secret: { sun: 10 }, gold, goldEarned: gold, ...(achClaims ? { achClaims } : {}) });
   const merge = (server: unknown, serverAt: number, local: unknown, localAt: number) => decideServerDoc(doc(server, serverAt), doc(local, localAt), { body: local });
   it('only the losing device claimed: the winner keeps the claim and gets its table gold, gold and lifetime gold alike', () => {
     expect(merge(stats(0), 9, stats(20, { games: 1 }), 5)).toMatchObject({ kind: 'union', body: { gold: 20, goldEarned: 20, achClaims: { games: 1 } } });
@@ -167,6 +168,14 @@ describe('decideServerDoc: claimed achievement tiers (#1406)', () => {
   });
   it('each device claimed a different achievement: both claims and both payouts survive', () => {
     expect(merge(stats(20, { games: 1 }), 9, stats(50, { sun: 1 }), 5)).toMatchObject({ kind: 'union', body: { gold: 70, goldEarned: 70, achClaims: { games: 1, sun: 1 } } });
+  });
+  it('a claim above the tier the loser\'s own statistics reach pays nothing and does not merge', () => {
+    const crafted = { ...newProfileStats(), achClaims: { games: 99, sun: 99, nope: 5 } };
+    expect(merge(stats(0), 9, crafted, 5).kind).toBe('adopt');
+  });
+  it('a loser\'s claim counts only up to its reached tier, never above the tier count', () => {
+    const loser = { ...newProfileStats(), games: 10, achClaims: { games: 99 } };
+    expect(merge({ ...newProfileStats() }, 9, loser, 5)).toMatchObject({ kind: 'union', body: { gold: 20, goldEarned: 20, achClaims: { games: 1 } } });
   });
   it('a second merge of the same pair adds nothing', () => {
     const first = merge(stats(20, { games: 1 }), 9, stats(50, { sun: 1 }), 5);
