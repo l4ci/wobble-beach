@@ -6,7 +6,7 @@ import { textKey, type TextKey } from '../i18n';
 import { RARITIES, type Rarity } from '../data/rarity';
 import { SEASON_IDS, type SeasonId } from '../config/sky';
 import { ITEMS } from '../data/items';
-import { BALL_ITEMS } from '../data/balls';
+import { BALL_IDS, type BallId } from '../data/balls';
 import { COSMETIC_SETS } from '../data/cosmetic-sets';
 import { DIFF } from '../config/difficulty';
 import { CUSTOM_CHOICES } from '../config/rules';
@@ -24,7 +24,9 @@ export const headShapeKey = (p: 'bumps' | 'plain'): TextKey => `screens.part.${p
 /** Open: part and variant ids come from saves too; callers fall back to the id when `t` returns the key. */
 export const itemPartKey = (part: string): TextKey => textKey(`screens.item.${part}`);
 export const variantKey = (variant: string): TextKey => textKey(`screens.variant.${variant}`);
-export const ballKey = (style: number): TextKey => textKey(`ball.${style}`);
+type BallSlug<T> = T extends `ball:${infer S}` ? S : never;
+/** Name of a ball, keyed by its id (`ball:snowball` → `ball.snowball`); typed, so a ball without a name fails typecheck. */
+export const ballKey = (id: BallId): `ball.${BallSlug<BallId>}` => `ball.${id.slice('ball:'.length) as BallSlug<BallId>}`;
 /** Name of a cosmetic set (#1282). */
 export const cosmeticSetKey = (id: string): TextKey => textKey(`screens.cosmeticSet.${id}`);
 /** Bot level index into `DIFF`. */
@@ -91,7 +93,7 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
   // `bumps` (the free default head shape) has no item name yet and shows its id in `itemLabel`; copy is a follow-up of #1251.
   family('itemPart', () => unique(ITEMS.map(i => i.part)).filter(p => !ITEM_NAME_PENDING.has(p)), itemPartKey),
   family('variant', () => unique(ITEMS.flatMap(i => i.id.split(':')[1] ?? [])), variantKey),
-  family('ball', () => BALL_ITEMS.map(b => b.style), ballKey),
+  family('ball', () => BALL_IDS, ballKey),
   family('diff', () => DIFF.map((_d, i) => i), diffKey),
   family('setupSpeed', () => CUSTOM_CHOICES.speed.map((_s, i) => i), setupSpeedKey),
   family('fxFlag', () => FX_FLAG_ORDER, fxFlagKey),

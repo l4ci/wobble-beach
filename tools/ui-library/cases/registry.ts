@@ -48,7 +48,7 @@ export const registry: LibraryCase[] = [
       const host = document.createElement('div'); host.className = 'row'; host.style.flexWrap = 'wrap'; root.append(host);
       for (const ball of BALL_ITEMS) {
         const chip = document.createElement('span'); chip.className = 'chip'; chip.title = itemLabel(ball.id);
-        const img = document.createElement('img'); img.width = img.height = 40; img.alt = itemLabel(ball.id); img.src = ballThumb(BALL_STYLES[ball.style]);
+        const img = document.createElement('img'); img.width = img.height = 40; img.alt = itemLabel(ball.id); img.src = ballThumb(BALL_STYLES[ball.id]);
         chip.append(img); tag(chip, ball.id); host.append(chip); caption(chip, ball.id);
       }
     },

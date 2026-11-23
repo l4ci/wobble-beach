@@ -1,22 +1,31 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { BALL_IDS, ballStyleIndex } from '../../../src/config/balls';
-import { setLang } from '../../../src/i18n';
-import { BALL_STYLE_COUNT } from '../../../src/config/constants';
+import { BALL_IDS } from '../../../src/config/balls';
+import { setLang, t } from '../../../src/i18n';
 import { BALL_STYLES } from '../../../src/render/ball-styles';
+import { normProfile } from '../../../src/storage/profile-codec';
+import { ballKey } from '../../../src/ui/text-keys';
 
-describe('BALL_STYLES', () => {
+describe('ball styles keyed by BallId', () => {
   afterEach(() => setLang('de'));
-  it('appends the logo after all 14 existing styles without shifting saved indices', () => {
-    expect(BALL_STYLE_COUNT).toBe(28);
-    expect(BALL_STYLES[14]?.name).toBe('Wobble Beach');
-    expect(BALL_STYLES.slice(0, 14).map(s => s.name)).toEqual(['Klassisch 18 Panels', 'Swirl', 'Beach Tricolor', 'Panel Mix', 'Retro Leder', 'Sunset Bands', 'Fußball', 'Basketball', 'Tennisball', 'Wassermelone', 'Regenbogen', 'Planet Erde', 'Smiley', 'Donut']);
+
+  it('gives every BallId exactly one drawing', () => {
+    expect(Object.keys(BALL_STYLES).sort()).toEqual([...BALL_IDS].sort());
+    for (const id of BALL_IDS) expect(BALL_STYLES[id].draw, id).toBeTypeOf('function');
   });
-  it('appends the present without remapping older ids and names it in both languages', () => {
-    expect(BALL_IDS.slice(0, 19)).not.toContain('ball:present');
-    expect(ballStyleIndex('ball:present')).toBe(19);
-    expect(BALL_STYLES).toHaveLength(BALL_IDS.length);
-    expect(BALL_STYLES[19].name).toBe('Geschenk');
+
+  it('derives the name key from the id, so a reordered list cannot swap names', () => {
+    expect(ballKey('ball:snowball')).toBe('ball.snowball');
+    expect(t(ballKey('ball:football'))).toBe('Fußball');
+    expect(t(ballKey('ball:logo'))).toBe('Wobble Beach');
     setLang('en');
-    expect(BALL_STYLES[19].name).toBe('Wrapped Present');
+    expect(t(ballKey('ball:football'))).toBe('Soccer Ball');
+    expect(t(ballKey('ball:snowball'))).toBe('Snowball');
+  });
+
+  it('loads an old profile that saved its ball as a numeric index', () => {
+    const loaded = normProfile({ name: 'Old', ball: 6, inventory: ['bumps'] }, () => 'p')!;
+    expect(loaded.ball).toBe('ball:football');
+    expect(BALL_STYLES[loaded.ball as 'ball:football']).toBeDefined();
+    expect(t(ballKey('ball:football'))).toBe('Fußball');
   });
 });

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { pointReasonText } from '../../../src/game/hud-text';
 import { bootMessage } from '../../../src/app/boot-error';
 import { roundName } from '../../../src/tournament/bracket';
-import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { getLang, setLang, t } from '../../../src/i18n';
 import type { GameMode } from '../../../src/config/rules';
 import type { PointWhy } from '../../../src/sim/events';
@@ -60,17 +59,5 @@ describe('Spieltexte in beiden Sprachen', () => {
     expect(roundName(2, 3)).toBe('Final');
     expect(roundName(1, 3)).toBe('Semifinal');
     expect(roundName(0, 4)).toBe('Round 1');
-  });
-
-  it('Ballnamen wechseln mit der Sprache', () => {
-    expect(BALL_STYLES[6].name).toBe('Fußball');
-    expect(BALL_STYLES[14].name).toBe('Wobble Beach');
-    setLang('en');
-    expect(BALL_STYLES[6].name).toBe('Soccer Ball');
-    expect(BALL_STYLES).toHaveLength(28);
-    expect(BALL_STYLES[14].name).toBe('Wobble Beach');
-    expect(BALL_STYLES.slice(15).map(s => s.name)).toEqual(['Coconut', 'Pufferfish', 'Disco Ball', 'Eight Ball', 'Wrapped Present', 'Pizza', 'Eyeball', 'Moon', 'Easter Egg', 'Sun', 'Pumpkin', 'Ice Crystal', 'Snowball']);
-    setLang('de');
-    expect(BALL_STYLES.slice(15).map(s => s.name)).toEqual(['Kokosnuss', 'Kugelfisch', 'Discokugel', 'Billardkugel 8', 'Geschenk', 'Pizza', 'Augapfel', 'Mond', 'Osterei', 'Sonne', 'Kürbis', 'Eiskristall', 'Schneeball']);
   });
 });

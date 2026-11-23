@@ -424,10 +424,10 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
   expect(scene.decor.clouds).toBe(scenery.clouds);
   expect(scene.decor.glitter).toBe(scenery.glitter);
   expect(scene.decor.sandTex).toBe(scenery.sandTex);
-  expect(scene.faces).toEqual(player.faces.map(f => f.kind)); expect(scene.ballStyle).toBe(BALL_STYLES[doc.ballStyle]);
+  expect(scene.faces).toEqual(player.faces.map(f => f.kind)); expect(doc.ballBySide).toBeUndefined(); expect(doc.ballStyle).toBe(2); expect(scene.ballStyle).toBe(BALL_STYLES['ball:beach']);   // old replay: ball saved as index
   expect(scene.skins).toEqual(doc.skins.map(resolveSkin)); expect(scene.hud).toBe(player.hud);
   player.doc!.ballBySide = ['ball:earth', 'ball:swirl'];
-  for (const server of [0, 1] as const) { player.match.server = server; expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[server === 0 ? 11 : 1]); }
+  for (const server of [0, 1] as const) { player.match.server = server; expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[server === 0 ? 'ball:earth' : 'ball:swirl']); }
   expect(forbidden).not.toHaveBeenCalled(); expect(sample).not.toHaveBeenCalled(); expect(sound).toHaveBeenCalled();
   expect(calls.some(c => c.method === 'fillText' && String(c.args[0]).includes('Sunny'))).toBe(true);
   expect(calls.some(c => c.method === 'translate' && c.args[0] === player.match.ball.x && c.args[1] === player.match.ball.y)).toBe(true);
@@ -464,15 +464,15 @@ it('273 ball uses the displayed rollback server, while contacts and confirmed st
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   s.match.server = 0; preview.server = 1;
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:swirl']);
   preview.touches = [5, 0]; preview.ball.lastHitBy = 0;
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:swirl']);
   preview.phase = 'point'; preview.server = 0;   // 529: the award flips `server`, the ball keeps the rally server's skin
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:swirl']);
   preview.phase = 'setend'; preview.server = 1;
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:swirl']);
   s.online.phase = 'ended';
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:earth']);
 });
 
 
@@ -488,10 +488,10 @@ it('273/529 an actual opponent collision preserves serving equipment through the
   const cfg = matchConfig(app);
   blobBallCollision(m, 1, cfg, seededRng(1), []);
   expect(m.ball.lastHitBy).toBe(1); expect(m.stats.touches[1]).toBe(1);
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:earth']);
   pointFor(m, 1, cfg, [], 'ground');
   expect(m.phase).toBe('point'); expect(m.server).toBe(1);
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);   // 529: held until the respawn
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:earth']);   // 529: held until the respawn
 });
 
 it('450 home shows live equipped menu ball independently of server, purist and gimmicks', () => {
@@ -507,10 +507,10 @@ it('450 home shows live equipped menu ball independently of server, purist and g
   const before = snapshotMatch(s.match), checksum = checksumMatch(s.match);
   for (const purist of [true, false]) for (const gimmicks of [true, false]) {
     s.purist = purist; s.fx.gimmicks = gimmicks;
-    expect(frame.buildScene()).toMatchObject({ menuBall: { style: BALL_STYLES[13], radius: 28, ball: { vx: 0, vy: 0, ang: 0, grounded: true } } });
+    expect(frame.buildScene()).toMatchObject({ menuBall: { style: BALL_STYLES['ball:donut'], radius: 28, ball: { vx: 0, vy: 0, ang: 0, grounded: true } } });
   }
   s.profile.ball = 'ball:earth';
-  expect(frame.buildScene()).toMatchObject({ menuBall: { style: BALL_STYLES[11] } });
+  expect(frame.buildScene()).toMatchObject({ menuBall: { style: BALL_STYLES['ball:earth'] } });
   for (screen of ['m-step2', 'm-profile', 'm-shop', 'm-onboard'] as const) expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
   screen = 'm-step1'; s.match.phase = 'play';
   expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
@@ -528,12 +528,12 @@ it('451 locked ball previews are live and local to the wardrobe', () => {
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   const before = structuredClone(s.profile);
-  expect(frame.buildScene().menuBall).toMatchObject({ style: BALL_STYLES[13], ground: 500, ball: { x: s.match.blobs[0].x - 94, y: 472, vx: 0, vy: 0, ang: 0 } });
+  expect(frame.buildScene().menuBall).toMatchObject({ style: BALL_STYLES['ball:donut'], ground: 500, ball: { x: s.match.blobs[0].x - 94, y: 472, vx: 0, vy: 0, ang: 0 } });
   expect(s.profile.inventory).not.toContain('ball:donut');
   screen = 'm-step1';
-  expect(frame.buildScene().menuBall?.style).toBe(BALL_STYLES[11]);
+  expect(frame.buildScene().menuBall?.style).toBe(BALL_STYLES['ball:earth']);
   screen = 'm-inventory'; preview = null;
-  expect(frame.buildScene().menuBall?.style).toBe(BALL_STYLES[11]);
+  expect(frame.buildScene().menuBall?.style).toBe(BALL_STYLES['ball:earth']);
   expect(s.profile).toEqual(before);
 });
 
@@ -545,18 +545,18 @@ it('529 ball keeps the finished rally server skin through point, set break and o
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:earth']);
   const checksum = checksumMatch(m);
   pointFor(m, 1, matchConfig(app), [], 'ground');
   expect(m.server).toBe(1); expect(checksumMatch(m)).not.toBe(checksum);
   for (const phase of ['point', 'setend', 'over', 'paused'] as const) {
     m.phase = phase; m.frame++;
-    expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+    expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:earth']);
   }
   m.phase = 'serve'; m.frame++;
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:swirl']);
   m.phase = 'point'; m.server = 0; m.frame++;
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:swirl']);
 });
 
 it('529 online preview and confirmed match keep the same ball skin through the handover at ended', () => {
@@ -571,17 +571,17 @@ it('529 online preview and confirmed match keep the same ball skin through the h
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   preview.frame = 110;
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:earth']);
   pointFor(preview, 1, matchConfig(app), [], 'ground');
   preview.frame = 112;
   expect(preview.server).toBe(1);
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:earth']);
   // The confirmed match lags behind (lower frame) and awards the same point.
   pointFor(confirmed, 1, matchConfig(app), [], 'ground');
   confirmed.frame = 105;
   expect(confirmed.server).toBe(1);
   s.online.phase = 'ended';
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES['ball:earth']);
 });
 
 it('529 ball server tracker: live holds regardless of frame, seekable falls back on a seek back', async () => {

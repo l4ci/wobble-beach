@@ -32,8 +32,8 @@ it('names spiky in both shop languages', () => {
 it('names ball cosmetics using their translated renderer names', () => {
   for (const lang of ['de', 'en'] as const) {
     setLang(lang);
-    expect(itemLabel('ball:white')).toBe(t('ball.0'));
-    expect(itemLabel('ball:logo')).toBe(t('ball.14'));
+    expect(itemLabel('ball:white')).toBe(t('ball.white'));
+    expect(itemLabel('ball:logo')).toBe(t('ball.logo'));
   }
   setLang('de');
 });
