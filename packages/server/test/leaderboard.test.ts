@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { LEADERBOARD_TOP, ROUTES, isLeaderboardReply } from '@wobble/shared';
+import { LEADERBOARD_TOP, ROUTES, isLeaderboardReply, type LeaderboardReply } from '@wobble/shared';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
@@ -47,6 +47,77 @@ describe('1333 GET /leaderboard', () => {
     expect(guest.statusCode).toBe(401);
     expect(guest.json()).toEqual({ error: expect.any(String) });
     expect(guest.headers['cache-control']).toBe('no-store');
+  });
+});
+
+describe('1411 GET /leaderboard reads the ranked board from a cache of at most 30 s', () => {
+  const closers: (() => Promise<void>)[] = [];
+  afterEach(async () => { for (const close of closers.splice(0)) await close(); });
+
+  /** An app on a clock the test moves, with `n` signed-in accounts, each rated and published as `Board <name>`. */
+  async function board(names: readonly string[]) {
+    let now = 1_000_000;
+    const store = memoryStore(), auth = authDeps(memoryAuthStore(), () => now);
+    const app = await buildApp({ store, ...auth.deps } as AppDeps);
+    closers.push(() => app.close());
+    const seeded = store.ratings as typeof store.ratings & MemoryRatings;
+    const seats = new Map<string, { headers: Record<string, string>; id: string }>();
+    for (const [i, name] of names.entries()) {
+      const a = await login(app, store, auth.token, name);
+      const id = (await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json<{ accountId: string }>().accountId;
+      seeded.seed(id, { rating: 1500 - 100 * i, games: 12 }, now);
+      const put = await app.inject({ method: 'PUT', url: ROUTES.boardEntryWrite.path, headers: a.headers, payload: { profileId: `prof-${name}`, name: `Board ${name}`, country: 'NL', chosen: false } });
+      expect(put.statusCode).toBe(200);
+      seats.set(name, { headers: a.headers, id });
+    }
+    const seat = (name: string) => seats.get(name)!;
+    const read = async (name: string) => {
+      const res = await app.inject({ method: 'GET', url: ROUTES.leaderboard.path, headers: seat(name).headers });
+      expect(res.statusCode).toBe(200);
+      return res.json<LeaderboardReply>();
+    };
+    const hide = async (name: string, hidden: boolean) =>
+      expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryHidden.path, headers: seat(name).headers, payload: { hidden } })).statusCode).toBe(200);
+    return { store, seeded, seat, read, hide, advance: (ms: number) => { now += ms; }, now: () => now };
+  }
+  const ranks = (b: LeaderboardReply) => b.top.map(r => [r.rank, r.name, r.rating]);
+
+  it('AC-1 AC-2 serves repeated reads inside 30 s from one ranking; a settled rating shows once the window has passed', async () => {
+    const b = await board(['ann', 'ben']);
+    const before = await b.read('ann');
+    expect(ranks(before)).toEqual([[1, 'Board ann', 1500], [2, 'Board ben', 1400]]);
+    b.seeded.seed(b.seat('ben').id, { rating: 1600, games: 13 }, b.now());
+    b.advance(29_999);
+    const cached = await b.read('ann');
+    expect(ranks(cached)).toEqual(ranks(before));
+    expect(cached.asOf).toBe(before.asOf);
+    b.advance(1);
+    const fresh = await b.read('ann');
+    expect(ranks(fresh)).toEqual([[1, 'Board ben', 1600], [2, 'Board ann', 1500]]);
+    expect(fresh.asOf).toBe(b.now());
+  });
+
+  it('AC-3 drops a hidden or deleted account from the cached board within the window', async () => {
+    const b = await board(['ann', 'ben', 'cid']);
+    expect((await b.read('ann')).top.map(r => r.name)).toEqual(['Board ann', 'Board ben', 'Board cid']);
+    await b.hide('ben', true);
+    await b.store.boardEntries.deleteAllForAccount(b.seat('cid').id);   // the purge step of an account deletion
+    b.advance(30_000);
+    expect((await b.read('ann')).top.map(r => r.name)).toEqual(['Board ann']);
+  });
+
+  it('builds `me` from the caller\'s own live state, never from another caller\'s read; an own hide shows at once', async () => {
+    const b = await board(['ann', 'ben', 'cid']);
+    expect((await b.read('ann')).me).toMatchObject({ state: 'listed', row: { rank: 1, name: 'Board ann', you: true } });
+    const ben = await b.read('ben');
+    expect(ben.me).toEqual({ state: 'listed', row: { rank: 2, name: 'Board ben', country: 'NL', rating: 1400, games: 12, provisional: false, you: true } });
+    expect(ben.top.filter(r => r.you).map(r => r.name)).toEqual(['Board ben']);
+    await b.hide('ben', true);
+    const hidden = await b.read('ben');
+    expect(hidden.me).toEqual({ state: 'hidden', rating: 1400, games: 12 });
+    expect(hidden.top.map(r => [r.rank, r.name])).toEqual([[1, 'Board ann'], [2, 'Board cid']]);
+    await b.hide('ben', false);
+    expect((await b.read('ben')).me).toMatchObject({ state: 'listed', row: { rank: 2, name: 'Board ben', you: true } });
   });
 });
 
