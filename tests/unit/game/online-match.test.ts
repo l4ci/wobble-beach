@@ -233,6 +233,23 @@ describe('OnlineMatch', () => {
     expect(ranked.m.view().phase).toBe('reconnecting');   // a link back between 15 and 60 s still resumes
   });
 
+  it('1410 a ranked 0:0 link back between 15 and 60 s resumes the match: no end, no result', () => {
+    const h = rankedHost(119, () => true, () => true);
+    confirmScoreless(h); h.clock.ms = 1_000; h.m.linkLost();
+    h.clock.ms = 1_000 + SCORELESS_ABANDON_MS + 15_000;
+    expect(h.m.tick(h.tickDeps)).toEqual([]);
+    const fresh = handChannel();
+    h.m.linkRestored(fresh);
+    fresh.deliver({ t: 'pause-sync', match: HS.seed, seq: 0, reason: null, point: false, serial: 0, reply: false, result: null });
+    expect(h.m.view()).toMatchObject({ phase: 'paused-local', connectionAlive: true, endReason: null });
+    expect(h.m.reconnectDeadline()).toBeNull();
+    h.m.resume();
+    expect(h.m.view().phase).toBe('playing');
+    h.clock.ms = 1_000 + RECONNECT_MS + 1;   // past the old window too: nothing ends
+    expect(h.m.tick(h.tickDeps)).toEqual([]);
+    expect(h.m.view()).toMatchObject({ phase: 'playing', departureEnd: null });
+  });
+
   it('1410 AC-2 after the ranked 0:0 window both seats agree with the server: no result before tick 120, a result from it', () => {
     const departures = (verified: number) => {
       const stayer = rankedHost(verified, () => true, () => true), leaver = rankedHost(verified, () => false);
