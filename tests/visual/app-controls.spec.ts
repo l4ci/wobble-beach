@@ -68,7 +68,8 @@ test('shared settings native touch stays in visible viewport and leaves the scen
 });
 
 async function titleClear(page: Page, selector: string) {
-  const overlap = await page.locator(selector).evaluate(el => {
+  // Polled: under load the card can still be opening (scale) when the check starts; a real overlap stays and fails at the timeout.
+  await expect.poll(() => page.locator(selector).evaluate(el => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const textRects: DOMRect[] = [];
     while (walker.nextNode()) {
@@ -79,8 +80,7 @@ async function titleClear(page: Page, selector: string) {
       const b = button as HTMLButtonElement, r = b.getBoundingClientRect();
       return !b.disabled && r.width > 0 && r.height > 0 && textRects.some(title => title.left < r.right && title.right > r.left && title.top < r.bottom && title.bottom > r.top);
     }).map(button => button.id);
-  });
-  expect(overlap).toEqual([]);
+  })).toEqual([]);
 }
 
 test('shared settings reserves the corner beside setup and pause titles in short landscape @desktop', async ({ page }) => {
