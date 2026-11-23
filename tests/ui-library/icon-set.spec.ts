@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 import { ICON_GLYPH_GROUPS, ICON_SHEET_STATES } from '../../tools/ui-library/obligations';
 import { ACH } from '../../src/data/achievements';
-import { COUNTRY_FLAGS } from '../../src/data/countries';
+import { COUNTRY_CODES } from '../../src/data/countries';
 
 const LEDGER = new URL('./catalog-classification.txt', import.meta.url);
 
@@ -55,7 +55,7 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
     }
     for (const size of [16, 24, 32]) {
       const images = frame.locator(`[data-glyph^="flag:"] [data-surface="${surface}"] img[width="${size}"]`);
-      await expect(images).toHaveCount(COUNTRY_FLAGS.length);
+      await expect(images).toHaveCount(COUNTRY_CODES.length);
       await expect.poll(() => images.evaluateAll(els => els.every(el => {
         const image = el as HTMLImageElement;
         return image.complete && image.naturalWidth > 0 && !!image.alt && image.width === Number(image.getAttribute('width')) && image.height === image.width * 3 / 4;
@@ -115,6 +115,21 @@ for (const viewport of ['320x568', '844x390']) {
       await openVerifiedFrame(page, id, state);
       await expect(page.locator('.inline-icon svg[aria-hidden="true"]:visible').first()).toBeVisible();
       await page.screenshot({ path: test.info().outputPath(`${id}-${state}-${viewport}.png`) });
+    });
+  }
+}
+
+/** Flag-bearing screens at the small viewports: the drawn flag decodes, shows and does not widen the page (#1107). */
+for (const viewport of ['320x568', '844x390']) {
+  for (const [id, state] of [['profile-settings', 'settings'], ['setup-bot', 'profile-slot'], ['online-status-views', 'found-host']]) {
+    test(`flag-bearing screen ${id} ${viewport}`, async ({ page }) => {
+      const [width, height] = viewport.split('x').map(Number);
+      await page.setViewportSize({ width, height });
+      await openVerifiedFrame(page, id, state);
+      const flag = page.locator('.flag-icon img:visible').first();
+      await expect(flag).toBeVisible();
+      await expect.poll(() => flag.evaluate(el => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
   }
 }

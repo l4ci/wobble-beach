@@ -145,6 +145,8 @@ quests-countdown-daily-red composition
 quests-countdown-weekly composition
 quests-countdown-weekly-red composition
 quests-custom-long composition
+quests-daily-claimable-desktop per-state-atom
+quests-daily-claimable-mobile composition
 quests-daily-complete-pending-desktop per-state-atom
 quests-daily-complete-pending-mobile composition
 quests-daily-credited-desktop per-state-atom
@@ -162,6 +164,7 @@ quests-help-standard per-state-atom
 quests-home composition
 quests-home-all-done composition
 quests-home-badge composition
+quests-home-claims composition
 quests-home-long-name composition
 quests-home-no-profile composition
 quests-home-nudge composition
@@ -178,6 +181,8 @@ quests-purist composition
 quests-reset-archived composition
 quests-saving-marks per-state-atom
 quests-unsupported composition
+quests-weekly-claimable-desktop per-state-atom
+quests-weekly-claimable-mobile composition
 quests-weekly-complete-pending-desktop per-state-atom
 quests-weekly-complete-pending-mobile composition
 quests-weekly-credited-desktop per-state-atom

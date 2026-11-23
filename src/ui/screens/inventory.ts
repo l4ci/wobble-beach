@@ -135,7 +135,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const ball = isRandom && tile.slot === 'ball' ? ballById(s.profile?.ball ?? DEFAULT_BALL) : ballById(tile.id);
     const color = isRandom && tile.slot === 'color' ? s.profile?.color : colorOfItem(tile.id);
     const dice = isRandom ? `<span class="inv-dice" aria-hidden="true">${icon('mark:dice', marks)}</span>` : '';
-    const thumbHtml = dice + (color ? `<span class="inv-color" style="background:${colorBackground(color)}"></span>` : ball ? `<img width="64" height="64" alt="" data-ball-thumb="${ball.id}" src="${ballThumb(BALL_STYLES[ball.style])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`);
+    const thumbHtml = dice + (color ? `<span class="inv-color" style="background:${colorBackground(color)}"></span>` : ball ? `<img width="64" height="64" alt="" data-ball-thumb="${ball.id}" src="${ballThumb(BALL_STYLES[ball.id])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`);
     return `<div class="inv-tile${tile.worn ? ' on' : ''}${picked === tile.part && barred ? ' picked' : ''}${tile.owned ? '' : ' locked'}"${isRandom ? '' : rarityAttributes(thumb)}>` +
       `<button class="inv-main" data-part="${esc(tile.part)}"${ball || color ? ` aria-pressed="${tile.worn}"` : ''}>${thumbHtml}` +
       `${cosmeticNameHtml(tile.name, isRandom ? RANDOM_PART : thumb, 'card')}${tile.owned ? '' : `<span class="inv-lock">${icon('mark:lock', marks, { label: t('screens.ach.markLocked') })} ${tile.price}</span>`}${tile.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
@@ -251,7 +251,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     for (const img of grid.querySelectorAll<HTMLImageElement>('img[data-ball-thumb]')) {
       const ball = ballById(img.dataset.ballThumb ?? ''), size = roomy ? Math.round(img.getBoundingClientRect().width * dpr) : 64;
       if (ball && img.dataset.resolution !== String(size)) {
-        img.src = ballThumb(BALL_STYLES[ball.style], size); img.dataset.resolution = String(size);
+        img.src = ballThumb(BALL_STYLES[ball.id], size); img.dataset.resolution = String(size);
       }
     }
   }

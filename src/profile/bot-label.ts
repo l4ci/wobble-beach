@@ -1,11 +1,11 @@
 import { t } from '../i18n';
 
-/** Presentation only: the drawn identity name stays raw and stable across language changes. */
+/** Visible text next to the drawn robot mark: the raw name stays stable across language changes. */
 export function botLabel(name: string, difficultyName: string): string {
-  return `🤖 ${name} (${difficultyName})`;
+  return `${name} (${difficultyName})`;
 }
 
-/** Equivalent spoken label without relying on emoji pronunciation. */
+/** Spoken label: says "Bot" because the robot is a drawing without text. */
 export function accessibleBotLabel(name: string, difficultyName: string): string {
   return `Bot, ${name}, ${difficultyName}`;
 }

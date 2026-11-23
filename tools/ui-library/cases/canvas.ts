@@ -72,7 +72,7 @@ const hudBase: LibraryCase[] = [{
       rules: { mode: '2p', ballR: 28, sets: 3, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
       fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false },
       decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
-      ballStyle: BALL_STYLES[14], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
+      ballStyle: BALL_STYLES['ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
     };
     mountMatchStatus(target, () => ({ identity: 1, active: true, maxSets: 3, score: match.score, sets: match.sets, setScores: match.setScores, names: scene.names, server: match.server, over: false }));
     const render = () => { resize(target); scene.hudObstruction = toolbar.bounds(); drawFrame(paint, scene); };
@@ -119,7 +119,7 @@ export const canvasHudLive: LibraryCase = {
         streak: state === 'streak-line' ? { cur: 3, best: 7 } : { cur: 0, best: 0 }, rng: seededRng(490), trailIntensity: 0,
         rules: { mode: 'bot', ballR: 28, sets: 3, twoHumans: false, levelName: 'Mittel', level: 1, maxTouches: 3 }, fx: { ...BACKDROP_FX },
         decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
-        ballStyle: BALL_STYLES[14], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
+        ballStyle: BALL_STYLES['ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
       };
     };
     for (const state of HUD_STATES) {
@@ -400,13 +400,13 @@ const canvasPresentBall: LibraryCase = {
   owners: ['ball'], states: presentStates, capabilities: 'Real ball renderer, fixed ball positions and angles, no simulation.',
   expectations: presentStates.map(state => ({ state, selector: `canvas[data-present="${state}"][data-drawn="true"]` })),
   async mount() {
-    const [{ drawBall }, { BALL_STYLES }, { ballById }, { BALL_R0 }, { CUSTOM_CHOICES }] = await Promise.all([
-      import('../../../src/render/ball'), import('../../../src/render/ball-styles'), import('../../../src/data/balls'),
+    const [{ drawBall }, { BALL_STYLES }, { BALL_R0 }, { CUSTOM_CHOICES }] = await Promise.all([
+      import('../../../src/render/ball'), import('../../../src/render/ball-styles'),
       import('../../../src/config/constants'), import('../../../src/config/rules'),
     ]);
     const grid = sheet('Present · mini / normal / huge · four spin angles');
     const sizes = { mini: CUSTOM_CHOICES.ball[2], normal: CUSTOM_CHOICES.ball[0], huge: CUSTOM_CHOICES.ball[1] };
-    const style = BALL_STYLES[ballById('ball:present')!.style];
+    const style = BALL_STYLES['ball:present'];
     for (const [size, factor] of Object.entries(sizes)) for (let turn = 0; turn < 4; turn++) {
       const { canvas, paint } = figure(grid, 'present', `${size}-${turn}`, 144, 144);
       drawBall(paint, { x: 72, y: 72, ang: turn * Math.PI / 2, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, BALL_R0 * factor, null, style);

@@ -6,7 +6,7 @@ import { QUIPS } from '../../../src/data/quips';
 import { randomName } from '../../../src/data/names';
 import { ACH } from '../../../src/data/achievements';
 import { COLOR_NAMES, colorLabel } from '../../../src/data/colors';
-import { COUNTRY_FLAGS, countries, countryCode } from '../../../src/data/countries';
+import { COUNTRY_CODES, countries, countryCode } from '../../../src/data/countries';
 
 const lcg = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 afterEach(() => setLang('de'));
@@ -33,11 +33,11 @@ describe('localised data', () => {
     expect(differ).toBeGreaterThan(20);
   });
   it('countries: every code has a name in de and en; en != de for a sample', () => {
-    for (const [c] of COUNTRY_FLAGS) for (const l of ['de', 'en']) expect(typeof T[l][`country.${c}`]).toBe('string');
+    for (const c of COUNTRY_CODES) for (const l of ['de', 'en']) expect(typeof T[l][`country.${c}`]).toBe('string');
     setLang('de'); const d = countries();
     setLang('en'); const e = countries();
-    expect(d[0]).toEqual(['DE', '🇩🇪 Deutschland']);
-    expect(e[0]).toEqual(['DE', '🇩🇪 Germany']);
+    expect(d[0]).toEqual(['DE', 'Deutschland']);
+    expect(e[0]).toEqual(['DE', 'Germany']);
     expect(e.map(x => x[0])).toEqual(d.map(x => x[0]));
   });
   it('achievements: every id and tier has a name in both languages', () => {

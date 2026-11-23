@@ -45,7 +45,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const { app, S, blobs, twoHumans, nameOf, replayService } = h.core.host;
   const { saveSettings } = h.core.persistence;
   const { quests } = h.core.quests;
-  const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks, buySet, equipSet } = h.core.profiles;
+  const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks, buySet, equipSet, claimQuest } = h.core.profiles;
   const replayState = { loading: false };
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.navigation.replaceLanguage() });
   const weeklyEvent = createWeeklyEventPorts({
@@ -80,7 +80,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     board: { view: () => h.account.board.view(), setHidden: v => h.account.board.setHidden(v), choose: id => h.account.board.choose(id) },
     leaderboard: { view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts) },
     rating: h.account.rating,
-    quests,
+    // The claim runs through the profile layer, which announces a lifetime-gold tier the quest gold crosses (#1408).
+    quests: { ...quests, claim: claimQuest },
     recentUnlocks,
     statsPreview: { running: runningStats },
     screens: {

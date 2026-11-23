@@ -65,12 +65,17 @@ async function client(pid: string, inventory: string[], steps: Step[]): Promise<
     getStats: id => (id === pid ? stats : undefined), inventory: () => inv, activeProfileId: () => pid, now: () => now, zone: () => ZONE,
     saveStats: async () => ({ ok: true }), schedule: () => () => {}, reportSave: () => {},
   });
-  // The client retires a past period once its credit is durable: its paid quests come from its credit events.
-  const paid = new Set<string>();
-  svc.subscribe(e => { for (const id of e?.instanceIds ?? []) paid.add(`quest:${id}`); });
+  // The client retires a past period once its credit is durable: its paid quests come from its credit events. Since #1408 the client
+  // pays at the claim button; this player claims every quest as soon as it is ready, which is what the server books at completion.
+  const paid = new Set<string>(), claims: Promise<number>[] = [];
+  svc.subscribe(e => {
+    if (e?.kind === 'ready') for (const id of e.instanceIds) claims.push(svc.claim(pid, id));
+    if (e?.kind === 'credit') for (const id of e.instanceIds) paid.add(`quest:${id}`);
+  });
+  const claimAll = async (): Promise<void> => { while (claims.length) await claims.shift(); };
   for (const s of steps) {
     now = s.at;
-    if (s.kind === 'visit') { await svc.activate(pid, true); continue; }
+    if (s.kind === 'visit') { await svc.activate(pid, true); await claimAll(); continue; }
     const custom = s.custom ?? CUSTOM_OFF;
     svc.start([{ matchId: `m${s.at}`, profileId: pid, side: 0, rules: { mode: s.mode, custom, turbo: false, setsMode: 1 },
       ...(s.mode === 'bot' ? { botLevel: s.level ?? 1 } : {}), loadout: { color: declared.loadout.color, items: [declared.loadout.skin], ball: declared.loadout.ball } }]);
@@ -79,6 +84,7 @@ async function client(pid: string, inventory: string[], steps: Step[]): Promise<
     if (s.ending === 'afk') { svc.abandon(); continue; }
     const r = result('x', s.mode, s.won);
     await svc.settle({ endKind: 'normal', winner: r.winner, setScores: r.setScores, touches: r.touches!, smashes: r.smashes });
+    await claimAll();
   }
   return { stats, paid: [...paid].sort() };
 }
@@ -104,7 +110,7 @@ async function server(pid: string, inventory: string[], steps: Step[], zoneDoc: 
     expect(await commit(f.proof, f.device)).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
   }
   const paid = (await f.store.ledger.entries(f.proof.accountId)).filter(e => e.source === 'quest');
-  return { state: await f.store.quests.state(f.proof.accountId, pid), receipts: paid.map(e => e.ticketId).sort(), gold: paid.reduce((g, e) => g + e.gold, 0) };
+  return { state: await f.store.quests.state(f.proof.accountId, pid), receipts: paid.map(e => e.ticketId).sort(), gold: paid.reduce((g, e) => g + e.gold, 0), goldOf: new Map(paid.map(e => [e.ticketId, e.gold])) };
 }
 
 describe('server quests: parity with the client over one week (AC-4)', () => {
@@ -114,9 +120,13 @@ describe('server quests: parity with the client over one week (AC-4)', () => {
       const quests = c.stats.quests as QuestState;
       const s = await server(pid, [], WEEK, quests);
       expect(boards(s.state)).toEqual(boards(quests));
-      expect(s.receipts).toEqual(c.paid);
+      // Known gap until the server part of #1408 (#1347): the match over Tuesday midnight finishes a quest of Tuesday's board. The
+      // server still pays a past period at completion; the client pays nothing for it (maintainer decision). Every other quest agrees.
+      const late = s.receipts.filter((r): r is string => r !== null && !c.paid.includes(r));
+      expect(c.paid.every(r => s.receipts.includes(r))).toBe(true);
+      expect(late.every(r => r.startsWith(`quest:${pid}:daily:2026-11-17:`))).toBe(true);
       expect(c.paid.length).toBeGreaterThan(1);
-      expect(s.gold).toBe(c.stats.gold);
+      expect(s.gold).toBe(c.stats.gold + late.reduce((g, r) => g + (s.goldOf.get(r) ?? NaN), 0));
       expect(s.state!.zone).toBe(ZONE);
     });
   }

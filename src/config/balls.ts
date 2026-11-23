@@ -26,7 +26,10 @@ export const BALL_EQUIPMENT_VERSION = 2;
 export const isBallId = (id: unknown): id is BallId => typeof id === 'string' && (BALL_IDS as readonly string[]).includes(id);
 /** Only the 19 historical numeric choices migrate; new skins require explicit ownership. */
 export const legacyBall = (value: unknown): BallId | undefined => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < LEGACY_BALL_COUNT ? BALL_IDS[value] : undefined;
-export const ballStyleIndex = (id: BallId): number => {
+/** Replays keep a numeric `ballStyle` field: the ball's position in the frozen BALL_IDS order. */
+export const legacyBallIndex = (id: BallId): number => {
   const index = BALL_IDS.indexOf(id);
   return index >= 0 ? index : BALL_IDS.indexOf(DEFAULT_BALL);
 };
+/** Reads the numeric `ballStyle` of a replay recorded before `ballBySide`; an unknown index shows the first ball. */
+export const legacyReplayBall = (index: number): BallId => BALL_IDS[index] ?? BALL_IDS[0];
