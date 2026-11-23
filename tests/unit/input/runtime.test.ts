@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attachInput } from '../../../src/input';
 import { setFit } from '../../../src/render/view';
 import type { InputHost, InputSource } from '../../../src/input/types';
+import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 
 // Only browser boundaries are faked; exercise real adapters through the public API.
 function trackedElement() {
@@ -38,7 +39,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   vi.stubGlobal('navigator', { getGamepads: () => pads });
   const host = {
     env: { devs: initial.includes('touch') ? ['touch', 'touch'] : ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => !cfg.two && i === 1, twoHumans: () => cfg.two },
-    canvas, menuOpen: () => menu, phase: () => phase, touchJump: () => cfg.jump, touchLayout: () => ({ fixed: cfg.fixed, autoHide: cfg.autoHide }), tiltSensitivity: () => 5,
+    canvas, menuOpen: () => menu, phase: () => phase, touchJump: () => cfg.jump, touchLayout: () => ({ fixed: cfg.fixed, autoHide: cfg.autoHide }), tiltSensitivity: () => 5, bindings: () => DEFAULT_BINDINGS,
     startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
   } as unknown as InputHost;
   const api = attachInput(host);

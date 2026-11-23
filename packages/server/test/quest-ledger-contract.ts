@@ -16,7 +16,7 @@ type Harness = Awaited<ReturnType<typeof accountHarness>>;
 const V = CANONICAL_VERSION;
 const declared: MatchDeclared = { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } };
 const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
-const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, issuedAt = 100): NewTicket =>
+export const ticket = (id: string, mode: MatchTicketMode, profileId: string | null, issuedAt = 100): NewTicket =>
   ({ id, profileId, declared, mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: V, issuedAt, expiresAt: issuedAt + MATCH_TICKET_TTL_MS, ranked: false });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: V, winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], touches: [30, 12], ticks: 100, playSeconds: 2, checksum: 123 });
@@ -27,9 +27,9 @@ const seatEnd = (): SeatEnd => ({
   at: 200, length: 100, checksum: 123, finished: true, end: facts(), trail: encodeTrail([1030, 1060, 1090]),
   chain: Buffer.concat([1, 2, 3].map(k => Buffer.from(lk(1000 + k * 30), 'hex'))).toString('base64'), events: [],
 });
-const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome => ({ ok: true, result: verified(id, mode), end: mode === 'online' ? seatEnd() : null });
-const input = (n: number, outcome: Outcome | null, now = 200): CommitInput => ({ digest: Buffer.alloc(32, n), now, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS });
-const limits = 20;
+export const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome => ({ ok: true, result: verified(id, mode), end: mode === 'online' ? seatEnd() : null });
+export const input = (n: number, outcome: Outcome | null, now = 200): CommitInput => ({ digest: Buffer.alloc(32, n), now, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS });
+export const limits = 20;
 const quests = (entries: LedgerEntry[]) => entries.filter(e => e.source === 'quest');
 const gold = (entries: LedgerEntry[]) => entries.reduce((n, e) => n + e.gold, 0);
 const boards = (s: QuestState | null) => s && { daily: s.daily, weekly: s.weekly, archived: s.archived };
@@ -41,7 +41,60 @@ async function withDocs(f: Harness, proof: Harness['proof'], device: string, id:
   await f.store.accounts.select(proof, device, { local: docs, accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
 }
 
+/** A save upload of the linked account whose stats document now pins `zone`, as a patched client would write it (#1385). */
+async function moveZone(f: Harness, id: string, zone: string): Promise<void> {
+  const revision = (await f.store.accounts.read(f.proof, f.device)).account!.revision;
+  await f.store.accounts.write(f.proof, f.device, [{ key: `profile:${id}`, body: profileBody(id), updatedAt: 200 }, { key: `stats:${id}`, body: statsBody(id, zone), updatedAt: 200 }], revision, { maxDocs: 100, maxBytes: 1_000_000 });
+}
+
+/** Always UTC+14: on the evening of a Berlin day it is already the next day there. */
+const AHEAD = 'Etc/GMT-14';
+const dayIn = (zone: string, at: number): string => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(at);
+
 export function questLedgerContract(name: string, make: () => Promise<Harness>): void {
+  // #1385: the server pins the zone in its own quest_state row at the first assignment; a zone the client writes later is
+  // ignored, so neither a claim nor a save upload can move a profile into another zone's quest period.
+  contractSuite(`1385 ${name} server-owned quest zone contract`, () => {
+    it('refuses a claim for the quest period of a zone other than the server\'s: the ticket credits only the pinned zone\'s quests', async () => {
+      const late = questClient.midnight - 60 * 60_000; // 1970-01-01 22:00 UTC: Jan 1 in Berlin, Jan 2 at UTC+14
+      expect([dayIn(ZONE, late), dayIn(AHEAD, late)]).toEqual(['1970-01-01', '1970-01-02']);
+      const run = async (attack: boolean) => {
+        const f = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
+        await withDocs(f, f.proof, f.device, pid);
+        expect(await f.store.quests.visit(f.proof, f.device, pid, 100)).toBe('ok'); // first assignment pins Berlin
+        if (attack) await moveZone(f, pid, AHEAD);
+        const claim: MatchDeclared = attack ? { ...declared, questPeriod: { daily: '1970-01-02', weekly: '1969-12-29' } } : declared;
+        await f.store.matches.issue(f.proof, f.device, { ...ticket('qz', 'bot', pid, late), declared: claim }, limits);
+        await f.store.matches.commit(f.proof, f.device, 'qz', input(1, ok('qz'), late + 100));
+        return { state: await f.store.quests.state(me, pid), paid: quests(await f.store.ledger.entries(me)).map(e => [e.ticketId, e.gold]).sort() };
+      };
+      const honest = await run(false), patched = await run(true);
+      expect(patched.state!.zone).toBe(ZONE);
+      expect(patched.state!.daily.key).toBe('1970-01-01');
+      expect(patched.paid.length).toBeGreaterThan(0);
+      expect(patched.paid.filter(([receipt]) => String(receipt).includes('1970-01-02'))).toEqual([]);
+      expect(patched).toEqual(honest);
+    });
+
+    it('keeps what a profile can claim when a save upload moves its zone: no second visit day on the same server day', async () => {
+      const monday = Date.UTC(2026, 10, 16, 22, 30), pid = questClient.visitingProfile(monday);
+      expect([dayIn(ZONE, monday), dayIn(AHEAD, monday)]).toEqual(['2026-11-16', '2026-11-17']);
+      const run = async (attack: boolean) => {
+        const f = await make(), me = f.proof.accountId;
+        await withDocs(f, f.proof, f.device, pid);
+        expect(await f.store.quests.visit(f.proof, f.device, pid, monday)).toBe('ok');
+        if (attack) await moveZone(f, pid, AHEAD);
+        expect(await f.store.quests.visit(f.proof, f.device, pid, monday + 60_000)).toBe('ok');
+        return { state: await f.store.quests.state(me, pid), paid: quests(await f.store.ledger.entries(me)).map(e => [e.ticketId, e.gold]).sort() };
+      };
+      const honest = await run(false), patched = await run(true);
+      expect(patched.state!.zone).toBe(ZONE);
+      expect(patched.state!.daily.key).toBe('2026-11-16');
+      expect(patched.state!.weekly.quests.find(q => q.typeId === 'W01')!.distinct).toEqual(['2026-11-16']);
+      expect(patched).toEqual(honest);
+    });
+  });
+
   contractSuite(`1345 ${name} server quests contract`, () => {
     it('assigns a bot ticket\'s profile the client\'s quests of the issue period and credits and pays them as the client does', async () => {
       const f = await make(), m = f.store.matches, me = f.proof.accountId, pid = questClient.creditingProfile();

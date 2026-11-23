@@ -680,6 +680,7 @@ function t5(): Obligation[] {
 function account4(): Obligation[] {
   const A = `${U}account.ts`, M = `${U}admin.ts`, R = `${U}replays.ts`, V = `${U}replay-viewer.ts`;
   const L = `${U}online-lobby.ts`, S = `${U}online-status.ts`, P = `${U}online-pause.ts`, Q = `${U}online-quick-bar.ts`, E = `${U}online-end.ts`, XA = 'src/ui/contracts/account.ts', XM = 'src/ui/contracts/admin.ts', OV = 'src/config/online-view.ts';
+  const LB = `${U}leaderboard.ts`, XL = 'src/ui/contracts/leaderboard.ts';
   return [
     at(A, 'control:input#account-email', 'email field', ['anonymous', 'disabled', 'busy'], ['account-session', 'account-busy']),
     at(A, 'control:button#account-send', 'submit button', ['anonymous', 'invalid-link-form', 'busy'], ['account-session', 'account-busy']),
@@ -750,6 +751,12 @@ function account4(): Obligation[] {
     ...same(XA, 'AccountSaveView.status', ['disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
     ...same(XM, 'AdminView.accountsStatus', ['idle', 'loading', 'ready', 'error', 'denied'], 'account list status', 'admin-accounts'),
     ...same(XM, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied'], 'admin status', 'admin-status'),
+    // Leaderboard (#1334): every LeaderboardView status has a same-named state of the leaderboard case.
+    at(LB, 'screen:m-leaderboard', 'leaderboard screen', ['off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'tie', 'long-name', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
+    at(LB, 'control:button#lb-retry', 'retry button', ['error'], ['leaderboard']),
+    at(`${U}profile.ts`, 'control:button#pf-rank', 'header rank button', ['default', 'focus'], ['profile-rank']),
+    at(L, 'control:button#ol-leaderboard', 'secondary button', ['default'], ['online-lobby']),
+    ...same(XL, 'LeaderboardView.status', ['off', 'signin', 'loading', 'ready', 'error'], 'leaderboard status', 'leaderboard'),
     ...same('src/storage/replay-codec.ts', 'ReplayVerdict', ['ok', 'checksum', 'invalid'], 'replay verdict', 'replays-verdict'),
   ];
 }
@@ -793,7 +800,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}online-end.ts`, 'ui-module', 'online end module', ['rematch-available', 'event-rematch', 'event-new-week'], ['online-end', 'online-event-end', 'online-event-end-expired']),
   // Module obligations catch text-only producers too; detailed occurrences below still govern variants.
   ...([
-    ['account', 'account-session', 'anonymous'], ['admin', 'admin-status', 'ready'],
+    ['account', 'account-session', 'anonymous'], ['admin', 'admin-status', 'ready'], ['leaderboard', 'leaderboard', 'ready'],
     ['control-hint', 'control-hint', 'keyboard'], ['credits', 'credits', 'default'],
     ['game-over', 'game-over-awards', 'one-award'], ['inventory', 'wardrobe-owned', 'owned'],
     ['inventory-model', 'wardrobe-owned', 'owned'],
@@ -938,11 +945,24 @@ export const obligations: readonly Obligation[] = [
   at(`${U}settings.ts`, 'control:button#settings-credits', 'button, opens the credits (#1233)', ['default'], ['settings-default']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
+  // The owner of the binding editor (#838): real key capture on the Input tab; every editor state has its own frame in settings-input-bindings.
+  at(`${U}settings-bindings.ts`, 'ui-module', 'binding editor owner in Settings → Input', ['tab-input-bindings'], ['settings-default']),
 
   // --- Credits ---
   at(`${U}credits.ts`, 'screen:m-credits', 'credits screen', ['default'], ['credits']),
   at(`${C}link-icon.ts`, 'ui-module', 'link icon module', ['default'], ['credits']),
   at(`${C}link-icon.ts`, 'control:a.link-icon', 'credits link icon', ['default'], ['credits']),
+
+  // --- Imprint and privacy (#1378) ---
+  at('src/ui/legal/links.ts', 'control:a', 'imprint/privacy link', ['de', 'en', 'es'], ['legal-links']),
+  at('src/ui/legal/render.ts', 'control:a', 'link in the legal text (mailto, tel)', ['imprint-de'], ['legal-page']),
+  ...(['control:a', 'control:a.legal-home', 'control:a.legal-lang'] as const).map(id => at('src/ui/legal/pages.ts', id, 'legal page link', ['imprint-de', 'privacy-de', 'imprint-en', 'privacy-en', 'phone-320'], ['legal-page'])),
+  at('src/ui/legal/pages.ts', 'state:LegalKind.imprint', 'legal page kind', ['imprint-de', 'imprint-en'], ['legal-page']),
+  at('src/ui/legal/pages.ts', 'state:LegalKind.privacy', 'legal page kind', ['privacy-de', 'privacy-en', 'phone-320'], ['legal-page']),
+  ...(['state:LegalLang', 'registry:LEGAL_PAGES'] as const).flatMap(id => [
+    at('src/ui/legal/pages.ts', `${id}.de`, 'legal page language', ['imprint-de', 'privacy-de'], ['legal-page']),
+    at('src/ui/legal/pages.ts', `${id}.en`, 'legal page language', ['imprint-en', 'privacy-en', 'phone-320'], ['legal-page']),
+  ]),
 
   // --- 404 ---
   at(`${U}not-found.ts`, 'screen:m-notfound', '404 screen', ['default'], ['not-found']),
@@ -1032,6 +1052,7 @@ export const obligations: readonly Obligation[] = [
   // Prices are computed from the central tiers; the legend exercises every registry member.
   ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => at('src/data/rarity.ts', `registry:RARITIES.${rarity}`, 'rarity tier', [`rarity-${rarity}`], ['shop-rarity-help'])),
   ...FREE_COLOR_NAMES.map(name => at('src/data/colors.ts', `registry:FREE_COLORS.${name}`, 'colour tier', [`free:${name}`], ['wardrobe-colors'])),
+  ...['profile', 'lobby', 'direct'].map(from => exclusion(`src/ui/context.ts#state:LeaderboardFrom.${from}`, 'Opener remembered by the leaderboard screen; it only selects where Back returns (closeParent and the direct-entry fallback). The leaderboard markup is identical for every opener.')),
   ...['step1', 'step2', 'tour'].map(from => exclusion(`src/ui/context.ts#state:ProfileFrom.${from}`, 'Opener recorded by showProfile(); it only selects the screen Close returns to and the leave side effects. The profile markup is identical for every opener.')),
   ...['tour', 'onboarding', 'profile', 'tournamentSetup', 'settings', 'onlineLobby', 'matchSetup'].map(owner => exclusion(`src/ui/menu-nav.ts#state:ChipOwner.${owner}`, 'Return value of chipOwner() choosing which owning screen re-renders after a chip click. Chip markup is identical in every owner and is shown by that owner\'s own case.')),
   ...['menu', 'overlay'].map(group => exclusion(`src/ui/router.ts#state:ScreenGroup.${group}`, 'Router grouping that decides which sibling panel is hidden on show(); it has no markup, and every panel is covered by its own screen case.')),
@@ -1082,7 +1103,8 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
   kase('icon-tooltip', 'closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed', 'beside'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-locale-review', 'locale-review'), kase('settings-purist', 'purist'),
+  kase('legal-page', 'imprint-de', 'privacy-de', 'imprint-en', 'privacy-en', 'phone-320'), kase('legal-links', 'de', 'en', 'es'),
+  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help', 'tab-input-bindings'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'), kase('settings-admin', 'admin'), kase('settings-eight-languages', 'eight-languages'), kase('settings-locale-review', 'locale-review'), kase('settings-purist', 'purist'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
   kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),
@@ -1117,6 +1139,7 @@ export const caseDecls: readonly CaseDecl[] = [
     kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'delete-left', 'next-milestone'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
   kase('profile-purist', 'no-level-head', 'no-stats-button'),
   kase('profile-board', 'board-visible', 'board-picker'), kase('profile-board-hidden', 'board-hidden'), kase('profile-board-loading', 'board-loading'), kase('profile-board-error', 'board-error'), kase('profile-board-signed-out', 'board-signed-out'),
+  kase('profile-rank', 'default', 'focus'),
   kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-icons', ...STAT_ICON_NAMES.map(n => `icon-${n}`), ...STAT_NAMES.map(n => `stat-${n}`), ...STAT_GROUP_NAMES.map(n => `group-${n}`), 'groups'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-achievement-rows', 'row-locked', 'row-in-progress', 'row-done'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
   kase('stats-seasonal-wardrobe', 'seasonal-excluded'),
   kase('stats-origin', 'from-menu', 'from-pause'),
@@ -1162,6 +1185,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('account-save-status', 'disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'),
   kase('save-conflict', 'selection', 'confirm', 'tab'),
   kase('admin-accounts', 'ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied'), kase('admin-tracking', 'recorded', 'zero', 'unavailable', 'older-server'), kase('admin-status', 'idle', 'loading', 'ready', 'error', 'denied'), kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value'),
+  kase('leaderboard', 'off', 'signin', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'tie', 'long-name'), kase('leaderboard-hidden', 'hidden'),
   kase('replays-empty', 'empty'), kase('replays-one', 'one'), kase('replays-long', 'long'), kase('replays-list', 'playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'),
   kase('replays-verdict', 'ok', 'checksum', 'invalid'), kase('replays-share-denied', 'clipboard-denied'),
   kase('replays-share-too-large', 'too-large'), kase('replays-share-try-later', 'try-later'),

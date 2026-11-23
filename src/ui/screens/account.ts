@@ -7,6 +7,7 @@ import { accountStatusHintKey, accountStatusKey, type AccountStatusId } from '..
 import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
 import { pickSoleProfileSave } from '../components/sole-profile-save';
 import { loginCodeHtml, mountLoginCode } from '../components/login-code';
+import { legalLinksHost, renderLegalLinks } from '../legal/links';
 
 export { collectionSummary } from '../components/collection-summary';
 
@@ -21,6 +22,7 @@ const HTML = `
     </form>
     ${loginCodeHtml('account-code')}
     <p id="account-note" class="mute"></p>
+    ${legalLinksHost('account-legal')}
     <div id="account-deletion" class="actions" hidden><span class="left">${dangerLink('account-del', 'account.delete.link', 'account.delete.text', 'account.delete.request')}</span></div>`;
 
 export interface AccountTabHandle {
@@ -159,6 +161,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     const account = ctx.account;
     if (!account) return;
     applyI18n(pane);
+    renderLegalLinks($('account-legal'));
     const saves = account.saves;
     const model = kontoModel(account.view, saves?.view);
 

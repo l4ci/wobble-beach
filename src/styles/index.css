@@ -10,6 +10,7 @@
 @import './screens/pause.css';
 @import './screens/transitions-mobile.css';
 @import './screens/profile-credits.css';
+@import './screens/leaderboard.css';
 @import './screens/stat-groups.css';
 @import './toast.css';
 @import './spinner.css';
@@ -23,3 +24,4 @@
 @import './screens/replay-viewer.css';
 
 @import './quests.css';
+@import './legal.css';

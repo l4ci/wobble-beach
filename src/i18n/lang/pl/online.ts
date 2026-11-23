@@ -16,6 +16,7 @@ export const plOnline = {
   'online.ranked.title': 'Ranked',
   'online.ranked.hint': 'Mecz rankingowy, wymaga konta. Normalne tempo, jeden set.',
   'online.ranked.go': 'GRAJ RANKED',
+  'online.ranked.leaderboard': 'Ranking',
   // ----- status -----
   'online.status.searching': "Szukanie rywala …",
   'online.status.rankedSearching': 'Szukanie rywala w Ranked …',

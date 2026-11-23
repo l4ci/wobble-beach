@@ -73,8 +73,11 @@ export const logRatingSkip = (t: StoredTicket, why: string, log: (line: string) 
 /** The memory match store's write: rates a settled ranked ticket (`ratingDecision` decided it); called once per closing. */
 export interface RatingBooker { rate(t: StoredTicket, result: VerifiedResult, at: number): void }
 
+/** The memory store's extras: every stored rating (the memory leaderboard, #1333) and a direct write, which tests use to seed ratings the Elo steps reach only slowly. */
+export interface MemoryRatings { all(): Iterable<[accountId: string, rating: Rating]>; seed(accountId: string, rating: Rating, at: number): void }
+
 /** In-memory twin of `pgRatingStore`; `authorize` is the account-save store's session, device and fence check. */
-export function memoryRatingStore(authorize: (proof: AccountProof, device: string) => void, wait: () => Promise<void> | undefined = () => undefined): RatingStore & RatingBooker {
+export function memoryRatingStore(authorize: (proof: AccountProof, device: string) => void, wait: () => Promise<void> | undefined = () => undefined): RatingStore & RatingBooker & MemoryRatings {
   const rows = new Map<string, Rating & { updatedAt: number }>();
   const current = (accountId: string): Rating => { const r = rows.get(accountId); return r ? { rating: r.rating, games: r.games } : { rating: RATING_START, games: 0 }; };
   return {
@@ -94,5 +97,7 @@ export function memoryRatingStore(authorize: (proof: AccountProof, device: strin
       return r ? { rating: r.rating, games: r.games } : null;
     },
     async deleteAllForAccount(accountId) { rows.delete(accountId); },
+    *all() { for (const [id, r] of rows) yield [id, { rating: r.rating, games: r.games }]; },
+    seed(accountId, rating, at) { rows.set(accountId, { ...rating, updatedAt: at }); },
   };
 }

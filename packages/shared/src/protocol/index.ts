@@ -4,6 +4,7 @@ export * from './connect-failure';
 export * from './replay';
 export * from './board';
 export * from './rating';
+export * from './leaderboard';
 export * from './match';
 export * from './shop';
 export * from './routes';

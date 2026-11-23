@@ -126,6 +126,19 @@ try {
   assert.equal(apiMissing.status, 404);
   assert.match(apiMissing.headers.get('content-type'), /application\/json/);
   assert.equal(await apiMissing.text(), '{"error":"not found"}', 'API 404 is not replaced by the static 404 page');
+  // Imprint and privacy (#1378): static pages on stable URLs, opened without JavaScript, under the production CSP.
+  for (const [path, lang, title] of [['/impressum/', 'de', 'Impressum'], ['/datenschutz/', 'de', 'Datenschutzerklärung'], ['/imprint/', 'en', 'Imprint'], ['/privacy/', 'en', 'Privacy policy']]) {
+    const bare = await fetch(`${origin}${path.slice(0, -1)}`, { redirect: 'manual' });
+    assert.equal(bare.status, 308, `${path} without the slash redirects`);
+    assert.equal(bare.headers.get('location'), path);
+    const legal = await page.goto(`${origin}${path}`);
+    assert.equal(legal.status(), 200, path);
+    assert.equal(legal.headers()['cache-control'], 'no-cache', `${path} is revalidated, so a corrected legal text shows at once`);
+    assert.match(legal.headers()['content-security-policy'], /^default-src 'self'; script-src 'self' /);
+    assert.equal(await page.locator('html').getAttribute('lang'), lang);
+    assert.equal(await page.locator('h1').textContent(), title);
+    assert.equal(await page.locator('script').count(), 0, `${path} needs no script`);
+  }
   // The static page in a real browser with scripts: language by path prefix, and the 0 spins on click.
   const live = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce' });
   const nf = await live.newPage();

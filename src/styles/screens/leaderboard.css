@@ -1,0 +1,22 @@
+  /* Leaderboard (#1334): rank · flag · name · rating; long names wrap to two lines at a 12px floor, then ellipsis. */
+  .lb-status,.lb-me{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}
+  .lb-me{font-weight:700}
+  #lb-retry{margin:4px 0 8px}
+  .lb-list{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:4px}
+  .lb-row,.lb-gap{display:grid;grid-template-columns:3.2em 1.6em minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;color:var(--ink)}
+  .lb-row:nth-child(odd){background:rgba(29,35,64,.06)}
+  .lb-row.you{background:var(--sun);border:2px solid var(--ink);padding:4px 8px;font-weight:700}
+  .lb-gap{display:block;text-align:center;color:var(--text-hint);padding:0}
+  .lb-rank,.lb-rating{font-variant-numeric:tabular-nums;font-weight:700}
+  .lb-rank{text-align:right}
+  .lb-rank::before{content:'#';opacity:.5}
+  .lb-rating{text-align:right;white-space:nowrap}
+  .lb-name{font-size:clamp(12px,3.6vw,15px);line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+  .lb-prov{margin-left:3px;text-decoration:none;cursor:help;color:var(--text-hint);font-size:.85em}
+  #lb-hiddenrow{margin-top:10px}
+  #lb-hiddenrow[hidden]{display:none}
+  /* Header rank (#1388): a text button into the leaderboard, with the focus ring of the card controls. */
+  .pf-rank{align-self:flex-start;appearance:none;background:none;border:0;padding:2px 4px;margin:-2px -4px;border-radius:6px;font:inherit;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+  .pf-rank:hover{text-decoration-thickness:2px}
+  .pf-rank:is(:focus-visible,.focus),#menu.kb .pf-rank:focus{outline:3px solid var(--ink);outline-offset:2px}
+  #ol-leaderboard{align-self:center}

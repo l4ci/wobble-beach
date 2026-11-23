@@ -23,6 +23,7 @@ import { mountNews } from '../../ui/screens/news';
 import { mountInventory } from '../../ui/screens/inventory';
 import { mountShop } from '../../ui/screens/shop';
 import { mountAdmin } from '../../ui/screens/admin';
+import { mountLeaderboard } from '../../ui/screens/leaderboard';
 import { mountReplays } from '../../ui/screens/replays';
 import { mountReplayViewer } from '../../ui/screens/replay-viewer';
 import { mountTournamentOverlay } from '../../ui/screens/tournament-overlay';
@@ -82,6 +83,7 @@ export interface ProfileScreens {
   replayViewer: ReturnType<typeof mountReplayViewer>;
   settingsScreen: ReturnType<typeof mountSettings>;
   adminScreen: ReturnType<typeof mountAdmin>;
+  leaderboardScreen: ReturnType<typeof mountLeaderboard>;
   shop: ReturnType<typeof mountShop>;
   openReplay(doc: ReplayDoc): Promise<void>;
 }
@@ -91,7 +93,7 @@ interface ProfileScreensInputs {
   context: Pick<UiContextGroup, 'uiCtx' | 'replayState'>;
   routing: Pick<RoutingGroup, 'router'>;
   account: Pick<AccountGroup, 'saveConflictGate' | 'identity'>;
-  menuScreens: Pick<MenuScreens, 'mainMenu' | 'pauseMenu'>;
+  menuScreens: Pick<MenuScreens, 'mainMenu' | 'pauseMenu' | 'onlineLobby'>;
   menu: Pick<MenuGroup, 'menu'>;
   navigation: Pick<NavigationGroup, 'closePlayer'>;
   match: Pick<MatchGroup, 'navigation'>;
@@ -164,6 +166,11 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   replayService.setOpener(doc => { void openReplay(doc); });
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { h.menuScreens.mainMenu.render(); h.routing.router.show('m-step1'); });
+  // Back without a history entry to step onto (direct entry): the profile when opened from its header, else the lobby.
+  const leaderboardScreen = mountLeaderboard(cardwrap, uiCtx, from => {
+    if (from === 'profile') { profileScreen.reopen(); return; }
+    h.routing.router.show('m-online'); h.menuScreens.onlineLobby.render(); replay($('m-online'), true);
+  });
   onAccountCloudChange(() => {
     profileScreen.renderAccount();
     h.account.saveConflictGate.check();
@@ -171,7 +178,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   const shop = mountShop(cardwrap, uiCtx);
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
-  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, notFound, news, inventory, replays, replayViewer, settingsScreen, adminScreen, shop, openReplay };
+  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, notFound, news, inventory, replays, replayViewer, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay };
 }
 
 async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {
@@ -202,7 +209,7 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   /** Finished games of each profile on a seat; guest and bot seats have no profile and pass nothing (#1358). */
   const seatGames = (): number[] => [0, 1].flatMap(i => { const p = h.core.profiles.profileAt(i); return p ? [S.stats[p.id]?.games ?? 0] : []; });
   /** Sets the touch layout from the current settings and flashes the hint while a seated profile is below the game limit; shared by the session and online start paths. */
-  const showControlHint: MatchScreens['showControlHint'] = humans => { const hint = controlHint; hint.setSelectedDevice(!twoHumans() && devs[0] !== 'auto' ? devs[0] : null); hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans && controlHintDue(seatGames())); };
+  const showControlHint: MatchScreens['showControlHint'] = humans => { const hint = controlHint; hint.setSelectedDevice(!twoHumans() && devs[0] !== 'auto' ? devs[0] : null, S.bindings); hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans && controlHintDue(seatGames())); };
   const tiltHud = mountTiltHud(() => { void h.input.inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
   const onlineEnd = mountOnlineEnd(uiCtx);

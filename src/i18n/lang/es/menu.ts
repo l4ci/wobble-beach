@@ -184,6 +184,8 @@ export const esMenu = {
   'menu.help.kb.bots': 'Bot contra bot: relájate. Esc o Menú para pausar.',
   'menu.help.kb.two': 'P1: A/D moverse, W/Espacio saltar · P2: ← → moverse, ↑ saltar · Esc = pausa',
   'menu.help.kb.solo': 'Teclado: ← → / A D moverse, ↑ W Espacio saltar · Ratón: clic para capturarlo, mover = correr, clic = saltar · Esc = pausa',
+  'menu.help.kb.two.custom': 'P1: {wasdMove} moverse, {wasdJump} saltar · P2: {arrowsMove} moverse, {arrowsJump} saltar · Esc = pausa',
+  'menu.help.kb.solo.custom': 'Teclado: {arrowsMove} / {wasdMove} moverse, {arrowsJump} / {wasdJump} saltar · Ratón: clic para capturarlo, mover = correr, clic = saltar · Esc = pausa',
   'menu.help.touch.bots': 'Bot contra bot: el botón Menú pausa el partido.',
   'menu.help.touch.twoStick': 'Mitad izquierda = P1, derecha = P2: arrastra para correr, arrastra arriba o da un toque rápido para saltar',
   'menu.help.touch.two': 'Mitad izquierda = P1, derecha = P2: arrastra para correr · segundo dedo o toque rápido para saltar',
