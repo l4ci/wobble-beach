@@ -80,6 +80,7 @@ export const ctxOnline = {
   'online.end.newRoom': 'Button on the end screen: create a fresh room. Keep under 24 characters.',
   'online.end.leave': 'Button on the end screen: leave the online match and go back. Keep under 14 characters.',
   'online.end.rankedNote': 'End-screen note after a Ranked match: there is no rematch. Keep under 40 characters.',
+  'online.end.rankedAgain': 'Button on the online end screen after a Ranked match, in place of the disabled Rematch: starts a new Ranked search for a new opponent. Keep "Ranked" as the mode name. Keep under 18 characters.',
   'online.msg.afkWin': 'End-of-match message (host/game side) when the opponent was idle too long and {name} won the whole game. Keep under 70 characters.',
   'online.msg.afkNone': 'End-of-match message: idle timeout with nothing to score yet, game ends with no result. Keep under 100 characters.',
   'online.msg.afkTie': 'End-of-match message: both players were idle at once at a tied score, game ends with no result. Keep under 100 characters.',

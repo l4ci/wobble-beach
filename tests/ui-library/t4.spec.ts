@@ -224,13 +224,23 @@ test('ranked: the Online card starts the search, signed out it opens sign-in; th
   await frame.locator('#oc-ranked').click();
   await event(page, 'account.open');
 
-  for (const [id, states] of [['online-card', ['default']], ['online-card-signed-out', ['signed-out']], ['online-card-accounts-off', ['accounts-off']], ['online-status-ranked', ['ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error']], ['online-status-failures', ['signin', 'ranked']], ['online-end', ['ranked-no-rematch']]] as const) {
+  for (const [id, states] of [['online-card', ['default']], ['online-card-signed-out', ['signed-out']], ['online-card-accounts-off', ['accounts-off']], ['online-status-ranked', ['ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error']], ['online-status-failures', ['signin', 'ranked']], ['online-end', ['ranked-no-rematch']], ['online-end-ranked', ['ranked-again']]] as const) {
     await openCase(page, id);
     for (const state of states) {
       await expect(page.locator(`#expectations li[data-state="${state}"]`).first(), `${id}/${state}`).toBeVisible();
       await expect(page.locator(`#expectations li[data-state="${state}"]:not([data-status="pass"])`), `${id}/${state}`).toHaveCount(0);
     }
   }
+});
+
+test('ranked (#1425): after a ranked match, signed in, Nochmal Ranked leaves the pairing and starts a new ranked search', async ({ page }) => {
+  const frame = await openCase(page, 'online-end-ranked', pristine);
+  await expect(frame.locator('#oe-rematch')).toBeEnabled();
+  await expect(frame.locator('#oe-newroom')).toBeHidden();
+  await frame.locator('#oe-rematch').click();
+  await event(page, 'online.leave');
+  await event(page, 'online.ranked');
+  await expect(page.locator('#events li', { hasText: 'online.rematch' })).toHaveCount(0);
 });
 
 // #1426 T3: server unreachable.

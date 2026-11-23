@@ -88,6 +88,7 @@ export const plOnline = {
   'online.end.newRoom': "Utwórz nowy pokój",
   'online.end.leave': "Opuść",
   'online.end.rankedNote': 'Ranked: bez rewanżu.',
+  'online.end.rankedAgain': 'Znowu Ranked',
   'online.msg.afkWin': "Drugi gracz był nieobecny zbyt długo. {name} wygrywa mecz.",
   'online.msg.afkNone': "Drugi gracz był nieobecny zbyt długo, a nikt jeszcze nie zdobył punktu. Mecz kończy się bez wyniku.",
   'online.msg.afkTie': "Oboje gracze byli nieobecni w tym samym momencie przy remisie. Mecz kończy się bez wyniku.",

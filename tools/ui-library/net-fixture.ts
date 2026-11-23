@@ -14,7 +14,8 @@ export type OnlineOverride = Omit<Partial<Writable<OnlineView>>, 'conn'> & { con
 export type Writable<T> = { -readonly [K in keyof T]: Writable<T[K]> };
 
 export interface ServiceOptions extends Omit<ScreenOptions, 'account' | 'admin'> {
-  account?: 'signed-out' | 'signed-in' | 'admin';
+  /** `loading`: the first account lookup has not answered (`ready` false, no session yet). */
+  account?: 'signed-out' | 'signed-in' | 'admin' | 'loading';
   accountView?: Partial<Writable<AccountView>>;
   saves?: Partial<AccountSaveView> | null;
   admin?: Partial<Writable<AdminView>>;
@@ -89,14 +90,14 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   const signedIn = accountMode === 'signed-in' || accountMode === 'admin';
   const accountView: Writable<AccountView> = {
     enabled: true, session: signedIn ? { accountId: 'acct-7', isAdmin: accountMode === 'admin', csrfToken: 'fixture' } : null,
-    pendingConfirmation: false, busy: false, status: signedIn ? 'idle' : 'signed-out', ...options.accountView,
+    pendingConfirmation: false, busy: false, status: signedIn || accountMode === 'loading' ? 'idle' : 'signed-out', ...options.accountView,
   };
   const saves: Writable<AccountSaveView> | null = options.saves === null ? null : {
     scope: signedIn ? 'acct-7' : null, epoch: 1, busy: false, status: signedIn ? 'ready' : 'signed-out', conflict: null, ...(options.saves as object),
   };
   const note = (name: string) => async (...args: unknown[]): Promise<void> => { emit(name, args.length > 1 ? args : args[0]); };
   ctx.account = {
-    ready: true,
+    ready: accountMode !== 'loading',
     get view() { return accountView; },
     actions: {
       refresh: note('account.refresh'), requestLink: note('account.requestLink'), confirm: note('account.confirm'), submitCode: note('account.submitCode'), logout: note('account.logout'),

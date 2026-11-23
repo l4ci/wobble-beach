@@ -37,6 +37,7 @@ export const REQUIRED_ACCOUNT_CASES: Readonly<Record<string, readonly string[]>>
   'online-match-phases': ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'],
   'online-pause-remote': ['menu', 'focus', 'held', 'can-end'],
   'online-end': ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch'],
+  'online-end-ranked': ['ranked-again'],
   'online-quick-bar': ['searching', 'found'],
 };
 /** Exported domains whose every scanned member must be mapped (prefix of the candidate key after the file). */
