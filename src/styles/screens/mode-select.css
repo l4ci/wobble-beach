@@ -25,7 +25,7 @@
   /* 320px: "Tournament" needs the smaller name and a thinner tile padding to stay inside its tile. */
   @media (max-width:360px){.modebtn{padding:var(--space-2) 4px}.modebtn .mode-name{font-size:12px;letter-spacing:0}}
 
-  /* Online card (#1426): one row under the tiles, the same board look; its buttons and the leaderboard link keep 44 px touch targets. */
+  /* Online card (#1426): one row under the tiles, the same board look; its buttons and the leaderboard link keep the 32 px menu control height (`--ctl-h`). */
   .online-card{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);box-sizing:border-box;padding:var(--space-2) var(--space-3);color:var(--ink);
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));
     border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2)}
@@ -34,7 +34,7 @@
   .online-card .oc-art{display:flex;font-size:32px;line-height:1}
   .online-card .oc-title{margin:0;font:400 18px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.5px}
   .online-card .oc-acts{display:flex;flex-wrap:wrap;gap:var(--space-2);flex:1 1 200px}
-  /* Equal widths in one row; a long label ("Für Ranked anmelden", "Freund einladen") wraps inside its 44 px button instead of
+  /* Equal widths in one row; a long label ("Für Ranked anmelden", "Freund einladen") wraps inside its 32 px button instead of
      pushing a button to a second row, which made the play screen scroll at 844x390 and on portrait phones. */
   .online-card .btn{flex:1 1 0;min-width:0;padding:3px var(--space-2);line-height:1.05}
   .online-card [hidden]{display:none}
@@ -51,7 +51,7 @@
   /* Portrait (two tile columns): icon, title and the Bestenliste link share the first row, the three buttons the second.
      Only the visual order changes; the link stays last in the tab order. */
   @media (max-width:639px){.online-card .oc-acts{order:1;flex-basis:100%}.online-card :is(.oc-status,#oc-retry){order:2}}
-  /* 320px: the icon names the card; the title stays as its accessible name. Smaller labels keep the three buttons at 44 px. */
+  /* 320px: the icon names the card; the title stays as its accessible name. Smaller labels keep the three buttons at 32 px. */
   @media (max-width:360px){.online-card .oc-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
     .online-card .oc-acts .btn{padding:3px var(--space-1);font-size:13px}}
   /* Low screens (375x667, 320x568, landscape): shorter tiles and gaps keep banner, tiles and card on one screen. */
