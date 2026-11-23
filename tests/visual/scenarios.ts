@@ -414,7 +414,8 @@ const openSavingQuests = async (page: Page) => {
     // Closing the capture context releases the fence; keeping it here preserves the actual saving state for the screenshot.
     void navigator.locks.request('wobble-beach-storage', () => new Promise<void>(() => { acquired(); }));
   }));
-  await click(page, '.quest-line [data-quest-claim]'); await tick(page, 2);
+  // The match can finish more than the first quest; the first row is the one-step quest set up above.
+  await click(page, '.quest-line:first-child [data-quest-claim]'); await tick(page, 2);
   await expect(page.locator('.quest-line').first()).toHaveAttribute('data-quest-status', 'complete-pending');
   await expect(page.locator('.quest-line').first().locator('.quest-saving')).toBeVisible();
 };

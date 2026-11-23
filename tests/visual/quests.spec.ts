@@ -228,6 +228,12 @@ test('quests pay their gold once at the claim @desktop @mobile', async ({ page }
   await page.reload();
   await finishAnimations(page);
   expect((await stored(page)).gold).toBe(30);
+  // The reload restores the match setup; its back buttons lead to the home menu.
+  for (let step = 0; step < 3 && !(await page.locator('#m-quests').isVisible()); step++) {
+    await page.getByRole('button', { name: /Back/ }).first().click();
+    await finishAnimations(page);
+  }
+  await expect(page.locator('#m-quests')).toBeVisible();
   // The home badge counts the gold to claim before the open quests.
   await expect(page.locator('#m-quests-badge')).toHaveText('1');
   await expect(page.locator('#m-quests')).toHaveAccessibleName(/1 reward to claim/);
@@ -245,7 +251,9 @@ test('quests pay their gold once at the claim @desktop @mobile', async ({ page }
   expect(paid.goldEarned).toBe(35);
   expect(paid.quests.daily.quests[0].receipt).toBe(`quest:${paid.quests.daily.quests[0].id}`);
   // A second claim of the same quest pays nothing, also after a reload.
-  await page.reload();
+  // The menu navigation dropped the debug query from the address: load the debug URL again, as boot() does.
+  await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
+  await expectBooted(page);
   await finishAnimations(page);
   expect(await page.evaluate(async id => {
     const { host: { S }, quests: { quests } } = window.__wbDebug!.core!;
