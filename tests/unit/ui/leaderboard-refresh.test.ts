@@ -10,14 +10,17 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks();
 
 /** A minimal fake DOM: every id resolves to one recorded node; the document keeps its listeners and `hidden` flag. */
 function fakeDom() {
-  const node = () => ({ hidden: true, textContent: '', innerHTML: '', addEventListener() {}, querySelector: () => null, setAttribute() {} });
+  const menu = { closed: false };
+  const node = () => ({ hidden: true, textContent: '', innerHTML: '', addEventListener() {}, querySelector: () => null, setAttribute() {},
+    closest: (sel: string) => (sel === '.hidden' && menu.closed ? {} : null) });
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
   const listeners: Array<() => void> = [];
   const doc = { hidden: false, getElementById: get, addEventListener: (event: string, fn: () => void) => { if (event === 'visibilitychange') listeners.push(fn); } };
   vi.stubGlobal('document', doc);
   const setPageHidden = (hidden: boolean) => { doc.hidden = hidden; for (const fn of listeners) fn(); };
-  return { get, setPageHidden, root: { insertAdjacentHTML() {} } as unknown as HTMLElement };
+  const setMenuClosed = (closed: boolean) => { menu.closed = closed; };
+  return { get, setPageHidden, setMenuClosed, root: { insertAdjacentHTML() {} } as unknown as HTMLElement };
 }
 
 function screen(board?: LeaderboardPorts['board']) {
@@ -73,6 +76,27 @@ describe('leaderboard screen reload (#1414)', () => {
     s.setPageHidden(false);
     vi.advanceTimersByTime(3 * LEADERBOARD_RELOAD_MS);
     expect(s.background()).toBe(0);
+  });
+  it('runs no reload while the menu is closed and goes on when it opens again on the screen (AC-2)', () => {
+    const s = screen();
+    s.handle.show('direct');
+    s.setMenuClosed(true);
+    vi.advanceTimersByTime(3 * LEADERBOARD_RELOAD_MS);
+    expect(s.background()).toBe(0);
+    s.setMenuClosed(false);
+    vi.advanceTimersByTime(LEADERBOARD_RELOAD_MS);
+    expect(s.background()).toBe(1);
+  });
+  it('a failed Hide-me save rebuilds the switch, so it shows the saved state again', async () => {
+    let onChange: ((v: boolean) => void) | undefined;
+    vi.mocked(toggleSwitch).mockImplementation((_el, _checked, fn) => { onChange = fn; return {} as HTMLButtonElement; });
+    const board = { view: () => ({ status: 'ready', hidden: false, saving: false }), setHidden: vi.fn(() => Promise.reject(new Error('500'))) } as unknown as LeaderboardPorts['board'];
+    const s = screen(board);
+    s.handle.show('direct');
+    const built = vi.mocked(toggleSwitch).mock.calls.length;
+    onChange?.(true);
+    await vi.waitFor(() => expect(vi.mocked(toggleSwitch).mock.calls.length).toBeGreaterThan(built));
+    expect(vi.mocked(toggleSwitch).mock.lastCall?.[1]).toBe(false);
   });
   it('a re-render with the same board entry keeps the Hide-me switch node, so its focus stays (AC-4)', () => {
     const board = { view: () => ({ status: 'ready', hidden: false, saving: false }), setHidden: vi.fn() } as unknown as LeaderboardPorts['board'];

@@ -29,8 +29,8 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
   let generation = 0;
   let status: LeaderboardView['status'] = 'signin';
   let reply: LeaderboardReply | null = null;
-  /** A read of the current generation is in flight. */
-  let reading = false;
+  /** The generation of the read in flight; a newer generation (identity change, sign-out, foreground refresh) supersedes it. */
+  let reading: number | null = null;
 
   const set = (s: LeaderboardView['status'], r: LeaderboardReply | null): void => { status = s; reply = r; deps.changed(); };
 
@@ -51,11 +51,11 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
     view: () => deps.origin === null ? { status: 'off', reply: null } : { status, reply },
     async refresh(opts) {
       const origin = deps.origin, device = deps.deviceToken(), background = opts?.background === true;
-      if (origin === null || (background && reading)) return;
+      if (origin === null || (background && reading === generation)) return;
       const gen = ++generation;
       if (!device || !deps.session()) { set('signin', null); return; }
       if (!background) set('loading', reply);
-      reading = true;
+      reading = gen;
       try {
         const r = await read(device, origin);
         if (gen === generation) set('ready', r);
@@ -64,11 +64,11 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
         if (e instanceof LeaderboardRequestError && e.status === 401) set('signin', null);
         else if (!background || reply === null) set('error', reply);
       } finally {
-        if (gen === generation) reading = false;
+        if (reading === gen) reading = null;
       }
     },
     connect(session) {
-      generation++; reading = false;
+      generation++;
       set(session ? 'loading' : 'signin', null);
     },
   };

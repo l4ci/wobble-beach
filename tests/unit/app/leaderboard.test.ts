@@ -192,6 +192,17 @@ describe('leaderboard background reload (#1414)', () => {
     await r.svc.refresh({ background: true });
     expect(r.svc.view()).toEqual({ status: 'error', reply: null });
   });
+  it('a sign-out during a read does not block later background reloads', async () => {
+    const r = rig();
+    const first = r.svc.refresh();
+    r.st.session = null;
+    await r.svc.refresh();
+    await first;
+    r.st.session = session;
+    await r.svc.refresh({ background: true });
+    expect(r.requests).toHaveLength(2);
+    expect(r.svc.view().status).toBe('ready');
+  });
   it('a background reload does not start while a read is in flight', async () => {
     const r = rig();
     const first = r.svc.refresh();

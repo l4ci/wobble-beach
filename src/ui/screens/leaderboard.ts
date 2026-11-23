@@ -101,22 +101,31 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     if (shownHide === key) return;
     shownHide = key;
     toggleSwitch($('lb-hidden'), entry.hidden, v => {
-      void board.setHidden(v).then(refresh, () => { toast(t('screens.profile.boardError')); render(); });
+      // A failed save leaves the entry as it was, so the key does not change: force the rebuild to show the saved state.
+      void board.setHidden(v).then(refresh, () => { toast(t('screens.profile.boardError')); shownHide = null; render(); });
     }, { labelledBy: 'l-lb-hidden', disabled: entry.saving });
   }
   $('lb-back').addEventListener('click', () => back(opener));
-  /** The background reload runs only while the screen is open and the page visible; a tick that finds either closed stops it. */
+  /**
+   * The background reload runs only while the screen is open and the page visible; a tick that finds either closed stops it.
+   * A closed menu (`closeMenu` hides `#menu` by class) only skips the tick: the menu can open again on this screen.
+   */
   let reloader: ReturnType<typeof setInterval> | undefined;
-  const visible = (): boolean => !el.hidden && !document.hidden;
+  const open = (): boolean => !el.hidden && !document.hidden;
+  const visible = (): boolean => open() && !el.closest('.hidden');
   const stopReload = (): void => { clearInterval(reloader); reloader = undefined; };
   function startReload(): void {
     stopReload();
     if (!ctx.leaderboard) return;
-    reloader = setInterval(() => { if (visible()) void ctx.leaderboard?.refresh({ background: true }); else stopReload(); }, LEADERBOARD_RELOAD_MS);
+    reloader = setInterval(() => {
+      if (!open()) stopReload();
+      else if (visible()) void ctx.leaderboard?.refresh({ background: true });
+    }, LEADERBOARD_RELOAD_MS);
   }
   document.addEventListener('visibilitychange', () => {
-    if (!visible()) { stopReload(); return; }
-    void ctx.leaderboard?.refresh({ background: true }); startReload();
+    if (!open()) { stopReload(); return; }
+    if (visible()) void ctx.leaderboard?.refresh({ background: true });
+    startReload();
   });
   function show(from: LeaderboardFrom = 'direct'): void {
     opener = from;
