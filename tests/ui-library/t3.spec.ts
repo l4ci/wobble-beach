@@ -59,7 +59,7 @@ test('registry selectors enumerate every live member', async ({ page }) => {
       const mod = await import(/* @vite-ignore */ path) as Record<string, unknown>;
       const pick: Record<string, () => number> = {
         'registry-colors': () => (mod.COLOR_NAMES as string[]).length, 'registry-balls': () => (mod.BALL_IDS as string[]).length,
-        'registry-items': () => (mod.ITEMS as unknown[]).length, 'registry-countries': () => (mod.COUNTRY_FLAGS as unknown[]).length,
+        'registry-items': () => (mod.ITEMS as unknown[]).length, 'registry-countries': () => (mod.COUNTRY_CODES as unknown[]).length,
         'registry-achievements': () => (mod.ACH as unknown[]).length, 'registry-devices': () => (mod.INPUT_ORDER as unknown[]).length,
       };
       return pick[kind]();

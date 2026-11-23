@@ -41,7 +41,8 @@ for (const mode of ['bot', 'bots'] as const) {
     }
     expect(initial.filter(b => b.name !== null)).toHaveLength(mode === 'bots' ? 2 : 1);
     for (const bot of initial.filter(b => b.name !== null)) {
-      await expect(page.locator('#m-vs')).toContainText(`🤖 ${bot.name} (`);
+      await expect(page.locator('#m-vs')).toContainText(`${bot.name} (`);
+      await expect(page.locator('#m-vs [data-icon="achievement:robot"] svg').first()).toBeVisible();
       expect(bot.storedSkin!.parts.length).toBeGreaterThanOrEqual(3);
     }
     await page.click('#settings-button');
@@ -68,7 +69,7 @@ for (const mode of ['bot', 'bots'] as const) {
     // The HUD may wrap at spaces; verify both identity name tokens and localized difficulty were painted.
     const paintedText = painted.join(' ');
     for (const bot of initial.filter(b => b.name !== null)) {
-      expect(paintedText).toContain('🤖');
+      expect(paintedText).not.toContain('🤖');
       for (const token of bot.name!.split(' ')) expect(paintedText).toContain(token);
     }
     expect(paintedText).toContain('(Schwer)');

@@ -347,7 +347,7 @@ describe('game icon import graph', () => {
       "import(flagModule);",
     ]) expect(() => reachable('/src/main.ts', new Map([['/src/main.ts', text]]))).toThrow(/Unsupported graph import/);
   });
-  it('keeps the flag registry and wrapper outside the graph rooted at main.ts', () => {
+  it('reaches the flag registry from main.ts (flags are in production since #1107) and keeps the glyph wrapper catalog-only', () => {
     const source = new Map(files(SRC).map(file => [file, readFileSync(file, 'utf8')]));
     const graph = reachable(join(SRC, 'main.ts'), source);
     expect(graph.size).toBeGreaterThan(100);
@@ -359,7 +359,8 @@ describe('game icon import graph', () => {
       const path = join(SRC, file);
       expect(source.has(path), `Flag module must exist: ${file}`).toBe(true);
       expect(catalogGraph.has(path), `Catalog must reach flag module: ${file}`).toBe(true);
-      expect(graph.has(path), `Production must exclude flag module: ${file}`).toBe(false);
     }
+    expect(graph.has(join(SRC, 'render/icons/flag-registry.ts')), 'Production must reach the flag registry').toBe(true);
+    expect(graph.has(join(SRC, 'ui/components/flag-glyphs.ts')), 'The contact-sheet wrapper stays out of production').toBe(false);
   });
 });

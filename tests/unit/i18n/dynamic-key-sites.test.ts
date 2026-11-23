@@ -20,7 +20,7 @@ const ALLOWED: Record<string, string> = {
   'ui/i18n-dom.ts': 'static data-i18n attributes in templates, not runtime-built keys',
   'data/colors.ts': 'color family, checked over the colour list',
   'data/achievements.ts': 'achievement family, checked over ACHIEVEMENTS',
-  'data/countries.ts': 'country family, checked over COUNTRY_FLAGS',
+  'data/countries.ts': 'country family, checked over COUNTRY_CODES',
   'render/ball-styles.ts': 'ball family, checked over BALL_STYLES',
 };
 
