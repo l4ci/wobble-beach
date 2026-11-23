@@ -62,14 +62,20 @@
   .dd-opt[aria-selected=true]{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
   .dd-opt[aria-selected=true].active{box-shadow:inset 0 0 0 3px #fff}
   .dd-opt[aria-disabled=true]{opacity:.4;cursor:default}
+  /* With an icon per option (#1204): icon and name in the control and in every row, a check on the current row. Text-only dropdowns keep the rules above. */
+  .dd-icons .dd-val{display:flex;align-items:center;gap:6px}
+  .dd-icons .dd-opt{display:flex;align-items:center;gap:8px;line-height:1.2}
+  .dd-txt{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dd-check{flex:none;margin-left:auto}
+  .dd-check[hidden]{display:none}
   @media (prefers-reduced-motion:reduce){.dd-btn,.dd-caret{transition:none}}
   /* Reserve the measured 1.25em emoji advance; drawings retain the text line's height. */
   .inline-icon{display:inline-block;width:1.25em;height:1em;vertical-align:-.125em;flex:none}
   .inline-icon>svg{display:block;width:100%;height:100%}
   .chip>.inline-icon{margin-right:.25em}
   /* Keep the old keyboard text advance; paint the 15px drawing into the adjacent whitespace. */
-  .inline-icon[data-icon="device:keyboard"]:not(.input-keyboard-icon){width:.586666667em}
-  .inline-icon[data-icon="device:keyboard"]:not(.input-keyboard-icon)>svg{width:1em;transform:translateX(-.206666667em)}
+  .inline-icon[data-icon="device:keyboard"]:not(.input-keyboard-icon,.dd-ic){width:.586666667em}
+  .inline-icon[data-icon="device:keyboard"]:not(.input-keyboard-icon,.dd-ic)>svg{width:1em;transform:translateX(-.206666667em)}
   .inline-icon.input-keyboard-icon{width:24px;height:20px;margin-right:6px}
   .chip.fx-locked{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .chips.locked .chip{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}

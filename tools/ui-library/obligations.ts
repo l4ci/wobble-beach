@@ -840,7 +840,7 @@ export const obligations: readonly Obligation[] = [
   at(chip, 'control:create:button@chips', 'selection chip', ['normal', 'selected', 'native-disabled'], ['chips-basic']),
   at(chip, 'control:create:button@mkChip', 'button chip', ['normal'], ['chips-basic']),
   at(`${C}toggle-switch.ts`, 'control:create:button@toggleSwitch', 'toggle switch', ['off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'], ['toggle-switch']),
-  at(`${C}dropdown.ts`, 'control:create:button@dropdown', 'dropdown', ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label'], ['dropdown']),
+  at(`${C}dropdown.ts`, 'control:create:button@dropdown', 'dropdown', ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open'], ['dropdown']),
   // Menu and pad actions act on the open list: the open state shows the list they drive.
   ...(['up', 'down', 'left', 'right', 'confirm', 'back', 'pause'] as const).map(action => at(`${C}dropdown.ts`, `state:DropdownAction.${action}`, 'open-list menu action', ['open'], ['dropdown'])),
   at(`${C}binding-editor.ts`, 'ui-module', 'component module', [...BINDING_STATES], ['settings-input-bindings']),
@@ -1085,7 +1085,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('chips-colors', 'color', 'random', 'native-disabled'),
   kase('controls-compact', 'buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'),
   kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
-  kase('dropdown', 'closed', 'open', 'selected', 'disabled', 'long-list', 'long-label'),
+  kase('dropdown', 'closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open'),
   kase('settings-input-bindings', ...BINDING_STATES),
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
