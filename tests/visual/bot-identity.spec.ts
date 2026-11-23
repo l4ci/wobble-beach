@@ -41,7 +41,7 @@ for (const mode of ['bot', 'bots'] as const) {
     }
     expect(initial.filter(b => b.name !== null)).toHaveLength(mode === 'bots' ? 2 : 1);
     for (const bot of initial.filter(b => b.name !== null)) {
-      await expect(page.locator('#m-vs')).toContainText(`${bot.name} (`);
+      await expect(page.locator('#m-vs .pl .pname b').filter({ hasText: bot.name! })).toHaveCount(1);   // name line; difficulty below (#1441)
       await expect(page.locator('#m-vs [data-icon="achievement:robot"] svg').first()).toBeVisible();
       expect(bot.storedSkin!.parts.length).toBeGreaterThanOrEqual(3);
     }
@@ -53,7 +53,7 @@ for (const mode of ['bot', 'bots'] as const) {
     for (const difficulty of [0, 1, 2]) {
       await page.locator('#c-diff .chip').nth(difficulty).click();
       const label = ['Leicht', 'Mittel', 'Schwer'][difficulty];
-      await expect(page.locator('#m-vs')).toContainText(`(${label})`);
+      await expect(page.locator('#m-vs .pl:last-child .pn > small')).toHaveText(label);
       expect(await looks()).toEqual(initial);
     }
     await page.click('#m-play');
